@@ -22,6 +22,7 @@ and ``test_embargo_disposition.py``.
 """
 
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any, cast
 
 import pytest
@@ -235,11 +236,62 @@ def test_the_owners_update_is_the_entry_and_the_manager_sends_no_act(
 #: An Update that changes a term of the proposal it decides (ADR-0199).
 _CHANGED_TERMS = [
     pytest.param({"end_time": days_from_now(45)}, "end_time", id="end-time"),
-    pytest.param(
-        {"start_time": days_from_now(1)}, "start_time", id="start-time"
-    ),
     pytest.param({"name": "Other terms"}, "name", id="name"),
 ]
+
+
+@pytest.mark.spec("VP-05-003")
+def test_the_owners_activation_starts_the_embargo_when_the_owner_made_it(
+    make_payload: MakePayload,
+) -> None:
+    """The embargo in force begins at the activation's ``published`` (#6985).
+
+    The proposal was written earlier; the owner's ``Update`` carries the
+    embargo starting at its own instant, and the CASE_MANAGER stores that.
+    """
+    dl, _case_obj, embargo = _store()
+    activity = seeded_activation(
+        embargo, context=_CASE_ID, actor=_OWNER, to=[_MANAGER]
+    )
+    assert activity.published is not None
+    assert embargo.start_time != activity.published
+    event = make_payload(activity, receiving_actor_id=_MANAGER, at=dl)
+
+    result = run_in_act(
+        ActivateEmbargoOnCaseReceivedUseCase(
+            dl,
+            event,
+            sync_port=SyncActivityAdapter(dl),
+            wire_render_port=As2WireRenderAdapter(),
+            trigger_activity=TriggerActivityAdapter(dl),
+        )
+    )
+
+    assert result.disposition is HandlerDisposition.APPLIED
+    active = _case(dl).active_embargo
+    assert active is not None
+    assert active.start_time == activity.published
+
+
+def test_a_rejection_carrying_another_start_is_not_a_change_of_terms(
+    make_payload: MakePayload,
+) -> None:
+    """The start is register state, so it is no term an ``Update`` changes."""
+    dl, _case_obj, embargo = _store()
+    assert embargo.start_time is not None
+    restarted = embargo.with_register_state(
+        start_time=embargo.start_time + timedelta(days=1)
+    )
+
+    result = _receive(
+        dl,
+        make_payload,
+        seeded_proposal_rejection,
+        RejectEmbargoProposalOnCaseReceivedUseCase,
+        restarted,
+    )
+
+    assert result.disposition is HandlerDisposition.APPLIED
 
 
 @pytest.mark.spec("CLP-10-009")
