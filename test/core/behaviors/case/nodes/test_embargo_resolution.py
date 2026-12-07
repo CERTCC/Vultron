@@ -487,7 +487,8 @@ class TestCaseNotEmbargoEligibleNode:
             case_id="https://example.org/cases/absent",
         )
         assert result.status == Status.FAILURE
-        assert "VultronNotFoundError" in result.feedback_message
+        # The case this delivery creates or reuses is our own (#6922).
+        assert "VultronOwnRecordMissingError" in result.feedback_message
 
     def test_missing_datalayer_raises_rather_than_admitting(self) -> None:
         """No store to read is an unanswerable guard, not "eligible"."""
