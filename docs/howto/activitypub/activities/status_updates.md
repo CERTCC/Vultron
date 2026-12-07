@@ -108,6 +108,15 @@ That is Attacks Observed (CA).
 
 {% include-markdown "../../../reference/messages/_occasions/embeds/participant-attacks-observed.md" %}
 
+### Say why it is public
+
+You can add a `publicStateBasis` to the embedded case status, with one entry for each flag you raise.
+For `P` and `X`, set `madePublicBy` to say who made the information public: `SENDER` if you did, `PARTICIPANT` with the other participant's actor id in `participant`, `OUTSIDE` for someone outside the case, or `UNKNOWN`.
+A basis for `A` has no `madePublicBy`, because attacks are observed, not published.
+Each entry can add a `summary` and `evidence` links, each a `CaseReference`.
+A flag you raise with no basis reads as made public by an unknown party, and your status is not refused for it (RSH-09-015, RSH-09-017).
+The fields are listed in [Public-state basis](../../../reference/messages/cs.md#public-state-basis).
+
 ### What happens to your report
 
 Your report is your view of the case status, not a change to it.
@@ -122,6 +131,7 @@ The protocol's default is that it adopts any other participant's report only wit
 The reference implementation does not yet send that request.
 Its server is configured with the permissive policy instead, so it adopts the report without asking.
 If it adopts the change, the CASE_MANAGER commits it as an `Add(CaseStatus)` entry to the case ledger.
+That case status carries your basis, with `SENDER` written as `PARTICIPANT` and your actor id (RSH-09-018).
 While an embargo is active or proposed, it then ends or abandons the embargo (RSH-03-001, RSH-03-007).
 The protocol only recommends ending an embargo for observed attacks (VP-09-003); the reference implementation always does.
 The Reporter + Vendor (`rv`) demo and the `status-updates` demo report public awareness this way.
