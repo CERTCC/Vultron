@@ -66,11 +66,11 @@ that meets the new ones. Until then, they describe the code as it is.
   `Reject` or `Leave`.
 - **A status claim carries only what changed.** A missing field is
   unchanged. A claim cannot clear a field, and one that carries a null is
-  refused (no wire object carries a null, VM-07-001). The merge is the previous status
-  updated with the claim's set fields (`model_dump(exclude_unset=True)`), and
-  the result is validated as a whole status. The id, the time and the author
-  come from the CASE_MANAGER's act. The recorded status names the claim it
-  came from.
+  refused (no wire object carries a null, VM-07-001). The merge is the
+  previous status updated with the claim's set fields
+  (`model_dump(exclude_unset=True)`), and the result is validated as a whole
+  status. The id, the time and the author come from the CASE_MANAGER's act.
+  The recorded status names the claim it came from.
 - **The claim is a loose parent type, and `ParticipantStatus` is its strict
   subclass.** The subclass owns the `ParticipantStatus` wire type, so the
   DataLayer reads a stored status back as a whole status. The parse edge
@@ -81,23 +81,33 @@ that meets the new ones. Until then, they describe the code as it is.
 ## Traps
 
 - **The old "omitted `rmState` means START" reading** lives in the received
-  status checks (`vultron/core/behaviors/status/nodes/participant_status_acceptance.py`).
-  In a claim, a missing
-  RM field is unchanged. Each check judges only the fields that the claim
-  sets.
+  status checks
+  (`vultron/core/behaviors/status/nodes/participant_status_acceptance.py`).
+  In a claim, a missing RM field is unchanged. Each check judges only the
+  fields that the claim sets.
 - **Two writers of consent.** The consent rows, their write methods on
   `CaseParticipant`, and the `Create(EmbargoConsent)` and
   `Update(EmbargoConsent)` entries are removed in the same change that moves
   consent into the status, so the two records never exist side by side.
 - **Replica nodes that apply an answer** (`ApplyEmbargoAcceptanceFromLedgerNode`
   and its siblings in `vultron/core/behaviors/embargo/nodes/relay_effect.py`)
-  are removed, not left as dead
-  effect slots. The status entry after the answer carries the change.
-- **Notes that state today's consent entries.** `notes/as2-vocabulary-alignment.md`
-  § "`Update` is partial" says the CASE_MANAGER sends `Update` for consent rows.
-  #6655 corrects it in the same change. Closed Concern #6330 asked for consent
-  entries to be one `Add` aimed at their holder; the status entry meets that, so
-  no `Add(EmbargoConsent)` is built along the way.
+  are removed, not left as dead effect slots. The status entry after the
+  answer carries the change.
+- **Notes that state today's consent entries.** In
+  `notes/as2-vocabulary-alignment.md`, the **Today.** paragraph after
+  **`Update` is partial** says the CASE_MANAGER sends `Update` for consent
+  rows. An earlier **Today.** paragraph there says that CM-18 and ADR-0212
+  record consent as one row per (participant, register entry).
+  `notes/participant-embargo-consent.md` and `notes/embargo-lifecycle.md`
+  describe the rows and their `Create(EmbargoConsent)` and
+  `Update(EmbargoConsent)` entries. #6655 corrects these notes in the same
+  change. Closed Concern #6330 asked for consent entries to be one `Add`
+  aimed at their holder; the status entry meets that, so no
+  `Add(EmbargoConsent)` is built along the way.
+- **ADR-0213 detail 2** says that the invitee's `Accept` and `Reject` of a
+  stub Invite are the entries for their own effects. After #6655, the consent
+  part of each effect is the CASE_MANAGER's status entry after the answer
+  (ADR-0215). The joining part stays with the answer until #6657.
 - **The received-time exemption for consent rows** (CLP-15-011, added by PR
   #6611) is removed with the consent rows, in the same change.
 
@@ -168,6 +178,7 @@ A claim cannot clear a field, so VM-07-001 and ARCH-20-002, which drop
 | CM-28-030 | Delete or fold into the status apply: the consent effect slot goes |
 | CM-23-043 | Each expiry at an owner's close is a CASE_MANAGER status |
 | CM-11-024, CM-31-038 | Drop "consent rows": consent is inside the statuses |
+| CM-11-026 | The `INVITED` row for an active embargo is in the consent table of the invitee's status, not a row on the `CaseParticipant` |
 | CM-11-001, CM-11-027, CM-11-040, CM-31-012, CM-31-037 | The consent part only: a CASE_MANAGER status records the joiner's or invitee's consent (the `joined` and replica-apply parts are #6657) |
 | CM-04-008 | The CASE_MANAGER writes a status for that participant only |
 | CM-32-026 | The child case Owner's `AGREED` is in its status in the child case |
