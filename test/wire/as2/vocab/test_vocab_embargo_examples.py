@@ -181,7 +181,6 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         assert embargo.context == case.id_
         assert embargo.status == EmbargoRegisterStatus.TERMINATED
         assert embargo.termination is not None
-        assert embargo.termination.caused_by == activity.id_
 
     def test_relay_embargo_proposal(self) -> None:
         """The CASE_MANAGER's relay of a proposal to one participant."""

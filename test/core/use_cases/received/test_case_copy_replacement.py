@@ -18,7 +18,6 @@ Every activity moves between stores only as the sealed body the sender's
 outbox would deliver (:class:`LedgerNetwork`).
 """
 
-import json
 import logging
 from typing import Any, cast
 
@@ -35,7 +34,6 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.outbox_sealed_body import (
-    dump_outbound_body,
     read_sealed_body_dict,
 )
 from vultron.core.models._helpers import _as_id
@@ -52,7 +50,6 @@ from vultron.core.use_cases.triggers.requests import (
     AddNoteToCaseTriggerRequest,
 )
 from vultron.wire.as2.factories import read_ledger_position_activity
-from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 
 from ._ledger_network import (
@@ -64,12 +61,6 @@ from ._ledger_network import (
 )
 
 _REFLECTED = "storing it as a no-op"
-
-
-def _send(net: LedgerNetwork, activity: as_Activity) -> None:
-    """Deliver *activity* to the CASE_MANAGER, as its sender's outbox would."""
-    verdict = net.receive(MANAGER, json.loads(dump_outbound_body(activity)))
-    assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
 
 
 def _case_copy(net: LedgerNetwork, to: str = BYSTANDER) -> dict[str, Any]:
@@ -119,9 +110,9 @@ def _statuses(net: LedgerNetwork, holder: str) -> list[str]:
 def _short_replica(net: LedgerNetwork) -> None:
     """The bystander takes the first report's entries; the second's are still
     in flight, so its chain stops short of the CASE_MANAGER's."""
-    _send(net, net.pxa_report(OWNER, CS_pxa.pXa))
+    net.send(net.pxa_report(OWNER, CS_pxa.pXa))
     _deliver_entries(net, BYSTANDER)
-    _send(net, net.pxa_report(OWNER, CS_pxa.pXA))
+    net.send(net.pxa_report(OWNER, CS_pxa.pXA))
     assert _tail(net, BYSTANDER) < _tail(net, MANAGER)
 
 
@@ -183,9 +174,9 @@ def test_a_late_copy_from_before_the_replicas_tail_changes_nothing() -> None:
     """A copy taken before entries the replica now holds arrives late:
     ``SKIPPED``, the case file as it was (HP-01-014)."""
     net = LedgerNetwork("https://example.org/cases/copy-late")
-    _send(net, net.pxa_report(OWNER, CS_pxa.pXa))
+    net.send(net.pxa_report(OWNER, CS_pxa.pXa))
     late = _case_copy(net)
-    _send(net, net.pxa_report(OWNER, CS_pxa.pXA))
+    net.send(net.pxa_report(OWNER, CS_pxa.pXA))
     _deliver_entries(net, BYSTANDER)
     before = net.case(BYSTANDER).model_dump(mode="json")
 
@@ -202,7 +193,7 @@ def test_a_replica_with_no_entry_is_replayed_from_genesis() -> None:
     of it, states the empty chain's position with ``Read(<case>/ledger)``,
     and the CASE_MANAGER's replay of every entry brings it to its tail."""
     net = LedgerNetwork("https://example.org/cases/copy-genesis")
-    _send(net, net.pxa_report(OWNER, CS_pxa.pXa))
+    net.send(net.pxa_report(OWNER, CS_pxa.pXa))
     # The fan-out left the outbox and was lost in transit.
     net.lose(MANAGER, to=BYSTANDER, type_=BROADCAST)
     assert ledger_entries(net.stores[BYSTANDER], net.case_id) == []
@@ -248,7 +239,7 @@ def test_an_empty_chain_read_for_a_case_the_manager_lacks_is_refused() -> None:
     """The ``Read``'s context is the only case it names; one the CASE_MANAGER
     does not hold has nothing to replay and is refused."""
     net = LedgerNetwork("https://example.org/cases/copy-genesis-unknown")
-    _send(net, net.pxa_report(OWNER, CS_pxa.pXa))
+    net.send(net.pxa_report(OWNER, CS_pxa.pXa))
     queued = len(net.queued(MANAGER, to=BYSTANDER))
 
     verdict = net.receive(

@@ -621,7 +621,7 @@ class TestTerminateEmbargo:
         assert body["type"] == "Update"
         assert body["context"] == _CASE_ID
         assert body["object"]["status"] == "TERMINATED"
-        assert body["object"]["termination"]["causedBy"] == activity_id
+        assert "causedBy" not in body["object"]["termination"]
         assert "attributedTo" not in body
 
 

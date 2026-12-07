@@ -620,6 +620,15 @@ Rules for the arm:
   guard that cannot answer has no safe status — FAILURE and SUCCESS both admit —
   so it must raise; `BTBridge` turns that into whole-tree FAILURE. This inverts
   BT-HELPER-01 for these nodes.
+- **Call `require_indexed_record_readable` before you act on `has_role`'s
+  `False`.** Do this in every guard or condition where "holds no role" passes
+  the act or picks a branch, such as "the sender is not the Case Owner" or the
+  owner vs. non-owner Leave arm. Give it the same actor and case as `has_role`.
+  If you omit it, a record that the case's index names but the store cannot
+  supply reads as "holds no role": the tree admits the act or runs the wrong
+  branch, for example it closes the Owner as an ordinary leaver (#4097). Until
+  #7090 decides whether `has_role` raises on this fault itself, each caller
+  makes the check.
 - **An "already answered" guard covers every state the permissive path leaves
   behind**, probing the earliest durable evidence that it began, not its last
   step.
@@ -707,9 +716,9 @@ never calls `create_case_manager_gated_tree` itself.
   marked node outside every `CaseManagerGate` must be in the pinned
   `REPLICA_STATE_WRITES` set. A class reaching a state-write seam (`dl.save`,
   `EmbargoLifecycle`, `apply_pec_transition`, directly or via a helper) carries the
-  marker or is pinned in `WRITES_NO_CASE_STATE` with its reason; a leaf that
-  builds and ticks a writer itself (`RMClosureWriter`) carries the marker, since
-  the walk cannot see the inner write. Move a write into `manager_effects` only
-  after its replay slot exists (RSH-08-004).
+  marker or is pinned in `WRITES_NO_CASE_STATE` with its reason. Compose a
+  writer as a child, never tick it from a leaf (BT-25-001): the walk then sees
+  the writer itself, as it sees `RMClosureWriter`'s. Move a write into
+  `manager_effects` only after its replay slot exists (RSH-08-004).
 - **Ratchets**: `test/architecture/test_received_tree_case_manager_gate.py`
   (ARCH-18-001, ARCH-18-005).

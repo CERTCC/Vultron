@@ -4,7 +4,7 @@ status: active
 kind: plan
 tracks:
   - "#1165"
-  - "#1157"
+  - "#1092"
 description: >
   Unbuilt design for a multi-node CaseActor cluster (Raft) that gives the
   CASE_MANAGER high-availability write authority: what is settled, how it maps to
@@ -70,7 +70,8 @@ Cluster messages share the ActivityPub inbox with CVD messages, under their own
 - **Log compaction**: does the log grow without bound, and how would old entries
   be archived while keeping the hash-chain anchor?
 - **Key management**: every CaseActor and node eventually needs a cryptographic
-  identity (#1156). Key generation, distribution, rotation, revocation and trust
-  anchors (pinned keys or PKI) should be designed before cluster work starts.
+  identity; #1156 built the prototype's keys. Key generation, distribution,
+  rotation, revocation and trust anchors (pinned keys or PKI) for production
+  (#5418) should be designed before cluster work starts.
 - **Membership and routing**: how instances are created and attached to a case,
   how they find each other, and how a participant finds the leader (#1165).

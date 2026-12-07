@@ -12,7 +12,7 @@ import pytest
 from py_trees.common import Status
 
 from test.support.act_clock import ACT_AT
-from test.support.act_runner import in_act, run_in_act, run_tree
+from test.support.act_runner import run_in_act, run_tree
 from test.support.embargo_register import (
     activate,
     propose,
@@ -2103,7 +2103,7 @@ class TestAddLogEntryCloseCaseChangesNoRmState:
     ) -> None:
         """The CASE_MANAGER's Leave advance, run twice, writes RM.CLOSED once.
 
-        Calls the advance node directly, so this checks the node's own
+        Runs the advance node alone, so this checks the node's own
         idempotency guard; the second run reports no step to record.
         """
         from vultron.core.behaviors.case.nodes.leave import (
@@ -2119,10 +2119,12 @@ class TestAddLogEntryCloseCaseChangesNoRmState:
                 case_id=CASE_ID,
                 closure_steps=steps,
             )
-            node.datalayer = datalayer
-            node.setup()
-            with in_act():
-                node.update()
+            result = run_tree(
+                BTBridge(datalayer=datalayer),
+                tree=node,
+                actor_id=datalayer.actor_id,
+            )
+            assert result.status == Status.SUCCESS
             return steps
 
         assert _run_advance(), "the first run writes the closure"

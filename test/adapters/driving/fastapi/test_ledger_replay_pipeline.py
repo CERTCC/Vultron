@@ -26,46 +26,37 @@ once, as they arrived, and nothing nobody sent.
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Iterator
 from typing import Any
-from unittest.mock import AsyncMock
 
 import pytest
 
+from test.adapters.driving.fastapi._ledger_inbox import (
+    ReplicaInbox,
+    case_with_roster,
+    replica_inbox,
+)
 from test.support.act_clock import ACT_AT
 from test.support.case_manager import add_case_manager_participant
 from test.support.objects import authored_at, make
 from test.support.received import delivered_body
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.adapters.driven.sync_activity_adapter import (
-    ledger_entry_to_wire,
-)
-from vultron.adapters.driving.fastapi.inbox_handler import make_dispatcher
-from vultron.adapters.driving.fastapi.inbox_orchestration import (
-    run_inbox_pipeline,
-)
 from vultron.core.behaviors.sync.nodes.chain import _to_persistable_entry
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
-from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.pending_case_inbox import VultronPendingCaseInbox
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
     ReceivedStage,
 )
 from vultron.core.models.report_case_link import VultronReportCaseLink
-from vultron.core.ports.dispatcher import ActivityDispatcher
 from vultron.core.services.held_ledger_announces import held_ledger_announces
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import (
-    add_log_entry_activity,
     announce_vulnerability_case_activity,
     create_case_activity,
 )
 from vultron.wire.as2.parser import parse_activity
-from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 
 pytestmark = pytest.mark.integration
 
@@ -74,27 +65,11 @@ _RECEIVER = "https://example.org/actors/receiver-rp"
 _CASE_ID = "https://example.org/cases/case-replay"
 
 
-@pytest.fixture(autouse=True)
-def clear_actor_locks() -> Iterator[None]:
-    from vultron.adapters.driving.fastapi.inbox_orchestration import pipeline
-
-    pipeline._actor_inbox_locks.clear()
-    yield
-    pipeline._actor_inbox_locks.clear()
-
-
 @pytest.fixture
-def dl() -> Iterator[SqliteDataLayer]:
-    """The receiving replica's own store (ADR-0073)."""
-    db = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER)
-    yield db
-    db.close()
-
-
-@pytest.fixture
-def dispatcher() -> ActivityDispatcher:
-    """The production dispatcher, with the production port factories."""
-    return make_dispatcher()
+def inbox() -> Iterator[ReplicaInbox]:
+    """The receiving replica's own store, behind the production dispatcher."""
+    with replica_inbox(_RECEIVER, _CASE_MANAGER) as replica:
+        yield replica
 
 
 def _case() -> VulnerabilityCase:
@@ -121,39 +96,6 @@ def _chain(genesis_hash: str, length: int) -> list[CaseLedgerEntry]:
         entries.append(entry)
         prev = entry.entry_hash
     return entries
-
-
-def _body(activity: as_Activity) -> dict[str, Any]:
-    return delivered_body(activity)
-
-
-def _add_entry(entry: CaseLedgerEntry) -> dict[str, Any]:
-    """The CASE_MANAGER's fan-out of *entry* to the receiver."""
-    return _body(
-        add_log_entry_activity(
-            ledger_entry_to_wire(entry),
-            actor=_CASE_MANAGER,
-            to=[_RECEIVER],
-            at=authored_at(),
-        )
-    )
-
-
-def _deliver(
-    dl: SqliteDataLayer,
-    dispatcher: ActivityDispatcher,
-    body: dict[str, Any],
-) -> None:
-    """Run one inbound POST's background task to completion."""
-    asyncio.run(
-        run_inbox_pipeline(
-            body, dl, _RECEIVER, dispatcher, AsyncMock(), arrived_at=ACT_AT
-        )
-    )
-
-
-def _stored(dl: SqliteDataLayer, entries: list[CaseLedgerEntry]) -> list[bool]:
-    return [dl.read(entry.id_) is not None for entry in entries]
 
 
 def _assert_archive_is_what_was_delivered(
@@ -189,72 +131,55 @@ def _assert_archive_is_what_was_delivered(
 @pytest.mark.spec("SYNC-14-009")
 @pytest.mark.spec("CLP-10-017")
 def test_out_of_order_pair_converges_through_the_replay(
-    dl: SqliteDataLayer, dispatcher: ActivityDispatcher
+    inbox: ReplicaInbox,
 ) -> None:
     case = _case()
-    add_case_manager_participant(dl, case, _CASE_MANAGER)
+    add_case_manager_participant(inbox.dl, case, _CASE_MANAGER)
     e0, e1 = _chain(case.genesis_hash, 2)
-    add_e0, add_e1 = _add_entry(e0), _add_entry(e1)
+    add_e0, add_e1 = inbox.add_entry(e0), inbox.add_entry(e1)
 
     # e1 arrives first: a forward gap, so its Add is held as received
     # (SYNC-14-001).
-    _deliver(dl, dispatcher, add_e1)
-    assert _stored(dl, [e0, e1]) == [False, False]
-    [held] = held_ledger_announces(dl, _CASE_ID)
+    inbox.deliver(add_e1)
+    assert inbox.stored([e0, e1]) == [False, False]
+    [held] = held_ledger_announces(inbox.dl, _CASE_ID)
     assert held.activity_id == add_e1["id"]
 
     # e0 closes the gap; its delivery replays e1's Add, and the same
     # inbox loop then runs it as a delivery of its own.
-    _deliver(dl, dispatcher, add_e0)
+    inbox.deliver(add_e0)
 
-    assert _stored(dl, [e0, e1]) == [True, True]
-    assert dl.inbox_list() == []
-    _assert_archive_is_what_was_delivered(dl, [add_e1, add_e0])
+    assert inbox.stored([e0, e1]) == [True, True]
+    assert inbox.dl.inbox_list() == []
+    _assert_archive_is_what_was_delivered(inbox.dl, [add_e1, add_e0])
 
 
 @pytest.mark.spec("SYNC-15-005")
 @pytest.mark.spec("SYNC-14-009")
 @pytest.mark.spec("CLP-10-017")
 def test_pre_genesis_entries_converge_through_the_replay(
-    dl: SqliteDataLayer, dispatcher: ActivityDispatcher
+    inbox: ReplicaInbox,
 ) -> None:
     # The CASE_MANAGER's case embeds its own participant record, as every
     # seeded replica does (CP-09-004); the entries chain from its genesis.
-    manager = make(
-        CaseParticipant,
-        attributed_to=_CASE_MANAGER,
-        context=_CASE_ID,
-        case_roles=[CVDRole.CASE_MANAGER],
-    )
-    case = make(
-        VulnerabilityCase,
-        id_=_CASE_ID,
-        attributed_to=_CASE_MANAGER,
-        case_participants=[manager],
-        actor_participant_index={_CASE_MANAGER: manager.id_},
+    case = case_with_roster(
+        _CASE_ID, _CASE_MANAGER, {_CASE_MANAGER: CVDRole.CASE_MANAGER}
     )
     entries = _chain(case.genesis_hash, 2)
     # The receiver was invited by the CASE_MANAGER, so it trusts that
     # actor's case Announce before it holds the case (PCR-03-004).
-    dl.save(
-        VultronPendingCaseInbox(
-            case_id=_CASE_ID,
-            case_actor_id=_CASE_MANAGER,
-            invite_anchored=True,
-            queued_at=ACT_AT,
-        )
-    )
+    inbox.expect_case_from(_CASE_ID, _CASE_MANAGER)
 
     # Both entries arrive before the case is seeded (SYNC-15-004).
-    adds = [_add_entry(entry) for entry in entries]
+    adds = [inbox.add_entry(entry) for entry in entries]
     for body in adds:
-        _deliver(dl, dispatcher, body)
-    assert _stored(dl, entries) == [False, False]
-    assert len(held_ledger_announces(dl, _CASE_ID)) == 2
+        inbox.deliver(body)
+    assert inbox.stored(entries) == [False, False]
+    assert len(held_ledger_announces(inbox.dl, _CASE_ID)) == 2
 
     # The CASE_MANAGER's case Announce seeds the case; the seed replays the
     # genesis entry's Add, whose own commit replays the next.
-    seed = _body(
+    seed = delivered_body(
         announce_vulnerability_case_activity(
             case,
             actor=_CASE_MANAGER,
@@ -263,11 +188,11 @@ def test_pre_genesis_entries_converge_through_the_replay(
             at=authored_at(),
         )
     )
-    _deliver(dl, dispatcher, seed)
+    inbox.deliver(seed)
 
-    assert dl.read(_CASE_ID) is not None
-    assert _stored(dl, entries) == [True, True]
-    _assert_archive_is_what_was_delivered(dl, [*adds, seed])
+    assert inbox.dl.read(_CASE_ID) is not None
+    assert inbox.stored(entries) == [True, True]
+    _assert_archive_is_what_was_delivered(inbox.dl, [*adds, seed])
 
 
 _REPORT_RECEIVER = "https://example.org/actors/report-receiver-rp"
@@ -278,7 +203,7 @@ _REPORT_ID = "https://example.org/reports/report-replay"
 @pytest.mark.spec("SYNC-14-009")
 @pytest.mark.spec("CBT-01-001")
 def test_pre_genesis_entries_converge_on_the_report_receivers_introduction(
-    dl: SqliteDataLayer, dispatcher: ActivityDispatcher
+    inbox: ReplicaInbox,
 ) -> None:
     """The reporter's replica drains on the Create that introduces the case.
 
@@ -289,40 +214,20 @@ def test_pre_genesis_entries_converge_on_the_report_receivers_introduction(
     and must drain the held entries (SYNC-15-005), not leave them to the
     CASE_MANAGER's rate-limited replay (#5521).
     """
-    manager = make(
-        CaseParticipant,
-        attributed_to=_CASE_MANAGER,
-        context=_CASE_ID,
-        case_roles=[CVDRole.CASE_MANAGER],
-    )
-    owner = make(
-        CaseParticipant,
-        attributed_to=_REPORT_RECEIVER,
-        context=_CASE_ID,
-        case_roles=[CVDRole.CASE_OWNER],
-    )
-    reporter = make(
-        CaseParticipant,
-        attributed_to=_RECEIVER,
-        context=_CASE_ID,
-        case_roles=[CVDRole.REPORTER],
-    )
-    case = make(
-        VulnerabilityCase,
-        id_=_CASE_ID,
-        attributed_to=_REPORT_RECEIVER,
-        case_participants=[manager, owner, reporter],
-        actor_participant_index={
-            _CASE_MANAGER: manager.id_,
-            _REPORT_RECEIVER: owner.id_,
-            _RECEIVER: reporter.id_,
+    case = case_with_roster(
+        _CASE_ID,
+        _REPORT_RECEIVER,
+        {
+            _CASE_MANAGER: CVDRole.CASE_MANAGER,
+            _REPORT_RECEIVER: CVDRole.CASE_OWNER,
+            _RECEIVER: CVDRole.REPORTER,
         },
         vulnerability_reports=[_REPORT_ID],
     )
     entries = _chain(case.genesis_hash, 2)
     # The reporter submitted the report to the report receiver, so it
     # expects the case from that actor (CBT-01-005).
-    dl.save(
+    inbox.dl.save(
         VultronReportCaseLink(
             report_id=_REPORT_ID,
             case_id=None,
@@ -331,19 +236,19 @@ def test_pre_genesis_entries_converge_on_the_report_receivers_introduction(
     )
 
     # The CASE_MANAGER's fan-out arrives before the introduction.
-    adds = [_add_entry(entry) for entry in entries]
+    adds = [inbox.add_entry(entry) for entry in entries]
     for body in adds:
-        _deliver(dl, dispatcher, body)
-    assert _stored(dl, entries) == [False, False]
-    assert len(held_ledger_announces(dl, _CASE_ID)) == 2
+        inbox.deliver(body)
+    assert inbox.stored(entries) == [False, False]
+    assert len(held_ledger_announces(inbox.dl, _CASE_ID)) == 2
 
-    introduction = _body(
+    introduction = delivered_body(
         create_case_activity(
             case, actor=_REPORT_RECEIVER, to=[_RECEIVER], at=authored_at()
         )
     )
-    _deliver(dl, dispatcher, introduction)
+    inbox.deliver(introduction)
 
-    assert dl.read(_CASE_ID) is not None
-    assert _stored(dl, entries) == [True, True]
-    _assert_archive_is_what_was_delivered(dl, [*adds, introduction])
+    assert inbox.dl.read(_CASE_ID) is not None
+    assert inbox.stored(entries) == [True, True]
+    _assert_archive_is_what_was_delivered(inbox.dl, [*adds, introduction])
