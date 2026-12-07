@@ -898,6 +898,7 @@ topics/measuring_cvd/benchmarking.md
 topics/measuring_cvd/benchmarking_mpcvd.md
 topics/measuring_cvd/desirable_histories.md
 topics/measuring_cvd/discriminating_skill_and_luck.md
+topics/measuring_cvd/embargo_protection_chance.md
 topics/measuring_cvd/foundations/index.md
 topics/measuring_cvd/index.md
 topics/measuring_cvd/move_bands.md
