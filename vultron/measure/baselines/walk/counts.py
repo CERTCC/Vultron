@@ -66,6 +66,8 @@ class ExpectedCounts[S: Hashable, E: Hashable]:
 
         Raises:
             WalkNeverEndsError: the walk from *state* can circulate forever.
+            ValueError: the step scorer gave a score whose width is not the
+                width the counts were made with.
         """
         return self._absorption.value(_Node(state, frozenset(), frozenset()))
 
@@ -79,5 +81,6 @@ def expected_counts[S: Hashable, E: Hashable](
 
     Raises:
         WalkNeverEndsError: the model lets the walk circulate forever.
+        ValueError: *counts* gave a score whose width is not *width*.
     """
     return ExpectedCounts(model, counts, width).at(model.initial)

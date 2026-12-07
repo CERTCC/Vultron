@@ -18,7 +18,7 @@ from fractions import Fraction
 import pytest
 
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
-from vultron.core.states.em import EM
+from vultron.core.states.em import EM, EM_EMBARGO_ACTIVE
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState as PEC,
 )
@@ -388,7 +388,8 @@ def test_a_settled_revision_changes_the_invitee_s_rows(
 
 
 def test_a_revision_reissues_an_open_stub_only_when_activated() -> None:
-    state = _state(EM.REVISE, Invitee(Join.INVITED))
+    """The stub's deadline lapsed under the old terms, a state the walk reaches."""
+    state = _state(EM.REVISE, Invitee(Join.INVITED, active=PEC.TIMED_OUT))
     activated = _after(
         STUB_INVITEE_MODEL,
         state,
@@ -400,7 +401,25 @@ def test_a_revision_reissues_an_open_stub_only_when_activated() -> None:
         ConsentEvent(ConsentKind.REVISION_REJECTED),
     )
     assert activated.invitee == Invitee(Join.INVITED, active=PEC.INVITED)
-    assert rejected.invitee == Invitee(Join.INVITED)
+    assert rejected.invitee == Invitee(Join.INVITED, active=PEC.TIMED_OUT)
+
+
+def test_an_open_stub_holds_a_row_exactly_while_an_embargo_is_in_force() -> (
+    None
+):
+    """The invariant the join step relies on (CM-11-001, CM-11-016)."""
+    stubs = [
+        state
+        for state in reachable_states(STUB_INVITEE_MODEL)
+        if state.invitee is not None and state.invitee.join is Join.INVITED
+    ]
+    assert stubs
+    assert all(
+        (state.invitee.active is None)
+        == (state.base.em not in EM_EMBARGO_ACTIVE)
+        for state in stubs
+        if state.invitee is not None
+    )
 
 
 def test_a_reissued_stub_times_out_and_a_late_join_is_not_counted() -> None:
@@ -454,10 +473,23 @@ def test_each_extension_adds_states_and_the_invitee_widens_the_cycles() -> (
     assert sizes[2].largest_cycle > sizes[1].largest_cycle
 
 
-def test_a_settlement_mark_lasts_one_step() -> None:
-    """From ACTIVE no revision settles, so every step clears the mark."""
-    marked = _state(EM.ACTIVE, revision=RevisionOutcome.REJECTED)
-    assert REVISION_MODEL.steps(marked)
+@pytest.mark.parametrize(
+    "model",
+    [REVISION_MODEL, SEATED_INVITEE_MODEL, STUB_INVITEE_MODEL],
+    ids=["revision", "seated", "stub"],
+)
+def test_a_settlement_mark_lasts_one_step(model: ConsentModel) -> None:
+    """A settlement reaches ACTIVE, where no revision settles, so every step
+    from a marked state, the invitee's steps included, clears the mark."""
+    marked = [
+        state
+        for state in reachable_states(model)
+        if state.revision is not None
+    ]
+    assert marked
+    assert all(model.steps(state) for state in marked)
     assert all(
-        step.state.revision is None for step in REVISION_MODEL.steps(marked)
+        step.state.revision is None
+        for state in marked
+        for step in model.steps(state)
     )

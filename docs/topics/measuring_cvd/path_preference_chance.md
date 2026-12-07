@@ -126,9 +126,14 @@ The second invitee is the one that models joining.
 
 The spike keeps the models small with three simplifications:
 
-- Several pending proposals, or several pending revisions, share one row. The EM model also gives them one state.
-- The model holds no embargo terms. Thus no activation carries consent over to a shorter revision (EP-05-003). Also, no late Accept of terms that are no longer available gets a new Invite (EMB-17-003).
-- The case never closes in the model. Thus no Invite is timed out by the close of the case (CM-23-014). The ratio does not count those Invites in any case.
+- Several pending proposals, or several pending revisions, share one row.
+  The EM model also gives them one state.
+- The model holds no embargo terms.
+  Thus no activation carries consent over to a shorter revision (EP-05-003).
+  Also, no late Accept of terms that are no longer available gets a new Invite (EMB-17-003).
+- The case never closes in the model.
+  Thus no Invite is timed out by the close of the case (CM-23-014).
+  The ratio does not count those Invites in any case.
 
 ### What each extension costs
 
@@ -173,7 +178,7 @@ Thus each open Invite is answered two times as often as it times out.
 Other steps can end the Invite without a count, but these steps remove the same share from the answers and from the timeouts.
 
 This argument does not use the rest of the model.
-It needs only one condition: while an Invite is open, the three PEC steps are its only counted ends, and each is one step.
+It needs only one condition: while an Invite is open, the three PEC steps are its only counted ends, each is one step, and in each state the walk allows all three or none of them.
 Thus the share is 2/3 in any model that meets this condition, whatever else the model holds.
 A model that adds another counted end, such as a carry-over that answers for the participant (EP-05-003), changes the share.
 The test suite checks the share from every state that the walk can reach, in both invitee models.
