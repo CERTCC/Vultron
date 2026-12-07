@@ -79,7 +79,8 @@ def test_invite_tree_gate_is_last_and_ends_with_the_index() -> None:
     assert isinstance(gate, CaseManagerGate)
     assert gate.name == "AdjudicateEmbargoProposal"
     assert isinstance(
-        gate.gated_branch.children[-1], IndexReceivedEmbargoProposalNode
+        unscoped(gate.gated_branch.children[-1]),
+        IndexReceivedEmbargoProposalNode,
     )
 
 
@@ -94,7 +95,9 @@ def test_invite_tree_replica_arm_is_a_declared_path_branch() -> None:
     assert arm.paths == frozenset({ReceivedPath.PARTICIPANT_REPLICA})
     body = arm.branch
     assert body.name == "AnswerInviteOnReplicaBody"
-    assert isinstance(body.children[-1], IndexReceivedEmbargoProposalNode)
+    assert isinstance(
+        unscoped(body.children[-1]), IndexReceivedEmbargoProposalNode
+    )
 
 
 def test_invite_tree_indexes_once_per_arm() -> None:

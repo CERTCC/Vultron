@@ -13,10 +13,12 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""The role fork every trigger-side embargo tree ends with (BT-17-001).
+"""The role fork a trigger tree takes, which every embargo trigger ends with.
+
+BT-17-001; :mod:`vultron.core.behaviors.trigger_role_fork`.
 
 A trigger runs on the actor's own initiative, so no received path chose it and
-``_skip_at_case_manager`` reads the role itself — the one place that still
+``skip_at_case_manager`` reads the role itself — the one place that still
 does, now that ADR-0153 gives every declaring received tree a path stage to
 read instead.  The load-bearing facts are that exactly one arm runs for any
 actor and that the non-manager arm's FAILURE is not masked: the first child is
@@ -34,9 +36,7 @@ from test.support.objects import make
 from vultron.core.behaviors.case.nodes.role_gates import (
     create_case_manager_gated_tree,
 )
-from vultron.core.behaviors.embargo.trigger_tree._arms import (
-    _skip_at_case_manager,
-)
+from vultron.core.behaviors.trigger_role_fork import skip_at_case_manager
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.enums.roles import CVDRole
@@ -99,7 +99,7 @@ class TestTriggerNonManagerArm:
     ) -> None:
         child = _Spy("ReplicaWork")
         result = bt_scenario.run(
-            _skip_at_case_manager("Gate", CASE_ID, [child]),
+            skip_at_case_manager("Gate", CASE_ID, [child]),
             actor_id=MANAGER_ACTOR_ID,
         )
         assert result.status == Status.SUCCESS
@@ -111,7 +111,7 @@ class TestTriggerNonManagerArm:
     ) -> None:
         child = _Spy("ReplicaWork")
         result = bt_scenario.run(
-            _skip_at_case_manager("Gate", CASE_ID, [child]),
+            skip_at_case_manager("Gate", CASE_ID, [child]),
             actor_id=NON_MANAGER_ACTOR_ID,
         )
         assert result.status == Status.SUCCESS
@@ -124,7 +124,7 @@ class TestTriggerNonManagerArm:
         """The first arm is a pure condition, so the work's FAILURE is the gate's."""
         child = _Spy("ReplicaWork", Status.FAILURE)
         result = bt_scenario.run(
-            _skip_at_case_manager("Gate", CASE_ID, [child]),
+            skip_at_case_manager("Gate", CASE_ID, [child]),
             actor_id=NON_MANAGER_ACTOR_ID,
         )
         assert child.ticks == 1
@@ -144,7 +144,7 @@ class TestTriggerNonManagerArm:
                 create_case_manager_gated_tree(
                     "ManagerGate", CASE_ID, [manager_work]
                 ),
-                _skip_at_case_manager("ReplicaGate", CASE_ID, [replica_work]),
+                skip_at_case_manager("ReplicaGate", CASE_ID, [replica_work]),
             ],
         )
         result = bt_scenario.run(tree, actor_id=NON_MANAGER_ACTOR_ID)
@@ -212,6 +212,6 @@ def _both_gates(
             create_case_manager_gated_tree(
                 "ManagerGate", CASE_ID, [manager_work]
             ),
-            _skip_at_case_manager("ReplicaGate", CASE_ID, [replica_work]),
+            skip_at_case_manager("ReplicaGate", CASE_ID, [replica_work]),
         ],
     )

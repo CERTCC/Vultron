@@ -97,7 +97,7 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
 
 ## Means Decided Without a Ruling
 
-- **Only the vendor's close is a move-advice desideratum.** The one-vendor chance
+- **Only the vendor's close is a case-advice desideratum.** The one-vendor chance
   model holds the vendor's RM state and nothing else's, and ADR-0182 leaves a
   participant with no vendor path out of scope. The other closes are path
   preferences: for each closer, whether its close broke the goal and which
@@ -135,7 +135,7 @@ IDs are proposals; each Task takes the next free ID in the named group.
   participant.
 - A public exploit, observed attacks and deployment that the case does not record
   MUST NOT be completion events.
-- For the vendor, the goal MUST be a desideratum in the move-advice list, scored
+- For the vendor, the goal MUST be a desideratum in the case-advice list, scored
   over the one-vendor chance model, in the end part; for every other closer but
   the Case Owner it MUST be a path preference that records which events broke it.
 - The path preferences MUST record, for each closer, whether attacks were
@@ -146,7 +146,7 @@ IDs are proposals; each Task takes the next free ID in the named group.
 
 - An authored action rule MAY claim that its action breaks a named desideratum
   nowhere it matches, in place of claiming that the action serves it.
-- The comparison MUST judge a "breaks no goal" claim on the move's shift in the
+- The comparison MUST judge a "breaks no goal" claim on the option's shift in the
   named desideratum, not on its band: agreement where the shift is zero or more,
   rule disagreement where it is negative.
 - The carried-over close-case rules MUST make that claim for the completion goal.

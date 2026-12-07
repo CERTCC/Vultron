@@ -15,7 +15,7 @@
 
 Every send that addresses a case's participants picks its recipients here,
 so the entitlement check cannot be forgotten at a send site.  Two audiences
-exist, and they differ on purpose (ADR-0114 § "Inert and active"):
+exist, and they differ on purpose (CM-10-004, CM-23-004; ADR-0213):
 
 - :func:`case_content_recipients` — *case content*: ledger entries, case
   announcements, status broadcasts, embargo announcements.  Only **active**
@@ -56,12 +56,6 @@ walks the index itself rather than :func:`iter_case_participants` (that yields
 records only, in no fixed order, and skips what it cannot read silently).
 Record precedence matches it: the stored record first, an inline copy only as
 the fallback.
-
-The report tree's own ``Create(VulnerabilityCase)``
-(``case_creation.CreateCaseActivity``) does not come here:
-``case_creation._collect_create_case_addressees`` builds its addressees from the
-actor, the report and the offer rather than the roster, and every one of them
-is seated at case initialization.
 
 The sender check reads the same records: :func:`may_act_on_case` is the one
 predicate behind the ``ACTIVE_PARTICIPANT`` sender standing (CM-23-054), so a

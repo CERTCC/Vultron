@@ -753,7 +753,7 @@ groups:
       previewed reference matches the stub Invite pattern.
     adr:
     - ADR-0205
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_013
     - story_2022_052
@@ -779,7 +779,7 @@ groups:
       Invite maps to `ACCEPT_INVITE_ACTOR_TO_CASE`.
     adr:
     - ADR-0205
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_013
     - story_2022_054
@@ -804,7 +804,7 @@ groups:
       Invite maps to `REJECT_INVITE_ACTOR_TO_CASE`.
     adr:
     - ADR-0205
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_006
   - id: VAM-04-007
@@ -923,7 +923,7 @@ groups:
       missing or non-parsing `ledgerPosition` is refused at the parse edge.
     adr:
     - ADR-0121
-    - ADR-0114
+    - ADR-0213
     - ADR-0156
     - ADR-0205
     stories:
@@ -1560,6 +1560,7 @@ groups:
       `test/adapters/driving/fastapi/test_inbox_outcome_chain.py` confirms that
       `Create(CaseParticipant)` matches no pattern.
     adr:
+    - ADR-0213
     - ADR-0140
     - ADR-0199
     stories:
@@ -1621,6 +1622,7 @@ groups:
       `test/wire/as2/factories/test_case_participant_factories.py` confirms the
       factory names the actor as a typed reference and the case in `origin`.
     adr:
+    - ADR-0213
     - ADR-0199
     stories:
     - story_2022_066
@@ -1650,6 +1652,7 @@ groups:
       `test/wire/as2/factories/test_case_participant_factories.py` confirms the
       factory names the actor as a typed reference and the case in `target`.
     adr:
+    - ADR-0213
     - ADR-0199
     stories:
     - story_2022_052

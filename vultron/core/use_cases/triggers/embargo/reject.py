@@ -23,124 +23,120 @@ no consent (ADR-0122).  A CASE_MANAGER that is not the owner builds no
 abandonment of the proposal (EMB-16-001), so it records its own consent as
 its ``Update(EmbargoConsent)`` of the row, and the response reports that
 ``Update`` as its activity (MSM-07-017, TRIG-04-001).
+
+The trigger reads no store before its tree runs (BT-25-009).  The tree's
+lookup (``FindEmbargoRejectTargetNode``) finds the Invite the rejection
+answers and whether the actor is the case owner, and the tree forks on that
+act when it ticks (``fork_on_embargo_act``).
 """
 
-import json
 import logging
-from typing import ClassVar, cast
+from typing import ClassVar
 
 import py_trees.behaviour
 
 from vultron.core.behaviors.embargo.nodes import (
     EMBARGO_PROPOSAL_REJECTION_SEMANTIC_TYPE,
 )
+from vultron.core.behaviors.embargo.trigger_lookups import (
+    FindEmbargoRejectTargetNode,
+    FoundEmbargoAnswer,
+    fork_on_embargo_act,
+    found_embargo_target,
+)
 from vultron.core.behaviors.embargo.trigger_tree import (
     reject_embargo_proposal_trigger_bt,
     reject_embargo_trigger_bt,
 )
-from vultron.core.behaviors.sender_entitlement import (
-    is_case_owner as _is_case_owner,
-)
 from vultron.core.models.events.base import MessageSemantics
-from vultron.core.use_cases.triggers._base import SvcEmbargoTriggerBase
-from vultron.core.use_cases.triggers._helpers import (
-    _resolve_embargo_proposal,
-    resolve_actor,
-    resolve_case,
-)
-from vultron.core.use_cases.triggers.requests import (
-    RejectEmbargoTriggerRequest,
-)
+from vultron.core.use_cases.triggers._base import SvcFoundEmbargoTriggerBase
 
 logger = logging.getLogger(__name__)
 
 
-class SvcRejectEmbargoUseCase(SvcEmbargoTriggerBase):
+class SvcRejectEmbargoUseCase(SvcFoundEmbargoTriggerBase):
     _assertion_semantic_type: ClassVar[str] = (
         MessageSemantics.REJECT_INVITE_TO_EMBARGO_ON_CASE.value
     )
 
-    def _prepare(self) -> None:
-        request = cast(RejectEmbargoTriggerRequest, self._request)
-        dl = self._dl
-
-        actor = resolve_actor(request.actor_id, dl)
-        self._actor_id = actor.id_
-        self._case = resolve_case(request.case_id, dl)
+    def _target_lookup(self) -> py_trees.behaviour.Behaviour:
         # An open proposal, or — when named — the actor's received Invite
         # for the embargo in force (EP-09-012).
-        self._proposal_id, self._embargo_id = _resolve_embargo_proposal(
-            self._case,
-            request.proposal_id,
-            self._actor_id,
-            dl,
-            self._received_activities,
+        return self._answering_requested_proposal(
+            FindEmbargoRejectTargetNode(self._result_out)
         )
-        self._is_owner = _is_case_owner(self._case, self._actor_id)
 
-    def _asserted_semantic_type(self) -> str:
-        if self._is_owner:
-            return EMBARGO_PROPOSAL_REJECTION_SEMANTIC_TYPE
-        return self._assertion_semantic_type
-
-    def _assertion_subject(self) -> str:
-        return self._proposal_id
+    @property
+    def _answer(self) -> FoundEmbargoAnswer:
+        return found_embargo_target(self._result_out, FoundEmbargoAnswer)
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
-        def _build_activity(to: list[str] | None) -> tuple[str, str]:
-            if self._is_owner:
-                reject_id, reject_blob = self._factory.reject_embargo_proposal(
-                    embargo_id=self._embargo_id,
-                    proposal_id=self._proposal_id,
-                    case_id=self._case.id_,
+        def _build_rejection(to: list[str] | None) -> tuple[str, str]:
+            answer = self._answer
+            return self._captured_activity(
+                self._factory.reject_embargo_proposal(
+                    embargo_id=answer.embargo_id,
+                    proposal_id=answer.invite_id,
+                    case_id=self._case_id,
                     actor=self._actor_id,
                     to=to,
                     at=self._at,
                 )
-            else:
-                # A participant's deliberate answer uses a fresh id so a
-                # second Reject after a changed-answer Accept reaches the
-                # CASE_MANAGER as a new activity (CM-18-003, IE-10-001).
-                reject_id, reject_blob = self._factory.reject_embargo(
-                    proposal_id=self._proposal_id,
-                    case_id=self._case.id_,
+            )
+
+        def _build_reject(to: list[str] | None) -> tuple[str, str]:
+            # A participant's deliberate answer uses a fresh id so a second
+            # Reject after a changed-answer Accept reaches the CASE_MANAGER
+            # as a new activity (CM-18-003, IE-10-001).
+            return self._captured_activity(
+                self._factory.reject_embargo(
+                    proposal_id=self._answer.invite_id,
+                    case_id=self._case_id,
                     actor=self._actor_id,
                     to=to,
                     derived_id=False,
                     at=self._at,
                 )
-            self._captured["activity"] = json.loads(reject_blob)
-            return reject_id, reject_blob
-
-        if self._is_owner:
-            return reject_embargo_proposal_trigger_bt(
-                case_id=self._case.id_,
-                embargo_id=self._embargo_id,
-                result_out=self._result_out,
-                activity_builder=_build_activity,
-                actor_config=self._actor_config,
             )
-        # A participant sends its Reject(Invite); a non-owner CASE_MANAGER
-        # instead commits its Update(EmbargoConsent) of the row, which the
-        # tree writes to the response (MSM-07-017, TRIG-04-001).
-        return reject_embargo_trigger_bt(
-            case_id=self._case.id_,
-            embargo_id=self._embargo_id,
-            result_out=self._result_out,
-            activity_builder=_build_activity,
-            own_consent_out=self._captured,
-            actor_config=self._actor_config,
+
+        # The owner's rejection of the proposal, or a participant's Reject:
+        # one tree, forked on the act the lookup found.
+        return fork_on_embargo_act(
+            "RejectEmbargoOrProposal",
+            self._result_out,
+            EMBARGO_PROPOSAL_REJECTION_SEMANTIC_TYPE,
+            when_asserted=reject_embargo_proposal_trigger_bt(
+                case_id=self._case_id,
+                result_out=self._result_out,
+                activity_builder=_build_rejection,
+                actor_config=self._actor_config,
+            ),
+            # A participant sends its Reject(Invite); a non-owner
+            # CASE_MANAGER instead commits its Update(EmbargoConsent) of the
+            # row, which the tree writes to the response (MSM-07-017,
+            # TRIG-04-001).
+            otherwise=reject_embargo_trigger_bt(
+                case_id=self._case_id,
+                result_out=self._result_out,
+                activity_builder=_build_reject,
+                own_consent_out=self._captured,
+                actor_config=self._actor_config,
+            ),
         )
 
     def _log_lifecycle_result(self) -> None:
         lr = self._lifecycle_result
-        if self._is_owner and lr.em_after != lr.em_before:
+        answer = self._answer
+        owner_rejects = (
+            answer.asserted_type == EMBARGO_PROPOSAL_REJECTION_SEMANTIC_TYPE
+        )
+        if owner_rejects and lr.em_after != lr.em_before:
             logger.info(
                 "Actor '%s' rejected embargo proposal '%s' on case '%s'"
                 " (EM %s → %s)",
                 self._actor_id,
-                self._proposal_id,
-                self._case.id_,
+                answer.invite_id,
+                self._case_id,
                 lr.em_before,
                 lr.em_after,
             )
@@ -150,8 +146,8 @@ class SvcRejectEmbargoUseCase(SvcEmbargoTriggerBase):
                 " participant consent for embargo '%s' on case '%s'"
                 " (EM unchanged at %s)",
                 self._actor_id,
-                self._proposal_id,
-                self._embargo_id,
-                self._case.id_,
+                answer.invite_id,
+                answer.embargo_id,
+                self._case_id,
                 lr.em_after,
             )

@@ -24,7 +24,8 @@ import pytest
 
 from test.support.future_dates import days_from_now
 from test.support.objects import make
-from vultron.core.behaviors.act_key_scope import unscoped
+from vultron.core.behaviors.act_key_scope import seeded_value, unscoped
+from vultron.core.behaviors.act_keys import SENDER_ID
 from vultron.core.behaviors.case.nodes.diversion_stage import (
     Diversion,
     DiversionStage,
@@ -112,14 +113,15 @@ def test_the_accept_refusal_answers_the_accepter() -> None:
     )
 
     assert refusal.name == PXA_ACCEPT_REFUSAL
-    assert [type(n) for n in refusal.effects] == [
+    assert [type(unscoped(n)) for n in refusal.effects] == [
         RefusalFactoryAvailableNode,
         EmbargoInviteNotYetRefusedNode,
         SendEmbargoInviteAnswerNode,
     ]
-    send = refusal.effects[-1]
+    send = unscoped(refusal.effects[-1])
     assert isinstance(send, SendEmbargoInviteAnswerNode)
-    assert send._recipient_id == _SENDER
+    assert send._to_sender
+    assert seeded_value(send, SENDER_ID) == _SENDER
 
 
 @pytest.mark.spec("CLP-10-026")

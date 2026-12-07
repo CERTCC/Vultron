@@ -33,7 +33,16 @@ import py_trees
 
 from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.act_key_scope import with_act_keys
-from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO, EMBARGO_ID
+from vultron.core.behaviors.act_keys import (
+    ATTRIBUTED_TO,
+    CASE_ID,
+    CAUSE_ID,
+    EMBARGO,
+    EMBARGO_ID,
+    INVITE_ID,
+    INVITEE_ID,
+    SENDER_ID,
+)
 from vultron.core.behaviors.case.nodes.path_branch import OnPaths
 from vultron.core.behaviors.case.nodes.received_path import ReceivedPath
 from vultron.core.behaviors.case.receive_activity_tree import (
@@ -79,7 +88,7 @@ logger = logging.getLogger(__name__)
 
 def _index_received_proposal(
     case_id: str, embargo_id: str, invite_id: str
-) -> IndexReceivedEmbargoProposalNode:
+) -> py_trees.behaviour.Behaviour:
     """The DL-06 proposal index, last in whichever Invite arm runs.
 
     The two declared path branches of ``invite_to_embargo_on_case_tree`` are
@@ -88,8 +97,9 @@ def _index_received_proposal(
     Invite has been applied, as the accept/reject triggers and the
     idempotency guard expect.
     """
-    return IndexReceivedEmbargoProposalNode(
-        case_id=case_id, embargo_id=embargo_id, invite_id=invite_id
+    return with_act_keys(
+        IndexReceivedEmbargoProposalNode(),
+        {CASE_ID: case_id, EMBARGO_ID: embargo_id, INVITE_ID: invite_id},
     )
 
 
@@ -212,14 +222,21 @@ def invite_to_embargo_on_case_tree(
         intake.append(
             with_act_keys(PersistEmbargoEventNode(), {EMBARGO: embargo})
         )
+    # What the invitee's answer names: the Invite answered, and for the
+    # owner's decision the embargo whose status it sets.
+    answer_keys = {CASE_ID: case_id, INVITE_ID: invite_id}
+    decision_keys = {**answer_keys, EMBARGO_ID: embargo_id}
     adjudication: list[py_trees.behaviour.Behaviour] = [
         # Whose terms these are, which every node below reads (CM-24-002):
         # only a relay by the CASE_MANAGER may attribute them to another.
-        PublishEmbargoProposerNode(
-            sender_id=sender_actor_id,
-            case_id=case_id,
-            activity_id=invite_id,
-            attributed_to=attributed_to,
+        with_act_keys(
+            PublishEmbargoProposerNode(),
+            {
+                CASE_ID: case_id,
+                SENDER_ID: sender_actor_id,
+                ATTRIBUTED_TO: attributed_to,
+                INVITE_ID: invite_id,
+            },
         ),
         CollectEmbargoInviteRecipientsNode(case_id=case_id),
         # The guarded commit committed the proposal, whose entry is the
@@ -227,12 +244,15 @@ def invite_to_embargo_on_case_tree(
         # the decision's new consent rows follow as the CASE_MANAGER's own
         # Create(EmbargoConsent) entries, and all are applied by copying
         # (ADR-0124, CLP-07-013).
-        ProposeEmbargoLifecycleNode(
-            case_id=case_id,
-            embargo_id=embargo_id,
-            result_out={},
-            embargo=embargo,
-        ).applying_after(cause_id=invite_id),
+        with_act_keys(
+            ProposeEmbargoLifecycleNode(result_out={}).applying_after(),
+            {
+                CASE_ID: case_id,
+                EMBARGO_ID: embargo_id,
+                EMBARGO: embargo,
+                CAUSE_ID: invite_id,
+            },
+        ),
         RelayEmbargoInviteToEachNode(
             case_id=case_id,
             embargo_id=embargo_id,
@@ -304,10 +324,13 @@ def invite_to_embargo_on_case_tree(
                     children=[
                         py_trees.decorators.Inverter(
                             name="SkipUnlessAnswerable",
-                            child=CanAnswerEmbargoInviteNode(
-                                case_id=case_id,
-                                invitee_id=invitee_id,
-                                embargo_id=embargo_id,
+                            child=with_act_keys(
+                                CanAnswerEmbargoInviteNode(),
+                                {
+                                    CASE_ID: case_id,
+                                    INVITEE_ID: invitee_id,
+                                    EMBARGO_ID: embargo_id,
+                                },
                             ),
                         ),
                         # EP-09-005/006: the owner's answer is its own
@@ -327,9 +350,12 @@ def invite_to_embargo_on_case_tree(
                                 ),
                                 py_trees.decorators.Inverter(
                                     name="AutoAcceptNotAllowed",
-                                    child=OwnerMayAutoAcceptEmbargoNode(
-                                        case_id=case_id,
-                                        embargo_id=embargo_id,
+                                    child=with_act_keys(
+                                        OwnerMayAutoAcceptEmbargoNode(),
+                                        {
+                                            CASE_ID: case_id,
+                                            EMBARGO_ID: embargo_id,
+                                        },
                                     ),
                                 ),
                             ],
@@ -352,19 +378,19 @@ def invite_to_embargo_on_case_tree(
                                 create_embargo_response_decision_tree(
                                     case_id=case_id,
                                     deciding_actor_id=invitee_id,
-                                    accept_bt=SendOwnerEmbargoDecisionNode(
-                                        case_id=case_id,
-                                        embargo_id=embargo_id,
-                                        invite_id=invite_id,
-                                        accept=True,
-                                        name="SendActivateEmbargo",
+                                    accept_bt=with_act_keys(
+                                        SendOwnerEmbargoDecisionNode(
+                                            accept=True,
+                                            name="SendActivateEmbargo",
+                                        ),
+                                        decision_keys,
                                     ),
-                                    reject_bt=SendOwnerEmbargoDecisionNode(
-                                        case_id=case_id,
-                                        embargo_id=embargo_id,
-                                        invite_id=invite_id,
-                                        accept=False,
-                                        name="SendRejectEmbargoProposal",
+                                    reject_bt=with_act_keys(
+                                        SendOwnerEmbargoDecisionNode(
+                                            accept=False,
+                                            name="SendRejectEmbargoProposal",
+                                        ),
+                                        decision_keys,
                                     ),
                                 ),
                             ],
@@ -372,17 +398,19 @@ def invite_to_embargo_on_case_tree(
                         create_embargo_response_decision_tree(
                             case_id=case_id,
                             deciding_actor_id=invitee_id,
-                            accept_bt=SendEmbargoInviteAnswerNode(
-                                case_id=case_id,
-                                invite_id=invite_id,
-                                accept=True,
-                                name="SendAcceptEmbargoInvite",
+                            accept_bt=with_act_keys(
+                                SendEmbargoInviteAnswerNode(
+                                    accept=True,
+                                    name="SendAcceptEmbargoInvite",
+                                ),
+                                answer_keys,
                             ),
-                            reject_bt=SendEmbargoInviteAnswerNode(
-                                case_id=case_id,
-                                invite_id=invite_id,
-                                accept=False,
-                                name="SendRejectEmbargoInvite",
+                            reject_bt=with_act_keys(
+                                SendEmbargoInviteAnswerNode(
+                                    accept=False,
+                                    name="SendRejectEmbargoInvite",
+                                ),
+                                answer_keys,
                             ),
                         ),
                     ],

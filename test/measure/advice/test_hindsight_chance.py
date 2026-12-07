@@ -100,7 +100,7 @@ def test_making_the_vul_public_is_graded_as_the_move_it_is() -> None:
     advised = _advised(_PUBLISH, [(1, 0), (1, 0)], layer=1, top=True)
     case_managers = UnbandedMove(
         move=_PUBLISH.model_copy(update={"participant": _OWNER}),
-        reason="rm.close by the owner moves no vendor's state",
+        reason="rm.close by the owner changes no vendor's state",
     )
     advice = _advice(advised, unbanded=[case_managers])
     mark = _mark(_PUBLIC, advice, actor=_OWNER, ended_on_own_terms=True)
@@ -297,15 +297,15 @@ def test_the_vul_becoming_public_where_the_embargo_ended_is_graded_so(
         )
 
 
-def test_a_later_publication_changes_no_state_and_is_not_a_move() -> None:
+def test_a_later_publication_changes_no_state_and_is_neutral() -> None:
     """D1: publishing is any publication, but only the first makes the case
-    public; a later one changes no state, so its line grades nothing."""
+    public; a later one changes no state, so its line is neutral (#6888)."""
     ledger = _vendor_case()
     exit_embargo(ledger, cause=_END_TIME_REACHED)
     first = _publication_mark(ledger)
     again = _publication_mark(ledger)
     assert first.mark in GRADED
     assert (again.mark, again.note) == (
-        HindsightMark.NOT_A_MOVE,
+        HindsightMark.NEUTRAL,
         NO_STATE_CHANGE,
     )

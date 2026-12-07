@@ -31,8 +31,8 @@ and the factory builds a
 path the door stage resolved, so the role is read once per message
 (HP-01-036, HP-01-038, ADR-0153).  The one place that still forks on the role
 without a received path to read is the trigger side, which that record does
-not govern, and it builds its own arm
-(``embargo/trigger_tree/_arms.py``).
+not govern, and it builds its own arms
+(:mod:`vultron.core.behaviors.trigger_role_fork`).
 
 The CASE_MANAGER gate itself stays, and the factory keeps placing it round
 ``manager_effects``: a tree declaring the manager path alone has it as dead

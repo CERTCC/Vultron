@@ -12,7 +12,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """CASE_MANAGER handling of stub- and full-case-Invite replies.
 
-Tests for the case-joining requirements of ADR-0114 and ADR-0121 (CONCERN-4006).
+Tests for the case-joining requirements of ADR-0213 and ADR-0121 (CONCERN-4006).
 Every test starts where CM-11-006 leaves the
 case: the invitee already holds an *inert* participant record at RM
 ``RECEIVED`` (VF ``v`` for a vendor), created when the stub Invite was sent.

@@ -158,7 +158,7 @@ def _unobservable_reason(
         return None
     names = ", ".join(event.value for event in CSEvent if event in changed)
     return (
-        f"the move changes the expected outcome of desiderata over {names},"
+        f"it changes the expected outcome of desiderata over {names},"
         " which the source cannot observe"
     )
 
@@ -178,7 +178,8 @@ def scored_move(
         return ScoredMove(move=move)
     if prefix is None:
         return ScoredMove(
-            move=move, unscored="the case has no vendor to score a move for"
+            move=move,
+            unscored="the case has no vendor to score an option for",
         )
     try:
         step = joint_step(prefix, numbers, move)

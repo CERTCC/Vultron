@@ -38,6 +38,12 @@ from test.support.embargo_register import propose
 from test.support.future_dates import days_from_now
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import (
+    CASE_ID as CASE_KEY,
+    EMBARGO_ID as EMBARGO_KEY,
+    SENDER_ID as SENDER_KEY,
+)
 from vultron.core.behaviors.embargo.nodes.proposal import (
     ALREADY_DECLINED_PREFIX,
     RecordParticipantAcceptanceNode,
@@ -59,8 +65,19 @@ OWNER = "https://example.org/actors/owner"
 _ANSWER = SimpleNamespace(activity_id="https://example.org/activities/answer")
 
 
-def _tick(node: py_trees.behaviour.Behaviour) -> py_trees.common.Status:
-    bt = py_trees.trees.BehaviourTree(root=node)
+def _tick(
+    node: py_trees.behaviour.Behaviour,
+    *,
+    case_id: str,
+    embargo_id: str,
+    sender_id: str,
+) -> py_trees.common.Status:
+    """Tick *node* with the answer's case, embargo and sender seeded."""
+    scope = with_act_keys(
+        node,
+        {CASE_KEY: case_id, EMBARGO_KEY: embargo_id, SENDER_KEY: sender_id},
+    )
+    bt = py_trees.trees.BehaviourTree(root=scope)
     bt.setup()
     with in_act():
         bt.tick()
@@ -98,13 +115,17 @@ class TestRecordParticipantRejectionNode:
             dl, consent=EmbargoConsentState.INVITED
         )
         setup_blackboard(dl, dl.actor_id, commits=True, activity=_ANSWER)
-        node = RecordParticipantRejectionNode(
-            case_id=case.id_,
-            embargo_id=embargo_id,
-            rejecting_actor_id=REJECTER,
-        )
+        node = RecordParticipantRejectionNode()
 
-        assert _tick(node) == py_trees.common.Status.SUCCESS
+        assert (
+            _tick(
+                node,
+                case_id=case.id_,
+                embargo_id=embargo_id,
+                sender_id=REJECTER,
+            )
+            == py_trees.common.Status.SUCCESS
+        )
         participant = cast(CaseParticipant, dl.read(participant_id))
         assert (
             participant.consent_for(embargo_id) is EmbargoConsentState.DECLINED
@@ -119,13 +140,17 @@ class TestRecordParticipantRejectionNode:
             dl, consent=EmbargoConsentState.AGREED
         )
         setup_blackboard(dl, dl.actor_id, commits=True, activity=_ANSWER)
-        node = RecordParticipantRejectionNode(
-            case_id=case.id_,
-            embargo_id=embargo_id,
-            rejecting_actor_id=REJECTER,
-        )
+        node = RecordParticipantRejectionNode()
 
-        assert _tick(node) == py_trees.common.Status.FAILURE
+        assert (
+            _tick(
+                node,
+                case_id=case.id_,
+                embargo_id=embargo_id,
+                sender_id=REJECTER,
+            )
+            == py_trees.common.Status.FAILURE
+        )
         assert "Leave(EmbargoEvent)" in node.feedback_message
         participant = cast(CaseParticipant, dl.read(participant_id))
         assert participant.is_signatory(embargo_id)
@@ -139,13 +164,17 @@ class TestRecordParticipantRejectionNode:
         dl.create(case)
         dl.create(embargo)
         setup_blackboard(dl, dl.actor_id, commits=True, activity=_ANSWER)
-        node = RecordParticipantRejectionNode(
-            case_id=case.id_,
-            embargo_id=embargo.id_,
-            rejecting_actor_id=REJECTER,
-        )
+        node = RecordParticipantRejectionNode()
 
-        assert _tick(node) == py_trees.common.Status.FAILURE
+        assert (
+            _tick(
+                node,
+                case_id=case.id_,
+                embargo_id=embargo.id_,
+                sender_id=REJECTER,
+            )
+            == py_trees.common.Status.FAILURE
+        )
         assert "records no consent" in node.feedback_message
 
     @pytest.mark.spec("HP-01-003")
@@ -157,13 +186,17 @@ class TestRecordParticipantRejectionNode:
             dl, consent=EmbargoConsentState.DECLINED
         )
         setup_blackboard(dl, dl.actor_id, commits=True, activity=_ANSWER)
-        node = RecordParticipantRejectionNode(
-            case_id=case.id_,
-            embargo_id=embargo_id,
-            rejecting_actor_id=REJECTER,
-        )
+        node = RecordParticipantRejectionNode()
 
-        assert _tick(node) == py_trees.common.Status.FAILURE
+        assert (
+            _tick(
+                node,
+                case_id=case.id_,
+                embargo_id=embargo_id,
+                sender_id=REJECTER,
+            )
+            == py_trees.common.Status.FAILURE
+        )
         assert node.feedback_message.startswith(ALREADY_DECLINED_PREFIX)
 
     def test_unknown_embargo_fails(self, dl: SqliteDataLayer) -> None:
@@ -171,13 +204,17 @@ class TestRecordParticipantRejectionNode:
             dl, consent=EmbargoConsentState.INVITED
         )
         setup_blackboard(dl, dl.actor_id, commits=True, activity=_ANSWER)
-        node = RecordParticipantRejectionNode(
-            case_id=case.id_,
-            embargo_id=f"{case.id_}/embargo_events/stranger",
-            rejecting_actor_id=REJECTER,
-        )
+        node = RecordParticipantRejectionNode()
 
-        assert _tick(node) == py_trees.common.Status.FAILURE
+        assert (
+            _tick(
+                node,
+                case_id=case.id_,
+                embargo_id=f"{case.id_}/embargo_events/stranger",
+                sender_id=REJECTER,
+            )
+            == py_trees.common.Status.FAILURE
+        )
         assert "neither the active" in node.feedback_message
         participant = cast(CaseParticipant, dl.read(participant_id))
         assert (
@@ -186,13 +223,17 @@ class TestRecordParticipantRejectionNode:
 
     def test_missing_case_fails(self, dl: SqliteDataLayer) -> None:
         setup_blackboard(dl, dl.actor_id, commits=True, activity=_ANSWER)
-        node = RecordParticipantRejectionNode(
-            case_id="https://example.org/cases/missing",
-            embargo_id="https://example.org/cases/missing/embargo_events/e",
-            rejecting_actor_id=REJECTER,
-        )
+        node = RecordParticipantRejectionNode()
 
-        assert _tick(node) == py_trees.common.Status.FAILURE
+        assert (
+            _tick(
+                node,
+                case_id="https://example.org/cases/missing",
+                embargo_id="https://example.org/cases/missing/embargo_events/e",
+                sender_id=REJECTER,
+            )
+            == py_trees.common.Status.FAILURE
+        )
 
 
 class TestRecordParticipantAcceptanceNode:
@@ -252,14 +293,18 @@ class TestRecordParticipantAcceptanceNode:
             dl, active_replicated=False
         )
         setup_blackboard(dl, dl.actor_id, commits=True, activity=_ANSWER)
-        node = RecordParticipantAcceptanceNode(
-            case_id=case.id_,
-            embargo_id=revision_id,
-            accepting_actor_id=OWNER,
-        )
+        node = RecordParticipantAcceptanceNode()
 
         with caplog.at_level(logging.WARNING):
-            assert _tick(node) == py_trees.common.Status.SUCCESS
+            assert (
+                _tick(
+                    node,
+                    case_id=case.id_,
+                    embargo_id=revision_id,
+                    sender_id=OWNER,
+                )
+                == py_trees.common.Status.SUCCESS
+            )
         assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
         untouched = cast(VulnerabilityCase, dl.read(case.id_))
         assert untouched.current_status.em.state == EM.REVISE
@@ -283,13 +328,12 @@ class TestRecordParticipantAcceptanceNode:
         )
         setup_blackboard(dl, dl.actor_id, commits=True, activity=_ANSWER)
         stranger = f"{case.id_}/embargo_events/stranger"
-        node = RecordParticipantAcceptanceNode(
-            case_id=case.id_,
-            embargo_id=stranger,
-            accepting_actor_id=OWNER,
-        )
+        node = RecordParticipantAcceptanceNode()
 
-        assert _tick(node) == py_trees.common.Status.FAILURE
+        assert (
+            _tick(node, case_id=case.id_, embargo_id=stranger, sender_id=OWNER)
+            == py_trees.common.Status.FAILURE
+        )
         owner_p = cast(CaseParticipant, dl.read(owner_p_id))
         assert {r.embargo_id: r.state for r in owner_p.embargo_consents} == {
             active_id: EmbargoConsentState.AGREED,
@@ -298,10 +342,14 @@ class TestRecordParticipantAcceptanceNode:
 
     def test_missing_case_fails(self, dl: SqliteDataLayer) -> None:
         setup_blackboard(dl, dl.actor_id, commits=True, activity=_ANSWER)
-        node = RecordParticipantAcceptanceNode(
-            case_id="https://example.org/cases/missing",
-            embargo_id="https://example.org/cases/missing/embargo_events/e",
-            accepting_actor_id=OWNER,
-        )
+        node = RecordParticipantAcceptanceNode()
 
-        assert _tick(node) == py_trees.common.Status.FAILURE
+        assert (
+            _tick(
+                node,
+                case_id="https://example.org/cases/missing",
+                embargo_id="https://example.org/cases/missing/embargo_events/e",
+                sender_id=OWNER,
+            )
+            == py_trees.common.Status.FAILURE
+        )

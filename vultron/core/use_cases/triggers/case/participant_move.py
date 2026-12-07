@@ -43,10 +43,6 @@ import py_trees.behaviour
 from vultron.core.behaviors.sender.send_tree import sender_side_bt
 from vultron.core.ports.trigger_activity import TriggerActivityPort
 from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
-from vultron.core.use_cases.triggers._helpers import (
-    resolve_actor,
-    resolve_case,
-)
 from vultron.core.use_cases.triggers.requests import (
     ReinstateParticipantTriggerRequest,
     RemoveParticipantTriggerRequest,
@@ -70,9 +66,12 @@ class _SvcParticipantMoveUseCase(SvcActivityTriggerBase):
             | ReinstateParticipantTriggerRequest,
             self._request,
         )
-        self._actor_id = resolve_actor(request.actor_id, self._dl).id_
-        self._case_id = resolve_case(request.case_id, self._dl).id_
+        self._actor_id = request.actor_id
+        self._case_id = request.case_id
         self._participant_actor_id = request.participant_actor_id
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        return self._case_trigger_lookups()
 
     def _build_act(
         self, factory: TriggerActivityPort, case_manager_id: str

@@ -47,6 +47,12 @@ from typing import cast
 
 from py_trees.common import Status
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+)
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO_ID
 from vultron.core.behaviors.case_manager_commit import (
     _CommitCaseManagerActivityBase,
 )
@@ -107,31 +113,34 @@ class CommitAndApplyEmbargoActivationNode(
     activity to name as the carry-overs' cause).  Either way only the
     changes whose entries committed are written.  On SUCCESS ``result_out``
     holds ``em_before``, ``em_after`` and the ``lifecycle_result`` the
-    trigger use case reports.
+    trigger use case reports.  The case is read from ``/case_id`` and the
+    embargo from ``/embargo_id`` (BTND-01-008).
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **_CommitCaseManagerActivityBase.INPUT_PORTS,
+        **act_key_ports(EMBARGO_ID),
         "activity": PortInformation(data_type=object, required=False),
     }
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return {**super()._domain_port_remappings(), "activity": "/activity"}
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(EMBARGO_ID),
+            "activity": "/activity",
+        }
 
     def __init__(
         self,
-        embargo_id: str,
         result_out: dict[str, object],
         builder: EmbargoActivityBuilder | None = None,
         name: str | None = None,
     ) -> None:
         super().__init__(
             semantic_type=EMBARGO_ACTIVATION_SEMANTIC_TYPE,
-            notify_participants=False,
             name=name,
         )
-        self._embargo_id = embargo_id
         self._result_out = result_out
         self._builder = builder
         self._event: object | None = None
@@ -139,6 +148,7 @@ class CommitAndApplyEmbargoActivationNode(
 
     def initialise(self) -> None:
         super().initialise()
+        self._embargo_id = act_value(self, EMBARGO_ID, str)
         self._event = self._try_get_input("activity")
         self._accept_id = None
 
@@ -278,15 +288,26 @@ class ActivationAppliesNode(DataLayerConditionWithPorts):
     The received owner's activation is committed by the guarded commit before
     its effects run (ADR-0111), so its trial runs here, among the guards: a step
     the register refuses refuses the act, and no entry is committed for it
-    (ADR-0124).  Read-only.
+    (ADR-0124).  Read-only.  The case is read from ``/case_id`` and the
+    embargo from ``/embargo_id`` (BTND-01-008).
     """
 
-    def __init__(
-        self, case_id: str, embargo_id: str, name: str | None = None
-    ) -> None:
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerConditionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, EMBARGO_ID),
+    }
+
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
-        self._embargo_id = embargo_id
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID, EMBARGO_ID)
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id = act_value(self, CASE_ID, str)
+        self._embargo_id = act_value(self, EMBARGO_ID, str)
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:

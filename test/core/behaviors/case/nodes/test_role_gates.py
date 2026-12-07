@@ -16,8 +16,9 @@
 """Tests for ``create_case_manager_gated_tree`` (BTND-07-005).
 
 Its retired complement, the participant-replica gate, moved to the trigger
-side as ``_skip_at_case_manager``; its tests moved with it, to
-``test/core/behaviors/embargo/test_trigger_role_arms.py`` (#5044).
+side as ``skip_at_case_manager`` (``behaviors/trigger_role_fork.py``); its
+tests moved with it, to ``test/core/behaviors/embargo/test_trigger_role_arms.py``
+(#5044).
 
 The gate's whole reason for existing is that it keeps *two* FAILURE modes apart:
 "I am not the case manager, so skip" and "I am the case manager and the work

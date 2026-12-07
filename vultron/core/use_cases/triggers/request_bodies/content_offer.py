@@ -38,6 +38,24 @@ from vultron.core.use_cases.triggers.request_bodies._base import (
     CaseTriggerRequest,
 )
 
+#: The CSAF full product name fields other than ``name`` a product offer may
+#: supply (CM-36-003).
+_PRODUCT_CONTENT_FIELDS = (
+    "branches",
+    "product_identification_helper",
+    "beginning_product_reference",
+    "subpaths",
+)
+
+
+def _item_fields(
+    name: str | None,
+    ids: list[VulnerabilityItemId],
+    vul_notes: list[VulnerabilityItemNote],
+) -> dict[str, object]:
+    """A vulnerability item's offered fields, by field name."""
+    return {"name": name, "ids": list(ids), "vul_notes": list(vul_notes)}
+
 
 class OfferVulnerabilityItemToCaseRequest(CaseTriggerRequest):
     """Request body for the offer-vulnerability-item-to-case trigger.
@@ -51,6 +69,11 @@ class OfferVulnerabilityItemToCaseRequest(CaseTriggerRequest):
     name: NonEmptyString | None = None
     ids: list[VulnerabilityItemId] = Field(default_factory=list)
     vul_notes: list[VulnerabilityItemNote] = Field(default_factory=list)
+
+    @property
+    def offered_fields(self) -> dict[str, object]:
+        """The item's content, by field name, for the tree that builds it."""
+        return _item_fields(self.name, self.ids, self.vul_notes)
 
     @model_validator(mode="after")
     def _names_or_identifies_the_vulnerability(self) -> Self:
@@ -74,6 +97,11 @@ class OfferCaseReferenceToCaseRequest(CaseTriggerRequest):
     url: CaseReferenceLink
     name: NonEmptyString | None = None
 
+    @property
+    def offered_fields(self) -> dict[str, object]:
+        """The reference's content, by field name, for the tree that builds it."""
+        return {"url": self.url, "name": self.name}
+
 
 class OfferVulnerabilityItemUpdateRequest(CaseTriggerRequest):
     """Request body for the offer-vulnerability-item-update trigger.
@@ -90,6 +118,15 @@ class OfferVulnerabilityItemUpdateRequest(CaseTriggerRequest):
     name: NonEmptyString | None = None
     ids: list[VulnerabilityItemId] = Field(default_factory=list)
     vul_notes: list[VulnerabilityItemNote] = Field(default_factory=list)
+
+    @property
+    def offered_fields(self) -> dict[str, object]:
+        """The fields the update supplies, by field name (CM-34-007).
+
+        A field the request leaves out stays absent or empty, which supplies
+        nothing, so the update states only what it changes.
+        """
+        return _item_fields(self.name, self.ids, self.vul_notes)
 
     @model_validator(mode="after")
     def _supplies_a_change(self) -> Self:
@@ -117,6 +154,23 @@ class _ProductContent(CaseTriggerRequest):
     product_identification_helper: ProductHelper | None = None
     beginning_product_reference: NonEmptyString | None = None
     subpaths: list[ProductSubpath] = Field(default_factory=list)
+
+    @property
+    def offered_fields(self) -> dict[str, object]:
+        """The product's ``name`` and every other CSAF field this body supplies.
+
+        A field the body leaves out is not named, so an update states only
+        what it changes (CM-36-007).  ``name`` is always named, ``None``
+        when the body gives none.
+        """
+        return {
+            "name": self.name,
+            **{
+                field: getattr(self, field)
+                for field in _PRODUCT_CONTENT_FIELDS
+                if field in self.model_fields_set
+            },
+        }
 
 
 class OfferProductToParticipantRequest(_ProductContent):

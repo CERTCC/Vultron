@@ -42,6 +42,7 @@ from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
+from vultron.core.behaviors.helpers.ports_base import TRIGGER_PORT_REMAPPING
 from vultron.core.behaviors.node_logger import port_wiring_logger
 from vultron.core.behaviors.note.case_manager_note import (
     CaseManagerNote,
@@ -214,7 +215,7 @@ class EmitOfferCaseParticipantToOwnerNode(_EmitSingleActivityBase):
             port_remappings={
                 "datalayer": "/datalayer",
                 "actor_id": "/actor_id",
-                "trigger_activity_factory": "/trigger_activity_factory",
+                **TRIGGER_PORT_REMAPPING,
                 ACT_INSTANT_KEY: f"/{ACT_INSTANT_KEY}",
                 **self.bound_port_remappings(),
             },

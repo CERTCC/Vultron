@@ -327,7 +327,7 @@ _NO_CAUSE_EXEMPTIONS: dict[str, str] = {
         "a participant's own ask to end the embargo, made by its trigger"
     ),
     "vultron/core/use_cases/triggers/embargo/terminate.py"
-    "::SvcTerminateEmbargoUseCase._build_tree._build_activity": (
+    "::SvcTerminateEmbargoUseCase._termination_activity": (
         "the actor's own termination, made by its trigger"
     ),
 }
@@ -531,7 +531,6 @@ def test_the_scan_finds_the_known_commit_caused_emits() -> None:
         "commit_and_apply_decision",
         "decide_commit_and_apply",
         "announce_case_to_peer",
-        "broadcast_case_update",
     } <= names, names
     sites = {
         site
@@ -545,6 +544,7 @@ def test_the_scan_finds_the_known_commit_caused_emits() -> None:
         f"{core}/case_status_snapshot.py::EmitCaseStatusUpdateNode.update",
         f"{core}/case/nodes/invite_ledger_backfill.py"
         "::EmitAnnounceCaseToInviteeNode.update",
+        f"{core}/case/nodes/update.py::BroadcastCaseUpdateNode._build_to",
         f"{core}/embargo/nodes/relay.py"
         "::RelayEmbargoInviteToEachNode._invite_where_legal",
         f"{core}/case/nodes/proposal_ledger.py"

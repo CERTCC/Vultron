@@ -198,7 +198,7 @@ def demo_invite_actor_reject(
 ) -> None:
     """Reject path of the invite-actor-to-case workflow.
 
-    ADR-0114 / CM-11-006: the invite-actor-to-case trigger is called first so
+    ADR-0213 / CM-11-006: the invite-actor-to-case trigger is called first so
     that the CASE_MANAGER records an inert
     ``CaseParticipant`` for coordinator at invite-send time.  Coordinator
     then rejects the Invite the CASE_MANAGER recorded.  After the Reject,
@@ -261,7 +261,7 @@ def demo_invite_actor_reject(
                     raise ValueError(
                         f"Coordinator '{coordinator.id_}' missing from"
                         " actor_participant_index — expected inert record"
-                        " from invite-send (ADR-0114, CM-11-006)"
+                        " from invite-send (ADR-0213, CM-11-006)"
                     )
             with demo_check(
                 "Coordinator at RM.CLOSED after rejection (never active,"

@@ -29,11 +29,13 @@ from typing import Final
 
 from py_trees.ports import PortInformation
 
+from vultron.core.behaviors.act_keys import PEER_ACTOR_ID
 from vultron.core.behaviors.call_out.capability import RetrieverCapability
 from vultron.core.models.actor import CoreActor
 
-#: Blackboard key of the peer URI the capability resolves.
-PEER_ACTOR_ID_KEY: Final[str] = "peer_actor_id"
+#: Blackboard key of the peer URI the capability resolves: the act key the
+#: peer record tree's nodes bind (one source per key, BT-25-011).
+PEER_ACTOR_ID_KEY: Final[str] = PEER_ACTOR_ID.name
 
 #: Blackboard key of the acting actor, on whose behalf it resolves.  BTBridge
 #: writes it for every tree it runs.
@@ -54,12 +56,14 @@ class ResolveActorDetailsCapability(RetrieverCapability):
 
     *Yes* carries the peer's own record, as its profile states it.  *No*
     means the source holds no record for that peer; *error* means the source
-    could not be asked.  The caller records only a record whose id is the
-    peer's, and otherwise the peer's URI alone, so resolution never blocks
-    the request (AKM-05-001, AKM-02-006).
+    could not be asked.  The tree records only a record whose id is the
+    peer's, and otherwise the peer's URI alone, so neither a *no* nor an
+    *error* blocks the request (AKM-05-001, AKM-02-006).  A backend that
+    breaks the contract or overruns its budget fails the run (BT-18-011,
+    BT-18-027).
 
     Store-held answer (BT-18-039): **can** — the actor's own store holds the
-    record of every peer it knows, so the caller reads the store first and
+    record of every peer it knows, so the tree reads the store first and
     does not ask for a peer it already holds.
     """
 

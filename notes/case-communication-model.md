@@ -6,12 +6,14 @@ description: >
   Rules for post-creation case messaging: every participant message routes
   through the CASE_MANAGER and state reaches replicas only via CaseLedgerEntry
   broadcast; which resolver to use; "active participant" excludes closed
-  participants (ADR-0172); Invite/Accept routing; the embargo relay
+  participants (ADR-0213); Invite/Accept routing; the embargo relay
   (EP-09, ADR-0113), where ledger entries carry state but never ask; the
   delegated-message pattern; case-content entitlement is derived, not a
   self-reported flag (CM-31-018); and identity-spoofing antipatterns, including
-  reading the CASE_MANAGER gate as a sender check (HP-01-006, ADR-0115).
+  reading the CASE_MANAGER gate as a sender check (HP-01-006, ADR-0115);
+  every message is point to point, one actor in `to` (OX-08-005, ADR-0232).
 related_specs:
+  - specs/outbox.yaml
   - specs/architecture.yaml
   - specs/embargo-policy.yaml
   - specs/participant-case-replica.yaml
@@ -55,7 +57,8 @@ relevant_packages:
 
 # Case Communication Model
 
-Requirements: PCR-08, CM-24, HP-01. Decisions: ADR-0021, ADR-0088, ADR-0113, ADR-0115.
+Requirements: PCR-08, CM-24, HP-01, OX-08. Decisions: ADR-0021, ADR-0088, ADR-0113,
+ADR-0115, ADR-0232.
 
 ---
 
@@ -95,11 +98,31 @@ CASE_MANAGER cannot validate or order it.
 
 ---
 
+## Every Message Is Point to Point (OX-08-005, ADR-0232)
+
+Every activity names exactly one actor in `to`, and nothing in `cc`, `bto`, `bcc` or
+`audience` (OX-08-005, OX-08-006). A message for several actors is several
+activities, one to each, each with an id derived from the act and its recipient
+(OX-08-007). Reason: a recipient that sees the other addressees learns who else was
+told, which a removed or closed participant must not (#6483).
+
+- An emit with several recipients subclasses `_EmitToEachRecipientBase`
+  (`core/behaviors/helpers/emit.py`): it names `_recipients()` and builds one in
+  `_build_to()`. Never a loop of your own, never a `to` list from a recipient
+  helper (CS-22-001).
+- `seal_outbound_body` raises `VultronOutboundAddressingError` on any other
+  addressing (OX-08-008), so the defect shows as the sender's internal error, not
+  as a leak.
+- Several addressees in `to` is a sign that a requirement is missing: find who each
+  recipient is and why, then send each its own activity.
+- A receiver stays liberal: named in `to`, it processes the activity whatever else
+  `to` names, and answers the sender alone (HP-01-005, ADR-0232).
+
 ## Antipattern: the Whole Roster as Recipient List
 
 Never address `to:` from the roster (`case.actor_participant_index` or similar). From a
 participant it bypasses the CASE_MANAGER (PCR-08-001); from the CASE_MANAGER it reaches
-inert participants (CM-10-004, ADR-0114). A participant sends to the CASE_MANAGER only.
+inert participants (CM-10-004, ADR-0213). A participant sends to the CASE_MANAGER only.
 The one stated exception is RK: an addressee of the report's `Offer` sends it to the
 reporter directly, case or no case, because it answers that Offer outside the case
 (PCR-08-001, RMB-08-003, #4560).
@@ -111,7 +134,7 @@ and `invitation_recipients()` for consent Invites.
 `test/architecture/test_active_participant_recipient_selection.py` keeps every other
 module from listing roster ids for addressing.
 
-## "Active Participant" Excludes Closed Participants (ADR-0172)
+## "Active Participant" Excludes Closed Participants (ADR-0213)
 
 Write "active participant" for a participant that may still act and receive new case
 content, and never add "and not closed": an active participant is one whose closure the
@@ -173,7 +196,7 @@ normal flow.
 
 The stub Invite creates an **inert** record, which receives no case content
 (CM-10-004), so the broadcast cannot deliver the invite; the CASE_MANAGER still owns the
-exchange. The full join model is in [case-joining](case-joining.md) (ADR-0114,
+exchange. The full join model is in [case-joining](case-joining.md) (ADR-0213,
 ADR-0121).
 
 ### Correct Flow

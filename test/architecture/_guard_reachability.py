@@ -16,7 +16,8 @@
 
 The ratchet that reads this module is ``test_guards_run_in_production.py``;
 its docstring states the rule.  This module answers the two questions the
-rule turns on, both from the shared corpus parse (TB-13-001, TB-13-003):
+rule turns on, both from trees parsed through the corpus (TB-13-001,
+TB-13-003):
 
 1. Which functions under ``vultron/`` are **private guards** — undecorated,
    single-underscore, non-dunder definitions that raise in their own scope —

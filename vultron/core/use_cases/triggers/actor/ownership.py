@@ -24,49 +24,41 @@ from typing import ClassVar, cast
 
 import py_trees.behaviour
 
-from vultron.core.behaviors.call_out.bundles.actor_resolution import (
-    ACTOR_RESOLUTION_DETERMINISTIC,
-    ActorResolutionCallOutBundle,
-)
 from vultron.core.behaviors.case.actor_trigger_trees import (
     accept_case_ownership_transfer_trigger_bt,
     offer_case_ownership_transfer_trigger_bt,
     reject_case_ownership_transfer_trigger_bt,
     withdraw_case_ownership_transfer_trigger_bt,
 )
-from vultron.core.models._helpers import _as_id, require_future_aware
-from vultron.core.models.type_terms import type_terms
-from vultron.core.participants.authority import resolve_case_manager_id
-from vultron.core.participants.recipients import why_may_not_act_on_case
-from vultron.core.ports.clock import ClockPort
-from vultron.core.ports.sync_activity import SyncActivityPort
-from vultron.core.ports.wire_render import WireRenderPort
-from vultron.core.services.received_activity import (
-    read_held_activity,
-    read_received_activity,
+from vultron.core.behaviors.case.nodes.ownership_trigger_lookups import (
+    FindOwnOwnershipOfferCaseNode,
+    FindReceivedOwnershipOfferCaseNode,
+    RequireOfferableTransfereeNode,
 )
+from vultron.core.behaviors.trigger_lookups import (
+    RequireCaseManagerNode,
+    RequireExecutingActorNode,
+    RequireTriggerCaseNode,
+    TriggerLookupNode,
+)
+from vultron.core.models._helpers import require_future_aware
+from vultron.core.services.ownership_offer_case import unofferable_transferee
 from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
-from vultron.core.use_cases.triggers._helpers import (
-    resolve_actor,
-    resolve_case,
+from vultron.core.use_cases.triggers.actor._peers import (
+    SvcNamedPeerTriggerBase,
 )
-from vultron.core.use_cases.triggers.actor._peers import _record_named_peer
 from vultron.core.use_cases.triggers.requests import (
     AcceptCaseOwnershipTransferTriggerRequest,
     OfferCaseOwnershipTransferTriggerRequest,
     RejectCaseOwnershipTransferTriggerRequest,
     WithdrawCaseOwnershipTransferTriggerRequest,
 )
-from vultron.errors import (
-    VultronNotFoundError,
-    VultronValidationError,
-)
-from vultron.primitives import normalise_actor_id, same_actor_id
+from vultron.primitives import same_actor_id
 
 logger = logging.getLogger(__name__)
 
 
-class SvcOfferCaseOwnershipTransferUseCase(SvcActivityTriggerBase):
+class SvcOfferCaseOwnershipTransferUseCase(SvcNamedPeerTriggerBase):
     """Offer case ownership to another actor (trigger-side path).
 
     The Case Owner sends its own ``Offer(VulnerabilityCase)``, ``target``
@@ -82,94 +74,52 @@ class SvcOfferCaseOwnershipTransferUseCase(SvcActivityTriggerBase):
     the Owner's Offer, which the owner names to withdraw it (TRIG-11-006).
     """
 
-    def __init__(
-        self,
-        dl: object,
-        request: object,
-        trigger_activity: object = None,
-        call_out: ActorResolutionCallOutBundle = ACTOR_RESOLUTION_DETERMINISTIC,
-        wire_render_port: WireRenderPort | None = None,
-        sync_port: SyncActivityPort | None = None,
-        *,
-        clock: ClockPort,
-    ) -> None:
-        super().__init__(
-            dl=dl,  # type: ignore[arg-type]
-            request=request,
-            trigger_activity=trigger_activity,  # type: ignore[arg-type]
-            wire_render_port=wire_render_port,
-            sync_port=sync_port,
-            clock=clock,
-        )
-        self._actor_resolution_call_out = call_out
+    _peer_field = "transferee_id"
 
     def _prepare(self) -> None:
         request = cast(OfferCaseOwnershipTransferTriggerRequest, self._request)
-        actor = resolve_actor(request.actor_id, self._dl)
-        offering_actor_id = actor.id_
-        self._case = resolve_case(request.case_id, self._dl)
-
-        # The Offer goes to the CASE_MANAGER or nowhere (CM-21-005,
-        # PCR-08-011).  A case always has a CASE_MANAGER (CM-02-014), so none
-        # is a fault, not a direct send to the transferee.
-        case_manager_id = resolve_case_manager_id(self._case, self._dl)
-        if case_manager_id is None:
-            raise VultronNotFoundError(
-                "CASE_MANAGER", f"(for case '{self._case.id_}')"
+        self._actor_id = request.actor_id
+        self._case_id = request.case_id
+        # The owner already owns the case, so the CASE_MANAGER refuses an
+        # Offer to it (CM-21-026): refused from the request alone.  The
+        # transferee the store can refuse, the CASE_MANAGER or an inactive
+        # participant, is refused by a lookup in the tree (BT-25-009).
+        if same_actor_id(request.transferee_id, self._actor_id):
+            raise unofferable_transferee(
+                request.transferee_id, "the offering Case Owner itself"
             )
-        # Fail closed on an Offer the CASE_MANAGER must refuse (CM-21-026):
-        # it sends itself no Offer (BT-17-008), and the owner already owns
-        # the case.  Checked before anything is written.
-        for refused, why in (
-            (case_manager_id, "the case's CASE_MANAGER"),
-            (offering_actor_id, "the offering Case Owner itself"),
-        ):
-            if same_actor_id(request.transferee_id, refused):
-                raise VultronValidationError(
-                    f"transferee_id '{request.transferee_id}' is {why};"
-                    " ownership can be offered only to another actor"
-                    " (CM-21-026)"
-                )
-        # The CASE_MANAGER offers the case only to an active participant
-        # (CM-21-021), judged here on the owner's own replica before anything
-        # is queued (TRIG-01-003), with the id spelled as the roster keys it
-        # (OID-01-006).  An owner that means to transfer the case to anyone
-        # else invites it first.
-        inactive = why_may_not_act_on_case(
-            self._case, self._dl, normalise_actor_id(request.transferee_id)
-        )
-        if inactive is not None:
-            raise VultronValidationError(
-                f"transferee_id '{request.transferee_id}' {inactive}, so"
-                f" case '{self._case.id_}' may not be offered to it; only an"
-                " active participant may be, so invite it to the case first"
-                " (CM-21-021)"
-            )
-
         # The answer deadline is in the future at this act's instant
-        # (TRIG-11-007, ADR-0176), judged before the peer record is written.
+        # (TRIG-11-007, ADR-0176).
         end_time = require_future_aware(request.end_time, at=self._at)
 
-        # A transferee is a peer named by URI — the same reasoning as an invitee
-        # or a recommended actor; see ``_record_named_peer``. Handing ownership
-        # to an actor on another node is the normal case, and that node's record
-        # will never be in this store.
-        _record_named_peer(
-            self._dl,
-            request.transferee_id,
-            "transferee_id",
-            offering_actor_id,
-            self._actor_resolution_call_out,
-        )
-
+        # A transferee is a peer named by URI, as an invitee or a recommended
+        # actor is: handing ownership to an actor on another node is the
+        # normal case, and that node's record will never be in this store.
+        # The tree records it after its lookups (SvcNamedPeerTriggerBase).
         self._transferee_id = request.transferee_id
         self._content = request.content
         self._end_time = end_time
-        self._actor_id = offering_actor_id
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        """The owner, the case, its CASE_MANAGER, then the transferee.
+
+        The Offer goes to the CASE_MANAGER or nowhere (CM-21-005,
+        PCR-08-011): a case always has one (CM-02-014), so none is a fault,
+        not a direct send to the transferee.  The transferee is judged on
+        the owner's own replica before anything is queued (CM-21-021,
+        CM-21-026, TRIG-01-003).
+        """
+        return [
+            *self._case_trigger_lookups(),
+            self._seeded_with_case(RequireCaseManagerNode(self._result_out)),
+            self._seeded_with_case(
+                RequireOfferableTransfereeNode(self._result_out)
+            ),
+        ]
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         return offer_case_ownership_transfer_trigger_bt(
-            case_id=self._case.id_,
+            case_id=self._case_id,
             transferee_id=self._transferee_id,
             content=self._content,
             captured=self._captured,
@@ -181,7 +131,7 @@ class SvcOfferCaseOwnershipTransferUseCase(SvcActivityTriggerBase):
             "Actor '%s' sent the CASE_MANAGER an ownership transfer offer for"
             " case '%s' to '%s'",
             self._actor_id,
-            self._case.id_,
+            self._case_id,
             self._transferee_id,
         )
 
@@ -190,15 +140,21 @@ class _SvcOwnershipAnswerBase(SvcActivityTriggerBase):
     """An actor replies to an ownership-transfer Offer it holds.
 
     Shared by the transferee's accept and reject triggers and the owner's
-    withdraw trigger: each reads what it replies to by id from the actor's
-    own store — the CASE_MANAGER's Offer from the body intake recorded, or
-    the owner's own Offer as it sent it — and
-    emits its reply to the case's CASE_MANAGER (CM-21-006, CM-21-010,
-    CM-21-015).  Subclasses build the tree and name the verb they log.
+    withdraw trigger: each finds what it replies to by id in the actor's
+    own store, with a lookup at the front of its tree (BT-25-009) — the
+    CASE_MANAGER's Offer from the body intake recorded, or the owner's own
+    Offer as it sent it — and emits its reply to the case's CASE_MANAGER
+    (CM-21-006, CM-21-010, CM-21-015).  Subclasses name the Offer lookup,
+    build the tree and name the verb they log.
     """
 
     _verb: ClassVar[str]
     """Past-tense verb for the success log line; each subclass sets it."""
+
+    #: The lookup that finds the Offer replied to and publishes its case.
+    _offer_lookup: ClassVar[type[TriggerLookupNode]] = (
+        FindReceivedOwnershipOfferCaseNode
+    )
 
     def _prepare(self) -> None:
         request = cast(
@@ -207,33 +163,15 @@ class _SvcOwnershipAnswerBase(SvcActivityTriggerBase):
             | WithdrawCaseOwnershipTransferTriggerRequest,
             self._request,
         )
-        actor = resolve_actor(request.actor_id, self._dl)
-        self._actor_id = actor.id_
-
+        self._actor_id = request.actor_id
         self._offer_id = request.offer_id
-        self._case_id = self._held_case_id(request.offer_id)
 
-    def _held_case_id(self, offer_id: str) -> str:
-        """The case the Offer this actor holds names.
-
-        The transferee answers the CASE_MANAGER's Offer it received,
-        recorded by intake under the receiver's key, never read under an id
-        a sender chose (DL-06-006).  Nothing else stands in for it: an actor
-        that never received the Offer has nothing to answer (ADR-0148).
-
-        Raises:
-            VultronNotFoundError: This actor holds no such Offer, or it
-                names no case.
-        """
-        offer = read_received_activity(
-            self._received_activities, offer_id, "Offer(VulnerabilityCase)"
-        )
-        raw_case_id = _as_id(getattr(offer, "object_", None))
-        if not raw_case_id:
-            raise VultronNotFoundError(
-                "VulnerabilityCase (in Offer case reference)", offer_id
-            )
-        return raw_case_id
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        """The actor, then the Offer it replies to and the Offer's case."""
+        return [
+            RequireExecutingActorNode(self._result_out),
+            self._offer_lookup(self._result_out),
+        ]
 
     def _handle_result(self) -> None:
         logger.info(
@@ -255,9 +193,7 @@ class SvcAcceptCaseOwnershipTransferUseCase(_SvcOwnershipAnswerBase):
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         return accept_case_ownership_transfer_trigger_bt(
-            offer_id=self._offer_id,
-            case_id=self._case_id,
-            captured=self._captured,
+            offer_id=self._offer_id, captured=self._captured
         )
 
 
@@ -273,9 +209,7 @@ class SvcRejectCaseOwnershipTransferUseCase(_SvcOwnershipAnswerBase):
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         return reject_case_ownership_transfer_trigger_bt(
-            offer_id=self._offer_id,
-            case_id=self._case_id,
-            captured=self._captured,
+            offer_id=self._offer_id, captured=self._captured
         )
 
 
@@ -293,62 +227,25 @@ class SvcWithdrawCaseOwnershipTransferUseCase(_SvcOwnershipAnswerBase):
     """
 
     _verb = "withdrew"
+    _offer_lookup = FindOwnOwnershipOfferCaseNode
 
-    def _held_case_id(self, offer_id: str) -> str:
-        """The case the owner's own Offer names, its ``object``.
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        """The owner, its own Offer, the Offer's case and its CASE_MANAGER.
 
-        The Offer is an activity this actor sent, held under its own id.
-
-        Raises:
-            VultronNotFoundError: This actor holds no such Offer, it is not
-                an ownership-transfer Offer this actor sent, or it names no
-                case.
+        The withdrawal goes to the CASE_MANAGER or nowhere (CM-21-036,
+        PCR-08-011).  The offerer holds the case it offered, and a case
+        always has a CASE_MANAGER (CM-02-014), so either missing is a
+        not-found, refused before the withdrawal is built, as the offer
+        trigger does.  Both read the ``/case_id`` the Offer lookup
+        publishes.
         """
-        own_offer = read_held_activity(
-            self._received_activities,
-            self._dl,
-            offer_id,
-            "Offer(VulnerabilityCase)",
-        )
-        # A wire ``type_`` is a StrEnum and a core one a plain str; both
-        # compare equal to "Offer".
-        offer_types = type_terms(getattr(own_offer, "type_", None))
-        sender_id = _as_id(getattr(own_offer, "actor", None))
-        offered = getattr(own_offer, "object_", None)
-        raw_case_id = _as_id(offered)
-        if (
-            "Offer" not in offer_types
-            or "VulnerabilityCase"
-            not in type_terms(getattr(offered, "type_", None))
-            or not raw_case_id
-            or not sender_id
-            or not same_actor_id(sender_id, self._actor_id)
-        ):
-            # The owner withdraws its own Offer, never the CASE_MANAGER's
-            # Offer made from it (ADR-0199): an id naming anything else is a
-            # caller error, refused before any tree runs.
-            raise VultronNotFoundError(
-                "ownership-transfer Offer(VulnerabilityCase) this actor sent"
-                " (offer_id must name the Offer the offer trigger returned)",
-                offer_id,
-            )
-        return raw_case_id
-
-    def _prepare(self) -> None:
-        super()._prepare()
-        # The withdrawal goes to the CASE_MANAGER or nowhere (CM-21-036,
-        # PCR-08-011).  The offerer holds the case it offered, and a case
-        # always has a CASE_MANAGER (CM-02-014), so either missing is a
-        # not-found, refused before any tree runs, as the offer trigger does.
-        case = resolve_case(self._case_id, self._dl)
-        if resolve_case_manager_id(case, self._dl) is None:
-            raise VultronNotFoundError(
-                "CASE_MANAGER", f"(for case '{case.id_}')"
-            )
+        return [
+            *super()._input_lookups(),
+            RequireTriggerCaseNode(self._result_out),
+            RequireCaseManagerNode(self._result_out),
+        ]
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         return withdraw_case_ownership_transfer_trigger_bt(
-            offer_id=self._offer_id,
-            case_id=self._case_id,
-            captured=self._captured,
+            offer_id=self._offer_id, captured=self._captured
         )

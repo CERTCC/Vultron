@@ -29,7 +29,8 @@ from pathlib import Path
 
 import pytest
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
+from test.architecture._fact_record import FileFacts
 
 _ROOTS = tuple(
     _corpus.REPO_ROOT / "vultron" / layer
@@ -69,12 +70,35 @@ def _violations(path: Path, tree: ast.AST) -> list[str]:
     return found
 
 
+def _may_list_fields(facts: FileFacts) -> bool:
+    """Whether a file's string literals hold enough reference names for a
+    field list: a literal :func:`_violations` flags holds them as string
+    constants, which the fact record keeps, so only these files are
+    parsed."""
+    return len(_REFERENCE_NAMES.intersection(facts.strings)) >= _THRESHOLD
+
+
+def test_the_record_picks_a_file_listing_fields() -> None:
+    """Control for the narrowing: a file with a field list is parsed, and
+    one naming fewer reference fields is not."""
+    listing = _fact_record.facts_of_source(
+        "FIELDS = ('actor', 'object', 'target')\n", "vultron.wire"
+    )
+    two = _fact_record.facts_of_source(
+        "FIELDS = ('actor', 'object')\n", "vultron.wire"
+    )
+    assert _may_list_fields(listing)
+    assert not _may_list_fields(two)
+
+
 @pytest.mark.spec("ARCH-23-008")
 def test_no_translation_path_lists_reference_fields_by_hand() -> None:
     violations = [
         violation
         for root in _ROOTS
-        for path, tree in _corpus.all_trees(root)
+        for path, tree in _fact_record.trees_where(
+            _may_list_fields, under=root
+        )
         for violation in _violations(path, tree)
     ]
     assert not violations, (

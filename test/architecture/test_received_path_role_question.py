@@ -66,6 +66,7 @@ that has stopped seeing anything fails instead of passing vacuously.
 """
 
 import ast
+import functools
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -79,9 +80,7 @@ from vultron.core.behaviors.case.nodes.received_path import ReceivedPathNode
 from vultron.core.behaviors.case.nodes.role_gates import (
     create_case_manager_gated_tree,
 )
-from vultron.core.behaviors.embargo.trigger_tree._arms import (
-    _skip_at_case_manager,
-)
+from vultron.core.behaviors.trigger_role_fork import skip_at_case_manager
 
 #: The act, in the three shapes the code still writes it in.  Each label
 #: names what the code does, not what performs it, so it survives a rename.
@@ -98,7 +97,7 @@ INLINE = "inline manager-is-me comparison"
 _GATE_NAMES = frozenset(
     {
         create_case_manager_gated_tree.__name__,
-        _skip_at_case_manager.__name__,
+        skip_at_case_manager.__name__,
     }
 )
 _CONDITION_NAME = CheckIsCaseManagerNode.__name__
@@ -164,8 +163,8 @@ SANCTIONED_ROLE_QUESTION_SITES: frozenset[_Site] = frozenset(
         # the CASE_MANAGER gate for one arm, and builds the complement arm's
         # condition itself, because there is no path stage whose answer that
         # arm could read (#5044).
-        (f"{_E}/trigger_tree/_arms.py", GATE),
-        (f"{_E}/trigger_tree/_arms.py", CONDITION),
+        (f"{_B}/trigger_role_fork.py", GATE),
+        (f"{_B}/trigger_role_fork.py", CONDITION),
     }
 )
 
@@ -200,8 +199,10 @@ def _fragments() -> tuple[str, ...]:
 
 
 @_corpus.gc_paused()
+@functools.cache
 def _role_question_sites() -> frozenset[_Site]:
-    """Every ``(module, shape)`` site in the received-side scan scope."""
+    """Every ``(module, shape)`` site in the received-side scan scope, found
+    once per process: a summary four tests read (#6959)."""
     sites: set[_Site] = set()
     for root in _ROOTS:
         for path, tree in _corpus.files_mentioning(*_fragments(), under=root):

@@ -40,6 +40,7 @@ node with an act-key port.
 """
 
 import ast
+import functools
 import re
 from collections.abc import Iterator
 from pathlib import Path
@@ -182,12 +183,16 @@ def _relative(path: Path) -> str:
     return path.relative_to(_corpus.REPO_ROOT).as_posix()
 
 
-def _head_sites() -> set[str]:
+@functools.cache
+def _head_sites() -> frozenset[str]:
+    """Every per-act parameter site under the behaviors tree, found once per
+    process: a summary two tests read, where the trees are not kept
+    (#6959)."""
     found: set[str] = set()
     for path, tree in _corpus.all_trees(_BEHAVIORS):
         assert isinstance(tree, ast.Module)
         found |= per_act_sites_in(tree, _relative(path))
-    return found
+    return frozenset(found)
 
 
 @pytest.mark.spec("BTND-01-008")
@@ -244,9 +249,11 @@ def test_the_scan_reads_the_behaviors_tree() -> None:
     Asserted on definitions that take no per-act value, so it holds once
     the list is empty too.
     """
+    expected = [_BEHAVIORS / "act_inputs.py", _BEHAVIORS / "act_key_scope.py"]
+    assert set(expected) <= set(_corpus.paths_under(_BEHAVIORS))
     read = {
         f"{_relative(path)}::{qualname}"
-        for path, tree in _corpus.all_trees(_BEHAVIORS)
+        for path, tree in _corpus.trees_of(expected)
         if isinstance(tree, ast.Module)
         for qualname, _ in _definitions(tree)
     }

@@ -554,6 +554,19 @@ def test_the_embargo_rules_carry_the_terms_advice() -> None:
     }
 
 
+def test_a_vendor_decline_has_a_reason_of_its_own() -> None:
+    """A participant's pec.decline does not reuse the Case Owner's
+    em.reject reason, and only the consent answer says it is unscored
+    (ADR-0230)."""
+    negotiate = _sourced(Actions.NEGOTIATE_OR_ESTABLISH_DISCLOSURE_EMBARGO)
+    owner = {r.reason for r in negotiate if r.action == "em.reject"}
+    decline = {r.reason for r in negotiate if r.action == "pec.decline"}
+    assert owner
+    assert decline
+    assert owner.isdisjoint(decline)
+    assert not [r for r in owner if "consent answer" in r]
+
+
 def test_a_move_name_splits_into_its_machine_and_trigger() -> None:
     assert machine_of("em.propose") is Machine.EM
     assert trigger_of("em.propose") == "propose"

@@ -222,6 +222,7 @@ adr/0209-which-checks-run-locally-which-run-only-in-ci-and-when-to-merge-the-bas
 adr/0210-how-the-case-manager-accepts-a-reported-p-x-or-a-value.md
 adr/0211-one-set-of-classes-for-the-domain-model-with-as2-as-its-wire-format.md
 adr/0212-how-embargo-status-and-participant-consent-are-recorded.md
+adr/0213-how-a-participant-joins-becomes-active-and-is-removed.md
 adr/0214-how-a-received-message-is-checked-applied-and-kept.md
 adr/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
 adr/0217-a-case-preview-is-cut-from-the-case-field-by-field-inside-an-envelope-the-protocol-sets.md
@@ -239,6 +240,7 @@ adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tag
 adr/0229-a-close-is-judged-against-the-closers-completion-events.md
 adr/0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md
 adr/0231-agents-queue-only-the-decisions-they-filled-in.md
+adr/0232-every-message-is-point-to-point.md
 adr/0233-each-model-compiles-its-validation-once-and-a-field-typed-as-it-reuses-that-code.md
 adr/_adr-template.md
 adr/archived/0015-create-case-at-report-receipt.md
@@ -253,6 +255,8 @@ adr/archived/0084-participant-assertion-authority.md
 adr/archived/0094-ruff-replaces-flake8-isort-black.md
 adr/archived/0099-one-object-model-as2-is-a-serialization.md
 adr/archived/0111-intake-is-the-first-received-side-stage.md
+adr/archived/0114-joining-a-case-stub-invite-inert-participant.md
+adr/archived/0116-removing-a-participant-withdraws-entitlement-not-membership.md
 adr/archived/0122-per-embargo-participant-consent.md
 adr/archived/0126-ci-is-the-full-suite-authority-after-the-first-push.md
 adr/archived/0130-em-is-computed-from-the-embargo-register-under-the-em-transition-table.md
@@ -262,6 +266,7 @@ adr/archived/0143-a-fix-commits-local-gate-escalates-only-for-shared-test-infras
 adr/archived/0151-a-received-act-commits-its-own-entry-with-its-consequences.md
 adr/archived/0154-a-received-message-is-one-staged-record-archived-only-when-applied.md
 adr/archived/0166-adopting-p-x-or-a-and-ending-the-embargo-are-one-authorized-step.md
+adr/archived/0172-an-active-participant-is-not-closed.md
 adr/archived/0173-a-push-is-gated-by-cis-non-suite-checks-and-a-scratch-merge-of-the-overlap.md
 adr/archived/0179-a-local-check-runs-only-when-it-answers-before-a-required-ci-gate.md
 adr/archived/0180-the-case-owner-adds-an-embargo-to-the-case-and-answers-a-proposal-by-pointing-at-it.md
@@ -890,6 +895,7 @@ topics/measuring_cvd/index.md
 topics/measuring_cvd/move_bands.md
 topics/measuring_cvd/observing_skill.md
 topics/measuring_cvd/open_questions.md
+topics/measuring_cvd/option_bands.md
 topics/measuring_cvd/possible_histories.md
 topics/measuring_cvd/process_model_desiderata.md
 topics/measuring_cvd/random_walk.md
