@@ -18,8 +18,10 @@
 A parent composing :class:`CreateParticipantStatusNode` as a child, with the
 subject found only at run time, builds it with ``subject_key``: the writer
 reads the subject from that key on every tick, so one built writer records
-whichever subject each tick names, and an absent subject fails the write.
+whichever subject each tick names, and an absent subject is a wiring fault.
 """
+
+from typing import Any
 
 import pytest
 from py_trees.common import Status
@@ -95,16 +97,24 @@ def test_one_writer_records_the_subject_each_tick_names(
 
 
 @pytest.mark.spec("BT-25-003")
-def test_an_absent_subject_fails_the_write(
-    bt_scenario: BTTestScenario,
+@pytest.mark.parametrize(
+    "subject",
+    [None, "", "   ", 42],
+    ids=["absent", "empty", "blank", "not-a-string"],
+)
+def test_a_missing_subject_is_a_wiring_fault(
+    bt_scenario: BTTestScenario, subject: object
 ) -> None:
+    """No subject on the key is the tree's fault, never a refusal."""
     case = _seed(bt_scenario)
     before = _rm_states(bt_scenario, case, ACTOR_A)
+    seeded: dict[str, Any] = {} if subject is None else {KEY: subject}
 
-    result = bt_scenario.run(_writer(), case_id=case.id_)
+    result = bt_scenario.run(_writer(), case_id=case.id_, **seeded)
 
     assert result.status == Status.FAILURE
-    bt_scenario.assert_failure(result)
+    assert result.internal_error
+    assert "no subject on" in result.feedback_message
     assert _rm_states(bt_scenario, case, ACTOR_A) == before
 
 

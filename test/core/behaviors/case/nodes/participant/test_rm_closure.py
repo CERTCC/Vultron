@@ -240,6 +240,7 @@ def test_a_step_off_the_rm_table_is_refused_not_forced(
 
     assert status == Status.FAILURE
     assert "Invalid RM transition <RM.VALID: 'VALID'> → <RM.CLOSED" in reason
+    assert f"failed to close RM for actor '{ACTOR_A}'" in reason
     assert _rm_history(bt_scenario, participant_id) == before
 
 
@@ -262,10 +263,12 @@ def test_a_failed_step_keeps_the_rungs_written_and_a_retry_resumes(
 
     with monkeypatch.context() as patch:
         patch.setattr(closed_step, "update", lambda: Status.FAILURE)
-        result, _ = _close(bt_scenario, tree, case.id_, ACTOR_A)
+        result, reason = _close(bt_scenario, tree, case.id_, ACTOR_A)
         status = result.status
 
     assert status == Status.FAILURE
+    assert f"failed to close RM for actor '{ACTOR_A}'" in reason
+    assert "at the step to CLOSED" in reason
     assert _rm_history(bt_scenario, participant_id) == [*before, RM.DEFERRED]
 
     result, _ = _close(bt_scenario, tree, case.id_, ACTOR_A)
@@ -305,6 +308,34 @@ def test_unreadable_status_is_reported_as_failure(
 
     assert status == Status.FAILURE
     assert "not core-shaped" in reason
+    assert _rm_history(bt_scenario, participant_id) == before
+
+
+def test_a_path_item_that_names_no_rung_fails_the_closure(
+    bt_scenario: BTTestScenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An item no arm writes fails the step; it never passes having written
+    nothing."""
+    case, participants = _seed_case(bt_scenario, {ACTOR_A: RM.ACCEPTED})
+    participant_id = participants[ACTOR_A].id_
+    before = _rm_history(bt_scenario, participant_id)
+    steps: list[str] = []
+    monkeypatch.setattr(
+        rm_closure, "rm_closure_path", lambda _s: (RM.ACCEPTED,)
+    )
+
+    result, reason = _close(
+        bt_scenario,
+        _closure_tree(RMClosureWriter(name="Close", steps_out=steps)),
+        case.id_,
+        ACTOR_A,
+    )
+
+    assert result.status == Status.FAILURE
+    assert not result.internal_error
+    assert "RM.ACCEPTED" in reason
+    assert "names no closure rung" in reason
+    assert steps == []
     assert _rm_history(bt_scenario, participant_id) == before
 
 
@@ -376,6 +407,7 @@ def test_an_internal_error_in_a_step_writer_is_the_acts(
 
     result = bt_scenario.run(node)
 
+    assert result.internal_error
     bt_scenario.assert_failure(
         result, reason="closure writer broke", allow_internal=True
     )
@@ -423,3 +455,83 @@ def test_each_leave_advance_writes_and_reports_the_closure_path(
     bt_scenario.assert_success(bt_scenario.run(node))
     assert steps == []
     assert len(_rm_history(bt_scenario, participant_id)) == len(before) + 2
+
+
+def _advance(
+    node_type: str, actor_id: str, case_id: str, steps: list[str]
+) -> py_trees.behaviour.Behaviour:
+    from vultron.core.behaviors.case.nodes.leave import (
+        AdvanceCaseActorToRMClosedNode,
+        AdvanceParticipantToRMClosedNode,
+    )
+
+    if node_type == "participant":
+        return AdvanceParticipantToRMClosedNode(
+            leaving_actor_id=actor_id, case_id=case_id, closure_steps=steps
+        )
+    return AdvanceCaseActorToRMClosedNode(
+        case_actor_id=actor_id, case_id=case_id, closure_steps=steps
+    )
+
+
+@pytest.mark.spec("CM-23-003")
+def test_a_leaving_actor_with_no_record_is_skipped(
+    bt_scenario: BTTestScenario,
+) -> None:
+    """The participant path closes nothing for an actor the case never seated."""
+    case, participants = _seed_case(bt_scenario, {ACTOR_A: RM.VALID})
+    before = _rm_history(bt_scenario, participants[ACTOR_A].id_)
+    steps = ["stale"]
+
+    bt_scenario.assert_success(
+        bt_scenario.run(_advance("participant", ACTOR_B, case.id_, steps))
+    )
+
+    assert steps == []
+    assert _rm_history(bt_scenario, participants[ACTOR_A].id_) == before
+
+
+@pytest.mark.spec("CM-23-002")
+def test_a_case_manager_with_no_record_fails_the_closure(
+    bt_scenario: BTTestScenario,
+) -> None:
+    """The CASE_MANAGER path has no absent-actor no-op: it names the actor."""
+    case, _ = _seed_case(bt_scenario, {ACTOR_A: RM.VALID})
+    steps: list[str] = []
+    node = _advance("case_actor", ACTOR_B, case.id_, steps)
+
+    result = bt_scenario.run(node)
+
+    bt_scenario.assert_failure(result)
+    bt_scenario.assert_failure_reason(
+        node, f"case actor '{ACTOR_B}' not in actor_participant_index"
+    )
+    assert steps == []
+
+
+@pytest.mark.parametrize("node_type", ["participant", "case_actor"])
+def test_a_missing_participant_record_fails_the_closure(
+    bt_scenario: BTTestScenario, node_type: str
+) -> None:
+    """An index entry whose record is gone is a fault, never a skip."""
+    case = make(VulnerabilityCase, name="closure case", attributed_to=ACTOR_A)
+    participant = make(
+        CaseParticipant,
+        id_=f"{case.id_}/participants/gone",
+        attributed_to=ACTOR_A,
+        context=case.id_,
+        case_roles=[CVDRole.COORDINATOR],
+    )
+    case.add_participant(participant)
+    bt_scenario.seed(case)  # the index names a record the store lacks
+    participant_id = participant.id_
+    steps: list[str] = []
+    node = _advance(node_type, ACTOR_A, case.id_, steps)
+
+    result = bt_scenario.run(node)
+
+    bt_scenario.assert_failure(result)
+    bt_scenario.assert_failure_reason(
+        node, f"participant '{participant_id}' not found or wrong type"
+    )
+    assert steps == []

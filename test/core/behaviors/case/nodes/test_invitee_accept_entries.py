@@ -316,6 +316,7 @@ def test_an_internal_error_in_the_vf_writer_is_the_acts(
         activity=ACCEPT,
     )
 
+    assert result.internal_error
     s.assert_failure(result, reason="VF writer broke", allow_internal=True)
     assert all(
         ps.vf is None or ps.vf.state is CS_vf.vf

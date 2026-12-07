@@ -169,7 +169,7 @@ class AddCaseActorParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
         # RECEIVED → VALID → ACCEPTED are written by the step's writers, the
         # sole status writer composed as children (ADR-0089, BT-25-001).
         self._set_output(STATUS_SUBJECTS_PORT, [self.actor_id])
-        logger.info(
+        logger.debug(
             "%s: Registering CaseActor '%s' as CASE_MANAGER for case '%s'"
             " with bootstrap RM lifecycle (RM.RECEIVED → RM.VALID →"
             " RM.ACCEPTED) per CM-23-005/ADR-0051",
@@ -482,7 +482,7 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
 
         # RM.RECEIVED is written by the step's writer (owner_registration).
         self._set_output(STATUS_SUBJECTS_PORT, [self._owner_uri])
-        logger.info(
+        logger.debug(
             "%s: Adding report receiver '%s' with roles %s at RM.RECEIVED"
             " in case '%s', with %d product(s) and %d reporter status(es)"
             " from its report (ADR-0041 AC-1, ADR-0220)",

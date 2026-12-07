@@ -183,7 +183,9 @@ class CreateParticipantStatusNode(
                 child and finds the subject at run time publishes it there:
                 a :class:`~vultron.core.behaviors.work_list_loop
                 .WorkListLoop` item key, or a per-act key a scope seeds.
-                An absent or empty value fails the write.
+                An absent, blank or non-string value raises
+                :class:`~vultron.errors.VultronWiringError` on the tick: the
+                composing tree failed to seed it, never the sender.
 
         Raises:
             VultronWiringError: *subject_key* is given with a non-empty
@@ -232,7 +234,15 @@ class CreateParticipantStatusNode(
             self._written_ids.clear()
         if self._subject_key is not None:
             subject = self._try_get_input(_SUBJECT_PORT)
-            self._actor_id = subject if isinstance(subject, str) else ""
+            if not isinstance(subject, str) or not subject.strip():
+                # The tree that composes this writer seeds its subject;
+                # none on the key is a wiring fault, never a refusal of
+                # the sender.
+                raise VultronWiringError(
+                    f"{self.name}: no subject on '/{self._subject_key}'"
+                    f" for the status write (got {subject!r})"
+                )
+            self._actor_id = subject
         elif not self._actor_id:
             self._actor_id = self.actor_id or ""
 
@@ -324,13 +334,6 @@ class CreateParticipantStatusNode(
         self, case_id: str
     ) -> tuple[VulnerabilityCase, str] | None:
         """Return (case, participant_id), or None after reporting a failure."""
-        if self._subject_key is not None and not self._actor_id:
-            self.feedback_message = (
-                f"no subject on '/{self._subject_key}' for the status write"
-                f" in case '{case_id}'"
-            )
-            self.logger.error("%s: %s", self.name, self.feedback_message)
-            return None
         # Regime 1 (ADR-0087): a case must exist to attach a ParticipantStatus.
         case, failure = self._require_case(case_id)
         if failure is not None:

@@ -73,6 +73,7 @@ from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
 )
+from vultron.core.behaviors.named_subtree import NamedSubtree
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models._helpers import authored_times
@@ -472,7 +473,7 @@ class _PublishInviteeVFStatusNode(_InviteeKeysReader):
         return Status.SUCCESS
 
 
-class AdvanceInviteeVFToVendorAwareNode(py_trees.composites.Sequence):
+class AdvanceInviteeVFToVendorAwareNode(NamedSubtree):
     """Record VF ``Vf`` (vendor aware) on a VENDOR invitee after a stub reply.
 
     CM-11-009: any reply to the stub Invite — Accept or Reject — is evidence
@@ -485,7 +486,7 @@ class AdvanceInviteeVFToVendorAwareNode(py_trees.composites.Sequence):
     The write is :class:`~vultron.core.behaviors.case.nodes.participant.status.CreateParticipantStatusNode`,
     the sole writer (BTND-10-001), composed as a child (BT-25-001)::
 
-        AdvanceInviteeVFToVendorAwareNode (Sequence)
+        AdvanceInviteeVFToVendorAwareNode (NamedSubtree)
         └── ActKeyScope(case_id, invitee_id)
             └── <name>Step (Sequence)
                 ├── _DecideInviteeVFAdvanceNode   # [] or [invitee]
@@ -526,11 +527,8 @@ class AdvanceInviteeVFToVendorAwareNode(py_trees.composites.Sequence):
             name=f"{_name}Step",
         )
         super().__init__(
+            with_act_keys(step, {CASE_ID: case_id, INVITEE_ID: invitee_id}),
             name=_name,
-            memory=False,
-            children=[
-                with_act_keys(step, {CASE_ID: case_id, INVITEE_ID: invitee_id})
-            ],
         )
 
 

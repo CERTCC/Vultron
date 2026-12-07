@@ -220,7 +220,7 @@ class AddReporterParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
         # RM.ACCEPTED is written by the step's writer, in the CaseActor's
         # store, for the subject published here (BT-25-003).
         self._set_output(STATUS_SUBJECTS_PORT, [reporter_uri])
-        logger.info(
+        logger.debug(
             "%s: Adding reporter '%s' as REPORTER at RM.ACCEPTED"
             " in case '%s' (ADR-0041 AC-2)",
             self.name,

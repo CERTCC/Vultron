@@ -182,6 +182,66 @@ class _RecordClosureStepNode(py_trees.behaviour.Behaviour):
         return Status.SUCCESS
 
 
+class _RequireClosureRungNode(DataLayerActionWithPorts):
+    """Fail when the step the closure loop is on names no closure rung.
+
+    Every arm below skips a rung it does not write, so without this an
+    item no arm writes would pass the step having written nothing.
+    """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        RM_CLOSURE_RUNG_KEY: PortInformation(data_type=object, required=False),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {RM_CLOSURE_RUNG_KEY: f"/{RM_CLOSURE_RUNG_KEY}"}
+
+    def update(self) -> Status:
+        rung = self._try_get_input(RM_CLOSURE_RUNG_KEY)
+        if rung in RM_CLOSURE_RUNGS:
+            return Status.SUCCESS
+        return fail_with_fault(
+            self, f"RM closure step {rung!r} names no closure rung"
+        )
+
+
+class _ReportClosureStepFailedNode(DataLayerActionWithPorts):
+    """Name the step and the closing actor when a closure write fails.
+
+    Ticked only after *writer* failed; it fails too, carrying the writer's
+    own reason, so a failed closure says which step it stopped at and whose
+    closure it was.  An internal error in the writer escapes the tree before
+    this node ticks, so it stays the act's internal error.
+    """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, PARTICIPANT_ACTOR_ID),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID, PARTICIPANT_ACTOR_ID)
+
+    def __init__(
+        self, rung: RM, writer: CreateParticipantStatusNode, name: str
+    ) -> None:
+        super().__init__(name=name)
+        self._rung = rung
+        self._writer = writer
+
+    def update(self) -> Status:
+        return fail_with_fault(
+            self,
+            f"failed to close RM for actor"
+            f" '{act_value(self, PARTICIPANT_ACTOR_ID, str)}' in case"
+            f" '{act_value(self, CASE_ID, str)}' at the step to"
+            f" {self._rung.name}: {self._writer.feedback_message}",
+        )
+
+
 class RMClosureWriter(WorkListLoop):
     """Advance one actor's RM state to ``RM.CLOSED`` by ordinary transitions.
 
@@ -244,7 +304,18 @@ class RMClosureWriter(WorkListLoop):
                         name=f"{name}.Write{rung.name}",
                         memory=False,
                         children=[
-                            self._writers[rung],
+                            py_trees.composites.Selector(
+                                name=f"{name}.Try{rung.name}",
+                                memory=False,
+                                children=[
+                                    self._writers[rung],
+                                    _ReportClosureStepFailedNode(
+                                        rung,
+                                        self._writers[rung],
+                                        name=f"{name}.Failed{rung.name}",
+                                    ),
+                                ],
+                            ),
                             _RecordClosureStepNode(
                                 rung,
                                 written[rung],
@@ -259,7 +330,12 @@ class RMClosureWriter(WorkListLoop):
         ]
         super().__init__(
             py_trees.composites.Sequence(
-                name=f"{name}.Step", memory=False, children=arms
+                name=f"{name}.Step",
+                memory=False,
+                children=[
+                    _RequireClosureRungNode(name=f"{name}.RequireRung"),
+                    *arms,
+                ],
             ),
             work_list_key=RM_CLOSURE_PATH_KEY,
             item_key=RM_CLOSURE_RUNG_KEY,

@@ -25,7 +25,7 @@ Each node is a composite: a deciding node publishes the closure path, ``[]``
 when there is nothing to close, and :class:`RMClosureWriter` writes its
 steps as children of the act's tree (BT-25-001)::
 
-    Advance...ToRMClosedNode (Sequence)
+    Advance...ToRMClosedNode (NamedSubtree)
     └── ActKeyScope(case_id, participant_actor_id)
         └── <name>.Walk (Sequence)
             ├── <decide>              # [] or rm_closure_path(current RM)
@@ -45,6 +45,7 @@ from vultron.core.behaviors.case.nodes.participant.rm_closure import (
     RMClosurePathNode,
     RMClosureWriter,
 )
+from vultron.core.behaviors.named_subtree import NamedSubtree
 from vultron.core.behaviors.node_logger import fail_with_fault
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.participant_status import (
@@ -146,7 +147,7 @@ def _closure_walk(
     )
 
 
-class AdvanceParticipantToRMClosedNode(py_trees.composites.Sequence):
+class AdvanceParticipantToRMClosedNode(NamedSubtree):
     """Advance the leaving actor's RM state to ``RM.CLOSED`` in the DataLayer.
 
     Reads the leaving actor's :class:`~vultron.core.models.case_participant
@@ -191,18 +192,15 @@ class AdvanceParticipantToRMClosedNode(py_trees.composites.Sequence):
             _name,
         )
         super().__init__(
+            with_act_keys(
+                walk,
+                {CASE_ID: case_id, PARTICIPANT_ACTOR_ID: leaving_actor_id},
+            ),
             name=_name,
-            memory=False,
-            children=[
-                with_act_keys(
-                    walk,
-                    {CASE_ID: case_id, PARTICIPANT_ACTOR_ID: leaving_actor_id},
-                )
-            ],
         )
 
 
-class AdvanceCaseActorToRMClosedNode(py_trees.composites.Sequence):
+class AdvanceCaseActorToRMClosedNode(NamedSubtree):
     """Advance the Case Actor's own RM state to ``RM.CLOSED``.
 
     Reads the Case Actor's :class:`~vultron.core.models.case_participant
@@ -239,12 +237,9 @@ class AdvanceCaseActorToRMClosedNode(py_trees.composites.Sequence):
             _name,
         )
         super().__init__(
+            with_act_keys(
+                walk,
+                {CASE_ID: case_id, PARTICIPANT_ACTOR_ID: case_actor_id},
+            ),
             name=_name,
-            memory=False,
-            children=[
-                with_act_keys(
-                    walk,
-                    {CASE_ID: case_id, PARTICIPANT_ACTOR_ID: case_actor_id},
-                )
-            ],
         )
