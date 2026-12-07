@@ -32,6 +32,9 @@ groups:
       adapter. A run against the recorded transport of SHD-01-002 also fails on
       any request to a host other than the chosen outside system or the Vultron
       node, configured or typed on the page.
+    stories:
+    - story_2026_102
+    - story_2026_107
   - id: SHD-01-002
     priority: MUST_NOT
     kind: project
@@ -46,6 +49,8 @@ groups:
       A test asserts the case shadow tool reads cases only through a `CaseReader`
       (CRD-01-001), and a run against a recorded transport fails on any request
       that is not a read.
+    stories:
+    - story_2026_102
   - id: SHD-01-003
     priority: MUST_NOT
     kind: project
@@ -67,6 +72,8 @@ groups:
       the tool's working and temporary directories or `~/.streamlit`. The test
       asserts the same when a read fails partway and when the process is stopped
       with SIGTERM while it holds the case.
+    stories:
+    - story_2026_107
   - id: SHD-01-004
     priority: MUST
     kind: project
@@ -84,6 +91,8 @@ groups:
     verification: >-
       A dashboard test feeds a case reading with one untranslated fact and
       asserts the page shows it.
+    stories:
+    - story_2026_104
 - id: SHD-02
   title: Packaging
   specs:
@@ -100,6 +109,8 @@ groups:
     verification: >-
       A test loads the Compose file and asserts the `shadow` service declares no
       volume, and inspects the image to assert it declares no `VOLUME`.
+    stories:
+    - story_2026_107
   - id: SHD-02-002
     priority: MUST
     kind: project
@@ -115,6 +126,8 @@ groups:
       A test loads the Compose file and asserts the `shadow` service publishes at
       least one port, binds every published port to `127.0.0.1`, and does not
       set `network_mode: host`.
+    stories:
+    - story_2026_107
   - id: SHD-02-003
     priority: MUST
     kind: project
@@ -175,6 +188,8 @@ groups:
       asserts a notice changes only the notified vendor's scope, and
       `test/measure/advice/test_shifts.py::test_a_vendors_own_fix_changes_no_other_vendors_scope`
       asserts a vendor's own fix leaves every other vendor's scope unchanged.
+    stories:
+    - story_2026_103
   - id: SHD-03-002
     priority: MUST_NOT
     kind: project
@@ -193,6 +208,8 @@ groups:
       asserts an option's advice holds no case score, and
       `test/measure/advice/test_bands.py::test_a_higher_vendor_sum_does_not_put_a_move_first`
       asserts a harm-free option comes before a trade-off option with a higher sum.
+    stories:
+    - story_2026_103
   - id: SHD-03-003
     priority: MUST
     kind: project
@@ -214,6 +231,8 @@ groups:
       `test/shadow/dashboard/page/test_advice.py::test_each_shaded_band_shows_a_legend_in_its_rows_shades`
       asserts the page draws exactly one legend per shaded band, labelled at
       both ends, whose cells are that band's row shades.
+    stories:
+    - story_2026_103
   - id: SHD-03-004
     priority: MUST
     kind: project
@@ -231,6 +250,8 @@ groups:
       pins the help text, and
       `test/shadow/dashboard/page/test_advice.py::test_each_shaded_band_shows_a_legend_in_its_rows_shades`
       asserts the page shows it and no caption says "darkest".
+    stories:
+    - story_2026_103
 - id: SHD-04
   title: Live Vultron Case Reader
   specs:
@@ -254,6 +275,8 @@ groups:
     verification: >-
       A run against a recorded transport fails on any request that is not a GET,
       or whose path is not a node's case ledger list or event-stream endpoint.
+    stories:
+    - story_2026_102
   - id: SHD-04-002
     priority: MUST
     kind: project
@@ -286,6 +309,8 @@ groups:
     verification: >-
       A test streams three valid entries and asserts the readings hold one, two
       and three entries, each in log-index order.
+    stories:
+    - story_2026_102
   - id: SHD-04-004
     priority: MUST
     kind: project
@@ -325,6 +350,8 @@ groups:
       reading, shows the error, and then marks the reading as no longer live. A
       second run whose connection drops without a close event asserts the page
       keeps the last accepted reading and marks it as no longer live.
+    stories:
+    - story_2026_102
 - id: SHD-05
   title: Action Rules
   specs:
@@ -348,6 +375,8 @@ groups:
       states, and asserts that each one matches a position that holds a named
       state and no position that does not. A second test asserts that a part
       that matches any state matches every position.
+    stories:
+    - story_2026_106
   - id: SHD-05-002
     priority: MUST
     kind: project
@@ -364,6 +393,8 @@ groups:
     verification: >-
       A test gives a coordinator rule a case with two vendors, of which one
       matches, and asserts one match that names the matching vendor.
+    stories:
+    - story_2026_106
   - id: SHD-05-003
     priority: MUST
     kind: project
@@ -380,6 +411,9 @@ groups:
     verification: >-
       A test gives a rule with a PEC part a reading that holds no consent state,
       and asserts the rule is undecided, neither matched nor unmatched.
+    stories:
+    - story_2026_104
+    - story_2026_106
   - id: SHD-05-004
     priority: MUST
     kind: project
@@ -405,6 +439,8 @@ groups:
       with a desideratum named twice, and asserts each is refused; a second
       test asserts that a rule with a reason and no desideratum is accepted,
       and that every desideratum each authored rule names is in that list.
+    stories:
+    - story_2026_106
   - id: SHD-05-005
     priority: MUST
     kind: project
@@ -422,6 +458,8 @@ groups:
       A test asserts that the action name of each authored rule whose action
       makes one option at every position it matches is the name of an option
       that case advice can list.
+    stories:
+    - story_2026_106
   - id: SHD-05-006
     priority: MUST
     kind: project
@@ -443,6 +481,8 @@ groups:
       `CS_ACTION_RULES` holds, less `INITIATE_VEP_USGOV` at `vfdpx.`, and
       asserts they are equal, and that no two authored rules hold the same
       source, pattern, roles and action.
+    stories:
+    - story_2026_106
   - id: SHD-05-007
     priority: MUST
     kind: project
@@ -465,6 +505,8 @@ groups:
       vendor, for each set of desiderata a history can leave open there, equals
       the band that case advice gives the option in a case where that vendor is
       the only scope, reached by such a history.
+    stories:
+    - story_2026_106
   - id: SHD-05-008
     priority: MUST
     kind: project
@@ -479,6 +521,8 @@ groups:
     verification: >-
       A test runs the command into a temporary directory and asserts it writes
       the generated rules and the docs page.
+    stories:
+    - story_2026_106
   - id: SHD-05-009
     priority: MUST
     kind: project
@@ -496,6 +540,8 @@ groups:
     verification: >-
       A currency test builds the generated rules and the page and asserts they
       equal the committed files.
+    stories:
+    - story_2026_106
   - id: SHD-05-010
     priority: MUST
     kind: project
@@ -516,6 +562,8 @@ groups:
       A test builds one position for each of the four results, and a second
       misplaced rule whose role may not take its action, and asserts the
       comparison gives that result there.
+    stories:
+    - story_2026_106
   - id: SHD-05-011
     priority: MUST
     kind: project
@@ -536,6 +584,8 @@ groups:
       A second test gives an EM-option rule a case in which two participants may
       take the option, and asserts the rule joins the advice of the participant in
       its role.
+    stories:
+    - story_2026_106
   - id: SHD-05-012
     priority: MUST
     kind: project
@@ -551,6 +601,8 @@ groups:
     verification: >-
       A test asserts that an agreement and a rule disagreement each carry the
       deciding part and one change for each desideratum its rule names.
+    stories:
+    - story_2026_106
   - id: SHD-05-013
     priority: MUST_NOT
     kind: project
@@ -567,6 +619,8 @@ groups:
     verification: >-
       A test runs the comparison over a table with a known rule disagreement and
       asserts both tables are unchanged afterwards.
+    stories:
+    - story_2026_106
   - id: SHD-05-014
     priority: MUST
     kind: project
@@ -583,6 +637,8 @@ groups:
       A test pins the embargo-extension disagreement of #6492: an authored rule
       that serves `D ≺ P` by an extension, citing #6492, against the unhelpful
       band case advice gives it, and asserts the disagreement carries #6492.
+    stories:
+    - story_2026_106
   - id: SHD-05-015
     priority: MUST
     kind: project
@@ -609,6 +665,8 @@ groups:
       for each option and band, that the union equals the set of valid positions
       of one vendor at which case advice gives the option that band for every
       set of desiderata a history can leave open there.
+    stories:
+    - story_2026_106
   - id: SHD-05-016
     priority: MUST
     kind: project
@@ -627,6 +685,8 @@ groups:
       A test asserts that each generated rule for an RM or CS option names the
       vendor role, and that each generated rule for an EM option names the role
       `EM_TRIGGER_ROLES` gives its trigger.
+    stories:
+    - story_2026_106
   - id: SHD-05-017
     priority: MUST_NOT
     kind: project
@@ -646,6 +706,8 @@ groups:
       A test asserts that the option of each generated rule is an option that
       case advice lists with a band, and that no generated rule names a PEC
       option.
+    stories:
+    - story_2026_106
   - id: SHD-05-018
     priority: MUST
     kind: project
@@ -664,6 +726,8 @@ groups:
       name that case advice can list or a member of `Actions`, and that each
       rule naming an option matches only positions at which case advice can
       list that option.
+    stories:
+    - story_2026_106
   - id: SHD-05-019
     priority: MUST
     kind: project
@@ -698,6 +762,8 @@ groups:
       A test gives a rule with an open-proposal PEC part a vendor with two open
       proposals, of which one matches, and asserts one match that names the
       matching proposal.
+    stories:
+    - story_2026_106
   - id: SHD-05-021
     priority: MUST
     kind: project
@@ -714,6 +780,8 @@ groups:
       A test builds a position with a harm-free option that no rule names and an
       unhelpful option that no rule names, and asserts one unclaimed-option result
       for the first and no result for the second.
+    stories:
+    - story_2026_106
   - id: SHD-05-022
     priority: MUST
     kind: project
@@ -729,6 +797,8 @@ groups:
     verification: >-
       A test asserts that each authored rule either records a source pair that
       `CS_ACTION_RULES` holds or is marked as a new rule.
+    stories:
+    - story_2026_106
   - id: SHD-05-023
     priority: MUST_NOT
     kind: project
@@ -748,6 +818,8 @@ groups:
       A test asserts, for each carried-over rule and each valid compound state,
       that the rule's CS part matches the state only when its source pattern
       does.
+    stories:
+    - story_2026_106
   - id: SHD-05-024
     priority: MUST
     kind: project
@@ -767,6 +839,8 @@ groups:
       happened and asserts an unscored-rule result, not a misplaced rule, and
       at a position where P has not happened asserts that the rule joins the
       `cs.public_becomes_aware` option.
+    stories:
+    - story_2026_106
   - id: SHD-05-025
     priority: MUST_NOT
     kind: project
@@ -783,6 +857,8 @@ groups:
       A test builds the options the page shows at each position of a recorded
       case with and without the authored table, and asserts the two sets are
       equal.
+    stories:
+    - story_2026_106
   - id: SHD-05-026
     priority: MUST
     kind: project
@@ -803,6 +879,8 @@ groups:
       A test asserts, for each carried-over rule whose action makes an EM option,
       that every EM state its EM part matches is a source state of that option's
       trigger in `EM_TRANSITIONS`.
+    stories:
+    - story_2026_106
   - id: SHD-05-027
     priority: MUST
     kind: project
@@ -819,6 +897,8 @@ groups:
       A test asserts that each carried-over rule whose source action is
       `CLOSE_CASE` names `rm.close`, matches a position whose RM state is
       ACCEPTED, and matches no position whose RM state is CLOSED.
+    stories:
+    - story_2026_106
   - id: SHD-05-028
     priority: MUST
     kind: project
@@ -837,6 +917,8 @@ groups:
       A test compares a rule that names a scored option and no desideratum at a
       position where that option is unhelpful, and asserts an unscored-rule
       result that carries the rule's reason.
+    stories:
+    - story_2026_106
   - id: SHD-05-029
     priority: MUST
     kind: project
@@ -862,6 +944,8 @@ groups:
       and that `rm.accept` at RM DEFERRED, `Vfdpxa`, EM NONE is harm-free
       while the acceptance desiderata are open and unhelpful once they are
       met.
+    stories:
+    - story_2026_106
   - id: SHD-05-030
     priority: MUST_NOT
     kind: project
@@ -885,6 +969,8 @@ groups:
       rule gets a band on a forced step at any valid position of one vendor;
       a third asserts that the generated rules mark each verdict on a forced
       event as forced.
+    stories:
+    - story_2026_106
 - id: SHD-06
   title: Action Rules on the Page
   specs:
@@ -903,6 +989,8 @@ groups:
     verification: >-
       A dashboard test opens a case at a point where a known rule matches and
       asserts the page shows that rule, for its vendor, beside the bands.
+    stories:
+    - story_2026_106
   - id: SHD-06-002
     priority: MUST
     kind: project
@@ -923,6 +1011,8 @@ groups:
       A dashboard test opens a two-vendor case with a trade-off option that a rule
       claims for both vendors, and asserts one agreement and one rule
       disagreement.
+    stories:
+    - story_2026_106
   - id: SHD-06-003
     priority: MUST
     kind: project
@@ -940,6 +1030,8 @@ groups:
       the page flags the rule disagreement. A second opens a case at a position
       where a known rule names an action whose option the state machines do not allow,
       and asserts the page flags the misplaced rule.
+    stories:
+    - story_2026_106
   - id: SHD-06-004
     priority: MUST
     kind: project
@@ -959,6 +1051,8 @@ groups:
       each generated rule. The currency test of SHD-05-009 asserts the committed
       page equals the one the command builds, and a test asserts the page is in
       the `mkdocs.yml` nav.
+    stories:
+    - story_2026_106
   - id: SHD-06-005
     priority: MUST
     kind: project
@@ -982,6 +1076,8 @@ groups:
       for each carried-over authored rule, with that rule's pattern, roles,
       action and desiderata; the currency test of SHD-05-009 asserts the
       committed page equals it.
+    stories:
+    - story_2026_106
   - id: SHD-06-006
     priority: MUST
     kind: project
@@ -1001,6 +1097,8 @@ groups:
       second test opens a case where a rule whose action changes no state
       matches, and asserts the page shows it with no number and not as an
       agreement.
+    stories:
+    - story_2026_106
   - id: SHD-06-007
     priority: MUST
     kind: project
@@ -1020,6 +1118,8 @@ groups:
       A test builds the page with an authored rule that has a PEC part and
       asserts the page shows that rule as undecided at each position its other
       parts match.
+    stories:
+    - story_2026_106
 - id: SHD-07
   title: Desiderata Margins
   specs:

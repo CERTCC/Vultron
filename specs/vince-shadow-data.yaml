@@ -34,6 +34,8 @@ groups:
       at any level and including tracebacks, contains it. So the test is not
       vacuous, it also asserts the run logged records carrying the case and
       source-record ids.
+    stories:
+    - story_2026_107
   - id: VSD-01-004
     priority: MUST
     kind: project
