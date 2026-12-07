@@ -191,12 +191,11 @@ def _note_as_core(note: as_Note) -> VultronNote:
     ``attributedTo`` to the actor's id, and ``url`` to one IRI.
     """
     carried = note.model_copy(deep=True)
-    # The fields the sender set; the JSON-LD ``@context`` is the document's,
-    # not the note's.
+    # The fields the sender set, a nested ``@context`` among them: the parser
+    # sets one only when the sender wrote it on the note, and it may change
+    # how the note's terms expand, as on the other kept-whole objects.
     fields: dict[str, Any] = {
-        name: getattr(carried, name)
-        for name in carried.model_fields_set
-        if name != "context_"
+        name: getattr(carried, name) for name in carried.model_fields_set
     }
     fields.update(
         # Always carried: an id its own default supplied is still the note's.
@@ -247,18 +246,10 @@ def _build_case_ledger_entry_object(obj: object) -> dict[str, Any]:
     The parsed entry already *is* the core class (ARCH-25-003), so a replica
     keeps every field the CASE_MANAGER put on it, its commit and receipt
     stamps among them: ``received_at`` is hashed, so a replica never stamps
-    its own (CLP-14-002, CLP-02-008).  An entry missing its case, the act it
-    records, its semantic type or either stamp yields no object.
+    its own (CLP-14-002, CLP-02-008).  The class requires its case, the act
+    it records, its semantic type and both stamps, so the parse edge has
+    refused an entry missing any of them.  Any other object yields no entry.
     """
     if not isinstance(obj, CaseLedgerEntry):
-        return {}
-    if not (
-        _get_id(obj)
-        and _get_id(obj.context)
-        and obj.log_object_id
-        and obj.semantic_type
-        and _get_timestamp(obj, "received_at") is not None
-        and _get_timestamp(obj, "published") is not None
-    ):
         return {}
     return {"object_": obj.model_copy(deep=True)}

@@ -21,6 +21,9 @@ reductions its core fields require (one actor id, one IRI) and nothing else
 dropped (ARCH-25-009, AKM-02-006).
 """
 
+from collections.abc import Callable
+from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -34,6 +37,12 @@ from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.note import VultronNote
 from vultron.core.models.report import VulnerabilityReport
+from vultron.wire.as2.extractor._builders.objects import (
+    _build_case_ledger_entry_object,
+    _build_case_object,
+    _build_note_object,
+    _build_report_object,
+)
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.links import as_Link
 
@@ -219,6 +228,54 @@ def test_a_received_notes_owner_and_url_reduce_to_one_iri() -> None:
     assert isinstance(extracted, VultronNote)
     assert extracted.attributed_to == _OWNER
     assert extracted.url == "https://example.org/notes/kept.html"
+
+
+@pytest.mark.spec("ARCH-25-009")
+def test_a_received_notes_array_context_and_own_jsonld_context_are_kept() -> (
+    None
+):
+    """``context`` stays the array sent, and a ``@context`` the sender wrote
+    on the note itself is the note's, kept like the other kept-whole objects'.
+    """
+    own_context = [
+        "https://www.w3.org/ns/activitystreams",
+        "https://example.org/ns",
+    ]
+    sent = _sent_note(context=[_CASE_ID], **{"@context": own_context})
+
+    _, extracted = _parsed_and_extracted(
+        "Add", sent, target=_CASE_ID, context=_CASE_ID
+    )
+
+    assert isinstance(extracted, VultronNote)
+    assert extracted.context == [_CASE_ID]
+    assert extracted.context_ == own_context
+
+
+_NOT_CORE = SimpleNamespace(
+    id_="https://example.org/objects/not-core",
+    content="a look-alike",
+    published=datetime(2026, 10, 26, 12, tzinfo=UTC),
+    attributed_to=_OWNER,
+    ledger_position=TEST_SENDER_POSITION,
+)
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        _build_report_object,
+        _build_note_object,
+        _build_case_object,
+        _build_case_ledger_entry_object,
+    ],
+)
+def test_an_object_that_is_not_the_core_class_is_not_rebuilt(
+    build: Callable[[object], dict[str, Any]],
+) -> None:
+    """Only the parsed core object is kept; a look-alike yields no object,
+    as for the participant builder."""
+    assert build(_NOT_CORE) == {}
 
 
 @pytest.mark.spec("ARCH-25-009")
