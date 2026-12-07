@@ -57,7 +57,11 @@ from vultron.core.services.report_statements import (
 )
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
-from vultron.errors import BtNodePreconditionError, VultronNotFoundError
+from vultron.errors import (
+    BtNodePreconditionError,
+    VultronNotFoundError,
+    VultronOwnStateError,
+)
 from vultron.primitives import normalise_actor_id
 
 logger = logging.getLogger(__name__)
@@ -305,7 +309,7 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
         *reporter_id*, whose statuses they are.
 
         Raises:
-            BtNodePreconditionError: The case lists a different number of
+            VultronOwnStateError: The case lists a different number of
                 items than the inputs it was built from this run.
         """
         inputs = self._try_get_input(REPORT_CASE_INPUTS_KEY)
@@ -326,7 +330,7 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
             return [], []
         item_ids = [_as_id(ref) or "" for ref in case.vulnerability_items]
         if len(item_ids) != len(inputs.proposed_items):
-            raise BtNodePreconditionError(
+            raise VultronOwnStateError(
                 f"case '{case.id_}' lists {len(item_ids)} item(s) but was"
                 f" built from {len(inputs.proposed_items)}"
             )

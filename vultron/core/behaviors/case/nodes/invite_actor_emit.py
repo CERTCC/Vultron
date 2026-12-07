@@ -43,7 +43,10 @@ from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.trigger_activity import TriggerActivityPort
-from vultron.errors import VultronNotFoundError, VultronValidationError
+from vultron.errors import (
+    VultronOwnRecordMissingError,
+    VultronValidationError,
+)
 
 #: Kind label of a stub Invite's derived id (see ``derived_activity_id``).
 INVITE_ID_KIND = "invite-actor-to-case"
@@ -85,8 +88,9 @@ def build_stub_invite(
     Returns ``(activity_id, activity_blob)``.
 
     Raises:
-        VultronNotFoundError: When *datalayer* holds no case under
-            *case_id*: the preview is built from the case.
+        VultronOwnRecordMissingError: When *datalayer* holds no case under
+            *case_id*: the preview is built from the case, which every
+            caller already resolved (#6922).
     """
     # CM-17-002: pass the full case object so the adapter+factory can
     # project it to the case's preview (embedding the full active embargo,
@@ -95,7 +99,7 @@ def build_stub_invite(
     # gets no stub Invite (CM-17-010, ADR-0205).
     case = datalayer.read_case(case_id)
     if case is None:
-        raise VultronNotFoundError("VulnerabilityCase", case_id)
+        raise VultronOwnRecordMissingError("VulnerabilityCase", case_id)
     # The CASE_MANAGER states the reply deadline once, the way it does on an
     # embargo Invite (CM-11-014, CM-28-012, ASK-03-004); the cap is the end of
     # the embargo the stub carries, when it carries one.

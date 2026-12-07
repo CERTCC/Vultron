@@ -64,7 +64,8 @@ class TriggerLedgerRecordsPort(Protocol):
         methods it builds nothing.
 
         Raises:
-            VultronNotFoundError: no body is sealed under *create_activity_id*.
+            VultronOwnRecordMissingError: no body is sealed under
+                *create_activity_id*; the creation sealed it itself.
         """
         ...
 

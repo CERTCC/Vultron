@@ -31,7 +31,7 @@ from vultron.core.models.embargo_apply import (
 from vultron.core.models.protocols import PersistableModel
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.sync_helpers import at_stored_position
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronOwnRecordMissingError
 
 
 def read_embargo_case_file(
@@ -44,11 +44,12 @@ def read_embargo_case_file(
     refused by the apply function rather than written.
 
     Raises:
-        VultronNotFoundError: *datalayer* holds no such case.
+        VultronOwnRecordMissingError: *datalayer* holds no such case.  Every caller
+            names a case it read first, so the miss is its own (#6922).
     """
     case = datalayer.read_case(case_id)
     if not isinstance(case, VulnerabilityCase):
-        raise VultronNotFoundError("VulnerabilityCase", case_id)
+        raise VultronOwnRecordMissingError("VulnerabilityCase", case_id)
     participants: dict[str, CaseParticipant] = {}
     for actor_id, participant_id in case.actor_participant_index.items():
         record = datalayer.read(participant_id)

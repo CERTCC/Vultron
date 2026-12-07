@@ -40,7 +40,7 @@ from vultron.core.states.participant_embargo_consent import (
 )
 from vultron.errors import (
     VultronInvalidStateTransitionError,
-    VultronNotFoundError,
+    VultronOwnRecordMissingError,
     VultronValidationError,
 )
 
@@ -57,14 +57,16 @@ class EmbargoConsentRowsMixin:
         """The consent row for *embargo_id*.
 
         Raises:
-            VultronNotFoundError: the participant holds no row for it.  Every
-                register entry has a row on every participant (ADR-0122), so
-                a missing one is a defect, never "not asked".
+            VultronOwnRecordMissingError: the participant holds no row for
+                it.  ``write_uninvited_rows`` gives every participant a row
+                for every register entry (ADR-0122, CM-18-005), so a missing
+                one is this actor's own defect, never "not asked", and never
+                the sender's fault (#6922).
         """
         row = self.held_row(embargo_id)
         if row is not None:
             return row
-        raise VultronNotFoundError(
+        raise VultronOwnRecordMissingError(
             "EmbargoConsent", f"{embargo_id} on participant {self.id_}"
         )
 
@@ -163,7 +165,8 @@ class EmbargoConsentRowsMixin:
         (CM-28-013).  The caller persists the record.
 
         Raises:
-            VultronNotFoundError: the participant has no row for *embargo_id*.
+            VultronOwnRecordMissingError: the participant has no row for
+                *embargo_id*.
             VultronInvalidStateTransitionError: the trigger is illegal from
                 the row's state, or the entry is final.
             VultronValidationError: a deadline is given with a trigger other
@@ -300,8 +303,8 @@ class EmbargoConsentRowsMixin:
         Raises:
             VultronValidationError: an embargo on the chain names a ``replaces``
                 the register does not hold, or the chain loops.
-            VultronNotFoundError: the participant has no row for an embargo on
-                the chain.
+            VultronOwnRecordMissingError: the participant has no row for an
+                embargo on the chain.
         """
         by_id = {embargo.id_: embargo for embargo in register}
         active = next(

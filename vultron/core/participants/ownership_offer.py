@@ -66,7 +66,7 @@ from vultron.core.predicates.addressing import (
     snapshot_actor_id,
 )
 from vultron.core.sync_helpers import recorded_entries_for_case
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronNotFoundError, VultronOwnRecordMissingError
 
 
 @dataclass(frozen=True)
@@ -307,11 +307,12 @@ def _recorded(
     """The recorded Offer *entry* holds, with its pair read from the ledger.
 
     Raises:
-        VultronNotFoundError: the recorded Offer names no transferee.
+        VultronOwnRecordMissingError: the recorded Offer names no transferee: this
+            actor's own ledger entry is malformed (#6922).
     """
     transferee_id = entry_target(entry)
     if transferee_id is None:
-        raise VultronNotFoundError(
+        raise VultronOwnRecordMissingError(
             f"Transferee of recorded ownership-transfer Offer for case"
             f" '{case_id}'",
             entry.log_object_id,

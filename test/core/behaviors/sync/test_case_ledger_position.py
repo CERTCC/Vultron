@@ -403,9 +403,10 @@ def test_the_case_manager_commit_fails_without_its_case(
         log_entry=entry,
     )
 
+    # The CASE_MANAGER's own case is missing: internal (#6922).
     assert result.status == Status.FAILURE
-    assert not result.internal_error
-    assert "cannot commit log entry 0" in result.feedback_message
+    assert result.internal_error is True
+    assert "VultronOwnRecordMissingError" in result.feedback_message
     assert dl.read(entry.id_) is None
 
 

@@ -92,4 +92,19 @@ class VultronForeignAuthorError(VultronProofError):
 
 
 class VultronMultikeyError(VultronRefusalError, VultronProofError, ValueError):
-    """Raised when a ``Multikey`` value is not a base58btc Ed25519 key."""
+    """Raised when a ``Multikey`` value is not a base58btc Ed25519 key.
+
+    A refusal: the value is a public key read from another actor's profile,
+    so the fault is the sender's.  A secret key this actor loads for itself
+    raises :class:`VultronSecretKeyError` instead (#6922).
+    """
+
+
+class VultronSecretKeyError(VultronProofError, ValueError):
+    """Raised when a ``secretKeyMultibase`` value is not an Ed25519 key.
+
+    Internal, not a refusal: the secret key is this actor's own, so a value
+    that does not decode is its own configuration or code fault, never a
+    sender's.  A peer's public key that does not decode raises
+    :class:`VultronMultikeyError` instead (#6922).
+    """

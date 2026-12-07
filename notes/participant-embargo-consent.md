@@ -101,8 +101,10 @@ Two writes create rows, both at `UNINVITED`, and neither records an answer:
   So attach a participant to the case first, then persist it.
 
 `consent_for()`, `is_signatory()` and `has_lapsed()` raise
-`VultronNotFoundError` on a missing row. A missing row is a defect at the write,
-never "not asked".
+`VultronOwnRecordMissingError` on a missing row. A missing row is a defect at the
+write, never "not asked". When a reader meets a missing row, let the error leave
+the tree, and do not catch it as a refusal: the fault is this actor's own, and a
+refusal would blame the sender for it (#6922).
 
 A late joiner is invited only to the `ACTIVE` embargo (the stub Invite's
 `INVITED` row, CM-11-026) and to open revisions (`RelayOpenProposalsToJoinerNode`).

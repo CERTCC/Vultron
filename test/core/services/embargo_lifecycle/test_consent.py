@@ -52,7 +52,7 @@ from vultron.core.states.participant_embargo_consent import (
 )
 from vultron.errors import (
     VultronInvalidStateTransitionError,
-    VultronNotFoundError,
+    VultronOwnRecordMissingError,
     VultronValidationError,
 )
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
@@ -503,7 +503,7 @@ def test_record_embargo_invite_raises_for_an_unknown_invitee(
     owner, dl = owner_and_dl
     case, _ = _make_case(dl, owner.id_)
 
-    with pytest.raises(VultronNotFoundError):
+    with pytest.raises(VultronOwnRecordMissingError):
         EmbargoLifecycle(persistence=dl).record_embargo_invite(
             case_id=case.id_,
             invitee_id="https://example.org/users/nobody",
