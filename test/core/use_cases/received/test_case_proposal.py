@@ -1029,6 +1029,9 @@ class TestCaseProposalDisposition:
         )
 
         assert result.disposition == HandlerDisposition.REFUSED
+        # The verdict the runner logs states the backend's reason too.
+        assert result.reason is not None
+        assert _POLICY_REASON in result.reason
         (record,) = list(dl.list_objects("CaseProposalDeclineRecord"))
         assert getattr(record, "reason", None) == _POLICY_REASON
         (reject_id,) = dl.outbox_list()

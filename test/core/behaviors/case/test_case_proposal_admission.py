@@ -849,6 +849,35 @@ class TestADeclineWithNoReasonFailsTheTree:
         record = dl.read(CaseProposalDeclineRecord.build_id(_PROPOSAL_URI))
         assert isinstance(record, CaseProposalDeclineRecord)
         assert record.reason == CLOSED_CASE_DECLINE_REASON
+        assert node.recorded_reason == CLOSED_CASE_DECLINE_REASON
+
+    def test_an_existing_record_reports_its_own_reason(
+        self, dl: SqliteDataLayer
+    ) -> None:
+        """A record already present stands, and the node reports the reason
+        that record states, not the one it was given (CP-05-004)."""
+        dl.create(
+            CaseProposalDeclineRecord(
+                proposal_id=_PROPOSAL_URI,
+                case_actor_id=_CASE_ACTOR_URI,
+                proposer_uri=_VENDOR_URI,
+                reason="the first reason",
+            )
+        )
+        node = RecordProposalDeclineNode(
+            proposal_id=_PROPOSAL_URI,
+            proposer_uri=_VENDOR_URI,
+            reason=CLOSED_CASE_DECLINE_REASON,
+        )
+
+        result = run_tree(
+            BTBridge(datalayer=dl, wire_render_port=As2WireRenderAdapter()),
+            tree=node,
+            actor_id=_CASE_ACTOR_URI,
+        )
+
+        assert result.status == Status.SUCCESS
+        assert node.recorded_reason == "the first reason"
 
 
 # ---------------------------------------------------------------------------

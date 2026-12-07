@@ -181,6 +181,11 @@ class RecordProposalDeclineNode(DataLayerActionWithPorts):
     A decline whose key holds no reason raises, so a FAILURE that was not a
     *no* can never become a reasonless permanent decline.
 
+    Attributes:
+        recorded_reason: The reason the decline record states, set when the
+            node returns SUCCESS; ``None`` otherwise.  The use case reads it
+            to state the reason in its ``REFUSED`` verdict.
+
     Raises:
         VultronWiringError: At build, when neither or both of *reason* and
             *reason_key* are given; at tick, when *reason_key* holds no
@@ -212,6 +217,11 @@ class RecordProposalDeclineNode(DataLayerActionWithPorts):
         self._proposer_uri = proposer_uri
         self._reason = reason
         self._reason_key = reason_key
+        self.recorded_reason: str | None = None
+
+    def initialise(self) -> None:
+        super().initialise()
+        self.recorded_reason = None
 
     def _instance_port_remappings(self) -> dict[str, str]:
         if self._reason_key is None:
@@ -242,12 +252,15 @@ class RecordProposalDeclineNode(DataLayerActionWithPorts):
             )
 
         record_id = CaseProposalDeclineRecord.build_id(self._proposal_id)
-        if self.datalayer.read(record_id) is not None:
+        existing = self.datalayer.read(record_id)
+        if existing is not None:
             logger.debug(
                 "%s: decline record for '%s' already present",
                 self.name,
                 self._proposal_id,
             )
+            if isinstance(existing, CaseProposalDeclineRecord):
+                self.recorded_reason = existing.reason
             return Status.SUCCESS
 
         reason = self._decline_reason()
@@ -276,6 +289,7 @@ class RecordProposalDeclineNode(DataLayerActionWithPorts):
             self._proposal_id,
             reason,
         )
+        self.recorded_reason = reason
         return Status.SUCCESS
 
 

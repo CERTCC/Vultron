@@ -4,7 +4,7 @@ status: active
 kind: guidance
 description: >
   Rules for changing the CaseProposal implementation: who may answer a
-  proposal, the admission-gate invariants, the proposer profile on the envelope,
+  proposal, the admission-gate rules, the proposer profile on the envelope,
   native case initialization by the CASE_MANAGER, the CaseActor identity and the
   dedicated case-actor container, case creation as one act,
   duplicate-proposal handling, and finding the
@@ -70,7 +70,7 @@ reply for a report never proposed (no link) is `SKIPPED`.
 The service decides at one call-out point, `EvaluateCaseProposal` (Evaluator,
 `CaseProposalCallOutBundle`). The DETERMINISTIC default admits (BT-23-011). The adapter
 injects the bundle in `inbox_port_factories._case_proposal_port_factory`, so the seam
-is reachable in production, not only in tests. Four invariants keep a refusal safe;
+is reachable in production, not only in tests. Four rules keep a refusal safe;
 the general form of the first three is in [bt-pitfalls](bt-pitfalls.md), and of the
 fourth in [call-out-configuration](call-out-configuration.md).
 
@@ -88,12 +88,16 @@ fourth in [call-out-configuration](call-out-configuration.md).
    a delivered `Reject`, so an outbox check re-emits on every delivery. The record
    commits with its `Reject`, so `CheckDeclineRecordExistsNode` alone answers a
    redelivery, and no state "declined, nothing queued" exists (CLP-07-015).
-4. **A decline states its reason; an outage is not a decline.** The admission
-   backend's *no* reason is recorded on `CaseProposalDeclineRecord` and sent as the
-   `Reject`'s `summary` (CP-06-004). An *error* raises at the seam, so the proposal
-   stays in holding with no record (ADR-0183, BT-18-034). The decline node reads
-   the key the built seam names (`SynchronousCallOut.refusal_reason_key`) and
-   raises when it holds no reason, so a FAILURE that was not a *no* never declines.
+4. **Record a decline only for a backend *no*, and send the backend's reason.** When
+   you change the admission arm, keep the two outcomes on separate paths. A *no*
+   writes a `CaseProposalDeclineRecord` with the backend's reason and sends that
+   reason as the `Reject`'s `summary`. An *error* (for example, the policy service
+   is unreachable) writes no record and sends no `Reject`, so the proposal stays in
+   holding and a later run asks the backend again. Read the reason from the key the
+   built seam names (`SynchronousCallOut.refusal_reason_key`), not a fixed key, and
+   raise when it is empty. Reason: a decline record answers every later delivery of
+   the proposal, so a decline recorded for an outage cannot be undone (ADR-0183,
+   CP-06-004).
 
 The decision records name the actor owed the answer `proposer_uri`. A row
 carrying the former `vendor_uri` key is refused as an unknown key
