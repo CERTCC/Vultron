@@ -904,6 +904,7 @@ topics/measuring_cvd/move_bands.md
 topics/measuring_cvd/observing_skill.md
 topics/measuring_cvd/open_questions.md
 topics/measuring_cvd/option_bands.md
+topics/measuring_cvd/path_preference_chance.md
 topics/measuring_cvd/possible_histories.md
 topics/measuring_cvd/process_model_desiderata.md
 topics/measuring_cvd/random_walk.md

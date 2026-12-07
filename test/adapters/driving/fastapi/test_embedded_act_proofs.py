@@ -115,7 +115,8 @@ def test_a_reply_embedding_the_act_as_received_is_verified() -> None:
 
     proofs = _verify(body)
 
-    assert _proof_authors(proofs) == [INVITEE, OWNER]
+    # The Owner signed the case its Invite carries too (SIG-01-005).
+    assert _proof_authors(proofs) == [INVITEE, OWNER, OWNER]
 
 
 @pytest.mark.spec("SIG-03-006")
@@ -466,3 +467,140 @@ def test_a_delivery_at_the_caps_is_verified() -> None:
     proofs = _verify(signed_body(_undo(acts)))
 
     assert len(proofs) == MAX_PROOF_AUTHORS
+
+
+# ---------------------------------------------------------------------------
+# Embedded objects: each signed object is vouched for by its own signer, and
+# another author's object needs that author's proof (SIG-03-006).
+# ---------------------------------------------------------------------------
+
+REPORTER = "https://reporter.example/actors/reporter"
+
+
+def _report(**extra: Any) -> dict[str, Any]:
+    return {
+        "type": "VulnerabilityReport",
+        "id": "https://reporter.example/reports/r1",
+        "published": "2026-01-01T00:00:00+00:00",
+        "attributedTo": REPORTER,
+        "content": "what the reporter wrote",
+        **extra,
+    }
+
+
+def _snapshot(report: dict[str, Any]) -> dict[str, Any]:
+    """The Owner's ``Announce`` of a case snapshot carrying *report*."""
+    return {
+        "type": "Announce",
+        "id": "https://owner.example/activities/announce",
+        "published": "2026-01-01T00:00:00+00:00",
+        "actor": OWNER,
+        "object": {
+            "type": "VulnerabilityCase",
+            "id": CASE_ID,
+            "attributedTo": OWNER,
+            "vulnerabilityReports": [report],
+        },
+    }
+
+
+def _signed_report() -> dict[str, Any]:
+    return signed_body(_report(), author=REPORTER)
+
+
+@pytest.mark.spec("SIG-03-006")
+@pytest.mark.spec("SIG-01-004")
+def test_a_case_snapshot_carrying_the_reporters_signed_report_is_verified() -> (
+    None
+):
+    proofs = _verify(signed_body(_snapshot(_signed_report())))
+
+    assert REPORTER in _proof_authors(proofs)
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_a_forged_report_in_a_case_snapshot_is_refused() -> None:
+    forged = {**_signed_report(), "content": "what the reporter never wrote"}
+
+    with pytest.raises(VultronProofVerificationError, match="object"):
+        _verify(signed_body(_snapshot(forged)))
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_another_authors_unsigned_report_is_refused() -> None:
+    """Only the reporter's own proof vouches for its report: the Owner's
+    proof on the case does not."""
+    with pytest.raises(VultronProofVerificationError, match=REPORTER):
+        _verify(signed_body(_snapshot(_report())))
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_a_report_signed_by_another_than_its_author_is_refused() -> None:
+    """A report the Owner signed as its own still names the reporter."""
+    resigned_report = signed_body(_report(), author=OWNER)
+
+    with pytest.raises(VultronProofVerificationError, match="author"):
+        _verify(signed_body(_snapshot(resigned_report)))
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_an_own_unsigned_object_is_vouched_for_by_the_level_around_it() -> (
+    None
+):
+    """The Owner's own case status needs no proof inside the Owner's case."""
+    body = _snapshot(_signed_report())
+    body["object"]["caseStatuses"] = [
+        {"type": "CaseStatus", "id": f"{CASE_ID}/statuses/1"}
+    ]
+
+    proofs = _verify(signed_body(body))
+
+    # The activity, the case and the report: the case status is not checked.
+    assert _proof_authors(proofs) == [OWNER, OWNER, REPORTER]
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_an_actor_key_on_a_report_does_not_make_it_an_act() -> None:
+    """A report naming an ``actor`` is still the reporter's object: the
+    Owner's proof on the case does not vouch for it."""
+    with pytest.raises(VultronProofVerificationError, match=REPORTER):
+        _verify(signed_body(_snapshot(_report(actor=OWNER))))
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_an_actor_key_does_not_stand_in_for_the_reports_author() -> None:
+    """A report the Owner signed, naming the Owner as its ``actor``, still
+    names the reporter as its author and is refused."""
+    resigned_report = signed_body(_report(actor=OWNER), author=OWNER)
+
+    with pytest.raises(VultronProofVerificationError, match="author"):
+        _verify(signed_body(_snapshot(resigned_report)))
+
+
+@pytest.mark.spec("SIG-03-006")
+@pytest.mark.parametrize(
+    "attributed_to",
+    [
+        [REPORTER, OWNER],
+        [],
+        {"type": "Person", "name": "No id"},
+        "",
+    ],
+    ids=["two-authors", "empty-list", "object-without-id", "empty-string"],
+)
+def test_a_report_naming_no_single_author_is_refused(
+    attributed_to: object,
+) -> None:
+    """A report whose ``attributedTo`` names no one author by id cannot be
+    checked against an author's proof, so the delivery is refused."""
+    with pytest.raises(VultronProofVerificationError, match="single author"):
+        _verify(signed_body(_snapshot(_report(attributedTo=attributed_to))))
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_a_one_item_author_list_names_that_author() -> None:
+    report = signed_body(_report(attributedTo=[REPORTER]), author=REPORTER)
+
+    proofs = _verify(signed_body(_snapshot(report)))
+
+    assert REPORTER in _proof_authors(proofs)

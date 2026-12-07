@@ -111,8 +111,11 @@ def create_case_proposal_received_tree(
 
     **Branch 3 — decline** (``DeclineProposalArm``, CP-05-002, CP-05-004):
       Runs the ``EvaluateCaseProposal`` admission call-out point and, when it
-      refuses, records the decline and emits ``Reject(CaseProposal)`` in one
-      ``RefusalActTransaction``.  Three properties are load-bearing:
+      answers *no*, records the decline with the answer's reason and emits
+      ``Reject(CaseProposal)`` carrying it as ``summary`` (CP-06-004), in one
+      ``RefusalActTransaction``.  An *error* answer raises at the seam, so
+      the proposal stays in holding, undecided (ADR-0183).  Three properties
+      are load-bearing:
 
       * It sits **before** the accept flow, so a refusal happens ahead of every
         write.  A Reject emitted after the accept flow's effects would report

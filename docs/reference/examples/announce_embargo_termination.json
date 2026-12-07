@@ -46,6 +46,20 @@
         },
         "causedBy": "urn:uuid:1dbd4608-ec99-4fbc-9b55-caf8512cd9b8",
         "summary": "The embargo ended early: the fix is deployed."
+      },
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "proof": {
+        "@context": [
+          "https://w3id.org/security/data-integrity/v2"
+        ],
+        "type": "DataIntegrityProof",
+        "cryptosuite": "eddsa-jcs-2022",
+        "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
+        "proofPurpose": "assertionMethod",
+        "created": "2026-06-01T19:12:00.000000+00:00",
+        "proofValue": "z5WQbMTySHqoKDiawYv1ekkz8ZsihKaaGPbwE845skNcasWsxL3p9qqZUghrgkGcFb9FFppih6bpiWP4dwSdWduVq"
       }
     },
     "@context": [
@@ -60,7 +74,7 @@
       "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
       "proofPurpose": "assertionMethod",
       "created": "2026-06-01T19:12:00.000000+00:00",
-      "proofValue": "z3DyqPFf7dF2K8dWhFS3Vn3WQL2SoycchxW754HehmrPWES7BdXWE8CDwHqtK8DpCa8g2KAcQE7ywrdb1EPd75Z9z"
+      "proofValue": "z54duREDQWfpXSSFecScQimmwamKsnmZSfdFonFAedHSKd8vGaD6Yx2qiHvsY7pFEFTG9D46dZaGWU9rwEE8rFdRn"
     }
   },
   "proof": {
@@ -74,6 +88,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "zo1HQ2W2cbpK1DgE72ePQ1qWhLZvfc4WCDsas7UGVErb3bx2izRPVwbxVwc8quVmDbunxfMUbHtb3jiNXZ96LXoM"
+    "proofValue": "z5iLPWD7xW2ix43QNgqeGkhJp7r9NWa5T1J8bkhkwNoyY5mbLmLjkVHJoj3tgggLk95Nec4edrKg39niLVWaewR14"
   }
 }

@@ -12,7 +12,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 
-"""The action rules on the page, beside the move bands (SHD-06-001; ADR-0216):
+"""The action rules on the page, beside the option bands (SHD-06-001; ADR-0216):
 the rules the bands check, any flagged result, and the rules with no
 number.
 """
@@ -35,7 +35,7 @@ def _show_action_rules(
     rules: Sequence[AuthoredRule] | None = None,
 ) -> None:
     """The authored rules matching each vendor's position in *standing*,
-    each compared with the move's band for that vendor (SHD-06-001 to
+    each compared with the option's band for that vendor (SHD-06-001 to
     SHD-06-003, SHD-06-006).
 
     *rules* defaults to the authored table.  The page lays out what

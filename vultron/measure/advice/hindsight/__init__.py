@@ -14,15 +14,15 @@
 (#6672).
 
 :func:`hindsight_mark` reads the states the case had reached just before an
-entry and just after it, finds the move of the advice open before the entry
-that makes the same change, and grades that move by its band and layer:
+entry and just after it, finds the option of the advice open before the entry
+that makes the same change, and grades that option by its band and layer:
 
 * **best**: layer 1 of the first band, harm-free then trade-off, that holds
-  any move, so a trade-off move is best when no harm-free move is open;
+  any option, so a trade-off option is best when no harm-free option is open;
 * **good**: harm-free, not best;
-* **sub-optimal**: trade-off, not best, saying so when a harm-free move
+* **sub-optimal**: trade-off, not best, saying so when a harm-free option
   dominated it;
-* **neutral**: unhelpful with every part of its shift zero, and a move that
+* **neutral**: unhelpful with every part of its shift zero, and an option that
   keeps every state, which is advice, not a step;
 * **bad**: unhelpful with some vendor's part negative.
 
@@ -44,17 +44,17 @@ anyone published: a public exploit forces it, and so may a leak.  The ledger
 records only that the case became public, never whether a participant
 published, so the vul becoming public is chance, with one exception: when the
 case's embargo had ended on its own terms at or before it, the entry is
-graded as the advice's public-awareness move, a participant's publication
+graded as the advice's public-awareness option, a participant's publication
 (:data:`~vultron.measure.advice.shifts.CHANCE_EVENTS` holds publication
-as a move).  Only the first
+as an option).  Only the first
 publication makes the case public; a later one changes no state and grades
 nothing.  Telling a publication from a leak is #6732.
 
 An entry is one step, so it gets one mark.  When it changes several machines,
 the first machine in this order decides: the public state, a fix path, the
 embargo, report management.  A case-state event drives the others, as a
-publication ends an embargo, never the reverse.  Only a move of that machine
-is the step: a change no single move makes, such as report management
+publication ends an embargo, never the reverse.  Only an option of that machine
+is the step: a change no single option makes, such as report management
 passing two states in one entry, grades nothing, and is never passed over
 for a later machine's change.
 
@@ -63,8 +63,8 @@ here:
 
 * :mod:`~vultron.measure.advice.hindsight.mark` — the marks, their notes,
   and :class:`NarrativeMark`.
-* :mod:`~vultron.measure.advice.hindsight.taken` — which move of the advice
-  an entry took (:func:`taken_move`).
+* :mod:`~vultron.measure.advice.hindsight.taken` — which option of the advice
+  an entry took (:func:`taken_option`).
 * :mod:`~vultron.measure.advice.hindsight.chance` — when an entry's change
   is chance.
 * :mod:`~vultron.measure.advice.hindsight.grade` — the mark itself
@@ -84,7 +84,7 @@ from vultron.measure.advice.hindsight.mark import (
     FORCED_BY_EXPLOIT,
     GRADED,
     NO_ADVICE,
-    NO_ADVISED_MOVE,
+    NO_ADVISED_OPTION,
     NO_KNOWN_PUBLISHER,
     NO_STATE_CHANGE,
     REGISTER_PROBLEM,
@@ -99,7 +99,7 @@ from vultron.measure.advice.hindsight.taken import (
     PUBLIC_EVENTS,
     owns_state,
     register_trigger,
-    taken_move,
+    taken_option,
 )
 
 __all__ = [
@@ -108,7 +108,7 @@ __all__ = [
     "FORCED_BY_EXPLOIT",
     "GRADED",
     "NO_ADVICE",
-    "NO_ADVISED_MOVE",
+    "NO_ADVISED_OPTION",
     "NO_KNOWN_PUBLISHER",
     "NO_STATE_CHANGE",
     "PUBLIC_EVENTS",
@@ -124,5 +124,5 @@ __all__ = [
     "no_band",
     "owns_state",
     "register_trigger",
-    "taken_move",
+    "taken_option",
 ]

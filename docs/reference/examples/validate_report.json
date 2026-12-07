@@ -29,7 +29,21 @@
       "published": "2026-06-01T19:12:00.000000+00:00",
       "updated": "2026-06-01T19:12:00.000000+00:00",
       "content": "I found a vulnerability!",
-      "attributedTo": "https://vultron.example/users/finndervul"
+      "attributedTo": "https://vultron.example/users/finndervul",
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "proof": {
+        "@context": [
+          "https://w3id.org/security/data-integrity/v2"
+        ],
+        "type": "DataIntegrityProof",
+        "cryptosuite": "eddsa-jcs-2022",
+        "verificationMethod": "https://vultron.example/users/finndervul#main-key",
+        "proofPurpose": "assertionMethod",
+        "created": "2026-06-01T19:12:00.000000+00:00",
+        "proofValue": "zmruQttV1BkGtfuvcJ2tMWVDB5xwMoLcxBfBCWxT1C4wgAMzS52jySznJMYR95CRvoTRdSJ3b9uCEA8bkV7uWfje"
+      }
     },
     "@context": [
       "https://w3id.org/security/data-integrity/v2"
@@ -43,7 +57,7 @@
       "verificationMethod": "https://vultron.example/users/finndervul#main-key",
       "proofPurpose": "assertionMethod",
       "created": "2026-06-01T19:12:00.000000+00:00",
-      "proofValue": "z37PMkZDpctmhfeKUxc8zWdKrHsH7fNhkexRmmmgV4t1aXCKtgmcNphpfEAuCocQK7BNWinznxQc4tSYNPYQfFRXe"
+      "proofValue": "z56rUUNYiU5qyk2eQxco9SKoTLnVJjwC2ySKnaJShUyRKV5cFtKLpy2e3UF5GXv3RGzUTuxnvuv3gurruNQzcgNqJ"
     }
   },
   "proof": {
@@ -57,6 +71,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z2fyKPJVpSTRyYq1vx9pG1ENp2KUQoBVFgZAcuAzU29bNn5Uk2KwsVegNnGsoy4Xtnu6GCQYcy5kAXTaX7G3ryV2D"
+    "proofValue": "z5QdWmwJk8nLydQutubmmhVgHp3Eo6kaEQj5oiCipLRePeLJTqRjN5MB1tvwAh5LvzGabQr6dnm75V1UoZzZbt5rC"
   }
 }

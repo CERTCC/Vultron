@@ -16,7 +16,7 @@
 ADR-0200's sign test is strict.  These tests record which bands rest on very
 small parts: counting each part of at most a small threshold as zero
 changes the band of publication now and of ending the embargo on its own
-terms, and of no other move.  The research page
+terms, and of no other option.  The research page
 ``docs/topics/measuring_cvd/option_bands.md`` reports the sizes.
 """
 
@@ -26,14 +26,14 @@ import pytest
 
 from test.measure.advice.cases import CASES, Case
 from test.measure.advice.pathologies import ALL_CASES
-from vultron.measure.advice import Band, band, layers, move_shifts
+from vultron.measure.advice import Band, band, layers, option_shifts
 
 THRESHOLDS = (Fraction(1, 100), Fraction(1, 20))
 """Small thresholds against shifts whose largest parts are near 2."""
 
 
 def _changed(case: Case, threshold: Fraction) -> dict[str, tuple[Band, Band]]:
-    shifts = move_shifts(case.prefix, case.moves)
+    shifts = option_shifts(case.prefix, case.options)
     return {
         str(m.event): (band(s), band(s, threshold))
         for m, s in shifts.items()
@@ -76,7 +76,9 @@ def test_publication_now_changes_band_under_a_small_threshold() -> None:
 
 def test_the_layers_are_three_to_five_deep() -> None:
     depth = {
-        case.name: max(layers(move_shifts(case.prefix, case.moves)).values())
+        case.name: max(
+            layers(option_shifts(case.prefix, case.options)).values()
+        )
         for case in ALL_CASES
     }
     assert depth == {
@@ -88,5 +90,5 @@ def test_the_layers_are_three_to_five_deep() -> None:
         "ready-unready-unaware no-embargo": 3,
         "deployed-ready-unready-unaware embargo": 3,
         "deployed-ready-unready-unaware no-embargo": 3,
-        "ready-unready embargo, three coordinator moves": 2,
+        "ready-unready embargo, three coordinator options": 2,
     }

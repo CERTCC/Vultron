@@ -30,7 +30,11 @@ from vultron.core.models._helpers import (
 from vultron.core.models.actor import hosted_endpoints
 from vultron.core.models.vulnerability_item import VulnerabilityItemId
 from vultron.wire.as2 import signing
-from vultron.wire.as2.embedded_acts import embedded_acts
+from vultron.wire.as2.embedded_acts import (
+    embedded_acts,
+    named_author,
+    own_objects,
+)
 from vultron.wire.as2.vocab.base.base import as_Base
 from vultron.wire.as2.vocab.base.objects.actors import (
     as_Organization,
@@ -446,8 +450,15 @@ def _example_json(obj: as_Base | BaseModel) -> str:
     document = json.loads(text)
     if not isinstance(document, dict) or "actor" not in document:
         return text
-    signed = signing.sign_docs_example(_with_embedded_proofs(document))
+    signed = _signed_example(_with_embedded_proofs(document))
     return json.dumps(signed, indent=2, ensure_ascii=False)
+
+
+def _signed_example(act: dict[str, Any]) -> dict[str, Any]:
+    """*act* signed as its actor's outbox signs it, its own objects first."""
+    return signing.sign_docs_example(
+        act, own_objects=own_objects(act, signing.author_of(act))
+    )
 
 
 def _with_embedded_proofs(document: dict[str, Any]) -> dict[str, Any]:
@@ -460,19 +471,41 @@ def _with_embedded_proofs(document: dict[str, Any]) -> dict[str, Any]:
     another actor than the one whose proof covers it, and a ledger
     snapshot.  The outermost such act is signed after the acts it holds,
     since its proof covers them as shown and its author becomes their
-    signer.  An act that already carries a proof is left as it is.  The
-    acts are signed in place, in *document*, which is returned.
+    signer.  An object another author wrote is signed the same way, by the
+    author it names (SIG-01-004).  An act or object that already carries a
+    proof is left as it is.  They are signed in place, in *document*, which
+    is returned.
     """
     while unsigned := [
         embedded
         for embedded in embedded_acts(document)
         if embedded.proof_required and not embedded.carries_proof
     ]:
-        act = cast(dict[str, Any], unsigned[0].act)
-        signed = signing.sign_docs_example(_with_embedded_proofs(act))
-        act.clear()
-        act.update(signed)
+        first = unsigned[0]
+        held = cast(dict[str, Any], first.act)
+        signed = (
+            signing.sign_docs_example_object(
+                _with_embedded_proofs_in_object(held), first.author
+            )
+            if first.is_object
+            else _signed_example(_with_embedded_proofs(held))
+        )
+        held.clear()
+        held.update(signed)
     return document
+
+
+def _with_embedded_proofs_in_object(obj: dict[str, Any]) -> dict[str, Any]:
+    """*obj*, another author's object, with what it embeds signed in turn.
+
+    An object names no ``actor``, so the walk cannot start from it; it is
+    walked as the ``object`` of an act its own author sends, which is the
+    level its proof covers.
+    """
+    author = named_author(obj)
+    assert author is not None  # only another author's object needs a proof
+    _with_embedded_proofs({"actor": author, "object": obj})
+    return obj
 
 
 def json2md(obj: as_Base | BaseModel) -> str:

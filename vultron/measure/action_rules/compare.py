@@ -10,29 +10,29 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The comparison of authored rules with move advice, position by position
+"""The comparison of authored rules with case advice, position by position
 (ADR-0216, SHD-05-010).
 
 For one vendor's position, each authored rule that matches it, and each
 verdict at it, :func:`compare_point` gives one result:
 
-* an **agreement**: the rule's move is harm-free for the vendor;
-* a **rule disagreement**: the rule's move is unhelpful for the vendor;
-* a **misplaced rule**: the state machines do not allow the rule's move
+* an **agreement**: the rule's option is harm-free for the vendor;
+* a **rule disagreement**: the rule's option is unhelpful for the vendor;
+* a **misplaced rule**: the state machines do not allow the rule's option
   here, or the rule's roles may not make it;
 * an **unscored rule**: the rule's action is allowed but has no band, as a
   CVD action that changes no state, a step the state model forces next, or
-  a move move advice does not score;
-* an **unclaimed move**: a move harm-free for the vendor that no matching
+  an option case advice does not score;
+* an **unclaimed option**: an option harm-free for the vendor that no matching
   rule names.
 
-An unhelpful move that no rule names gives no result.  A rule that is
+An unhelpful option that no rule names gives no result.  A rule that is
 undecided at the position (ADR-0216, SHD-05-003) gives no result either; the
 comparison lists it as undecided.  The comparison resolves nothing and
 changes neither table (SHD-05-013).
 
-A rule joins move advice on the move name and on the participant the move is
-for (SHD-05-011): an RM or CS move is the matched vendor's own; an EM move is
+A rule joins case advice on the option name and on the participant the option is
+for (SHD-05-011): an RM or CS option is the matched vendor's own; an EM option is
 the one a participant in the rule's roles can make.
 """
 
@@ -52,9 +52,9 @@ from vultron.core.states.em import EM_TRIGGER_ROLES, EM_Trigger
 from vultron.core.states.rm import RM_Trigger
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules.model import (
-    ACTION_MOVES,
+    ACTION_OPTIONS,
     ANY_ROLE,
-    CS_MOVE_EVENTS,
+    CS_OPTION_EVENTS,
     SCORED_MACHINES,
     AuthoredRule,
     Machine,
@@ -63,19 +63,19 @@ from vultron.measure.action_rules.model import (
     machine_of,
     trigger_of,
 )
-from vultron.measure.action_rules.verdicts import MoveVerdict, VendorPoint
+from vultron.measure.action_rules.verdicts import OptionVerdict, VendorPoint
 from vultron.measure.advice.bands import Band, Part
 from vultron.primitives import NonEmptyString
 
 
 class ResultKind(StrEnum):
-    """What the comparison finds for one rule, or one move, at a position."""
+    """What the comparison finds for one rule, or one option, at a position."""
 
     AGREEMENT = "agreement"
     RULE_DISAGREEMENT = "rule disagreement"
     MISPLACED_RULE = "misplaced rule"
     UNSCORED_RULE = "unscored rule"
-    UNCLAIMED_MOVE = "unclaimed option"
+    UNCLAIMED_OPTION = "unclaimed option"
 
 
 #: The results the case shadow tool and the docs page flag: an authoring
@@ -120,14 +120,14 @@ class RuleResult(BaseModel):
     Fields:
         kind: The result.
         vendor: The vendor whose position it is.
-        rule: The authored rule; ``None`` only for an unclaimed move.
+        rule: The authored rule; ``None`` only for an unclaimed option.
         proposal: The open proposal a rule with a proposal part matched.
-        move: The move joined: the rule's move, or the move its action is
+        option: The option joined: the rule's option, or the option its action is
             here; ``None`` for an action that changes no state, or one
             whose step the state model forces next.
-        participant: The participant who makes the joined move.
-        band: The move's band for the vendor, for an agreement, a rule
-            disagreement and an unclaimed move.
+        participant: The participant who makes the joined option.
+        band: The option's band for the vendor, for an agreement, a rule
+            disagreement and an unclaimed option.
         deciding_part: The part that decides that band.
         deciding_size: That part's size.
         changes: For an agreement and a rule disagreement, the vendor's
@@ -144,7 +144,7 @@ class RuleResult(BaseModel):
     vendor: NonEmptyString
     rule: AuthoredRule | None = None
     proposal: NonEmptyString | None = None
-    move: NonEmptyString | None = None
+    option: NonEmptyString | None = None
     participant: NonEmptyString | None = None
     band: Band | None = None
     deciding_part: Part | None = None
@@ -156,17 +156,17 @@ class RuleResult(BaseModel):
     @model_validator(mode="after")
     def _fields_fit_the_kind(self) -> RuleResult:
         problems: list[str] = []
-        unclaimed = self.kind is ResultKind.UNCLAIMED_MOVE
+        unclaimed = self.kind is ResultKind.UNCLAIMED_OPTION
         if (self.rule is None) != unclaimed:
-            problems.append("only an unclaimed move has no rule")
+            problems.append("only an unclaimed option has no rule")
         scored = self.kind in _BANDED or unclaimed
         if scored != (self.band is not None):
             problems.append(
-                "an agreement, a rule disagreement and an unclaimed move"
+                "an agreement, a rule disagreement and an unclaimed option"
                 " carry a band, and nothing else does"
             )
-        if scored and (self.deciding_part is None or self.move is None):
-            problems.append("a banded result names its move and its part")
+        if scored and (self.deciding_part is None or self.option is None):
+            problems.append("a banded result names its option and its part")
         if self.kind not in _BANDED and self.changes:
             problems.append("only a banded rule result carries its changes")
         if self.blind_spot is not None and (
@@ -192,7 +192,7 @@ class PointComparison(BaseModel):
     Fields:
         position: The position.
         results: One result for each matching rule (once for each open
-            proposal it matches) in rule order, then each unclaimed move.
+            proposal it matches) in rule order, then each unclaimed option.
         undecided: Each rule undecided here, in rule order (SHD-05-003).
     """
 
@@ -226,8 +226,8 @@ def _unscored_reason(rule: AuthoredRule, why: str | None) -> str | None:
     return f"{why}; {_not_measured(rule)}"
 
 
-def rule_move(rule: AuthoredRule, position: Position) -> str | None:
-    """The move *rule*'s action is at *position*; ``None`` when it changes
+def rule_option(rule: AuthoredRule, position: Position) -> str | None:
+    """The option *rule*'s action is at *position*; ``None`` when it changes
     no state there (:func:`resolve_action`)."""
     return resolve_action(rule, position)[0]
 
@@ -235,12 +235,12 @@ def rule_move(rule: AuthoredRule, position: Position) -> str | None:
 def resolve_action(
     rule: AuthoredRule, position: Position
 ) -> tuple[str | None, str | None]:
-    """The move *rule*'s action is at *position*, or ``None`` and why it
+    """The option *rule*'s action is at *position*, or ``None`` and why it
     changes no state there.
 
-    A rule that names a move is that move.  An action of ``Actions`` is the
-    move :data:`ACTION_MOVES` gives it, except where the CS event it causes
-    has already happened (SHD-05-024).  Either is joined to no move where
+    A rule that names an option is that option.  An action of ``Actions`` is the
+    option :data:`ACTION_OPTIONS` gives it, except where the CS event it causes
+    has already happened (SHD-05-024).  Either is joined to no option where
     the state model forces its CS event next, whatever anyone does: the
     step happens anyway, so no band can say whether the rule's action
     serves it (#6676, D19; SHD-05-030).  At ``vfdP..`` the vendor becomes
@@ -248,33 +248,33 @@ def resolve_action(
     of the vul from the exploit, not from a publication.
     """
     named = isinstance(rule.action, str)
-    move = (
+    option = (
         rule.action
         if isinstance(rule.action, str)
-        else ACTION_MOVES.get(rule.action)
+        else ACTION_OPTIONS.get(rule.action)
     )
-    if move is None:
+    if option is None:
         return None, NO_STATE_CHANGE
-    event = CS_MOVE_EVENTS.get(move)
+    event = CS_OPTION_EVENTS.get(option)
     if event is None:
-        return move, None
+        return option, None
     if not named and event in cs_happened_events(position.cs):
         return None, NO_STATE_CHANGE
     if event in required_next_cs_events(position.cs):
         return None, FORCED_STEP
-    return move, None
+    return option, None
 
 
-def _role_refusal(rule: AuthoredRule, move: str) -> str | None:
-    """Why *rule*'s roles may not make *move*; ``None`` when they may.
+def _role_refusal(rule: AuthoredRule, option: str) -> str | None:
+    """Why *rule*'s roles may not make *option*; ``None`` when they may.
 
-    An EM move is made by the role the EM trigger roles table gives it; an
-    RM move by the vendor whose report it is, except its receipt, which
-    whoever sends the report causes.  A CS move is caused by whoever acts,
+    An EM option is made by the role the EM trigger roles table gives it; an
+    RM option by the vendor whose report it is, except its receipt, which
+    whoever sends the report causes.  A CS option is caused by whoever acts,
     so it constrains no role.
     """
-    machine = machine_of(move)
-    trigger = trigger_of(move)
+    machine = machine_of(option)
+    trigger = trigger_of(option)
     role: CVDRole | None = None
     if machine is Machine.EM:
         role = EM_TRIGGER_ROLES[EM_Trigger(trigger)]
@@ -283,15 +283,15 @@ def _role_refusal(rule: AuthoredRule, move: str) -> str | None:
     if role is None or rule.may_take(role):
         return None
     return (
-        f"{move} is made by {role.name}, which is not among the rule's"
+        f"{option} is made by {role.name}, which is not among the rule's"
         f" roles ({rule.roles_label})"
     )
 
 
-def _joins(rule: AuthoredRule, verdict: MoveVerdict, move: str) -> bool:
-    if verdict.move.name != move:
+def _joins(rule: AuthoredRule, verdict: OptionVerdict, option: str) -> bool:
+    if verdict.option.name != option:
         return False
-    if machine_of(move) is not Machine.EM:
+    if machine_of(option) is not Machine.EM:
         return True
     return rule.roles == ANY_ROLE or bool(verdict.roles & rule.roles)
 
@@ -302,7 +302,7 @@ def _rule_result(
     proposal: str | None,
 ) -> RuleResult:
     position = point.position
-    move, no_state = resolve_action(rule, position)
+    option, no_state = resolve_action(rule, position)
 
     def result(kind: ResultKind, **fields: object) -> RuleResult:
         return RuleResult.model_validate(
@@ -311,7 +311,7 @@ def _rule_result(
                 "vendor": position.vendor,
                 "rule": rule,
                 "proposal": proposal,
-                "move": move,
+                "option": option,
                 **fields,
             }
         )
@@ -324,28 +324,28 @@ def _rule_result(
             **fields,
         )
 
-    if move is None:
+    if option is None:
         return unscored(no_state)
-    refusal = _role_refusal(rule, move)
+    refusal = _role_refusal(rule, option)
     if refusal is not None:
         return result(ResultKind.MISPLACED_RULE, reason=refusal)
-    if machine_of(move) not in SCORED_MACHINES:
-        return unscored(f"case advice does not score {move}")
-    joined = [v for v in point.verdicts if _joins(rule, v, move)]
+    if machine_of(option) not in SCORED_MACHINES:
+        return unscored(f"case advice does not score {option}")
+    joined = [v for v in point.verdicts if _joins(rule, v, option)]
     if not joined:
         return result(
             ResultKind.MISPLACED_RULE,
             reason=(
-                f"the state machines allow no {move} here for the rule's"
+                f"the state machines allow no {option} here for the rule's"
                 f" roles ({rule.roles_label})"
             ),
         )
     if not rule.measured:
-        return unscored(None, participant=joined[0].move.participant)
+        return unscored(None, participant=joined[0].option.participant)
     scored = [v for v in joined if v.score is not None]
     if not scored:
         return unscored(
-            joined[0].unscored, participant=joined[0].move.participant
+            joined[0].unscored, participant=joined[0].option.participant
         )
     verdict = scored[0]
     score = verdict.score
@@ -353,7 +353,7 @@ def _rule_result(
     agrees = score.band is Band.HARM_FREE
     return result(
         ResultKind.AGREEMENT if agrees else ResultKind.RULE_DISAGREEMENT,
-        participant=verdict.move.participant,
+        participant=verdict.option.participant,
         band=score.band,
         deciding_part=score.deciding_part,
         deciding_size=score.deciding_size,
@@ -366,12 +366,12 @@ def _rule_result(
 
 
 def _unclaimed(point: VendorPoint, claimed: set[str]) -> list[RuleResult]:
-    """Each move harm-free for the vendor that no matching rule names, once
-    for each move name."""
+    """Each option harm-free for the vendor that no matching rule names, once
+    for each option name."""
     found: list[RuleResult] = []
     seen: set[str] = set()
     for verdict in point.verdicts:
-        name = verdict.move.name
+        name = verdict.option.name
         score = verdict.score
         if (
             score is None
@@ -383,10 +383,10 @@ def _unclaimed(point: VendorPoint, claimed: set[str]) -> list[RuleResult]:
         seen.add(name)
         found.append(
             RuleResult(
-                kind=ResultKind.UNCLAIMED_MOVE,
+                kind=ResultKind.UNCLAIMED_OPTION,
                 vendor=point.position.vendor,
-                move=name,
-                participant=verdict.move.participant,
+                option=name,
+                participant=verdict.option.participant,
                 band=score.band,
                 deciding_part=score.deciding_part,
                 deciding_size=score.deciding_size,
@@ -412,9 +412,9 @@ def compare_point(
             continue
         if match.status is MatchStatus.UNMATCHED:
             continue
-        move = rule_move(rule, point.position)
-        if move is not None:
-            claimed.add(move)
+        option = rule_option(rule, point.position)
+        if option is not None:
+            claimed.add(option)
         results.extend(
             _rule_result(rule, point, proposal)
             for proposal in match.proposals or (None,)
