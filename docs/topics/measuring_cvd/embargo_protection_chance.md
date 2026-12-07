@@ -34,12 +34,12 @@ Thus an active embargo does not make public awareness ($\evP$) less likely.
 [ADR-0200](../../adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md) puts the options of a case in bands by their outcome shifts.
 This is case advice.
 Each option has two parts for each vendor.
-The end part holds the fix desiderata, such as $\evD \prec \evP$, and the report-handling desiderata.
+The end part holds the twelve case-state desiderata, such as $\evD \prec \evP$ and $\evP \prec \evX$, and the report-handling desiderata, such as $\evAc_i \prec \evP$.
 The embargo part holds the embargo desiderata, such as $\evE \prec \evP$.
 The embargo part sets the band only when each end part is zero.
 
 In the option-bands spike, an embargo proposal gets a positive embargo part, so case advice puts it in the harm-free band.
-But an embargo option does not change the fix desiderata of the end part.
+But an embargo option does not change the twelve case-state desiderata of the end part.
 In the same spike, a proposed revision of an active embargo has a shift of zero in both parts, for every vendor.
 Thus the bands mark an embargo extension as unhelpful, when a vendor's fix is not ready.
 An analyst expects the extension to help, because it gives the vendor more time.
@@ -138,7 +138,7 @@ A higher baseline gives a case that keeps its embargo a lower skill score.
 Thus the slowed walk puts the skill into chance, and the measure can see less of it.
 The one-vendor model already follows this principle: no rule that the protocol states only as a SHOULD constrains the walk.
 
-### The fix desiderata come from a model with no embargo
+### The case-state desiderata come from a model with no embargo
 
 Rule 2 of ADR-0182 takes each desideratum's chance from the smallest model that holds its events.
 $\evD \prec \evP$ is one of the twelve case-state desiderata, so its model is the six-event model.
