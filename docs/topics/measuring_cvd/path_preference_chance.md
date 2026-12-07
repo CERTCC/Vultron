@@ -73,7 +73,7 @@ The walk obeys every rule that the protocol enforces, and no rule that the proto
 
 ### A settled revision is an activation or a rejection
 
-The one-vendor model takes a settled revision as one step, from EM Revise to EM Active.
+The one-vendor model takes a settled revision as one step, from the Embargo Management (EM) state Revise to EM Active.
 The EM table reaches EM Active from EM Revise by an accept and by a reject, so the step does not tell the two apart.
 The revision count reads which revisions the Case Owner activates.
 
@@ -167,6 +167,7 @@ Both invitee models give this share.
 The PEC transition table gives this value.
 While an Invite is open, three steps can end it and count it: `AGREE`, `DECLINE`, and `TIME_OUT`.
 Two of the three steps are answers.
+
 The walk gives each step the same probability, in every state.
 Thus each open Invite is answered two times as often as it times out.
 Other steps can end the Invite without a count, but these steps remove the same share from the answers and from the timeouts.
@@ -189,6 +190,7 @@ The invitee does not change it.
 
 A small state of the model can be checked by hand.
 Suppose that the vendor is done, nothing is public, and the embargo is in force.
+
 From EM Active, six steps are open: the three threat signals, a revision proposal, and the two exits.
 From EM Revise, seven steps are open: the three threat signals, the activation, the rejection, and the two exits.
 A threat signal and an exit end the embargo, so no revision can follow them.
