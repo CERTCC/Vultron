@@ -32,6 +32,7 @@ import py_trees
 import pytest
 from py_trees.common import Status
 
+import vultron.core.behaviors.report.nodes.develop_fix as develop_fix_nodes
 from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.call_out import tick_call_out
 from test.support.case_owner import CASE_OWNER_ID
@@ -742,12 +743,15 @@ class TestTransitionCStoFixReady:
         )
         gone = "https://example.org/statuses/never-stored"
 
-        def wrote_a_missing_status() -> Status:
+        def wrote_a_missing_status(_self: object) -> Status:
             node._vendor_aware_ids.append(gone)
             return Status.SUCCESS
 
+        # The Vf step "wrote" a status the store does not hold.
         monkeypatch.setattr(
-            node, "_ensure_vendor_aware", wrote_a_missing_status
+            develop_fix_nodes._VendorAlreadyAwareNode,
+            "update",
+            wrote_a_missing_status,
         )
 
         result = bt_scenario.run(node, actor_id=VENDOR_ACTOR_ID)
