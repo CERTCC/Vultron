@@ -35,6 +35,52 @@ The protocol names one form for each: `Add(CaseStatus)` brings a case status int
 A received `Create(CaseStatus)` or `Create(ParticipantStatus)` is not a protocol message, and its receiver must not change the case file because of it (VAM-01-019).
 This implementation's inbox refuses either one as an unrecognized activity and changes nothing (VAM-01-017).
 
+## Public-state basis
+
+A case status that raises `P`, `X` or `A` may say why, in its `publicStateBasis`: one basis for each flag it raises, and none for a flag it does not raise (SDO-03-011, [ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)).
+Each basis has these fields:
+
+| Field | Meaning |
+|---|---|
+| `signal` | The flag it explains: `P`, `X` or `A`. |
+| `madePublicBy` | For `P` and `X` only, and required there: `SENDER`, `PARTICIPANT`, `OUTSIDE` or `UNKNOWN` (SDO-03-012). A basis for `A` has none, because attacks are observed, not published (SDO-03-013). |
+| `participant` | The actor id of the participant that made it public. Only a `PARTICIPANT` basis has one, and it never names the status's own sender, who states `SENDER` instead. |
+| `summary` | Optional. A human account the protocol does not read. |
+| `evidence` | Optional. Evidence links, each a `CaseReference` whose Link carries the CVE reference tags as its `rel`. |
+
+The receiver refuses a malformed basis at the parse edge (RSH-09-014).
+A raised flag with no basis reads as made public by an unknown party, and the status is not refused for it (RSH-09-015).
+The CASE_MANAGER records the participant status with its basis as received.
+The case status it adopts from that report carries the same basis, except that `SENDER` becomes `PARTICIPANT` with the reporter's actor id, so the case status does not read as the CASE_MANAGER's own publication (RSH-09-016).
+
+```json
+"caseStatus": {
+  "type": "CaseStatus",
+  "pxaState": "PXa",
+  "publicStateBasis": [
+    {"signal": "P", "madePublicBy": "UNKNOWN", "evidence": []},
+    {
+      "signal": "X",
+      "madePublicBy": "SENDER",
+      "summary": "We published a proof-of-concept exploit.",
+      "evidence": [
+        {
+          "id": "https://vultron.example/cases/1/evidence/2",
+          "type": "CaseReference",
+          "url": {
+            "type": "Link",
+            "href": "https://finder.example.org/poc/widget",
+            "rel": ["https://certcc.github.io/Vultron/ns/rel/exploit"]
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+The occasions below show a full status carrying a basis in each example activity.
+
 ## Occasions
 
 {% include-markdown "./_occasions/lookup-cs.md" %}

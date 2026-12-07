@@ -24,8 +24,8 @@
 | [2022_015](story_2022_015.md) | {% include-markdown "./story_2022_015.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [6](traceability.md#story_2022_015) |
 | [2022_016](story_2022_016.md) | {% include-markdown "./story_2022_016.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [18](traceability.md#story_2022_016) |
 | [2022_017](story_2022_017.md) | {% include-markdown "./story_2022_017.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [2](traceability.md#story_2022_017) |
-| [2022_018](story_2022_018.md) | {% include-markdown "./story_2022_018.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [17](traceability.md#story_2022_018) |
-| [2022_019](story_2022_019.md) | {% include-markdown "./story_2022_019.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [17](traceability.md#story_2022_019) |
+| [2022_018](story_2022_018.md) | {% include-markdown "./story_2022_018.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [23](traceability.md#story_2022_018) |
+| [2022_019](story_2022_019.md) | {% include-markdown "./story_2022_019.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [23](traceability.md#story_2022_019) |
 | [2022_020](story_2022_020.md) | {% include-markdown "./story_2022_020.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [4](traceability.md#story_2022_020) |
 | [2022_021](story_2022_021.md) | {% include-markdown "./story_2022_021.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [3](traceability.md#story_2022_021) |
 | [2022_022](story_2022_022.md) | {% include-markdown "./story_2022_022.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [3](traceability.md#story_2022_022) |
@@ -87,7 +87,7 @@
 | [2022_078](story_2022_078.md) | {% include-markdown "./story_2022_078.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [6](traceability.md#story_2022_078) |
 | [2022_079](story_2022_079.md) | {% include-markdown "./story_2022_079.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [16](traceability.md#story_2022_079) |
 | [2022_080](story_2022_080.md) | {% include-markdown "./story_2022_080.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [31](traceability.md#story_2022_080) |
-| [2022_081](story_2022_081.md) | {% include-markdown "./story_2022_081.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [36](traceability.md#story_2022_081) |
+| [2022_081](story_2022_081.md) | {% include-markdown "./story_2022_081.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [42](traceability.md#story_2022_081) |
 | [2022_082](story_2022_082.md) | {% include-markdown "./story_2022_082.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [5](traceability.md#story_2022_082) |
 | [2022_083](story_2022_083.md) | {% include-markdown "./story_2022_083.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [3](traceability.md#story_2022_083) |
 | [2022_084](story_2022_084.md) | {% include-markdown "./story_2022_084.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | *No mapped requirements* |

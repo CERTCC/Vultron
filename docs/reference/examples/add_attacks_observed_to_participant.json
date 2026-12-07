@@ -32,7 +32,28 @@
       "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
       "published": "2026-06-01T19:18:00.000000+00:00",
       "emState": "NONE",
-      "pxaState": "pxA"
+      "pxaState": "pxA",
+      "publicStateBasis": [
+        {
+          "signal": "A",
+          "summary": "An intrusion report describes attacks on the flaw.",
+          "evidence": [
+            {
+              "id": "https://vultron.example/cases/1/evidence/3",
+              "type": "CaseReference",
+              "url": {
+                "type": "Link",
+                "href": "https://cert.example.org/reports/widget-attacks",
+                "rel": [
+                  "https://certcc.github.io/Vultron/ns/rel/third-party-advisory"
+                ]
+              },
+              "published": "2026-06-01T19:12:00.000000+00:00",
+              "updated": "2026-06-01T19:12:00.000000+00:00"
+            }
+          ]
+        }
+      ]
     }
   },
   "proof": {
@@ -46,6 +67,6 @@
     "verificationMethod": "https://vultron.example/organizations/finder#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z4jd5mqSMeeqoPaYjkV1pixZq9qDvTtGaxVgVAmNwqKznSKiJsfL29GyxaiTDcjKiMZLtnnZWJyEH6CLawv4C57D6"
+    "proofValue": "zvTQNiKBbuZEUCDzHGbzTHUtQgWnQPKXYAvZUCTyxkSG5i6hgb3Cdheadc2gMGXahg97Qq2J8ppqeySWAYwJkmmX"
   }
 }

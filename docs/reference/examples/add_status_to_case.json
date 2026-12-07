@@ -22,7 +22,8 @@
     "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
     "published": "2026-06-01T19:12:00.000000+00:00",
     "emState": "NONE",
-    "pxaState": "pxa"
+    "pxaState": "pxa",
+    "publicStateBasis": []
   },
   "proof": {
     "@context": [
@@ -35,6 +36,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z3KKKPV3oQ5sptodBoY65LVKKq2WEmPLQm52v5cWMcah7uce1Jfjvkfpd71VipfRyi8STcekgRysDfrKrh5NBm3Pd"
+    "proofValue": "z4D6CXXeTLKpPHVJN6bJaFPf8ywxdWcs1azguQGkXGgwcTswjKFwBttH6MUhQZVGP4p5vswa7ozbxZWi48BLKtP5Q"
   }
 }

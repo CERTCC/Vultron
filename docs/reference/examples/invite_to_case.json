@@ -67,7 +67,8 @@
           "published": "2026-06-01T19:12:00.000000+00:00",
           "attributedTo": "https://vultron.example/organizations/vendorco",
           "emState": "ACTIVE",
-          "pxaState": "pxa"
+          "pxaState": "pxa",
+          "publicStateBasis": []
         }
       ],
       "embargoRegister": [
@@ -100,6 +101,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z4A613Qxb19WecSMD3pGyarV3iuJKnNU8efuJkRRipHQGg83jyHiRYM2X4arqS9jEQVh6VPaRvA78eDgQ1cM4wSCm"
+    "proofValue": "z3ps4QVB1roYuLk2bLB5GhtuwS4d8AbB6gHm7fcpS2P4BPyc1TAVbSobFZx8oucRyTifSWB9BK8cNZ6aqvDSEA7ps"
   }
 }

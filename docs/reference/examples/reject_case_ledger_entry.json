@@ -14,7 +14,7 @@
   "actor": "https://vultron.example/organizations/vendorco",
   "ledgerPosition": {
     "logIndex": 0,
-    "entryHash": "34c2b3a867f7fb4f03a595109d29ee99ba09e9080091b8543b072e3509ed9ddf"
+    "entryHash": "d60274a021a26e03a9bd1abcd92f60eb55a5649aa0b62b3eb9536d51335cbbf3"
   },
   "object": {
     "id": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/log/2",
@@ -55,8 +55,8 @@
         "proofValue": "zAvc7eAJiDbF6seQHDDT61bX1qoUg9PuP791mNTTAjAGunzf4s48qzw8YuzQmmhfhhiTED4Q8nPwBHtzWKaNeuTX"
       }
     },
-    "prevLogHash": "489df3dcb3e8bbce86ffbf741253d61e6f03bea6600cb56e050d86e470da9675",
-    "entryHash": "7464c1cc93a6114d92bf17b838aad9d60f13303a659c0427ce5ec22bb6be8bb5",
+    "prevLogHash": "9ef0cc0b64f405f31fabbeaf189f3f3c5bb88600990102a66fa544b7cc4fd953",
+    "entryHash": "670763470fa95945680efd130c8683caf8f9a6b745fcf8da953bab6206ee6e48",
     "receivedAt": "2024-01-01T12:00:00.000000+00:00"
   },
   "proof": {
@@ -70,6 +70,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z5qxgKbFs44HxDDJjEYd3DU4uFL8us5FGXsePaVzwqYr5ZYcdpYACQmSre3zpw2Fd7bwCC597ecU4xuBzeQ1iQYrb"
+    "proofValue": "z5FJeXoayFyA7zui9MWnpvQMjyH4awbqbx2RJg7rMXqJgtXEHRw34JWbFGfA9DtL9dWLqrmBiKksoJyRt2c12ixaP"
   }
 }

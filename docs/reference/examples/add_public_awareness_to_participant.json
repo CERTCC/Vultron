@@ -32,7 +32,29 @@
       "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
       "published": "2026-06-01T19:16:00.000000+00:00",
       "emState": "NONE",
-      "pxaState": "Pxa"
+      "pxaState": "Pxa",
+      "publicStateBasis": [
+        {
+          "signal": "P",
+          "madePublicBy": "OUTSIDE",
+          "summary": "A news site wrote about the vulnerability.",
+          "evidence": [
+            {
+              "id": "https://vultron.example/cases/1/evidence/1",
+              "type": "CaseReference",
+              "url": {
+                "type": "Link",
+                "href": "https://news.example.org/widget-flaw",
+                "rel": [
+                  "https://certcc.github.io/Vultron/ns/rel/media-coverage"
+                ]
+              },
+              "published": "2026-06-01T19:12:00.000000+00:00",
+              "updated": "2026-06-01T19:12:00.000000+00:00"
+            }
+          ]
+        }
+      ]
     }
   },
   "proof": {
@@ -46,6 +68,6 @@
     "verificationMethod": "https://vultron.example/organizations/finder#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z3HFcRvRqsdF7iTWdADGnFoueureJHjxTHqhkm88BMdJNjwZksBeCtHjJEgq4hQ8AbfWKmCdhHaCXhQULjD6M4z1j"
+    "proofValue": "z4dGzmy7VTJDctq2U8Cw26HF26vrHSyuW7Cc491qB9QmvpYewrPBkJ4fAwaE3zcV7vUdZQAWmcA9FBpCvsSqi4KQ3"
   }
 }

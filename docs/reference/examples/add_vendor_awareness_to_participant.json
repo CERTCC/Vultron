@@ -33,7 +33,8 @@
       "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
       "published": "2026-06-01T19:12:00.000000+00:00",
       "emState": "NONE",
-      "pxaState": "pxa"
+      "pxaState": "pxa",
+      "publicStateBasis": []
     }
   },
   "proof": {
@@ -47,6 +48,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z4NzLddRo3wCQgs2xTbZcJ4bMTofxsYV1Nsx5UPPcZVpMaCRnTXG6tdMC5AY7pXjg2h7DVpXr77skXTNLRmA4VP8e"
+    "proofValue": "z6vZkV5WqS3fg7o9WTTnBYSPmQNhTofoeC6Ltf3qaWnfYL8HUVd9aG4BadCdWfUnSbBPzLZvbEwpVnc9dipcpdX6"
   }
 }

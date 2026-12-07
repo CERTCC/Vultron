@@ -76,7 +76,12 @@ _PARTICIPANT_PXA_NOTES = (
     "chooses whether to adopt the reported `pxaState` for the case, by "
     "default only with the Case Owner's authorization. Only an adopted "
     "value changes the case status, and while an embargo is active or "
-    "proposed, it ends or abandons the embargo."
+    "proposed, it ends or abandons the embargo. The embedded case status "
+    "may state a `publicStateBasis` for each P, X or A it raises: for P and "
+    "X, who made it public (`madePublicBy`: `SENDER`, `PARTICIPANT` with its "
+    "`participant` id, `OUTSIDE` or `UNKNOWN`), and for each a `summary` and "
+    "`evidence` as case references. A raised flag with no basis reads as "
+    "made public by an unknown party (SDO-03-011, RSH-09-015)."
 )
 
 
@@ -101,7 +106,10 @@ _CASE_PXA_NOTES = (
     "`pxaState` it adopted, added to the case's status history "
     "`<case>/statuses` (ADR-0204), and a receiver refuses one from any other "
     "sender. A participant reports public awareness, a public exploit or "
-    "observed attacks in its own participant status instead."
+    "observed attacks in its own participant status instead. The case "
+    "status carries the `publicStateBasis` of the report it adopted, as "
+    "received, except that a basis whose `madePublicBy` is `SENDER` names "
+    "the reporter as a `PARTICIPANT` by actor id (RSH-09-016)."
 )
 
 

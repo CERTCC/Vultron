@@ -3,7 +3,6 @@ title: "How an Embargo Ends: Public-State Basis and Embargo-Ending Measures"
 status: draft
 kind: plan
 tracks:
-  - "#6895"   # the public-state basis on a status update
   - "#6896"   # evidence becomes case references at the Case Owner's choice
   - "#6897"   # the threat-signal termination names its cause
   - "#6898"   # breach path preferences
@@ -52,8 +51,8 @@ relevant_packages:
 
 The measures judge an embargo by what made it end (ADR-0226). A planned
 disclosure follows a normal end; a P, X or A that arrives while the embargo is
-active is a bad end, and the status that raised it says why. None of this is
-built yet.
+active is a bad end, and the status that raised it says why. The status basis
+is built (SDO-03-011 to SDO-03-013, RSH-09-014 to RSH-09-016); the rest is not.
 
 ## Rulings and Their Reasons
 
@@ -151,22 +150,8 @@ IDs are proposals; each Task takes the next free ID in the named group.
 
 ### The basis (status-dimension-objects, received-status-handling)
 
-- A `CaseStatus` that raises P, X or A MAY carry a basis for each raised flag. A
-  basis names its signal and MAY carry a `summary` and evidence references in the
-  `CaseReference` format.
-- A basis for P or X MUST state who made the information public: the sender,
-  another participant of the case that it names, someone outside the case, or
-  unknown. A basis that names a participant MUST name it by actor id, and MUST
-  NOT name the sender; any other basis MUST NOT name a participant.
-- A basis for A MUST NOT state who made it public.
-- At the parse edge a receiver MUST refuse a malformed basis: an unknown value,
-  a participant named or missing against its value, or a basis for a flag the
-  status does not raise.
-- A receiver MUST read a raised flag with no basis as made public by an unknown
-  party.
-- The CASE_MANAGER MUST record and replicate a received status's basis as
-  received, and MUST carry it on the case status it adopts from that status,
-  naming the sender by actor id where the basis states the sender.
+- Now SDO-03-011 to SDO-03-013 and RSH-09-014 to RSH-09-016; the model is
+  `vultron/core/models/public_state_basis.py`. The parts below build on it.
 
 ### Lifting evidence (case-management, beside CM-34)
 

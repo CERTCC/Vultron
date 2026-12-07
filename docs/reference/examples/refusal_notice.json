@@ -54,7 +54,8 @@
         "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
         "published": "2026-06-01T19:12:00.000000+00:00",
         "emState": "NONE",
-        "pxaState": "pxa"
+        "pxaState": "pxa",
+        "publicStateBasis": []
       }
     },
     "proof": {
@@ -68,7 +69,7 @@
       "verificationMethod": "https://vultron.example/organizations/vendor#main-key",
       "proofPurpose": "assertionMethod",
       "created": "2026-06-01T19:12:00.000000+00:00",
-      "proofValue": "z28dX6FnXN3ysN1KHYpeEydqBUuFL973DXzt3GsnV7ND8PnKpiiFp1M471q8iw9wA4Nn5U2sJnjETnUaSw8CJBZwL"
+      "proofValue": "z62awFiDiJe8XFvhcNbN3pLPY9VSNKaUinFfbbF6fNJcV3tG667Z2VvD8aXBTbQUcwhAeqpR4mb52u3ETQXyQFc7S"
     }
   },
   "proof": {
@@ -82,6 +83,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z3qUqXbgRiDSoVLujD75rBJByK27MBbzcpuj45S94QFKSYsUUcVWGYo1E2qBvqToFEnbsE21RSRqgzJggudswPt93"
+    "proofValue": "z3C2Pbpyed4DvDUWkQsuFKEsk72DDfxGdA9F36ZEH6NRwLPiG2xqHakkkUbY8BbaxUa7SERXZ29Z8GYMHRmVyfAXA"
   }
 }

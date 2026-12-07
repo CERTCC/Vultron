@@ -65,6 +65,11 @@ from vultron.core.models.base import CoreObject
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.case_reference import (
+    CVE_REFERENCE_TAG_RELS,
+    CaseReference,
+    CaseReferenceLink,
+)
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import (
     EmDimension,
@@ -78,6 +83,10 @@ from vultron.core.models.embargo_termination import (
 )
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.pending_assertion import get_pending_assertion_store
+from vultron.core.models.public_state_basis import (
+    MadePublicBy,
+    PublicStateBasis,
+)
 from vultron.core.models.use_case_result import (
     ActivityResult,
     HandlerDisposition,
@@ -623,6 +632,70 @@ def test_a_replica_follows_a_participants_adopted_case_status() -> None:
     assert [_as_id(s) for s in replica.case_statuses] == [
         _as_id(s) for s in manager.case_statuses
     ]
+
+
+def _reported_basis(
+    net: LedgerNetwork, store_of: str, member: str
+) -> list[PublicStateBasis]:
+    """The basis *member*'s current status states, as *store_of* holds it."""
+    participant = net.stores[store_of].read(
+        net.case(store_of).actor_participant_index[member]
+    )
+    assert isinstance(participant, CaseParticipant)
+    status = participant.participant_status
+    assert status is not None
+    assert status.case_status is not None
+    return status.case_status.public_state_basis
+
+
+@pytest.mark.spec("RSH-09-016")
+@pytest.mark.spec("RSH-09-010")
+@pytest.mark.spec("SDO-03-004")
+@pytest.mark.spec("TB-06-007")
+def test_a_replica_follows_the_basis_of_an_adopted_case_status() -> None:
+    """The owner's P and X report states its basis; the CASE_MANAGER records
+    it as received and carries it on the case status it adopts, naming the
+    owner where the report said "the sender".  Both reach a replica through
+    the ledger, read back from each actor's DataLayer (ADR-0226)."""
+    net = _owned(
+        LedgerNetwork(
+            "https://example.org/cases/replay-basis", em_state=EM.NONE
+        )
+    )
+    evidence = make(
+        CaseReference,
+        url=CaseReferenceLink(
+            href="https://example.org/advisories/early",
+            rel=[CVE_REFERENCE_TAG_RELS["vendor-advisory"]],
+        ),
+    )
+    stated = [
+        PublicStateBasis(
+            signal=ThreatSignal.P,
+            made_public_by=MadePublicBy.SENDER,
+            summary="We published our advisory early.",
+            evidence=[evidence],
+        ),
+        PublicStateBasis(
+            signal=ThreatSignal.X, made_public_by=MadePublicBy.OUTSIDE
+        ),
+    ]
+    _send(net, net.pxa_report(OWNER, CS_pxa.PXa, stated))
+    _replay(net, BYSTANDER)
+
+    adopted = [stated[0].naming_sender(OWNER), stated[1]]
+    assert adopted[0].participant == OWNER
+    for actor_id in (MANAGER, BYSTANDER):
+        # The received status, as received (RSH-09-010).
+        assert _reported_basis(net, actor_id, OWNER) == stated, actor_id
+        # The case status adopted from it (RSH-09-016).
+        status = net.case(actor_id).current_status
+        assert status.pxa.state == CS_pxa.PXa, actor_id
+        assert status.public_state_basis == adopted, actor_id
+        stored = net.stores[actor_id].read(status.id_)
+        assert isinstance(stored, CaseStatus), actor_id
+        assert stored.public_state_basis == adopted, actor_id
+        assert stored.basis_for(ThreatSignal.P).evidence == [evidence]
 
 
 @pytest.mark.spec("RSH-08-004")

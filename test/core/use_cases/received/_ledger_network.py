@@ -83,6 +83,7 @@ from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.events.base import VultronEvent
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.protocols import PersistableModel
+from vultron.core.models.public_state_basis import PublicStateBasis
 from vultron.core.models.sender_sequence import SenderSequenceCounter
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
@@ -520,12 +521,19 @@ class LedgerNetwork:
             semantic_types.append(entry["semanticType"])
         return semantic_types
 
-    def pxa_report(self, member: str, pxa: CS_pxa) -> as_Add:
+    def pxa_report(
+        self,
+        member: str,
+        pxa: CS_pxa,
+        basis: Sequence[PublicStateBasis] = (),
+    ) -> as_Add:
         """*member*'s own ``Add(ParticipantStatus)`` reporting the case at *pxa*.
 
         A participant reports P, X or A only in the case status its
         participant status embeds (RSH-04-007); every other dimension
         restates the record the CASE_MANAGER holds, so only *pxa* is new.
+        *basis* is the public-state basis the embedded status states
+        (SDO-03-011).
         """
         case = self.case(MANAGER)
         participant = cast(
@@ -548,6 +556,7 @@ class LedgerNetwork:
                 attributed_to=member,
                 em=EmDimension(state=case.em_state),
                 pxa=PxaDimension(state=pxa),
+                public_state_basis=list(basis),
             ),
         )
         return add_status_to_participant_activity(
