@@ -34,6 +34,12 @@ page: the recorded demo cases, an outside system, or a running Vultron node
   are not secret: the analyst may type others on the page, and a typed value
   is checked by the same rules.  The live reader only reads a node's case
   ledger (SHD-04-001), so no value sends anything (SHD-01-001).
+* ``outlive_allowance`` is the time within which an embargo in force must
+  end after public awareness, a public exploit or observed attacks is first
+  reported, for the case to meet the outlive goal (CEH-08-006).  The
+  deployment sets it as ``VULTRON_SHADOW__OUTLIVE_ALLOWANCE``, an ISO 8601
+  duration such as ``PT48H``.  Unset, the tool uses the protocol default of
+  24 hours.
 
 An outside system's endpoint and credential are that connector's own
 settings, such as the ``vince:`` section.  The page never asks for a
@@ -42,6 +48,7 @@ credential (SHD-02-003).
 
 from __future__ import annotations
 
+from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -83,6 +90,11 @@ class ShadowConfig(BaseModel):
             its full id.  It prefills the running-node source with
             ``node_url``; the source is read only with both.  Default
             ``None``.
+        outlive_allowance: The time within which an embargo in force must
+            end after public awareness, a public exploit or observed
+            attacks is first reported, for the case to meet the outlive
+            goal (CEH-08-006).  Not negative.  When it is ``None`` the
+            tool uses the protocol default, 24 hours.  Default ``None``.
     """
 
     # A validation error names the field but never quotes its input, so a
@@ -93,6 +105,17 @@ class ShadowConfig(BaseModel):
     ledger_dir: Path | None = None
     node_url: NonEmptyString | None = None
     node_actor_id: NonEmptyString | None = None
+    outlive_allowance: timedelta | None = None
+
+    @field_validator("outlive_allowance")
+    @classmethod
+    def validate_outlive_allowance(
+        cls, v: timedelta | None
+    ) -> timedelta | None:
+        """Refuse a negative allowance when one is set."""
+        if v is not None and v < timedelta(0):
+            raise ValueError("outlive_allowance must not be negative")
+        return v
 
     @field_validator("node_url")
     @classmethod

@@ -22,11 +22,13 @@ reader can follow it.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import timedelta
 
 import streamlit as st
 
 from vultron.core.ports.case_reader import CaseReader
 from vultron.errors import VultronError
+from vultron.measure.preferences import EMBARGO_OUTLIVE_ALLOWANCE
 from vultron.shadow.dashboard.page.common import logger
 from vultron.shadow.dashboard.page.follow import LAST_READING_KEY, _follow
 from vultron.shadow.dashboard.page.points import POINT_KEY
@@ -69,13 +71,20 @@ def _ask_for_case(suggestions: Sequence[str]) -> str | None:
     return choice.strip() if choice and choice.strip() else None
 
 
-def render(reader: CaseReader, suggestions: Sequence[str] = ()) -> None:
+def render(
+    reader: CaseReader,
+    suggestions: Sequence[str] = (),
+    *,
+    outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
+) -> None:
     """Draw the page for the case the analyst enters, read through *reader*.
 
     Args:
         reader: The one case reader the run reads cases through.
         suggestions: Case ids to offer, such as the recorded ledger files a
             Vultron case reader can open; the analyst may type any other.
+        outlive_allowance: The allowance the outlive goal is judged
+            against (CEH-08-006).
     """
     st.title(TITLE)
     st.caption(
@@ -88,7 +97,7 @@ def render(reader: CaseReader, suggestions: Sequence[str] = ()) -> None:
         return
     with case_log_context(case_id) as case_log:
         if isinstance(reader, CaseFollower):
-            _follow(reader, case_id, case_log)
+            _follow(reader, case_id, case_log, outlive_allowance)
             return
         try:
             reading = reader.read_case(case_id)
@@ -101,7 +110,7 @@ def render(reader: CaseReader, suggestions: Sequence[str] = ()) -> None:
             st.error(str(exc))
             return
         _accept(case_log, case_id, reading)
-        _show_reading(reading, case_id)
+        _show_reading(reading, case_id, outlive_allowance=outlive_allowance)
 
 
 __all__ = [

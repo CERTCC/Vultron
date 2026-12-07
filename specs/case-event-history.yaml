@@ -1719,22 +1719,21 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      A measure run and the case shadow tool MUST be able to set the outlive
-      allowance through a parameter passed to their entry points, with the protocol
-      default of 24 hours used when none is set.
+      A measure run MUST be able to set the outlive allowance when it reads a
+      case's standing, and the case shadow tool MUST be able to set it through its
+      configuration; with none set, each MUST judge the outlive goal against the
+      protocol default of 24 hours.
     rationale: >-
       The 24-hour allowance is a protocol default chosen for the goal (#6899), but
       an analyst may need a different threshold for their measurement context. The
-      default remains 24 hours, applied when the caller passes no value.
+      default remains 24 hours, applied when the caller sets no value.
     verification: >-
-      `test/measure/preferences/test_allowance_configurable.py::test_path_preferences_accepts_outlive_allowance`
-      asserts `path_preferences()` accepts the parameter;
-      `test/measure/preferences/test_allowance_configurable.py::test_case_standing_accepts_outlive_allowance`
-      asserts `case_standing()` accepts it;
-      `test/measure/preferences/test_allowance_configurable.py::test_shadow_analyse_accepts_outlive_allowance`
-      asserts the shadow tool's `analyse()` accepts it; and
-      `test/measure/preferences/test_allowance_configurable.py::test_default_allowance_is_24_hours`
-      asserts the default is 24 hours.
+      `test/measure/preferences/test_allowance_configurable.py` builds a case whose
+      embargo ends 30 hours after the first report of P, and asserts that it does
+      not meet the goal with no allowance set and meets it with 48 hours: through
+      `case_standing()`, through the shadow tool's `analyse()` and a picked point,
+      and through the shadow page run with and without
+      `VULTRON_SHADOW__OUTLIVE_ALLOWANCE`.
     relationships:
     - rel_type: refines
       spec_id: CEH-08-002
