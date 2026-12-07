@@ -440,26 +440,6 @@ groups:
     - story_2022_018
     - story_2022_019
     - story_2022_081
-  - id: SDO-03-014
-    priority: MUST_NOT
-    kind: protocol
-    statement: >-
-      A `CaseStatus` MUST NOT carry two public-state bases for one flag, or a basis
-      for a flag it does not raise.
-    rationale: >-
-      One basis per raised flag gives each flag one reading (ADR-0226).
-    verification: >-
-      `test/core/models/test_public_state_basis.py::test_a_status_states_one_basis_per_flag`
-      and `test_a_basis_for_a_flag_the_status_does_not_raise_is_refused`.
-    relationships:
-    - rel_type: refines
-      spec_id: SDO-03-011
-    adr:
-    - ADR-0226
-    stories:
-    - story_2022_018
-    - story_2022_019
-    - story_2022_081
   - id: SDO-03-012
     priority: MUST
     kind: protocol
@@ -472,6 +452,45 @@ groups:
       participant's breach is told apart from an outside leak (ADR-0226).
     verification: >-
       `test/core/models/test_public_state_basis.py::test_a_basis_for_p_or_x_states_who_made_it_public`.
+    relationships:
+    - rel_type: refines
+      spec_id: SDO-03-011
+    adr:
+    - ADR-0226
+    stories:
+    - story_2022_018
+    - story_2022_019
+    - story_2022_081
+  - id: SDO-03-013
+    priority: MUST_NOT
+    kind: protocol
+    statement: >-
+      A public-state basis for A MUST NOT state who made it public.
+    rationale: >-
+      Attacks are observed, not published, so the basis for A carries evidence
+      only (ADR-0226).
+    verification: >-
+      `test/core/models/test_public_state_basis.py::test_a_basis_for_a_states_no_who`.
+    relationships:
+    - rel_type: refines
+      spec_id: SDO-03-011
+    adr:
+    - ADR-0226
+    stories:
+    - story_2022_018
+    - story_2022_019
+    - story_2022_081
+  - id: SDO-03-014
+    priority: MUST_NOT
+    kind: protocol
+    statement: >-
+      A `CaseStatus` MUST NOT carry two public-state bases for one flag, or a basis
+      for a flag it does not raise.
+    rationale: >-
+      One basis per raised flag gives each flag one reading (ADR-0226).
+    verification: >-
+      `test/core/models/test_public_state_basis.py::test_a_status_states_one_basis_per_flag`
+      and `test_a_basis_for_a_flag_the_status_does_not_raise_is_refused`.
     relationships:
     - rel_type: refines
       spec_id: SDO-03-011
@@ -519,25 +538,6 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: SDO-03-015
-    adr:
-    - ADR-0226
-    stories:
-    - story_2022_018
-    - story_2022_019
-    - story_2022_081
-  - id: SDO-03-013
-    priority: MUST_NOT
-    kind: protocol
-    statement: >-
-      A public-state basis for A MUST NOT state who made it public.
-    rationale: >-
-      Attacks are observed, not published, so the basis for A carries evidence
-      only (ADR-0226).
-    verification: >-
-      `test/core/models/test_public_state_basis.py::test_a_basis_for_a_states_no_who`.
-    relationships:
-    - rel_type: refines
-      spec_id: SDO-03-011
     adr:
     - ADR-0226
     stories:

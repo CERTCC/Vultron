@@ -1813,26 +1813,6 @@ groups:
     - story_2022_018
     - story_2022_019
     - story_2022_081
-  - id: RSH-09-017
-    priority: MUST_NOT
-    kind: protocol
-    statement: >-
-      A receiver MUST NOT refuse a status because it states no basis for a P, X or
-      A flag it raises.
-    rationale: >-
-      A peer that sends no basis is received liberally, as an omitted dimension is
-      (RSH-09-003).
-    verification: >-
-      `test/core/models/test_public_state_basis.py::test_the_parse_edge_admits_a_raised_flag_with_no_basis`.
-    relationships:
-    - rel_type: extends
-      spec_id: SDO-03-011
-    adr:
-    - ADR-0226
-    stories:
-    - story_2022_018
-    - story_2022_019
-    - story_2022_081
   - id: RSH-09-016
     priority: MUST
     kind: protocol
@@ -1848,6 +1828,26 @@ groups:
     relationships:
     - rel_type: extends
       spec_id: RSH-09-010
+    adr:
+    - ADR-0226
+    stories:
+    - story_2022_018
+    - story_2022_019
+    - story_2022_081
+  - id: RSH-09-017
+    priority: MUST_NOT
+    kind: protocol
+    statement: >-
+      A receiver MUST NOT refuse a status because it states no basis for a P, X or
+      A flag it raises.
+    rationale: >-
+      A peer that sends no basis is received liberally, as an omitted dimension is
+      (RSH-09-003).
+    verification: >-
+      `test/core/models/test_public_state_basis.py::test_the_parse_edge_admits_a_raised_flag_with_no_basis`.
+    relationships:
+    - rel_type: extends
+      spec_id: SDO-03-011
     adr:
     - ADR-0226
     stories:

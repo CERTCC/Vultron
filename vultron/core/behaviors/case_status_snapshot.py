@@ -187,9 +187,9 @@ class EmitCaseStatusUpdateNode(
        With ``adopts_reported_status``, the ``pxa`` also sets every P/X/A
        latch the adopted ``ParticipantStatus`` reports, clearing none
        (RSH-01-003), and carries the basis it states, "the sender" named
-       by actor id (RSH-09-018).  A snapshot whose EM and PXA equal the last committed
-       status's is no change: the node returns ``SUCCESS`` having written
-       nothing (CLP-07-013, ADR-0152).
+       by actor id (RSH-09-018).  A snapshot whose EM and PXA equal the
+       last committed status's is no change: the node returns ``SUCCESS``
+       having written nothing (CLP-07-013, ADR-0152).
     3. Builds the CASE_MANAGER's ``Add(CaseStatus)`` through the
        trigger-activity port and commits its sealed blob as a CaseLedgerEntry
        via ``create_commit_log_entry_tree`` (VM-08-003).
@@ -276,8 +276,9 @@ class EmitCaseStatusUpdateNode(
 
         Carried as received, but "the sender" is written as the reporter's
         actor id, since the adopted status is the CASE_MANAGER's
-        (RSH-09-018).  The reporter is the received activity's sender, else
-        the status's author.
+        (RSH-09-018).  The reporter is the status's author, else the
+        received activity's sender: the basis is the author's claim, and
+        the parse edge checks SDO-03-016 against the same author.
 
         Raises:
             VultronValidationError: a basis states ``SENDER`` but no sender
@@ -286,7 +287,7 @@ class EmitCaseStatusUpdateNode(
         if reported is None or reported.case_status is None:
             return []
         bases = reported.case_status.public_state_basis
-        sender = self._received_sender_id() or reported.attributed_to
+        sender = reported.attributed_to or self._received_sender_id()
         if sender is None:
             if any(b.made_public_by is MadePublicBy.SENDER for b in bases):
                 raise VultronValidationError(

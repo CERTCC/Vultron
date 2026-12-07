@@ -380,14 +380,27 @@ class TestEmitCaseStatusUpdateNode:
         ]
 
     @pytest.mark.spec("RSH-09-018")
-    def test_the_adopted_status_names_the_received_sender(
+    def test_the_adopted_status_names_the_author_not_the_relayer(
         self, dl: SqliteDataLayer, case: VulnerabilityCase
     ) -> None:
-        """ "The sender" is who sent the status, not who it names as author."""
-        sender = "https://example.org/users/coordinator"
+        """ "The sender" is the status's author, whose claim the basis is,
+        the same actor the parse edge checks SDO-03-016 against."""
+        relayer = "https://example.org/users/coordinator"
         author = "https://example.org/users/finder"
 
-        status = self._adopt_basis(dl, case, author, received_from=sender)
+        status = self._adopt_basis(dl, case, author, received_from=relayer)
+
+        assert status == Status.SUCCESS
+        assert self._adopted_basis(dl) == self._named(author)
+
+    @pytest.mark.spec("RSH-09-018")
+    def test_the_adopted_status_names_the_received_sender_with_no_author(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
+        """A status with no author is named by who sent it, normalised."""
+        sender = "https://example.org/users/coordinator"
+
+        status = self._adopt_basis(dl, case, None, received_from=f"{sender}/")
 
         assert status == Status.SUCCESS
         assert self._adopted_basis(dl) == self._named(sender)
