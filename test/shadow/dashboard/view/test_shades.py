@@ -1,4 +1,4 @@
-"""A move's shade and a band's legend, read from its colour map
+"""An option's shade and a band's legend, read from its colour map
 (#6603, #6673).
 """
 

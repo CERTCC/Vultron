@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Synthetic joint states for the move-band spike (#6450).
+"""Synthetic joint states for the option-band spike (#6450).
 
 Each :class:`Case` is a point in a case of two to four vendors, reached by a
 history of joint-model steps, with mixed vendor readiness, with or without
@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from functools import cache
 
 from vultron.core.states.em import EM
-from vultron.measure.advice import open_moves
+from vultron.measure.advice import open_options
 from vultron.measure.baselines import (
     Event,
     EventKind,
@@ -56,7 +56,7 @@ COORDINATOR: frozenset[EventKind] = frozenset(
         _K.EXIT_OTHER,
     }
 )
-"""The kinds of move a coordinator makes: notify a vendor, publish, or act on
+"""The kinds of option a coordinator makes: notify a vendor, publish, or act on
 the embargo."""
 
 _READINESS: dict[str, tuple[EventKind, ...]] = {
@@ -69,10 +69,10 @@ _READINESS: dict[str, tuple[EventKind, ...]] = {
 
 @dataclass(frozen=True)
 class Case:
-    """One synthetic point of a case, and the moves the advice is asked about.
+    """One synthetic point of a case, and the options the advice is asked about.
 
-    ``only``, when set, keeps only the moves of those kinds, as a page that
-    shows one participant's moves would.
+    ``only``, when set, keeps only the options of those kinds, as a page that
+    shows one participant's options would.
     """
 
     name: str
@@ -88,26 +88,26 @@ class Case:
     def prefix(self) -> CasePrefix:
         return _prefix(self.readiness, self.embargo)
 
-    def move(
+    def option(
         self, kind: EventKind, vendor: int | None = None
     ) -> Step[JointState, Event]:
-        """The case's one open move of *kind*, for *vendor* if given."""
-        (found,) = [m for m in self.moves if m.event == Event(kind, vendor)]
+        """The case's one open option of *kind*, for *vendor* if given."""
+        (found,) = [m for m in self.options if m.event == Event(kind, vendor)]
         return found
 
     def has(self, kind: EventKind, vendor: int | None = None) -> bool:
-        return any(m.event == Event(kind, vendor) for m in self.moves)
+        return any(m.event == Event(kind, vendor) for m in self.options)
 
     @property
-    def moves(self) -> tuple[Step[JointState, Event], ...]:
-        found = open_moves(self.prefix)
+    def options(self) -> tuple[Step[JointState, Event], ...]:
+        found = open_options(self.prefix)
         if self.only is None:
             return found
         return tuple(m for m in found if m.event.kind in self.only)
 
-    def yours(self, move: Step[JointState, Event]) -> bool:
-        """Whether the coordinator makes *move*."""
-        return move.event.kind in COORDINATOR
+    def yours(self, option: Step[JointState, Event]) -> bool:
+        """Whether the coordinator makes *option*."""
+        return option.event.kind in COORDINATOR
 
     def __str__(self) -> str:
         return self.name
@@ -158,9 +158,9 @@ CASES: tuple[Case, ...] = tuple(
 with and without an active embargo."""
 
 NO_HARM_FREE = Case(
-    "ready-unready embargo, three coordinator moves",
+    "ready-unready embargo, three coordinator options",
     ("ready", "unready"),
     True,
     frozenset({_K.P, _K.REVISION_PROPOSED, _K.EXIT_OTHER}),
 )
-"""A view of the case in which no shown move should be harm-free (P6)."""
+"""A view of the case in which no shown option should be harm-free (P6)."""

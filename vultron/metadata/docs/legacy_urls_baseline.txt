@@ -224,6 +224,7 @@ adr/0211-one-set-of-classes-for-the-domain-model-with-as2-as-its-wire-format.md
 adr/0212-how-embargo-status-and-participant-consent-are-recorded.md
 adr/0213-how-a-participant-joins-becomes-active-and-is-removed.md
 adr/0214-how-a-received-message-is-checked-applied-and-kept.md
+adr/0215-a-replica-changes-state-only-from-the-case-managers-entries-and-consent-is-part-of-a-participants-status.md
 adr/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
 adr/0217-a-case-preview-is-cut-from-the-case-field-by-field-inside-an-envelope-the-protocol-sets.md
 adr/0218-whether-a-case-records-public-credit.md
@@ -702,6 +703,13 @@ reference/user_stories/story_2026_098.md
 reference/user_stories/story_2026_099.md
 reference/user_stories/story_2026_100.md
 reference/user_stories/story_2026_101.md
+reference/user_stories/story_2026_102.md
+reference/user_stories/story_2026_103.md
+reference/user_stories/story_2026_104.md
+reference/user_stories/story_2026_105.md
+reference/user_stories/story_2026_106.md
+reference/user_stories/story_2026_107.md
+reference/user_stories/story_2026_108.md
 reference/user_stories/table.md
 reference/user_stories/traceability.md
 reference/versioning.md

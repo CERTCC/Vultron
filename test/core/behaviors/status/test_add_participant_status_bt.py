@@ -2721,6 +2721,8 @@ class TestAdoptedThreatTeardown:
                 marks=(
                     pytest.mark.spec("CSB-04-007"),
                     pytest.mark.spec("CSB-12-001"),
+                    pytest.mark.spec("VP-09-001"),
+                    pytest.mark.spec("VP-11-002"),
                 ),
             ),
             pytest.param(
@@ -2729,6 +2731,8 @@ class TestAdoptedThreatTeardown:
                 marks=(
                     pytest.mark.spec("CSB-05-008"),
                     pytest.mark.spec("CSB-13-002"),
+                    pytest.mark.spec("VP-09-001"),
+                    pytest.mark.spec("VP-11-002"),
                 ),
             ),
             pytest.param(
@@ -2753,6 +2757,8 @@ class TestAdoptedThreatTeardown:
         or A report is adopted without approval (RSH-07-006), and the same
         act ends the embargo: the adoption authorizes the teardown, so no
         second gate holds it (ADR-0166, CSB-04-007, CSB-05-008, CSB-06-008).
+        A public vul or exploit ends the embargo at once (VP-09-001), on the
+        Case Owner's authority (VP-11-002).
         No CSB-18 violation remains, so the diagnostic attaches no note.
         """
         populated_dl = _cm_store_with_embargo(em)
@@ -2815,20 +2821,26 @@ class TestAdoptedThreatTeardown:
         assert case.notes == []
 
     @pytest.mark.spec("RSH-07-001")
+    @pytest.mark.spec("VP-11-002")
     @pytest.mark.executes_as(CASE_MANAGER_ID)
+    @pytest.mark.parametrize(
+        "reported", [CS_pxa.Pxa, CS_pxa.pXa], ids=["P", "X"]
+    )
     def test_a_non_owners_unauthorized_report_ends_nothing(
-        self, make_payload: Callable[..., Any]
+        self, make_payload: Callable[..., Any], reported: CS_pxa
     ) -> None:
-        """With the default bundle, a non-owner's P report waits for the Case
-        Owner's authorization: nothing is adopted, so no teardown runs and the
-        embargo stays in force with P unset, which is no CSB-18 violation."""
+        """With the default bundle, a non-owner's P or X report waits for the
+        Case Owner's authorization: nothing is adopted, so no teardown runs
+        and the embargo stays in force with P and X unset, which is no CSB-18
+        violation.  Ending the embargo on public information is the Case
+        Owner's authority, not the reporter's (VP-11-002)."""
         populated_dl = _cm_store_with_embargo(EM.ACTIVE, with_reporter=True)
 
         result = _run_at_case_manager(
             populated_dl,
             make_payload(
                 _pxa_report(
-                    CS_pxa.Pxa,
+                    reported,
                     sender=REPORTER_ID,
                     participant_id=REPORTER_PARTICIPANT_ID,
                 )

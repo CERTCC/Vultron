@@ -33,14 +33,14 @@ from vultron.measure.advice.hindsight import (
     DID_AS_WELL,
     NO_STATE_CHANGE,
 )
-from vultron.measure.standing import CSMove, RMMove
+from vultron.measure.standing import CSOption, RMOption
 from vultron.shadow.dashboard import view
 from vultron.shadow.dashboard.view import marks
 
-_RM_ACCEPT = RMMove(
+_RM_ACCEPT = RMOption(
     participant=VENDOR, source=RM.VALID, destination=RM.ACCEPTED
 )
-_PUBLISH = CSMove(
+_PUBLISH = CSOption(
     participant=VENDOR,
     event=CSEvent.P,
     source=CS.Vfdpxa,
@@ -54,7 +54,7 @@ def _marked(**fields: Any) -> NarrativeMark:
 
 _SUB_OPTIMAL = _marked(
     mark=HindsightMark.SUB_OPTIMAL,
-    move=_RM_ACCEPT,
+    option=_RM_ACCEPT,
     band=Band.TRADE_OFF,
     layer=2,
     deepest_layer=3,
@@ -89,7 +89,7 @@ def test_a_marked_row_carries_its_mark_beside_its_log_index() -> None:
     assert row[marks.HINDSIGHT_COLUMN] == "⚠️ sub-optimal"
 
 
-def test_a_sub_optimal_line_a_harm_free_move_dominated_says_so() -> None:
+def test_a_sub_optimal_line_a_harm_free_option_dominated_says_so() -> None:
     """AC-3: the dominated-by-harm-free note shows on the ⚠️ line."""
     (row,) = marks.marked_narrative_rows(
         [narrative_line()], NAMES, [_SUB_OPTIMAL]
@@ -98,11 +98,11 @@ def test_a_sub_optimal_line_a_harm_free_move_dominated_says_so() -> None:
     assert note == f"RM Accept (Vendor): {DID_AS_WELL}"
 
 
-def test_a_case_wide_move_names_no_participant_in_its_note() -> None:
-    """A publication moves the case's state, whoever's move it is."""
+def test_a_case_wide_option_names_no_participant_in_its_note() -> None:
+    """A publication moves the case's state, whoever's option it is."""
     mark = _marked(
         mark=HindsightMark.BEST,
-        move=_PUBLISH,
+        option=_PUBLISH,
         band=Band.HARM_FREE,
         layer=1,
         deepest_layer=1,
@@ -146,12 +146,14 @@ def test_a_shaded_mark_takes_its_layers_shade_on_its_bands_legend() -> None:
     advice they were graded by; no other mark is shaded."""
     best = _marked(
         mark=HindsightMark.BEST,
-        move=_RM_ACCEPT,
+        option=_RM_ACCEPT,
         band=Band.HARM_FREE,
         layer=1,
         deepest_layer=3,
     )
-    bad = _marked(mark=HindsightMark.BAD, move=_RM_ACCEPT, band=Band.UNHELPFUL)
+    bad = _marked(
+        mark=HindsightMark.BAD, option=_RM_ACCEPT, band=Band.UNHELPFUL
+    )
     chance = _marked(mark=HindsightMark.CHANCE, note="by chance")
     shades = marks.mark_shades([best, _SUB_OPTIMAL, bad, chance])
     assert shades == (

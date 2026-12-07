@@ -1,4 +1,4 @@
-"""The authored action rules beside the move bands, as rows (#6676 AC-4).
+"""The authored action rules beside the option bands, as rows (#6676 AC-4).
 
 Spec: SHD-06-002, SHD-06-003, SHD-06-006.
 """
@@ -42,7 +42,7 @@ def standing() -> StandingRecord:
 
 def _publish() -> AuthoredRule:
     """A rule that the publication serves the end desiderata: the
-    two-vendor case's trade-off move."""
+    two-vendor case's trade-off option."""
     return make_rule(action="cs.public_becomes_aware", desiderata=("P≺X",))
 
 
@@ -60,7 +60,7 @@ def _rows(standing: StandingRecord, *rules: Any) -> RuleRows:
 
 
 @pytest.mark.spec("SHD-06-002")
-def test_a_trade_off_move_agrees_for_one_vendor_and_disagrees_for_another(
+def test_a_trade_off_option_agrees_for_one_vendor_and_disagrees_for_another(
     standing: StandingRecord,
 ) -> None:
     rows = _rows(standing, _publish())
@@ -163,11 +163,11 @@ def test_a_rule_with_a_pec_part_is_undecided_on_a_reading_without_consent(
     }
 
 
-def test_an_unclaimed_move_names_no_rule(standing: StandingRecord) -> None:
+def test_an_unclaimed_option_names_no_rule(standing: StandingRecord) -> None:
     rows = _rows(standing)
     assert rows.checked
     for row in rows.checked:
-        assert row["Result"] == view.RESULT_FLAGS[ResultKind.UNCLAIMED_MOVE]
+        assert row["Result"] == view.RESULT_FLAGS[ResultKind.UNCLAIMED_OPTION]
         assert row["Rule"] == "—"
         assert row["Action"] == ""
 
@@ -212,7 +212,7 @@ def test_a_result_for_one_open_proposal_names_it() -> None:
         vendor=BUILT_VENDOR,
         rule=rule,
         proposal="urn:uuid:proposal-1",
-        move="em.terminate",
+        option="em.terminate",
         reason="em.terminate is made by CASE_OWNER",
     )
     comparison = PointComparison(

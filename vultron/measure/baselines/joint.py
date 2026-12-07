@@ -20,9 +20,9 @@ state, with the cause of the embargo's exit once it has one.
 
 Every rule comes from :mod:`vultron.core.states`, never restated here:
 
-* **RM moves** follow the RM transition table
+* **RM steps** follow the RM transition table
   (:func:`~vultron.core.states.rm.is_valid_rm_transition`).
-* **CS moves** follow CSB-17: a vendor's six-event projection
+* **CS steps** follow CSB-17: a vendor's six-event projection
   ``(vf, d, pxa)`` must move by a legal transition
   (:func:`~vultron.core.states.cs_invariants.is_valid_cs_transition`), and a
   projection in an ephemeral state (``vP`` or ``pX``) restricts the next step
@@ -37,12 +37,12 @@ Every rule comes from :mod:`vultron.core.states`, never restated here:
   (:func:`~vultron.core.states.composite_state_invariants\
 .violation_pxa_em_entailment`, CSB-18-002 to CSB-18-004 — no active embargo
   beside public awareness, a public exploit or observed attacks).
-* **EM moves** follow :data:`~vultron.core.states.em.EM_TRANSITIONS`.
+* **EM steps** follow :data:`~vultron.core.states.em.EM_TRANSITIONS`.
 
 Four couplings join the tables, from
 ``docs/topics/process_models/model_interactions/rm_em_cs.md`` and EMB-16-001:
 
-* **Vendor awareness is report receipt.**  The RM move ``START → RECEIVED``
+* **Vendor awareness is report receipt.**  The RM step ``START → RECEIVED``
   and the CS event ``V`` are one step (§ "Vendor Notification").
 * **A threat signal ends the embargo.**  When ``P``, ``X`` or ``A`` would put
   the case in breach of the PXA↔EM invariant, the same step exits the embargo
@@ -193,7 +193,7 @@ class JointState(NamedTuple):
     embargo_end: EmbargoEnd | None = None
 
 
-#: The event a vendor's report-management move into each state is; entering
+#: The event a vendor's report-management step into each state is; entering
 #: ``RECEIVED`` is vendor awareness, one step with report receipt.
 RM_EVENTS: dict[RM, EventKind] = {
     RM.RECEIVED: EventKind.V,
@@ -226,7 +226,7 @@ def _consistent(vendor: VendorPath) -> bool:
 
 
 def _em_event(source: EM, dest: EM) -> EventKind:
-    """The event an EM move other than an exit is."""
+    """The event an EM step other than an exit is."""
     if dest in EM_EMBARGO_ACTIVE and source not in EM_EMBARGO_ACTIVE:
         return EventKind.EMBARGO_START
     if dest is EM.REVISE:
@@ -409,10 +409,10 @@ class JointModel:
 
     def _em_steps(self, state: JointState) -> list[Step[JointState, Event]]:
         found = []
-        for trigger, moves in EM_TRANSITIONS.items():
+        for trigger, pairs in EM_TRANSITIONS.items():
             # Sorted: a set's order follows the string hash seed, and the
             # step order fixes the walk order a generated table reads.
-            for source, dest in sorted(moves):
+            for source, dest in sorted(pairs):
                 if source is not state.em or dest is source:
                     continue
                 if dest is EM.EXITED:
