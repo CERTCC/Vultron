@@ -21,18 +21,18 @@ the desiderata it serves (ADR-0216).
   :meth:`RulePattern.match` gives *matched*, *unmatched* or *undecided*: a
   part the reading does not hold is unknown, never false (SHD-05-003).
 * :class:`AuthoredRule` holds one pattern, its roles, one action, its reason,
-  and the desiderata from the move-advice list that its reason is, if any
+  and the desiderata from the case-advice list that its reason is, if any
   (SHD-05-004).  A carried-over rule
   records the ``CS_ACTION_RULES`` pair it came from and stays inside it
   (SHD-05-022, SHD-05-023).
 
-A move is named as move advice names it: its machine and its trigger
-(``rm.close``, ``cs.fix_is_ready``, ``em.propose``; SHD-05-005).  PEC moves
-(``pec.agree``) are named the same way, but move advice does not score them
-yet (#6677).  An action that is a move at some positions only, such as a
+An option is named as case advice names it: its machine and its trigger
+(``rm.close``, ``cs.fix_is_ready``, ``em.propose``; SHD-05-005).  PEC options
+(``pec.agree``) are named the same way, but case advice does not score them
+yet (#6677).  An action that is an option at some positions only, such as a
 publication, is named by its member of
 :class:`~vultron.core.scoring.potential_actions.Actions`, and
-:data:`ACTION_MOVES` gives the move it is where its event has not happened
+:data:`ACTION_OPTIONS` gives the option it is where its event has not happened
 (SHD-05-018, SHD-05-019).
 """
 
@@ -72,7 +72,7 @@ from vultron.core.states.rm import (
 from vultron.enums.roles import CVDRole
 from vultron.measure.baselines import Desideratum, scope_desiderata
 from vultron.measure.standing.model import ActionName
-from vultron.measure.standing.moves import CS_TRIGGERS, CSName
+from vultron.measure.standing.options import CS_TRIGGERS, CSName
 from vultron.primitives import NonEmptyString
 
 ANY_ROLE: Literal["any"] = "any"
@@ -84,7 +84,7 @@ type Roles = frozenset[CVDRole] | Literal["any"]
 
 
 class Machine(StrEnum):
-    """The state machine a move belongs to, the prefix of its name."""
+    """The state machine an option belongs to, the prefix of its name."""
 
     RM = "rm"
     CS = "cs"
@@ -95,13 +95,13 @@ class Machine(StrEnum):
 SCORED_MACHINES: frozenset[Machine] = frozenset(
     {Machine.RM, Machine.CS, Machine.EM}
 )
-"""The machines whose moves move advice scores; PEC moves wait for #6677."""
+"""The machines whose options case advice scores; PEC options wait for #6677."""
 
 
 @cache
-def move_names() -> Mapping[str, Machine]:
-    """Every move name and its machine: each RM, CS, EM and PEC trigger,
-    named ``<machine>.<trigger>`` as move advice names it."""
+def option_names() -> Mapping[str, Machine]:
+    """Every option name and its machine: each RM, CS, EM and PEC trigger,
+    named ``<machine>.<trigger>`` as case advice names it."""
     triggers: list[tuple[Machine, Iterable[StrEnum]]] = [
         (Machine.RM, RM_Trigger),
         (Machine.CS, CS_TRIGGERS.values()),
@@ -117,47 +117,47 @@ def move_names() -> Mapping[str, Machine]:
     )
 
 
-def machine_of(move: str) -> Machine:
-    """The machine of the move named *move*.
+def machine_of(option: str) -> Machine:
+    """The machine of the option named *option*.
 
     Raises:
-        ValueError: *move* names no move.
+        ValueError: *option* names no option.
     """
     try:
-        return move_names()[move]
+        return option_names()[option]
     except KeyError:
         raise ValueError(
-            f"{move!r} names no move; a move is named <machine>.<trigger>,"
-            " as move advice names it"
+            f"{option!r} names no option; an option is named <machine>.<trigger>,"
+            " as case advice names it"
         ) from None
 
 
-def trigger_of(move: str) -> str:
-    """The trigger of the move named *move*, its name less the machine.
+def trigger_of(option: str) -> str:
+    """The trigger of the option named *option*, its name less the machine.
 
     Raises:
-        ValueError: *move* names no move.
+        ValueError: *option* names no option.
     """
-    machine = machine_of(move)
-    return move.removeprefix(f"{machine}.")
+    machine = machine_of(option)
+    return option.removeprefix(f"{machine}.")
 
 
-def _a_move_name(move: str) -> str:
-    machine_of(move)
-    return move
+def _an_option_name(option: str) -> str:
+    machine_of(option)
+    return option
 
 
-MoveName = Annotated[str, AfterValidator(_a_move_name)]
-"""A move's name, refused unless it names an RM, CS, EM or PEC trigger."""
+OptionName = Annotated[str, AfterValidator(_an_option_name)]
+"""An option's name, refused unless it names an RM, CS, EM or PEC trigger."""
 
 
-def _cs_move(event: CSEvent) -> str:
+def _cs_option(event: CSEvent) -> str:
     return f"{Machine.CS}.{CS_TRIGGERS[event]}"
 
 
-#: The CS event each CS move causes, by move name.
-CS_MOVE_EVENTS: Mapping[str, CSEvent] = MappingProxyType(
-    {_cs_move(event): event for event in CS_TRIGGERS}
+#: The CS event each CS option causes, by option name.
+CS_OPTION_EVENTS: Mapping[str, CSEvent] = MappingProxyType(
+    {_cs_option(event): event for event in CS_TRIGGERS}
 )
 
 _PUBLICATIONS = (
@@ -170,19 +170,19 @@ _PUBLICATIONS = (
     Actions.PUBLICIZE_MITIGATION,
 )
 
-ACTION_MOVES: Mapping[Actions, str] = MappingProxyType(
+ACTION_OPTIONS: Mapping[Actions, str] = MappingProxyType(
     {
-        Actions.NOTIFY_VENDOR: _cs_move(CSEvent.V),
-        Actions.PAY_ATTENTION_TO_PUBLIC_REPORTS: _cs_move(CSEvent.V),
-        Actions.CREATE_FIX: _cs_move(CSEvent.F),
-        Actions.DEPLOY_FIX: _cs_move(CSEvent.D),
-        **dict.fromkeys(_PUBLICATIONS, _cs_move(CSEvent.P)),
-        Actions.PUBLISH_EXPLOIT_CODE: _cs_move(CSEvent.X),
+        Actions.NOTIFY_VENDOR: _cs_option(CSEvent.V),
+        Actions.PAY_ATTENTION_TO_PUBLIC_REPORTS: _cs_option(CSEvent.V),
+        Actions.CREATE_FIX: _cs_option(CSEvent.F),
+        Actions.DEPLOY_FIX: _cs_option(CSEvent.D),
+        **dict.fromkeys(_PUBLICATIONS, _cs_option(CSEvent.P)),
+        Actions.PUBLISH_EXPLOIT_CODE: _cs_option(CSEvent.X),
         Actions.TERMINATE_ANY_EXISTING_EMBARGO: f"{Machine.EM}.terminate",
         Actions.CLOSE_CASE: f"{Machine.RM}.close",
     }
 )
-"""The move each member of ``Actions`` that changes state is (SHD-05-019).
+"""The option each member of ``Actions`` that changes state is (SHD-05-019).
 
 A publication is any publication; only the first causes P, so where P has
 happened a publication is an action that changes no state (ADR-0216,
@@ -216,10 +216,10 @@ NO_STATE_ACTIONS: frozenset[Actions] = frozenset(
 )
 """The members of ``Actions`` that change no state at any position.
 
-Two members are in neither this set nor :data:`ACTION_MOVES`:
+Two members are in neither this set nor :data:`ACTION_OPTIONS`:
 ``NEGOTIATE_OR_ESTABLISH_DISCLOSURE_EMBARGO``, which the authored rules split
-into the EM and PEC moves it is (ADR-0216, SHD-05-006), and ``INITIATE_VEP_USGOV``,
-which is not a move of the protocol and does not carry over."""
+into the EM and PEC options it is (ADR-0216, SHD-05-006), and ``INITIATE_VEP_USGOV``,
+which is not an option of the protocol and does not carry over."""
 
 
 def desideratum_name(desideratum: Desideratum) -> str:
@@ -233,8 +233,8 @@ def desideratum_name(desideratum: Desideratum) -> str:
 
 
 @cache
-def move_advice_desiderata() -> Mapping[str, Desideratum]:
-    """The move-advice desiderata list, by plain name, in catalog order.
+def case_advice_desiderata() -> Mapping[str, Desideratum]:
+    """The case-advice desiderata list, by plain name, in catalog order.
 
     The desiderata each vendor's scope sums
     (:func:`~vultron.measure.baselines.scope_desiderata`): ``E≺P``
@@ -511,14 +511,14 @@ class AuthoredRule(BaseModel):
     Fields:
         pattern: The positions it matches.
         roles: The CVD roles that may take the action, or :data:`ANY_ROLE`.
-        action: A move name, for an action that is a move at every position
+        action: An option name, for an action that is an option at every position
             the rule matches (SHD-05-005), or a member of ``Actions``
             (SHD-05-018).
         reason: Why a participant would take the action, in words, with any
             condition that is not a pattern part, such as "unless monitoring
             for X".
         desiderata: The desiderata the action serves, by plain name, from
-            the move-advice list (:func:`move_advice_desiderata`); empty when
+            the case-advice list (:func:`case_advice_desiderata`); empty when
             the reason is not a desideratum.
         source: The ``CS_ACTION_RULES`` pair it carries over; ``None`` for a
             new rule.
@@ -531,7 +531,7 @@ class AuthoredRule(BaseModel):
 
     pattern: RulePattern
     roles: Roles
-    action: ActionName | MoveName
+    action: ActionName | OptionName
     reason: NonEmptyString
     desiderata: tuple[NonEmptyString, ...] = ()
     source: SourcePair | None
@@ -549,14 +549,14 @@ class AuthoredRule(BaseModel):
 
     @field_validator("desiderata", mode="after")
     @classmethod
-    def _from_the_move_advice_list(
+    def _from_the_case_advice_list(
         cls, desiderata: tuple[str, ...]
     ) -> tuple[str, ...]:
-        listed = move_advice_desiderata()
+        listed = case_advice_desiderata()
         unknown = [d for d in desiderata if d not in listed]
         if unknown:
             raise ValueError(
-                f"{', '.join(unknown)} is not in the move-advice desiderata"
+                f"{', '.join(unknown)} is not in the case-advice desiderata"
                 f" list ({', '.join(listed)})"
             )
         if len(set(desiderata)) != len(desiderata):
@@ -564,10 +564,10 @@ class AuthoredRule(BaseModel):
         return desiderata
 
     @model_validator(mode="after")
-    def _fits_its_source_and_its_move(self) -> AuthoredRule:
+    def _fits_its_source_and_its_option(self) -> AuthoredRule:
         problems = self._outside_source()
         if isinstance(self.action, str):
-            problems.extend(self._outside_move(self.action))
+            problems.extend(self._outside_option(self.action))
         if problems:
             raise ValueError("; ".join(problems))
         return self
@@ -592,15 +592,15 @@ class AuthoredRule(BaseModel):
             ]
         return []
 
-    def _outside_move(self, move: str) -> list[str]:
-        """The parts that match states from which *move* does not exist
+    def _outside_option(self, option: str) -> list[str]:
+        """The parts that match states from which *option* does not exist
         (SHD-05-026, SHD-05-027)."""
-        machine = machine_of(move)
-        trigger = trigger_of(move)
+        machine = machine_of(option)
+        trigger = trigger_of(option)
         if machine is Machine.RM:
-            return _within("RM", self.pattern.rm, _rm_sources(trigger), move)
+            return _within("RM", self.pattern.rm, _rm_sources(trigger), option)
         if machine is Machine.EM:
-            return _within("EM", self.pattern.em, _em_sources(trigger), move)
+            return _within("EM", self.pattern.em, _em_sources(trigger), option)
         if machine is Machine.PEC:
             sources = _pec_sources(trigger)
             parts = [
@@ -609,11 +609,11 @@ class AuthoredRule(BaseModel):
             ]
             named = [(label, part) for label, part in parts if part]
             if not named:
-                return [f"a rule naming {move} needs a PEC part"]
+                return [f"a rule naming {option} needs a PEC part"]
             return [
                 problem
                 for label, part in named
-                for problem in _within(label, part, sources, move)
+                for problem in _within(label, part, sources, option)
             ]
         return []
 
@@ -623,15 +623,15 @@ class AuthoredRule(BaseModel):
         return bool(self.desiderata)
 
     @property
-    def move(self) -> str | None:
-        """The move the rule names, or ``None`` when it names an action of
+    def option(self) -> str | None:
+        """The option the rule names, or ``None`` when it names an action of
         ``Actions``."""
         return self.action if isinstance(self.action, str) else None
 
     @property
     def carried_action(self) -> Actions | None:
         """The ``Actions`` member the rule names, or else the one its source
-        pair carries; ``None`` for a new rule that names a move."""
+        pair carries; ``None`` for a new rule that names an option."""
         if isinstance(self.action, Actions):
             return self.action
         return None if self.source is None else self.source.action
@@ -639,9 +639,9 @@ class AuthoredRule(BaseModel):
     @property
     def action_label(self) -> str:
         """Its action as text: the ``Actions`` member it names or carries
-        over, in words, with the move it names in parentheses: ``Create fix
+        over, in words, with the option it names in parentheses: ``Create fix
         (cs.fix_is_ready)``, ``Monitor for attacks``, or a new rule's bare
-        move name."""
+        option name."""
         carried = self.carried_action
         if carried is None:
             assert isinstance(self.action, str), "a rule naming no Actions"
@@ -717,14 +717,14 @@ def action_words(action: Actions) -> str:
 
 
 def _within[S: StrEnum](
-    label: str, part: frozenset[S] | None, sources: frozenset[S], move: str
+    label: str, part: frozenset[S] | None, sources: frozenset[S], option: str
 ) -> list[str]:
     if part is None:
         return [
-            f"a rule naming {move} names its {label} states; {move} exists"
+            f"a rule naming {option} names its {label} states; {option} exists"
             f" only from {', '.join(sorted(sources))}"
         ]
     outside = sorted(part - sources)
     if outside:
-        return [f"{move} does not exist from {label} {', '.join(outside)}"]
+        return [f"{option} does not exist from {label} {', '.join(outside)}"]
     return []

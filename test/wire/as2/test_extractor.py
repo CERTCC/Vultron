@@ -614,6 +614,7 @@ def test_invite_rsvp_deadline_defaults_to_policy_window_when_no_end_time() -> (
     assert cast(Any, event).rsvp_deadline == published + timedelta(days=7)
 
 
+@pytest.mark.spec("CM-28-002")
 @pytest.mark.spec("EP-07-001")
 def test_extract_event_honours_custom_default_rsvp_window() -> None:
     published = datetime.now(tz=UTC)
@@ -750,6 +751,7 @@ def test_invite_on_day_28_of_30_day_embargo_gets_two_day_window(
     assert any("EP-07-006" in r.getMessage() for r in caplog.records)
 
 
+@pytest.mark.spec("CM-28-002")
 @pytest.mark.spec("EP-07-006")
 def test_explicit_deadline_after_embargo_end_is_clamped_down(
     caplog: pytest.LogCaptureFixture,

@@ -12,7 +12,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 
-"""The comparison of authored rules with move advice (ADR-0216, SHD-05-010)."""
+"""The comparison of authored rules with case advice (ADR-0216, SHD-05-010)."""
 
 import copy
 from collections.abc import Callable
@@ -182,13 +182,15 @@ def test_whoever_sends_the_report_causes_its_receipt() -> None:
     assert result.kind is not _K.MISPLACED_RULE
 
 
-def test_a_rule_joined_to_a_move_with_no_band_is_unscored_with_why() -> None:
-    """No participant chooses a public exploit, so move advice gives it no
-    band; the rule that names it is unscored with move advice's reason."""
+def test_a_rule_joined_to_an_option_with_no_band_is_unscored_with_why() -> (
+    None
+):
+    """No participant chooses a public exploit, so case advice gives it no
+    band; the rule that names it is unscored with case advice's reason."""
     rule = _rule(action="cs.exploit_made_public", desiderata=("X≺A",))
     point = _point(RM.ACCEPTED, CS.VFdPxa, EM.NONE)
     (verdict,) = [
-        v for v in point.verdicts if v.move.name == "cs.exploit_made_public"
+        v for v in point.verdicts if v.option.name == "cs.exploit_made_public"
     ]
     assert verdict.score is None
     result = _only(compare_point(point, [rule]), rule)
@@ -196,27 +198,27 @@ def test_a_rule_joined_to_a_move_with_no_band_is_unscored_with_why() -> None:
     assert result.reason == verdict.unscored
 
 
-def test_an_unclaimed_move_is_listed_once_by_its_name() -> None:
+def test_an_unclaimed_option_is_listed_once_by_its_name() -> None:
     point = _point(*_EXTENSION)
     (harm_free,) = [
         v
         for v in point.verdicts
         if v.score is not None
         and v.score.band is Band.HARM_FREE
-        and v.move.name == "cs.fix_is_deployed"
+        and v.option.name == "cs.fix_is_deployed"
     ]
     doubled = point.model_copy(
         update={"verdicts": (*point.verdicts, harm_free)}
     )
     unclaimed = [
-        r.move
+        r.option
         for r in compare_point(doubled, []).results
-        if r.kind is _K.UNCLAIMED_MOVE
+        if r.kind is _K.UNCLAIMED_OPTION
     ]
     assert unclaimed.count("cs.fix_is_deployed") == 1
 
 
-def test_a_pec_move_rule_is_unscored() -> None:
+def test_a_pec_option_rule_is_unscored() -> None:
     rule = _rule(
         action="pec.agree",
         pattern=RulePattern(proposal=frozenset({_INVITED})),
@@ -263,7 +265,7 @@ def test_a_banded_result_carries_its_deciding_part_and_named_changes(
 @pytest.mark.spec("SHD-05-014")
 def test_the_extension_disagreement_of_6492_carries_its_issue() -> None:
     """An authored rule that serves ``D ≺ P`` by an embargo extension,
-    against the unhelpful band move advice gives it (#6492)."""
+    against the unhelpful band case advice gives it (#6492)."""
     (extension,) = [
         r
         for r in authored_rules()
@@ -285,7 +287,7 @@ def test_the_6492_example_deploys_the_fix_in_agreement() -> None:
     deploy = [
         r
         for r in comparison.results
-        if r.move == "cs.fix_is_deployed"
+        if r.option == "cs.fix_is_deployed"
         and r.rule is not None
         and r.rule.roles == {CVDRole.VENDOR}
     ]
@@ -299,33 +301,33 @@ def test_an_agreement_carries_no_blind_spot() -> None:
     assert result.blind_spot is None
 
 
-# --- SHD-05-021: unclaimed moves ---
+# --- SHD-05-021: unclaimed options ---
 
 
 @pytest.mark.spec("SHD-05-021")
-def test_a_harm_free_move_no_rule_names_is_unclaimed_and_an_unhelpful_one_is_not() -> (
+def test_a_harm_free_option_no_rule_names_is_unclaimed_and_an_unhelpful_one_is_not() -> (
     None
 ):
     point = _point(*_EXTENSION)
     bands = {
-        v.move.name: v.score.band
+        v.option.name: v.score.band
         for v in point.verdicts
         if v.score is not None
     }
     assert Band.HARM_FREE in bands.values()
     assert Band.UNHELPFUL in bands.values()
     comparison = compare_point(point, [])
-    unclaimed = [r.move or "" for r in comparison.results]
-    assert all(r.kind is _K.UNCLAIMED_MOVE for r in comparison.results)
+    unclaimed = [r.option or "" for r in comparison.results]
+    assert all(r.kind is _K.UNCLAIMED_OPTION for r in comparison.results)
     assert sorted(unclaimed) == sorted(
         n for n, b in bands.items() if b is Band.HARM_FREE
     )
 
 
-def test_a_move_a_matching_rule_names_is_not_unclaimed() -> None:
+def test_an_option_a_matching_rule_names_is_not_unclaimed() -> None:
     comparison = compare_point(_point(*_EXTENSION), [_agrees()])
     assert "cs.fix_is_deployed" not in {
-        r.move for r in comparison.results if r.kind is _K.UNCLAIMED_MOVE
+        r.option for r in comparison.results if r.kind is _K.UNCLAIMED_OPTION
     }
 
 
@@ -333,7 +335,7 @@ def test_a_move_a_matching_rule_names_is_not_unclaimed() -> None:
 
 
 @pytest.mark.spec("SHD-05-024")
-def test_a_publication_after_p_is_unscored_and_before_p_joins_the_p_move() -> (
+def test_a_publication_after_p_is_unscored_and_before_p_joins_the_p_option() -> (
     None
 ):
     rule = _rule(action=Actions.PUBLISH_VULNERABILITY, desiderata=("P≺X",))
@@ -342,9 +344,9 @@ def test_a_publication_after_p_is_unscored_and_before_p_joins_the_p_move() -> (
     )
     assert after.kind is _K.UNSCORED_RULE
     assert after.reason == NO_STATE_CHANGE
-    assert after.move is None
+    assert after.option is None
     before = _only(compare_point(_point(*_EXTENSION), [rule]), rule)
-    assert before.move == "cs.public_becomes_aware"
+    assert before.option == "cs.public_becomes_aware"
     assert before.kind in (_K.AGREEMENT, _K.RULE_DISAGREEMENT)
 
 
@@ -407,10 +409,10 @@ def test_a_publication_where_an_exploit_forces_awareness_is_not_joined() -> (
     rule = _rule(action=Actions.PUBLISH_VULNERABILITY, desiderata=("P≺A",))
     point = _point(RM.ACCEPTED, CS.VFdpXa, EM.NONE)
     forced = [v for v in point.verdicts if v.forced]
-    assert [v.move.name for v in forced] == ["cs.public_becomes_aware"]
+    assert [v.option.name for v in forced] == ["cs.public_becomes_aware"]
     result = _only(compare_point(point, [rule]), rule)
     assert result.kind is _K.UNSCORED_RULE
-    assert result.move is None
+    assert result.option is None
     assert result.reason == FORCED_STEP
 
 
@@ -445,7 +447,7 @@ _PUBLIC_FIRST = (RM.START, CS.vfdPxa, EM.NONE)
         },
         {"action": Actions.PAY_ATTENTION_TO_PUBLIC_REPORTS},
     ],
-    ids=["named-move", "notify-vendor", "pay-attention"],
+    ids=["named-option", "notify-vendor", "pay-attention"],
 )
 def test_a_rule_joined_to_a_step_the_model_forces_is_not_measured(
     fields: dict[str, Actions | frozenset[CVDRole]]
@@ -457,7 +459,7 @@ def test_a_rule_joined_to_a_step_the_model_forces_is_not_measured(
     rule = _rule(desiderata=("V≺X",), **fields)
     point = _point(*_PUBLIC_FIRST)
     forced = [v for v in point.verdicts if v.forced]
-    assert [v.move.name for v in forced] == ["cs.vendor_becomes_aware"]
+    assert [v.option.name for v in forced] == ["cs.vendor_becomes_aware"]
     assert all(v.score is not None for v in forced)
     result = _only(compare_point(point, [rule]), rule)
     assert result.kind is _K.UNSCORED_RULE
@@ -472,11 +474,11 @@ def test_no_authored_rule_is_scored_on_a_forced_step() -> None:
     rules = authored_rules()
     not_measured = 0
     for point in vendor_points():
-        forced = {v.move.name for v in point.verdicts if v.forced}
+        forced = {v.option.name for v in point.verdicts if v.forced}
         for result in compare_point(point, rules).results:
             if result.rule is None:
                 continue
-            assert result.band is None or result.move not in forced
+            assert result.band is None or result.option not in forced
             not_measured += result.reason == FORCED_STEP
     assert not_measured
 
@@ -538,7 +540,7 @@ def test_a_rule_joins_the_band_of_its_own_vendor(
 
 
 @pytest.mark.spec("SHD-05-011")
-def test_an_em_move_rule_joins_the_participant_in_its_role(
+def test_an_em_option_rule_joins_the_participant_in_its_role(
     two_vendors: tuple[VendorPoint, ...],
 ) -> None:
     owner_rule = _rule(
@@ -559,8 +561,8 @@ def test_an_em_move_rule_joins_the_participant_in_its_role(
 def test_every_position_of_one_vendor_compares_with_no_misplaced_rule() -> (
     None
 ):
-    """Each authored rule that names a move matches only positions where
-    move advice lists that move for the rule's roles."""
+    """Each authored rule that names an option matches only positions where
+    case advice lists that option for the rule's roles."""
     comparisons = compare_points(vendor_points(), authored_rules())
     misplaced = [
         r
@@ -577,7 +579,7 @@ _BANDED = {
     "band": Band.HARM_FREE,
     "deciding_part": Part.END,
     "deciding_size": 1,
-    "move": "cs.fix_is_deployed",
+    "option": "cs.fix_is_deployed",
 }
 
 
@@ -586,7 +588,7 @@ _BANDED = {
     [
         (
             {"kind": _K.UNSCORED_RULE, "reason": "r"},
-            "only an unclaimed move has no rule",
+            "only an unclaimed option has no rule",
         ),
         ({"kind": _K.AGREEMENT, "with_rule": True}, "carry a band"),
         (
@@ -595,18 +597,18 @@ _BANDED = {
                 "with_rule": True,
                 "band": Band.HARM_FREE,
             },
-            "names its move and its part",
+            "names its option and its part",
         ),
         (
             {
-                "kind": _K.UNCLAIMED_MOVE,
+                "kind": _K.UNCLAIMED_OPTION,
                 **_BANDED,
                 "changes": [{"desideratum": "D≺P", "change": 1}],
             },
             "only a banded rule result carries its changes",
         ),
         (
-            {"kind": _K.UNCLAIMED_MOVE, **_BANDED, "blind_spot": 6492},
+            {"kind": _K.UNCLAIMED_OPTION, **_BANDED, "blind_spot": 6492},
             "only a rule disagreement carries a blind spot",
         ),
         (

@@ -15,7 +15,7 @@
 
 
 """The scoreboard: the case's standing, each state on a small map of its
-state machine (#6674), its participants, desiderata and move advice, and
+state machine (#6674), its participants, desiderata and case advice, and
 the action rules beside the bands (ADR-0216).
 """
 

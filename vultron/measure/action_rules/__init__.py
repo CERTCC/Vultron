@@ -17,7 +17,7 @@
   authored rule with its roles, action and desiderata.
 * :mod:`.authored` — the authored table: each ``CS_ACTION_RULES`` pair
   carried over, narrowed where another machine changes what it is.
-* :mod:`.verdicts` — each move's band for one vendor, read from move advice:
+* :mod:`.verdicts` — each option's band for one vendor, read from case advice:
   for a live case's vendors, and for every valid position of one vendor.
 * :mod:`.generated` — those bands grouped into generated rules.
 * :mod:`.compare` — the comparison, position by position, and its five
@@ -49,7 +49,7 @@ from vultron.measure.action_rules.compare import (
     compare_point,
     compare_points,
     resolve_action,
-    rule_move,
+    rule_option,
 )
 from vultron.measure.action_rules.generated import (
     ConditionalBranch,
@@ -60,11 +60,11 @@ from vultron.measure.action_rules.generated import (
     conditionals_from,
     generated_rules,
     group_positions,
-    move_role,
+    option_role,
     rules_from,
 )
 from vultron.measure.action_rules.model import (
-    ACTION_MOVES,
+    ACTION_OPTIONS,
     ANY_ROLE,
     NO_STATE_ACTIONS,
     SCORED_MACHINES,
@@ -78,18 +78,18 @@ from vultron.measure.action_rules.model import (
     RuleNumbers,
     RulePattern,
     SourcePair,
+    case_advice_desiderata,
     cs_action_pairs,
     desideratum_name,
     machine_of,
-    move_advice_desiderata,
-    move_names,
+    option_names,
     rule_label,
     rule_number,
     trigger_of,
 )
 from vultron.measure.action_rules.verdicts import (
     VENDOR,
-    MoveVerdict,
+    OptionVerdict,
     VendorPoint,
     VendorScore,
     case_points,
@@ -102,7 +102,7 @@ from vultron.measure.action_rules.verdicts import (
 )
 
 __all__ = [
-    "ACTION_MOVES",
+    "ACTION_OPTIONS",
     "ANY_ROLE",
     "AuthoredRule",
     "ConditionalBranch",
@@ -114,13 +114,13 @@ __all__ = [
     "GeneratedRule",
     "Machine",
     "MatchStatus",
-    "MoveVerdict",
     "NON_VENDOR",
     "NOT_MEASURED",
     "NOT_THE_OWNER",
     "NO_STATE_ACTIONS",
     "NO_STATE_CHANGE",
     "OUTLIVE_GOAL",
+    "OptionVerdict",
     "PatternMatch",
     "PointComparison",
     "Position",
@@ -136,6 +136,7 @@ __all__ = [
     "VendorPoint",
     "VendorScore",
     "authored_rules",
+    "case_advice_desiderata",
     "case_points",
     "compare_point",
     "compare_points",
@@ -146,18 +147,17 @@ __all__ = [
     "generated_rules",
     "group_positions",
     "machine_of",
-    "trigger_of",
-    "move_advice_desiderata",
-    "move_names",
-    "move_role",
     "open_desiderata",
+    "option_names",
+    "option_role",
     "point_at",
     "point_prefix",
     "resolve_action",
     "rule_label",
-    "rule_move",
     "rule_number",
+    "rule_option",
     "rules_from",
+    "trigger_of",
     "vendor_points",
     "vendor_score",
     "vendor_verdicts",

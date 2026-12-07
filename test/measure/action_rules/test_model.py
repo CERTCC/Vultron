@@ -34,7 +34,7 @@ from vultron.core.states.participant_embargo_consent import (
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules import (
-    ACTION_MOVES,
+    ACTION_OPTIONS,
     ANY_ROLE,
     NO_STATE_ACTIONS,
     AuthoredRule,
@@ -47,9 +47,9 @@ from vultron.measure.action_rules import (
     RulePattern,
     SourcePair,
     authored_rules,
+    case_advice_desiderata,
     cs_action_pairs,
     machine_of,
-    move_advice_desiderata,
     rule_label,
     rule_number,
     trigger_of,
@@ -212,8 +212,8 @@ def test_a_proposal_part_matches_once_for_each_matching_proposal() -> None:
         ),
         ({}, "reason", r"reason\n  Field required"),
         ({"reason": ""}, None, "reason"),
-        ({"desiderata": ("V_i≺F_j",)}, None, "not in the move-advice"),
-        ({"desiderata": ("E≺X",)}, None, "not in the move-advice"),
+        ({"desiderata": ("V_i≺F_j",)}, None, "not in the case-advice"),
+        ({"desiderata": ("E≺X",)}, None, "not in the case-advice"),
         ({"desiderata": ("D≺P", "D≺P")}, None, "more than once"),
     ],
     ids=[
@@ -254,8 +254,8 @@ def test_a_rule_with_a_reason_and_no_desideratum_is_accepted() -> None:
 
 @pytest.mark.spec("SHD-05-004")
 def test_every_authored_rule_has_a_reason_and_listed_desiderata() -> None:
-    listed = move_advice_desiderata()
-    assert listed, "the move-advice list is not empty"
+    listed = case_advice_desiderata()
+    assert listed, "the case-advice list is not empty"
     for rule in authored_rules():
         assert rule.reason
         assert set(rule.desiderata) <= set(listed)
@@ -295,25 +295,25 @@ def test_a_rule_whose_reason_orders_no_events_names_no_desideratum(
 
 def test_every_publication_rule_names_its_actions_member() -> None:
     """A public exploit makes the public aware, but that is not a
-    publication (#6676, D10), so no publication rule names the P move."""
+    publication (#6676, D10), so no publication rule names the P option."""
     publications = {
-        a for a, m in ACTION_MOVES.items() if m == "cs.public_becomes_aware"
+        a for a, m in ACTION_OPTIONS.items() if m == "cs.public_becomes_aware"
     }
     for rule in authored_rules():
         if rule.source is not None and rule.source.action in publications:
             assert rule.action is rule.source.action, rule
 
 
-# --- SHD-05-005, SHD-05-018, SHD-05-019: moves and actions ---
+# --- SHD-05-005, SHD-05-018, SHD-05-019: options and actions ---
 
 
-def test_a_rule_naming_no_move_is_refused() -> None:
-    with pytest.raises(ValidationError, match="names no move"):
+def test_a_rule_naming_no_option_is_refused() -> None:
+    with pytest.raises(ValidationError, match="names no option"):
         _rule(action="cs.publish")
 
 
 @pytest.mark.spec("SHD-05-018")
-def test_each_authored_action_is_a_move_name_or_an_actions_member() -> None:
+def test_each_authored_action_is_an_option_name_or_an_actions_member() -> None:
     for rule in authored_rules():
         if isinstance(rule.action, str):
             assert machine_of(rule.action) in Machine
@@ -322,9 +322,9 @@ def test_each_authored_action_is_a_move_name_or_an_actions_member() -> None:
 
 
 @pytest.mark.spec("SHD-05-019")
-def test_each_mapped_name_is_a_move_and_the_publications_map_to_p() -> None:
-    for move in ACTION_MOVES.values():
-        assert machine_of(move) in (Machine.RM, Machine.CS, Machine.EM)
+def test_each_mapped_name_is_an_option_and_the_publications_map_to_p() -> None:
+    for option in ACTION_OPTIONS.values():
+        assert machine_of(option) in (Machine.RM, Machine.CS, Machine.EM)
     publications = [
         Actions.PUBLISH_VULNERABILITY,
         Actions.PUBLISH_FIX,
@@ -335,20 +335,21 @@ def test_each_mapped_name_is_a_move_and_the_publications_map_to_p() -> None:
         Actions.PUBLICIZE_MITIGATION,
     ]
     for action in publications:
-        assert ACTION_MOVES[action] == "cs.public_becomes_aware"
-    assert ACTION_MOVES[Actions.PUBLISH_EXPLOIT_CODE] == (
+        assert ACTION_OPTIONS[action] == "cs.public_becomes_aware"
+    assert ACTION_OPTIONS[Actions.PUBLISH_EXPLOIT_CODE] == (
         "cs.exploit_made_public"
     )
-    assert ACTION_MOVES[Actions.CLOSE_CASE] == "rm.close"
+    assert ACTION_OPTIONS[Actions.CLOSE_CASE] == "rm.close"
 
 
 @pytest.mark.spec("SHD-05-019")
 def test_every_carried_action_is_mapped_or_changes_no_state() -> None:
-    assert not set(ACTION_MOVES) & NO_STATE_ACTIONS
+    assert not set(ACTION_OPTIONS) & NO_STATE_ACTIONS
     for rule in authored_rules():
         if isinstance(rule.action, Actions):
             assert (
-                rule.action in ACTION_MOVES or rule.action in NO_STATE_ACTIONS
+                rule.action in ACTION_OPTIONS
+                or rule.action in NO_STATE_ACTIONS
             ), rule
 
 
@@ -420,19 +421,19 @@ def test_a_carried_rule_wider_than_its_source_is_refused() -> None:
         )
 
 
-# --- SHD-05-026, SHD-05-027: EM and RM moves exist where they match ---
+# --- SHD-05-026, SHD-05-027: EM and RM options exist where they match ---
 
 
 @pytest.mark.spec("SHD-05-026")
-def test_each_em_move_rule_matches_only_its_moves_source_states() -> None:
+def test_each_em_option_rule_matches_only_its_options_source_states() -> None:
     found = 0
     for rule in authored_rules():
-        move = rule.move
-        if move is None or machine_of(move) is not Machine.EM:
+        option = rule.option
+        if option is None or machine_of(option) is not Machine.EM:
             continue
         found += 1
         sources = {
-            s for s, _ in EM_TRANSITIONS[EM_Trigger(move.split(".")[1])]
+            s for s, _ in EM_TRANSITIONS[EM_Trigger(option.split(".")[1])]
         }
         assert rule.pattern.em is not None
         assert rule.pattern.em <= sources, rule
@@ -443,7 +444,7 @@ def test_each_em_move_rule_matches_only_its_moves_source_states() -> None:
 @pytest.mark.parametrize(
     "em", [None, frozenset({EM.NONE})], ids=["any", "outside"]
 )
-def test_an_em_move_rule_outside_the_moves_sources_is_refused(
+def test_an_em_option_rule_outside_the_options_sources_is_refused(
     em: frozenset[EM] | None,
 ) -> None:
     with pytest.raises(ValidationError, match=r"em\.terminate"):
@@ -479,7 +480,7 @@ def test_an_rm_close_rule_that_matches_a_closed_report_is_refused() -> None:
         )
 
 
-def test_a_pec_move_rule_needs_a_pec_part_its_move_exists_from() -> None:
+def test_a_pec_option_rule_needs_a_pec_part_its_option_exists_from() -> None:
     with pytest.raises(ValidationError, match="needs a PEC part"):
         _rule(action="pec.agree")
     with pytest.raises(ValidationError, match="AGREED"):
@@ -491,10 +492,10 @@ def test_a_pec_move_rule_needs_a_pec_part_its_move_exists_from() -> None:
         action="pec.agree",
         pattern=RulePattern(proposal=frozenset({_C.INVITED})),
     )
-    assert rule.move == "pec.agree"
+    assert rule.option == "pec.agree"
 
 
-def test_a_pec_move_rule_whose_in_force_part_it_cannot_leave_is_refused() -> (
+def test_a_pec_option_rule_whose_in_force_part_it_cannot_leave_is_refused() -> (
     None
 ):
     with pytest.raises(ValidationError, match="from in-force PEC AGREED"):
@@ -506,7 +507,7 @@ def test_a_pec_move_rule_whose_in_force_part_it_cannot_leave_is_refused() -> (
         action="pec.agree",
         pattern=RulePattern(in_force=frozenset({_C.INVITED})),
     )
-    assert rule.move == "pec.agree"
+    assert rule.option == "pec.agree"
 
 
 def test_the_r27_split_reads_em_and_drops_exited() -> None:
@@ -567,11 +568,11 @@ def test_a_vendor_decline_has_a_reason_of_its_own() -> None:
     assert not [r for r in owner if "consent answer" in r]
 
 
-def test_a_move_name_splits_into_its_machine_and_trigger() -> None:
+def test_an_option_name_splits_into_its_machine_and_trigger() -> None:
     assert machine_of("em.propose") is Machine.EM
     assert trigger_of("em.propose") == "propose"
     assert trigger_of("cs.fix_is_ready") == "fix_is_ready"
-    with pytest.raises(ValueError, match="names no move"):
+    with pytest.raises(ValueError, match="names no option"):
         trigger_of("em.no_such_trigger")
 
 
@@ -615,9 +616,9 @@ def test_a_pattern_label_names_each_part_that_names_states() -> None:
         ),
         ({"action": "cs.fix_is_deployed"}, None, "cs.fix_is_deployed"),
     ],
-    ids=["action", "carried-move", "new-move"],
+    ids=["action", "carried-option", "new-option"],
 )
-def test_an_action_label_names_the_action_and_any_move(
+def test_an_action_label_names_the_action_and_any_option(
     fields: dict[str, Actions]
     | dict[str, RulePattern | SourcePair | frozenset[CVDRole] | str]
     | dict[str, str],

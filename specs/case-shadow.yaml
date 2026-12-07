@@ -206,7 +206,7 @@ groups:
     verification: >-
       `test/measure/advice/test_bands.py::test_the_advice_gives_no_combined_score`
       asserts an option's advice holds no case score, and
-      `test/measure/advice/test_bands.py::test_a_higher_vendor_sum_does_not_put_a_move_first`
+      `test/measure/advice/test_bands.py::test_a_higher_vendor_sum_does_not_put_an_option_first`
       asserts a harm-free option comes before a trade-off option with a higher sum.
     stories:
     - story_2026_103
@@ -1180,7 +1180,7 @@ groups:
     verification: >-
       `test/shadow/dashboard/view/test_desiderata.py::test_each_margin_reads_as_its_own_cell`
       asserts a met, a broken and a tied margin, and
-      `test/shadow/dashboard/page/test_scoreboard.py::test_a_recorded_case_shows_its_states_desiderata_and_moves`
+      `test/shadow/dashboard/page/test_scoreboard.py::test_a_recorded_case_shows_its_states_desiderata_and_options`
       asserts the page shows each vendor's margin column.
   - id: SHD-07-002
     priority: MUST
@@ -1285,7 +1285,7 @@ groups:
     verification: >-
       `test/shadow/dashboard/view/test_desiderata.py::test_no_margin_cell_judges_the_margin`
       asserts the caption names commit stamps, and
-      `test/shadow/dashboard/page/test_scoreboard.py::test_a_recorded_case_shows_its_states_desiderata_and_moves`
+      `test/shadow/dashboard/page/test_scoreboard.py::test_a_recorded_case_shows_its_states_desiderata_and_options`
       that the page shows it.
   - id: SHD-07-007
     priority: MUST

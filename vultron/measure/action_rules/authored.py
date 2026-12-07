@@ -21,14 +21,14 @@ rule by rule, on #6676 (D1 to D17 there):
   first causes P (D1).  A public exploit makes the public aware, but that is
   not a publication (D10), so every publication rule names its member of
   ``Actions`` and the comparison decides, position by position, whether it
-  is the move ``cs.public_becomes_aware``.
+  is the option ``cs.public_becomes_aware``.
 * A rule suggests and never forbids, so a costly rule, such as publishing
   before the vendor is aware, stays (D2).
 * The Vulnerabilities Equities Process pair does not carry over (D3).
 * A rule is narrowed with RM, EM or PEC parts where those states change
   what it is, and never widened (D4).  A rule whose CS pattern matches a
   state where an ephemeral state forces another event (``pX``) is split so
-  it matches only positions where its move exists.
+  it matches only positions where its option exists.
 * Closing the case is ``rm.close`` for a participant whose RM state is not
   Closed, matched only where ``rm.close`` exists (``RM_CLOSABLE``) (D5); it
   is housekeeping, with no desideratum (D16).
@@ -44,7 +44,7 @@ rule by rule, on #6676 (D1 to D17 there):
   and reject rarely (D14, ``docs/topics/process_models/em/defaults.md``).
 
 "Non-vendor" is :data:`NON_VENDOR`.  The table is built on first use
-(:func:`authored_rules`): checking a desideratum against the move-advice list
+(:func:`authored_rules`): checking a desideratum against the case-advice list
 walks the chance model.
 """
 
@@ -188,7 +188,7 @@ def _ask_to_terminate(
     )
 
 
-def _embargo_moves(em: EM) -> list[AuthoredRule]:
+def _embargo_options(em: EM) -> list[AuthoredRule]:
     """``..dpxa`` "negotiate or establish an embargo", split by EM (D4, D14)."""
     source = "..dpxa"
     negotiate = Actions.NEGOTIATE_OR_ESTABLISH_DISCLOSURE_EMBARGO
@@ -570,11 +570,11 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             reason="Coordination",
             desiderata=("D≺X",),
         ),
-        # R27 ..dpxa: split by EM (D4, D14); EXITED has no EM move to suggest
-        *_embargo_moves(EM.NONE),
-        *_embargo_moves(EM.PROPOSED),
-        *_embargo_moves(EM.ACTIVE),
-        *_embargo_moves(EM.REVISE),
+        # R27 ..dpxa: split by EM (D4, D14); EXITED has no EM option to suggest
+        *_embargo_options(EM.NONE),
+        *_embargo_options(EM.PROPOSED),
+        *_embargo_options(EM.ACTIVE),
+        *_embargo_options(EM.REVISE),
         # R28 Vfdp..
         _carry(
             "Vfdp..",

@@ -14,8 +14,8 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 
-"""The case advice on the page: the open moves in their bands (ADR-0200),
-each shaded band with its legend strip (SHD-03-003), and the moves with no
+"""The case advice on the page: the open options in their bands (ADR-0200),
+each shaded band with its legend strip (SHD-03-003), and the options with no
 band.
 """
 
@@ -48,7 +48,7 @@ def _show_legend(band: view.BandView) -> None:
 
 
 def _shaded_table(band: view.BandView) -> None:
-    """*band*'s moves, each row filled with its shade."""
+    """*band*'s options, each row filled with its shade."""
     _styled_table(band.rows, band.shades)
 
 
@@ -63,10 +63,10 @@ def _show_band(band: view.BandView) -> None:
 
 
 def _show_advice(advice: CaseAdvice, names: Mapping[str, str]) -> None:
-    """The open moves in their bands, and the moves with no band (ADR-0200).
+    """The open options in their bands, and the options with no band (ADR-0200).
 
     The page lays out what :func:`case_advice` returns and computes nothing
-    of its own: no combined score orders any move (SHD-03-002).
+    of its own: no combined score orders any option (SHD-03-002).
     """
     st.subheader("Case advice")
     st.caption(advice.help_text)
