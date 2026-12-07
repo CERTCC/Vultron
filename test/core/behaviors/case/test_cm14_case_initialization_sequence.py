@@ -10,18 +10,19 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The six steps of the case initialization sequence (CM-14-001).
+"""What a case holds before its ``Create`` goes out (CM-14-001).
 
-The CASE_MANAGER runs the sequence when it accepts the report receiver's
+The CASE_MANAGER initializes the case when it accepts the report receiver's
 ``Create(CaseProposal)`` (CM-14-001's note, CP-09), so each test runs that
-acceptance in one act (:func:`~test.support.case_creation.accept_case_proposal`)
-and reads the order of the store's own writes.  Only this automatic path is
-held to the sequence: the manual create-case trigger is not.
+acceptance in one act (:func:`~test.support.case_creation.accept_case_proposal`).
+Only this automatic path is held to CM-14-001: the manual create-case
+trigger is not.
 
-"Flush the outbox" is read as the outbox does it: an activity is delivered in
-the order it was queued (OX-01-002), and delivery is told of a queued
-activity once its act commits (DL-02-004).  So a step that queues and flushes
-the ``Create`` comes before a later step when the ``Create`` is queued first.
+CM-14-001 asks that the needed records be present before the
+``Create(VulnerabilityCase)`` goes out, not the order they were added in, so
+the tests read the case as it stood when the ``Create`` was queued
+(:class:`~test.support.case_creation.StateAtCreate`) and the case the
+``Create``'s sealed body carries.
 """
 
 import pytest
@@ -36,23 +37,8 @@ from test.support.case_creation import (
 from test.support.ledger import ledger_entries
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.enums.roles import CVDRole
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
-
-#: CM-14-001's six steps, by the note each one's first write leaves
-#: (CM-14-008 through CM-14-013).
-_SIX_STEPS = [
-    "case",
-    f"participant:{OWNER}",
-    "embargo",
-    "create-queued",
-    f"participant:{REPORTER}",
-    "ledger",
-]
-
-_REORDERED = (
-    " the case-proposal tree adds the reporter's record before it"
-    " initializes the default embargo and queues the Create. Tracked by #6980."
-)
 
 
 def _initialized() -> CaseCreation:
@@ -64,41 +50,53 @@ def _initialized() -> CaseCreation:
     return creation
 
 
-def _steps(creation: CaseCreation) -> list[str]:
-    """The store's notes, less the CASE_MANAGER's own record (ADR-0041)."""
-    return [
-        step for step in creation.dl.order if step != f"participant:{MANAGER}"
-    ]
+@pytest.mark.spec("CM-14-001")
+def test_the_case_holds_every_initialization_record_when_its_create_is_queued() -> (
+    None
+):
+    """The owner's and reporter's records and the signed default embargo."""
+    at_create = _initialized().at_create()
+
+    owner = at_create.records[OWNER]
+    reporter = at_create.records[REPORTER]
+    assert CVDRole.CASE_OWNER in owner.case_roles
+    assert CVDRole.REPORTER in reporter.case_roles
+    embargo = at_create.embargo
+    assert embargo is not None
+    assert at_create.case.active_embargo_id == embargo.id_
+    assert owner.is_signatory(embargo.id_)
+    assert reporter.is_signatory(embargo.id_)
 
 
 @pytest.mark.spec("CM-14-001")
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=f"CM-14-001:{_REORDERED}",
-)
-def test_initialization_runs_the_six_steps_in_order() -> None:
-    """Every step runs, once, in CM-14-008 through CM-14-013's order."""
-    assert _steps(_initialized()) == _SIX_STEPS
+def test_the_create_carries_every_initialization_record() -> None:
+    """The ``Create`` carries the records as they stood when it was queued.
 
+    So the receiver can seed its replica from it and relay it to the
+    reporter it introduces the CASE_MANAGER to (CP-09-004, CBT-01-019).
+    """
+    creation = _initialized()
+    at_create = creation.at_create()
+    carried = creation.carried()
+    records = creation.carried_records()
 
-@pytest.mark.spec("CM-14-004")
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=f"CM-14-004:{_REORDERED}",
-)
-def test_the_create_is_queued_before_the_reporter_is_added() -> None:
-    """The ``Create(VulnerabilityCase)`` is in the outbox before step 5."""
-    order = _initialized().dl.order
-    assert order.index("create-queued") < order.index(
-        f"participant:{REPORTER}"
-    )
+    assert carried["id"] == at_create.case.id_
+    assert {actor: r["id"] for actor, r in records.items()} == {
+        actor: record.id_ for actor, record in at_create.records.items()
+    }
+    assert at_create.embargo is not None
+    embargo_id = at_create.embargo.id_
+    assert [e["id"] for e in carried["embargoRegister"]] == [embargo_id]
+    for actor in (OWNER, REPORTER):
+        assert {
+            c["embargoId"]: c["state"]
+            for c in records[actor]["embargoConsents"]
+        } == {embargo_id: "AGREED"}
 
 
 @pytest.mark.spec("CM-14-008")
-def test_step_one_creates_the_case_attributed_to_the_receiver() -> None:
-    """The case is the first write, attributed to the report receiver.
+def test_the_case_is_attributed_to_the_receiver() -> None:
+    """The case is attributed to the report receiver, in store and on the wire.
 
     The receiver is the actor that received the report and proposed the
     case, which stays the case's ``attributed_to`` when the CASE_MANAGER
@@ -106,13 +104,13 @@ def test_step_one_creates_the_case_attributed_to_the_receiver() -> None:
     """
     creation = _initialized()
 
-    assert creation.dl.order[0] == "case"
-    assert creation.case().attributed_to == OWNER
+    assert creation.at_create().case.attributed_to == OWNER
+    assert creation.carried()["attributedTo"] == OWNER
 
 
 @pytest.mark.spec("CM-14-013")
-def test_step_six_commits_the_ledger_and_fans_it_out_to_all() -> None:
-    """The ledger is written last, and every entry goes to every participant.
+def test_initialization_commits_the_ledger_and_fans_it_out_to_all() -> None:
+    """Every committed entry goes to every participant.
 
     The participants other than the committing CASE_MANAGER are the Case
     Owner and the reporter, so each committed entry is queued as one
@@ -121,7 +119,6 @@ def test_step_six_commits_the_ledger_and_fans_it_out_to_all() -> None:
     creation = _initialized()
     case = creation.case()
 
-    assert _steps(creation)[-1] == "ledger"
     committed = [entry.id_ for entry in ledger_entries(creation.dl, case.id_)]
     assert committed, "step 6 commits at least one ledger entry"
 

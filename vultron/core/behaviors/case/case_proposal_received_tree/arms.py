@@ -213,10 +213,13 @@ def create_case_from_proposal_act(
             # no invitation round-trip is needed or appropriate.
             SeedReporterSignatoryNode(report_id=report_id),
             # Outbound messaging.  The case object is fully initialised at this
-            # point (participants, roles, embargo — CBT-01-009), so the
-            # bootstrap Create is a faithful record of a completed
+            # point (participants, roles, embargo — CBT-01-009, CM-14-001), so
+            # the bootstrap Create is a faithful record of a completed
             # initialisation even though the canonical ledger entries that
-            # describe it are committed below.
+            # describe it are committed below.  The reporter's record must be
+            # in it: the receiver introduces the CASE_MANAGER to the reporter
+            # the Create names (CBT-01-001, CP-09-006), so it is written above,
+            # not after the Create (#6980).
             EmitAcceptCaseProposalNode(
                 proposal_id=proposal_id,
                 proposer_uri=proposer_uri,

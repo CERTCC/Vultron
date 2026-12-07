@@ -1006,7 +1006,7 @@ def _owner_roles(dl: SqliteDataLayer) -> list:
 class TestADR0041OwnerParticipant:
     """ADR-0041 AC-1: report receiver added as CASE_OWNER at RM.RECEIVED.
 
-    Also the live home of CM-14-009 (case initialization step 2 creates the
+    Also the live home of CM-14-009 (case initialization creates the
     case-owner ``CaseParticipant`` with ``RM.RECEIVED`` and
     ``CVDRole.CASE_OWNER``) after #4353 deleted the orphaned
     ``CreateCaseOwnerParticipant`` composite that formerly carried the marker.
