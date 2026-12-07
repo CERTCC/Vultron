@@ -227,11 +227,19 @@ def test_a_replica_admits_an_entry_whose_proofs_both_verify() -> None:
 
 
 def _drop_snapshot_proof(announce: dict[str, Any]) -> None:
+    _drop_entry_proof(announce)
     announce["object"]["payloadSnapshot"].pop("proof", None)
 
 
 def _alter_snapshot(announce: dict[str, Any]) -> None:
+    _drop_entry_proof(announce)
     announce["object"]["payloadSnapshot"]["object"]["content"] = "forged"
+
+
+def _drop_entry_proof(announce: dict[str, Any]) -> None:
+    """The entry's own proof would fail first: the re-signed ``Announce``
+    vouches for the entry instead, so only the author's proof is tested."""
+    announce["object"].pop("proof", None)
 
 
 @pytest.mark.spec("SIG-04-002")

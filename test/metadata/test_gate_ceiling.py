@@ -864,14 +864,18 @@ def test_the_mypy_scan_catches_each_form() -> None:
 
 #: A pinned exemption set, not a ratchet: every throwaway checkout an agent is
 #: told to make, with why it is allowed, so an entry is not read as open debt
-#: (ARCH-18-005). `work-epic-tasks` step 4 reads a pushed PR's head when the
-#: PR's own worktree is gone. What it may not do there is run a test on a
+#: (ARCH-18-005). `work-epic-tasks` step 3 makes the orchestrator's own
+#: checkout of `origin/main`, and step 4 reads a pushed PR's head when the
+#: PR's own worktree is gone. What it may not do in either is run a test on a
 #: merge, which :func:`test_a_declared_scratch_checkout_runs_no_test` checks
 #: rather than take on trust (PAD-18-009, PAD-18-024).
 # permanent: PAD-18-009 — the merger has to read the head it is about to
 # merge, so this checkout never retires.
 _SCRATCH_CHECKOUT_EXEMPTIONS = {
     ".agents/skills/work-epic-tasks/SKILL.md": [
+        # Step 3: the orchestrator's own checkout of `origin/main`, which it
+        # works from so its tools read current code (#7060). It merges nothing.
+        "git worktree add --detach /tmp/wt-epic-<EPIC> origin/main",
         "git fetch origin <head_ref> && git worktree add --detach "
         "/tmp/wt-<issue> FETCH_HEAD",
     ],

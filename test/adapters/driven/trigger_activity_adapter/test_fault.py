@@ -60,7 +60,9 @@ class TestEmitProcessingFault:
         from vultron.adapters import outbox_sealed_body
         from vultron.wire.as2.errors import VultronUnsignableJsonError
 
-        def _refuse(_activity: BaseModel, _owner_id: str) -> str:
+        def _refuse(
+            _activity: BaseModel, _owner_id: str, _find: object = None
+        ) -> str:
             raise VultronUnsignableJsonError("value cannot be canonicalized")
 
         monkeypatch.setattr(

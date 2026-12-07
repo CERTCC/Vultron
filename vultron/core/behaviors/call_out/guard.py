@@ -178,6 +178,16 @@ class SynchronousCallOut(py_trees.decorators.Decorator):
         """
         return _contract_keys(self._backend.contract)
 
+    @property
+    def refusal_reason_key(self) -> str:
+        """The blackboard key this seam writes a *no* reason to.
+
+        The backend's contract names it: the capability's own key for a
+        backend bound to a capability, else the shared default.  A later
+        sibling that records the reason reads this key (ADR-0183).
+        """
+        return self._backend.contract.refusal_reason_key
+
     def tick(self) -> Iterator[py_trees.behaviour.Behaviour]:
         """Tick the backend armed for this one tick, then interpret it.
 

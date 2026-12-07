@@ -1,0 +1,229 @@
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+
+"""The chance that an ordering query holds, from the start or from any point."""
+
+from collections.abc import Hashable, Iterable
+from fractions import Fraction
+from typing import NamedTuple
+
+from vultron.measure.baselines.walk.model import (
+    ChanceModel,
+    StepRef,
+    WalkPrefix,
+    take_step,
+)
+from vultron.measure.baselines.walk.query import Ordering, OrderingQuery
+from vultron.measure.baselines.walk.solver import (
+    _Absorption,
+    _AugmentedWalk,
+    _reachable,
+)
+
+
+class ChanceReading(NamedTuple):
+    """What one query's solved table says from one point of the walk.
+
+    ``value`` is the conditional value: the chance every ordering holds,
+    among the walks from there that meet every ``given`` event, and ``None``
+    when none can.  ``entered`` is the chance the walk from there meets every
+    ``given`` event, the query's scope: ``1`` when ``given`` is empty, and
+    ``1`` or ``0`` once the history has settled it.  ``outcome`` is the
+    expected outcome, in which a walk that never enters the scope counts as
+    meeting the query (:func:`expected_outcome`).
+    """
+
+    value: Fraction | None
+    entered: Fraction
+    outcome: Fraction
+
+
+def expected_outcome(entered: Fraction, value: Fraction | None) -> Fraction:
+    """``(1 − entered) · 1 + entered · value``: a scope never entered counts as met.
+
+    A case is not marked down for not taking a path that would have put it
+    in scope: a validation-scoped desideratum of a report never validated
+    counts as met.  A ``None`` value means the scope is unreachable, so it
+    reads as ``1``.
+    """
+    held = Fraction(1) if value is None else value
+    return (1 - entered) + entered * held
+
+
+class ChanceValues[S: Hashable, E: Hashable]:
+    """The exact value of one query under the indifference walk, from any point.
+
+    The value from a :class:`WalkPrefix` is the chance, from there, that
+    every ordering of the query holds, among the walks from there that meet
+    every ``given`` event: the query's :func:`frequency` with the walk started
+    where the prefix stands.  From the model's start it equals
+    :func:`frequency`.
+
+    Values are solved on first lookup and kept, so one instance serves many
+    lookups over one model and query cheaply.
+    """
+
+    def __init__(
+        self, model: ChanceModel[S, E], query: OrderingQuery[E]
+    ) -> None:
+        self._model = model
+        self._query = query
+        every = frozenset(range(len(query.orderings)))
+
+        def scores(seen: frozenset[E], met: frozenset[int]) -> tuple[int, int]:
+            scoped = query.given <= seen
+            return int(scoped and met == every), int(scoped)
+
+        self._absorption = _Absorption(model, query, scores)
+
+    @property
+    def model(self) -> ChanceModel[S, E]:
+        """The model the values are solved over."""
+        return self._model
+
+    @property
+    def query(self) -> OrderingQuery[E]:
+        """The query the values are of."""
+        return self._query
+
+    def at(self, prefix: WalkPrefix[S, E]) -> Fraction | None:
+        """The query's value from *prefix*, or ``None`` when no walk from there meets ``given``.
+
+        At a state with no allowed step, this is the walk's own outcome:
+        ``1`` or ``0``, or ``None`` when ``given`` was not met.
+
+        Raises:
+            WalkNeverEndsError: the walk from *prefix* can circulate forever.
+        """
+        return self.reading(prefix).value
+
+    def reading(self, prefix: WalkPrefix[S, E]) -> ChanceReading:
+        """The query's conditional value, scope chance and expected outcome.
+
+        Each is taken from *prefix* (:class:`ChanceReading`).
+
+        Raises:
+            WalkNeverEndsError: the walk from *prefix* can circulate forever.
+        """
+        held, entered = self._absorption.value(
+            self._absorption.walk.node(prefix)
+        )
+        value = None if entered == 0 else held / entered
+        return ChanceReading(value, entered, expected_outcome(entered, value))
+
+    def change(
+        self, prefix: WalkPrefix[S, E], step_ref: StepRef[S, E]
+    ) -> Fraction | None:
+        """The expected change of the step *step_ref* names from *prefix*.
+
+        The value after the step minus the value before it; positive when the
+        step makes the query likelier to hold than leaving the case to chance.
+        ``None`` when either value is undefined.  *step_ref* is an event, or the
+        :class:`Step` itself where the event alone is ambiguous.
+
+        Raises:
+            VultronInvalidStateTransitionError: *step_ref* is not one allowed
+                step from the prefix's state (:func:`take_step`).
+            WalkNeverEndsError: the walk from either prefix can circulate
+                forever.
+        """
+        after = self.at(
+            prefix.then(take_step(self._model, prefix.state, step_ref))
+        )
+        before = self.at(prefix)
+        return difference(after, before)
+
+
+def difference(
+    after: Fraction | None, before: Fraction | None
+) -> Fraction | None:
+    """``after - before``, or ``None`` when either value is undefined."""
+    if after is None or before is None:
+        return None
+    return after - before
+
+
+def frequency[S: Hashable, E: Hashable](
+    model: ChanceModel[S, E], query: OrderingQuery[E]
+) -> Fraction:
+    """The exact chance frequency of *query* under the indifference walk on *model*.
+
+    The probability that every ordering holds, divided by the probability
+    that every ``given`` event occurs.
+
+    Raises:
+        WalkNeverEndsError: the model lets the walk circulate forever.
+        ValueError: no walk on *model* meets ``given``, so the frequency is
+            undefined.
+    """
+    value = ChanceValues(model, query).at(WalkPrefix(model.initial))
+    if value is None:
+        raise ValueError(
+            f"no walk on the model meets every given event of {query!r}"
+        )
+    return value
+
+
+def ordering[E: Hashable](
+    before: E, after: E, given: Iterable[E] = ()
+) -> OrderingQuery[E]:
+    """The query for the single ordering ``before ≺ after``."""
+    return OrderingQuery((Ordering(before, after),), frozenset(given))
+
+
+def reachable_ends[S: Hashable, E: Hashable](
+    model: ChanceModel[S, E],
+    query: OrderingQuery[E],
+    prefix: WalkPrefix[S, E] | None = None,
+) -> frozenset[tuple[frozenset[E], frozenset[int]]]:
+    """What *query* remembers at each end the walk can still reach.
+
+    Each member is one reachable end's watched events seen and indices into
+    ``query.orderings`` met, the walk taken from *prefix*, or from the
+    model's start when it is ``None``.  ``given`` is not applied: an end at
+    which some ``given`` event did not occur is listed too, so a caller can
+    tell a scope never entered from an ordering broken.  Every finite
+    history of the walk has positive probability, so an end is reachable
+    exactly when some history reaches it, and the search needs no
+    probabilities.
+    """
+    walk = _AugmentedWalk(model, query)
+    start = walk.start if prefix is None else walk.node(prefix)
+    return frozenset(
+        (node.seen, node.met)
+        for node in _reachable(start, walk.successors)
+        if not walk.successors(node)
+    )
+
+
+def implies[S: Hashable, E: Hashable](
+    model: ChanceModel[S, E],
+    stronger: OrderingQuery[E],
+    weaker: OrderingQuery[E],
+) -> bool:
+    """Whether every walk on *model* that meets *stronger* also meets *weaker*.
+
+    Both are judged among walks in which every ``given`` event of either
+    occurs.  This is a search for one reachable end that meets *stronger*
+    and fails *weaker* (:func:`reachable_ends`); it holds exactly when the
+    chance frequency of *stronger* and of the two together are equal.
+    """
+    joined = OrderingQuery(
+        stronger.orderings + weaker.orderings, stronger.given | weaker.given
+    )
+    needed = frozenset(range(len(stronger.orderings)))
+    every = frozenset(range(len(joined.orderings)))
+    return not any(
+        joined.given <= seen and needed <= met and met != every
+        for seen, met in reachable_ends(model, joined)
+    )

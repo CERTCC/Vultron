@@ -24,7 +24,21 @@
     "published": "2026-06-01T19:12:00.000000+00:00",
     "updated": "2026-06-01T19:12:00.000000+00:00",
     "content": "We propose to embargo VendorCo Case #20260601 for 90 days.",
-    "status": "PROPOSED"
+    "status": "PROPOSED",
+    "@context": [
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "proof": {
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "type": "DataIntegrityProof",
+      "cryptosuite": "eddsa-jcs-2022",
+      "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
+      "proofPurpose": "assertionMethod",
+      "created": "2026-06-01T19:12:00.000000+00:00",
+      "proofValue": "z4rSAsyoPkMjMETrQrRu5KxAY5HGVAbsPZjRJ14d1wWXYmmhAiiwnFHZKw6sW3U4vvhTkDLTboYujXh3CPotDGsM4"
+    }
   },
   "proof": {
     "@context": [
@@ -37,6 +51,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z2Xs8fDkaaARRcxD8M5QH4whL1GgWJ8FTbV3VFrvGNJ8KoXTmZFBuNP2nTTDAnYYsfZVTaAwhBe83bZHuFCZAapqM"
+    "proofValue": "z4X2w6AEL6rDgx5SL4XHUAWXMyMvGCCBpsjWbj3mL4nu5qWku1Cr9aNY12GZSXjwrXPCR7zvmfNxSRnZyFRxpwoyX"
   }
 }

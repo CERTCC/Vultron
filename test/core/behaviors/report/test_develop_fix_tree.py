@@ -25,6 +25,7 @@ Covers all acceptance criteria from issue #1812:
 - AC-8: Tree root is a Fallback; guards short-circuit before inner Sequence
 """
 
+import logging
 from typing import cast
 
 import py_trees
@@ -34,6 +35,7 @@ from py_trees.common import Status
 from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.call_out import tick_call_out
 from test.support.case_owner import CASE_OWNER_ID
+from test.support.missing_case_log import missing_case_errors
 from test.support.objects import make
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID as CASE_KEY
@@ -613,41 +615,114 @@ class TestTransitionCStoFixReady:
         )
         assert result.status == Status.FAILURE
 
+    @pytest.mark.spec("SL-03-002")
+    def test_a_missing_case_is_reported_once(
+        self,
+        bt_scenario: BTTestScenario,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """The Vf guard reads the case quietly; the VF write reports it."""
+        caplog.set_level(logging.ERROR)
+        result = bt_scenario.run(
+            TransitionCStoFixReady(case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID),
+            actor_id=VENDOR_ACTOR_ID,
+        )
+        assert result.status == Status.FAILURE
+        assert missing_case_errors(caplog) == 1
+
+    def test_failure_when_actor_has_no_participant_record(
+        self, bt_scenario: BTTestScenario
+    ) -> None:
+        """The Vf guard passes an unknown actor on; the VF write refuses it."""
+        bt_scenario.seed(
+            make(
+                VulnerabilityCase,
+                attributed_to=CASE_OWNER_ID,
+                id_=CASE_ID,
+                name="Case without the vendor",
+            )
+        )
+        result_out: dict = {}
+        result = bt_scenario.run(
+            TransitionCStoFixReady(
+                case_id=CASE_ID,
+                actor_id=VENDOR_ACTOR_ID,
+                result_out=result_out,
+            ),
+            actor_id=VENDOR_ACTOR_ID,
+        )
+        assert result.status == Status.FAILURE
+        assert "No participant record" in result.feedback_message
+        assert "status_ids" not in result_out
+
     @pytest.mark.spec("BTND-09-004")
+    @pytest.mark.spec("BT-25-001")
     @pytest.mark.parametrize(
-        ("nested", "step"),
-        [("_vendor_aware_node", "vf → Vf"), ("_fix_ready_node", "Vf → VF")],
+        "writer", ["_vendor_aware_node", "_fix_ready_node"]
     )
-    def test_a_crash_in_a_nested_status_write_is_internal(
+    def test_a_crash_in_either_writer_is_the_acts_internal_error(
         self,
         bt_scenario: BTTestScenario,
         case_with_vendor: VulnerabilityCase,
         monkeypatch: pytest.MonkeyPatch,
-        nested: str,
-        step: str,
+        writer: str,
     ) -> None:
-        """A crash inside either nested write reaches the outer bridge as internal.
+        """A crash inside either composed writer is the act's internal error.
 
-        The node passes the nested run's internal error on rather than
-        returning its bare ``FAILURE``, so a caller never reads the crash as
-        a protocol outcome (BTND-09-004, ADR-0223).
+        Each writer is a child of the node's own subtree, not a nested run,
+        so its error leaves the act's one tree with nothing turning it into a
+        bare ``FAILURE`` (BTND-09-004, ADR-0223, ADR-0207).
         """
         _seed_rm_state(bt_scenario, CASE_ID, VENDOR_ACTOR_ID, RM.ACCEPTED)
+        result_out: dict = {}
         node = TransitionCStoFixReady(
-            case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID, result_out={}
+            case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID, result_out=result_out
         )
+        assert getattr(node, writer) in list(node.iterate())
 
         def crash() -> Status:
             raise RuntimeError("store is gone")
 
-        monkeypatch.setattr(getattr(node, nested), "update", crash)
+        monkeypatch.setattr(getattr(node, writer), "update", crash)
 
         result = bt_scenario.run(node, actor_id=VENDOR_ACTOR_ID)
 
         assert result.status == Status.FAILURE
         assert result.internal_error is True
-        assert f"nested {step} status write" in result.feedback_message
         assert "store is gone" in result.feedback_message
+        # The Vf step may be stored, but no step list reaches the emitter.
+        assert "status_ids" not in result_out
+
+    def test_a_vendor_already_aware_stores_the_fix_ready_step_alone(
+        self,
+        bt_scenario: BTTestScenario,
+        case_with_vendor: VulnerabilityCase,
+    ) -> None:
+        """From ``Vf`` the guard skips the ``Vf`` write: one step is stored.
+
+        Run twice on the one node, so a ``Vf`` step stored by the first run
+        never reaches the second run's ``status_ids``.
+        """
+        _seed_rm_state(bt_scenario, CASE_ID, VENDOR_ACTOR_ID, RM.ACCEPTED)
+        result_out: dict = {}
+        node = TransitionCStoFixReady(
+            case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID, result_out=result_out
+        )
+        assert (
+            bt_scenario.run(node, actor_id=VENDOR_ACTOR_ID).status
+            == Status.SUCCESS
+        )
+        assert len(result_out["status_ids"]) == 2
+        _seed_vf_state(bt_scenario, CASE_ID, VENDOR_ACTOR_ID, CS_vf.Vf)
+
+        result = bt_scenario.run(node, actor_id=VENDOR_ACTOR_ID)
+
+        assert result.status == Status.SUCCESS
+        steps = [bt_scenario.dl.read(i) for i in result_out["status_ids"]]
+        assert [
+            cast(ParticipantStatus, step).vf.state  # type: ignore[union-attr]
+            for step in steps
+        ] == [CS_vf.VF]
 
     @pytest.mark.spec("BTND-09-004")
     def test_a_written_status_that_is_gone_is_internal(
