@@ -876,7 +876,8 @@ def test_a_refused_composed_commit_names_the_ledger_s_reason(
 
     message = result.feedback_message or ""
     assert "VultronLedgerCommitRefusedError" in message
-    assert f"ledger NOT fresh for case '{case_obj.id_}'" in message
+    # The freshness gate carries no message, so its class name is the reason.
+    assert "CheckEntryFreshnessNode" in message
     assert "the ledger refused the entry" not in message
     assert datalayer.outbox_list() == []
 
@@ -913,5 +914,5 @@ def test_an_override_s_refusal_message_is_the_reported_reason(
     assert result.status == Status.FAILURE
     reason = BTBridge.get_failure_reason(node)
     assert reason.startswith("author declined: ")
-    assert "ledger NOT fresh" in reason
+    assert "CheckEntryFreshnessNode" in reason
     assert datalayer.outbox_list() == []
