@@ -129,7 +129,7 @@ class RMClosurePathNode(DataLayerActionWithPorts):
             self._closing_actor_id,
             self._case_id,
             current_rm.name,
-            [rung.name for rung in path],
+            [str(rung) for rung in path],
         )
         self._set_output(RM_CLOSURE_PATH_KEY, path)
         return Status.SUCCESS
