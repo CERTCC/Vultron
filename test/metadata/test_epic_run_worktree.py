@@ -209,3 +209,16 @@ class TestMergedCheckoutReport:
         assert result.returncode == 2
         assert "could not look up merged PRs for plan/1-done" in result.stderr
         assert result.stdout == ""
+
+
+def test_outside_a_checkout_it_exits_2(tmp_path: Path) -> None:
+    result = subprocess.run(
+        ["bash", str(SCRIPT)],
+        cwd=tmp_path,
+        env={**os.environ, "GIT_CEILING_DIRECTORIES": str(tmp_path.parent)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 2
+    assert "not a git checkout" in result.stderr
