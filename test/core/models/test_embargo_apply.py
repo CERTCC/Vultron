@@ -24,7 +24,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from test.support.act_clock import NoClock
+from test.support.act_clock import ACT_AT, NoClock
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
 from vultron.core.models._helpers import install_id_source, new_object_id
@@ -105,6 +105,8 @@ def _step(kind: RegisterStepKind, embargo: EmbargoEvent) -> RegisterStep:
             embargo=embargo.id_,
             termination=EmbargoTermination.other(),
         )
+    if kind == _K.ACTIVATE:
+        return RegisterStep(kind=kind, embargo=embargo.id_, start_time=ACT_AT)
     return RegisterStep(kind=kind, embargo=embargo.id_)
 
 
@@ -285,6 +287,33 @@ class TestRegisterSteps:
         termination = EmbargoTermination.other() if field else None
         with pytest.raises(ValueError, match="termination"):
             RegisterStep(kind=kind, embargo=E1.id_, termination=termination)
+
+    @pytest.mark.parametrize(
+        ("kind", "start"),
+        [(_K.ACTIVATE, None), (_K.REJECT, ACT_AT), (_K.CANCEL, ACT_AT)],
+    )
+    def test_the_start_fits_the_kind(
+        self, kind: RegisterStepKind, start: datetime | None
+    ) -> None:
+        """Only an activation states when the embargo starts (VP-05-003)."""
+        with pytest.raises(ValueError, match="start time is required"):
+            RegisterStep(kind=kind, embargo=E1.id_, start_time=start)
+
+    @pytest.mark.spec("VP-05-003")
+    def test_an_activation_starts_the_embargo_at_its_instant(self) -> None:
+        accepted_at = ACT_AT + timedelta(days=1)
+        after = _apply_all(
+            _case_file(),
+            [
+                _step(_K.PROPOSE, E1),
+                RegisterStep(
+                    kind=_K.ACTIVATE, embargo=E1.id_, start_time=accepted_at
+                ),
+            ],
+        )
+        entry = after.case.registered_embargo(E1.id_)
+        assert entry is not None
+        assert entry.start_time == accepted_at
 
     def test_only_a_proposal_carries_the_embargo_object(self) -> None:
         with pytest.raises(ValueError, match="PROPOSE carries the embargo"):

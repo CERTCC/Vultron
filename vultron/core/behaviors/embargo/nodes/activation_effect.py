@@ -45,6 +45,7 @@ from vultron.core.behaviors.sync.nodes.embargo_copy_effect import (
 from vultron.core.behaviors.sync.nodes.event_conditions import (
     _SingleSemanticTypeNode,
 )
+from vultron.core.models._helpers import parse_published
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.embargo_apply import (
     EmbargoCaseFile,
@@ -99,7 +100,8 @@ class ApplyEmbargoActivationFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
     """Copy the owner's activation onto the replica (EM → ACTIVE or REVISE).
 
     The entry's ``object`` names the embargo.  The change is the
-    ``ACTIVATE`` step (with the ``SUPERSEDE`` of the embargo in force), then
+    ``ACTIVATE`` step (with the ``SUPERSEDE`` of the embargo in force),
+    starting the embargo at the activation's ``published`` (VP-05-003), then
     the owner's ``AGREED`` row the activation states, decided from the case
     file as the step leaves it, exactly as the CASE_MANAGER decided it
     (:func:`~vultron.core.models.embargo_consent_move.owner_agreement`).  No
@@ -152,7 +154,18 @@ class ApplyEmbargoActivationFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
             raise VultronValidationError(
                 "the activation names no EmbargoEvent"
             )
-        return RegisterStep(kind=RegisterStepKind.ACTIVATE, embargo=embargo_id)
+        # The embargo begins when the owner accepted it, the activation's
+        # own ``published``, as the CASE_MANAGER read it (VP-05-003).
+        accepted_at = parse_published(entry.payload_snapshot.get("published"))
+        if accepted_at is None:
+            raise VultronValidationError(
+                "the activation carries no readable published (CLP-07-011)"
+            )
+        return RegisterStep(
+            kind=RegisterStepKind.ACTIVATE,
+            embargo=embargo_id,
+            start_time=accepted_at,
+        )
 
     def _stated_changes(
         self, entry: CaseLedgerEntry, after: EmbargoCaseFile

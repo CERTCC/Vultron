@@ -18,6 +18,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from test.support.embargo_register import activate
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.received import archive_received
@@ -25,10 +26,13 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.core.models._helpers import parse_published
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.errors import (
     VultronActivityConstructionError,
     VultronNotFoundError,
+    VultronOwnRecordMissingError,
     VultronValidationError,
 )
 from vultron.wire.as2.factories import em_propose_embargo_activity
@@ -581,11 +585,31 @@ class TestUndoEmbargoInvite:
         assert first == second
 
 
+def _make_embargo_in_force(
+    dl: SqliteDataLayer, *, accepted_at: datetime | None = None
+) -> as_EmbargoEvent:
+    """An embargo the case's register holds in force, accepted at *accepted_at*.
+
+    The stored record keeps the terms as proposed; the register's copy
+    starts at *accepted_at* when given (VP-05-003).
+    """
+    embargo = _make_embargo(dl)
+    case = make(VulnerabilityCase, id_=_CASE_ID, attributed_to=_ACTOR)
+    activate(
+        case,
+        embargo
+        if accepted_at is None
+        else embargo.with_register_state(start_time=accepted_at),
+    )
+    dl.create(case)
+    return embargo
+
+
 class TestTerminateEmbargo:
     def test_returns_id_and_dict(
         self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
     ) -> None:
-        embargo = _make_embargo(dl)
+        embargo = _make_embargo_in_force(dl)
 
         activity_id, activity_dict = adapter.terminate_embargo(
             embargo_id=embargo.id_,
@@ -604,7 +628,7 @@ class TestTerminateEmbargo:
     ) -> None:
         """The end is an Update carrying the embargo terminated, its
         termination naming the Update itself (ADR-0203, EMB-13-010)."""
-        embargo = _make_embargo(dl)
+        embargo = _make_embargo_in_force(dl)
 
         activity_id, blob = adapter.terminate_embargo(
             embargo_id=embargo.id_,
@@ -623,6 +647,50 @@ class TestTerminateEmbargo:
         assert body["object"]["status"] == "TERMINATED"
         assert "causedBy" not in body["object"]["termination"]
         assert "attributedTo" not in body
+
+    @pytest.mark.spec("VP-05-003")
+    @pytest.mark.spec("CM-31-042")
+    def test_carries_the_embargo_as_the_register_holds_it(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
+        """The Update states the start the activation set, not the proposal's.
+
+        A paused replica adopting the embargo from this Update copies that
+        start (#6985).
+        """
+        accepted_at = datetime(2026, 5, 6, 7, 8, 9, tzinfo=UTC)
+        embargo = _make_embargo_in_force(dl, accepted_at=accepted_at)
+        assert embargo.start_time != accepted_at
+
+        _, blob = adapter.terminate_embargo(
+            embargo_id=embargo.id_,
+            case_id=_CASE_ID,
+            actor=_ACTOR,
+            termination=EmbargoTermination.other(),
+            in_reply_to=None,
+            at=authored_at(),
+        )
+
+        carried = json.loads(blob)["object"]
+        assert parse_published(carried["startTime"]) == accepted_at
+        assert parse_published(carried["endTime"]) == embargo.end_time
+
+    def test_an_embargo_off_the_register_is_refused(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
+        """Only the register's embargo can end: an unregistered one is not."""
+        _make_embargo_in_force(dl)
+        stray = _make_embargo(dl)
+
+        with pytest.raises(VultronOwnRecordMissingError):
+            adapter.terminate_embargo(
+                embargo_id=stray.id_,
+                case_id=_CASE_ID,
+                actor=_ACTOR,
+                termination=EmbargoTermination.other(),
+                in_reply_to=None,
+                at=authored_at(),
+            )
 
 
 @pytest.mark.parametrize(
@@ -667,6 +735,35 @@ class TestOwnerEmbargoDecision:
         assert body["object"]["type"] == ["EmbargoEvent", "Event"]
         assert body["object"]["id"] == embargo_id
         assert body["object"]["status"] == status
+
+    @pytest.mark.spec("VP-05-003")
+    def test_only_the_activation_restarts_the_embargo_at_its_instant(
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        method: str,
+        status: str,
+    ) -> None:
+        """The activation carries the embargo starting at the owner's act.
+
+        The embargo begins when it is accepted (#6985); a rejection keeps
+        the start as proposed.
+        """
+        embargo = _make_embargo(dl)
+        decided_at = datetime(2026, 7, 8, 9, 10, 11, tzinfo=UTC)
+
+        _, blob = getattr(adapter, method)(
+            embargo_id=embargo.id_,
+            proposal_id=self._PROPOSAL_ID,
+            case_id=_CASE_ID,
+            actor=_ACTOR,
+            to=[_PEER],
+            at=decided_at,
+        )
+
+        carried = json.loads(blob)["object"]
+        expected = decided_at if status == "ACTIVE" else embargo.start_time
+        assert parse_published(carried["startTime"]) == expected
 
     def test_case_is_the_context(
         self,

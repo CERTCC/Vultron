@@ -291,12 +291,44 @@ def test_register_state_is_no_term() -> None:
     assert terminated.changed_terms(replaced) == ()
 
 
+@pytest.mark.spec("VP-05-003")
+def test_the_start_is_register_state_not_a_term() -> None:
+    """An activation sets the start to the moment it was accepted.
+
+    So the ``Update`` that carries the activated embargo, and every later
+    copy of it, holds the proposal's terms with another start (#6985).
+    """
+    held = _held_terms()
+    assert held.start_time is not None
+    accepted_at = held.start_time + timedelta(days=1)
+
+    activated = held.with_register_state(
+        EmbargoRegisterStatus.ACTIVE, start_time=accepted_at
+    )
+
+    assert activated.start_time == accepted_at
+    assert activated.end_time == held.end_time
+    assert activated.name == held.name
+    assert activated.changed_terms(held) == ()
+    assert held.changed_terms(activated) == ()
+
+
+def test_register_state_keeps_the_start_unless_one_is_given() -> None:
+    """With no start given, a register-state copy keeps the embargo's own."""
+    held = _held_terms()
+
+    assert held.with_register_state().start_time == held.start_time
+    assert (
+        held.with_register_state(EmbargoRegisterStatus.REJECTED).start_time
+        == held.start_time
+    )
+
+
 @pytest.mark.spec("VAM-05-010")
 @pytest.mark.parametrize(
     ("change", "field"),
     [
         ({"end_time": _FUTURE_DT + timedelta(days=1)}, "end_time"),
-        ({"start_time": _FUTURE_DT - timedelta(days=1)}, "start_time"),
         ({"name": "Other terms"}, "name"),
     ],
 )

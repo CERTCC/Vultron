@@ -137,6 +137,7 @@ class _ActivationOperationsMixin(_PecActivationMixin):
         *,
         case_id: str,
         embargo_id: str,
+        accepted_at: datetime,
         actor_id: str | None = None,
         transition_mode: TransitionMode = TransitionMode.STRICT,
     ) -> EmbargoLifecycleResult:
@@ -169,6 +170,8 @@ class _ActivationOperationsMixin(_PecActivationMixin):
         Args:
             case_id: ID of the ``VulnerabilityCase`` to update.
             embargo_id: ID of the ``EmbargoEvent`` to set as active.
+            accepted_at: The moment the owner accepted it, which the
+                activated entry stores as its start (VP-05-003).
             actor_id: Optional ID of the activating actor (logging only).
             transition_mode: ``STRICT`` (default) or ``OBSERVED``.
 
@@ -207,6 +210,7 @@ class _ActivationOperationsMixin(_PecActivationMixin):
         if not self._activate_entry(
             case,
             embargo_id,
+            accepted_at=accepted_at,
             transition_mode=transition_mode,
             actor_id=actor_id,
         ):

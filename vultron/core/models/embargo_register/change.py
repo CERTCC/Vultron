@@ -19,6 +19,7 @@ The register is the case's ordered list of embargoes, each storing its own
 """
 
 from collections.abc import Sequence
+from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -51,14 +52,21 @@ class RegisterChange(ValidatedAssignmentMixin, BaseModel):
     #: ``TERMINATE`` only, and required there: how the embargo ended, stored
     #: on the ``TERMINATED`` embargo (ADR-0202).
     termination: EmbargoTermination | None = None
+    #: ``ACTIVATE`` only, and required there: the moment the embargo was
+    #: accepted, which the activated embargo stores as its start (VP-05-003).
+    start_time: datetime | None = None
 
     @model_validator(mode="after")
     def _trigger_fields_agree(self) -> RegisterChange:
-        """Refuse a termination or embargo object the trigger cannot carry (EH-07-001)."""
+        """Refuse a field the trigger cannot carry, or one it lacks (EH-07-001)."""
         problems: list[str] = []
         if (self.termination is None) == (self.trigger == _T.TERMINATE):
             problems.append(
                 "a termination is required on TERMINATE and refused otherwise"
+            )
+        if (self.start_time is None) == (self.trigger == _T.ACTIVATE):
+            problems.append(
+                "a start time is required on ACTIVATE and refused otherwise"
             )
         if (self.embargo is None) == (self.trigger == _T.PROPOSE):
             problems.append(

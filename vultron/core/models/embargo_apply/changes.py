@@ -20,6 +20,7 @@ a :class:`ConsentRowChange` carries one consent row in full (ADR-0122,
 ADR-0124).
 """
 
+from datetime import datetime
 from enum import StrEnum, auto
 
 from pydantic import BaseModel, ConfigDict, model_validator
@@ -76,7 +77,10 @@ class RegisterStep(ValidatedAssignmentMixin, BaseModel):
     force is another one, so a replica never ends "whatever is active
     locally".  ``termination`` is required on ``TERMINATE`` and refused
     otherwise: the cause, when recorded, that the ``TERMINATED`` entry
-    stores.
+    stores.  ``start_time`` is required on ``ACTIVATE`` and refused
+    otherwise: the moment the embargo was accepted, which the activated
+    entry stores as its start (VP-05-003).  Every node writes the same
+    instant: the activation's own, as the act that carries it states it.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -84,16 +88,23 @@ class RegisterStep(ValidatedAssignmentMixin, BaseModel):
     kind: RegisterStepKind
     embargo: NonEmptyString | EmbargoEvent
     termination: EmbargoTermination | None = None
+    start_time: datetime | None = None
 
     @model_validator(mode="after")
     def _fields_fit_the_kind(self) -> RegisterStep:
-        """Refuse a termination or embargo object the kind cannot carry."""
+        """Refuse a field the kind cannot carry, or one it lacks."""
         problems: list[str] = []
         if (self.termination is None) == (
             self.kind == RegisterStepKind.TERMINATE
         ):
             problems.append(
                 "a termination is required on TERMINATE and refused otherwise"
+            )
+        if (self.start_time is None) == (
+            self.kind == RegisterStepKind.ACTIVATE
+        ):
+            problems.append(
+                "a start time is required on ACTIVATE and refused otherwise"
             )
         if isinstance(self.embargo, EmbargoEvent) != (
             self.kind == RegisterStepKind.PROPOSE
@@ -137,7 +148,10 @@ class RegisterStep(ValidatedAssignmentMixin, BaseModel):
                 assert isinstance(self.embargo, EmbargoEvent)  # checked above
                 return proposal_changes(self.embargo)
             case RegisterStepKind.ACTIVATE:
-                return activation_changes(register, self.embargo_id)
+                assert self.start_time is not None  # required on ACTIVATE
+                return activation_changes(
+                    register, self.embargo_id, start_time=self.start_time
+                )
             case RegisterStepKind.REJECT:
                 return rejection_changes(self.embargo_id)
             case RegisterStepKind.CANCEL:

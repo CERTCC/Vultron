@@ -228,7 +228,7 @@ def _seed_active_embargo(
     # (EMB-18-001): one save at EM.ACTIVE, with the owner's consent recorded
     # and the owner's consent row seeded AGREED as the creation arm does (CM-14-005).
     EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
-        case_id=case_id, embargo=embargo, actor_id=owner_id
+        case_id=case_id, embargo=embargo, accepted_at=at, actor_id=owner_id
     )
     logger.debug(
         "seed_case_participants_for_demo: seeded active embargo for '%s'",

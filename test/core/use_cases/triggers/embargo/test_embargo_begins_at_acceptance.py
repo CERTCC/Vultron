@@ -15,9 +15,9 @@
 
 A proposal authored at one instant and accepted by the Case Owner a day later
 starts binding participants at the acceptance, so the embargo in force must
-say it began then.  Today an embargo's ``start_time`` is stamped when it is
-authored (``embargo_authored_times``) and an activation keeps every term as
-proposed, so the embargo in force reads as begun at its proposal.
+say it began then.  A proposal's ``start_time`` is the instant it was written
+(``embargo_authored_times``); the activation's register step sets it to the
+moment of acceptance (#6985).
 """
 
 from datetime import datetime, timedelta
@@ -48,7 +48,7 @@ def _start_of(case: VulnerabilityCase, embargo_id: str) -> datetime:
     holds no such entry or it has no start.
 
     The test's preconditions use this rather than ``assert``, so a broken
-    setup cannot pass as the strict xfail's expected ``AssertionError``.
+    setup fails as a setup error, not as the behavior under test.
     """
     entry = case.registered_embargo(embargo_id)
     if entry is None or entry.start_time is None:
@@ -64,16 +64,6 @@ def _require_em(case: VulnerabilityCase, expected: EM) -> None:
         raise LookupError(f"{case.id_} is at {case.em_state}, not {expected}")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "VP-05-003: an embargo's start_time is the instant it was authored,"
-        " and activation keeps it as proposed, so an embargo accepted after"
-        " its proposal reads as begun before it was accepted."
-        " Tracked by #6985."
-    ),
-)
 @pytest.mark.spec("VP-05-003")
 def test_an_embargo_accepted_after_its_proposal_begins_at_the_acceptance(
     owner_actor_and_dl: tuple[as_Service, SqliteDataLayer],

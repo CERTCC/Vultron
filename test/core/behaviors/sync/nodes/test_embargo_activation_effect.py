@@ -23,7 +23,7 @@ as the ``REJECT`` step (CM-23-016).  Either way the register moves and EM
 derives from it.
 """
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -121,10 +121,21 @@ def _seed(
     return case
 
 
+#: The ``published`` of the owner's decision: the moment it accepted.
+DECIDED_AT = datetime(2026, 2, 3, 4, 5, 6, tzinfo=UTC)
+
+
 def _apply(
-    bridge: BTBridge, embargo: object, *, accept: bool = True
+    bridge: BTBridge,
+    embargo: object,
+    *,
+    accept: bool = True,
+    published: str | None = DECIDED_AT.isoformat(),
 ) -> BTExecutionResult:
-    """Replay the owner's activating (or rejecting) Update of *embargo*."""
+    """Replay the owner's activating (or rejecting) Update of *embargo*.
+
+    *published* is the ``Update``'s own; ``None`` leaves it out.
+    """
     entry = _to_persistable_entry(
         HashChainLedgerRecord(
             case_id=CASE_ID,
@@ -141,6 +152,7 @@ def _apply(
                 "actor": OWNER_ACTOR_ID,
                 "context": CASE_ID,
                 "object": embargo,
+                **({} if published is None else {"published": published}),
             },
             prev_log_hash="0" * 64,
             received_at=ACT_AT,
@@ -184,6 +196,36 @@ def test_the_entry_activates_the_embargo_on_the_replica(
     held = datalayer.read(EMBARGO_ID)
     assert isinstance(held, EmbargoEvent)
     assert held.status == "PROPOSED"
+
+
+@pytest.mark.spec("VP-05-003")
+def test_the_replica_starts_the_embargo_when_the_owner_accepted_it(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
+    """The register entry starts at the activation's ``published`` (#6985).
+
+    The carried copy states the proposal's start; the replica copies the
+    moment the owner accepted, as the CASE_MANAGER recorded it.
+    """
+    _seed(datalayer, EM.PROPOSED)
+
+    assert _apply(bridge, _embargo_snapshot()).status == Status.SUCCESS
+
+    active = _case(datalayer).active_embargo
+    assert active is not None
+    assert active.start_time == DECIDED_AT
+
+
+def test_an_activation_with_no_published_fails(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
+    """With no instant to start the embargo at, nothing is applied."""
+    _seed(datalayer, EM.PROPOSED)
+
+    result = _apply(bridge, _embargo_snapshot(), published=None)
+
+    assert result.status == Status.FAILURE
+    assert _case(datalayer).em_state is EM.PROPOSED
 
 
 @pytest.mark.spec("SYNC-12-003")

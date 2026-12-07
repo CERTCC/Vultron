@@ -33,6 +33,10 @@ _S = EmbargoRegisterStatus
 
 #: Statuses an embargo reaches only by having been ``ACTIVE``.
 _WAS_ACTIVE = frozenset({_S.ACTIVE, _S.SUPERSEDED, _S.TERMINATED})
+#: The register state :meth:`EmbargoEvent.changed_terms` leaves out beside
+#: what :meth:`EmbargoEvent.with_register_state` resets: the start, which the
+#: embargo's activation sets (VP-05-003).
+_START = "start_time"
 
 
 class EmbargoEvent(CoreObject):
@@ -46,11 +50,13 @@ class EmbargoEvent(CoreObject):
     Beyond its terms, an embargo stores its own state (ADR-0202): its
     ``status`` in its case's register (an
     :class:`~vultron.core.states.embargo_register.EmbargoRegisterStatus`;
-    every embargo starts ``PROPOSED``), the embargo an activated revision ``replaces``, and
-    how it ended once ``TERMINATED`` (``termination``).  A case's
-    ``embargo_register`` is its ordered list of embargoes, and only a
-    register step (:func:`~vultron.core.models.embargo_register.apply_register_step`)
-    changes these three fields.
+    every embargo starts ``PROPOSED``), the embargo an activated revision ``replaces``,
+    how it ended once ``TERMINATED`` (``termination``), and its
+    ``start_time``, which its activation sets to the moment it was accepted
+    (VP-05-003).  A case's ``embargo_register`` is its ordered list of
+    embargoes, and only a register step
+    (:func:`~vultron.core.models.embargo_register.apply_register_step`)
+    changes these fields once the embargo is registered.
 
     A Vultron extension type and a subtype of AS2 ``Event`` (ADR-0201): its
     AS2 dump writes ``"type": ["EmbargoEvent", "Event"]`` (VM-03-005), so a
@@ -70,11 +76,14 @@ class EmbargoEvent(CoreObject):
         serialization_alias="type",
     )
     # Optional: a received embargo carries the sender's start, which may be
-    # absent (ISSUE-3257).  Nothing decides on it — ``end_time`` is the time
-    # embargo decisions read, and it is required with no default: the only
-    # fallback duration in the system is the protocol default resolved at case
-    # creation (EP-04-019, EP-04-023, #3404), so every construction site states
-    # the end it means.  Both fields are read as UTC by ``CoreObject`` (#3784).
+    # absent (ISSUE-3257).  Register state, not a term: a proposal's start is
+    # the instant it was written, and its activation sets it to the moment
+    # the embargo was accepted (VP-05-003).  Nothing decides on it —
+    # ``end_time`` is the time embargo decisions read, and it is required
+    # with no default: the only fallback duration in the system is the
+    # protocol default resolved at case creation (EP-04-019, EP-04-023,
+    # #3404), so every construction site states the end it means.  Both
+    # fields are read as UTC by ``CoreObject`` (#3784).
     start_time: datetime | None  # pyright: ignore[reportGeneralTypeIssues]
     end_time: datetime  # pyright: ignore[reportGeneralTypeIssues]
     context: NonEmptyString  # pyright: ignore[reportGeneralTypeIssues]
@@ -112,10 +121,13 @@ class EmbargoEvent(CoreObject):
         *,
         replaces: str | None = None,
         termination: EmbargoTermination | None = None,
+        start_time: datetime | None = None,
     ) -> EmbargoEvent:
         """Return this embargo holding the register state given, terms kept.
 
-        With no arguments, the embargo's terms alone, as proposed.  The copy
+        With no arguments, the embargo's terms alone, its start kept.  A
+        *start_time* is the instant an activation put the embargo in force
+        (VP-05-003); ``None`` keeps the start the embargo holds.  The copy
         goes through validation, so a state no embargo may hold is refused
         (ADR-0202).
         """
@@ -125,6 +137,9 @@ class EmbargoEvent(CoreObject):
                 "status": status,
                 "replaces": replaces,
                 "termination": termination,
+                "start_time": (
+                    self.start_time if start_time is None else start_time
+                ),
             }
         )
 
@@ -132,15 +147,17 @@ class EmbargoEvent(CoreObject):
         """The terms this carried embargo changes on *held*, the record held.
 
         The one comparison of an embargo's terms, its register state aside
-        (``status``, ``replaces``, ``termination``): the receiver decides
-        the register step from its own register (ADR-0202).  The Case
-        Owner's ``Update`` of an embargo changes only its register state, as
-        its terms change only by a revision proposal (ADR-0199); a proposal
-        reusing a held id must hold the held terms (EMB-18-015).  Returns the
-        names of the terms that differ, sorted: empty when none does.
+        (``status``, ``replaces``, ``termination``, and ``start_time``, which
+        its activation sets to the moment it was accepted, VP-05-003): the
+        receiver decides the register step from its own register
+        (ADR-0202).  The Case Owner's ``Update`` of an embargo changes only
+        its register state, as its terms change only by a revision proposal
+        (ADR-0199); a proposal reusing a held id must hold the held terms
+        (EMB-18-015).  Returns the names of the terms that differ, sorted:
+        empty when none does.
         """
-        mine = self.with_register_state().model_dump()
-        theirs = held.with_register_state().model_dump()
+        mine = self.with_register_state().model_dump(exclude={_START})
+        theirs = held.with_register_state().model_dump(exclude={_START})
         return tuple(
             sorted(
                 name

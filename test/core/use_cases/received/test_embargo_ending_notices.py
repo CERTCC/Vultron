@@ -32,6 +32,7 @@ The CASE_MANAGER's store holds the manager, a Case Owner, and five vendors:
 """
 
 from collections.abc import Callable
+from datetime import datetime, timedelta
 from typing import Any, cast
 
 import py_trees
@@ -1123,18 +1124,54 @@ def _shorter_revision_announced_by(
 
 
 def _announced_activation(
-    revision: as_EmbargoEvent, sender: str, replica: _Replica
+    revision: as_EmbargoEvent,
+    sender: str,
+    replica: _Replica,
+    *,
+    at: datetime | None = None,
 ) -> as_Announce:
-    """*sender*'s ``Announce`` of the owner's activation of *revision*."""
+    """*sender*'s ``Announce`` of the owner's activation of *revision* at *at*."""
     activation = activate_embargo_activity(
         revision,
         in_reply_to=SEEDED_PROPOSAL_ID,
         context=CASE_ID,
         actor=OWNER,
         to=[MANAGER],
-        at=authored_at(),
+        at=at or authored_at(),
     )
     return _announced(activation, to=replica.actor_id, sender=sender)
+
+
+@pytest.mark.spec("VP-05-003")
+@pytest.mark.spec("CM-31-010")
+def test_paused_replica_starts_a_shorter_revision_when_the_owner_accepted_it() -> (
+    None
+):
+    """The revision starts as the announced activation states (#6985).
+
+    The owner's activation carries the revision starting at its own
+    instant, a day after the revision was proposed.
+    """
+    replica = _Replica(REMOVED)
+    proposed_at = authored_at() - timedelta(days=1)
+    revision = make(
+        as_EmbargoEvent,
+        id_=REVISION_ID,
+        context=CASE_ID,
+        start_time=proposed_at,
+        end_time=days_from_now(30),
+    )
+    accepted_at = proposed_at + timedelta(days=1)
+
+    result = replica.receive(
+        _announced_activation(revision, MANAGER, replica, at=accepted_at)
+    )
+
+    assert result.disposition is HandlerDisposition.APPLIED
+    active = replica.case().active_embargo
+    assert active is not None
+    assert active.id_ == REVISION_ID
+    assert active.start_time == accepted_at
 
 
 @pytest.mark.spec("CM-31-010")
@@ -1230,6 +1267,45 @@ def test_paused_replica_ends_a_longer_revision_it_was_not_told_of() -> None:
     _shorter_revision_announced_by(MANAGER, replica, end_in_days=90)
 
     assert replica.embargo_state() == after
+
+
+@pytest.mark.spec("VP-05-003")
+@pytest.mark.spec("CM-31-042")
+def test_paused_replica_starts_an_adopted_revision_as_the_notice_states() -> (
+    None
+):
+    """A revision adopted from its termination notice starts as it says.
+
+    The paused replica never saw the activation, so it copies the start of
+    the CASE_MANAGER's record of the revision, which the notice carries
+    (#6985).
+    """
+    replica = _Replica(REMOVED)
+    accepted_at = authored_at() - timedelta(hours=6)
+    proposed = make(
+        as_EmbargoEvent,
+        id_=REVISION_ID,
+        context=CASE_ID,
+        start_time=accepted_at - timedelta(days=1),
+        end_time=days_from_now(90),
+    )
+    # The replica holds the revision as proposed, before it was paused.
+    case = replica.case()
+    embargo_register.propose(case, proposed)
+    replica.dl.save(proposed)
+    replica.dl.save(case)
+    embargo_register.write_consent_rows(replica.dl, case)
+    in_force = proposed.with_register_state(
+        EmbargoRegisterStatus.ACTIVE, start_time=accepted_at
+    )
+
+    result = replica.receive(_termination_of(in_force, to=REMOVED))
+
+    assert result.disposition is HandlerDisposition.APPLIED
+    ended = replica.case().registered_embargo(REVISION_ID)
+    assert ended is not None
+    assert ended.status is EmbargoRegisterStatus.TERMINATED
+    assert ended.start_time == accepted_at
 
 
 def _ended_revision(

@@ -22,7 +22,8 @@ decision before the commit; the lifecycle nodes write ``STRICT``; the send
 node queues the owner's decision to the CASE_MANAGER and fails by raising.
 """
 
-from typing import cast
+from datetime import UTC, datetime
+from typing import Any, cast
 from unittest.mock import ANY, MagicMock
 
 import py_trees
@@ -67,6 +68,7 @@ from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_apply import EmbargoCaseFile
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_termination import EmbargoTermination
+from vultron.core.models.events.base import MessageSemantics, VultronEvent
 from vultron.core.models.note import VultronNote
 from vultron.core.services.embargo_lifecycle import (
     ActivationDecision,
@@ -89,6 +91,25 @@ from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 OWNER = "https://example.org/actors/owner"
 MANAGER = "https://example.org/actors/case-manager"
+#: The moment the owner accepted, as its received activation states it.
+ACCEPTED_AT = datetime(2026, 4, 5, 6, 7, 8, tzinfo=UTC)
+
+
+def _received_activation() -> VultronEvent:
+    """The owner's received activation, its ``published`` the acceptance."""
+    activity_id = "https://example.org/activities/owner-activation"
+    return VultronEvent(
+        semantic_type=MessageSemantics.ACTIVATE_EMBARGO_ON_CASE,
+        activity_id=activity_id,
+        actor_id=OWNER,
+        activity=make(
+            VultronActivity,
+            id_=activity_id,
+            type_="Update",
+            actor=OWNER,
+            published=ACCEPTED_AT,
+        ),
+    )
 
 
 def _tick(node: py_trees.behaviour.Behaviour) -> Status:
@@ -533,7 +554,7 @@ class TestCommitAndApplyEmbargoActivationNode:
         case, active_id, revision_id, owner_pid = _case_with_owner(
             dl, "act-ok", em_state=EM.ACTIVE
         )
-        setup_blackboard(dl, actor_id=MANAGER)
+        setup_blackboard(dl, actor_id=MANAGER, activity=_received_activation())
         result_out: dict[str, object] = {}
 
         node = with_act_keys(
@@ -554,6 +575,11 @@ class TestCommitAndApplyEmbargoActivationNode:
         owner_p = cast(CaseParticipant, dl.read(owner_pid))
         assert owner_p.is_signatory(revision_id)
         assert active_id != revision_id
+        # It begins when the owner accepted it, as its activation states
+        # (VP-05-003, #6985).
+        active = decided.active_embargo
+        assert active is not None
+        assert active.start_time == ACCEPTED_AT
 
     def test_an_embargo_already_in_force_fails_strict(
         self, dl: SqliteDataLayer
@@ -561,7 +587,7 @@ class TestCommitAndApplyEmbargoActivationNode:
         case, active_id, _, _ = _case_with_owner(
             dl, "act-active", em_state=EM.ACTIVE
         )
-        setup_blackboard(dl, actor_id=MANAGER)
+        setup_blackboard(dl, actor_id=MANAGER, activity=_received_activation())
         result_out: dict[str, object] = {}
 
         node = with_act_keys(
@@ -582,7 +608,7 @@ class TestCommitAndApplyEmbargoActivationNode:
         case, active_id, revision_id, owner_pid = _case_with_owner(
             dl, "act-unread", em_state=EM.ACTIVE, store_active=False
         )
-        setup_blackboard(dl, actor_id=MANAGER)
+        setup_blackboard(dl, actor_id=MANAGER, activity=_received_activation())
 
         node = with_act_keys(
             CommitAndApplyEmbargoActivationNode(result_out={}),
@@ -609,7 +635,7 @@ class TestCommitAndApplyEmbargoActivationNode:
             dl, "act-type", em_state=EM.ACTIVE, store_active=False
         )
         dl.create(make(VultronNote, id_=active_id, content="not an embargo"))
-        setup_blackboard(dl, actor_id=MANAGER)
+        setup_blackboard(dl, actor_id=MANAGER, activity=_received_activation())
         result_out: dict[str, object] = {}
 
         node = with_act_keys(
@@ -669,8 +695,9 @@ class TestActivationCommitFaults:
     def test_carry_overs_with_no_received_activation_raise(
         self, dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A received activation's carry-overs name the received Add as
-        their cause; with none on ``/activity`` the tree is miswired."""
+        """A received activation reads its start and its carry-overs' cause
+        from the received activity; with none on ``/activity`` the tree is
+        miswired."""
         from vultron.core.services.embargo_lifecycle import (
             ActivationDecision,
             EmbargoLifecycle,
@@ -682,9 +709,12 @@ class TestActivationCommitFaults:
         real = EmbargoLifecycle.decide_activation
 
         def _with_a_carry_over(
-            self: EmbargoLifecycle, case_file: EmbargoCaseFile, embargo_id: str
+            self: EmbargoLifecycle,
+            case_file: EmbargoCaseFile,
+            embargo_id: str,
+            **kwargs: Any,
         ) -> ActivationDecision:
-            decided = real(self, case_file, embargo_id)
+            decided = real(self, case_file, embargo_id, **kwargs)
             assert decided.owner_agreement is not None
             # Recast the owner's row as a carry-over, so one entry needs a
             # cause and the trial still applies.
@@ -727,7 +757,7 @@ class TestActivationAppliesNode:
         case, active_id, revision_id, owner_pid = _case_with_owner(
             dl, "applies-ok", em_state=EM.ACTIVE
         )
-        setup_blackboard(dl, actor_id=MANAGER)
+        setup_blackboard(dl, actor_id=MANAGER, activity=_received_activation())
         before = _case(dl, case.id_).model_dump()
 
         node = ActivationAppliesNode()
@@ -755,7 +785,7 @@ class TestActivationAppliesNode:
         case, _active_id, revision_id, _owner_pid = _case_with_owner(
             dl, "applies-unread", em_state=EM.ACTIVE, store_active=False
         )
-        setup_blackboard(dl, actor_id=MANAGER)
+        setup_blackboard(dl, actor_id=MANAGER, activity=_received_activation())
 
         node = ActivationAppliesNode()
 

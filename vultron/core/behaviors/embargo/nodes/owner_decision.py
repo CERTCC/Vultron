@@ -118,7 +118,9 @@ class OwnerUpdateKeepsEmbargoTermsNode(DataLayerConditionWithPorts):
     termination when it ends; its terms change only by a revision proposal
     (ADR-0199).  FAILURE, naming each changed field, when the embargo the
     ``Update`` carries differs from the register's copy of it in anything
-    else: a start or end time, a name, a ``replaces``.  The factory's
+    but its register state: an end time or a name.  The start is register
+    state, which the activation sets to the moment of acceptance
+    (VP-05-003), so a later ``Update`` carrying that start passes.  The factory's
     refusal notice carries the reason (CLP-05-001).  Read-only and ahead of
     the commit, so a refused ``Update`` commits nothing (CLP-10-009).  In
     the owner's decision trees it runs after

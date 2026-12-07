@@ -31,6 +31,7 @@ requirement puts it, and nowhere else:
 import pytest
 from pydantic import ValidationError
 
+from test.support.act_clock import ACT_AT
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.embargo_register import activate, propose
 from test.support.objects import authored_at, make
@@ -223,7 +224,9 @@ def test_each_machine_refuses_a_move_its_own_table_lacks() -> None:
     case = _case(_participant(ALICE, [CVDRole.COORDINATOR], RM.RECEIVED))
     with pytest.raises(VultronInvalidStateTransitionError):
         case.apply_embargo_register_step(
-            activation_changes(case.embargo_register, EMBARGO_ID)
+            activation_changes(
+                case.embargo_register, EMBARGO_ID, start_time=ACT_AT
+            )
         )
     assert case.em_state == EM.NONE
 

@@ -69,7 +69,11 @@ from vultron.core.services.embargo_lifecycle import (
     TransitionMode,
 )
 from vultron.core.states.embargo_register import FINAL_REGISTER_STATUSES
-from vultron.errors import VultronError, VultronRefusalError
+from vultron.errors import (
+    VultronError,
+    VultronRefusalError,
+    VultronValidationError,
+)
 
 
 def names_unadopted_revision(case: VulnerabilityCase, embargo_id: str) -> bool:
@@ -198,7 +202,8 @@ class _ObservedRevisionActivationNode(
     Holds the inline ``EmbargoEvent`` the notice carries (EMB-18-003) and
     activates it through ``EmbargoLifecycle.activate_embargo`` in
     ``OBSERVED`` mode (EMB-18-001), which supersedes the embargo in force and
-    carries its signatories over as the CASE_MANAGER did (EP-05-003).
+    carries its signatories over as the CASE_MANAGER did (EP-05-003).  The
+    revision starts as the notice's copy of it states (VP-05-003).
     ``applied`` says whether this tick activated the revision.
 
     The case is read from ``/case_id`` and the revision's id from
@@ -246,14 +251,45 @@ class _ObservedRevisionActivationNode(
         self.logger.debug("%s: %s", self.name, self.feedback_message)
         return Status.SUCCESS
 
+    def _announced_start(
+        self, datalayer: CasePersistence, case: VulnerabilityCase
+    ) -> datetime:
+        """The start the CASE_MANAGER's notice states for the revision.
+
+        The moment the revision was accepted (VP-05-003), as the inline copy
+        the notice carries states it, else as the held record does: a paused
+        replica never received the activation itself, so it copies the
+        CASE_MANAGER's record of it.
+
+        Raises:
+            VultronValidationError: the revision states no start.
+        """
+        revision = (
+            self._embargo
+            if self._embargo is not None
+            else embargo_for_case(datalayer, case, self.embargo_id)
+        )
+        if revision.start_time is None:
+            raise VultronValidationError(
+                f"announced revision '{self.embargo_id}' on case"
+                f" '{self.case_id}' states no start, so the moment it was"
+                " accepted is unknown (VP-05-003)"
+            )
+        return revision.start_time
+
     def _activate(
-        self, datalayer: CasePersistence, current: str, why: str
+        self,
+        datalayer: CasePersistence,
+        case: VulnerabilityCase,
+        current: str,
+        why: str,
     ) -> Status:
         """Activate the revision in place of *current*; FAILURE on refusal."""
         try:
             result = EmbargoLifecycle(persistence=datalayer).activate_embargo(
                 case_id=self.case_id,
                 embargo_id=self.embargo_id,
+                accepted_at=self._announced_start(datalayer, case),
                 actor_id=self.actor_id,
                 transition_mode=TransitionMode.OBSERVED,
             )
@@ -328,6 +364,7 @@ class ApplyAnnouncedEmbargoRevisionNode(_ObservedRevisionActivationNode):
             return Status.SUCCESS
         return self._activate(
             datalayer,
+            case,
             current,
             "from the CASE_MANAGER's shorter-revision notice (CM-31-010)",
         )
@@ -389,6 +426,7 @@ class AdoptEndedEmbargoRevisionNode(_ObservedRevisionActivationNode):
             return self._refuse(exc)
         return self._activate(
             datalayer,
+            case,
             current,
             "ahead of the CASE_MANAGER's termination notice, which names a"
             " revision not yet applied here (CM-31-042, SYNC-19-001)",
