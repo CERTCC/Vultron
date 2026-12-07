@@ -267,7 +267,7 @@ print(render_capability_table("report_management.prioritize"))
 *See also: [Propose case behavior](../behavior_logic/use-cases/propose-case.md), [Case Initialization](../case_lifecycle/case_initialization.md)*
 
 `EvaluateCaseProposal` is the admission decision a case actor service makes on an inbound `Create(CaseProposal)`, and the only place admission policy lives.
-Answering *no* sends `Reject(CaseProposal)`; the default admits.
+Answering *no* sends `Reject(CaseProposal)`, with the answer's reason as its `summary`; the default admits.
 An unreachable policy service answers *error*, which leaves the proposal in holding rather than declining it.
 
 Build this one if you run a case actor service for others.

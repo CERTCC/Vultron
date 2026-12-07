@@ -124,7 +124,7 @@ Synthesize a short, descriptive title from the row data, draft a body
 following the **Issue Body Format** below, and invoke **`create-issue`** with
 type `Concern`, reason `planned`, and those fields. It adds the `concern`
 label, picks the Concern's theme, writes the `Theme:` line, routes it to a
-same-theme Epic, and adds it to Project #24 with no `Schedule` of its own.
+same-theme Epic, and adds it to Project #24 with that Epic's `Schedule`.
 
 ### Phase 4 — Handle `[ASK USER]` Questions
 

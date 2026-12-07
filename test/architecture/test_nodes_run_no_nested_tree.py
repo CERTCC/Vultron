@@ -112,12 +112,6 @@ KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/nodes/proposal_participants.py::AddCaseActorParticipantNode.update": 6553,
         "vultron/core/behaviors/case/nodes/proposal_participants.py::AddOwnerParticipantNode.update": 6553,
         "vultron/core/behaviors/case/nodes/proposal_reporter.py::AddReporterParticipantNode.update": 6553,
-        "vultron/core/behaviors/report/nodes/deploy_fix.py::TransitionCStoFixDeployed.update": 6553,
-        "vultron/core/behaviors/report/nodes/develop_fix.py::TransitionCStoFixReady._ensure_vendor_aware": 6553,
-        "vultron/core/behaviors/report/nodes/develop_fix.py::TransitionCStoFixReady._run_status_write": 6553,
-        "vultron/core/behaviors/report/nodes/develop_fix.py::TransitionCStoFixReady.update": 6553,
-        "vultron/core/behaviors/report/nodes/rm_transitions/valid.py::TransitionRMtoValid._advance_participant": 6553,
-        "vultron/core/behaviors/report/nodes/rm_transitions/valid.py::TransitionRMtoValid.update": 6553,
         # #6700: ownership transfer, actor suggestion, the stub Invite, and
         # commit_emitted_activity() itself.
         "vultron/core/behaviors/case/nodes/invite_actor_emit.py::_StubInviteEmitBase._record_sent": 6700,

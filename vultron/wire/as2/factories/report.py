@@ -27,6 +27,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from vultron.core.models._helpers.inbound import nested_without_proofs
 from vultron.wire.as2.factories._construct import build_activity
 from vultron.wire.as2.factories._held import (
     embedded_as_received,
@@ -314,7 +315,11 @@ def parse_submit_report_offer(
     """
     try:
         if isinstance(offer_data, dict):
-            coerced = _RmSubmitReportActivity.model_validate(offer_data)
+            # The report carries its reporter's proof (SIG-01-005), which no
+            # parsed object holds.
+            coerced = _RmSubmitReportActivity.model_validate(
+                nested_without_proofs(offer_data)
+            )
         elif isinstance(offer_data, _RmSubmitReportActivity):
             coerced = offer_data
         else:

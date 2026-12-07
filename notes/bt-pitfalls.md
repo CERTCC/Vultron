@@ -361,9 +361,9 @@ node's own `FAILURE`, and most nodes running a subtree discard the inner
 `internal_error`, so a crash inside a subtree is invisible in the outer result.
 A node that runs a subtree calls `result.raise_if_internal(what)` on the nested
 result, which raises `VultronBTInternalError` that the bridge classifies as
-internal (ADR-0095); `TransitionCStoFixReady` does. A node that holds the
-subtree as its child instead (`ComposesLedgerCommit`) needs no such call.
-Call it at any other nested site, and never wrap the nested run in a catch: the
+internal (ADR-0095). A node that holds the subtree as its child instead
+(`ComposesLedgerCommit`) needs no such call.
+Call it at every nested site, and never wrap the nested run in a catch: the
 bridge already returns every error as a result. Until the flag is propagated
 everywhere (CONCERN-3019), do not branch on `internal_error is False` as proof a
 failure was deliberate. Test-side mirror:
@@ -499,9 +499,11 @@ call sites reach write nodes with no guard (BTND-10-001, BTND-10-003).
 
 A node constructed inside another's `update()` never gets `setup()`, so its
 DataLayer and blackboard wiring are empty, and a surrounding `try/except` swallows
-the result. Pre-build the sub-node in `__init__` and run it via
-`BTBridge.execute_with_setup(self._status_node, **context)` (BTND-10-004);
-enforced by `test/architecture/test_participant_status_validation.py`.
+the result. Build it in `__init__` and compose it as a child of the node's own
+subtree, never a nested `BTBridge.execute_with_setup` run (BTND-10-004,
+BT-25-001); `TransitionCStoFixReady` is the pattern. Enforced by
+`test/architecture/test_participant_status_validation.py` and
+`test/architecture/test_nodes_run_no_nested_tree.py`.
 
 ## A Tick-Time `case_id` Comes Only Through the Port
 

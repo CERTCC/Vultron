@@ -52,6 +52,7 @@ from test.support.ledger import fail_commits, ledger_entries
 from test.support.ledger_rebuild import case_file_differences
 from test.support.objects import authored_at, make
 from test.support.received import delivered_body
+from vultron.core.models._helpers.inbound import without_proofs
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.fault_classes import (
     VULTRON_FAILURE_INTERNAL_PROCESSING_ERROR,
@@ -134,7 +135,8 @@ def _assert_answered_with_an_internal_error_fault(
         VULTRON_FAILURE_INTERNAL_PROCESSING_ERROR
     )
     assert fault["object"]["inReplyTo"] == failed_id
-    assert set(fault["object"]) - _AS2_OBJECT_ENVELOPE == {
+    # The fault's own proof is its author's signature (SIG-01-005).
+    assert set(without_proofs(fault["object"])) - _AS2_OBJECT_ENVELOPE == {
         "failureClass",
         "inReplyTo",
     }

@@ -56,6 +56,7 @@ from vultron.core.behaviors.sync.ledger_entry_input import (
     CreateEntryLogEntryNode,
 )
 from vultron.core.models._helpers import _as_id
+from vultron.core.models._helpers.inbound import without_proofs
 from vultron.core.models.base import CoreObject
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import ledger_entry_hash_intact
@@ -563,7 +564,7 @@ def _rebuild_case_file(
     for entry in entries:
         key, cls = _CARRIED[entry.semantic_type]
         record = cls.model_validate(
-            with_times(cls, entry.payload_snapshot[key])
+            with_times(cls, without_proofs(entry.payload_snapshot[key]))
         )
         if isinstance(record, VulnerabilityCase):
             # The genesis Create carries its records inline; each is copied

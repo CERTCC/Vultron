@@ -31,7 +31,11 @@ import pytest
 from py_trees.behaviour import Behaviour
 
 from test.support.act_runner import run_in_act
-from test.support.call_out import error as call_out_error, no as call_out_no
+from test.support.call_out import (
+    error as call_out_error,
+    no as call_out_no,
+    no_because,
+)
 from test.support.ledger import commit_case_manager_closure
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
@@ -816,6 +820,9 @@ class TestRejectCaseProposalReceivedUseCase:
         )
 
 
+_POLICY_REASON = "this service admits proposals only from enrolled vendors"
+
+
 def _declining_bundle() -> CaseProposalCallOutBundle:
     """An admission policy that refuses every proposal (CP-05-002)."""
     return CaseProposalCallOutBundle(
@@ -994,6 +1001,43 @@ class TestCaseProposalDisposition:
         again = _run_create_proposal(dl, proposal, make_payload)
         assert again.disposition == HandlerDisposition.APPLIED
         assert len(list(dl.list_objects("VulnerabilityCase"))) == 1
+
+    @pytest.mark.spec("BT-18-034")
+    @pytest.mark.spec("CP-06-004")
+    def test_after_an_outage_a_reachable_decline_sends_its_reason(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
+        """The outage left nothing, so the re-run's *no* is the decision,
+        and its reason reaches the record and the Reject (#6077)."""
+        dl = self._case_actor_dl()
+        proposal = _make_proposal()
+        with pytest.raises(VultronBTInternalError):
+            _run_create_proposal(
+                dl,
+                proposal,
+                make_payload,
+                call_out=_unreachable_policy_bundle(),
+            )
+
+        result = _run_create_proposal(
+            dl,
+            proposal,
+            make_payload,
+            call_out=CaseProposalCallOutBundle(
+                evaluate_proposal_factory=no_because(_POLICY_REASON)
+            ),
+        )
+
+        assert result.disposition == HandlerDisposition.REFUSED
+        # The verdict the runner logs states the backend's reason too.
+        assert result.reason is not None
+        assert _POLICY_REASON in result.reason
+        (record,) = list(dl.list_objects("CaseProposalDeclineRecord"))
+        assert getattr(record, "reason", None) == _POLICY_REASON
+        (reject_id,) = dl.outbox_list()
+        reject = dl.read(reject_id)
+        assert str(getattr(reject, "type_", "")) == "Reject"
+        assert getattr(reject, "summary", None) == _POLICY_REASON
 
     @pytest.mark.spec("HP-01-003")
     def test_decline_without_emit_port_is_refused(
