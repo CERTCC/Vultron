@@ -18,6 +18,7 @@
 from typing import Any
 
 import pytest
+from py_trees.common import Status
 from py_trees.composites import Sequence
 from sqlalchemy.exc import OperationalError
 
@@ -567,6 +568,44 @@ def test_transition_rm_to_valid_store_fault_is_internal(
 
     assert result.internal_error is True
     assert "database is locked" in result.feedback_message
+
+
+@pytest.mark.spec("BTND-09-004")
+@pytest.mark.spec("BT-25-001")
+def test_transition_rm_to_valid_writer_crash_is_the_acts_internal_error(
+    bt_scenario: BTTestScenario,
+    actor: VultronService,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    case_with_participant: VulnerabilityCase,
+    report_case_link: VultronReportCaseLink,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A crash in the composed participant writer is the act's internal error.
+
+    The writer is a child of the node's own subtree, not a nested run, so
+    its error leaves the act's one tree rather than becoming the node's bare
+    ``FAILURE`` (BTND-09-004, ADR-0223, ADR-0207).  The link is not latched.
+    """
+    node = TransitionRMtoValid(offer_id=offer.id_, sender_actor_id=actor.id_)
+    assert node._status_node in list(node.iterate())
+
+    def crash() -> Status:
+        raise RuntimeError("store is gone")
+
+    monkeypatch.setattr(node._status_node, "update", crash)
+
+    result = bt_scenario.run(
+        with_act_keys(node, {REPORT_ID: report.id_}),
+        actor_id=actor.id_,
+        case_id=case_with_participant.id_,
+    )
+
+    assert result.internal_error is True
+    assert "store is gone" in result.feedback_message
+    link = bt_scenario.dl.read(VultronReportCaseLink.build_id(report.id_))
+    assert isinstance(link, VultronReportCaseLink)
+    assert link.rm_state != RM.VALID
 
 
 @pytest.mark.spec("BTND-09-004")

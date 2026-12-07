@@ -693,9 +693,14 @@ def test_the_seam_scan_follows_helpers_and_hidden_nodes() -> None:
         (f"{_B}.case.nodes.proposal_consent", "SeedReporterSignatoryNode"),
         # through a helper that saves the case
         (f"{_B}.embargo.nodes.proposal", "IndexReceivedEmbargoProposalNode"),
-        # ticking a CreateParticipantStatusNode it builds itself
-        (f"{_B}.report.nodes.develop_fix", "TransitionCStoFixReady"),
-        # through RMClosureWriter, a helper class that ticks one
+        # through RMClosureWriter, a helper class that ticks a
+        # CreateParticipantStatusNode it builds itself
         (f"{_B}.case.nodes.leave.advance", "AdvanceParticipantToRMClosedNode"),
     ):
         assert site in found, site
+    # A node that composes its writer as a child hides nothing: the walk
+    # reaches the writer itself (BT-25-001).
+    assert (
+        f"{_B}.report.nodes.develop_fix",
+        "TransitionCStoFixReady",
+    ) not in found
