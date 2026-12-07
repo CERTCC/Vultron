@@ -69,8 +69,8 @@ from vultron.measure.baselines.walk.counts import (
 )
 from vultron.measure.baselines.walk.model import (
     ChanceModel,
-    Move,
     Step,
+    StepRef,
     WalkPrefix,
     find_step,
     replay,
@@ -90,10 +90,10 @@ __all__ = [
     "ChanceValues",
     "ExpectedCounts",
     "ModelSize",
-    "Move",
     "Ordering",
     "OrderingQuery",
     "Step",
+    "StepRef",
     "WalkNeverEndsError",
     "WalkPrefix",
     "difference",

@@ -19,7 +19,7 @@ from typing import NamedTuple
 
 from vultron.measure.baselines.walk.model import (
     ChanceModel,
-    Move,
+    StepRef,
     WalkPrefix,
     take_step,
 )
@@ -122,23 +122,23 @@ class ChanceValues[S: Hashable, E: Hashable]:
         return ChanceReading(value, entered, expected_outcome(entered, value))
 
     def change(
-        self, prefix: WalkPrefix[S, E], move: Move[S, E]
+        self, prefix: WalkPrefix[S, E], step_ref: StepRef[S, E]
     ) -> Fraction | None:
-        """The expected change of the step *move* names from *prefix*.
+        """The expected change of the step *step_ref* names from *prefix*.
 
         The value after the step minus the value before it; positive when the
         step makes the query likelier to hold than leaving the case to chance.
-        ``None`` when either value is undefined.  *move* is an event, or the
+        ``None`` when either value is undefined.  *step_ref* is an event, or the
         :class:`Step` itself where the event alone is ambiguous.
 
         Raises:
-            VultronInvalidStateTransitionError: *move* is not one allowed
+            VultronInvalidStateTransitionError: *step_ref* is not one allowed
                 step from the prefix's state (:func:`take_step`).
             WalkNeverEndsError: the walk from either prefix can circulate
                 forever.
         """
         after = self.at(
-            prefix.then(take_step(self._model, prefix.state, move))
+            prefix.then(take_step(self._model, prefix.state, step_ref))
         )
         before = self.at(prefix)
         return difference(after, before)

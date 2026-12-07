@@ -25,7 +25,7 @@ from vultron.errors import VultronInvalidStateTransitionError
 
 
 class Step[S: Hashable, E: Hashable](NamedTuple):
-    """One allowed move: the event it is, the events it also emits, the state it reaches.
+    """One allowed step: the event it is, the events it also emits, the state it reaches.
 
     ``also`` holds the events a coupling rule makes occur in the same step,
     such as the threat-signal embargo exit that public awareness forces.
@@ -79,14 +79,14 @@ def find_step[S: Hashable, E: Hashable](
     return matches[0]
 
 
-type Move[S: Hashable, E: Hashable] = E | Step[S, E]
+type StepRef[S: Hashable, E: Hashable] = E | Step[S, E]
 """A step named by its event, or given whole where the event alone is ambiguous."""
 
 
 def take_step[S: Hashable, E: Hashable](
-    model: ChanceModel[S, E], state: S, move: Move[S, E]
+    model: ChanceModel[S, E], state: S, step_ref: StepRef[S, E]
 ) -> Step[S, E]:
-    """The step *move* names from *state*.
+    """The step *step_ref* names from *state*.
 
     A :class:`Step` is taken as given once the model allows it from *state*;
     an event is looked up with :func:`find_step`.  Pass the step itself where
@@ -95,15 +95,15 @@ def take_step[S: Hashable, E: Hashable](
 
     Raises:
         VultronInvalidStateTransitionError: the model allows no such step
-            from *state*, or *move* is an event that names more than one.
+            from *state*, or *step_ref* is an event that names more than one.
     """
-    if isinstance(move, Step):
-        if move not in model.steps(state):
+    if isinstance(step_ref, Step):
+        if step_ref not in model.steps(state):
             raise VultronInvalidStateTransitionError(
-                f"{move.event} to {move.state} is not allowed from {state}"
+                f"{step_ref.event} to {step_ref.state} is not allowed from {state}"
             )
-        return move
-    return find_step(model, state, move)
+        return step_ref
+    return find_step(model, state, step_ref)
 
 
 class WalkPrefix[S: Hashable, E: Hashable](NamedTuple):
@@ -125,18 +125,18 @@ class WalkPrefix[S: Hashable, E: Hashable](NamedTuple):
 
 
 def replay[S: Hashable, E: Hashable](
-    model: ChanceModel[S, E], moves: Iterable[Move[S, E]]
+    model: ChanceModel[S, E], step_refs: Iterable[StepRef[S, E]]
 ) -> WalkPrefix[S, E]:
-    """The prefix reached from the model's start by the steps *moves* name, in order.
+    """The prefix reached from the model's start by the steps *step_refs* name, in order.
 
-    Each move is an event, or the :class:`Step` itself where the event alone
+    Each step is an event, or the :class:`Step` itself where the event alone
     is ambiguous (:func:`take_step`).
 
     Raises:
-        VultronInvalidStateTransitionError: some move is not one allowed
+        VultronInvalidStateTransitionError: some step is not one allowed
             step from the state reached before it (:func:`take_step`).
     """
     prefix: WalkPrefix[S, E] = WalkPrefix(model.initial)
-    for move in moves:
-        prefix = prefix.then(take_step(model, prefix.state, move))
+    for step_ref in step_refs:
+        prefix = prefix.then(take_step(model, prefix.state, step_ref))
     return prefix

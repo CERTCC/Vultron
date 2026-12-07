@@ -29,7 +29,7 @@ from vultron.core.states.rm import RM
 from vultron.measure.ledger import UNNAMED_ACTOR, display_label
 
 #: A row of a table the page shows, column name to cell: text, or a number
-#: that sorts as one, such as a move's layer.
+#: that sorts as one, such as an option's layer.
 Row = dict[str, str | int]
 
 #: Each case-state event's name, as the CS model pages spell it.

@@ -10,10 +10,10 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The generated action rules: move advice stated as rules (ADR-0216, SHD-05-007).
+"""The generated action rules: case advice stated as rules (ADR-0216, SHD-05-007).
 
-For each move and each band, :func:`generated_rules` groups the valid
-positions of one vendor where move advice always gives the move that band
+For each option and each band, :func:`generated_rules` groups the valid
+positions of one vendor where case advice always gives the option that band
 (:func:`~vultron.measure.action_rules.verdicts.vendor_points`) into patterns
 in the authored rules' pattern language (SHD-05-015).  "Always" means for
 every set of desiderata a history can leave open there.  Where the band
@@ -23,7 +23,7 @@ D6; SHD-05-029).  A verdict on an event the position forces next is a rule
 of its own, marked forced: the public learning of the vul beside a public
 exploit is not a publication (#6676, D10).  A pattern may also
 cover combinations of states no walk reaches, since no position stands
-there, but never a valid position where the move gets another band or none.
+there, but never a valid position where the option gets another band or none.
 
 The grouping is greedy and deterministic: each position not yet covered, in
 walk order, seeds the pattern of its own states, which widens one CS letter,
@@ -33,7 +33,7 @@ then dropped.  A part that does not reach every state is cut to the states
 of the positions the pattern covers.  The same advice always gives the same
 rules.
 
-A move move advice gives no band, such as a PEC move (#6677) or a chance
+An option case advice gives no band, such as a PEC option (#6677) or a chance
 event, has no generated rule (SHD-05-017).
 """
 
@@ -52,11 +52,11 @@ from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules.model import (
     ANY_ROLE,
     Machine,
-    MoveName,
+    OptionName,
     RulePattern,
+    case_advice_desiderata,
     cs_pattern_matches,
     machine_of,
-    move_advice_desiderata,
     trigger_of,
 )
 from vultron.measure.action_rules.verdicts import VendorPoint, vendor_points
@@ -65,23 +65,23 @@ from vultron.primitives import NonEmptyString
 
 
 class GeneratedRule(BaseModel):
-    """One move's band over the positions of one vendor, as patterns.
+    """One option's band over the positions of one vendor, as patterns.
 
     Fields:
-        move: The move, by name.
-        role: The role move advice gives the move: the vendor for an RM or
-            CS move, and for an EM move the role the EM trigger roles table
+        option: The option, by name.
+        role: The role case advice gives the option: the vendor for an RM or
+            CS option, and for an EM option the role the EM trigger roles table
             gives its trigger, or any role (SHD-05-016).
-        band: The band the move gets at every position the patterns match,
+        band: The band the option gets at every position the patterns match,
             whatever desiderata are still open.
-        forced: Whether the move is the event those positions force next, so
+        forced: Whether the option is the event those positions force next, so
             it comes whatever anyone does.
         patterns: The patterns, none with a PEC part.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    move: MoveName
+    option: OptionName
     role: CVDRole | Literal["any"]
     band: Band
     forced: bool = False
@@ -131,12 +131,12 @@ def history_condition(open_: Sequence[str], settled: Sequence[str]) -> str:
 
 
 class ConditionalVerdict(BaseModel):
-    """A move whose band at one position depends on its history (#6676, D6;
+    """An option whose band at one position depends on its history (#6676, D6;
     SHD-05-029).
 
     Fields:
-        move: The move, by name.
-        role: The role move advice gives the move (:func:`move_role`).
+        option: The option, by name.
+        role: The role case advice gives the option (:func:`option_role`).
         position: The vendor's RM, CS and EM states.
         branches: Each band, with the desiderata that give it, in band
             order.
@@ -144,7 +144,7 @@ class ConditionalVerdict(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    move: MoveName
+    option: OptionName
     role: CVDRole | Literal["any"]
     position: PositionKey
     branches: tuple[ConditionalBranch, ...] = Field(min_length=2)
@@ -164,10 +164,10 @@ class ConditionalVerdict(BaseModel):
         return "; ".join(b.caveat for b in self.branches)
 
 
-def move_role(move: str) -> CVDRole | Literal["any"]:
-    """The role move advice gives *move* (SHD-05-016)."""
-    if machine_of(move) is Machine.EM:
-        return EM_TRIGGER_ROLES[EM_Trigger(trigger_of(move))] or ANY_ROLE
+def option_role(option: str) -> CVDRole | Literal["any"]:
+    """The role case advice gives *option* (SHD-05-016)."""
+    if machine_of(option) is Machine.EM:
+        return EM_TRIGGER_ROLES[EM_Trigger(trigger_of(option))] or ANY_ROLE
     return CVDRole.VENDOR
 
 
@@ -305,7 +305,7 @@ class _Variant(NamedTuple):
 def _variants(
     points: Iterable[VendorPoint],
 ) -> dict[tuple[str, PositionKey], list[_Variant]]:
-    """Each scored move at each position, once for each point there, in walk
+    """Each scored option at each position, once for each point there, in walk
     order."""
     found: dict[tuple[str, PositionKey], list[_Variant]] = {}
     for point in points:
@@ -314,7 +314,7 @@ def _variants(
         for verdict in point.verdicts:
             if verdict.score is None:
                 continue
-            found.setdefault((verdict.move.name, key), []).append(
+            found.setdefault((verdict.option.name, key), []).append(
                 _Variant(verdict.score.band, verdict.forced, opened)
             )
     return found
@@ -342,7 +342,7 @@ def history_branches[T](
     """
     every_open = frozenset.intersection(*(o for _, o in variants))
     deciding = frozenset.union(*(o for _, o in variants)) - every_open
-    catalog = list(move_advice_desiderata())
+    catalog = list(case_advice_desiderata())
     branches = []
     for outcome in order:
         mine = [o for v, o in variants if v == outcome]
@@ -361,15 +361,15 @@ def history_branches[T](
 
 
 def _conditional(
-    move: str, position: PositionKey, variants: Sequence[_Variant]
+    option: str, position: PositionKey, variants: Sequence[_Variant]
 ) -> ConditionalVerdict:
-    """The verdict *variants* give *move* at *position*, by band."""
+    """The verdict *variants* give *option* at *position*, by band."""
     branches = history_branches(
         [(v.band, v.open) for v in variants], BAND_ORDER
     )
     return ConditionalVerdict(
-        move=move,
-        role=move_role(move),
+        option=option,
+        role=option_role(option),
         position=position,
         branches=tuple(
             ConditionalBranch(band=b.outcome, open=b.open, settled=b.settled)
@@ -384,51 +384,51 @@ def _split(
     dict[tuple[str, Band, bool], list[PositionKey]],
     list[ConditionalVerdict],
 ]:
-    """The positions where each move always gets one band, and the
+    """The positions where each option always gets one band, and the
     conditional verdicts where it does not.
 
     Raises:
-        ValueError: A move is forced at a position on one history and not
+        ValueError: An option is forced at a position on one history and not
             on another, which no position can be.
     """
     groups: dict[tuple[str, Band, bool], list[PositionKey]] = {}
     conditional: list[ConditionalVerdict] = []
-    for (move, position), variants in _variants(points).items():
+    for (option, position), variants in _variants(points).items():
         if len({v.forced for v in variants}) > 1:
             raise ValueError(
-                f"{move} is forced at {position} on some histories"
+                f"{option} is forced at {position} on some histories"
             )
         if len({v.band for v in variants}) == 1:
             first = variants[0]
-            groups.setdefault((move, first.band, first.forced), []).append(
+            groups.setdefault((option, first.band, first.forced), []).append(
                 position
             )
         else:
-            conditional.append(_conditional(move, position, variants))
+            conditional.append(_conditional(option, position, variants))
     return groups, conditional
 
 
 def rules_from(points: Sequence[VendorPoint]) -> tuple[GeneratedRule, ...]:
-    """The generated rules over *points*: one for each move, band and
+    """The generated rules over *points*: one for each option, band and
     forced mark.
 
-    In the order the moves are first scored in the walk, then in band order,
+    In the order the options are first scored in the walk, then in band order,
     the unforced rule first.
     """
     every = walk_positions(points)
     groups, _ = _split(points)
-    moves = list(dict.fromkeys(move for move, _, _ in groups))
+    options = list(dict.fromkeys(option for option, _, _ in groups))
     rules = []
-    for move in moves:
+    for option in options:
         for band in BAND_ORDER:
             for forced in (False, True):
-                targets = groups.get((move, band, forced))
+                targets = groups.get((option, band, forced))
                 if not targets:
                     continue
                 rules.append(
                     GeneratedRule(
-                        move=move,
-                        role=move_role(move),
+                        option=option,
+                        role=option_role(option),
                         band=band,
                         forced=forced,
                         patterns=patterns_for(targets, every),

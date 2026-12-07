@@ -15,13 +15,13 @@
 
 * ``bands``: the bands, layers and marks of ADR-0200
   (:func:`vultron.measure.advice.advise`).
-* Five scalar aggregates, the rejected option of ADR-0200: each move gets one
-  case score, the aggregate of the notified vendors' scores after the move,
+* Five scalar aggregates, the rejected option of ADR-0200: each option gets one
+  case score, the aggregate of the notified vendors' scores after the option,
   as a case score summarizes the vendors that have a case-state sequence
   (CEH-05-001).  A vendor's score is its chance value, end and embargo
-  parts added.  The aggregate puts the moves in order by that score; a move
+  parts added.  The aggregate puts the options in order by that score; an option
   is unhelpful when its score is not above the case's score before it, and
-  the top moves are those with the highest score.  One number shows no
+  the top options are those with the highest score.  One number shows no
   vendor's harm.
 """
 
@@ -33,16 +33,16 @@ from math import prod
 from statistics import median
 
 from test.measure.advice.cases import Case
-from test.measure.advice.pathologies import Advice, Method, Move
+from test.measure.advice.pathologies import Advice, Method, Option
 from vultron.core.states.rm import RM
 from vultron.measure.advice import (
     BAND_ORDER,
     Band,
-    MoveAdvice,
+    OptionAdvice,
     advise,
     chance_values,
     dominates,
-    move_shifts,
+    option_shifts,
 )
 from vultron.measure.baselines.values import CasePrefix
 
@@ -51,34 +51,34 @@ from vultron.measure.baselines.values import CasePrefix
 class BandAdvice:
     """ADR-0200's advice for one case."""
 
-    advice: dict[Move, MoveAdvice[Move]]
+    advice: dict[Option, OptionAdvice[Option]]
 
-    def band(self, move: Move) -> Band | None:
-        return self.advice[move].band
+    def band(self, option: Option) -> Band | None:
+        return self.advice[option].band
 
-    def unhelpful(self, move: Move) -> bool:
-        return self.advice[move].band is Band.UNHELPFUL
+    def unhelpful(self, option: Option) -> bool:
+        return self.advice[option].band is Band.UNHELPFUL
 
-    def top(self, move: Move) -> bool:
-        return self.advice[move].top
+    def top(self, option: Option) -> bool:
+        return self.advice[option].top
 
-    def leading_among_yours(self, move: Move) -> bool:
-        return self.advice[move].leading_among_yours
+    def leading_among_yours(self, option: Option) -> bool:
+        return self.advice[option].leading_among_yours
 
-    def above(self, x: Move, y: Move) -> bool:
+    def above(self, x: Option, y: Option) -> bool:
         """A higher band, or the same band and *x* dominates *y* (its shade)."""
         bx, by = self.advice[x].band, self.advice[y].band
         if bx is not by:
             return BAND_ORDER.index(bx) < BAND_ORDER.index(by)
         return dominates(self.advice[x].shift, self.advice[y].shift)
 
-    def harms_shown(self, move: Move) -> frozenset[int]:
-        return frozenset(h.vendor for h in self.advice[move].harms)
+    def harms_shown(self, option: Option) -> frozenset[int]:
+        return frozenset(h.vendor for h in self.advice[option].harms)
 
 
 @cache
 def bands(case: Case) -> Advice:
-    shifts = move_shifts(case.prefix, case.moves)
+    shifts = option_shifts(case.prefix, case.options)
     return BandAdvice(advise(shifts, case.yours))
 
 
@@ -129,30 +129,30 @@ def notified_scores(prefix: CasePrefix) -> tuple[Fraction, ...]:
 
 @dataclass(frozen=True)
 class ScoreAdvice:
-    """One case score for each move, from one aggregate."""
+    """One case score for each option, from one aggregate."""
 
     before: tuple[Fraction, ...]
-    score: dict[Move, tuple[Fraction, ...]]
-    yours: frozenset[Move]
+    score: dict[Option, tuple[Fraction, ...]]
+    yours: frozenset[Option]
 
-    def band(self, move: Move) -> Band | None:
+    def band(self, option: Option) -> Band | None:
         return None
 
-    def unhelpful(self, move: Move) -> bool:
-        return self.score[move] <= self.before
+    def unhelpful(self, option: Option) -> bool:
+        return self.score[option] <= self.before
 
-    def top(self, move: Move) -> bool:
-        return self.score[move] == max(self.score.values())
+    def top(self, option: Option) -> bool:
+        return self.score[option] == max(self.score.values())
 
-    def leading_among_yours(self, move: Move) -> bool:
-        return move in self.yours and self.score[move] == max(
+    def leading_among_yours(self, option: Option) -> bool:
+        return option in self.yours and self.score[option] == max(
             self.score[m] for m in self.yours
         )
 
-    def above(self, x: Move, y: Move) -> bool:
+    def above(self, x: Option, y: Option) -> bool:
         return self.score[x] > self.score[y]
 
-    def harms_shown(self, move: Move) -> frozenset[int]:
+    def harms_shown(self, option: Option) -> frozenset[int]:
         return frozenset()
 
 
@@ -166,9 +166,9 @@ def _scored(name: str) -> Method:
             aggregate(notified_scores(prefix)),
             {
                 m: aggregate(notified_scores(prefix.then(m)))
-                for m in case.moves
+                for m in case.options
             },
-            frozenset(m for m in case.moves if case.yours(m)),
+            frozenset(m for m in case.options if case.yours(m)),
         )
 
     return method

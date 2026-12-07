@@ -32,7 +32,7 @@ those models on a :class:`~.joint.JointModel`, the spike of #6462:
   reporter or a coordinator: whether it has joined the case, its consent row
   for the embargo in force, and its row for the pending proposal or revision.
 
-Every consent move comes from the PEC table
+Every consent step comes from the PEC table
 (:func:`~vultron.core.states.participant_embargo_consent.consent_after`).
 The couplings to the embargo are these:
 
@@ -148,9 +148,9 @@ class ConsentKind(StrEnum):
     REFUSE = "Jr"
     """The invitee rejects the stub Invite."""
     AGREE = "S"
-    """A row moves to ``AGREED`` (embargo agreement, ``S_i``)."""
+    """A row steps to ``AGREED`` (embargo agreement, ``S_i``)."""
     DECLINE = "Sd"
-    """A row moves to ``DECLINED``."""
+    """A row steps to ``DECLINED``."""
     TIME_OUT = "St"
     """A row's RSVP deadline passes with no answer."""
     REVISION_ACTIVATED = "Ra"
@@ -192,7 +192,7 @@ _ANSWERS: dict[PEC_Trigger, ConsentKind] = {
 def _ended_invite(
     before: EmbargoConsentState | None, trigger: PEC_Trigger, row: Row
 ) -> frozenset[WalkEvent]:
-    """The count marker of a row move: an open Invite answered or timed out."""
+    """The count marker of a row step: an open Invite answered or timed out."""
     if before is not _PEC.INVITED:
         return frozenset()
     kind = (
@@ -217,10 +217,10 @@ def _follow(
     dest: EM,
     revision: RevisionOutcome | None,
 ) -> Invitee:
-    """The invitee after the joint model's EM move *source* → *dest*.
+    """The invitee after the joint model's EM transition *source* → *dest*.
 
     *revision* says how a settled revision (``REVISE → ACTIVE``) settled; it
-    is ``None`` for every other move.
+    is ``None`` for every other transition.
     """
     if source is dest or invitee.join is Join.REFUSED:
         return invitee

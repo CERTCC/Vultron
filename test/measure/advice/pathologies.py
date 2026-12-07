@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""The pathology cases of the move-band spike, P1 to P8 (#6450, ADR-0200).
+"""The pathology cases of the option-band spike, P1 to P8 (#6450, ADR-0200).
 
 Each pathology is a check that any advice method must pass on every
 :class:`~test.measure.advice.cases.Case`.  A method is anything that gives an
@@ -19,7 +19,7 @@ Each pathology is a check that any advice method must pass on every
 the vendors' scores.  A check returns its failures, one line each, and an
 empty list when the method passes the case.
 
-The facts a check states about the case itself, such as which move
+The facts a check states about the case itself, such as which option
 dominates which, come from :class:`Truth`: the outcome shifts against the
 chance value (:func:`vultron.measure.advice.outcome_shift`) and the
 definitions of ADR-0200, read through :func:`~vultron.measure.advice.band`
@@ -30,8 +30,8 @@ against the definitions, not the definitions themselves;
 shift.
 
 For a method with no bands, P2 asks only that it does not put publication
-strictly first among the coordinator's moves, and P4 that it neither marks
-the dominating move unhelpful nor shows it below the move it dominates.
+strictly first among the coordinator's options, and P4 that it neither marks
+the dominating option unhelpful nor shows it below the option it dominates.
 """
 
 from collections.abc import Callable
@@ -48,36 +48,36 @@ from vultron.measure.advice import (
 )
 from vultron.measure.baselines import Event, EventKind, JointState, Step
 
-type Move = Step[JointState, Event]
+type Option = Step[JointState, Event]
 
 _K = EventKind
 
 
 class Advice(Protocol):
-    """What one method shows the analyst about one case's open moves."""
+    """What one method shows the analyst about one case's open options."""
 
-    def band(self, move: Move) -> Band | None:
-        """The move's band, or ``None`` for a method with no bands."""
+    def band(self, option: Option) -> Band | None:
+        """The option's band, or ``None`` for a method with no bands."""
         ...
 
-    def unhelpful(self, move: Move) -> bool:
-        """Whether the method says the move does no better than chance."""
+    def unhelpful(self, option: Option) -> bool:
+        """Whether the method says the option does no better than chance."""
         ...
 
-    def top(self, move: Move) -> bool:
-        """Whether the method marks the move as a top move."""
+    def top(self, option: Option) -> bool:
+        """Whether the method marks the option as a top option."""
         ...
 
-    def leading_among_yours(self, move: Move) -> bool:
-        """Whether the method marks the coordinator's move as leading."""
+    def leading_among_yours(self, option: Option) -> bool:
+        """Whether the method marks the coordinator's option as leading."""
         ...
 
-    def above(self, x: Move, y: Move) -> bool:
+    def above(self, x: Option, y: Option) -> bool:
         """Whether the method shows *x* strictly before *y*."""
         ...
 
-    def harms_shown(self, move: Move) -> frozenset[int]:
-        """The vendors for which the method shows the move's negative shift."""
+    def harms_shown(self, option: Option) -> frozenset[int]:
+        """The vendors for which the method shows the option's negative shift."""
         ...
 
 
@@ -89,41 +89,41 @@ class Truth:
 
     def __init__(self, case: Case) -> None:
         self.case = case
-        self._shifts = {m: outcome_shift(case.prefix, m) for m in case.moves}
+        self._shifts = {m: outcome_shift(case.prefix, m) for m in case.options}
 
-    def shift(self, move: Move) -> tuple[ScopeParts, ...]:
-        return self._shifts[move]
+    def shift(self, option: Option) -> tuple[ScopeParts, ...]:
+        return self._shifts[option]
 
-    def band(self, move: Move) -> Band:
-        return band(self._shifts[move])
+    def band(self, option: Option) -> Band:
+        return band(self._shifts[option])
 
-    def dominates(self, x: Move, y: Move) -> bool:
+    def dominates(self, x: Option, y: Option) -> bool:
         return dominates(self._shifts[x], self._shifts[y])
 
-    def harmed(self, move: Move) -> frozenset[int]:
+    def harmed(self, option: Option) -> frozenset[int]:
         """The vendors with a negative end or embargo part."""
         return frozenset(
             vendor
-            for vendor, parts in enumerate(self._shifts[move], start=1)
+            for vendor, parts in enumerate(self._shifts[option], start=1)
             if parts.end < 0 or parts.embargo < 0
         )
 
-    def touched(self, move: Move) -> frozenset[int]:
+    def touched(self, option: Option) -> frozenset[int]:
         """The vendors with a non-zero end or embargo part."""
         return frozenset(
             vendor
-            for vendor, parts in enumerate(self._shifts[move], start=1)
+            for vendor, parts in enumerate(self._shifts[option], start=1)
             if parts.end != 0 or parts.embargo != 0
         )
 
-    def raises_an_end(self, move: Move) -> bool:
-        return any(p.end > 0 for p in self._shifts[move])
+    def raises_an_end(self, option: Option) -> bool:
+        return any(p.end > 0 for p in self._shifts[option])
 
-    def lowers_an_end(self, move: Move) -> bool:
-        return any(p.end < 0 for p in self._shifts[move])
+    def lowers_an_end(self, option: Option) -> bool:
+        return any(p.end < 0 for p in self._shifts[option])
 
-    def embargo_only(self, move: Move) -> bool:
-        parts = self._shifts[move]
+    def embargo_only(self, option: Option) -> bool:
+        parts = self._shifts[option]
         return all(p.end == 0 for p in parts) and any(
             p.embargo != 0 for p in parts
         )
@@ -140,24 +140,24 @@ type Check = Callable[[Case, Advice, Truth], list[str]]
 def p1_notify_is_never_unhelpful(
     case: Case, advice: Advice, facts: Truth
 ) -> list[str]:
-    """P1: a move that notifies a vendor is never unhelpful, and raises that vendor."""
+    """P1: an option that notifies a vendor is never unhelpful, and raises that vendor."""
     failures = []
-    for move in case.moves:
-        if move.event.kind is not _K.V:
+    for option in case.options:
+        if option.event.kind is not _K.V:
             continue
-        vendor = move.event.vendor
+        vendor = option.event.vendor
         assert vendor is not None
-        if facts.shift(move)[vendor - 1].end <= 0:
+        if facts.shift(option)[vendor - 1].end <= 0:
             failures.append(
-                f"{move.event}: vendor {vendor}'s end part is not positive"
+                f"{option.event}: vendor {vendor}'s end part is not positive"
             )
-        if advice.unhelpful(move):
-            failures.append(f"{move.event} is shown as unhelpful")
+        if advice.unhelpful(option):
+            failures.append(f"{option.event} is shown as unhelpful")
     return failures
 
 
-def _coordinator_moves(case: Case) -> list[Move]:
-    return [m for m in case.moves if case.yours(m)]
+def _coordinator_options(case: Case) -> list[Option]:
+    return [m for m in case.options if case.yours(m)]
 
 
 def p2_publication_is_not_preferred_to_an_extension(
@@ -165,15 +165,15 @@ def p2_publication_is_not_preferred_to_an_extension(
 ) -> list[str]:
     """P2: publication now does not come before an embargo extension.
 
-    When no coordinator move raises an end part, the extension is harm-free
+    When no coordinator option raises an end part, the extension is harm-free
     and publication now is unhelpful.  When publication now raises a ready
-    vendor's end part, it is a trade-off move, below every harm-free move.
+    vendor's end part, it is a trade-off option, below every harm-free option.
     """
     if not (case.has(_K.P) and case.has(_K.REVISION_PROPOSED)):
         return []
-    publish = case.move(_K.P)
-    extend = case.move(_K.REVISION_PROPOSED)
-    yours = _coordinator_moves(case)
+    publish = case.option(_K.P)
+    extend = case.option(_K.REVISION_PROPOSED)
+    yours = _coordinator_options(case)
     no_raise = not any(facts.raises_an_end(m) for m in yours)
     if not no_raise and not facts.raises_an_end(publish):
         return []
@@ -199,7 +199,7 @@ def p2_publication_is_not_preferred_to_an_extension(
         )
     failures += [
         f"publication now is not below the harm-free {m.event}"
-        for m in case.moves
+        for m in case.options
         if advice.band(m) is Band.HARM_FREE and not advice.above(m, publish)
     ]
     return failures
@@ -208,21 +208,21 @@ def p2_publication_is_not_preferred_to_an_extension(
 def p3_each_harm_is_shown_with_its_vendor(
     case: Case, advice: Advice, facts: Truth
 ) -> list[str]:
-    """P3: each negative outcome shift shows on its move, with its vendor."""
+    """P3: each negative outcome shift shows on its option, with its vendor."""
     return [
-        f"{move.event}: vendor {vendor}'s negative shift is not shown"
-        for move in case.moves
-        for vendor in sorted(facts.harmed(move) - advice.harms_shown(move))
+        f"{option.event}: vendor {vendor}'s negative shift is not shown"
+        for option in case.options
+        for vendor in sorted(facts.harmed(option) - advice.harms_shown(option))
     ]
 
 
-def p4_dominating_a_harm_free_move_is_harm_free(
+def p4_dominating_a_harm_free_option_is_harm_free(
     case: Case, advice: Advice, facts: Truth
 ) -> list[str]:
-    """P4: a move that dominates a harm-free move is harm-free."""
+    """P4: an option that dominates a harm-free option is harm-free."""
     failures = []
-    for x in case.moves:
-        for y in case.moves:
+    for x in case.options:
+        for y in case.options:
             if not (facts.dominates(x, y) and facts.band(y) is Band.HARM_FREE):
                 continue
             if advice.band(x) is None:
@@ -244,30 +244,30 @@ def p5_an_early_end_harms_each_vendor_it_touches(
 ) -> list[str]:
     """P5: ending an embargo early shows a negative shift for each vendor it touches."""
     failures = []
-    for move in case.moves:
-        if move.event.kind is not _K.EXIT_OTHER:
+    for option in case.options:
+        if option.event.kind is not _K.EXIT_OTHER:
             continue
-        for vendor in sorted(facts.touched(move)):
-            if vendor not in facts.harmed(move):
+        for vendor in sorted(facts.touched(option)):
+            if vendor not in facts.harmed(option):
                 failures.append(f"vendor {vendor} has no negative part")
-            if vendor not in advice.harms_shown(move):
+            if vendor not in advice.harms_shown(option):
                 failures.append(
                     f"vendor {vendor}'s negative shift is not shown"
                 )
     return failures
 
 
-def p6_unhelpful_moves_get_no_mark(
+def p6_unhelpful_options_get_no_mark(
     case: Case, advice: Advice, facts: Truth
 ) -> list[str]:
-    """P6: an unhelpful move gets no top mark and no "leading among yours" mark.
+    """P6: an unhelpful option gets no top mark and no "leading among yours" mark.
 
     The harm-free band can be empty: :data:`NO_HARM_FREE` is a case in which
-    it is, and a method with bands puts no move there.
+    it is, and a method with bands puts no option there.
     """
     failures = [
         f"the unhelpful {m.event} is marked {mark}"
-        for m in case.moves
+        for m in case.options
         if advice.unhelpful(m)
         for mark, marked in (
             ("top", advice.top(m)),
@@ -278,21 +278,22 @@ def p6_unhelpful_moves_get_no_mark(
     if case == NO_HARM_FREE:
         failures += [
             f"{m.event} is harm-free"
-            for m in case.moves
+            for m in case.options
             if advice.band(m) is Band.HARM_FREE
         ]
     return failures
 
 
-def p7_an_end_gain_dominates_an_embargo_only_move(
+def p7_an_end_gain_dominates_an_embargo_only_option(
     case: Case, advice: Advice, facts: Truth
 ) -> list[str]:
-    """P7: a move that raises an end part and lowers none is above every embargo-only move."""
+    """P7: an option that raises an end part and lowers none is above every
+    embargo-only option."""
     return [
         f"{x.event} is not shown above the embargo-only {y.event}"
-        for x in case.moves
+        for x in case.options
         if facts.raises_an_end(x) and not facts.lowers_an_end(x)
-        for y in case.moves
+        for y in case.options
         if facts.embargo_only(y) and not advice.above(x, y)
     ]
 
@@ -300,12 +301,12 @@ def p7_an_end_gain_dominates_an_embargo_only_move(
 def p8_a_dominated_trade_off_is_not_top(
     case: Case, advice: Advice, facts: Truth
 ) -> list[str]:
-    """P8: a trade-off move that a harm-free move dominates is not top."""
+    """P8: a trade-off option that a harm-free option dominates is not top."""
     return [
         f"the trade-off {y.event} is top, though {x.event} dominates it"
-        for y in case.moves
+        for y in case.options
         if facts.band(y) is Band.TRADE_OFF and advice.top(y)
-        for x in case.moves
+        for x in case.options
         if facts.band(x) is Band.HARM_FREE and facts.dominates(x, y)
     ]
 
@@ -321,8 +322,8 @@ class Pathology(NamedTuple):
     witness: Witness
 
 
-def _any_move(kind: EventKind) -> Witness:
-    return lambda case, facts: any(m.event.kind is kind for m in case.moves)
+def _any_option(kind: EventKind) -> Witness:
+    return lambda case, facts: any(m.event.kind is kind for m in case.options)
 
 
 def _p2_witness(case: Case, facts: Truth) -> bool:
@@ -332,16 +333,16 @@ def _p2_witness(case: Case, facts: Truth) -> bool:
 def _p4_witness(case: Case, facts: Truth) -> bool:
     return any(
         facts.dominates(x, y) and facts.band(y) is Band.HARM_FREE
-        for x in case.moves
-        for y in case.moves
+        for x in case.options
+        for y in case.options
     )
 
 
 def _p7_witness(case: Case, facts: Truth) -> bool:
     return any(
         facts.raises_an_end(x) and not facts.lowers_an_end(x)
-        for x in case.moves
-    ) and any(facts.embargo_only(y) for y in case.moves)
+        for x in case.options
+    ) and any(facts.embargo_only(y) for y in case.options)
 
 
 def _p8_witness(case: Case, facts: Truth) -> bool:
@@ -349,39 +350,41 @@ def _p8_witness(case: Case, facts: Truth) -> bool:
         facts.band(y) is Band.TRADE_OFF
         and facts.band(x) is Band.HARM_FREE
         and facts.dominates(x, y)
-        for x in case.moves
-        for y in case.moves
+        for x in case.options
+        for y in case.options
     )
 
 
 PATHOLOGIES: tuple[Pathology, ...] = (
-    Pathology("P1", p1_notify_is_never_unhelpful, _any_move(_K.V)),
+    Pathology("P1", p1_notify_is_never_unhelpful, _any_option(_K.V)),
     Pathology(
         "P2", p2_publication_is_not_preferred_to_an_extension, _p2_witness
     ),
     Pathology(
         "P3",
         p3_each_harm_is_shown_with_its_vendor,
-        lambda case, facts: any(facts.harmed(m) for m in case.moves),
+        lambda case, facts: any(facts.harmed(m) for m in case.options),
     ),
-    Pathology("P4", p4_dominating_a_harm_free_move_is_harm_free, _p4_witness),
+    Pathology(
+        "P4", p4_dominating_a_harm_free_option_is_harm_free, _p4_witness
+    ),
     Pathology(
         "P5",
         p5_an_early_end_harms_each_vendor_it_touches,
         lambda case, facts: any(
             m.event.kind is _K.EXIT_OTHER and facts.touched(m)
-            for m in case.moves
+            for m in case.options
         ),
     ),
     Pathology(
         "P6",
-        p6_unhelpful_moves_get_no_mark,
+        p6_unhelpful_options_get_no_mark,
         lambda case, facts: any(
-            facts.band(m) is Band.UNHELPFUL for m in case.moves
+            facts.band(m) is Band.UNHELPFUL for m in case.options
         ),
     ),
     Pathology(
-        "P7", p7_an_end_gain_dominates_an_embargo_only_move, _p7_witness
+        "P7", p7_an_end_gain_dominates_an_embargo_only_option, _p7_witness
     ),
     Pathology("P8", p8_a_dominated_trade_off_is_not_top, _p8_witness),
 )

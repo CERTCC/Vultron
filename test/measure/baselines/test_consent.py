@@ -195,7 +195,7 @@ def test_the_revision_split_leaves_the_embargo_baselines_as_they_are(
 
 
 def test_the_invitee_leaves_an_embargo_baseline_as_it_is() -> None:
-    """The invitee's steps never move the joint state."""
+    """The invitee's steps never change the joint state."""
     assert _same_baseline(
         SEATED_INVITEE_MODEL, Event(K.EXIT_OWN_TERMS), Event(K.P)
     )
@@ -216,8 +216,8 @@ def test_a_proposal_invites_a_seated_invitee_and_its_start_keeps_the_invite() ->
 
 def test_a_rejected_proposal_drops_its_open_invite_uncounted() -> None:
     model = SEATED_INVITEE_MODEL
-    moves = [Event(K.EMBARGO_PROPOSED), Event(K.EMBARGO_REJECTED)]
-    prefix = replay(model, moves)
+    step_refs = [Event(K.EMBARGO_PROPOSED), Event(K.EMBARGO_REJECTED)]
+    prefix = replay(model, step_refs)
     assert prefix.state.invitee == Invitee(Join.JOINED)
     marked = [
         e
@@ -376,7 +376,7 @@ def test_one_of_several_proposals_starting_keeps_the_others_row() -> None:
         ),
     ],
 )
-def test_a_settled_revision_moves_the_invitee_s_rows(
+def test_a_settled_revision_changes_the_invitee_s_rows(
     settlement: ConsentKind, invitee: Invitee
 ) -> None:
     state = _state(

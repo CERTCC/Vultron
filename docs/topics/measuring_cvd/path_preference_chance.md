@@ -95,10 +95,10 @@ The model holds three facts about the invitee:
 | The consent row for the embargo in force | One of the states of Participant Embargo Consent (PEC), or no row |
 | The consent row for the pending proposal or revision | One of the PEC states, or no row |
 
-Each move of a row comes from the PEC transition table.
-From `INVITED`, a row can move to `AGREED`, `DECLINED`, or `TIMED_OUT`.
+Each change of a row comes from the PEC transition table.
+From `INVITED`, a row can change to `AGREED`, `DECLINED`, or `TIMED_OUT`.
 A row can also change after the first answer: a late answer, a changed answer, or a withdrawal.
-The measure counts each Invite once, by how it first ends, so these later moves add to no count.
+The measure counts each Invite once, by how it first ends, so these later changes add to no count.
 
 The table below gives the rules that connect the invitee to the embargo.
 
@@ -147,7 +147,7 @@ print(consent_model_table())
 Each extension adds states, and the test suite checks that each row of the table has more states than the row above it.
 The split adds few states, because the state marks how a revision settled only until the next step.
 The seated invitee adds states only where terms are pending or in force, because only there does it hold rows.
-Its rows can move back and forth, for example from `AGREED` to `DECLINED` and back, so its largest cycle is larger.
+Its rows can change back and forth, for example from `AGREED` to `DECLINED` and back, so its largest cycle is larger.
 The invitee with a Stub Invite adds the most states, because it also has states outside the case.
 
 Neither extension changes a desideratum's chance value.
@@ -233,9 +233,9 @@ Each counted Invite is one term, with the chance value 2/3.
 The term then works like a desideratum:
 
 - The term's weight is $1 - 2/3 = 1/3$, the weight that ADR-0182 gives a desideratum.
-- An answer moves the term to 1, so its outcome shift is $+1/3$.
-- A timeout at the deadline moves the term to 0, so its outcome shift is $-2/3$.
-- A move that ends the Invite before it is answered or timed out takes the term out of reach. Rule 3 of ADR-0200 gives that move no shift on the term.
+- An answer sets the term to 1, so its outcome shift is $+1/3$.
+- A timeout at the deadline sets the term to 0, so its outcome shift is $-2/3$.
+- An option that ends the Invite before it is answered or timed out takes the term out of reach. Rule 3 of ADR-0200 gives that option no shift on the term.
 
 An accept and a reject are both answers, so they get the same shift.
 This preference does not choose between them.
@@ -243,7 +243,7 @@ Which answer is better is a question of embargo consent, which issue [#6677](htt
 
 The term belongs to the embargo part of the scope, because an Invite is about an embargo.
 Rule 5 of ADR-0200 reads the embargo parts only when every end part is zero.
-Thus an answer can set a move's band only when the move does not change any vendor's end part.
+Thus an answer can set an option's band only when the option does not change any vendor's end part.
 Issue [#7043](https://github.com/CERTCC/Vultron/issues/7043) tracks the amendment of ADR-0200 that adds this scope.
 
 ### Few revisions do not become a scope

@@ -14,7 +14,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 
-"""Each move's shade: its layer's colour in its band's colour map, the
+"""Each option's shade: its layer's colour in its band's colour map, the
 text colour that reads on it, and a band's legend of one shade per layer
 (SHD-03-003).  The stops are matplotlib's, so the page shades without
 matplotlib.
@@ -67,7 +67,7 @@ _LIGHT_BACKGROUND = 0.179
 
 
 class Shade(BaseModel):
-    """The colours of one shaded move's row.
+    """The colours of one shaded option's row.
 
     Fields:
         background: The row's fill, from its band's colour map.
