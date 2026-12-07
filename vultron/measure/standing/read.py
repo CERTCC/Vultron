@@ -58,11 +58,11 @@ from vultron.measure.standing.model import (
     CaseStanding,
     DesideratumChange,
     ParticipantStanding,
-    ScoredMove,
+    ScoredOption,
     StandingGap,
     StandingRecord,
 )
-from vultron.measure.standing.moves import CSMove, EMMove, RMMove
+from vultron.measure.standing.options import CSOption, EMOption, RMOption
 
 logger = logging.getLogger(__name__)
 
@@ -132,20 +132,20 @@ def _changes(
 
 
 def _unobservable_reason(
-    move: RMMove | CSMove | EMMove,
+    option: RMOption | CSOption | EMOption,
     outcomes: Outcomes,
     unobservable: frozenset[CSEvent],
 ) -> str | None:
-    """Why *move*'s change in expected outcome rests on an event the source
+    """Why *option*'s change in expected outcome rests on an event the source
     cannot observe; ``None`` when it does not (CRD-02-005).
 
-    It does when the move is such an event, which may already have happened,
+    It does when the option is such an event, which may already have happened,
     or when it changes the expected outcome of a desideratum that orders
     one, whose status the case cannot say.
     """
-    if isinstance(move, CSMove) and move.event in unobservable:
+    if isinstance(option, CSOption) and option.event in unobservable:
         return (
-            f"the source cannot observe {move.event.value} events, so this"
+            f"the source cannot observe {option.event.value} events, so this"
             " one may already have happened"
         )
     changed = {
@@ -163,41 +163,41 @@ def _unobservable_reason(
     )
 
 
-def scored_move(
+def scored_option(
     prefix: CasePrefix | None,
     numbers: dict[str, int],
-    move: RMMove | CSMove | EMMove,
+    option: RMOption | CSOption | EMOption,
     unobservable: frozenset[CSEvent] = frozenset(),
-) -> ScoredMove:
-    """*move* with each vendor's change in expected outcome, if it has one.
+) -> ScoredOption:
+    """*option* with each vendor's change in expected outcome, if it has one.
 
-    A move whose change rests on an event in *unobservable* carries the
+    An option whose change rests on an event in *unobservable* carries the
     reason instead of a number (:func:`_unobservable_reason`).
     """
-    if move.source == move.destination:
-        return ScoredMove(move=move)
+    if option.source == option.destination:
+        return ScoredOption(option=option)
     if prefix is None:
-        return ScoredMove(
-            move=move,
+        return ScoredOption(
+            option=option,
             unscored="the case has no vendor to score an option for",
         )
     try:
-        step = joint_step(prefix, numbers, move)
+        step = joint_step(prefix, numbers, option)
     except NoJointStep as exc:
-        return ScoredMove(move=move, unscored=str(exc))
+        return ScoredOption(option=option, unscored=str(exc))
     outcomes = outcome_change(prefix, step)
-    reason = _unobservable_reason(move, outcomes, unobservable)
+    reason = _unobservable_reason(option, outcomes, unobservable)
     if reason is not None:
-        return ScoredMove(move=move, unscored=reason)
+        return ScoredOption(option=option, unscored=reason)
     vendors = {n: participant for participant, n in numbers.items()}
-    return ScoredMove(move=move, changes=_changes(outcomes, vendors))
+    return ScoredOption(option=option, changes=_changes(outcomes, vendors))
 
 
-def _moves_of(
+def _options_of(
     standing: ParticipantStanding,
-) -> tuple[RMMove | CSMove | EMMove, ...]:
-    """Every move *standing* allows, RM first, then CS, then EM."""
-    return (*standing.rm_moves, *standing.cs_moves, *standing.em_moves)
+) -> tuple[RMOption | CSOption | EMOption, ...]:
+    """Every option *standing* allows, RM first, then CS, then EM."""
+    return (*standing.rm_options, *standing.cs_options, *standing.em_options)
 
 
 def _unaware_vendors(participants: list[ParticipantStanding]) -> list[str]:
@@ -224,14 +224,14 @@ def case_standing(
             as :func:`vultron.measure.ledger.read_case_ledgers` selects it.
         unobservable: The case-state events the ledger's source cannot
             observe.  Each desideratum that orders one is unknown, and each
-            move whose change in expected outcome rests on one carries the
+            option whose change in expected outcome rests on one carries the
             reason instead of a number (CRD-02-005).
         derived: :func:`~vultron.measure.history.derive_case` of *ledger*,
             when the caller has walked it already; walked here otherwise.
 
     Returns:
         Each participant's states, the desiderata each vendor's case has met,
-        broken, left open or cannot know, and the moves allowed from here.
+        broken, left open or cannot know, and the options allowed from here.
         A ledger with a hole yields only the :class:`StandingGap` that names
         it, never a reading that hides it.
     """
@@ -263,10 +263,10 @@ def case_standing(
         case=case,
         participants=participants,
         vendors=list(numbers),
-        moves=[
-            scored_move(prefix, numbers, move, unobservable)
+        options=[
+            scored_option(prefix, numbers, option, unobservable)
             for p in participants
-            for move in _moves_of(p)
+            for option in _options_of(p)
         ],
         path_preferences=path_preferences(history),
     )

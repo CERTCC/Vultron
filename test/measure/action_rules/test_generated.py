@@ -12,7 +12,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 
-"""Move advice for one vendor, and the generated rules over it (ADR-0216,
+"""Case advice for one vendor, and the generated rules over it (ADR-0216,
 SHD-05-007)."""
 
 from fractions import Fraction
@@ -46,17 +46,17 @@ from vultron.measure.action_rules import (
     GeneratedRule,
     Machine,
     MatchStatus,
-    MoveVerdict,
+    OptionVerdict,
     PositionKey,
     RulePattern,
     VendorScore,
+    case_advice_desiderata,
     case_points,
     conditional_verdicts,
     conditionals_from,
     generated_rules,
     group_positions,
     machine_of,
-    move_advice_desiderata,
     point_at,
     point_prefix,
     rules_from,
@@ -64,7 +64,13 @@ from vultron.measure.action_rules import (
     vendor_points,
 )
 from vultron.measure.action_rules.verdicts import VendorPoint
-from vultron.measure.advice import Band, Part, advise, move_shifts, open_moves
+from vultron.measure.advice import (
+    Band,
+    Part,
+    advise,
+    open_options,
+    option_shifts,
+)
 from vultron.measure.standing import StandingGap, StandingRecord, case_standing
 from vultron.measure.standing.joint import joint_step
 
@@ -77,13 +83,13 @@ def _key(point: VendorPoint) -> tuple[RM, CS, EM]:
 
 
 def _bands_at(
-    rule_move: str,
+    rule_option: str,
 ) -> dict[tuple[RM, CS, EM], set[tuple[Band, bool]]]:
-    """Each position's bands for *rule_move*, over every point there."""
+    """Each position's bands for *rule_option*, over every point there."""
     found: dict[tuple[RM, CS, EM], set[tuple[Band, bool]]] = {}
     for point in vendor_points():
         for v in point.verdicts:
-            if v.move.name == rule_move and v.score is not None:
+            if v.option.name == rule_option and v.score is not None:
                 found.setdefault(_key(point), set()).add(
                     (v.score.band, v.forced)
                 )
@@ -94,7 +100,7 @@ def test_each_position_and_open_set_of_one_vendor_is_read_once() -> None:
     keys = [(*_key(p), p.open_desiderata) for p in vendor_points()]
     assert len(keys) == len(set(keys))
     assert keys[0][:3] == (RM.START, CS.vfdpxa, EM.NONE)
-    assert keys[0][3] == tuple(move_advice_desiderata())
+    assert keys[0][3] == tuple(case_advice_desiderata())
     assert all(p.position.consent is None for p in vendor_points())
     positions = {_key(p) for p in vendor_points()}
     assert (RM.DEFERRED, CS.Vfdpxa, EM.NONE) in positions
@@ -149,12 +155,12 @@ def test_each_verdict_is_the_band_of_a_case_whose_only_scope_is_the_vendor() -> 
     for point in vendor_points():
         prefix = point_prefix(point)
         advice = advise(
-            move_shifts(prefix, open_moves(prefix)), lambda _: False
+            option_shifts(prefix, open_options(prefix)), lambda _: False
         )
         for verdict in point.verdicts:
             if verdict.score is None:
                 continue
-            step = joint_step(prefix, {VENDOR: 1}, verdict.move)
+            step = joint_step(prefix, {VENDOR: 1}, verdict.option)
             assert advice[step].band is verdict.score.band, (point, verdict)
             checked += 1
     assert checked > len(vendor_points())
@@ -202,12 +208,12 @@ def test_a_live_vendor_not_yet_notified_stands_at_vfd_beside_the_case() -> (
     assert point.position.rm is RM.START
     assert point.position.consent is None
     (aware,) = [
-        v for v in point.verdicts if v.move.name == "cs.vendor_becomes_aware"
+        v for v in point.verdicts if v.option.name == "cs.vendor_becomes_aware"
     ]
-    (receipt,) = [v for v in point.verdicts if v.move.name == "rm.receive"]
+    (receipt,) = [v for v in point.verdicts if v.option.name == "rm.receive"]
     assert aware.score is not None
     assert aware.score == receipt.score
-    assert aware.move.participant == VENDOR_1
+    assert aware.option.participant == VENDOR_1
 
 
 def test_a_record_with_a_gap_has_no_points() -> None:
@@ -222,7 +228,7 @@ def test_a_record_with_a_gap_has_no_points() -> None:
 def test_a_verdict_holds_a_band_or_why_not() -> None:
     verdict = point_at(RM.START, CS.vfdpxa, EM.NONE).verdicts[0]
     with pytest.raises(ValidationError, match="a band or the reason"):
-        MoveVerdict(move=verdict.move, roles=verdict.roles)
+        OptionVerdict(option=verdict.option, roles=verdict.roles)
 
 
 # --- SHD-05-015 to SHD-05-017: the generated rules ---
@@ -237,7 +243,7 @@ def test_each_generated_rules_patterns_hold_exactly_its_bands_positions() -> (
     for rule in rules:
         expected = {
             key
-            for key, bands in _bands_at(rule.move).items()
+            for key, bands in _bands_at(rule.option).items()
             if bands == {(rule.band, rule.forced)}
         }
         covered = {
@@ -248,28 +254,28 @@ def test_each_generated_rules_patterns_hold_exactly_its_bands_positions() -> (
                 for pattern in rule.patterns
             )
         }
-        assert covered == expected, rule.move
+        assert covered == expected, rule.option
         assert all(not pattern.reads_consent for pattern in rule.patterns)
 
 
 @pytest.mark.spec("SHD-05-015")
-def test_one_generated_rule_for_each_scored_move_band_and_forced_mark() -> (
+def test_one_generated_rule_for_each_scored_option_band_and_forced_mark() -> (
     None
 ):
-    moves = {
-        v.move.name
+    options = {
+        v.option.name
         for p in vendor_points()
         for v in p.verdicts
         if v.score is not None
     }
     expected = {
-        (move, *only)
-        for move in moves
-        for bands in _bands_at(move).values()
+        (option, *only)
+        for option in options
+        for bands in _bands_at(option).values()
         if len(bands) == 1
         for only in bands
     }
-    found = [(r.move, r.band, r.forced) for r in generated_rules()]
+    found = [(r.option, r.band, r.forced) for r in generated_rules()]
     assert len(found) == len(set(found))
     assert set(found) == expected
 
@@ -281,14 +287,14 @@ def test_a_position_whose_band_depends_on_its_history_is_conditional() -> None:
     for verdict in conditional:
         key = (verdict.position.rm, verdict.position.cs, verdict.position.em)
         assert {b.band for b in verdict.branches} == {
-            band for band, _ in _bands_at(verdict.move)[key]
+            band for band, _ in _bands_at(verdict.option)[key]
         }
         opens = [frozenset(b.open) for b in verdict.branches]
         assert len(set(opens)) == len(opens)
-    covered = {(v.move, v.position) for v in conditional}
-    for move in {v.move for v in conditional}:
-        for key, bands in _bands_at(move).items():
-            in_table = (move, PositionKey(*key)) in covered
+    covered = {(v.option, v.position) for v in conditional}
+    for option in {v.option for v in conditional}:
+        for key, bands in _bands_at(option).items():
+            in_table = (option, PositionKey(*key)) in covered
             assert in_table == (len({b for b, _ in bands}) > 1)
 
 
@@ -299,7 +305,7 @@ def test_accepting_a_deferred_report_is_good_only_if_it_was_never_accepted() -> 
     (verdict,) = [
         v
         for v in conditional_verdicts()
-        if v.move == "rm.accept"
+        if v.option == "rm.accept"
         and v.position == PositionKey(RM.DEFERRED, CS.Vfdpxa, EM.NONE)
     ]
     by_band = {b.band: b for b in verdict.branches}
@@ -314,37 +320,37 @@ def test_a_verdict_on_a_forced_event_is_marked_forced() -> None:
     for point in vendor_points():
         required = required_next_cs_events(point.position.cs)
         for v in point.verdicts:
-            event = getattr(v.move, "event", None)
+            event = getattr(v.option, "event", None)
             assert v.forced == (event is not None and event in required)
-    forced = {(r.move, r.band) for r in generated_rules() if r.forced}
+    forced = {(r.option, r.band) for r in generated_rules() if r.forced}
     assert ("cs.public_becomes_aware", Band.UNHELPFUL) in forced
 
 
 @pytest.mark.spec("SHD-05-016")
-def test_each_generated_rule_carries_the_role_move_advice_gives_its_move() -> (
+def test_each_generated_rule_carries_the_role_case_advice_gives_its_option() -> (
     None
 ):
     for rule in generated_rules():
-        machine = machine_of(rule.move)
+        machine = machine_of(rule.option)
         if machine is Machine.EM:
-            role = EM_TRIGGER_ROLES[EM_Trigger(trigger_of(rule.move))]
+            role = EM_TRIGGER_ROLES[EM_Trigger(trigger_of(rule.option))]
             assert rule.role == (role or ANY_ROLE)
         else:
             assert rule.role is CVDRole.VENDOR
 
 
 @pytest.mark.spec("SHD-05-017")
-def test_no_generated_rule_names_a_move_move_advice_does_not_band() -> None:
+def test_no_generated_rule_names_an_option_case_advice_does_not_band() -> None:
     banded = {
-        v.move.name
+        v.option.name
         for p in vendor_points()
         for v in p.verdicts
         if v.score is not None
     }
     for rule in generated_rules():
-        assert rule.move in banded
-        assert machine_of(rule.move) is not Machine.PEC
-    names = {r.move for r in generated_rules()}
+        assert rule.option in banded
+        assert machine_of(rule.option) is not Machine.PEC
+    names = {r.option for r in generated_rules()}
     assert "cs.exploit_made_public" not in names
     assert "cs.attacks_are_observed" not in names
 
@@ -396,18 +402,18 @@ def _covers(pattern: RulePattern, key: PositionKey) -> bool:
 
 
 @pytest.mark.spec("SHD-05-005")
-def test_each_authored_move_is_a_move_move_advice_can_list() -> None:
+def test_each_authored_option_is_an_option_case_advice_can_list() -> None:
     from vultron.measure.action_rules import authored_rules
 
-    listed = {v.move.name for p in vendor_points() for v in p.verdicts}
+    listed = {v.option.name for p in vendor_points() for v in p.verdicts}
     for rule in authored_rules():
-        move = rule.move
-        if move is None:
+        option = rule.option
+        if option is None:
             continue
-        if machine_of(move) is Machine.PEC:
-            # Move advice has no PEC moves yet (#6677): named by its trigger.
+        if machine_of(option) is Machine.PEC:
+            # Case advice has no PEC options yet (#6677): named by its trigger.
             continue
-        assert move in listed, rule
+        assert option in listed, rule
 
 
 # --- the generated tables refuse what they cannot state ---
@@ -416,7 +422,7 @@ def test_each_authored_move_is_a_move_move_advice_can_list() -> None:
 def test_a_generated_rule_with_no_pattern_is_refused() -> None:
     with pytest.raises(ValidationError, match="patterns"):
         GeneratedRule(
-            move="cs.fix_is_ready",
+            option="cs.fix_is_ready",
             role=CVDRole.VENDOR,
             band=Band.HARM_FREE,
             patterns=(),
@@ -445,14 +451,14 @@ def test_a_conditional_verdict_needs_two_distinct_bands(
 ) -> None:
     with pytest.raises(ValidationError, match=message):
         ConditionalVerdict(
-            move="rm.accept",
+            option="rm.accept",
             role=CVDRole.VENDOR,
             position=_DEFERRED,
             branches=branches,
         )
 
 
-def test_a_move_forced_on_one_history_and_not_another_is_refused() -> None:
+def test_an_option_forced_on_one_history_and_not_another_is_refused() -> None:
     point = point_at(RM.START, CS.vfdpxa, EM.NONE)
     first = point.model_copy(update={"open_desiderata": ("D≺P",)})
     flipped = tuple(

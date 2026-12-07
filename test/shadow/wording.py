@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 
-#: A word naming a move; ``remove`` and ``move_label`` are none.
+#: A word naming a move; ``remove`` and a name such as ``move_label`` are none.
 MOVE_WORD = re.compile(r"\bmov(e|es|ed|ing)\b", re.IGNORECASE)
 
 #: An issue number, such as ``#6732``; a colour such as ``#440154`` has

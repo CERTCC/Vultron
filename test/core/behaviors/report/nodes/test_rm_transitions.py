@@ -15,13 +15,16 @@
 
 """Unit tests for report RM transition nodes."""
 
+import logging
 from typing import Any
 
 import pytest
+from py_trees.common import Status
 from py_trees.composites import Sequence
 from sqlalchemy.exc import OperationalError
 
 from test.core.behaviors.bt_harness import BTTestScenario
+from test.support.missing_case_log import missing_case_errors
 from test.support.objects import make
 from test.support.participant_status import advance_participant_rm
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
@@ -334,6 +337,34 @@ def test_transition_rm_to_valid_without_case_fails_without_updating_link(
         )
 
 
+@pytest.mark.spec("SL-03-002")
+def test_transition_rm_to_valid_reports_a_missing_case_once(
+    bt_scenario: BTTestScenario,
+    actor: VultronService,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    report_case_link: VultronReportCaseLink,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A ``/case_id`` naming no stored case is one ERROR, the writer's.
+
+    The already-VALID guard only decides whether the write runs, so it
+    reads the case quietly and leaves the report to the writer.
+    """
+    caplog.set_level(logging.ERROR)
+    result = bt_scenario.run(
+        with_act_keys(
+            TransitionRMtoValid(offer_id=offer.id_, sender_actor_id=actor.id_),
+            {REPORT_ID: report.id_},
+        ),
+        actor_id=actor.id_,
+        case_id="urn:uuid:no-such-case",
+    )
+
+    bt_scenario.assert_failure(result)
+    assert missing_case_errors(caplog) == 1
+
+
 def test_transition_rm_to_valid_without_participant_fails_without_updating_link(
     bt_scenario: BTTestScenario,
     actor: VultronService,
@@ -364,6 +395,28 @@ def test_transition_rm_to_valid_without_participant_fails_without_updating_link(
             "TransitionRMtoValid updated ReportCaseLink.rm_state to RM.VALID even"
             " though the case-participant RM update was blocked (ISSUE-2548)"
         )
+
+
+def test_transition_rm_to_valid_names_the_writers_reason(
+    bt_scenario: BTTestScenario,
+    actor: VultronService,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    case: VulnerabilityCase,
+    report_case_link: VultronReportCaseLink,
+) -> None:
+    """A failed participant write reports the writer's own reason."""
+    result = bt_scenario.run(
+        with_act_keys(
+            TransitionRMtoValid(offer_id=offer.id_, sender_actor_id=actor.id_),
+            {REPORT_ID: report.id_},
+        ),
+        actor_id=actor.id_,
+        case_id=case.id_,
+    )
+
+    bt_scenario.assert_failure(result)
+    assert "No participant record" in result.feedback_message
 
 
 @pytest.mark.spec("BT-03-004")
@@ -567,6 +620,110 @@ def test_transition_rm_to_valid_store_fault_is_internal(
 
     assert result.internal_error is True
     assert "database is locked" in result.feedback_message
+
+
+@pytest.mark.spec("BTND-09-004")
+@pytest.mark.spec("BT-25-001")
+def test_transition_rm_to_valid_writer_crash_is_the_acts_internal_error(
+    bt_scenario: BTTestScenario,
+    actor: VultronService,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    case_with_participant: VulnerabilityCase,
+    report_case_link: VultronReportCaseLink,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A crash in the composed participant writer is the act's internal error.
+
+    The writer is a child of the node's own subtree, not a nested run, so
+    its error leaves the act's one tree rather than becoming the node's bare
+    ``FAILURE`` (BTND-09-004, ADR-0223, ADR-0207).  The link is not latched.
+    """
+    node = TransitionRMtoValid(offer_id=offer.id_, sender_actor_id=actor.id_)
+    assert node._status_node in list(node.iterate())
+
+    def crash() -> Status:
+        raise RuntimeError("store is gone")
+
+    monkeypatch.setattr(node._status_node, "update", crash)
+
+    result = bt_scenario.run(
+        with_act_keys(node, {REPORT_ID: report.id_}),
+        actor_id=actor.id_,
+        case_id=case_with_participant.id_,
+    )
+
+    assert result.internal_error is True
+    assert "store is gone" in result.feedback_message
+    link = bt_scenario.dl.read(VultronReportCaseLink.build_id(report.id_))
+    assert isinstance(link, VultronReportCaseLink)
+    assert link.rm_state != RM.VALID
+
+
+@pytest.mark.spec("RSH-08-002")
+def test_transition_rm_to_valid_records_a_restated_valid_once(
+    bt_scenario: BTTestScenario,
+    actor: VultronService,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    case_with_participant: VulnerabilityCase,
+) -> None:
+    """A second run on a participant already at VALID appends no rung.
+
+    With no link in the store the link check cannot short-circuit, so the
+    already-recorded guard is what skips the write (RSH-08-002).
+    """
+
+    def run() -> None:
+        bt_scenario.assert_success(
+            bt_scenario.run(
+                with_act_keys(
+                    TransitionRMtoValid(
+                        offer_id=offer.id_, sender_actor_id=actor.id_
+                    ),
+                    {REPORT_ID: report.id_},
+                ),
+                actor_id=actor.id_,
+                case_id=case_with_participant.id_,
+            )
+        )
+
+    def rungs() -> int:
+        participant = bt_scenario.dl.read(
+            case_with_participant.actor_participant_index[actor.id_]
+        )
+        assert isinstance(participant, CaseParticipant)
+        return len(participant.participant_statuses)
+
+    run()
+    after_first = rungs()
+
+    run()
+
+    assert rungs() == after_first
+
+
+@pytest.mark.spec("RSH-08-006")
+def test_transition_rm_to_valid_check_only_needs_a_sender(
+    bt_scenario: BTTestScenario,
+    actor: VultronService,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    case_with_participant: VulnerabilityCase,
+    report_case_link: VultronReportCaseLink,
+) -> None:
+    """The trigger side checks the named sender's move; no sender fails it."""
+    result = bt_scenario.run(
+        with_act_keys(
+            TransitionRMtoValid(offer_id=offer.id_, record_participant=False),
+            {REPORT_ID: report.id_},
+        ),
+        actor_id=actor.id_,
+        case_id=case_with_participant.id_,
+    )
+
+    bt_scenario.assert_failure(result)
+    assert "no sender_actor_id" in result.feedback_message
 
 
 @pytest.mark.spec("BTND-09-004")

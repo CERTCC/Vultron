@@ -15,11 +15,11 @@
 
 
 """The case advice's bands as the page lays them out (ADR-0200): each band
-in its order, each move shaded by its layer and marked as the advice marks
-it, each vendor's harm on its own, and the allowed moves with no band.
+in its order, each option shaded by its layer and marked as the advice marks
+it, each vendor's harm on its own, and the allowed options with no band.
 
 No column combines the vendors' numbers into one score, and nothing here
-reorders a move (SHD-03-002).
+reorders an option (SHD-03-002).
 """
 
 from __future__ import annotations
@@ -30,31 +30,31 @@ from fractions import Fraction
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from vultron.measure.advice import (
-    AdvisedMove,
+    AdvisedOption,
     Band,
     BandAdvice,
     CaseAdvice,
     deepest_layer,
 )
-from vultron.measure.advice.case import AllowedMove
+from vultron.measure.advice.case import AllowedOption
 from vultron.shadow.dashboard.view.labels import Row, actor_label
 from vultron.shadow.dashboard.view.shades import Shade, band_legend_shades
 
 
-def move_label(move: AllowedMove) -> tuple[str, str]:
-    """*move*'s machine and its trigger in words: ``("RM", "Accept")``."""
-    machine, _, trigger = move.name.partition(".")
+def option_label(option: AllowedOption) -> tuple[str, str]:
+    """*option*'s machine and its trigger in words: ``("RM", "Accept")``."""
+    machine, _, trigger = option.name.partition(".")
     return machine.upper(), trigger.replace("_", " ").capitalize()
 
 
-def _move_cells(move: AllowedMove, names: Mapping[str, str]) -> Row:
-    """Who makes *move*, in which machine, and from which state to which."""
-    machine, label = move_label(move)
+def _option_cells(option: AllowedOption, names: Mapping[str, str]) -> Row:
+    """Who makes *option*, in which machine, and from which state to which."""
+    machine, label = option_label(option)
     return {
-        "Who": actor_label(move.participant, names),
+        "Who": actor_label(option.participant, names),
         "Machine": machine,
         "Option": label,
-        "From → to": f"{move.source.name} → {move.destination.name}",
+        "From → to": f"{option.source.name} → {option.destination.name}",
     }
 
 
@@ -72,10 +72,10 @@ BAND_EMPTY: Mapping[Band, str] = {
     Band.UNHELPFUL: "No open option is unhelpful.",
 }
 
-#: The icon a top move carries: a harm-free or trade-off move in layer 1.
+#: The icon a top option carries: a harm-free or trade-off option in layer 1.
 TOP_MARK = "⭐ top"
 
-#: The mark on a coordinator's move none of its other moves dominates.
+#: The mark on a coordinator's option none of its other options dominates.
 LEADING_MARK = "👉 leading among yours"
 
 
@@ -84,12 +84,12 @@ def size_text(size: Fraction) -> str:
     return f"{float(size):.3g}".replace("-", "−")
 
 
-def harm_text(move: AdvisedMove, names: Mapping[str, str]) -> str:
-    """Each negative part of *move*'s shift, by vendor, with its size."""
+def harm_text(option: AdvisedOption, names: Mapping[str, str]) -> str:
+    """Each negative part of *option*'s shift, by vendor, with its size."""
     return (
         "; ".join(
             f"{actor_label(h.vendor, names)}: {h.part} {size_text(h.size)}"
-            for h in move.harms
+            for h in option.harms
         )
         or "none"
     )
@@ -102,7 +102,7 @@ class BandView(BaseModel):
         band: The band.
         title: Its heading.
         collapsed: Whether the page shows it as a closed group.
-        rows: One row per move, in the advice's order.
+        rows: One row per option, in the advice's order.
         shades: Each row's shade, in row order: one per row in the
             harm-free and trade-off bands, none in the unhelpful band.
         legend: The band's legend, one shade per layer from layer 1 to
@@ -159,37 +159,37 @@ class BandView(BaseModel):
         return self
 
 
-def _layer(move: AdvisedMove) -> int:
-    assert move.layer is not None, "an option in a shaded band has a layer"
-    return move.layer
+def _layer(option: AdvisedOption) -> int:
+    assert option.layer is not None, "an option in a shaded band has a layer"
+    return option.layer
 
 
 def _advised_row(
-    move: AdvisedMove, band: BandAdvice, names: Mapping[str, str]
+    option: AdvisedOption, band: BandAdvice, names: Mapping[str, str]
 ) -> Row:
     shaded = band.colour_map is not None
-    row: Row = {"Layer": _layer(move)} if shaded else {}
+    row: Row = {"Layer": _layer(option)} if shaded else {}
     if shaded:
-        row["Mark"] = TOP_MARK if move.top else ""
-    row.update(_move_cells(move.move, names))
+        row["Mark"] = TOP_MARK if option.top else ""
+    row.update(_option_cells(option.option, names))
     if shaded:
-        row["Yours"] = LEADING_MARK if move.leading_among_yours else ""
-    row["Harms by vendor"] = harm_text(move, names)
+        row["Yours"] = LEADING_MARK if option.leading_among_yours else ""
+    row["Harms by vendor"] = harm_text(option, names)
     if band.band is Band.TRADE_OFF:
-        row["Dominated by"] = move.dominated_by_harm_free or ""
+        row["Dominated by"] = option.dominated_by_harm_free or ""
     return row
 
 
 def band_views(advice: CaseAdvice, names: Mapping[str, str]) -> list[BandView]:
     """Each band of *advice*, in its order: harm-free, trade-off, unhelpful.
 
-    A harm-free or trade-off move is shaded by its layer in its band's
+    A harm-free or trade-off option is shaded by its layer in its band's
     colour map, with a mark when it is top or leading among yours; an
-    unhelpful move has neither.  Each shaded band carries its legend, and
+    unhelpful option has neither.  Each shaded band carries its legend, and
     its rows' shades are read from it (SHD-03-003).  Nothing here orders or
-    scores a move: the moves keep the advice's order (SHD-03-002).
+    scores an option: the options keep the advice's order (SHD-03-002).
     """
-    deepest = deepest_layer(m.layer for m in advice.moves)
+    deepest = deepest_layer(m.layer for m in advice.options)
     views = []
     for band in advice.bands:
         legend = (
@@ -202,8 +202,8 @@ def band_views(advice: CaseAdvice, names: Mapping[str, str]) -> list[BandView]:
                 band=band.band,
                 title=BAND_TITLES[band.band],
                 collapsed=band.collapsed,
-                rows=tuple(_advised_row(m, band, names) for m in band.moves),
-                shades=tuple(legend[_layer(m) - 1] for m in band.moves)
+                rows=tuple(_advised_row(m, band, names) for m in band.options),
+                shades=tuple(legend[_layer(m) - 1] for m in band.options)
                 if legend
                 else (),
                 legend=legend,
@@ -214,9 +214,9 @@ def band_views(advice: CaseAdvice, names: Mapping[str, str]) -> list[BandView]:
 
 
 def unbanded_rows(advice: CaseAdvice, names: Mapping[str, str]) -> list[Row]:
-    """One row per allowed move with no band, with the reason it has none."""
+    """One row per allowed option with no band, with the reason it has none."""
     return [
-        {**_move_cells(u.move, names), "Why no band": u.reason}
+        {**_option_cells(u.option, names), "Why no band": u.reason}
         for u in advice.unbanded
     ]
 
@@ -229,7 +229,7 @@ __all__ = [
     "BandView",
     "band_views",
     "harm_text",
-    "move_label",
+    "option_label",
     "size_text",
     "unbanded_rows",
 ]

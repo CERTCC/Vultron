@@ -25,7 +25,7 @@ from enum import StrEnum
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from vultron.measure.advice.bands import Band
-from vultron.measure.advice.case import AllowedMove
+from vultron.measure.advice.case import AllowedOption
 from vultron.measure.standing import StandingGap
 from vultron.primitives import NonEmptyString
 
@@ -80,7 +80,7 @@ its answer to an invitation, and changes no other state is not graded."""
 NO_ADVICE = "No case advice is open before the case's first entry."
 """Why the first entry is not graded."""
 
-NO_ADVISED_MOVE = (
+NO_ADVISED_OPTION = (
     "No single option the case advice before this entry lists makes its"
     " change."
 )
@@ -155,7 +155,7 @@ class NarrativeMark(BaseModel):
     Fields:
         log_index: The line's entry's log index.
         mark: The mark.
-        move: The option of the case advice before the entry that the entry
+        option: The option of the case advice before the entry that the entry
             made; ``None`` when it made none.
         band: The option's band, for an option that has one.
         layer: The option's layer, in a harm-free or trade-off band.
@@ -171,7 +171,7 @@ class NarrativeMark(BaseModel):
 
     log_index: int = Field(ge=0)
     mark: HindsightMark
-    move: AllowedMove | None = None
+    option: AllowedOption | None = None
     band: Band | None = None
     layer: int | None = Field(default=None, ge=1)
     deepest_layer: int | None = Field(default=None, ge=1)
@@ -179,7 +179,7 @@ class NarrativeMark(BaseModel):
 
     def _option_problems(self) -> list[str]:
         """What is wrong with the line's option, or with its lack of one."""
-        if self.move is not None:
+        if self.option is not None:
             return []
         problems: list[str] = []
         if self.mark in GRADED and self.mark is not HindsightMark.NEUTRAL:
@@ -217,7 +217,7 @@ class NarrativeMark(BaseModel):
             )
         if (
             self.mark not in GRADED
-            and self.move is not None
+            and self.option is not None
             and self.note is None
         ):
             problems.append("a line that grades nothing says why")
@@ -232,7 +232,7 @@ __all__ = [
     "FORCED_BY_EXPLOIT",
     "GRADED",
     "NO_ADVICE",
-    "NO_ADVISED_MOVE",
+    "NO_ADVISED_OPTION",
     "NO_KNOWN_PUBLISHER",
     "NO_STATE_CHANGE",
     "REGISTER_PROBLEM",

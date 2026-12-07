@@ -62,7 +62,7 @@ def _strings(root: Path) -> list[tuple[str, str]]:
     return found
 
 
-#: The standing model's modules, whose reasons a move with no band carries
+#: The standing model's modules, whose reasons an option with no band carries
 #: onto the page and into a hindsight note.
 _STANDING = _package_dir(standing)
 

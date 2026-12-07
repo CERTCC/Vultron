@@ -102,8 +102,8 @@ def test_the_em_map_draws_every_state_and_transition_of_its_table() -> None:
     assert _nodes(dot) == {s.name for s in EM}
     assert _arrows(dot) == {
         (_words(trigger), source.name, dest.name)
-        for trigger, moves in EM_TRANSITIONS.items()
-        for source, dest in moves
+        for trigger, pairs in EM_TRANSITIONS.items()
+        for source, dest in pairs
     }
     assert '"REVISE" -> "REVISE" [tooltip="propose, reject, accept"];' in dot
 

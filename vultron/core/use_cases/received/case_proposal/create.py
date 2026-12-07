@@ -36,6 +36,7 @@ from vultron.core.behaviors.case.received_run import (
     OutcomeReader,
     ReceivedOutcome,
     find_node,
+    find_succeeded,
     node_succeeded,
     run_received_tree,
 )
@@ -334,10 +335,13 @@ def _admission_arm_reader(proposal_id: str) -> OutcomeReader:
                 f" '{closed.closed_case_id}', which is fully closed"
                 " (CM-23-013)"
             )
-        if node_succeeded(tree, RecordProposalDeclineNode):
-            # CP-05-002, CP-05-004: the admission policy said no.
+        declined = find_succeeded(tree, RecordProposalDeclineNode)
+        if declined is not None:
+            # CP-05-002, CP-05-004: the admission policy said no, and the
+            # verdict states the reason the record and the Reject carry.
             return HandlerResult.refused(
-                f"proposal '{proposal_id}' declined by admission policy"
+                f"proposal '{proposal_id}' declined by admission policy:"
+                f" {declined.recorded_reason}"
             )
         return None
 

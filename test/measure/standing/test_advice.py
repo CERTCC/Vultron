@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Each allowed move's change in expected desiderata outcome (AC-6, #6368)."""
+"""Each allowed option's change in expected desiderata outcome (AC-6, #6368)."""
 
 import json
 from fractions import Fraction
@@ -55,11 +55,11 @@ from vultron.measure.history import derive_case
 from vultron.measure.ledger import read_case_ledgers
 from vultron.measure.sequences import case_state_sequences
 from vultron.measure.standing import (
-    CSMove,
-    EMMove,
+    CSOption,
+    EMOption,
     NoJointStep,
-    RMMove,
-    ScoredMove,
+    RMOption,
+    ScoredOption,
     StandingRecord,
     case_prefix,
     case_standing,
@@ -77,16 +77,18 @@ def _vendor_case() -> Ledger:
     return ledger
 
 
-def _scored(record: StandingRecord, participant: str, name: str) -> ScoredMove:
-    (move,) = [
+def _scored(
+    record: StandingRecord, participant: str, name: str
+) -> ScoredOption:
+    (option,) = [
         m
-        for m in record.moves
-        if m.move.participant == participant and m.move.name == name
+        for m in record.options
+        if m.option.participant == participant and m.option.name == name
     ]
-    return move
+    return option
 
 
-def test_one_moves_change_matches_a_hand_count() -> None:
+def test_one_options_change_matches_a_hand_count() -> None:
     """Publication from Vfdpxa takes ``F ≺ P`` from 1/3 to 0.
 
     From ``Vfdpxa`` the indifference walk takes F, P, X or A, each 1/4.  F
@@ -126,23 +128,25 @@ def test_a_case_with_no_vendor_has_no_prefix_and_no_numbers() -> None:
     history, reached = derive_case(ledger.case_ledger())
     assert case_prefix(history, [], {}, reached.em()) is None
     record = case_standing(ledger.case_ledger())
-    assert record.moves
-    for move in record.moves:
-        assert move.changes is None
-        assert move.unscored is not None
-        assert move.advice or "no vendor" in move.unscored
+    assert record.options
+    for option in record.options:
+        assert option.changes is None
+        assert option.unscored is not None
+        assert option.advice or "no vendor" in option.unscored
 
 
-def test_a_non_vendors_move_names_why_it_has_no_number() -> None:
+def test_a_non_vendors_option_names_why_it_has_no_number() -> None:
     record = case_standing(_vendor_case().case_ledger())
-    move = _scored(record, OWNER, "rm.validate")
-    assert move.changes is None
-    assert move.unscored is not None
-    assert "changes no vendor's state" in move.unscored
+    option = _scored(record, OWNER, "rm.validate")
+    assert option.changes is None
+    assert option.unscored is not None
+    assert "changes no vendor's state" in option.unscored
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_an_unobservable_event_s_own_move_has_a_reason_not_a_number() -> None:
+def test_an_unobservable_event_s_own_option_has_a_reason_not_a_number() -> (
+    None
+):
     """A vendor's D may already have happened where D is unobservable."""
     ledger = two_vendors_ledger().case_ledger()
     record = case_standing(ledger, frozenset({CSEvent.D}))
@@ -154,11 +158,11 @@ def test_an_unobservable_event_s_own_move_has_a_reason_not_a_number() -> None:
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_a_move_that_shifts_a_desideratum_over_an_unseen_event_has_a_reason() -> (
+def test_an_option_that_shifts_a_desideratum_over_an_unseen_event_has_a_reason() -> (
     None
 ):
     """Publication from ``Vfdpxa`` changes ``D ≺ P``, so with D unobservable
-    it carries the reason, while a move that changes nothing over D keeps
+    it carries the reason, while an option that changes nothing over D keeps
     its number."""
     ledger = _vendor_case().case_ledger()
     record = case_standing(ledger, frozenset({CSEvent.D}))
@@ -172,7 +176,7 @@ def test_a_move_that_shifts_a_desideratum_over_an_unseen_event_has_a_reason() ->
     assert proposal.changes is not None
 
 
-def test_a_move_that_keeps_every_state_is_advice_with_no_number() -> None:
+def test_an_option_that_keeps_every_state_is_advice_with_no_number() -> None:
     """A second proposal while one is open keeps EM at PROPOSED."""
     ledger = Ledger()
     ledger.genesis(
@@ -192,18 +196,18 @@ def test_a_move_that_keeps_every_state_is_advice_with_no_number() -> None:
     record = case_standing(ledger.case_ledger())
     assert record.case is not None
     assert record.case.em is EM.PROPOSED
-    advice = [m for m in record.moves if m.advice]
+    advice = [m for m in record.options if m.advice]
     assert advice
-    for move in advice:
-        assert isinstance(move.move, EMMove)
-        assert move.move.source is move.move.destination is EM.PROPOSED
-        assert (move.changes, move.unscored) == (None, None)
+    for option in advice:
+        assert isinstance(option.option, EMOption)
+        assert option.option.source is option.option.destination is EM.PROPOSED
+        assert (option.changes, option.unscored) == (None, None)
     accept = [
         m
-        for m in record.moves
-        if isinstance(m.move, EMMove)
-        and m.move.trigger is EM_Trigger.ACCEPT
-        and m.move.destination is EM.ACTIVE
+        for m in record.options
+        if isinstance(m.option, EMOption)
+        and m.option.trigger is EM_Trigger.ACCEPT
+        and m.option.destination is EM.ACTIVE
     ]
     assert accept
     assert all(m.changes for m in accept)
@@ -224,11 +228,11 @@ def test_each_vendor_gets_its_own_changes_and_the_cross_vendor_ones() -> None:
     ledger = _vendor_case()
     seat_vendor(ledger, VENDOR_2, "Vf")
     record = case_standing(ledger.case_ledger())
-    move = _scored(record, VENDOR, "cs.public_becomes_aware")
-    assert move.changes is not None
-    assert len(move.changes) == len(vendor_desiderata(2))
-    assert {c.vendor for c in move.changes} == {VENDOR, VENDOR_2}
-    crossed = {(c.vendor, c.other_vendor) for c in move.changes}
+    option = _scored(record, VENDOR, "cs.public_becomes_aware")
+    assert option.changes is not None
+    assert len(option.changes) == len(vendor_desiderata(2))
+    assert {c.vendor for c in option.changes} == {VENDOR, VENDOR_2}
+    crossed = {(c.vendor, c.other_vendor) for c in option.changes}
     assert (VENDOR, VENDOR_2) in crossed
     assert (VENDOR_2, VENDOR) in crossed
 
@@ -294,8 +298,8 @@ def test_an_early_exit_stands_at_what_its_recorded_cause_means(
     assert (state.em, state.embargo_end) == (EM.EXITED, end)
 
 
-def _terminate() -> EMMove:
-    return EMMove(
+def _terminate() -> EMOption:
+    return EMOption(
         participant=OWNER,
         trigger=EM_Trigger.TERMINATE,
         source=EM.ACTIVE,
@@ -316,18 +320,18 @@ def test_an_owners_early_end_is_own_terms_once_every_fix_is_ready(
     assert step.state.embargo_end is end
 
 
-def test_a_move_the_joint_model_holds_no_step_for_says_why() -> None:
+def test_an_option_the_joint_model_holds_no_step_for_says_why() -> None:
     vendor = VendorPath(RM.RECEIVED, CS_vf.Vf, CS_d.d)
-    # pXa is ephemeral: publication must come next, so no RM move may.
+    # pXa is ephemeral: publication must come next, so no RM option may.
     prefix = WalkPrefix(JointState((vendor,), CS_pxa.pXa, EM.NONE, None))
-    validate = RMMove(
+    validate = RMOption(
         participant=VENDOR, source=RM.RECEIVED, destination=RM.VALID
     )
     with pytest.raises(NoJointStep, match=r"allows no rm\.validate by"):
         joint_step(prefix, {VENDOR: 1}, validate)
     with pytest.raises(NoJointStep, match="changes no vendor's state"):
         joint_step(prefix, {}, validate)
-    keep = EMMove(
+    keep = EMOption(
         participant=OWNER,
         trigger=EM_Trigger.PROPOSE,
         source=EM.PROPOSED,
@@ -337,14 +341,14 @@ def test_a_move_the_joint_model_holds_no_step_for_says_why() -> None:
         joint_step(prefix, {VENDOR: 1}, keep)
 
 
-def test_a_vendors_move_refused_from_an_ephemeral_state_says_so() -> None:
+def test_a_vendors_option_refused_from_an_ephemeral_state_says_so() -> None:
     ledger = _vendor_case()
     publish(ledger, "pXa")
     record = case_standing(ledger.case_ledger())
-    move = _scored(record, VENDOR, "rm.validate")
-    assert move.changes is None
-    assert move.unscored is not None
-    assert "allows no rm.validate" in move.unscored
+    option = _scored(record, VENDOR, "rm.validate")
+    assert option.changes is None
+    assert option.unscored is not None
+    assert "allows no rm.validate" in option.unscored
     publication = _scored(record, VENDOR, "cs.public_becomes_aware")
     assert publication.changes
 
@@ -364,22 +368,22 @@ def test_a_public_case_offers_no_embargo_proposal() -> None:
     )
     seat_vendor(ledger, VENDOR, "Vf")
     unpublished = case_standing(ledger.case_ledger())
-    assert [m for m in unpublished.moves if m.move.name == "em.propose"]
+    assert [m for m in unpublished.options if m.option.name == "em.propose"]
     publish(ledger, "Pxa")
     record = case_standing(ledger.case_ledger())
     assert record.case is not None
     assert record.case.em is EM.NONE
-    assert not [m for m in record.moves if m.move.name == "em.propose"]
+    assert not [m for m in record.options if m.option.name == "em.propose"]
 
 
 @pytest.mark.parametrize(
     "scenario",
     sorted(p.parent.name for p in RECORDINGS_DIR.glob("*/case-actor.jsonl")),
 )
-def test_every_vendor_and_em_move_of_a_recording_cut_short_is_scored(
+def test_every_vendor_and_em_option_of_a_recording_cut_short_is_scored(
     scenario: str, tmp_path: Path
 ) -> None:
-    """Every 4th cut of every recording: a vendor's or an EM move changing
+    """Every 4th cut of every recording: a vendor's or an EM option changing
     state carries a number for every vendor desideratum.  The hand-built
     tests above hold the states a stride can step over."""
     path = RECORDINGS_DIR / scenario / "case-actor.jsonl"
@@ -390,34 +394,35 @@ def test_every_vendor_and_em_move_of_a_recording_cut_short_is_scored(
         (ledger,) = read_case_ledgers([cut]).cases.values()
         record = case_standing(ledger)
         vendors = record.vendors
-        for move in record.moves:
-            vendors_move = move.move.participant in vendors or isinstance(
-                move.move, EMMove
+        for option in record.options:
+            vendors_option = (
+                option.option.participant in vendors
+                or isinstance(option.option, EMOption)
             )
-            if move.advice or not vendors or not vendors_move:
+            if option.advice or not vendors or not vendors_option:
                 continue
-            assert move.changes is not None, (entries, move.move.name)
-            assert len(move.changes) == len(vendor_desiderata(len(vendors)))
+            assert option.changes is not None, (entries, option.option.name)
+            assert len(option.changes) == len(vendor_desiderata(len(vendors)))
 
 
-def test_a_scored_move_holds_a_number_or_a_reason() -> None:
-    move = CSMove(
+def test_a_scored_option_holds_a_number_or_a_reason() -> None:
+    option = CSOption(
         participant=VENDOR,
         event=CSEvent.P,
         source=CS.Vfdpxa,
         destination=CS.VfdPxa,
     )
     with pytest.raises(ValidationError, match="changes or the reason"):
-        ScoredMove(move=move)
-    advice = EMMove(
+        ScoredOption(option=option)
+    advice = EMOption(
         participant=VENDOR,
         trigger=EM_Trigger.PROPOSE,
         source=EM.PROPOSED,
         destination=EM.PROPOSED,
     )
     with pytest.raises(ValidationError, match="advice carries no number"):
-        ScoredMove(move=advice, unscored="no")
-    assert ScoredMove(move=advice).advice
+        ScoredOption(option=advice, unscored="no")
+    assert ScoredOption(option=advice).advice
 
 
 def test_a_vendor_not_yet_notified_is_a_vendor_of_the_joint_model() -> None:
@@ -471,7 +476,7 @@ def test_a_record_lists_each_vendor_once_and_only_participants() -> None:
         StandingRecord.model_validate(fields | {"vendors": [VENDOR_2]})
 
 
-def test_a_record_with_a_gap_holds_no_scored_move(tmp_path: Path) -> None:
+def test_a_record_with_a_gap_holds_no_scored_option(tmp_path: Path) -> None:
     ledger = _vendor_case()
     publish(ledger, "Pxa")
     rows = ledger.entries[:1] + ledger.entries[2:]
@@ -480,7 +485,7 @@ def test_a_record_with_a_gap_holds_no_scored_move(tmp_path: Path) -> None:
     (holed,) = read_case_ledgers([path]).cases.values()
     record = case_standing(holed)
     assert record.gap is not None
-    assert record.moves == []
+    assert record.options == []
     assert record.vendors == []
 
 

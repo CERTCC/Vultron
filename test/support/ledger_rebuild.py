@@ -58,6 +58,7 @@ from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.inbox_holding import InboxHolding
 from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models._helpers import _as_id
+from vultron.core.models._helpers.inbound import without_proofs
 from vultron.core.models.base import CoreObject
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
@@ -191,6 +192,11 @@ def case_naming_its_records(case: VulnerabilityCase) -> VulnerabilityCase:
     )
 
 
+def _without_proofs(carried: object) -> object:
+    """*carried* as the parse edge reads it: each object's proof set aside."""
+    return without_proofs(carried) if isinstance(carried, dict) else carried
+
+
 def creation_records(entries: Iterable[CaseLedgerEntry]) -> list[CoreObject]:
     """The records a ledger's leading creation entries carry, latest copy each.
 
@@ -208,7 +214,7 @@ def creation_records(entries: Iterable[CaseLedgerEntry]) -> list[CoreObject]:
             break
         key, cls = carried
         record = cls.model_validate(
-            with_times(cls, entry.payload_snapshot[key])
+            with_times(cls, _without_proofs(entry.payload_snapshot[key]))
         )
         if isinstance(record, VulnerabilityCase):
             record = case_naming_its_records(record)

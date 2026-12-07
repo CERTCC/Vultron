@@ -255,6 +255,8 @@ print(requirement_callout(
 from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
     "CM-12-002",
+    "CM-14-001",
+    "CM-14-004",
 ))
 ```
 
@@ -652,29 +654,7 @@ print(requirement_callout(
     "CM-09-001",
     "CM-09-002",
     "CM-09-003",
-    "CM-14-001",
-    "CM-14-004",
-    "CM-14-008",
-    "CM-14-010",
-    "CM-14-013",
-    "CM-16-002",
-    "CM-18-004",
-    "CM-20-001",
-    "CM-20-002",
-    "CM-20-003",
-    "CM-20-004",
-    "CM-20-005",
-    "CM-21-009",
-    "CM-23-006",
-    "CM-23-008",
-    "CM-23-009",
-    "CM-25-001",
-    "CM-25-002",
-    "CM-25-003",
     "CM-25-004",
-    "CM-25-006",
-    "CM-25-007",
-    "CM-28-002",
     "CP-01-006",
 ))
 ```

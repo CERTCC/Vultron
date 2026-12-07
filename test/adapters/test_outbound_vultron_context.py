@@ -74,6 +74,9 @@ _REGISTRY_VERBS = sorted(
 )
 
 
+DATA_INTEGRITY = signing.DATA_INTEGRITY_CONTEXT
+
+
 def _nested_objects(
     value: object, *, top: bool = True
 ) -> list[dict[str, Any]]:
@@ -83,7 +86,7 @@ def _nested_objects(
         if not top and "type" in value:
             found.append(value)
         for key, item in value.items():
-            if key != "@context":
+            if key not in ("@context", "proof"):
                 found.extend(_nested_objects(item, top=False))
     elif isinstance(value, list):
         for item in value:
@@ -287,8 +290,10 @@ def test_signing_only_appends_the_data_integrity_context(example: str) -> None:
     """The sealed body keeps the activity's own context list, first.
 
     Signing adds the data-integrity context after it at the top level, and
-    the proof restates that context, as FEP-8b32 shows.  Nested objects are
-    left as the activity built them.
+    the proof restates that context, as FEP-8b32 shows.  A nested object
+    is left as the activity built it, unless the outbox signed it as its
+    author's own (SIG-01-005): then it gains only the data-integrity
+    context its own proof needs.
     """
     unsigned = _BODIES[example]
     signed = _signed_example(example)
@@ -299,8 +304,14 @@ def test_signing_only_appends_the_data_integrity_context(example: str) -> None:
     ]
     proof = signed.pop("proof")
     assert proof["@context"] == signed["@context"]
-    signed_nested = [obj.get("@context") for obj in _nested_objects(signed)]
-    unsigned_nested = [
-        obj.get("@context") for obj in _nested_objects(unsigned)
+    pairs = zip(
+        _nested_objects(signed), _nested_objects(unsigned), strict=True
+    )
+    assert [obj.get("@context") for obj, _ in pairs] == [
+        signing.with_context(built.get("@context"), DATA_INTEGRITY)
+        if "proof" in obj
+        else built.get("@context")
+        for obj, built in zip(
+            _nested_objects(signed), _nested_objects(unsigned), strict=True
+        )
     ]
-    assert signed_nested == unsigned_nested
