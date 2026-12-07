@@ -258,6 +258,34 @@ print(requirement_callout(
 ))
 ```
 
+### Tracked by [#6985](https://github.com/CERTCC/Vultron/issues/6985)
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout
+print(requirement_callout(
+    "VP-05-003",
+))
+```
+
+### Tracked by [#6986](https://github.com/CERTCC/Vultron/issues/6986)
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout
+print(requirement_callout(
+    "VP-03-002",
+))
+```
+
+### Tracked by [#6987](https://github.com/CERTCC/Vultron/issues/6987)
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout
+print(requirement_callout(
+    "VP-02-003",
+    "VP-03-001",
+))
+```
+
 ## Requirements a test shows `main` meets only in part
 
 Each requirement below has tests that pass and at least one test that is held by a strict expected failure (`xfail`) or a skip.
@@ -309,6 +337,15 @@ print(requirement_callout(
 ))
 ```
 
+### Tracked by [#6984](https://github.com/CERTCC/Vultron/issues/6984)
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout
+print(requirement_callout(
+    "VP-06-001",
+))
+```
+
 ## Requirements no test checks
 
 For each requirement below, no test shows `main` does this.
@@ -324,9 +361,7 @@ print(requirement_callout(
     "VP-01-001",
     "VP-01-002",
     "VP-01-003",
-    "VP-02-001",
     "VP-02-002",
-    "VP-02-003",
     "VP-02-005",
     "VP-02-006",
     "VP-02-007",
@@ -356,8 +391,6 @@ print(requirement_callout(
     "VP-02-033",
     "VP-02-034",
     "VP-02-035",
-    "VP-03-001",
-    "VP-03-002",
     "VP-03-003",
     "VP-03-004",
     "VP-03-005",
@@ -367,14 +400,9 @@ print(requirement_callout(
     "VP-03-010",
     "VP-03-011",
     "VP-03-012",
-    "VP-04-001",
     "VP-04-003",
     "VP-04-004",
-    "VP-05-001",
     "VP-05-002",
-    "VP-05-003",
-    "VP-05-004",
-    "VP-05-005",
     "VP-05-006",
     "VP-05-007",
     "VP-05-008",
@@ -390,14 +418,12 @@ print(requirement_callout(
     "VP-05-018",
     "VP-05-019",
     "VP-05-020",
-    "VP-06-001",
     "VP-06-002",
     "VP-06-003",
     "VP-06-004",
     "VP-06-004b",
     "VP-06-005",
     "VP-06-006",
-    "VP-06-007",
     "VP-06-008",
     "VP-06-008b",
     "VP-06-009",
@@ -409,11 +435,6 @@ print(requirement_callout(
     "VP-06-015",
     "VP-06-016",
     "VP-06-017",
-    "VP-07-001",
-    "VP-07-002",
-    "VP-07-003",
-    "VP-07-004",
-    "VP-07-005",
     "VP-07-006",
     "VP-07-007",
     "VP-07-008",
@@ -422,7 +443,6 @@ print(requirement_callout(
     "VP-07-011",
     "VP-07-012",
     "VP-07-013",
-    "VP-08-001",
     "VP-08-002",
     "VP-08-003",
     "VP-08-005",
@@ -442,7 +462,6 @@ print(requirement_callout(
     "VP-08-019",
     "VP-08-020",
     "VP-08-021",
-    "VP-09-001",
     "VP-09-002",
     "VP-09-003",
     "VP-09-004",
@@ -453,8 +472,6 @@ print(requirement_callout(
     "VP-10-006",
     "VP-10-007",
     "VP-10-008",
-    "VP-11-002",
-    "VP-11-003",
     "VP-11-004",
     "VP-11-005",
     "VP-11-007",
@@ -471,7 +488,6 @@ print(requirement_callout(
     "VP-13-005",
     "VP-13-006",
     "VP-13-007",
-    "VP-13-009",
     "VP-13-010",
     "VP-13-011",
     "VP-13-012",
@@ -491,10 +507,8 @@ print(requirement_callout(
     "VP-14-012",
     "VP-14-014",
     "VP-15-004",
-    "VP-16-001",
     "VP-16-002",
     "VP-16-003",
-    "VP-18-002",
 ))
 ```
 

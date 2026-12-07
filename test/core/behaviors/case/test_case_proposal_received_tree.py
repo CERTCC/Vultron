@@ -942,6 +942,13 @@ def _seed_report(dl: SqliteDataLayer) -> None:
     dl.save(report)
 
 
+def _seeded_store() -> SqliteDataLayer:
+    """The CASE_MANAGER's store, holding the report the proposal names."""
+    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
+    _seed_report(dl)
+    return dl
+
+
 def _run_full_bt(
     make_payload: MakePayload,
     dl: SqliteDataLayer,
@@ -1479,9 +1486,7 @@ class TestOwnerRolesComeFromTheProposal:
 
     @staticmethod
     def _dl() -> SqliteDataLayer:
-        dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
-        _seed_report(dl)
-        return dl
+        return _seeded_store()
 
     def test_vendor_proposal_yields_vendor_role(
         self, make_payload: Callable[..., Any]
@@ -1679,6 +1684,7 @@ class TestADR0041EmbargoInit:
         )
 
     @pytest.mark.spec("EP-04-005")
+    @pytest.mark.spec("VP-07-001")
     def test_configured_protocol_default_sets_the_embargo_end(
         self, make_payload: Callable[..., Any]
     ) -> None:
@@ -3933,6 +3939,7 @@ class TestEP04SenderProposalAtCaseCreation:
 
     @pytest.mark.spec("EP-04-003")
     @pytest.mark.spec("EP-04-016")
+    @pytest.mark.spec("VP-07-005")
     def test_shorter_sender_proposal_wins_and_the_actor_default_is_a_revision(
         self, make_payload: Callable[..., Any]
     ) -> None:
@@ -3989,6 +3996,7 @@ class TestEP04SenderProposalAtCaseCreation:
     @pytest.mark.spec("EP-04-003")
     @pytest.mark.spec("EP-04-004")
     @pytest.mark.spec("EP-04-016")
+    @pytest.mark.spec("VP-07-004")
     def test_shorter_actor_default_wins_and_the_sender_proposal_is_a_revision(
         self, make_payload: Callable[..., Any]
     ) -> None:

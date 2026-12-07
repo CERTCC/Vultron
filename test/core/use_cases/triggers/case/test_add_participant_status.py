@@ -598,10 +598,20 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         "reported",
         [
             pytest.param(
-                CS_pxa.Pxa, id="P", marks=pytest.mark.spec("CSB-12-005")
+                CS_pxa.Pxa,
+                id="P",
+                marks=(
+                    pytest.mark.spec("CSB-12-005"),
+                    pytest.mark.spec("VP-11-003"),
+                ),
             ),
             pytest.param(
-                CS_pxa.pXa, id="X", marks=pytest.mark.spec("CSB-13-005")
+                CS_pxa.pXa,
+                id="X",
+                marks=(
+                    pytest.mark.spec("CSB-13-005"),
+                    pytest.mark.spec("VP-11-003"),
+                ),
             ),
             pytest.param(
                 CS_pxa.pxA, id="A", marks=pytest.mark.spec("CSB-14-006")
@@ -616,7 +626,8 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         is active reports the CS change to the CASE_MANAGER and sends
         nothing else: no ET, and the embargo stays in force in its store
         until the CASE_MANAGER ends it (CSB-12-005, CSB-13-005, CSB-14-006,
-        EMB-03-003)."""
+        EMB-03-003).  That report is how a Participant that learns of a
+        public vul or exploit initiates the termination (VP-11-003)."""
         from test.support.embargo_register import activate, propose
         from test.support.future_dates import days_from_now
         from vultron.core.models.case import VulnerabilityCase
