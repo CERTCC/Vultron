@@ -96,7 +96,21 @@
         "published": "2026-06-01T19:12:00.000000+00:00",
         "updated": "2026-06-01T19:12:00.000000+00:00",
         "content": "I found a vulnerability!",
-        "attributedTo": "https://vultron.example/users/finndervul"
+        "attributedTo": "https://vultron.example/users/finndervul",
+        "@context": [
+          "https://w3id.org/security/data-integrity/v2"
+        ],
+        "proof": {
+          "@context": [
+            "https://w3id.org/security/data-integrity/v2"
+          ],
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "verificationMethod": "https://vultron.example/users/finndervul#main-key",
+          "proofPurpose": "assertionMethod",
+          "created": "2026-06-01T19:12:00.000000+00:00",
+          "proofValue": "zmruQttV1BkGtfuvcJ2tMWVDB5xwMoLcxBfBCWxT1C4wgAMzS52jySznJMYR95CRvoTRdSJ3b9uCEA8bkV7uWfje"
+        }
       }
     ],
     "vulnerabilityItems": [],
@@ -128,7 +142,21 @@
     "activeParticipants": [
       "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/participants/finndervul",
       "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/participants/vendorco"
-    ]
+    ],
+    "@context": [
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "proof": {
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "type": "DataIntegrityProof",
+      "cryptosuite": "eddsa-jcs-2022",
+      "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
+      "proofPurpose": "assertionMethod",
+      "created": "2026-06-01T19:12:00.000000+00:00",
+      "proofValue": "z51SsuZZF4HgKxraaLcZ7XTei9pXZzhmwrc6EXADYEvAoruhUJZUX7C9XHZGwhDzxdUQ4rL7H49LLDTDvAMmbU9xS"
+    }
   },
   "proof": {
     "@context": [
@@ -141,6 +169,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z5aRf9AbXG8xSNaS23vVQVX22iJNBv6mi8ya94VtiPUVpniBYCCPJy1awcuW8Qg8BEhJ1TEdMiS2qxkgnzsa2jT1"
+    "proofValue": "z5kgtnBdS5aQd2sL8suQ8oie4RM5xgeP8PtXProTjTnFfnzZS49W1FXoutYeNky3fAxHRkWVGK7wEmg3HERZ5He7y"
   }
 }

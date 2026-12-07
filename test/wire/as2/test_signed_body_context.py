@@ -108,6 +108,8 @@ def test_the_proof_is_set_aside_and_kept_in_the_evidence(
         for r in caplog.records
         if r.levelno == logging.INFO and "'proof'" in r.getMessage()
     ]
+    # The note's own proof is read off with the object (SIG-01-005): only
+    # the activity's is reported.
     assert len(reports) == 1
 
 

@@ -43,6 +43,7 @@ from test.support.ledger_rebuild import (
 from test.support.objects import make, with_times
 from test.support.received import MakePayload
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.models._helpers.inbound import without_proofs
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
@@ -213,7 +214,9 @@ def test_the_default_embargo_follows_the_genesis_entry_in_full(
         "create_embargo_event",
     ]
     carried = EmbargoEvent.model_validate(
-        with_times(EmbargoEvent, entries[1].payload_snapshot["object"])
+        with_times(
+            EmbargoEvent, without_proofs(entries[1].payload_snapshot["object"])
+        )
     )
     assert carried == held
     assert entries[1].payload_snapshot["actor"] == _CASE_ACTOR_URI

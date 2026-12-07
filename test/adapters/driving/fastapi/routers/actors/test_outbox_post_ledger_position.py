@@ -250,7 +250,9 @@ def test_a_posted_activity_that_cannot_be_signed_is_refused_422(
     from vultron.adapters import outbox_sealed_body
     from vultron.wire.as2.errors import VultronUnsignableJsonError
 
-    def _refuse(_activity: object, _owner_id: str) -> str:
+    def _refuse(
+        _activity: object, _owner_id: str, _find: object = None
+    ) -> str:
         raise VultronUnsignableJsonError("value cannot be canonicalized")
 
     monkeypatch.setattr(outbox_sealed_body, "signed_outbound_body", _refuse)

@@ -35,6 +35,20 @@
       "emState": "NONE",
       "pxaState": "pxa",
       "publicStateBasis": []
+    },
+    "@context": [
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "proof": {
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "type": "DataIntegrityProof",
+      "cryptosuite": "eddsa-jcs-2022",
+      "verificationMethod": "https://vultron.example/organizations/vendor#main-key",
+      "proofPurpose": "assertionMethod",
+      "created": "2026-06-01T19:12:00.000000+00:00",
+      "proofValue": "z2W8RESfN9nQSnnqgmSG46Sj5sGF8yAtKA26ZxLKmRrSK3Qzk99GDFXr9m28EMCHNxi2xHADFWUSS8LPs2JLMkgNj"
     }
   },
   "proof": {
@@ -48,6 +62,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z6vZkV5WqS3fg7o9WTTnBYSPmQNhTofoeC6Ltf3qaWnfYL8HUVd9aG4BadCdWfUnSbBPzLZvbEwpVnc9dipcpdX6"
+    "proofValue": "zzzJdnpbaMoS4wdUjsPGqaaUNz2muDxTc9aP3t4PULxoLRZEAf3hdm5S3ca3rPeXbPRHUcLFVJnobyqK3un97qax"
   }
 }

@@ -26,7 +26,6 @@ Every activity moves between stores only as the sealed body the sender's
 outbox would deliver (:class:`LedgerNetwork`).
 """
 
-import json
 from typing import cast
 
 import pytest
@@ -34,7 +33,6 @@ import pytest
 from test.support.failed_teardown import fail_pxa_teardown
 from test.support.ledger import ledger_entries
 from test.support.objects import authored_at, make
-from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_status import CaseStatus
@@ -49,12 +47,10 @@ from vultron.core.models.embargo_termination import (
 )
 from vultron.core.models.note import VultronNote
 from vultron.core.models.participant_status import ParticipantStatus
-from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.cs import CS_pxa, CS_vf
 from vultron.core.states.em import EM
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import add_status_to_participant_activity
-from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.objects.case_participant import (
     as_CaseParticipant,
@@ -64,12 +60,6 @@ from ._ledger_network import MANAGER, OWNER, REPLICAS, LedgerNetwork
 
 #: Each ephemeral ``pX`` claim and the forced form the case records.
 _FORCED = [(CS_pxa.pXa, CS_pxa.PXa), (CS_pxa.pXA, CS_pxa.PXA)]
-
-
-def _send(net: LedgerNetwork, activity: as_Activity) -> None:
-    """Deliver *activity* to the CASE_MANAGER, as its sender's outbox would."""
-    verdict = net.receive(MANAGER, json.loads(dump_outbound_body(activity)))
-    assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
 
 
 def _claimed_pxa(net: LedgerNetwork, holder: str) -> CS_pxa:
@@ -101,7 +91,7 @@ def test_a_px_claim_is_recorded_as_sent_and_the_case_status_is_forced(
         f"https://example.org/cases/forced-{claimed.name}", em_state=EM.NONE
     )
 
-    _send(net, net.pxa_report(OWNER, claimed))
+    net.send(net.pxa_report(OWNER, claimed))
 
     assert _claimed_pxa(net, MANAGER) is claimed
     assert net.case(MANAGER).current_status.pxa.state is forced
@@ -163,7 +153,7 @@ def test_a_vp_claim_keeps_the_senders_own_vf() -> None:
         "https://example.org/cases/forced-vp", em_state=EM.NONE
     )
 
-    _send(net, _vendor_public_report(net))
+    net.send(_vendor_public_report(net))
 
     for holder in (MANAGER, *REPLICAS):
         if holder != MANAGER:
@@ -190,7 +180,7 @@ def test_a_replica_copies_the_claim_and_the_forced_case_status(
         f"https://example.org/cases/forced-replica-{claimed.name}",
         em_state=EM.NONE,
     )
-    _send(net, net.pxa_report(OWNER, claimed))
+    net.send(net.pxa_report(OWNER, claimed))
 
     for replica in REPLICAS:
         delivered = net.replay_ledger(replica)
@@ -213,7 +203,7 @@ def test_the_teardown_names_the_signals_of_the_forced_case_status() -> None:
         "https://example.org/cases/forced-teardown", em_state=EM.ACTIVE
     )
 
-    _send(net, net.pxa_report(OWNER, CS_pxa.pXa))
+    net.send(net.pxa_report(OWNER, CS_pxa.pXa))
 
     assert net.case(MANAGER).em_state is EM.EXITED
     recorded = net.case(MANAGER).embargo_termination
@@ -277,10 +267,10 @@ def test_a_later_claim_with_no_threat_ends_the_embargo_the_case_calls_for(
     )
     with monkeypatch.context() as failing:
         fail_pxa_teardown(failing)
-        _send(net, net.pxa_report(OWNER, CS_pxa.pXa))
+        net.send(net.pxa_report(OWNER, CS_pxa.pXa))
     assert net.case(MANAGER).em_state is EM.ACTIVE
 
-    _send(net, _no_threat_report(net))
+    net.send(_no_threat_report(net))
 
     assert net.case(MANAGER).em_state is EM.EXITED
     recorded = net.case(MANAGER).embargo_termination
@@ -302,10 +292,10 @@ def test_each_act_that_leaves_the_gap_reports_it(
     net = LedgerNetwork(
         "https://example.org/cases/forced-csb-18-repeat", em_state=EM.ACTIVE
     )
-    _send(net, net.pxa_report(OWNER, CS_pxa.pXa))
+    net.send(net.pxa_report(OWNER, CS_pxa.pXa))
     assert len(_csb_18_notes(net)) == 1
 
-    _send(net, _no_threat_report(net))
+    net.send(_no_threat_report(net))
 
     assert net.case(MANAGER).em_state is EM.ACTIVE
     assert len(_csb_18_notes(net)) == 2
@@ -323,7 +313,7 @@ def test_the_csb_18_note_names_the_forced_case_status(
         "https://example.org/cases/forced-csb-18", em_state=EM.ACTIVE
     )
 
-    _send(net, net.pxa_report(OWNER, CS_pxa.pXa))
+    net.send(net.pxa_report(OWNER, CS_pxa.pXa))
 
     dl = net.stores[MANAGER]
     notes = [

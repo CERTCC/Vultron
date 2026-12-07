@@ -21,21 +21,35 @@ subclasses the declaration rather than restating it (BT-18-021).
 
 from __future__ import annotations
 
+from typing import Final
+
 from py_trees.ports import PortInformation
 
 from vultron.core.behaviors.call_out.capability import (
     EvaluatorCapability,
 )
 
+#: Blackboard key the admission decision's *no* reason is written to.  The
+#: decline record reads it, so the capability names its own key and another
+#: call-out point's refusal never overwrites it (ADR-0183, CP-06-004).
+CASE_PROPOSAL_DECLINE_REASON_KEY: Final[str] = "case_proposal_decline_reason"
+
 
 class EvaluateCaseProposalCapability(EvaluatorCapability):
     """Decide whether to admit an inbound ``Create(CaseProposal)``.
 
+    *No* is a decision: the proposal is declined for good, and its reason is
+    recorded on the decline record and sent as the ``Reject``'s ``summary``
+    (CP-06-004).  A backend that cannot reach its policy service answers
+    *error*, never *no*, so the proposal stays in holding (ADR-0183).
+
     Blackboard contract (BT-18-001):
       Input keys:  (none — evaluates the proposal from the caller's DataLayer)
       Output keys: evaluate_case_proposal_verdict: str  (yes only)
-      Refusal keys: call_out_refusal_reason: str  (no only)
+      Refusal keys: case_proposal_decline_reason: str  (no only)
     """
+
+    REFUSAL_REASON_KEY = CASE_PROPOSAL_DECLINE_REASON_KEY
 
     OUTPUT_PORTS = {
         "evaluate_case_proposal_verdict": PortInformation(
@@ -62,6 +76,7 @@ class AdmitCaseContentOfferCapability(EvaluatorCapability):
 
 
 __all__ = [
+    "CASE_PROPOSAL_DECLINE_REASON_KEY",
     "AdmitCaseContentOfferCapability",
     "EvaluateCaseProposalCapability",
 ]

@@ -70,7 +70,10 @@ from vultron.core.sync_helpers import (
     case_status_from_snapshot,
     sorted_case_ledger_entries,
 )
-from vultron.errors import VultronNotFoundError, VultronValidationError
+from vultron.errors import (
+    VultronOwnRecordMissingError,
+    VultronValidationError,
+)
 from vultron.primitives import normalise_actor_id
 
 logger = logging.getLogger(__name__)
@@ -254,7 +257,7 @@ class EmitCaseStatusUpdateNode(
         their basis; with none it reports neither.
 
         Raises:
-            VultronNotFoundError: no ``ParticipantStatus`` is stored at
+            VultronOwnRecordMissingError: no ``ParticipantStatus`` is stored at
                 ``reported_status_id``.  The append step saves it before
                 this node runs, so its absence is a broken store, never a
                 report to skip (ARCH-15-001).
@@ -264,7 +267,7 @@ class EmitCaseStatusUpdateNode(
         assert self.datalayer is not None
         reported = self.datalayer.read(self.reported_status_id)
         if not isinstance(reported, ParticipantStatus):
-            raise VultronNotFoundError(
+            raise VultronOwnRecordMissingError(
                 "ParticipantStatus", self.reported_status_id
             )
         return reported
@@ -389,10 +392,12 @@ class EmitCaseStatusUpdateNode(
             )
             self.logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE
+        # A missing reported status is a broken store: it leaves the tree as
+        # an internal error (#6922).
+        reported_status = self._reported()
         try:
-            reported_status = self._reported()
             basis = self._adopted_basis(reported_status)
-        except (VultronNotFoundError, VultronValidationError) as exc:
+        except VultronValidationError as exc:
             self.feedback_message = (
                 f"Cannot adopt reported status into case '{self.case_id}':"
                 f" {exc}"

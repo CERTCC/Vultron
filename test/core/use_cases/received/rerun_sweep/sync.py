@@ -35,7 +35,6 @@ from vultron.wire.as2.vocab.objects.case_ledger_entry import (
 )
 
 from .._ledger_network import BYSTANDER, MANAGER, LedgerNetwork
-from ..test_case_manager_note_replay import _set_rm
 from . import Scenario, applied
 from ._net import deliver
 
@@ -45,7 +44,7 @@ _BASE = "https://example.org/cases/rerun-sweep"
 def _engaged(slug: str) -> LedgerNetwork:
     """A network whose CASE_MANAGER has committed and announced an engage."""
     net = LedgerNetwork(f"{_BASE}/{slug}", em_state=EM.NONE)
-    _set_rm(net, BYSTANDER, RM.VALID)
+    net.set_rm(BYSTANDER, RM.VALID)
     verdict = net.receive_event(
         MANAGER,
         deliver(

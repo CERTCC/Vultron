@@ -31,7 +31,11 @@ from vultron.core.behaviors.trigger_lookups import TriggerLookupNode
 from vultron.core.models.offer_record import VultronOfferRecord
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.predicates.addressing import is_addressed_to
-from vultron.errors import VultronNotFoundError, VultronValidationError
+from vultron.errors import (
+    VultronNotFoundError,
+    VultronValidationError,
+    own_record_expected,
+)
 
 __all__ = ["FindOfferedReportNode"]
 
@@ -42,10 +46,11 @@ class FindOfferedReportNode(TriggerLookupNode):
     Reads ``/offer_id``, seeded from the request, and refuses with the
     trigger's not-found or validation result, in this order, when this store
     holds no ``VultronOfferRecord`` for the Offer (``VultronNotFoundError(
-    "Offer", …)``) or something else under the record's id, holds no report
-    under the id the record names (``VultronNotFoundError(
-    "VulnerabilityReport", …)``) or something other than a report there, or
-    the executing actor is not one the Offer was sent to.  The report is read
+    "Offer", …)``) or something else under the record's id, holds something
+    other than a report under the id the record names, or the executing actor
+    is not one the Offer was sent to.  No report at all under that id is this
+    actor's own fault: the node raises ``VultronOwnRecordMissingError``, an
+    internal error (#6922).  The report is read
     from the core record, never by re-reading the stored wire Offer
     (ADR-0035, DL-06-001).  A missing Offer and the addressee refusal are
     the client's, logged at DEBUG (SL-03-003); a record of another type, or
@@ -89,9 +94,12 @@ class FindOfferedReportNode(TriggerLookupNode):
             # Something else under the record's derived id (SL-03-001).
             return self._refuse(exc, fault=True)
         try:
-            report_id = self._offered_report_id(record)
-        except (VultronNotFoundError, VultronValidationError) as exc:
-            # Our own record names no stored report: a fault (SL-03-001).
+            # Our own record names the report, so a missing one is our own
+            # fault and leaves the tree as internal (#6922).
+            with own_record_expected():
+                report_id = self._offered_report_id(record)
+        except VultronValidationError as exc:
+            # Our own record names another type: a fault (SL-03-001).
             return self._refuse(exc, fault=True)
         if (refusal := self._addressee_refusal(record)) is not None:
             return self._refuse(refusal)

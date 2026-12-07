@@ -55,6 +55,20 @@
           ]
         }
       ]
+    },
+    "@context": [
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "proof": {
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "type": "DataIntegrityProof",
+      "cryptosuite": "eddsa-jcs-2022",
+      "verificationMethod": "https://vultron.example/organizations/finder#main-key",
+      "proofPurpose": "assertionMethod",
+      "created": "2026-06-01T19:12:00.000000+00:00",
+      "proofValue": "z2Co2kP6HRdhS38xM8XskaXZ5PqWo2M5s9oPdbaXHQCvGtdFRYNAQDAKedBLSyJokxxmgqPKLpwydat9VkzArxDKw"
     }
   },
   "proof": {
@@ -68,6 +82,6 @@
     "verificationMethod": "https://vultron.example/organizations/finder#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z4dGzmy7VTJDctq2U8Cw26HF26vrHSyuW7Cc491qB9QmvpYewrPBkJ4fAwaE3zcV7vUdZQAWmcA9FBpCvsSqi4KQ3"
+    "proofValue": "z37uY4mtGxsteFZYChCjnZ4xrqeeXHCJhofvM7gk8QBfk4oCDKcCVnxRkeUzKGXrqSfofZ3faTYozsJUFZvTf8BCm"
   }
 }

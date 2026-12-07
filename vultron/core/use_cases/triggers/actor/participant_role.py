@@ -61,10 +61,11 @@ class SvcOfferCaseParticipantRoleUseCase:
     carries no ``emitting_actor_id`` (ADR-0110).
 
     Raises ``VultronNotFoundError`` before anything is built when the case is
-    not held, or names no CASE_MANAGER (PCR-08-011): a case always has one
-    (CM-02-014), so its absence is a fault, never a direct send to the target
-    (CM-24-014).  Both are found by lookup nodes at the front of its one
-    tree, ahead of the send (BT-25-009).
+    not held.  A held case that names no CASE_MANAGER (PCR-08-011) fails as
+    an internal error: a case always has one (CM-02-014), so its absence is
+    this actor's own fault, never a direct send to the target (CM-24-014).
+    Both are found by lookup nodes at the front of its one tree, ahead of
+    the send (BT-25-009).
 
     See SE-08-003, ADR-0039.
     """

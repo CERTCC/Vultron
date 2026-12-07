@@ -62,7 +62,21 @@
         "published": "2026-06-01T19:12:00.000000+00:00",
         "updated": "2026-06-01T19:12:00.000000+00:00",
         "content": "I found a vulnerability!",
-        "attributedTo": "https://vultron.example/users/finndervul"
+        "attributedTo": "https://vultron.example/users/finndervul",
+        "@context": [
+          "https://w3id.org/security/data-integrity/v2"
+        ],
+        "proof": {
+          "@context": [
+            "https://w3id.org/security/data-integrity/v2"
+          ],
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "verificationMethod": "https://vultron.example/users/finndervul#main-key",
+          "proofPurpose": "assertionMethod",
+          "created": "2026-06-01T19:12:00.000000+00:00",
+          "proofValue": "zmruQttV1BkGtfuvcJ2tMWVDB5xwMoLcxBfBCWxT1C4wgAMzS52jySznJMYR95CRvoTRdSJ3b9uCEA8bkV7uWfje"
+        }
       }
     ],
     "vulnerabilityItems": [],
@@ -93,7 +107,21 @@
     "siblingCases": [],
     "activeParticipants": [
       "urn:uuid:d5a50ba5-464f-441a-9825-eee7073c92cd"
-    ]
+    ],
+    "@context": [
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "proof": {
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "type": "DataIntegrityProof",
+      "cryptosuite": "eddsa-jcs-2022",
+      "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
+      "proofPurpose": "assertionMethod",
+      "created": "2026-06-01T19:12:00.000000+00:00",
+      "proofValue": "zVnxEmYG9wWkdTcfP4sQmCE6gbmB5Z3ACHLHAARKV217qMKUVHF9VyQ6gk2spLpZTgHwaUNLtNSYcZkf16Xb1R7s"
+    }
   },
   "proof": {
     "@context": [
@@ -106,6 +134,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "zMHPtDvfNqKvewiNJua4Hn7ocHSyQtFMCqwhBdNLU2YcTLemYK6ovoTssFsuktaokcaAuKnkVft2wYNATUEvPjea"
+    "proofValue": "z54P6gg6T1tfyDn1S7pzt5VXfhQ1uMB3Yk62wgjTy53tdZ4K4FfVsNHPEdKwuFYdNmYcE7nLDHJUNRjqckTvz6SJk"
   }
 }

@@ -49,7 +49,7 @@ import hashlib
 import json
 import logging
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from itertools import accumulate
 from typing import Any, NoReturn
@@ -63,6 +63,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 )
 
 from vultron.core.models._helpers import format_timestamp
+from vultron.core.models._helpers.inbound import DATA_INTEGRITY_CONTEXT
 from vultron.core.models.multikey import MULTIKEY_TYPE, Multikey
 from vultron.primitives import normalise_actor_id
 from vultron.wire.as2.errors import (
@@ -71,13 +72,12 @@ from vultron.wire.as2.errors import (
     VultronMultikeyError,
     VultronProofInvalidError,
     VultronRefusedJsonError,
+    VultronSecretKeyError,
     VultronUnsignableJsonError,
 )
 
 logger = logging.getLogger(__name__)
 
-#: The JSON-LD context that defines the proof terms (FEP-8b32).
-DATA_INTEGRITY_CONTEXT = "https://w3id.org/security/data-integrity/v2"
 #: The JSON-LD context that defines the ``Multikey`` an actor profile
 #: publishes, and its scoped ``controller`` and ``publicKeyMultibase``.
 MULTIKEY_CONTEXT = "https://w3id.org/security/multikey/v1"
@@ -161,8 +161,15 @@ class SigningKey:
 
     @classmethod
     def from_secret_multibase(cls, secret: str, key_id: str) -> SigningKey:
-        """Load a key from a ``secretKeyMultibase`` value, as test vectors give one."""
-        seed = _decode_multibase(secret, _ED25519_SECRET_PREFIX, "secret key")
+        """Load a key from a ``secretKeyMultibase`` value, as test vectors give one.
+
+        Raises:
+            VultronSecretKeyError: *secret* is not a base58btc Ed25519
+                secret key; the key is this actor's own (#6922).
+        """
+        seed = _decode_multibase(
+            secret, _ED25519_SECRET_PREFIX, "secret key", VultronSecretKeyError
+        )
         return cls(Ed25519PrivateKey.from_private_bytes(seed), key_id)
 
     def _sign(self, data: bytes) -> bytes:
@@ -241,26 +248,39 @@ def decode_public_key_multibase(value: str) -> Ed25519PublicKey:
     Raises:
         VultronMultikeyError: *value* is not a base58btc Ed25519 ``Multikey``.
     """
-    raw = _decode_multibase(value, _ED25519_PUBLIC_PREFIX, "public key")
+    raw = _decode_multibase(
+        value, _ED25519_PUBLIC_PREFIX, "public key", VultronMultikeyError
+    )
     return Ed25519PublicKey.from_public_bytes(raw)
 
 
-def _decode_multibase(value: str, prefix: bytes, what: str) -> bytes:
+def _decode_multibase(
+    value: str,
+    prefix: bytes,
+    what: str,
+    error: type[VultronMultikeyError | VultronSecretKeyError],
+) -> bytes:
+    """Return the raw key bytes of the multibase *value*, or raise *error*.
+
+    *error* names whose key it is: a peer's public key is the sender's
+    fault (:class:`VultronMultikeyError`, a refusal), this actor's own
+    secret key is its own (:class:`VultronSecretKeyError`, internal).
+    """
     if not isinstance(value, str) or not value.startswith(_BASE58BTC):
-        raise VultronMultikeyError(
+        raise error(
             f"an Ed25519 {what} must be multibase base58btc ('z' prefix)"
         )
     decoded = _decode_base58btc(value)
     if decoded is None:
-        raise VultronMultikeyError(f"an Ed25519 {what} is not valid base58btc")
+        raise error(f"an Ed25519 {what} is not valid base58btc")
     if not decoded.startswith(prefix):
-        raise VultronMultikeyError(
+        raise error(
             f"an Ed25519 {what} must carry the multicodec prefix "
             f"0x{prefix.hex()}"
         )
     raw = decoded[len(prefix) :]
     if len(raw) != _ED25519_KEY_LENGTH:
-        raise VultronMultikeyError(
+        raise error(
             f"an Ed25519 {what} must be {_ED25519_KEY_LENGTH} bytes, "
             f"not {len(raw)}"
         )
@@ -534,6 +554,7 @@ def sign_as_author(
     document: Mapping[str, Any],
     *,
     owner_id: str,
+    own_objects: Sequence[dict[str, Any]] = (),
 ) -> dict[str, Any]:
     """*document* signed with its author's own seeded key (:func:`sign`).
 
@@ -542,6 +563,13 @@ def sign_as_author(
     actor, differing at most by a trailing slash, or nothing is signed
     (SIG-05-004).  The proof is made with the owner's key and names the
     owner's key id.
+
+    *own_objects* are the objects *document* holds that its author wrote,
+    each a JSON object inside *document* itself
+    (``embedded_acts.own_objects``).  Each one is signed in place first,
+    with the same key and ``created``, so it carries its author's proof
+    wherever it is later embedded (SIG-01-005); the activity's proof then
+    covers them as signed (SIG-01-003).
 
     The proof's ``created`` is the document's ``published``
     (:func:`authored_time`): the instant of the act that wrote it, never a
@@ -559,24 +587,41 @@ def sign_as_author(
     Raises:
         VultronUnsignableJsonError: *document* names no actor
             (:func:`author_of`), has no authored time
-            (:func:`authored_time`), or :func:`sign` refuses it.
+            (:func:`authored_time`), or :func:`sign` refuses it or one of
+            *own_objects*.
         VultronForeignAuthorError: *document*'s ``actor`` is not *owner_id*.
     """
     owner = require_own_document(document, owner_id)
-    return sign(
-        document, seeded_signing_key(owner), created=authored_time(document)
-    )
+    key = seeded_signing_key(owner)
+    created = authored_time(document)
+    sign_objects_in_place(own_objects, key, created)
+    return sign(document, key, created=created)
 
 
-def sign_docs_example(document: Mapping[str, Any]) -> dict[str, Any]:
+def sign_objects_in_place(
+    objects: Sequence[dict[str, Any]], key: SigningKey, created: str
+) -> None:
+    """Replace each of *objects* with itself signed by *key* at *created*."""
+    for obj in objects:
+        signed = sign(obj, key, created=created)
+        obj.clear()
+        obj.update(signed)
+
+
+def sign_docs_example(
+    document: Mapping[str, Any],
+    *,
+    own_objects: Sequence[dict[str, Any]] = (),
+) -> dict[str, Any]:
     """A documentation example, signed as its own ``actor`` would sign it.
 
     For the docs example renderers only
     (``vultron.wire.as2.vocab.examples._base``): an example shows a reader
     the body its ``actor``'s outbox would seal, proof included
-    (SIG-01-001).  No server sends it, and its actor is a made-up one no
-    server hosts, so the proof is made with the seeded key of the
-    example's own ``actor``, never with any other actor's
+    (SIG-01-001), its *own_objects* signed as the outbox signs them
+    (:func:`sign_as_author`).  No server sends it, and its actor is a
+    made-up one no server hosts, so the proof is made with the seeded key
+    of the example's own ``actor``, never with any other actor's
     (:func:`sign_as_author`, SIG-05-004).  The proof's ``created`` is the
     example's ``published`` (:func:`authored_time`), the same rule the
     outbox follows.  Every example is stamped with the examples' fixed
@@ -591,7 +636,33 @@ def sign_docs_example(document: Mapping[str, Any]) -> dict[str, Any]:
             authored time (:func:`authored_time`), or :func:`sign` refuses
             it.
     """
-    return sign_as_author(document, owner_id=author_of(document))
+    return sign_as_author(
+        document, owner_id=author_of(document), own_objects=own_objects
+    )
+
+
+def sign_docs_example_object(
+    document: Mapping[str, Any], author_id: str
+) -> dict[str, Any]:
+    """A documentation example's object, signed as its author *author_id*.
+
+    For the docs example renderers only, as :func:`sign_docs_example`: an
+    example that embeds another actor's object shows it as that author
+    sent it, with the author's own proof (SIG-01-004).  The caller names
+    the author from the object's own ``attributedTo``
+    (``EmbeddedAct.author`` from ``embedded_acts.acts_needing_a_proof``).
+    The proof's ``created`` is the object's ``published``
+    (:func:`authored_time`).
+
+    Raises:
+        VultronUnsignableJsonError: *document* has no authored time, or
+            :func:`sign` refuses it.
+    """
+    return sign(
+        document,
+        seeded_signing_key(normalise_actor_id(author_id)),
+        created=authored_time(document),
+    )
 
 
 def require_own_document(document: Mapping[str, Any], owner_id: str) -> str:
@@ -765,6 +836,8 @@ __all__ = [
     "sign",
     "sign_as_author",
     "sign_docs_example",
+    "sign_objects_in_place",
+    "sign_docs_example_object",
     "verify",
     "with_context",
 ]

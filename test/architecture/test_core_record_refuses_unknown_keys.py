@@ -99,6 +99,13 @@ _SAMPLES: dict[str, dict[str, Any]] = {
         "received_at": "2026-10-29T00:00:00Z",
     },
     "SealedOutboundBody": {"activity_id": _URI, "body": "{}"},
+    "CarriedObjectLocation": {
+        "object_id": f"{_URI}/report",
+        "version": "0" * 64,
+        "message_id": f"{_URI}/offer",
+        "slot": ["object"],
+        "source": "received",
+    },
     "VultronOfferRecord": {
         "offer_id": f"{_URI}/offer",
         "report_id": f"{_URI}/report",

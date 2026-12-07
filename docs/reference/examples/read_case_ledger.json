@@ -16,7 +16,7 @@
   "actor": "https://vultron.example/organizations/vendorco",
   "ledgerPosition": {
     "logIndex": 1,
-    "entryHash": "9ef0cc0b64f405f31fabbeaf189f3f3c5bb88600990102a66fa544b7cc4fd953"
+    "entryHash": "d05385a50c3620a52dfae1c205d2fae28646f8167fa7de11bb820776529e3e95"
   },
   "object": {
     "id": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/ledger",
@@ -33,6 +33,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z4A9oW7mSgXyaWDcxEfAeRiahWKA3HgwwyrR4ioTp9mVwUEFP4RHryc8wWMJqmhmRx9XNXwnryPJ8Xy9Dvs2Vr4es"
+    "proofValue": "z228j4g5bvUBZ6PpgbTNFRGXp5zhGv3v7uUEQ6W6B1eqe9xVSfVHdrpr2yRhPEsS5npfcvNc9sw5TY94czCHFa7JJ"
   }
 }

@@ -31,7 +31,11 @@ from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.ports.datalayer import StorableRecord
 from vultron.core.services.received_activity import held_received_body
-from vultron.errors import VultronAlreadyExistsError, VultronNotFoundError
+from vultron.errors import (
+    VultronAlreadyExistsError,
+    VultronNotFoundError,
+    VultronOwnRecordMissingError,
+)
 from vultron.wire.as2.factories import rm_submit_report_activity
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
@@ -336,11 +340,11 @@ class TestSubmitReportProposedEmbargo:
     def test_an_unknown_id_is_a_fault_not_a_dropped_proposal(
         self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
     ) -> None:
-        from vultron.errors import VultronNotFoundError
+        from vultron.errors import VultronOwnRecordMissingError
 
         report = _make_report(dl)
 
-        with pytest.raises(VultronNotFoundError):
+        with pytest.raises(VultronOwnRecordMissingError):
             adapter.submit_report(
                 report_id=report.id_,
                 actor=_ACTOR,
@@ -521,7 +525,7 @@ class TestReplyToReceivedOffer:
         report = _make_report(dl)
 
         with pytest.raises(
-            VultronNotFoundError, match=r"Offer\(VulnerabilityReport\)"
+            VultronOwnRecordMissingError, match=r"Offer\(VulnerabilityReport\)"
         ):
             reply(adapter, report.id_, report.id_)
 

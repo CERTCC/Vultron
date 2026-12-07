@@ -79,7 +79,11 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronError
+from vultron.errors import (
+    VultronError,
+    VultronOwnRecordMissingError,
+    VultronRefusalError,
+)
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -434,13 +438,14 @@ class TestOwnerMayActivateEmbargoNode:
         assert "MSM-07-037" in (node.feedback_message or "")
         assert "Accept the invitation" in (node.feedback_message or "")
 
-    def test_fails_when_the_owner_holds_no_row_for_the_proposal(
+    def test_a_missing_owner_row_for_the_proposal_is_internal(
         self, dl: SqliteDataLayer
     ) -> None:
-        """A missing row is a broken invariant (ADR-0122): refused, not raised.
+        """A missing row is our own broken invariant (ADR-0122, CM-18-005).
 
-        It is refused as ``ActivationAppliesNode`` refuses it, so the
-        refusal stage still answers the sender.
+        ``write_uninvited_rows`` gives every participant a row, so the
+        guard does not refuse the sender for it: the error leaves the tree
+        as an internal one (#6922).
         """
         case, _, revision_id, owner_pid = _case_with_owner(
             dl, "may-norow", em_state=EM.ACTIVE
@@ -456,15 +461,13 @@ class TestOwnerMayActivateEmbargoNode:
 
         node = OwnerMayActivateEmbargoNode()
 
-        assert (
+        with pytest.raises(VultronOwnRecordMissingError) as raised:
             _tick(
                 with_act_keys(
                     node, {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: revision_id}
                 )
             )
-            is Status.FAILURE
-        )
-        assert "not found" in (node.feedback_message or "")
+        assert not isinstance(raised.value, VultronRefusalError)
 
     def test_an_internal_fault_is_raised_not_refused(
         self, dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch

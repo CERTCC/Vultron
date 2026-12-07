@@ -40,6 +40,7 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
     PEC_Trigger,
 )
+from vultron.errors import VultronNotFoundError
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +115,12 @@ class _InviteExpiryOperationsMixin(_PecEffectsMixin):
             no participant record, or the invitation is still open: the row
             is not ``TIMED_OUT`` or ``DECLINED`` and its deadline, if any,
             has not yet passed.
+
+        Raises:
+            VultronNotFoundError: The register holds no *embargo_id*, which
+                the sender's Accept named.
+            VultronOwnRecordMissingError: The case does not resolve, or the
+                participant holds no row for a registered embargo.
         """
         case = self._read_case(case_id)
         resolved = self._find_participant(case, actor_id)
@@ -122,7 +129,14 @@ class _InviteExpiryOperationsMixin(_PecEffectsMixin):
         _, participant = resolved
         is_expired = not participant.is_signatory(case.active_embargo_id)
         entry = case.registered_embargo(embargo_id)
-        if entry is not None and entry.status in FINAL_REGISTER_STATUSES:
+        if entry is None:
+            # The Accept names an embargo the register does not hold, so no
+            # row exists for it: the sender's reference, a refusal (#6922).
+            # A missing row for a registered embargo stays our own fault.
+            raise VultronNotFoundError(
+                "EmbargoEvent", f"{embargo_id} in the register of {case_id}"
+            )
+        if entry.status in FINAL_REGISTER_STATUSES:
             # The terms were superseded, rejected, cancelled or terminated:
             # the invitation is closed whatever its deadline, and its row is
             # frozen, so there is nothing to time out (ADR-0122).  The
@@ -160,7 +174,8 @@ class _InviteExpiryOperationsMixin(_PecEffectsMixin):
             case_id: ID of the ``VulnerabilityCase``.
 
         Raises:
-            VultronNotFoundError: If *case_id* does not resolve to a case.
+            VultronOwnRecordMissingError: If *case_id* does not resolve to a
+                case.
         """
         case = self._read_case(case_id)
         pending: list[tuple[CaseParticipant, str]] = []
@@ -195,7 +210,8 @@ class _InviteExpiryOperationsMixin(_PecEffectsMixin):
                 against.
 
         Raises:
-            VultronNotFoundError: If *case_id* does not resolve to a case.
+            VultronOwnRecordMissingError: If *case_id* does not resolve to a
+                case.
         """
         overdue: list[tuple[CaseParticipant, str]] = []
         for participant, embargo_id in self.pending_invitations(case_id):

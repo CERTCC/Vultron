@@ -34,10 +34,13 @@ sealed text is final (OX-07-001): a proof added later would change it.  So
 the delivered body, the ledger's ``payloadSnapshot`` and the relayed
 ``Announce`` all carry the author's proof (SIG-01-001, VM-08-003).  The
 author is always the store's own actor: an activity another actor wrote is
-refused, never signed with that actor's key (SIG-05-004).  A relay
-needs nothing of its own: an ``Add(CaseLedgerEntry)`` is signed by the
-CASE_MANAGER that sends it, and the snapshot nested in it keeps its original
-author's proof untouched, since signing never rewrites a nested object.
+refused, never signed with that actor's key (SIG-05-004).  Each object the
+author wrote at the activity's own level is signed first, by the same key,
+so it carries its author's proof wherever it is embedded later (SIG-01-005).
+A relay needs nothing of its own: an ``Add(CaseLedgerEntry)`` is signed by
+the CASE_MANAGER that sends it, and the snapshot nested in it keeps its
+original author's proof untouched, since signing never rewrites a nested act
+or object that already carries a proof, or another author's object.
 
 Like :class:`~vultron.adapters.outbox_dead_letter.OutboxDeadLetterEntry`, the
 record lives in the adapter layer but extends ``CoreRecord`` so that
@@ -47,18 +50,29 @@ holds the same text as the ``activity_blob`` the trigger port returned.
 
 import json
 import logging
+from collections.abc import Mapping
 from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, Field
 
+from vultron.adapters.carried_object_index import (
+    CarriedObjectLocation,
+    location_id,
+)
 from vultron.core.models.base import CoreRecord, NonEmptyString
 from vultron.core.models.protocols import PersistableModel
+from vultron.core.models.received_activity_record import ReceivedActivityRecord
 from vultron.core.predicates.addressing import participants_collection_case_id
 from vultron.errors import (
     VultronOutboundAddressingError,
     VultronValidationError,
 )
 from vultron.wire.as2 import signing
+from vultron.wire.as2.embedded_acts import Slot, own_objects
+from vultron.wire.as2.factories import (
+    CarriedObjectFinder,
+    embed_carried_objects,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -173,12 +187,21 @@ def dump_outbound_body(activity: BaseModel) -> str:
     return activity.model_dump_json(**OUTBOUND_DUMP_KWARGS)
 
 
-def signed_outbound_body(activity: BaseModel, owner_id: str) -> str:
+def signed_outbound_body(
+    activity: BaseModel,
+    owner_id: str,
+    find: CarriedObjectFinder | None = None,
+) -> str:
     """Return the text sealed for *activity*: its body with its author's proof.
 
     The body is :func:`dump_outbound_body`'s, signed with the key of
     *owner_id*, the actor whose outbox is sealing it, which must be the
-    activity's ``actor`` (SIG-01-001, SIG-01-002, SIG-05-004).  The proof
+    activity's ``actor`` (SIG-01-001, SIG-01-002, SIG-05-004).  Each object
+    the actor wrote at the activity's own level is signed first by the same
+    key (``embedded_acts.own_objects``, SIG-01-005).  Before that, with
+    *find*, each object another actor wrote that the body embeds without
+    its author's proof is made the JSON a held body carries it as, signed
+    (``factories.embed_carried_objects``, SIG-01-004).  The proof
     covers the whole body, nested objects included (SIG-01-003), and the
     ``@context`` gains the data-integrity context, so a single context
     becomes a list.  The proof's ``created`` is the activity's
@@ -193,10 +216,19 @@ def signed_outbound_body(activity: BaseModel, owner_id: str) -> str:
         VultronForeignAuthorError: the activity's ``actor`` is not
             *owner_id*.
     """
-    body = signing.load_json(dump_outbound_body(activity))
+    document = signing.load_json(dump_outbound_body(activity))
     # A model dump is always a JSON object.
-    assert isinstance(body, dict)
-    signed = signing.sign_as_author(body, owner_id=owner_id)
+    assert isinstance(document, dict)
+    # The author is checked first, so nothing of another actor's activity
+    # is read from the store (SIG-05-004).
+    signing.require_own_document(document, owner_id)
+    if find is not None:
+        embed_carried_objects(document, find)
+    signed = signing.sign_as_author(
+        document,
+        owner_id=owner_id,
+        own_objects=own_objects(document, owner_id),
+    )
     return json.dumps(signed, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -330,7 +362,7 @@ def seal_outbound_body(dl: OwnedSealStore, activity: BaseModel) -> str:
     # ever sealed for the outbox to queue (ADR-0232).
     require_point_to_point(activity, activity_id)
     # Signed first, so a foreign author is refused before the store is read.
-    body = signed_outbound_body(activity, dl.actor_id)
+    body = signed_outbound_body(activity, dl.actor_id, held_body_finder(dl))
     existing = read_sealed_body(dl, activity_id)
     if existing is not None:
         return existing.body
@@ -345,6 +377,48 @@ def seal_outbound_body(dl: OwnedSealStore, activity: BaseModel) -> str:
         "Sealed the signed outbound body for activity '%s'", activity_id
     )
     return body
+
+
+def held_body_finder(dl: SealStore) -> CarriedObjectFinder:
+    """The finder ``embed_carried_objects`` reads *dl*'s held bodies by.
+
+    It reads the version's location row (``carried_object_index``), then the
+    body of the message it names as this actor holds it: the received
+    record's body (ADR-0149), or the body this outbox sealed.  ``None`` when
+    no row is recorded, or the message's body is no longer held: a refused
+    delivery keeps only a bodiless receipt stub (CLP-10-018).
+    """
+
+    def find(
+        object_id: str, version: str
+    ) -> tuple[Mapping[str, Any], Slot] | None:
+        row = dl.read(location_id(object_id, version))
+        if not isinstance(row, CarriedObjectLocation):
+            return None
+        body = _held_body_text(dl, row)
+        if body is None:
+            return None
+        document = json.loads(body)
+        return (
+            (document, tuple(row.slot)) if isinstance(document, dict) else None
+        )
+
+    return find
+
+
+def _held_body_text(dl: SealStore, row: CarriedObjectLocation) -> str | None:
+    """The body *row*'s message has as this actor holds it.
+
+    Read only from the kind of record *row* names, so a received message
+    that shares a sealed message's id cannot stand in for it.
+    """
+    if row.source == "received":
+        record = dl.read(ReceivedActivityRecord.build_id(row.message_id))
+        if isinstance(record, ReceivedActivityRecord) and record.received_body:
+            return record.received_body
+        return None
+    sealed = read_sealed_body(dl, row.message_id)
+    return sealed.body if sealed is not None else None
 
 
 def read_sealed_body(

@@ -41,6 +41,7 @@ from vultron.core.behaviors.sync.nodes.canonical_entry import (
     _validate_canonical_entry,
 )
 from vultron.core.models._helpers import parse_published
+from vultron.core.models._helpers.inbound import without_proofs
 from vultron.core.models.actor import VultronService
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
@@ -57,7 +58,8 @@ from vultron.core.models.vulnerability_item import (
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronOwnRecordMissingError
+from vultron.wire.as2.parser import parse_inline_object
 from vultron.wire.as2.vocab.base.registry import (
     resolve_wire_type,
     resolved_wire_type_name,
@@ -515,9 +517,10 @@ def test_the_object_revalidates_through_its_wire_class(
     recipes: dict[str, Callable[[TriggerActivityAdapter], tuple[str, str]]],
     method: str,
 ) -> None:
-    """Every carried object is wire-reconstitutable (AC-7 of #1777)."""
+    """Every carried object is wire-reconstitutable (AC-7 of #1777), as the
+    parse edge reads it: its author's ``proof`` set aside (SIG-01-005)."""
     obj = _snapshot(recipes[method], adapter)["object"]
-    resolve_wire_type(obj["type"]).model_validate(obj)
+    parse_inline_object(obj, resolve_wire_type(obj["type"]))
 
 
 @pytest.mark.spec("CLP-07-021")
@@ -642,7 +645,7 @@ def test_the_genesis_record_is_the_built_create(
     obj = json.loads(built)["object"]
     assert (
         VulnerabilityCase.model_validate(
-            with_times(VulnerabilityCase, obj)
+            with_times(VulnerabilityCase, without_proofs(obj))
         ).id_
         == case.id_
     )
@@ -653,7 +656,7 @@ def test_a_genesis_record_with_nothing_built_raises(
     adapter: TriggerActivityAdapter, case: VulnerabilityCase
 ) -> None:
     """No sealed ``Create`` under the id: the genesis has nothing to record."""
-    with pytest.raises(VultronNotFoundError):
+    with pytest.raises(VultronOwnRecordMissingError):
         adapter.record_case_created(create_activity_id=GENESIS_ID)
 
 

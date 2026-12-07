@@ -83,6 +83,11 @@ _UNWIRED = (
     "read by a CVE-id-assignment gate as state of an earlier run, but written"
     " by no node or runner today: not a declared tree input"
 )
+_LOOP_ITEM = (
+    "a work-list loop's item key: the WorkListLoop writes each item there for"
+    " its subtree and puts it back when its tick ends (BT-25-003), so it is"
+    " never a tree input the runner seeds"
+)
 _INBOX = (
     "an inbox-pipeline key, placed and restored by the inbox pipeline"
     " (IO-02-001), not an input of a received or trigger tree"
@@ -106,6 +111,7 @@ _NOT_PER_ACT: dict[str, str] = {
     "/append_status_status_obj": _HANDOFF,
     "/case_copy_replaces": _HANDOFF,
     "/case_proposal": _HANDOFF,
+    "/case_proposal_decline_reason": _HANDOFF,
     "/create_case_activity_id": _HANDOFF,
     "/creation_time_revision_candidate": _HANDOFF,
     "/default_embargo": _HANDOFF,
@@ -121,7 +127,9 @@ _NOT_PER_ACT: dict[str, str] = {
     "/log_entry_preexisting": _HANDOFF,
     "/new_invite_participant": _HANDOFF,
     "/report_case_inputs": _HANDOFF,
+    "/rm_closure_rung": _LOOP_ITEM,
     "/rm_transition_anomaly": _HANDOFF,
+    "/status_subject": _LOOP_ITEM,
     "/tail_hash": _HANDOFF,
     "/tail_index": _HANDOFF,
     "/replay_case_id": (
