@@ -34,6 +34,8 @@ groups:
       at any level and including tracebacks, contains it. So the test is not
       vacuous, it also asserts the run logged records carrying the case and
       source-record ids.
+    stories:
+    - story_2026_107
   - id: VSD-01-004
     priority: MUST
     kind: project
@@ -51,6 +53,8 @@ groups:
       A test (#5960) asserts the connector reads the credential from the
       environment variable, refuses to read a case without it, and refuses a
       configuration file that carries it.
+    stories:
+    - story_2026_107
   - id: VSD-01-005
     priority: MUST_NOT
     kind: project
@@ -65,6 +69,8 @@ groups:
     verification: >-
       A test (#5960) runs the connector with a marker credential and asserts the
       marker appears in no log record, exception message or repr.
+    stories:
+    - story_2026_107
 - id: VSD-02
   title: Repository and Publication
   specs:

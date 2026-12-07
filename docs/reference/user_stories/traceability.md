@@ -2175,3 +2175,60 @@ Each requirement links the row that defines its anchor: the Requirements Catalog
 | Spec file | Citing requirements |
 |---|---|
 | CM — Case Management | [CM-35-001](../vultron-spec/requirements/case-management.md#cm-35-001), [CM-35-002](../vultron-spec/requirements/case-management.md#cm-35-002), [CM-35-003](../vultron-spec/requirements/case-management.md#cm-35-003), [CM-35-004](../vultron-spec/requirements/case-management.md#cm-35-004), [CM-35-005](../vultron-spec/requirements/case-management.md#cm-35-005), [CM-35-006](../vultron-spec/requirements/case-management.md#cm-35-006) |
+
+## [story_2026_102](story_2026_102.md)
+
+{% include-markdown "./story_2026_102.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %}
+
+| Spec file | Citing requirements |
+|---|---|
+| CRD — Outside-System Case Reader | [CRD-01-001](../specs/architecture.md#crd-01-001), [CRD-01-003](../specs/architecture.md#crd-01-003), [CRD-01-004](../specs/architecture.md#crd-01-004), [CRD-01-006](../specs/architecture.md#crd-01-006), [CRD-02-001](../specs/architecture.md#crd-02-001), [CRD-02-006](../specs/architecture.md#crd-02-006), [CRD-03-001](../specs/project.md#crd-03-001), [CRD-03-002](../specs/project.md#crd-03-002), [CRD-03-003](../specs/project.md#crd-03-003), [CRD-03-004](../specs/project.md#crd-03-004), [CRD-03-005](../specs/project.md#crd-03-005) |
+| SHD — Case Shadow Tool | [SHD-01-002](../specs/project.md#shd-01-002), [SHD-04-003](../specs/project.md#shd-04-003), [SHD-04-005](../specs/project.md#shd-04-005) |
+
+## [story_2026_103](story_2026_103.md)
+
+{% include-markdown "./story_2026_103.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %}
+
+| Spec file | Citing requirements |
+|---|---|
+| SHD — Case Shadow Tool | [SHD-03-001](../specs/project.md#shd-03-001), [SHD-03-002](../specs/project.md#shd-03-002), [SHD-03-003](../specs/project.md#shd-03-003), [SHD-03-004](../specs/project.md#shd-03-004) |
+
+## [story_2026_104](story_2026_104.md)
+
+{% include-markdown "./story_2026_104.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %}
+
+| Spec file | Citing requirements |
+|---|---|
+| CRD — Outside-System Case Reader | [CRD-01-005](../specs/architecture.md#crd-01-005), [CRD-02-002](../specs/architecture.md#crd-02-002), [CRD-02-003](../specs/architecture.md#crd-02-003), [CRD-02-004](../specs/architecture.md#crd-02-004), [CRD-02-005](../specs/architecture.md#crd-02-005) |
+| SHD — Case Shadow Tool | [SHD-01-004](../specs/project.md#shd-01-004), [SHD-05-003](../specs/project.md#shd-05-003) |
+
+## [story_2026_105](story_2026_105.md)
+
+{% include-markdown "./story_2026_105.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %}
+
+*No mapped requirements* (TRACE-01-002).
+
+## [story_2026_106](story_2026_106.md)
+
+{% include-markdown "./story_2026_106.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %}
+
+| Spec file | Citing requirements |
+|---|---|
+| SHD — Case Shadow Tool | [SHD-05-001](../specs/project.md#shd-05-001), [SHD-05-002](../specs/project.md#shd-05-002), [SHD-05-003](../specs/project.md#shd-05-003), [SHD-05-004](../specs/project.md#shd-05-004), [SHD-05-005](../specs/project.md#shd-05-005), [SHD-05-006](../specs/project.md#shd-05-006), [SHD-05-007](../specs/project.md#shd-05-007), [SHD-05-010](../specs/project.md#shd-05-010), [SHD-05-011](../specs/project.md#shd-05-011), [SHD-05-012](../specs/project.md#shd-05-012), [SHD-05-013](../specs/project.md#shd-05-013), [SHD-05-014](../specs/project.md#shd-05-014), [SHD-05-015](../specs/project.md#shd-05-015), [SHD-05-016](../specs/project.md#shd-05-016), [SHD-05-017](../specs/project.md#shd-05-017), [SHD-05-018](../specs/project.md#shd-05-018), [SHD-05-020](../specs/project.md#shd-05-020), [SHD-05-021](../specs/project.md#shd-05-021), [SHD-05-022](../specs/project.md#shd-05-022), [SHD-05-023](../specs/project.md#shd-05-023), [SHD-05-024](../specs/project.md#shd-05-024), [SHD-05-025](../specs/project.md#shd-05-025), [SHD-05-026](../specs/project.md#shd-05-026), [SHD-05-027](../specs/project.md#shd-05-027), [SHD-05-028](../specs/project.md#shd-05-028), [SHD-05-029](../specs/project.md#shd-05-029), [SHD-05-030](../specs/project.md#shd-05-030), [SHD-06-001](../specs/project.md#shd-06-001), [SHD-06-002](../specs/project.md#shd-06-002), [SHD-06-003](../specs/project.md#shd-06-003), [SHD-06-004](../specs/project.md#shd-06-004), [SHD-06-005](../specs/project.md#shd-06-005), [SHD-06-006](../specs/project.md#shd-06-006), [SHD-06-007](../specs/project.md#shd-06-007) |
+
+## [story_2026_107](story_2026_107.md)
+
+{% include-markdown "./story_2026_107.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %}
+
+| Spec file | Citing requirements |
+|---|---|
+| SHD — Case Shadow Tool | [SHD-01-001](../specs/project.md#shd-01-001), [SHD-01-003](../specs/project.md#shd-01-003), [SHD-02-001](../specs/project.md#shd-02-001), [SHD-02-002](../specs/project.md#shd-02-002), [SHD-02-003](../specs/project.md#shd-02-003), [SHD-04-001](../specs/project.md#shd-04-001) |
+| VSD — VINCE Data Handling in the Case Shadow Tool | [VSD-01-003](../specs/project.md#vsd-01-003), [VSD-01-004](../specs/project.md#vsd-01-004), [VSD-01-005](../specs/project.md#vsd-01-005) |
+
+## [story_2026_108](story_2026_108.md)
+
+{% include-markdown "./story_2026_108.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %}
+
+| Spec file | Citing requirements |
+|---|---|
+| CRD — Outside-System Case Reader | [CRD-01-001](../specs/architecture.md#crd-01-001), [CRD-01-002](../specs/architecture.md#crd-01-002), [CRD-01-003](../specs/architecture.md#crd-01-003) |
