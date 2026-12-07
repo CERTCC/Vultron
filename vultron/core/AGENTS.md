@@ -47,7 +47,7 @@ class CreateReportReceivedUseCase:
 
 - Accept `(dl, request)` in `__init__`, plus `sync_port` and `wire_render_port`
   as required keywords (every received use case and `SvcBTTriggerBase` subclass,
-  HP-01-001, #4187); `execute()` takes no arguments and returns
+  HP-01-046, #4187); `execute()` takes no arguments and returns
   a `UseCaseResult` subtype (`HandlerResult` received-side), never `None`
   (HP-01-001, UCORG-05-001, ADR-0095); ratcheted in `test/architecture/`
 - Report a `HandlerDisposition`, never `InboxOutcome` (HP-01-004); write with

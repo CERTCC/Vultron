@@ -907,7 +907,7 @@ def test_an_owed_invite_with_no_sync_port_is_a_wiring_error(
 ) -> None:
     """A run without the sync port is a wiring fault, never a silent skip.
 
-    The port is a required input of the node (HP-01-001, #4187), so the
+    The port is a required input of the node (HP-01-046, #4187), so the
     bridge reports the read's ``NoDataAvailable`` as an internal error.
     """
     case_id = "https://example.org/cases/resend-no-port"

@@ -204,7 +204,7 @@ def test_commit_tree_without_sync_port_is_a_wiring_fault(
 
     An entry persisted but never announced reaches the replicas only through
     catch-up replay.  That is the silent skip BT-14-001 rules out.  The port
-    is a required input of the fan-out (HP-01-001, #4187), so a tree run
+    is a required input of the fan-out (HP-01-046, #4187), so a tree run
     without it is a composition fault: the bridge reports an internal error
     naming the port, and the mint's transaction takes the entry back.
     """

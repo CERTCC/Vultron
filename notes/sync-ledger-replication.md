@@ -232,7 +232,7 @@ judged in order (SYNC-18-007, SYNC-21-018).
 ## The Sync Port Is a Required Argument
 
 Every received use case and BT-backed trigger takes `sync_port` as a required
-keyword argument, never `X | None` (HP-01-001, ARCH-10-001, #4187). A committed
+keyword argument, never `X | None` (HP-01-046, ARCH-10-001, #4187). A committed
 entry that is never announced breaks SYNC-02-003, so the port must reach every
 commit; the type makes pyright refuse a construction that leaves it out.
 

@@ -48,7 +48,7 @@ class UseCase(Protocol):
     * Accept ``dl`` (a ``DataLayer``) and ``request`` (a domain event or
       trigger request model) in ``__init__`` and validate the request there.
     * Take ``sync_port`` and ``wire_render_port`` as required keyword
-      arguments (HP-01-001). Every received use case and every
+      arguments (HP-01-046). Every received use case and every
       ``SvcBTTriggerBase`` subclass does. A trigger outside that base
       takes no ports, so it is outside this protocol.
     * Return a ``UseCaseResult`` subtype from ``execute()`` (UCORG-05-001,

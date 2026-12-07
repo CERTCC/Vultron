@@ -196,7 +196,7 @@ class SendLogEntryToEachNode(DataLayerActionWithPorts):
     before it gates.
 
     The sync port is a required input: every use case and trigger is built
-    with it (HP-01-001, #4187), so a run without it raises
+    with it (HP-01-046, #4187), so a run without it raises
     ``NoDataAvailable`` and the commit's transaction keeps nothing
     (SYNC-02-003, BT-14-001).
     """

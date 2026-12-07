@@ -63,7 +63,7 @@ class BackfillAdmittedParticipantsNode(DataLayerActionWithPorts):
     """Send each newly admitted, paused participant what it was not sent.
 
     Reads ``sync_port``, a required input as it is for the fan-out
-    (SYNC-02-003, HP-01-001, #4187).
+    (SYNC-02-003, HP-01-046, #4187).
 
     A backfill held back at an entry whose hash does not verify returns
     ``FAILURE`` (SYNC-03-009, BT-14-001).

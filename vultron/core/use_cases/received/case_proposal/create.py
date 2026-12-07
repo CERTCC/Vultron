@@ -224,7 +224,7 @@ class CreateCaseProposalReceivedUseCase:
         # core-branch ``VultronActivity`` the extractor built; its ``object`` is
         # the CaseProposal as it arrived.  Core renders nothing itself
         # (ARCH-20-001): the port is the only route to the AS2 shape, so the
-        # use case is built with it (HP-01-001).
+        # use case is built with it (HP-01-046).
         #
         # The render keeps the proposal's inline ``object_`` — the vulnerability
         # report — because ``VultronActivity.object_`` is typed ``Any`` and so is

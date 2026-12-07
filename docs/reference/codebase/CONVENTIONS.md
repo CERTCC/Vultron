@@ -66,7 +66,7 @@ stakeholder_type: [project-contributor]
 - **Wire render via port**: when a BT node needs wire-shaped (AS2 JSON) output from a domain object, it must use `WireRenderPort` (`vultron/core/ports/wire_render.py`) injected via the adapter.
   It must never import from `vultron/wire/` inside core, and never call `model_dump(by_alias=True)` in core (the ratchet baseline in `test_core_by_alias_dumps.py` is empty).
   A node declares the port as a required input (`WIRE_RENDER_PORT_INPUT`) and reads it with `read_wire_render_port()`; it does not check for a missing port itself.
-  Every received use case and BT trigger takes the port, and the sync port, as a required constructor argument (HP-01-001).
+  Every received use case and BT trigger takes the port, and the sync port, as a required constructor argument (HP-01-046).
 - **Helpers raise**: core helpers raise on failure instead of returning `None`; a node's `update()` is the one place that catches and returns `FAILURE` (`notes/bt-pitfalls.md` § BT-HELPER-01).
 
 ### 4) Error and Logging Conventions

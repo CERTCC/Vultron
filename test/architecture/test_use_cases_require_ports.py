@@ -15,7 +15,7 @@
 A received tree's ledger commit renders through the ``WireRenderPort``
 (ARCH-20-001) and fans its entry out through the ``SyncActivityPort``
 (SYNC-02-003), and so does a BT-backed trigger's.  Both ports are required
-constructor arguments, never ``X | None`` (ARCH-10-001, HP-01-001, #4187):
+constructor arguments, never ``X | None`` (ARCH-10-001, HP-01-046, #4187):
 pyright then refuses a call that leaves one out, so no node checks for a
 missing port at run time.
 
@@ -103,7 +103,7 @@ def test_the_scans_find_the_use_cases() -> None:
     assert len(_bt_triggers()) > 20
 
 
-@pytest.mark.spec("HP-01-001")
+@pytest.mark.spec("HP-01-046")
 @pytest.mark.spec("ARCH-10-001")
 @pytest.mark.parametrize(
     "use_case", _received_use_cases(), ids=lambda uc: uc.__name__
@@ -112,7 +112,7 @@ def test_each_received_use_case_requires_both_ports(use_case: type) -> None:
     assert _port_faults(use_case) == []
 
 
-@pytest.mark.spec("HP-01-001")
+@pytest.mark.spec("HP-01-046")
 @pytest.mark.spec("ARCH-10-001")
 @pytest.mark.parametrize("trigger", _bt_triggers(), ids=lambda t: t.__name__)
 def test_each_bt_trigger_requires_both_ports(trigger: type) -> None:

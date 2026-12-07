@@ -78,7 +78,7 @@ TRIGGER_PORT_INPUT: dict[str, PortInformation] = {
 TRIGGER_PORT_REMAPPING: dict[str, str] = {TRIGGER_PORT: f"/{TRIGGER_PORT}"}
 
 #: The sync and wire-render ports' names and run keys.  Every received use
-#: case and every BT-backed trigger is built with both ports (HP-01-001,
+#: case and every BT-backed trigger is built with both ports (HP-01-046,
 #: #4187), and ``BTBridge`` places them here, so a node that sends or renders
 #: through one declares it required (:data:`SYNC_PORT_INPUT`,
 #: :data:`WIRE_RENDER_PORT_INPUT`), binds it, and reads it with

@@ -55,28 +55,39 @@ groups:
       Each handler use-case class MUST accept `(dl, request)` as its `__init__`
       parameters. Here `dl` is a narrow persistence port (`CasePersistence` or
       `CaseOutboxPersistence`, DL-07), and `request` is the handler's concrete
-      `VultronEvent` subclass. It MUST also take `sync_port` (a
-      `SyncActivityPort`) and `wire_render_port` (a `WireRenderPort`) as
-      required keyword arguments, with no default and not typed `X | None`.
-      Each `SvcBTTriggerBase` subclass MUST take the same two ports the same
-      way.
+      `VultronEvent` subclass.
     rationale: >-
       The dispatcher builds each handler the same way from a registry entry. Each
       handler gets the same two positional arguments, and the dispatcher passes any
       driven ports by keyword. A narrow port limits what a handler can write (DL-07). A
-      typed request shows that its fields were validated before dispatch. A
-      ledger commit needs both ports (ARCH-20-001, SYNC-02-003), and a required
-      dependency is never optional (ARCH-10-001), so the type checker refuses a
-      construction without them.
+      typed request shows that its fields were validated before dispatch.
     verification: >-
       `test/test_semantic_registry.py::test_each_use_case_accepts_the_event_class_its_semantics_route`
       checks that each handler's `__init__` annotates `request` as the
       `VultronEvent` subclass its `SEMANTIC_REGISTRY` entry pairs it with. The
       `(dl, request)` constructor shape is declared by the `UseCase` Protocol in
       `vultron/core/ports/use_case.py`.
+  - id: HP-01-046
+    priority: MUST
+    kind: project
+    statement: >-
+      Each handler use-case class and each `SvcBTTriggerBase` subclass MUST take
+      `sync_port` and `wire_render_port` as required keyword-only arguments, never
+      `X | None`. Neither has a default.
+    rationale: >-
+      A ledger commit renders its snapshot through the render port (ARCH-20-001)
+      and fans the entry out through the sync port (SYNC-02-003). A required
+      dependency is never optional (ARCH-10-001), so the type checker refuses a
+      construction without them and no node checks for a missing port at run
+      time (#4187).
+    verification: >-
       `test/architecture/test_use_cases_require_ports.py` checks that each
       received use case, each BT trigger and `run_received_tree` take both ports
-      with no default and typed as the port.
+      keyword-only, with no default and typed as the port, and that the runner
+      hands both to its `BTBridge`.
+    relationships:
+    - rel_type: refines
+      spec_id: HP-01-001
   - id: HP-01-013
     priority: MUST
     kind: project

@@ -48,7 +48,7 @@ class DispatcherBase:
     *port_factories* inject driven ports for specific semantic types.  Each
     factory receives the ``DataLayer`` and returns a dict of keyword
     arguments to pass to the use-case constructor.  Every received use case
-    requires ``sync_port`` and ``wire_render_port`` (HP-01-001), so a
+    requires ``sync_port`` and ``wire_render_port`` (HP-01-046), so a
     dispatcher that routes to one needs a factory giving both: the inbox's
     ``make_dispatcher`` gives them to every semantic type.  Core builds no
     adapter, so the factories stay optional here, for routing tables of

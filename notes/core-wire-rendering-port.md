@@ -20,7 +20,7 @@ related_specs:
     CLP-07-013, CLP-07-020, CLP-09-002)
   - status-dimension-objects.yaml (SDO-03-003, SDO-03-005, SDO-03-008, SDO-03-009)
   - datalayer.yaml (DL-05-001)
-  - handler-protocol.yaml (HP-01-001)
+  - handler-protocol.yaml (HP-01-046)
   - sync-ledger-replication.yaml (SYNC-02-003)
 related_notes:
   - notes/wire-core-boundary.md
@@ -80,7 +80,7 @@ A driven port, per ARCH-01-004 and the `SyncActivityPort` precedent.
   (`inbox_port_factories.py`), which also supplies `SyncActivityPort`
   (SYNC-02-003). Triggers get it through `RegistryTriggerDispatcher` and
   `SvcBTTriggerBase` (#3930). Both ports are required keyword arguments of
-  every received use case and BT trigger, never `X | None` (HP-01-001,
+  every received use case and BT trigger, never `X | None` (HP-01-046,
   ARCH-10-001), so pyright refuses a construction without them; a test passes
   `**use_case_ports(dl)` (`test/support/use_case_ports.py`).
 

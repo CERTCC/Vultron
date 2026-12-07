@@ -239,7 +239,7 @@ def create_case_trigger_bt(
     monitor is told of the ``Create`` only once the block commits
     (DL-02-004), so delivery never takes a ``Create`` whose case is then
     rolled back.  The ports those commits need come with the trigger, which
-    is built with them (HP-01-001).
+    is built with them (HP-01-046).
     """
     act: list[py_trees.behaviour.Behaviour] = [
         _CreateCaseRecordNode(

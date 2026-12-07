@@ -14,7 +14,7 @@
 
 Each received use case and each ``SvcBTTriggerBase`` subclass takes the
 sync port and the wire-render port as required keyword arguments
-(HP-01-001, ARCH-10-001, #4187), as the inbox dispatcher and the trigger
+(HP-01-046, ARCH-10-001, #4187), as the inbox dispatcher and the trigger
 dispatcher give them.  A test that builds one by hand passes
 ``**use_case_ports(dl)``, the real adapters over the store under test, or
 names one port itself when the test is about that port (a mock, a spy).

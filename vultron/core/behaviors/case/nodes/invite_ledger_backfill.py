@@ -59,7 +59,7 @@ class BackfillCanonicalLedgerToInviteeNode(DataLayerActionWithPorts):
     one act or not at all (CLP-07-015).
 
     The sync port is a required input, as it is for the fan-out
-    (SYNC-02-003, HP-01-001, #4187).
+    (SYNC-02-003, HP-01-046, #4187).
 
     The entries go out through ``send_ledger_suffix``, the replay's own
     send, so the backfill stops at the first entry whose hash does not

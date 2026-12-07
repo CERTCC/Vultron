@@ -202,7 +202,7 @@ class RequestCaseCopyBackfillNode(DataLayerActionWithPorts):
     cause, and the replay it asks for is the same.
 
     Raises:
-        NoDataAvailable: The run carries no ``sync_port`` (HP-01-001).
+        NoDataAvailable: The run carries no ``sync_port`` (HP-01-046).
     """
 
     _sync_port: SyncActivityPort
@@ -319,7 +319,7 @@ class StateSeededLedgerPositionNode(DataLayerActionWithPorts):
     (SYNC-16-027).
 
     Raises:
-        NoDataAvailable: The run carries no ``sync_port`` (HP-01-001).
+        NoDataAvailable: The run carries no ``sync_port`` (HP-01-046).
     """
 
     _sync_port: SyncActivityPort

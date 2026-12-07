@@ -799,7 +799,7 @@ def _self_managed_case() -> VulnerabilityCase:
 
 def _real_dispatcher() -> ActivityDispatcher:
     """The inbox's own dispatcher: the registry's use cases, with the ports
-    each requires (HP-01-001)."""
+    each requires (HP-01-046)."""
     from vultron.adapters.driving.fastapi.inbox_handler import make_dispatcher
 
     return make_dispatcher()
