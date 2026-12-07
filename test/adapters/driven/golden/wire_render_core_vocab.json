@@ -135,6 +135,7 @@
     "emState": "NONE",
     "id": "urn:test:casestatus:golden",
     "name": "NONE pxa",
+    "publicStateBasis": [],
     "published": "2026-01-02T03:04:05.000000+00:00",
     "pxaState": "pxa",
     "type": "CaseStatus",
@@ -270,6 +271,7 @@
         "emState": "NONE",
         "id": "urn:uuid:<minted>",
         "name": "NONE pxa",
+        "publicStateBasis": [],
         "published": "2026-01-02T03:04:05.000000+00:00",
         "pxaState": "pxa",
         "type": "CaseStatus"

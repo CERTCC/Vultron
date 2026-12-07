@@ -197,6 +197,12 @@ VERDICT_FIELDS: frozenset[str] = frozenset(
         "removalActivity",
         "siblingCases",
         "stubSummary",
+        # Why a status raises P, X or A, and its evidence (SDO-03-011).
+        "evidence",
+        "madePublicBy",
+        "participant",
+        "publicStateBasis",
+        "signal",
         # A participant's own tracking IDs for the case (CM-35-001).
         "tracker",
         "trackingIds",
