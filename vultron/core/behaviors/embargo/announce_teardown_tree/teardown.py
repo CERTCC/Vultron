@@ -80,7 +80,6 @@ def teardown_if_active(
     terminated_at: datetime | None = None,
     prefix: str = "",
     before_teardown: tuple[py_trees.behaviour.Behaviour, ...] = (),
-    records_the_entry: bool = False,
 ) -> py_trees.composites.Selector:
     """Tear the active embargo down, then run *after_teardown*; skip if not active.
 
@@ -93,8 +92,6 @@ def teardown_if_active(
     *before_teardown* runs inside the active branch ahead of the clear, for a
     reading the write destroys — the capture of the embargo in force that
     the end's ``Announce`` compares with (``CaptureActiveEmbargoNode``).
-    *records_the_entry* is the CASE_MANAGER's arm, which admits the received
-    ``Update`` as the ledger entry (``ClearActiveEmbargoNode``).
 
     The nodes read ``/embargo_id``, ``/termination`` and ``/terminated_at``
     (BTND-01-008).  A factory that still holds them seeds them from
@@ -123,9 +120,7 @@ def teardown_if_active(
                 children=[
                     *before_teardown,
                     with_act_keys(
-                        ClearActiveEmbargoNode(
-                            records_the_entry=records_the_entry
-                        ),
+                        ClearActiveEmbargoNode(),
                         {
                             CASE_ID: case_id,
                             EMBARGO_ID: embargo_id,
@@ -211,8 +206,8 @@ def terminate_embargo_on_case_tree(
         termination: The termination the ``Update`` carries.  A
             ``THREAT_SIGNAL`` cause from anyone but the CASE_MANAGER is
             refused before the commit (``TerminationCauseIsAdmissibleNode``).
-            The CASE_MANAGER stores it as the ledgered ``Update`` records it,
-            naming the ``Update`` as ``causedBy`` (EMB-13-010, ADR-0202).
+            The CASE_MANAGER stores it as the ledgered ``Update`` records it
+            (EMB-13-010, ADR-0202).
         terminated_at: The ``Update``'s ``published`` time.  An
             ``END_TIME_REACHED`` claimed before the embargo's end time is
             refused before the commit (``TerminationIsTimelyNode``).
@@ -268,7 +263,6 @@ def terminate_embargo_on_case_tree(
                 termination=termination,
                 terminated_at=terminated_at,
                 before_teardown=(capture,),
-                records_the_entry=True,
             ),
         ],
         manager_case_id=case_id,

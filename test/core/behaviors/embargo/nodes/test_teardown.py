@@ -810,23 +810,19 @@ class TestApplyEmbargoTeardownNode:
         assert updated.current_status.em.state == EM.EXITED
         assert updated.active_embargo is None
         # The entry's termination is stored as the ledgered Update records
-        # it, naming the entry's Update as causedBy (EMB-13-010).
+        # it (EMB-13-010).
         assert updated.embargo_termination == (
-            EmbargoTermination.other().ledgered(
-                f"{case.id_}/activities/terminate"
-            )
+            EmbargoTermination.other().stated()
         )
 
     @pytest.mark.spec("EMB-13-010")
     @pytest.mark.spec("EMB-13-016")
     def test_stores_the_termination_the_entry_carries(self) -> None:
-        """The entry's cause and reason are stored as carried, and
-        ``causedBy`` names the ledgered Update itself, whatever act the
-        sender named: the replica works no cause out (EMB-13-017)."""
+        """The entry's cause and reason are stored as carried: the replica
+        works no cause out (EMB-13-017)."""
         dl, case = self._store("atn-carried", EM.ACTIVE)
         carried = {
             "cause": {"kind": "FIX_DEPLOYED"},
-            "causedBy": "https://example.org/activities/owner-ends",
             "summary": "The fix is out.",
         }
 
@@ -838,7 +834,6 @@ class TestApplyEmbargoTeardownNode:
         updated = cast(VulnerabilityCase, dl.read(case.id_))
         assert updated.embargo_termination == EmbargoTermination(
             cause=FixDeployedCause(),
-            caused_by=f"{case.id_}/activities/terminate",
             summary="The fix is out.",
         )
 
@@ -856,7 +851,6 @@ class TestApplyEmbargoTeardownNode:
             VulnerabilityCase, dl.read(case.id_)
         ).embargo_termination
         assert recorded is not None
-        assert recorded.caused_by == f"{case.id_}/activities/terminate"
         assert (
             recorded.summary
             == DEFAULT_TERMINATION_SUMMARY[TerminationCauseKind.OTHER]
