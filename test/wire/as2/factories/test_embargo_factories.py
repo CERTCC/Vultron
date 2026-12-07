@@ -35,6 +35,7 @@ from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.received import delivered_body
 from test.support.signing import resigned
+from vultron.core.models._helpers import _as_id
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_termination import (
     EmbargoTermination,
@@ -836,31 +837,22 @@ def test_terminate_embargo_names_the_case_in_context(
 
 
 @pytest.mark.spec("EMB-13-010")
-def test_terminate_embargo_names_itself_as_the_causing_act(
+def test_terminate_embargo_names_no_causing_act(
     sample_embargo: EmbargoEvent,
 ) -> None:
-    """Unless the termination names another act, causedBy is the Update."""
-    result = _terminate(sample_embargo)
-    termination = cast(EmbargoEvent, result.object_).termination
-    assert termination is not None
-    assert termination.caused_by == result.id_
-
-
-@pytest.mark.spec("EMB-13-010")
-def test_terminate_embargo_keeps_a_causing_act_it_is_given(
-    sample_embargo: EmbargoEvent,
-) -> None:
-    """A notice carrying a stored termination keeps its causedBy."""
+    """The termination names no act: the ``Update`` is what ended the
+    embargo, and its ``inReplyTo`` names the act that caused it."""
     result = terminate_embargo_activity(
         sample_embargo,
-        EmbargoTermination(cause=OtherCause(), caused_by="urn:uuid:ended-by"),
+        EmbargoTermination(cause=OtherCause()),
         actor=_ACTOR_URI,
+        in_reply_to="urn:uuid:the-cause",
         at=authored_at(),
     )
     termination = cast(EmbargoEvent, result.object_).termination
     assert termination is not None
-    assert termination.caused_by == "urn:uuid:ended-by"
-    assert termination.caused_by != result.id_
+    assert "caused_by" not in type(termination).model_fields
+    assert _as_id(result.in_reply_to) == "urn:uuid:the-cause"
 
 
 @pytest.mark.spec("EMB-13-004")

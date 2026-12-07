@@ -1055,9 +1055,7 @@ def test_paused_replica_applies_the_managers_termination(
     assert case.active_embargo_id is None
     assert case.current_status.em.state == EM.EXITED
     # Stored as a replica copying the entry stores it (EMB-13-016).
-    assert case.embargo_termination == EmbargoTermination.other().ledgered(
-        cast(str, _as_id(announce.object_))
-    )
+    assert case.embargo_termination == EmbargoTermination.other().stated()
     # The teardown is the CASE_MANAGER's act: a replica re-announces
     # nothing (BT-17-008, EMB-19-001).
     assert replica.dl.outbox_list() == []
@@ -1285,9 +1283,7 @@ def test_paused_replica_ends_an_expired_revision_it_has_not_activated(
     ]
     assert case.embargo_termination is not None
     # Stored as the entry carrying the Update records it (EMB-13-016).
-    assert case.embargo_termination == EmbargoTermination(
-        cause=cause
-    ).ledgered(cast(str, _as_id(update.object_)))
+    assert case.embargo_termination == EmbargoTermination(cause=cause).stated()
 
 
 @pytest.mark.spec("CM-31-042")

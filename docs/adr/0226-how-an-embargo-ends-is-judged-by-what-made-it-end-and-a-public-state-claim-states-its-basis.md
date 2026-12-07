@@ -1,9 +1,14 @@
 ---
 status: accepted-provisional
+status_override: >-
+  Revision 4 edited in place while the ADR was days old and had no dependents but
+  this change (maintainer, PR #7046, 2026-12-07): the teardown names its cause in
+  the termination Update's inReplyTo, and the termination carries no caused-by
+  field.
 date: 2026-12-03
 created: 2026-12-03
-updated: 2026-12-03
-revision: 3
+updated: 2026-12-07
+revision: 4
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the planning interview of Issue #6709; ADR-0122; ADR-0182; ADR-0210;
@@ -91,7 +96,9 @@ The decision has seven parts.
    The CASE_MANAGER records the status with its basis as it received it.
    When it adopts the state for the case, the basis it carries names the sender by its actor id, so the case's status does not read as the CASE_MANAGER's own publication.
 3. **The teardown names its cause.**
-   A threat-signal termination names the status update that started the cascade, in the termination's existing caused-by field ([ADR-0122](archived/0122-per-embargo-participant-consent.md)).
+   A threat-signal termination's `Update` names the status update that started the cascade in its `inReplyTo`, the field every act uses to name its cause: if A causes B and C, B and C are each `inReplyTo` A (RF-08-005).
+   The termination itself carries no caused-by field.
+   Such a field could only ever name the `Update` that carries the termination, which the ledger entry already records; nothing read it; and no other record of the embargo register has one.
 4. **Lifting evidence into the case is the Case Owner's choice.**
    Whether a basis's evidence links become references of the case is at the Case Owner's discretion.
    The Case Owner may delegate the choice to the CASE_MANAGER, and may set adding them automatically as a default policy.

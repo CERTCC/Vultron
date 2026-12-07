@@ -143,10 +143,9 @@ Statuses and triggers are in `vultron/core/states/embargo_register.py`.
   replica learns the why only from the ledger entry: it stores the termination
   the `Update` carries, never works a cause out from its own PXA
   (`ApplyEmbargoTeardownNode`, EMB-13-016/017). The sender stores what it sends
-  (`EmbargoTermination.stated`: `causedBy` its `Update`'s id, a default `summary`
-  per cause kind, or for a teardown a received status update started, that
-  status update, EMB-13-018); a receiver stores the termination as carried, with
-  `causedBy` the `Update`'s id when it names none (`caused_by_default`). An owner's
+  (`EmbargoTermination.stated`: a default `summary` per cause kind), and a
+  receiver stores the termination as carried, so stated. The termination names
+  no act: the `Update`'s `inReplyTo` names its cause (RF-08-005). An owner's
   `Update` may claim `FIX_READY`, `FIX_DEPLOYED` or `OTHER`, recorded as
   given, and is admitted as the ledger entry with no `Accept` and no `Update` of
   the CASE_MANAGER's own (ADR-0199); one naming `THREAT_SIGNAL` is refused before

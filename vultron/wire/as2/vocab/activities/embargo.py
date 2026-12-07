@@ -200,8 +200,8 @@ class _TerminateEmbargoActivity(DeferredBuild, as_Update):
     so EM derives ``EXITED`` (MSM-07-006, ADR-0122).  The embargo is carried
     inline with its terms unchanged, its ``status`` set to ``TERMINATED``
     and its termination: the required cause (``END_TIME_REACHED`` included),
-    the id of the act that caused the end (``causedBy``) and a human reason
-    (``summary``) (EMB-13-010, ADR-0202).  The CASE_MANAGER sends it for an
+    and a human reason (``summary``) (EMB-13-010, ADR-0202); the act that
+    caused the end is this activity's ``inReplyTo`` (RF-08-005).  The CASE_MANAGER sends it for an
     end it makes itself, and the Case Owner sends it to the CASE_MANAGER for
     its own early end, which the CASE_MANAGER admits as the ledger entry or
     refuses (ADR-0199).

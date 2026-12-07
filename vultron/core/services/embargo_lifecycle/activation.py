@@ -44,10 +44,7 @@ from vultron.core.services.embargo_lifecycle.results import (
     EmbargoLifecycleResult,
     TransitionMode,
 )
-from vultron.errors import (
-    VultronInvalidStateTransitionError,
-    VultronWiringError,
-)
+from vultron.errors import VultronInvalidStateTransitionError
 
 logger = logging.getLogger(__name__)
 
@@ -89,8 +86,6 @@ def decide_termination(
     case: VulnerabilityCase,
     termination: TerminationRequest,
     terminated_at: datetime | None,
-    *,
-    caused_by: str | None = None,
 ) -> RegisterStep:
     """The CASE_MANAGER's decision to end *case*'s embargo in force.
 
@@ -98,9 +93,7 @@ def decide_termination(
     step the termination ``Update(EmbargoEvent)`` entry carries, naming the embargo in
     force and the termination its ``TERMINATED`` entry records.  A
     :class:`ThreatSignalTermination` is resolved here against the case's PXA
-    state, so the entry names the signals set, and names *caused_by*, the
-    received status update that started the teardown, when given
-    (EMB-13-018); an ``END_TIME_REACHED``
+    state, so the entry names the signals set; an ``END_TIME_REACHED``
     claimed at *terminated_at* before the embargo's end time is refused
     (ADR-0122).  Nothing is written: the step is committed, then applied
     through :func:`~vultron.core.models.embargo_apply.apply_embargo_change`.
@@ -108,26 +101,15 @@ def decide_termination(
     Raises:
         VultronInvalidStateTransitionError: no embargo is in force, the
             threat signals are not set, or the termination is not yet due.
-        VultronWiringError: *caused_by* is given for a termination that is
-            not a threat signal's.
     """
     embargo_id = case.active_embargo_id
     if embargo_id is None:
         raise VultronInvalidStateTransitionError(
             f"Case '{case.id_}' has no active embargo to terminate."
         )
-    if caused_by is not None and not isinstance(
-        termination, ThreatSignalTermination
-    ):
-        raise VultronWiringError(
-            "decide_termination: only a threat-signal teardown names the"
-            f" status update that caused it, not a {type(termination).__name__}"
-        )
     if isinstance(termination, ThreatSignalTermination):
         try:
-            termination = termination.resolve(
-                case.current_status.pxa.state, caused_by=caused_by
-            )
+            termination = termination.resolve(case.current_status.pxa.state)
         except ValueError as exc:
             raise VultronInvalidStateTransitionError(
                 f"Case '{case.id_}': {exc}"

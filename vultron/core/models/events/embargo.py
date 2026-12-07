@@ -142,11 +142,10 @@ class TerminateEmbargoOnCaseReceivedEvent(_EmbargoStatusUpdateEvent):
     def stated_termination(self) -> EmbargoTermination:
         """The termination the ended embargo carries, as its sender stated it.
 
-        The node that records the ledgered ``Update`` stores it naming that
-        ``Update`` as ``causedBy``, a ``THREAT_SIGNAL`` cause's carried
-        ``causedBy`` excepted
-        (:meth:`~vultron.core.models.embargo_termination.EmbargoTermination.ledgered`,
-        EMB-13-010, EMB-13-019).
+        The node that records the ledgered ``Update`` stores it as every node
+        does
+        (:meth:`~vultron.core.models.embargo_termination.EmbargoTermination.stated`,
+        EMB-13-010).
         """
         return self._required("stated_termination", self.embargo.termination)
 
@@ -223,12 +222,11 @@ class AnnounceEmbargoTerminationReceivedEvent(_AnnouncedEmbargoUpdateEvent):
     def termination(self) -> EmbargoTermination:
         """The termination as the ledger entry carrying the ``Update`` records it.
 
-        Its ``causedBy`` names the announced ``Update`` (a ``THREAT_SIGNAL``
-        cause's carried ``causedBy`` kept, EMB-13-019), so a paused replica
-        stores what a replica copying the entry stores and a later replay
-        changes nothing (EMB-13-016, CM-31-033).  Seeds ``/termination``.
+        A paused replica so stores what a replica copying the entry stores,
+        and a later replay changes nothing (EMB-13-016, CM-31-033).  Seeds
+        ``/termination``.
         """
-        return self.stated_termination.ledgered(self.announced_act_id)
+        return self.stated_termination.stated()
 
     @property
     def terminated_at(self) -> datetime:

@@ -103,15 +103,12 @@ class ClearActiveEmbargoNode(
     one in force changes nothing (ADR-0122); both return SUCCESS, and
     :attr:`applied` tells a caller which happened.
 
-    The stored termination names its causing act (EMB-13-010).  With
-    *records_the_entry*, the CASE_MANAGER's arm, the received ``Update`` is
-    the ledger entry, so it is stored as that entry records it
-    (``EmbargoTermination.ledgered``), as every replica copying the entry
-    stores it.  Otherwise, a paused signatory's arm, the received activity
-    is the CASE_MANAGER's ``Announce(<the Update>)``, whose tree passes the
-    termination already as the entry records it, so it is kept as given
-    (``EmbargoTermination.stated`` changes nothing it names).  Outside a
-    received run *termination* is stored as given.
+    In a received run the termination is stored as every node stores it
+    (``EmbargoTermination.stated``, EMB-13-010): the CASE_MANAGER admitting
+    the received ``Update`` as the ledger entry, a replica copying that
+    entry, and a paused signatory reading the CASE_MANAGER's
+    ``Announce(<the Update>)`` all store the same one.  Outside a received
+    run *termination* is stored as given.
 
     The case is read from ``/case_id``, *embargo_id* from ``/embargo_id``
     and *termination* from ``/termination`` (BTND-01-008); *terminated_at*
@@ -124,11 +121,8 @@ class ClearActiveEmbargoNode(
         **act_key_ports(CASE_ID, EMBARGO_ID, TERMINATED_AT, TERMINATION),
     }
 
-    def __init__(
-        self, name: str | None = None, *, records_the_entry: bool = False
-    ) -> None:
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._records_the_entry = records_the_entry
         #: True only when this tick terminated an embargo.
         self.applied = False
         #: True when this tick's termination was refused (ADR-0122).
@@ -149,13 +143,8 @@ class ClearActiveEmbargoNode(
         self._embargo_id: str = act_value(self, EMBARGO_ID, str)
         self._terminated_at = optional_act_value(self, TERMINATED_AT, datetime)
         termination = act_value(self, TERMINATION, EmbargoTermination)
-        request_id = self._received_request_id()
-        if request_id is not None:
-            termination = (
-                termination.ledgered(request_id)
-                if self._records_the_entry
-                else termination.stated(request_id)
-            )
+        if self._received_request_id() is not None:
+            termination = termination.stated()
         self._termination = termination
 
     def _refuse(self, exc: VultronError) -> Status:
@@ -237,11 +226,9 @@ class ApplyEmbargoTeardownNode(ApplyEmbargoChangeFromLedgerNode):
     ``object``), never whatever is in force locally, and cancels every open
     proposal in the same step (EP-08-004).  The ``TERMINATED`` embargo
     stores the termination the ``Update`` carries as the ledgered ``Update``
-    records it (``EmbargoTermination.ledgered``): its cause
-    (``END_TIME_REACHED`` included) copied as the entry states it, its
-    ``summary`` given or defaulted, and ``causedBy`` naming the ``Update``
-    (a ``THREAT_SIGNAL`` cause's carried ``causedBy`` kept, EMB-13-019),
-    as the CASE_MANAGER stores it: a replica never works a cause out from
+    records it (``EmbargoTermination.stated``): its cause
+    (``END_TIME_REACHED`` included) copied as the entry states it and its
+    ``summary`` given or defaulted, as the CASE_MANAGER stores it: a replica never works a cause out from
     its own case state (EMB-13-010, EMB-13-016, EMB-13-017, ADR-0202).
 
     As on the CASE_MANAGER, where such an ``Update`` is ledgered with no
@@ -276,7 +263,7 @@ class ApplyEmbargoTeardownNode(ApplyEmbargoChangeFromLedgerNode):
         return RegisterStep(
             kind=RegisterStepKind.TERMINATE,
             embargo=embargo_id,
-            termination=termination.ledgered(activity_id),
+            termination=termination.stated(),
         )
 
     def update(self) -> Status:

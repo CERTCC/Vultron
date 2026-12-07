@@ -86,7 +86,6 @@ def pxa_embargo_teardown_bt(
     case_id: str,
     result_out: dict[str, object],
     signals: list[ThreatSignal] | None = None,
-    caused_by_received_status: bool = False,
 ) -> py_trees.behaviour.Behaviour:
     """The embargo teardown a P/X/A signal calls for, by EM state.
 
@@ -96,9 +95,7 @@ def pxa_embargo_teardown_bt(
     most one of them writes, and only as the CASE_MANAGER (EP-09-008).
     The termination is early, with a ``THREAT_SIGNAL`` cause naming
     *signals*, or, when they are not known yet, the signals the case carries
-    at the write (ADR-0122).  With *caused_by_received_status* the
-    termination names the received status update that started the teardown
-    as its ``causedBy`` (EMB-13-018).
+    at the write (ADR-0122).
     """
     return py_trees.composites.Selector(
         name="TeardownSelector",
@@ -107,10 +104,7 @@ def pxa_embargo_teardown_bt(
             terminate_embargo_bt(
                 case_id=case_id,
                 result_out=result_out,
-                termination=ThreatSignalTermination(
-                    signals=signals,
-                    caused_by_received_status=caused_by_received_status,
-                ),
+                termination=ThreatSignalTermination(signals=signals),
             ),
             reject_proposed_embargo_bt(case_id=case_id, result_out=result_out),
         ],
@@ -207,9 +201,6 @@ class ThreatTerminationBranchNode(py_trees.composites.Selector):
     read a sender's claim (SM-09-003, #6080).  The received status tree
     passes ``None`` with ``use_datalayer_fallback=True``, so the branch reads
     the case's current status, which the adoption wrote in the forced form.
-    It also passes ``caused_by_received_status=True``: the received status
-    update started the teardown, so the termination names it as
-    ``causedBy`` (EMB-13-018).
 
     Does NOT gate on sender role (RSH-03-002) — authorization was
     already verified at StatusAdoptionGate before this node is reached, and
@@ -235,7 +226,6 @@ class ThreatTerminationBranchNode(py_trees.composites.Selector):
         case_id: str | None,
         name: str | None = None,
         use_datalayer_fallback: bool = False,
-        caused_by_received_status: bool = False,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__, memory=False)
         result_out: dict[str, object] = {}
@@ -252,7 +242,6 @@ class ThreatTerminationBranchNode(py_trees.composites.Selector):
                 case_id=case_id,
                 result_out=result_out,
                 signals=signals,
-                caused_by_received_status=caused_by_received_status,
             )
             if case_id is not None
             else py_trees.behaviours.Success(name="TerminateEmbargoSkipped")

@@ -22,7 +22,7 @@ A receiver reads that list, in either order, or `"EmbargoEvent"` alone, as an em
 An embargo stores its own state beside its terms ([ADR-0212](../../adr/0212-how-embargo-status-and-participant-consent-are-recorded.md)).
 Its `status` is one of `PROPOSED`, `ACTIVE`, `REJECTED`, `SUPERSEDED`, `CANCELLED` and `TERMINATED`, and every embargo starts `PROPOSED`.
 An activated revision names the embargo it replaced in `replaces`.
-A `TERMINATED` embargo holds its `termination`: the `cause`, the `causedBy` act when known, and a `summary` when one is given (EMB-13-010).
+A `TERMINATED` embargo holds its `termination`: the `cause`, and a `summary` when one is given (EMB-13-010).
 The case's `embargoRegister` is its ordered list of embargoes, each with its own `status`.
 An activated revision in a register reads:
 
@@ -235,8 +235,9 @@ If the CASE_MANAGER refuses the termination, it commits neither entry.
   Its `kind` is `END_TIME_REACHED`, `THREAT_SIGNAL` (with the `signals` `P`, `X` or `A`), `FIX_READY` (with the `vendors` whose readiness made the quorum), `FIX_DEPLOYED`, or `OTHER` (whose account is the `summary`).
   `END_TIME_REACHED` means the embargo reached its end time.
   Every other cause means the embargo ended early (EMB-13-004, EMB-13-011).
-  The `termination` also holds `causedBy`, the id of the ledgered `Update` that ended the embargo, and `summary`, a human-readable reason that the protocol does not read.
-  A `THREAT_SIGNAL` termination that a received status update started names that status update as `causedBy` instead, and a replica keeps it as carried (EMB-13-018, EMB-13-019).
+  The `termination` also holds `summary`, a human-readable reason that the protocol does not read.
+  It names no act: the ledgered `Update` is what ended the embargo, and its `inReplyTo` names the act that caused it (RF-08-005).
+  For a `THREAT_SIGNAL` end, that is the status update that set P, X or A (EMB-13-018).
   A receiver does not read the activity's own `content` or `summary` as what ended the embargo (EMB-13-009).
   A receiver refuses an `Update` with no cause, an unknown `kind`, or a missing or malformed detail (EMB-13-012).
 - **Who decides:** the Case Owner sends its own `Update` to the CASE_MANAGER.

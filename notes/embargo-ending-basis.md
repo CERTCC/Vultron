@@ -52,8 +52,8 @@ relevant_packages:
 
 The measures judge an embargo by what made it end (ADR-0226). A planned
 disclosure follows a normal end; a P, X or A that arrives while the embargo is
-active is a bad end, and the status that raised it says why. Only the
-caused-by link is built so far.
+active is a bad end, and the status that raised it says why. Only the link from
+a teardown to its status update is built so far.
 
 ## Rulings and Their Reasons
 
@@ -137,9 +137,10 @@ caused-by link is built so far.
 
 ## Order
 
-- **Basis first** (#6895, #6897). The status basis and the caused-by link are
-  the facts the measures read; the breach record (#6898), the lifted references
-  (#6896) and the demos wait for the basis.
+- **Basis first** (#6895, #6897). The status basis and the teardown's
+  `inReplyTo` link to its status update are the facts the measures read; the
+  breach record (#6898), the lifted references (#6896) and the demos wait for
+  the basis.
 - **The outlive goal needs only the ledger** (#6899). It reads the commit stamps
   of the first status reporting the signal and of the exit, so it can land beside
   the basis; its configurability (#6901) follows it.
@@ -176,12 +177,11 @@ IDs are proposals; each Task takes the next free ID in the named group.
 - In this codebase the default policy MUST add them automatically, through the
   reference-offer path (CM-34-003, CM-34-005).
 
-### The caused-by link (em-behavior, EMB-13)
+### The teardown's cause (em-behavior, EMB-13)
 
-Built as EMB-13-018 and EMB-13-019 (#6897): the status update that starts a
-teardown is `causedBy`, and a replica keeps it as carried. A threat-signal
-termination no received status update starts (the owner's rejection of a
-revision after disclosure) still names its own `Update`.
+Built as EMB-13-018 (#6897): a `THREAT_SIGNAL` termination's `Update` names the
+status update that started the teardown in `inReplyTo` (RF-08-005), and a
+replica copies it with the entry. The termination carries no caused-by field.
 
 ### The measures (case-event-history)
 

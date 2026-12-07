@@ -333,11 +333,11 @@ and the embargo patterns match `EmbargoEvent` only, so a plain `Event` is no
 embargo (#6480).
 
 **Built (embargo state).** `EmbargoEvent` stores `status`, `replaces` and, once
-terminated, `termination` (cause required, `causedBy`, `summary`); the case's
+terminated, `termination` (cause required, `summary`); the case's
 `embargoRegister` is a list of whole embargoes, with no entry type (#6481). The
 Owner's decisions are `Update`s (#6625). The end's `Update` and the termination's
-`causedBy` and `summary` are built (#6482), and so is the `Announce(<the Update>)`
-(#6483).
+`summary` are built (#6482), and so is the `Announce(<the Update>)` (#6483). The
+termination names no act; the `Update`'s `inReplyTo` names its cause (#6897).
 
 **Decision.**
 
@@ -384,11 +384,10 @@ semantic type `TERMINATE_EMBARGO_ON_CASE` (`TerminateEmbargoOnCasePattern`, the
 (`vultron/wire/as2/factories/embargo/lifecycle.py`) and received by
 `terminate_embargo_on_case_tree`. The termination's cause is required, so an
 `Update` with none is refused at the parse edge (EMB-13-011, EMB-13-012). The
-CASE_MANAGER's own ends store `causedBy` as that `Update`'s id, or as the status
-update that started a threat-signal teardown (EMB-13-018); the Owner's early
-end is admitted as the ledger entry, or refused for a `THREAT_SIGNAL` cause or a
-non-Owner sender (EMB-13-013, EMB-13-014). A replica stores the termination the
-ledgered `Update` carries (EMB-13-016).
+CASE_MANAGER's own end names its cause in the `Update`'s `inReplyTo`
+(RF-08-005); the Owner's early end is admitted as the ledger entry, or refused
+for a `THREAT_SIGNAL` cause or a non-Owner sender (EMB-13-013, EMB-13-014). A
+replica stores the termination the ledgered `Update` carries (EMB-13-016).
 
 **Built (#6483).** After a termination commits, `AnnounceEmbargoChangeNode`
 (`vultron/core/behaviors/embargo/nodes/ending_notice.py`, a subclass of the shared

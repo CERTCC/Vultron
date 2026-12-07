@@ -333,3 +333,55 @@ def test_the_csb_18_note_names_the_forced_case_status(
     contents = [n.content or "" for n in notes]
     assert [c for c in contents if "PXA='PXa'" in c], contents
     assert not [c for c in contents if "PXA='pXa'" in c], contents
+
+
+def _terminate_entry_reply(net: LedgerNetwork, holder: str) -> object:
+    """The ``inReplyTo`` of the termination entry *holder*'s ledger holds."""
+    (entry,) = [
+        e
+        for e in ledger_entries(net.stores[holder], net.case_id)
+        if e.semantic_type == "terminate_embargo_on_case"
+    ]
+    return (entry.payload_snapshot or {}).get("inReplyTo")
+
+
+@pytest.mark.spec("EMB-13-018")
+@pytest.mark.spec("RF-08-005")
+def test_the_threat_termination_replies_to_the_adopted_status() -> None:
+    """The adopted ``Add(ParticipantStatus)`` whose P started the teardown
+    is the termination ``Update``'s ``inReplyTo``; a replica's copy of the
+    entry carries the same (CLP-07-013)."""
+    net = LedgerNetwork(
+        "https://example.org/cases/forced-reply", em_state=EM.ACTIVE
+    )
+    report = net.pxa_report(OWNER, CS_pxa.Pxa)
+
+    _send(net, report)
+
+    assert net.case(MANAGER).em_state is EM.EXITED
+    assert _terminate_entry_reply(net, MANAGER) == report.id_
+    for replica in REPLICAS:
+        net.replay_ledger(replica)
+        assert net.case(replica).em_state is EM.EXITED, replica
+        assert _terminate_entry_reply(net, replica) == report.id_, replica
+
+
+@pytest.mark.spec("EMB-13-018")
+@pytest.mark.spec("RF-08-005")
+def test_a_retried_threat_termination_replies_to_the_status_that_retried_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """After a failed teardown, the later status that retries it is the
+    termination ``Update``'s ``inReplyTo``: it started this teardown."""
+    net = LedgerNetwork(
+        "https://example.org/cases/forced-retry-reply", em_state=EM.ACTIVE
+    )
+    with monkeypatch.context() as failing:
+        fail_pxa_teardown(failing)
+        _send(net, net.pxa_report(OWNER, CS_pxa.pXa))
+    later = _no_threat_report(net)
+
+    _send(net, later)
+
+    assert net.case(MANAGER).em_state is EM.EXITED
+    assert _terminate_entry_reply(net, MANAGER) == later.id_

@@ -389,9 +389,10 @@ def test_manager_reject_after_disclosure_rejects_then_terminates(
     terminate = MessageSemantics.TERMINATE_EMBARGO_ON_CASE.value
     assert types.index(reject) < types.index(terminate)
     # Stored as the CASE_MANAGER's ledgered Update states it (EMB-13-010).
-    assert updated.embargo_termination == EmbargoTermination.threat(
-        [ThreatSignal.P]
-    ).stated(entries[types.index(terminate)].log_object_id)
+    assert (
+        updated.embargo_termination
+        == EmbargoTermination.threat([ThreatSignal.P]).stated()
+    )
 
 
 @pytest.mark.spec("MSM-07-009")
@@ -407,7 +408,7 @@ def test_manager_reject_after_disclosure_with_a_refused_termination_commits_neit
     )
     before = committed_semantic_types(dl, case.id_)
 
-    def _refuse(*_args: object, **_kwargs: object) -> NoReturn:
+    def _refuse(*_args: object) -> NoReturn:
         raise VultronInvalidStateTransitionError("termination refused")
 
     monkeypatch.setattr(termination_commit, "decide_termination", _refuse)
