@@ -182,11 +182,13 @@ def test_the_state_maps_and_band_legends_follow_the_picked_point(
 
 
 def test_picking_now_shows_where_the_case_stands_again(
-    recordings_app: AppTest,
+    recordings_app: AppTest, tmp_path: Path
 ) -> None:
     at = recordings_app.run()
     at.selectbox[0].select("rcvv-embargo/case-actor.jsonl").run()
     now = scoreboard(at)
+    whole = len(recording_rows(RCVV))
+    assert now == scoreboard(_cut_page(tmp_path, RCVV, whole))
     point_picker(at).select(3).run()
     assert scoreboard(at) != now
     point_picker(at).select(LATEST_POINT).run()

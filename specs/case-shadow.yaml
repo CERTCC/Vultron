@@ -1624,7 +1624,8 @@ groups:
     kind: project
     statement: >-
       An entry at or after an embargo's end on its own terms MUST grade public
-      awareness as a participant's publication. SHD-09-013 takes precedence.
+      awareness as a participant's publication, by the rules for any other
+      step. SHD-09-013 takes precedence.
     rationale: >-
       After such an end, publishing is a step the participants choose, so the
       mark says whether the case advice favoured it then.
@@ -1691,7 +1692,8 @@ groups:
     kind: project
     statement: >-
       A step that takes an option with no band MUST be marked not graded,
-      unless SHD-09-009 marks it neutral or SHD-09-012 marks it chance.
+      unless SHD-09-009 marks it neutral or SHD-09-012, SHD-09-013 or
+      SHD-09-014 marks it chance.
     rationale: >-
       An option with no band has no place in the bands to grade it from.
     see_also:
@@ -1701,6 +1703,12 @@ groups:
     - spec_id: SHD-09-012
       reason: >-
         A chance event has no band but is chance.
+    - spec_id: SHD-09-013
+      reason: >-
+        A chance rule that takes precedence over this one.
+    - spec_id: SHD-09-014
+      reason: >-
+        A chance rule that takes precedence over this one.
     verification: >-
       `test/measure/advice/test_hindsight.py::test_an_option_with_no_band_is_not_graded_and_says_why`
       asserts the mark.
@@ -1913,22 +1921,6 @@ groups:
       asserts the pick is dropped.
     stories:
     - story_2026_105
-  - id: SHD-10-009
-    priority: MUST
-    kind: project
-    statement: >-
-      With no pick kept for the case, the scoreboard MUST show the case at its
-      last ledger entry.
-    rationale: >-
-      Where the case stands now is the view an analyst opens a case to see; an
-      earlier point is shown only on request.
-    verification: >-
-      `test/shadow/dashboard/page/test_points.py::test_picking_now_shows_where_the_case_stands_again`
-      asserts the scoreboard after Now is the one before any pick, and
-      `test/shadow/dashboard/page/test_points.py::test_a_pick_this_reading_cannot_show_leaves_the_case_as_it_stands`
-      asserts a case with no pick of its own shows that scoreboard.
-    stories:
-    - story_2026_105
   - id: SHD-10-008
     priority: MUST
     kind: project
@@ -1940,6 +1932,24 @@ groups:
       be measured, and the Auditor can still replay the case up to the gap.
     verification: >-
       `test/shadow/test_analysis.py::test_a_prefix_before_a_hole_has_a_standing_and_one_past_it_has_none`
-      asserts a standing before the gap and a gap past it.
+      asserts a standing with no gap before the gap, and a gap in the standing
+      past it and in the whole reading's.
+    stories:
+    - story_2026_105
+  - id: SHD-10-009
+    priority: MUST
+    kind: project
+    statement: >-
+      With no pick kept for the case, the scoreboard MUST show the case at its
+      last ledger entry.
+    rationale: >-
+      Where the case stands now is the view an analyst opens a case to see; an
+      earlier point is shown only on request.
+    verification: >-
+      `test/shadow/dashboard/page/test_points.py::test_picking_now_shows_where_the_case_stands_again`
+      asserts the scoreboard before any pick is the one a reading of every
+      entry shows, and that Now shows it again, and
+      `test/shadow/dashboard/page/test_points.py::test_a_pick_this_reading_cannot_show_leaves_the_case_as_it_stands`
+      asserts a case with no pick of its own shows that scoreboard.
     stories:
     - story_2026_105
