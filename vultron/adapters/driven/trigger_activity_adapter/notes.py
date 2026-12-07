@@ -23,7 +23,10 @@ from vultron.adapters.outbox_sealed_body import OUTBOUND_DUMP_KWARGS
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.case_persistence import CasePersistence
-from vultron.errors import VultronAlreadyExistsError, VultronNotFoundError
+from vultron.errors import (
+    VultronAlreadyExistsError,
+    VultronOwnRecordMissingError,
+)
 from vultron.wire.as2.factories import (
     add_note_to_case_activity,
 )
@@ -46,7 +49,8 @@ def _note_for_wire(dl: CasePersistence, note_id: str) -> as_Note:
     object's AS2 rendering (ARCH-25-001, ADR-0099).
 
     Raises:
-        VultronNotFoundError: when no object is stored under *note_id*.
+        VultronOwnRecordMissingError: when no object is stored under *note_id*, a
+            note this act created (#6922).
         VultronValidationError: when the stored object is not a ``CoreObject``
             and so has no AS2 rendering.
         pydantic.ValidationError: when the stored object renders to something
@@ -54,7 +58,7 @@ def _note_for_wire(dl: CasePersistence, note_id: str) -> as_Note:
     """
     stored = dl.read(note_id)
     if stored is None:
-        raise VultronNotFoundError("Note", note_id)
+        raise VultronOwnRecordMissingError("Note", note_id)
     if isinstance(stored, as_Note):
         return stored
     return as_Note.model_validate(As2WireRenderAdapter().render(stored))
@@ -130,7 +134,7 @@ class _NotesMixin:
         Returns ``(activity_id, activity_body)``.
 
         Raises:
-            VultronNotFoundError: when *note_id* is not in the DataLayer.
+            VultronOwnRecordMissingError: when *note_id* is not in the DataLayer.
         """
         activity_id = derived_activity_id("note-added", actor, note_id)
         sealed = _already_sealed(self._dl, activity_id)

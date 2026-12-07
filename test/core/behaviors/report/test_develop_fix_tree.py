@@ -32,6 +32,7 @@ import py_trees
 import pytest
 from py_trees.common import Status
 
+import vultron.core.behaviors.report.nodes.develop_fix as develop_fix_nodes
 from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.call_out import tick_call_out
 from test.support.case_owner import CASE_OWNER_ID
@@ -723,6 +724,42 @@ class TestTransitionCStoFixReady:
             cast(ParticipantStatus, step).vf.state  # type: ignore[union-attr]
             for step in steps
         ] == [CS_vf.VF]
+
+    @pytest.mark.spec("BTND-09-004")
+    def test_a_written_status_that_is_gone_is_internal(
+        self,
+        bt_scenario: BTTestScenario,
+        case_with_vendor: VulnerabilityCase,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A Vf status this node wrote and cannot read back is its own fault.
+
+        The VF write would read the missing status as the sender's refusal,
+        so the node raises an internal error before it (#6922).
+        """
+        _seed_rm_state(bt_scenario, CASE_ID, VENDOR_ACTOR_ID, RM.ACCEPTED)
+        node = TransitionCStoFixReady(
+            case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID, result_out={}
+        )
+        gone = "https://example.org/statuses/never-stored"
+
+        def wrote_a_missing_status(_self: object) -> Status:
+            node._vendor_aware_ids.append(gone)
+            return Status.SUCCESS
+
+        # The Vf step "wrote" a status the store does not hold.
+        monkeypatch.setattr(
+            develop_fix_nodes._VendorAlreadyAwareNode,
+            "update",
+            wrote_a_missing_status,
+        )
+
+        result = bt_scenario.run(node, actor_id=VENDOR_ACTOR_ID)
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is True
+        assert "VultronOwnRecordMissingError" in result.feedback_message
+        assert gone in result.feedback_message
 
     @pytest.mark.spec("BT-07-003")
     def test_fix_ready_logged_in_narrative_form(

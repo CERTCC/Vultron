@@ -56,7 +56,7 @@ from vultron.core.states.participant_embargo_consent import (
     consent_trigger_is_legal,
 )
 from vultron.core.sync_helpers import recorded_entries_for_case
-from vultron.errors import BtNodePreconditionError, VultronNotFoundError
+from vultron.errors import VultronOwnRecordMissingError, VultronOwnStateError
 
 if TYPE_CHECKING:
     from vultron.config.actor import ActorConfig
@@ -133,10 +133,10 @@ class ReinviteStaleAccepterNode(RelayEmbargoInviteToEachNode):
         The stale accepter's embargo and invitee are fixed at construction.
 
         Raises:
-            VultronNotFoundError: A subclass cannot resolve its invitee in
-                the CASE_MANAGER's own store; the node fails.
-            BtNodePreconditionError: A subclass finds no terms where its
-                route promised some; the node fails.
+            VultronOwnRecordMissingError: A subclass cannot resolve its
+                invitee in the CASE_MANAGER's own store.
+            VultronOwnStateError: A subclass finds no terms where its route
+                promised some.  Both are internal and leave the tree.
         """
         return True
 
@@ -148,21 +148,10 @@ class ReinviteStaleAccepterNode(RelayEmbargoInviteToEachNode):
         case, failure = self._require_case(self._case_id)
         if failure is not None:
             return failure  # Regime 1: the CASE_MANAGER holds its case
-        precondition: BtNodePreconditionError | None = None
-        try:
-            if not self._invite_owed(case):
-                return Status.SUCCESS
-        except BtNodePreconditionError as exc:
-            precondition = exc
-        except VultronNotFoundError as exc:
-            self.feedback_message = str(exc)
-            self.logger.exception("%s: %s", self.name, self.feedback_message)
-            return Status.FAILURE
-        if precondition is not None:
-            # The node's own finding, not a fault below it: no traceback.
-            self.feedback_message = str(precondition)
-            self.logger.error("%s: %s", self.name, self.feedback_message)
-            return Status.FAILURE
+        # What ``_invite_owed`` raises is a fault in the CASE_MANAGER's own
+        # records, so it leaves the tree as an internal error (#6922).
+        if not self._invite_owed(case):
+            return Status.SUCCESS
         if self._invitee_id not in invitation_recipients(case, self.datalayer):
             self.feedback_message = (
                 f"'{self._invitee_id}' is not an invitation recipient of case"
@@ -236,7 +225,7 @@ class ReinviteRefusedAccepterNode(ReinviteStaleAccepterNode):
             self.datalayer, case, self._require_act_instant()
         )
         if embargo_id is None:
-            raise BtNodePreconditionError(
+            raise VultronOwnStateError(
                 f"refused Accept for case '{self._case_id}' routed to the"
                 f" re-invite, but the case holds no terms to invite"
                 f" '{self._invitee_id}' to (EMB-17-003)"
@@ -267,7 +256,7 @@ class ReinviteRefusedAccepterNode(ReinviteStaleAccepterNode):
         Read through the one actor-to-participant lookup (CM-19-003).
 
         Raises:
-            VultronNotFoundError: The case indexes no record for the
+            VultronOwnRecordMissingError: The case indexes no record for the
                 accepter, or the record is not a ``CaseParticipant``.
         """
         assert self.datalayer is not None
@@ -275,7 +264,7 @@ class ReinviteRefusedAccepterNode(ReinviteStaleAccepterNode):
             self.datalayer, case, self._invitee_id
         )
         if resolved is None:
-            raise VultronNotFoundError(
+            raise VultronOwnRecordMissingError(
                 "CaseParticipant",
                 f"'{self._invitee_id}' on case '{self._case_id}'",
             )
@@ -297,10 +286,10 @@ class InviteReinstatedParticipantToEmbargoNode(ReinviteStaleAccepterNode):
     the invitee is the actor the reinstatement names, read from
     ``/participant_actor_id`` (BTND-01-008).  Nothing is sent when no
     embargo is active or the participant is already a signatory to it,
-    since it is then active and was backfilled.  ``FAILURE`` when the
-    actor's record is gone: the guards found it moments earlier in the
-    CASE_MANAGER's own store (Regime 1, ADR-0087), so the handler reads it
-    as an internal fault.
+    since it is then active and was backfilled.  When the actor's record is
+    gone it raises ``VultronOwnRecordMissingError``: the guards found it
+    moments earlier in the CASE_MANAGER's own store (Regime 1, ADR-0087), so
+    the handler reads it as an internal fault (#6922).
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
@@ -340,7 +329,7 @@ class InviteReinstatedParticipantToEmbargoNode(ReinviteStaleAccepterNode):
         )
         found = find_actor_participant(self.datalayer, case, invitee_id)
         if found is None:
-            raise VultronNotFoundError(
+            raise VultronOwnRecordMissingError(
                 "CaseParticipant",
                 f"'{invitee_id}' has no record on case '{self._case_id}'",
             )

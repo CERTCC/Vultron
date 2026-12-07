@@ -65,7 +65,7 @@ from vultron.core.use_cases.triggers.requests import (
     RejectEmbargoTriggerRequest,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronBTInternalError, VultronNotFoundError
 from vultron.wire.as2.factories import em_propose_embargo_activity
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
@@ -288,9 +288,8 @@ def test_answers_the_embargo_in_force_by_invite_id(
         EmbargoConsentState.UNINVITED,
         EmbargoConsentState.AGREED,
         EmbargoConsentState.DECLINED,
-        None,
     ],
-    ids=["uninvited", "agreed", "declined", "missing"],
+    ids=["uninvited", "agreed", "declined"],
 )
 @pytest.mark.parametrize("answer", _ANSWER_ONLY)
 @pytest.mark.spec("EP-09-027")
@@ -298,9 +297,9 @@ def test_answers_the_embargo_in_force_by_invite_id(
 def test_a_row_with_nothing_to_answer_is_not_found(
     in_force: _InForce,
     answer: _Answer,
-    row: EmbargoConsentState | None,
+    row: EmbargoConsentState,
 ) -> None:
-    """An ``UNINVITED``, ``AGREED``, ``DECLINED`` or missing row is not found.
+    """An ``UNINVITED``, ``AGREED`` or ``DECLINED`` row is not found.
 
     An ``UNINVITED`` row was never asked.  Withdrawing from an ``AGREED``
     row is ``Leave(EmbargoEvent)``, not an answer (EP-09-013).
@@ -308,10 +307,30 @@ def test_a_row_with_nothing_to_answer_is_not_found(
     embargo_id = in_force.case.active_embargo_id
     assert embargo_id is not None
     _set_row(in_force.dl, in_force.participant_id, embargo_id, row)
-    # A missing row is the record's own not-found; the others name the row.
-    reason = "EmbargoConsent" if row is None else f"is {row.value}"
 
-    with pytest.raises(VultronNotFoundError, match=reason):
+    with pytest.raises(VultronNotFoundError, match=f"is {row.value}"):
+        answer(
+            in_force.dl,
+            in_force.finder_id,
+            in_force.case.id_,
+            in_force.invite_id,
+        )
+    assert in_force.dl.outbox_list() == []
+
+
+@pytest.mark.spec("BTND-09-004")
+@pytest.mark.parametrize("answer", _ANSWER_ONLY)
+def test_a_missing_row_is_our_own_fault(
+    in_force: _InForce,
+    answer: _Answer,
+) -> None:
+    """A missing row is our own defect (ADR-0122, CM-18-005), not the
+    client's 404: the trigger fails as an internal error (#6922)."""
+    embargo_id = in_force.case.active_embargo_id
+    assert embargo_id is not None
+    _set_row(in_force.dl, in_force.participant_id, embargo_id, None)
+
+    with pytest.raises(VultronBTInternalError, match="EmbargoConsent"):
         answer(
             in_force.dl,
             in_force.finder_id,

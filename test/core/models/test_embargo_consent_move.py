@@ -46,7 +46,7 @@ from vultron.core.states.participant_embargo_consent import (
 )
 from vultron.errors import (
     VultronInvalidStateTransitionError,
-    VultronNotFoundError,
+    VultronOwnRecordMissingError,
 )
 
 CASE_ID = "https://example.org/cases/move"
@@ -170,7 +170,7 @@ class TestConsentRowMove:
             participants={**case_file.participants, JOINER: stripped},
         )
 
-        with pytest.raises(VultronNotFoundError):
+        with pytest.raises(VultronOwnRecordMissingError):
             consent_row_move(case_file, JOINER, E2, PEC_Trigger.AGREE)
 
     @pytest.mark.spec("CM-28-013")
@@ -320,7 +320,7 @@ class TestJoinerAgreement:
             participants={**case_file.participants, JOINER: stripped},
         )
 
-        with pytest.raises(VultronNotFoundError):
+        with pytest.raises(VultronOwnRecordMissingError):
             joiner_agreement(case_file, JOINER)
 
 

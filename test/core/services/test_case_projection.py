@@ -60,7 +60,7 @@ from vultron.core.services.case_projection import (
 )
 from vultron.enums.roles import CVDRole
 from vultron.errors import (
-    VultronNotFoundError,
+    VultronOwnRecordMissingError,
     VultronProjectionError,
     VultronWiringError,
 )
@@ -204,7 +204,7 @@ def test_a_call_site_that_credits_no_reporter_gives_no_default(
 def test_a_case_the_store_does_not_hold_is_not_found(
     dl: SqliteDataLayer,
 ) -> None:
-    with pytest.raises(VultronNotFoundError):
+    with pytest.raises(VultronOwnRecordMissingError):
         _project(dl, _Recording())
 
 

@@ -1332,3 +1332,62 @@ def test_a_stub_preview_names_the_embargo_of_its_in_force_entry(
     from vultron.measure.history.derive import _in_force_embargo_of
 
     assert _in_force_embargo_of(preview) == expected
+
+
+# ---------------------------------------------------------------------------
+# The first status reporting each public-state signal (CEH-04-019)
+# ---------------------------------------------------------------------------
+
+
+def _reported(actor: str, status_id: str, pxa: str) -> dict:
+    return status(
+        status_id,
+        actor,
+        "ACCEPTED",
+        case_status=case_status(f"{status_id}-cs", pxa),
+    )
+
+
+@pytest.mark.spec("CEH-04-019")
+def test_the_first_status_reporting_each_signal_is_kept() -> None:
+    """A participant's report comes before the adoption; the later report
+    of the same signal and the adoption add nothing, and the history holds
+    no event for the participant's report (CEH-03-012)."""
+    ledger = Ledger()
+    ledger.standard_genesis()
+    first = ledger.add_status(OWNER, _reported(OWNER, "owner-p", "Pxa"))
+    ledger.add_status(REPORTER, _reported(REPORTER, "rep-p", "PxA"))
+    adoption = ledger.add(
+        "add_case_status_to_case", "Add", CM, case_status("cs-p", "PxA")
+    )
+    history = ledger.history()
+    p, a = history.signal_reports
+    assert (p.signal, p.participant, p.log_index) == (CSEvent.P, OWNER, first)
+    assert p.committed_at == datetime.fromisoformat(stamp(first * 2 + 1))
+    assert p.claimed_at == datetime.fromisoformat(stamp(first * 2))
+    assert p.semantic_type is (
+        MessageSemantics.ADD_PARTICIPANT_STATUS_TO_PARTICIPANT
+    )
+    assert (p.embargo_id, p.embargo_end_time) == (
+        EMBARGO,
+        datetime.fromisoformat(EMBARGO_END),
+    )
+    assert (a.signal, a.participant) == (CSEvent.A, REPORTER)
+    assert [e.log_index for e in history.of_kind(CSEvent.P)] == [adoption]
+    assert history.last_committed_at == datetime.fromisoformat(
+        stamp(adoption * 2 + 1)
+    )
+
+
+@pytest.mark.spec("CEH-04-020")
+def test_an_unreadable_reported_public_state_reports_nothing() -> None:
+    ledger = Ledger()
+    ledger.standard_genesis()
+    bad = ledger.add_status(OWNER, _reported(OWNER, "owner-bad", "P?a"))
+    later = ledger.add_status(OWNER, _reported(OWNER, "owner-p", "Pxa"))
+    history = ledger.history()
+    (report,) = history.signal_reports
+    assert report.log_index == later
+    (unreadable,) = history.unreadable_entries
+    assert unreadable.log_index == bad
+    assert "'P?a'" in unreadable.reason

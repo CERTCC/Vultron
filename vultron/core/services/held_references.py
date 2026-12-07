@@ -22,7 +22,7 @@ same way and refuses the same missing record.
 """
 
 from vultron.core.ports.case_persistence import CasePersistence
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronOwnRecordMissingError
 
 
 def read_held[T](
@@ -33,7 +33,9 @@ def read_held[T](
     An entry already held inline is kept as it is.
 
     Raises:
-        VultronNotFoundError: A reference names no *kind* in *dl*.
+        VultronOwnRecordMissingError: A reference names no *kind* in *dl*.
+            The references are the caller's own stored case's, so the miss
+            is this actor's (#6922).
     """
     resolved: list[T] = []
     for ref in refs:
@@ -42,7 +44,7 @@ def read_held[T](
             continue
         record = dl.read(ref)
         if not isinstance(record, kind):
-            raise VultronNotFoundError(kind.__name__, ref)
+            raise VultronOwnRecordMissingError(kind.__name__, ref)
         resolved.append(record)
     return resolved
 

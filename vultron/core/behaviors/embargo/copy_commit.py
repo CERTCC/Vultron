@@ -151,7 +151,8 @@ def commit_and_apply_embargo_entries(
     Raises:
         VultronEntryRefusedError: the trial refused an entry; nothing was
             committed or saved.
-        VultronNotFoundError: *datalayer* holds no case *case_id*.
+        VultronOwnRecordMissingError: *datalayer* holds no case *case_id*
+            (:func:`read_embargo_case_file`).
         Exception: whatever an entry's commit or the save raised; nothing
             the transaction wrote is kept.
     """

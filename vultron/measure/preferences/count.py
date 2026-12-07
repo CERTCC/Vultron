@@ -25,7 +25,7 @@ activate, and the split of the revisions by proposer.
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.history import (
@@ -33,11 +33,15 @@ from vultron.measure.history import (
     CaseEventHistory,
     EventKind,
     GapLabel,
+    IntervalForm,
+    SignalReport,
 )
 from vultron.measure.preferences.model import (
+    EMBARGO_OUTLIVE_ALLOWANCE,
     CasePathCounts,
     DurationUndefined,
     EmbargoDuration,
+    EmbargoOutlive,
     ParticipantPathCounts,
     PathPreferences,
 )
@@ -193,7 +197,79 @@ def _duration(
     )
 
 
-def path_preferences(history: CaseEventHistory) -> PathPreferences:
+def _exit_of(
+    history: CaseEventHistory, embargo_id: str, from_index: int
+) -> CaseEvent | None:
+    """The first exit, at or after *from_index*, of the embargo in force:
+    *embargo_id*, or the revision that last replaced it.
+
+    An exit of an embargo a revision already replaced ends nothing in force,
+    so it is not this embargo's end.
+    """
+    in_force = embargo_id
+    for event in history.events:
+        if event.log_index < from_index:
+            continue
+        if (
+            event.kind is _K.EMBARGO_START
+            and event.replaces_embargo_id == in_force
+            and event.embargo_id is not None
+        ):
+            in_force = event.embargo_id
+        elif event.kind is _K.EMBARGO_EXIT and event.embargo_id == in_force:
+            return event
+    return None
+
+
+def _outlive(
+    history: CaseEventHistory,
+    report: SignalReport,
+    close: CaseEvent | None,
+    allowance: timedelta,
+) -> EmbargoOutlive | None:
+    """How long the embargo in force at *report* outlived it, or ``None``
+    when no embargo was in force (ADR-0226).
+
+    The exit is the first at or after the report's entry that ends the
+    embargo or a revision continuing it (:func:`_exit_of`).  With no exit, a case close
+    cuts the reading off, and without one it runs to the ledger's end.
+    """
+    if report.embargo_id is None:
+        return None
+    start = report.committed_at
+    exit_ = _exit_of(history, report.embargo_id, report.log_index)
+    as_of = history.last_committed_at
+    if as_of is None:  # CaseEventHistory refuses this; narrowed for typing
+        raise ValueError("a signal report with no ledger end to measure to")
+    cut = close if exit_ is None else None
+    if exit_ is not None:
+        form, stop = IntervalForm.DONE, exit_.committed_at
+    elif cut is not None:
+        form, stop = IntervalForm.CUT_OFF, cut.committed_at
+    else:
+        form, stop = IntervalForm.OPEN, as_of
+    ending = exit_ or cut
+    end_time = report.embargo_end_time
+    return EmbargoOutlive(
+        report=report,
+        form=form,
+        exit=exit_,
+        close=cut,
+        as_of=as_of,
+        # A close recorded before the report left the embargo no time to
+        # outlive it in: 0, never negative, as CEH-07 cuts an interval off.
+        delta=max(stop - start, timedelta(0)),
+        time_left=None if end_time is None else end_time - start,
+        allowance=allowance,
+        gaps=() if ending is None else tuple(ending.gaps),
+    )
+
+
+def path_preferences(
+    history: CaseEventHistory,
+    *,
+    outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
+) -> PathPreferences:
     """Count the path preferences of the case *history* records.
 
     Read-only.  Every participant the history names gets its counts, a
@@ -204,11 +280,23 @@ def path_preferences(history: CaseEventHistory) -> PathPreferences:
     Args:
         history: One case's event history, as
             :func:`~vultron.measure.history.case_event_history` derives it.
+        outlive_allowance: The time after the first report of public
+            awareness, a public exploit or observed attacks within which an
+            embargo in force must end to meet the outlive goal; the protocol default is
+            :data:`~vultron.measure.preferences.EMBARGO_OUTLIVE_ALLOWANCE`
+            (CEH-08-002).
 
     Returns:
         One :class:`ParticipantPathCounts` per participant, in the order the
         history first names each, and the case's :class:`CasePathCounts`.
+
+    Raises:
+        ValueError: *outlive_allowance* is negative.
     """
+    if outlive_allowance < timedelta(0):
+        raise ValueError(
+            f"the outlive allowance {outlive_allowance} is negative"
+        )
     closes = history.of_kind(_K.CASE_CLOSED)
     close = closes[0] if closes else None
     participants = history.participants()
@@ -220,6 +308,16 @@ def path_preferences(history: CaseEventHistory) -> PathPreferences:
             default_replaced=default_replaced,
             revisions=revisions,
             duration=_duration(history, close),
+            outlive=[
+                reading
+                for report in history.signal_reports
+                if (
+                    reading := _outlive(
+                        history, report, close, outlive_allowance
+                    )
+                )
+                is not None
+            ],
         ),
     )
     logger.debug(

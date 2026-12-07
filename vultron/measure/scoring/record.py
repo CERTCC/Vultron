@@ -31,7 +31,10 @@ for each vendor, as the events of
   path and deployment, the case's public state, and its embargo state with
   the cause of its exit.  Public awareness, a public exploit or observed
   attacks end an embargo in force at once, as a threat signal, even before
-  the ledger records the exit.  A state the joint model has no place for,
+  the ledger records the exit.  That fold is only the walk's state: how long
+  the embargo really outlived the signal is the outlive path preference,
+  read from the ledger as it happened (``vultron.measure.preferences``,
+  ADR-0226).  A state the joint model has no place for,
   such as a fix ready before the report is accepted, or an embargo that
   starts after publication, whatever follows it, is refused with its reason
   (:class:`NotAJointStateError`), never scored.

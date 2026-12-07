@@ -13,6 +13,8 @@
 
 """One participant's closure or deferral leaves the embargo in force (VP-13-009).
 
+Under EM ``ACTIVE`` this is EMB-11-003, and under ``REVISE`` EMB-12-002.
+
 The CASE_MANAGER holds a case under an embargo that remains active, EM
 ``ACTIVE`` or ``REVISE`` (a revision open beside the embargo in force),
 with two engaged participants: the Case Owner and a vendor, both at RM
@@ -93,12 +95,10 @@ def _engaged(actor_id: str, roles: list[CVDRole]) -> CaseParticipant:
     )
 
 
-@pytest.fixture(params=[EM.ACTIVE, EM.REVISE], ids=["active", "revise"])
-def embargoed_case(
-    request: pytest.FixtureRequest,
-) -> Iterator[SqliteDataLayer]:
+@pytest.fixture
+def embargoed_case(em: EM) -> Iterator[SqliteDataLayer]:
     """The CASE_MANAGER's store: an embargo in force that every party signed,
-    with a revision open beside it when the param is ``REVISE``."""
+    with a revision open beside it when *em* is ``REVISE``."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_MANAGER)
     dl.create(make(VultronService, id_=_MANAGER, context=_CASE_ID))
     case = make(
@@ -129,7 +129,7 @@ def embargoed_case(
             end_time=days_from_now(45),
         ),
     )
-    if request.param is EM.REVISE:
+    if em is EM.REVISE:
         revision = make(
             as_EmbargoEvent,
             id_=_REVISION_ID,
@@ -138,7 +138,7 @@ def embargoed_case(
         )
         dl.create(revision)
         propose(case, revision)
-    assert case.em_state is request.param
+    assert case.em_state is em
     dl.create(case)
     write_consent_rows(dl, case)
     for party in parties:
@@ -164,6 +164,17 @@ _Build = Callable[..., as_Activity]
 
 @pytest.mark.spec("VP-13-009")
 @pytest.mark.parametrize(
+    "em",
+    [
+        pytest.param(
+            EM.ACTIVE, id="active", marks=pytest.mark.spec("EMB-11-003")
+        ),
+        pytest.param(
+            EM.REVISE, id="revise", marks=pytest.mark.spec("EMB-12-002")
+        ),
+    ],
+)
+@pytest.mark.parametrize(
     ("build", "rm_after"),
     [
         (rm_close_case_activity, RM.CLOSED),
@@ -172,13 +183,14 @@ _Build = Callable[..., as_Activity]
     ids=["closure", "deferral"],
 )
 def test_one_participants_exit_leaves_the_embargo_in_force(
-    embargoed_case: SqliteDataLayer, build: _Build, rm_after: RM
+    embargoed_case: SqliteDataLayer, em: EM, build: _Build, rm_after: RM
 ) -> None:
     """The vendor's closure or deferral moves its own RM state and leaves
     the EM state, the register, and the Case Owner's signature as they were,
     with nothing committed that ends the embargo."""
     dl = embargoed_case
     em_before = _case(dl).em_state
+    assert em_before is em
     register_before = _case(dl).embargo_register
     committed_before = committed_semantic_types(dl, _CASE_ID)
     at: datetime = authored_at()

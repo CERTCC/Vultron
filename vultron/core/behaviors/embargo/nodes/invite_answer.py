@@ -51,7 +51,11 @@ from vultron.core.services.embargo_duration import (
 )
 from vultron.core.services.embargo_ordering import read_embargo_event
 from vultron.core.states.em import EM
-from vultron.errors import VultronNotFoundError, VultronWiringError
+from vultron.errors import (
+    VultronOwnRecordMissingError,
+    VultronWiringError,
+    own_record_expected,
+)
 
 
 class CanAnswerEmbargoInviteNode(
@@ -205,7 +209,10 @@ class OwnerMayAutoAcceptEmbargoNode(DataLayerConditionWithPorts):
             policy = actor_default_duration(
                 stored_actor_profile(self.datalayer, self.actor_id)
             )
-        except VultronNotFoundError:
+        except VultronOwnRecordMissingError:
+            # A store with no profile of this actor publishes no policy, so
+            # nothing is auto-accepted; the auto-accept is optional, and
+            # #6922 kept this answer as it was before the class moved.
             policy = None
         if policy is None:
             self.feedback_message = (
@@ -213,7 +220,10 @@ class OwnerMayAutoAcceptEmbargoNode(DataLayerConditionWithPorts):
                 " — nothing is auto-accepted"
             )
             return Status.FAILURE
-        proposal = read_embargo_event(self.datalayer, self._embargo_id)
+        # The case records the proposal as undecided, so its terms are held:
+        # a miss is this actor's own (#6922).
+        with own_record_expected():
+            proposal = read_embargo_event(self.datalayer, self._embargo_id)
         # Bounded at the act's instant (ADR-0176).
         if proposal.end_time > self._require_act_instant() + policy:
             self.feedback_message = (

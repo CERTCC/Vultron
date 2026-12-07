@@ -331,7 +331,7 @@ class TestInitializeDefaultEmbargoNode:
         # The raise reaches BTBridge, which fails the whole tree and names the
         # case; a plain FAILURE from the node would have run the creation arm.
         assert result.status == Status.FAILURE
-        assert "BtNodePreconditionError" in result.feedback_message
+        assert "VultronOwnStateError" in result.feedback_message
         assert "https://example.org/cases/absent" in result.feedback_message
 
     def test_is_composed_subtree_of_named_leaf_nodes(self) -> None:

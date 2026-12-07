@@ -176,10 +176,11 @@ class _ActivationOperationsMixin(_PecActivationMixin):
             :class:`EmbargoLifecycleResult` describing what changed.
 
         Raises:
-            VultronNotFoundError: If *case_id* does not resolve to a case,
-                or the embargo being activated or the one it replaces cannot
-                be read (EMB-18-003, EP-05-001, EP-05-003) — in either mode, before any
-                write.
+            VultronOwnRecordMissingError: If *case_id* does not resolve to
+                a case.
+            VultronNotFoundError: If the embargo being activated or the one
+                it replaces cannot be read (EMB-18-003, EP-05-001,
+                EP-05-003) — in either mode, before any write.
             VultronValidationError: If either embargo record is not an
                 ``EmbargoEvent``.
             VultronInvalidStateTransitionError: In ``STRICT`` mode, if
