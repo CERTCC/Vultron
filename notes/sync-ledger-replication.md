@@ -497,9 +497,11 @@ same entry forever (ADR-0142).
 - **A stored entry is never replaced.** `store_ledger_entry()` also raises for
   a different entry under the id of one already stored, at any index, so a
   committed entry stays immutable at the one write every path shares
-  (SYNC-08-001, #7021). No path reaches it today: a commit takes the tail
-  plus one, and a replica's already-stored door skips a stored id first. It is
-  defence in depth, so the next caller cannot overwrite an entry.
+  (SYNC-08-001, #7021). The same entry again writes nothing, since fields
+  outside the hash (`published`, `updated`) could still differ. No path
+  reaches it today: a commit takes the tail plus one, and a replica's
+  already-stored door skips a stored id first. It is defence in depth, so
+  the next caller cannot overwrite an entry.
 - **A case copy is judged by the position it names.** Chain already past it:
   stale, `SKIPPED`, because an old copy can arrive late. A different entry at its
   index: `REFUSED` at ERROR. Otherwise the copy replaces the case, position

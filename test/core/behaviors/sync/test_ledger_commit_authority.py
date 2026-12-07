@@ -21,6 +21,7 @@ An ``Add(CaseLedgerEntry)`` from any other party writes nothing, at the
 CASE_MANAGER or at a replica.
 """
 
+from datetime import timedelta
 from itertools import pairwise
 from typing import Any, cast
 from unittest.mock import MagicMock
@@ -51,7 +52,7 @@ from vultron.core.behaviors.bridge.leadership import _default_is_leader
 from vultron.core.behaviors.sync.commit_tree import (
     create_commit_log_entry_tree,
 )
-from vultron.core.behaviors.sync.nodes import CreateLogEntryNode
+from vultron.core.behaviors.sync.nodes import CreateLogEntryNode, chain
 from vultron.core.behaviors.sync.nodes.chain import _to_persistable_entry
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.case import VulnerabilityCase
@@ -70,7 +71,7 @@ from vultron.core.use_cases.received.note import AddNoteToCaseReceivedUseCase
 from vultron.core.use_cases.received.sync import (
     AddLedgerEntryReceivedUseCase,
 )
-from vultron.errors import VultronEntryRefusedError
+from vultron.errors import VultronEntryRefusedError, VultronNotFoundError
 from vultron.wire.as2.factories import (
     add_note_to_case_activity,
 )
@@ -419,11 +420,20 @@ def test_an_entry_is_announced_only_once_stored_with_its_hash(
 
 @pytest.mark.spec("SYNC-09-001")
 def test_an_entry_that_could_not_be_written_is_never_announced(
-    manager_dl: SqliteDataLayer,
+    manager_dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A write that fails (here, the case is not in the store) leaves no
-    entry and no announcement: nothing treats it as committed."""
-    manager_dl.delete("VulnerabilityCase", CASE_ID)
+    """A write that fails leaves no entry and no announcement: nothing
+    treats it as committed.  The case is in the store and the entry is
+    minted, so the persist step itself is what fails."""
+    attempted: list[CaseLedgerEntry] = []
+
+    def _failing_store(
+        entry: CaseLedgerEntry, dl: SqliteDataLayer
+    ) -> VulnerabilityCase:
+        attempted.append(entry)
+        raise VultronNotFoundError("VulnerabilityCase", entry.context)
+
+    monkeypatch.setattr(chain, "store_ledger_entry", _failing_store)
     sync_port = MagicMock(spec=SyncActivityPort)
 
     status = _commit(
@@ -431,6 +441,7 @@ def test_an_entry_that_could_not_be_written_is_never_announced(
     )
 
     assert status == Status.FAILURE
+    assert len(attempted) == 1, "the commit reached its write"
     assert ledger_entries(manager_dl, CASE_ID) == []
     sync_port.send_add_log_entry.assert_not_called()
 
@@ -513,8 +524,8 @@ def test_the_one_entry_writer_refuses_to_replace_a_stored_entry(
 ) -> None:
     """``store_ledger_entry``, through which every entry is stored, refuses
     a different entry under a stored entry's id below the case's position,
-    and leaves the stored entry as it was.  Storing the same entry again is
-    still a no-op."""
+    and leaves the stored entry as it was.  Storing the same entry again
+    writes nothing, even when a field outside its hash differs."""
     committed = _commit_three(manager_dl)
     case = manager_dl.read_case(CASE_ID)
     assert case is not None
@@ -524,6 +535,13 @@ def test_the_one_entry_writer_refuses_to_replace_a_stored_entry(
     with pytest.raises(VultronEntryRefusedError, match="SYNC-08-001"):
         store_ledger_entry(rewrite, manager_dl)
     store_ledger_entry(committed[0], manager_dl)
+    # The same hash with a field the hash leaves out changed: still the
+    # stored entry, so the stored row keeps its own value.
+    restamped = committed[1].model_copy(
+        update={"published": committed[1].published + timedelta(days=1)}
+    )
+    assert restamped.entry_hash == committed[1].entry_hash
+    store_ledger_entry(restamped, manager_dl)
 
     assert ledger_entries(manager_dl, CASE_ID) == committed
     stored = manager_dl.read_case(CASE_ID)

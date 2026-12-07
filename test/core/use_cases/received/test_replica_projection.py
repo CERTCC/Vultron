@@ -372,9 +372,12 @@ def test_every_ledger_prefix_projects_to_one_state(
             net.stores[MANAGER], net.case_id, as_actor=BYSTANDER, seed=seed
         )
         try:
-            assert _projection(first, net.case_id) == _projection(
-                second, net.case_id
-            ), f"prefix of {length} entries"
+            projected = _projection(first, net.case_id)
+            # The replay stopped at the prefix, so each length is its own case.
+            assert len(projected["entries"]) == length
+            assert projected == _projection(second, net.case_id), (
+                f"prefix of {length} entries"
+            )
         finally:
             first.close()
             second.close()
@@ -454,7 +457,14 @@ def _read_positions(net: LedgerNetwork, actor: str) -> list[int]:
 @pytest.mark.spec("SYNC-08-004")
 def test_a_replicas_stated_position_never_moves_back() -> None:
     """The owner states its position as entries, repeats and a stale case
-    copy arrive: each statement is at or past the one before."""
+    copy arrive: each statement is at or past the one before.
+
+    A participant states its position in two ways: the stamp on its own case
+    activities (SYNC-18-001) and the ``Read(<case>/ledger)`` it sends after a
+    case copy (SYNC-17-008).  The stamp is its chain's tail, and the case's
+    ``ledger_position`` is what a copy would move, so the test follows the
+    stamp, the case position and every ``Read`` it sends.
+    """
     net = LedgerNetwork(
         "https://example.org/cases/projection-monotonic", em_state=EM.NONE
     )
@@ -470,23 +480,36 @@ def test_a_replicas_stated_position_never_moves_back() -> None:
     )
     stale_copy = read_sealed_body_dict(net.stores[MANAGER], stale_copy_id)
     assert stale_copy is not None
-    stated = [_stated_position(net, OWNER)]
+    stamps: list[int] = []
+    case_positions: list[int] = []
 
+    def observe() -> None:
+        stamps.append(_stated_position(net, OWNER))
+        case_positions.append(net.case(OWNER).ledger_position.log_index)
+
+    observe()
     net.send(net.pxa_report(OWNER, CS_pxa.Pxa))
     net.send(net.pxa_report(OWNER, CS_pxa.PXa))
     for _type, verdict in net.deliver(MANAGER, to=OWNER, type_=BROADCAST):
         assert verdict.disposition is not HandlerDisposition.REFUSED
-        stated.append(_stated_position(net, OWNER))
+        observe()
 
     # Every entry again, then the copy from before them all.
     for entry in ledger_entries(net.stores[MANAGER], net.case_id):
         net.receive(OWNER, _announce_body(entry, as_actor=OWNER))
-        stated.append(_stated_position(net, OWNER))
-    net.receive(OWNER, stale_copy)
-    stated.append(_stated_position(net, OWNER))
+        observe()
+    before_copy = case_positions[-1]
+    verdict = net.receive(OWNER, stale_copy)
+    assert verdict.disposition is HandlerDisposition.SKIPPED, verdict.reason
+    observe()
 
-    assert stated[-1] > stated[0]
-    assert stated == sorted(stated), stated
+    assert stamps[-1] > stamps[0]
+    assert stamps == sorted(stamps), stamps
+    assert case_positions == sorted(case_positions), case_positions
+    assert case_positions[-1] == before_copy
+    reads = _read_positions(net, OWNER)
+    assert reads == sorted(reads), reads
+    assert all(position >= before_copy for position in reads), reads
 
 
 def _fresh_replica(net: LedgerNetwork, actor: str) -> SqliteDataLayer:

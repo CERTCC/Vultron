@@ -168,24 +168,29 @@ def _stranger_create(case: VulnerabilityCase) -> as_Activity:
 
 @pytest.mark.spec("CBT-02-002")
 @pytest.mark.parametrize(
-    "case_message",
+    ("case_message", "trust_rule"),
     [
-        pytest.param(_stranger_announce, id="announce"),
-        pytest.param(_stranger_create, id="create"),
+        # No anchor names any CASE_MANAGER for the case.
+        pytest.param(_stranger_announce, "HP-01-006", id="announce"),
+        # The sender is not the creator an anchor expects.
+        pytest.param(_stranger_create, "CBT-01-011", id="create"),
     ],
 )
 def test_an_authenticated_stranger_is_not_trusted_as_case_manager(
     inbox: ReplicaInbox,
     case_message: Callable[[VulnerabilityCase], as_Activity],
+    trust_rule: str,
 ) -> None:
     """A case message whose proof verifies as its sender's, from an actor no
     trust anchor names, makes the sender no CASE_MANAGER and stores no case,
-    though the case it carries names the sender CASE_MANAGER."""
+    though the case it carries names the sender CASE_MANAGER.  The refusal
+    is the trust rule's, not one for some other fault in the message."""
     body = delivered_body(case_message(_case(_STRANGER)))
 
     _deliver(inbox, body)
 
-    inbox.assert_refused(body)
+    reason = inbox.assert_refused(body)
+    assert trust_rule in reason, reason
     assert inbox.dl.read(_CASE_ID) is None
     assert _case_state(inbox.dl) == _NO_CASE_STATE
     assert _trusted_manager(inbox.dl) is None

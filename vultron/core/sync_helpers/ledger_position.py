@@ -44,7 +44,9 @@ def store_ledger_entry(
     A stored entry never changes (SYNC-08-001): a different entry under the
     id of one already stored, at any index, is refused too.  That leaves
     SYNC-16-023's no-ops alone, since the entries a copy reflects are the
-    canonical ones and a re-store of the same entry is still a no-op.  No
+    canonical ones.  A re-store of the same entry, one with the stored
+    entry's hash, writes nothing, so fields outside the hash keep their
+    stored values too.  No
     path reaches the refusal today, because a commit takes the tail plus one
     and a replica's already-stored door skips a stored id before this runs.
     It is defence in depth for the one write every path shares.
@@ -75,16 +77,19 @@ def store_ledger_entry(
                 " chains conflict (SYNC-16-025)"
             )
         stored = dl.read(entry.id_)
-        if (
-            isinstance(stored, CaseLedgerEntry)
-            and stored.entry_hash != entry.entry_hash
-        ):
-            raise VultronEntryRefusedError(
-                f"ledger entry '{entry.id_}' with hash {entry.entry_hash:.16}…"
-                f" would replace the stored entry {stored.entry_hash:.16}…:"
-                " a stored entry is never changed (SYNC-08-001)"
-            )
-        dl.save(entry)
+        if isinstance(stored, CaseLedgerEntry):
+            if stored.entry_hash != entry.entry_hash:
+                raise VultronEntryRefusedError(
+                    f"ledger entry '{entry.id_}' with hash"
+                    f" {entry.entry_hash:.16}… would replace the stored entry"
+                    f" {stored.entry_hash:.16}…: a stored entry is never"
+                    " changed (SYNC-08-001)"
+                )
+            # The same entry again writes nothing: fields outside the hash,
+            # such as ``published`` and ``updated``, may still differ, and a
+            # save would replace them in the stored row.
+        else:
+            dl.save(entry)
         if entry.log_index <= held.log_index:
             return case
         case.ledger_position = LedgerPosition(

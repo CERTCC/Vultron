@@ -34,6 +34,7 @@ from test.support.act_clock import ACT_AT
 from test.support.objects import authored_at, make
 from test.support.received import delivered_body
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.datalayer_sqlite.engine import fresh_memory_url
 from vultron.adapters.driven.sync_activity_adapter import (
     ledger_entry_to_wire,
 )
@@ -184,7 +185,9 @@ def replica_inbox(receiver: str, case_manager: str) -> Iterator[ReplicaInbox]:
     way in and out.
     """
     pipeline._actor_inbox_locks.clear()
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=receiver)
+    # Its own engine (DL-07-004): a bare in-memory URL reaches any other
+    # store opened for *receiver* in the same test.
+    dl = SqliteDataLayer(fresh_memory_url("replica-inbox"), actor_id=receiver)
     try:
         yield ReplicaInbox(
             dl=dl,
