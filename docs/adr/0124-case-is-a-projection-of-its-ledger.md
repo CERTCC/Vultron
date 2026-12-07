@@ -14,7 +14,7 @@ status_override: >-
   The maintainer approved the re-applied text of this revision on 2026-12-07, in the #6510 epic run.
 date: 2026-10-07
 created: 2026-10-07
-updated: 2026-12-04
+updated: 2026-12-07
 revision: 4
 deciders: Allen D. Householder
 consulted: >-
@@ -162,13 +162,13 @@ A domain whose replay does not yet meet it is a defect to fix, not an exception,
 - Good, because a crash between commit and apply loses nothing; applying the ledger restores the case.
 - Good, because a missing entry on a replica surfaces as a refused entry or a chain gap, not as silent disagreement.
 - Bad, because the ledger grows: one act can commit several entries.
-- Bad, because every object the case file holds needs a wire form, and consent rows and register entries do not have one yet.
+- Bad, because every object the case file holds needs a wire form, and register entries do not have one yet.
 - Bad, because every case-file write in today's lifecycle and behavior-tree code must become an entry, and every replica step that works a change out must become a copy.
 - Neutral, because a replica trusts the CASE_MANAGER's working of each consequence instead of checking it; the single-writer regime already makes the CASE_MANAGER the authority for the case.
 
 ## Validation
 
-- A rebuild-from-ledger test replays each demo and integration scenario's CASE_MANAGER ledger into an empty store and asserts the result equals the CASE_MANAGER's case file, including participant records, consent rows and the embargo register.
+- A rebuild-from-ledger test replays each demo and integration scenario's CASE_MANAGER ledger into an empty store and asserts the result equals the CASE_MANAGER's case file, including participant records with their statuses and consent, and the embargo register.
 - A test asserts the apply function reads no clock, mints no id and reads no store outside the case it is given.
 - An architecture test asserts that the case file is changed only through the apply function.
 

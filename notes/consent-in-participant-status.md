@@ -69,8 +69,9 @@ that meets the new ones. Until then, they describe the code as it is.
   refused (no wire object carries a null, VM-07-001). The merge is the
   previous status updated with the claim's set fields
   (`model_dump(exclude_unset=True)`), and the result is validated as a whole
-  status. The id, the time and the author come from the CASE_MANAGER's act.
-  The recorded status names the claim it came from.
+  status. The id and the time come from the CASE_MANAGER's act, and the status
+  stays attributed to the participant. The recorded status names the claim it
+  came from.
 - **The claim is a loose parent type, and `ParticipantStatus` is its strict
   subclass.** The subclass owns the `ParticipantStatus` wire type, so the
   DataLayer reads a stored status back as a whole status. The parse edge
@@ -131,7 +132,7 @@ and each invitee's `INVITE` still write statuses.
 | ID | Change |
 |---|---|
 | RSH-09-001 | Drop "recording exactly the status it received": the CASE_MANAGER merges the claim onto the latest status and records the whole result as its own entry linked to the claim, or refuses the whole claim |
-| RSH-09-010 | The recorded status may differ from the claim: it is the latest status updated with the claim's set fields; id, time and author come from the CASE_MANAGER's act. Keep the ban on inventing a value the claim does not set |
+| RSH-09-010 | The recorded status may differ from the claim: it is the latest status updated with the claim's set fields; id and time come from the CASE_MANAGER's act, and the status stays attributed to its participant. Keep the ban on inventing a value the claim does not set |
 | RSH-09-003 | Delete "one that leaves `rmState` out states the initial `START`": a field the claim omits is unchanged, and each check judges only the fields the claim sets |
 | RSH-09-004 | Judge the entailments on the merged status, not the claim as received |
 | RSH-08-014 | Restate "RM is as the target holds it, and the status carries no case status" as "the claim sets no other field" |

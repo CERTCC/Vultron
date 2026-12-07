@@ -24,7 +24,7 @@ stakeholder_type: [project-contributor]
 ## Context and Problem Statement
 
 A participant's record keeps its **Embargo Consent** as separate rows.
-It holds one `EmbargoConsent` row for each embargo in the case's **Embargo Register** (ADR-0212).
+It holds one `EmbargoConsent` row for each embargo in the case's **Embargo Register** (ADR-0212 revision 1).
 A row carries no time.
 Only the entry that caused a change shows when a participant agreed, declined or timed out.
 For the same reason, the rule that every received whole object carries `published` has an exemption for consent rows (CLP-15-011, PR #6611).
@@ -38,9 +38,9 @@ Replicas only copy that entry.
 But the case records the two statements in different places and in different ways.
 
 The ledger also has two kinds of entry.
-For RM verdicts, case closure and ownership transfer, the entry of the participant only records what it said, and the next entry of the CASE_MANAGER carries the change.
+For RM verdicts, engagement decisions, case closure and ownership transfer, the entry of the participant only records what it said, and the next entry of the CASE_MANAGER carries the change.
 For an embargo answer, the participant's own `Accept` or `Reject` entry is the change.
-Each replica runs the consent step itself when it applies that entry (ADR-0124).
+Each replica runs the consent step itself when it applies that entry (ADR-0124 revision 3).
 
 The question: **where does the case record a participant's consent, and from which entries can a replica change its state?**
 
@@ -110,7 +110,7 @@ No wire object carries a null (VM-07-001), and the state that a claim reports on
 The CASE_MANAGER checks each field of the claim against the state of the participant.
 Then it merges the claim onto the latest status of the participant.
 It records the result as its own entry, which names the claim that it came from.
-The CASE_MANAGER's act gives the id, the time and the author of the recorded status.
+The CASE_MANAGER's act gives the id and the time of the recorded status, and the status stays attributed to its participant.
 The ledger holds both entries: first the claim of the participant as it arrived, then the CASE_MANAGER's `Add(ParticipantStatus)` with the whole status.
 
 ### A claim and a record are two types

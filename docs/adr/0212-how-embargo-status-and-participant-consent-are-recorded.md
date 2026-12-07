@@ -2,7 +2,7 @@
 status: accepted-provisional
 date: 2026-11-18
 created: 2026-11-18
-updated: 2026-12-04
+updated: 2026-12-07
 revision: 2
 status_override: >-
   The maintainer approved this consolidated record on 2026-12-04, in the #6510
@@ -20,7 +20,7 @@ consulted: >-
   CM-18, CM-31; specs/message-semantics-mapping.yaml MSM-07;
   specs/embargo-policy.yaml EP-05, EP-08, EP-09; specs/em-behavior.yaml EMB-13, EMB-16, EMB-17, EMB-18, EMB-19;
   issues #6481, #6482, #6483, #6510, #6625, #6626, #6421, #6663; Idea #6615 and
-  ADR-0215 (revision 2)
+  ADR-0215 (for revision 2)
 informed: []
 supersedes:
   - 0122-per-embargo-participant-consent.md

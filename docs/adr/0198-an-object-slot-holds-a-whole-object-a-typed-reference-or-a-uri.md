@@ -12,7 +12,7 @@ status_override: >-
   The maintainer approved the re-applied text of this revision on 2026-12-07, in the #6510 epic run.
 date: 2026-11-13
 created: 2026-11-13
-updated: 2026-12-04
+updated: 2026-12-07
 revision: 3
 deciders: Allen D. Householder
 consulted: >-
