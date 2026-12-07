@@ -283,7 +283,7 @@ data its capability declares for that verdict. The seam turns it into tree
 behaviour: *yes* writes the outputs and succeeds, *no* writes the refusal payload
 and fails, *error* raises so the message stays in holding (ADR-0183). Reason: a
 tree that maps every failure to "declined" makes an outage a permanent decision,
-as the case-proposal gate does today (#3446). Answer *no* only for a decision; an
+as the case-proposal gate once did (#3446). Answer *no* only for a decision; an
 unreachable service, a rejected credential or an unconfirmed side effect is
 *error*. Never make a tree read the answer or parse a reason to choose a branch.
 

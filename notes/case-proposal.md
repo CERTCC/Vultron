@@ -69,7 +69,7 @@ reply for a report never proposed (no link) is `SKIPPED`.
 The service decides at one call-out point, `EvaluateCaseProposal` (Evaluator,
 `CaseProposalCallOutBundle`). The DETERMINISTIC default admits (BT-23-011). The adapter
 injects the bundle in `inbox_port_factories._case_proposal_port_factory`, so the seam
-is reachable in production, not only in tests. Three invariants keep a refusal safe;
+is reachable in production, not only in tests. Four invariants keep a refusal safe;
 the general form of each is in [bt-pitfalls](bt-pitfalls.md).
 
 1. **A failed refusal fails the tree.** `RecordProposalDeclineNode` and
@@ -86,10 +86,12 @@ the general form of each is in [bt-pitfalls](bt-pitfalls.md).
    a delivered `Reject`, so an outbox check re-emits on every delivery. The record
    commits with its `Reject`, so `CheckDeclineRecordExistsNode` alone answers a
    redelivery, and no state "declined, nothing queued" exists (CLP-07-015).
-
-A refusal has no channel for a reason or cause, so the `Reject` carries no `summary`
-and an unreachable backend reads as a permanent decline (#3446). ADR-0183 decides
-the fix (#6076, #6077).
+4. **A decline states its reason; an outage is not a decline.** The admission
+   backend's *no* reason is recorded on `CaseProposalDeclineRecord` and sent as the
+   `Reject`'s `summary` (CP-06-004). An *error* raises at the seam, so the proposal
+   stays in holding with no record (ADR-0183, BT-18-034). The decline node reads
+   the key the built seam names (`SynchronousCallOut.refusal_reason_key`) and
+   raises when it holds no reason, so a FAILURE that was not a *no* never declines.
 
 The decision records name the actor owed the answer `proposer_uri`. A row
 carrying the former `vendor_uri` key is refused as an unknown key

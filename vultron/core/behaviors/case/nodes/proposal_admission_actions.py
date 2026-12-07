@@ -37,10 +37,7 @@ from py_trees.common import Status
 from py_trees.ports import PortInformation
 from pydantic import ValidationError
 
-from vultron.core.behaviors.helpers import (
-    DataLayerAction,
-    DataLayerActionWithPorts,
-)
+from vultron.core.behaviors.helpers import DataLayerActionWithPorts
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.models.case_proposal_admission import (
     CaseProposalAdmissionRecord,
@@ -52,6 +49,9 @@ from vultron.core.ports.datalayer import DataLayer
 from vultron.errors import VultronValidationError
 
 logger = logging.getLogger(__name__)
+
+#: The input port the admission decline reads the call-out's *no* reason on.
+_DECLINE_REASON_PORT = "decline_reason"
 
 
 class RecordProposalAdmissionNode(DataLayerActionWithPorts):
@@ -148,7 +148,7 @@ class RecordProposalAdmissionNode(DataLayerActionWithPorts):
         return Status.SUCCESS
 
 
-class RecordProposalDeclineNode(DataLayerAction):
+class RecordProposalDeclineNode(DataLayerActionWithPorts):
     """Persist the decline decision ahead of the ``Reject`` it answers with.
 
     The record and the ``Reject`` run in one ``RefusalActTransaction``, so
@@ -173,23 +173,62 @@ class RecordProposalDeclineNode(DataLayerAction):
     ``notes/bt-pitfalls.md`` § "A Refusal Arm in a Selector Fails Toward
     'Admit'" warns against.
 
-    *reason*, when given, is stored on the record, and the ``Reject`` carries
-    it as its ``summary`` (CP-06-004).  The arm that knows why it declines
-    passes it: the closed-case arm does; the admission call-out point has no
-    channel for a reason yet (#3446).
+    Every decline states its reason, which the record stores and the
+    ``Reject`` carries as its ``summary`` (CP-06-004).  The arm gives exactly
+    one of two sources.  The closed-case arm passes its fixed *reason*.  The
+    admission arm passes *reason_key*, the blackboard key its call-out seam
+    writes the backend's *no* reason to earlier in the same run (ADR-0183).
+    A decline whose key holds no reason raises, so a FAILURE that was not a
+    *no* can never become a reasonless permanent decline.
+
+    Raises:
+        ValueError: At build, when neither or both of *reason* and
+            *reason_key* are given.
     """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        _DECLINE_REASON_PORT: PortInformation(data_type=str, required=False),
+    }
 
     def __init__(
         self,
         proposal_id: str,
         proposer_uri: str,
         reason: str | None = None,
+        reason_key: str | None = None,
         name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
+        if (reason is None) == (reason_key is None):
+            raise ValueError(
+                f"{self.name}: a decline states its reason as a fixed reason"
+                " or the key a call-out seam writes it to, exactly one of"
+                f" the two; got reason={reason!r}, reason_key={reason_key!r}"
+            )
         self._proposal_id = proposal_id
         self._proposer_uri = proposer_uri
         self._reason = reason
+        self._reason_key = reason_key
+
+    def _instance_port_remappings(self) -> dict[str, str]:
+        if self._reason_key is None:
+            return {}
+        return {_DECLINE_REASON_PORT: f"/{self._reason_key}"}
+
+    def _decline_reason(self) -> str:
+        """The reason this decline states; raise when there is none."""
+        if self._reason is not None:
+            return self._reason
+        reason = self._try_get_input(_DECLINE_REASON_PORT)
+        if not isinstance(reason, str) or not reason:
+            raise RuntimeError(
+                f"{self.name}: no decline reason for '{self._proposal_id}';"
+                " the admission decision did not answer no, so the decline"
+                " cannot be recorded; failing the tree rather than admitting"
+                " or declining (ADR-0183)"
+            )
+        return reason
 
     def update(self) -> Status:
         if self.datalayer is None or self.actor_id is None:
@@ -209,6 +248,7 @@ class RecordProposalDeclineNode(DataLayerAction):
             )
             return Status.SUCCESS
 
+        reason = self._decline_reason()
         # Construction is inside the guarded region with the write: a
         # ValidationError on a malformed URI is as much a failure to record the
         # decline as a rejected insert, and both must raise (see the docstring).
@@ -219,7 +259,7 @@ class RecordProposalDeclineNode(DataLayerAction):
                 proposal_id=self._proposal_id,
                 case_actor_id=self.actor_id,
                 proposer_uri=self._proposer_uri,
-                reason=self._reason,
+                reason=reason,
             )
             self.datalayer.create(record)
         except ValueError as exc:
@@ -229,9 +269,10 @@ class RecordProposalDeclineNode(DataLayerAction):
                 f" terminal; failing the tree rather than admitting: {exc}"
             ) from exc
         logger.info(
-            "%s: recorded decline of proposal '%s'",
+            "%s: recorded decline of proposal '%s': %s",
             self.name,
             self._proposal_id,
+            reason,
         )
         return Status.SUCCESS
 
