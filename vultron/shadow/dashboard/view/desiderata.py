@@ -93,9 +93,10 @@ MARGIN_NOTE = (
     "A margin is the time from a desideratum's first event to its second,"
     " by the case manager's commit stamps, which can differ from"
     " subtracting the claimed times the narrative shows; it is negative"
-    " when the second event came first.  ≥ bounds a margin whose second"
-    " event is not seen, and ≤ − one whose first event is not seen, each"
-    " measured to the last entry, or to the close that cut it off.  —"
+    " when the second event came first, or when a stamp goes back.  ≥"
+    " bounds a margin whose second event is not seen, and ≤ one whose"
+    " first event is not seen, each measured to the last entry, or to the"
+    " close that cut it off.  —"
     " means neither event is seen, and ? an event the source cannot"
     " observe.  A margin says how long, not whether that was good."
 )

@@ -77,12 +77,14 @@ class DesideratumMargin(BaseModel):
     Fields:
         notation: The desideratum, as the Measuring CVD pages print it.
         form: The signed margin, a bound either way, not seen, or unknown.
-        length: The margin, signed: positive when the first event came
-            first, negative when the second did, 0 when one entry recorded
-            both.  For a bound, the bound itself: at least *length*, or at
-            most *length*, which is 0 or less unless the commit stamps go
-            back between the two entries, which the margin reports as it
-            is.  ``None`` exactly when the form is not seen or unknown.
+        length: The margin, signed by the commit stamps: positive when
+            the first event came first, negative when the second did, 0
+            when one entry recorded both.  For a bound, the bound itself:
+            at least *length*, or at most *length*, which is 0 or less.
+            Where a commit stamp goes back between the two entries, or
+            between the seen event and the close that cut a bound off, the
+            sign follows the stamps and is reported as it is (CLP-15-003).
+            ``None`` exactly when the form is not seen or unknown.
         close: The close that cut a bound off, the vendor's report close or
             the case close; the bound is measured to it, not to the as-of
             time.  Set only on a bound.
