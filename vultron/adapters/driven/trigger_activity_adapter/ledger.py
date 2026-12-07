@@ -53,7 +53,7 @@ from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.product import Product
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronOwnRecordMissingError
 from vultron.wire.as2.factories import (
     add_case_reference_to_case_activity,
     add_participant_to_case_activity,
@@ -105,7 +105,7 @@ class _LedgerRecordsMixin:
         """
         sealed = read_sealed_body(self._dl, create_activity_id)
         if sealed is None:
-            raise VultronNotFoundError(
+            raise VultronOwnRecordMissingError(
                 "Create(VulnerabilityCase)", create_activity_id
             )
         return create_activity_id, sealed.body

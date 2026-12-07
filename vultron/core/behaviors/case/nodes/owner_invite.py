@@ -68,7 +68,10 @@ from vultron.core.behaviors.case.nodes.suggest_actor.admission import (
     removed_participant_refusal,
 )
 from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
-from vultron.core.participants.role_predicate import has_role
+from vultron.core.participants.role_predicate import (
+    has_role,
+    require_indexed_record_readable,
+)
 from vultron.core.services.report_statements import (
     report_statement_refusals,
 )
@@ -85,6 +88,13 @@ class _CaseOwnerStandingGuardBase(
     :func:`~vultron.core.participants.role_predicate.has_role`, the one
     source of a role answer (ARCH-24-008).  Subclasses state which answer
     passes (:attr:`_passes_when_owner`) and the refusal for the other.
+
+    A lookup fault is never an answer.  The case is required (Regime 1): a
+    case this store does not hold is refused, not read as "not the Owner".
+    A sender whose indexed record the store cannot supply raises
+    :class:`~vultron.errors.VultronOwnRecordMissingError`, an internal
+    error, so neither subclass admits the act, or refuses it with an untrue
+    reason, on a broken store (#4097, BTND-09-004).
     """
 
     _passes_when_owner: bool
@@ -98,6 +108,10 @@ class _CaseOwnerStandingGuardBase(
             return f
         assert self.datalayer is not None
         sender_id, case_id = self._act_sender(), self._act_case()
+        case, failure = self._require_case(case_id)
+        if failure is not None:
+            return failure  # Regime 1: the CASE_MANAGER holds its case
+        require_indexed_record_readable(sender_id, case, self.datalayer)
         is_owner = has_role(
             sender_id, case_id, CVDRole.CASE_OWNER, self.datalayer
         )

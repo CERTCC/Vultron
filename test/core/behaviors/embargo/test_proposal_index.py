@@ -26,7 +26,7 @@ from vultron.core.behaviors.embargo.proposal_index import (
     record_embargo_proposal_index,
 )
 from vultron.core.models.case import VulnerabilityCase
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronOwnRecordMissingError
 
 CASE_ID = "https://example.org/cases/proposal-index"
 EMBARGO_ID = f"{CASE_ID}/embargo_events/e1"
@@ -119,7 +119,7 @@ def test_an_open_proposal_on_the_register_is_indexed(
 
 
 def test_an_unknown_case_raises(dl: SqliteDataLayer) -> None:
-    with pytest.raises(VultronNotFoundError):
+    with pytest.raises(VultronOwnRecordMissingError):
         record_embargo_proposal_index(
             dl, "https://example.org/cases/missing", EMBARGO_ID, "urn:p"
         )

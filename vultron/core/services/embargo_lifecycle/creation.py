@@ -56,7 +56,7 @@ from vultron.core.states.em import EM
 from vultron.errors import (
     VultronAlreadyExistsError,
     VultronInvalidStateTransitionError,
-    VultronNotFoundError,
+    VultronOwnRecordMissingError,
     VultronValidationError,
 )
 from vultron.primitives import NonEmptyString
@@ -188,8 +188,8 @@ class _CreationOperationsMixin(_ProposalOperationsMixin):
             case was committed at: ``ACTIVE``, or ``REVISE`` with a revision.
 
         Raises:
-            VultronNotFoundError: If the case does not resolve, or the case
-                owner has no participant record.
+            VultronOwnRecordMissingError: If the case does not resolve, or
+                the case owner has no participant record.
             VultronValidationError: If *embargo* is not about *case_id*.
             VultronInvalidStateTransitionError: If the case is not at
                 ``EM.NONE``, already has an active embargo, or any of P/X/A
@@ -287,15 +287,17 @@ class _CreationOperationsMixin(_ProposalOperationsMixin):
 
         The owner's participant record is created before the embargo is
         initialized (CM-14-002), so an owner with no record is a broken
-        precondition: refused before anything is
-        written, rather than an activation reported with no seed (ARCH-15).
+        precondition of this actor's own case: it fails before anything is
+        written, rather than an activation reported with no seed (ARCH-15),
+        and it is internal, not a refusal (#6922).
 
         Raises:
-            VultronNotFoundError: If the owner's record does not resolve.
+            VultronOwnRecordMissingError: If the owner's record does not
+                resolve.
         """
         owner_id = case.attributed_to
         if self._participant_for_actor(case, owner_id, "owner seed") is None:
-            raise VultronNotFoundError(
+            raise VultronOwnRecordMissingError(
                 f"CaseParticipant of case '{case.id_}' for owner",
                 str(owner_id),
             )

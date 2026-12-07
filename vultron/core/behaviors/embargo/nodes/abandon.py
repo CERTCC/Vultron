@@ -98,7 +98,10 @@ from vultron.core.services.received_activity import (
 )
 from vultron.core.states.em import EM
 from vultron.core.sync_helpers import recorded_entries_for_case
-from vultron.errors import VultronNotFoundError, VultronWiringError
+from vultron.errors import (
+    VultronOwnRecordMissingError,
+    VultronWiringError,
+)
 
 #: Ledger ``semantic_type`` of the CASE_MANAGER's ``Reject`` of a proposal it
 #: received: the participant's semantic type, since the shape is the same
@@ -435,7 +438,7 @@ class AbandonEmbargoProposalsLifecycleNode(_EmbargoLifecycleNode):
         """The case's EM state, derived from its register."""
         case, failure = self._require_case(self._case_id_value)
         if failure is not None:
-            raise VultronNotFoundError(
+            raise VultronOwnRecordMissingError(
                 "VulnerabilityCase", self._case_id_value
             )
         return case.em_state

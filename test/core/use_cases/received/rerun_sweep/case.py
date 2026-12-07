@@ -57,7 +57,6 @@ from ..actor.test_announce import (
     _anchor_expected_authority,
     _owned,
 )
-from ..test_case_manager_note_replay import _set_rm
 from ..test_case_proposal import (
     _CASE_ACTOR_URI,
     _VENDOR_URI,
@@ -89,7 +88,7 @@ def _rm_move(
     rm: RM,
 ) -> Scenario:
     net = LedgerNetwork(f"{_BASE}/{tag}", em_state=EM.NONE)
-    _set_rm(net, BYSTANDER, rm)
+    net.set_rm(BYSTANDER, rm)
     return deliver(
         net,
         build(

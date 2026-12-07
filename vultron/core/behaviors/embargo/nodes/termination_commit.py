@@ -81,6 +81,7 @@ from vultron.errors import (
     BtNodePreconditionError,
     VultronEntryRefusedError,
     VultronError,
+    VultronOwnStateError,
     VultronRefusalError,
 )
 
@@ -192,13 +193,13 @@ class CommitAndApplyEmbargoTerminationNode(
         """Build, commit and apply the ``Update``: the base frame's ``update()``.
 
         Raises:
-            BtNodePreconditionError: the frame returned FAILURE (the case
+            VultronOwnStateError: the frame returned FAILURE (the case
                 vanished after the decision), so the entry did not commit.
             VultronEntryRefusedError: the repeated trial refused the step.
         """
         self._applied = None
         if super().update() != Status.SUCCESS or self._applied is None:
-            raise BtNodePreconditionError(
+            raise VultronOwnStateError(
                 f"{self.name}: the termination Update of case"
                 f" '{self._act_case_id()}' did not commit:"
                 f" {self.feedback_message}"

@@ -225,7 +225,10 @@ class TestSendTerminateEmbargoActivityNodePorts:
             embargo_id="https://example.org/embargoes/emb-001",
             case_actor_id=_MANAGER_ID,
         )
-        bt_scenario.assert_failure(result, reason="EmbargoEvent")
+        # The embargo id is the case's own, so the miss is internal (#6922).
+        bt_scenario.assert_failure(
+            result, reason="VultronOwnRecordMissingError", allow_internal=True
+        )
 
     @pytest.mark.spec("BT-14-001")
     def test_failure_when_factory_unavailable(self) -> None:

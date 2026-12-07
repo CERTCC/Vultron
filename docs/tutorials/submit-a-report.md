@@ -102,6 +102,7 @@ The server responds with:
     You can also start the same API server with Docker Compose by running
     `docker compose -f docker/docker-compose.yml up api-dev`, which exposes the
     API at the same `http://localhost:7999/api/v2` address.
+    First copy `docker/.env.example` to `docker/.env`, which names the Compose project.
     The remaining steps are identical.
     See [Run the Receive-Report Demo](receive_report_demo.md) for the
     container-based tour.

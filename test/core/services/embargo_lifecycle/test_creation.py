@@ -44,7 +44,7 @@ from vultron.core.states.participant_embargo_consent import (
 from vultron.errors import (
     VultronError,
     VultronInvalidStateTransitionError,
-    VultronNotFoundError,
+    VultronOwnRecordMissingError,
     VultronValidationError,
 )
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
@@ -251,17 +251,18 @@ def test_a_declined_owner_is_not_agreed_by_the_seed(
 
 
 @pytest.mark.spec("CM-14-002")
-def test_an_owner_without_a_participant_record_is_refused_unchanged(
+def test_an_owner_without_a_participant_record_fails_unchanged(
     owner_and_dl: tuple[as_Service, SqliteDataLayer],
 ) -> None:
-    """No owner record to seed is a broken precondition, refused before any write."""
+    """No owner record to seed breaks our own case (CM-14-002): an internal
+    error before any write, not a refusal (#6922)."""
     owner, dl = owner_and_dl
     case, (owner_p,) = _make_case(dl, owner.id_)
     case.actor_participant_index = {}
     dl.save(case)
     embargo = _make_embargo(dl, case.id_)
 
-    with pytest.raises(VultronNotFoundError, match="for owner"):
+    with pytest.raises(VultronOwnRecordMissingError, match="for owner"):
         EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
             case_id=case.id_, embargo=embargo, actor_id=owner.id_
         )

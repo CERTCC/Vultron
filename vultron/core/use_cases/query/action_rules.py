@@ -36,7 +36,11 @@ from vultron.core.use_cases._helpers import (
     resolve_case_participant_id_for_actor,
 )
 from vultron.core.use_cases.triggers._helpers import resolve_case
-from vultron.errors import VultronNotFoundError, VultronValidationError
+from vultron.errors import (
+    VultronNotFoundError,
+    VultronOwnRecordMissingError,
+    VultronValidationError,
+)
 
 
 class ActionRulesRequest(BaseModel):
@@ -115,7 +119,9 @@ class GetActionRulesUseCase:
 
         participant = cast(CaseParticipant | None, dl.read(participant_id))
         if participant is None:
-            raise VultronNotFoundError("CaseParticipant", participant_id)
+            raise VultronOwnRecordMissingError(
+                "CaseParticipant", participant_id
+            )
         participant_actor_id = (
             participant.attributed_to
             if isinstance(participant.attributed_to, str)

@@ -87,13 +87,15 @@ def test_no_case_actor_service_is_a_fault(
 def test_a_report_not_held_is_a_fault(
     case_actor_url: None, bridge: BTBridge, actor: VultronService
 ) -> None:
-    result, node = _convert(
+    result, _node = _convert(
         bridge, actor.id_, "https://example.org/reports/not-held"
     )
 
+    # An earlier node of the received run stores the report, so a missing
+    # one is this actor's own fault: internal, not a refusal (#6922).
     assert result.status is Status.FAILURE
-    assert "CP-01-004" in node.feedback_message
-    assert "not found" in node.feedback_message
+    assert result.internal_error is True
+    assert "VultronOwnRecordMissingError" in (result.feedback_message or "")
 
 
 _CONVERT = (

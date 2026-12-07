@@ -36,7 +36,7 @@ from vultron.core.states.embargo_register import (
     EmbargoRegisterStatus,
     derive_em,
 )
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronOwnRecordMissingError
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -176,12 +176,12 @@ class EmbargoRegisterMixin:
         """The register status of *embargo_id*, the input every consent write needs.
 
         Raises:
-            VultronNotFoundError: the register does not hold *embargo_id*;
+            VultronOwnRecordMissingError: the register does not hold *embargo_id*;
                 a consent row exists only for a registered embargo (ADR-0122).
         """
         embargo = self.registered_embargo(embargo_id)
         if embargo is None:
-            raise VultronNotFoundError(
+            raise VultronOwnRecordMissingError(
                 "EmbargoEvent", f"{embargo_id} in the register of {self.id_}"
             )
         return embargo.status

@@ -31,7 +31,7 @@ from vultron.core.services.embargo_duration import (
     resolve_initial_embargo_duration,
     stored_actor_profile,
 )
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronOwnRecordMissingError
 
 ACTOR_ID = "https://example.org/actors/vendor"
 OTHER_ACTOR_ID = "https://example.org/actors/other"
@@ -86,12 +86,12 @@ class TestStoredActorProfile:
 
     def test_a_missing_record_raises(self) -> None:
         store = _ActorStore({})
-        with pytest.raises(VultronNotFoundError):
+        with pytest.raises(VultronOwnRecordMissingError):
             stored_actor_profile(cast(CasePersistence, store), ACTOR_ID)
 
     def test_a_non_actor_record_raises(self) -> None:
         store = _ActorStore({ACTOR_ID: _policy(5)})
-        with pytest.raises(VultronNotFoundError):
+        with pytest.raises(VultronOwnRecordMissingError):
             stored_actor_profile(cast(CasePersistence, store), ACTOR_ID)
 
 

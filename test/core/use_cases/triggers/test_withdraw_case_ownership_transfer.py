@@ -51,7 +51,7 @@ from vultron.core.use_cases.triggers.requests import (
     WithdrawCaseOwnershipTransferTriggerRequest,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronBTInternalError, VultronNotFoundError
 from vultron.wire.as2.enums import as_TransitiveActivityType as TAtype
 from vultron.wire.as2.factories.case import (
     offer_case_ownership_transfer_activity,
@@ -371,8 +371,9 @@ def test_withdrawal_with_no_case_manager_to_address_is_not_sent(
 ) -> None:
     """A held case whose roster names no CASE_MANAGER sends nothing.
 
-    It is refused as not found before the tree runs, as the offer trigger
-    refuses the same case, rather than failing inside the emit node.
+    The held case breaks CM-02-014, so the lookup fails it as an internal
+    error before the emit node runs, as the offer trigger fails the same
+    case (#6922).
     """
     owner, dl = actor_store("Vendor")
     case = make(
@@ -391,6 +392,6 @@ def test_withdrawal_with_no_case_manager_to_address_is_not_sent(
     offer = _proposal(case.id_, case.name or "No manager", owner.id_, None)
     dl.create(offer)
 
-    with pytest.raises(VultronNotFoundError, match="CASE_MANAGER"):
+    with pytest.raises(VultronBTInternalError, match="names no CASE_MANAGER"):
         _execute(dl, owner.id_, offer.id_)
     assert dl.outbox_list() == []

@@ -27,10 +27,13 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.errors import (
     BtNodePreconditionError,
+    VultronAlreadyExistsError,
     VultronConfigError,
     VultronError,
     VultronInvalidStateTransitionError,
     VultronNotFoundError,
+    VultronOwnRecordMissingError,
+    VultronOwnStateError,
     VultronProjectionError,
     VultronRefusalError,
     VultronValidationError,
@@ -65,6 +68,9 @@ def bridge() -> BTBridge:
         VultronConfigError("the setting is unusable"),
         VultronProjectionError("the replica lacks an object"),
         VultronError("a domain error with no side of its own"),
+        VultronOwnStateError("this actor's own state breaks a precondition"),
+        VultronOwnRecordMissingError("VulnerabilityCase", "urn:case:own"),
+        VultronAlreadyExistsError("the store already holds the id"),
     ],
     ids=lambda e: type(e).__name__,
 )

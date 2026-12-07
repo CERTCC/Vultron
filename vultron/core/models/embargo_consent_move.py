@@ -74,8 +74,8 @@ def consent_row_move(
     drops the invitation's deadline (CM-28-013).
 
     Raises:
-        VultronNotFoundError: the participant holds no row for an embargo
-            the register holds, a broken invariant (ADR-0122).
+        VultronOwnRecordMissingError: the participant holds no row for an
+            embargo the register holds, a broken invariant (ADR-0122).
     """
     participant = case_file.participants.get(actor_id)
     entry = case_file.case.registered_embargo(embargo_id)
@@ -124,7 +124,7 @@ def owner_declined(case_file: EmbargoCaseFile, embargo_id: str) -> bool:
     register refuses that activation itself (ADR-0122).
 
     Raises:
-        VultronNotFoundError: the owner holds no row for an embargo the
+        VultronOwnRecordMissingError: the owner holds no row for an embargo the
             register holds, a broken invariant (ADR-0122).
     """
     owner = case_file.participants.get(case_file.case.attributed_to)
@@ -147,7 +147,7 @@ def assert_owner_has_not_declined(
     Raises:
         VultronInvalidStateTransitionError: the owner's row for
             *embargo_id* reads ``DECLINED``.
-        VultronNotFoundError: the owner holds no row for *embargo_id*
+        VultronOwnRecordMissingError: the owner holds no row for *embargo_id*
             (ADR-0122).
     """
     if owner_declined(case_file, embargo_id):
@@ -171,8 +171,8 @@ def joiner_agreement(
     joining implies, so joining leaves a decline unchanged (CM-11-001).
 
     Raises:
-        VultronNotFoundError: the participant holds no row for the embargo
-            in force (ADR-0122).
+        VultronOwnRecordMissingError: the participant holds no row for the
+            embargo in force (ADR-0122).
     """
     case = case_file.case
     embargo_id = case.active_embargo_id
@@ -197,8 +197,8 @@ def joiner_decline(
     (CM-18-003), such as a row that already declined.
 
     Raises:
-        VultronNotFoundError: the participant holds no row for the embargo
-            in force (ADR-0122).
+        VultronOwnRecordMissingError: the participant holds no row for the
+            embargo in force (ADR-0122).
     """
     embargo_id = case_file.case.active_embargo_id
     if embargo_id is None:

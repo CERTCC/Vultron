@@ -46,8 +46,8 @@ checks (#3058), so the role rules have one implementation here and one
 definition there.
 
 Spec: EH-07-001, EH-07-002, BTND-10-001, BTND-10-002, BTND-10-003,
-CSB-15-001, CSB-15-002, CSB-16-001, CSB-16-002, CSB-17-001, CSB-18-001,
-PRM-06-002, SM-09-002.  ADR: ADR-0086, ADR-0121.
+CM-04-007, CSB-15-001, CSB-15-002, CSB-16-001, CSB-16-002, CSB-17-001,
+CSB-18-001, PRM-06-002, SM-09-002.  ADR: ADR-0086, ADR-0121.
 """
 
 from collections.abc import Sequence
@@ -105,8 +105,24 @@ def _rm_violations(
     ``TRANSITION`` requires an adjacent step (CSB-16-001).  ``DECLARATION``
     requires only that the move is not a regression under the received-side
     acceptance rule (RSH-06-001, RSH-06-002, RSH-06-006).
+
+    Under either rule, ``CLOSED`` is terminal before the same-state shortcut
+    (CM-04-007): a restated ``CLOSED`` is not a status confirmation, so the
+    writer records no second close (CM-04-011).  Every other restated state
+    stays a confirmation (BTND-10-001, RMB-15-001).
     """
-    if requested_rm is None or requested_rm == current_rm:
+    if requested_rm is None:
+        return []
+    if current_rm is RM.CLOSED and requested_rm is RM.CLOSED:
+        return [
+            Violation(
+                f"Refused RM write {current_rm!r} → {requested_rm!r}: the"
+                " participant is already at RM.CLOSED, which is terminal"
+                " (CM-04-007)",
+                dimensions=("rm",),
+            )
+        ]
+    if requested_rm == current_rm:
         return []
     if rm_rule is RMRule.DECLARATION:
         if (
@@ -373,7 +389,8 @@ def participant_transition_violations(
         requested_d: The D state being asserted, or ``None``.
         requested_pxa: The PXA state being asserted, or ``None``.
         actor_roles: The asserting actor's ``CVDRole`` list, for the role gates.
-        validate_rm_transition: Whether to apply the RM adjacency rule.  Only
+        validate_rm_transition: Whether to apply the RM rule (adjacency or
+            declaration, and the ``CLOSED`` terminal check).  Only
             the enumerated bootstrap writes of a participant's first status set
             this ``False`` — closure never does (RMB-14-005) — see
             ``force_rm_state`` on

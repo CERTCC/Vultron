@@ -33,7 +33,7 @@ from vultron.core.behaviors.helpers.ports_base import (
 )
 from vultron.core.behaviors.node_logger import port_wiring_logger
 from vultron.core.ports.datalayer import DataLayer, StorableRecord
-from vultron.errors import VultronRefusalError
+from vultron.errors import VultronAlreadyExistsError, VultronRefusalError
 
 
 class ReadObject(DataLayerConditionWithPorts):
@@ -298,7 +298,9 @@ class CreateObject(DataLayerAction):
             self.logger.info("%s", self.feedback_message)
             return Status.SUCCESS
 
-        except VultronRefusalError as e:
+        except (VultronRefusalError, VultronAlreadyExistsError) as e:
+            # A duplicate id is no longer a refusal (#6922); this node still
+            # reports it as the domain FAILURE its contract names.
             self.feedback_message = (
                 f"Error creating object in {self.table}: {e}"
             )
