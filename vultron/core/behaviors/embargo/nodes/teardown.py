@@ -235,8 +235,8 @@ class ApplyEmbargoTeardownNode(ApplyEmbargoChangeFromLedgerNode):
     As on the CASE_MANAGER, where such an ``Update`` is ledgered with no
     effect (CLP-02-013), an entry naming an embargo that is not the one in
     force changes nothing: SUCCESS, nothing written.  An entry whose
-    termination is missing or malformed (EMB-13-012), that names no
-    embargo, or that claims ``END_TIME_REACHED`` before the embargo's end
+    termination is missing or malformed (EMB-13-012), whose ``Update``
+    names no id, that names no embargo, or that claims ``END_TIME_REACHED`` before the embargo's end
     time (its ``published`` time, ADR-0122), is refused: FAILURE, which
     keeps the entry from being persisted (SYNC-12-001).  A step the apply function
     refuses is held for gap handling, as the frame does for every copied
@@ -251,6 +251,11 @@ class ApplyEmbargoTeardownNode(ApplyEmbargoChangeFromLedgerNode):
             raise VultronValidationError(
                 "the Update carries no EmbargoEvent inline"
             )
+        # A ledgered Update always names itself, so an entry without an id
+        # is malformed and refused, as the CASE_MANAGER's entry never is.
+        activity_id = snapshot.get("id")
+        if not isinstance(activity_id, str) or not activity_id:
+            raise VultronValidationError("the Update names no id")
         # A missing termination is refused by validation, as a missing cause
         # is (ValidationError, EMB-13-012).
         termination = EmbargoTermination.model_validate(
