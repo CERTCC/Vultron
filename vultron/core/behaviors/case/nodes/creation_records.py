@@ -23,18 +23,25 @@ creation is one activity, delivered and ledgered (CLP-07-011, ADR-0157).
 genesis as its own ``create_embargo_event`` entry (CLP-07-013).
 """
 
+import json
 import logging
 from datetime import datetime
+from typing import cast
 
+from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.vulnerability_item import VulnerabilityItem
+from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.trigger_activity import TriggerActivityPort
 from vultron.core.sync_helpers import recorded_entries_for_case
+from vultron.core.sync_helpers.recorded_entries import (
+    _find_equivalent_recorded_entry,
+)
 from vultron.errors import VultronError, VultronOwnRecordMissingError
 
 logger = logging.getLogger(__name__)
@@ -47,6 +54,43 @@ CREATE_CASE_SEMANTIC_TYPE = MessageSemantics.CREATE_CASE.value
 
 class _EntryNotCommitted(VultronError):
     """A creation entry the commit tree did not commit (CLP-07-013)."""
+
+
+def unrecorded_entry(
+    datalayer: CasePersistence,
+    case_id: str,
+    object_id: str,
+    semantic_type: str,
+    activity: tuple[str, str],
+) -> LedgerEntryToCommit | None:
+    """The entry for a factory-built *activity*, ``None`` if already recorded.
+
+    *activity* is the ``(activity_id, sealed_blob)`` pair a
+    :class:`~vultron.core.ports.trigger_activity.TriggerActivityPort`
+    ``record_*`` method returned; the blob is the snapshot, verbatim
+    (VM-08-003).  An entry an earlier delivery committed and fanned out is
+    not committed again: the commit subtree would reuse it and announce
+    nothing (FanOutLogEntryNode), so skipping saves only the rebuild
+    (CP-05-008).
+    """
+    entry = LedgerEntryToCommit(
+        case_id=case_id,
+        object_id=object_id,
+        semantic_type=semantic_type,
+        payload_snapshot=json.loads(activity[1]),
+    )
+    held = _find_equivalent_recorded_entry(
+        **entry.model_dump(exclude={"check_freshness"}),
+        dl=cast(CaseOutboxPersistence, datalayer),
+    )
+    if held is not None:
+        logger.debug(
+            "'%s' entry for '%s' already committed — skipping",
+            semantic_type,
+            object_id,
+        )
+        return None
+    return entry
 
 
 def genesis_record(

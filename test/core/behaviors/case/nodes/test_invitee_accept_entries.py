@@ -26,8 +26,10 @@ entry carries one for any other role (CM-11-006, CM-11-009, CM-31-041).
 """
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from types import SimpleNamespace
+from typing import Any
 
 import py_trees
 import pytest
@@ -35,6 +37,7 @@ from py_trees.common import Status
 
 from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.embargo_register import activate
+from test.support.ledger import fail_commits
 from test.support.objects import make
 from vultron.adapters.outbox_sealed_body import read_sealed_body
 from vultron.core.behaviors.act_key_scope import with_act_keys
@@ -349,3 +352,64 @@ def test_a_vf_write_that_reports_no_status_id_fails_the_advance(
     )
 
     s.assert_failure(result, reason="reported no status id")
+
+
+def _is_entry_of(semantic_type: str) -> Callable[[dict[str, Any]], bool]:
+    return lambda entry: entry["semantic_type"] == semantic_type
+
+
+@pytest.mark.spec("BT-25-001")
+@pytest.mark.spec("CLP-07-013")
+def test_a_refused_seating_entry_keeps_no_record(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The seating commits in the act's tree: a refusal takes the record back.
+
+    No replica could learn of a record no entry carries, so the refused
+    commit leaves the case without it, and the node fails as a refusal,
+    never as an internal error.
+    """
+    case = make(
+        VulnerabilityCase, id_=CASE_ID, name="Case", attributed_to=MANAGER_ID
+    )
+    s = BTTestScenario(actor_id=MANAGER_ID).seed(
+        make(VultronService, id_=MANAGER_ID, name="Manager"), case
+    )
+    attempted = fail_commits(
+        monkeypatch, when=_is_entry_of("add_case_participant_to_case")
+    )
+
+    result = s.run(
+        with_act_keys(
+            SeatOwnerInvitedInviteeNode(offered_roles=[CVDRole.VENDOR.value]),
+            {INVITEE_ID_KEY: INVITEE_ID},
+        ),
+        case_id=CASE_ID,
+        activity=OWNER_INVITE,
+    )
+
+    assert len(attempted) == 1
+    assert result.status == Status.FAILURE
+    assert result.internal_error is False
+    stored = s.dl.read(CASE_ID)
+    assert isinstance(stored, VulnerabilityCase)
+    assert INVITEE_ID not in stored.actor_participant_index
+    assert s.dl.list_objects("CaseParticipant") == []
+
+
+@pytest.mark.spec("BT-25-001")
+def test_a_refused_vf_status_entry_fails_the_accept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The VF status commits in the act's tree; its refusal is the Accept's."""
+    s = _scenario([CVDRole.VENDOR], embargo=False)
+    before = len(_entries(s))
+    attempted = fail_commits(
+        monkeypatch,
+        when=_is_entry_of("add_participant_status_to_participant"),
+    )
+
+    assert _accept(s, embargo=False) == Status.FAILURE
+
+    assert len(attempted) == 1
+    assert len(_entries(s)) == before

@@ -24,13 +24,12 @@ the stub Invite created it at RM.RECEIVED (CM-11-026), and
 (BTND-07-003).
 """
 
-from typing import cast
-
 from py_trees.common import Status
 from py_trees.ports import NoDataAvailable
 
 from vultron.core.behaviors.case.participant_ledger import (
-    commit_participant_status_added,
+    FailsOnRefusedCommit,
+    participant_status_added_entry,
 )
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
@@ -38,16 +37,13 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
+from vultron.core.behaviors.sync.commit_tree import ComposesLedgerCommit
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.participants.stub_reply import (
     reply_published,
     settle_stub_accept,
 )
-from vultron.core.ports.case_outbox import CaseOutboxPersistence
-from vultron.errors import (
-    VultronLedgerCommitRefusedError,
-    VultronValidationError,
-)
+from vultron.errors import VultronValidationError
 
 
 class ActivateInviteeParticipantNode(
@@ -135,7 +131,7 @@ class ActivateInviteeParticipantNode(
 
 
 class CommitInviteeAcceptEntriesNode(
-    ReceivedRequestInputMixin, DataLayerActionWithPorts
+    FailsOnRefusedCommit, ReceivedRequestInputMixin, ComposesLedgerCommit
 ):
     """Ledger the status the Accept made on the invitee's record (ADR-0114).
 
@@ -147,7 +143,9 @@ class CommitInviteeAcceptEntriesNode(
     the prior ledger, so it reaches the invitee in chain order and not before
     its case seed (#2898).  An Accept that appended no status commits
     nothing.  The entry names the received Accept in ``inReplyTo`` (ADR-0204,
-    CM-24-023).
+    CM-24-023).  The commit is the node's child (:class:`ComposesLedgerCommit`,
+    BT-25-001), so an internal error in it is the act's; a refused commit is
+    the node's ``FAILURE``.
     """
 
     def __init__(
@@ -205,9 +203,8 @@ class CommitInviteeAcceptEntriesNode(
         )
         if status is None:
             return Status.SUCCESS
-        try:
-            commit_participant_status_added(
-                datalayer=cast(CaseOutboxPersistence, self.datalayer),
+        self._publish_entry(
+            participant_status_added_entry(
                 actor_id=self.actor_id,
                 case_id=self.case_id,
                 participant=record,
@@ -216,8 +213,5 @@ class CommitInviteeAcceptEntriesNode(
                 in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
-        except VultronLedgerCommitRefusedError as exc:
-            self.feedback_message = f"{self.name}: {exc}"
-            self.logger.exception("%s", self.feedback_message)
-            return Status.FAILURE
+        )
         return Status.SUCCESS

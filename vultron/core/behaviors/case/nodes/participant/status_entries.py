@@ -31,9 +31,6 @@ act's ``ActTransaction``, so a status whose entry does not commit is rolled
 back with the rest of the act (CLP-07-015).
 """
 
-import json
-from typing import cast
-
 from py_trees.common import Status
 
 from vultron.core.behaviors.act_key_ports import (
@@ -43,7 +40,9 @@ from vultron.core.behaviors.act_key_ports import (
     optional_act_value,
 )
 from vultron.core.behaviors.act_keys import CASE_ID, SENDER_ID
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.case.participant_ledger import (
+    participant_status_added_entry,
+)
 from vultron.core.behaviors.helpers import (
     TRIGGER_FACTORY_UNAVAILABLE,
     DataLayerActionWithPorts,
@@ -55,29 +54,20 @@ from vultron.core.behaviors.node_logger import (
 )
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.behaviors.sync.commit_tree import (
-    create_commit_log_entry_tree,
-)
+from vultron.core.behaviors.sync.commit_entries import ComposesLedgerCommits
 from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.participant_status import (
     ParticipantStatus,
     participant_status_rm_state,
 )
 from vultron.core.participants.role_predicate import has_role
-from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronBTInternalError, VultronWiringError
 
-#: ``semantic_type`` of the entry recording one participant status.
-ADD_PARTICIPANT_STATUS_SEMANTIC_TYPE = (
-    MessageSemantics.ADD_PARTICIPANT_STATUS_TO_PARTICIPANT.value
-)
-
 
 class CommitParticipantStatusEntriesNode(
-    ReceivedRequestInputMixin, DataLayerActionWithPorts, StateWriteCapable
+    ReceivedRequestInputMixin, ComposesLedgerCommits, StateWriteCapable
 ):
     """Commit one ledger entry per status the writer before it wrote.
 
@@ -89,15 +79,17 @@ class CommitParticipantStatusEntriesNode(
     ``Add(ParticipantStatus)`` sealed blob (VM-08-003): its ``actor`` is the
     receiving CASE_MANAGER, its ``published`` the CASE_MANAGER's clock, and the
     status it carries is the subject's (``attributedTo``) exactly as stored.
+    The entries are the node's work list: the commit subtree runs once per
+    entry, in the act's own tree (:class:`ComposesLedgerCommits`, BT-25-001).
 
     **A status with no committed entry is not kept** (CLP-07-013).  The
     writer writes each status before this node commits it, and both run in
     the received act's ``ActTransaction``, so a commit that fails takes the
-    status back with the rest of the act (CLP-07-015): a refused commit
-    returns FAILURE, a missing trigger-activity port raises
-    :class:`~vultron.errors.VultronWiringError`, and a nested commit that
-    reports ``internal_error`` raises
-    :class:`~vultron.errors.VultronBTInternalError`.
+    status back with the rest of the act (CLP-07-015): the first refused
+    commit stops the entries there and returns FAILURE naming its step, a
+    missing trigger-activity port raises
+    :class:`~vultron.errors.VultronWiringError`, and an internal error in
+    any commit raises out of the act's tree.
 
     No-op SUCCESS when the writer wrote nothing (the subject already held the
     state, RSH-08-002).  Idempotent by construction: ``CreateLogEntryNode``
@@ -158,6 +150,7 @@ class CommitParticipantStatusEntriesNode(
         self._given_case_id: str | None = None
         self._case_id = ""
         self._status_ids = status_ids
+        self._steps: dict[str, str] = {}
 
     def initialise(self) -> None:
         super().initialise()
@@ -237,9 +230,10 @@ class CommitParticipantStatusEntriesNode(
         return self._record(participant)
 
     def _record(self, participant: CaseParticipant) -> Status:
-        """Commit one entry per status, failing at the first that does not."""
+        """Publish one entry per status, in order, for the commit loop."""
         assert self.datalayer is not None
-        recorded: list[str] = []
+        entries: list[LedgerEntryToCommit] = []
+        self._steps = {}
         for status_id in self._status_ids:
             status = self.datalayer.read(status_id)
             if not isinstance(status, ParticipantStatus):
@@ -251,20 +245,31 @@ class CommitParticipantStatusEntriesNode(
                     f" '{self._subject_actor_id}' not found or wrong type",
                     prefix="",
                 )
-            reason = self._commit_status(status, participant)
-            if reason is not None:
-                return self._refuse(reason)
-            recorded.append(participant_status_rm_state(status).name)
+            entries.append(self._status_entry(status, participant))
+            self._steps[status.id_] = participant_status_rm_state(status).name
+        self._publish_entries(entries)
+        return Status.SUCCESS
 
+    def _after_commit(self) -> Status:
         self.logger.info(
             "%s: recorded actor '%s' status(es) (%s) as canonical ledger"
             " entries for case '%s' (CLP-07-013)",
             self.name,
             self._subject_actor_id,
-            " -> ".join(recorded),
+            " -> ".join(self._steps.values()),
             self._case_id,
         )
         return Status.SUCCESS
+
+    def _on_commit_refused(self, reason: str) -> Status:
+        """FAILURE naming the step whose entry the ledger refused."""
+        refused = self._refused_entry()
+        step = self._steps.get(refused.object_id, "") if refused else ""
+        return self._refuse(
+            f"could not commit the RM.{step} entry of"
+            f" '{self._subject_actor_id}' for case '{self._case_id}':"
+            f" {reason}"
+        )
 
     def _written_case_id(self) -> str:
         """The case the first written status records itself in."""
@@ -300,53 +305,19 @@ class CommitParticipantStatusEntriesNode(
             self.datalayer,
         )
 
-    def _commit_status(
+    def _status_entry(
         self, status: ParticipantStatus, participant: CaseParticipant
-    ) -> str | None:
-        """Commit one status as a canonical ledger entry.
-
-        Returns:
-            ``None`` once the entry is committed; otherwise the reason it was
-            not, for :meth:`_refuse`.
-        """
-        assert self.datalayer is not None
+    ) -> LedgerEntryToCommit:
+        """The ``Add(ParticipantStatus)`` entry recording *status*."""
         assert self.actor_id is not None
         assert self.trigger_activity_factory is not None
-
-        rm_name = participant_status_rm_state(status).name
-        _, blob = (
-            self.trigger_activity_factory.record_participant_status_added(
-                status=status,
-                participant=participant,
-                case_id=self._case_id,
-                actor=self.actor_id,
-                in_reply_to=self._followed_act_id(),
-                at=self._require_act_instant(),
-            )
-        )
-        result = BTBridge(
-            datalayer=cast(CaseOutboxPersistence, self.datalayer)
-        ).execute_with_setup(
-            tree=create_commit_log_entry_tree(),
+        return participant_status_added_entry(
             actor_id=self.actor_id,
-            ledger_entry_to_commit=LedgerEntryToCommit(
-                case_id=self._case_id,
-                object_id=status.id_,
-                semantic_type=ADD_PARTICIPANT_STATUS_SEMANTIC_TYPE,
-                payload_snapshot=json.loads(blob),
-                check_freshness=self.check_freshness,
-            ),
+            case_id=self._case_id,
+            participant=participant,
+            status=status,
+            trigger_activity=self.trigger_activity_factory,
+            in_reply_to=self._followed_act_id(),
+            at=self._require_act_instant(),
+            check_freshness=self.check_freshness,
         )
-        # A crash in the nested commit is our fault, not a refusal: carry the
-        # nested bridge's classification across the hop (#4113).
-        result.raise_if_internal(
-            f"{self.name}: nested commit of the RM.{rm_name} entry of"
-            f" '{self._subject_actor_id}' for case '{self._case_id}'"
-        )
-        if result.status != Status.SUCCESS:
-            return (
-                f"could not commit the RM.{rm_name} entry of"
-                f" '{self._subject_actor_id}' for case '{self._case_id}':"
-                f" {result.feedback_message}"
-            )
-        return None

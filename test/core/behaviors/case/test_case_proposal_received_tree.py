@@ -2812,22 +2812,29 @@ class TestADR0041GenesisCommitFailure:
         )
         _seed_report(dl)
         case = self._case_with_no_entries(make_payload, dl, monkeypatch)
-        fail_commits(monkeypatch)
+        attempted = fail_commits(monkeypatch)
 
-        node = CommitNativeLedgerEntriesNode(report_id=_REPORT_URI)
-        node.datalayer = dl
-        node.actor_id = _CASE_ACTOR_URI
-        node.trigger_activity_factory = TriggerActivityAdapter(dl)
-        node._case_id_bb = case.id_
-        node._create_activity_id_bb = _CREATE_ID
+        result = run_tree(
+            BTBridge(
+                datalayer=dl, trigger_activity=TriggerActivityAdapter(dl)
+            ),
+            tree=CommitNativeLedgerEntriesNode(report_id=_REPORT_URI),
+            actor_id=_CASE_ACTOR_URI,
+            case_id=case.id_,
+            create_case_activity_id=_CREATE_ID,
+            sync_port=SyncActivityAdapter(dl),
+        )
 
-        assert node.update() == Status.FAILURE, (
+        assert result.status == Status.FAILURE, (
             "genesis create_case commit failure must propagate as FAILURE,"
             " not be masked as best-effort SUCCESS"
         )
+        assert result.internal_error is False
         assert "genesis create_case ledger commit failed" in (
-            node.feedback_message
+            result.feedback_message or ""
         )
+        assert attempted == [case.id_], "nothing is tried after genesis"
+        assert dl.list_objects("CaseLedgerEntry") == []
 
     @pytest.mark.spec("CLP-07-011")
     @pytest.mark.parametrize(
