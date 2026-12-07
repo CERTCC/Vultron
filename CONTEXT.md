@@ -323,7 +323,9 @@ The time from the event a desideratum names first to the one it names second, by
 CASE_MANAGER's commit stamps: positive when the desideratum was met, negative when it
 was broken, and by how much. It says how long, never whether that was good. A
 desideratum with only one of its events seen has a bound instead: at least, or at most
-minus, the time from that event to the last entry the reading holds.
+minus, the time from that event to the last entry the reading holds. When a close cut
+the other event off, the bound names that close, the participant's report close or the
+case close, and is measured to it instead of to the last entry.
 *Avoid*: delta-t, lead time, gap
 
 **VINCE gateway**:
