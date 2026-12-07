@@ -1,0 +1,194 @@
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+
+"""Each desideratum carries its theme, and no code branches on its origin (#6990).
+
+The measures group desiderata by the protection each puts before an
+exposure; where a desideratum was first listed is a record for the docs
+catalog alone, so no scope or score treats the 2021 twelve as a group.
+"""
+
+import ast
+from pathlib import Path
+
+import pytest
+
+from vultron.measure.baselines import (
+    CONTESTED,
+    EXTENDED,
+    ORIGINAL,
+    ModelName,
+    Origin,
+    Theme,
+)
+
+_VULTRON = Path(__file__).resolve().parents[3] / "vultron"
+_MEASURE = _VULTRON / "measure"
+
+#: The theme of every desideratum, by notation (Epic #6989).
+_THEMES: dict[str, Theme] = {
+    **{
+        rf"${n}$": Theme.DEFENSE
+        for n in (
+            r"\evD \prec \evP",
+            r"\evF \prec \evP",
+            r"\evD \prec \evX",
+            r"\evD \prec \evA",
+            r"\evF \prec \evX",
+            r"\evF \prec \evA",
+            r"\evF_i \prec \evP",
+        )
+    },
+    **{
+        rf"${n}$": Theme.AWARENESS
+        for n in (
+            r"\evV \prec \evP",
+            r"\evV \prec \evX",
+            r"\evV \prec \evA",
+            r"\evAc_i \prec \evP",
+            r"\evAc_i \prec \evX",
+            r"\evAc_i \prec \evA",
+            r"\evVa_i \prec \evP",
+        )
+    },
+    **{
+        rf"${n}$": Theme.WARNING
+        for n in (
+            r"\evP \prec \evX",
+            r"\evP \prec \evA",
+            r"\evX \prec \evA",
+        )
+    },
+    **{
+        rf"${n}$": Theme.EMBARGO
+        for n in (
+            r"\evE \prec \evP",
+            r"\evE \prec \evX",
+            r"\evE \prec \evA",
+            r"\evExOwn \prec \evP",
+            r"\evExOwn \prec \evX",
+            r"\evExOwn \prec \evA",
+            r"\evF_i \prec \evExOwn",
+        )
+    },
+    **{
+        rf"${n}$": Theme.HANDLING
+        for n in (r"\evAc_i \prec \evF_i", r"\evV_i \prec \evF_j")
+    },
+}
+
+
+def test_every_desideratum_has_a_theme() -> None:
+    catalog = (*ORIGINAL, *EXTENDED)
+    missing = [d.notation for d in catalog if not isinstance(d.theme, Theme)]
+    assert not missing, f"desiderata without a theme: {missing}"
+    assert {d.notation: d.theme for d in catalog} == _THEMES
+
+
+def test_every_theme_has_a_desideratum() -> None:
+    assert {d.theme for d in (*ORIGINAL, *EXTENDED)} == set(Theme)
+
+
+def test_the_twelve_come_from_the_2021_report_and_the_rest_from_the_process_models() -> (
+    None
+):
+    assert {d.origin for d in ORIGINAL} == {Origin.REPORT_2021}
+    assert {d.origin for d in EXTENDED} == {Origin.PROCESS_MODELS}
+    # A measure that tells the twelve apart reads their model instead.
+    assert [
+        d for d in (*ORIGINAL, *EXTENDED) if d.model is ModelName.CASE_STATE
+    ] == list(ORIGINAL)
+
+
+def test_the_contested_desideratum_is_v_i_before_f_j() -> None:
+    assert {d.notation for d in CONTESTED} == {r"$\evV_i \prec \evF_j$"}
+
+
+def _reads_origin(node: ast.expr) -> bool:
+    """Whether *node* is ``<x>.origin`` or a member of :class:`Origin`."""
+    if not isinstance(node, ast.Attribute):
+        return False
+    return node.attr == "origin" or (
+        isinstance(node.value, ast.Name) and node.value.id == "Origin"
+    )
+
+
+def _origin_branches(source: str) -> list[int]:
+    """The line of each comparison or ``match`` in *source* that reads a
+    desideratum's origin."""
+    lines = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Compare):
+            sides = (node.left, *node.comparators)
+            if any(_reads_origin(side) for side in sides):
+                lines.append(node.lineno)
+        elif isinstance(node, ast.Match) and _reads_origin(node.subject):
+            lines.append(node.lineno)
+    return lines
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "if d.origin is Origin.REPORT_2021: pass",
+        "x = [d for d in ds if d.origin != Origin.PROCESS_MODELS]",
+        "x = Origin.REPORT_2021 == d.origin",
+        "x = d.origin in {Origin.REPORT_2021}",
+        "match d.origin:\n    case _: pass",
+    ],
+)
+def test_the_detector_finds_a_branch_on_origin(source: str) -> None:
+    assert _origin_branches(source) == [1]
+
+
+def test_the_detector_lets_a_rendering_read_origin() -> None:
+    assert _origin_branches("cell = d.origin.value") == []
+
+
+def _desiderata_readers() -> list[Path]:
+    """Every module that can hold a desideratum: the measurement layer, and
+    each module elsewhere that imports it.
+
+    ``origin`` is also an ActivityStreams property, so a module that never
+    imports the layer is not scanned.
+    """
+    return sorted(
+        path
+        for path in _VULTRON.rglob("*.py")
+        if _MEASURE in path.parents
+        or "vultron.measure" in path.read_text(encoding="utf-8")
+    )
+
+
+def test_the_scan_reaches_every_reader_of_a_desideratum() -> None:
+    readers = {
+        p.relative_to(_VULTRON.parent).as_posix()
+        for p in _desiderata_readers()
+    }
+    assert "vultron/measure/baselines/desiderata.py" in readers
+    assert "vultron/measure/standing/desiderata.py" in readers
+    assert any(r.startswith("vultron/shadow/") for r in readers)
+
+
+def test_no_code_branches_on_a_desideratums_origin() -> None:
+    files = _desiderata_readers()
+    assert files
+    found = [
+        f"{path.relative_to(_VULTRON.parent)}:{line}"
+        for path in files
+        for line in _origin_branches(path.read_text(encoding="utf-8"))
+    ]
+    assert not found, (
+        "the measures group desiderata by theme; read the model, not the "
+        f"origin, to tell the twelve apart: {found}"
+    )

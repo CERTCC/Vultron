@@ -19,14 +19,15 @@ extended desideratum of ``process_model_desiderata.md``
 is scored for every vendor, on that vendor's one-vendor walk, in one of two
 parts (ADR-0200):
 
-* **The end part**: the report-handling desiderata.  The original twelve
-  join it in :class:`~vultron.measure.scoring.model.VendorScore`.
-* **The embargo part**: the embargo desiderata, ``E`` and ``Ex_own`` before
-  ``P``, ``X`` and ``A``, and ``F_i ≺ Ex_own``.
+* **The end part**: the desiderata of every theme but Embargo.  Those of
+  the six-event model, the original twelve, join it in
+  :class:`~vultron.measure.scoring.model.VendorScore`.
+* **The embargo part**: the desiderata of the Embargo theme, ``E`` and
+  ``Ex_own`` before ``P``, ``X`` and ``A``, and ``F_i ≺ Ex_own``.
 
-The multi-party desiderata are left out.  ``F_i ≺ P`` is the original
-twelve's ``F ≺ P`` for each vendor, which the vendor's score already counts,
-and case advice does not use ``V_i ≺ F_j`` (ADR-0200, #6502).
+Two are left out.  ``F_i ≺ P`` is the original twelve's ``F ≺ P`` for each
+vendor, which the vendor's score already counts, and ``V_i ≺ F_j`` is
+contested (ADR-0200, #6502).
 
 A part counts each group of equivalent desiderata once
 (:func:`scope_parts`, through
@@ -62,10 +63,10 @@ from typing import NamedTuple
 from vultron.measure.baselines import (
     Desideratum,
     Event,
-    Group,
     JointModel,
     ModelName,
     OrderingQuery,
+    Theme,
     WalkPrefix,
     case_model,
     reachable_ends,
@@ -87,9 +88,9 @@ class ScopeDesiderata(NamedTuple):
     order."""
 
     end: tuple[Desideratum, ...]
-    """The report-handling desiderata, scored in the end part."""
+    """The desiderata of every theme but Embargo, scored in the end part."""
     embargo: tuple[Desideratum, ...]
-    """The embargo desiderata, ``F_i ≺ Ex_own`` included."""
+    """The desiderata of the Embargo theme, ``F_i ≺ Ex_own`` included."""
 
 
 @cache
@@ -98,14 +99,17 @@ def scope_parts() -> ScopeDesiderata:
     of equivalent ones once.
 
     Read from :func:`~vultron.measure.baselines.scope_desiderata`, the one
-    list case advice and the case shadow tool read too, less the original
-    twelve, which the vendor's sequence score already counts.
+    list case advice and the case shadow tool read too, less those of the
+    six-event model, which the vendor's sequence score already counts.  The
+    end part holds every theme but Embargo; the embargo part, Embargo.
 
     Raises:
         ValueError: An extended desideratum of the scope takes chance from a
             model other than the one-vendor one, so its walk cannot score it.
     """
-    held = [d for d in scope_desiderata() if d.group is not Group.ORIGINAL]
+    held = [
+        d for d in scope_desiderata() if d.model is not ModelName.CASE_STATE
+    ]
     walked = [d.notation for d in held if d.model is not ModelName.ONE_VENDOR]
     if walked:
         raise ValueError(
@@ -113,8 +117,8 @@ def scope_parts() -> ScopeDesiderata:
             f" walk, but {', '.join(walked)} takes chance from another model"
         )
     return ScopeDesiderata(
-        end=tuple(d for d in held if d.group is not Group.EMBARGO),
-        embargo=tuple(d for d in held if d.group is Group.EMBARGO),
+        end=tuple(d for d in held if d.theme is not Theme.EMBARGO),
+        embargo=tuple(d for d in held if d.theme is Theme.EMBARGO),
     )
 
 
@@ -169,7 +173,7 @@ def _walk(
         scored.append(
             TermScore(
                 notation=desideratum.notation,
-                group=desideratum.group,
+                theme=desideratum.theme,
                 vendors=(vendor,),
                 weight=term_weight,
                 met=reading.outcome,

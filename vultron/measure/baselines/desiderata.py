@@ -14,8 +14,10 @@
 """The desiderata, each with the smallest model that holds it, and their baselines.
 
 Every ordering desideratum of ``docs/topics/measuring_cvd/process_model_desiderata.md``
-is one :class:`Desideratum`: the ordering, the events that scope it, and the
-model it takes chance from (ADR-0182, on the smallest model that holds it):
+is one :class:`Desideratum`: the ordering, the :class:`Theme` it serves, the
+events that scope it, the model it takes chance from (ADR-0182, on the
+smallest model that holds it), and the :class:`Origin` that first listed it.
+The models:
 
 * the twelve original desiderata use the six-event case-state model;
 * a desideratum about one vendor, the case's shared events or the embargo
@@ -81,27 +83,58 @@ six-event query maps each back to its :class:`CSEvent`.
 """
 
 
-class Group(StrEnum):
-    """The groups of ``process_model_desiderata.md`` § "Summary"."""
+class Theme(StrEnum):
+    """The protection a desideratum puts before an exposure (Epic #6989).
 
-    ORIGINAL = "Original"
+    Almost every desideratum orders a protection before one of the exposure
+    events ``P``, ``X`` and ``A``; its theme is the protection that comes
+    first.  The measures group desiderata by theme alone: the scopes, the
+    end and embargo parts of a score, and the docs catalog all read it.
+    """
+
+    #: A fix is ready or deployed before the exposure.
+    DEFENSE = "Defense"
+    #: A vendor knows of the vul, or has accepted its report, before the
+    #: exposure.
+    AWARENESS = "Awareness"
+    #: The public learns of the vul before exploits and attacks.
+    WARNING = "Warning"
+    #: An embargo starts, or ends on its own terms, before the exposure.
     EMBARGO = "Embargo"
-    REPORT_HANDLING = "Report handling"
-    MULTI_PARTY = "Multi-party"
+    #: A vendor handles its report: accepts it before its fix is ready, and
+    #: learns of the vul before another vendor's fix is ready.
+    HANDLING = "Handling"
+
+
+class Origin(StrEnum):
+    """Where a desideratum was first listed.
+
+    A record for the docs catalog only: no measure reads it, so a scope or a
+    score never treats the 2021 twelve as a group (#6990).  A measure that
+    must tell the twelve apart reads their :class:`ModelName`, the six-event
+    model they take chance from.
+    """
+
+    #: The twelve of the 2021 report, over the six-event case-state model.
+    REPORT_2021 = "2021 report"
+    #: The desiderata the process models added, over the joint models.
+    PROCESS_MODELS = "process models"
 
 
 class Desideratum(NamedTuple):
     """One ordering desideratum and the model its baseline comes from.
 
-    ``notation`` is the page's LaTeX, using its event macros; ``scope`` says
-    which cases or vendors the desideratum is measured over, empty when it is
-    every case.
+    ``notation`` is the page's LaTeX, using its event macros; ``theme`` is
+    the protection it puts first; ``scope`` says which cases or vendors the
+    desideratum is measured over, empty when it is every case; ``origin``
+    records where it was first listed, for the docs catalog alone.
     """
 
     notation: str
-    group: Group
+    theme: Theme
     model: ModelName
     query: Query
+    origin: Origin
     scope: str = ""
 
 
@@ -132,24 +165,29 @@ _CS_TO_JOINT: dict[CSEvent, Event] = {
     CSEvent.A: _A,
 }
 
-_ORIGINAL_ORDER: tuple[tuple[CSEvent, CSEvent], ...] = tuple(
-    (CSEvent(a), CSEvent(b))
-    for a, b in (
-        "DP",
-        "FP",
-        "DX",
-        "DA",
-        "FX",
-        "VP",
-        "FA",
-        "PX",
-        "XA",
-        "PA",
-        "VX",
-        "VA",
+_ORIGINAL_ORDER: tuple[tuple[CSEvent, CSEvent, Theme], ...] = tuple(
+    (CSEvent(a), CSEvent(b), theme)
+    for (a, b), theme in (
+        ("DP", Theme.DEFENSE),
+        ("FP", Theme.DEFENSE),
+        ("DX", Theme.DEFENSE),
+        ("DA", Theme.DEFENSE),
+        ("FX", Theme.DEFENSE),
+        ("VP", Theme.AWARENESS),
+        ("FA", Theme.DEFENSE),
+        ("PX", Theme.WARNING),
+        ("XA", Theme.WARNING),
+        ("PA", Theme.WARNING),
+        ("VX", Theme.AWARENESS),
+        ("VA", Theme.AWARENESS),
     )
 )
-"""The twelve original desiderata, most desirable first (``twelve_desiderata.md``)."""
+"""The twelve original desiderata, each with its theme, in the 2021 report's order.
+
+The order is the report's list, which
+``docs/includes/twelve_desiderata.md`` prints; it is no ranking of how
+desirable each one is.
+"""
 
 
 JOINT_TO_CS: Mapping[Event, CSEvent] = MappingProxyType(
@@ -165,101 +203,77 @@ def _symbol(event: CSEvent) -> str:
 ORIGINAL: tuple[Desideratum, ...] = tuple(
     Desideratum(
         rf"${_symbol(a)} \prec {_symbol(b)}$",
-        Group.ORIGINAL,
+        theme,
         ModelName.CASE_STATE,
         _one(_CS_TO_JOINT[a], _CS_TO_JOINT[b]),
+        Origin.REPORT_2021,
     )
-    for a, b in _ORIGINAL_ORDER
+    for a, b, theme in _ORIGINAL_ORDER
 )
 """The twelve original desiderata over the six-event model."""
 
 _VALID = "vendors whose report reaches Valid"
 _EVERY_VENDOR = "every vendor, each scored alone"
 
+
+def _extended(
+    notation: str,
+    theme: Theme,
+    query: Query,
+    scope: str = "",
+    model: ModelName = ModelName.ONE_VENDOR,
+) -> Desideratum:
+    """A desideratum the process models added (:attr:`Origin.PROCESS_MODELS`)."""
+    return Desideratum(
+        notation, theme, model, query, Origin.PROCESS_MODELS, scope
+    )
+
+
+_E_ONLY = (
+    "every vendor, each scored alone, in cases whose embargo ends on its"
+    " own terms"
+)
+
+V_I_BEFORE_F_J = _extended(
+    r"$\evV_i \prec \evF_j$",
+    Theme.HANDLING,
+    _one(_vendor(_K.V, 1), _vendor(_K.F, 2), [_vendor(_K.VALIDATED, 1)]),
+    "vendor $i$ whose report reaches Valid, and every other vendor $j$",
+    ModelName.TWO_VENDOR,
+)
+"""Every vendor aware before any fix is ready: contested, so outside every scope (#6502)."""
+
 EXTENDED: tuple[Desideratum, ...] = (
-    Desideratum(
-        r"$\evE \prec \evP$", Group.EMBARGO, ModelName.ONE_VENDOR, _one(_E, _P)
-    ),
-    Desideratum(
-        r"$\evE \prec \evX$", Group.EMBARGO, ModelName.ONE_VENDOR, _one(_E, _X)
-    ),
-    Desideratum(
-        r"$\evE \prec \evA$", Group.EMBARGO, ModelName.ONE_VENDOR, _one(_E, _A)
-    ),
-    Desideratum(
-        r"$\evExOwn \prec \evP$",
-        Group.EMBARGO,
-        ModelName.ONE_VENDOR,
-        _one(_EX_OWN, _P),
-    ),
-    Desideratum(
-        r"$\evExOwn \prec \evX$",
-        Group.EMBARGO,
-        ModelName.ONE_VENDOR,
-        _one(_EX_OWN, _X),
-    ),
-    Desideratum(
-        r"$\evExOwn \prec \evA$",
-        Group.EMBARGO,
-        ModelName.ONE_VENDOR,
-        _one(_EX_OWN, _A),
-    ),
-    Desideratum(
+    _extended(r"$\evE \prec \evP$", Theme.EMBARGO, _one(_E, _P)),
+    _extended(r"$\evE \prec \evX$", Theme.EMBARGO, _one(_E, _X)),
+    _extended(r"$\evE \prec \evA$", Theme.EMBARGO, _one(_E, _A)),
+    _extended(r"$\evExOwn \prec \evP$", Theme.EMBARGO, _one(_EX_OWN, _P)),
+    _extended(r"$\evExOwn \prec \evX$", Theme.EMBARGO, _one(_EX_OWN, _X)),
+    _extended(r"$\evExOwn \prec \evA$", Theme.EMBARGO, _one(_EX_OWN, _A)),
+    _extended(
         r"$\evF_i \prec \evExOwn$",
-        Group.EMBARGO,
-        ModelName.ONE_VENDOR,
+        Theme.EMBARGO,
         _one(_F, _EX_OWN, [_EX_OWN]),
-        "every vendor, each scored alone, in cases whose embargo ends on its"
-        " own terms",
+        _E_ONLY,
     ),
-    Desideratum(
-        r"$\evAc_i \prec \evP$",
-        Group.REPORT_HANDLING,
-        ModelName.ONE_VENDOR,
-        _one(_AC, _P, [_VA]),
-        _VALID,
+    _extended(
+        r"$\evAc_i \prec \evP$", Theme.AWARENESS, _one(_AC, _P, [_VA]), _VALID
     ),
-    Desideratum(
-        r"$\evAc_i \prec \evX$",
-        Group.REPORT_HANDLING,
-        ModelName.ONE_VENDOR,
-        _one(_AC, _X, [_VA]),
-        _VALID,
+    _extended(
+        r"$\evAc_i \prec \evX$", Theme.AWARENESS, _one(_AC, _X, [_VA]), _VALID
     ),
-    Desideratum(
-        r"$\evAc_i \prec \evA$",
-        Group.REPORT_HANDLING,
-        ModelName.ONE_VENDOR,
-        _one(_AC, _A, [_VA]),
-        _VALID,
+    _extended(
+        r"$\evAc_i \prec \evA$", Theme.AWARENESS, _one(_AC, _A, [_VA]), _VALID
     ),
-    Desideratum(
-        r"$\evVa_i \prec \evP$",
-        Group.REPORT_HANDLING,
-        ModelName.ONE_VENDOR,
-        _one(_VA, _P, [_VA]),
-        _VALID,
+    _extended(
+        r"$\evVa_i \prec \evP$", Theme.AWARENESS, _one(_VA, _P, [_VA]), _VALID
     ),
-    Desideratum(
-        r"$\evAc_i \prec \evF_i$",
-        Group.REPORT_HANDLING,
-        ModelName.ONE_VENDOR,
-        _one(_AC, _F),
-        _EVERY_VENDOR,
+    _extended(
+        r"$\evAc_i \prec \evF_i$", Theme.HANDLING, _one(_AC, _F), _EVERY_VENDOR
     ),
-    Desideratum(
-        r"$\evV_i \prec \evF_j$",
-        Group.MULTI_PARTY,
-        ModelName.TWO_VENDOR,
-        _one(_vendor(_K.V, 1), _vendor(_K.F, 2), [_vendor(_K.VALIDATED, 1)]),
-        "vendor $i$ whose report reaches Valid, and every other vendor $j$",
-    ),
-    Desideratum(
-        r"$\evF_i \prec \evP$",
-        Group.MULTI_PARTY,
-        ModelName.ONE_VENDOR,
-        _one(_F, _P),
-        _EVERY_VENDOR,
+    V_I_BEFORE_F_J,
+    _extended(
+        r"$\evF_i \prec \evP$", Theme.DEFENSE, _one(_F, _P), _EVERY_VENDOR
     ),
 )
 """The extended desiderata of ``process_model_desiderata.md``, in page order."""
@@ -439,11 +453,12 @@ def _candidates() -> list[tuple[Desideratum, Query]]:
 
 @cache
 def implications() -> tuple[Implication, ...]:
-    """Every pair in which an extended desideratum implies another desideratum.
+    """Every pair in which a one-vendor desideratum implies another desideratum.
 
-    The stronger side is an extended desideratum over the one-vendor model;
-    the weaker side is any other desideratum expressible there, the twelve
-    original ones restated for the one vendor included.  A pair is left out
+    The stronger side is a desideratum that takes chance from the
+    one-vendor model; the weaker side is any other desideratum expressible
+    there, those of the six-event model restated for the one vendor
+    included.  A pair is left out
     when the weaker always holds within the pair's scope, because it then
     implies nothing about skill, or never holds there, because then neither
     does the stronger and no share is defined.  An equivalent pair is listed
@@ -453,7 +468,7 @@ def implications() -> tuple[Implication, ...]:
     order = {d: i for i, (d, _) in enumerate(candidates)}
     found: list[Implication] = []
     for strong, strong_query in candidates:
-        if strong.group is Group.ORIGINAL:
+        if strong.model is ModelName.CASE_STATE:
             continue
         for weak, weak_query in candidates:
             if weak is strong or not implies(
@@ -463,7 +478,7 @@ def implications() -> tuple[Implication, ...]:
             equivalent = implies(ONE_VENDOR_MODEL, weak_query, strong_query)
             if (
                 equivalent
-                and weak.group is not Group.ORIGINAL
+                and weak.model is not ModelName.CASE_STATE
                 and order[weak] < order[strong]
             ):
                 continue
@@ -514,7 +529,11 @@ def count_once(desiderata: Iterable[Desideratum]) -> tuple[Desideratum, ...]:
     ``E ≺ A`` are one desideratum, and so are the three ``Ex_own`` ones
     (``process_model_desiderata.md`` § "The desiderata are not
     independent").  A sum that adds each of them adds the same skill three
-    times.  The first of each group, in the order given, is kept.
+    times.  Two desiderata that ask the same query are equivalent too: the
+    twelve's ``F ≺ P`` and ``F_i ≺ P`` order the same two events, the one
+    for vendor 1 in the six-event model and the other for each vendor in
+    the one-vendor model, and :func:`implications` takes them as one.  The
+    first of each group, in the order given, is kept.
     """
     equivalent = {
         frozenset((i.stronger, i.weaker))
@@ -523,18 +542,20 @@ def count_once(desiderata: Iterable[Desideratum]) -> tuple[Desideratum, ...]:
     }
     kept: list[Desideratum] = []
     for desideratum in desiderata:
-        if all(frozenset((k, desideratum)) not in equivalent for k in kept):
+        if all(
+            k.query != desideratum.query
+            and frozenset((k, desideratum)) not in equivalent
+            for k in kept
+        ):
             kept.append(desideratum)
     return tuple(kept)
 
 
-SCOPE_GROUPS: frozenset[Group] = frozenset(
-    {Group.ORIGINAL, Group.REPORT_HANDLING, Group.EMBARGO}
-)
-"""The desiderata groups a vendor's scope holds (ADR-0200).
+CONTESTED: frozenset[Desideratum] = frozenset({V_I_BEFORE_F_J})
+"""The desiderata outside every vendor's scope, because they are contested.
 
-The multi-party group is left out: ``F_i ≺ P`` is the twelve's ``F ≺ P``
-for each vendor, and ``V_i ≺ F_j`` is contested (#6502).
+``V_i ≺ F_j`` asks every vendor to be aware before another vendor's fix is
+ready, and whether that is desirable is still open (#6502).
 """
 
 
@@ -543,15 +564,14 @@ def scope_desiderata() -> tuple[Desideratum, ...]:
     """The desiderata of a vendor's scope, in catalog order, each group of
     equivalent ones once (ADR-0200).
 
-    Those of the :data:`SCOPE_GROUPS`, less each one equivalent to one
-    before it (:func:`count_once`): ``E ≺ P`` stands for the three ``E``
-    desiderata and ``Ex_own ≺ P`` for the three ``Ex_own`` ones.  This is
-    the one list of the desiderata the measures score: case advice sums it,
-    a vendor's case score scores it, and the case shadow tool's Desiderata
-    table shows it, so a desideratum added to the catalog reaches all three
-    at once.  Computed on first use: finding the equivalent pairs walks the
-    model.
+    Every desideratum of every theme but the :data:`CONTESTED` ones, less
+    each one equivalent to one before it (:func:`count_once`): ``E ≺ P``
+    stands for the three ``E`` desiderata, ``Ex_own ≺ P`` for the three
+    ``Ex_own`` ones, and the twelve's ``F ≺ P`` for ``F_i ≺ P``, the same
+    ordering for each vendor.  This is the one list of the desiderata the
+    measures score: case advice sums it, a vendor's case score scores it,
+    and the case shadow tool's Desiderata table shows it, so a desideratum
+    added to the catalog reaches all three at once.  Computed on first use:
+    finding the equivalent pairs walks the model.
     """
-    return count_once(
-        d for d in (*ORIGINAL, *EXTENDED) if d.group in SCOPE_GROUPS
-    )
+    return count_once(d for d in (*ORIGINAL, *EXTENDED) if d not in CONTESTED)

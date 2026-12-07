@@ -31,7 +31,8 @@ from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines import (
     Desideratum,
     EventKind,
-    Group,
+    ModelName,
+    Theme,
     ordered_cs_events,
     scope_desiderata,
 )
@@ -73,7 +74,7 @@ class DesideratumStanding(BaseModel):
         notation: The desideratum as the Measuring CVD pages print it.  The
             first of a group of equivalent desiderata stands for the group
             (ADR-0200).
-        group: Its group on ``process_model_desiderata.md``.
+        theme: The protection it puts before an exposure.
         before: The event the desideratum wants first.
         after: The event it wants after *before*.
         status: Met, broken, still open, unknown when it orders an event
@@ -83,7 +84,7 @@ class DesideratumStanding(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     notation: NonEmptyString
-    group: Group
+    theme: Theme
     before: EventKind
     after: EventKind
     status: DesideratumStatus
@@ -120,7 +121,7 @@ def _standing(
     (ordering,) = desideratum.query.orderings
     return DesideratumStanding(
         notation=desideratum.notation,
-        group=desideratum.group,
+        theme=desideratum.theme,
         before=ordering.before.kind,
         after=ordering.after.kind,
         status=status,
@@ -137,9 +138,10 @@ def desiderata_standing(
 
     A desideratum that orders an event in *unobservable* is unknown: the
     sequence reads that event as not yet happened, which the source cannot
-    say (CRD-02-005).  Of the rest, an original one is read from *score*'s
-    completions: met when every completion meets it, broken when none does,
-    and open otherwise.  An extended one is read from its term in
+    say (CRD-02-005).  Of the rest, one of the six-event model, as each of
+    the twelve original ones is, is read from *score*'s completions: met
+    when every completion meets it, broken when none does, and open
+    otherwise.  One of a joint model is read from its term in
     *extended*, the vendor's walk from where it stands, in the same three
     ways (:func:`_status`), and is unscored when *extended* is an
     :class:`~vultron.measure.scoring.UnscoredScope`.  Each status agrees
@@ -155,7 +157,7 @@ def desiderata_standing(
     for desideratum in scope_desiderata():
         if ordered_cs_events(desideratum) & unobservable:
             status = DesideratumStatus.UNKNOWN
-        elif desideratum.group is Group.ORIGINAL:
+        elif desideratum.model is ModelName.CASE_STATE:
             status = _status(
                 Fraction(
                     sum(desideratum in met for met in met_by), len(met_by)

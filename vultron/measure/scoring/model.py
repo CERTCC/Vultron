@@ -54,7 +54,7 @@ from vultron.errors import (
     VultronInvalidStateTransitionError,
     VultronValidationError,
 )
-from vultron.measure.baselines import Group, completion_probabilities
+from vultron.measure.baselines import Theme, completion_probabilities
 from vultron.measure.scoring.complete import history_score
 from vultron.primitives import NonEmptyString
 
@@ -203,7 +203,7 @@ class TermScore(BaseModel):
     Fields:
         notation: The desideratum as ``process_model_desiderata.md`` writes
             it.
-        group: Its group on that page.
+        theme: The protection it puts before an exposure.
         vendors: The vendors its vendor numbers stand for, vendor 1 first;
             empty when it names only the case's events.
         weight: What meeting it adds to the score, ``1 - f_d`` for its
@@ -218,7 +218,7 @@ class TermScore(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     notation: NonEmptyString
-    group: Group
+    theme: Theme
     vendors: tuple[NonEmptyString, ...] = ()
     weight: Fraction
     met: Fraction
@@ -304,8 +304,9 @@ class ExtendedScore(BaseModel):
     stands, so each part's best and worst are exact.
 
     Fields:
-        end: The report-handling desiderata.
-        embargo: The embargo desiderata, ``F_i ≺ Ex_own`` included.
+        end: The desiderata of every theme but Embargo.
+        embargo: The desiderata of the Embargo theme, ``F_i ≺ Ex_own``
+            included.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -370,8 +371,8 @@ class VendorScore(BaseModel):
 
     Its score has two parts (ADR-0200).  The end part adds up the
     twelve original desiderata, scored on its case-state sequence, and the
-    report-handling desiderata; the embargo part is the embargo
-    desiderata, ``F_i ≺ Ex_own`` included.  The original twelve and the
+    extended desiderata of every theme but Embargo; the embargo part is
+    the Embargo theme's desiderata, ``F_i ≺ Ex_own`` included.  The original twelve and the
     extended desiderata take chance from different models, each the
     smallest that holds its desiderata (ADR-0182), so the end part's best
     and worst add up each one's: a bound on what the vendor can still
@@ -395,7 +396,7 @@ class VendorScore(BaseModel):
     @computed_field
     @property
     def end(self) -> PartScore | None:
-        """The end part: the original twelve and report handling;
+        """The end part: every theme but Embargo, the original twelve included;
         ``None`` with the extended desiderata unscored."""
         if isinstance(self.extended, UnscoredScope):
             return None

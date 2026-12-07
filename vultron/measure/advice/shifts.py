@@ -14,15 +14,14 @@
 """Each vendor's scope, and an option's outcome shift in it (ADR-0200).
 
 A scope is one vendor of the case, notified or not.  It holds the
-desiderata about that vendor: the twelve original ones, the report-handling
-ones and the embargo ones, each weighted ``1 − f_d`` as the case scores
-weigh them (:func:`.history_score`).  The multi-party group is left out:
-``V_i ≺ F_j`` because case advice does not use it (#6502), and
-``F_i ≺ P`` because the original ``F ≺ P`` already holds it for the vendor.
+desiderata about that vendor, of every theme, each weighted ``1 − f_d`` as
+the case scores weigh them (:func:`.history_score`).  Two are left out:
+``V_i ≺ F_j`` because it is contested (#6502), and ``F_i ≺ P`` because the
+original ``F ≺ P`` already holds it for the vendor.
 
 Each scope has two parts.  The *end* part sums the end desiderata, every
-desideratum of the scope but the embargo ones; the *embargo* part sums the
-embargo desiderata.  A scope's chance value is these sums over the expected
+desideratum of the scope but those whose theme is Embargo; the *embargo*
+part sums those of the Embargo theme.  A scope's chance value is these sums over the expected
 outcomes from where the case stands (:func:`.expected_outcomes`), and a
 option's outcome shift is the same sums over its change in expected outcome
 (:func:`.outcome_change`): each desideratum is taken in its own smallest
@@ -39,9 +38,9 @@ from vultron.measure.baselines import (
     Desideratum,
     Event,
     EventKind,
-    Group,
     JointState,
     Step,
+    Theme,
     VendorDesideratum,
     expected_outcomes,
     outcome_change,
@@ -100,7 +99,7 @@ def scope_shift(
         if not _in_scope(key):
             continue
         weighted = _weight(key) * reading
-        if key.desideratum.group is Group.EMBARGO:
+        if key.desideratum.theme is Theme.EMBARGO:
             embargo[key.vendor - 1] += weighted
         else:
             end[key.vendor - 1] += weighted
