@@ -48,11 +48,13 @@ from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
 )
-from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.run_cause import declare_cause
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.behaviors.sync.commit_tree import ComposesLedgerCommit
+from vultron.core.behaviors.sync.commit_tree import (
+    ComposesLedgerCommit,
+    EmitsWithComposedCommit,
+)
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_content_offer import OfferedContent
@@ -142,10 +144,9 @@ class _OfferKeysMixin:
 
 
 class _AnswerCaseContentOfferNode(
-    ComposesLedgerCommit,
     _OfferKeysMixin,
     ReceivedRequestInputMixin,
-    _EmitSingleActivityBase,
+    EmitsWithComposedCommit,
 ):
     """Queue the CASE_MANAGER's answer to a content offer, then commit it.
 
@@ -207,12 +208,14 @@ class _AnswerCaseContentOfferNode(
             activity_blob=activity_blob,
             semantic_type=self._semantic_type(),
         )
+
+    def _on_success(self, activity_id: str, activity_blob: str) -> None:
+        # Run once the answer's entry has committed.
+        assert self.actor_id is not None
         if self._ACCEPTS:
             # The admitted change follows the Accept, so it names it as its
             # immediate cause (RF-08-005).
             declare_cause(self.actor_id, activity_id)
-
-    def _on_success(self, activity_id: str, activity_blob: str) -> None:
         offer = self._offer()
         self.logger.info(
             "%s: %s %s offer '%s' from '%s' in case '%s' (CM-34-004)",

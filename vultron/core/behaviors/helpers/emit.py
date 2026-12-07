@@ -48,7 +48,10 @@ class _EmitSingleActivityBase(DataLayerActionWithPorts, EmitCapable):
     is not delivered before the commit, and a failed commit leaves nothing
     queued (OX-03-002, ADR-0146).  The optional ``_on_success()`` hook is
     called after the act commits and is useful for domain-specific log
-    messages.
+    messages.  A node whose commit is its own child
+    (:class:`~vultron.core.behaviors.sync.commit_tree.EmitsWithComposedCommit`)
+    only publishes its entry in ``_record_sent()``; the commit, and then
+    ``_on_success()``, run after ``update()``, in the same act.
 
     When *captured* is provided, ``captured["activity"]`` is set to the
     serialised activity dict on success, avoiding a follow-up ``dl.read()``
@@ -104,7 +107,10 @@ class _EmitSingleActivityBase(DataLayerActionWithPorts, EmitCapable):
         is not queued again (OX-06-002) and is still recorded (ADR-0119).
         Raises when the commit fails;
         ``update()`` does not catch it, so the act rolls back, taking the
-        outbox write with it, and the exception reaches ``BTBridge``.
+        outbox write with it, and the exception reaches ``BTBridge``.  A node
+        whose commit is its own child publishes the entry here instead, and
+        the commit that follows ``update()`` rolls the act back the same
+        way.
         """
 
     def _one_act(self) -> AbstractContextManager[None]:
@@ -201,9 +207,18 @@ class _EmitSingleActivityBase(DataLayerActionWithPorts, EmitCapable):
             )
             self.logger.error("%s", self.feedback_message)
             return Status.FAILURE
+        self._report_sent(built)
+        return Status.SUCCESS
+
+    def _report_sent(self, built: list[tuple[str, str]]) -> None:
+        """Call :meth:`_on_success` for each activity the act sent.
+
+        A node whose commit is its own child, run after :meth:`update`,
+        defers this until the commit lands
+        (:class:`~vultron.core.behaviors.sync.commit_tree.EmitsWithComposedCommit`).
+        """
         for activity_id, activity_blob in built:
             self._on_success(activity_id, activity_blob)
-        return Status.SUCCESS
 
 
 class _EmitToEachRecipientBase(_EmitSingleActivityBase):

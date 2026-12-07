@@ -12,6 +12,7 @@ from py_trees.common import Status
 from vultron.core.behaviors.act_transaction import ActTransaction
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
+from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.sync.ledger_entry_input import (
     CheckEntryFreshnessNode,
     CreateEntryLogEntryNode,
@@ -219,8 +220,11 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
         for commit in self.children:
             yield from commit.tick()
             if commit.status != Status.SUCCESS:
+                # The failing leaf's reason (BT-13-001): the subtree's
+                # composites carry none of their own.
                 raise _CommitRefused(
-                    commit.feedback_message or "the ledger refused the entry"
+                    BTBridge.get_failure_reason(commit)
+                    or "the ledger refused the entry"
                 )
         if self._after_commit() != Status.SUCCESS:
             raise _AfterCommitFailed
@@ -262,6 +266,40 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
                 if commit.status != Status.INVALID:
                     commit.stop(Status.INVALID)
         super().stop(new_status)
+
+
+class EmitsWithComposedCommit(ComposesLedgerCommit, _EmitSingleActivityBase):
+    """An emit whose ledger commit is its own child (BT-25-001).
+
+    ``_record_sent()`` publishes the entry (:meth:`_publish_sent_activity`)
+    and the commit runs after :meth:`update`, in the same act, so the queued
+    activity is not delivered before its entry commits and a refused commit
+    leaves nothing queued (OX-03-002, ADR-0146).  :meth:`_on_success` runs
+    only once the entry has committed, so a node never reports a send whose
+    act was then rolled back; a send that publishes no entry reports at
+    once, as an emit without a commit does.
+    """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._unreported: list[tuple[str, str]] = []
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._unreported = []
+
+    def _report_sent(self, built: list[tuple[str, str]]) -> None:
+        if self._entry_published:
+            self._unreported = list(built)
+        else:
+            super()._report_sent(built)
+
+    def _after_commit(self) -> Status:
+        status = super()._after_commit()
+        if status == Status.SUCCESS:
+            unreported, self._unreported = self._unreported, []
+            super()._report_sent(unreported)
+        return status
 
 
 def commit_emitted_activity(

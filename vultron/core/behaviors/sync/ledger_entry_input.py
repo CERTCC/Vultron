@@ -31,7 +31,7 @@ choice.  The subtree reads it there:
 - :class:`CreateEntryLogEntryNode` labels the entry with its semantic type.
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterable
 from typing import Any
 
 import py_trees
@@ -43,10 +43,7 @@ from vultron.core.behaviors.act_keys import (
     OBJECT_ID,
     PAYLOAD_SNAPSHOT,
 )
-from vultron.core.behaviors.blackboard_scope import (
-    restore_keys,
-    snapshot_keys,
-)
+from vultron.core.behaviors.blackboard_scope import SeededKeysDecorator
 from vultron.core.behaviors.sync.nodes.chain import CreateLogEntryNode
 from vultron.core.behaviors.sync.nodes.conditions import (
     CheckLedgerFreshnessNode,
@@ -127,7 +124,7 @@ def require_held_ledger_entry(where: str) -> LedgerEntryToCommit:
     return entry
 
 
-class LedgerEntryScope(py_trees.decorators.Decorator):
+class LedgerEntryScope(SeededKeysDecorator):
     """Decorator: tick *child* with the held entry's keys seeded from it.
 
     Reads the :class:`LedgerEntryToCommit` on ``/ledger_entry_to_commit``,
@@ -154,27 +151,20 @@ class LedgerEntryScope(py_trees.decorators.Decorator):
             _LEDGER_ENTRY_TO_COMMIT_PATH
         ] = to_commit
 
-    def tick(self) -> Iterator[py_trees.behaviour.Behaviour]:
+    def _seeded_keys(self) -> Iterable[str]:
+        return [CASE_ID.name, OBJECT_ID.name, PAYLOAD_SNAPSHOT.name]
+
+    def _seed(self, storage: dict[str, Any]) -> None:
         entry = require_held_ledger_entry(self.name)
-        storage = py_trees.blackboard.Blackboard.storage
-        saved = snapshot_keys(
-            storage, [CASE_ID.name, OBJECT_ID.name, PAYLOAD_SNAPSHOT.name]
-        )
         storage[CASE_ID.path] = entry.case_id
         storage[OBJECT_ID.path] = entry.object_id
         for alias in _aliases(PAYLOAD_SNAPSHOT.name):
             storage.pop(alias, None)
         if entry.payload_snapshot is not None:
             storage[PAYLOAD_SNAPSHOT.path] = entry.payload_snapshot
-        try:
-            yield from super().tick()
-        finally:
-            restore_keys(storage, saved)
-            consume_ledger_entry()
 
-    def update(self) -> Status:
-        self.feedback_message = self.decorated.feedback_message
-        return self.decorated.status
+    def _release(self, storage: dict[str, Any]) -> None:
+        consume_ledger_entry()
 
 
 class _ReadsHeldEntry:

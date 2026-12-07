@@ -30,13 +30,12 @@ from vultron.core.behaviors.helpers import (
     DataLayerAction,
     DataLayerCondition,
 )
-from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.node_logger import (
     fail_with_fault,
     fail_with_reason,
 )
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
-from vultron.core.behaviors.sync.commit_tree import ComposesLedgerCommit
+from vultron.core.behaviors.sync.commit_tree import EmitsWithComposedCommit
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.case_participant import CaseParticipant
@@ -206,7 +205,7 @@ class CheckFullCaseReplyNode(DataLayerCondition):
 
 
 class EmitInviteActorToFullCaseNode(
-    ComposesLedgerCommit, ReceivedRequestInputMixin, _EmitSingleActivityBase
+    ReceivedRequestInputMixin, EmitsWithComposedCommit
 ):
     """Create the full-case Invite, queue it in the outbox, and commit it.
 

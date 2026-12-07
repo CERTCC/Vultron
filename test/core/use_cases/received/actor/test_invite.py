@@ -1698,7 +1698,9 @@ class TestInviteActorUseCases:
             )
             # The Invite is queued, so the failed commit escapes rather than
             # failing the tree (BT-14-001).
-            with pytest.raises(VultronBTInternalError, match="commit failed"):
+            with pytest.raises(
+                VultronBTInternalError, match="ForcedCommitFailure"
+            ):
                 _accept(make_payload(accept, at=dl))
         (invite_id,) = failed
         assert invite_id not in dl.outbox_list()

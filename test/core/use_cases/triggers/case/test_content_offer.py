@@ -48,6 +48,7 @@ from test.support.content_offer import (
     semantic_types,
     store,
 )
+from test.support.ledger import fail_commits
 from test.support.objects import make
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
@@ -400,6 +401,45 @@ def test_a_failed_change_step_takes_the_accept_back_and_a_retry_sends_one(
         kind.change_type,
     ]
     assert listed(dl, kind) == [kind.record().id_]
+
+
+@pytest.mark.spec("OX-03-002")
+@pytest.mark.spec("BT-14-001")
+@pytest.mark.parametrize("admit", [True, False], ids=["accept", "reject"])
+@each_kind
+def test_a_refused_answer_commit_takes_the_answer_back_and_reports_nothing(
+    kind: OfferKind,
+    admit: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The answer's commit is the node's child: its refusal leaves no answer.
+
+    The answer was queued before its commit ran, so the refusal escapes as
+    an internal error rather than a plain failure (BT-14-001), takes the
+    queued answer back with the act (OX-03-002), and the node never logs
+    the decision it did not make.
+    """
+    dl = store(CASE_MANAGER_ID)
+    offer = offer_of(kind)
+    deliver(dl, kind, offer)
+    answer_type = kind.accept_type if admit else kind.reject_type
+
+    with monkeypatch.context() as patched:
+        failed = fail_commits(
+            patched, when=lambda kw: kw["semantic_type"] == answer_type
+        )
+        with (
+            caplog.at_level("INFO"),
+            pytest.raises(VultronBTInternalError, match="ForcedCommitFailure"),
+        ):
+            decide(dl, offer.id_, admit=admit)
+
+    assert failed, "the answer never reached its commit"
+    assert answers(dl) == []
+    assert semantic_types(dl) == [kind.offer_type]
+    assert listed(dl, kind) == []
+    assert "(CM-34-004)" not in caplog.text
 
 
 def _hold_an_object_under_the_record_id(

@@ -24,6 +24,8 @@ from vultron.core.behaviors.sync.ledger_entry_input import (
     LEDGER_ENTRY_TO_COMMIT_KEY,
     LedgerEntryScope,
     LedgerEntryToCommit,
+    consume_ledger_entry,
+    held_ledger_entry,
 )
 from vultron.core.behaviors.sync.nodes import (
     CheckLedgerFreshnessNode,
@@ -40,7 +42,11 @@ from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.ports.sync_activity import SyncActivityPort
-from vultron.errors import VultronNotFoundError, VultronUnhostedActorError
+from vultron.errors import (
+    VultronNotFoundError,
+    VultronUnhostedActorError,
+    VultronWiringError,
+)
 
 _ZERO_HASH: str = "0" * 64  # arbitrary hash for test chains
 
@@ -787,4 +793,88 @@ def test_a_composed_commit_with_no_sync_port_is_the_act_s_internal_error(
     assert result.internal_error is True
     assert "sync_port" in (result.feedback_message or "")
     assert datalayer.list_objects("CaseLedgerEntry") == []
+    assert datalayer.outbox_list() == []
+
+
+class _AuthorThenFailNode(_AuthorNode):
+    """Commit the entry, then fail the step that follows the commit."""
+
+    def _after_commit(self) -> Status:
+        return Status.FAILURE
+
+
+@pytest.mark.spec("SYNC-09-002")
+def test_a_failed_step_after_the_commit_takes_the_entry_back(
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
+    """An entry whose effects failed does not stand (ADR-0146)."""
+    result = run_tree(
+        bridge,
+        tree=_AuthorThenFailNode(_note_entry(6)),
+        actor_id=OWNER_ACTOR_ID,
+        sync_port=MagicMock(spec=SyncActivityPort),
+    )
+
+    assert result.status == Status.FAILURE
+    assert result.internal_error is False
+    assert datalayer.list_objects("CaseLedgerEntry") == []
+    assert datalayer.outbox_list() == []
+
+
+class _PublishTwiceNode(_AuthorNode):
+    def update(self) -> Status:
+        self._publish_entry(self._entry)
+        self._publish_entry(_note_entry(8))
+        return Status.SUCCESS
+
+
+@pytest.mark.spec("BT-25-008")
+def test_a_second_entry_in_one_tick_is_a_wiring_fault(
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
+    """A composed commit records one entry; a second would replace it."""
+    result = run_tree(
+        bridge,
+        tree=_PublishTwiceNode(_note_entry(7)),
+        actor_id=OWNER_ACTOR_ID,
+        sync_port=MagicMock(spec=SyncActivityPort),
+    )
+
+    assert result.internal_error is True
+    assert "second entry" in (result.feedback_message or "")
+    assert datalayer.list_objects("CaseLedgerEntry") == []
+
+
+@pytest.mark.spec("BT-25-008")
+def test_a_wrong_typed_held_entry_is_a_wiring_fault() -> None:
+    """Only a ``LedgerEntryToCommit`` may sit on ``/ledger_entry_to_commit``."""
+    storage = py_trees.blackboard.Blackboard.storage
+    storage[f"/{LEDGER_ENTRY_TO_COMMIT_KEY}"] = {"case_id": CASE_ID}
+    try:
+        with pytest.raises(
+            VultronWiringError, match="not a LedgerEntryToCommit"
+        ):
+            held_ledger_entry()
+    finally:
+        consume_ledger_entry()
+
+
+@pytest.mark.spec("BT-13-001")
+def test_a_refused_composed_commit_names_the_ledger_s_reason(
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
+    """The refusal carries the failing leaf's reason, not a stock phrase."""
+    datalayer.save(_make_entry(0, case_obj.genesis_hash))
+    datalayer.save(_make_entry(2, _ZERO_HASH))
+
+    result = run_tree(
+        bridge,
+        tree=_AuthorNode(_note_entry(9)),
+        actor_id=OWNER_ACTOR_ID,
+        sync_port=MagicMock(spec=SyncActivityPort),
+    )
+
+    message = result.feedback_message or ""
+    assert "VultronLedgerCommitRefusedError" in message
+    assert "the ledger refused the entry" not in message
     assert datalayer.outbox_list() == []

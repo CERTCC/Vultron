@@ -361,7 +361,8 @@ node's own `FAILURE`, and most nodes running a subtree discard the inner
 `internal_error`, so a crash inside a subtree is invisible in the outer result.
 A node that runs a subtree calls `result.raise_if_internal(what)` on the nested
 result, which raises `VultronBTInternalError` that the bridge classifies as
-internal (ADR-0095); `CommitCaseLedgerEntryNode` and `TransitionCStoFixReady` do.
+internal (ADR-0095); `TransitionCStoFixReady` does. A node that holds the
+subtree as its child instead (`ComposesLedgerCommit`) needs no such call.
 Call it at any other nested site, and never wrap the nested run in a catch: the
 bridge already returns every error as a result. Until the flag is propagated
 everywhere (CONCERN-3019), do not branch on `internal_error is False` as proof a
