@@ -1719,10 +1719,9 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      A measure run MUST be able to set the outlive allowance when it reads a
-      case's standing, and the case shadow tool MUST be able to set it through its
-      configuration; with none set, each MUST judge the outlive goal against the
-      protocol default of 24 hours.
+      The measures MUST judge the outlive goal against the allowance that a
+      measure run, or the case shadow tool's configuration, sets, and against the
+      protocol default of 24 hours when none is set.
     rationale: >-
       The 24-hour allowance is a protocol default chosen for the goal (#6899), but
       an analyst may need a different threshold for their measurement context. The
