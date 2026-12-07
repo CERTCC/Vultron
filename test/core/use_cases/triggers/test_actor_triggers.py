@@ -1565,7 +1565,9 @@ class TestInviteRetrySendsOnce:
             )
             # The Invite is queued, so the failed commit escapes rather than
             # failing the tree into another arm (BT-14-001).
-            with pytest.raises(VultronBTInternalError, match="commit failed"):
+            with pytest.raises(
+                VultronBTInternalError, match="ForcedCommitFailure"
+            ):
                 harness.deliver_to_manager(offer["id"], make_payload)
         assert len(failed) == 1, "the first attempt never built the Invite"
         invite_id = failed[0]

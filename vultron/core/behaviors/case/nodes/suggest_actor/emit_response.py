@@ -33,8 +33,7 @@ from py_trees.common import Status
 from vultron.core.behaviors.case.nodes.suggest_actor.recorded_offer import (
     RecordedOfferAnswerInputMixin,
 )
-from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
-from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
+from vultron.core.behaviors.sync.commit_tree import EmitsWithComposedCommit
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
@@ -50,7 +49,7 @@ class RecommendationAnswerSubject(NamedTuple):
     recommended_id: str
 
 
-class _AnswerRecommenderNode(_EmitSingleActivityBase):
+class _AnswerRecommenderNode(EmitsWithComposedCommit):
     """Queue the CASE_MANAGER's answer to a recommender, then commit it.
 
     The answer is sent before it is recorded: a ledger entry records a
@@ -109,10 +108,9 @@ class _AnswerRecommenderNode(_EmitSingleActivityBase):
 
     def _record_sent(self, activity_id: str, activity_blob: str) -> None:
         # Exact blob as snapshot (VM-08-003): the factory sets context.
-        assert self.actor_id is not None
-        commit_emitted_activity(
-            datalayer=cast(CaseOutboxPersistence, self.datalayer),
-            actor_id=self.actor_id,
+        # The commit is this node's child, run once the activity is queued
+        # (BT-25-001).
+        self._publish_sent_activity(
             case_id=self.case_id,
             activity_id=activity_id,
             activity_blob=activity_blob,

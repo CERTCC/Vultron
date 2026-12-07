@@ -107,11 +107,7 @@ KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/embargo/nodes/withdrawal.py::RecordParticipantWithdrawalNode.update": 6552,
         # #6700: ownership transfer, actor suggestion, the stub Invite, and
         # commit_emitted_activity() itself.
-        "vultron/core/behaviors/case/nodes/invite_actor_emit.py::_StubInviteEmitBase._record_sent": 6700,
         "vultron/core/behaviors/case/nodes/invite_actor_emit.py::commit_stub_invite": 6700,
-        "vultron/core/behaviors/case/nodes/owner_invite_stub.py::EmitOwnerDecidedStubInviteNode._record_sent": 6700,
-        "vultron/core/behaviors/case/nodes/ownership_transfer.py::MakeOwnershipTransferOfferNode._record_sent": 6700,
-        "vultron/core/behaviors/case/nodes/ownership_transfer.py::MakeOwnershipTransferOfferNode.update": 6700,
         "vultron/core/behaviors/case/nodes/ownership_transfer_apply.py::_TransferCaseOwnershipNode._commit": 6700,
         "vultron/core/behaviors/case/nodes/ownership_transfer_apply.py::_TransferCaseOwnershipNode._record_consequences": 6700,
         "vultron/core/behaviors/case/nodes/ownership_transfer_apply.py::_TransferCaseOwnershipNode._transfer": 6700,
@@ -119,11 +115,7 @@ KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/nodes/stub_reissue.py::ReissueStubInvitesNode._build_send_and_commit": 6700,
         "vultron/core/behaviors/case/nodes/stub_reissue.py::ReissueStubInvitesNode._reissue": 6700,
         "vultron/core/behaviors/case/nodes/stub_reissue.py::ReissueStubInvitesNode.update": 6700,
-        "vultron/core/behaviors/case/nodes/suggest_actor/emit.py::EmitOfferCaseParticipantToOwnerNode._record_sent": 6700,
-        "vultron/core/behaviors/case/nodes/suggest_actor/emit_response.py::EmitAcceptActorRecommendationNode.update": 6700,
-        "vultron/core/behaviors/case/nodes/suggest_actor/emit_response.py::_AnswerRecommenderNode._record_sent": 6700,
         "vultron/core/behaviors/case/nodes/suggest_actor/recorded_offer.py::RecordedOfferAnswerInputMixin.update": 6700,
-        "vultron/core/behaviors/helpers/emit.py::_EmitSingleActivityBase.update": 6700,
         "vultron/core/behaviors/sync/commit_tree.py::commit_emitted_activity": 6700,
     }
 )

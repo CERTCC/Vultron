@@ -28,8 +28,6 @@ along that same "who is being addressed" seam: ``emit_response`` answers the
 ``accept_offer`` holds the Case Owner's own Accept response.
 """
 
-from typing import cast
-
 from py_trees.common import Status
 from py_trees.ports import NoDataAvailable, PortInformation
 
@@ -41,20 +39,18 @@ from vultron.core.behaviors.case.nodes.participant.roles import (
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
 )
-from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.helpers.ports_base import TRIGGER_PORT_REMAPPING
 from vultron.core.behaviors.node_logger import port_wiring_logger
 from vultron.core.behaviors.note.case_manager_note import (
     CaseManagerNote,
     _CommitCaseManagerNoteBase,
 )
-from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
+from vultron.core.behaviors.sync.commit_tree import EmitsWithComposedCommit
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.actor_recommendation_record import (
     ActorRecommendationRecord,
 )
 from vultron.core.models.events.base import MessageSemantics
-from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronValidationError
@@ -162,7 +158,7 @@ class RecordRecommendationRecommenderNode(DataLayerActionWithPorts):
         return Status.SUCCESS
 
 
-class EmitOfferCaseParticipantToOwnerNode(_EmitSingleActivityBase):
+class EmitOfferCaseParticipantToOwnerNode(EmitsWithComposedCommit):
     """Transform Offer(Actor)[target=VulnerabilityCase] → Offer(CaseParticipant) and DM
     Case Owner.
 
@@ -290,10 +286,9 @@ class EmitOfferCaseParticipantToOwnerNode(_EmitSingleActivityBase):
         The exact blob is the snapshot (VM-08-003): the factory sets
         context.
         """
-        assert self.actor_id is not None
-        commit_emitted_activity(
-            datalayer=cast(CaseOutboxPersistence, self.datalayer),
-            actor_id=self.actor_id,
+        # The commit is this node's child, run once the activity is queued
+        # (BT-25-001).
+        self._publish_sent_activity(
             case_id=self.case_id,
             activity_id=activity_id,
             activity_blob=activity_blob,
