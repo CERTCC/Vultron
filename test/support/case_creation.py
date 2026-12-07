@@ -175,6 +175,7 @@ def accept_case_proposal(
     at: datetime | None = None,
     dl: CreationOrderStore | None = None,
     call_out: CaseProposalCallOutBundle | None = None,
+    activity_id: str | None = None,
 ) -> CaseCreation:
     """Run the CASE_MANAGER's acceptance of the receiver's proposal.
 
@@ -183,6 +184,8 @@ def accept_case_proposal(
     *dl* is the CASE_MANAGER's store; a fresh one when not given, seeded
     with the report either way.  *call_out* is the CASE_MANAGER's
     admission policy (CP-05-002); the default admits the proposal.
+    *activity_id* fixes the ``Create(CaseProposal)``'s id, so a second call
+    delivers the same activity again; a fresh id when not given.
     """
     dl = dl if dl is not None else CreationOrderStore()
     if dl.read(REPORT) is None:
@@ -202,6 +205,7 @@ def accept_case_proposal(
         proposal,
         to=[MANAGER],
         at=authored_at(),
+        **({"id_": activity_id} if activity_id is not None else {}),
     )
     event = received_event(activity, receiving_actor_id=MANAGER)
     assert isinstance(event, CreateCaseProposalReceivedEvent)
