@@ -249,6 +249,7 @@ class CommitNativeLedgerEntriesNode(
             actor_id=self.actor_id,
             ledger_entry_to_commit=entry,
         )
+        result.raise_if_internal(f"{self.name}: {semantic_type} commit")
         if result.status != Status.SUCCESS:
             raise _EntryNotCommitted(
                 f"could not commit the '{semantic_type}' entry for"

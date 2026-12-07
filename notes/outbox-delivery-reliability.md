@@ -172,10 +172,11 @@ emission, or every redelivery grows the store and outbox (ID-04-004, #4215).
   commit, and a commit that then fails leaves a participant holding an act no
   entry records (OX-03-002, CLP-07-013). Withdrawing the row after the failure
   races that drain and loses, so it is no fix; firing the wake-up after the commit
-  still leaves the poll. `_EmitSingleActivityBase.update` opens it, and a node
-  whose commit is its own child (`ComposesLedgerCommit`) opens it in its `tick`,
-  around the step and the commit; a node with its own `update` that sends and
-  commits calls `_one_act()` the same way.
+  still leaves the poll. `_EmitSingleActivityBase.update` and
+  `_CommitCaseManagerActivityBase.update` (several entries, until #6552) open it,
+  and a node whose commit is its own child (`ComposesLedgerCommit`) opens it in
+  its `tick`, around the step and the commit; a node with its own `update` that
+  sends and commits calls `_one_act()` the same way.
   `test/core/behaviors/test_send_delivered_after_its_act_commits.py` holds the
   senders to it with a drain that wins the race.
 - A commit that fails after the outbox write MUST escape the node, never return

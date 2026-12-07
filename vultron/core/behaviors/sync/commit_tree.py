@@ -248,6 +248,7 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
                 reason,
             )
             status = self._on_commit_refused(reason)
+            self._report_refusal_as_own(reason, status)
         except _AfterCommitFailed:
             status = Status.FAILURE
             self.logger.info(
@@ -259,6 +260,19 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
             self.stop(status)
         self.status = status
         yield self
+
+    def _report_refusal_as_own(self, reason: str, status: Status) -> None:
+        """Make this node the end of the failure-reason walk (BT-13-001).
+
+        The refused commit child would otherwise keep its FAILURE, so
+        :meth:`BTBridge.get_failure_reason` would walk past the node and
+        report the inner leaf, hiding a message an
+        :meth:`_on_commit_refused` override wrote.
+        """
+        if status == Status.FAILURE and not self.feedback_message:
+            self.feedback_message = reason
+        for commit in self.children:
+            commit.stop(Status.INVALID)
 
     def stop(self, new_status: Status) -> None:
         if new_status == Status.INVALID:

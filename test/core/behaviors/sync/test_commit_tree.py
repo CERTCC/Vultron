@@ -876,5 +876,42 @@ def test_a_refused_composed_commit_names_the_ledger_s_reason(
 
     message = result.feedback_message or ""
     assert "VultronLedgerCommitRefusedError" in message
+    assert f"ledger NOT fresh for case '{case_obj.id_}'" in message
     assert "the ledger refused the entry" not in message
+    assert datalayer.outbox_list() == []
+
+
+class _OwnRefusalAuthorNode(_AuthorNode):
+    """An author whose refusal is a plain FAILURE with its own message."""
+
+    def _on_commit_refused(self, reason: str) -> Status:
+        self.feedback_message = f"author declined: {reason}"
+        return Status.FAILURE
+
+
+@pytest.mark.spec("BT-13-001")
+def test_an_override_s_refusal_message_is_the_reported_reason(
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
+    """The failure walk stops at the node, so its own message is reported.
+
+    The received runner names a refusal by walking the failed nodes
+    (``BTBridge.get_failure_reason``); the refused commit child must not
+    carry that walk past the node to the inner leaf.
+    """
+    datalayer.save(_make_entry(0, case_obj.genesis_hash))
+    datalayer.save(_make_entry(2, _ZERO_HASH))
+    node = _OwnRefusalAuthorNode(_note_entry(9))
+
+    result = run_tree(
+        bridge,
+        tree=node,
+        actor_id=OWNER_ACTOR_ID,
+        sync_port=MagicMock(spec=SyncActivityPort),
+    )
+
+    assert result.status == Status.FAILURE
+    reason = BTBridge.get_failure_reason(node)
+    assert reason.startswith("author declined: ")
+    assert "ledger NOT fresh" in reason
     assert datalayer.outbox_list() == []

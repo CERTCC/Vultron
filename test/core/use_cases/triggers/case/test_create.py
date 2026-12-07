@@ -52,6 +52,9 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
+from vultron.core.behaviors.sync.ledger_entry_input import (
+    CreateEntryLogEntryNode,
+)
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.base import CoreObject
 from vultron.core.models.case import VulnerabilityCase
@@ -845,6 +848,27 @@ class TestCreateCaseTriggerLedger:
         assert re.search(r"on case '[^']+'", str(raised.value)), (
             "the error names the case"
         )
+        self._assert_nothing_of_the_case_is_kept()
+
+    @pytest.mark.spec("BTND-09-004")
+    def test_a_crash_in_a_creation_commit_is_an_internal_error(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A crash in a nested creation commit is ours, never a refusal.
+
+        The node carries the nested run's classification across the hop
+        (``raise_if_internal``), so the trigger raises an internal error and
+        the act keeps nothing of the case.
+        """
+
+        def _crash(*_args: object, **_kwargs: object) -> None:
+            raise RuntimeError("the commit crashed")
+
+        monkeypatch.setattr(CreateEntryLogEntryNode, "update", _crash)
+
+        with pytest.raises(VultronBTInternalError, match="commit"):
+            self._create(to=[_RECIPIENT])
+
         self._assert_nothing_of_the_case_is_kept()
 
     @pytest.mark.spec("DL-02-004")

@@ -231,12 +231,11 @@ class CheckLedgerFreshnessNode(DataLayerConditionWithPorts):
 
         fresh, reason = is_ledger_fresh_for_case(case_id, self.datalayer)
         if not fresh:
-            self.logger.warning(
-                "%s: ledger NOT fresh for case '%s' — stale-or-catching-up: %s",
-                self.name,
-                case_id,
-                reason,
+            self.feedback_message = (
+                f"ledger NOT fresh for case '{case_id}' —"
+                f" stale-or-catching-up: {reason}"
             )
+            self.logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE
 
         self.logger.debug("%s: ledger fresh for case '%s'", self.name, case_id)
