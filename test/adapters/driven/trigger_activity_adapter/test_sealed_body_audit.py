@@ -1324,7 +1324,7 @@ def test_an_actor_the_sender_does_not_hold_travels_as_a_reference(
 
 @pytest.mark.spec("AKM-05-017")
 def test_a_uri_only_peer_record_travels_as_a_reference(world: _World) -> None:
-    """The minimal peer of ``_record_named_peer`` holds only the URI."""
+    """The minimal peer of ``StoreMinimalPeerNode`` holds only the URI."""
     from vultron.core.models.actor import CoreActor
 
     world.dl.create(

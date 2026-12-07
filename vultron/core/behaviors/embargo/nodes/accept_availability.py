@@ -26,7 +26,16 @@ to re-invite a refused accepter to (EMB-17-003).  Both are read-only.
 
 from py_trees.common import Status
 
-from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+)
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO_ID
+from vultron.core.behaviors.helpers import (
+    DataLayerConditionWithPorts,
+    PortInformation,
+)
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.services.embargo_availability import (
     EmbargoAvailability,
@@ -61,7 +70,7 @@ def _why(
 
 
 class EmbargoAvailabilityIsNode(DataLayerConditionWithPorts):
-    """Condition: an ``Accept`` of *embargo_id* finds it *availability*.
+    """Condition: an ``Accept`` of the embargo finds it *availability*.
 
     SUCCESS when
     :func:`~vultron.core.services.embargo_availability.embargo_availability`
@@ -70,21 +79,32 @@ class EmbargoAvailabilityIsNode(DataLayerConditionWithPorts):
     reason (CLP-05-001).  FAILURE otherwise.  Read-only.  A case or an
     answerable embargo the CASE_MANAGER cannot read raises an internal error:
     it holds its own case (Regime 1, ADR-0087), and a guess here would send
-    the Accept down the wrong arm.
+    the Accept down the wrong arm.  The case is read from ``/case_id`` and
+    the embargo from ``/embargo_id`` (BTND-01-008).
     """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerConditionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, EMBARGO_ID),
+    }
 
     def __init__(
         self,
-        case_id: str,
-        embargo_id: str,
         availability: EmbargoAvailability,
         *,
         name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
-        self._embargo_id = embargo_id
         self.availability = availability
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID, EMBARGO_ID)
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id = act_value(self, CASE_ID, str)
+        self._embargo_id = act_value(self, EMBARGO_ID, str)
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
@@ -111,12 +131,25 @@ class CaseHoldsAvailableTermsNode(DataLayerConditionWithPorts):
     names one at the act's instant: the Active Embargo, or an open proposal, before its
     end time (EMB-17-003).  FAILURE when it names none, logged at INFO: the
     refused accepter gets the refusal notice alone (EMB-17-004,
-    EMB-17-007).  Read-only.
+    EMB-17-007).  Read-only.  The case is read from ``/case_id``
+    (BTND-01-008).
     """
 
-    def __init__(self, case_id: str, *, name: str | None = None) -> None:
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerConditionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID),
+    }
+
+    def __init__(self, *, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID)
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id = act_value(self, CASE_ID, str)
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:

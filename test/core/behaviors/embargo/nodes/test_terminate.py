@@ -467,9 +467,7 @@ class TestAskCaseManagerToTerminateOnce:
     def test_pending_guard_without_an_actor_is_a_wiring_fault(self) -> None:
         """A FAILURE here would read as "not pending" and send the ask."""
         node = TeardownAskPendingNode()
-        node._case_id = CASE_ID
         node.actor_id = None
-        node.embargo_id = _EMBARGO_ID
 
         with pytest.raises(VultronWiringError):
             node.update()

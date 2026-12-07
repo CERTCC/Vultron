@@ -1400,6 +1400,8 @@ class TestOwnerChecksOnACaseTheCaseActorCreated:
         participant's answer and refuses nothing.
         """
         from test.core.behaviors.bt_harness import BTTestScenario
+        from vultron.core.behaviors.act_key_scope import with_act_keys
+        from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO_ID
         from vultron.core.behaviors.embargo.nodes import (
             OwnerMayActivateEmbargoNode,
         )
@@ -1422,8 +1424,9 @@ class TestOwnerChecksOnACaseTheCaseActorCreated:
         scenario = BTTestScenario(actor_id=_CASE_ACTOR_URI, dl=dl)
 
         result = scenario.run(
-            OwnerMayActivateEmbargoNode(
-                case_id=case.id_, embargo_id=revision_id
+            with_act_keys(
+                OwnerMayActivateEmbargoNode(),
+                {CASE_ID: case.id_, EMBARGO_ID: revision_id},
             )
         )
 

@@ -47,18 +47,20 @@ from vultron.core.behaviors.embargo.nodes import (
 from vultron.core.behaviors.embargo.trigger_tree._arms import (
     ABANDONMENT_LEFT_TO_CASE_MANAGER,
     _asserting,
-    _by_role,
     _make_emit_node,
 )
+from vultron.core.behaviors.local_act_keys import with_local_act_keys
 from vultron.core.behaviors.sender.nodes import (
     ConstructActivitiesNode,
     QueueToOutboxNode,
     ResolveCaseManagerNode,
 )
+from vultron.core.behaviors.trigger_role_fork import by_case_manager_role
 from vultron.core.models.embargo_termination import (
     TerminationRequest,
     ThreatSignalTermination,
 )
+from vultron.errors import VultronWiringError
 
 
 def reject_proposed_embargo_bt(
@@ -101,7 +103,7 @@ def reject_proposed_embargo_bt(
             ReadEmStateNode(case_id=case_id, result_out=result_out),
             IsProposedEmbargoNode(case_id=case_id, result_out=result_out),
             with_case_id(ResolveCaseManagerNode(), case_id),
-            *_by_role(
+            *by_case_manager_role(
                 "AbandonProposedEmbargo",
                 case_id,
                 as_case_manager=[
@@ -122,14 +124,16 @@ def terminate_embargo_bt(
     *,
     case_id: str | None,
     result_out: dict[str, object],
-    termination: TerminationRequest | ChosenTermination,
+    termination: TerminationRequest | ChosenTermination | None,
     activity_builder: EmbargoActivityBuilder | None = None,
     actor_config: ActorConfig | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """Shared BT for terminating the active embargo (BT-19-001, EP-09-008).
 
-    *termination* is how the embargo ends (ADR-0122, ADR-0203): the early
-    cause the requester names, for a participant's own decision;
+    *termination* is how the embargo ends (ADR-0122, ADR-0203): ``None``
+    for the terminate trigger, whose lookup publishes the termination it
+    chose at the act's instant on ``/termination`` (the requested cause, or
+    ``END_TIME_REACHED`` once the end time has passed, BT-25-009);
     :class:`ThreatSignalTermination` for the CS ``P``/``X``/``A`` cascades
     (caused by the signals the case carries at the write);
     :class:`ChosenTermination` for an actor's voluntary termination, whose
@@ -182,6 +186,11 @@ def terminate_embargo_bt(
                 QueueToOutboxNode(),
             ],
         )
+    elif termination is None:
+        raise VultronWiringError(
+            "terminate_embargo_bt: a tree that builds no activity of its own"
+            " names its termination; only the trigger's reads /termination"
+        )
     else:
         # The ask carries any cause a participant may name.  A threat-signal
         # termination's ask names OTHER, so it ends the embargo early: a
@@ -202,7 +211,7 @@ def terminate_embargo_bt(
             with_case_id(HasActiveEmbargoNode(result_out=result_out), case_id),
             with_case_id(ReadEmbargoIdNode(), case_id),
             with_case_id(ResolveCaseManagerNode(), case_id),
-            *_by_role(
+            *by_case_manager_role(
                 "TerminateEmbargo",
                 case_id,
                 as_case_manager=[
@@ -269,11 +278,15 @@ def end_embargo_outliving_disclosure_bt(
                 memory=False,
                 children=[
                     EmbargoOutlivesDisclosureNode(case_id=case_id),
-                    terminate_embargo_bt(
-                        case_id=case_id,
-                        result_out={},
-                        termination=ThreatSignalTermination(),
-                        actor_config=actor_config,
+                    # The termination finds the embargo in force itself; its
+                    # keys never replace the rejected revision's (BT-25-011).
+                    with_local_act_keys(
+                        terminate_embargo_bt(
+                            case_id=case_id,
+                            result_out={},
+                            termination=ThreatSignalTermination(),
+                            actor_config=actor_config,
+                        )
                     ),
                 ],
             ),

@@ -37,6 +37,8 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO_ID
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.embargo.nodes import EMBARGO_TEARDOWN_SEMANTIC_TYPE
 from vultron.core.behaviors.embargo.nodes.em_state import (
@@ -711,7 +713,7 @@ class TestProposeEmbargoLifecycleNodeOnBehalfOfAProposer:
     def _run(
         self,
         dl: SqliteDataLayer,
-        node: ProposeEmbargoLifecycleNode,
+        node: py_trees.behaviour.Behaviour,
         **context: Any,
     ) -> BTExecutionResult:
         return run_tree(
@@ -742,8 +744,9 @@ class TestProposeEmbargoLifecycleNodeOnBehalfOfAProposer:
         result_out: dict[str, object] = {}
         status = self._run(
             dl,
-            ProposeEmbargoLifecycleNode(
-                case_id=case.id_, embargo_id=revision_id, result_out=result_out
+            with_act_keys(
+                ProposeEmbargoLifecycleNode(result_out=result_out),
+                {CASE_ID: case.id_, EMBARGO_ID: revision_id},
             ),
             embargo_proposer_id=self.PROPOSER,
         ).status
@@ -761,8 +764,9 @@ class TestProposeEmbargoLifecycleNodeOnBehalfOfAProposer:
         dl, case, revision_id = self._case()
         status = self._run(
             dl,
-            ProposeEmbargoLifecycleNode(
-                case_id=case.id_, embargo_id=revision_id, result_out={}
+            with_act_keys(
+                ProposeEmbargoLifecycleNode(result_out={}),
+                {CASE_ID: case.id_, EMBARGO_ID: revision_id},
             ),
             embargo_proposer_id=CASE_MANAGER_ACTOR,
         ).status
@@ -776,8 +780,9 @@ class TestProposeEmbargoLifecycleNodeOnBehalfOfAProposer:
         dl, case, revision_id = self._case()
         result = self._run(
             dl,
-            ProposeEmbargoLifecycleNode(
-                case_id=case.id_, embargo_id=revision_id, result_out={}
+            with_act_keys(
+                ProposeEmbargoLifecycleNode(result_out={}),
+                {CASE_ID: case.id_, EMBARGO_ID: revision_id},
             ),
         )
         assert result.status is py_trees.common.Status.FAILURE
@@ -792,8 +797,9 @@ class TestProposeEmbargoLifecycleNodeOnBehalfOfAProposer:
         missing = f"{case.id_}/embargo_events/missing"
         result = self._run(
             dl,
-            ProposeEmbargoLifecycleNode(
-                case_id=case.id_, embargo_id=missing, result_out={}
+            with_act_keys(
+                ProposeEmbargoLifecycleNode(result_out={}),
+                {CASE_ID: case.id_, EMBARGO_ID: missing},
             ),
             embargo_proposer_id=CASE_MANAGER_ACTOR,
         )
@@ -814,9 +820,11 @@ class TestProposeEmbargoLifecycleNodeOnBehalfOfAProposer:
                 reads.append(object_id)
             return read(object_id, *args, **kwargs)
 
-        node = ProposeEmbargoLifecycleNode(
-            case_id=case.id_, embargo_id=revision_id, result_out={}
-        )
+        node = ProposeEmbargoLifecycleNode(result_out={})
+        # What ``initialise()`` reads from the act's keys, set directly: the
+        # test calls the step methods without a tick.
+        node._case_id_value = case.id_
+        node._embargo_id = revision_id
         node.datalayer = dl
         dl.read = counting_read
         node._register_step()
@@ -847,15 +855,15 @@ class TestLifecycleNodeInternalFaults:
         dl, case, revision_id = (
             TestProposeEmbargoLifecycleNodeOnBehalfOfAProposer()._case()
         )
-        node = ProposeEmbargoLifecycleNode(
-            case_id=case.id_, embargo_id=revision_id, result_out={}
-        )
+        node = ProposeEmbargoLifecycleNode(result_out={})
         if deciding:
             node = node.deciding()
 
         result = run_tree(
             BTBridge(datalayer=dl, sync_port=SyncActivityAdapter(dl)),
-            tree=node,
+            tree=with_act_keys(
+                node, {CASE_ID: case.id_, EMBARGO_ID: revision_id}
+            ),
             actor_id=CASE_MANAGER_ACTOR,
             embargo_proposer_id=CASE_MANAGER_ACTOR,
         )
