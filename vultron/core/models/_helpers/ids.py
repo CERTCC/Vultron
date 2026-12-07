@@ -128,6 +128,9 @@ def _as_id(obj: object) -> str | None:
       activity's read-only view hands it out), returns its ``id_`` or ``id``
       string, so an inline case is named by its URI rather than by the
       ``str()`` of the whole mapping.
+    - If *obj* is a list or tuple, returns the first id among its entries,
+      or ``None`` when none has one: an AS2 reference slot may hold an array,
+      and a one-entry array names the same thing as the entry (#6565).
     - Otherwise returns ``str(obj)``.
 
     This handles the mixed ``str | <wire-type>`` collections that arise when
@@ -135,6 +138,8 @@ def _as_id(obj: object) -> str | None:
     """
     if obj is None:
         return None
+    if isinstance(obj, (list, tuple)):
+        return next((found for entry in obj if (found := _as_id(entry))), None)
     id_ = obj.get("id_") or obj.get("id") if isinstance(obj, Mapping) else None
     id_ = id_ or getattr(obj, "id_", None)
     if isinstance(id_, str):
