@@ -105,10 +105,11 @@ that meets the new ones. Until then, they describe the code as it is.
   change. Closed Concern #6330 asked for consent entries to be one `Add`
   aimed at their holder; the status entry meets that, so no
   `Add(EmbargoConsent)` is built along the way.
-- **ADR-0213 detail 2** says that the invitee's `Accept` and `Reject` of a
-  stub Invite are the entries for their own effects. After #6655, the consent
-  part of each effect is the CASE_MANAGER's status entry after the answer
-  (ADR-0215). The joining part stays with the answer until #6657.
+- **The answer to a stub Invite.** CLP-07-013 and ADR-0213 make the
+  invitee's `Accept` and `Reject` the entries for their own effects. After
+  #6655, the consent part of each effect is the CASE_MANAGER's status entry
+  after the answer (ADR-0215). The joining part stays with the answer until
+  #6657.
 - **The received-time exemption for consent rows** (CLP-15-011, added by PR
   #6611) is removed with the consent rows, in the same change.
 
