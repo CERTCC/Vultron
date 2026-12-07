@@ -1160,13 +1160,15 @@ def test_the_runner_asks_a_lazy_judges_once_the_tree_is_built(
         assert built, "asked before the tree was built"
         return judges
 
+    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER)
     run = functools.partial(
         run_received_tree,
         build,
-        dl=SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER),
+        dl=dl,
         request=_event(_RECEIVER),
         label="ProbeBT",
         judges=judges_of_built,
+        **use_case_ports(dl),
     )
     if raises:
         with pytest.raises(VultronBTInternalError):
