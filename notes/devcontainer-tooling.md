@@ -6,7 +6,9 @@ description: >
   Environment-level pitfalls specific to this devcontainer: why every tool must
   run under `uv run`, why the image exports no `PYTHONPATH` and what to do in
   a container built before that fix, the `UV_NO_SYNC=1`
-  workaround for a root-owned venv, running `ruff` bare, why every heavy local
+  workaround for a root-owned venv, why an editor diagnostic on another
+  worktree's file is unverified until `pyright` runs there, running `ruff`
+  bare, why every heavy local
   check goes through the per-host `run-heavy.py` lock and where its slots file
   lives, the hanging
   `actionlint` hook, pushing to `origin`
@@ -54,6 +56,17 @@ with `PYTHONPATH=` before believing either (#5532).
 A test's child Python process takes its environment from `child_env()`
 regardless ([testing-pitfalls](testing-pitfalls.md) § "A Child Python
 Process Gets Its Environment From `child_env()`").
+
+## An Editor Diagnostic on Another Worktree's File Is Unverified
+
+An editor diagnostic on a file in another worktree is unverified until
+`PYTHONPATH= uv run pyright-changed`, run in that worktree, reports it; report
+only what pyright confirms. `pyright-changed` checks the files the worktree's
+branch changed, the files an agent edits there. The editor's language server is
+rooted at the session's launch directory and resolves every import against
+that checkout's code, so a launch checkout behind `main` flags names the
+worktree defines (#7060). A launch checkout on a merged branch is the usual
+cause: `orient-agent` reports one, and the user switches it.
 
 ## `uv run` Fails With "Permission Denied": Rebuild, or `UV_NO_SYNC=1`
 

@@ -872,6 +872,9 @@ def test_the_mypy_scan_catches_each_form() -> None:
 # merge, so this checkout never retires.
 _SCRATCH_CHECKOUT_EXEMPTIONS = {
     ".agents/skills/work-epic-tasks/SKILL.md": [
+        # Step 3: the orchestrator's own checkout of `origin/main`, which it
+        # works from so its tools read current code (#7060). It merges nothing.
+        "git worktree add --detach /tmp/wt-epic-<EPIC> origin/main",
         "git fetch origin <head_ref> && git worktree add --detach "
         "/tmp/wt-<issue> FETCH_HEAD",
     ],

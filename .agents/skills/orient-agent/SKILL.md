@@ -2,7 +2,8 @@
 name: orient-agent
 description: >
   Load the always-required baseline context before any implementation,
-  planning, or documentation work. Reads the glossary term index, loads the
+  planning, or documentation work. Reports a launch checkout left on a merged
+  branch, reads the glossary term index, loads the
   spec map (topic/group index, not the requirements), reads AGENTS.md, the
   completeness doctrine, and the incoming-learnings index, and queries Project
   #24 for Schedule=Now items. Run this at the start of every workflow skill
@@ -18,6 +19,15 @@ enough to read whole; the content the maps point to is loaded by
 `deepen-context` once the task is known.
 
 ## Procedure
+
+### Step 0 — Check the launch checkout
+
+From the session's launch directory, run
+`bash .agents/skills/shared/merged-checkout.sh`. When it prints a report (its
+branch's PR has merged and its tree is clean), pass the report and its
+recommendation to the user. The user switches the branch; you keep it as it is.
+The editor checks every file against this checkout, so a merged branch left
+here produces false diagnostics (#7060).
 
 ### Step 1 — Read the glossary term index
 
