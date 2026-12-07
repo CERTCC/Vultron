@@ -24,9 +24,9 @@ from test.measure.action_rules.builders import ACTION_RULES_GROUP
 from vultron.core.scoring.potential_actions import Actions
 from vultron.measure.action_rules import (
     authored_rules,
+    case_advice_desiderata,
     conditional_verdicts,
     generated_rules,
-    move_advice_desiderata,
 )
 from vultron.measure.action_rules.pages import (
     AUTHORED_TABLE,
@@ -94,7 +94,7 @@ def test_the_check_names_a_stale_or_missing_fragment(
 @pytest.mark.spec("SHD-05-009")
 def test_the_committed_fragments_are_current() -> None:
     """The committed fragments equal what the command builds from the
-    current move advice and authored rules; run the command if not."""
+    current case advice and authored rules; run the command if not."""
     assert stale_fragments() == [], f"run {WRITE_COMMAND}"
 
 
@@ -104,7 +104,7 @@ def test_the_page_lists_every_generated_rule_and_conditional_verdict() -> None:
     rules = _rows(text, "Generated rules")
     assert len(rules) == len(generated_rules())
     for row, rule in zip(rules, generated_rules(), strict=True):
-        assert row[0] == f"`{rule.move}`"
+        assert row[0] == f"`{rule.option}`"
         assert row[2] == str(rule.band)
         assert (row[3] != "") == rule.forced
     conditionals = _rows(text, "Conditional verdicts")
@@ -126,7 +126,7 @@ def test_the_page_states_each_rules_results_and_flags_disagreements() -> None:
     assert any("blind spot #6492" in r[3] for r in flagged)
     unclaimed = _rows(text, "Unclaimed options")
     assert [r[0] for r in unclaimed] == [
-        f"`{u.move}`" for u in report.unclaimed
+        f"`{u.option}`" for u in report.unclaimed
     ]
 
 
@@ -162,7 +162,7 @@ def test_the_authored_table_holds_one_row_for_each_carried_over_rule() -> None:
         (n, r) for n, r in enumerate(authored_rules(), start=1) if r.source
     ]
     assert len(rows) == len(carried)
-    catalog = move_advice_desiderata()
+    catalog = case_advice_desiderata()
     for row, (number, rule) in zip(rows, carried, strict=True):
         assert row[0] == str(number)
         assert _pattern_of(row[1].split("<br/>")[0]) == rule.pattern.cs
@@ -173,14 +173,14 @@ def test_the_authored_table_holds_one_row_for_each_carried_over_rule() -> None:
         assert source is not None
         assert _pattern_of(row[2]) == source.pattern
         assert row[3] == rule.roles_label
-        action = source.action if rule.move is not None else rule.action
+        action = source.action if rule.option is not None else rule.action
         assert isinstance(action, Actions)
         assert row[4] == action.name.replace("_", " ").capitalize()
         assert row[5] == rule.reason.replace("|", r"\|")
         for desideratum in rule.desiderata:
             assert catalog[desideratum].notation in row[6]
-        if rule.move is not None:
-            assert row[7] == f"`{rule.move}`"
+        if rule.option is not None:
+            assert row[7] == f"`{rule.option}`"
 
 
 def test_a_pattern_with_other_parts_shows_them_beside_its_cs_part() -> None:

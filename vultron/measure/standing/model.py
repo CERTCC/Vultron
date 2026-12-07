@@ -24,7 +24,7 @@ Everything that follows from the states is read from them, never stored
 beside them, so it cannot disagree: each desideratum's status is read from
 the score, an original one's from the sequence's completions and an extended
 one's from the vendor's walk (:mod:`~vultron.measure.standing.desiderata`),
-each allowed move from the states (:mod:`~vultron.measure.standing.moves`),
+each allowed option from the states (:mod:`~vultron.measure.standing.options`),
 and each CVD action a participant's case state makes possible from the
 action rules (:class:`ActionAdvice`, :mod:`~vultron.core.states.cs_actions`).
 
@@ -74,14 +74,14 @@ from vultron.measure.standing.desiderata import (
     DesideratumStanding,
     desiderata_standing,
 )
-from vultron.measure.standing.moves import (
-    CSMove,
+from vultron.measure.standing.options import (
     CSName,
-    EMMove,
-    RMMove,
-    cs_moves,
-    em_moves,
-    rm_moves,
+    CSOption,
+    EMOption,
+    RMOption,
+    cs_options,
+    em_options,
+    rm_options,
 )
 from vultron.primitives import NonEmptyString
 
@@ -118,7 +118,7 @@ class ParticipantStanding(BaseModel):
             in, and the case-state events its source cannot observe.
         score: The score of its case-state sequence, for a vendor with one
             (:func:`~vultron.measure.scoring.score_sequence`).  The prefix
-            scored is the history an allowed :class:`CSMove` extends.
+            scored is the history an allowed :class:`CSOption` extends.
         extended: Its extended desiderata, scored on its one-vendor walk
             (:func:`~vultron.measure.scoring.vendor_scope`), or why the walk
             cannot go on from the case; set exactly when *score* is.
@@ -184,30 +184,30 @@ class ParticipantStanding(BaseModel):
 
     @computed_field
     @property
-    def rm_moves(self) -> tuple[RMMove, ...]:
-        """The report-management moves allowed from :attr:`rm`."""
+    def rm_options(self) -> tuple[RMOption, ...]:
+        """The report-management options allowed from :attr:`rm`."""
         state = self.case_state
         if state is None:
-            return rm_moves(self.participant, self.rm, None, None)
+            return rm_options(self.participant, self.rm, None, None)
         vf, d, _ = cs_dimensions(state)
-        return rm_moves(self.participant, self.rm, vf, d)
+        return rm_options(self.participant, self.rm, vf, d)
 
     @computed_field
     @property
-    def cs_moves(self) -> tuple[CSMove, ...]:
+    def cs_options(self) -> tuple[CSOption, ...]:
         """The case-state events allowed from :attr:`case_state`; none
         without one."""
         state = self.case_state
         if state is None:
             return ()
-        return cs_moves(self.participant, state, self.rm)
+        return cs_options(self.participant, state, self.rm)
 
     @computed_field
     @property
-    def em_moves(self) -> tuple[EMMove, ...]:
-        """The EM moves its roles allow it to make from the case's EM
+    def em_options(self) -> tuple[EMOption, ...]:
+        """The EM options its roles allow it to make from the case's EM
         state (:data:`~vultron.core.states.em.EM_TRIGGER_ROLES`)."""
-        return em_moves(
+        return em_options(
             self.participant, self.cvd_roles, self.case.em, self.case.pxa
         )
 
@@ -220,7 +220,7 @@ class ParticipantStanding(BaseModel):
 
     @property
     def case_state_prefix(self) -> tuple[CSEvent, ...]:
-        """The case-state history scored, which a :class:`CSMove` extends;
+        """The case-state history scored, which a :class:`CSOption` extends;
         empty without a sequence."""
         return () if self.score is None else self.score.prefix
 
@@ -233,10 +233,10 @@ class DesideratumChange(BaseModel):
         other_vendor: The second vendor of the two-vendor desideratum
             ``V_i ≺ F_j``; ``None`` for every other desideratum.
         notation: The desideratum as the Measuring CVD pages print it.
-        change: The expected outcome after the move minus before it
+        change: The expected outcome after the option minus before it
             (:func:`~vultron.measure.baselines.outcome_change`): positive
-            when the move makes the desideratum likelier to be met than
-            leaving the case to chance, and ``0`` when the move takes the
+            when the option makes the desideratum likelier to be met than
+            leaving the case to chance, and ``0`` when the option takes the
             desideratum's scope out of reach.
     """
 
@@ -248,43 +248,43 @@ class DesideratumChange(BaseModel):
     change: Fraction
 
 
-class ScoredMove(BaseModel):
-    """One allowed move, with each vendor's change in expected outcome.
+class ScoredOption(BaseModel):
+    """One allowed option, with each vendor's change in expected outcome.
 
     Fields:
-        move: The move, naming the participant who can make it.
+        option: The option, naming the participant who can make it.
         changes: Each vendor's change in each desideratum's expected
-            outcome if the move came next, for a move that changes state
+            outcome if the option came next, for an option that changes state
             and names a step of the case's joint model.
-        unscored: Why a move that changes state carries no number: the case
-            has no vendor, the move moves no vendor's state, or its change
+        unscored: Why an option that changes state carries no number: the case
+            has no vendor, the option moves no vendor's state, or its change
             rests on an event the source cannot observe (CRD-02-005).
 
-    A move that keeps every state, as a second embargo proposal while one is
+    An option that keeps every state, as a second embargo proposal while one is
     open does, is :attr:`advice`: it carries neither a number nor a reason.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    move: RMMove | CSMove | EMMove
+    option: RMOption | CSOption | EMOption
     changes: tuple[DesideratumChange, ...] | None = None
     unscored: NonEmptyString | None = None
 
     @computed_field
     @property
     def advice(self) -> bool:
-        """Whether the move keeps every state, so it is advice with no
+        """Whether the option keeps every state, so it is advice with no
         number."""
-        return self.move.source == self.move.destination
+        return self.option.source == self.option.destination
 
     @model_validator(mode="after")
-    def _a_number_or_why_not(self) -> ScoredMove:
+    def _a_number_or_why_not(self) -> ScoredOption:
         if self.advice:
             if self.changes is not None or self.unscored is not None:
                 raise ValueError("advice carries no number and no reason")
         elif (self.changes is None) == (self.unscored is None):
             raise ValueError(
-                "a move that changes state carries its changes or the"
+                "an option that changes state carries its changes or the"
                 " reason it has none"
             )
         return self
@@ -385,7 +385,7 @@ class StandingRecord(BaseModel):
         case: The case's own standing; ``None`` exactly when *gap* is set.
         participants: Each participant's standing, in the order the ledger
             first records each; empty when *gap* is set.
-        moves: Every participant's allowed moves, in participant order,
+        options: Every participant's allowed options, in participant order,
             each with each vendor's change in expected outcome; empty when
             *gap* is set.
         vendors: The vendors of the case's joint model, notified or not, in
@@ -407,7 +407,7 @@ class StandingRecord(BaseModel):
     gap: StandingGap | None = None
     case: CaseStanding | None = None
     participants: list[ParticipantStanding] = Field(default_factory=list)
-    moves: list[ScoredMove] = Field(default_factory=list)
+    options: list[ScoredOption] = Field(default_factory=list)
     vendors: list[NonEmptyString] = Field(default_factory=list)
     path_preferences: PathPreferences | None = None
 
@@ -417,7 +417,7 @@ class StandingRecord(BaseModel):
         if self.gap is not None and (
             self.case
             or self.participants
-            or self.moves
+            or self.options
             or self.vendors
             or self.path_preferences
         ):

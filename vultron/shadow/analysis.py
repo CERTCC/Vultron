@@ -204,7 +204,7 @@ def analyse(reading: CaseReading) -> CaseAnalysis:
 
     Each case-state event the reading declares unobservable is read as
     unknown, never as not happened (CRD-02-005): a desideratum that orders
-    one is unknown, its margin too, and a move whose change rests on one
+    one is unknown, its margin too, and an option whose change rests on one
     carries a reason instead of a number.
     """
     ledger = reading_ledger(reading)
@@ -328,7 +328,7 @@ def ledger_advice(
 def prefix_advice(reading: CaseReading, count: int) -> CaseAdvice | None:
     """The case advice open just after *reading*'s *count*-th entry.
 
-    The advice of :func:`analyse_prefix`'s standing (ADR-0200), so the moves
+    The advice of :func:`analyse_prefix`'s standing (ADR-0200), so the options
     open before an entry are ``prefix_advice(reading, i)`` for the entry at
     position *i* (from 0).  A prefix with a hole yields only the hole.
 

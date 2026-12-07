@@ -11,14 +11,14 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Move advice: each open move of a case in a band by its outcome shifts (ADR-0200).
+"""Case advice: each open option of a case in a band by its outcome shifts (ADR-0200).
 
 :mod:`.shifts` reads each vendor's outcome shift from the walk of ADR-0182;
-:mod:`.bands` puts the moves in bands and layers and marks them; and
+:mod:`.bands` puts the options in bands and layers and marks them; and
 :mod:`.case` reads a case's standing record into the typed
 :class:`CaseAdvice` the case shadow tool shows (ADR-0190); and
 :mod:`.hindsight` grades the step a ledger entry took by the advice open
-before it, as its hindsight mark (#6672).  The advice ranks no move by one
+before it, as its hindsight mark (#6672).  The advice ranks no option by one
 case score.
 """
 
@@ -26,7 +26,7 @@ from vultron.measure.advice.bands import (
     BAND_ORDER,
     Band,
     Harm,
-    MoveAdvice,
+    OptionAdvice,
     Part,
     advise,
     band,
@@ -44,11 +44,11 @@ from vultron.measure.advice.case import (
     HARM_NOTE,
     HELP_TEXT,
     KEEPS_EVERY_STATE,
-    AdvisedMove,
+    AdvisedOption,
     BandAdvice,
     CaseAdvice,
     ColourMap,
-    UnbandedMove,
+    UnbandedOption,
     VendorHarm,
     VendorShift,
     case_advice,
@@ -64,8 +64,8 @@ from vultron.measure.advice.shifts import (
     ScopeParts,
     ScopeShift,
     chance_values,
-    move_shifts,
-    open_moves,
+    open_options,
+    option_shifts,
     outcome_shift,
     scope_shift,
 )
@@ -82,19 +82,19 @@ __all__ = [
     "HELP_TEXT",
     "KEEPS_EVERY_STATE",
     "SCOPE_GROUPS",
-    "AdvisedMove",
+    "AdvisedOption",
     "Band",
     "BandAdvice",
     "CaseAdvice",
     "ColourMap",
     "Harm",
     "HindsightMark",
-    "MoveAdvice",
     "NarrativeMark",
+    "OptionAdvice",
     "Part",
     "ScopeParts",
     "ScopeShift",
-    "UnbandedMove",
+    "UnbandedOption",
     "VendorHarm",
     "VendorShift",
     "advise",
@@ -107,8 +107,8 @@ __all__ = [
     "harms",
     "hindsight_mark",
     "layers",
-    "move_shifts",
-    "open_moves",
+    "open_options",
+    "option_shifts",
     "outcome_shift",
     "scope_shift",
     "unbanded_reason",

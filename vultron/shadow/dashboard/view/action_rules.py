@@ -12,23 +12,23 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 
-"""The authored action rules beside the move bands (SHD-06-001; ADR-0216).
+"""The authored action rules beside the option bands (SHD-06-001; ADR-0216).
 
 :func:`rule_comparisons` compares the authored rules with each vendor's
-position in a standing (SHD-06-001), each rule against the move's band for
+position in a standing (SHD-06-001), each rule against the option's band for
 the matched vendor, read from the case's own outcome shifts (SHD-06-002).
 A standing at a picked point gives that point's positions, so the rules
 follow the pick.  :func:`action_rule_rows` lays the results out as two
 tables:
 
-* the rules the bands check, and the unclaimed moves: each agreement, rule
+* the rules the bands check, and the unclaimed options: each agreement, rule
   disagreement and misplaced rule, with its deciding part and the change in
   each desideratum the rule names; a rule disagreement and a misplaced rule
   are flagged (SHD-06-003);
 * the rules with no number: each unscored rule, with why it has no band,
   and each undecided rule, shown as undecided (SHD-06-006).
 
-Nothing here drops a move from the bands or changes a rule (SHD-05-013,
+Nothing here drops an option from the bands or changes a rule (SHD-05-013,
 SHD-05-025).
 """
 
@@ -61,7 +61,7 @@ RESULT_FLAGS: Mapping[ResultKind, str] = {
     ResultKind.RULE_DISAGREEMENT: "⚠️ rule disagreement",
     ResultKind.MISPLACED_RULE: "⚠️ misplaced rule",
     ResultKind.UNSCORED_RULE: "➖ unscored rule",
-    ResultKind.UNCLAIMED_MOVE: "💡 unclaimed option",
+    ResultKind.UNCLAIMED_OPTION: "💡 unclaimed option",
 }
 
 #: How the page marks a rule undecided at a position (SHD-06-006).
@@ -98,7 +98,7 @@ class RuleRows(BaseModel):
 
     Fields:
         checked: One row for each agreement, rule disagreement, misplaced
-            rule and unclaimed move, in vendor order, then comparison order.
+            rule and unclaimed option, in vendor order, then comparison order.
         unnumbered: One row for each unscored rule, then each undecided
             rule, in vendor order.
         flagged: How many rows of *checked* are flagged.
@@ -122,7 +122,7 @@ def rule_comparisons(
 
 def _rule_name(rule: AuthoredRule | None, number: RuleNumbers) -> str:
     """A rule by its place in the numbered table, as the docs number it; a
-    dash for an unclaimed move, which no rule names.
+    dash for an unclaimed option, which no rule names.
 
     Raises:
         ValueError: *rule* is not one of the table's rules.
@@ -159,7 +159,7 @@ def _checked_row(
         "Rule": _rule_name(rule, number),
         "Roles": rule.roles_label if rule is not None else "",
         "Action": rule.action_label if rule is not None else "",
-        "Option": result.move or "",
+        "Option": result.option or "",
         "Who": (
             actor_label(result.participant, names)
             if result.participant is not None

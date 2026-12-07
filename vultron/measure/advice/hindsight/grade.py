@@ -23,9 +23,9 @@ from vultron.measure.advice.bands import BAND_ORDER, Band, deepest_layer
 from vultron.measure.advice.case import (
     CHANCE_EVENT,
     KEEPS_EVERY_STATE,
-    AdvisedMove,
+    AdvisedOption,
     CaseAdvice,
-    UnbandedMove,
+    UnbandedOption,
 )
 from vultron.measure.advice.hindsight.chance import (
     made_chance,
@@ -35,7 +35,7 @@ from vultron.measure.advice.hindsight.mark import (
     CONSENT_ONLY,
     DID_AS_WELL,
     NO_ADVICE,
-    NO_ADVISED_MOVE,
+    NO_ADVISED_OPTION,
     NO_STATE_CHANGE,
     REGISTER_PROBLEM,
     UNLISTED_CHANCE,
@@ -48,28 +48,28 @@ from vultron.measure.advice.hindsight.taken import (
     Machine,
     first_changed,
     reached_em,
-    taken_move,
+    taken_option,
 )
 from vultron.measure.history import CaseEventHistory, ReachedState
 from vultron.measure.history.model import CONSENT_KINDS
 
 
 def _best_band(advice: CaseAdvice) -> Band | None:
-    """The first shaded band, harm-free then trade-off, holding any move."""
+    """The first shaded band, harm-free then trade-off, holding any option."""
     for band in BAND_ORDER:
-        if band is not Band.UNHELPFUL and advice.band(band).moves:
+        if band is not Band.UNHELPFUL and advice.band(band).options:
             return band
     return None
 
 
 def _graded(
-    log_index: int, advised: AdvisedMove, advice: CaseAdvice
+    log_index: int, advised: AdvisedOption, advice: CaseAdvice
 ) -> NarrativeMark:
     if advised.band is Band.UNHELPFUL:
         return NarrativeMark(
             log_index=log_index,
             mark=HindsightMark.BAD if advised.harms else HindsightMark.NEUTRAL,
-            move=advised.move,
+            option=advised.option,
             band=advised.band,
         )
     if advised.layer == 1 and advised.band is _best_band(advice):
@@ -81,15 +81,15 @@ def _graded(
     return NarrativeMark(
         log_index=log_index,
         mark=mark,
-        move=advised.move,
+        option=advised.option,
         band=advised.band,
         layer=advised.layer,
-        deepest_layer=deepest_layer(m.layer for m in advice.moves),
+        deepest_layer=deepest_layer(m.layer for m in advice.options),
         note=DID_AS_WELL if advised.dominated_by_harm_free else None,
     )
 
 
-def _unbanded(log_index: int, unbanded: UnbandedMove) -> NarrativeMark:
+def _unbanded(log_index: int, unbanded: UnbandedOption) -> NarrativeMark:
     if unbanded.reason == KEEPS_EVERY_STATE:
         mark, note = HindsightMark.NEUTRAL, None
     elif unbanded.reason == CHANCE_EVENT:
@@ -97,7 +97,7 @@ def _unbanded(log_index: int, unbanded: UnbandedMove) -> NarrativeMark:
     else:
         mark, note = HindsightMark.NOT_GRADED, no_band(unbanded.reason)
     return NarrativeMark(
-        log_index=log_index, mark=mark, move=unbanded.move, note=note
+        log_index=log_index, mark=mark, option=unbanded.option, note=note
     )
 
 
@@ -148,8 +148,8 @@ def hindsight_mark(
             that changes a state the advice weighs, since working out the
             advice costs far more than the mark of an entry that changes
             none.
-        actor: The entry's acting actor, whose own move is preferred when
-            several participants' moves make the same change.
+        actor: The entry's acting actor, whose own option is preferred when
+            several participants' options make the same change.
         ended_on_own_terms: Whether the case's embargo had ended on its own
             terms at or before the entry (:func:`~.chance.embargo_ended_on_own_terms`):
             the one case in which the vul becoming public, with no public
@@ -174,7 +174,7 @@ def hindsight_mark(
     )
     if unchosen is not None:
         return with_no_option(HindsightMark.CHANCE, unchosen)
-    # X or A is chance whatever the advice; the advice only names its move.
+    # X or A is chance whatever the advice; the advice only names its option.
     chance = public and made_chance(before, after)
     advice = advice_before()
     gap = None if advice is None else advice.gap
@@ -187,14 +187,14 @@ def hindsight_mark(
         )
     if machine is Machine.EMBARGO and reached_em(after) is None:
         return with_no_option(HindsightMark.NOT_GRADED, REGISTER_PROBLEM)
-    taken = taken_move(advice, before, after, actor)
-    if isinstance(taken, AdvisedMove):
+    taken = taken_option(advice, before, after, actor)
+    if isinstance(taken, AdvisedOption):
         return _graded(log_index, taken, advice)
-    if isinstance(taken, UnbandedMove):
+    if isinstance(taken, UnbandedOption):
         return _unbanded(log_index, taken)
     if chance:
         return with_no_option(HindsightMark.CHANCE, UNLISTED_CHANCE)
-    return with_no_option(HindsightMark.NOT_GRADED, NO_ADVISED_MOVE)
+    return with_no_option(HindsightMark.NOT_GRADED, NO_ADVISED_OPTION)
 
 
 __all__ = [

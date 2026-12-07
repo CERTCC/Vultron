@@ -176,20 +176,20 @@ def test_a_rule_with_a_pec_part_is_undecided_everywhere() -> None:
 
 
 def _unclaimed_where() -> dict[str, dict[PositionKey, set[bool]]]:
-    """For each scored move, at each position, whether it is unclaimed on
+    """For each scored option, at each position, whether it is unclaimed on
     each history there."""
     found: dict[str, dict[PositionKey, set[bool]]] = {}
     for point in vendor_points():
         key = _key(point)
         unclaimed = {
-            r.move
+            r.option
             for r in compare_point(point, authored_rules()).results
-            if r.kind is ResultKind.UNCLAIMED_MOVE
+            if r.kind is ResultKind.UNCLAIMED_OPTION
         }
         for verdict in point.verdicts:
             if verdict.score is None:
                 continue
-            name = verdict.move.name
+            name = verdict.option.name
             found.setdefault(name, {}).setdefault(key, set()).add(
                 name in unclaimed
             )
@@ -197,37 +197,37 @@ def _unclaimed_where() -> dict[str, dict[PositionKey, set[bool]]]:
 
 
 @pytest.mark.spec("SHD-06-007")
-def test_the_unclaimed_moves_are_stated_exactly_where_they_are_unclaimed() -> (
+def test_the_unclaimed_options_are_stated_exactly_where_they_are_unclaimed() -> (
     None
 ):
-    """Each move unclaimed somewhere is reported, and no other; its
+    """Each option unclaimed somewhere is reported, and no other; its
     patterns cover the positions where it is unclaimed on every history and
     no other, and its conditionals are the positions where it is unclaimed
     on some histories only."""
     where = _unclaimed_where()
     keys = list(dict.fromkeys(_key(p) for p in vendor_points()))
-    unclaimed = {u.move: u for u in _report().unclaimed}
+    unclaimed = {u.option: u for u in _report().unclaimed}
     assert set(unclaimed) == {
-        move
-        for move, positions in where.items()
+        option
+        for option, positions in where.items()
         if any(True in found for found in positions.values())
     }
-    for move, report in unclaimed.items():
-        positions = where[move]
+    for option, report in unclaimed.items():
+        positions = where[option]
         for key in keys:
             found = positions.get(key, set())
             covered = any(_covers(p, key) for p in report.patterns)
             conditional = any(c.position == key for c in report.conditionals)
-            assert covered is (found == {True}), (move, key)
-            assert conditional is (found == {True, False}), (move, key)
+            assert covered is (found == {True}), (option, key)
+            assert conditional is (found == {True, False}), (option, key)
 
 
-def test_a_move_unclaimed_on_some_histories_only_says_when() -> None:
+def test_an_option_unclaimed_on_some_histories_only_says_when() -> None:
     conditionals = [c for u in _report().unclaimed for c in u.conditionals]
     assert conditionals
     for conditional in conditionals:
         kinds = [b.outcome.kind for b in conditional.branches]
-        assert kinds == [ResultKind.UNCLAIMED_MOVE, NO_RESULT]
+        assert kinds == [ResultKind.UNCLAIMED_OPTION, NO_RESULT]
 
 
 def test_an_outcome_label_names_its_blind_spot_and_reason() -> None:
