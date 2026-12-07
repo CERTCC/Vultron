@@ -42,7 +42,6 @@ from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
 )
-from vultron.core.behaviors.helpers.case_resolution import peek_case
 from vultron.core.behaviors.node_logger import fail_with_reason
 from vultron.core.behaviors.report.nodes.report_key import (
     ReportIdInputPortMixin,
@@ -156,12 +155,11 @@ class ParticipantAlreadyValidNode(_ParticipantStepBase):
     check cannot short-circuit, so without it a redelivery appends a rung.
     Without a sender, ``/case_id`` or the case, or for a participant the
     case does not hold, it fails and the write runs and reports the outcome
-    once itself (ADR-0087 Regime 1; :func:`peek_case`).
+    once itself (ADR-0087 Regime 1; :meth:`_peek_case`).
     """
 
     def update(self) -> Status:
-        case_id = self._case_id
-        case = peek_case(self, case_id)
+        case = self._peek_case()
         if case is None:
             return fail_with_reason(self, "no case to read the RM state in")
         assert self.datalayer is not None
@@ -186,7 +184,7 @@ class ParticipantAlreadyValidNode(_ParticipantStepBase):
             "%s: participant already RM.VALID in case '%s'; no new"
             " ParticipantStatus (RSH-08-002)",
             self.name,
-            case_id,
+            case.id_,
         )
         return Status.SUCCESS
 
