@@ -189,7 +189,7 @@ def test_counting_once_keeps_the_first_of_each_equivalent_group() -> None:
 def test_a_vendors_scope_is_the_catalog_less_the_multi_party_and_repeats() -> (
     None
 ):
-    """The one list move advice, the case scores and the case shadow tool
+    """The one list case advice, the case scores and the case shadow tool
     read (#6669): the twelve, then the extended desiderata in page order,
     with no multi-party one and each equivalent group under its first."""
     scope = scope_desiderata()
@@ -284,6 +284,7 @@ def test_the_groups_are_the_pages_groups() -> None:
         ("process_model_desiderata.md", "extended_baseline_table"),
         ("process_model_desiderata.md", "implication_table"),
         ("random_walk.md", "original_baseline_table"),
+        ("path_preference_chance.md", "consent_model_table"),
     ],
 )
 def test_the_pages_print_the_computed_tables(page: str, renderer: str) -> None:

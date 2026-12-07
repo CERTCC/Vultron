@@ -8,7 +8,8 @@ description: >
   the unlinked branch a split's Part PR opens from), the Epic claim an epic
   run holds, stale-claim and merge-conflict recovery, the shared-`.git`
   pruning danger, the two paths through GitHub Project #24
-  (Schedule on Epics; Status and PR ship stage mirrored from facts), and the
+  (Schedule set on Epics and mirrored onto their issues; Status and PR ship
+  stage mirrored from facts), and the
   GitHub issue tracker CLI conventions.
 related_specs:
   - specs/parallel-development.yaml
@@ -36,7 +37,7 @@ external agentic tools is `specs/agentic-readiness.yaml`, a different topic.
 
 | Question | Decision | Rationale |
 |---|---|---|
-| What is the authoritative priority ordering? | Project #24 `Schedule`, **on Epics only** | Priority is decided per body of work; a child's own value could only restate its Epic's or silently differ (PAD-02-001) |
+| What is the authoritative priority ordering? | Project #24 `Schedule` on Epics; another issue should carry its Epic's value as a mirror | Priority is decided per body of work; the Epic's value is the authority, and a child's differing value is drift to correct, never a value to clear (PAD-01-003, PAD-02-042) |
 | What gives a non-Epic issue its priority? | Its nearest Epic ancestor's tier | An issue with no Epic ancestor *is* untriaged; small unrelated work goes under a long-lived Epic in its own theme (PAD-01-007, PAD-02-017) |
 | How are tasks claimed? | A branch `<prefix>/<N>-slug` that GitHub creates with `createLinkedBranch`, linked to the issue | A null `linkedBranch` means the name exists, so the lock holds across machines. `gh issue develop` exits 0 there and is no lock (PAD-04-001) |
 | Is there a `claimed` label? | No; claims are facts GitHub keeps (claim branch, assignee), and board `Status` **mirrors** them | A hand-kept copy drifts; no agent decides claimability from `Status` (PAD-16-002/003) |
@@ -53,8 +54,8 @@ external agentic tools is `specs/agentic-readiness.yaml`, a different topic.
 ## Issue Hierarchy
 
 ```text
-Epic Issue                           ← carries Schedule; no Status
-  └── Task Issue                     ← carries Status; no Schedule
+Epic Issue                           ← carries Schedule (required)
+  └── Task Issue                     ← carries Status; mirrors its Epic's Schedule
         └── Subtask Issue            ← atomic PR-sized chunk (leaf = claimable)
 ```
 
@@ -235,12 +236,12 @@ open PRs; `git -C <path> checkout <branch>` fixes a wrong mapping.
 ## Project #24: Two Paths
 
 GitHub Project #24 ("Vultron Planning") carries two independent paths. Each
-field has one owner, and no item carries both.
+field has one owner; an item may carry both.
 
 | | Schedule | Status |
 |---|---|---|
 | Answers | Which body of work matters now | Where this piece of work stands |
-| Lives on | Epics only (PAD-02-001) | Every non-Epic issue (PAD-16-001, PAD-16-012) |
+| Lives on | Every Epic (PAD-01-003); mirrored on every other issue (PAD-02-042) | Every non-Epic issue (PAD-16-001); an Epic may carry one |
 | Values | Someday → Later → Next → Now → Focus | Backlog → Ready → In Progress → In Review → Done |
 | Set by | A human (or `review-priorities`), deliberately | Mirrored from facts; never a value the facts don't produce (PAD-16-002, PAD-16-013) |
 
@@ -296,7 +297,7 @@ defect; this is the constraint on the implementation.
 
 ### Epics
 
-An Epic has a Schedule tier and no Status. Its progress is GitHub's sub-issue
+An Epic has a Schedule tier, and needs no Status. Its progress is GitHub's sub-issue
 progress, and `needs-planning` marks one that still needs planning. It
 closes when its last sub-issue closes (PAD-01-008).
 

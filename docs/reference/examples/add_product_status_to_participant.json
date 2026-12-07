@@ -33,7 +33,21 @@
         "details": "A fix is planned for release 2.4.2."
       }
     ],
-    "flags": []
+    "flags": [],
+    "@context": [
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "proof": {
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "type": "DataIntegrityProof",
+      "cryptosuite": "eddsa-jcs-2022",
+      "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
+      "proofPurpose": "assertionMethod",
+      "created": "2026-06-01T19:12:00.000000+00:00",
+      "proofValue": "z4odPBQgwy8GxsVoY8oKFGKUXXCzf9DotXYFG2LibGj5Gs3ajSbamgcQmNHGb7stiR5ZSYcjGmjEpFJstWQvkgSZX"
+    }
   },
   "proof": {
     "@context": [
@@ -46,6 +60,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z3NaPUB3m2URe93beqxrMRsWnHFk5g5XLUjmzN19ULZrqHTXeCE39sefP6BB4R3tswLpm7azTvu7an5wbayp7UmFw"
+    "proofValue": "zmHFn9FmEYCAUdUdBXCjEihV6mEKC1fUFXgkq17NdkURyP9i3bPXtL4RtMTCPe712VAEhe2XFQadK3PWQnR7iTg8"
   }
 }

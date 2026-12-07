@@ -25,12 +25,12 @@ Layout (notes/case-event-history.md § "Reuse the One JSONL Walker"):
   and a case's per-vendor scores with their median and spread (ADR-0182).
 * :mod:`vultron.measure.standing` — where a case stands at its ledger's last
   entry: each participant's states, the desiderata each vendor's case has
-  met, broken, left open, cannot know or cannot score, and the moves the
+  met, broken, left open, cannot know or cannot score, and the options the
   state machines allow from there (ADR-0190).
-* :mod:`vultron.measure.advice` — move advice: each open move in a band by
+* :mod:`vultron.measure.advice` — case advice: each open option in a band by
   its outcome shifts (ADR-0200).
 * :mod:`vultron.measure.action_rules` — the action rules over one vendor's
-  RM, CS, EM and PEC states, authored and generated from move advice, and
+  RM, CS, EM and PEC states, authored and generated from case advice, and
   their comparison (ADR-0216).
 
 A later layer that reads a ledger is a sibling subpackage that reads it

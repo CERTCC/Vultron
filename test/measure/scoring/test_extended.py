@@ -284,7 +284,7 @@ def test_a_recorded_vendors_score_has_an_end_part_and_an_embargo_part() -> (
 
 def test_no_vendor_is_scored_on_a_multi_party_desideratum() -> None:
     """``F_i ≺ P`` is the original twelve's ``F ≺ P``, already counted, and
-    move advice does not use ``V_i ≺ F_j`` (ADR-0200, #6502)."""
+    case advice does not use ``V_i ≺ F_j`` (ADR-0200, #6502)."""
     for vendor in _recording("rvv").vendors:
         extended = _extended(vendor)
         terms = extended.end.terms + extended.embargo.terms

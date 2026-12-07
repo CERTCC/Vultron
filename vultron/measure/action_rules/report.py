@@ -25,8 +25,8 @@ the outcome depends on which desiderata a history leaves open, the report
 states a conditional outcome: each outcome with the desiderata whose state
 gives it, rather than picking one history (#6676, D6; SHD-05-029).
 
-For each move that is an unclaimed move somewhere, the report states where,
-in the same way: a conditional outcome there pairs the unclaimed move with
+For each option that is an unclaimed option somewhere, the report states where,
+in the same way: a conditional outcome there pairs the unclaimed option with
 the histories on which the comparison gives no result for it.
 
 Everything here reads; the report changes neither table (SHD-05-013).
@@ -56,7 +56,7 @@ from vultron.measure.action_rules.generated import (
 )
 from vultron.measure.action_rules.model import (
     AuthoredRule,
-    MoveName,
+    OptionName,
     RuleNumbers,
     RulePattern,
 )
@@ -68,7 +68,7 @@ UNDECIDED: Literal["undecided"] = "undecided"
 hold (SHD-05-003)."""
 
 NO_RESULT: Literal["no result"] = "no result"
-"""The outcome of a move the comparison gives no result for on a history:
+"""The outcome of an option the comparison gives no result for on a history:
 one that is not harm-free there."""
 
 type OutcomeKind = ResultKind | Literal["undecided", "no result"]
@@ -78,7 +78,7 @@ _KIND_ORDER: tuple[OutcomeKind, ...] = (*ResultKind, UNDECIDED, NO_RESULT)
 
 
 class Outcome(BaseModel, frozen=True):
-    """What the comparison gives one rule, or one move, on one history.
+    """What the comparison gives one rule, or one option, on one history.
 
     Fields:
         kind: The result, undecided, or no result.
@@ -204,10 +204,10 @@ class RuleReport(BaseModel):
 
 
 class UnclaimedReport(BaseModel):
-    """Where one move is an unclaimed move (SHD-05-021).
+    """Where one option is an unclaimed option (SHD-05-021).
 
     Fields:
-        move: The move.
+        option: The option.
         patterns: Patterns over the positions where it is unclaimed on
             every history; empty when it is unclaimed on some histories
             only.
@@ -217,7 +217,7 @@ class UnclaimedReport(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    move: MoveName
+    option: OptionName
     patterns: tuple[RulePattern, ...] = ()
     conditionals: tuple[ConditionalOutcome, ...] = ()
 
@@ -225,7 +225,7 @@ class UnclaimedReport(BaseModel):
     def _unclaimed_somewhere(self) -> UnclaimedReport:
         if not (self.patterns or self.conditionals):
             raise ValueError(
-                f"{self.move} is reported unclaimed but has neither a"
+                f"{self.option} is reported unclaimed but has neither a"
                 " pattern nor a conditional outcome where it is"
             )
         return self
@@ -237,7 +237,7 @@ class ComparisonReport(BaseModel):
     Fields:
         rules: Each authored rule that matches or is undecided at some
             position, in table order.
-        unclaimed: Each move that is unclaimed somewhere, in the order the
+        unclaimed: Each option that is unclaimed somewhere, in the order the
             walk first scores it.
     """
 
@@ -313,7 +313,7 @@ def comparison_report(
     every = walk_positions(points)
     number = RuleNumbers(rules)
     by_rule: dict[int, _Variants] = {}  # by rule number
-    by_move: dict[str, _Variants] = {}
+    by_option: dict[str, _Variants] = {}
     for point in points:
         key = position_key(point)
         opened = frozenset(point.open_desiderata or ())
@@ -325,19 +325,21 @@ def comparison_report(
         unclaimed: set[str] = set()
         for result in comparison.results:
             if result.rule is None:
-                assert result.move is not None, "an unclaimed move names it"
-                unclaimed.add(result.move)
+                assert result.option is not None, (
+                    "an unclaimed option names it"
+                )
+                unclaimed.add(result.option)
                 continue
             by_rule.setdefault(number(result.rule), {}).setdefault(
                 key, []
             ).append((_outcome(result), opened))
         for name in dict.fromkeys(
-            v.move.name for v in point.verdicts if v.score is not None
+            v.option.name for v in point.verdicts if v.score is not None
         ):
             kind: OutcomeKind = (
-                ResultKind.UNCLAIMED_MOVE if name in unclaimed else NO_RESULT
+                ResultKind.UNCLAIMED_OPTION if name in unclaimed else NO_RESULT
             )
-            by_move.setdefault(name, {}).setdefault(key, []).append(
+            by_option.setdefault(name, {}).setdefault(key, []).append(
                 (Outcome(kind=kind), opened)
             )
     reports = []
@@ -352,24 +354,24 @@ def comparison_report(
             )
         )
     return ComparisonReport(
-        rules=tuple(reports), unclaimed=tuple(_unclaimed(by_move, every))
+        rules=tuple(reports), unclaimed=tuple(_unclaimed(by_option, every))
     )
 
 
 def _unclaimed(
-    by_move: dict[str, _Variants], every: Sequence[PositionKey]
+    by_option: dict[str, _Variants], every: Sequence[PositionKey]
 ) -> list[UnclaimedReport]:
     found = []
-    for move, variants in by_move.items():
+    for option, variants in by_option.items():
         spans, conditionals = _split(variants, every)
         held = [
-            s for s in spans if s.outcome.kind is ResultKind.UNCLAIMED_MOVE
+            s for s in spans if s.outcome.kind is ResultKind.UNCLAIMED_OPTION
         ]
         if not (held or conditionals):
             continue
         found.append(
             UnclaimedReport(
-                move=move,
+                option=option,
                 patterns=held[0].patterns if held else (),
                 conditionals=tuple(conditionals),
             )

@@ -11,13 +11,13 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Which move of the advice an entry took (#6672).
+"""Which option of the advice an entry took (#6672).
 
-:func:`taken_move` compares the states the case reached just before and
-just after an entry with each move of the advice, machine by machine.  The
+:func:`taken_option` compares the states the case reached just before and
+just after an entry with each option of the advice, machine by machine.  The
 first machine the entry changed decides, in this order: the public state, a
 fix path, the embargo, report management (:func:`first_changed`).  An
-embargo move is the one whose trigger the embargo register step names, read
+embargo option is the one whose trigger the embargo register step names, read
 through the register's own mapping (:func:`register_trigger`, ADR-0130).
 """
 
@@ -40,18 +40,18 @@ from vultron.core.states.embargo_register import (
 )
 from vultron.errors import VultronInvalidStateTransitionError
 from vultron.measure.advice.case import (
-    AdvisedMove,
-    AllowedMove,
+    AdvisedOption,
+    AllowedOption,
     CaseAdvice,
-    UnbandedMove,
+    UnbandedOption,
 )
 from vultron.measure.history import ReachedParticipant, ReachedState
-from vultron.measure.standing import CSMove, EMMove, RMMove
+from vultron.measure.standing import CSOption, EMOption, RMOption
 
 #: The case-state events that move the case's public state.
 PUBLIC_EVENTS: frozenset[CSEvent] = frozenset(CS_EVENT_TO_PXA_TRIGGER)
 
-type TakenMove = AdvisedMove | UnbandedMove
+type TakenOption = AdvisedOption | UnbandedOption
 
 
 def _owner(state: ReachedState, participant: str) -> ReachedParticipant:
@@ -94,9 +94,11 @@ def register_trigger(
     return em_triggers.pop() if len(em_triggers) == 1 else None
 
 
-def _pxa_made(move: CSMove, before: ReachedState, after: ReachedState) -> bool:
-    _, _, source = cs_dimensions(move.source)
-    _, _, destination = cs_dimensions(move.destination)
+def _pxa_made(
+    option: CSOption, before: ReachedState, after: ReachedState
+) -> bool:
+    _, _, source = cs_dimensions(option.source)
+    _, _, destination = cs_dimensions(option.destination)
     return (
         source != destination
         and before.pxa is source
@@ -105,40 +107,44 @@ def _pxa_made(move: CSMove, before: ReachedState, after: ReachedState) -> bool:
 
 
 def _fix_path_made(
-    move: CSMove, before: ReachedState, after: ReachedState
+    option: CSOption, before: ReachedState, after: ReachedState
 ) -> bool:
-    vf, d, _ = cs_dimensions(move.source)
-    to_vf, to_d, _ = cs_dimensions(move.destination)
-    was, now = (_owner(state, move.participant) for state in (before, after))
+    vf, d, _ = cs_dimensions(option.source)
+    to_vf, to_d, _ = cs_dimensions(option.destination)
+    was, now = (_owner(state, option.participant) for state in (before, after))
     return (vf, d) != (to_vf, to_d) and (
         (was.vf, was.d, now.vf, now.d) == (vf, d, to_vf, to_d)
     )
 
 
-def _em_made(move: EMMove, before: ReachedState, after: ReachedState) -> bool:
+def _em_made(
+    option: EMOption, before: ReachedState, after: ReachedState
+) -> bool:
     was, now = reached_em(before), reached_em(after)
     trigger = register_trigger(before.embargo_register, after.embargo_register)
     if trigger is None:
         return False
-    return (move.source, move.destination, move.trigger) == (
+    return (option.source, option.destination, option.trigger) == (
         was,
         now,
         trigger,
     )
 
 
-def _rm_made(move: RMMove, before: ReachedState, after: ReachedState) -> bool:
-    was, now = (_owner(state, move.participant) for state in (before, after))
-    return (was.rm, now.rm) == (move.source, move.destination)
+def _rm_made(
+    option: RMOption, before: ReachedState, after: ReachedState
+) -> bool:
+    was, now = (_owner(state, option.participant) for state in (before, after))
+    return (was.rm, now.rm) == (option.source, option.destination)
 
 
-def owns_state(move: AllowedMove) -> bool:
-    """Whether *move* moves the state of the participant it names: an RM
-    move, or a case-state event on that participant's fix path.  A
-    public-state move moves the case's state, and an EM move names only a
+def owns_state(option: AllowedOption) -> bool:
+    """Whether *option* moves the state of the participant it names: an RM
+    option, or a case-state event on that participant's fix path.  A
+    public-state option moves the case's state, and an EM option names only a
     participant who may make it."""
-    return isinstance(move, RMMove) or (
-        isinstance(move, CSMove) and move.event not in PUBLIC_EVENTS
+    return isinstance(option, RMOption) or (
+        isinstance(option, CSOption) and option.event not in PUBLIC_EVENTS
     )
 
 
@@ -152,20 +158,22 @@ class Machine(IntEnum):
     REPORT = 3
 
 
-def machine_of(move: AllowedMove) -> Machine:
-    """The machine *move* changes."""
-    if isinstance(move, CSMove):
+def machine_of(option: AllowedOption) -> Machine:
+    """The machine *option* changes."""
+    if isinstance(option, CSOption):
         return (
-            Machine.PUBLIC if move.event in PUBLIC_EVENTS else Machine.FIX_PATH
+            Machine.PUBLIC
+            if option.event in PUBLIC_EVENTS
+            else Machine.FIX_PATH
         )
-    if isinstance(move, EMMove):
+    if isinstance(option, EMOption):
         return Machine.EMBARGO
     return Machine.REPORT
 
 
 def first_changed(before: ReachedState, after: ReachedState) -> Machine | None:
     """The first machine, in deciding order, whose state the entry from
-    *before* to *after* changed; ``None`` when it changed none the move
+    *before* to *after* changed; ``None`` when it changed none the option
     advice weighs."""
     pairs = [
         (_owner(before, now.participant), now) for now in after.participants
@@ -182,57 +190,57 @@ def first_changed(before: ReachedState, after: ReachedState) -> Machine | None:
 
 
 def _made(
-    move: AllowedMove, before: ReachedState, after: ReachedState
+    option: AllowedOption, before: ReachedState, after: ReachedState
 ) -> bool:
-    """Whether the entry from *before* to *after* made *move*."""
-    if isinstance(move, CSMove):
-        if machine_of(move) is Machine.PUBLIC:
-            return _pxa_made(move, before, after)
-        return _fix_path_made(move, before, after)
-    if isinstance(move, EMMove):
-        return _em_made(move, before, after)
-    return _rm_made(move, before, after)
+    """Whether the entry from *before* to *after* made *option*."""
+    if isinstance(option, CSOption):
+        if machine_of(option) is Machine.PUBLIC:
+            return _pxa_made(option, before, after)
+        return _fix_path_made(option, before, after)
+    if isinstance(option, EMOption):
+        return _em_made(option, before, after)
+    return _rm_made(option, before, after)
 
 
-def _candidates(advice: CaseAdvice) -> Iterator[TakenMove]:
-    yield from advice.moves
+def _candidates(advice: CaseAdvice) -> Iterator[TakenOption]:
+    yield from advice.options
     yield from advice.unbanded
 
 
-def taken_move(
+def taken_option(
     advice: CaseAdvice,
     before: ReachedState,
     after: ReachedState,
     actor: str | None = None,
-) -> TakenMove | None:
-    """The move of *advice* that the entry from *before* to *after* made.
+) -> TakenOption | None:
+    """The option of *advice* that the entry from *before* to *after* made.
 
     The first machine the entry changed, in deciding order, decides
-    (:func:`first_changed`): only a move of that machine is the step, so a
-    change no listed move makes is never passed over for a later machine's.
-    Among the moves that make it, an open move comes before one with no
+    (:func:`first_changed`): only an option of that machine is the step, so a
+    change no listed option makes is never passed over for a later machine's.
+    Among the options that make it, an open option comes before one with no
     band, then the acting *actor*'s own: a public-state or embargo change is
-    the same joint step whichever participant's move it is, so its band is
+    the same joint step whichever participant's option it is, so its band is
     the same, but a participant that moves no vendor's state has no band
     for it.
 
     Returns:
-        The move, or ``None`` when no move of *advice* makes the change the
+        The option, or ``None`` when no option of *advice* makes the change the
         entry made in that machine.
     """
     machine = first_changed(before, after)
     made = [
         m
         for m in _candidates(advice)
-        if machine_of(m.move) is machine and _made(m.move, before, after)
+        if machine_of(m.option) is machine and _made(m.option, before, after)
     ]
     if not made:
         return None
     return min(
         made,
         key=lambda m: (
-            isinstance(m, UnbandedMove),
-            m.move.participant != actor,
+            isinstance(m, UnbandedOption),
+            m.option.participant != actor,
         ),
     )
 
@@ -240,11 +248,11 @@ def taken_move(
 __all__ = [
     "PUBLIC_EVENTS",
     "Machine",
-    "TakenMove",
+    "TakenOption",
     "first_changed",
     "machine_of",
     "owns_state",
     "reached_em",
     "register_trigger",
-    "taken_move",
+    "taken_option",
 ]

@@ -372,7 +372,7 @@ class TestEpicClaim:
         calls = box.calls()
         assert any(f"issue edit {EPIC} --add-assignee @me" in c for c in calls)
         assert any(f"issue comment {EPIC}" in c for c in calls)
-        assert not _status_set(calls), "PAD-16-012: an Epic has no Status"
+        assert not _status_set(calls), "PAD-19-007: no Status"
         assert box.remote_branches() == []
 
     @pytest.mark.spec("PAD-19-008")

@@ -25,9 +25,13 @@ AF-02-003 and AF-04-002.
 
 from vultron.wire.as2.factories._actor import carried_actor
 from vultron.wire.as2.factories._held import (
+    CarriedObjectFinder,
+    carried_version,
+    embed_carried_objects,
     embedded_as_received,
     object_as_carried,
     object_as_received,
+    object_version,
 )
 from vultron.wire.as2.factories._ledger_position import (
     ledger_position_case_ids,
@@ -207,8 +211,12 @@ __all__ = [
     # report
     "parse_submit_report_offer",
     "embedded_as_received",
+    "CarriedObjectFinder",
     "object_as_carried",
+    "carried_version",
+    "embed_carried_objects",
     "object_as_received",
+    "object_version",
     "rm_close_report_activity",
     "rm_create_report_activity",
     "rm_invalidate_report_activity",

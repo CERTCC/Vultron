@@ -247,7 +247,7 @@ def test_two_steps_to_one_state_as_different_events_are_refused() -> None:
         (EM.REVISE, K.REVISION_SETTLED, EM.ACTIVE),
     ],
 )
-def test_each_embargo_move_is_its_named_event(
+def test_each_embargo_step_is_its_named_event(
     em: EM, event: EventKind, after: EM
 ) -> None:
     before = _state(RM.RECEIVED, CS_vf.Vf, em=em)

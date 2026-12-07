@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Each vendor's scope and a move's outcome shift in it (#6450, ADR-0200)."""
+"""Each vendor's scope and an option's outcome shift in it (#6450, ADR-0200)."""
 
 from fractions import Fraction
 
@@ -23,7 +23,7 @@ from vultron.measure.advice import (
     CHANCE_EVENTS,
     ScopeParts,
     chance_values,
-    open_moves,
+    open_options,
     outcome_shift,
 )
 from vultron.measure.baselines import (
@@ -77,36 +77,36 @@ def test_a_scope_counts_each_group_of_equivalent_desiderata_once() -> None:
         assert _named(dropped) not in scope
 
 
-def test_no_open_move_is_a_chance_event() -> None:
+def test_no_open_option_is_a_chance_event() -> None:
     for case in CASES:
-        kinds = {m.event.kind for m in open_moves(case.prefix)}
+        kinds = {m.event.kind for m in open_options(case.prefix)}
         assert not kinds & CHANCE_EVENTS
         assert _K.P in kinds
 
 
-def test_a_shift_is_the_chance_value_after_the_move_less_the_one_before() -> (
+def test_a_shift_is_the_chance_value_after_the_option_less_the_one_before() -> (
     None
 ):
     """The unready vendor's fix keeps every scope in reach, so its shift is
     the plain difference of chance values."""
     case = _case("ready-unready embargo")
-    move = case.move(_K.F, 2)
+    option = case.option(_K.F, 2)
     before = chance_values(case.prefix)
-    after = chance_values(case.prefix.then(move))
-    assert outcome_shift(case.prefix, move) == tuple(
+    after = chance_values(case.prefix.then(option))
+    assert outcome_shift(case.prefix, option) == tuple(
         ScopeParts(a.end - b.end, a.embargo - b.embargo)
         for a, b in zip(after, before, strict=True)
     )
 
 
-def test_a_scope_the_move_takes_out_of_reach_adds_no_shift() -> None:
+def test_a_scope_the_option_takes_out_of_reach_adds_no_shift() -> None:
     """Publication rules out an embargo exit on its own terms, which takes
     each vendor's ``F_i ≺ Ex_own`` scope out of reach: that desideratum
-    then reads as met, but adds nothing to the move's shift."""
+    then reads as met, but adds nothing to the option's shift."""
     case = _case("ready-unready embargo")
-    move = case.move(_K.P)
-    after = case.prefix.then(move)
-    change = outcome_change(case.prefix, move)
+    option = case.option(_K.P)
+    after = case.prefix.then(option)
+    change = outcome_change(case.prefix, option)
     before_out, after_out = (
         expected_outcomes(case.prefix),
         expected_outcomes(after),
@@ -126,7 +126,7 @@ def test_a_scope_the_move_takes_out_of_reach_adds_no_shift() -> None:
         assert change[key] == 0
     # The unready vendor's reading rises to met, which the shift leaves out.
     assert any(before_out[key] < 1 for key in closed)
-    shift = outcome_shift(case.prefix, move)
+    shift = outcome_shift(case.prefix, option)
     assert all(parts.embargo < 0 for parts in shift)
 
 
@@ -135,7 +135,7 @@ def test_a_part_weighs_each_desideratum_by_one_less_its_baseline() -> None:
     ``D ≺ P`` a third of the time, and settles ``P ≺ X`` and ``P ≺ A``,
     each against its chance value."""
     case = _case("ready-unready embargo")
-    ready = outcome_shift(case.prefix, case.move(_K.P))[0]
+    ready = outcome_shift(case.prefix, case.option(_K.P))[0]
 
     def w(notation: str) -> Fraction:
         return 1 - baseline(_named(notation))
@@ -154,22 +154,22 @@ def test_notifying_a_vendor_raises_only_that_vendors_end_part(
     case: Case,
 ) -> None:
     vendor = case.readiness.index("unaware") + 1
-    shift = outcome_shift(case.prefix, case.move(_K.V, vendor))
+    shift = outcome_shift(case.prefix, case.option(_K.V, vendor))
     assert shift[vendor - 1].end > 0
     assert all(p.end == 0 for i, p in enumerate(shift, 1) if i != vendor)
 
 
 @pytest.mark.parametrize("case", CASES, ids=str)
 def test_a_vendors_own_fix_changes_no_other_vendors_scope(case: Case) -> None:
-    for move in case.moves:
-        if move.event.kind not in (_K.F, _K.D):
+    for option in case.options:
+        if option.event.kind not in (_K.F, _K.D):
             continue
-        vendor = move.event.vendor
+        vendor = option.event.vendor
         assert vendor is not None
-        shift = outcome_shift(case.prefix, move)
+        shift = outcome_shift(case.prefix, option)
         assert shift[vendor - 1].end > 0
         others = [p for i, p in enumerate(shift, 1) if i != vendor]
-        assert all(p == _ZERO for p in others), move.event
+        assert all(p == _ZERO for p in others), option.event
 
 
 @pytest.mark.parametrize("case", [c for c in CASES if c.embargo], ids=str)
@@ -177,7 +177,7 @@ def test_the_chance_model_gives_an_embargo_revision_no_effect(
     case: Case,
 ) -> None:
     """The walk cannot see an embargo's protection (#6492)."""
-    shift = outcome_shift(case.prefix, case.move(_K.REVISION_PROPOSED))
+    shift = outcome_shift(case.prefix, case.option(_K.REVISION_PROPOSED))
     assert all(p == _ZERO for p in shift)
 
 
@@ -187,13 +187,13 @@ def test_ending_an_embargo_on_its_terms_lowers_an_unready_vendors_embargo_part()
     """``F_i ≺ Ex_own`` breaks for a vendor with no fix, and outweighs the
     one ``Ex_own`` desideratum the scope counts."""
     case = _case("ready-unready embargo")
-    ready, unready = outcome_shift(case.prefix, case.move(_K.EXIT_OWN_TERMS))
+    ready, unready = outcome_shift(case.prefix, case.option(_K.EXIT_OWN_TERMS))
     assert ready.embargo > 0
     assert unready.embargo < 0
     assert ready.end == unready.end == 0
 
 
-def test_a_move_the_case_does_not_allow_is_refused() -> None:
+def test_an_option_the_case_does_not_allow_is_refused() -> None:
     case = _case("ready-unready embargo")
     with pytest.raises(VultronInvalidStateTransitionError):
         outcome_shift(case.prefix, Event(_K.F, 1))

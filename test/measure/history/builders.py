@@ -392,8 +392,8 @@ def two_vendors_ledger() -> Ledger:
     """No embargo; a vendor with its fix ready and the report accepted, and
     a second vendor aware at RM Received with no fix.
 
-    Its open moves fall in every advice band: the fix is harm-free, the
-    publication a trade-off a harm-free move dominates, and the second
+    Its open options fall in every advice band: the fix is harm-free, the
+    publication a trade-off a harm-free option dominates, and the second
     vendor's validation unhelpful (``test/measure/advice/test_case.py``).
     """
     ledger = Ledger()

@@ -15,6 +15,10 @@ from pydantic import BaseModel, ValidationError
 from pydantic_core import ErrorDetails
 
 from vultron.core.models._helpers import MissingClaimedTimeError
+from vultron.core.models._helpers.inbound import (
+    nested_without_proofs,
+    without_proofs,
+)
 from vultron.core.models.preview_object import PreviewObject
 from vultron.core.models.sender_sequence import is_sender_sequence
 from vultron.wire.as2.case_proposal_envelope import (
@@ -388,6 +392,18 @@ def parse_activity(body: dict[str, Any]) -> as_Activity:
     # received artifact VM-08-002 governs, and nothing downstream can alter it.
     evidence_json = _received_evidence_json(body)
 
+    # Each embedded object's own proof was verified at the inbox (SIG-03-006)
+    # and is kept only in the evidence: the object is read as its author
+    # built it, without the proof or the context its signing added.
+    try:
+        body = nested_without_proofs(body)
+    except RecursionError as exc:
+        # As the unknown-key walk below refuses it: a body nested this deep
+        # is malformed, not an internal fault (MV-02-002).
+        raise VultronParseValidationError(
+            f"{type_!r} activity nests objects too deeply to parse."
+        ) from exc
+
     # Decided once, here, for every object at every depth (MV-11-001): a near
     # miss refuses, a foreign key is set aside and reported.  Nothing below
     # sees a set-aside key, so a core class's ``extra="forbid"`` is never the
@@ -451,7 +467,7 @@ def parse_inline_object(body: Mapping[str, Any], cls: type[_Model]) -> _Model:
         VultronParseError: When *body* holds a near miss, or does not
             validate as *cls*.
     """
-    declared, _ = partition_unknown_keys(dict(body), cls)
+    declared, _ = partition_unknown_keys(without_proofs(dict(body)), cls)
     try:
         return cast(
             _Model,
