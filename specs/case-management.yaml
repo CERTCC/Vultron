@@ -757,9 +757,9 @@ groups:
     verification: A unit test confirms that a `RM.CLOSED -> RM.CLOSED` duplicate close attempt
       is handled as a terminal no-op without appending a new `ParticipantStatus` record.
     relationships:
-    - rel_type: constrains
+    - rel_type: supersedes
       spec_id: BTND-10-001
-    - rel_type: constrains
+    - rel_type: supersedes
       spec_id: RMB-15-001
     stories:
     - story_2022_066

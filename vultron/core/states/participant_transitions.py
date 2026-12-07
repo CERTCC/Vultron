@@ -389,7 +389,8 @@ def participant_transition_violations(
         requested_d: The D state being asserted, or ``None``.
         requested_pxa: The PXA state being asserted, or ``None``.
         actor_roles: The asserting actor's ``CVDRole`` list, for the role gates.
-        validate_rm_transition: Whether to apply the RM adjacency rule.  Only
+        validate_rm_transition: Whether to apply the RM rule (adjacency or
+            declaration, and the ``CLOSED`` terminal check).  Only
             the enumerated bootstrap writes of a participant's first status set
             this ``False`` — closure never does (RMB-14-005) — see
             ``force_rm_state`` on

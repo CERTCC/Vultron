@@ -1964,8 +1964,6 @@ class TestValidateTriggerTransitions:
         """A ``CLOSED`` request for a participant already at ``CLOSED`` is
         refused as terminal, not taken as a same-state confirmation: no
         status is stored and none is sent (CM-04-007, CM-04-011)."""
-        from vultron.errors import VultronValidationError
-
         self._seed(rm=RM.CLOSED)
         before = self._status_snapshot()
         outbox_before = list(self.dl.outbox_list())

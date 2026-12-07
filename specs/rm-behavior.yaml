@@ -1687,11 +1687,10 @@ groups:
     rationale: >-
       Some sites write `ParticipantStatus.rm` directly, for example with
       `RmDimension(state=target)`, and do not use the `transition()` contract in
-      SDO-02-002. The BT guards before the write node are necessary but not sufficient.
-      A weak or missing guard lets an incorrect RM jump reach the write node with no
-      check. A check at the write boundary refuses an incorrect RM transition, whatever
-      the guards do. A restated `RM.CLOSED` is not a confirmation: `CLOSED` is terminal,
-      so a repeated close records nothing (CM-04-011).
+      SDO-02-002. The BT guards before the write node are not sufficient: a weak or
+      missing guard lets an incorrect RM jump reach the write node unchecked. A check
+      at the write boundary refuses it, whatever the guards do. A restated `RM.CLOSED`
+      is not a confirmation: `CLOSED` is terminal (CM-04-011).
     testable: true
     preconditions:
     - description: A non-None RM target state is passed to a ParticipantStatus write node

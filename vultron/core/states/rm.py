@@ -204,8 +204,15 @@ def is_rm_write_permitted(current: RM, target: RM) -> bool:
     """Return True if an RM write may move *current* to *target*.
 
     A write that keeps the state (a status confirmation) is permitted, and so
-    is one along an edge of the RM transition function (RMB-15-001).  Every
-    other move is refused, whatever its direction.
+    is one along an edge of the RM transition function.  Every other move is
+    refused, whatever its direction.
+
+    This is the report-phase rule (the RM state on a report's case link),
+    and it permits a restated ``CLOSED``: a repeat hard reject of a pre-case
+    report is a confirmation.  A ``ParticipantStatus`` write refuses a
+    restated ``CLOSED`` instead (CM-04-007, RMB-15-001), through
+    :func:`~vultron.core.states.participant_transitions\
+    .participant_transition_violations`, not through this helper.
     """
     return current == target or is_valid_rm_transition(current, target)
 
