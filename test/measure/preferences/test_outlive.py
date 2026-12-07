@@ -53,7 +53,6 @@ from vultron.measure.history import (
 )
 from vultron.measure.ledger import LedgerSource
 from vultron.measure.preferences import (
-    ALLOWANCE_SIGNALS,
     EMBARGO_OUTLIVE_ALLOWANCE,
     CasePathCounts,
     EmbargoOutlive,
@@ -378,7 +377,6 @@ def test_each_signal_is_read_once_from_its_own_first_report() -> None:
 @pytest.mark.spec("CEH-08-002")
 def test_the_allowance_is_one_named_24_hour_default() -> None:
     assert timedelta(hours=24) == EMBARGO_OUTLIVE_ALLOWANCE
-    assert {CSEvent.P, CSEvent.X} == ALLOWANCE_SIGNALS
     ledger = _case_with_vendor()
     _report(ledger, "Pxa")
     with pytest.raises(ValueError, match="negative"):
@@ -386,21 +384,24 @@ def test_the_allowance_is_one_named_24_hour_default() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Observed attacks: the delta against the time left (CEH-08-004)
+# Observed attacks: the verdict beside the time left (CEH-08-004, CEH-08-005)
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.spec("CEH-08-004")
-@pytest.mark.spec("CEH-08-006")
-def test_attacks_are_read_against_the_time_left_with_no_verdict() -> None:
+@pytest.mark.spec("CEH-08-005")
+def test_attacks_are_judged_like_p_and_x_beside_the_time_left() -> None:
     """Maintainer on #6899: was the embargo meaningfully shortened by the
-    discovery of attacks?"""
+    discovery of attacks?  And: keep A's 24-hour pass/fail."""
     ledger = _case_with_vendor()
     report = _report(ledger, "pxA")
     exit_ = exit_embargo(ledger, _THREAT)
     reading = _only(ledger)
     assert reading.signal is CSEvent.A
-    assert (reading.allowance, reading.met) == (None, None)
+    assert (reading.allowance, reading.met) == (
+        EMBARGO_OUTLIVE_ALLOWANCE,
+        True,
+    )
     time_left = datetime.fromisoformat(EMBARGO_END) - _at(report * 2 + 1)
     assert reading.time_left == time_left
     delta = _at(exit_ * 2 + 1) - _at(report * 2 + 1)
@@ -408,6 +409,21 @@ def test_attacks_are_read_against_the_time_left_with_no_verdict() -> None:
         delta // timedelta(microseconds=1),
         time_left // timedelta(microseconds=1),
     )
+
+
+@pytest.mark.spec("CEH-08-005")
+def test_attacks_kept_more_than_a_day_do_not_meet_the_goal() -> None:
+    """A case may keep its embargo after attacks (VP-09-003), but the goal
+    still judges how long it ran on."""
+    ledger = _case_with_vendor()
+    _report(ledger, "pxA")
+    exit_ = exit_embargo(ledger, _THREAT)
+    _delay(ledger, exit_, timedelta(hours=25))
+    reading = _only(ledger)
+    assert reading.signal is CSEvent.A
+    assert reading.form is IntervalForm.DONE
+    assert reading.delta > EMBARGO_OUTLIVE_ALLOWANCE
+    assert reading.met is False
 
 
 @pytest.mark.spec("CEH-08-004")
@@ -467,8 +483,6 @@ def _signal_report(
 @pytest.mark.parametrize(
     ("signal", "allowance", "form", "embargo_id", "message"),
     [
-        (CSEvent.A, timedelta(hours=1), IntervalForm.OPEN, EMBARGO, "has no"),
-        (CSEvent.P, None, IntervalForm.OPEN, EMBARGO, "has allowance"),
         (CSEvent.P, timedelta(1), IntervalForm.UNKNOWN, EMBARGO, "never"),
         (CSEvent.P, timedelta(1), IntervalForm.DONE, EMBARGO, "its exit"),
         (CSEvent.P, timedelta(1), IntervalForm.OPEN, None, "no embargo"),
@@ -477,7 +491,7 @@ def _signal_report(
 )
 def test_a_misplaced_field_is_refused(
     signal: CSEvent,
-    allowance: timedelta | None,
+    allowance: timedelta,
     form: IntervalForm,
     embargo_id: str | None,
     message: str,

@@ -101,12 +101,12 @@ is not.
   declare A and keep its embargo; this codebase ends it in the adopting act as
   best practice (CSB-18-004, RSH-03-007, both `project`). Reason: A does not
   make the embargo moot, so declaring it does not contradict an active embargo.
-- **A is read against the time the embargo had left, with no verdict.** Every
-  reading records the delta from the first report to the exit and the time the
-  embargo had left then; A reports the delta as a share of that time, and P and
-  X keep the 24-hour verdict. Reason: the maintainer on #6899, "was the embargo
-  meaningfully shortened by the discovery of attacks occurring?"; no threshold
-  for A is named, so none is set (CEH-08-004, CEH-08-006).
+- **A is judged like P and X, beside the time the embargo had left.** Every
+  reading, A included, gets the 24-hour verdict, and records the delta from the
+  first report to the exit, the time the embargo had left then, and the delta's
+  share of it. Reason: the maintainer on #6899, "Yes, keep A's 24h pass/fail",
+  and the share answers "was the embargo meaningfully shortened by the
+  discovery of attacks occurring?" (CEH-08-004, CEH-08-005).
 - **The goal is met within an allowance**, a documented **protocol default of 24
   hours** (`EMBARGO_OUTLIVE_ALLOWANCE`, a parameter of `path_preferences`), made
   configurable later (#6901). Reason: a small gap between the signal and the end

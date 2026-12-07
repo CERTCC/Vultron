@@ -1625,12 +1625,15 @@ groups:
     adr:
     - ADR-0226
     statement: >-
-      A public-awareness or public-exploit reading MUST be met only when the
-      embargo's exit is recorded within the allowance.
+      Each reading, of public awareness, a public exploit or observed attacks, MUST
+      be met only when the embargo's exit is recorded within the allowance.
     rationale: >-
       A small gap between the signal and the end is close enough (ADR-0226). An
       embargo still in force has not ended, so it has not met the goal, and its
-      delta is a lower bound.
+      delta is a lower bound. Observed attacks are judged too, though the
+      protocol only says they SHOULD end the embargo (VP-09-003): the
+      maintainer's answer on #6899, "Yes, keep A's 24h pass/fail" (ADR-0226 part
+      6).
     verification: >-
       `test/measure/preferences/test_outlive.py::test_the_same_act_cascade_meets_the_goal`
       asserts this codebase's cascade is met,
@@ -1640,7 +1643,11 @@ groups:
       that an embargo still in force at the ledger's end is not, and
       `test/measure/preferences/test_outlive.py::test_an_exit_exactly_at_the_allowance_meets_it`
       that an exit exactly at the allowance is met and one a microsecond later
-      is not.
+      is not;
+      `test/measure/preferences/test_outlive.py::test_attacks_are_judged_like_p_and_x_beside_the_time_left`
+      asserts an attacks reading carries the allowance and is met, and
+      `test/measure/preferences/test_outlive.py::test_attacks_kept_more_than_a_day_do_not_meet_the_goal`
+      that an attacks reading whose exit comes more than 24 hours later is not.
     relationships:
     - rel_type: refines
       spec_id: CEH-08-001
@@ -1657,8 +1664,7 @@ groups:
       made configurable without a second definition.
     verification: >-
       `test/measure/preferences/test_outlive.py::test_the_allowance_is_one_named_24_hour_default`
-      asserts the default is 24 hours, judges only public awareness and a public
-      exploit, and that a negative allowance is refused;
+      asserts the default is 24 hours and that a negative allowance is refused;
       `test/measure/preferences/test_outlive.py::test_the_allowance_starts_at_the_first_report_not_the_adoption`
       asserts a smaller allowance passed in changes the verdict.
     relationships:
@@ -1699,7 +1705,7 @@ groups:
       occurring?'" Keeping an embargo three months after attacks is worse than a
       few days, so the delta reads against the time left.
     verification: >-
-      `test/measure/preferences/test_outlive.py::test_attacks_are_read_against_the_time_left_with_no_verdict`
+      `test/measure/preferences/test_outlive.py::test_attacks_are_judged_like_p_and_x_beside_the_time_left`
       asserts an attacks reading carries the time left and the share;
       `test/measure/preferences/test_outlive.py::test_p_and_x_carry_the_time_left_beside_their_verdict`
       asserts a public-awareness reading carries both;
@@ -1710,20 +1716,3 @@ groups:
     relationships:
     - rel_type: extends
       spec_id: CEH-08-001
-  - id: CEH-08-006
-    priority: MUST_NOT
-    kind: project
-    adr:
-    - ADR-0226
-    statement: >-
-      An observed-attacks reading MUST NOT carry a met or not-met verdict.
-    rationale: >-
-      A case may keep its embargo after attacks (VP-09-003), and the maintainer
-      named no threshold for them (#6899), so none is invented; the share of the
-      time left is the reading.
-    verification: >-
-      `test/measure/preferences/test_outlive.py::test_attacks_are_read_against_the_time_left_with_no_verdict`
-      asserts an attacks reading has no allowance and no verdict.
-    relationships:
-    - rel_type: refines
-      spec_id: CEH-08-004

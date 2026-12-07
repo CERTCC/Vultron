@@ -58,15 +58,12 @@ def _ratio(part: timedelta, whole: timedelta) -> Fraction:
     return Fraction(part // _TICK, whole // _TICK)
 
 
-#: The protocol default allowance: an embargo in force when public awareness
-#: or a public exploit is first reported meets the outlive goal when it ends
-#: within this time after the report (ADR-0226, CEH-08-002).  A caller passes
-#: another to :func:`~vultron.measure.preferences.path_preferences`.
+#: The protocol default allowance: an embargo in force when public awareness,
+#: a public exploit or observed attacks are first reported meets the outlive
+#: goal when it ends within this time after the report (ADR-0226,
+#: CEH-08-002).  A caller passes another to
+#: :func:`~vultron.measure.preferences.path_preferences`.
 EMBARGO_OUTLIVE_ALLOWANCE = timedelta(hours=24)
-
-#: The signals the allowance judges.  Observed attacks are read against the
-#: time the embargo had left, with no threshold yet (CEH-08-004).
-ALLOWANCE_SIGNALS: frozenset[CSEvent] = frozenset({CSEvent.P, CSEvent.X})
 
 
 class ParticipantPathCounts(BaseModel):
@@ -272,9 +269,8 @@ class EmbargoOutlive(BaseModel):
             time less the report's commit stamp; ``None`` when the ledger
             states no end time.  Negative when the end time had already
             passed with the embargo still in force.
-        allowance: The allowance the goal is judged against, for public
-            awareness and a public exploit; ``None`` for observed attacks,
-            which have no threshold yet.
+        allowance: The allowance the goal is judged against, the same for
+            every signal (CEH-08-005).
         gaps: The data-gap labels of the exit or close, in enumeration
             order (CEH-07-008).
     """
@@ -288,7 +284,7 @@ class EmbargoOutlive(BaseModel):
     as_of: datetime
     delta: timedelta
     time_left: timedelta | None = None
-    allowance: timedelta | None = None
+    allowance: timedelta
     gaps: tuple[GapLabel, ...] = ()
 
     _serialize_times = timestamp_serializer("as_of")
@@ -315,13 +311,7 @@ class EmbargoOutlive(BaseModel):
         problems.extend(self._end_problems())
         if self.delta < timedelta(0):
             problems.append("the delta is negative")
-        judged = self.report.signal in ALLOWANCE_SIGNALS
-        if judged != (self.allowance is not None):
-            problems.append(
-                f"a {self.report.signal} reading "
-                f"{'has' if judged else 'has no'} allowance"
-            )
-        if self.allowance is not None and self.allowance < timedelta(0):
+        if self.allowance < timedelta(0):
             problems.append("the allowance is negative")
         if problems:
             raise ValueError("; ".join(problems))
@@ -350,15 +340,12 @@ class EmbargoOutlive(BaseModel):
 
     @computed_field
     @property
-    def met(self) -> bool | None:
+    def met(self) -> bool:
         """Whether the embargo ended within the allowance after the report.
 
         ``False`` while it is still in force or a close cut it off, however
-        short the delta (CEH-08-001).  ``None`` for observed attacks, which
-        have no allowance (CEH-08-004).
+        short the delta (CEH-08-005).
         """
-        if self.allowance is None:
-            return None
         return self.form is IntervalForm.DONE and self.delta <= self.allowance
 
     @computed_field
@@ -367,8 +354,8 @@ class EmbargoOutlive(BaseModel):
         """The delta over the time the embargo had left at the report.
 
         Near 1, the embargo ran on as scheduled; near 0, the signal cut it
-        short.  For observed attacks it answers whether their discovery
-        meaningfully shortened the embargo (CEH-08-004).  ``None`` when no
+        short: for observed attacks, whether their discovery meaningfully
+        shortened the embargo (CEH-08-004).  ``None`` when no
         time was left or none is known.
         """
         if self.time_left is None or self.time_left <= timedelta(0):

@@ -329,7 +329,8 @@ The embargo-outlive goal is a path preference because the chance models hold no 
 It is read from the ledger as it happened, not through the step of the chance models that ends the embargo at once.
 A case lags the world: a participant's status that reports public awareness is recorded on receipt, but adopting it into the case waits for the Case Owner's authorization by default.
 So the measure starts at the commit stamp of the first status that reports the signal, and a log from an implementation that waits shows the wait.
-For observed attacks the goal has no allowance: the measure asks whether the discovery of attacks meaningfully shortened the embargo, so it reports the time as a share of the time that was left.
+Observed attacks are judged against the same 24-hour allowance as public awareness and a public exploit.
+For each signal, the measure also reports the time as a share of the time that was left, which shows whether the discovery of attacks meaningfully shortened the embargo.
 
 ---
 

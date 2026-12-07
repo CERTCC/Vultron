@@ -22,14 +22,13 @@ two events, so it is a count or a ratio, never a score against chance
   reads them from a :class:`~vultron.measure.history.CaseEventHistory`.
 
 One is judged against a limit: the outlive goal (ADR-0226,
-:class:`EmbargoOutlive`), whether an embargo in force at public awareness or
-a public exploit ended within the protocol default allowance
+:class:`EmbargoOutlive`), whether an embargo in force at public awareness, a
+public exploit or observed attacks ended within the protocol default allowance
 (:data:`EMBARGO_OUTLIVE_ALLOWANCE`) after the first status reporting it.
 """
 
 from vultron.measure.preferences.count import path_preferences
 from vultron.measure.preferences.model import (
-    ALLOWANCE_SIGNALS,
     EMBARGO_OUTLIVE_ALLOWANCE,
     CasePathCounts,
     DurationUndefined,
@@ -40,7 +39,6 @@ from vultron.measure.preferences.model import (
 )
 
 __all__ = [
-    "ALLOWANCE_SIGNALS",
     "EMBARGO_OUTLIVE_ALLOWANCE",
     "CasePathCounts",
     "DurationUndefined",

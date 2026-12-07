@@ -169,13 +169,12 @@ Beside the time, the measure records the time the embargo had left at the report
 It also gives the time as a share of the time left.
 A share near 1 shows an embargo that ran on as scheduled, and a share near 0 shows an embargo that the signal cut short.
 
-For public awareness and a public exploit, the goal is met when the exit comes within an allowance after the report.
-The allowance is a protocol default of 24 hours.
+For each signal, the goal is met when the exit comes within an allowance after the report.
+The allowance is a protocol default of 24 hours, the same for all three signals.
 An embargo still in force at the last entry has not met the goal, however short the time.
 
-Observed attacks have no allowance.
-The question for them is whether the discovery of attacks meaningfully shortened the embargo.
-So the measure reports the share of the time left for observed attacks, and gives no met or not-met verdict.
+Observed attacks are judged against the same allowance, though the protocol only says that they should end the embargo.
+For them, the share of the time left also shows whether the discovery of attacks meaningfully shortened the embargo.
 
 The measure reads the ledger as it happened.
 The chance walk instead ends an embargo in force at once when one of the three signals arrives, because this codebase ends the embargo in the act that adopts the signal.

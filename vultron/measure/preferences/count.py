@@ -37,7 +37,6 @@ from vultron.measure.history import (
     SignalReport,
 )
 from vultron.measure.preferences.model import (
-    ALLOWANCE_SIGNALS,
     EMBARGO_OUTLIVE_ALLOWANCE,
     CasePathCounts,
     DurationUndefined,
@@ -261,7 +260,7 @@ def _outlive(
         # outlive it in: 0, never negative, as CEH-07 cuts an interval off.
         delta=max(stop - start, timedelta(0)),
         time_left=None if end_time is None else end_time - start,
-        allowance=allowance if report.signal in ALLOWANCE_SIGNALS else None,
+        allowance=allowance,
         gaps=() if ending is None else tuple(ending.gaps),
     )
 
@@ -282,8 +281,8 @@ def path_preferences(
         history: One case's event history, as
             :func:`~vultron.measure.history.case_event_history` derives it.
         outlive_allowance: The time after the first report of public
-            awareness or a public exploit within which an embargo in force
-            must end to meet the outlive goal; the protocol default is
+            awareness, a public exploit or observed attacks within which an
+            embargo in force must end to meet the outlive goal; the protocol default is
             :data:`~vultron.measure.preferences.EMBARGO_OUTLIVE_ALLOWANCE`
             (CEH-08-002).
 
