@@ -968,6 +968,90 @@ groups:
       spec_id: SR-05-005
     adr:
     - ADR-0134
+  - id: SR-05-019
+    priority: MUST
+    kind: project
+    statement: >-
+      CI MUST fail a pull request that edits an untested `protocol` or `foundation`
+      requirement and leaves it untested. An edit changes the requirement's statement,
+      priority or verification. Untested means no `@pytest.mark.spec` marker names it,
+      at the merge base and at the head. A requirement that leaves both kinds, or is
+      retired, is not edited.
+    rationale: >-
+      The guard of SR-05-005 stops the untested set from growing, but nothing makes it
+      shrink. A requirement that an author is editing is the cheapest one to test,
+      because the author has just read it closely. The marker can sit on a passing test
+      or on a strict `xfail` that asserts the real behavior. The rationale explains an
+      obligation and does not change it, so an edit to it alone needs no test. Nor
+      does a change to whitespace alone, such as a rewrap or a change of YAML block
+      chomping: it changes the loaded text but not the obligation.
+    verification: >-
+      `test/architecture/test_spec_coverage_ratchet.py::test_no_pr_edits_an_untested_implementer_spec`
+      fails on each such requirement and runs in CI with full history, and
+      `test/metadata/specs/test_untested_edits.py` exercises the check on fixture
+      repositories for a changed statement, priority and verification, a rationale, tag,
+      step or whitespace-only edit, a move to another spec file, a retirement, a relabel
+      out of both kinds, a new marker, a strict `xfail` marker, a requirement that was
+      already tested, and a new requirement.
+    relationships:
+    - rel_type: extends
+      spec_id: SR-05-005
+    adr:
+    - ADR-0134
+  - id: SR-05-020
+    priority: MUST
+    kind: project
+    statement: >-
+      When the check of SR-05-019 fails a pull request, it MUST list each edited untested
+      ID.
+    rationale: >-
+      The author must add a marker for each edited ID. A failure that names no ID makes
+      the author search the whole branch for the cause.
+    verification: >-
+      `test/metadata/specs/test_untested_edits.py::TestFailureMessage` asserts that the
+      message names each edited ID.
+    relationships:
+    - rel_type: extends
+      spec_id: SR-05-019
+    adr:
+    - ADR-0134
+  - id: SR-05-021
+    priority: MUST
+    kind: project
+    statement: >-
+      `spec-lint --changed-since <ref>` MUST report each requirement that the check of
+      SR-05-019 fails the branch on.
+    rationale: >-
+      An author can run `spec-lint --changed-since` before the first push, and fix each
+      edited requirement before CI runs. Both read the same comparison, so neither one
+      reports a requirement that the other passes.
+    verification: >-
+      `test/metadata/specs/test_branch_checks.py::TestUntestedEdits` asserts that
+      `spec-lint --changed-since` reports the IDs the check of SR-05-019 finds, and
+      nothing when the branch changes no requirement.
+    relationships:
+    - rel_type: extends
+      spec_id: SR-05-019
+    adr:
+    - ADR-0134
+  - id: SR-05-022
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      The check of SR-05-019 MUST NOT compare the untested set against a committed
+      count.
+    rationale: >-
+      The check compares each requirement at the merge base with the same requirement at
+      the head, so it needs no number. A committed count races every concurrent pull
+      request that moves it (`notes/testing-pitfalls.md`).
+    verification: >-
+      `test/metadata/specs/test_untested_edits.py::test_a_committed_edit_is_compared_from_merge_base`
+      asserts that the check compares the head with the merge base.
+    relationships:
+    - rel_type: extends
+      spec_id: SR-05-019
+    adr:
+    - ADR-0134
   - id: SR-05-017
     priority: MUST
     kind: project

@@ -60,7 +60,7 @@ stakeholder_type: [project-contributor]
     An unverified `MUST`/`MUST_NOT` requirement without its own `verification_debt` marker is a hard error.
     The marked ones are printed as one line per kind, `--list-unverified` names the IDs, `--check-debt-owners` reports an owner issue that is closed, and `--check-closing-pr N` fails a PR that closes an owner still in use (both run in `verification-debt-owners.yml`).
     It also prints one `[INFO]` line per MS-12 `lint_suppress` code, giving the live total of specs that carry it.
-    `--changed-since REF` adds the checks scoped to what the branch changed (MS-10-027, PD-10-002, MS-03-007), which `create-pr` runs before the first push.
+    `--changed-since REF` adds the checks scoped to what the branch changed (MS-10-027, PD-10-002, MS-03-007, SR-05-021), which `create-pr` runs before the first push.
     `--list-compound` prints only the compound-requirement backlog, by spec file (MS-03-001).
   - `spec-coverage` → `vultron.metadata.specs.coverage:main`
   - `spec-backstop` → `vultron.metadata.specs.backstop:main` (spec groups governing the changed code, checked against a Spec manifest)
@@ -189,7 +189,7 @@ Enforced by: `test/architecture/test_core_no_adapter_imports.py`, `test/architec
 | `vultron/wire/as2/unknown_keys.py` | Inbound unknown-key disposition at the parse edge (MV-11) |
 | `vultron/wire/as2/context_agreement.py` | Parse-edge refusal of an activity whose parts' `context` name different cases (HP-08-015); `object_chain` walks an activity's `object` chain |
 | `vultron/metadata/specs/kind_classification.py`, `vultron/metadata/specs/yaml_items.py` | MS-12 kind-tree enforcement for `spec-lint`, and the spec-YAML item slicer shared by `scripts/` |
-| `vultron/metadata/specs/growth_guard/` | PR-only growth guard: runs a per-item extractor at the merge base and on the working tree and reports only the items the branch added; backs the protocol-coverage (SR-05-005), `missing_story_reference` (MS-12-007), compound-statement (MS-03-007) and `verification_debt` (MS-10-016) guards |
+| `vultron/metadata/specs/growth_guard/` | PR-only growth guard: runs a per-item extractor at the merge base and on the working tree and reports only the items the branch added; backs the protocol-coverage (SR-05-005), `missing_story_reference` (MS-12-007), compound-statement (MS-03-007), `verification_debt` (MS-10-016) and untested-edit (SR-05-019, `vultron/metadata/specs/untested_edits.py`) guards |
 | `vultron/metadata/specs/rationale.py` | `spec-rationale`: the advisory history-narration and candidate-`adr:`-link worklists (MS-10-015) |
 | `vultron/demo/exchange/report_with_embargo_demo.py` + `vultron/demo/helpers/embargo_outcome.py` | Exchange demo where the Reporter proposes embargo terms with the report, and its creation-time embargo checks |
 
