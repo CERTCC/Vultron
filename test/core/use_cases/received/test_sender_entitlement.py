@@ -529,7 +529,7 @@ def test_accept_from_a_sender_that_is_not_the_recorded_invitee_is_refused(
     assert "is not the invitee" in (result.reason or "")
     # The reason names only the sender's own standing, never the invitee,
     # since it may reach a participant sender as a refusal notice
-    # (CLP-05-006, ADR-0141).
+    # (CLP-05-010, ADR-0141).
     assert _INVITEE_ID not in (result.reason or "")
     case = _reload_case(cm_store, owned_case.id_)
     assert sender not in case.actor_participant_index
@@ -760,7 +760,7 @@ def test_recommendation_accept_from_non_owner_is_refused() -> None:
 
     assert result.disposition is HandlerDisposition.REFUSED
     assert "Case Owner" in (result.reason or "")
-    # A participant is told why, and nothing else is sent (CLP-05-006).
+    # A participant is told why, and nothing else is sent (CLP-05-010).
     _assert_notified_only(dl, _IMPOSTOR_ID)
 
 
@@ -805,7 +805,7 @@ def test_recommendation_reject_from_non_owner_is_refused() -> None:
     assert result.disposition is HandlerDisposition.REFUSED
     assert "Case Owner" in (result.reason or "")
     # Only the impostor, a participant, is told why; the recommender is not
-    # (CLP-05-006).
+    # (CLP-05-010).
     _assert_notified_only(dl, _IMPOSTOR_ID)
     assert dl.list_objects("CaseLedgerEntry") == []
 
@@ -1234,7 +1234,7 @@ def _assert_embargo_untouched(
     """The refused activity changed no EM, consent or ledger state.
 
     Nothing is sent, except one refusal notice to *notified*: a participant
-    the sender guard refused is told why (CLP-05-006).
+    the sender guard refused is told why (CLP-05-010).
     """
     case = _reload_case(store, case_id)
     assert case.current_status.em.state == em_state
@@ -1615,7 +1615,7 @@ def test_embargo_termination_from_a_non_owner_is_refused(
 
     Its termination is refused, the embargo stays in force with nothing
     committed, and the sender is told why and nothing else is sent
-    (CLP-05-006)."""
+    (CLP-05-010)."""
     owned_case.current_status.pxa.state = pxa
     embargo = _embargo_case(
         cm_store, owned_case, em_state=EM.ACTIVE, active=True
