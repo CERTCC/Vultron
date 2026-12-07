@@ -1379,7 +1379,7 @@ def test_the_first_status_reporting_each_signal_is_kept() -> None:
     )
 
 
-@pytest.mark.spec("CEH-04-019")
+@pytest.mark.spec("CEH-04-020")
 def test_an_unreadable_reported_public_state_reports_nothing() -> None:
     ledger = Ledger()
     ledger.standard_genesis()

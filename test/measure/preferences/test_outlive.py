@@ -110,6 +110,7 @@ def _only(ledger: Ledger, **kwargs: timedelta) -> EmbargoOutlive:
 
 @pytest.mark.spec("CEH-08-001")
 @pytest.mark.spec("CEH-08-003")
+@pytest.mark.spec("CEH-08-005")
 def test_the_same_act_cascade_meets_the_goal() -> None:
     """This codebase's cascade: the report, the adoption and the exit."""
     ledger = _case_with_vendor()
@@ -142,6 +143,7 @@ def test_a_recorded_cascade_meets_the_goal_with_no_delta() -> None:
 
 @pytest.mark.spec("CEH-08-001")
 @pytest.mark.spec("CEH-08-003")
+@pytest.mark.spec("CEH-08-005")
 def test_an_embargo_ended_more_than_a_day_after_p_does_not_meet_it() -> None:
     """Adoption waited 25 hours for the Case Owner (RSH-07-001)."""
     ledger = _case_with_vendor()
@@ -176,6 +178,7 @@ def test_the_allowance_starts_at_the_first_report_not_the_adoption() -> None:
 
 
 @pytest.mark.spec("CEH-08-001")
+@pytest.mark.spec("CEH-08-005")
 def test_an_embargo_still_in_force_at_the_ledgers_end_does_not_meet_it() -> (
     None
 ):
@@ -324,6 +327,7 @@ def test_the_allowance_is_one_named_24_hour_default() -> None:
 
 
 @pytest.mark.spec("CEH-08-004")
+@pytest.mark.spec("CEH-08-006")
 def test_attacks_are_read_against_the_time_left_with_no_verdict() -> None:
     """Maintainer on #6899: was the embargo meaningfully shortened by the
     discovery of attacks?"""

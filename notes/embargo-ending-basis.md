@@ -106,7 +106,7 @@ is not.
   embargo had left then; A reports the delta as a share of that time, and P and
   X keep the 24-hour verdict. Reason: the maintainer on #6899, "was the embargo
   meaningfully shortened by the discovery of attacks occurring?"; no threshold
-  for A is named, so none is set (CEH-08-004).
+  for A is named, so none is set (CEH-08-004, CEH-08-006).
 - **The goal is met within an allowance**, a documented **protocol default of 24
   hours** (`EMBARGO_OUTLIVE_ALLOWANCE`, a parameter of `path_preferences`), made
   configurable later (#6901). Reason: a small gap between the signal and the end
@@ -195,12 +195,12 @@ IDs are proposals; each Task takes the next free ID in the named group.
 - The path preferences MUST count, for each participant, each P or X it made
   public while an embargo was active, by its own basis or another participant's
   naming it; and for the case, its breaches, outside leaks and unknown causes.
-- The outlive goal landed as CEH-04-019 and group CEH-08 in
+- The outlive goal landed as CEH-04-019, CEH-04-020 and group CEH-08 in
   `specs/case-event-history.yaml`; the spec is the requirement text.
 
 ### The action rules (case-shadow, SHD-05)
 
-- Landed as SHD-05-031 in `specs/case-shadow.yaml`.
+- Landed as SHD-05-031 and SHD-05-032 in `specs/case-shadow.yaml`.
 
 ## Where the Folded Step Stays
 

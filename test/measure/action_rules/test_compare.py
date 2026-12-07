@@ -644,6 +644,7 @@ def _ends_the_embargo(rule: AuthoredRule) -> bool:
 
 
 @pytest.mark.spec("SHD-05-031")
+@pytest.mark.spec("SHD-05-032")
 def test_the_end_the_embargo_rules_name_the_outlive_goal() -> None:
     rules = [r for r in authored_rules() if _ends_the_embargo(r)]
     assert len(rules) == 7
@@ -653,6 +654,7 @@ def test_the_end_the_embargo_rules_name_the_outlive_goal() -> None:
 
 
 @pytest.mark.spec("SHD-05-031")
+@pytest.mark.spec("SHD-05-032")
 @pytest.mark.spec("SHD-05-028")
 def test_the_end_the_embargo_rule_is_unscored_with_the_goal() -> None:
     """The one-vendor model ends an embargo at P, X or A at once, so no
