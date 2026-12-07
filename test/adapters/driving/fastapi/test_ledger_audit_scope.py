@@ -97,6 +97,9 @@ def _naming_unknown_case(body: dict[str, Any]) -> dict[str, Any]:
                 altered[key] = UNKNOWN_CASE_ID
         note = altered.get("object")
         if isinstance(note, dict) and "context" in note:
+            # The note carries its author's own proof (SIG-03-006), so it is
+            # dropped and the altered note is signed again with the body.
+            note.pop("proof", None)
             note["context"] = UNKNOWN_CASE_ID
 
     return resigned(body, alter=_alter)

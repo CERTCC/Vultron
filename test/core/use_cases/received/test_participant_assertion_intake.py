@@ -29,6 +29,7 @@ import pytest
 from test.support.ledger import ledger_entries
 from test.support.objects import authored_at
 from vultron.adapters.outbox_sealed_body import dump_outbound_body
+from vultron.core.models._helpers.inbound import without_proofs
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.predicates.addressing import snapshot_actor_id
@@ -177,7 +178,9 @@ def test_fan_out_carries_the_committed_entry_itself_in_an_add() -> None:
 
     The replica must check the hash over what the CASE_MANAGER committed,
     so the object is the entry as stored, field for field, not a rebuilt or
-    summarised form.
+    summarised form.  The object travels signed by the CASE_MANAGER
+    (SIG-01-005); read as unsigned, as the replica's inbox reads it once the
+    proof verifies (SIG-03-006), it is the stored entry exactly.
     """
     net, body = _engaging("https://example.org/cases/fan-out-envelope")
     before = len(_entries(net, MANAGER))
@@ -196,7 +199,9 @@ def test_fan_out_carries_the_committed_entry_itself_in_an_add() -> None:
     for announcement in announced:
         assert announcement["type"] == "Add"
         stored = committed[announcement["object"]["id"]]
-        carried = CaseLedgerEntry.model_validate(announcement["object"])
+        carried = CaseLedgerEntry.model_validate(
+            without_proofs(announcement["object"])
+        )
         assert carried.model_dump(mode="json") == stored.model_dump(
             mode="json"
         )
