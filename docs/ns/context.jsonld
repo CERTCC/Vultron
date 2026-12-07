@@ -67,10 +67,6 @@
       },
       "category": "vultron:category",
       "cause": "vultron:cause",
-      "causedBy": {
-        "@id": "vultron:causedBy",
-        "@type": "@id"
-      },
       "childCases": {
         "@id": "vultron:childCases",
         "@type": "@id",

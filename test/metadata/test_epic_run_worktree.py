@@ -97,7 +97,7 @@ class TestAnEditorDiagnosticIsUnverifiedUntilPyrightRuns:
                 encoding="utf-8"
             )
         )
-        heading = "## An Editor Diagnostic on Another Worktree's File"
+        heading = "## An Editor Diagnostic Is Unverified Until"
         assert heading in note
         assert self.RULE in note[note.index(heading) :]
 

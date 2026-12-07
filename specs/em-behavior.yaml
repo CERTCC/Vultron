@@ -1930,9 +1930,11 @@ groups:
     statement: >-
       A `TERMINATED` embargo MUST store its termination on the embargo itself,
       with its structured cause.
-      Beside the cause, the termination holds the id of the act that caused it
-      (`causedBy`), which is the id of the ledgered `Update(EmbargoEvent)` that
-      ended the embargo, and a human reason (`summary`) when one is given.
+      Beside the cause, the termination holds a human reason (`summary`) when one
+      is given, and names no act.
+      What ended the embargo is the ledgered `Update(EmbargoEvent)` that carries
+      the termination, and the act that caused it is that `Update`'s `inReplyTo`
+      (RF-08-005).
       The cause is required, an object discriminated on `kind`, whose details
       depend on the kind.
       One kind is `END_TIME_REACHED`: the embargo reached its end time.
@@ -1953,9 +1955,9 @@ groups:
       `test/core/use_cases/received/test_termination_reason.py`
       (`test_case_manager_records_an_early_termination_as_early`,
       `test_case_manager_records_an_end_time_termination_after_the_end_time`) and
-      `test/core/models/test_embargo_termination.py` cover the recorded cause and
-      `causedBy` for
-      `END_TIME_REACHED`, `THREAT_SIGNAL` and `OTHER`;
+      `test/core/models/test_embargo_termination.py` cover the recorded cause for
+      `END_TIME_REACHED`, `THREAT_SIGNAL` and `OTHER`, and refuse a termination
+      that names an act (`test_a_termination_naming_an_act_is_refused`);
       `test/core/models/test_embargo_register.py`
       (`test_an_embargo_stores_its_termination_only_when_terminated`) refuses a
       termination on an embargo that is not `TERMINATED`;
@@ -1970,6 +1972,9 @@ groups:
     relationships:
     - rel_type: extends
       spec_id: EMB-13-004
+    - rel_type: uses_definition
+      spec_id: RF-08-005
+      note: The act that caused the end is the ending Update's inReplyTo
     stories:
     - story_2022_080
     - story_2022_026
@@ -2156,8 +2161,7 @@ groups:
     statement: >-
       A replica MUST store, on its `TERMINATED` embargo, the termination that the
       termination's ledgered `Update(EmbargoEvent)` carries: its cause as given,
-      its `summary` as given or else the cause kind's default reason, and as
-      `causedBy` the id of that ledgered `Update`.
+      and its `summary` as given or else the cause kind's default reason.
     rationale: >-
       One ledger entry is one activity, and the termination's entry is the whole
       `TERMINATE` register step (ADR-0124), so the why reaches a replica replaying the
@@ -2201,6 +2205,40 @@ groups:
     relationships:
     - rel_type: extends
       spec_id: EMB-13-016
+    stories:
+    - story_2022_080
+    - story_2022_026
+  - id: EMB-13-018
+    priority: MUST
+    kind: protocol
+    statement: >-
+      The `Update(EmbargoEvent)` of a `THREAT_SIGNAL` termination that a received
+      status update starts MUST name that status update in `inReplyTo`
+      (RF-08-005).
+    rationale: >-
+      An automatic teardown is a cascade of CASE_MANAGER entries started by the
+      status update whose P, X or A the case adopts, so the reason for the
+      teardown is on that status update. Naming it in `inReplyTo` lets a measure
+      read what ended the embargo from the ledger, and a replica copies it with
+      the entry (ADR-0226).
+    verification: >-
+      `test/core/use_cases/received/test_received_claim_forced_form.py`
+      (`test_the_threat_termination_replies_to_the_adopted_status`) drives a
+      status update through the received tree and asserts the termination entry's
+      `inReplyTo` at the CASE_MANAGER and at each replica;
+      (`test_a_retried_threat_termination_replies_to_the_status_that_retried_it`)
+      covers the retry after a failed teardown.
+    testable: true
+    lint_suppress:
+    - testable_without_steps
+    adr:
+    - ADR-0226
+    relationships:
+    - rel_type: extends
+      spec_id: EMB-13-010
+    - rel_type: refines
+      spec_id: RF-08-005
+      note: Names the cause of a threat-signal teardown
     stories:
     - story_2022_080
     - story_2022_026

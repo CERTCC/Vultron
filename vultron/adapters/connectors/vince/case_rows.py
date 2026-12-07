@@ -255,7 +255,7 @@ def embargo_exit(t: CaseTranslation) -> None:
             actor=t.ids.coordinator,
             # The end is an Update of the embargo setting its status and
             # termination (ADR-0203), validated as the opening's activation
-            # is; a replica names the entry's act as its causedBy.
+            # is.
             object_=EmbargoEvent.model_validate(
                 {
                     **t.embargo.model_dump(),

@@ -5,15 +5,19 @@ A reader that cannot answer lets the item through with a warning (AC-3).
 
 from __future__ import annotations
 
-from pathlib import Path
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 import pytest
 
 from test.metadata.ask_check._fakes import (
+    MAIN_PATH,
+    MAIN_REVISION,
     TIMEOUT,
     FakeModelCall,
     claim,
     cold_finding,
+    fake_main_tree,
 )
 from vultron.metadata.planning.ask_check import (
     CheckReport,
@@ -21,6 +25,10 @@ from vultron.metadata.planning.ask_check import (
     FindingReason,
     ItemKind,
     check_text,
+)
+from vultron.metadata.planning.ask_check.main_tree import (
+    MainTree,
+    MainTreeError,
 )
 from vultron.metadata.planning.ask_check.prompts import (
     cold_reader_reasons,
@@ -33,7 +41,7 @@ TEXT = "Should we keep the refusal notice for a participant who left?"
 def _check(
     fake: FakeModelCall, kind: ItemKind = ItemKind.QUESTION, text: str = TEXT
 ) -> CheckReport:
-    return check_text(text, kind, model_call=fake, repo_root=Path("/repo"))
+    return check_text(text, kind, model_call=fake, main_tree=fake_main_tree)
 
 
 def test_clean_item_passes_with_no_warning() -> None:
@@ -51,13 +59,49 @@ def test_cold_reader_sees_only_the_text() -> None:
     assert TEXT in cold.prompt
 
 
-def test_premise_checker_reads_the_repository() -> None:
+def test_premise_checker_reads_the_snapshot_of_main() -> None:
     fake = FakeModelCall()
     _check(fake)
     premise = fake.request_for(premise=True)
     assert set(premise.tools) == {"Read", "Grep", "Glob"}
-    assert premise.cwd == Path("/repo")
+    assert premise.cwd == MAIN_PATH
+    assert MAIN_REVISION in premise.prompt
     assert TEXT in premise.prompt
+
+
+@contextmanager
+def _no_main() -> Iterator[MainTree]:
+    raise MainTreeError("cannot find origin/main: no such ref")
+    yield  # pragma: no cover - unreachable; makes this a generator
+
+
+def test_no_snapshot_of_main_fails_the_premise_reader_with_a_warning() -> None:
+    # Never a fallback to a working tree, which may be behind main (#6866).
+    fake = FakeModelCall(premise=claim("false"))
+    report = check_text(
+        TEXT, ItemKind.QUESTION, model_call=fake, main_tree=_no_main
+    )
+    assert not report.blocked
+    assert any("cannot find origin/main" in w for w in report.warnings)
+    assert all(not r.tools for r in fake.requests)
+
+
+def test_a_failed_fetch_is_a_premise_reader_warning() -> None:
+    @contextmanager
+    def stale_main() -> Iterator[MainTree]:
+        yield MainTree(
+            MAIN_PATH, MAIN_REVISION, "could not fetch origin/main (x)"
+        )
+
+    report = check_text(
+        TEXT,
+        ItemKind.QUESTION,
+        model_call=FakeModelCall(),
+        main_tree=stale_main,
+    )
+    assert report.warnings == (
+        "ask-check: the premise checker could not fetch origin/main (x)",
+    )
 
 
 @pytest.mark.parametrize(

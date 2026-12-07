@@ -629,13 +629,12 @@ def test_the_chosen_reason_is_recorded_as_the_cause(
     assert recorded is not None
     assert recorded.cause == cause
     # The committed Update carries the termination stored (EMB-13-005,
-    # EMB-13-010), naming itself as the causing act.
+    # EMB-13-010).
     snapshot = world.teardown_snapshot()
     assert "content" not in snapshot
     assert snapshot["object"]["termination"] == recorded.model_dump(
         mode="json", by_alias=True, exclude_none=True
     )
-    assert recorded.caused_by == snapshot["id"]
 
 
 @pytest.mark.spec("EMB-14-001")
