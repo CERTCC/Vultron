@@ -44,6 +44,7 @@ Specs: CS-18-001, CS-18-002, CS-18-005, BTND-07-004.
 """
 
 import functools
+from collections.abc import Iterable, Mapping
 
 import pytest
 
@@ -133,6 +134,48 @@ def test_no_pr_grows_a_baseline_module() -> None:
     )
 
 
+def stale_entries(
+    entries: Iterable[str], counts: Mapping[str, int]
+) -> dict[str, int | str]:
+    """Each entry that no longer names a module over the limit.
+
+    The module was split or deleted (so its path is gone, ``"missing"``),
+    renamed (gone under the old name), or shrunk to the limit or under it
+    (its line count).  Each must leave its set, or the module could regrow
+    back past the limit with nothing failing.
+    """
+    return {
+        rel: counts.get(rel, "missing")
+        for rel in sorted(entries)
+        if counts.get(rel, 0) <= MODULE_LINE_LIMIT
+    }
+
+
+def test_a_split_shrunk_renamed_or_deleted_entry_is_stale() -> None:
+    """Controls for :func:`stale_entries`, which the next test applies."""
+    limit = MODULE_LINE_LIMIT
+    counts = {
+        "still_big.py": limit + 1,
+        "shrunk_to_limit.py": limit,
+        "shrunk_under.py": limit - 100,
+        "renamed_to.py": limit + 50,
+    }
+    entries = {
+        "still_big.py",
+        "shrunk_to_limit.py",
+        "shrunk_under.py",
+        "renamed_from.py",
+        "deleted.py",
+    }
+    assert stale_entries(entries, counts) == {
+        "deleted.py": "missing",
+        "renamed_from.py": "missing",
+        "shrunk_to_limit.py": limit,
+        "shrunk_under.py": limit - 100,
+    }
+
+
+@pytest.mark.spec("CS-18-005")
 @pytest.mark.parametrize(
     ("name", "entries"),
     [
@@ -141,17 +184,14 @@ def test_no_pr_grows_a_baseline_module() -> None:
     ],
 )
 def test_every_entry_is_still_needed(name: str, entries: list[str]) -> None:
-    """An entry for a missing file, or one within the limit, MUST go."""
-    counts = _line_counts()
-    stale = {
-        rel: counts.get(rel, "missing")
-        for rel in entries
-        if counts.get(rel, 0) <= MODULE_LINE_LIMIT
-    }
+    """An entry whose module is gone or within the limit MUST be removed."""
+    stale = stale_entries(entries, _line_counts())
     assert not stale, (
-        f"Remove these {name} entries: each file is gone or is now within "
-        f"the {MODULE_LINE_LIMIT}-line limit, and a stale entry would let it "
-        f"regrow (path: line count): {stale}"
+        f"Remove these {name} entries from "
+        f"test/architecture/_oversize_modules.py: each module was split, "
+        f"renamed or deleted (missing), or is now within the "
+        f"{MODULE_LINE_LIMIT}-line limit, and a stale entry would let it "
+        f"regrow unnoticed (path: line count): {stale}"
     )
 
 
