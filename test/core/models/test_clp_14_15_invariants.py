@@ -244,6 +244,7 @@ def test_clp_14_012_an_entry_joins_only_the_ledger_its_context_names() -> None:
 
     stored_in = store_ledger_entry(foreign, dl)
 
+    assert stored_in is not None
     assert stored_in.id_ == other_case_id
     assert ledger_tail_position(other_case_id, dl).log_index == 0
     assert ledger_tail_position(CASE_ID, dl).log_index == -1

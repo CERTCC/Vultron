@@ -227,6 +227,7 @@ def test_storing_an_entry_moves_the_case_to_it(dl: SqliteDataLayer) -> None:
 
     store_ledger_entry(first, dl)
     moved = store_ledger_entry(second, dl)
+    assert moved is not None
 
     stored = dl.read_case(CASE_ID)
     assert stored is not None
