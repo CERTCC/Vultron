@@ -137,14 +137,11 @@ def write_receipt_stub(
             )
         return _save_stub(
             dl,
-            ReceivedActivityRecord(
-                activity_id=activity_id,
-                stage=ReceivedStage.REFUSED,
-                sender_id=sender_id,
-                refusal_reason=reason,
-                body_hash=received_body_digest(received_body),
-                received_at=received_at,
-            ),
+            activity_id=activity_id,
+            sender_id=sender_id,
+            reason=reason,
+            body_hash=received_body_digest(received_body),
+            received_at=received_at,
         )
     if record.stage not in HOLDING_STAGES:
         logger.debug(
@@ -163,21 +160,32 @@ def write_receipt_stub(
         return record
     return _save_stub(
         dl,
-        ReceivedActivityRecord(
-            activity_id=record.activity_id,
-            stage=ReceivedStage.REFUSED,
-            sender_id=sender_id,
-            refusal_reason=reason,
-            body_hash=received_body_digest(sealed_body_of(record)),
-            received_at=record.received_at,
-        ),
+        activity_id=record.activity_id,
+        sender_id=sender_id,
+        reason=reason,
+        body_hash=received_body_digest(sealed_body_of(record)),
+        received_at=record.received_at,
     )
 
 
 def _save_stub(
-    dl: CasePersistence, stub: ReceivedActivityRecord
+    dl: CasePersistence,
+    *,
+    activity_id: str,
+    sender_id: str,
+    reason: str,
+    body_hash: str,
+    received_at: datetime,
 ) -> ReceivedActivityRecord:
-    """Write *stub* and log the refusal it records (CLP-10-018)."""
+    """Write the receipt stub of a refusal and log it (CLP-10-018)."""
+    stub = ReceivedActivityRecord(
+        activity_id=activity_id,
+        stage=ReceivedStage.REFUSED,
+        sender_id=sender_id,
+        refusal_reason=reason,
+        body_hash=body_hash,
+        received_at=received_at,
+    )
     dl.save(stub)
     logger.info(
         "Refused activity '%s' from '%s': the received body is given up for"
@@ -185,9 +193,8 @@ def _save_stub(
         stub.activity_id,
         stub.sender_id,
         # The received runner logged the refusal with its group; the stub's
-        # line states the reason it keeps without it (SL-03-004).  A stub
-        # always carries its reason (validated at construction).
-        without_refusal_group(stub.refusal_reason or ""),
+        # line states the reason it keeps without it (SL-03-004).
+        without_refusal_group(reason),
     )
     return stub
 

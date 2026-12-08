@@ -199,7 +199,7 @@ class TransitionCStoFixReady(NamedSubtree, StateWriteCapable):
         self._vendor_aware_ids: list[str] = []
         self._fix_ready_ids: list[str] = []
         self._vendor_aware_node = CreateParticipantStatusNode(
-            actor_id="",
+            actor_id=None,
             rm_state=None,
             vf_state=CS_vf.Vf,
             d_state=None,
@@ -210,7 +210,7 @@ class TransitionCStoFixReady(NamedSubtree, StateWriteCapable):
             attach=False,
         )
         self._fix_ready_node = CreateParticipantStatusNode(
-            actor_id="",
+            actor_id=None,
             rm_state=None,
             vf_state=CS_vf.VF,
             d_state=None,

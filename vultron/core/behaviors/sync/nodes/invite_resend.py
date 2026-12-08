@@ -74,6 +74,7 @@ from vultron.core.models.invite_resend_record import InviteResendRecord
 from vultron.core.participants.recipients import invitation_recipients
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.sync_activity import ResendOutcome, SyncActivityPort
+from vultron.core.predicates.addressing import snapshot_sender_id
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -121,11 +122,16 @@ class OwedInvite:
 def _addressed_to(snapshot: dict, peer_id: str) -> bool:
     to = snapshot.get("to") or []
     recipients = to if isinstance(to, list) else [to]
-    return any(same_actor_id(_as_id(r) or "", peer_id) for r in recipients)
+    return any(
+        same_actor_id(recipient_id, peer_id)
+        for r in recipients
+        if (recipient_id := _as_id(r)) is not None
+    )
 
 
 def _sent_by(snapshot: dict, actor_id: str) -> bool:
-    return same_actor_id(_as_id(snapshot.get("actor")) or "", actor_id)
+    # A recorded entry always names its actor (BT-HELPER-01).
+    return same_actor_id(snapshot_sender_id(snapshot), actor_id)
 
 
 def _latest_embargo_invites(

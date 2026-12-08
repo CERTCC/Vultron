@@ -183,6 +183,31 @@ def test_an_entry_naming_no_embargo_fails(
     assert _case(datalayer).proposed_embargo_ids == [FIRST_ID, SECOND_ID]
 
 
+@pytest.mark.spec("ARCH-15-002")
+@pytest.mark.spec("BTND-09-004")
+def test_a_recorded_entry_naming_no_actor_is_internal_and_writes_nothing(
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    proposed_case: VulnerabilityCase,
+) -> None:
+    """The entry is this actor's own ledger record, so a snapshot with no
+    actor is our fault: an internal error, raised before the apply."""
+    snapshot = _abandonment(_embargo_snapshot(FIRST_ID))
+    del snapshot["actor"]
+    result = _run(
+        bridge,
+        ApplyEmbargoAbandonmentFromLedgerNode(name="Abandonment"),
+        _entry(_REJECT, snapshot),
+    )
+
+    assert result.status == Status.FAILURE
+    assert result.internal_error is True
+    assert "VultronOwnStateError" in (result.feedback_message or "")
+    case = _case(datalayer)
+    assert case.current_status.em.state == EM.PROPOSED
+    assert case.proposed_embargo_ids == [FIRST_ID, SECOND_ID]
+
+
 @pytest.mark.spec("EMB-16-001")
 @pytest.mark.spec("EMB-16-005")
 def test_an_undo_after_the_reject_changes_nothing_more(

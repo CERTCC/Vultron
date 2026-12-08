@@ -25,12 +25,12 @@ Spec: ``specs/activity-factories.yaml`` AF-01-001 through AF-04-003.
 from datetime import datetime
 from typing import Any
 
-from vultron.core.models._helpers import _as_id
 from vultron.core.models.status_history import status_history_id
 from vultron.wire.as2.context_agreement import case_uri_of
 from vultron.wire.as2.factories._construct import build_activity
 from vultron.wire.as2.factories._context import (
     case_target_ref,
+    required_ref_uri,
     with_case_context,
 )
 from vultron.wire.as2.factories._held import as_answered
@@ -184,7 +184,9 @@ def add_status_to_participant_activity(
         at,
         lambda: {
             "object_": status,
-            "target": status_history_id(_as_id(participant) or ""),
+            "target": status_history_id(
+                required_ref_uri(participant, "participant")
+            ),
             **with_case_context(kwargs, getattr(status, "context", None)),
         },
         also=(ValueError,),

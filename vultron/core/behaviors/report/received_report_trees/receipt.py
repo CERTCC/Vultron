@@ -66,8 +66,8 @@ def create_report_received_tree(
     Returns:
         Root node of the ``CreateReportReceivedBT`` Sequence.
     """
-    report_id = request.report_id or ""
-    activity_id = request.activity_id or ""
+    report_id = request.report_id
+    activity_id = request.activity_id
 
     root = create_receive_activity_tree(
         name="CreateReportReceivedBT",

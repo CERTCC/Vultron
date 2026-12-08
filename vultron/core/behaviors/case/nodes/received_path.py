@@ -316,8 +316,10 @@ class ReceivedPathNode(DataLayerConditionWithPorts):
             activity_id=getattr(self._activity, "activity_id", None),
             case_names_no_manager=(
                 path is ReceivedPath.PARTICIPANT_REPLICA
-                and bool(case_id)
-                and replica_names_no_case_manager(self, case_id or "")
+                # A delivery that names no case has no manager to look for.
+                and bool(
+                    case_id and replica_names_no_case_manager(self, case_id)
+                )
             ),
         )
 

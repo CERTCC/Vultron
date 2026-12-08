@@ -53,6 +53,7 @@ from vultron.core.models._helpers.ids import (
     _as_id,
     install_id_source,
     new_object_id,
+    reference_id,
 )
 from vultron.core.models._helpers.inbound import (
     INBOUND_CONTEXT_KEY,
@@ -109,6 +110,7 @@ __all__ = [
     "own_annotations",
     "new_object_id",
     "now_utc",
+    "reference_id",
     "own_type",
     "declares_own_type",
     "parse_published",

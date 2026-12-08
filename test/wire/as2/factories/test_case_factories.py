@@ -433,7 +433,8 @@ def test_rm_engage_case_takes_the_case_id(
 def test_rm_engage_case_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         rm_engage_case_activity(case="", at=authored_at())
-    assert exc_info.value.__cause__ is not None
+    # Refused before Pydantic runs, naming what is missing (#3889).
+    assert "the case names no id" in str(exc_info.value)
 
 
 # ---------------------------------------------------------------------------
@@ -478,7 +479,8 @@ def test_rm_defer_case_takes_the_case_id(
 def test_rm_defer_case_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         rm_defer_case_activity(case="", at=authored_at())
-    assert exc_info.value.__cause__ is not None
+    # Refused before Pydantic runs, naming what is missing (#3889).
+    assert "the case names no id" in str(exc_info.value)
 
 
 # ---------------------------------------------------------------------------
@@ -523,7 +525,8 @@ def test_rm_close_case_takes_the_case_id(
 def test_rm_close_case_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         rm_close_case_activity(case="", at=authored_at())
-    assert exc_info.value.__cause__ is not None
+    # Refused before Pydantic runs, naming what is missing (#3889).
+    assert "the case names no id" in str(exc_info.value)
 
 
 # ---------------------------------------------------------------------------
@@ -583,7 +586,8 @@ def test_offer_ownership_transfer_wraps_a_bare_transferee_id(
 def test_offer_ownership_transfer_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         offer_case_ownership_transfer_activity(case="", at=authored_at())
-    assert exc_info.value.__cause__ is not None
+    # Refused before Pydantic runs, naming what is missing (#3889).
+    assert "the case names no id" in str(exc_info.value)
 
 
 # ---------------------------------------------------------------------------

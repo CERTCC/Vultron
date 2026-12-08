@@ -121,6 +121,13 @@ def _embargo_invite() -> as_Invite:
     )
 
 
+def _addressed_embargo_invite() -> as_Invite:
+    """An embargo Invite naming its invitee, its sole recipient (EP-09-010)."""
+    return F.em_propose_embargo_activity(
+        _embargo(), context=_case(), invitee=RECEIVER, **_sent()
+    )
+
+
 def _participant_offer() -> as_Offer:
     return F.offer_case_participant_activity(
         "https://example.org/actors/slot-recommended",
@@ -193,6 +200,10 @@ BUILDERS: dict[str, Callable[[], as_Activity]] = {
         _stub_invite(), **_answered()
     ),
     "Offer(CaseParticipant)": _participant_offer,
+    "Create(VulnerabilityReport)": lambda: F.rm_create_report_activity(
+        _report(), **_sent()
+    ),
+    "Invite(EmbargoEvent)": _addressed_embargo_invite,
     "Accept(Offer(CaseParticipant))": lambda: (
         F.accept_case_participant_offer_activity(
             _participant_offer(), target=_case(), **_answered()
@@ -432,6 +443,9 @@ CASES: tuple[SlotCase, ...] = (
         "Offer(Actor)", _S.OFFER_ACTOR_TO_CASE, "case_id", (("target",),)
     ),
     SlotCase("Create(VulnerabilityCase)", _S.CREATE_CASE, "case", (_OBJ,)),
+    SlotCase(
+        "Create(VulnerabilityReport)", _S.CREATE_REPORT, "report_id", (_OBJ,)
+    ),
     SlotCase("Join(VulnerabilityCase)", _S.ENGAGE_CASE, "case_id", (_OBJ,)),
     SlotCase("Ignore(VulnerabilityCase)", _S.DEFER_CASE, "case_id", (_OBJ,)),
     SlotCase(
@@ -493,6 +507,12 @@ CASES: tuple[SlotCase, ...] = (
             SlotCase(message, semantics, "embargo_id", (_OBJ,), objectless),
             SlotCase(message, semantics, "case_id", ((case_field,),)),
         )
+    ),
+    SlotCase(
+        "Invite(EmbargoEvent)",
+        _S.INVITE_TO_EMBARGO_ON_CASE,
+        "case_id",
+        (("context",),),
     ),
     SlotCase(
         "Accept(Invite(EmbargoEvent))",

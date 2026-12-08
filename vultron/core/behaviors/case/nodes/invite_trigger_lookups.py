@@ -49,7 +49,7 @@ from vultron.core.behaviors.case.nodes.suggest_actor.admission import (
     removed_participant_refusal,
 )
 from vultron.core.behaviors.trigger_lookups import TriggerLookupNode
-from vultron.core.models._helpers import _as_id
+from vultron.core.models._helpers import reference_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.report_statements import ReportStatements
 from vultron.core.participants.role_predicate import has_role
@@ -263,7 +263,7 @@ class FindInviteeReportStatementsNode(TriggerLookupNode):
         items = [
             item
             for ref in case.vulnerability_items
-            if (item := listed_item(dl, case, _as_id(ref) or "")) is not None
+            if (item := listed_item(dl, case, reference_id(ref))) is not None
         ]
         statements = invitee_report_statements(
             reading.claims,

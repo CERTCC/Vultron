@@ -22,10 +22,11 @@ class CreateReportReceivedEvent(VultronEvent):
     semantic_type: Literal[MessageSemantics.CREATE_REPORT] = (
         MessageSemantics.CREATE_REPORT
     )
+    required_slots: ClassVar[tuple[str, ...]] = ("report_id",)
 
     @property
-    def report_id(self) -> str | None:
-        return self.object_id
+    def report_id(self) -> str:
+        return self._required("report_id", self.object_id)
 
     @property
     def report(self) -> VulnerabilityReport | None:

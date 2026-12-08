@@ -34,6 +34,7 @@ from vultron.core.behaviors.act_keys import (
     OFFER_ID,
     SENDER_ID,
 )
+from vultron.core.behaviors.helpers import executing_actor_id
 from vultron.core.behaviors.sender_entitlement.addressee import (
     NoStandingError,
     RecordedRequest,
@@ -170,7 +171,7 @@ class SenderIsInviteeNode(SenderEntitlementConditionNode):
                 return self._admit_unless_closed()
             issuer = _as_id(getattr(invite, "actor", None))
             if issuer is None or not same_actor_id(
-                issuer, self.actor_id or ""
+                issuer, executing_actor_id(self)
             ):
                 # The reason may reach the invitee as a refusal notice, so
                 # it names no other actor; the issuer is logged here

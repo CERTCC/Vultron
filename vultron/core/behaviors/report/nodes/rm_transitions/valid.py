@@ -136,7 +136,7 @@ class TransitionRMtoValid(NamedSubtree, StateWriteCapable):
         # (BTND-10-004, ADR-0089).  Its own stop() resets the latched actor
         # id after each tick (issue #3268).
         self._status_node = CreateParticipantStatusNode(
-            actor_id=sender_actor_id or "",
+            actor_id=sender_actor_id,
             rm_state=RM.VALID,
             vf_state=None,
             d_state=None,

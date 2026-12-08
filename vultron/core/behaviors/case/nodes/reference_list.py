@@ -29,6 +29,8 @@ from py_trees.common import Status
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
+    reject_blank_id,
+    require_latched,
 )
 from vultron.core.behaviors.idempotency import FlaggedRepeatGuardMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
@@ -124,20 +126,61 @@ class CaseReferenceEditPendingNode(
 
     def __init__(
         self,
-        ref_id: str,
-        case_id: str,
+        ref_id: str | None,
+        case_id: str | None,
         field: ReferenceField | None,
         attach: bool,
         name: str | None = None,
     ) -> None:
-        super().__init__(name=name or self.__class__.__name__)
-        self.ref_id = ref_id
-        self.case_id = case_id
+        """Build the guard.
+
+        Args:
+            ref_id: The reference the edit names.  ``None`` when a subclass
+                reads it when the node ticks.  Never blank.
+            case_id: The case the edit is on.  ``None`` as for *ref_id*.
+            field: The case list the edit changes, or ``None`` when a
+                subclass reads presence itself (``_present``).
+            attach: ``True`` adds the reference, ``False`` removes it.
+            name: Optional node name.
+
+        Raises:
+            VultronWiringError: *ref_id* or *case_id* is blank.
+        """
+        _name = name or self.__class__.__name__
+        super().__init__(name=_name)
+        self._latched_ref_id = reject_blank_id(_name, ref_id, "ref_id")
+        self._latched_case_id = reject_blank_id(_name, case_id, "case_id")
         self.field = field
         self.attach = attach
         #: True only after the edit was found to be a duplicate; a missing
         #: datalayer or case also fails the node but is not a duplicate.
         self.is_duplicate = False
+
+    @property
+    def ref_id(self) -> str:
+        """The reference the edit names.
+
+        Raises:
+            VultronWiringError: Read before the node latched it.
+        """
+        return require_latched(self.name, self._latched_ref_id, "ref_id")
+
+    @ref_id.setter
+    def ref_id(self, value: str) -> None:
+        self._latched_ref_id = reject_blank_id(self.name, value, "ref_id")
+
+    @property
+    def case_id(self) -> str:
+        """The case the edit is on.
+
+        Raises:
+            VultronWiringError: Read before the node latched it.
+        """
+        return require_latched(self.name, self._latched_case_id, "case_id")
+
+    @case_id.setter
+    def case_id(self, value: str) -> None:
+        self._latched_case_id = reject_blank_id(self.name, value, "case_id")
 
     def _present(self, case: VulnerabilityCase) -> bool:
         """Whether *case* already lists ``ref_id`` in its ``field``.
