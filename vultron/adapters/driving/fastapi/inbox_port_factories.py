@@ -285,8 +285,10 @@ _EMBARGO_INVITE_SEMANTICS = frozenset(
 # carries none: it is admitted only at a participant replica, from the
 # CASE_MANAGER, and gates nothing (RSH-04-005).  The adapter
 # wires STATUS_AUTHORIZATION_PERMISSIVE (explicit trusted/demo configuration)
-# so the StatusAdoptionGate succeeds without a live Case Owner approval
-# round-trip; the adoption also authorizes the embargo teardown (ADR-0166).
+# so the StatusAdoptionGate's call-out succeeds without a live Case Owner
+# approval round-trip; the adoption also authorizes the embargo teardown
+# (ADR-0166).  A non-owner's claim with no supporting evidence is still
+# declined, ahead of the call-out (RSH-07-010).
 # Production deployments that implement the full Offer/Accept/Reject
 # round-trip would inject a different bundle here.
 _STATUS_AUTH_TRIGGER_SEMANTICS = frozenset(
@@ -327,9 +329,10 @@ def _status_auth_trigger_port_factory(dl: DataLayer) -> dict[str, Any]:
     """Inject trigger_activity + STATUS_AUTHORIZATION_PERMISSIVE.
 
     Used for ``ADD_PARTICIPANT_STATUS_TO_PARTICIPANT``.  Wires the permissive
-    authorization bundle (RSH-07-003, ADR-0076) so the StatusAdoptionGate
-    succeeds in this adapter's trusted/demo deployment context; the adoption
-    also authorizes the embargo teardown (ADR-0166).
+    authorization bundle (RSH-07-003, ADR-0076) so the StatusAdoptionGate's
+    call-out succeeds in this adapter's trusted/demo deployment context; the
+    adoption also authorizes the embargo teardown (ADR-0166).  The gate
+    still declines a non-owner's claim with no evidence (RSH-07-010).
     """
     return {
         **_trigger_activity_port_factory(dl),

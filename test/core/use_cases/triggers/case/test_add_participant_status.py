@@ -597,6 +597,69 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         assert status.vf is None
         assert status.d is None
 
+    @pytest.mark.spec("RSH-07-008")
+    def test_notify_published_sends_the_bases_it_states(self) -> None:
+        """The bases a notify-published request states ride, with their
+        evidence, on the sent status's embedded case status (RSH-07-008)."""
+        from test.support.public_state_evidence import supported_bases
+        from vultron.core.models.embargo_termination import ThreatSignal
+        from vultron.core.models.participant_status import ParticipantStatus
+        from vultron.core.use_cases.triggers.requests import (
+            AddParticipantStatusTriggerRequest,
+        )
+        from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+            as_TransitiveActivity,
+        )
+
+        bases = supported_bases(CS_pxa.Pxa)
+        request = AddParticipantStatusTriggerRequest(
+            actor_id=self.actor.id_,
+            case_id=self.case.id_,
+            pxa_state=CS_pxa.Pxa,
+            public_state_basis=bases,
+        )
+        before = set(self.dl.outbox_list())
+        run_in_act(
+            SvcAddParticipantStatusUseCase(
+                self.dl,
+                request,
+                trigger_activity=self.trigger_activity,
+                clock=SystemClock(),
+                **use_case_ports(self.dl),
+            )
+        )
+        (activity_id,) = set(self.dl.outbox_list()) - before
+        activity = self.dl.read(activity_id)
+        assert isinstance(activity, as_TransitiveActivity)
+        status = activity.object_
+        if isinstance(status, str):
+            status = self.dl.read(status)
+        assert isinstance(status, ParticipantStatus)
+        assert status.case_status is not None
+        (basis,) = status.case_status.public_state_basis
+        assert basis.signal is ThreatSignal.P
+        assert [ref.url.href for ref in basis.evidence] == [
+            ref.url.href for ref in bases[0].evidence
+        ]
+
+    def test_a_basis_without_a_public_state_is_refused(self) -> None:
+        """Bases ride on the embedded case status, so a request that states
+        them with no ``pxa_state`` has nowhere to put them."""
+        from pydantic import ValidationError
+
+        from test.support.public_state_evidence import supported_bases
+        from vultron.core.use_cases.triggers.requests import (
+            AddParticipantStatusTriggerRequest,
+        )
+
+        with pytest.raises(ValidationError, match="needs a pxa_state"):
+            AddParticipantStatusTriggerRequest(
+                actor_id=self.actor.id_,
+                case_id=self.case.id_,
+                vf_state=CS_vf.VF,
+                public_state_basis=supported_bases(CS_pxa.Pxa),
+            )
+
     @pytest.mark.spec("PCR-08-001")
     @pytest.mark.parametrize(
         "reported",

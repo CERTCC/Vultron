@@ -29,6 +29,12 @@ composed rule set via :func:`~vultron.core.behaviors.case.nodes.participant\
 from py_trees.common import Status
 from py_trees.ports import PortInformation
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    optional_act_value,
+)
+from vultron.core.behaviors.act_keys import PUBLIC_STATE_BASIS
 from vultron.core.behaviors.case.nodes.case_lookup import CaseIdInputPortMixin
 from vultron.core.behaviors.case.nodes.participant.common import (
     ParticipantTransitionContext,
@@ -88,7 +94,16 @@ class CreateParticipantStatusNode(
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
         _SUBJECT_PORT: PortInformation(data_type=object, required=False),
+        # A trigger's bases for its P, X or A (RSH-07-008); else unset.
+        **act_key_ports(PUBLIC_STATE_BASIS),
     }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(PUBLIC_STATE_BASIS),
+        }
 
     _actor_id: LatchedId = LatchedId("the status write's subject")
     """The subject latched for this tick; raises when read before
@@ -329,6 +344,9 @@ class CreateParticipantStatusNode(
                 attributed_to=self._actor_id,
                 em=EmDimension(state=case.em_state),
                 pxa=PxaDimension(state=effective.pxa),
+                public_state_basis=list(
+                    optional_act_value(self, PUBLIC_STATE_BASIS, list) or []
+                ),
                 published=self._require_act_instant(),
             )
 

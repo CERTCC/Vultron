@@ -322,6 +322,7 @@ POST /api/v2/actors/{reporter_id}/demo/notify-published
 ### What happens
 
 1. The Vendor's trigger sends `Add(ParticipantStatus)` with the public-path state `Pxa`.
+   Its `publicStateBasis` links the Vendor's advisory as a case reference, the evidence a public-state claim carries (RSH-07-008).
 2. The Case Actor records the status and, because the report of public awareness comes from the Case Owner, terminates the embargo: it commits its own `Update(EmbargoEvent{status: TERMINATED})`, carrying the termination, announces that `Update` to every other participant, and commits an `add_case_status_to_case` entry carrying `EM.EXITED`.
 3. The Reporter's trigger sends its own `Add(ParticipantStatus)` with `Pxa`.
 
