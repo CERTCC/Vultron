@@ -122,6 +122,109 @@ def test_the_pages_implications_are_found(stronger: str, weaker: str) -> None:
     assert (stronger, weaker) in _pairs()
 
 
+#: Each pair whose stronger side takes its chance from the six-event model,
+#: with both frequencies in the one-vendor model.  The twelve are either side
+#: of a pair like any other desideratum (#6990): "there's nothing magic about
+#: the first twelve that makes them somehow different than the rest".
+_SIX_EVENT_STRONGER: dict[tuple[str, str], tuple[Fraction, Fraction]] = {
+    (r"$\evD \prec \evP$", r"$\evVa_i \prec \evP$"): (
+        Fraction(1, 108),
+        Fraction(1, 6),
+    ),
+    (r"$\evD \prec \evP$", r"$\evF_i \prec \evP$"): (
+        Fraction(1, 72),
+        Fraction(1, 24),
+    ),
+    (r"$\evD \prec \evP$", r"$\evD \prec \evX$"): (
+        Fraction(1, 72),
+        Fraction(5, 54),
+    ),
+    (r"$\evD \prec \evP$", r"$\evF \prec \evX$"): (
+        Fraction(1, 72),
+        Fraction(5, 27),
+    ),
+    (r"$\evD \prec \evP$", r"$\evV \prec \evP$"): (
+        Fraction(1, 72),
+        Fraction(1, 3),
+    ),
+    (r"$\evD \prec \evP$", r"$\evV \prec \evX$"): (
+        Fraction(1, 72),
+        Fraction(2, 3),
+    ),
+    (r"$\evD \prec \evX$", r"$\evF \prec \evX$"): (
+        Fraction(5, 54),
+        Fraction(5, 27),
+    ),
+    (r"$\evD \prec \evX$", r"$\evV \prec \evX$"): (
+        Fraction(5, 54),
+        Fraction(2, 3),
+    ),
+    (r"$\evD \prec \evA$", r"$\evF \prec \evA$"): (
+        Fraction(5, 48),
+        Fraction(5, 24),
+    ),
+    (r"$\evD \prec \evA$", r"$\evV \prec \evA$"): (
+        Fraction(5, 48),
+        Fraction(3, 4),
+    ),
+    (r"$\evF \prec \evX$", r"$\evV \prec \evX$"): (
+        Fraction(5, 27),
+        Fraction(2, 3),
+    ),
+    (r"$\evV \prec \evP$", r"$\evV \prec \evX$"): (
+        Fraction(1, 3),
+        Fraction(2, 3),
+    ),
+    (r"$\evF \prec \evA$", r"$\evV \prec \evA$"): (
+        Fraction(5, 24),
+        Fraction(3, 4),
+    ),
+    (r"$\evP \prec \evX$", r"$\evV \prec \evX$"): (
+        Fraction(1, 2),
+        Fraction(2, 3),
+    ),
+    (r"$\evX \prec \evA$", r"$\evP \prec \evA$"): (
+        Fraction(1, 2),
+        Fraction(2, 3),
+    ),
+    (r"$\evX \prec \evA$", r"$\evV \prec \evA$"): (
+        Fraction(1, 2),
+        Fraction(3, 4),
+    ),
+    (r"$\evP \prec \evA$", r"$\evV \prec \evA$"): (
+        Fraction(2, 3),
+        Fraction(3, 4),
+    ),
+}
+
+
+def test_a_six_event_desideratum_is_the_stronger_side_like_any_other() -> None:
+    found = {
+        (i.stronger.notation, i.weaker.notation): (
+            i.stronger_frequency,
+            i.weaker_frequency,
+        )
+        for i in implications()
+        if i.stronger.model is ModelName.CASE_STATE
+    }
+    assert found == _SIX_EVENT_STRONGER
+
+
+def test_an_equivalent_pair_is_listed_once_whatever_its_model() -> None:
+    """One rule lists an equivalent pair: the candidate listed first is the
+    stronger, whichever model either side takes its chance from."""
+    listed = [
+        frozenset((i.stronger, i.weaker))
+        for i in implications()
+        if i.equivalent
+    ]
+    assert len(listed) == len(set(listed))
+    order = [d for d, _ in _candidates()]
+    for i in implications():
+        if i.equivalent:
+            assert order.index(i.stronger) < order.index(i.weaker)
+
+
 def test_each_listed_implication_holds_by_its_frequencies() -> None:
     queries = dict((d.notation, q) for d, q in _candidates())
     assert implications()

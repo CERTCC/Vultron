@@ -11,23 +11,24 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""The extended desiderata, scored in each vendor's scope (ADR-0182, ADR-0200).
+"""The one-vendor walk's desiderata, scored in each vendor's scope (ADR-0182, ADR-0200).
 
 A scope is one vendor (ADR-0200): there is no case-wide scope.  Each
-extended desideratum of ``process_model_desiderata.md``
-(:data:`vultron.measure.baselines.EXTENDED`) that the one-vendor model holds
-is scored for every vendor, on that vendor's one-vendor walk, in one of two
-parts (ADR-0200):
+desideratum of the scope that takes its chance from the one-vendor model is
+scored for every vendor, on that vendor's one-vendor walk, in one of two
+parts (ADR-0200).  The desiderata the six-event model scores are scored on
+the vendor's case-state sequence instead
+(:func:`~vultron.measure.scoring.score_prefix`), a difference of chance
+model only, and join the end part in
+:class:`~vultron.measure.scoring.model.VendorScore`:
 
-* **The end part**: the desiderata of every theme but Embargo.  Those of
-  the six-event model, the original twelve, join it in
-  :class:`~vultron.measure.scoring.model.VendorScore`.
+* **The end part**: the desiderata of every theme but Embargo.
 * **The embargo part**: the desiderata of the Embargo theme, ``E`` and
   ``Ex_own`` before ``P``, ``X`` and ``A``, and ``F_i ≺ Ex_own``.
 
-Two are left out.  ``F_i ≺ P`` is the original twelve's ``F ≺ P`` for each
-vendor, which the vendor's score already counts, and ``V_i ≺ F_j`` is
-contested (ADR-0200, #6502).
+Two are left out.  ``F_i ≺ P`` asks the same query as ``F ≺ P``, which the
+vendor's sequence score already counts, and ``V_i ≺ F_j`` is contested
+(ADR-0200, #6502).
 
 A part counts each group of equivalent desiderata once
 (:func:`scope_parts`, through
@@ -84,8 +85,8 @@ from vultron.measure.scoring.record import CaseRecord, NotAJointStateError
 
 
 class ScopeDesiderata(NamedTuple):
-    """The extended desiderata of a vendor's scope, by part, in catalog
-    order."""
+    """The desiderata of a vendor's scope that its one-vendor walk scores,
+    by part, in catalog order."""
 
     end: tuple[Desideratum, ...]
     """The desiderata of every theme but Embargo, scored in the end part."""
@@ -95,16 +96,17 @@ class ScopeDesiderata(NamedTuple):
 
 @cache
 def scope_parts() -> ScopeDesiderata:
-    """The extended desiderata a vendor's scope scores, by part, each group
+    """The desiderata a vendor's one-vendor walk scores, by part, each group
     of equivalent ones once.
 
     Read from :func:`~vultron.measure.baselines.scope_desiderata`, the one
-    list case advice and the case shadow tool read too, less those of the
-    six-event model, which the vendor's sequence score already counts.  The
-    end part holds every theme but Embargo; the embargo part, Embargo.
+    list case advice and the case shadow tool read too, less the desiderata
+    the six-event model scores: they take their chance from that model, so
+    the vendor's sequence score counts them, not the walk.  The end part
+    holds every theme but Embargo; the embargo part, Embargo.
 
     Raises:
-        ValueError: An extended desideratum of the scope takes chance from a
+        ValueError: A desideratum of the scope takes chance from a joint
             model other than the one-vendor one, so its walk cannot score it.
     """
     held = [
@@ -113,7 +115,7 @@ def scope_parts() -> ScopeDesiderata:
     walked = [d.notation for d in held if d.model is not ModelName.ONE_VENDOR]
     if walked:
         raise ValueError(
-            "a vendor's scope scores its extended desiderata on the one-vendor"
+            "a vendor's scope scores its joint-model desiderata on the one-vendor"
             f" walk, but {', '.join(walked)} takes chance from another model"
         )
     return ScopeDesiderata(

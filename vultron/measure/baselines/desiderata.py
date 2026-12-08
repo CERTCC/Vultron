@@ -446,8 +446,8 @@ def _scoped(query: Query, given: frozenset[Event]) -> Query:
 def _candidates() -> list[tuple[Desideratum, Query]]:
     """Every desideratum expressible over the one-vendor model, each query once.
 
-    An original desideratum whose one-vendor restatement is an extended one
-    (``F ≺ P`` and ``F_i ≺ P``) is left to the extended one.
+    Two desiderata that ask the same query are one candidate, the first
+    listed: ``F_i ≺ P`` stands for ``F ≺ P``, which restates it for vendor 1.
     """
     found: list[tuple[Desideratum, Query]] = []
     for desideratum in (*EXTENDED, *ORIGINAL):
@@ -459,34 +459,29 @@ def _candidates() -> list[tuple[Desideratum, Query]]:
 
 @cache
 def implications() -> tuple[Implication, ...]:
-    """Every pair in which a one-vendor desideratum implies another desideratum.
+    """Every pair in which one desideratum implies another.
 
-    The stronger side is a desideratum that takes chance from the
-    one-vendor model; the weaker side is any other desideratum expressible
-    there, those of the six-event model restated for the one vendor
-    included.  A pair is left out
-    when the weaker always holds within the pair's scope, because it then
-    implies nothing about skill, or never holds there, because then neither
-    does the stronger and no share is defined.  An equivalent pair is listed
-    once.  The two-vendor desideratum has no partner in its model.
+    Every desideratum that can be stated over the one-vendor model may be
+    either side of a pair, whichever model it takes its own chance from:
+    those of the six-event model are restated for the one vendor.  A pair
+    is left out when the weaker always holds within the pair's scope,
+    because it then implies nothing about skill, or never holds there,
+    because then neither does the stronger and no share is defined.  An
+    equivalent pair is listed once, with the one listed first in
+    :func:`_candidates` as the stronger.  The two-vendor desideratum has no
+    partner in its model.
     """
     candidates = _candidates()
     order = {d: i for i, (d, _) in enumerate(candidates)}
     found: list[Implication] = []
     for strong, strong_query in candidates:
-        if strong.model is ModelName.CASE_STATE:
-            continue
         for weak, weak_query in candidates:
             if weak is strong or not implies(
                 ONE_VENDOR_MODEL, strong_query, weak_query
             ):
                 continue
             equivalent = implies(ONE_VENDOR_MODEL, weak_query, strong_query)
-            if (
-                equivalent
-                and weak.model is not ModelName.CASE_STATE
-                and order[weak] < order[strong]
-            ):
+            if equivalent and order[weak] < order[strong]:
                 continue
             given = strong_query.given | weak_query.given
             weak_f = _frequency(
