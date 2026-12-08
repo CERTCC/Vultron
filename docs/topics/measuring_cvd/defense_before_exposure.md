@@ -81,17 +81,17 @@ Thus observed attacks ($\evA$) after any fix deployment ($\evD$) show that some 
 Most deployers are not participants, so the case cannot see global deployment, and a close cannot wait for it.
 For this reason, the case's $\evD$ is the deployment by its own deployers, and an $\evA$ that follows it measures no failure of the case.
 
-Two hindsight indicators read the attacks against deployment:
+Two path preferences read the attacks against deployment, and each one looks back over the history:
 
 - **Attacks after a close.**
-  For each participant that closes its report, the indicator records whether attacks were first observed after the close.
+  For each participant that closes its report, the preference records whether attacks were first observed after the close.
   Attacks after the close show that deployment was not complete somewhere at the time of the close.
 - **Attacks after every deployer deployed.**
-  For the case, the indicator records whether attacks were first observed after every deployer of the case had deployed.
+  For the case, the preference records whether attacks were first observed after every deployer of the case had deployed.
   The case's own deployers all had the fix, so these attacks are direct evidence of vulnerable systems outside the case.
-  This indicator can show which large deployers a case should include before publication.
+  This preference can show which large deployers a case should include before publication.
 
-Neither indicator is a fault of a participant, and neither is a desideratum.
+Neither preference is a fault of a participant, and neither is a desideratum.
 A participant that closes after its own work is done closes well, and attacks that come later are a fact about deployment outside its control.
 The closer cannot finish the deployment of other organizations.
 
@@ -102,13 +102,13 @@ Attacks in the same ledger entry as the close or the last deployment do not coun
 A deployer of the case is a participant that has joined and holds the Deployer role, or that has a fix-deployed event.
 An invited deployer that has not joined is outside the case.
 A case with no deployer records "no deployer", because no deployment by its deployers can be complete.
-A case in which some deployer has not deployed records "not all deployed", and the indicator does not read its attacks.
+A case in which some deployer has not deployed records "not all deployed", and the preference does not read its attacks.
 
 ---
 
 ## Path preferences
 
-This theme has two path preferences, the hindsight indicators of [Attacks after deployment show a vulnerable system somewhere](#attacks-after-deployment-show-a-vulnerable-system-somewhere).
+This theme has two path preferences, described in [Attacks after deployment show a vulnerable system somewhere](#attacks-after-deployment-show-a-vulnerable-system-somewhere).
 
 | Preference | Measure | Scope |
 |---|---|---|
