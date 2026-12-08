@@ -115,6 +115,7 @@ You can give more than one entry for a flag, for example one saying you posted i
 For `P` and `X`, set `madePublicBy` to say who made the information public: `SENDER` if you did, `PARTICIPANT` with the other participant's actor id in `participant`, `OUTSIDE` for someone outside the case, or `UNKNOWN`.
 Leave `madePublicBy` out of a basis for `A`, because attacks are observed, not published.
 Each entry can add a `summary` and `evidence` links, each a `CaseReference`.
+Each evidence reference states whether its resource is `public`, and a published proof of concept or write-up that would let an adversary reproduce the vul also sets `disclosesVul`.
 A flag you raise with no basis reads as made public by an unknown party, and your status is not refused for what your bases say (RSH-09-015, RSH-09-017).
 The fields are listed in [Public-state basis](../../../reference/messages/cs.md#public-state-basis).
 

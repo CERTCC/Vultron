@@ -72,7 +72,8 @@ def the_case(t: CaseTranslation) -> None:
         id_=t.ids.minted("reference:vince"),
         url=CaseReferenceLink(href=t.ids.case_url, rel=[ISSUE_TRACKING_REL]),
         name=f"VINCE case VU#{case.vuid}",
-        # A VINCE Comm case page is open to the case's participants only.
+        # A VINCE Comm case page is open to the case's participants only
+        # (CM-05-029).
         public=False,
         published=at,
         updated=at,

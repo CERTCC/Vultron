@@ -18,6 +18,7 @@ from vultron.core.models.actor import VultronService
 from vultron.core.models.base import CoreObject
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.note import VultronNote
@@ -272,3 +273,47 @@ def test_vultron_case_rewrites_status_context_to_case_id() -> None:
     status = case.case_statuses[0]
     assert isinstance(status, CaseStatus)
     assert status.context == case.id_
+
+
+# ---------------------------------------------------------------------------
+# A refused assignment keeps the earlier value (ARCH-21-010)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.spec("ARCH-21-010")
+def test_a_value_a_field_rule_refuses_is_not_kept() -> None:
+    note = make(VultronNote, content="Held")
+
+    with pytest.raises(ValidationError):
+        note.content = ""
+
+    assert note.content == "Held"
+
+
+@pytest.mark.spec("ARCH-21-010")
+def test_a_value_a_model_rule_refuses_is_not_kept() -> None:
+    """A ``mode="after"`` validator runs once the value is written, so the
+    write is undone when it refuses (CM-05-026)."""
+    reference = make(
+        CaseReference, url={"href": "https://example.org/a"}, public=False
+    )
+    fields_set = set(reference.model_fields_set)
+
+    with pytest.raises(ValidationError, match="CM-05-026"):
+        reference.discloses_vul = True
+
+    assert reference.discloses_vul is False
+    assert reference.model_fields_set == fields_set
+    assert reference.model_dump()["discloses_vul"] is False
+
+
+@pytest.mark.spec("ARCH-21-010")
+def test_an_accepted_assignment_is_kept_and_recorded_as_set() -> None:
+    reference = make(
+        CaseReference, url={"href": "https://example.org/a"}, public=True
+    )
+
+    reference.discloses_vul = True
+
+    assert reference.discloses_vul is True
+    assert "discloses_vul" in reference.model_fields_set

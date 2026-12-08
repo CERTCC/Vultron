@@ -961,11 +961,12 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      `CaseReference` objects MUST include at minimum a `url` field, an `as:Link` whose
-      `href` names the referenced resource.
+      `CaseReference` objects MUST include a `url` field, an `as:Link` whose `href`
+      names the referenced resource.
     rationale: >-
-      A reference points a reader to a public resource. Without a `url` and its `href`,
-      it identifies nothing that a consumer can get or examine.
+      A reference points a reader to a resource the reader can locate, outside the case
+      or a Note of it (CM-05-027). Without a `url` and its `href`, it identifies nothing
+      that a consumer can get or examine.
     verification: >-
       A test marked `CM-05-005` builds a `CaseReference` with no `url`, and one whose
       `url` Link has no `href`, and asserts both are refused.
@@ -1181,9 +1182,10 @@ groups:
     statement: >-
       A receiver MUST refuse a `CaseReference` that does not state `public`.
     rationale: >-
-      No default can stand in for the offerer's statement: reading an unstated one as
+      No default can stand in for a sender's statement: reading an unstated one as
       public makes a private workaround a publication, and reading it as not public
-      hides a published fix (ADR-0228).
+      hides a published fix (ADR-0228). A reference the CASE_MANAGER builds from a link
+      that states no marker is CM-05-029's.
     verification: >-
       Tests marked `CM-05-023` assert a reference without `public` is refused at
       construction and at the parse edge.
@@ -1196,9 +1198,9 @@ groups:
     kind: protocol
     statement: >-
       A `CaseReference` MAY carry a boolean `disclosesVul` that states whether the
-      resource discloses the vul. A resource discloses the vul when it would let an
-      adversary reproduce the vul in short order; knowing only that a product has a
-      problem does not, by itself, disclose it.
+      resource discloses the vul. A resource discloses the vul when an adversary could
+      reproduce the vul from it in short order. Knowing only that a product has a
+      problem does not disclose it.
     rationale: >-
       A hardening advisory that does not say why, a silent patch or a detection
       signature for attack behavior can be public while no adversary could reproduce
@@ -1282,6 +1284,23 @@ groups:
     - ADR-0228
     stories:
     - story_2022_069
+  - id: CM-05-029
+    priority: MUST
+    kind: project
+    statement: >-
+      This implementation MUST mark as not public each `CaseReference` it builds from a
+      link that states no `public` marker. Such links include a report's CSAF
+      references, a case proposal's `referenceLinks` and a VINCE case page.
+    rationale: >-
+      A report states a link, not whether its resource is published, and the
+      implementation does not guess for the reporter. Reading such a link as not public
+      claims no publication, so no fact of ADR-0228 follows from it; a participant that
+      knows the resource is public offers a reference that says so (CM-34-003).
+    verification: >-
+      Tests marked `CM-05-029` build a reference from a CSAF claim, from a stated link
+      and from a VINCE case, and assert each is not public and not disclosing.
+    adr:
+    - ADR-0228
 - id: CM-06
   title: Case Update Broadcast
   specs:

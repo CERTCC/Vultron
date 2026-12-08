@@ -312,12 +312,17 @@ def ports(dl: SqliteDataLayer) -> dict[str, Any]:
 
 
 def offer_of(
-    kind: OfferKind, sender: str = OFFERER_ID, offer_id: str = ""
+    kind: OfferKind,
+    sender: str = OFFERER_ID,
+    offer_id: str = "",
+    *,
+    record: VulnerabilityItem | CaseReference | None = None,
 ) -> as_Offer:
+    """An offer of *record* (default: the kind's own record)."""
     if kind is ITEM_UPDATE:
         return update_offer_of(sender=sender, offer_id=offer_id)
     return kind.build_offer(
-        kind.record(),
+        record if record is not None else kind.record(),
         target=CASE_ID,
         actor=sender,
         to=[CASE_MANAGER_ID],
@@ -426,9 +431,20 @@ def decide(
     )
 
 
+#: Every pair of markers a reference may state: (public, discloses_vul)
+#: (CM-05-022, CM-05-024).
+MARKER_PAIRS = [
+    pytest.param(True, True, id="public-disclosing"),
+    pytest.param(True, False, id="public-not-disclosing"),
+    pytest.param(False, False, id="not-public"),
+]
+
+
 def run_offer_trigger(
-    dl: SqliteDataLayer, kind: OfferKind, actor_id: str
+    dl: SqliteDataLayer, kind: OfferKind, actor_id: str, **reference: Any
 ) -> ActivityResult:
+    """Run *kind*'s offer trigger as *actor_id*; *reference* overrides a
+    reference offer's request fields, such as its markers."""
     if kind is ITEM_UPDATE:
         use_case: SvcActivityTriggerBase = (
             SvcOfferVulnerabilityItemUpdateUseCase(
@@ -458,12 +474,17 @@ def run_offer_trigger(
     else:
         use_case = SvcOfferCaseReferenceToCaseUseCase(
             dl,
-            OfferCaseReferenceToCaseTriggerRequest(
-                actor_id=actor_id,
-                case_id=CASE_ID,
-                url=CaseReferenceLink(href="https://example.org/patches/w"),
-                name="Vendor patch",
-                public=True,
+            OfferCaseReferenceToCaseTriggerRequest.model_validate(
+                {
+                    "actor_id": actor_id,
+                    "case_id": CASE_ID,
+                    "url": CaseReferenceLink(
+                        href="https://example.org/patches/w"
+                    ),
+                    "name": "Vendor patch",
+                    "public": True,
+                    **reference,
+                }
             ),
             **ports(dl),
             clock=SystemClock(),
@@ -480,6 +501,7 @@ __all__ = [
     "HELD_ITEM_ID",
     "HELD_NOTE",
     "ITEM_UPDATE",
+    "MARKER_PAIRS",
     "CASE_MANAGER_ID",
     "INVITEE_ID",
     "KINDS",

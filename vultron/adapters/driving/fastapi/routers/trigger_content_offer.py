@@ -283,9 +283,13 @@ def trigger_add_product_status(
         "Queues Offer(Add(CaseReference)[target=VulnerabilityCase]), the "
         "proposed reference with its id, its url Link, whether its resource "
         "is public and whether it discloses the vul, addressed to the "
-        "case's CASE_MANAGER alone (CM-34-003, PCR-08-001).  The CASE_MANAGER"
-        " admits or declines it.  Returns 422 and queues nothing when the "
-        "actor is not an active participant of the case (CM-34-009)."
+        "case's CASE_MANAGER alone (CM-34-003, PCR-08-001).  The body states "
+        "``public`` and, optionally, ``discloses_vul`` (also spelled "
+        "``disclosesVul``).  The CASE_MANAGER admits or declines it.  Returns "
+        "422 and queues nothing when the body states no ``public`` "
+        "(CM-05-023), when a reference that is not public claims to disclose "
+        "the vul (CM-05-026), or when the actor is not an active participant "
+        "of the case (CM-34-009)."
     ),
     operation_id="actors_trigger_offer_case_reference_to_case",
     response_model=ActivityResult,

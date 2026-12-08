@@ -21,7 +21,7 @@ TRIG-03-002: unknown fields are silently ignored (``extra="ignore"``).
 
 from typing import Self
 
-from pydantic import Field, model_validator
+from pydantic import AliasChoices, Field, model_validator
 
 from vultron.core.models.base import NonEmptyString
 from vultron.core.models.case_reference import CaseReferenceLink
@@ -99,7 +99,13 @@ class OfferCaseReferenceToCaseRequest(CaseTriggerRequest):
     url: CaseReferenceLink
     name: NonEmptyString | None = None
     public: bool
-    discloses_vul: bool = False
+    # The wire spelling too, as the Link's own fields take theirs: a body
+    # copied from a reference must not lose its disclosure claim to
+    # ``extra="ignore"`` (CM-05-026).
+    discloses_vul: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("discloses_vul", "disclosesVul"),
+    )
 
     @property
     def offered_fields(self) -> dict[str, object]:

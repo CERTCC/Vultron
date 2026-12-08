@@ -225,8 +225,9 @@ class CaseReferenceLink(ValidatedAssignmentMixin, BaseModel):
 class CaseReference(CoreObject):
     """Domain representation of a typed external reference for a case.
 
-    Links to external resources (e.g., public advisory, patch, vendor
-    bulletin) rather than embedding their content.  The reference is an
+    Links to a resource, outside the case (e.g., an advisory, a patch, a
+    vendor bulletin) or a Note of the case (CM-05-027), rather than
+    embedding its content.  The reference is an
     object with its own id; what it points at, and what kind of resource
     that is, live on the :class:`CaseReferenceLink` in ``url``.
 
@@ -260,7 +261,7 @@ class CaseReference(CoreObject):
     # the URI branch, and a reference narrows it to the Link branch.
     url: CaseReferenceLink = Field(
         ...,
-        description="Link to the external resource",
+        description="Link to the resource, external or a Note of the case",
     )
     name: NonEmptyString | None = Field(
         default=None,

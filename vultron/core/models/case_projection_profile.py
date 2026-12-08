@@ -30,8 +30,9 @@ is not a case field.  Each call site uses one fixed profile:
 
 - :data:`PUBLIC_PROFILE`, at the draft step of the publication pipeline:
   the facts of a public advisory, with no ledger and no embargo register;
-  it names no participant but the vendors whose records hold products, and
-  its current case status shows only its PXA state.
+  it names no participant but the vendors whose records hold products, its
+  current case status shows only its PXA state, and it shows only the
+  references whose resource is public (CM-05-022).
 - :data:`JOINED_PROFILE`, at the operator's request for a document to give a
   party outside Vultron: what a joined participant sees, without the case
   bookkeeping.
@@ -67,8 +68,10 @@ from vultron.core.models.case_preview_profile import (
     held_current_status,
     preview_type,
 )
+from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.preview_object import PreviewObject, to_loose
+from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.models.wire_keys import wire_key
 from vultron.enums.roles import CVDRole
 from vultron.primitives import same_actor_id
@@ -188,7 +191,7 @@ class ProjectionProfile:
     """The profile one call site cuts a case by for a projection (ADR-0219).
 
     Attributes:
-        name: The versioned name, such as ``public-v2``.  A projection's
+        name: The versioned name, such as ``public-v3``.  A projection's
             identity derives from it, so it changes whenever the profile or a
             renderer changes what a projection holds.
         distribution: The label every document cut by this profile is shared
@@ -347,6 +350,48 @@ def product_records(case: VulnerabilityCase) -> object:
     return records or None
 
 
+def _public_only(
+    references: Sequence[str | CaseReference],
+) -> list[CaseReference]:
+    """The held references in *references* whose resource is public.
+
+    A reference held by id alone states no marker the profile can read, so
+    it is left out with the not-public ones (CM-05-022).
+    """
+    return [
+        reference
+        for reference in references
+        if isinstance(reference, CaseReference) and reference.public
+    ]
+
+
+def public_references(case: VulnerabilityCase) -> object:
+    """The case's references whose resource is public (CM-05-022).
+
+    A public advisory shows what is published, not a workaround the
+    participants hold, a participant-only page or a case Note.
+    """
+    return [to_loose(ref) for ref in _public_only(case.case_references)]
+
+
+def public_items(case: VulnerabilityCase) -> object:
+    """The case's items, each with only its public references (CM-05-022).
+
+    An item held by id alone holds no references to cut, so it shows as
+    held.
+    """
+    return [
+        to_loose(
+            item.model_copy(
+                update={"references": _public_only(item.references)}
+            )
+        )
+        if isinstance(item, VulnerabilityItem)
+        else item
+        for item in case.vulnerability_items
+    ]
+
+
 def _substitute(substitution: Substitution) -> PreviewFieldRule:
     """A row a projection may cut any way; it applies *substitution*."""
     return PreviewFieldRule(
@@ -416,15 +461,18 @@ def _profile_rows(
 #: The profile of the publication pipeline's draft step (ADR-0219).  Its
 #: participants are only the vendor records that hold products, each cut to
 #: its products and the vendor's and the projecting actor's own statuses
-#: (ADR-0220).  ``v2``: products and product statuses render.
+#: (ADR-0220).  ``v2``: products and product statuses render.  ``v3``:
+#: only public references show, on the case and on its items (CM-05-022).
 PUBLIC_PROFILE = ProjectionProfile(
-    name="public-v2",
+    name="public-v3",
     distribution=DistributionLabel.CLEAR,
     fields=_profile_rows(
         {
             **{name: _OMIT for name in _JOINED_ONLY},
             "case_participants": _substitute(product_records),
             "case_statuses": _substitute(public_status),
+            "case_references": _substitute(public_references),
+            "vulnerability_items": _substitute(public_items),
         }
     ),
     statement_authors=StatementAuthors.VENDOR_AND_PROJECTOR,
@@ -455,5 +503,7 @@ __all__ = [
     "StatementAuthors",
     "named_id",
     "product_records",
+    "public_items",
+    "public_references",
     "public_status",
 ]

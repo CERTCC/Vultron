@@ -80,13 +80,19 @@ def case_status(
     return status
 
 
-def _evidence(number: int, href: str, tag: str) -> as_CaseReference:
-    """Evidence for a public-state basis, in the case reference format."""
+def _evidence(
+    number: int, href: str, tag: str, *, discloses_vul: bool = False
+) -> as_CaseReference:
+    """Evidence for a public-state basis, in the case reference format.
+
+    Each example's evidence is a published resource, and *discloses_vul*
+    says whether it would let an adversary reproduce the vul (CM-05-024).
+    """
     return as_CaseReference(
         id_=f"https://vultron.example/cases/1/evidence/{number}",
         url=CaseReferenceLink(href=href, rel=[CVE_REFERENCE_TAG_RELS[tag]]),
-        # Evidence that information is public points at a public resource.
         public=True,
+        discloses_vul=discloses_vul,
         **_example_stamp(),
     )
 
@@ -125,8 +131,12 @@ def _exploit_public_basis() -> list[PublicStateBasis]:
             made_public_by=MadePublicBy.SENDER,
             summary="We published a proof-of-concept exploit.",
             evidence=[
+                # A published proof of concept discloses the vul.
                 _evidence(
-                    2, "https://finder.example.org/poc/widget", "exploit"
+                    2,
+                    "https://finder.example.org/poc/widget",
+                    "exploit",
+                    discloses_vul=True,
                 )
             ],
         ),

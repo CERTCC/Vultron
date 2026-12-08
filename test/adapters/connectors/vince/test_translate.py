@@ -526,6 +526,7 @@ def test_a_naive_time_of_reading_is_refused() -> None:
 
 
 @pytest.mark.spec("CRD-03-002")
+@pytest.mark.spec("CM-05-029")
 @pytest.mark.parametrize("stem", CASES)
 def test_each_case_carries_one_issue_tracking_reference_to_its_vince_url(
     stem: str,

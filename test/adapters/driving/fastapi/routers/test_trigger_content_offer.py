@@ -22,6 +22,7 @@ from typing import cast
 import pytest
 from fastapi import BackgroundTasks
 
+from test.support.content_offer import MARKER_PAIRS
 from vultron.adapters.driving.fastapi.routers import trigger_content_offer
 from vultron.adapters.driving.fastapi.routers.trigger_content_offer import (
     _supplied,
@@ -71,9 +72,7 @@ def test_an_update_body_passes_on_only_the_fields_it_sets() -> None:
 
 
 @pytest.mark.spec("CM-05-028")
-@pytest.mark.parametrize(
-    ("public", "discloses_vul"), [(True, True), (True, False), (False, False)]
-)
+@pytest.mark.parametrize(("public", "discloses_vul"), MARKER_PAIRS)
 def test_the_reference_route_passes_on_both_markers(
     monkeypatch: pytest.MonkeyPatch, public: bool, discloses_vul: bool
 ) -> None:

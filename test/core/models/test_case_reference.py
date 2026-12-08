@@ -286,7 +286,7 @@ class TestPublicMarker:
         assert _errors(exc_info.value) == [(("public",), "missing")]
 
     @pytest.mark.spec("CM-05-023")
-    def test_public_is_not_coerced_from_text(self) -> None:
+    def test_public_refuses_text_that_reads_as_no_boolean(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
             make(CaseReference, url={"href": _HREF}, public="maybe")
         assert _errors(exc_info.value) == [(("public",), "bool_parsing")]
@@ -351,6 +351,7 @@ class TestDisclosureMarker:
         )
         with pytest.raises(ValidationError, match="CM-05-026"):
             ref.public = False
+        assert (ref.public, ref.discloses_vul) == (True, True)
 
 
 class TestWireAlias:
