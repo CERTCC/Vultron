@@ -118,6 +118,9 @@ Each entry can add a `summary` and `evidence` links, each a `CaseReference`.
 The Case Owner decides whether your evidence links become references of the case, and may delegate that choice to the CASE_MANAGER (CM-34-012).
 The reference implementation delegates it, and its CASE_MANAGER adds each link the case does not hold yet (CM-34-013).
 A flag you raise with no basis reads as made public by an unknown party, and your status is not refused for what your bases say (RSH-09-015, RSH-09-017).
+Link evidence for each flag you raise, so the Case Owner can judge your claim (RSH-07-008).
+Unless you are the Case Owner, a claim with no evidence can be declined: it stays on your record, but the case does not adopt it and its embargo stays in force (RSH-07-009).
+The reference implementation always declines it, and counts evidence for `X` as evidence for `P` too (RSH-07-010).
 The fields are listed in [Public-state basis](../../../reference/messages/cs.md#public-state-basis).
 
 ### What happens to your report

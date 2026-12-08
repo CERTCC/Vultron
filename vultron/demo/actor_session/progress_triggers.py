@@ -16,6 +16,14 @@
 from datetime import datetime
 from typing import Any, cast
 
+from vultron.core.models._helpers import authored_times
+from vultron.core.models.case_reference import CaseReferenceLink
+from vultron.core.models.embargo_termination import ThreatSignal
+from vultron.core.models.public_state_basis import (
+    MadePublicBy,
+    PublicStateBasis,
+)
+from vultron.demo import wall_clock
 from vultron.demo.actor_session.binding import SessionBinding
 from vultron.demo.actor_session.results import (
     WireActivityResult,
@@ -23,6 +31,34 @@ from vultron.demo.actor_session.results import (
     WireSyncLogEntryResult,
     WireTriggerResult,
 )
+from vultron.wire.as2.vocab.objects.case_reference import as_CaseReference
+
+
+def own_publication_basis(
+    actor_id: str, case_id: str, at: datetime
+) -> PublicStateBasis:
+    """The basis of a demo actor's own publication of *case_id*'s vul.
+
+    The actor made it public itself (SDO-03-012), and links its advisory as
+    the evidence (RSH-07-008).  The advisory sits under the actor's own id,
+    one per case, so a second notice from the actor links the same one.
+    *at* is the act's instant (ADR-0176).
+    """
+    advisory = (
+        f"{actor_id.rstrip('/')}/advisories/{case_id.rsplit('/', 1)[-1]}"
+    )
+    return PublicStateBasis(
+        signal=ThreatSignal.P,
+        made_public_by=MadePublicBy.SENDER,
+        summary="We published an advisory for the vulnerability.",
+        evidence=[
+            as_CaseReference(
+                url=CaseReferenceLink(href=advisory),
+                name="Public advisory",
+                **authored_times(at),
+            )
+        ],
+    )
 
 
 class ProgressTriggers(SessionBinding):
@@ -130,11 +166,37 @@ class ProgressTriggers(SessionBinding):
             path_prefix="demo",
         )
 
-    def notify_published(self) -> WireTriggerResult:
-        """Self-report public disclosure for the bound case (notify-published)."""
+    def notify_published(
+        self, *, public_state_basis: list[PublicStateBasis] | None = None
+    ) -> WireTriggerResult:
+        """Self-report public disclosure for the bound case (notify-published).
+
+        *public_state_basis* says why, linking the claim's evidence
+        (RSH-07-008); ``[]`` states none, which a CASE_MANAGER records but
+        does not adopt from a non-owner (RSH-07-010).  Omitted, the actor
+        states its own publication (:func:`own_publication_basis`).
+        """
+        case_id = self._require_case_id()
+        bases = (
+            public_state_basis
+            if public_state_basis is not None
+            else [
+                own_publication_basis(
+                    str(self.actor.id_), case_id, wall_clock.now()
+                )
+            ]
+        )
         return self._post(
             "notify-published",
-            {"case_id": self._require_case_id()},
+            {
+                "case_id": case_id,
+                "public_state_basis": [
+                    basis.model_dump(
+                        mode="json", by_alias=True, exclude_none=True
+                    )
+                    for basis in bases
+                ],
+            },
             path_prefix="demo",
         )
 
