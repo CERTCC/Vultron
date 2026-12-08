@@ -32,6 +32,7 @@ from test.support.act_runner import run_in_act
 from test.support.addressing import addressees
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -120,6 +121,7 @@ def _add_note(dl: SqliteDataLayer, case_id: str) -> SvcAddNoteToCaseUseCase:
             note_content="Is a workaround available?",
         ),
         trigger_activity=TriggerActivityAdapter(dl),
+        **use_case_ports(dl),
         clock=SystemClock(),
     )
 
@@ -133,6 +135,7 @@ def _add_status(
             actor_id=OWNER, case_id=case_id, rm_state=RM.RECEIVED
         ),
         trigger_activity=TriggerActivityAdapter(dl),
+        **use_case_ports(dl),
         clock=SystemClock(),
     )
 

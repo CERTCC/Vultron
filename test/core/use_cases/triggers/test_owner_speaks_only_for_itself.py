@@ -169,6 +169,8 @@ def _assert_awareness(store: _OwnerStore) -> SvcAddOnBehalfStatusUseCase:
             vf_state=CS_vf.Vf,
         ),
         trigger_activity=TriggerActivityAdapter(store.dl),
+        sync_port=SyncActivityAdapter(store.dl),
+        wire_render_port=As2WireRenderAdapter(),
         clock=SystemClock(),
     )
 
