@@ -14,12 +14,14 @@
 # !/usr/bin/env python
 
 """
-The `vultron.core.case_states.hypercube` module contains the CVDmodel class, which represents the state graph of a Coordinated Vulnerability Disclosure case.
+The `vultron.core.case_states.hypercube` module contains the CVDmodel class, which
+represents the state graph of a Coordinated Vulnerability Disclosure case.
 
 Based on
 Householder, A. D., and Jonathan Spring.
 [A State-Based Model for Multi-Party Coordinated Vulnerability Disclosure (MPCVD)](https://doi.org/10.1184/R1/16416771).
-Tech. Rep. CMU/SEI-2021-SR-021, Software Engineering Institute, Carnegie-Mellon University, Pittsburgh, PA, 2021.
+Tech. Rep. CMU/SEI-2021-SR-021, Software Engineering Institute, Carnegie-Mellon
+University, Pittsburgh, PA, 2021.
 
 Grouped by concern (CS-18-005):
 

@@ -3202,19 +3202,23 @@ groups:
         statement: >-
           A local gate's linter step MUST run ruff's linter and formatter over
           the whole repository, and pyright on the branch's changed Python
-          files that lie inside pyright's configured scope.
+          files and the test files that import a changed module, each inside
+          pyright's configured scope.
         rationale: >-
           Type errors in a Pull Request's own files were the most frequent
           reason a CI run failed, and pyright on a few files answers in
-          seconds, before CI would. ruff takes about a second over the whole
-          repository, so it needs no slice. A whole-project type check is
-          left to CI (PAD-18-027).
+          seconds, before CI would. A changed signature also breaks the
+          unchanged tests that call it, and those were most of the pyright
+          failures only CI found (#7036). ruff takes about a second over the
+          whole repository, so it needs no slice. A whole-project type check
+          is left to CI (PAD-18-027).
         verification: >-
           The `run-linters` skill runs `ruff check`, `ruff format` and
           `pyright-changed`. `test/metadata/test_gate_ceiling.py` checks the
           skill, and `test/metadata/test_pyright_changed.py` checks that
-          `pyright-changed` selects the changed Python files inside the
-          `pyrightconfig.json` scope and passes when none changed.
+          `pyright-changed` selects the changed Python files and the unchanged
+          test files importing them inside the `pyrightconfig.json` scope,
+          and passes when none changed.
       - id: PAD-18-027
         adr:
         - ADR-0221

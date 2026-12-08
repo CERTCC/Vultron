@@ -274,8 +274,8 @@ def _add_participant(
 ) -> str:
     """Add a finder participant for *actor_id* to a stored case; return its id.
 
-    Its row for the embargo in force is ``AGREED`` by default, so a case-content send reaches it while the
-    embargo is in force (CM-10-004).
+    Its row for the embargo in force is ``AGREED`` by default, so a case-content send
+    reaches it while the embargo is in force (CM-10-004).
     """
     from typing import cast
 

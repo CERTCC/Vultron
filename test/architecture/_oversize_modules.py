@@ -88,7 +88,6 @@ KNOWN_OVERSIZE_MODULES: frozenset[str] = frozenset(
         "vultron/metadata/specs/marked_tests.py",
         "vultron/metadata/vince_data/sanitizer.py",
         "vultron/metadata/wire_context/sync.py",
-        "vultron/semantic_registry/case.py",
         "vultron/shadow/readers/vultron_node.py",
         "vultron/wire/as2/embedded_acts.py",
         "vultron/wire/as2/extractor/_instances.py",

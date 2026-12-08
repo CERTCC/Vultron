@@ -304,7 +304,8 @@ class TestCreateCaseProposalReceivedUseCase:
     def test_create_activity_fields_adhere_to_adr_0045(
         self, make_payload: Callable[..., Any]
     ) -> None:
-        """Create(VulnerabilityCase) must use context=case_uri, in_reply_to=accept_uri (ADR-0045 / CP-05-003).
+        """Create(VulnerabilityCase) must use context=case_uri, in_reply_to=accept_uri
+        (ADR-0045 / CP-05-003).
 
         The old assignment (context=accept_uri) caused the inbox deferral router to
         mistake an activity URI for a case ID, deadlocking the bootstrap flow.

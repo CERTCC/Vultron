@@ -1049,7 +1049,8 @@ class TestInviteActorUseCases:
     def test_accept_invite_actor_to_case_adds_participant(
         self, monkeypatch: pytest.MonkeyPatch, make_payload: Callable[..., Any]
     ) -> None:
-        """AcceptInviteActorToCaseReceivedUseCase creates a as_CaseParticipant and adds them to the case."""
+        """AcceptInviteActorToCaseReceivedUseCase creates a as_CaseParticipant and adds
+        them to the case."""
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
         from vultron.enums.roles import CVDRole
         from vultron.wire.as2.vocab.base.objects.actors import as_Organization

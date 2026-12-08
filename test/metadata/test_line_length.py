@@ -12,7 +12,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Tests for :mod:`vultron.metadata.line_length` and the configs that share it.
 
-Specs: PD-10-001 to PD-10-004, PD-10-006.
+Specs: PD-10-001 to PD-10-004, PD-10-006, PD-10-007.
 """
 
 from __future__ import annotations
@@ -25,8 +25,10 @@ import pytest
 import yaml
 
 from test.metadata._git_repo import commit_all, commit_base, git
+from test.metadata._line_text import words
 from vultron.metadata import line_length
 from vultron.metadata.line_length import (
+    DOC_LINE_CEILING,
     LINE_LIMIT,
     added_overlong_lines,
     is_overlong,
@@ -54,28 +56,22 @@ _HEADER = (
 )
 
 
-def _words(n: int) -> str:
-    """A line of *n* characters made of words, so it can be wrapped."""
-    text = ("word " * n)[:n]
-    return text if not text.endswith(" ") else text[:-1] + "x"
-
-
 #: Doc text long enough to be overlong after any prefix the tests give it.
-_LONG = _words(100)
+_LONG = words(100)
 
 #: :data:`_HEADER` with a notice line past the limit, as the real notice has.
 _LONG_HEADER = _HEADER.replace(
-    "Contribute to this project", f"Contribute to this project {_words(40)}"
+    "Contribute to this project", f"Contribute to this project {words(40)}"
 )
 
 
 @pytest.mark.spec("PD-10-002")
 class TestIsOverlong:
     def test_a_line_at_the_limit_passes(self) -> None:
-        assert not is_overlong(_words(LINE_LIMIT))
+        assert not is_overlong(words(LINE_LIMIT))
 
     def test_a_wrappable_line_past_the_limit_is_overlong(self) -> None:
-        assert is_overlong(_words(LINE_LIMIT + 10))
+        assert is_overlong(words(LINE_LIMIT + 10))
 
     def test_one_unbreakable_token_past_the_limit_passes(self) -> None:
         url = "https://example.org/" + "a" * 120
@@ -88,7 +84,7 @@ class TestIsOverlong:
         assert is_overlong(f"see {url} and more")
 
     def test_the_newline_is_not_counted(self) -> None:
-        assert not is_overlong(_words(LINE_LIMIT) + "\n")
+        assert not is_overlong(words(LINE_LIMIT) + "\n")
 
 
 @pytest.mark.spec("PD-10-002")
@@ -249,7 +245,7 @@ def _write(root: Path, rel: str, text: str) -> None:
 @pytest.mark.spec("PD-10-002")
 class TestExtractors:
     def test_spec_yaml_items_name_file_and_text(self, tmp_path: Path) -> None:
-        long_line = "  statement: " + _words(100)
+        long_line = "  statement: " + words(100)
         _write(tmp_path, "specs/a.yaml", f"id: A\n{long_line}\n")
         assert overlong_spec_yaml_lines(tmp_path) == {
             f"specs/a.yaml: {long_line.strip()}"
@@ -258,7 +254,7 @@ class TestExtractors:
     def test_a_repeated_line_is_one_item_per_occurrence(
         self, tmp_path: Path
     ) -> None:
-        long_line = _words(100)
+        long_line = words(100)
         _write(tmp_path, "specs/a.yaml", f"{long_line}\n{long_line}\n")
         assert overlong_spec_yaml_lines(tmp_path) == {
             f"specs/a.yaml: {long_line}",
@@ -266,26 +262,26 @@ class TestExtractors:
         }
 
     def test_a_moved_line_is_the_same_item(self, tmp_path: Path) -> None:
-        long_line = _words(100)
+        long_line = words(100)
         _write(tmp_path, "specs/a.yaml", f"{long_line}\nshort\n")
         before = overlong_spec_yaml_lines(tmp_path)
         _write(tmp_path, "specs/a.yaml", f"short\nshorter\n{long_line}\n")
         assert overlong_spec_yaml_lines(tmp_path) == before
 
     def test_a_line_moved_to_another_file_is_not_new(self) -> None:
-        line = _words(100)
+        line = words(100)
         base = frozenset({f"specs/a.yaml: {line}"})
         assert new_lines(base, frozenset({f"specs/b.yaml: {line}"})) == set()
 
     def test_a_copy_of_a_line_is_new(self) -> None:
-        line = _words(100)
+        line = words(100)
         base = frozenset({f"specs/a.yaml: {line}"})
         head = base | {f"specs/b.yaml: {line}"}
         assert new_lines(base, head) == {f"specs/b.yaml: {line}"}
 
     def test_python_items_cover_doc_lines_only(self, tmp_path: Path) -> None:
-        long_doc = "# " + _words(100)
-        long_code = "x = '" + _words(100) + "'"
+        long_doc = "# " + words(100)
+        long_code = "x = '" + words(100) + "'"
         _write(tmp_path, "vultron/m.py", f"{_HEADER}{long_doc}\n{long_code}\n")
         assert overlong_python_doc_lines(tmp_path) == {
             f"vultron/m.py: {long_doc}"
@@ -294,7 +290,7 @@ class TestExtractors:
     def test_python_files_outside_the_roots_are_not_read(
         self, tmp_path: Path
     ) -> None:
-        _write(tmp_path, "docs/_scripts/m.py", "# " + _words(100) + "\n")
+        _write(tmp_path, "docs/_scripts/m.py", "# " + words(100) + "\n")
         assert overlong_python_doc_lines(tmp_path) == frozenset()
 
 
@@ -339,22 +335,38 @@ class TestMarkdownlintConfig:
 
 @pytest.mark.spec("PD-10-006")
 class TestLimitsAgree:
-    def test_ruff_max_doc_length_is_the_limit(self) -> None:
-        pyproject = tomllib.loads(
-            (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-        )
-        lint = pyproject["tool"]["ruff"]["lint"]
-        assert lint["pycodestyle"]["max-doc-length"] == LINE_LIMIT
+    def test_the_guard_limit_is_88(self) -> None:
+        assert LINE_LIMIT == 88
 
     def test_markdownlint_line_length_is_the_limit(self) -> None:
         md013 = _markdownlint_config()["config"]["MD013"]
         assert md013["line_length"] == LINE_LIMIT
 
 
+@pytest.mark.spec("PD-10-007")
+class TestDocLineCeiling:
+    @staticmethod
+    def _ruff_lint() -> dict:
+        pyproject = tomllib.loads(
+            (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        )
+        return pyproject["tool"]["ruff"]["lint"]
+
+    def test_ruff_max_doc_length_is_the_hard_ceiling(self) -> None:
+        lint = self._ruff_lint()
+        assert lint["pycodestyle"]["max-doc-length"] == DOC_LINE_CEILING == 100
+
+    def test_ruff_enforces_the_hard_ceiling(self) -> None:
+        assert "W505" not in self._ruff_lint().get("ignore", [])
+
+    def test_the_hard_ceiling_is_above_the_limit(self) -> None:
+        assert DOC_LINE_CEILING > LINE_LIMIT
+
+
 @pytest.mark.spec("PD-10-003")
 class TestAddedOverlongLines:
     def test_a_renamed_file_adds_no_line(self, tmp_path: Path) -> None:
-        long_line = _words(100)
+        long_line = words(100)
         _write(tmp_path, "specs/a.yaml", f"{long_line}\n")
         commit_base(tmp_path)
         git(tmp_path, "checkout", "-q", "-b", "work")
@@ -370,9 +382,9 @@ class TestAddedOverlongLines:
         assert check.added == frozenset()
 
     def test_an_edited_line_is_added(self, tmp_path: Path) -> None:
-        _write(tmp_path, "specs/a.yaml", f"{_words(100)}\n")
+        _write(tmp_path, "specs/a.yaml", f"{words(100)}\n")
         commit_base(tmp_path)
-        _write(tmp_path, "specs/a.yaml", f"{_words(101)}\n")
+        _write(tmp_path, "specs/a.yaml", f"{words(101)}\n")
         check = added_overlong_lines(
             overlong_spec_yaml_lines,
             repo_root=tmp_path,
@@ -380,12 +392,12 @@ class TestAddedOverlongLines:
             base_ref="base",
             require_base=True,
         )
-        assert check.added == {f"specs/a.yaml: {_words(101)}"}
+        assert check.added == {f"specs/a.yaml: {words(101)}"}
 
     def test_a_copy_of_an_untouched_line_into_a_new_file_is_added(
         self, tmp_path: Path
     ) -> None:
-        long_line = _words(100)
+        long_line = words(100)
         _write(tmp_path, "specs/a.yaml", f"{long_line}\n")
         commit_base(tmp_path)
         _write(tmp_path, "specs/b.yaml", f"{long_line}\n")
@@ -407,7 +419,7 @@ class TestAddedOverlongLines:
         assert check.head_total is None
 
     def test_a_deleted_file_adds_no_line(self, tmp_path: Path) -> None:
-        _write(tmp_path, "specs/a.yaml", f"{_words(100)}\n")
+        _write(tmp_path, "specs/a.yaml", f"{words(100)}\n")
         _write(tmp_path, "specs/b.yaml", "short\n")
         commit_base(tmp_path)
         (tmp_path / "specs/a.yaml").unlink()
@@ -417,7 +429,7 @@ class TestAddedOverlongLines:
         self, tmp_path: Path
     ) -> None:
         """Leaving untouched files out of both sides changes no result."""
-        lines = [_words(90 + n) for n in range(6)]
+        lines = [words(90 + n) for n in range(6)]
         _write(tmp_path, "specs/kept.yaml", f"{lines[0]}\n{lines[1]}\n")
         _write(tmp_path, "specs/edited.yaml", f"{lines[2]}\n{lines[3]}\n")
         _write(tmp_path, "specs/moved.yaml", f"{lines[4]}\n")

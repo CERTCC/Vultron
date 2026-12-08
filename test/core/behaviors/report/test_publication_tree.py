@@ -268,7 +268,8 @@ def test_stochastic_publish_pipeline_nodes_are_fuzzers() -> None:
 
 
 def test_full_tick_with_stochastic_evaluator_writes_intent_record() -> None:
-    """AC-1: a full tick with the real PrioritizePublicationIntents Evaluator writes the intent record.
+    """AC-1: a full tick with the real PrioritizePublicationIntents Evaluator writes the
+    intent record.
 
     Uses the STOCHASTIC bundle (which provides the real PrioritizePublicationIntents
     evaluator) with stub Prepare*/Publish factories so the tree ticks to SUCCESS

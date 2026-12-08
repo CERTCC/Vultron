@@ -39,6 +39,7 @@ from pydantic import ValidationError
 
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.models.case_proposal_admission import (
     CaseProposalAdmissionRecord,
 )
@@ -293,13 +294,17 @@ class RecordProposalDeclineNode(DataLayerActionWithPorts):
         return Status.SUCCESS
 
 
-class EmitRejectCaseProposalNode(_EmitSingleActivityBase):
+class EmitRejectCaseProposalNode(
+    ReceivedRequestInputMixin, _EmitSingleActivityBase
+):
     """Emit ``Reject(CaseProposal)`` through the shared outbox seam.
 
     CP-05-004: when the case actor service declines a proposal it MUST send
     ``Reject(CaseProposal)`` with the proposal as ``object_``.  This codebase
     embeds it inline (CP-05-009) so the report receiver has full context without
-    a second round-trip (AKM-03-003).
+    a second round-trip (AKM-03-003).  The Reject names the received
+    ``Create(CaseProposal)`` in ``in_reply_to``, read from the ``/activity``
+    run key (RF-08-001); a run with none raises ``VultronWiringError``.
 
     The node writes no case state and creates no participants.  It is reachable
     only from the two decline acts (the admission decline and the closed-case
@@ -351,6 +356,7 @@ class EmitRejectCaseProposalNode(_EmitSingleActivityBase):
             proposal=self._proposal_dict,
             to=[self._proposer_uri],
             summary=reason,
+            in_reply_to=self._require_received_request_id(),
             at=self._require_act_instant(),
         )
 

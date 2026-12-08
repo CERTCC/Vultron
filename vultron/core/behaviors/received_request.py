@@ -102,6 +102,25 @@ class ReceivedRequestInputMixin:
         value = getattr(self._received, "activity_id", None)
         return value if isinstance(value, str) and value else None
 
+    def _require_received_request_id(self) -> str:
+        """The id of the received activity, for a node that answers it.
+
+        A response names the activity it answers (RF-08-001), so a node that
+        builds one runs only in a received run.
+
+        Raises:
+            VultronWiringError: the run put no received activity on the
+                blackboard.
+        """
+        received_id = self._received_request_id()
+        if received_id is None:
+            raise VultronWiringError(
+                f"{getattr(self, 'name', type(self).__name__)}: no received"
+                " activity on the blackboard for the response to name in"
+                " inReplyTo (RF-08-001)"
+            )
+        return received_id
+
     def _followed_act_id(self) -> str | None:
         """The act that caused this node's act, its immediate cause (RF-08-005).
 

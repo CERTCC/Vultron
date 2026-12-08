@@ -11,5 +11,6 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """
-The `vultron.core.case_states.patterns` package implements state patterns in support of the CVD Case State Model.
+The `vultron.core.case_states.patterns` package implements state patterns in support of
+the CVD Case State Model.
 """

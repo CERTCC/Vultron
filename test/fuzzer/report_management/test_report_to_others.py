@@ -496,7 +496,8 @@ def test_inject_coordinator_creates_potential_participants_if_absent() -> None:
 
 
 def test_more_vendors_inject_vendor_exhausts_list() -> None:
-    """MoreVendors+InjectVendor sequence fully drains identified_vendors into potential_participants."""
+    """MoreVendors+InjectVendor sequence fully drains identified_vendors into
+    potential_participants."""
     vendors = ["VendorA", "VendorB", "VendorC"]
     py_trees.blackboard.Blackboard.storage["/identified_vendors"] = list(
         vendors

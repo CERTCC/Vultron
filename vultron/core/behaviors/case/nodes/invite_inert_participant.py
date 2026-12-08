@@ -372,7 +372,8 @@ class AdvanceInviteeVFToVendorAwareNode(NamedSubtree):
     ``/invitee_vf_status_id`` for ``CommitInviteeAcceptEntriesNode``; it is
     ``""`` otherwise.
 
-    The write is :class:`~vultron.core.behaviors.case.nodes.participant.status.CreateParticipantStatusNode`,
+    The write is
+    :class:`~vultron.core.behaviors.case.nodes.participant.status.CreateParticipantStatusNode`,
     the sole writer (BTND-10-001), composed as a child (BT-25-001)::
 
         AdvanceInviteeVFToVendorAwareNode (NamedSubtree)

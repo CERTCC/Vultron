@@ -108,8 +108,9 @@ class _RmInvalidateReportActivity(
 class _RmCloseReportActivity(DeferredBuild, RepliesToObject, as_Reject):
     """The actor is closing the report.
     This corresponds to the Vultron Message Type RC when no case exists.
-    It can only be emitted when the report is in the RM.INVALID state, because anything past that will
-    have an associated VulnerabilityCase object, and closure of the case falls to the _RmCloseCaseActivity activity.
+    It can only be emitted when the report is in the RM.INVALID state, because anything
+    past that will have an associated VulnerabilityCase object, and closure of the case
+    falls to the _RmCloseCaseActivity activity.
 
     object_: the _RmSubmitReportActivity offer wrapping the as_VulnerabilityReport
         (inline typed object required — bare string IDs are rejected at
