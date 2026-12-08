@@ -239,6 +239,14 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
         self._report_id = report_id
         self._case_roles = tuple(proposer_case_roles)
 
+    @property
+    def case_roles(self) -> list[CVDRole]:
+        """The roles the Case Owner's record is seated with.
+
+        The roles its proposal states, then ``CASE_OWNER`` (CP-09-007).
+        """
+        return _effective_case_roles(self._case_roles)
+
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
         "case_id": PortInformation(data_type=str, required=False),
@@ -396,7 +404,7 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
         # Roles come from the proposal (CP-09-007, ADR-0133) so role guards
         # (e.g. CheckVendorRoleNode) work for a VENDOR-role owner without
         # mislabelling a coordinator owner as a VENDOR.
-        roles = _effective_case_roles(self._case_roles)
+        roles = self.case_roles
         products: list[Product] = []
         product_statuses: list[ProductStatus] = []
         if stored_case is not None:
