@@ -138,7 +138,8 @@ class as_Relationship(as_Object):
 
     subject: as_ObjectRef | None = None
     object: as_ObjectRef | None = None
-    # AS2 spec allows a string term or a URI (e.g. from https://vocab.org/relationship/); str covers both
+    # AS2 spec allows a string term or a URI (e.g. from
+    # https://vocab.org/relationship/); str covers both
     relationship: NonEmptyString | None = None
 
 

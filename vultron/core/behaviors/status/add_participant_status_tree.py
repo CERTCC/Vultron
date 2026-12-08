@@ -41,7 +41,7 @@ path by which a participant's P, X or A report reaches the case status:
     │   ├─ CarriedObjectInTargetCaseNode      # Guard: status of this case (HP-08-007)
     │   ├─ OnBehalfAssertion                  # Another's record: only v→V/d→D (RSH-08-014)
     │   ├─ CheckParticipantStatusAcceptableNode  # Guard: accept whole or refuse whole (RSH-09)
-    │   └─ RefusalEffects → IfCaseManager[EmitRMGapNoteNode]  # Note on a wholly refused regression (RSH-06-004)
+    │   └─ RefusalEffects → IfCaseManager[EmitRMGapNoteNode]  # Gap note (RSH-06-004)
     └─ AddParticipantStatusBTAct (ActTransaction, only if case_id)  # One act (CLP-07-015)
         ├─ GuardedCommitOrSkip (Selector)  # Record receipt first (CLP-10-006)
         │   ├─ Sequence("SkipIfNotCaseManager")

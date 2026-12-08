@@ -115,7 +115,8 @@ def test_activity_pattern_match_returns_false_for_wrong_activity_type() -> (
 @pytest.mark.spec("VAM-02-001")
 @pytest.mark.spec("SE-01-002")
 def test_extract_intent_report_pass_through_fields() -> None:
-    """New VulnerabilityReport fields (summary, url, media_type, published, updated) survive extraction."""
+    """New VulnerabilityReport fields (summary, url, media_type, published, updated)
+    survive extraction."""
     from vultron.wire.as2.vocab.base.objects.activities.transitive import (
         as_Create,
     )

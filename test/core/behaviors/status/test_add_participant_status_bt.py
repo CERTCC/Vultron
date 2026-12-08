@@ -20,8 +20,8 @@ and StatusAdoptionGate authorization (ADR-0046, RSH-01-001 to RSH-01-004):
 
   1. SenderIsParticipantNode             — unknown sender is rejected
   2. AppendParticipantStatusNode               — status appended, RM regression rejected
-  StatusAdoptionGate: SenderIsCaseOwnerNode                — CASE_OWNER gospel bypass (RSH-01-002)
-  StatusAdoptionGate: StatusAdoptionGate                   — Fallback: bypass or call-out (RSH-01-002)
+  StatusAdoptionGate: SenderIsCaseOwnerNode — CASE_OWNER gospel bypass (RSH-01-002)
+  StatusAdoptionGate: StatusAdoptionGate    — Fallback: bypass or call-out (RSH-01-002)
   StatusAdoptionGate: EmitCaseStatusUpdateNode — direct ledger write
       (RSH-01-003, RSH-04-006)
 
@@ -1133,7 +1133,8 @@ class TestAddParticipantStatusTree:
         populated_dl: SqliteDataLayer,
         make_payload: Callable[..., Any],
     ) -> None:
-        """Non-CASE_OWNER sender with default DETERMINISTIC bundle → blocked by RequireCaseOwnerApproval.
+        """Non-CASE_OWNER sender with default DETERMINISTIC bundle → blocked by
+        RequireCaseOwnerApproval.
 
         RSH-07-001: the default status_adoption_gate_factory is RequireCaseOwnerApproval,
         not AlwaysSucceed.  A non-owner sender must not get their status adopted
@@ -1544,7 +1545,8 @@ class TestStatusAuthorizationCallOutBundle:
     def test_deterministic_singleton_blocks_by_default(
         self, populated_bridge: BTBridge
     ) -> None:
-        """STATUS_AUTHORIZATION_DETERMINISTIC has RequireCaseOwnerApprovalNode factory (ADR-0076)."""
+        """STATUS_AUTHORIZATION_DETERMINISTIC has RequireCaseOwnerApprovalNode factory
+        (ADR-0076)."""
         from vultron.core.behaviors.call_out.nodes import (
             RequireCaseOwnerApprovalNode,
         )

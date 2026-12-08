@@ -307,7 +307,8 @@ def make_universal_invariant_tests(  # noqa: C901  # C901 counts every nested te
     def test_invariant_clp13_no_rejected_invite_entries(
         request: pytest.FixtureRequest,
     ) -> None:
-        """No invite_actor_to_case entries carry a stale disposition field (CLP-13-001, CLP-04-007)."""
+        """No invite_actor_to_case entries carry a stale disposition field (CLP-13-001,
+        CLP-04-007)."""
         replicas = request.getfixturevalue(replicas_fixture)
         violations = check_no_rejected_invite_entries(replicas)
         assert not violations, (

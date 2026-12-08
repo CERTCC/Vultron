@@ -12,7 +12,8 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """
-This module provides fuzzer leaf nodes in support of the process of publishing the vulnerability and its artifacts
+This module provides fuzzer leaf nodes in support of the process of publishing the
+vulnerability and its artifacts
 """
 
 from vultron.bt.base.factory import fuzzer
