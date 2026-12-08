@@ -1012,7 +1012,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/embargo/answer_trees.py::reject_invite_to_embargo_tree::embargo_id": 6588,
         "vultron/core/behaviors/embargo/answer_trees.py::reject_invite_to_embargo_tree::invite_id": 6588,
         "vultron/core/behaviors/embargo/answer_trees.py::reject_invite_to_embargo_tree::rejecting_actor_id": 6588,
-        "vultron/core/behaviors/embargo/copy_commit.py::commit_and_apply_embargo_entries::case_id": 6588,
         "vultron/core/behaviors/embargo/copy_commit.py::consent_row_entry::actor_id": 6588,
         "vultron/core/behaviors/embargo/copy_commit.py::consent_row_entry::case_id": 6588,
         "vultron/core/behaviors/embargo/copy_commit.py::consent_row_entry::cause_id": 6588,

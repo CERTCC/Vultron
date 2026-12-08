@@ -345,7 +345,9 @@ class TestReceivedActivation:
         )
 
         # A failed commit is not a refusal: the handler raises (BT-14-001).
-        with pytest.raises(VultronBTInternalError, match="ledger commit"):
+        with pytest.raises(
+            VultronBTInternalError, match="VultronLedgerCommitRefusedError"
+        ):
             _owner_activates(net, revision_id)
 
         assert len(failed) == 2
@@ -531,7 +533,9 @@ class TestTriggerActivation:
         )
 
         # A failed commit is not a refusal: the handler raises (BT-14-001).
-        with pytest.raises(VultronBTInternalError, match="ledger commit"):
+        with pytest.raises(
+            VultronBTInternalError, match="VultronLedgerCommitRefusedError"
+        ):
             _manager_activates(net)
 
         assert len(failed) == 1

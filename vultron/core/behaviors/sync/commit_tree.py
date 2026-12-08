@@ -114,6 +114,10 @@ class _AfterCommitFailed(Exception):
     """Raised inside the act's transaction to roll it back after a commit."""
 
 
+class _StepFailed(Exception):
+    """Raised inside the act's transaction to roll back a failed step."""
+
+
 class ComposesLedgerCommit(DataLayerActionWithPorts):
     """A node whose act ends in a commit of the entry it authors (BT-25-001).
 
@@ -137,8 +141,15 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
     :class:`~vultron.errors.VultronLedgerCommitRefusedError` by default: a
     node that has sent its activity must not fail into an enclosing
     ``Selector``'s next arm (BT-14-001).  A failed step (1) keeps what it
-    wrote, as a refused build does (CBT-01-001).
+    wrote, as a refused build does (CBT-01-001), unless the node sets
+    :attr:`_KEEPS_FAILED_STEP_WRITES` to ``False``.
     """
+
+    #: Whether a step (1) that returns ``FAILURE`` keeps what it wrote.
+    #: ``False`` rolls the step back with the rest of the act, for a node
+    #: whose step builds and stores activities before a check that can still
+    #: refuse the act.
+    _KEEPS_FAILED_STEP_WRITES: ClassVar[bool] = True
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         # Cooperative: a node mixes this in ahead of its own base, whose
@@ -212,6 +223,15 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
             return nullcontext()
         return cast(CaseOutboxPersistence, self.datalayer).transaction()
 
+    def _roll_back_if_failed(self, status: Status) -> None:
+        """Raise inside the act's transaction to roll back a failed step.
+
+        Only for a node that keeps no failed step's writes
+        (:attr:`_KEEPS_FAILED_STEP_WRITES`).
+        """
+        if status == Status.FAILURE and not self._KEEPS_FAILED_STEP_WRITES:
+            raise _StepFailed
+
     def _commit_then_finish(self) -> Iterator[py_trees.behaviour.Behaviour]:
         """Tick the commit child, then :meth:`_after_commit`.
 
@@ -241,6 +261,13 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
                 status = self.update()
                 if status == Status.SUCCESS and self._entry_published:
                     yield from self._commit_then_finish()
+                else:
+                    self._roll_back_if_failed(status)
+        except _StepFailed:
+            self.logger.debug(
+                "%s: the step failed, so nothing the act wrote is kept",
+                self.name,
+            )
         except _CommitRefused as refused:
             reason = str(refused)
             self.logger.info(

@@ -15,8 +15,6 @@
 
 """Embargo invitation and proposal workflow nodes."""
 
-from typing import cast
-
 from py_trees.common import Status
 from py_trees.ports import PortInformation
 
@@ -32,8 +30,8 @@ from vultron.core.behaviors.act_keys import (
     SENDER_ID,
 )
 from vultron.core.behaviors.embargo.decided_entries import (
+    ComposesEmbargoDecisionCommits,
     EmbargoDecision,
-    commit_and_apply_decision,
 )
 from vultron.core.behaviors.embargo.nodes.answer_record import decide_answer
 from vultron.core.behaviors.embargo.proposal_index import (
@@ -44,7 +42,6 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models.case import VulnerabilityCase
-from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.services.embargo_lifecycle.pec import (
     find_actor_participant,
 )
@@ -128,7 +125,9 @@ class IndexReceivedEmbargoProposalNode(DataLayerActionWithPorts):
         return Status.SUCCESS
 
 
-class _RecordReceivedConsentNode(DataLayerActionWithPorts, StateWriteCapable):
+class _RecordReceivedConsentNode(
+    ComposesEmbargoDecisionCommits, StateWriteCapable
+):
     """Shared frame: record a received consent act under the copy model.
 
     The CASE_MANAGER has committed the received act (an ``Accept``,
@@ -136,8 +135,9 @@ class _RecordReceivedConsentNode(DataLayerActionWithPorts, StateWriteCapable):
     decides on a staged store (:meth:`_decide`); every consent row the
     decision changes beyond what the act's own entry carries is then
     committed as the CASE_MANAGER's own ``Update(EmbargoConsent)`` entry,
-    caused by the received act (``/activity``), and applied by copying
-    (ADR-0124, CLP-07-013).  Every replica copies the same entries.  The
+    caused by the received act (``/activity``), through the work-list loop
+    that is the node's child (BT-25-002), and applied by copying (ADR-0124,
+    CLP-07-013).  Every replica copies the same entries.  The
     tree's decision guard (``EmbargoDecisionAppliesNode``) refuses, before
     the commit, an act that would record nothing the case can take.
 
@@ -195,30 +195,27 @@ class _RecordReceivedConsentNode(DataLayerActionWithPorts, StateWriteCapable):
         raise NotImplementedError
 
     def _record(self, actor_id: str) -> EmbargoDecision:
-        """Decide *actor_id*'s act; commit and apply each row it changes.
+        """Decide *actor_id*'s act; plan each row it changes for the loop.
 
         The act's own entry, already committed, carries any change of its
         own (an answer's stated row); every other row the decision changes
-        is its own entry (ADR-0122).
+        is its own entry (ADR-0122), committed after this step, and the
+        case file is saved once they all have.
 
         Raises:
             VultronError: the lifecycle refused the act, the act records
                 nothing the case can take, or the trial refused its entries;
-                nothing is committed or written.
+                nothing is planned or written.
         """
         assert self.datalayer is not None
         assert self.actor_id is not None
         decision = self._decide(actor_id)
         received_id = self._received_id()
-        commit_and_apply_decision(
-            datalayer=cast(CaseOutboxPersistence, self.datalayer),
-            decision=decision,
-            trigger_activity=self._require_trigger_activity_port(),
-            actor_id=self.actor_id,
+        self._plan_decision(
+            decision,
             cause_id=received_id,
             # Each row names the received act (ADR-0204, CM-24-023).
             in_reply_to=received_id,
-            at=self._require_act_instant(),
         )
         return decision
 
@@ -292,11 +289,10 @@ class RecordParticipantAcceptanceNode(_RecordParticipantAnswerNode):
             self.logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE
 
-        self.feedback_message = (
+        self._report_once_committed(
             f"Recorded acceptance of embargo '{self.embargo_id}'"
             f" for case '{self.case_id}'"
         )
-        self.logger.info("%s: %s", self.name, self.feedback_message)
         return Status.SUCCESS
 
 
@@ -370,9 +366,8 @@ class RecordParticipantRejectionNode(_RecordParticipantAnswerNode):
             )
             return Status.FAILURE
 
-        self.feedback_message = (
+        self._report_once_committed(
             f"Recorded rejection of embargo '{self.embargo_id}' by"
             f" '{self.answering_actor_id}' on case '{self.case_id}'"
         )
-        self.logger.info("%s: %s", self.name, self.feedback_message)
         return Status.SUCCESS
