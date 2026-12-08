@@ -87,9 +87,12 @@ class LatchedId:
 
     The value is kept on the instance as ``_latched_<name>``, the name's
     leading underscores dropped: ``_case_id`` and ``case_id`` both keep
-    theirs in ``_latched_case_id``.  Read and write the id through the
-    attribute; a node that must ask whether it has latched one, without
-    raising, asks :meth:`is_latched` (``type(self).case_id.is_latched(self)``).
+    theirs in ``_latched_case_id``.  Declaring a name whose slot an
+    attribute of the class or a base already uses raises ``TypeError``; a
+    clash made only by combining two bases is not seen.  Read and write the
+    id through the attribute; a node that must ask whether it has latched
+    one, without raising, asks :meth:`is_latched`
+    (``type(self).case_id.is_latched(self)``).
     """
 
     def __init__(self, what: str | None = None) -> None:

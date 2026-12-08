@@ -33,6 +33,9 @@ from test.support.act_key_inputs import (
 )
 from vultron.core.behaviors import act_keys
 from vultron.core.behaviors.act_keys import ActKey
+from vultron.core.behaviors.case.nodes.content_offer import (
+    HoldCaseContentOfferNode,
+)
 from vultron.core.behaviors.case.nodes.content_offer_guards import (
     OfferIsNotARepeatNode,
 )
@@ -63,6 +66,9 @@ from vultron.core.behaviors.case.nodes.participant.status import (
 )
 from vultron.core.behaviors.case.nodes.participant.status_entries import (
     CommitParticipantStatusEntriesNode,
+)
+from vultron.core.behaviors.case.nodes.product_status import (
+    CheckProductStatusAdmissibleNode,
 )
 from vultron.core.behaviors.case.nodes.reference_list import (
     CaseReferenceEditPendingNode,
@@ -313,6 +319,15 @@ _UNLATCHED_READS: dict[str, Callable[[], object]] = {
     ),
     "embargo-id-case": lambda: ReadEmbargoIdNode()._case_id,
     "active-embargo-case": lambda: HasActiveEmbargoNode(result_out={}).case_id,
+    "product-status-case": lambda: CheckProductStatusAdmissibleNode().case_id,
+    "product-status-participant": lambda: (
+        CheckProductStatusAdmissibleNode().participant_id
+    ),
+    "product-status-sender": lambda: (
+        CheckProductStatusAdmissibleNode().sender_id
+    ),
+    "content-offer-case": lambda: HoldCaseContentOfferNode().case_id,
+    "content-offer-offer": lambda: HoldCaseContentOfferNode().offer_id,
     # The nodes whose hand-written latched property #7119 replaced.
     "status-write-subject": lambda: (
         CreateParticipantStatusNode(
@@ -540,3 +555,28 @@ def test_two_latched_ids_sharing_a_slot_are_refused() -> None:
 
     with pytest.raises(TypeError, match="would share the slot"):
         type("Clash", (), body)
+
+
+def test_a_subclass_id_sharing_a_base_slot_is_refused() -> None:
+    """A subclass's ``case_id`` would overwrite its base's ``_case_id``."""
+    base = type("Base", (), {"_case_id": LatchedId()})
+
+    with pytest.raises(TypeError, match="would share the slot"):
+        type("Sub", (base,), {"case_id": LatchedId()})
+
+
+def test_a_subclass_may_redeclare_the_same_id() -> None:
+    """Two classes in one hierarchy declaring one name share its value."""
+
+    class Base:
+        name = "Node"
+        case_id: LatchedId = LatchedId()
+
+    class Sub(Base):
+        case_id: LatchedId = LatchedId()
+
+    node = Sub()
+
+    node.case_id = CASE_ID
+
+    assert node.case_id == CASE_ID
