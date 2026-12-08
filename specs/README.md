@@ -244,7 +244,7 @@ related requirements across files.
   case update broadcast, CVD action rules API, redacted case view (CM-09),
   per-participant embargo acceptance tracking (CM-10), invitation acceptance lifecycle
   (CM-11), case creation timing (CM-12), embargo acceptance ownership (CM-13), case
-  initialization sequence (CM-14)
+  initialization (CM-14)
 - **`case-bootstrap-trust.yaml`** - Trust establishment for non-owner
   participants: the report receiver's `Create(VulnerabilityCase)` bootstrap on the
   original report path, invite-based trust establishment for late joiners,
