@@ -33,6 +33,7 @@ from py_trees.ports import NoDataAvailable, PortInformation
 
 from vultron.core.behaviors.case.nodes.creation_records import (
     CREATE_CASE_SEMANTIC_TYPE,
+    _CreationRefusals,
     _EntryNotCommitted,
     creation_contents,
     creation_embargoes,
@@ -40,7 +41,7 @@ from vultron.core.behaviors.case.nodes.creation_records import (
 )
 from vultron.core.behaviors.case.offer_provenance import offer_for_report_or
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
-from vultron.core.behaviors.node_logger import fail_with_reason
+from vultron.core.behaviors.node_logger import fail_with_fault
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.run_cause import declare_cause
 from vultron.core.behaviors.sync.commit_entries import ComposesLedgerCommits
@@ -65,7 +66,7 @@ logger = logging.getLogger(__name__)
 
 
 class CommitNativeLedgerEntriesNode(
-    ReceivedRequestInputMixin, ComposesLedgerCommits
+    _CreationRefusals, ReceivedRequestInputMixin, ComposesLedgerCommits
 ):
     """Commit canonical ledger entries natively for a new case's initialization.
 
@@ -379,14 +380,11 @@ class CommitNativeLedgerEntriesNode(
             self.feedback_message = "case_id not found in blackboard"
             return Status.FAILURE
 
-        # Audit-best-effort skip (ADR-0087; NOT Regime 1). A missing case
-        # skips as SUCCESS: the node runs last, after the node that wrote the
-        # case (and, on the accept flow, EmitCreateVulnerabilityCaseNode, which
-        # hard-fails on an absent case via _require_case), so the coordination
-        # decision belongs to those nodes. The distinct hard-fail here is a failed
-        # *genesis commit* (case present, write fails) — see _genesis_failed and the
-        # paired tests test_genesis_create_case_failure_aborts /
-        # test_case_not_found_is_best_effort_success. Conformance allowlist.
+        # Audit-best-effort skip (ADR-0087; NOT Regime 1): the node runs last,
+        # after the nodes that wrote the case and hard-fail on its absence, so
+        # a missing case skips as SUCCESS; the hard-fail here is a failed
+        # genesis commit (test_genesis_create_case_failure_aborts /
+        # test_case_not_found_is_best_effort_success). Conformance allowlist.
         raw_case = self.datalayer.read_case(case_id)
         if raw_case is None:
             logger.warning(
@@ -410,7 +408,7 @@ class CommitNativeLedgerEntriesNode(
         try:
             self._queue_genesis(case_id)
         except _EntryNotCommitted as exc:
-            return self._genesis_failed(str(exc))
+            return self._genesis_failed(str(exc), fail=fail_with_fault)
         self._genesis_count = len(self._entries)
         self._genesis_id = (
             self._create_activity_id_bb or self._followed_act_id()
@@ -439,7 +437,7 @@ class CommitNativeLedgerEntriesNode(
             #    status's attributed_to names the owner, SIG-05-005)
             self._queue_case_statuses(case, case_id)
         except _EntryNotCommitted as exc:
-            return self._sequence_stopped(str(exc))
+            return self._sequence_stopped(str(exc), fail=fail_with_fault)
         self._publish_entries(self._entries)
         return Status.SUCCESS
 
@@ -469,20 +467,3 @@ class CommitNativeLedgerEntriesNode(
         if index < self._genesis_count:
             return self._genesis_failed(failed)
         return self._sequence_stopped(failed)
-
-    def _sequence_stopped(self, failed: str) -> Status:
-        """Every creation entry is required (CLP-07-013): stop and fail."""
-        # A reason the handler may report as a refusal: DEBUG (SL-03-003).
-        return fail_with_reason(
-            self,
-            f"{failed} — the case's creation entries stop there (CLP-07-013)",
-        )
-
-    def _genesis_failed(self, reason: str) -> Status:
-        """Report a failed genesis entry as FAILURE."""
-        return fail_with_reason(
-            self,
-            f"genesis create_case ledger commit failed for case"
-            f" '{self._case_id_bb}' ({reason}) — the CASE_MANAGER ledger has"
-            " no root",
-        )

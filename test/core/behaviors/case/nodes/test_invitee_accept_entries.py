@@ -423,12 +423,15 @@ def test_a_refused_vf_status_entry_fails_the_accept(
 ) -> None:
     """The VF status commits in the act's tree; its refusal is the Accept's.
 
-    The node's own writes are taken back with the refused entry; the earlier
-    nodes of this bare test tree run in no act transaction, so they keep
-    theirs (the received tree's act takes those back too).
+    The node writes only the entry and its announcements, so the refused
+    commit leaves neither: no entry records the VF status and nothing is
+    queued for delivery.  (The VF status itself is an earlier node's write,
+    taken back by the received tree's act, which this bare tree does not
+    open.)
     """
     s = _scenario([CVDRole.VENDOR], embargo=False)
     before = len(_entries(s))
+    queued = len(s.dl.outbox_list())
     attempted = fail_commits(
         monkeypatch,
         when=_is_entry_of("add_participant_status_to_participant"),
@@ -441,6 +444,13 @@ def test_a_refused_vf_status_entry_fails_the_accept(
     assert result.internal_error is False
     assert len(attempted) == 1
     assert len(_entries(s)) == before, "no entry of the refused act is kept"
+    vf_status = next(
+        x
+        for x in _record(s).participant_statuses
+        if x.vf and x.vf.state == CS_vf.Vf
+    )
+    assert not [e for e in _entries(s) if e.log_object_id == vf_status.id_]
+    assert len(s.dl.outbox_list()) == queued, "no announcement is queued"
     _refusal_logged_at_debug(caplog)
     # The node's reason names it (the bare Sequence root carries none).
     assert any(

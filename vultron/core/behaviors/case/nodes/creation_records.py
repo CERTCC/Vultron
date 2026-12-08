@@ -24,8 +24,14 @@ genesis as its own ``create_embargo_event`` entry (CLP-07-013).
 """
 
 import logging
+from collections.abc import Callable
 from datetime import datetime
+from typing import cast
 
+import py_trees
+from py_trees.common import Status
+
+from vultron.core.behaviors.node_logger import fail_with_reason
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_reference import CaseReference
@@ -46,7 +52,45 @@ CREATE_CASE_SEMANTIC_TYPE = MessageSemantics.CREATE_CASE.value
 
 
 class _EntryNotCommitted(VultronError):
-    """A creation entry the commit tree did not commit (CLP-07-013)."""
+    """A creation entry that cannot be built, so none is committed (CLP-07-013)."""
+
+
+#: How a node records a failure reason (``fail_with_reason`` or
+#: ``fail_with_fault``).
+_Fail = Callable[..., Status]
+
+
+class _CreationRefusals:
+    """The creation commit node's failure reasons (CLP-07-013).
+
+    Split from ``proposal_ledger.py`` for the BTND-07-004 line limit.
+    """
+
+    _case_id_bb: str | None
+
+    def _sequence_stopped(
+        self, failed: str, fail: _Fail = fail_with_reason
+    ) -> Status:
+        """Every creation entry is required (CLP-07-013): stop and fail.
+
+        *fail* logs a ledger refusal at DEBUG (SL-03-003), an entry that
+        cannot be built (our fault) at WARNING (SL-03-001).
+        """
+        return fail(
+            cast(py_trees.behaviour.Behaviour, self),
+            f"{failed} — the case's creation entries stop there (CLP-07-013)",
+        )
+
+    def _genesis_failed(
+        self, reason: str, fail: _Fail = fail_with_reason
+    ) -> Status:
+        """Report a failed genesis entry as FAILURE (*fail* as above)."""
+        return fail(
+            cast(py_trees.behaviour.Behaviour, self),
+            f"genesis create_case ledger commit failed for case"
+            f" '{self._case_id_bb}' ({reason}) — the CASE_MANAGER ledger has"
+            " no root",
+        )
 
 
 def genesis_record(

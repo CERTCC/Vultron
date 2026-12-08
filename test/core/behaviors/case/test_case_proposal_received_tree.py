@@ -3023,8 +3023,12 @@ class TestADR0041GenesisCommitFailure:
         ] == expected
 
     @pytest.mark.spec("CLP-07-013")
+    @pytest.mark.spec("SL-03-001")
     def test_a_seated_record_missing_from_the_store_stops_the_sequence(
-        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+        self,
+        make_payload: Callable[..., Any],
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         """A record the case seats but the store lacks has no entry to carry it.
 
@@ -3042,6 +3046,7 @@ class TestADR0041GenesisCommitFailure:
         dl.delete("CaseParticipant", missing)
         # Counts every commit and lets each through.
         attempted = fail_commits(monkeypatch, allowed=10**6)
+        caplog.set_level(logging.DEBUG)
 
         result = self._run_commit_node(
             dl, case.id_, create_case_activity_id=_CREATE_ID
@@ -3054,6 +3059,17 @@ class TestADR0041GenesisCommitFailure:
         assert "creation entries stop there" in message
         assert attempted == [], "no entry is committed out of order"
         assert dl.list_objects("CaseLedgerEntry") == []
+        # Our own store's fault, never hidden at DEBUG (SL-03-001).
+        own = [
+            r
+            for r in caplog.records
+            if missing in r.message
+            and r.name.endswith(
+                "proposal_ledger.CommitNativeLedgerEntriesNode"
+            )
+        ]
+        assert own
+        assert {r.levelno for r in own} == {logging.WARNING}, own
 
     @pytest.mark.spec("BT-25-002")
     def test_a_refusal_the_loop_names_no_entry_for_is_a_wiring_fault(

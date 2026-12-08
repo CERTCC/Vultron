@@ -262,9 +262,20 @@ class CommitParticipantStatusEntriesNode(
         return Status.SUCCESS
 
     def _on_commit_refused(self, reason: str) -> Status:
-        """FAILURE naming the step whose entry the ledger refused."""
+        """FAILURE naming the step whose entry the ledger refused.
+
+        Raises:
+            VultronWiringError: the loop stopped at no entry of this node, so
+                there is no step to name (a composition fault).
+        """
         refused = self._refused_entry()
-        step = self._steps.get(refused.object_id, "") if refused else ""
+        step = self._steps.get(refused.object_id) if refused else None
+        if step is None:
+            raise VultronWiringError(
+                f"{self.name}: a refused commit stopped at no status entry of"
+                f" '{self._subject_actor_id}' for case '{self._case_id}':"
+                f" {reason}"
+            )
         return self._refuse(
             f"could not commit the RM.{step} entry of"
             f" '{self._subject_actor_id}' for case '{self._case_id}':"
