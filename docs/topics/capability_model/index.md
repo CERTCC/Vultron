@@ -278,7 +278,8 @@ The [Propose case](../behavior_logic/use-cases/propose-case.md#where-judgment-en
 Answering *yes* admits the offer at once; the default answers *no*, which holds the offer for the CASE_MANAGER to accept or reject through its triggers.
 An offer the case cannot take is declined before the call-out is asked, so an automatic admission never admits one.
 
-`LiftPublicStateEvidence` is the Case Owner's choice, which it may delegate to the CASE_MANAGER, to add the evidence a status links to a public-state claim as case references ([CM-34-012](../../reference/vultron-spec/requirements/case-management.md#cm-34-012)).
+`LiftPublicStateEvidence` asks whether the evidence a status links to a public-state claim becomes case references ([CM-34-012](../../reference/vultron-spec/requirements/case-management.md#cm-34-012)).
+The choice is the Case Owner's, which it may delegate to the CASE_MANAGER.
 Answering *yes* adds each evidence reference the case does not hold; the default answers *yes* ([CM-34-013](../../reference/specs/project.md#cm-34-013)).
 Answering *no* keeps the evidence on the recorded status, and a participant can still offer any of it as a case reference.
 

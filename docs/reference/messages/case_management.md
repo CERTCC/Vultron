@@ -381,7 +381,8 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
 - **Protocol role:** the CASE_MANAGER records each case reference it brings into a case the same way, an `Add` carrying the reference in full with the case as its `target` ([CLP-07-021](../vultron-spec/requirements/ledger-replication.md#clp-07-021)).
   A case created from a CSAF report takes one for each of the report's document-level references ([CSAF-03-009](../vultron-spec/requirements/messages.md#csaf-03-009)).
   A vulnerability's own references stay on its item.
-  The evidence a status links to a public-state basis becomes case references at the Case Owner's choice, which it may delegate to the CASE_MANAGER and set as a default policy ([CM-34-012](../vultron-spec/requirements/case-management.md#cm-34-012)).
+  The evidence a status links to a public-state basis becomes case references at the Case Owner's choice ([CM-34-012](../vultron-spec/requirements/case-management.md#cm-34-012)).
+  The Case Owner may delegate that choice to the CASE_MANAGER, case by case or as a default policy.
   The reference implementation's default adds each evidence reference the case does not hold, one `Add` each, after the status's entry, naming the status update in `inReplyTo` ([CM-34-013](../specs/project.md#cm-34-013)).
   It adds a reference the case already holds, by id or by link, only once ([CM-34-014](../specs/project.md#cm-34-014)).
 - **On receipt:** the activity is recognized, but no use case handles it, so an inbox reports "no use case found" and changes nothing.
