@@ -412,7 +412,7 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/note/nodes/storage.py::NoteIdNotTakenNode::note_id": 6580,
         "vultron/core/behaviors/note/nodes/storage.py::SaveNoteNode::note_obj": 6580,
         "vultron/core/behaviors/role_condition.py::ActorHoldsRoleInCaseNode::actor_id": 6580,
-        "vultron/core/behaviors/status/add_participant_status_tree.py::TeardownOrSkip::case_id": 6580,
+        "vultron/core/behaviors/status/nodes/adoption.py::TeardownOrSkip::case_id": 6580,
         "vultron/core/behaviors/status/nodes/append/actions.py::AppendStatusAndSaveParticipantNode::participant_id": 6580,
         "vultron/core/behaviors/status/nodes/append/actions.py::AppendStatusAndSaveParticipantNode::status_id": 6580,
         "vultron/core/behaviors/status/nodes/append/actions.py::LoadParticipantNode::participant_id": 6580,

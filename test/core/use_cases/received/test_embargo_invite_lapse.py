@@ -2942,7 +2942,8 @@ class TestLateAcceptHandling:
     def test_late_accept_honored_when_em_revise_with_matching_embargo(
         self, make_payload: Callable[..., Any]
     ) -> None:
-        """Late Accept with matching embargo in EM.REVISE → the invitee a signatory (EMB-17-001/issue #2875).
+        """Late Accept with matching embargo in EM.REVISE → the invitee a signatory
+        (EMB-17-001/issue #2875).
 
         When the active embargo ID matches and EM is REVISE (renegotiation in
         progress), the late Accept must be honored (consent recorded, actor

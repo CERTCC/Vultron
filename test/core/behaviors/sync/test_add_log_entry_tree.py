@@ -1242,7 +1242,8 @@ def _make_participant_status_entry(
 
 
 class TestAddLogEntryAppliesParticipantStatus:
-    """Participant receiving add_participant_status_to_participant ledger entry updates participant."""
+    """Participant receiving add_participant_status_to_participant ledger entry updates
+    participant."""
 
     @pytest.mark.spec("SYNC-12-001")
     @pytest.mark.spec("SYNC-12-002")
@@ -1923,7 +1924,8 @@ class TestEffectsFailureBlocksPersist:
         case_actor: VultronService,
         case_obj: VulnerabilityCase,
     ) -> None:
-        """PersistReceivedLogEntry must NOT run when ApplyParticipantStatusFromLedger returns FAILURE."""
+        """PersistReceivedLogEntry must NOT run when ApplyParticipantStatusFromLedger
+        returns FAILURE."""
         entry = _make_participant_status_entry(0, case_obj.genesis_hash)
         event = _make_event(entry, actor_id=case_actor.id_)
 

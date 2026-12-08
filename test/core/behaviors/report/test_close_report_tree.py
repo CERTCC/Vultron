@@ -85,7 +85,8 @@ def test_custom_factory_used() -> None:
 
 
 def test_pre_close_action_factory_accepted() -> None:
-    """pre_close_action_factory field exists on bundle; PreCloseAction belongs in trigger tree (IDEA-1253 T1)."""
+    """pre_close_action_factory field exists on bundle; PreCloseAction belongs in
+    trigger tree (IDEA-1253 T1)."""
     tree = create_close_report_tree(case_id=CASE_ID)
     assert tree is not None
 

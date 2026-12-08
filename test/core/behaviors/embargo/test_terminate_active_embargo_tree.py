@@ -136,7 +136,8 @@ def test_root_is_sequence() -> None:
 
 
 def test_root_has_five_children() -> None:
-    """Root Sequence: HasActiveEmbargo, ReasonSelector, AuthorizeSelector, OnEmbargoExit, terminate_embargo_bt."""
+    """Root Sequence: HasActiveEmbargo, ReasonSelector, AuthorizeSelector,
+    OnEmbargoExit, terminate_embargo_bt."""
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
     )

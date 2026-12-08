@@ -12,7 +12,8 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """
-This module provides fuzzer leaf nodes in support of the process of notifying other parties of the report/case
+This module provides fuzzer leaf nodes in support of the process of notifying other
+parties of the report/case
 """
 
 from vultron.bt.base.factory import fuzzer
@@ -120,7 +121,8 @@ RecipientEffortExceeded = fuzzer(
 )
 
 
-# compare the intended recipient's embargo policy with the policy associated with the case or ask a human
+# compare the intended recipient's embargo policy with the policy associated with the
+# case or ask a human
 PolicyCompatible = fuzzer(
     ProbablySucceed,
     "PolicyCompatible",

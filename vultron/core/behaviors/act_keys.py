@@ -30,7 +30,7 @@ Two kinds of key are named:
 - :class:`RunKey` — a key ``BTBridge`` places on every run: the store, the
   executing actor, the received activity, the ports and the act's instant
   (BT-05-003, BT-17-012).  A tree never declares one; the bridge always
-  supplies it.
+  supplies it.  They are listed in :mod:`vultron.core.behaviors.run_keys`.
 
 Every key is a flat top-level key, read through a port remapped to
 :attr:`ActKey.path` (``/case_id``), and ``BTBridge.execute_with_setup``
@@ -50,9 +50,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from types import MappingProxyType
 
-from vultron.core.behaviors.bridge.act_instant import ACT_INSTANT_KEY
 from vultron.core.behaviors.chosen_termination import ChosenTermination
-from vultron.core.behaviors.run_cause import RUN_CAUSE_KEY
 from vultron.core.models.actor import CoreActor
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_reference import CaseReference
@@ -99,6 +97,7 @@ __all__ = [
     "PEER_ACTOR_ID",
     "PRODUCT_ID",
     "PROPOSAL_ID",
+    "PUBLIC_STATE_BASIS",
     "REFUSED_ACTIVITY_ID",
     "REFUSAL_REASON",
     "REFUSED_ENTRY",
@@ -108,7 +107,6 @@ __all__ = [
     "REPORT_STATEMENTS",
     "REQUESTED_TERMINATION",
     "REQUESTING_ACTOR_ID",
-    "RUN_KEYS",
     "SENDER_ID",
     "SENDER_PROPOSED_EMBARGO",
     "SENDER_PROPOSED_EMBARGO_DURATION",
@@ -120,7 +118,6 @@ __all__ = [
     "ActKey",
     "RunKey",
     "require_act_key",
-    "vocabulary_key",
 ]
 
 
@@ -466,6 +463,13 @@ STATED_PRODUCT_STATUS = _act_key(
     "The product status an author's trigger states, in full, built from its"
     " request before the tree runs (CM-37-007).",
 )
+PUBLIC_STATE_BASIS = _act_key(
+    "public_state_basis",
+    list,
+    "The public-state bases a participant's own status states for the P, X"
+    " or A its trigger raises, each linking its evidence as case references"
+    " (SDO-03-011, RSH-07-008).  Empty when the trigger states none.",
+)
 
 EMBARGO = _act_key(
     "embargo",
@@ -504,77 +508,6 @@ REQUESTED_TERMINATION = _act_key(
 
 #: Every per-act key, by name.
 ACT_KEYS: Mapping[str, ActKey] = MappingProxyType(_ACT_KEYS)
-
-#: The keys ``BTBridge`` places on every run, by name (BT-05-003, BT-17-012).
-RUN_KEYS: Mapping[str, RunKey] = MappingProxyType(
-    {
-        key.name: key
-        for key in (
-            RunKey(
-                "datalayer",
-                object,
-                "The executing actor's store (BT-05-002, ADR-0073).",
-            ),
-            RunKey(
-                "actor_id",
-                str,
-                "The id of the actor the tree runs as (BT-05-003).",
-            ),
-            RunKey(
-                "activity",
-                object,
-                "The received event a received tree runs for (BT-05-003).",
-            ),
-            RunKey(
-                "trigger_activity_factory",
-                object,
-                "The port that builds outbound activities (ARCH-01-004).",
-            ),
-            RunKey(
-                "wire_render_port",
-                object,
-                "The port that renders a core object to wire shape"
-                " (ARCH-20-001).",
-            ),
-            RunKey(
-                "case_projection_port",
-                object,
-                "The port that renders a cut case as a document (ADR-0219).",
-            ),
-            RunKey(
-                "sync_port",
-                object,
-                "The port that fans a ledger entry out (SYNC-02-003).",
-            ),
-            RunKey(
-                "is_leader",
-                object,
-                "The leadership guard of the run (SYNC-09-003).",
-            ),
-            RunKey(
-                RUN_CAUSE_KEY,
-                object,
-                "The act each actor's later nodes in the run follow, as the"
-                " node that committed it declared it; a later act names it"
-                " in ``inReplyTo`` (RF-08-005).",
-            ),
-            RunKey(
-                ACT_INSTANT_KEY,
-                object,
-                "The act's instant (ADR-0176).",
-            ),
-        )
-    }
-)
-
-
-def vocabulary_key(path_or_name: str) -> ActKey | RunKey | None:
-    """The vocabulary key named by *path_or_name*, or ``None``.
-
-    Accepts the bare name (``case_id``) or the absolute path (``/case_id``).
-    """
-    name = path_or_name.removeprefix("/")
-    return ACT_KEYS.get(name) or RUN_KEYS.get(name)
 
 
 def require_act_key(key: object, where: str) -> ActKey:

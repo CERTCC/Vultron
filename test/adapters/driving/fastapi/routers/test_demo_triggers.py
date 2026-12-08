@@ -502,6 +502,42 @@ class TestDemoNotifyBodiesCarryTrackingIds:
             e.model_dump(exclude_none=True) for e in sent.tracking_ids
         ] == tracking_ids
 
+    @pytest.mark.spec("RSH-07-008")
+    def test_notify_published_sends_the_bases_the_body_states(
+        self,
+        client_demo: TestClient,
+        dl: SqliteDataLayer,
+        actor: as_Service,
+        ready_case: VulnerabilityCase,
+    ) -> None:
+        """The body's bases, with their evidence, ride on the sent status's
+        embedded case status (RSH-07-008)."""
+        from test.support.public_state_evidence import supported_bases
+        from vultron.core.models.participant_status import ParticipantStatus
+        from vultron.core.states.cs import CS_pxa
+
+        bases = supported_bases(CS_pxa.Pxa)
+        response = client_demo.post(
+            f"/actors/{actor.id_}/demo/notify-published",
+            json={
+                "case_id": ready_case.id_,
+                "public_state_basis": [
+                    b.model_dump(mode="json", by_alias=True, exclude_none=True)
+                    for b in bases
+                ],
+            },
+        )
+
+        assert response.status_code == status.HTTP_202_ACCEPTED, response.text
+        sent = dl.read(response.json()["status_id"])
+        assert isinstance(sent, ParticipantStatus)
+        assert sent.case_status is not None
+        assert [
+            ref.url.href
+            for basis in sent.case_status.public_state_basis
+            for ref in basis.evidence
+        ] == [ref.url.href for ref in bases[0].evidence]
+
 
 # ---------------------------------------------------------------------------
 # Tests: POST /actors/{actor_id}/demo/add-note-to-case  (TRIG-09-001, -003,

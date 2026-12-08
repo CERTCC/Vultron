@@ -36,7 +36,8 @@ delivery ``REFUSED``.  The fault is the receiver's own answer to the sender.
 An Invite that names no embargo is first checked at the addressee door guard,
 so a store it was not addressed to answers nothing (HP-01-005); a misrouted
 Invite names no single addressee for that check to admit, so its tree has
-none.  Neither carries the sender guard.  The emit is covered by :data:`~vultron.core.behaviors.replica_emit_exemptions.EMBARGO_INVITE_FAULT`.
+none.  Neither carries the sender guard.  The emit is covered by
+:data:`~vultron.core.behaviors.replica_emit_exemptions.EMBARGO_INVITE_FAULT`.
 
 The fault tree declares no paths, unlike every other received embargo tree
 (ADR-0153).  It has no path-scoped work to declare a branch for: the fault is

@@ -476,7 +476,9 @@ groups:
     Prose outside `docs/` wraps at 88 characters (AGENTS.md § Markdown
     Formatting); `docs/` keeps one sentence per line with no limit (SG-38).
     Markdown is held to it by markdownlint; spec YAML and Python doc lines,
-    whose corpus predates the limit, are held to it per added line.
+    whose corpus predates the limit, are held to it per added line. Ruff also
+    holds every Python comment and docstring line to a hard ceiling of 100
+    characters, so a long doc line fails before the push, not in CI.
   specs:
   - id: PD-10-001
     priority: MUST
@@ -578,17 +580,43 @@ groups:
     priority: MUST
     kind: process
     statement: >-
-      The PD-10-003 guard, the root markdownlint `MD013` setting and ruff's
-      `max-doc-length` MUST share one number as the line limit.
+      The PD-10-003 guard and the root markdownlint `MD013` setting MUST share
+      one number as the line limit.
     rationale: >-
-      If the three checks used different numbers, a line could pass one check and
-      fail another, and the limit would mean different things in different files.
+      If the two checks used different numbers, a line could pass one check and
+      fail the other, and the limit would mean different things in different
+      files. Ruff's `max-doc-length` is not this number: it is the PD-10-007
+      ceiling, which sits above the limit.
     verification: >-
-      `test/metadata/test_line_length.py::TestLimitsAgree` pins the three
-      settings to `LINE_LIMIT`.
+      `test/metadata/test_line_length.py::TestLimitsAgree` pins the guard and
+      `MD013` to `LINE_LIMIT` (88).
     relationships:
     - rel_type: extends
       spec_id: PD-10-003
+    tags:
+    - documentation
+    - tooling
+  - id: PD-10-007
+    priority: MUST
+    kind: process
+    statement: >-
+      Ruff's `W505`, with `max-doc-length = 100`, MUST hold every Python comment
+      and docstring line that `ruff check` reads to 100 characters or fewer.
+    rationale: >-
+      The PD-10-003 guard runs only in CI, so a long doc line costs a CI round.
+      Ruff runs before the push but takes no baseline, and many older lines run
+      past 88. A ceiling of 100 holds on the whole tree and stops the longest
+      lines before the push; the guard still holds each added line to 88.
+      `scripts/wrap_doc_lines.py` wraps each line over the ceiling and changes
+      nothing on a tree with none, so it can run again after a rebase.
+    verification: >-
+      `test/metadata/test_line_length.py::TestDocLineCeiling` pins
+      `max-doc-length` to `DOC_LINE_CEILING` (100) and `W505` out of ruff's
+      ignore list; the ruff pre-commit hook and CI lint job run it over the tree.
+      `test/metadata/test_wrap_doc_lines_script.py` covers the wrap script.
+    relationships:
+    - rel_type: extends
+      spec_id: PD-10-002
     tags:
     - documentation
     - tooling

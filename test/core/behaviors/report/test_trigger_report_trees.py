@@ -136,7 +136,8 @@ def report_case_link(
 def case_with_owner(
     scenario: BTTestScenario, report: VulnerabilityReport
 ) -> VulnerabilityCase:
-    """Create a VulnerabilityCase where ACTOR_ID is CASE_OWNER and a separate CASE_MANAGER exists for routing."""
+    """Create a VulnerabilityCase where ACTOR_ID is CASE_OWNER and a separate
+    CASE_MANAGER exists for routing."""
     owner_participant = make(
         CaseParticipant,
         attributed_to=ACTOR_ID,

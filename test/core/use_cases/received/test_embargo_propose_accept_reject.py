@@ -151,7 +151,8 @@ class TestEmbargoProposalLifecycle:
     def test_owners_accept_of_an_invite_records_only_its_consent(
         self, monkeypatch: pytest.MonkeyPatch, make_payload: Callable[..., Any]
     ) -> None:
-        """accept_invite_to_embargo_on_case activates the embargo on the case (PROPOSED → ACTIVE)."""
+        """accept_invite_to_embargo_on_case activates the embargo on the case (PROPOSED
+        → ACTIVE)."""
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
         from vultron.wire.as2.vocab.objects.embargo_event import (
             as_EmbargoEvent,
@@ -502,7 +503,8 @@ class TestEmbargoProposalLifecycle:
     def test_evaluate_embargo_raises_invalid_state_transition_when_em_state_invalid(
         self,
     ) -> None:
-        """SvcAcceptEmbargoUseCase raises VultronInvalidStateTransitionError when EM state does not allow ACCEPT."""
+        """SvcAcceptEmbargoUseCase raises VultronInvalidStateTransitionError when EM
+        state does not allow ACCEPT."""
         import pytest
 
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer

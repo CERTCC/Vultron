@@ -1186,7 +1186,8 @@ def _pending_offer_status(dl: SqliteDataLayer) -> Status:
 
 
 class TestDuplicateDetectionTreeStructure:
-    """Structural tests for duplicate-detection arms in create_recommend_actor_to_case_received_tree.
+    """Structural tests for duplicate-detection arms in
+    create_recommend_actor_to_case_received_tree.
 
     CM-16-008, CM-16-009, ADR-0026 Duplicate Recommendation Handling table.
     """
@@ -1329,7 +1330,8 @@ class TestDuplicateDetectionTreeStructure:
         assert EmitAcceptActorRecommendationNode in child_types
 
     def test_ac6_sequence_structure(self) -> None:
-        """AC-6 arm: Sequence(PendingOfferCaseParticipantNode, EmitNoteDuplicateRecommendationToOwnerNode)."""
+        """AC-6 arm: Sequence(PendingOfferCaseParticipantNode,
+        EmitNoteDuplicateRecommendationToOwnerNode)."""
         ac6 = self._duplicate_selector().children[2]
         assert isinstance(ac6, py_trees.composites.Sequence)
         child_types = [type(unscoped(c)) for c in ac6.children]

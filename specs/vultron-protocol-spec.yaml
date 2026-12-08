@@ -2253,7 +2253,8 @@ groups:
       party holds the authority to end it, so participants never disagree about whether
       it still holds. The Case Owner may delegate this decision in advance, for example
       by configuring `CaseOwnerApprovesStatusUpdate` to approve reported attacks
-      automatically (RSH-07-003), which then also ends the embargo (ADR-0210). The
+      automatically (RSH-07-003), which then also ends the embargo (ADR-0210). A
+      report that links no evidence may still be declined (RSH-07-009). The
       decision is made ahead of time, and the authority stays with the Case Owner.
     note: >-
       Rephrased from "Participants SHOULD terminate the embargo" for the same reason as

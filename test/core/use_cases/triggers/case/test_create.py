@@ -385,7 +385,8 @@ class TestSvcCreateCaseUseCase:
     @pytest.mark.spec("CM-02-015")
     @pytest.mark.spec("BT-10-002")
     def test_create_case_trigger_registers_owner_and_manager(self) -> None:
-        """SvcCreateCaseUseCase registers CASE_OWNER+CASE_MANAGER participant (CM-02-014, CM-02-015)."""
+        """SvcCreateCaseUseCase registers CASE_OWNER+CASE_MANAGER participant
+        (CM-02-014, CM-02-015)."""
         from vultron.core.participants.authority import resolve_case_manager_id
         from vultron.enums.roles import CVDRole
 

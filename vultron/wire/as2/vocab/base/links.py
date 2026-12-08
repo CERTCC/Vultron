@@ -28,8 +28,10 @@ from vultron.wire.as2.vocab.base.utils import generate_new_id
 class as_Link(as_Base):
     """A Link is an indirect, qualified reference to a resource identified by a URL.
     The fundamental model for links is established by [RFC5988].
-    Many of the properties defined by the Activity Vocabulary allow values that are either instances of Object or a Link.
-    When a Link is used, it establishes a qualified relation connecting the subject to the resource identified by the href property.
+    Many of the properties defined by the Activity Vocabulary allow values that are
+    either instances of Object or a Link.
+    When a Link is used, it establishes a qualified relation connecting the subject to
+    the resource identified by the href property.
     Properties of the Link are properties of the reference as opposed to properties of the resource.
     Links are disjoint from the Object type.
     See definition in ActivityStreams Vocabulary <https://www.w3.org/TR/activitystreams-vocabulary/#dfn-link>

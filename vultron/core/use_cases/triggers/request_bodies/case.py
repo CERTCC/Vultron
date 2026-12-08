@@ -28,6 +28,7 @@ from pydantic import (
 
 from vultron.core.models.base import NonEmptyString, UriString
 from vultron.core.models.participant_status import TrackingIdSet
+from vultron.core.models.public_state_basis import PublicStateBasis
 from vultron.core.states.cs import CS_d, CS_vf
 from vultron.core.use_cases.triggers.request_bodies._base import (
     CaseTriggerRequest,
@@ -185,8 +186,14 @@ class NotifyPublishedRequest(ParticipantStatusBody):
     """Request body for the notify-published demo trigger.
 
     Signals that the vulnerability has been publicly disclosed (CS.VFDPxa).
+    ``public_state_basis`` says why, each basis linking its evidence as case
+    references (SDO-03-011).  A participant SHOULD send one (RSH-07-008):
+    the CASE_MANAGER records a claim with none, but does not adopt it
+    unless the Case Owner sent it (RSH-07-010).
     TRIG-03-002: Unknown fields are silently ignored.
     """
+
+    public_state_basis: list[PublicStateBasis] = Field(default_factory=list)
 
 
 class LeaveCaseRequest(CaseTriggerRequest):
