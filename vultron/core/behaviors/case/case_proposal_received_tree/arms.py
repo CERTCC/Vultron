@@ -15,7 +15,8 @@
 
 """The arms of the ``Create(CaseProposal)`` received tree (CP-05).
 
-Built by :func:`~vultron.core.behaviors.case.case_proposal_received_tree.factory.create_case_proposal_received_tree`,
+Built by
+:func:`~vultron.core.behaviors.case.case_proposal_received_tree.factory.create_case_proposal_received_tree`,
 in the order its idempotency Selector tries them after the already-declined
 check: the closed-case decline, the admission decline and the accept act.
 Each decline records its decision and emits its ``Reject`` in one

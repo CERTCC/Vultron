@@ -200,7 +200,8 @@ class TestCheckCsEphemeralStateNode:
     def test_unresolvable_asserted_defers(
         self, dl: SqliteDataLayer, bridge: BTBridge
     ) -> None:
-        """Status not in DL and no fallback → SUCCESS (deferred to CheckCaseStatusAcceptableNode)."""
+        """Status not in DL and no fallback → SUCCESS (deferred to
+        CheckCaseStatusAcceptableNode)."""
         case = _make_case_with_pxa(CS_pxa.pXa)
         dl.create(case)
         # Do NOT create the asserted status in DL
@@ -382,7 +383,8 @@ class TestCheckCsHistoryPrefixNode:
     def test_unresolvable_asserted_defers(
         self, dl: SqliteDataLayer, bridge: BTBridge
     ) -> None:
-        """Status not in DL and no fallback → SUCCESS (deferred to CheckCaseStatusAcceptableNode)."""
+        """Status not in DL and no fallback → SUCCESS (deferred to
+        CheckCaseStatusAcceptableNode)."""
         case = _make_case_with_pxa(CS_pxa.pXa)
         dl.create(case)
 

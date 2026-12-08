@@ -13,7 +13,8 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Unit tests for seating an inert invitee, ``SeatOwnerInvitedInviteeNode`` (CM-11-006, BTND-05-003).
+"""Unit tests for seating an inert invitee, ``SeatOwnerInvitedInviteeNode`` (CM-11-006,
+BTND-05-003).
 
 The node seats the stub-Invite invitee as an inert participant and builds and
 attaches the record through the shared ``_create_and_attach_participant``

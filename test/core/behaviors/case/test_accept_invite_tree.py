@@ -15,7 +15,8 @@
 
 """Regression tests for accept-invite BT nodes (ADR-0048, CM-10-001, CM-17-003).
 
-AC-4: The invitee MUST be a signatory (AGREED row for the active embargo) after signing embargo consent.
+AC-4: The invitee MUST be a signatory (AGREED row for the active embargo) after signing
+embargo consent.
 """
 
 from datetime import UTC, datetime

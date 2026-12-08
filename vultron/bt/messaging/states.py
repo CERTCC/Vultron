@@ -20,7 +20,8 @@ from enum import StrEnum
 
 class MessageTypes(StrEnum):
     """Represents the type of a message.
-    Message types are used to determine the type of a message and to determine the type of a message's response.
+    Message types are used to determine the type of a message and to determine the type
+    of a message's response.
 
     Message types include:
 

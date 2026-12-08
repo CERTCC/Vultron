@@ -355,7 +355,8 @@ def demo_propose_embargo_revision(
     ``accept-embargo``, which records its consent and moves no EM state;
     *owner* posts ``accept-embargo``, which as the case owner's decision —
     Update(EmbargoEvent{status: ACTIVE}), ADR-0199 — activates the revision
-    (canonical ``EM.REVISE`` to ``EM.ACTIVE``).  The helper then checks the CASE_MANAGER's canonical case and every replica for
+    (canonical ``EM.REVISE`` to ``EM.ACTIVE``).  The helper then checks the
+    CASE_MANAGER's canonical case and every replica for
     ``EM.ACTIVE`` with the revision as the active embargo (DEMOMA-21-018,
     DEMOMA-21-010).
 

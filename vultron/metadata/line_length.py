@@ -51,9 +51,15 @@ from vultron.metadata.specs.growth_guard import (
 )
 
 #: The prose line limit outside ``docs/`` (AGENTS.md § Markdown Formatting).
-#: ``.markdownlint-cli2.yaml`` ``MD013.line_length`` and pyproject's ruff
-#: ``max-doc-length`` carry the same number; a test pins all three.
+#: ``.markdownlint-cli2.yaml`` ``MD013.line_length`` carries the same number,
+#: and the growth guard holds each added line to it; a test pins both.
 LINE_LIMIT = 88
+
+#: Ruff's ``W505`` hard ceiling on every comment and docstring line, the
+#: ``max-doc-length`` in pyproject (PD-10-007). It sits above
+#: :data:`LINE_LIMIT` because older lines run past that limit and ruff takes
+#: no baseline; ``scripts/wrap_doc_lines.py`` wraps the lines over it.
+DOC_LINE_CEILING = 100
 
 #: Top-level directories whose ``*.py`` doc lines are held to the limit.
 PYTHON_ROOTS: tuple[str, ...] = (

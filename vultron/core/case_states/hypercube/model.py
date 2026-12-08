@@ -265,7 +265,8 @@ class CVDmodel(CVDmodelNavigationMixin, CVDmodelScoringMixin):
         """
         Compute the pagerank of each state in the model.
         Runs the NetworkX pagerank algorithm on the model graph 10000 times.
-        Because the model is a directed graph, we need to add a wraparound link so that the pagerank algorithm can walk
+        Because the model is a directed graph, we need to add a wraparound link so that
+        the pagerank algorithm can walk
         from the end back to the beginning naturally.
 
         Returns:

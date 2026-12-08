@@ -41,7 +41,8 @@ def create_commit_log_entry_tree() -> py_trees.behaviour.Behaviour:
     seeds the entry's case, object and payload for the subtree's tick and
     consumes the entry when the tick ends.
 
-    Guarded by :class:`~vultron.core.behaviors.sync.nodes.ledger_authority.DeclineForeignLedgerCommitNode`
+    Guarded by
+    :class:`~vultron.core.behaviors.sync.nodes.ledger_authority.DeclineForeignLedgerCommitNode`
     so that only the store holding the canonical log claims an index in it.  The
     guard is the Sequence's first child and raises, having written nothing, when
     the executing actor is not one this container hosts: no sanctioned path runs

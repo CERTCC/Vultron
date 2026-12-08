@@ -90,7 +90,8 @@ def init_actor_ios(actors: Sequence[as_Actor]) -> None:
 #: ``(slug, name, actor_type)``.
 #:
 #: Slugs, not absolute URIs: ``POST /actors/`` canonicalizes a bare slug into
-#: ``{base_url}actors/{slug}`` (ADR-0073#url-segment-computed-not-looked-up), so the id names the very
+#: ``{base_url}actors/{slug}`` (ADR-0073#url-segment-computed-not-looked-up), so the id
+#: names the very
 #: endpoint this node serves.  A hard-coded absolute id would instead name an
 #: actor on some *other* node — the mistake the retired example actors made, and
 #: the reason they could not be addressed here.

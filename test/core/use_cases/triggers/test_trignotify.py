@@ -640,7 +640,8 @@ def _make_case_with_case_owner_and_manager(
     finder_id: str,
     manager_id: str,
 ) -> VulnerabilityCase:
-    """Create a VulnerabilityCase where *owner_id* is CASE_OWNER and *manager_id* is CASE_MANAGER."""
+    """Create a VulnerabilityCase where *owner_id* is CASE_OWNER and *manager_id* is
+    CASE_MANAGER."""
     from vultron.core.models.case import VulnerabilityCase
     from vultron.core.models.case_participant import CaseParticipant
 

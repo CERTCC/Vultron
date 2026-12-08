@@ -12,7 +12,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Tests for :mod:`vultron.metadata.line_length` and the configs that share it.
 
-Specs: PD-10-001 to PD-10-004, PD-10-006.
+Specs: PD-10-001 to PD-10-004, PD-10-006, PD-10-007.
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ import yaml
 from test.metadata._git_repo import commit_all, commit_base, git
 from vultron.metadata import line_length
 from vultron.metadata.line_length import (
+    DOC_LINE_CEILING,
     LINE_LIMIT,
     added_overlong_lines,
     is_overlong,
@@ -339,16 +340,32 @@ class TestMarkdownlintConfig:
 
 @pytest.mark.spec("PD-10-006")
 class TestLimitsAgree:
-    def test_ruff_max_doc_length_is_the_limit(self) -> None:
-        pyproject = tomllib.loads(
-            (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-        )
-        lint = pyproject["tool"]["ruff"]["lint"]
-        assert lint["pycodestyle"]["max-doc-length"] == LINE_LIMIT
+    def test_the_guard_limit_is_88(self) -> None:
+        assert LINE_LIMIT == 88
 
     def test_markdownlint_line_length_is_the_limit(self) -> None:
         md013 = _markdownlint_config()["config"]["MD013"]
         assert md013["line_length"] == LINE_LIMIT
+
+
+@pytest.mark.spec("PD-10-007")
+class TestDocLineCeiling:
+    @staticmethod
+    def _ruff_lint() -> dict:
+        pyproject = tomllib.loads(
+            (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        )
+        return pyproject["tool"]["ruff"]["lint"]
+
+    def test_ruff_max_doc_length_is_the_hard_ceiling(self) -> None:
+        lint = self._ruff_lint()
+        assert lint["pycodestyle"]["max-doc-length"] == DOC_LINE_CEILING == 100
+
+    def test_ruff_enforces_the_hard_ceiling(self) -> None:
+        assert "W505" not in self._ruff_lint().get("ignore", [])
+
+    def test_the_hard_ceiling_is_above_the_limit(self) -> None:
+        assert DOC_LINE_CEILING > LINE_LIMIT
 
 
 @pytest.mark.spec("PD-10-003")

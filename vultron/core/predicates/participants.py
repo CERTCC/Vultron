@@ -13,7 +13,8 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Pure predicate functions over :class:`~vultron.core.models.case_participant.CaseParticipant` lists.
+"""Pure predicate functions over
+:class:`~vultron.core.models.case_participant.CaseParticipant` lists.
 
 These functions contain no I/O and no HTTP/DataLayer dependencies, making them
 independently testable with in-memory objects.  Demo helpers that need to check

@@ -32,7 +32,8 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
 # join a case
 class _RmEngageCaseActivity(DeferredBuild, as_Join):
     """The actor is has joined (i.e., is actively working on) a case.
-    This represents the Vultron Message Type RA, and indicates that the actor is now in the RM.ACCEPTED state.
+    This represents the Vultron Message Type RA, and indicates that the actor is now in
+    the RM.ACCEPTED state.
     object_: the case, by typed reference (ADR-0165)
     """
 
@@ -46,8 +47,10 @@ class _RmDeferCaseActivity(DeferredBuild, as_Ignore):
     This implies that the actor is no longer actively working on the case.
     Deferring a case does not imply that the actor is abandoning the case entirely,
     it just means that the actor is no longer actively working on it.
-    This represents the Vultron Message Type RD, and indicates that the actor is now in the RM.DEFERRED state.
-    Contrast with _RmCloseCaseActivity, which indicates that the actor is abandoning the case entirely.
+    This represents the Vultron Message Type RD, and indicates that the actor is now in
+    the RM.DEFERRED state.
+    Contrast with _RmCloseCaseActivity, which indicates that the actor is abandoning the
+    case entirely.
     object_: the case, by typed reference (ADR-0165)
     """
 

@@ -236,7 +236,8 @@ def test_second_delivery_of_create_report_returns_202(
 def test_second_delivery_leaves_store_and_outbox_unchanged(
     actor_client: tuple[TestClient, SqliteDataLayer],
 ) -> None:
-    """Second delivery leaves exactly one copy and the same store snapshot (ID-02-001, ID-02-003, ID-04-004)."""
+    """Second delivery leaves exactly one copy and the same store snapshot (ID-02-001,
+    ID-02-003, ID-04-004)."""
     client, store = actor_client
     body = _create_report_body()
     activity_id = body["id"]
@@ -270,7 +271,8 @@ def test_second_delivery_logged_at_info_no_warning(
     actor_client: tuple[TestClient, SqliteDataLayer],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Redelivery logs at INFO naming the activity id; no WARNING+ caused by the duplicate (ID-03-003, IE-10-001).
+    """Redelivery logs at INFO naming the activity id; no WARNING+ caused by the
+    duplicate (ID-03-003, IE-10-001).
 
     The ingress adapter already logs the redelivery at INFO with the activity
     id and the sender's actor id (IE-10-001, #3638).  No WARNING or above
@@ -389,7 +391,8 @@ def sweep_dl() -> Iterator[SqliteDataLayer]:
 def test_redelivery_sweep_idempotent(
     name: str, sweep_dl: SqliteDataLayer
 ) -> None:
-    """Second pipeline run for every dispatchable example leaves store and outbox unchanged (ID-02-001, ID-02-003, ID-05-003).
+    """Second pipeline run for every dispatchable example leaves store and outbox
+    unchanged (ID-02-001, ID-02-003, ID-05-003).
 
     Uses real wiring: no patching of the dispatcher, use_case_map(), or
     ingress adapter (IBP-04-005, IO-04-002b).

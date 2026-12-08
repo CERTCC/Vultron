@@ -29,7 +29,8 @@ stakeholder_type: [project-contributor]
 - **Formatter and linter**: ruff (ADR-0221), `line-length = 79`, `target-version = "py314"`.
   Config lives in `pyproject.toml` `[tool.ruff]`, which also declares the scope, so every caller runs it with no path arguments (IMPLTS-07-021).
   `ruff format` excludes `**/*.md`.
-  Comments and docstrings are held to 88 characters (`max-doc-length`); a growth guard in `test/architecture/test_line_length_ratchet.py` fails each overlong line a change adds, and `W505` stays ignored because older lines predate the limit (PD-10-002).
+  Ruff's `W505` holds every comment and docstring line to a hard ceiling of 100 characters (`max-doc-length`, PD-10-007).
+  A growth guard in `test/architecture/test_line_length_ratchet.py` holds each comment and docstring line a change adds to 88 characters, because older lines predate that limit (PD-10-002).
 - **Selected rule families**: `E`, `W`, `F`, `C90`, `I`, `B`, `UP`, `SIM`, `RUF`, `PL`, `TRY`, `DTZ`, `BLE`, `S`, `TC`, `RET`, `G`, `PYI`.
   Every entry in `ignore` carries a comment stating why it is not enforced (IMPLTS-07-019).
   `[tool.ruff.per-file-target-version]` keeps a script run by another interpreter at that interpreter's syntax (`.github/scripts/**` at `py312`), so the `py314` formatter does not write PEP 758 `except A, B:` there.

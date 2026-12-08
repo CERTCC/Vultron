@@ -35,7 +35,8 @@ this ratchet reads both:
 Both are needed because the docs draw names from both systems.
 ``RemoveNoteFromCase`` is a registry pattern with no dedicated class;
 ``AddStatusToParticipant`` is a class whose pattern carries a different name
-(``AddParticipantStatusToParticipant``).  A class-only map makes the first kind invisible, which is how
+(``AddParticipantStatusToParticipant``).  A class-only map makes the first kind
+invisible, which is how
 ``CreateStatus`` — a name belonging to neither system — survived review.  The
 two sources agree wherever they overlap, and a disagreement is itself a finding.
 
