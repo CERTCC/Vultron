@@ -99,7 +99,6 @@ KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/nodes/stub_reissue.py::ReissueStubInvitesNode._build_send_and_commit": 6700,
         "vultron/core/behaviors/case/nodes/stub_reissue.py::ReissueStubInvitesNode._reissue": 6700,
         "vultron/core/behaviors/case/nodes/stub_reissue.py::ReissueStubInvitesNode.update": 6700,
-        "vultron/core/behaviors/case/nodes/suggest_actor/recorded_offer.py::RecordedOfferAnswerInputMixin.update": 6700,
         "vultron/core/behaviors/sync/commit_tree.py::commit_emitted_activity": 6700,
     }
 )
