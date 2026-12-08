@@ -38,8 +38,8 @@ from vultron.core.models.case_reading import CaseReading, UnobservableFact
 from vultron.core.ports.case_reader import CaseReader
 from vultron.demo.recordings.layout import RECORDINGS_DIR
 from vultron.errors import CaseLedgerFileError, VultronError
+from vultron.primitives import validation_problems
 from vultron.shadow.readers import VultronCaseReader
-from vultron.shadow.readers.vultron_ledger import _summary
 
 _RECORDINGS = sorted(RECORDINGS_DIR.glob("*/case-actor.jsonl"))
 _RECORDING = RECORDINGS_DIR / "rv" / "case-actor.jsonl"
@@ -331,7 +331,10 @@ def test_a_repeated_row_is_reported_once(tmp_path: Path) -> None:
 def test_a_model_level_error_is_summarised_without_a_field() -> None:
     with pytest.raises(ValidationError) as caught:
         CaseLedgerEntry.model_validate([1])
-    assert _summary(caught.value) == caught.value.errors()[0]["msg"]
+    assert (
+        validation_problems(caught.value, root=None)
+        == caught.value.errors()[0]["msg"]
+    )
 
 
 def test_the_root_itself_is_refused_as_a_case(tmp_path: Path) -> None:

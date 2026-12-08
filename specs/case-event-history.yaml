@@ -1864,8 +1864,14 @@ groups:
       "I posted to reddit" and "I saw this on reddit" are both true, and either
       shows the information is public (maintainer, PR #7082). The breach keeps
       what each status said about it, so a reader sees the story, and the Case
-      Manager or Case Owner decides what it means (ADR-0226).
+      Manager or Case Owner decides what it means (ADR-0226). Its signals are
+      the ones the case first observed while the embargo was in force, and its
+      first report is the first observation of one of them; a later observation
+      of a signal already public before the embargo is still a perspective.
     verification: >-
+      `test/measure/preferences/test_breach.py::test_a_later_embargo_x_breached_keeps_its_p_observations`
+      asserts a breach keeps an observation of a signal public before its
+      embargo;
       `test/measure/preferences/test_breach.py::test_a_participant_named_by_another_is_a_perspective_not_a_count`,
       `test/measure/preferences/test_breach.py::test_an_outside_leak_is_a_breach_with_its_evidence`
       and
@@ -1873,7 +1879,8 @@ groups:
       assert the perspectives and evidence of a named participant, an outside
       leak and a status with no basis;
       `test/measure/preferences/test_breach.py::test_a_breach_refuses_signals_its_perspectives_do_not_report`,
-      `test/measure/preferences/test_breach.py::test_a_breach_refuses_an_attacks_or_embargo_free_perspective`
+      `test/measure/preferences/test_breach.py::test_a_breach_refuses_an_attacks_or_embargo_free_perspective`,
+      `test/measure/preferences/test_breach.py::test_a_breach_refuses_an_embargo_its_first_report_was_not_under`
       and
       `test/measure/preferences/test_breach.py::test_a_breach_refuses_a_first_report_that_is_not_its_first`
       assert the record refuses fields that disagree.
@@ -1896,8 +1903,9 @@ groups:
       `test/measure/preferences/test_breach.py::test_i_posted_it_and_i_saw_it_are_one_breach_side_by_side`
       asserts a sender's, another participant's and the adoption's perspectives
       are one breach, in order, and
-      `test/measure/preferences/test_breach.py::test_a_participant_named_by_another_is_a_perspective_not_a_count`
-      asserts a participant's path counts carry no breach.
+      `test/measure/preferences/test_breach.py::test_a_basis_changes_no_count_but_the_breach`
+      asserts the same case with and without bases gives every participant,
+      and the case outside its breaches, the same counts.
     relationships:
     - rel_type: refines
       spec_id: CEH-08-007

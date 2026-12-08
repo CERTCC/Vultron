@@ -7,10 +7,13 @@ status_override: >-
   in place (maintainer, PR #7082, 2026-12-08: "Detail: revise in place"): each
   basis is an observation, recorded as received; "participants are reporting
   their observations of the world. Those observations are valid information."
+  Revision 6 edited in place (maintainer, 2026-12-08, #6898: "revise in
+  place"): a breach is one fact of the case, with each participant's
+  perspective on it.
 date: 2026-12-03
 created: 2026-12-03
 updated: 2026-12-08
-revision: 5
+revision: 6
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the planning interview of Issue #6709; ADR-0122; ADR-0182; ADR-0210;

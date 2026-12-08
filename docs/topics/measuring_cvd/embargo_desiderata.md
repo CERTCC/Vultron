@@ -276,6 +276,8 @@ The measure counts no breach against a participant, and it does not choose one p
 For each breached embargo, the measure records one breach.
 A revision continues the embargo that it replaces, so an embargo revised while P stood is breached once.
 The breach holds its signals, the log index and commit stamp of its first report, and every observation of P or X received while the embargo was in force.
+Its signals are the ones the case first observed while the embargo was in force, and its first report is the first observation of one of them.
+An observation of a signal that was already public before the embargo started is still a perspective on the breach.
 Each observation keeps its author and its public-state basis as stated, or records that the status stated none ([Public awareness is one event](what_a_case_records.md#public-awareness-is-one-event)).
 The breach also lists the evidence links of those bases, each link once.
 

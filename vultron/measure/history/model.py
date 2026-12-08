@@ -40,12 +40,15 @@ from pydantic import (
 from vultron.core.models._helpers import timestamp_serializer
 from vultron.core.models.embargo_termination import TerminationCauseKind
 from vultron.core.models.events.base import MessageSemantics
-from vultron.core.models.public_state_basis import (
-    MadePublicBy,
-    PublicStateBasis,
-)
+from vultron.core.models.public_state_basis import PublicStateBasis
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.core.states.rm import RM
+from vultron.measure.history.public_state import (
+    THREAT_SIGNALS,
+    PublicStateObservation,
+    SignalReport,
+    is_basis_for,
+)
 from vultron.measure.ledger import Dimension, LedgerSource, UnusableRow
 from vultron.primitives import NonEmptyString
 
@@ -289,157 +292,6 @@ class CaseEvent(BaseModel):
         if not invitation and self.rsvp_deadline is not None:
             problems.append("only an invitation carries an RSVP deadline")
         return problems
-
-
-#: The public-state signals a status can report (ADR-0226).
-THREAT_SIGNALS: tuple[CSEvent, ...] = (CSEvent.P, CSEvent.X, CSEvent.A)
-
-
-def is_basis_for(basis: PublicStateBasis, signal: CaseEventKind) -> bool:
-    """Whether *basis* explains *signal*: the core names P, X and A as
-    :class:`~vultron.core.models.embargo_termination.ThreatSignal`, the
-    history as :class:`CSEvent`."""
-    return basis.signal.value == signal.value
-
-
-def bases_stated_for(
-    bases: list[PublicStateBasis], signal: CaseEventKind
-) -> list[PublicStateBasis]:
-    """The bases in *bases* that explain *signal*, in order, as stated.
-
-    Unlike core's ``bases_for``, an empty result stays empty: the history
-    records that none was stated (CEH-04-021).
-    """
-    return [basis for basis in bases if is_basis_for(basis, signal)]
-
-
-class SignalReport(BaseModel):
-    """The first status that reports one public-state signal (ADR-0226).
-
-    It is not an event: the case-level ``P``, ``X`` or ``A`` event is
-    stamped when the CASE_MANAGER adopts it (CEH-03-012), while a
-    participant's status reporting it is ledgered on receipt, possibly
-    earlier.  The embargo-outlive path preference starts its allowance here
-    (CEH-08-001).
-
-    Fields:
-        signal: ``P``, ``X`` or ``A``.
-        participant: The participant whose status reported it; ``None``
-            when the first to report it is a case status, as when the
-            CASE_MANAGER adopts it with no participant status before.
-        semantic_type: The semantic type of the reporting entry.
-        log_index: The reporting entry's log index.
-        committed_at: Its commit stamp (CEH-03-006).
-        claimed_at: The time its activity claims, or ``None``; never a copy
-            of the commit stamp (CEH-03-008).
-        embargo_id: The embargo in force when the entry was read, or
-            ``None`` when none was.
-        embargo_end_time: That embargo's end time as the ledger stated it up
-            to and including the reporting entry, or ``None`` when no
-            embargo was in force or none is stated by then.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    signal: CSEvent
-    participant: NonEmptyString | None = None
-    semantic_type: MessageSemantics
-    log_index: int = Field(ge=0)
-    committed_at: datetime
-    claimed_at: datetime | None = None
-    embargo_id: NonEmptyString | None = None
-    embargo_end_time: datetime | None = None
-
-    _serialize_times = timestamp_serializer(
-        "committed_at", "claimed_at", "embargo_end_time"
-    )
-
-    @model_validator(mode="after")
-    def _a_signal_and_its_embargo(self) -> SignalReport:
-        problems: list[str] = []
-        if self.signal not in THREAT_SIGNALS:
-            problems.append(f"{self.signal} is not a public-state signal")
-        if self.embargo_id is None and self.embargo_end_time is not None:
-            problems.append("an end time needs the embargo it belongs to")
-        if problems:
-            raise ValueError("; ".join(problems))
-        return self
-
-
-class PublicStateObservation(BaseModel):
-    """One status's observation of why P, X or A is public (ADR-0226).
-
-    A basis is its sender's observation of the world, so every one a status
-    states is kept, side by side with any other for the same flag
-    (RSH-09-016, SDO-03-014); what the observations mean is the reader's
-    call, and no rule here attributes the flag to anyone (maintainer,
-    #6898).  A status that newly raises a flag, by its author's earlier
-    statuses, and states no basis for it is kept too, with ``basis``
-    ``None``: a raised flag with no basis reads as made public by an
-    unknown party (RSH-09-015).  The same basis restated by the same
-    reporter is one observation, kept at its first entry.  It is not an
-    event (CEH-04-022).
-
-    Fields:
-        signal: ``P``, ``X`` or ``A``.
-        reporter: The status's author: the participant whose status it is,
-            or the case status's ``attributedTo``; ``None`` when a case
-            status names none.  "The sender" of a basis is this actor.  A
-            case status the CASE_MANAGER adopts relays the reporter's bases,
-            with "the sender" written as the reporter's actor id
-            (RSH-09-018), so its observation is the reporter's, relayed.
-        basis: The basis as stated, or ``None`` when the status raised the
-            flag and stated none for it.
-        log_index: The entry recording the status.
-        semantic_type: That entry's semantic type.
-        committed_at: Its commit stamp (CEH-03-006).
-        claimed_at: The time its activity claims, or ``None``; never a copy
-            of the commit stamp (CEH-03-008).
-        embargo_id: The embargo in force before the entry, or ``None`` when
-            none was: information already public when an embargo starts
-            breaks none.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    signal: CSEvent
-    reporter: NonEmptyString | None = None
-    basis: PublicStateBasis | None = None
-    semantic_type: MessageSemantics
-    log_index: int = Field(ge=0)
-    committed_at: datetime
-    claimed_at: datetime | None = None
-    embargo_id: NonEmptyString | None = None
-
-    _serialize_times = timestamp_serializer("committed_at", "claimed_at")
-
-    @model_validator(mode="after")
-    def _a_signal_and_its_basis(self) -> PublicStateObservation:
-        problems: list[str] = []
-        if self.signal not in THREAT_SIGNALS:
-            problems.append(f"{self.signal} is not a public-state signal")
-        elif self.basis is not None and not is_basis_for(
-            self.basis, self.signal
-        ):
-            problems.append(f"a {self.signal} observation has another basis")
-        if problems:
-            raise ValueError("; ".join(problems))
-        return self
-
-    @computed_field
-    @property
-    def made_public_by(self) -> MadePublicBy | None:
-        """Who the observation says made the information public.
-
-        ``None`` for observed attacks, which are observed, not published
-        (SDO-03-013); ``UNKNOWN`` for P or X with no basis, or a basis that
-        states no "who" (RSH-09-015).
-        """
-        if self.signal is CSEvent.A:
-            return None
-        if self.basis is None or self.basis.made_public_by is None:
-            return MadePublicBy.UNKNOWN
-        return self.basis.made_public_by
 
 
 class ExcludedState(BaseModel):

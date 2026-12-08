@@ -130,6 +130,34 @@ def test_a_participant_named_by_another_is_a_perspective_not_a_count() -> None:
     assert "embargo_breaches" not in ParticipantPathCounts.model_fields
 
 
+@pytest.mark.spec("CEH-08-009")
+def test_a_basis_changes_no_count_but_the_breach() -> None:
+    """The same case, with and without bases naming who made it public:
+    every participant's counts and every other case count are the same, so
+    no basis is counted against anyone."""
+
+    def counts(with_bases: bool) -> tuple[object, dict[str, object]]:
+        ledger = _case_with_vendor()
+        _report(
+            ledger,
+            "Pxa",
+            [basis("P", "SENDER")] if with_bases else None,
+        )
+        _report(
+            ledger,
+            "PXa",
+            [basis("P", "PARTICIPANT", participant=VENDOR)]
+            if with_bases
+            else None,
+            actor=REPORTER,
+        )
+        preferences = path_preferences(ledger.history())
+        case = preferences.case.model_dump(exclude={"embargo_breaches"})
+        return preferences.participants, case
+
+    assert counts(with_bases=True) == counts(with_bases=False)
+
+
 @pytest.mark.spec("CEH-08-007")
 @pytest.mark.spec("CEH-08-008")
 def test_an_outside_leak_is_a_breach_with_its_evidence() -> None:
@@ -262,6 +290,28 @@ def test_an_embargo_started_after_p_was_public_is_not_breached() -> None:
 
 
 @pytest.mark.spec("CEH-08-007")
+@pytest.mark.spec("CEH-08-008")
+def test_a_later_embargo_x_breached_keeps_its_p_observations() -> None:
+    """P breached the first embargo and X the second: the second breach is
+    X's, and every P or X observation made while it was in force is one of
+    its perspectives, though P was public before it started."""
+    ledger = _case_with_vendor()
+    _report(ledger, "Pxa", [basis("P", "SENDER")])
+    exit_embargo(ledger)
+    ledger.add("activate_embargo_on_case", "Add", OWNER, embargo(EMBARGO_2))
+    restated = _report(ledger, "Pxa", [basis("P", "OUTSIDE")], actor=OWNER)
+    x_report = _report(ledger, "PXa", [basis("X", "OUTSIDE")], actor=OWNER)
+    first, second = _breaches(ledger)
+    assert (first.embargo_id, first.signals) == (EMBARGO, [CSEvent.P])
+    assert (second.embargo_id, second.signals) == (EMBARGO_2, [CSEvent.X])
+    assert second.first_log_index == x_report
+    assert [(p.signal, p.log_index) for p in second.perspectives] == [
+        (CSEvent.P, restated),
+        (CSEvent.X, x_report),
+    ]
+
+
+@pytest.mark.spec("CEH-08-007")
 def test_publication_after_the_embargo_ended_is_no_breach() -> None:
     ledger = _case_with_vendor()
     exit_embargo(ledger, {"kind": "END_TIME_REACHED"})
@@ -301,10 +351,27 @@ def _perspectives() -> list[PublicStateObservation]:
 @pytest.mark.spec("CEH-08-008")
 def test_a_breach_refuses_signals_its_perspectives_do_not_report() -> None:
     first, second = _perspectives()
-    with pytest.raises(ValidationError, match="the signals are"):
+    for signals, perspectives, match in (
+        ([CSEvent.X, CSEvent.P], [first, second], "the signals are"),
+        ([CSEvent.P, CSEvent.X], [first], "each signal has a perspective"),
+    ):
+        with pytest.raises(ValidationError, match=match):
+            EmbargoBreach(
+                embargo_id=EMBARGO,
+                signals=signals,
+                first_reported_at=first.committed_at,
+                first_log_index=first.log_index,
+                perspectives=perspectives,
+            )
+
+
+@pytest.mark.spec("CEH-08-008")
+def test_a_breach_refuses_an_embargo_its_first_report_was_not_under() -> None:
+    first, second = _perspectives()
+    with pytest.raises(ValidationError, match="in force at the first report"):
         EmbargoBreach(
-            embargo_id=EMBARGO,
-            signals=[CSEvent.P],
+            embargo_id=EMBARGO_2,
+            signals=[CSEvent.P, CSEvent.X],
             first_reported_at=first.committed_at,
             first_log_index=first.log_index,
             perspectives=[first, second],

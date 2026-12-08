@@ -38,12 +38,11 @@ from vultron.measure.history import (
     PublicStateObservation,
     SignalReport,
 )
+from vultron.measure.preferences.breach import BREACH_SIGNALS, EmbargoBreach
 from vultron.measure.preferences.model import (
-    BREACH_SIGNALS,
     EMBARGO_OUTLIVE_ALLOWANCE,
     CasePathCounts,
     DurationUndefined,
-    EmbargoBreach,
     EmbargoDuration,
     EmbargoOutlive,
     ParticipantPathCounts,
@@ -292,7 +291,7 @@ def _breaches(history: CaseEventHistory) -> list[EmbargoBreach]:
 
     A signal breaches only the embargo in force when the case first
     observed it: information already public when a later embargo starts
-    breaks none.  Every observation of that signal received while that
+    breaks none.  Every observation of P or X received while a breached
     embargo was in force is a perspective on its one breach, and none is
     chosen over another or counted against anyone (CEH-08-008,
     CEH-08-009): "even if participant A says 'I posted it', that's still
@@ -309,28 +308,31 @@ def _breaches(history: CaseEventHistory) -> list[EmbargoBreach]:
         first_chain.setdefault(
             observation.signal, chain(observation.embargo_id)
         )
-    #: Keyed by the first embargo of each revision chain: the embargo in
-    #: force at the first perspective, and every perspective.
-    seen: dict[str, tuple[str, list[PublicStateObservation]]] = {}
+    #: Each breached chain's signals: those it was in force for when the
+    #: case first observed them.
+    breaching: dict[str, list[CSEvent]] = {}
+    for signal in BREACH_SIGNALS:
+        root = first_chain.get(signal)
+        if root is not None:
+            breaching.setdefault(root, []).append(signal)
+    perspectives: dict[str, list[PublicStateObservation]] = {}
     for observation in history.observations:
-        embargo = observation.embargo_id
-        if observation.signal not in BREACH_SIGNALS or embargo is None:
-            continue
-        root = chain(embargo)
-        if root is None or root != first_chain[observation.signal]:
-            continue
-        seen.setdefault(root, (embargo, []))[1].append(observation)
+        root = chain(observation.embargo_id)
+        if observation.signal in BREACH_SIGNALS and root in breaching:
+            perspectives.setdefault(root, []).append(observation)
     breaches: list[EmbargoBreach] = []
-    for embargo, perspectives in seen.values():
-        first = perspectives[0]
-        reported = {p.signal for p in perspectives}
+    for root, kept in perspectives.items():
+        signals = breaching[root]
+        first = next(p for p in kept if p.signal in signals)
+        if first.embargo_id is None:  # its chain is a root; for typing
+            continue
         breaches.append(
             EmbargoBreach(
-                embargo_id=embargo,
-                signals=[s for s in BREACH_SIGNALS if s in reported],
+                embargo_id=first.embargo_id,
+                signals=signals,
                 first_reported_at=first.committed_at,
                 first_log_index=first.log_index,
-                perspectives=perspectives,
+                perspectives=kept,
             )
         )
     return breaches

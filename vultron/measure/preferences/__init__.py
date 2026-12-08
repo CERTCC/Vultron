@@ -31,13 +31,12 @@ exploit reached while it was in force is one :class:`EmbargoBreach` of the
 case, with its evidence and what each status said about it, side by side.
 """
 
+from vultron.measure.preferences.breach import BREACH_SIGNALS, EmbargoBreach
 from vultron.measure.preferences.count import path_preferences
 from vultron.measure.preferences.model import (
-    BREACH_SIGNALS,
     EMBARGO_OUTLIVE_ALLOWANCE,
     CasePathCounts,
     DurationUndefined,
-    EmbargoBreach,
     EmbargoDuration,
     EmbargoOutlive,
     ParticipantPathCounts,

@@ -1329,9 +1329,9 @@ def test_a_stub_preview_names_the_embargo_of_its_in_force_entry(
 ) -> None:
     """The Invite's preview is read for the in-force entry alone; anything
     else names no embargo (CM-17-002)."""
-    from vultron.measure.history.derive import _in_force_embargo_of
+    from vultron.measure.history.invites import in_force_embargo_of
 
-    assert _in_force_embargo_of(preview) == expected
+    assert in_force_embargo_of(preview) == expected
 
 
 # ---------------------------------------------------------------------------
