@@ -53,7 +53,7 @@ The measures judge an embargo by what made it end (ADR-0226). A planned
 disclosure follows a normal end; a P, X or A that arrives while the embargo is
 active is a bad end, and the status that raised it says why. A teardown names
 the status update that started it in its `Update`'s `inReplyTo` (EMB-13-018).
-The status basis is built (SDO-03-011 to SDO-03-016, RSH-09-014 to
+The status basis is built (SDO-03-011 to SDO-03-015, RSH-09-014 to
 RSH-09-018), and so is the outlive goal (`EmbargoOutlive` in
 `vultron.measure.preferences`, CEH-08); the rest is not.
 
@@ -80,9 +80,21 @@ RSH-09-018), and so is the outlive goal (`EmbargoOutlive` in
   carries the CVE data model's reference tags), written by the status's sender.
   Reason: it already matches the needed shape and the case already holds it.
 - **Who made it public:** the sender, another participant it names, someone
-  outside the case, or unknown. A carries evidence only, because attacks are
+  outside the case, or unknown. A carries evidence, because attacks are
   observed, not published. Reason: the measures split bad endings by who, so a
   participant's breach is told apart from an outside leak.
+- **A basis is an observation, recorded as received.** Each basis supports its
+  flag on its own; several for one flag, even from one sender, are kept side by
+  side, and their "who" values are implications about cause, not a
+  contradiction. The receiver refuses only a basis it cannot read (RSH-09-014,
+  RSH-09-017). Reason: "I posted to reddit" and "I saw this on reddit", with
+  links, are both true, and either shows the information is public (maintainer,
+  PR #7082, 2026-12-08).
+- **The Case Manager or Case Owner decides what the observations mean.**
+  Choosing between "who" values, such as for breach attribution (#6898), is
+  interpretation work and is not done yet. Reason: "it's still up to the Case
+  Manager/Case Owner to decide what to do with those observations" (maintainer,
+  PR #7082, 2026-12-08).
 - **A breach is a path preference, not a desideratum.** Reason: case advice
   already penalizes publishing during an embargo through "the embargo ends on its
   own terms before P", so the new fact adds attribution, which needs no chance
@@ -164,7 +176,7 @@ IDs are proposals; each Task takes the next free ID in the named group.
 
 ### The basis (status-dimension-objects, received-status-handling)
 
-- Now SDO-03-011 to SDO-03-016 and RSH-09-014 to RSH-09-018; the model is
+- Now SDO-03-011 to SDO-03-015 and RSH-09-014 to RSH-09-018; the model is
   `vultron/core/models/public_state_basis.py`. The parts below build on it.
 
 ### Lifting evidence (case-management, beside CM-34)
@@ -184,7 +196,9 @@ itself names no act, so a measure reads the cause from that `inReplyTo`.
 ### The measures (case-event-history)
 
 - A public awareness, public exploit or observed attacks event MUST carry the
-  basis its status stated, or record that it stated none (beside CEH-04-007).
+  bases its status stated, or record that it stated none (beside CEH-04-007).
+  Which "who" a measure counts when bases differ is the deferred
+  interpretation above; settle it before writing the breach requirements.
 - The path preferences MUST count, for each participant, each P or X it made
   public while an embargo was active, by its own basis or another participant's
   naming it; and for the case, its breaches, outside leaks and unknown causes.

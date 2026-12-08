@@ -44,9 +44,6 @@ from vultron.core.models.dimensions import (
     RmDimension,
     VfDimension,
 )
-from vultron.core.models.public_state_basis import (
-    public_state_basis_violations,
-)
 from vultron.core.models.wire_keys import input_keys
 from vultron.core.states.cs import CS_d, CS_vf
 from vultron.core.states.rm import RM
@@ -326,27 +323,6 @@ class ParticipantStatus(CoreObject):
     @classmethod
     def _validate_cvd_role(cls, v: object) -> list[CVDRole]:
         return coerce_cvd_roles(v)
-
-    @model_validator(mode="after")
-    def _basis_names_no_sender(self) -> ParticipantStatus:
-        """Refuse an embedded basis naming this status's author as a
-        participant: the author states ``SENDER`` (SDO-03-016).
-
-        The rule binds a participant's claim, so it is checked here, against
-        the participant status's author, and not on ``CaseStatus``: a case
-        status the CASE_MANAGER adopts may name the CASE_MANAGER itself
-        (RSH-09-018).
-        """
-        if self.case_status is None or self.attributed_to is None:
-            return self
-        faults = public_state_basis_violations(
-            self.case_status.public_state_basis,
-            self.case_status.pxa.state,
-            self.attributed_to,
-        )
-        if faults:
-            raise ValueError("; ".join(faults))
-        return self
 
     @model_validator(mode="after")
     def _set_name(self) -> ParticipantStatus:

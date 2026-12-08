@@ -12,11 +12,12 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """The basis a case status states for a P, X or A it raises (ADR-0226).
 
-A ``CaseStatus`` may carry one basis per raised flag: who made it public (P
-and X only), a ``summary`` and evidence as case references (SDO-03-011 to
-SDO-03-016).  The parse edge refuses a malformed basis (RSH-09-014), and a
-raised flag with no basis reads as made public by an unknown party
-(RSH-09-015, RSH-09-017).
+A ``CaseStatus`` may carry public-state bases: who made the information
+public (P and X), a ``summary`` and evidence as case references (SDO-03-011
+to SDO-03-015).  Each basis is its sender's observation, so the parse edge
+refuses only a basis it cannot read (RSH-09-014) and records every other one
+as stated (RSH-09-016, RSH-09-017); a raised flag with no basis reads as made
+public by an unknown party (RSH-09-015).
 """
 
 from typing import Any
@@ -91,7 +92,7 @@ def test_a_status_carries_a_basis_for_each_flag_it_raises() -> None:
     )
 
     assert [b.signal for b in status.public_state_basis] == list(ThreatSignal)
-    assert status.basis_for(ThreatSignal.X).participant == OTHER
+    assert [b.participant for b in status.bases_for(ThreatSignal.X)] == [OTHER]
 
 
 @pytest.mark.spec("SDO-03-011")
@@ -100,12 +101,20 @@ def test_a_basis_is_optional() -> None:
 
 
 @pytest.mark.spec("SDO-03-014")
-def test_a_status_states_one_basis_per_flag() -> None:
-    basis = PublicStateBasis(
-        signal=ThreatSignal.P, made_public_by=MadePublicBy.OUTSIDE
+def test_several_bases_for_one_flag_are_kept_as_stated() -> None:
+    """ "I posted it" and "I saw it posted" are both observations."""
+    posted = PublicStateBasis(
+        signal=ThreatSignal.P, made_public_by=MadePublicBy.SENDER
     )
-    with pytest.raises(ValidationError, match="one basis per flag"):
-        _status(CS_pxa.Pxa, basis, basis)
+    seen = PublicStateBasis(
+        signal=ThreatSignal.P,
+        made_public_by=MadePublicBy.OUTSIDE,
+        evidence=[_evidence()],
+    )
+
+    status = _status(CS_pxa.Pxa, posted, seen, posted)
+
+    assert status.bases_for(ThreatSignal.P) == [posted, seen, posted]
 
 
 @pytest.mark.spec("SDO-03-014")
@@ -117,20 +126,32 @@ def test_a_status_states_one_basis_per_flag() -> None:
         (CS_pxa.PXa, ThreatSignal.A),
     ],
 )
-def test_a_basis_for_a_flag_the_status_does_not_raise_is_refused(
+def test_a_basis_for_a_flag_the_status_does_not_raise_is_kept(
     pxa: CS_pxa, signal: ThreatSignal
 ) -> None:
-    with pytest.raises(ValidationError, match="does not raise"):
-        _status(pxa, PublicStateBasis.unknown(signal))
+    basis = PublicStateBasis(signal=signal, evidence=[_evidence()])
+
+    assert _status(pxa, basis).bases_for(signal) == [basis]
 
 
 @pytest.mark.spec("SDO-03-012")
 @pytest.mark.parametrize("signal", [ThreatSignal.P, ThreatSignal.X])
-def test_a_basis_for_p_or_x_states_who_made_it_public(
+def test_a_basis_for_p_or_x_that_states_no_who_is_kept(
     signal: ThreatSignal,
 ) -> None:
-    with pytest.raises(ValidationError, match="must state who"):
-        PublicStateBasis(signal=signal)
+    """A sender SHOULD state who; a basis that does not is still read."""
+    assert PublicStateBasis(signal=signal).made_public_by is None
+
+
+@pytest.mark.spec("SDO-03-013")
+@pytest.mark.parametrize(
+    "who", [MadePublicBy.SENDER, MadePublicBy.OUTSIDE, MadePublicBy.UNKNOWN]
+)
+def test_a_basis_for_a_that_states_a_who_is_kept(who: MadePublicBy) -> None:
+    """A sender SHOULD NOT state who for A; a basis that does is recorded."""
+    assert (
+        PublicStateBasis(signal=ThreatSignal.A, made_public_by=who)
+    ).made_public_by is who
 
 
 @pytest.mark.spec("SDO-03-015")
@@ -165,34 +186,23 @@ def test_a_participant_basis_names_it_by_a_normalised_actor_id() -> None:
         )
 
 
-@pytest.mark.spec("SDO-03-016")
-def test_a_participant_status_basis_never_names_its_sender() -> None:
-    case_status = _status(
-        CS_pxa.Pxa,
-        PublicStateBasis(
-            signal=ThreatSignal.P,
-            made_public_by=MadePublicBy.PARTICIPANT,
-            participant=SENDER,
-        ),
+@pytest.mark.spec("RSH-09-017")
+def test_a_participant_status_basis_may_name_its_own_sender() -> None:
+    """Naming yourself as a participant is an observation too."""
+    named_self = PublicStateBasis(
+        signal=ThreatSignal.P,
+        made_public_by=MadePublicBy.PARTICIPANT,
+        participant=SENDER,
     )
-    with pytest.raises(ValidationError, match="names its own sender"):
-        make(
-            ParticipantStatus,
-            context=CASE,
-            attributed_to=SENDER,
-            case_status=case_status,
-        )
+    status = make(
+        ParticipantStatus,
+        context=CASE,
+        attributed_to=SENDER,
+        case_status=_status(CS_pxa.Pxa, named_self),
+    )
 
-
-@pytest.mark.spec("SDO-03-013")
-@pytest.mark.parametrize("who", list(MadePublicBy))
-def test_a_basis_for_a_states_no_who(who: MadePublicBy) -> None:
-    with pytest.raises(ValidationError, match="attacks are observed"):
-        PublicStateBasis(
-            signal=ThreatSignal.A,
-            made_public_by=who,
-            participant=OTHER if who is MadePublicBy.PARTICIPANT else None,
-        )
+    assert status.case_status is not None
+    assert status.case_status.public_state_basis == [named_self]
 
 
 # --- AC-3: no basis reads as unknown --------------------------------------
@@ -207,22 +217,25 @@ def test_a_raised_flag_with_no_basis_reads_as_unknown() -> None:
         ),
     )
 
-    assert status.basis_for(ThreatSignal.P).made_public_by is (
+    assert [b.made_public_by for b in status.bases_for(ThreatSignal.P)] == [
         MadePublicBy.SENDER
-    )
-    assert status.basis_for(ThreatSignal.X) == PublicStateBasis(
-        signal=ThreatSignal.X, made_public_by=MadePublicBy.UNKNOWN
-    )
+    ]
+    assert status.bases_for(ThreatSignal.X) == [
+        PublicStateBasis(
+            signal=ThreatSignal.X, made_public_by=MadePublicBy.UNKNOWN
+        )
+    ]
     # A states no "who", so its unknown basis states none either.
-    assert status.basis_for(ThreatSignal.A) == PublicStateBasis(
-        signal=ThreatSignal.A
-    )
+    assert status.bases_for(ThreatSignal.A) == [
+        PublicStateBasis(signal=ThreatSignal.A)
+    ]
 
 
 @pytest.mark.spec("RSH-09-015")
-def test_a_flag_the_status_does_not_raise_has_no_basis_to_read() -> None:
-    with pytest.raises(ValueError, match="does not raise X"):
-        _status(CS_pxa.Pxa).basis_for(ThreatSignal.X)
+def test_a_flag_the_status_does_not_raise_reads_only_its_stated_bases() -> (
+    None
+):
+    assert _status(CS_pxa.Pxa).bases_for(ThreatSignal.X) == []
 
 
 @pytest.mark.spec("RSH-09-018")
@@ -307,25 +320,57 @@ def test_the_parse_edge_reads_a_well_formed_basis() -> None:
 
 @pytest.mark.spec("RSH-09-014")
 @pytest.mark.parametrize(
-    ("pxa", "basis", "reason"),
+    ("basis", "reason"),
     [
-        (CS_pxa.Pxa, [{"signal": "Q", "madePublicBy": "OUTSIDE"}], "signal"),
+        ([{"signal": "Q", "madePublicBy": "OUTSIDE"}], "signal"),
         (
-            CS_pxa.Pxa,
             [{"signal": "P", "madePublicBy": "LEAKER"}],
             "madePublicBy|made_public_by",
         ),
-        (CS_pxa.Pxa, [{"signal": "P"}], "must state who"),
         (
-            CS_pxa.Pxa,
             [{"signal": "P", "madePublicBy": "PARTICIPANT"}],
             "must name the participant",
         ),
         (
-            CS_pxa.Pxa,
             [{"signal": "P", "madePublicBy": "OUTSIDE", "participant": OTHER}],
             "only a PARTICIPANT basis",
         ),
+        (
+            {"signal": "P", "madePublicBy": "OUTSIDE"},
+            "publicStateBasis|public_state_basis",
+        ),
+    ],
+    ids=[
+        "unknown-signal",
+        "unknown-who",
+        "participant-missing",
+        "participant-named-against-its-value",
+        "not-a-list",
+    ],
+)
+def test_the_parse_edge_refuses_a_basis_it_cannot_read(
+    basis: object, reason: str
+) -> None:
+    body = _add_body(CS_pxa.Pxa, [])
+    body["object"]["caseStatus"]["publicStateBasis"] = basis
+
+    with pytest.raises(VultronParseValidationError, match=reason):
+        parse_activity(signed_body(body))
+
+
+@pytest.mark.spec("RSH-09-016")
+@pytest.mark.spec("RSH-09-017")
+@pytest.mark.parametrize(
+    ("pxa", "basis"),
+    [
+        (
+            CS_pxa.Pxa,
+            [
+                {"signal": "P", "madePublicBy": "SENDER"},
+                {"signal": "P", "madePublicBy": "OUTSIDE"},
+            ],
+        ),
+        (CS_pxa.Pxa, [{"signal": "X", "madePublicBy": "OUTSIDE"}]),
         (
             CS_pxa.Pxa,
             [
@@ -335,53 +380,27 @@ def test_the_parse_edge_reads_a_well_formed_basis() -> None:
                     "participant": SENDER,
                 }
             ],
-            "names its own sender",
         ),
-        (
-            CS_pxa.Pxa,
-            [{"signal": "X", "madePublicBy": "OUTSIDE"}],
-            "does not raise",
-        ),
-        (
-            CS_pxa.pxA,
-            [{"signal": "A", "madePublicBy": "OUTSIDE"}],
-            "attacks are observed",
-        ),
-        (
-            CS_pxa.Pxa,
-            [
-                {"signal": "P", "madePublicBy": "OUTSIDE"},
-                {"signal": "P", "madePublicBy": "SENDER"},
-            ],
-            "one basis per flag",
-        ),
-        (
-            CS_pxa.Pxa,
-            {"signal": "P", "madePublicBy": "OUTSIDE"},
-            "publicStateBasis|public_state_basis",
-        ),
+        (CS_pxa.pxA, [{"signal": "A", "madePublicBy": "OUTSIDE"}]),
+        (CS_pxa.Pxa, [{"signal": "P"}]),
     ],
     ids=[
-        "unknown-signal",
-        "unknown-who",
-        "p-states-no-who",
-        "participant-missing",
-        "participant-named-against-its-value",
-        "participant-is-the-sender",
-        "flag-not-raised",
-        "who-on-a",
         "two-bases-for-one-flag",
-        "not-a-list",
+        "flag-not-raised",
+        "participant-is-the-sender",
+        "who-on-a",
+        "p-states-no-who",
     ],
 )
-def test_the_parse_edge_refuses_a_malformed_basis(
-    pxa: CS_pxa, basis: object, reason: str
+def test_the_parse_edge_records_every_observation_as_stated(
+    pxa: CS_pxa, basis: list[dict[str, Any]]
 ) -> None:
-    body = _add_body(pxa, [])
-    body["object"]["caseStatus"]["publicStateBasis"] = basis
+    received = _received_basis(_add_body(pxa, basis))
 
-    with pytest.raises(VultronParseValidationError, match=reason):
-        parse_activity(signed_body(body))
+    assert [
+        b.model_dump(mode="json", by_alias=True, exclude_defaults=True)
+        for b in received
+    ] == basis
 
 
 @pytest.mark.spec("RSH-09-017")

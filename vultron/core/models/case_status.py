@@ -33,8 +33,7 @@ from vultron.core.models.embargo_termination import (
 )
 from vultron.core.models.public_state_basis import (
     PublicStateBasis,
-    basis_for,
-    public_state_basis_violations,
+    bases_for,
 )
 from vultron.core.states.em import EM
 
@@ -65,14 +64,12 @@ class CaseStatus(CoreObject):
     authors carries no ``updated`` (CM-29-006).  A received status keeps the
     ``updated`` its sender sent (CLP-15-007).
 
-    ``public_state_basis`` says why the status raises P, X or A: at most one
-    :class:`PublicStateBasis` per raised flag, and never one for a flag it
-    does not raise (SDO-03-014).  A raised flag with none reads as made
-    public by an unknown party (:meth:`basis_for`, RSH-09-015).  That a
-    basis never names its sender is checked on the ``ParticipantStatus``
-    that sends the claim (SDO-03-016): a case status the CASE_MANAGER adopts
-    carries the reporter's basis, which may name the CASE_MANAGER itself
-    (RSH-09-018).
+    ``public_state_basis`` says why the status raises P, X or A, as its
+    sender observed it (SDO-03-011).  Each basis is an observation, so the
+    list is kept as stated: several for one flag, or one for a flag the
+    status does not raise, are recorded, not refused (RSH-09-017).  A raised
+    flag with none reads as made public by an unknown party
+    (:meth:`bases_for`, RSH-09-015).
     """
 
     type_: Literal["CaseStatus"] = Field(
@@ -134,14 +131,15 @@ class CaseStatus(CoreObject):
     )
 
     # Optional: a raised flag with no basis reads as unknown, so a peer that
-    # sends none is not refused (RSH-09-017, ADR-0226).
+    # sends none is not refused (RSH-09-017, ADR-0226).  Kept as stated: what
+    # the observations mean is the Case Manager's or Case Owner's call.
     public_state_basis: list[PublicStateBasis] = Field(
         default_factory=list,
         json_schema_extra=vultron_property(
             (
                 "Why a case status raises public awareness (P), a public "
-                "exploit (X) or observed attacks (A): one public-state basis "
-                "for each raised flag it explains"
+                "exploit (X) or observed attacks (A): the public-state bases "
+                "its sender observed"
             ),
             PropertyValueKind.SET,
         ),
@@ -157,35 +155,16 @@ class CaseStatus(CoreObject):
     # EMB-18-001).  The owning ``VulnerabilityCase`` stamps the derived EM onto
     # a copy via :meth:`with_em` rather than mutating the status (ADR-0122).
 
-    @model_validator(mode="after")
-    def _basis_fits_the_status(self) -> CaseStatus:
-        """Refuse a basis this status cannot state (SDO-03-014).
+    def bases_for(self, signal: ThreatSignal) -> list[PublicStateBasis]:
+        """Every basis this status states for *signal*, as stated.
 
-        One per flag, and only for a flag ``pxa`` raises.  Every fault is
-        named (EH-07-001).
+        A raised flag with none stated reads as made public by an unknown
+        party (RSH-09-015); a flag the status does not raise has only the
+        bases it states, possibly none.
         """
-        faults = public_state_basis_violations(
-            self.public_state_basis, self.pxa.state, None
-        )
-        if faults:
-            raise ValueError("; ".join(faults))
-        return self
-
-    def basis_for(self, signal: ThreatSignal) -> PublicStateBasis:
-        """The basis this status states for *signal*, a flag it raises.
-
-        A raised flag with no stated basis reads as made public by an
-        unknown party (RSH-09-015).
-
-        Raises:
-            ValueError: this status does not raise *signal*, so it has no
-                basis to read.
-        """
-        if signal not in threat_signals_of(self.pxa.state):
-            raise ValueError(
-                f"status at {self.pxa.state.name} does not raise {signal}"
-            )
-        return basis_for(self.public_state_basis, signal)
+        if signal in threat_signals_of(self.pxa.state):
+            return bases_for(self.public_state_basis, signal)
+        return [b for b in self.public_state_basis if b.signal is signal]
 
     @model_validator(mode="after")
     def _set_name(self) -> CaseStatus:

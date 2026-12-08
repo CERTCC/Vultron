@@ -132,7 +132,7 @@ def _exploit_public_basis() -> list[PublicStateBasis]:
 
 
 def _attacks_observed_basis() -> list[PublicStateBasis]:
-    """Attacks were seen; A carries evidence only (SDO-03-013)."""
+    """Attacks were seen; A carries evidence, and no "who" (SDO-03-013)."""
     return [
         PublicStateBasis(
             signal=ThreatSignal.A,

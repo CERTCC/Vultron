@@ -113,7 +113,7 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `proposedEmbargo` | iri | The embargo a reporter proposes for a report, on its Offer of the report: an EmbargoEvent or its id |
 | `proposedItems` | list | The vulnerability items a case proposer states for a new case, each with no id of its own |
 | `proposerCaseRoles` | set | The CVD roles a case proposer holds in a case it owns |
-| `publicStateBasis` | set | Why a case status raises public awareness (P), a public exploit (X) or observed attacks (A): one public-state basis for each raised flag it explains |
+| `publicStateBasis` | set | Why a case status raises public awareness (P), a public exploit (X) or observed attacks (A): the public-state bases its sender observed |
 | `pxaState` | plain | The public-awareness, exploit and attack (P, X, A) dimensions of a case's Case State (CS), as one state name |
 | `receivedAt` | plain | When the CASE_MANAGER received the activity a case ledger entry records, as a UTC date-time |
 | `referenceLinks` | set of iri | The external references a case proposer states, each a Link to the referenced resource |

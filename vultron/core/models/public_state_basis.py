@@ -13,19 +13,22 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""The basis a case status states for a public-state flag it raises.
+"""The basis a case status states for a public-state flag.
 
 A ``CaseStatus`` that raises public awareness (P), a public exploit (X) or
-observed attacks (A) may say why, one :class:`PublicStateBasis` per raised
-flag (ADR-0226, SDO-03-011).  For P and X the basis says who made the
-information public (:class:`MadePublicBy`); A is observed, not published, so
-its basis carries evidence only.  Each basis may carry a human ``summary``
-and evidence in the case's reference format (:class:`CaseReference`).
+observed attacks (A) may say why, in :class:`PublicStateBasis` values
+(ADR-0226, SDO-03-011).  For P and X a basis says who made the information
+public (:class:`MadePublicBy`); A is observed, not published, so its basis
+carries evidence.  Each basis may carry a human ``summary`` and evidence in
+the case's reference format (:class:`CaseReference`).
 
-The measures read only the structured values; the ``summary`` is for people,
-as a termination's ``summary`` is (EMB-13-004).  A raised flag with no basis
-reads as made public by an unknown party (:func:`basis_for`), so a peer that
-sends none is not refused.
+A basis is its sender's observation of the world, so a receiver records every
+basis it can read, as stated: several for one flag, one for a flag the status
+does not raise, and one whose "who" a reader might doubt (RSH-09-017).  What
+the observations mean is the Case Manager's or Case Owner's call, and no rule
+here judges them.  Only a basis that cannot be read is refused: an unknown
+value, or a participant named against its "who" (RSH-09-014).  A raised flag
+with no basis reads as made public by an unknown party (:func:`bases_for`).
 """
 
 from collections.abc import Sequence
@@ -40,12 +43,8 @@ from vultron.core.models.base import (
     vultron_property,
 )
 from vultron.core.models.case_reference import CaseReference
-from vultron.core.models.embargo_termination import (
-    ThreatSignal,
-    threat_signals_of,
-)
-from vultron.core.states.cs import CS_pxa
-from vultron.primitives import NonEmptyString, NormalisedActorId, same_actor_id
+from vultron.core.models.embargo_termination import ThreatSignal
+from vultron.primitives import NonEmptyString, NormalisedActorId
 
 
 class MadePublicBy(StrEnum):
@@ -57,23 +56,25 @@ class MadePublicBy(StrEnum):
     PARTICIPANT = "PARTICIPANT"
     #: Someone outside the case.
     OUTSIDE = "OUTSIDE"
-    #: Not known.  A raised P or X with no basis reads as this (RSH-09-015).
+    #: Not known.  A raised P or X with no basis, or a basis for P or X that
+    #: states no "who", reads as this (RSH-09-015).
     UNKNOWN = "UNKNOWN"
 
 
-#: The signals whose basis states who made them public: attacks are
-#: observed, not published, so A has no "who" (SDO-03-013).
+#: The signals whose basis says who made them public: attacks are observed,
+#: not published, so a sender states no "who" for A (SDO-03-013).
 SIGNALS_MADE_PUBLIC: frozenset[ThreatSignal] = frozenset(
     {ThreatSignal.P, ThreatSignal.X}
 )
 
 
 class PublicStateBasis(ValidatedAssignmentMixin, BaseModel):
-    """Why a status raises one of P, X or A (SDO-03-011 to SDO-03-016).
+    """Why a status raises one of P, X or A (SDO-03-011 to SDO-03-015).
 
-    ``made_public_by`` is required for P and X and absent for A.
-    ``participant`` names, by actor id, the participant that made it public,
-    and only a ``PARTICIPANT`` basis names one.  ``summary`` is a human
+    ``made_public_by`` is what a sender states for P and X (SDO-03-012) and
+    leaves out for A (SDO-03-013); a receiver records it as stated either
+    way.  ``participant`` names, by actor id, the participant that made it
+    public, and only a ``PARTICIPANT`` basis names one (SDO-03-015).  ``summary`` is a human
     account the protocol does not read; ``evidence`` holds the sender's
     evidence links as case references.  A value: it has no id of its own.
     """
@@ -129,37 +130,24 @@ class PublicStateBasis(ValidatedAssignmentMixin, BaseModel):
     )
 
     @model_validator(mode="after")
-    def _who_fits_the_signal(self) -> PublicStateBasis:
-        """Refuse a "who" that does not fit the signal, naming every fault.
+    def _participant_fits_the_who(self) -> PublicStateBasis:
+        """Refuse a basis that cannot be read: a participant named against
+        its "who" (SDO-03-015, RSH-09-014).
 
-        P and X state who made them public; A states no one.  A participant
-        is named exactly when ``made_public_by`` is ``PARTICIPANT``
-        (EH-07-001).
+        A ``PARTICIPANT`` basis with no participant names no one, and any
+        other basis with one names someone its "who" says it does not.
+        Nothing else is judged: a basis is its sender's observation.
         """
-        faults: list[str] = []
-        if self.signal in SIGNALS_MADE_PUBLIC:
-            if self.made_public_by is None:
-                faults.append(
-                    f"a basis for {self.signal} must state who made it"
-                    " public (madePublicBy)"
-                )
-        elif self.made_public_by is not None:
-            faults.append(
-                f"a basis for {self.signal} states no madePublicBy: attacks"
-                " are observed, not published"
-            )
         names_one = self.made_public_by is MadePublicBy.PARTICIPANT
         if names_one and self.participant is None:
-            faults.append(
+            raise ValueError(
                 "a PARTICIPANT basis must name the participant by actor id"
             )
         if not names_one and self.participant is not None:
-            faults.append(
+            raise ValueError(
                 "only a PARTICIPANT basis names a participant; this one is"
                 f" {self.made_public_by or 'for ' + self.signal}"
             )
-        if faults:
-            raise ValueError("; ".join(faults))
         return self
 
     @classmethod
@@ -196,58 +184,22 @@ class PublicStateBasis(ValidatedAssignmentMixin, BaseModel):
         )
 
 
-def public_state_basis_violations(
-    bases: Sequence[PublicStateBasis],
-    pxa: CS_pxa,
-    sender_id: str | None,
-) -> list[str]:
-    """Why *bases* cannot be stated by a status at *pxa* from *sender_id*.
-
-    A status states at most one basis per flag, only for a flag it raises,
-    and a ``PARTICIPANT`` basis never names the sender (SDO-03-014,
-    SDO-03-016).  With no *sender_id* known the last rule is not checked.
-    Every fault is named (EH-07-001); an empty list means they fit.
-    """
-    faults: list[str] = []
-    raised = set(threat_signals_of(pxa))
-    signals = [basis.signal for basis in bases]
-    repeated = sorted({str(s) for s in signals if signals.count(s) > 1})
-    if repeated:
-        faults.append(f"a status states one basis per flag; {repeated} repeat")
-    unraised = sorted({str(s) for s in signals if s not in raised})
-    if unraised:
-        faults.append(
-            f"a basis for {unraised} names a flag the status at {pxa.name}"
-            " does not raise"
-        )
-    if sender_id is not None:
-        faults.extend(
-            f"the basis for {basis.signal} names its own sender"
-            f" {sender_id!r} as a participant; it states SENDER"
-            for basis in bases
-            if basis.participant is not None
-            and same_actor_id(basis.participant, sender_id)
-        )
-    return faults
-
-
-def basis_for(
+def bases_for(
     bases: Sequence[PublicStateBasis], signal: ThreatSignal
-) -> PublicStateBasis:
-    """The basis *bases* state for *signal*, else the unknown one (RSH-09-015).
+) -> list[PublicStateBasis]:
+    """Every basis *bases* state for *signal*, in order, as stated.
 
-    The caller asks only about a flag its status raises.
+    Several are kept, because each is an observation (RSH-09-016).  With
+    none stated, the unknown basis (RSH-09-015): the caller asks about a
+    flag its status raises.
     """
-    for basis in bases:
-        if basis.signal is signal:
-            return basis
-    return PublicStateBasis.unknown(signal)
+    stated = [basis for basis in bases if basis.signal is signal]
+    return stated or [PublicStateBasis.unknown(signal)]
 
 
 __all__ = [
     "MadePublicBy",
     "PublicStateBasis",
     "SIGNALS_MADE_PUBLIC",
-    "basis_for",
-    "public_state_basis_violations",
+    "bases_for",
 ]

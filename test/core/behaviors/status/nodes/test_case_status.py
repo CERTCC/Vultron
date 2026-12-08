@@ -382,8 +382,8 @@ class TestEmitCaseStatusUpdateNode:
     def test_the_adopted_status_names_the_author_not_the_relayer(
         self, dl: SqliteDataLayer, case: VulnerabilityCase
     ) -> None:
-        """ "The sender" is the status's author, whose claim the basis is,
-        the same actor the parse edge checks SDO-03-016 against."""
+        """ "The sender" is the status's author, whose observation the
+        basis is."""
         relayer = "https://example.org/users/coordinator"
         author = "https://example.org/users/finder"
 

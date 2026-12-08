@@ -662,7 +662,7 @@ def test_a_replica_follows_the_basis_of_an_adopted_case_status() -> None:
         stored = net.stores[actor_id].read(status.id_)
         assert isinstance(stored, CaseStatus), actor_id
         assert stored.public_state_basis == adopted, actor_id
-        assert stored.basis_for(ThreatSignal.P).evidence == [evidence]
+        assert stored.bases_for(ThreatSignal.P)[0].evidence == [evidence]
 
 
 @pytest.mark.spec("RSH-08-004")

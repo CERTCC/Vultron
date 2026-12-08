@@ -281,8 +281,8 @@ class EmitCaseStatusUpdateNode(
         Carried as received, but "the sender" is written as the reporter's
         actor id, since the adopted status is the CASE_MANAGER's
         (RSH-09-018).  The reporter is the status's author, else the
-        received activity's sender: the basis is the author's claim, and
-        the parse edge checks SDO-03-016 against the same author.
+        received activity's sender: the basis is the author's observation.
+        Every basis is carried as stated, several for one flag included.
 
         Raises:
             VultronValidationError: a basis states ``SENDER`` but no sender
