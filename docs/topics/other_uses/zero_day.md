@@ -12,7 +12,7 @@ description: >
 {% include-markdown "../../includes/not_normative.md" %}
 
 Some terms surrounding Coordinated Vulnerability Disclosure (CVD) and Vulnerability Management (VM) have been ambiguously defined in common usage.
-One benefit of the definition of events, states, and possible CVD histories presented in the [Measuring CVD Foundations](../measuring_cvd/foundations/index.md) is an opportunity to clarify definitions of related terms.
+One benefit of the definition of events, states, and possible CVD histories presented in [Origins: the 2021 Model](../measuring_cvd/origins/index.md) is an opportunity to clarify definitions of related terms.
 On this page we use the [Case State model](../process_models/cs/index.md) to formally define their meaning.
 
 ## Zero Day

@@ -285,7 +285,7 @@ The summary lists every participant that has nothing to score, with the reason: 
     For the case, the counts give the embargo revisions, and whether a negotiated embargo replaced the default embargo.
     They also give the embargo duration against the time until the last fix, or the reason that this ratio is not defined.
     A ledger with a gap in its history gives a record that names the gap and holds no score.
-    [Option Bands Against Pathology Cases](option_bands.md) describes the options that the record lists.
+    The record of the spike that tested option bands, [Option Bands Against Pathology Cases](../../research/option_bands.md), describes the options that the record lists.
 
 ---
 
@@ -301,6 +301,6 @@ Every other part of this page applies unchanged.
 
 - [What Makes a Case Go Well](what_makes_a_case_go_well.md) — the desiderata, their themes, and the catalog.
 - [A Random Walk through CVD States](random_walk.md) — the walk of the 2021 report over the six-event model.
-- [Option Bands Against Pathology Cases](option_bands.md) — how case advice compares the options open to a case, from these chance values.
+- [Option Bands Against Pathology Cases](../../research/option_bands.md) — the record of the spike that compared the options open to a case by these chance values.
 - [Chance Values for Path Preferences](path_preference_chance.md) — the walk extended with embargo Invites, their answers, and joining.
 - [Open Questions](open_questions.md) — what measuring CVD still leaves open.

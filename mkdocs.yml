@@ -119,6 +119,7 @@ nav:
       - Messages: 'reference/formal_protocol/messages.md'
       - Transitions: 'reference/formal_protocol/transitions.md'
       - Protocol Summary: 'reference/formal_protocol/conclusion.md'
+      - State Space Size: 'reference/formal_protocol/state_space_size.md'
     - Learn the Protocol by Example:
       - Worked Example: 'tutorials/worked_example.md'
       - Submit a Report to a Vultron Actor: 'tutorials/submit-a-report.md'
@@ -193,13 +194,12 @@ nav:
       - Warning Before Harm: 'topics/measuring_cvd/warning_before_harm.md'
       - Embargo: 'topics/measuring_cvd/embargo_desiderata.md'
       - Handling and Completion: 'topics/measuring_cvd/handling_and_completion.md'
-      - Option Bands Against Pathology Cases: 'topics/measuring_cvd/option_bands.md'
       - Chance Values for Path Preferences: 'topics/measuring_cvd/path_preference_chance.md'
       - Can a Chance Model See an Embargo's Protection?: 'topics/measuring_cvd/embargo_protection_chance.md'
       - Action Rules Against Case Advice: 'topics/measuring_cvd/action_rule_comparison.md'
       - Open Questions: 'topics/measuring_cvd/open_questions.md'
-      - Foundations:
-        - 'topics/measuring_cvd/foundations/index.md'
+      - 'Origins: the 2021 Model':
+        - 'topics/measuring_cvd/origins/index.md'
         - Possible Histories: 'topics/measuring_cvd/possible_histories.md'
         - Desirable Histories: 'topics/measuring_cvd/desirable_histories.md'
         - Random Walks: 'topics/measuring_cvd/random_walk.md'
@@ -208,7 +208,6 @@ nav:
         - Observing Skill: 'topics/measuring_cvd/observing_skill.md'
         - Benchmarking CVD: 'topics/measuring_cvd/benchmarking.md'
         - Benchmarking MPCVD: 'topics/measuring_cvd/benchmarking_mpcvd.md'
-        - State Space Size: 'topics/measuring_cvd/state_space_size.md'
         - Reward Criteria (2022): 'topics/measuring_cvd/origins/reward_criteria_2022.md'
     - Other Uses of Vultron:
       - 'topics/other_uses/index.md'
@@ -218,6 +217,7 @@ nav:
       - CVD Action Rules: 'topics/other_uses/action_rules.md'
       - Stakeholder Roles: 'topics/other_uses/roles_influence.md'
       - Situation Awareness: 'topics/other_uses/situation_awareness.md'
+    - 'Spike Record: Option Bands': 'research/option_bands.md'
   - Project:
     - Versioning: 'reference/versioning.md'
     - What's New: 'about/whats_new.md'
@@ -511,8 +511,13 @@ plugins:
         # is the answer a reader following the old URL is after.
         topics/future_work/ontology.md: reference/ontology/index.md
         topics/future_work/reward_functions.md: topics/measuring_cvd/origins/reward_criteria_2022.md
+        # The Foundations group became Origins: the 2021 Model (#6993).
+        topics/measuring_cvd/foundations/index.md: topics/measuring_cvd/origins/index.md
         topics/measuring_cvd/mod_sim.md: topics/measuring_cvd/origins/reward_criteria_2022.md#modeling-and-simulation
-        topics/measuring_cvd/move_bands.md: topics/measuring_cvd/option_bands.md
+        # The option-band spike record moved to the Research tab, and its old
+        # name follows it there in one hop (#6993).
+        topics/measuring_cvd/move_bands.md: research/option_bands.md
+        topics/measuring_cvd/option_bands.md: research/option_bands.md
         # The desiderata page became the catalog of What Makes a Case Go Well,
         # with its chance material on Judging a Case Against Chance (#6991).
         topics/measuring_cvd/process_model_desiderata.md: topics/measuring_cvd/what_makes_a_case_go_well.md
@@ -520,6 +525,9 @@ plugins:
         # and Awareness theme pages, and its 2022 criteria to the Origins page
         # that keeps them as written (#6992).
         topics/measuring_cvd/reward_functions.md: topics/measuring_cvd/origins/reward_criteria_2022.md
+        # State Space Size counts protocol states, not a measure, so it moved
+        # beside the formal protocol's States (#6993).
+        topics/measuring_cvd/state_space_size.md: reference/formal_protocol/state_space_size.md
         # Timing Metrics became Margins and Intervals, with each metric family
         # on its theme page (#6992).
         topics/measuring_cvd/timing_metrics.md: topics/measuring_cvd/margins_and_intervals.md

@@ -21,7 +21,7 @@ Read these pages first:
 
 - [A Random Walk through CVD States](random_walk.md) gives the indifference walk.
 - [Judging a Case Against Chance](judging_against_chance.md) gives the one-vendor model, and [Embargo](embargo_desiderata.md) gives the embargo desiderata.
-- [Option Bands Against Pathology Cases](option_bands.md) defines an outcome shift, and gives the case that this spike studies.
+- [Option Bands Against Pathology Cases](../../research/option_bands.md) defines an outcome shift, and gives the case that this spike studies.
 
 ---
 
@@ -220,7 +220,7 @@ The disagreement shows this limit of the chance model, as issue [#6492](https://
 
 ## Further reading
 
-- [Option Bands Against Pathology Cases](option_bands.md) — the spike that found the extension case.
+- [Option Bands Against Pathology Cases](../../research/option_bands.md) — the spike that found the extension case.
 - [Chance Values for Path Preferences](path_preference_chance.md) — a spike that adds embargo consent and joining to the walk.
 - [Judging a Case Against Chance](judging_against_chance.md) — the one-vendor model and the chance values of the desiderata.
 - [Embargo](embargo_desiderata.md) — the embargo desiderata.

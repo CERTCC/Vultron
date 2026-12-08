@@ -19,7 +19,7 @@ The authored rules are a person's claim, and case advice is the evidence of the 
 Neither one is ground truth.
 A disagreement marks a wrong rule or a blind spot in the chance model, and only a person can say which ([ADR-0216](../../adr/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)).
 
-Read [Option Bands Against Pathology Cases](option_bands.md) first: it defines the bands, the outcome shift, and the desiderata this page names.
+Read [Option Bands Against Pathology Cases](../../research/option_bands.md) first: it defines the bands, the outcome shift, and the desiderata this page names.
 
 ## How to read this page
 

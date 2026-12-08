@@ -8,7 +8,7 @@ subject: neutral
 
 # About the Size of the Protocol State Space
 
-The [States](../../reference/formal_protocol/states.md) reference page defines each participant's state as a triple $(q^{rm}, q^{em}, q^{cs})$ of its Report Management (RM), Embargo Management (EM), and Case State (CS) states.
+The [States](states.md) reference page defines each participant's state as a triple $(q^{rm}, q^{em}, q^{cs})$ of its Report Management (RM), Embargo Management (EM), and Case State (CS) states.
 This page asks a different question: how many of those states can a participant actually occupy, and how large does the state space of a whole Multi-Party Coordinated Vulnerability Disclosure (MPCVD) case become?
 The answers explain why a protocol that coordinates participants matters: left uncoordinated, even a modest case has more possible states than anyone could reason about.
 
@@ -43,7 +43,7 @@ However, this dramatically overstates the possibilities for individual Coordinat
 
 ## Removing unreachable states
 
-The [unreachable-state constraints](../../reference/formal_protocol/states.md#unreachable-states) on the States page remove combinations that cannot occur: nothing matters for a participant whose RM state is $Start$ or $Closed$, a public exploit implies a public vulnerability, and the EM state no longer matters once the vulnerability is public.
+The [unreachable-state constraints](states.md#unreachable-states) on the States page remove combinations that cannot occur: nothing matters for a participant whose RM state is $Start$ or $Closed$, a public exploit implies a public vulnerability, and the EM state no longer matters once the vulnerability is public.
 Once those combinations are removed, each participant must be in one of 352 possible states.
 
 !!! note "Participant State Space Size With Unreachable States Removed"
@@ -55,7 +55,7 @@ Once those combinations are removed, each participant must be in one of 352 poss
     \end{split}$$
 
 The role a participant plays narrows this further, as the following sections show.
-The roles below are the roles of the protocol, and the [Vultron specification](../../reference/vultron-spec/introduction.md#22-roles) lists them.
+The roles below are the roles of the protocol, and the [Vultron specification](../vultron-spec/introduction.md#22-roles) lists them.
 The person or organization that discovered the vulnerability takes part as a Reporter (ADR-0078).
 
 ## Vendors (Fix Suppliers)
@@ -79,7 +79,7 @@ However, this is not always the case.
 Vendor Participants without a deployment capability can only create fixes, limiting them to the middle two states in the fix path: $\{Vfd,~VFd\}$.
 Additional discussion of the distinction between Vendors with and without a deployment capability can be found in [A State-Based Model for Multi-Party Coordinated Vulnerability Disclosure](https://resources.sei.cmu.edu/library/asset-view.cfm?assetid=735513){:target="_blank"}.
 
-Applying these caveats to the [generic Participant state space](../../reference/formal_protocol/states.md) yields the Vendor state shown below.
+Applying these caveats to the [generic Participant state space](states.md) yields the Vendor state shown below.
 
 !!! note "Vendor Participant State Space"
 
@@ -422,7 +422,7 @@ Thus, Non-Vendor Deployers can be expected to be in 1 of 100 possible states, as
 Finally, CVD cases often involve Participants who are neither Vendors nor Deployers.
 Specifically, Reporters fall into this category, as do Coordinators.
 Other roles, as outlined in the [*CERT Guide to Coordinated Vulnerability Disclosure*](https://certcc.github.io/CERT-Guide-to-CVD){:target="_blank"}, could be included here as well.
-Because they do not participate directly in the Vendor fix path, these Non-Vendor, Non-Deployer CVD Participants fall into the $\varnothing$ case substate that the [generic Participant state space](../../reference/formal_protocol/states.md) adds for them.
+Because they do not participate directly in the Vendor fix path, these Non-Vendor, Non-Deployer CVD Participants fall into the $\varnothing$ case substate that the [generic Participant state space](states.md) adds for them.
 Their state model is shown below.
 
 !!! note "Non-Vendor, Non-Deployer Participant State Space"
@@ -517,7 +517,7 @@ Non-Vendor Non-Deployer CVD Participants (Reporters, Coordinators, and others) w
 
 ### Reporters
 
-[RM Interactions](../process_models/rm/rm_interactions.md#the-secret-lives-of-finders) describes the RM states of the discoverer of a vulnerability before the discoverer reports it.
+[RM Interactions](../../topics/process_models/rm/rm_interactions.md#the-secret-lives-of-finders) describes the RM states of the discoverer of a vulnerability before the discoverer reports it.
 Other CVD Participants cannot see these RM states, unless the discoverer reports the vulnerability.
 Thus, for a CVD protocol, the states of a Reporter matter only after the Reporter reaches RM $Accepted$.
 The protocol puts the Reporter at RM $Accepted$ when the case is created (CM-14-012).
@@ -691,5 +691,5 @@ That said, while these are dramatic numbers, the reader is reminded that the who
 
 ## Where to go next
 
-- [Messages](../../reference/formal_protocol/messages.md) defines the message types participants exchange.
-- [Transitions](../../reference/formal_protocol/transitions.md) shows how those messages move each participant through the states counted here.
+- [Messages](messages.md) defines the message types participants exchange.
+- [Transitions](transitions.md) shows how those messages move each participant through the states counted here.
