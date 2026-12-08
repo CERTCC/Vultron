@@ -49,7 +49,9 @@ relevant_packages:
 
 The measures mark each Case Owner decision on an embargo proposal, and each
 proposal, by its terms when it is made (ADR-0230).
-A participant's consent answer is not judged here. None of this is built yet.
+A participant's consent answer is not judged here. The history carries the dates
+and answers the check reads (CEH-04-024 to CEH-04-027); the check is not built
+yet.
 
 ## Rulings and Their Reasons
 
@@ -70,8 +72,12 @@ A participant's consent answer is not judged here. None of this is built yet.
   they are.
 - **The check reads the ledger's own dates.** Reason: each `EmbargoEvent` carries
   its `end_time`, and the ledger records every proposal, so nothing new is sent
-  or stored. The deriver already reads end times; only the projection's events
-  must carry them.
+  or stored. The history's proposal and start events carry them (CEH-04-026,
+  CEH-04-027).
+- **A cancellation is not a Case Owner decision.** The history keeps it apart
+  from a rejection (CEH-04-025), so the check never reads it as one. Reason: a
+  threat signal abandons the proposal (EMB-16-001), or a termination closes it
+  (EP-08-004); neither judges its terms.
 - **"Every fix is ready" means every vendor is at `VF`.** Reason: `VF` already
   means every planned fix for the vendor's affected products is ready (ADR-0220).
   A partly fixed vendor's fix is not ready yet, and it still needs the embargo.
@@ -248,25 +254,14 @@ rule.
 
 ## Order of the Work
 
-1. The proposal event (#6559), then rejections, cancellations and end times
-   in the projection (#6925).
-2. The terms check (#6926) follows step 1.
-3. The action rules and the case shadow tool (#6927) follow step 2.
-4. The reasonable extension (#7123) follows step 2.
+1. The terms check (#6926) reads the history's proposal, rejection,
+   cancellation and start events (CEH-04-024 to CEH-04-027).
+2. The action rules and the case shadow tool (#6927) follow step 1.
+3. The reasonable extension (#7123) follows step 1.
 
 ## Requirement Text the Work Adds
 
 IDs are proposals; each Task takes the next free ID in the named group.
-
-### The projection (case-event-history, CEH-04)
-
-- The embargo-proposed event of CEH-04-024, which names the entry and its
-  proposer, MUST also carry its end time and the `ledgerPosition` the proposal
-  carries, if any (SYNC-18-006).
-- The layer MUST emit an embargo-rejected event and an embargo-cancelled event
-  for each entry that leaves `PROPOSED` that way, naming the entry and the actor
-  whose entry recorded it.
-- An embargo start event MUST carry the started embargo's end time.
 
 ### The terms check (case-event-history, a new path-preference group)
 

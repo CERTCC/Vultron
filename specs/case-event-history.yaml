@@ -1092,6 +1092,98 @@ groups:
     relationships:
     - rel_type: depends_on
       spec_id: EP-09-001
+  - id: CEH-04-025
+    priority: MUST
+    kind: project
+    statement: >-
+      The layer MUST emit one embargo-rejected event for the case for each embargo
+      register entry that leaves `PROPOSED` by rejection, and one embargo-cancelled
+      event for each that leaves it by cancellation. Each is derived from the entry
+      recording that step and names the register entry and the actor whose entry
+      recorded it: its `attributedTo`, else its `actor`.
+    rationale: >-
+      The terms check marks each Case Owner decision on a proposal (ADR-0230), and
+      a rejection is one. A cancellation is no one's decision: a threat signal
+      abandons the proposal (EMB-16-001), or a termination closes it (EP-08-004).
+      A relayed copy of the step finds the entry closed and is no event. A
+      delegated step names its actor in `attributedTo` (CM-24-002); a carried
+      register names the actor that carried it, not the one that decided.
+    verification: >-
+      `test/measure/history/test_proposal_terms.py::test_each_rejected_and_cancelled_proposal_is_one_event`
+      asserts one event each for the Case Owner's rejection and the CASE_MANAGER's
+      `Undo` and `Reject` of a proposal's Invite, and none for a relayed copy of
+      each;
+      `test/measure/history/test_proposal_terms.py::test_the_case_managers_reject_of_an_invite_is_no_consent_answer`
+      asserts the CASE_MANAGER's `Reject` of an Invite is a cancellation and no
+      consent answer;
+      `test/measure/history/test_proposal_terms.py::test_a_termination_cancels_each_open_proposal_after_its_exit`
+      asserts one cancellation per open revision at the termination's entry;
+      `test/measure/history/test_proposal_terms.py::test_a_delegated_rejection_names_the_actor_it_was_done_for`
+      asserts the event names the actor in `attributedTo`; and
+      `test/measure/history/test_proposal_terms.py::test_a_closed_proposal_naming_no_actor_is_reported`
+      asserts a step naming no actor is an unreadable entry.
+    relationships:
+    - rel_type: extends
+      spec_id: CEH-04-024
+    - rel_type: depends_on
+      spec_id: EP-08-004
+    adr:
+    - ADR-0230
+  - id: CEH-04-026
+    priority: MUST
+    kind: project
+    statement: >-
+      The embargo-proposed event of CEH-04-024 MUST carry the proposed embargo's end
+      time and the `ledgerPosition` its entry carries, if any.
+    rationale: >-
+      The terms check judges a proposal by its end time, from what its proposer
+      could see: the entry its `ledgerPosition` names, which stays in the
+      proposal's ledger entry (SYNC-18-006). A proposal with no position is judged
+      as at its own entry. The proposal names no embargo to replace, because
+      `replaces` is set only when an embargo is activated.
+    verification: >-
+      `test/measure/history/test_proposal_terms.py::test_a_first_proposal_and_a_revision_carry_their_terms_and_view`
+      asserts the end time and position of a first proposal and a revision, and an
+      end time with no position for a proposal that carries none;
+      `test/measure/history/test_proposal_terms.py::test_a_proposal_whose_ledger_position_does_not_parse_is_reported`
+      asserts a position that does not parse is an unreadable entry and read as
+      none; and
+      `test/measure/history/test_proposal_terms.py::test_a_late_attributed_proposal_keeps_the_opening_entrys_view`
+      asserts a proposal attributed by a later relay keeps the opening entry's
+      position.
+    relationships:
+    - rel_type: extends
+      spec_id: CEH-04-024
+    - rel_type: depends_on
+      spec_id: SYNC-18-006
+    adr:
+    - ADR-0230
+  - id: CEH-04-027
+    priority: MUST
+    kind: project
+    statement: >-
+      An embargo start event MUST carry the started embargo's end time, as the
+      ledger stated it up to that entry.
+    rationale: >-
+      The terms check judges a decision against the embargo in force, and an
+      extension or a shortening by how its end time compares with that embargo's
+      (ADR-0230). An activation may name its embargo by id alone, so the end time
+      is the one an earlier entry stated; a ledger that never stated one gives a
+      start with none.
+    verification: >-
+      `test/measure/history/test_proposal_terms.py::test_a_first_proposal_and_a_revision_carry_their_terms_and_view`
+      asserts an activated proposal's start carries its end time;
+      `test/measure/history/test_proposal_terms.py::test_the_default_embargo_start_carries_its_end_time`
+      asserts the default embargo's start does; and
+      `test/measure/history/test_proposal_terms.py::test_a_start_whose_terms_the_ledger_never_stated_has_no_end_time`
+      asserts a start with no stated end time carries none.
+    relationships:
+    - rel_type: extends
+      spec_id: CEH-04-005
+    - rel_type: depends_on
+      spec_id: DUR-07-001
+    adr:
+    - ADR-0230
 - id: CEH-05
   title: Per-Participant Case-State Sequences
   specs:
