@@ -34,6 +34,7 @@ related_notes:
   - notes/affected-products.md
   - notes/case-completion.md
   - notes/embargo-ending-basis.md
+  - notes/embargo-lifecycle.md
 related_adrs:
   - docs/adr/0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md
   - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
@@ -103,9 +104,11 @@ A participant's consent answer is not judged here. None of this is built yet.
 - **An extension is small when the time it adds in total is at most a share of
   the first embargo's length.** The total runs from the end time the case's
   first activated embargo was accepted with to the extension's end time; the
-  length runs from that embargo's start to that same end time. Later revisions
-  change neither. Reason: an extra week on a five-month embargo is a small
-  change, and an extra month on a one-week embargo is a large one. Counting the
+  length runs from that embargo's start to that same end time. The start is the
+  one its register entry holds, the moment the activation accepted it, not a
+  start its proposal stated (VP-05-003). Later revisions change neither.
+  Reason: an extra week on a five-month embargo is a small change, and an
+  extra month on a one-week embargo is a large one. Counting the
   total, not each step, keeps a run of small extensions from each being marked
   good on the way to a long embargo. The cost is that a late one-week extension
   on an embargo already extended gets no mark in place of good.
@@ -304,7 +307,8 @@ IDs are proposals; each Task takes the next free ID in the named group.
   bad (VP-14-009, VP-14-016).
 - The terms check MUST treat an extension as small when its end time minus the
   end time of the case's first activated embargo is at most the small-extension
-  share of that embargo's length, from its start to that end time.
+  share of that embargo's length, from the start its register entry holds to
+  that end time.
 - The terms check MUST read the small-extension share from a parameter, and
   this codebase MUST set it to one-quarter.
 - The terms check MUST treat a Case Owner decision on an extension as a decision

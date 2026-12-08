@@ -339,14 +339,12 @@ class ApplyAnnouncedEmbargoRevisionNode(
     def _announced_start(self) -> datetime:
         """The announced activation's ``published``: when it was accepted.
 
-        The parser refuses an inline act with no ``published``
-        (CLP-15-011), so a notice that reaches here states one.
+        The event refuses a notice whose announced act states no
+        ``published`` at construction (ARCH-10-001, CLP-15-008).
 
         Raises:
             VultronWiringError: the run carries no received activation
                 notice on ``/activity`` (ARCH-15-001).
-            VultronValidationError: the announced activation states no
-                ``published``.
         """
         event = self._received
         if not isinstance(event, AnnounceEmbargoActivationReceivedEvent):
@@ -354,14 +352,7 @@ class ApplyAnnouncedEmbargoRevisionNode(
                 f"{self.name}: no received activation notice on the"
                 " blackboard to read the revision's start from (ARCH-15-001)"
             )
-        published = event.announced_act.published
-        if published is None:
-            raise VultronValidationError(
-                f"the announced activation of revision '{self.embargo_id}'"
-                " states no published, so the moment it was accepted is"
-                " unknown (CLP-15-008)"
-            )
-        return published
+        return event.accepted_at
 
     def update(self) -> Status:
         self.applied = False

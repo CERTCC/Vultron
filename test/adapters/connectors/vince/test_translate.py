@@ -310,6 +310,15 @@ def test_the_exit_carries_the_end_time_as_its_cause() -> None:
     ended = entry.payload_snapshot["object"]
     assert ended["status"] == "TERMINATED"
     assert ended["termination"]["cause"] == {"kind": "END_TIME_REACHED"}
+    # It carries the embargo as its activation started it (VP-05-003).
+    (activation,) = [
+        e.payload_snapshot
+        for e in reading.ledger
+        if e.payload_snapshot.get("type") == "Update"
+        and isinstance(e.payload_snapshot.get("object"), dict)
+        and e.payload_snapshot["object"].get("status") == "ACTIVE"
+    ]
+    assert ended["startTime"] == activation["object"]["startTime"]
     assert "terminationCause" not in entry.payload_snapshot
     assert "content" not in entry.payload_snapshot
 

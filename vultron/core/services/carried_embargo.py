@@ -44,7 +44,9 @@ from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.datalayer import DataLayer
 from vultron.core.services.embargo_ordering import read_embargo_event
-from vultron.core.states.embargo_register import EmbargoRegisterStatus
+from vultron.core.states.embargo_register import (
+    ACTIVATED_REGISTER_STATUSES,
+)
 from vultron.errors import VultronNotFoundError, VultronValidationError
 
 
@@ -85,26 +87,29 @@ def start_held_embargo(
     (VP-05-003).  The held record follows its register entry, on the
     CASE_MANAGER and on every replica, so every node holds the same record
     and a later ``Update`` carrying it states that start.  Writes nothing
-    when the record already starts then.
+    when the record already starts then, at the same offset.
 
     Raises:
         VultronNotFoundError: *store* holds no record under *embargo_id*.
         VultronNotAnEmbargoError: the record is not an ``EmbargoEvent``.
     """
     held = read_embargo_event(store, embargo_id)
-    if held.start_time != accepted_at:
+    if not _starts_as_sent(held.start_time, accepted_at):
         store.save(held.with_register_state(start_time=accepted_at))
 
 
-#: The register statuses only an activation reaches, so whose entry starts
-#: at the moment it was accepted (VP-05-003).
-_ACTIVATED = frozenset(
-    {
-        EmbargoRegisterStatus.ACTIVE,
-        EmbargoRegisterStatus.SUPERSEDED,
-        EmbargoRegisterStatus.TERMINATED,
-    }
-)
+def _starts_as_sent(start: datetime | None, accepted_at: datetime) -> bool:
+    """Whether *start* is *accepted_at*, at the offset it was sent with.
+
+    One instant at another offset is not the same stored string, so a held
+    record so stated is rewritten: every node stores one string for the
+    start (CS-13-005, CS-13-007).
+    """
+    return (
+        start is not None
+        and start == accepted_at
+        and start.utcoffset() == accepted_at.utcoffset()
+    )
 
 
 def start_held_embargoes_as_registered(
@@ -127,7 +132,7 @@ def start_held_embargoes_as_registered(
     """
     for entry in case.embargo_register:
         if (
-            entry.status in _ACTIVATED
+            entry.status in ACTIVATED_REGISTER_STATUSES
             and entry.start_time is not None
             and store.read(entry.id_) is not None
         ):

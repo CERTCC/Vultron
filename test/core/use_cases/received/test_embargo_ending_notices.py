@@ -69,6 +69,9 @@ from vultron.core.behaviors.embargo.nodes.ending_notice import (
     embargo_ending_notice,
     embargo_ending_notice_nodes,
 )
+from vultron.core.behaviors.embargo.nodes.ending_notice_replica import (
+    ApplyAnnouncedEmbargoRevisionNode,
+)
 from vultron.core.behaviors.embargo.trigger_tree import terminate_embargo_bt
 from vultron.core.behaviors.sync.add_log_entry_tree import (
     create_add_log_entry_tree,
@@ -91,6 +94,9 @@ from vultron.core.models.embargo_termination import (
     TerminationCause,
     ThreatSignal,
     ThreatSignalTermination,
+)
+from vultron.core.models.events.embargo import (
+    AnnounceEmbargoActivationReceivedEvent,
 )
 from vultron.core.models.events.sync import AddLogEntryReceivedEvent
 from vultron.core.models.participant_status import (
@@ -127,7 +133,7 @@ from vultron.core.use_cases.triggers.requests import (
     TerminateEmbargoTriggerRequest,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronBTInternalError
+from vultron.errors import VultronBTInternalError, VultronWiringError
 from vultron.wire.as2.factories import (
     activate_embargo_activity,
     add_log_entry_activity,
@@ -1176,6 +1182,47 @@ def test_paused_replica_starts_a_shorter_revision_when_the_owner_accepted_it() -
     held = replica.dl.read(REVISION_ID)
     assert isinstance(held, as_EmbargoEvent)
     assert held.start_time == accepted_at
+
+
+@pytest.mark.spec("CLP-15-008")
+@pytest.mark.spec("VP-05-003")
+def test_an_announced_activation_with_no_published_states_no_start() -> None:
+    """The notice's ``accepted_at`` is required: with no ``published`` on
+    the announced act, the moment of acceptance is unknown (ARCH-10-001)."""
+    replica = _Replica(REMOVED)
+    revision = make(
+        as_EmbargoEvent,
+        id_=REVISION_ID,
+        context=CASE_ID,
+        end_time=days_from_now(30),
+    )
+    event = received_event(_announced_activation(revision, MANAGER, replica))
+    assert isinstance(event, AnnounceEmbargoActivationReceivedEvent)
+    assert event.accepted_at == event.announced_act.published
+    act = event.announced_act
+    unpublished = event.model_copy(
+        update={"object_": act.model_copy(update={"published": None})}
+    )
+
+    with pytest.raises(ValueError, match="accepted_at"):
+        _ = unpublished.accepted_at
+
+
+@pytest.mark.spec("ARCH-15-001")
+def test_the_revision_node_with_no_received_notice_raises() -> None:
+    """The node reads the revision's start from the received notice on
+    ``/activity``; with none there the tree is miswired, a fault."""
+    node = ApplyAnnouncedEmbargoRevisionNode.__new__(
+        ApplyAnnouncedEmbargoRevisionNode
+    )
+    py_trees.behaviour.Behaviour.__init__(
+        node, name=ApplyAnnouncedEmbargoRevisionNode.__name__
+    )
+    node._received = None
+    node.embargo_id = REVISION_ID
+
+    with pytest.raises(VultronWiringError, match="ARCH-15-001"):
+        node._announced_start()
 
 
 @pytest.mark.spec("VP-05-003")

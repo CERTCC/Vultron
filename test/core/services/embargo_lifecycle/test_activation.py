@@ -37,6 +37,7 @@ from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.services.embargo_lifecycle import (
     EmbargoLifecycle,
     TransitionMode,
+    activation as activation_module,
 )
 from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
@@ -252,6 +253,44 @@ def test_activate_embargo_first_activation_writes_only_the_owners_agreement(
     assert _is_signatory(dl, case.id_, proposer_p.id_)
     assert not _is_signatory(dl, case.id_, invitee_p.id_)
     assert not _has_lapsed(dl, case.id_, invitee_p.id_)
+
+
+@pytest.mark.spec("VP-05-003")
+@pytest.mark.spec("CLP-07-015")
+def test_an_activation_whose_held_record_write_fails_writes_nothing(
+    owner_and_dl: tuple[as_Service, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The entry, the held record's start and the consent rows commit as one.
+
+    A paused replica activates with no act transaction around it.  If
+    restarting the held record fails after the case was saved, the entry
+    must not stay started with the record at the proposal's start: a
+    redelivery finds the entry in place and would never repair it.
+    """
+    owner, dl = owner_and_dl
+    case, (owner_p,) = _make_case(dl, owner.id_)
+    embargo = _make_embargo(dl, case.id_)
+    propose(case, embargo)
+    dl.save(case)
+    write_consent_rows(dl, case)
+
+    def _fail(*_args: object, **_kwargs: object) -> None:
+        raise VultronValidationError("held record write failed")
+
+    monkeypatch.setattr(activation_module, "start_held_embargo", _fail)
+    with pytest.raises(VultronValidationError, match="held record write"):
+        EmbargoLifecycle(persistence=dl).activate_embargo(
+            accepted_at=ACT_AT,
+            case_id=case.id_,
+            embargo_id=embargo.id_,
+            actor_id=owner.id_,
+            transition_mode=TransitionMode.OBSERVED,
+        )
+
+    _assert_activation_wrote_nothing(
+        dl, case, owner_p, active_id=None, activated_id=embargo.id_
+    )
 
 
 @pytest.mark.spec("EP-05-001")

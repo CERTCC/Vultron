@@ -27,16 +27,21 @@ from vultron.core.models.base import (
     vultron_property,
 )
 from vultron.core.models.embargo_termination import EmbargoTermination
-from vultron.core.states.embargo_register import EmbargoRegisterStatus
+from vultron.core.states.embargo_register import (
+    ACTIVATED_REGISTER_STATUSES,
+    EmbargoRegisterStatus,
+)
 
 _S = EmbargoRegisterStatus
-
-#: Statuses an embargo reaches only by having been ``ACTIVE``.
-_WAS_ACTIVE = frozenset({_S.ACTIVE, _S.SUPERSEDED, _S.TERMINATED})
 #: The register state :meth:`EmbargoEvent.changed_terms` leaves out beside
 #: what :meth:`EmbargoEvent.with_register_state` resets: the start, which the
 #: embargo's activation sets (VP-05-003).
 _START = "start_time"
+#: The window parts of the label an unnamed embargo is given, written by
+#: :meth:`EmbargoEvent._derived_name` and read back by
+#: :meth:`EmbargoEvent._is_derived_label`.
+_LABEL_START = "start: "
+_LABEL_END = "end: "
 
 
 class EmbargoEvent(CoreObject):
@@ -202,18 +207,18 @@ class EmbargoEvent(CoreObject):
         another end keeps the held label, so a label for this subject with
         any window is still not a name a sender chose.
         """
-        lead = f"Embargo for {self.context} "
+        lead = self._label_lead()
         if self.name is None or not self.name.startswith(lead):
             return False
         window = self.name[len(lead) :]
-        start, sep, end = window.partition(" end: ")
+        start, sep, end = window.partition(f" {_LABEL_END}")
         if sep:
-            times = [start.removeprefix("start: "), end]
-            if not start.startswith("start: "):
+            times = [start.removeprefix(_LABEL_START), end]
+            if not start.startswith(_LABEL_START):
                 return False
         else:
-            times = [window.removeprefix("end: ")]
-            if not window.startswith("end: "):
+            times = [window.removeprefix(_LABEL_END)]
+            if not window.startswith(_LABEL_END):
                 return False
         try:
             for time in times:
@@ -222,13 +227,17 @@ class EmbargoEvent(CoreObject):
             return False
         return True
 
+    def _label_lead(self) -> str:
+        """The subject part of a derived label, before its window."""
+        return f"Embargo for {self.context} "
+
     def _derived_name(self) -> str:
         """The label ``_set_name`` gives an unnamed embargo: subject and window."""
-        parts = ["Embargo for", self.context]
+        window: list[str] = []
         if self.start_time:
-            parts.append(f"start: {self.start_time.isoformat()}")
-        parts.append(f"end: {self.end_time.isoformat()}")
-        return " ".join(parts)
+            window.append(f"{_LABEL_START}{self.start_time.isoformat()}")
+        window.append(f"{_LABEL_END}{self.end_time.isoformat()}")
+        return self._label_lead() + " ".join(window)
 
     @model_validator(mode="after")
     def _status_fields_agree(self) -> EmbargoEvent:
@@ -239,7 +248,10 @@ class EmbargoEvent(CoreObject):
                 "a termination is required on a TERMINATED embargo and"
                 " refused otherwise"
             )
-        if self.replaces is not None and self.status not in _WAS_ACTIVE:
+        if (
+            self.replaces is not None
+            and self.status not in ACTIVATED_REGISTER_STATUSES
+        ):
             problems.append(
                 f"replaces is set on a {self.status} embargo, which was never"
                 " activated"

@@ -1123,11 +1123,23 @@ class TestSeedAnnouncedCaseNode:
 
     @pytest.mark.spec("VP-05-003")
     @pytest.mark.spec("CM-23-016")
+    @pytest.mark.spec("PCR-02-004")
+    @pytest.mark.parametrize(
+        "holds_case", [True, False], ids=["replace", "seed"]
+    )
     def test_a_copy_restarts_a_held_proposal_record_its_register_activated(
-        self, bridge: BTBridge, dl: SqliteDataLayer, case: VulnerabilityCase
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        holds_case: bool,
     ) -> None:
         """The replica held the proposal's record; the copy shows the embargo
-        activated a day later, and the record starts with that entry."""
+        activated a day later, and the record starts with that entry.
+
+        Both paths restart it: replacing a held case, and seeding one the
+        replica did not hold yet.
+        """
         proposed_at = authored_at() - timedelta(days=2)
         accepted_at = proposed_at + timedelta(days=1)
         proposal = make(
@@ -1138,11 +1150,12 @@ class TestSeedAnnouncedCaseNode:
             end_time=days_from_now(45),
         )
         dl.create(proposal)
-        dl.create(
-            _owned(case).model_copy(
-                update={"embargo_register": register(proposed=[proposal])}
+        if holds_case:
+            dl.create(
+                _owned(case).model_copy(
+                    update={"embargo_register": register(proposed=[proposal])}
+                )
             )
-        )
 
         self._replace_with(
             bridge,

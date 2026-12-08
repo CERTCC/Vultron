@@ -46,6 +46,9 @@ from vultron.core.behaviors.embargo.nodes import (
     ApplyEmbargoActivationFromLedgerNode,
     ApplyEmbargoProposalRejectionFromLedgerNode,
 )
+from vultron.core.behaviors.embargo.nodes.activation_effect import (
+    _published_as_sent,
+)
 from vultron.core.models._helpers import format_timestamp, now_utc
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
@@ -67,6 +70,7 @@ from vultron.core.states.embargo_register import (
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
+from vultron.errors import VultronValidationError
 
 MANAGER = "https://example.org/actors/case-manager"
 EMBARGO_ID = f"{CASE_ID}/embargo_events/e1"
@@ -247,6 +251,41 @@ def test_the_replica_keeps_the_offset_the_activation_was_sent_with(
     assert format_timestamp(held.start_time or DECIDED_AT) == (
         format_timestamp(sent)
     )
+
+
+_PLUS_TWO = timezone(timedelta(hours=2))
+
+
+@pytest.mark.spec("CS-13-005")
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (DECIDED_AT.astimezone(_PLUS_TWO), DECIDED_AT.astimezone(_PLUS_TWO)),
+        (DECIDED_AT.astimezone(_PLUS_TWO).isoformat(), DECIDED_AT),
+        (DECIDED_AT.replace(tzinfo=None).isoformat(), DECIDED_AT),
+        ("2026-02-03T04:05:06Z", DECIDED_AT),
+    ],
+    ids=["aware-datetime", "aware-string", "naive-string", "z-string"],
+)
+def test_the_published_is_read_at_its_own_offset(
+    value: object, expected: datetime
+) -> None:
+    """An aware value keeps its offset; a naive one is read as UTC."""
+    read = _published_as_sent(value)
+
+    assert read == expected
+    if isinstance(value, datetime) or "+02:00" in str(value):
+        assert read.utcoffset() == timedelta(hours=2)
+    else:
+        assert read.utcoffset() == timedelta(0)
+
+
+@pytest.mark.spec("CLP-07-011")
+@pytest.mark.parametrize("value", [None, "", "not a time", 3])
+def test_an_unreadable_published_raises(value: object) -> None:
+    """A helper raises rather than return ``None`` (BT-HELPER-01)."""
+    with pytest.raises(VultronValidationError, match="CLP-07-011"):
+        _published_as_sent(value)
 
 
 def test_an_activation_with_no_published_fails(

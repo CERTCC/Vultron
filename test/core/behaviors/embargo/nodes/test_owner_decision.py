@@ -866,6 +866,27 @@ class TestActivationAppliesNode:
         if not admitted:
             assert "VAM-05-008" in (node.feedback_message or "")
 
+    @pytest.mark.spec("ARCH-15-001")
+    def test_with_no_received_activation_the_guard_raises(
+        self, dl: SqliteDataLayer
+    ) -> None:
+        """The guard reads the start from ``/activity``; with none there the
+        tree is miswired, a fault, never a refusal of the sender."""
+        from vultron.errors import VultronWiringError
+
+        case, _active_id, revision_id, _owner_pid = _case_with_owner(
+            dl, "applies-no-activity", em_state=EM.ACTIVE
+        )
+        setup_blackboard(dl, actor_id=MANAGER)
+        node = with_act_keys(
+            ActivationAppliesNode(),
+            {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: revision_id},
+        )
+
+        with pytest.raises(VultronWiringError, match="ARCH-15-001"):
+            _tick(node)
+        assert _case(dl, case.id_).proposed_embargo_ids == [revision_id]
+
     @pytest.mark.spec("EMB-18-003")
     @pytest.mark.spec("CLP-07-013")
     def test_an_unreadable_replaced_embargo_refuses_before_the_commit(

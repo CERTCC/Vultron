@@ -36,10 +36,11 @@ step (EMB-04-002, MSM-07-032), and the teardown slot copies that one.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from py_trees.common import Status
 
+from vultron.core.behaviors.helpers import LatchedId
 from vultron.core.behaviors.sync.nodes._helpers import _extract_id_from_field
 from vultron.core.behaviors.sync.nodes.embargo_copy_effect import (
     ApplyEmbargoChangeFromLedgerNode,
@@ -47,7 +48,6 @@ from vultron.core.behaviors.sync.nodes.embargo_copy_effect import (
 from vultron.core.behaviors.sync.nodes.event_conditions import (
     _SingleSemanticTypeNode,
 )
-from vultron.core.models._helpers import parse_published
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.embargo_apply import (
     EmbargoCaseFile,
@@ -101,20 +101,32 @@ class IsRejectEmbargoProposalEventNode(_SingleSemanticTypeNode):
     matched_semantic_type = EMBARGO_PROPOSAL_REJECTION_SEMANTIC_TYPE
 
 
-def _published_as_sent(value: object) -> datetime | None:
+def _published_as_sent(value: object) -> datetime:
     """The instant a payload's ``published`` names, at the offset it was sent.
 
-    As :func:`parse_published` reads it, but keeping an aware value's own
-    offset (CS-13-005), as the CASE_MANAGER's copy of the received
-    activation does.  ``None`` when absent or unreadable.
+    Kept at its own offset (CS-13-005), as the CASE_MANAGER's copy of the
+    received activation is; a naive value is read as UTC, as
+    :func:`~vultron.core.models._helpers.parse_published` reads it.
+
+    Raises:
+        VultronValidationError: the value is absent or not a readable time
+            (CLP-07-011).
     """
-    parsed = parse_published(value)
-    if parsed is None:
-        return None
-    sent = datetime.fromisoformat(value) if isinstance(value, str) else value
-    if isinstance(sent, datetime) and sent.utcoffset() is not None:
-        return sent
-    return parsed
+    if isinstance(value, datetime):
+        sent = value
+    elif isinstance(value, str) and value:
+        try:
+            sent = datetime.fromisoformat(value)
+        except ValueError as exc:
+            raise VultronValidationError(
+                f"the activation's published is not a readable time: {value!r}"
+                " (CLP-07-011)"
+            ) from exc
+    else:
+        raise VultronValidationError(
+            "the activation carries no readable published (CLP-07-011)"
+        )
+    return sent if sent.utcoffset() is not None else sent.replace(tzinfo=UTC)
 
 
 class ApplyEmbargoActivationFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
@@ -139,10 +151,11 @@ class ApplyEmbargoActivationFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
     """
 
     #: The embargo and start this tick's activation names, once read.
-    _started_embargo_id: str = ""
+    _started_embargo_id: LatchedId = LatchedId("the activated embargo")
     _started_at: datetime | None = None
 
     def update(self) -> Status:
+        self._started_embargo_id = None
         self._started_at = None
         # The register entry this activates names an embargo this store must
         # hold (EMB-18-003).  The entry carries it inline: check it here,
@@ -195,10 +208,6 @@ class ApplyEmbargoActivationFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
         accepted_at = _published_as_sent(
             entry.payload_snapshot.get("published")
         )
-        if accepted_at is None:
-            raise VultronValidationError(
-                "the activation carries no readable published (CLP-07-011)"
-            )
         self._started_embargo_id, self._started_at = embargo_id, accepted_at
         return RegisterStep(
             kind=RegisterStepKind.ACTIVATE,
