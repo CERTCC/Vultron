@@ -49,6 +49,7 @@ from vultron.measure.history import (
     IntervalForm,
     SignalReport,
 )
+from vultron.measure.preferences.breach import EmbargoBreach
 from vultron.primitives import NonEmptyString
 
 _TICK = timedelta(microseconds=1)
@@ -365,7 +366,8 @@ class EmbargoOutlive(BaseModel):
 
 
 class CasePathCounts(BaseModel):
-    """The case's embargo revisions and its embargo duration.
+    """The case's embargo revisions, its embargo duration, how long its
+    embargo outlived each public signal, and its embargo breaches.
 
     Fields:
         default_replaced: Whether a negotiated embargo replaced the default
@@ -379,6 +381,9 @@ class CasePathCounts(BaseModel):
         outlive: For each of public awareness, a public exploit and
             observed attacks whose first report found an embargo in force,
             how long that embargo outlived it, in that order (CEH-08-001).
+        embargo_breaches: One record for each embargo that public awareness
+            or a public exploit reached while it was in force, in the order
+            each was first reported (CEH-08-007).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -387,6 +392,7 @@ class CasePathCounts(BaseModel):
     revisions: int = Field(default=0, ge=0)
     duration: EmbargoDuration
     outlive: list[EmbargoOutlive] = Field(default_factory=list)
+    embargo_breaches: list[EmbargoBreach] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _one_reading_per_signal(self) -> CasePathCounts:

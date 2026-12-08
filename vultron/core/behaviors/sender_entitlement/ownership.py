@@ -34,6 +34,7 @@ from vultron.core.behaviors.act_keys import (
     PROPOSAL_ID,
     SENDER_ID,
 )
+from vultron.core.behaviors.helpers.latched_ids import LatchedId
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.sender_entitlement.addressee import (
     NoStandingError,
@@ -109,10 +110,11 @@ class SenderIsOwnershipOfferPartyNode(SenderIsRequestAddresseeNode):
             **act_key_remappings(CASE_ID, OFFER_ID),
         }
 
+    _case_id: LatchedId = LatchedId()
+    """The case the reply names, latched from ``/case_id``."""
+
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name)
-        self._case_id = ""
-        """The case the reply names, read in :meth:`initialise`."""
         self._offer_id: str | None = None
         """The Offer the reply names, read in :meth:`initialise`."""
         self._case: VulnerabilityCase | None = None
@@ -293,11 +295,15 @@ class SenderIsOfferingCaseOwnerNode(SenderEntitlementConditionNode):
             **act_key_remappings(CASE_ID, PROPOSAL_ID, SENDER_ID),
         }
 
+    _case_id: LatchedId = LatchedId()
+    """The case, latched from ``/case_id`` in ``initialise()``."""
+    _proposal_id: LatchedId = LatchedId()
+    """The proposal, latched from ``/proposal_id`` in ``initialise()``."""
+    _sender_actor_id: LatchedId = LatchedId()
+    """The sender, latched from ``/sender_id`` in ``initialise()``."""
+
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = ""
-        self._proposal_id = ""
-        self._sender_actor_id = ""
 
     def initialise(self) -> None:
         super().initialise()

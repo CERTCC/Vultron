@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""The indifference walk over the six-event case-state model (ADR-0182).
+"""The indifference walk over the six-event case-state model of the 2021 report.
 
 The model is the CS transition rules of CSB-17 as
 :mod:`vultron.core.states.cs_invariants` states them: from ``vfdpxa``, each
@@ -20,15 +20,12 @@ next is equally likely, and the walk ends at ``VFDPXA``.  It has no cycle, so
 it has exactly the 70 valid histories, and a history's probability is the
 product of ``1 / (number of allowed events)`` along it.
 
-Two kinds of reader use it:
-
-* the twelve original desiderata take their chance frequency from it through
-  :func:`vultron.measure.baselines.walk.frequency`, the same computation the
-  joint models use (:data:`CASE_STATE_MODEL`);
-* a scorer of an incomplete sequence weights each completion by the walk's
-  probability from where the case stands (ADR-0182, on scoring an
-  incomplete sequence through its completions), which is
-  :func:`completion_probabilities`.
+No measure takes chance from it: every desideratum, the report's twelve
+included, takes chance from the current model (ADR-0234).  It gives the
+report's own baselines of the twelve
+(:mod:`~vultron.measure.baselines.report_2021`) through
+:func:`vultron.measure.baselines.walk.frequency`, the same computation the
+joint models use, for the pages that show the report as written.
 """
 
 from collections.abc import Sequence
@@ -108,35 +105,3 @@ def prefix_probability(events: Sequence[CSEvent | str]) -> Fraction:
         probability *= step_probability(state, event)
         state = apply_cs_event(state, event)
     return probability
-
-
-def completion_probabilities(
-    prefix: Sequence[CSEvent | str] = (),
-) -> dict[tuple[CSEvent, ...], Fraction]:
-    """Every complete history that extends *prefix*, with its probability given *prefix*.
-
-    The keys are whole histories (prefix included), and the values sum to 1:
-    each is the walk's probability of the completion from the state *prefix*
-    reaches.  A complete *prefix* has itself as its only completion.
-
-    Raises:
-        VultronValidationError, VultronInvalidStateTransitionError: *prefix*
-            is not a valid history prefix.
-    """
-    state = replay_cs_history(prefix)
-    start = tuple(CSEvent(e) for e in prefix)
-    found: dict[tuple[CSEvent, ...], Fraction] = {}
-    pending: list[tuple[CS, tuple[CSEvent, ...], Fraction]] = [
-        (state, start, Fraction(1))
-    ]
-    while pending:
-        here, history, probability = pending.pop()
-        steps = CASE_STATE_MODEL.steps(here)
-        if not steps:
-            found[history] = probability
-            continue
-        share = probability / len(steps)
-        pending.extend(
-            (step.state, (*history, step.event), share) for step in steps
-        )
-    return found

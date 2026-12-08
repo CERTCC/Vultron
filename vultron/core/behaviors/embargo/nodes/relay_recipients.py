@@ -30,9 +30,8 @@ from vultron.core.behaviors.embargo.nodes.proposer_port import (
 )
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
+    LatchedId,
     PortInformation,
-    reject_blank_id,
-    require_latched,
 )
 from vultron.core.participants.recipients import invitation_recipients
 
@@ -46,24 +45,9 @@ class LatchesProposer:
     """
 
     name: str
-    _latched_proposer_id: str | None = None
-
-    @property
-    def _proposer_id(self) -> str:
-        """The proposer whose terms the relayed Invites carry.
-
-        Raises:
-            VultronWiringError: Read before the node latched it.
-        """
-        return require_latched(
-            self.name, self._latched_proposer_id, "the proposer"
-        )
-
-    @_proposer_id.setter
-    def _proposer_id(self, value: str | None) -> None:
-        self._latched_proposer_id = reject_blank_id(
-            self.name, value, "the proposer"
-        )
+    _proposer_id: LatchedId = LatchedId("the proposer")
+    """The proposer whose terms the relayed Invites carry; raises when read
+    before it is latched."""
 
 
 class CollectEmbargoInviteRecipientsNode(
@@ -84,7 +68,7 @@ class CollectEmbargoInviteRecipientsNode(
         super().__init__(name=name or self.__class__.__name__)
         self._case_id = case_id
         # Read in ``update`` from the port an earlier node published.
-        self._latched_proposer_id: str | None = None
+        self._proposer_id = None
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,

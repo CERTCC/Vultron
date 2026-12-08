@@ -30,6 +30,7 @@ The pages follow the order of the protocol definition, one element at a time:
 - [Messages](messages.md) — The message types that Participants exchange.
 - [Transitions](transitions.md) — The transition function for sending and receiving each message type.
 - [Protocol Summary](conclusion.md) — A recap of the definition with summary diagrams of each process model.
+- [State Space Size](state_space_size.md) — How large the Vultron protocol state space is for each participant role and for a whole case, and why coordination keeps it tractable.
 
 <!-- END GENERATED SECTION CONTENTS -->
 

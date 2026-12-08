@@ -11,19 +11,23 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""The desiderata, each with the smallest model that holds it, and their baselines.
+"""The desiderata, each with the joint model it takes chance from, and their baselines.
 
 Each ordering desideratum of the catalog on
 ``docs/topics/measuring_cvd/what_makes_a_case_go_well.md`` is one
 :class:`Desideratum`: its ordering, :class:`Theme`, scoping events, the model
-it takes chance from (ADR-0182: the smallest model that holds it) and the
-:class:`Origin` that first listed it.  The models:
+it takes chance from and the :class:`Origin` that first listed it.  Chance
+comes from the current model for every desideratum, the 2021 twelve included
+(ADR-0234, amending ADR-0182):
 
-* the twelve original desiderata use the six-event case-state model;
 * a desideratum about one vendor, the case's shared events or the embargo
   uses the one-vendor joint model, so a desideratum that must hold for every
   vendor is scored per vendor against it;
 * the one desideratum that relates two vendors uses the two-vendor model.
+
+The six-event case-state model of the 2021 report gives no desideratum its
+baseline; :mod:`~vultron.measure.baselines.report_2021` keeps the report's
+baselines for the pages that show the report as written.
 
 :func:`baseline` computes a desideratum's chance frequency exactly, and
 :func:`implications` finds every pair in which one desideratum implies another,
@@ -35,11 +39,9 @@ from enum import StrEnum
 from fractions import Fraction
 from functools import cache
 from types import MappingProxyType
-from typing import NamedTuple
+from typing import NamedTuple, assert_never
 
-from vultron.core.states.cs import CS
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.measure.baselines.case_state import CASE_STATE_MODEL
 from vultron.measure.baselines.joint import (
     ONE_VENDOR_MODEL,
     TWO_VENDOR_MODEL,
@@ -70,17 +72,12 @@ histories, and so nearly the same skill, twice.
 class ModelName(StrEnum):
     """The models a baseline is taken from."""
 
-    CASE_STATE = "six-event case state"
     ONE_VENDOR = "one vendor"
     TWO_VENDOR = "two vendors"
 
 
 type Query = OrderingQuery[Event]
-"""A query over the joint models' events.
-
-An original desideratum is stated in the same events, for vendor 1; its
-six-event query maps each back to its :class:`CSEvent`.
-"""
+"""A query over the joint models' events; an original desideratum's names vendor 1."""
 
 
 class Theme(StrEnum):
@@ -113,12 +110,12 @@ class Origin(StrEnum):
     """Where a desideratum was first listed.
 
     A record for the docs catalog only: no measure reads it, so a scope or a
-    score never treats the 2021 twelve as a group (#6990).  A measure that
-    must tell the twelve apart reads their :class:`ModelName`, the six-event
-    model they take chance from.
+    score never treats the 2021 twelve as a group (#6990), and every
+    desideratum takes chance from the same model whatever its origin
+    (ADR-0234).
     """
 
-    #: The twelve of the 2021 report, over the six-event case-state model.
+    #: The twelve of the 2021 report.
     REPORT_2021 = "2021 report"
     #: The desiderata the process models added, over the joint models.
     PROCESS_MODELS = "process models"
@@ -207,13 +204,13 @@ ORIGINAL: tuple[Desideratum, ...] = tuple(
     Desideratum(
         rf"${_symbol(a)} \prec {_symbol(b)}$",
         theme,
-        ModelName.CASE_STATE,
+        ModelName.ONE_VENDOR,
         _one(_CS_TO_JOINT[a], _CS_TO_JOINT[b]),
         Origin.REPORT_2021,
     )
     for a, b, theme in _ORIGINAL_ORDER
 )
-"""The twelve original desiderata over the six-event model."""
+"""The twelve original desiderata, each for vendor 1 of the one-vendor model."""
 
 _VALID = "vendors whose report reaches Valid"
 _EVERY_VENDOR = "every vendor, each scored alone"
@@ -305,53 +302,23 @@ def ordered_cs_events(desideratum: Desideratum) -> frozenset[CSEvent]:
     )
 
 
-def case_state_query(query: Query) -> OrderingQuery[CSEvent]:
-    """*query* restated over the six-event model's events.
-
-    The query must name only the six case-state events, as every
-    :data:`ORIGINAL` desideratum's does.
-
-    Raises:
-        KeyError: *query* names an event the six-event model does not have.
-    """
-    return OrderingQuery(
-        tuple(
-            Ordering(JOINT_TO_CS[o.before], JOINT_TO_CS[o.after])
-            for o in query.orderings
-        ),
-        frozenset(JOINT_TO_CS[e] for e in query.given),
-    )
-
-
 def _joint_model(model: ModelName) -> JointModel:
-    """The joint model *model* names.
-
-    Raises:
-        ValueError: *model* is the six-event model.
-    """
-    if model is ModelName.ONE_VENDOR:
-        return ONE_VENDOR_MODEL
-    if model is ModelName.TWO_VENDOR:
-        return TWO_VENDOR_MODEL
-    raise ValueError(f"{model} is not a joint model")
+    """The joint model *model* names."""
+    match model:
+        case ModelName.ONE_VENDOR:
+            return ONE_VENDOR_MODEL
+        case ModelName.TWO_VENDOR:
+            return TWO_VENDOR_MODEL
+        case _:
+            assert_never(model)
 
 
 @cache
 def joint_values(
     model: ModelName, query: Query
 ) -> ChanceValues[JointState, Event]:
-    """The solved table of *query* over the joint model *model* names, shared process-wide.
-
-    Raises:
-        ValueError: *model* is the six-event model (:func:`case_state_values`).
-    """
+    """The solved table of *query* over the model *model* names, shared."""
     return ChanceValues(_joint_model(model), query)
-
-
-@cache
-def case_state_values(query: Query) -> ChanceValues[CS, CSEvent]:
-    """The solved table of *query*, restated over the six-event model, shared process-wide."""
-    return ChanceValues(CASE_STATE_MODEL, case_state_query(query))
 
 
 @cache
@@ -361,8 +328,6 @@ def _frequency(model: ModelName, query: Query) -> Fraction:
     :func:`implications` asks many scoped queries once each, from the start
     only, so their solved tables are not kept.
     """
-    if model is ModelName.CASE_STATE:
-        return frequency(CASE_STATE_MODEL, case_state_query(query))
     return frequency(_joint_model(model), query)
 
 
@@ -382,11 +347,7 @@ def baseline(desideratum: Desideratum) -> Fraction:
         ValueError: no walk on the model meets every given event.
     """
     query = desideratum.query
-    value = (
-        _at_start(case_state_values(query))
-        if desideratum.model is ModelName.CASE_STATE
-        else _at_start(joint_values(desideratum.model, query))
-    )
+    value = _at_start(joint_values(desideratum.model, query))
     if value is None:
         raise ValueError(
             f"no walk on the {desideratum.model} model meets every given"
@@ -462,8 +423,7 @@ def implications() -> tuple[Implication, ...]:
     """Every pair in which one desideratum implies another.
 
     Every desideratum that can be stated over the one-vendor model may be
-    either side of a pair, whichever model it takes its own chance from:
-    those of the six-event model are restated for the one vendor.  A pair
+    either side of a pair.  A pair
     is left out when the weaker always holds within the pair's scope,
     because it then implies nothing about skill, or never holds there,
     because then neither does the stronger and no share is defined.  An
@@ -531,9 +491,8 @@ def count_once(desiderata: Iterable[Desideratum]) -> tuple[Desideratum, ...]:
     (``judging_against_chance.md`` § "Equivalence and
     implication").  A sum that adds each of them adds the same skill three
     times.  Two desiderata that ask the same query are equivalent too: the
-    twelve's ``F ≺ P`` and ``F_i ≺ P`` order the same two events, the one
-    for vendor 1 in the six-event model and the other for each vendor in
-    the one-vendor model, and :func:`implications` takes them as one.  The
+    twelve's ``F ≺ P`` and ``F_i ≺ P`` order the same two events for the
+    same vendor, and :func:`implications` takes them as one.  The
     first of each group, in the order given, is kept.
     """
     equivalent = {

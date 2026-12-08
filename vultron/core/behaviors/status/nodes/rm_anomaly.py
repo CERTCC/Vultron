@@ -35,6 +35,7 @@ from vultron.core.behaviors.act_key_ports import (
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID, SENDER_ID
 from vultron.core.behaviors.helpers import PortInformation
+from vultron.core.behaviors.helpers.latched_ids import LatchedId
 from vultron.core.behaviors.note.case_manager_note import (
     CaseManagerNote,
     _CommitCaseManagerNoteBase,
@@ -71,9 +72,8 @@ class EmitRMGapNoteNode(_CommitCaseManagerNoteBase):
     _BEST_EFFORT = True
     _NOTE_KIND = "rm-anomaly"
 
-    def __init__(self, name: str | None = None) -> None:
-        super().__init__(name=name)
-        self.sender_actor_id = ""
+    sender_actor_id: LatchedId = LatchedId()
+    """The sender, latched from ``/sender_id`` in ``initialise()``."""
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **_CommitCaseManagerNoteBase.INPUT_PORTS,

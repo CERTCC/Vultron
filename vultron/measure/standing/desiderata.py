@@ -14,10 +14,9 @@
 
 :func:`desiderata_standing` reads one status for each desideratum of
 :func:`~vultron.measure.baselines.scope_desiderata`, the list case advice
-sums too: a desideratum the six-event model scores from the case-state
-sequence's completions, one the one-vendor walk scores from its term in the
-vendor's case score (:mod:`~vultron.measure.scoring.extended`).  The two
-take their chance from different models, and so are read in different ways.
+sums too, each from its term in the vendor's case score
+(:mod:`~vultron.measure.scoring.scope`).  Every desideratum takes its
+chance from the one-vendor model (ADR-0234), so all are read one way.
 Each status agrees with the score it is read from, so the page and the score
 cannot disagree.
 """
@@ -33,41 +32,30 @@ from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines import (
     Desideratum,
     EventKind,
-    ModelName,
     Theme,
     ordered_cs_events,
     scope_desiderata,
 )
-from vultron.measure.scoring import (
-    ExtendedScore,
-    SequenceScore,
-    TermScore,
-    UnscoredScope,
-    met_desiderata,
-)
+from vultron.measure.scoring import ScopeScore, TermScore, UnscoredScope
 from vultron.primitives import NonEmptyString
 
 
 class DesideratumStatus(StrEnum):
     """Whether a vendor's case has met a desideratum (ADR-0190)."""
 
-    #: Nothing left can break it.  For a desideratum the six-event model
-    #: scores, every valid completion of the sequence meets it; for one the
-    #: walk scores, every end the vendor's walk can reach meets it or never
-    #: enters its scope.
+    #: Nothing left can break it: every end the vendor's walk can reach
+    #: meets it or never enters its scope.
     MET = "met"
-    #: Nothing left can meet it: no valid completion, or no reachable end,
-    #: meets it.
+    #: Nothing left can meet it: no reachable end meets it.
     BROKEN = "broken"
-    #: Some completions or ends meet it and some do not: the options still to
-    #: come decide it.
+    #: Some ends meet it and some do not: the options still to come decide
+    #: it.
     OPEN = "open"
     #: It orders an event the case's source cannot observe, so the case
     #: cannot say whether it is met (CRD-02-005).
     UNKNOWN = "unknown"
-    #: A desideratum the one-vendor walk scores, of a vendor whose case
-    #: stands in no state of that model, so no walk reads it
-    #: (``UnscoredScope``).
+    #: A desideratum of a vendor whose case stands in no state of the
+    #: one-vendor model, so no walk reads it (``UnscoredScope``).
     UNSCORED = "unscored"
 
 
@@ -98,9 +86,8 @@ def _status(share: Fraction) -> DesideratumStatus:
     """Met when *share* is 1, broken when it is 0, else open.
 
     *share* is the part of what can still happen that meets the
-    desideratum: the share of valid completions that meet one the six-event
-    model scores, or the expected outcome on the vendor's walk of one the
-    walk scores.  That outcome is 1 exactly
+    desideratum: its expected outcome on the vendor's walk.  That outcome
+    is 1 exactly
     when every reachable end meets it or never enters its scope, and 0
     exactly when none does, since every step the walk can take has a
     chance above 0.
@@ -112,12 +99,10 @@ def _status(share: Fraction) -> DesideratumStatus:
     return DesideratumStatus.OPEN
 
 
-def _terms(extended: ExtendedScore | UnscoredScope) -> dict[str, TermScore]:
-    if isinstance(extended, UnscoredScope):
+def _terms(scope: ScopeScore | UnscoredScope) -> dict[str, TermScore]:
+    if isinstance(scope, UnscoredScope):
         return {}
-    return {
-        t.notation: t for t in (*extended.end.terms, *extended.embargo.terms)
-    }
+    return {t.notation: t for t in (*scope.end.terms, *scope.embargo.terms)}
 
 
 def _standing(
@@ -134,8 +119,7 @@ def _standing(
 
 
 def desiderata_standing(
-    score: SequenceScore,
-    extended: ExtendedScore | UnscoredScope,
+    scope: ScopeScore | UnscoredScope,
     unobservable: frozenset[CSEvent] = frozenset(),
 ) -> tuple[DesideratumStanding, ...]:
     """Each desideratum of a vendor's scope and its status, in the order of
@@ -143,32 +127,22 @@ def desiderata_standing(
 
     A desideratum that orders an event in *unobservable* is unknown: the
     sequence reads that event as not yet happened, which the source cannot
-    say (CRD-02-005).  Of the rest, one that takes its chance from the
-    six-event model is read from *score*'s completions: met when every
-    completion meets it, broken when none does, and open otherwise.  One
-    that takes it from the one-vendor model is read from its term in
-    *extended*, the vendor's walk from where it stands, in the same three
-    ways (:func:`_status`), and is unscored when *extended* is an
+    say (CRD-02-005).  Each of the rest is read from its term in *scope*,
+    the vendor's walk from where it stands (:func:`_status`), and is
+    unscored when *scope* is an
     :class:`~vultron.measure.scoring.UnscoredScope`.  Each status agrees
     with the score it is read from.
 
     Raises:
-        ValueError: *extended* holds no term for a desideratum of the scope
-            that the walk scores, so it was not scored from the same list.
+        ValueError: *scope* holds no term for a desideratum of the scope, so
+            it was not scored from the same list.
     """
-    met_by = [set(met_desiderata(c.history)) for c in score.completions]
-    terms = _terms(extended)
+    terms = _terms(scope)
     standings = []
     for desideratum in scope_desiderata():
         if ordered_cs_events(desideratum) & unobservable:
             status = DesideratumStatus.UNKNOWN
-        elif desideratum.model is ModelName.CASE_STATE:
-            status = _status(
-                Fraction(
-                    sum(desideratum in met for met in met_by), len(met_by)
-                )
-            )
-        elif isinstance(extended, UnscoredScope):
+        elif isinstance(scope, UnscoredScope):
             status = DesideratumStatus.UNSCORED
         elif desideratum.notation in terms:
             status = _status(terms[desideratum.notation].met)

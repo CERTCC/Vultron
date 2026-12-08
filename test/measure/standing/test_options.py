@@ -21,6 +21,7 @@ from vultron.core.states.cs_invariants import (
     CSEvent,
     cs_transition_event,
     next_cs_states,
+    replay_cs_history,
 )
 from vultron.core.states.em import (
     EM,
@@ -32,7 +33,6 @@ from vultron.core.states.em import (
 from vultron.core.states.rm import RM, RM_Trigger, is_valid_rm_transition
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronInvalidStateTransitionError
-from vultron.measure.scoring import score_prefix
 from vultron.measure.standing import (
     CSOption,
     EMOption,
@@ -211,14 +211,14 @@ def test_a_cs_option_serializes_its_states_by_notation() -> None:
     }
 
 
-def test_a_cs_option_extends_a_prefix_into_one_a_measure_can_score() -> None:
+def test_a_cs_option_extends_a_prefix_into_a_valid_prefix() -> None:
     """What #6369 ranks: the history extended by one allowed option."""
     (option,) = [
         m for m in cs_options(_P, CS.Vfdpxa, RM.ACCEPTED) if m.event == "F"
     ]
     extended = option.extend("V")
     assert extended == (CSEvent.V, CSEvent.F)
-    assert score_prefix(extended).prefix == extended
+    assert replay_cs_history(extended) is CS.VFdpxa
 
 
 def test_a_cs_option_refuses_a_prefix_that_does_not_reach_its_source() -> None:

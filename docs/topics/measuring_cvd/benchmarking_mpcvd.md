@@ -14,6 +14,10 @@ description: >
 This page extends the skill measure and the benchmarks of the preceding pages to a case with more than one affected vendor or product.
 It assumes the set of desiderata $\mathbb{D}$ from [Desirable Histories](./desirable_histories.md), the skill coefficient $\alpha_d$ from [Discriminating Skill and Luck](./discriminating_skill_and_luck.md), and the benchmark constant $c_d$ from [Benchmarking CVD](./benchmarking.md).
 
+!!! info "Not built"
+
+    No code in the reference implementation computes the multi-party benchmark that this page proposes.
+
 Multiparty Coordinated Vulnerability Disclosure (MPCVD) is the
 process of coordinating the creation, release, publication, and
 potentially the deployment of fixes for vulnerabilities across a number
