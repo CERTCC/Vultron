@@ -22,23 +22,20 @@ Per specs/sync-ledger-replication.yaml SYNC-02-001, SYNC-02-003.
 """
 
 import logging
-from typing import Any, cast
+from typing import Any
 
 from py_trees.common import Status
 from py_trees.ports import NoDataAvailable, PortInformation
 
-from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.nodes.ledger_payload import (
     _extract_payload_snapshot,
     carries_no_received_body,
     unrecordable_resend_reason,
 )
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
-from vultron.core.behaviors.sync.commit_tree import (
-    create_commit_log_entry_tree,
-)
+from vultron.core.behaviors.sync.commit_tree import ComposesLedgerCommit
+from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.models.events.base import MessageSemantics, VultronEvent
-from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.predicates.addressing import (
     same_actor_id,
     snapshot_actor_id,
@@ -100,7 +97,7 @@ def _semantic_type_of(activity: object) -> str:
     return semantics.value
 
 
-class CommitCaseLedgerEntryNode(DataLayerActionWithPorts):
+class CommitCaseLedgerEntryNode(ComposesLedgerCommit):
     """
     Commit a hash-chained CaseLedgerEntry and fan it out to all case participants.
 
@@ -122,18 +119,25 @@ class CommitCaseLedgerEntryNode(DataLayerActionWithPorts):
     blackboard key (the inbound :class:`~vultron.core.models.events.base.VultronEvent`
     placed there by :class:`~vultron.core.behaviors.bridge.BTBridge`).
 
+    The commit is the node's child, the one commit subtree
+    (:class:`~vultron.core.behaviors.sync.commit_tree.ComposesLedgerCommit`):
+    the node writes the entry to the blackboard and the subtree records it in
+    the act's own run, so a missing sync port or a crash in the commit is
+    the act's internal error, and a refused commit is this node's
+    ``FAILURE`` (BT-25-001, ADR-0095).
+
     Per specs/sync-ledger-replication.yaml SYNC-02-001, SYNC-02-003.
     """
 
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._sync_port: Any = None
+        #: The semantic type and case of the entry this tick commits.
+        self._committing: tuple[str, str] = ("", "")
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
         "case_id": PortInformation(data_type=str, required=False),
         "activity": PortInformation(data_type=object, required=False),
-        "sync_port": PortInformation(data_type=object, required=False),
     }
 
     @classmethod
@@ -141,7 +145,6 @@ class CommitCaseLedgerEntryNode(DataLayerActionWithPorts):
         return {
             "case_id": "/case_id",
             "activity": "/activity",
-            "sync_port": "/sync_port",
         }
 
     def initialise(self) -> None:
@@ -154,10 +157,6 @@ class CommitCaseLedgerEntryNode(DataLayerActionWithPorts):
             self._activity: VultronEvent | None = self.get_input("activity")
         except NoDataAvailable, NotImplementedError:
             self._activity = None
-        try:
-            self._sync_port = self.get_input("sync_port")
-        except NoDataAvailable, NotImplementedError:
-            self._sync_port = None
 
     def _resolve_case_id(self) -> str | None:
         return self._case_id_bb
@@ -267,35 +266,37 @@ class CommitCaseLedgerEntryNode(DataLayerActionWithPorts):
         # boundary checks (CLP-07-011).
         _assert_actor_identity(semantic_type, payload_snapshot, activity)
 
-        tree = create_commit_log_entry_tree(
-            case_id=case_id,
-            object_id=object_id,
-            semantic_type=semantic_type,
-            payload_snapshot=payload_snapshot,
-        )
-        result = BTBridge(
-            datalayer=cast(CaseOutboxPersistence, self.datalayer),
-            sync_port=self._sync_port,
-        ).execute_with_setup(tree=tree, actor_id=self.actor_id)
-        # Carry the nested bridge's classification across the hop: a missing
-        # sync port (RequireSyncPortNode) or a crash in the commit tree is our
-        # fault, so the outer bridge must flag it too rather than let the
-        # received verdict read it as a refusal (ADR-0095, #4113).
-        result.raise_if_internal(
-            f"{self.name}: nested ledger commit for case '{case_id}'"
-        )
-        if result.status == Status.SUCCESS:
-            self.logger.info(
-                "%s: committed log entry '%s' for case '%s'",
-                self.name,
-                semantic_type,
-                case_id,
+        self._publish_entry(
+            LedgerEntryToCommit(
+                case_id=case_id,
+                object_id=object_id,
+                semantic_type=semantic_type,
+                payload_snapshot=payload_snapshot,
             )
-            return Status.SUCCESS
+        )
+        self._committing = (semantic_type, case_id)
+        return Status.SUCCESS
+
+    def _after_commit(self) -> Status:
+        semantic_type, case_id = self._committing
+        self.logger.info(
+            "%s: committed log entry '%s' for case '%s'",
+            self.name,
+            semantic_type,
+            case_id,
+        )
+        return Status.SUCCESS
+
+    def _on_commit_refused(self, reason: str) -> Status:
+        # The received verdict reads a refused commit as a refusal; a missing
+        # sync port or a crash in the commit raised out of the tick instead,
+        # so the act's run reports it as internal (ADR-0095, #4113).
+        _, case_id = self._committing
+        self.feedback_message = reason
         self.logger.error(
             "%s: failed to commit log entry for case '%s': %s",
             self.name,
             case_id,
-            result.feedback_message,
+            reason,
         )
         return Status.FAILURE

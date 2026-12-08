@@ -46,7 +46,7 @@ dependencies = [
     "networkx>=3.5",
     "pandas>=3.0.5",
     "pathspec>=0.12.1",
-    "pydantic[email]==2.14.3",
+    "pydantic[email]==2.14.4",
     "py-trees>=2.6.0",
     # Never imported: networkx 3.x computes nx.pagerank() with scipy, and
     # vultron/core/case_states/hypercube/model.py calls it. Nothing else in

@@ -119,7 +119,7 @@ from vultron.errors import VultronError
 from vultron.shadow.dashboard import page
 from vultron.shadow.dashboard.page import reading as page_reading
 
-def analyse(reading):
+def analyse(reading, **_):
     title = reading.ledger[0].payload_snapshot["object"]["name"]
     try:
         raise ValueError("cannot score " + CONTENT_MARKER)

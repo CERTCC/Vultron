@@ -408,10 +408,10 @@ def terminate_embargo() -> as_Update:
     """The Case Owner's ``Update(EmbargoEvent)`` ending the embargo early.
 
     The embargo is carried with its ``status`` set to ``TERMINATED`` and its
-    termination (ADR-0203): the cause, here that the fix is deployed, the
-    ``Update`` itself as ``causedBy``, and a ``summary`` (EMB-13-010).  The
-    CASE_MANAGER admits the owner's ``Update`` as the ledger entry and
-    records the owner's cause as given (EMB-13-013).
+    termination (ADR-0203): the cause, here that the fix is deployed, and a
+    ``summary`` (EMB-13-010).  The CASE_MANAGER admits the owner's
+    ``Update`` as the ledger entry and records the owner's cause as given
+    (EMB-13-013).
     """
     _vendor = vendor()
     _case = case()

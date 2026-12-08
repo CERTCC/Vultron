@@ -55,7 +55,7 @@ from vultron.core.behaviors.case.receive_stages.effects import (
 )
 from vultron.core.behaviors.case_id_scope import unscoped
 from vultron.core.behaviors.case_manager_commit import (
-    _CommitCaseManagerActivityBase,
+    _CaseManagerActivityBase,
 )
 from vultron.core.behaviors.emit_capable import EmitCapable
 from vultron.core.behaviors.note.case_manager_note import (
@@ -191,11 +191,11 @@ def case_manager_commit_types() -> tuple[type, ...]:
     """The node classes that commit a CASE_MANAGER-authored entry.
 
     ``CreateLogEntryNode`` commits an entry it mints in-tree, and
-    ``_CommitCaseManagerActivityBase`` one activity it builds and commits;
+    ``_CaseManagerActivityBase`` one activity it builds and commits;
     neither belongs in the diversion of a tree that declares a non-manager
     path (CLP-10-026).
     """
-    return (CreateLogEntryNode, _CommitCaseManagerActivityBase)
+    return (CreateLogEntryNode, _CaseManagerActivityBase)
 
 
 def diversion_stage(

@@ -184,8 +184,10 @@ class EmitOwnerDecidedStubInviteNode(
     def _answered_request(self) -> str | None:
         return self._received_request_id() if self._credits_sender else None
 
-    def _record_sent(self, activity_id: str, activity_blob: str) -> None:
-        super()._record_sent(activity_id, activity_blob)
+    def _on_success(self, activity_id: str, activity_blob: str) -> None:
+        # Reported only once the stub's entry has committed
+        # (EmitsWithComposedCommit), so the cause names a recorded act.
+        super()._on_success(activity_id, activity_blob)
         if not self._credits_sender and self.actor_id is not None:
             # The Owner is the CASE_MANAGER and the stub is its own act: the
             # seating after it follows it, so names it (RF-08-005).  A stub

@@ -49,6 +49,9 @@ The tool holds a case only in memory, and it removes its temporary files when it
 To run the tool without Docker, run `uv run vultron-shadow` from the repository root.
 It listens on `127.0.0.1:8501`; `--port` changes the port.
 
+To judge the goal "the embargo does not outlive public awareness, a public exploit or observed attacks" against an allowance other than the 24-hour default, set `VULTRON_SHADOW__OUTLIVE_ALLOWANCE` to an ISO 8601 duration, such as `PT48H` for 48 hours, before you start the tool.
+The tool refuses a negative allowance and shows why on the page.
+
 The tool writes its log to standard error, at `INFO` and above; `--log-level DEBUG` adds a record for each ledger entry it reads.
 A log record names the case, its activity and actor ids, and the case's tracker reference, such as its Vulnerability Information and Coordination Environment (VINCE) case URL.
 The tool removes the case's content, such as a title, a description, or a contact name, from each log record.

@@ -6,6 +6,7 @@ import pytest
 
 from test.support.act_runner import run_in_act
 from test.support.objects import authored_at, make
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
@@ -71,7 +72,11 @@ def test_fault_without_in_reply_to_is_logged_as_unnamed(
     assert event.failed_activity_id is None
 
     with caplog.at_level(logging.WARNING, logger="vultron"):
-        result = run_in_act(CreateProcessingFaultReceivedUseCase(dl, event))
+        result = run_in_act(
+            CreateProcessingFaultReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
+        )
 
     assert result.disposition == HandlerDisposition.SKIPPED
     warning_messages = [
@@ -126,7 +131,9 @@ def test_case_diverged_fault_naming_no_announce_is_refused(
     )
 
     result = run_in_act(
-        CreateProcessingFaultReceivedUseCase(dl, make_payload(activity, at=dl))
+        CreateProcessingFaultReceivedUseCase(
+            dl, make_payload(activity, at=dl), **use_case_ports(dl)
+        )
     )
 
     assert result.disposition == HandlerDisposition.REFUSED
@@ -159,7 +166,9 @@ def test_received_fault_is_skipped_until_ask_register_exists(
     )
     event = make_payload(activity, at=dl)
 
-    result = run_in_act(CreateProcessingFaultReceivedUseCase(dl, event))
+    result = run_in_act(
+        CreateProcessingFaultReceivedUseCase(dl, event, **use_case_ports(dl))
+    )
 
     assert result.disposition == HandlerDisposition.SKIPPED
     assert result.reason is not None
@@ -195,7 +204,11 @@ def test_received_fault_is_logged_naming_its_sender_and_fault(
     event = make_payload(activity, at=dl)
 
     with caplog.at_level(logging.WARNING, logger="vultron"):
-        run_in_act(CreateProcessingFaultReceivedUseCase(dl, event))
+        run_in_act(
+            CreateProcessingFaultReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
+        )
 
     warning_messages = [
         r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING
@@ -274,7 +287,9 @@ def test_a_fault_about_a_report_not_held_is_answered_with_nothing(
     )
 
     run_in_act(
-        CreateProcessingFaultReceivedUseCase(dl, make_payload(activity, at=dl))
+        CreateProcessingFaultReceivedUseCase(
+            dl, make_payload(activity, at=dl), **use_case_ports(dl)
+        )
     )
 
     assert dl.outbox_list() == []

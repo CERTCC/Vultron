@@ -66,7 +66,6 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `caseStatuses` | list of iri | The statuses of a case, oldest first, each a CaseStatus or its id; the last is its current status |
 | `category` | plain | The CSAF category of a vulnerability note, such as description or summary |
 | `cause` | plain | Why an embargo ended: an object whose kind names the cause, END_TIME_REACHED included |
-| `causedBy` | iri | The id of the act that caused an embargo to end, when known |
 | `childCases` | set of iri | The ids of a case's child cases |
 | `cvdRole` | set | The CVD roles a participant status reports its participant holding in the case |
 | `dState` | plain | A deployer participant's fix-deployed (D) dimension of the Case State (CS) |

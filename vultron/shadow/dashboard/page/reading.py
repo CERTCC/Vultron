@@ -21,10 +21,13 @@ picked point, the case narrative and the reader's report.
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import streamlit as st
 
 from vultron.core.models.case_reading import CaseReading
 from vultron.logging_correlation import correlation_context
+from vultron.measure.preferences import EMBARGO_OUTLIVE_ALLOWANCE
 from vultron.shadow.analysis import analyse, point_analysis
 from vultron.shadow.dashboard import view
 from vultron.shadow.dashboard.page.common import logger
@@ -70,10 +73,17 @@ def _accept(case_log: CaseLog, case_id: str, reading: CaseReading) -> None:
     _log_reading(case_id, reading)
 
 
-def _show_reading(reading: CaseReading, case_id: str, draw: int = 0) -> None:
+def _show_reading(
+    reading: CaseReading,
+    case_id: str,
+    draw: int = 0,
+    *,
+    outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
+) -> None:
     """Show *reading*: the scoreboard at the picked point, the narrative and
-    the reader's report.  *draw* numbers the reading's draw in this run."""
-    analysis = analyse(reading)
+    the reader's report.  *draw* numbers the reading's draw in this run; the
+    outlive goal is judged against *outlive_allowance* (CEH-08-006)."""
+    analysis = analyse(reading, outlive_allowance=outlive_allowance)
     shown, past_point = analysis, False
     if analysis.narrative:
         point = _pick_point(case_id, analysis, draw)

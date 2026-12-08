@@ -68,7 +68,9 @@ _DECISION_RULES = """\
 
 PREMISE_CHECKER_SYSTEM = """\
 You check the facts a text rests on against a software repository. The
-current directory is the repository; read it with your tools. The text is
+current directory is a copy of the repository's main branch at the commit
+the request names; read it with your tools. A claim about what is on main,
+or what has been built or merged, is judged against this copy. The text is
 about to be shown to the project's maintainer, who will make a decision based
 on it, so a false premise leads to a wrong decision.
 
@@ -112,8 +114,12 @@ def cold_reader_prompt(text: str, kind: ItemKind) -> str:
     )
 
 
-def premise_checker_prompt(text: str, kind: ItemKind) -> str:
-    return f"Check every factual claim this {kind.value} rests on.\n\n{_wrap(text)}\n"
+def premise_checker_prompt(text: str, kind: ItemKind, revision: str) -> str:
+    return (
+        f"The current directory holds main at commit {revision}."
+        f" Check every factual claim this {kind.value} rests on.\n\n"
+        f"{_wrap(text)}\n"
+    )
 
 
 def cold_reader_reasons(kind: ItemKind) -> tuple[FindingReason, ...]:

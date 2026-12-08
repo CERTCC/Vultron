@@ -74,18 +74,18 @@ class SvcEmbargoTriggerBase(SvcActivityTriggerBase):
         dl: CaseOutboxPersistence,
         request: object,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
-        sync_port: SyncActivityPort | None = None,
         *,
+        wire_render_port: WireRenderPort,
+        sync_port: SyncActivityPort,
         clock: ClockPort,
         actor_config: ActorConfig | None = None,
     ) -> None:
         super().__init__(
             dl,
             request,
-            trigger_activity,
-            wire_render_port,
-            sync_port,
+            trigger_activity=trigger_activity,
+            wire_render_port=wire_render_port,
+            sync_port=sync_port,
             clock=clock,
         )
         # The CASE_MANAGER's RSVP window, for the embargo Invites it relays

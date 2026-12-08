@@ -26,6 +26,7 @@ from test.support.act_runner import run_in_act
 from test.support.objects import authored_at, make
 from test.support.received import archive_received, case_stub
 from test.support.trigger_results import activity_of
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
@@ -456,13 +457,15 @@ def test_prepare_copies_the_request_and_reads_nothing() -> None:
     use."""
     actor_id = "https://example.org/actors/participant"
     invite_id = "https://example.org/cases/c/invitations/full-0"
+    store = cast(SqliteDataLayer, _UntouchableStore())
     use_case = SvcAcceptFullCaseInviteUseCase(
-        cast(SqliteDataLayer, _UntouchableStore()),
+        store,
         AcceptFullCaseInviteTriggerRequest(
             actor_id=actor_id, invite_id=invite_id
         ),
         trigger_activity=None,
         clock=SystemClock(),
+        **use_case_ports(store),
     )
 
     use_case._prepare()

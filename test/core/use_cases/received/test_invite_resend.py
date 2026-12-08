@@ -905,8 +905,11 @@ def test_an_invite_for_an_embargo_the_register_lacks_is_not_owed(
 def test_an_owed_invite_with_no_sync_port_is_a_wiring_error(
     make_payload: Callable[..., Any],
 ) -> None:
-    """With an Invite owed, a missing sync port is a wiring fault, never a
-    silent skip (VultronWiringError)."""
+    """A run without the sync port is a wiring fault, never a silent skip.
+
+    The port is a required input of the node (HP-01-046, #4187), so the
+    bridge reports the read's ``NoDataAvailable`` as an internal error.
+    """
     case_id = "https://example.org/cases/resend-no-port"
     dl, _ = _joined(case_id, make_payload)
     read = read_ledger_at_entry_activity(
@@ -926,6 +929,6 @@ def test_an_owed_invite_with_no_sync_port_is_a_wiring_error(
     # The bridge reports the raise as an internal error, not an outcome.
     assert result.status is Status.FAILURE
     assert result.internal_error
-    assert "VultronWiringError" in result.feedback_message
+    assert "NoDataAvailable" in result.feedback_message
     assert "sync_port" in result.feedback_message
     assert dl.outbox_list() == []

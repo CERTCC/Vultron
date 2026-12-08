@@ -32,7 +32,6 @@ from test.support.ledger import fail_commits, ledger_entries
 from test.support.objects import authored_at, with_times
 from test.support.received import received_event
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.core.behaviors.case.nodes.participant import status_entries
 from vultron.core.models._helpers import project_wire_snapshot_to_core
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
@@ -117,7 +116,6 @@ def test_a_status_whose_entry_fails_is_taken_back(
     before = [s.id_ for s in _finder(dl).participant_statuses]
     fail_commits(
         monkeypatch,
-        status_entries,
         when=lambda kwargs: kwargs["semantic_type"] == _STATUS_ENTRY,
     )
 
@@ -163,7 +161,6 @@ def test_a_redelivered_verdict_records_the_withdrawn_status(
     with monkeypatch.context() as patched:
         fail_commits(
             patched,
-            status_entries,
             when=lambda kwargs: kwargs["semantic_type"] == _STATUS_ENTRY,
         )
         run_in_act(InvalidateReportReceivedUseCase(dl, event, **_ports(dl)))

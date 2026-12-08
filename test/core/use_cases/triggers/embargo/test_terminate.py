@@ -323,6 +323,7 @@ def test_non_manager_terminate_asks_the_case_manager(
             trigger_activity=TriggerActivityAdapter(finder_dl),
             wire_render_port=As2WireRenderAdapter(),
             clock=SystemClock(),
+            sync_port=SyncActivityAdapter(finder_dl),
         )
     )
 
@@ -375,6 +376,7 @@ def _terminate(
             trigger_activity=TriggerActivityAdapter(dl),
             wire_render_port=As2WireRenderAdapter(),
             clock=SystemClock(),
+            sync_port=SyncActivityAdapter(dl),
         )
     )
 
@@ -489,7 +491,7 @@ def test_an_early_request_records_its_cause_or_other(
     assert entry is not None
     assert result.activity is not None
     # Stored as the Update states it (EMB-13-010).
-    expected = EmbargoTermination(cause=recorded).stated(result.activity["id"])
+    expected = EmbargoTermination(cause=recorded).stated()
     assert entry.termination == expected
     assert result.activity["object"]["termination"][
         "cause"
@@ -545,6 +547,7 @@ def test_a_participant_ask_carries_the_requested_cause_or_other(
             trigger_activity=TriggerActivityAdapter(finder_dl),
             wire_render_port=As2WireRenderAdapter(),
             clock=SystemClock(),
+            sync_port=SyncActivityAdapter(finder_dl),
         )
     )
 

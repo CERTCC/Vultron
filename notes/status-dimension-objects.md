@@ -11,6 +11,7 @@ related_specs:
   - specs/status-dimension-objects.yaml
   - specs/architecture.yaml
   - specs/behavior-tree-node-design.yaml
+  - specs/case-management.yaml
 related_notes:
   - notes/wire-core-boundary.md
   - notes/case-ledger-parsing.md
@@ -78,7 +79,8 @@ A dimension constructed directly by target value, not via `transition()`,
 bypasses the transition contract (SDO-02-002), so the write node MUST validate
 `(current → target)` before persisting:
 
-- `target == current` → proceed (a confirmation is a valid observation).
+- `target == current` → proceed (a confirmation is a valid observation), except a
+  restated `RM.CLOSED`, which is refused as terminal (CM-04-007).
 - A legal step → proceed; otherwise `Status.FAILURE` with a `feedback_message`.
 - `None` target asserts nothing about that dimension. A `None` *current* `vf`/`d`
   means the path is absent, not at its initial state (ADR-0075).

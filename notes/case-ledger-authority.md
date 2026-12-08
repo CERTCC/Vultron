@@ -214,7 +214,7 @@ and times (#4425).
 
 **Pitfall: "a failed commit is retried by the next act".** It is not: a repeated
 trigger starts a new act and a redelivered one stops at its idempotency guard. So
-an act never leaves work for a later run: `commit_and_apply_embargo_entries()`
+an act never leaves work for a later run: a `ComposesEmbargoEntryCommits` node
 trial-applies, commits every entry and saves the case file inside one
 `CasePersistence.transaction()`, and any failure writes nothing. Never add a
 stored plan, a finishing node or a per-act repair pass; put the act's writes

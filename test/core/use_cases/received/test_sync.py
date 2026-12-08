@@ -36,11 +36,13 @@ from test.support.inbox_replay import (
 from test.support.objects import authored_at, make, with_times
 from test.support.received import received_event, received_record
 from test.support.signing import signed_body
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import (
@@ -272,7 +274,7 @@ class TestAddLedgerEntryReceivedUseCase:
             == MessageSemantics.ADD_CASE_LEDGER_ENTRY_TO_LEDGER
         )
 
-        uc = AddLedgerEntryReceivedUseCase(dl, event)
+        uc = AddLedgerEntryReceivedUseCase(dl, event, **use_case_ports(dl))
         run_in_act(uc)
 
         stored = dl.read(genesis_entry.id_)
@@ -286,7 +288,12 @@ class TestAddLedgerEntryReceivedUseCase:
         bad_entry = _make_entry(CASE_URI, 0, "deadbeef" * 8)
         event = self._make_event(bad_entry)
         sync_port = MagicMock(spec=SyncActivityPort)
-        uc = AddLedgerEntryReceivedUseCase(dl, event, sync_port=sync_port)
+        uc = AddLedgerEntryReceivedUseCase(
+            dl,
+            event,
+            sync_port=sync_port,
+            wire_render_port=As2WireRenderAdapter(),
+        )
         run_in_act(uc)
         # Entry not stored
         assert dl.read(bad_entry.id_) is None
@@ -302,7 +309,12 @@ class TestAddLedgerEntryReceivedUseCase:
         bad_entry = _make_entry(CASE_URI, 1, "badbadbadbadbad0" * 4)
         event = self._make_event(bad_entry)
         sync_port = SyncActivityAdapter(dl)
-        uc = AddLedgerEntryReceivedUseCase(dl, event, sync_port=sync_port)
+        uc = AddLedgerEntryReceivedUseCase(
+            dl,
+            event,
+            sync_port=sync_port,
+            wire_render_port=As2WireRenderAdapter(),
+        )
         run_in_act(uc)
 
         # Bad entry still not stored
@@ -333,7 +345,12 @@ class TestAddLedgerEntryReceivedUseCase:
         event = self._make_event(bad_entry)
         sync_port = SyncActivityAdapter(dl)
         run_in_act(
-            AddLedgerEntryReceivedUseCase(dl, event, sync_port=sync_port)
+            AddLedgerEntryReceivedUseCase(
+                dl,
+                event,
+                sync_port=sync_port,
+                wire_render_port=As2WireRenderAdapter(),
+            )
         )
 
         queued = dl.outbox_list()
@@ -353,7 +370,12 @@ class TestAddLedgerEntryReceivedUseCase:
         event = self._make_event(bad_entry)
         sync_port = SyncActivityAdapter(dl)
         run_in_act(
-            AddLedgerEntryReceivedUseCase(dl, event, sync_port=sync_port)
+            AddLedgerEntryReceivedUseCase(
+                dl,
+                event,
+                sync_port=sync_port,
+                wire_render_port=As2WireRenderAdapter(),
+            )
         )
 
         queued = dl.outbox_list()
@@ -380,7 +402,12 @@ class TestAddLedgerEntryReceivedUseCase:
         event = event.model_copy(update={"receiving_actor_id": RECEIVER_URI})
         sync_port = SyncActivityAdapter(dl)
         run_in_act(
-            AddLedgerEntryReceivedUseCase(dl, event, sync_port=sync_port)
+            AddLedgerEntryReceivedUseCase(
+                dl,
+                event,
+                sync_port=sync_port,
+                wire_render_port=As2WireRenderAdapter(),
+            )
         )
 
         # Entry must NOT be stored (no case → cannot validate genesis)
@@ -410,7 +437,7 @@ class TestAddLedgerEntryReceivedUseCase:
         """Calling execute twice with the same entry stores it only once."""
         dl.save(first_entry)  # pre-store
         event = self._make_event(first_entry)
-        uc = AddLedgerEntryReceivedUseCase(dl, event)
+        uc = AddLedgerEntryReceivedUseCase(dl, event, **use_case_ports(dl))
         run_in_act(uc)  # should skip silently
         # Still exactly one entry for this case
         case_entries = [
@@ -427,11 +454,15 @@ class TestAddLedgerEntryReceivedUseCase:
     ) -> None:
         """Accept two sequential entries; chain is maintained."""
         event0 = self._make_event(genesis_entry)
-        run_in_act(AddLedgerEntryReceivedUseCase(dl, event0))
+        run_in_act(
+            AddLedgerEntryReceivedUseCase(dl, event0, **use_case_ports(dl))
+        )
 
         second = _make_entry(CASE_URI, 1, genesis_entry.entry_hash)
         event1 = self._make_event(second)
-        run_in_act(AddLedgerEntryReceivedUseCase(dl, event1))
+        run_in_act(
+            AddLedgerEntryReceivedUseCase(dl, event1, **use_case_ports(dl))
+        )
 
         assert dl.read(genesis_entry.id_) is not None
         assert dl.read(second.id_) is not None
@@ -489,7 +520,11 @@ class TestOutOfOrderAnnounceBuffering:
         def run(event: AddLogEntryReceivedEvent) -> None:
             run_in_act(
                 AddLedgerEntryReceivedUseCase(
-                    dl, event, sync_port=sync_port, inbox_replay=replay
+                    dl,
+                    event,
+                    sync_port=sync_port,
+                    inbox_replay=replay,
+                    wire_render_port=As2WireRenderAdapter(),
                 )
             )
 
@@ -517,7 +552,10 @@ class TestOutOfOrderAnnounceBuffering:
 
         run_in_act(
             AddLedgerEntryReceivedUseCase(
-                dl, event, sync_port=MagicMock(spec=SyncActivityPort)
+                dl,
+                event,
+                sync_port=MagicMock(spec=SyncActivityPort),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -551,6 +589,7 @@ class TestOutOfOrderAnnounceBuffering:
                 _announce_event(e0),
                 sync_port=MagicMock(spec=SyncActivityPort),
                 inbox_replay=replay,
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -581,6 +620,7 @@ class TestOutOfOrderAnnounceBuffering:
                 _announce_event(e0),
                 sync_port=MagicMock(spec=SyncActivityPort),
                 inbox_replay=replay,
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -608,6 +648,7 @@ class TestOutOfOrderAnnounceBuffering:
                 _announce_event(e0),
                 sync_port=MagicMock(spec=SyncActivityPort),
                 inbox_replay=replay,
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -631,6 +672,7 @@ class TestOutOfOrderAnnounceBuffering:
                     dl,
                     _announce_event(e0),
                     sync_port=MagicMock(spec=SyncActivityPort),
+                    wire_render_port=As2WireRenderAdapter(),
                 )
             )
 
@@ -682,6 +724,7 @@ class TestOutOfOrderAnnounceBuffering:
                 dl,
                 _announce_event(status_entry),
                 sync_port=MagicMock(spec=SyncActivityPort),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -932,7 +975,10 @@ class TestPreGenesisAnnounceBuffering:
 
         run_in_act(
             AddLedgerEntryReceivedUseCase(
-                dl, _announce_event(entry), sync_port=sync_port
+                dl,
+                _announce_event(entry),
+                sync_port=sync_port,
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -963,6 +1009,7 @@ class TestPreGenesisAnnounceBuffering:
                     dl,
                     _announce_event(entry),
                     sync_port=SyncActivityAdapter(dl),
+                    wire_render_port=As2WireRenderAdapter(),
                 )
             )
 
@@ -998,6 +1045,7 @@ class TestPreGenesisAnnounceBuffering:
                     dl,
                     _announce_event(entry, actor=RECEIVER_URI),
                     sync_port=SyncActivityAdapter(dl),
+                    wire_render_port=As2WireRenderAdapter(),
                 )
             )
 
@@ -1035,6 +1083,7 @@ class TestPreGenesisAnnounceBuffering:
                 _announce_event(entry),
                 sync_port=SyncActivityAdapter(dl),
                 trigger_activity=TriggerActivityAdapter(dl),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -1104,6 +1153,7 @@ class TestAddLedgerEntryDisposition:
                 sync_port=SyncActivityAdapter(dl),
                 trigger_activity=TriggerActivityAdapter(dl),
                 inbox_replay=replay,
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -1341,6 +1391,7 @@ class TestUnaddressedAnnounceActsOnNothing:
                 sync_port=sync_port,
                 pending_assertions=pending,
                 inbox_replay=replay,
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 

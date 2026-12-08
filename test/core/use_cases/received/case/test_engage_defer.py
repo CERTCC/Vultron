@@ -17,6 +17,7 @@ import logging
 import pytest
 
 from test.support.act_runner import run_in_act
+from test.support.addressing import addressees
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.embargo_register import register
 from test.support.future_dates import days_from_now
@@ -75,15 +76,6 @@ def _addressed_activity(
         ),
         context=case_id,
     )
-
-
-def _addressees(activity: as_Announce) -> list[str]:
-    """The ids *activity* names in ``to``, one per entry."""
-    to = activity.to
-    entries = to if isinstance(to, list) else [] if to is None else [to]
-    return [
-        e if isinstance(e, str) else str(getattr(e, "id_", e)) for e in entries
-    ]
 
 
 class TestEngageDeferCaseBTFailureReason:
@@ -593,7 +585,7 @@ class TestEngageCaseLedgerCommit:
         # One case copy to each participant sent content, addressed to it
         # alone (OX-08-005, ADR-0232).
         assert len(announces) >= 1
-        recipients = [_addressees(a) for a in announces]
+        recipients = [addressees(a, ("to",)) for a in announces]
         assert all(len(to) == 1 for to in recipients), recipients
         assert len({a.id_ for a in announces}) == len(announces)
         for announce in announces:
@@ -647,8 +639,8 @@ class TestEngageCaseLedgerCommit:
         for announce in announces:
             announced = announce.object_
             assert getattr(announced, "id_", announced) == self._CASE_ID
-            assert len(_addressees(announce)) == 1
-        recipients = {r for a in announces for r in _addressees(a)}
+            assert len(addressees(announce, ("to",))) == 1
+        recipients = {r for a in announces for r in addressees(a, ("to",))}
         assert self._SENDER_ID in recipients
         assert inert_actor_id not in recipients
         withheld = [

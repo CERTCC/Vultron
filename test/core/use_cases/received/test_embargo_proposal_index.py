@@ -323,6 +323,7 @@ class TestProposeTriggerRecordsIndex:
                 trigger_activity=TriggerActivityAdapter(dl),
                 wire_render_port=As2WireRenderAdapter(),
                 clock=SystemClock(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
 

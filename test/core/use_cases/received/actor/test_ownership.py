@@ -24,7 +24,7 @@ import logging
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import Any, Never, cast
+from typing import Any, cast
 from unittest.mock import ANY, MagicMock
 
 import pytest
@@ -627,7 +627,7 @@ class TestOwnershipTransferUseCases:
         """The Offer is built, queued and committed in one transaction, so a
         failed commit leaves no Offer in the outbox for a ledger that does
         not record it (ADR-0146)."""
-        from vultron.core.behaviors.case.nodes import ownership_transfer
+        from test.support.ledger import fail_commits
 
         case_id = "https://example.org/cases/case_ot_commit_fails"
         dl, _, trigger_activity = _ownership_offer_harness(
@@ -635,11 +635,11 @@ class TestOwnershipTransferUseCases:
         )
         proposal_id = "https://example.org/activities/proposal_commit_fails"
 
-        def _refuse(**_kwargs: object) -> Never:
-            raise RuntimeError("ledger refused the commit")
-
-        monkeypatch.setattr(
-            ownership_transfer, "commit_emitted_activity", _refuse
+        fail_commits(
+            monkeypatch,
+            when=lambda kw: (
+                kw["semantic_type"] == "offer_case_ownership_transfer"
+            ),
         )
 
         with pytest.raises(VultronBTInternalError):

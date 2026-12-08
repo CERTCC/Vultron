@@ -1674,7 +1674,8 @@ groups:
       helper MUST check the transition with is_valid_rm_transition().
       The check confirms that the RM state machine permits (current_rm_state →
       target_rm_state).
-      A same-state write is permitted (status confirmation).
+      A same-state write is permitted (status confirmation), except a restated
+      `RM.CLOSED` (CM-04-007).
     note: >-
       This is the emit-side and write-boundary rule. On the receive side the
       CASE_MANAGER adjudicates a peer's RM declaration under RSH-06-006 instead: a
@@ -1686,10 +1687,10 @@ groups:
     rationale: >-
       Some sites write `ParticipantStatus.rm` directly, for example with
       `RmDimension(state=target)`, and do not use the `transition()` contract in
-      SDO-02-002. The BT guards before the write node are necessary but not sufficient.
-      A weak or missing guard lets an incorrect RM jump reach the write node with no
-      check. A check at the write boundary refuses an incorrect RM transition, whatever
-      the guards do.
+      SDO-02-002. The BT guards before the write node are not sufficient: a weak or
+      missing guard lets an incorrect RM jump reach the write node unchecked. A check
+      at the write boundary refuses it, whatever the guards do. A restated `RM.CLOSED`
+      is not a confirmation: `CLOSED` is terminal (CM-04-011).
     testable: true
     preconditions:
     - description: A non-None RM target state is passed to a ParticipantStatus write node
@@ -1701,9 +1702,11 @@ groups:
     - order: 2
       actor: write_node
       action: >-
-        If target == current, proceed. If is_valid_rm_transition(current, target)
+        If target == current, proceed, except a restated RM.CLOSED (CM-04-007),
+        which returns Status.FAILURE. If is_valid_rm_transition(current, target)
         is True, proceed. Otherwise return Status.FAILURE.
-      expected: Only valid transitions or same-state writes reach the DataLayer
+      expected: Only valid transitions or same-state writes other than a restated
+        RM.CLOSED reach the DataLayer
     postconditions:
     - description: No ParticipantStatus with an illegal RM state jump is persisted
     relationships:

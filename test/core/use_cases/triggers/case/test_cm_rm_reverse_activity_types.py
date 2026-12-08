@@ -28,6 +28,7 @@ from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
 from test.support.rm_paths import RM_PATH_TO
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
@@ -120,6 +121,7 @@ def _sent_type(
             request,
             trigger_activity=TriggerActivityAdapter(dl),
             clock=SystemClock(),
+            **use_case_ports(dl),
         )
     )
     sent = set(dl.outbox_list()) - before

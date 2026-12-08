@@ -37,6 +37,7 @@ from test.support.owner_decision import (
     seeded_activation,
     seeded_proposal_rejection,
 )
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
@@ -138,7 +139,8 @@ class TestEmbargoMessagesForUnknownCaseAreRefused:
         )
         event = make_payload(activity, receiving_actor_id=_COORD)
 
-        result = run_in_act(use_case(_make_dl(), event))
+        dl = _make_dl()
+        result = run_in_act(use_case(dl, event, **use_case_ports(dl)))
 
         _assert_refused(
             result, "holds no replica of case 'https://example.org/cases/nope'"
@@ -177,7 +179,9 @@ class TestEmbargoMessagesForUnknownCaseAreRefused:
         event = make_payload(accept, receiving_actor_id=_COORD)
 
         result = run_in_act(
-            AcceptInviteToEmbargoOnCaseReceivedUseCase(dl, event)
+            AcceptInviteToEmbargoOnCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
         )
 
         _assert_refused(result, f"holds no replica of case '{case_id}'")
@@ -222,7 +226,9 @@ class TestEmbargoMessagesForUnknownCaseAreRefused:
         assert event.case_id is None
 
         result = run_in_act(
-            AcceptInviteToEmbargoOnCaseReceivedUseCase(dl, event)
+            AcceptInviteToEmbargoOnCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
         )
 
         assert result.disposition is HandlerDisposition.REFUSED
@@ -246,10 +252,13 @@ class TestEmbargoMessagesForUnknownCaseAreRefused:
             invite_id="i1",
             receiving_actor_id=None,
         )
+        store = anonymous_store(_make_dl())
         with pytest.raises(VultronValidationError):
             run_in_act(
                 AcceptInviteToEmbargoOnCaseReceivedUseCase(
-                    anonymous_store(_make_dl()), request
+                    store,
+                    request,
+                    **use_case_ports(store),
                 )
             )
 

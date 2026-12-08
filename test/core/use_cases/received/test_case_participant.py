@@ -23,6 +23,7 @@ from test.core.use_cases.received.conftest import (
 )
 from test.support.act_runner import run_in_act
 from test.support.objects import authored_at, make
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
@@ -126,7 +127,9 @@ class TestCaseParticipantUseCases:
         )
 
         result = run_in_act(
-            RemoveParticipantFromCaseReceivedUseCase(dl, event)
+            RemoveParticipantFromCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
         )
 
         assert result.disposition == HandlerDisposition.REFUSED
@@ -171,7 +174,7 @@ class TestCaseParticipantUseCases:
         ).model_copy(update={"object_": None})
         assert event.participant_actor_id is None
 
-        result = run_in_act(use_case(dl, event))
+        result = run_in_act(use_case(dl, event, **use_case_ports(dl)))
 
         assert result.disposition == HandlerDisposition.REFUSED
         assert "missing the actor it names" in (result.reason or "")

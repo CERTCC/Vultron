@@ -38,7 +38,9 @@ from vultron.core.behaviors.act_key_ports import (
     act_value,
 )
 from vultron.core.behaviors.act_keys import CASE_ID
-from vultron.core.behaviors.case.nodes.content_offer import _OfferKeysMixin
+from vultron.core.behaviors.case.nodes.content_offer_keys import (
+    _OfferKeysMixin,
+)
 from vultron.core.behaviors.case.nodes.reference_list import (
     CaseReferenceEditPendingNode,
 )

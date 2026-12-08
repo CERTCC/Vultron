@@ -534,6 +534,7 @@ class TestAcceptCaseProposalReceivedUseCase:
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -568,6 +569,7 @@ class TestAcceptCaseProposalReceivedUseCase:
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -607,6 +609,7 @@ class TestAcceptCaseProposalReceivedUseCase:
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -656,6 +659,7 @@ class TestRejectCaseProposalReceivedUseCase:
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -702,6 +706,7 @@ class TestRejectCaseProposalReceivedUseCase:
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -737,6 +742,7 @@ class TestRejectCaseProposalReceivedUseCase:
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -766,6 +772,7 @@ class TestRejectCaseProposalReceivedUseCase:
                     dl,
                     event,
                     sync_port=SyncActivityAdapter(dl),
+                    wire_render_port=As2WireRenderAdapter(),
                 )
             )
 
@@ -809,6 +816,7 @@ class TestRejectCaseProposalReceivedUseCase:
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -1074,6 +1082,7 @@ class TestCaseProposalDisposition:
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
         assert result.disposition == HandlerDisposition.REFUSED
@@ -1082,41 +1091,6 @@ class TestCaseProposalDisposition:
         assert len(tree_runs) == 1
         # CLP-10-018: refused before the real tree could be built, yet kept.
         assert dl.read(ReceivedActivityRecord.build_id(event.activity_id))
-
-    @pytest.mark.spec("ARCH-20-001")
-    @pytest.mark.spec("HP-01-003")
-    def test_proposal_without_render_port_is_a_wiring_fault(
-        self, make_payload: Callable[..., Any]
-    ) -> None:
-        """Core cannot render the proposal itself, so no port means raise.
-
-        The accept path carries the proposal inline in its Accept and needs the
-        AS2 shape to do it; the only route to that shape is the port
-        (ARCH-20-001).  A missing port is this actor's composition fault, not
-        the sender's, so it raises rather than refusing (#2255, ADR-0095), and
-        it does so before any case is created.
-        """
-        from vultron.errors import VultronWiringError
-
-        dl = self._case_actor_dl()
-        activity = make(
-            as_Create,
-            actor=make(VultronOrganization, id_=_VENDOR_URI),
-            object_=_make_proposal(),
-            to=[_CASE_ACTOR_URI],
-        )
-        event = make_payload(activity).model_copy(
-            update={"receiving_actor_id": _CASE_ACTOR_URI}
-        )
-        with pytest.raises(VultronWiringError):
-            run_in_act(
-                CreateCaseProposalReceivedUseCase(
-                    dl,
-                    event,
-                    sync_port=SyncActivityAdapter(dl),
-                )
-            )
-        assert list(dl.list_objects("VulnerabilityCase")) == []
 
     @pytest.mark.spec("HP-01-003")
     def test_accept_is_applied(self, make_payload: Callable[..., Any]) -> None:
@@ -1129,6 +1103,7 @@ class TestCaseProposalDisposition:
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
         assert result.disposition == HandlerDisposition.APPLIED
@@ -1145,6 +1120,7 @@ class TestCaseProposalDisposition:
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
         assert result.disposition == HandlerDisposition.SKIPPED
@@ -1162,6 +1138,7 @@ class TestCaseProposalDisposition:
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
         assert result.disposition == HandlerDisposition.APPLIED
@@ -1178,6 +1155,7 @@ class TestCaseProposalDisposition:
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
         assert result.disposition == HandlerDisposition.SKIPPED

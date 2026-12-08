@@ -43,11 +43,13 @@ from test.support.act_runner import run_in_act
 from test.support.embargo_register import propose, write_consent_rows
 from test.support.failed_teardown import fail_pxa_teardown
 from test.support.future_dates import days_from_now
+from test.support.ledger import ledger_entries
 from test.support.objects import authored_at, make
 from test.support.owner_decision import (
     seeded_activation,
     seeded_proposal_rejection,
 )
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -340,15 +342,14 @@ def test_a_replica_follows_the_owners_rejection_of_a_revision_after_disclosure(
     )
     revision = _propose_revision_everywhere(net, days=120)
     _report_pxa(net, CS_pxa.Pxa, monkeypatch)
-
-    net.send(
-        seeded_proposal_rejection(
-            revision,
-            context=net.case_id,
-            actor=OWNER,
-            to=[MANAGER],
-        ),
+    reject = seeded_proposal_rejection(
+        revision,
+        context=net.case_id,
+        actor=OWNER,
+        to=[MANAGER],
     )
+
+    net.send(reject)
 
     # The owner's report, its adopted P, with the CSB-18 note the
     # CASE_MANAGER records when the failed teardown leaves the embargo in
@@ -377,6 +378,16 @@ def test_a_replica_follows_the_owners_rejection_of_a_revision_after_disclosure(
         )
     assert _register(net, BYSTANDER) == _register(net, MANAGER)
     assert _ledger(net, BYSTANDER) == _ledger(net, MANAGER)
+    # The rejection caused the termination, so the termination's Update
+    # names it in inReplyTo, at the CASE_MANAGER and as copied (RF-08-005).
+    for actor_id in (MANAGER, BYSTANDER):
+        (terminate,) = [
+            e
+            for e in ledger_entries(net.stores[actor_id], net.case_id)
+            if e.semantic_type == "terminate_embargo_on_case"
+        ]
+        snapshot = terminate.payload_snapshot or {}
+        assert snapshot.get("inReplyTo") == reject.id_, actor_id
     for embargo_id in (revision.id_, net.initial_embargo_id):
         assert _consent(net, BYSTANDER, BYSTANDER, embargo_id) == _consent(
             net, MANAGER, BYSTANDER, embargo_id
@@ -702,6 +713,7 @@ def test_add_note_trigger_makes_one_add_note_to_case_entry() -> None:
             ),
             trigger_activity=TriggerActivityAdapter(net.stores[BYSTANDER]),
             clock=SystemClock(),
+            **use_case_ports(net.stores[BYSTANDER]),
         )
     )
     assert result.activity is not None
@@ -811,6 +823,7 @@ def test_add_object_trigger_pending_entry_clears_on_the_managers_commit(
                 ),
                 trigger_activity=TriggerActivityAdapter(dl),
                 clock=SystemClock(),
+                **use_case_ports(dl),
             )
         )
 

@@ -336,7 +336,7 @@ def test_an_embargos_termination_is_a_declared_vultron_property() -> None:
     terms = vultron_property_terms()
     assert terms["termination"] == "vultron:termination"
     assert terms["cause"] == "vultron:cause"
-    assert terms["causedBy"] == {"@id": "vultron:causedBy", "@type": "@id"}
+    assert "causedBy" not in terms
     assert "terminationCause" not in terms
     committed = _term_block(_committed_context())
     assert committed["termination"] == "vultron:termination"

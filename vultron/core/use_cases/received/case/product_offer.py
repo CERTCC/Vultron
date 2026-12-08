@@ -65,21 +65,22 @@ class OfferProductToParticipantReceivedUseCase(
         dl: CasePersistence,
         request: OfferProductToParticipantReceivedEvent,
         trigger_activity: TriggerActivityPort | None = None,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         call_out: CaseContentOfferCallOutBundle = (
             CASE_CONTENT_OFFER_DETERMINISTIC
         ),
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         # Restated so ``request`` names the event this handler's row routes
         # (HP-02-002); the base class does the work.
         super().__init__(
             dl,
             request,
-            trigger_activity,
-            sync_port,
-            wire_render_port,
-            call_out,
+            trigger_activity=trigger_activity,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+            call_out=call_out,
         )
 
 
@@ -93,21 +94,22 @@ class OfferProductUpdateReceivedUseCase(_CaseContentOfferReceivedUseCase):
         dl: CasePersistence,
         request: OfferProductUpdateReceivedEvent,
         trigger_activity: TriggerActivityPort | None = None,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         call_out: CaseContentOfferCallOutBundle = (
             CASE_CONTENT_OFFER_DETERMINISTIC
         ),
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         # Restated so ``request`` names the event this handler's row routes
         # (HP-02-002); the base class does the work.
         super().__init__(
             dl,
             request,
-            trigger_activity,
-            sync_port,
-            wire_render_port,
-            call_out,
+            trigger_activity=trigger_activity,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+            call_out=call_out,
         )
 
 
@@ -122,14 +124,19 @@ class AcceptProductOfferReceivedUseCase(
         self,
         dl: CasePersistence,
         request: AcceptProductOfferReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         # Restated so ``request`` names the event this handler's row routes
         # (HP-02-002); the base class does the work.
         super().__init__(
-            dl, request, sync_port, wire_render_port, trigger_activity
+            dl,
+            request,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+            trigger_activity=trigger_activity,
         )
 
 
@@ -144,14 +151,19 @@ class RejectProductOfferReceivedUseCase(
         self,
         dl: CasePersistence,
         request: RejectProductOfferReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         # Restated so ``request`` names the event this handler's row routes
         # (HP-02-002); the base class does the work.
         super().__init__(
-            dl, request, sync_port, wire_render_port, trigger_activity
+            dl,
+            request,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+            trigger_activity=trigger_activity,
         )
 
 
@@ -166,14 +178,19 @@ class AcceptProductUpdateOfferReceivedUseCase(
         self,
         dl: CasePersistence,
         request: AcceptProductUpdateOfferReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         # Restated so ``request`` names the event this handler's row routes
         # (HP-02-002); the base class does the work.
         super().__init__(
-            dl, request, sync_port, wire_render_port, trigger_activity
+            dl,
+            request,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+            trigger_activity=trigger_activity,
         )
 
 
@@ -188,14 +205,19 @@ class RejectProductUpdateOfferReceivedUseCase(
         self,
         dl: CasePersistence,
         request: RejectProductUpdateOfferReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         # Restated so ``request`` names the event this handler's row routes
         # (HP-02-002); the base class does the work.
         super().__init__(
-            dl, request, sync_port, wire_render_port, trigger_activity
+            dl,
+            request,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+            trigger_activity=trigger_activity,
         )
 
 

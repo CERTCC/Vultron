@@ -36,12 +36,14 @@ import logging
 from typing import cast
 
 from py_trees.common import Status
-from py_trees.ports import NoDataAvailable
 
 from vultron.core.behaviors.helpers import (
+    SYNC_PORT_INPUT,
+    SYNC_PORT_REMAPPING,
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
     PortInformation,
+    read_sync_port,
 )
 from vultron.core.behaviors.idempotency import DeclaredRefusalMixin
 from vultron.core.behaviors.sync.nodes.replay_case import replay_case_id
@@ -62,7 +64,6 @@ from vultron.core.sync_helpers import (
 from vultron.enums.roles import CVDRole
 from vultron.errors import (
     VultronValidationError,
-    VultronWiringError,
 )
 
 logger = logging.getLogger(__name__)
@@ -221,40 +222,31 @@ class StateLedgerPositionsNode(DataLayerActionWithPorts):
     ``sent`` counts the statements queued, for the caller's log.
     """
 
+    _sync_port: SyncActivityPort
+
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
-        "sync_port": PortInformation(data_type=object, required=False),
+        **SYNC_PORT_INPUT,
     }
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return {"sync_port": "/sync_port"}
+        return dict(SYNC_PORT_REMAPPING)
 
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._sync_port: SyncActivityPort | None = None
         self.sent = 0
 
     def initialise(self) -> None:
         super().initialise()
+        self._sync_port = read_sync_port(self)
         self.sent = 0
-        try:
-            self._sync_port = cast(
-                SyncActivityPort, self.get_input("sync_port")
-            )
-        except NoDataAvailable, NotImplementedError:
-            self._sync_port = None
 
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
         assert self.datalayer is not None
         assert self.actor_id is not None
-        if self._sync_port is None:
-            raise VultronWiringError(
-                f"{self.name}: sync_port must be injected to state ledger"
-                " positions"
-            )
         dl = cast(CasePersistence, self.datalayer)
         for case in dl.list_objects("VulnerabilityCase"):
             if not isinstance(case, VulnerabilityCase):

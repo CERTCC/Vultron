@@ -25,6 +25,7 @@ from collections.abc import Iterator
 import py_trees
 import pytest
 
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.datalayer_sqlite.engine import fresh_memory_url
@@ -70,6 +71,7 @@ def tree() -> Iterator[py_trees.behaviour.Behaviour]:
                 roles=[CVDRole.VENDOR],
             ),
             clock=SystemClock(),
+            **use_case_ports(dl),
         )
         # The transient state ``_execute_act`` sets before it prepares.
         use_case._captured = {}
