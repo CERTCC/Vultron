@@ -25,6 +25,7 @@ event, so no case-state event has a second name.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
@@ -40,6 +41,7 @@ from pydantic import (
 from vultron.core.models._helpers import timestamp_serializer
 from vultron.core.models.embargo_termination import TerminationCauseKind
 from vultron.core.models.events.base import MessageSemantics
+from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.public_state_basis import PublicStateBasis
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.core.states.rm import RM
@@ -90,6 +92,13 @@ class EventKind(StrEnum):
     #: a re-invitation after a late ``Accept`` open no entry, so are none
     #: (EMB-17-003).
     EMBARGO_PROPOSED = "embargo_proposed"
+    #: An embargo register entry left ``PROPOSED`` because the Case Owner
+    #: rejected it (CEH-04-025).
+    EMBARGO_REJECTED = "embargo_rejected"
+    #: An embargo register entry left ``PROPOSED`` because it was cancelled:
+    #: abandoned at a threat signal (EMB-16-001), or closed by the
+    #: termination of the embargo it revised (EP-08-004, CEH-04-025).
+    EMBARGO_CANCELLED = "embargo_cancelled"
     #: An embargo register entry went into force on the case (CEH-04-005).
     EMBARGO_START = "embargo_start"
     #: The embargo in force ended (CEH-04-005, CEH-04-006).
@@ -125,9 +134,21 @@ CONSENT_KINDS: frozenset[EventKind] = frozenset(
 EMBARGO_KINDS: frozenset[EventKind] = frozenset(
     {
         EventKind.EMBARGO_PROPOSED,
+        EventKind.EMBARGO_REJECTED,
+        EventKind.EMBARGO_CANCELLED,
         EventKind.EMBARGO_START,
         EventKind.EMBARGO_EXIT,
     }
+)
+#: The events of an embargo register entry leaving ``PROPOSED`` with no
+#: embargo put in force (CEH-04-025).
+PROPOSAL_CLOSED_KINDS: frozenset[EventKind] = frozenset(
+    {EventKind.EMBARGO_REJECTED, EventKind.EMBARGO_CANCELLED}
+)
+#: The embargo events that carry the embargo's end time (CEH-04-026,
+#: CEH-04-027).
+END_TIME_KINDS: frozenset[EventKind] = frozenset(
+    {EventKind.EMBARGO_PROPOSED, EventKind.EMBARGO_START}
 )
 
 #: The kinds that belong to the case rather than to one participant: the
@@ -194,11 +215,25 @@ class CaseEvent(BaseModel):
             row carries.  Required there and absent on every other kind
             (CEH-04-017).
         embargo_id: The embargo register entry a consent answer answers, or
-            the embargo that was proposed, started or ended (CEH-04-009).
-            Required on those kinds and absent on every other.
+            the embargo that was proposed, rejected, cancelled, started or
+            ended (CEH-04-009).  Required on those kinds and absent on every
+            other.
         proposer: For an embargo proposal, the participant that proposed
             it (CEH-04-024).  Required there and absent on every other
             kind.
+        closed_by: For an embargo rejection or cancellation, the actor
+            whose entry recorded it: the entry's ``attributedTo`` when the
+            CASE_MANAGER acted for that actor, else its ``actor``
+            (CEH-04-025, CM-24-002).  Required there and absent on every
+            other kind.
+        end_time: For an embargo proposal or start, the embargo's end time
+            as the ledger stated it up to that entry, or ``None`` when it
+            stated none (CEH-04-026, CEH-04-027).  Absent on every other
+            kind.
+        ledger_position: For an embargo proposal, the ``ledgerPosition``
+            its entry carries, the proposer's view of the case (SYNC-18-006,
+            CEH-04-026); ``None`` when it carries none.  Absent on every
+            other kind.
         replaces_embargo_id: For an embargo start, the embargo that was in
             force until this one replaced it, as a revision does.
         exit_cause: For an embargo exit, the structured cause the entry
@@ -226,13 +261,16 @@ class CaseEvent(BaseModel):
     rsvp_deadline: datetime | None = None
     embargo_id: NonEmptyString | None = None
     proposer: NonEmptyString | None = None
+    closed_by: NonEmptyString | None = None
+    end_time: datetime | None = None
+    ledger_position: LedgerPosition | None = None
     replaces_embargo_id: NonEmptyString | None = None
     exit_cause: dict[str, JsonValue] | None = None
     bases: list[PublicStateBasis] = Field(default_factory=list)
 
     #: Every time serializes in the one fixed form (CS-13-007, ADR-0167).
     _serialize_times = timestamp_serializer(
-        "committed_at", "claimed_at", "deadline", "rsvp_deadline"
+        "committed_at", "claimed_at", "deadline", "rsvp_deadline", "end_time"
     )
 
     @computed_field
@@ -288,29 +326,83 @@ class CaseEvent(BaseModel):
         """The embargo fields appear exactly on the kinds that carry them."""
         kind = self.kind
         problems: list[str] = []
-        needs_embargo = kind in CONSENT_KINDS or kind in EMBARGO_KINDS
-        if needs_embargo and self.embargo_id is None:
-            problems.append(f"a {kind} event must name its embargo")
-        if not needs_embargo and self.embargo_id is not None:
-            problems.append(f"a {kind} event names no embargo")
-        proposal = kind is EventKind.EMBARGO_PROPOSED
-        if proposal and self.proposer is None:
-            problems.append("a proposal must name its proposer")
-        if not proposal and self.proposer is not None:
-            problems.append("only a proposal names a proposer")
-        if kind is not EventKind.EMBARGO_EXIT and self.exit_cause is not None:
-            problems.append("only an embargo exit carries a cause")
-        if (
-            kind is not EventKind.EMBARGO_START
-            and self.replaces_embargo_id is not None
-        ):
-            problems.append("only an embargo start replaces an embargo")
-        invitation = kind is EventKind.CONSENT_INVITED
-        if invitation and self.rsvp_deadline is None:
-            problems.append("an invitation must carry its RSVP deadline")
-        if not invitation and self.rsvp_deadline is not None:
-            problems.append("only an invitation carries an RSVP deadline")
+        for rule in _EMBARGO_FIELD_RULES:
+            present = getattr(self, rule.name) is not None
+            if kind in rule.kinds:
+                if rule.missing and not present:
+                    problems.append(rule.missing.format(kind=kind))
+            elif present:
+                problems.append(rule.foreign.format(kind=kind))
         return problems
+
+
+@dataclass(frozen=True)
+class _FieldRule:
+    """Which kinds of event carry an embargo field, and the problems named.
+
+    *missing* is the problem of a kind in *kinds* that lacks the field, or
+    ``""`` when the field is optional there; *foreign* is that of any other
+    kind that carries it.  Both may name ``{kind}``.
+    """
+
+    name: str
+    kinds: frozenset[CaseEventKind]
+    missing: str
+    foreign: str
+
+
+#: The embargo fields of a :class:`CaseEvent`, each on the kinds it belongs
+#: to (CEH-04-009, CEH-04-017, CEH-04-024 to CEH-04-027).
+_EMBARGO_FIELD_RULES: tuple[_FieldRule, ...] = (
+    _FieldRule(
+        "embargo_id",
+        CONSENT_KINDS | EMBARGO_KINDS,
+        "a {kind} event must name its embargo",
+        "a {kind} event names no embargo",
+    ),
+    _FieldRule(
+        "proposer",
+        frozenset({EventKind.EMBARGO_PROPOSED}),
+        "a proposal must name its proposer",
+        "only a proposal names a proposer",
+    ),
+    _FieldRule(
+        "ledger_position",
+        frozenset({EventKind.EMBARGO_PROPOSED}),
+        "",
+        "only a proposal carries a ledger position",
+    ),
+    _FieldRule(
+        "closed_by",
+        PROPOSAL_CLOSED_KINDS,
+        "a {kind} event must name the actor whose entry closed it",
+        "only a rejection or a cancellation names who closed it",
+    ),
+    _FieldRule(
+        "end_time",
+        END_TIME_KINDS,
+        "",
+        "only a proposal or a start carries an end time",
+    ),
+    _FieldRule(
+        "exit_cause",
+        frozenset({EventKind.EMBARGO_EXIT}),
+        "",
+        "only an embargo exit carries a cause",
+    ),
+    _FieldRule(
+        "replaces_embargo_id",
+        frozenset({EventKind.EMBARGO_START}),
+        "",
+        "only an embargo start replaces an embargo",
+    ),
+    _FieldRule(
+        "rsvp_deadline",
+        frozenset({EventKind.CONSENT_INVITED}),
+        "an invitation must carry its RSVP deadline",
+        "only an invitation carries an RSVP deadline",
+    ),
+)
 
 
 class ExcludedState(BaseModel):

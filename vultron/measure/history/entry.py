@@ -27,6 +27,7 @@ from typing import Any
 from pydantic import JsonValue
 
 from vultron.core.models.events.base import MessageSemantics
+from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.public_state_basis import PublicStateBasis
 from vultron.measure.history.model import CaseEvent, CaseEventKind, GapLabel
 
@@ -55,6 +56,9 @@ class LedgerEntryContext:
         rsvp_deadline: datetime | None = None,
         embargo_id: str | None = None,
         proposer: str | None = None,
+        closed_by: str | None = None,
+        end_time: datetime | None = None,
+        ledger_position: LedgerPosition | None = None,
         replaces_embargo_id: str | None = None,
         exit_cause: dict[str, JsonValue] | None = None,
         bases: Iterable[PublicStateBasis] = (),
@@ -75,6 +79,9 @@ class LedgerEntryContext:
             rsvp_deadline=rsvp_deadline,
             embargo_id=embargo_id,
             proposer=proposer,
+            closed_by=closed_by,
+            end_time=end_time,
+            ledger_position=ledger_position,
             replaces_embargo_id=replaces_embargo_id,
             exit_cause=exit_cause,
             bases=list(bases),

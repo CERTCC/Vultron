@@ -25,6 +25,10 @@ Joining, an embargo's proposal, start and exit, consent answers and the Case
 Owner's close of the case move no status dimension, so they come from the
 entry's **semantic type and carried object** (CEH-04-005, CEH-04-010,
 CEH-04-018, CEH-04-024).
+A proposal's rejection or cancellation comes from the **embargo register the
+walk rebuilds**: an entry that leaves ``PROPOSED`` that way while one ledger
+entry is read is one event at that ledger entry, whichever step moved it
+(CEH-04-025).
 An embargo invitation comes from a carried consent row that newly reads
 ``INVITED`` with an RSVP deadline (CEH-04-017).
 ``notes/case-event-history.md`` gives the reasoning.
@@ -45,8 +49,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from pydantic import ValidationError
+
 from vultron.core.models.embargo_termination import TerminationCauseKind
 from vultron.core.models.events.base import MessageSemantics
+from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.public_state_basis import PublicStateBasis
 from vultron.core.states.cs import CS_d, CS_vf
 from vultron.core.states.cs_invariants import CSEvent
@@ -68,7 +75,7 @@ from vultron.measure.history.invites import (
     case_invitee,
     in_force_embargo_of,
     invited_embargo,
-    proposer_of,
+    requester_of,
 )
 from vultron.measure.history.model import (
     RM_EVENT_KINDS,
@@ -198,6 +205,7 @@ class _Deriver:
         if context is None:
             return
         context.in_force_before = self.active_embargo
+        register_before = dict(self.register.statuses)
         self._acts(context)
         records = snapshot_records(context.payload)
         for _ in range(records.nameless_participants):
@@ -223,7 +231,42 @@ class _Deriver:
             self._consent_row(context, row, None)
         for register_entry in records.register_entries:
             self._register_entry(context, register_entry)
+        self._closed_proposals(context, register_before)
         self._keep_reports(context)
+
+    def _closed_proposals(
+        self,
+        context: _Entry,
+        before: Mapping[str, EmbargoRegisterStatus],
+    ) -> None:
+        """Emit each proposal the entry rejected or cancelled (CEH-04-025).
+
+        Every step that closes a proposal moves the rebuilt register: the
+        Case Owner's rejection, the CASE_MANAGER's ``Undo`` or ``Reject`` of
+        the proposal's Invite (EMB-16-001), a termination closing every open
+        proposal (EP-08-004), or a carried register stating it.  A relayed
+        copy of a step finds the entry closed and moves nothing, so it emits
+        nothing.  An entry the walk never saw proposed did not leave
+        ``PROPOSED`` here, so it emits nothing either.  The events follow
+        every other event of the entry, as a termination's cancellations
+        follow its exit.
+        """
+        for embargo_id, status in self.register.statuses.items():
+            if before.get(embargo_id) is not EmbargoRegisterStatus.PROPOSED:
+                continue
+            kind = _CLOSED_PROPOSAL_KINDS.get(status)
+            if kind is None:
+                continue
+            closed_by = requester_of(context.payload, context.actor)
+            if closed_by is None:
+                self._unreadable(
+                    context.log_index,
+                    f"an {kind} names no actor",
+                )
+                continue
+            self.events.append(
+                context.event(kind, embargo_id=embargo_id, closed_by=closed_by)
+            )
 
     def _keep_reports(self, context: _Entry) -> None:
         """Date the signals the entry reports first (CEH-04-019).
@@ -302,9 +345,11 @@ class _Deriver:
         The CASE_MANAGER fans one proposal out as an Invite to each
         participant, and re-invites a late accepter to an embargo already
         registered (EMB-17-003), so only the first Invite of an embargo
-        opens its entry and is its proposal (proposer: :func:`proposer_of`).
+        opens its entry and is its proposal (proposer: :func:`requester_of`).
         An opening Invite naming no proposer still opens the entry, and a
-        later one naming it records it.
+        later one naming it records it.  The event carries the embargo's end
+        time and the ``ledgerPosition`` its entry carries, the proposer's
+        view of the case (CEH-04-026, SYNC-18-006).
         """
         self._remember_end_time(obj)
         embargo_id = actor_uri(obj)
@@ -320,7 +365,7 @@ class _Deriver:
         )
         if not (opened or waiting):
             return
-        proposer = proposer_of(context.payload, context.actor)
+        proposer = requester_of(context.payload, context.actor)
         if proposer is None:
             if opened:
                 self.unattributed_proposals.add(embargo_id)
@@ -334,8 +379,29 @@ class _Deriver:
                 EventKind.EMBARGO_PROPOSED,
                 embargo_id=embargo_id,
                 proposer=proposer,
+                end_time=self.end_times.get(embargo_id),
+                ledger_position=self._ledger_position(context),
             )
         )
+
+    def _ledger_position(self, context: _Entry) -> LedgerPosition | None:
+        """The ``ledgerPosition`` the entry's activity carries, if any.
+
+        One that does not parse is reported unreadable and read as none.
+        """
+        raw = first_present(
+            context.payload, "ledgerPosition", "ledger_position"
+        )
+        if raw is None:
+            return None
+        try:
+            return LedgerPosition.model_validate(raw)
+        except ValidationError:
+            self._unreadable(
+                context.log_index,
+                "an embargo proposal's ledger position does not parse",
+            )
+            return None
 
     def _on_proposal_rejected(self, context: _Entry, obj: object) -> None:
         """The Case Owner's ``Update(EmbargoEvent{status: REJECTED})`` of a
@@ -392,13 +458,26 @@ class _Deriver:
             )
 
     def _on_embargo_reply(self, context: _Entry, invite: object) -> None:
-        """A participant's ``Accept`` or ``Reject`` of an embargo Invite."""
+        """A participant's ``Accept`` or ``Reject`` of an embargo Invite.
+
+        The CASE_MANAGER's ``Reject`` of a proposal's Invite is no consent
+        answer: it relays and never answers, and the ``Reject`` abandons the
+        proposal it received, cancelling it (EMB-16-001).  The payload's
+        ``actor`` tells the two apart, as a replica does.
+        """
         embargo_id = invited_embargo(invite)
         if context.actor is None or embargo_id is None:
             self._unreadable(
                 context.log_index,
                 "an embargo reply names no embargo or sender",
             )
+            return
+        rejected = (
+            context.semantic_type
+            is MessageSemantics.REJECT_INVITE_TO_EMBARGO_ON_CASE
+        )
+        if rejected and context.actor in self.case_managers:
+            self.register.cancel(embargo_id)
             return
         state = (
             EmbargoConsentState.AGREED
@@ -475,6 +554,7 @@ class _Deriver:
             context.event(
                 EventKind.EMBARGO_START,
                 embargo_id=embargo_id,
+                end_time=self.end_times.get(embargo_id),
                 replaces_embargo_id=replaced
                 if replaced != embargo_id
                 else None,
@@ -960,6 +1040,13 @@ def _reached(deriver: _Deriver) -> ReachedState:
 
 
 _Handler = Callable[[_Deriver, _Entry, object], None]
+
+#: The event of a proposal each closing register status records
+#: (CEH-04-025).
+_CLOSED_PROPOSAL_KINDS: dict[EmbargoRegisterStatus, EventKind] = {
+    EmbargoRegisterStatus.REJECTED: EventKind.EMBARGO_REJECTED,
+    EmbargoRegisterStatus.CANCELLED: EventKind.EMBARGO_CANCELLED,
+}
 
 #: The acts each semantic type names (CEH-04-005, CEH-04-010).
 _ACT_HANDLERS: dict[MessageSemantics, _Handler] = {

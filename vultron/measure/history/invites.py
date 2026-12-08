@@ -51,12 +51,14 @@ def invited_embargo(invite: object) -> str | None:
     )
 
 
-def proposer_of(invite: Mapping[str, object], actor: str | None) -> str | None:
-    """Who proposed the embargo an ``Invite`` sent by *actor* invites to.
+def requester_of(
+    activity: Mapping[str, object], actor: str | None
+) -> str | None:
+    """The actor an *activity* sent by *actor* was done for.
 
-    Its ``attributedTo`` when the CASE_MANAGER relayed it for the proposer,
-    else *actor*, the proposer that sent it and so names no ``attributedTo``
-    (CM-24-002, CM-24-021).
+    Its ``attributedTo`` when the CASE_MANAGER sent it for another actor,
+    as it relays a proposal for its proposer, else *actor*, which did it
+    for itself and so names no ``attributedTo`` (CM-24-002, CM-24-021).
     """
-    attributed = first_present(invite, "attributedTo", "attributed_to")
+    attributed = first_present(activity, "attributedTo", "attributed_to")
     return actor_uri(attributed) or actor
