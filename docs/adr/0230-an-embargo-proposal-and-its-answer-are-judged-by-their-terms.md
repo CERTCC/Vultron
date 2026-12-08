@@ -2,8 +2,8 @@
 status: proposed
 date: 2026-12-03
 created: 2026-12-03
-updated: 2026-12-04
-revision: 1
+updated: 2026-12-08
+revision: 2
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the planning interview of Issue #6715; ADR-0180; ADR-0182;
@@ -16,7 +16,7 @@ stakeholder_type: [project-contributor]
 
 ## Context and Problem Statement
 
-The authored action rule "the Case Owner rejects a proposed embargo or revision" gives the reason "Coordination; rejection is rarely the advised answer", with the docs' terms advice, and names no desideratum ([ADR-0216](0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)).
+The authored action rule "the Case Owner rejects a proposed embargo or revision" gives the reason "Coordination; rejection is rarely the advised answer", with the docs' terms advice, and names no desideratum ([ADR-0216](archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)).
 The comparison therefore shows it as an unscored rule.
 
 Two different actors answer a proposal.
@@ -75,6 +75,8 @@ The decision has five parts.
    A decision that turns on why, or on how long, gets no mark, because the case does not record why a change was asked for.
    Proposing and accepting a change take the same mark.
    While some vendor's fix is not ready yet, rejecting the only proposal is bad and accepting it is good, because any embargo is better than none.
+   In that window a reasonable extension is good to propose or accept and bad to reject (VP-14-009): it is reasonable when it is small next to the first embargo's length, or when a quorum of participants agreed to it (VP-14-016).
+   The small-extension share and the quorum are parameters; this codebase sets them, and their production values are open.
    Once every vendor's fix is ready, rejecting the only proposal is good (VP-14-007), a shortening is good and rejecting one is bad (VP-14-008), and an extension that adds more than an extension threshold is bad.
    The extension threshold is a parameter, and having one is the requirement: its value depends on the community, and this codebase sets it.
    With no embargo in force, the Case Owner should accept the open proposal that ends earliest and resolve the rest as extensions (EP-08-001): its decision on that one is judged as a decision on a first proposal, and its decision on any other gets no mark.
@@ -96,7 +98,7 @@ The decision has five parts.
 - Neutral, because the extension threshold is a parameter whose value is a community's choice, not part of this decision.
 - Neutral, because move advice and its chance models do not change.
 - Bad, because the generated action-rules page cannot score a terms-goal rule, so its mark is seen only on a real case.
-- Bad, because the 90-day justification rule (VP-05-021) is not checked: no record holds a justification.
+- Bad, because the 90-day justification rule (VP-05-021) is not checked: whether a reason justifies the length is a judgment the measures cannot make.
 
 ## Validation
 
@@ -129,4 +131,4 @@ A test works through several open proposals: accepting the one that ends earlies
 
 The plan note `notes/embargo-terms.md` holds the rulings with their reasons, the marks for each decision, the extension threshold, the order of the work and the requirement text that each Task adds.
 The Tasks that carry this decision are children of Epic #6721.
-A later Idea weighs an extension by its size against the embargo's original length and by how many participants have agreed to it, refines the extension threshold, and reads the justification that #5637 adds to an embargo, so the 90-day rule can be checked.
+The planning of Idea #6928 added the reasonable extension, measured by its size against the first embargo's length and by a quorum of participants' agreement, and left the justification unjudged.

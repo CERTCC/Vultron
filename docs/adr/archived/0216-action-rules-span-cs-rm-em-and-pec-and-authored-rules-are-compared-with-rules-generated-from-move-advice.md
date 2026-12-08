@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: superseded
 date: 2026-11-18
 created: 2026-11-18
 updated: 2026-11-19
@@ -8,7 +8,11 @@ deciders: Allen D. Householder
 consulted: Claude Opus 5.5; Epic #6668 (analyst feedback on the case shadow tool); ADR-0060; ADR-0190; ADR-0200; #6492
 informed: Vultron implementers
 stakeholder_type: [project-contributor]
+superseded_by: 0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md
 ---
+
+> **Superseded by [ADR-0235](../0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md).**
+> ADR-0235 judges each option desideratum by desideratum, by what it meets, breaks and leaves in play, and replaces the option bands and the comparison of authored with generated action rules.
 
 # Action Rules Span CS, RM, EM and PEC, and Authored Rules Are Compared With Rules Generated From Move Advice
 
@@ -210,8 +214,8 @@ A rule's reason need not be a desideratum, a history-dependent band is stated as
 Ideas from that review: how an embargo ends (#6709), mitigations and detections as case facts (#6714), embargo terms (#6715), case completion (#6716), and time gaps between events (#6717).
 The desiderata list that the reasons name is the move-advice definition that the desiderata table of #6669 reads.
 PEC moves in move advice are #6677, consent as part of a participant's status is #6615, and an embargo's protection in the chance model is #6492.
-The CS action rules and their legacy oracle are [ADR-0060](0060-re-express-legacy-cs-invariants.md).
-The case shadow tool is [ADR-0190](0190-shadow-mode-is-a-standalone-read-only-advisor-that-translates-a-case-on-request.md), and the bands are [ADR-0200](0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md).
+The CS action rules and their legacy oracle are [ADR-0060](../0060-re-express-legacy-cs-invariants.md).
+The case shadow tool is [ADR-0190](../0190-shadow-mode-is-a-standalone-read-only-advisor-that-translates-a-case-on-request.md), and the bands are [ADR-0200](0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md).
 
 The spec groups that carry these rules are in `specs/case-shadow.yaml`, beside the move advice group SHD-03:
 

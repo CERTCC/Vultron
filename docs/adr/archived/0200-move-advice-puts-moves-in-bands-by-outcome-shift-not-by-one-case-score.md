@@ -1,5 +1,5 @@
 ---
-status: accepted-provisional
+status: superseded
 status_override: >-
   Edited in place at the maintainer's direction while working #6369 on
   2026-11-17: a move that takes a desideratum's scope out of reach adds no
@@ -12,7 +12,11 @@ deciders: Allen D. Householder
 consulted: Claude Opus 5.5; #6450 (spike results); #5966; ADR-0182; ADR-0190; docs/topics/measuring_cvd/ (process model desiderata, random walk, benchmarking MPCVD)
 informed: Vultron implementers
 stakeholder_type: [project-contributor]
+superseded_by: 0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md
 ---
+
+> **Superseded by [ADR-0235](../0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md).**
+> ADR-0235 judges each option desideratum by desideratum, by what it meets, breaks and leaves in play, and replaces the option bands and the comparison of authored with generated action rules.
 
 # Move Advice Puts Moves in Bands by Outcome Shift, Not by One Case Score
 
@@ -133,7 +137,7 @@ The cases of #6450 do not call for it: the one sum that hides a trade-off is pub
 
 ## Validation
 
-The spike #6450 wrote the pathology cases as tests first, then ran the bands and the five aggregates against them ([Move Bands Against Pathology Cases](../topics/measuring_cvd/option_bands.md)).
+The spike #6450 wrote the pathology cases as tests first, then ran the bands and the five aggregates against them ([Move Bands Against Pathology Cases](../../topics/measuring_cvd/option_bands.md)).
 The bands fail one case of one pathology: an embargo extension is unhelpful where it should be harm-free, because the chance model cannot see the embargo's protection (#6492).
 Each aggregate fails at least four of the eight pathologies.
 The spike changed rule 2, which now counts each group of equivalent desiderata once, and confirmed the strict sign test of rule 5.
@@ -164,5 +168,5 @@ A result that overturns a rule above changes this record.
 
 Decided by the maintainer in the planning interview for #6450 on 2026-11-13 and 2026-11-16; the rule for a scope out of reach was decided by the maintainer while working #6369 on 2026-11-17.
 Case scoring for each scope is #6457, the path-preference counts are #6459, chance values for path preferences are Epic #6461, an embargo's protection in the chance model is #6492, the objections to `V_i ≺ F_j` are #6502, and dependencies between participants are #6501.
-The chance model and the desiderata are [ADR-0182](0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md).
-The shadow that shows the bands is [ADR-0190](0190-shadow-mode-is-a-standalone-read-only-advisor-that-translates-a-case-on-request.md).
+The chance model and the desiderata are [ADR-0182](../0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md).
+The shadow that shows the bands is [ADR-0190](../0190-shadow-mode-is-a-standalone-read-only-advisor-that-translates-a-case-on-request.md).

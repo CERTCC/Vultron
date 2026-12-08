@@ -37,6 +37,7 @@ from vultron.core.behaviors.act_keys import (
     REPORT_ID,
     SENDER_ID,
 )
+from vultron.core.behaviors.helpers.latched_ids import LatchedId
 from vultron.core.behaviors.sender_entitlement.base import (
     SenderEntitlementConditionNode,
 )
@@ -140,10 +141,11 @@ class SenderIsRequestAddresseeNode(SenderEntitlementConditionNode):
             **act_key_remappings(SENDER_ID),
         }
 
+    sender_actor_id: LatchedId = LatchedId()
+    """The sender, latched from ``/sender_id`` in ``initialise()``."""
+
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.sender_actor_id = ""
-        """The sender, read from ``/sender_id`` in :meth:`initialise`."""
 
     def initialise(self) -> None:
         super().initialise()
