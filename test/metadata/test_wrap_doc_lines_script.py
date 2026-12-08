@@ -218,7 +218,7 @@ class TestTree:
 
     def test_source_ruff_cannot_parse_raises(self, tmp_path: Path) -> None:
         (tmp_path / "m.py").write_text("def (:\n", encoding="utf-8")
-        with pytest.raises(RuntimeError, match=r"m\.py"):
+        with pytest.raises(SyntaxError, match=r"m\.py"):
             wrap.wrap_tree(tmp_path)
 
     def test_main_exits_1_when_a_line_is_left(self, tmp_path: Path) -> None:

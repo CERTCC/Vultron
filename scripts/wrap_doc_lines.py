@@ -44,9 +44,7 @@ from __future__ import annotations
 
 import argparse
 import io
-import json
 import re
-import subprocess  # nosec B404 - runs a fixed ruff command only
 import sys
 import textwrap
 import tokenize
@@ -54,7 +52,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from vultron.metadata.line_length import DOC_LINE_CEILING, LINE_LIMIT
+from vultron.metadata.line_length import (
+    DOC_LINE_CEILING,
+    LINE_LIMIT,
+    ruff_doc_rows,
+)
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -103,53 +105,6 @@ class Report:
 
 class Unwrappable(ValueError):
     """A line cannot be split without changing what it shows."""
-
-
-def flagged_rows(
-    repo_root: Path, limit: int, paths: Sequence[str] = (".",)
-) -> dict[str, list[int]]:
-    """The rows ruff's ``W505`` reports at *limit*, keyed by relative path.
-
-    Ruff runs with the tree's own configuration, so it reads the files that
-    ``ruff check`` reads and honours a ``# noqa: W505``; only the rule and the
-    limit are fixed here, so the script works whatever the tree sets them to.
-
-    Raises:
-        RuntimeError: ruff fails or cannot parse a file.
-    """
-    proc = subprocess.run(  # nosec B603 - fixed ruff argv
-        [
-            sys.executable,
-            "-m",
-            "ruff",
-            "check",
-            "--no-cache",
-            "--exit-zero",
-            "--select",
-            "W505",
-            "--config",
-            "lint.ignore=[]",
-            "--config",
-            f"lint.pycodestyle.max-doc-length={limit}",
-            "--output-format",
-            "json",
-            *paths,
-        ],
-        cwd=repo_root,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(f"ruff check failed: {proc.stderr.strip()}")
-    root = repo_root.resolve()
-    rows: dict[str, list[int]] = {}
-    for found in json.loads(proc.stdout):
-        rel = Path(found["filename"]).resolve().relative_to(root).as_posix()
-        if found["code"] != "W505":
-            raise RuntimeError(f"{rel}: {found['message']}")
-        rows.setdefault(rel, []).append(found["location"]["row"])
-    return rows
 
 
 def _wrap(text: str, first: str, rest: str) -> list[str]:
@@ -309,11 +264,20 @@ def _wrap_row(
 
 
 def wrap_tree(repo_root: Path, paths: Sequence[str] = (".",)) -> list[Report]:
-    """Wrap every doc line over the ceiling under *paths*; report the rest."""
+    """Wrap every doc line over the ceiling under *paths*; report the rest.
+
+    Ruff reads the tree's own configuration (:func:`ruff_doc_rows` with
+    ``isolated=False``), so the lines found are the ones ``ruff check`` fails.
+
+    Raises:
+        SyntaxError: ruff cannot parse a file.
+        RuntimeError: ruff is not installed or fails.
+    """
+    found = ruff_doc_rows(
+        repo_root, paths, limit=DOC_LINE_CEILING, isolated=False
+    )
     reports: list[Report] = []
-    for rel, rows in sorted(
-        flagged_rows(repo_root, DOC_LINE_CEILING, paths).items()
-    ):
+    for rel, rows in sorted(found.items()):
         reports.extend(wrap_file(repo_root / rel, rel, rows))
     return reports
 
