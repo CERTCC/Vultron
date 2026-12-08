@@ -25,16 +25,10 @@ writes a run the walk did not reach is a site too, unless it is a runner of
 the act's own tree, named in the pinned exemption set
 :data:`TREE_RUNNER_EXEMPTIONS`.
 
-:data:`KNOWN_NESTED_TREE_RUN_SITES` lists the sites still to convert, each
-tagged with the Task of Epic #6644 that converts it.  The list is exact: a
-site it does not hold fails, and so does an entry the walk no longer finds.
-A Task deletes its entries in the commit that converts them and never adds
-one; an entry reached through more than one Task's sites carries the Task
-expected to land last, and whichever PR stops it reaching a run deletes it.
-#6554 empties the list.
-
-Editing the list: one entry per line, grouped by Task, sorted by path inside
-each group, a blank line between groups, so parallel PRs edit separate lines.
+The ratchet asserts the walk finds NO nested run sites. Epic #6644 removed
+the last ones (#7124), and this test ensures no new ones are added. Compose
+subtrees as children of the act's one tree, or use WorkListLoop for run-time
+counts (BT-25-001, BT-25-002, ADR-0207).
 """
 
 from collections.abc import Mapping
@@ -51,12 +45,8 @@ from test.architecture._nested_tree_runs import (
     synthetic_corpus,
 )
 
-#: The Tasks of Epic #6644 that convert the remaining sites.
-_OWNERS: frozenset[int] = frozenset()
-
-# Keyed ``<path>::<qualname>``.  Delete an entry in the commit that converts
-# it; never add one.
-# owner: #6554
+# Empty since #7124 (Epic #6644 final part). Kept as documentation that the
+# list existed and is now retired. The ratchet asserts it stays empty.
 KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType({})
 
 # A pinned exemption set, not a ratchet: the functions that run the act's one
@@ -107,43 +97,27 @@ def walk() -> _Walk:
     return _Walk(reached, entered, corpus.run_writers(CORE_ROOT))
 
 
-def _diff(found: Sites, known: Mapping[str, int]) -> str:
-    lines: list[str] = []
-    new = sorted(found.keys() - known.keys())
-    gone = sorted(known.keys() - found.keys())
-    if new:
-        lines.append(
-            "NEW nested tree runs reached from a BT node — compose the"
-            " subtree as a child, or a run-time count as a WorkListLoop"
-            " (BT-25-001, BT-25-002); never add an entry:"
-        )
-        lines += [f"  + {s}  ({'; '.join(sorted(found[s]))})" for s in new]
-    if gone:
-        lines.append(
-            "CONVERTED sites (delete these entries from"
-            " KNOWN_NESTED_TREE_RUN_SITES):"
-        )
-        lines += [f"  - {s}  (#{known[s]})" for s in gone]
-    return "\n".join(lines)
-
-
 @pytest.mark.spec("BT-25-001")
-def test_no_node_reaches_a_nested_tree_run_outside_the_known_sites(
-    walk: _Walk,
-) -> None:
+def test_no_node_runs_a_nested_tree(walk: _Walk) -> None:
+    """A BT node runs no tree of its own (BT-25-001, ADR-0207).
+
+    Epic #6644 removed the last nested run sites (#7124). This test asserts
+    the walk finds NONE. Compose subtrees as children of the act's one tree,
+    or use WorkListLoop for run-time counts (BT-25-002).
+    """
     found = walk.found
-    assert found.keys() == KNOWN_NESTED_TREE_RUN_SITES.keys(), "\n" + _diff(
-        found, KNOWN_NESTED_TREE_RUN_SITES
-    )
-
-
-def test_every_known_site_names_a_converting_task() -> None:
-    stray = {
-        site: owner
-        for site, owner in KNOWN_NESTED_TREE_RUN_SITES.items()
-        if owner not in _OWNERS
-    }
-    assert not stray, stray
+    if found:
+        lines = [
+            "Nested tree runs found — compose the subtree as a child of the",
+            "act's one tree, or use WorkListLoop for a run-time count",
+            "(BT-25-001, BT-25-002, ADR-0207):",
+            "",
+        ]
+        for site in sorted(found.keys()):
+            reasons = "; ".join(sorted(found[site]))
+            lines.append(f"  {site}")
+            lines.append(f"    reached from: {reasons}")
+        pytest.fail("\n".join(lines))
 
 
 def test_every_runner_exemption_still_runs_a_tree_unreached(
