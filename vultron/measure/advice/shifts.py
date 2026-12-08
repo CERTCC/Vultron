@@ -15,7 +15,8 @@
 
 A scope is one vendor of the case, notified or not.  It holds the
 desiderata about that vendor, of every theme, each weighted ``1 − f_d`` as
-the case scores weigh them (:func:`.history_score`).  Two are left out:
+the case scores weigh them
+(:func:`~vultron.measure.baselines.desiderata.weight`).  Two are left out:
 ``V_i ≺ F_j`` because it is contested (#6502), and ``F_i ≺ P`` because the
 original ``F ≺ P`` already holds it for the vendor.
 
@@ -25,7 +26,7 @@ part sums those of the Embargo theme.  A scope's chance value is these
 sums over the expected outcomes from where the case stands
 (:func:`.expected_outcomes`), and an option's outcome shift is the same
 sums over its change in expected outcome (:func:`.outcome_change`): each
-desideratum is taken in its own smallest model, a scope never entered
+desideratum is taken in the one-vendor model, a scope never entered
 counts as met, and a desideratum whose scope the option takes out of reach
 adds nothing.
 """

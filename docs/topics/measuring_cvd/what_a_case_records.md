@@ -71,7 +71,7 @@ Public awareness ($\evP$) is participant-agnostic, so $\evP$ occurs at most once
 Fix readiness ($\evF$) is participant-specific, so $\evF$ can occur once for each vendor.
 A case with ten vendors can have ten $\evF$ events.
 
-The [Foundations](foundations/index.md) model gives each case six events, and each event occurs once.
+The [2021 model](origins/index.md) gives each case six events, and each event occurs once.
 That assumption is correct for the participant-agnostic events $\evP$, a public exploit ($\evX$), and observed attacks ($\evA$).
 That assumption is not correct for the participant-specific events vendor awareness ($\evV$), $\evF$, and fix deployment ($\evD$).
 These events can occur more than once in a case with more than one vendor or deployer.
@@ -130,7 +130,7 @@ The log index gives the authoritative order in which the CASE_MANAGER admitted t
 
 ## Events from the process models
 
-The six events of the [Foundations](foundations/index.md) model are vendor awareness, fix readiness, fix deployment, public awareness, a public exploit, and observed attacks.
+The six events of the [2021 model](origins/index.md) are vendor awareness, fix readiness, fix deployment, public awareness, a public exploit, and observed attacks.
 The process models add the other events of the event table.
 The table below gives the step of a process model at which each of these events occurs.
 
@@ -366,7 +366,7 @@ The participant-specific state of a two-party case has two copies:
 - The vendor holds an RM state, a fix path, and consent rows.
 
 In a two-party case, $\evV$ and $\evF$ each occur at most once, because the case has one vendor.
-Thus the six-event model of the [Foundations](foundations/index.md) is almost correct for a two-party case.
+Thus the six-event [2021 model](origins/index.md) is almost correct for a two-party case.
 
 Deployment ($\evD$) is the exception.
 The case records $\evD$ only in one of two conditions:

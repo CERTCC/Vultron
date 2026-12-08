@@ -14,9 +14,10 @@
 """Exact chance baselines for the CVD desiderata (ADR-0182).
 
 Each desideratum takes its chance frequency ``f_d`` from the indifference walk
-over the smallest model that holds its events, solved exactly with no
-sampling.  The package reads :mod:`vultron.core.states` and nothing else of
-the protocol, and writes nothing (CEH-01-001, CEH-01-002).
+over the current model: the one-vendor joint model, or the two-vendor one
+for the desideratum that relates two vendors (ADR-0182, ADR-0234), solved
+exactly with no sampling.  The package reads :mod:`vultron.core.states` and
+nothing else of the protocol, and writes nothing (CEH-01-001, CEH-01-002).
 
 * :mod:`~vultron.measure.baselines.walk` — the walk as an absorbing Markov
   chain: :func:`frequency` for one query, :func:`implies` for whether one
@@ -24,8 +25,11 @@ the protocol, and writes nothing (CEH-01-001, CEH-01-002).
   any :class:`WalkPrefix`, not only the start, and :class:`ExpectedCounts`
   for the expected totals of counts a walk adds up.
 * :mod:`~vultron.measure.baselines.case_state` — the six-event case-state
-  model, with per-history and from-a-prefix probabilities for scoring an
-  incomplete sequence.
+  model of the 2021 report, with its per-history and prefix probabilities;
+  no measure takes chance from it.
+* :mod:`~vultron.measure.baselines.report_2021` — the 2021 report's
+  baselines of its twelve desiderata, beside their current ones
+  (:func:`baseline_comparisons`), for the pages that show them.
 * :mod:`~vultron.measure.baselines.joint` — the one-vendor and two-vendor
   joint models, built from the RM, CS and EM tables and the composite
   invariants.
@@ -49,7 +53,6 @@ the protocol, and writes nothing (CEH-01-001, CEH-01-002).
 from vultron.measure.baselines.case_state import (
     CASE_STATE_MODEL,
     CaseStateModel,
-    completion_probabilities,
     history_probability,
     prefix_probability,
     step_probability,
@@ -83,7 +86,6 @@ from vultron.measure.baselines.desiderata import (
     Origin,
     Theme,
     baseline,
-    case_state_query,
     desideratum_by_notation,
     implications,
     ordered_cs_events,
@@ -99,6 +101,13 @@ from vultron.measure.baselines.joint import (
     JointModel,
     JointState,
     VendorPath,
+    path_violations,
+)
+from vultron.measure.baselines.report_2021 import (
+    BaselineComparison,
+    baseline_comparisons,
+    case_state_query,
+    report_2021_baselines,
 )
 from vultron.measure.baselines.values import (
     VendorDesideratum,
@@ -147,6 +156,7 @@ __all__ = [
     "SEATED_INVITEE_MODEL",
     "STUB_INVITEE_MODEL",
     "TWO_VENDOR_MODEL",
+    "BaselineComparison",
     "CaseStateModel",
     "ChanceModel",
     "ChanceReading",
@@ -183,9 +193,9 @@ __all__ = [
     "WalkNeverEndsError",
     "WalkPrefix",
     "baseline",
+    "baseline_comparisons",
     "case_model",
     "case_state_query",
-    "completion_probabilities",
     "desiderata_values",
     "desideratum_by_notation",
     "expected_change",
@@ -201,12 +211,14 @@ __all__ = [
     "ordered_cs_events",
     "ordering",
     "outcome_change",
+    "path_violations",
     "path_count_values",
     "path_counts",
     "prefix_probability",
     "reachable_ends",
     "reachable_states",
     "replay",
+    "report_2021_baselines",
     "scope_chances",
     "scope_desiderata",
     "step_probability",

@@ -92,9 +92,8 @@ class CommitRMClosureEntriesNode(CommitParticipantStatusEntriesNode):
     ``ActTransaction``: a commit that fails fails the act, which keeps no
     step, no entry and not the ``close_case`` entry either (CLP-07-015).  A
     refused commit returns FAILURE, a missing trigger-activity port raises
-    :class:`~vultron.errors.VultronWiringError`, and a nested commit that
-    reports ``internal_error`` raises
-    :class:`~vultron.errors.VultronBTInternalError`.  The Leave is then not
+    :class:`~vultron.errors.VultronWiringError`, and an internal error in a
+    commit raises out of the act's one tree (ADR-0095).  The Leave is then not
     applied, and a redelivered Leave walks the closure afresh.
 
     The commits skip ``CheckLedgerFreshnessNode``: a gapped local prefix

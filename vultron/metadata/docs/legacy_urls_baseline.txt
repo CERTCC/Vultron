@@ -243,6 +243,7 @@ adr/0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md
 adr/0231-agents-queue-only-the-decisions-they-filled-in.md
 adr/0232-every-message-is-point-to-point.md
 adr/0233-each-model-compiles-its-validation-once-and-a-field-typed-as-it-reuses-that-code.md
+adr/0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md
 adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md
 adr/_adr-template.md
 adr/archived/0015-create-case-at-report-receipt.md
@@ -458,6 +459,7 @@ reference/formal_protocol/conclusion.md
 reference/formal_protocol/index.md
 reference/formal_protocol/messages.md
 reference/formal_protocol/protocol_definition.md
+reference/formal_protocol/state_space_size.md
 reference/formal_protocol/states.md
 reference/formal_protocol/transitions.md
 reference/glossary.md
@@ -804,6 +806,7 @@ reference/vultron-spec/revision-log.md
 reference/vultron-spec/tracking-models.md
 reference/vultron-taxonomy.md
 research/index.md
+research/option_bands.md
 start/connect-your-tracker.md
 start/contribute.md
 start/coordinate-cases.md
@@ -914,6 +917,7 @@ topics/measuring_cvd/move_bands.md
 topics/measuring_cvd/observing_skill.md
 topics/measuring_cvd/open_questions.md
 topics/measuring_cvd/option_bands.md
+topics/measuring_cvd/origins/index.md
 topics/measuring_cvd/origins/reward_criteria_2022.md
 topics/measuring_cvd/path_preference_chance.md
 topics/measuring_cvd/possible_histories.md

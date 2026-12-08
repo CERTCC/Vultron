@@ -14,16 +14,23 @@
 
 - :func:`seeded_commit_tree`: the fixed subtree behind a node that publishes
   one entry, as the node ahead of it does in production.
+- :func:`commit_sealed_activity`: commit a sealed activity as its own act,
+  to seed a ledger entry a test starts from.
 - :class:`StubCommit` and :func:`stub_commit_of`: stand in for a
   :class:`~vultron.core.behaviors.sync.commit_tree.ComposesLedgerCommit`
   node's commit child, recording each entry the node handed it.
 """
 
+import json
 from typing import Any
 
 import py_trees
 from py_trees.common import Status
 
+from test.support.act_runner import run_tree
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
+from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.sync.commit_tree import (
     ComposesLedgerCommit,
     create_commit_log_entry_tree,
@@ -62,6 +69,37 @@ def seeded_commit_tree(**entry: Any) -> py_trees.behaviour.Behaviour:
     )
 
 
+def commit_sealed_activity(
+    datalayer: SqliteDataLayer,
+    *,
+    actor_id: str,
+    case_id: str,
+    activity_id: str,
+    activity_blob: str,
+    semantic_type: str,
+) -> None:
+    """Commit the sealed *activity_blob* as *actor_id*'s entry, fanned out.
+
+    Runs :func:`seeded_commit_tree` as one act through a bridge with a sync
+    port, as a node composing the commit subtree commits it.
+
+    Raises:
+        AssertionError: the commit did not succeed.
+    """
+    result = run_tree(
+        BTBridge(datalayer=datalayer),
+        seeded_commit_tree(
+            case_id=case_id,
+            object_id=activity_id,
+            semantic_type=semantic_type,
+            payload_snapshot=json.loads(activity_blob),
+        ),
+        actor_id=actor_id,
+        sync_port=SyncActivityAdapter(datalayer),
+    )
+    assert result.status == Status.SUCCESS, result.feedback_message
+
+
 class StubCommit(py_trees.behaviour.Behaviour):
     """A commit child that records the held entry and returns *status*."""
 
@@ -95,6 +133,7 @@ def stub_commit_of(
 
 __all__ = [
     "PublishEntry",
+    "commit_sealed_activity",
     "StubCommit",
     "seeded_commit_tree",
     "stub_commit_of",

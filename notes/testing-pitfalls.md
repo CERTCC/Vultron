@@ -749,9 +749,9 @@ inspects the tree, not the result, so it MUST NOT be the sole assertion after a
 run. `assert_failure` rejects a failure from an escaped exception unless
 `allow_internal=True`, which is accepted only with `reason`, requires
 `result.internal_error is True`, and is for tests whose subject *is* the crash
-path. The guard does not see a crash swallowed by a node's `except Exception` or
-one inside a nested `BTBridge`; see [notes/bt-pitfalls.md](bt-pitfalls.md) §
-"…And That Idiom Is Why `internal_error` Cannot See a Nested Crash". If the
+path. The guard does not see a crash swallowed by a node's `except Exception`;
+see [notes/bt-pitfalls.md](bt-pitfalls.md) §
+"A Node Holds Its Subtree, So `internal_error` Sees Its Crash". If the
 condition is genuinely unreachable, the coverage does not exist: rename the test
 to what it verifies.
 

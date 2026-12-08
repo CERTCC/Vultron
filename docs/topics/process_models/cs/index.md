@@ -43,4 +43,4 @@ The research discussion of what the model leaves open, [Open Questions](../../me
 
 The CS model is one of three process models, alongside [Report Management](../rm/index.md) and [Embargo Management](../em/index.md).
 [Model Interactions](../model_interactions/index.md) explains how the CS model constrains the other two.
-The [Foundations](../../measuring_cvd/foundations/index.md) of Measuring CVD use the CS model to reason about the possible histories of a case.
+The [2021 model](../../measuring_cvd/origins/index.md) of Measuring CVD uses the CS model to reason about the possible histories of a case.

@@ -32,8 +32,15 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from enum import StrEnum
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    model_validator,
+)
 
 from vultron.core.states.cs import CS
 from vultron.core.states.cs_invariants import (
@@ -48,6 +55,36 @@ from vultron.errors import (
 )
 from vultron.measure.history import CaseEvent, CaseEventKind, EventScope
 from vultron.primitives import NonEmptyString
+
+
+def prefix_problem(kinds: Sequence[CSEvent]) -> str | None:
+    """Why *kinds* is not a valid case-state history prefix, or ``None``.
+
+    An incomplete case-state history is validated as a prefix (CSB-17-005).
+    """
+    try:
+        replay_cs_history(kinds)
+    except (
+        VultronValidationError,
+        VultronInvalidStateTransitionError,
+    ) as exc:
+        return (
+            f"{''.join(kinds)} is not a valid case-state history prefix: {exc}"
+        )
+    return None
+
+
+def _require_prefix(kinds: tuple[CSEvent, ...]) -> tuple[CSEvent, ...]:
+    if problem := prefix_problem(kinds):
+        raise ValueError(problem)
+    return kinds
+
+
+CaseStatePrefix = Annotated[
+    tuple[CSEvent, ...], AfterValidator(_require_prefix)
+]
+"""A vendor's case-state events so far, refused unless they are a valid
+case-state history prefix (CSB-17-005)."""
 
 
 class Placement(StrEnum):
@@ -176,17 +213,11 @@ class CaseStateSequence(BaseModel):
                 "the events include no vendor-awareness event the ledger"
                 " records"
             )
-        if all(isinstance(kind, CSEvent) for kind in kinds):
-            try:
-                replay_cs_history(kinds)
-            except (
-                VultronValidationError,
-                VultronInvalidStateTransitionError,
-            ) as exc:
-                problems.append(
-                    f"{''.join(kinds)} is not a valid case-state history"
-                    f" prefix: {exc}"
-                )
+        cs_kinds = [kind for kind in kinds if isinstance(kind, CSEvent)]
+        if len(cs_kinds) == len(kinds) and (
+            problem := prefix_problem(cs_kinds)
+        ):
+            problems.append(problem)
         if problems:
             raise ValueError("; ".join(problems))
         return self

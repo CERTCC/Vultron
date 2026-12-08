@@ -73,6 +73,11 @@ from vultron.measure.history import (
     CaseEventHistory,
     EventKind as HistoryKind,
 )
+from vultron.measure.scoring import (
+    NotAJointStateError,
+    joint_state_problems,
+    recorded_vendor_path,
+)
 from vultron.measure.sequences import CaseStateSequence, Placement
 from vultron.measure.standing.options import CSOption, EMOption, RMOption
 
@@ -221,6 +226,7 @@ def _recorded_case_wide(
 
 
 def _vendor_paths(
+    history: CaseEventHistory,
     vendors: Sequence[CaseStateSequence],
     rm_of: dict[str, RM],
     unaware: Sequence[str],
@@ -231,16 +237,23 @@ def _vendor_paths(
     paths = []
     public = pxa
     for sequence in vendors:
-        vf, d, sequence_pxa = cs_dimensions(replay_cs_history(sequence.kinds))
-        paths.append(VendorPath(rm_of[sequence.participant], vf, d))
+        paths.append(
+            recorded_vendor_path(
+                history, sequence, rm_of[sequence.participant]
+            )
+        )
         # Every vendor's sequence holds the case's P, X and A alike, so each
         # reaches the same public state, and it places the case's.
-        public = sequence_pxa
-    paths.extend(VendorPath(RM.START, CS_vf.vf, CS_d.d) for _ in unaware)
+        public = cs_dimensions(replay_cs_history(sequence.kinds))[2]
+    paths.extend(
+        VendorPath(RM.START, CS_vf.vf, CS_d.d, accepted=False) for _ in unaware
+    )
     if public is None:
         raise ValueError(
             "a case whose vendors are all unnotified needs its public state"
         )
+    if problems := joint_state_problems(paths):
+        raise NotAJointStateError(problems)
     return tuple(paths), public
 
 
@@ -267,6 +280,8 @@ def case_prefix(
             vendor has a sequence to place it; required then.
 
     Raises:
+        NotAJointStateError: a vendor stands where the walk has no state,
+            as :meth:`~vultron.measure.scoring.CaseRecord.state` refuses it.
         ValueError: *unaware* vendors and no sequence, with no *pxa*.
     """
     vendors = list(sequences)
@@ -296,7 +311,7 @@ def case_prefix(
             position = history.events.index(exit_)
             key = (exit_.log_index, position, 0)
             keyed[key] = keyed.get(key, set()) | _exit_events(end)
-    paths, public = _vendor_paths(vendors, rm_of, unaware, pxa)
+    paths, public = _vendor_paths(history, vendors, rm_of, unaware, pxa)
     state = JointState(paths, public, em, end)
     return WalkPrefix(
         state, tuple(frozenset(keyed[key]) for key in sorted(keyed))

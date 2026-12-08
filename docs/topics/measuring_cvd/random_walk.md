@@ -169,17 +169,17 @@ in the random walk process without needing to rely on teleportation.
 With our modification in place, we are ready to compute the PageRank of
 each node in the graph. Results are shown in the preceding table.
 
-## The baselines of the twelve desiderata
+!!! info "In the reference implementation"
 
-The PageRank values above estimate how often a walk is in each state.
-The baseline of each of the report's twelve desiderata is a different quantity: the frequency ($f_d$) with which the walk's history meets it.
-The same walk, solved exactly as an absorbing Markov chain, gives the baselines below.
-These are the published values of the [event frequency table](./reasoning_over_histories.md), as exact fractions.
+    The PageRank values above estimate how often a walk is in each state.
+    The baseline of each of the report's twelve desiderata is a different quantity: the frequency ($f_d$) with which the walk's history meets it.
+    The code solves the same walk exactly, as an absorbing Markov chain, and gives the baselines below.
+    These are the published values of the [event frequency table](./reasoning_over_histories.md), as exact fractions.
 
-```python exec="true" idprefix=""
-from vultron.measure.baselines.render import original_baseline_table
+    ```python exec="true" idprefix=""
+    from vultron.measure.baselines.render import original_baseline_table
 
-print(original_baseline_table())
-```
+    print(original_baseline_table())
+    ```
 
-[Judging a Case Against Chance](./judging_against_chance.md) gives the walk that the measures use today, which extends this one to the events of the process models, and the baseline of every desideratum.
+    [Judging a Case Against Chance](./judging_against_chance.md) gives the walk that the measures use today, which extends this one to the events of the process models, and the baseline of every desideratum.
