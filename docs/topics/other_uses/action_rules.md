@@ -45,7 +45,7 @@ This rule structure follows a common user story pattern:
 
 ## CVD Action Suggestion Rules
 
-The table below lists the authored action rules of [ADR-0216](../../adr/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md).
+The table below lists the authored action rules of [ADR-0216](../../adr/archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md).
 Each rule carries over one pattern and action of the original CS rules, shown in the column "Carried over from".
 A rule can be narrowed by the vendor's report management (RM) state, the case's embargo management (EM) state, or the vendor's consent to an embargo (PEC), wherever those states change what the rule is.
 A rule names the desiderata that its reason serves, where its reason is one: situation awareness (SA), detection, and defense order no events.

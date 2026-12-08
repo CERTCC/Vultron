@@ -186,7 +186,7 @@ The case does not record which vendors the vul affects.
 A vendor that the vul does not affect decides that the report is invalid, and a measure cannot tell this decision from a wrong decision about a real vul.
 Thus a desideratum scoped to valid reports measures the timing of the decisions, and the path preference for correct validation measures whether they were right.
 
-A scope for scoring is one vendor ([ADR-0200](../../adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
+A scope for scoring is one vendor ([ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
 A vendor's scope holds every desideratum of every theme, with each group of equivalent desiderata counted once.
 It leaves out $\evV_i \prec \evF_j$, which is contested ([Handling and Completion](handling_and_completion.md)).
 A participant with no vendor path, such as a deployer that is not also a vendor, has no scope of its own yet.

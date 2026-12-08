@@ -12,7 +12,7 @@ description: >
 {% include-markdown "../../includes/not_normative.md" %}
 
 This page records a spike for people who study the Coordinated Vulnerability Disclosure (CVD) process.
-The spike tests the option bands of [ADR-0200](../../adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md).
+The spike tests the option bands of [ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md).
 It also tests five scalar aggregates, which give one case score, against the same cases.
 The method is new, so this page gives the method, the results, and the limits.
 

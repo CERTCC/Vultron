@@ -97,5 +97,5 @@ The decision is confirmed when every desideratum's model is a joint model, no wa
 
 ## More Information
 
-The chance model, the walk and the other rules of ADR-0182 stand: one indifference walk, an incomplete case scored through its completions, a vendor's score in an end part and an embargo part ([ADR-0200](0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)), and path preferences as counts.
+The chance model, the walk and the other rules of ADR-0182 stand: one indifference walk, an incomplete case scored through its completions, a vendor's score in an end part and an embargo part ([ADR-0200](archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)), and path preferences as counts.
 The 2021 report's walk is on the Measuring CVD page [A Random Walk through CVD States](../topics/measuring_cvd/random_walk.md).

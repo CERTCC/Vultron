@@ -31,7 +31,7 @@ Read these pages first:
 At each step of the walk, each step that the rules allow is equally likely.
 Thus an active embargo does not make public awareness ($\evP$) less likely.
 
-[ADR-0200](../../adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md) puts the options of a case in bands by their outcome shifts.
+[ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md) puts the options of a case in bands by their outcome shifts.
 This is case advice.
 
 Each option has two parts for each vendor.
