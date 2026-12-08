@@ -35,6 +35,7 @@ from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
     PortInformation,
 )
+from vultron.core.behaviors.helpers.latched_ids import LatchedId
 from vultron.core.models._helpers import _as_id
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.states.em import EM, is_em_embargo_active, is_em_exited
@@ -256,9 +257,11 @@ class ReadEmbargoIdNode(DataLayerActionWithPorts):
     (BTND-01-008).
     """
 
+    _case_id: LatchedId = LatchedId()
+    """The case, latched from ``/case_id`` in ``initialise()``."""
+
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = ""
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,

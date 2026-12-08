@@ -39,6 +39,7 @@ from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
 )
+from vultron.core.behaviors.helpers.latched_ids import LatchedId
 from vultron.core.behaviors.idempotency import DeclaredRefusalMixin
 from vultron.core.behaviors.node_logger import fail_with_reason
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
@@ -64,10 +65,11 @@ class _ReceivedProductStatusMixin:
 
     # Annotation only, as in ``ReceivedRequestInputMixin``.
     INPUT_PORTS: dict[str, Any]
-    #: Read in ``initialise()``.
-    case_id: str = ""
-    participant_id: str = ""
-    sender_id: str = ""
+    name: str
+    #: Latched in ``initialise()``; each raises when read before then.
+    case_id: LatchedId = LatchedId()
+    participant_id: LatchedId = LatchedId()
+    sender_id: LatchedId = LatchedId()
     status_obj: ProductStatus | None = None
 
     def __init_subclass__(cls, **kwargs: Any) -> None:

@@ -13,9 +13,9 @@ description: >
 
 This page is the record of a spike, for people who study the Coordinated Vulnerability Disclosure (CVD) process.
 The spike of issue [#6450](https://github.com/CERTCC/Vultron/issues/6450){:target="_blank"} asked if option bands, built from the outcome shift of each option for each vendor, serve a case better than one case score.
-It tested the option bands of [ADR-0200](../adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md), and five scalar aggregates that give one case score, against the same cases.
+It tested the option bands of [ADR-0200](../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md), and five scalar aggregates that give one case score, against the same cases.
 The page keeps the method, the results, and the limits of that spike as a record.
-It is not the design of case advice.
+It is not the design of case advice: [ADR-0235](../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md) later replaced the option bands.
 
 Read [What Makes a Case Go Well](../topics/measuring_cvd/what_makes_a_case_go_well.md) and [Judging a Case Against Chance](../topics/measuring_cvd/judging_against_chance.md) first.
 The chance model and the desiderata weights come from [ADR-0182](../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md).

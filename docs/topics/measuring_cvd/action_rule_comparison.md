@@ -14,10 +14,10 @@ description: >
 This page compares two kinds of advice for the Coordinated Vulnerability Disclosure (CVD) process.
 An **authored action rule** suggests an action to a role at a position, and says why.
 [Recommended Action Rules for CVD](../other_uses/action_rules.md) lists them.
-**Case advice** puts each open option in an option band by its outcome shift for each vendor ([ADR-0200](../../adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
+**Case advice** puts each open option in an option band by its outcome shift for each vendor ([ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
 The authored rules are a person's claim, and case advice is the evidence of the chance model.
 Neither one is ground truth.
-A disagreement marks a wrong rule or a blind spot in the chance model, and only a person can say which ([ADR-0216](../../adr/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)).
+A disagreement marks a wrong rule or a blind spot in the chance model, and only a person can say which ([ADR-0216](../../adr/archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)).
 
 Read [Option Bands Against Pathology Cases](../../research/option_bands.md) first: it defines the bands, the outcome shift, and the desiderata this page names.
 

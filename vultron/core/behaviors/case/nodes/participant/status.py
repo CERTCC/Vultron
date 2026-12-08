@@ -42,9 +42,8 @@ from vultron.core.behaviors.case.nodes.participant.status_effective import (
 )
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
+    LatchedId,
     executing_actor_id,
-    reject_blank_id,
-    require_latched,
 )
 from vultron.core.behaviors.narrative_log import (
     log_cs_transition,
@@ -90,6 +89,10 @@ class CreateParticipantStatusNode(
         **DataLayerActionWithPorts.INPUT_PORTS,
         _SUBJECT_PORT: PortInformation(data_type=object, required=False),
     }
+
+    _actor_id: LatchedId = LatchedId("the status write's subject")
+    """The subject latched for this tick; raises when read before
+    ``initialise`` latched one."""
 
     def __init__(
         self,
@@ -183,20 +186,19 @@ class CreateParticipantStatusNode(
                 given with an *actor_id* (two channels for one value,
                 BTND-01-007), or is empty or ``/``-prefixed.
         """
-        reject_blank_id(name or type(self).__name__, actor_id, "actor_id")
+        super().__init__(name=name or self.__class__.__name__)
+        self._actor_id = actor_id
         if subject_key is not None and (
             actor_id is not None
             or not subject_key.strip()
             or subject_key.startswith("/")
         ):
             raise VultronWiringError(
-                f"{name or type(self).__name__}: a subject_key must be a"
+                f"{self.name}: a subject_key must be a"
                 " non-empty bare key, given with no actor_id, got"
                 f" subject_key={subject_key!r}, actor_id={actor_id!r}"
                 " (BTND-01-007)"
             )
-        super().__init__(name=name or self.__class__.__name__)
-        self._latched_actor_id = actor_id
         # The value handed to the constructor is the execution-scoped baseline.
         # ``stop()`` restores it after every tick so a pre-built node re-used
         # for a second actor cannot inherit the first actor's latched id (#3268).
@@ -236,20 +238,10 @@ class CreateParticipantStatusNode(
                     f"{self.name}: no subject on '/{self._subject_key}'"
                     f" for the status write (got {subject!r})"
                 )
-            self._latched_actor_id = subject
-        elif self._latched_actor_id is None:
-            self._latched_actor_id = executing_actor_id(self)
-
-    @property
-    def _actor_id(self) -> str:
-        """The subject latched for this tick.
-
-        Raises:
-            VultronWiringError: Read before ``initialise`` latched one.
-        """
-        return require_latched(
-            self.name, self._latched_actor_id, "the status write's subject"
-        )
+            self._actor_id = subject
+        elif not type(self)._actor_id.is_latched(self):
+            # Not latched by the constructor: the executing actor.
+            self._actor_id = executing_actor_id(self)
 
     def stop(self, new_status: Status = Status.INVALID) -> None:
         """Reset the execution-scoped actor id after each tick.
@@ -265,7 +257,7 @@ class CreateParticipantStatusNode(
         makes the actor id execution-scoped: the next ``initialise``
         re-reads it from the port.
         """
-        self._latched_actor_id = self._initial_actor_id
+        self._actor_id = self._initial_actor_id
         super().stop(new_status)
 
     def _persist_status(

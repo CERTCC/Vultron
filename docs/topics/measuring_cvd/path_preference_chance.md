@@ -14,7 +14,7 @@ description: >
 This page records a spike for people who study the Coordinated Vulnerability Disclosure (CVD) process.
 The spike adds embargo consent and joining to the indifference walk.
 It then asks which path preferences get a chance value from the walk.
-The page gives the models, the chance values, and a recommendation for the option bands of [ADR-0200](../../adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md).
+The page gives the models, the chance values, and a recommendation for the option bands of [ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md).
 
 Read these pages first:
 
