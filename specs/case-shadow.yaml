@@ -263,7 +263,7 @@ groups:
       applies, unknown and not scored.
     rationale: >-
       A case's standing and case advice use one list of states, so "met"
-      means the same thing on every page (ADR-0235 rule 1).
+      means the same thing on every page (ADR-0235).
     verification: >-
       `test/measure/standing/test_standing.py::test_the_status_has_exactly_the_six_states_of_adr_0235`
       asserts the six states, and

@@ -43,8 +43,8 @@ from vultron.primitives import NonEmptyString
 class DesideratumStatus(StrEnum):
     """Where a vendor's case stands on a desideratum (ADR-0190, ADR-0235).
 
-    The six states of ADR-0235 rule 1, which a case's standing and case
-    advice share.  :func:`desideratum_status` classifies the first four by
+    The six states of SHD-03-005, which a case's standing and case advice
+    share.  :func:`desideratum_status` classifies the first four by
     the ends the vendor's walk can still reach.
     """
 
@@ -108,7 +108,7 @@ def desideratum_status(reading: ChanceReading) -> DesideratumStatus:
       in play.
 
     A case's standing calls it at where the case stands; case advice calls
-    it at that point extended by an option (ADR-0235 rule 1).  How a case
+    it at that point extended by an option (SHD-03-006).  How a case
     score counts a scope never entered (ADR-0182) is a scoring rule, and
     does not change the state.
     """

@@ -132,7 +132,7 @@ _SETTLED = frozenset(
 
 
 def _status_from_score(term: TermScore) -> DesideratumStatus:
-    """The status ADR-0235 rule 1 gives a term, read from its expected
+    """The status SHD-03-006 gives a term, read from its expected
     outcome and its chance of entering the scope alone.
 
     A scope never entered counts as met in the outcome, so the outcome is
@@ -493,7 +493,7 @@ def test_the_status_has_exactly_the_six_states_of_adr_0235() -> None:
 def test_a_desideratums_state_is_read_from_the_ends_the_walk_can_reach(
     value: Fraction | None, entered: Fraction, status: DesideratumStatus
 ) -> None:
-    """ADR-0235 rule 1: the ends that enter the scope decide met, broken
+    """SHD-03-006: the ends that enter the scope decide met, broken
     and in play; no end entering it is no longer applies.  Ends that meet
     it beside ends that never enter its scope leave it in play."""
     reading = ChanceReading(
