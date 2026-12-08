@@ -368,7 +368,7 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/embargo/nodes/reject_proposed.py::EmbargoOutlivesDisclosureNode::case_id": 6579,
         "vultron/core/behaviors/embargo/nodes/reject_proposed.py::OwnerRejectionAppliesNode::case_id": 6579,
         "vultron/core/behaviors/embargo/nodes/reject_proposed.py::OwnerRejectionAppliesNode::embargo_id": 6579,
-        "vultron/core/behaviors/embargo/nodes/relay.py::CollectEmbargoInviteRecipientsNode::case_id": 6579,
+        "vultron/core/behaviors/embargo/nodes/relay_recipients.py::CollectEmbargoInviteRecipientsNode::case_id": 6579,
         "vultron/core/behaviors/embargo/nodes/relay.py::RelayEmbargoInviteToEachNode::answers": 6579,
         "vultron/core/behaviors/embargo/nodes/relay.py::RelayEmbargoInviteToEachNode::case_id": 6579,
         "vultron/core/behaviors/embargo/nodes/relay.py::RelayEmbargoInviteToEachNode::embargo_id": 6579,

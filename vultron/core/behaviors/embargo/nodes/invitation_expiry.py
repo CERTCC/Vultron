@@ -77,7 +77,7 @@ from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
 from vultron.core.sync_helpers import recorded_entries_for_case
-from vultron.errors import VultronWiringError
+from vultron.errors import VultronRefusalError, VultronWiringError
 
 _INVITE_EMISSION_SEMANTIC_TYPE = (
     MessageSemantics.INVITE_TO_EMBARGO_ON_CASE.value
@@ -162,6 +162,31 @@ class _SeedInvitationKeys(SeededKeysDecorator):
             storage[key.path] = value
 
 
+class _RefusedExpiryFails(py_trees.decorators.Decorator):
+    """Fail one expiry whose step raised a refusal, so the loop goes on.
+
+    The CASE_MANAGER expires its own invitations: a ``VultronRefusalError``
+    raised while it does so refuses no sender's message, and left to escape
+    it would refuse the whole act.  The expiry's transaction has already
+    rolled back when the raise reaches here, so the failure writes nothing
+    (best-effort, CM-28-015).  Any other raise is ours and leaves the tree.
+    """
+
+    def tick(self) -> Iterator[py_trees.behaviour.Behaviour]:
+        try:
+            yield from super().tick()
+        except VultronRefusalError as exc:
+            self.decorated.stop(Status.INVALID)
+            self.feedback_message = f"{type(exc).__name__}: {exc}"
+            self.stop(Status.FAILURE)
+            self.status = Status.FAILURE
+            yield self
+
+    def update(self) -> Status:
+        self.feedback_message = self.decorated.feedback_message
+        return self.decorated.status
+
+
 class _ExpiryNotCommittedNode(py_trees.behaviour.Behaviour):
     """Log a refused expiry and let the loop go on (best-effort)."""
 
@@ -175,7 +200,7 @@ class _ExpiryNotCommittedNode(py_trees.behaviour.Behaviour):
         self._expiry = expiry
 
     def update(self) -> Status:
-        # A refused expiry always names why (its ``_fail``).
+        # A refused expiry always names why: its ``_fail``, or the refusal.
         self._owner._note_not_expired(
             BTBridge.get_failure_reason(self._expiry)
         )
@@ -203,7 +228,8 @@ class ExpireInvitationsNode(
     consent row, in its own transaction (a savepoint in the act's,
     ADR-0146), so a refused commit writes nothing and the case file holds
     no change the ledger lacks (CLP-07-013).  A refusal is logged as a
-    WARNING and the next invitation is tried, and the node still succeeds.
+    WARNING and the next invitation is tried, and the node still succeeds;
+    so is a ``VultronRefusalError`` one expiry raises (``_RefusedExpiryFails``).
     An internal error is not a refusal and is raised (ADR-0095, #4113).
 
     The case is read from ``/case_id`` (BTND-01-008).
@@ -226,8 +252,13 @@ class ExpireInvitationsNode(
                     name="ExpireOneInvitation",
                     memory=False,
                     children=[
-                        _SeedInvitationKeys(name="ExpiryKeys", child=expiry),
-                        _ExpiryNotCommittedNode(self, expiry),
+                        attempt := _RefusedExpiryFails(
+                            name="RefusedExpiryFails",
+                            child=_SeedInvitationKeys(
+                                name="ExpiryKeys", child=expiry
+                            ),
+                        ),
+                        _ExpiryNotCommittedNode(self, attempt),
                     ],
                 )
             ),

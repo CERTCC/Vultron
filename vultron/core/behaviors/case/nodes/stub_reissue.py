@@ -22,7 +22,6 @@ participant record, naming the Invite it supersedes in ``inReplyTo``
 ``build_stub_invite`` every stub Invite shares.
 """
 
-import json
 from datetime import datetime
 from typing import cast
 
@@ -38,6 +37,7 @@ from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.case.nodes.invite_actor_emit import (
     INVITE_SEMANTIC_TYPE,
     build_stub_invite,
+    stub_invite_rsvp_stamp,
 )
 from vultron.core.behaviors.case.stub_invite_lifetime import (
     RecordedStubInvite,
@@ -50,7 +50,6 @@ from vultron.core.behaviors.embargo.decided_entries import (
     EmbargoDecision,
     decide_embargo_act,
 )
-from vultron.core.behaviors.embargo.rsvp_stamp import invite_rsvp_deadline
 from vultron.core.behaviors.embargo_entry_commits import PlannedEmbargoEntry
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
@@ -58,7 +57,9 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
+from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.models.activity_ids import derived_activity_id
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
@@ -96,10 +97,11 @@ class ReissueStubInvitesNode(
     CASE_MANAGER's own ``Update(EmbargoConsent)`` entry and written by
     copying it (ADR-0124); with no embargo in force no row changes.
 
-    Each replacement is built in the step, under an id derived from the
-    stub it replaces; the node's work-list loop then queues and commits it
-    (ADR-0119) and commits its invitee's row after it, in the act's own
-    tree (BT-25-002), all in one transaction.  The tree runs this node in the same
+    Each invitee's row is decided in the step; the node's work-list loop
+    then builds each replacement, under an id derived from the stub it
+    replaces, queues and commits it (ADR-0119) and commits its invitee's
+    row after it, in the act's own tree (BT-25-002), all in one
+    transaction.  The tree runs this node in the same
     ``ActTransaction`` as the act that staled the stub (CLP-07-015,
     ADR-0146): a failure at any step keeps neither the act nor any
     replacement, queued Invite or row change, so nothing is left for a later
@@ -163,7 +165,7 @@ class ReissueStubInvitesNode(
             [
                 entry
                 for stale in stale_stubs
-                for entry in self._reissue(dl, stale, in_force)
+                for entry in self._reissue(dl, case, stale, in_force)
             ],
         )
         return Status.SUCCESS
@@ -181,65 +183,77 @@ class ReissueStubInvitesNode(
     def _reissue(
         self,
         dl: CaseOutboxPersistence,
+        case: VulnerabilityCase,
         stale: RecordedStubInvite,
         embargo_in_force: str | None,
     ) -> list[PlannedEmbargoEntry]:
-        """Build the replacement for *stale*; the entries that send it.
+        """Decide *stale*'s invitee's row; the entries that send its replacement.
 
         The replacement's id is derived from the Invite it replaces, so the
         same staled stub always gets the same replacement id (ID-04-004).
-        The build stores it, inside the node's transaction: a refused commit
-        must not leave a stored replacement that makes the stub look
-        answered for (ADR-0146).  The loop queues it just before its entry
-        commits (ADR-0119), then commits the invitee's row
-        (:meth:`_invitee_row_decision`).
+        The loop builds it (which stores and stamps it) and queues it when
+        its entry's turn comes, after the previous replacement's entries
+        committed, so it states the ledger tail held then (SYNC-18-002,
+        ADR-0119), then commits the invitee's row
+        (:meth:`_invitee_row_decision`).  All of it runs in the node's
+        transaction: a refused commit must not leave a stored replacement
+        that makes the stub look answered for (ADR-0146).
         """
-        assert self.actor_id is not None
-        assert self.trigger_activity_factory is not None
-        activity_id, activity_blob = build_stub_invite(
-            datalayer=dl,
-            factory=self.trigger_activity_factory,
-            actor_id=self.actor_id,
-            case_id=self.case_id,
-            invitee_id=stale.invitee_id,
-            offered_roles=list(stale.roles) or None,
-            # The replacement is made for whoever asked for the Invite it
-            # replaces, and carries out what that Invite carried out: the
-            # request, or the Invite before it in the thread.  On the wire it
-            # names the Invite it supersedes (CM-11-044), so the request
-            # stays reachable along the thread (CM-24-020).
-            authorship=(
-                delegated_authorship(
-                    doing_actor_id=self.actor_id,
-                    requesting_actor_id=stale.attributed_to,
-                    request_id=stale.in_reply_to,
-                )
-                if stale.attributed_to is not None
-                else None
-            ),
-            in_reply_to=stale.invite_id,
-            actor_config=self._actor_config,
-            activity_id=self._replacement_id(stale),
-            at=self._require_act_instant(),
+        factory = self.trigger_activity_factory
+        actor_id = self.actor_id
+        assert actor_id is not None
+        assert factory is not None
+        case_id = self.case_id
+        activity_id = self._replacement_id(stale)
+        at = self._require_act_instant()
+        # The replacement is made for whoever asked for the Invite it
+        # replaces, and carries out what that Invite carried out: the
+        # request, or the Invite before it in the thread.  On the wire it
+        # names the Invite it supersedes (CM-11-044), so the request stays
+        # reachable along the thread (CM-24-020).
+        authorship = (
+            delegated_authorship(
+                doing_actor_id=actor_id,
+                requesting_actor_id=stale.attributed_to,
+                request_id=stale.in_reply_to,
+            )
+            if stale.attributed_to is not None
+            else None
         )
+        # The row takes the deadline the replacement's ``endTime`` carries:
+        # the same stamp, and a time serializes whole (CS-13-007).
         decision = self._invitee_row_decision(
             dl,
             stale.invitee_id,
             embargo_in_force,
-            invite_rsvp_deadline(json.loads(activity_blob)),
+            stub_invite_rsvp_stamp(case, at, self._actor_config).rsvp_deadline,
         )
         self._reissued.append((stale, activity_id))
-        # The row follows the replacement Invite (RF-08-005).
-        return self._sent_then_rows(
-            decision,
-            self._sent_activity_entry(
-                case_id=self.case_id,
+
+        def _send() -> LedgerEntryToCommit:
+            built_id, blob = build_stub_invite(
+                datalayer=dl,
+                factory=factory,
+                actor_id=actor_id,
+                case_id=case_id,
+                invitee_id=stale.invitee_id,
+                offered_roles=list(stale.roles) or None,
+                authorship=authorship,
+                in_reply_to=stale.invite_id,
+                actor_config=self._actor_config,
                 activity_id=activity_id,
-                activity_blob=activity_blob,
+                at=at,
+            )
+            self._emit_through_seam(built_id, blob)
+            return self._sent_activity_entry(
+                case_id=case_id,
+                activity_id=built_id,
+                activity_blob=blob,
                 semantic_type=INVITE_SEMANTIC_TYPE,
-            ),
-            send=lambda: self._emit_through_seam(activity_id, activity_blob),
-        )
+            )
+
+        # The row follows the replacement Invite (RF-08-005).
+        return self._sent_then_rows(decision, activity_id, _send)
 
     def _invitee_row_decision(
         self,

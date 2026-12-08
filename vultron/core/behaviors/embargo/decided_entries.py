@@ -381,22 +381,22 @@ class ComposesEmbargoDecisionCommits(ComposesEmbargoEntryCommits):
     def _sent_then_rows(
         self,
         decision: EmbargoDecision,
-        sent: LedgerEntryToCommit,
-        send: Callable[[], object],
+        activity_id: str,
+        send: Callable[[], LedgerEntryToCommit],
     ) -> list[PlannedEmbargoEntry]:
         """The entries of an activity this node sends, then of its rows.
 
-        *sent* records the activity, which *send* queues just before *sent*
-        commits (ADR-0119,
-        :meth:`~vultron.core.behaviors.sync.commit_entries.ComposesLedgerCommits._sent_just_before`);
+        *send* builds activity *activity_id*, queues it and returns its
+        entry, when the loop reaches it
+        (:meth:`~vultron.core.behaviors.sync.commit_entries.ComposesLedgerCommits._sent_at_its_turn`);
         each consent row *decision* changes follows, naming the activity,
         its immediate cause, in its thread (RF-08-005).
         """
         return self._decision_entries(
             decision,
-            cause_id=sent.object_id,
-            in_reply_to=sent.object_id,
-            act_commit=self._sent_just_before(sent, send),
+            cause_id=activity_id,
+            in_reply_to=activity_id,
+            act_commit=self._sent_at_its_turn(activity_id, send),
         )
 
     def _plan_decision(

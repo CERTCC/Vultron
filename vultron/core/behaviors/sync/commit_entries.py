@@ -57,7 +57,7 @@ from vultron.core.behaviors.sync.ledger_entry_input import (
     LedgerEntryToCommit,
 )
 from vultron.core.behaviors.work_list_loop import WorkListLoop
-from vultron.errors import VultronWiringError
+from vultron.errors import VultronBTInternalError, VultronWiringError
 
 #: The work list of entries a :class:`ComposesLedgerCommits` node commits.
 LEDGER_ENTRIES_TO_COMMIT_KEY = "ledger_entries_to_commit"
@@ -223,19 +223,31 @@ class ComposesLedgerCommits(ComposesLedgerCommit):
         self._publish_entries([entry])
 
     @staticmethod
-    def _sent_just_before(
-        entry: LedgerEntryToCommit, send: Callable[[], object]
+    def _sent_at_its_turn(
+        activity_id: str, send: Callable[[], LedgerEntryToCommit]
     ) -> PlannedLedgerEntry:
-        """*entry*, recording an activity *send* queues just before it commits.
+        """The entry recording activity *activity_id*, sent at its turn.
 
-        The loop runs *send* when it reaches the entry: after every earlier
-        entry committed and right before this one does (ADR-0119), in the
-        node's transaction, so a refused commit takes the queued activity
-        back with it (OX-03-002, ADR-0146).
+        *send* builds the activity under *activity_id*, queues it and
+        returns the entry recording it.  The loop calls it when it reaches
+        the entry: after every earlier entry committed and right before this
+        one does (ADR-0119), in the node's transaction, so the activity
+        states the ledger tail its sender holds then (SYNC-18-002), and a
+        refused commit takes the stored and queued activity back with it
+        (OX-03-002, ADR-0146).
+
+        Raises (from the loop):
+            VultronBTInternalError: *send* built the activity under another
+                id; the entries planned to follow it name *activity_id*.
         """
 
         def _build() -> LedgerEntryToCommit:
-            send()
+            entry = send()
+            if entry.object_id != activity_id:
+                raise VultronBTInternalError(
+                    f"the activity planned as '{activity_id}' was built as"
+                    f" '{entry.object_id}'"
+                )
             return entry
 
         return PlannedLedgerEntry(build=_build)
