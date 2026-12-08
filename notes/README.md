@@ -47,14 +47,14 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
 - **`call-out-simulation-plan.md`** · `plan`
   Personality bundles, a config surface for backends, and fuzzed multi-actor runs.
   **Load when**: designing a backend bundle, a backend config surface, or a fuzz demo.
+- **`case-actor-cluster.md`** · `plan`
+  A Raft-replicated CaseActor cluster for high-availability CASE_MANAGER writes.
+  **Load when**: working on CASE_MANAGER availability or multi-node ledger writes.
 - **`case-advice-goal-by-goal.md`** · `plan`
   Rulings ADR-0235 leaves to the build: the likelihood over futures that enter a
   desideratum's scope, exact zones and marks, failed expectations in CI, Task order.
   **Load when**: building case advice's per-desideratum states, comparison, page,
   hindsight marks or expectations.
-- **`case-actor-cluster.md`** · `plan`
-  A Raft-replicated CaseActor cluster for high-availability CASE_MANAGER writes.
-  **Load when**: working on CASE_MANAGER availability or multi-node ledger writes.
 - **`case-completion.md`** · `plan`
   When a close is good: each closer's completion events, no time limit, attacks
   after a close as a fact, and the "breaks no goal" rule claim (ADR-0229).

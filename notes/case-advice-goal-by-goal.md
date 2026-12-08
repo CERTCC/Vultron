@@ -9,6 +9,7 @@ tracks:
   - "#7156"   # hindsight marks: beaten or not beaten
   - "#7157"   # one list: options, good practices, expectations
   - "#7131"   # the shared desideratum states
+  - "#7132"   # the reader pages
   - "#7125"   # remove the bands once the new comparison is checked
   - "#7114"   # epic: options beside the good outcomes they leave in reach
 description: >
@@ -47,7 +48,7 @@ option that only makes "closed as invalid" more likely therefore gets no mark.
 The `expected_outcomes` reading counts a never-entered scope as met, so the
 same option reads as a gain. Decided by the maintainer on 2026-12-08 (#7115).
 
-- A desideratum is **no longer applies** only when no reachable future enters
+- A desideratum's state is **no longer applies** only when no reachable future enters
   its scope (`desiderata_values` gives `None`). A partial change in the chance
   of entering it moves neither the zone nor the mark.
 - A case score still counts a never-entered scope as met (ADR-0182). The two
@@ -58,12 +59,12 @@ same option reads as a gain. Decided by the maintainer on 2026-12-08 (#7115).
 
 The walk gives `Fraction` values. Zones and marks are computed from those values,
 never from floats, so that 1/3 and 2/3 fall in toss-up and `=` means exactly
-equal (ADR-0235 rules 2 and 3). Tests hold each boundary at its exact value.
+equal, as ADR-0235 decides for zones and marks. Tests hold each boundary at its exact value.
 
 ### The state classifier is one function
 
 The state after an option and the status of a case's history are the same
-classification at different points (ADR-0235 rule 1). Case advice calls the
+classification at different points (ADR-0235). Case advice calls the
 `DesideratumStatus` classifier that #7131 reshapes, at the prefix extended by
 the option. It does not write a second one.
 
@@ -71,7 +72,8 @@ the option. It does not write a second one.
 
 An expectation that fails at a position its pattern matches fails the test
 suite, unless the expectation cites an open issue for the chance model's blind
-spot there, such as #6492 for an embargo's protection. Every result, cited or
+spot there. An embargo's protection of the fix desiderata is one such blind
+spot: spike #6492 found that a chance baseline cannot see it. Every result, cited or
 not, is listed on the generated page, and that page keeps the currency check
 that SHD-05-009 gives the comparison page today.
 
@@ -95,8 +97,8 @@ in its own PR, and the cited blind spots stay visible without turning CI red.
 4. #7125 removes the bands, layers and generated action rules, and repoints
    the specs, notes, pages and glossary. #7132 writes the reader pages.
 
-The band code stays in place and keeps passing its tests until step 4
-(ADR-0235 rule 11). A Task in steps 2 and 3 adds the new advice beside the
+ADR-0235 keeps the band code in place, passing its tests, until #7125 removes
+it. A Task in steps 2 and 3 adds the new advice beside the
 bands and does not edit them.
 
 ## Requirements
