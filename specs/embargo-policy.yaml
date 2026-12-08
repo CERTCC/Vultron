@@ -1354,7 +1354,6 @@ groups:
   - id: EP-06-001
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       An idempotent retry or re-processing of a participant add-or-update MUST NOT
       remove or downgrade any consent row. That covers each row that has left
@@ -1364,6 +1363,14 @@ groups:
       revokes or erases consent that was already given. The positive-path idempotency
       rule (don't double-add) is covered by CM-13-005; this rule covers the negative
       path (don't downgrade).
+    verification: >-
+      Integration tests drive the forbidden re-processing over rows that have left
+      `UNINVITED`. `test/core/behaviors/sync/test_participant_retry_keeps_consent.py`
+      adds a seated participant again from a fresh read of its stored record and asserts
+      that the add writes nothing and every `INVITED`, `AGREED`, `DECLINED` and
+      `TIMED_OUT` row is kept; it then re-delivers an add entry that carried a row as
+      `INVITED` after the invitee's Accept entry made it `AGREED`, and asserts that the
+      row stays `AGREED`.
     relationships:
     - rel_type: uses_definition
       spec_id: CM-18-001
@@ -1654,7 +1661,6 @@ groups:
   - id: EP-07-004
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       A receiving actor MUST NOT reject an `Invite(EmbargoEvent)` as malformed
       solely on the basis of a sub-minimum deadline.
@@ -1662,6 +1668,14 @@ groups:
       Rejecting the invitation would hand a hostile sender exactly what they want —
       an invite that never takes effect — and punishes the invitee for the inviter's
       misbehaviour.
+    verification: >-
+      Unit tests in `test/wire/as2/test_extractor.py` extract embargo Invites whose RSVP
+      deadline breaks the policy. `test_sub_minimum_deadline_is_not_rejected` gives a
+      deadline already past and asserts that the Invite is still extracted as
+      `INVITE_TO_EMBARGO_ON_CASE` with its deadline clamped to the 72-hour minimum after
+      `published`. `test_naive_embargo_end_is_read_as_utc_not_rejected` gives an embargo
+      end with no offset and asserts that the Invite is extracted, not rejected, with
+      its deadline lowered to that end.
     relationships:
     - rel_type: derives_from
       spec_id: EP-07-003

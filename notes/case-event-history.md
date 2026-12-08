@@ -116,8 +116,8 @@ reachable score: the walks share events.
 
 Count each group of equivalent desiderata once in a part, through `count_once`.
 Reason: `E ≺ P`, `E ≺ X` and `E ≺ A` hold together, and so do the three `Ex_own`
-ones, so counting each adds the same skill three times (`process_model_desiderata.md`
-§ "The desiderata are not independent").
+ones, so counting each adds the same skill three times (`judging_against_chance.md`
+§ "Equivalence and implication").
 
 Read a vendor's scope list from `vultron.measure.baselines.scope_desiderata()`, not
 from a filter of the catalog in the consumer: case advice sums it, the case score's

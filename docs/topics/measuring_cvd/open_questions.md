@@ -86,9 +86,9 @@ Researchers could ask these questions before the Foundations model existed.
 The model adds a short statement of each question in terms of the six events.
 Each statement shows which data a CVD practice must collect to answer the question.
 
-The same question applies to the extended desiderata on [Desiderata from the Process Models](process_model_desiderata.md).
+The same question applies to every desideratum of the [catalog](what_makes_a_case_go_well.md#the-catalog).
 [ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md) takes each baseline from the smallest model that holds the desideratum's events, not from a walk over the whole case.
-[Chance baselines](process_model_desiderata.md#chance-baselines) gives these baselines, and the walk gives each one exactly.
+[Where each desideratum's chance comes from](judging_against_chance.md#where-each-desideratums-chance-comes-from) gives these baselines, and the walk gives each one exactly.
 
 ---
 
@@ -214,7 +214,7 @@ Consider an MPCVD case with 15 vendors:
 
 The proposed criterion is a high median skill coefficient across the vendors, with a low variance.
 This case probably fails that criterion, but the case protected most users.
-Vultron reports the unweighted median and spread of the vendors' scores, as [Benchmarking MPCVD](benchmarking_mpcvd.md#scoring-a-multi-party-case) describes, and that summary has the same problem.
+Vultron reports the unweighted median and spread of the vendors' scores, as [Many vendors](judging_against_chance.md#many-vendors) describes, and that summary has the same problem.
 
 A small set of vendor and product pairs can also hold a large part of the risk from a vul.
 Thus an aggregate over all vendor and product pairs can give a wrong result.

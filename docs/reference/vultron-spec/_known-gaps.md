@@ -15,6 +15,15 @@ print(requirement_callout(
 ))
 ```
 
+### Tracked by [#1164](https://github.com/CERTCC/Vultron/issues/1164)
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout
+print(requirement_callout(
+    "ENC-02-002",
+))
+```
+
 ### Tracked by [#1184](https://github.com/CERTCC/Vultron/issues/1184)
 
 ```python exec="true" idprefix=""
@@ -231,15 +240,6 @@ print(requirement_callout(
 ))
 ```
 
-### Tracked by [#5388](https://github.com/CERTCC/Vultron/issues/5388)
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "ENC-02-002",
-))
-```
-
 ### Tracked by [#5636](https://github.com/CERTCC/Vultron/issues/5636)
 
 ```python exec="true" idprefix=""
@@ -255,17 +255,6 @@ print(requirement_callout(
 from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
     "VP-05-021",
-))
-```
-
-### Tracked by [#6980](https://github.com/CERTCC/Vultron/issues/6980)
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "CM-12-002",
-    "CM-14-001",
-    "CM-14-004",
 ))
 ```
 

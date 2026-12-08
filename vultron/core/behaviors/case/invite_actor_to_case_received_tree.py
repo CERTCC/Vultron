@@ -65,7 +65,7 @@ def _close_writer(
 ) -> CreateParticipantStatusNode:
     """The RM ``CLOSED`` writer for the invitee on ``/invitee_id``."""
     return CreateParticipantStatusNode(
-        actor_id="",
+        actor_id=None,
         rm_state=RM.CLOSED,
         vf_state=vf_state,
         d_state=None,
@@ -120,7 +120,7 @@ def close_rejecting_invitee(
 def create_reject_invite_actor_to_case_received_tree(
     case_id: str,
     invite_id: str,
-    invitee_id: str | None = None,
+    invitee_id: str,
     *,
     sender_rule: SenderRule,
 ) -> py_trees.composites.Sequence:
@@ -144,9 +144,8 @@ def create_reject_invite_actor_to_case_received_tree(
     Args:
         case_id: ID of the VulnerabilityCase referenced by the invite; never
             empty.
-        invitee_id: Actor ID of the rejecting invitee (the reply's sender).
-            Required for AC-3 effects; omit only when the invitee cannot be
-            resolved, in which case the sender guard refuses.
+        invitee_id: Actor ID of the rejecting invitee: the reply's sender,
+            which every received event names (ARCH-10-001).
         invite_id: ID of the recorded stub Invite the Reject answers.
         sender_rule: The use case's declared sender rule; the factory
             composes the sender guard from it (HP-01-025).
@@ -154,22 +153,18 @@ def create_reject_invite_actor_to_case_received_tree(
     Returns:
         Root ``RejectInviteActorToCaseReceivedBT`` Sequence node.
     """
-    manager_effects: list[py_trees.behaviour.Behaviour] = []
-    if invitee_id:
-        manager_effects.extend(
-            [
-                # RM CLOSED (+ VF Vf for a VENDOR) through the status writer,
-                # a child of this tree (BT-25-001).
-                with_act_keys(
-                    close_rejecting_invitee(),
-                    {CASE_ID: case_id, INVITEE_ID: invitee_id},
-                ),
-                ApplyInviteRejectToParticipantNode(
-                    case_id=case_id,
-                    invitee_id=invitee_id,
-                ),
-            ]
-        )
+    manager_effects: list[py_trees.behaviour.Behaviour] = [
+        # RM CLOSED (+ VF Vf for a VENDOR) through the status writer, a
+        # child of this tree (BT-25-001).
+        with_act_keys(
+            close_rejecting_invitee(),
+            {CASE_ID: case_id, INVITEE_ID: invitee_id},
+        ),
+        ApplyInviteRejectToParticipantNode(
+            case_id=case_id,
+            invitee_id=invitee_id,
+        ),
+    ]
 
     return create_receive_activity_tree(
         name="RejectInviteActorToCaseReceivedBT",
@@ -183,20 +178,16 @@ def create_reject_invite_actor_to_case_received_tree(
         # A Reject closes its invitee: the handler reads a repeat from one
         # the case already records as closed as SKIPPED (CM-23-049,
         # ID-05-003).
-        closed_sender=ClosedSenderCheck(
-            sender_id=invitee_id or "", closes=True
-        ),
+        closed_sender=ClosedSenderCheck(sender_id=invitee_id, closes=True),
         sender_context=SenderCheckContext(
-            sender_id=invitee_id or "",
+            sender_id=invitee_id,
             case_id=case_id,
             invite_id=invite_id,
             invite_is_case_join=True,
         ),
         manager_effects=manager_effects,
-        manager_case_id=case_id if manager_effects else None,
-        manager_gate_name=(
-            "RejectInviteApplyEffects" if manager_effects else None
-        ),
+        manager_case_id=case_id,
+        manager_gate_name="RejectInviteApplyEffects",
     )
 
 

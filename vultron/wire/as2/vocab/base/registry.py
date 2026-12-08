@@ -171,8 +171,9 @@ def _declared_supertypes(cls: type) -> list[type[BaseModel]]:
     # test_each_declared_supertype_is_needed holds every entry registered,
     # and test_the_table_has_no_cycle holds the recursion finite.
     terms = [
-        AS2_SUPERTYPES.get(declared_type_value(base) or "")
+        AS2_SUPERTYPES.get(term)
         for base in cls.__mro__
+        if (term := declared_type_value(base)) is not None
     ]
     terms.append(core_supertype_term(cls))
     supertypes: list[type[BaseModel]] = [

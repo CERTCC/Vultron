@@ -10,6 +10,7 @@ description: >
   namespacing, refusal-arm
   fail-closed rules, and the received-tree CASE_MANAGER gate.
 related_specs:
+  - specs/architecture.yaml
   - specs/behavior-tree-integration.yaml
   - specs/behavior-tree-node-design.yaml
   - specs/case-ledger-processing.yaml
@@ -108,6 +109,26 @@ reaches the sender as a refusal, with a refusal notice that blames it, and
 `BTBridge` never reports the bug as internal (BTND-09-004, #6922). When a shared
 lookup serves both kinds of caller, keep it on `VultronNotFoundError`, and wrap
 each call whose id is our own in `own_record_expected()`.
+
+Never turn a missing id into `""` (`x or ""`) to fit a `str` parameter. A blank
+id type-checks, compares equal to another blank, and fails later on a field that
+does not name it. Decide by where the value comes from. A slot the message's
+meaning requires is a required slot of its event (`required_slots`, ARCH-10-001).
+A value from this actor's own records or run is read through a helper that
+raises when it is missing (`executing_actor_id`, `snapshot_sender_id`), or one
+whose type rules the absence out (`reference_id` on a `list[NonEmptyString | X]`
+entry). A genuine absence stays `None` in the type, and the reader handles the
+`None` (CS-08-001, #3889). The one kept blank is a fixed part of a derived id,
+`EmbargoConsent.build_id`'s "not yet seated": an encoding, not an id passed on.
+
+When a node learns an id only when it ticks, type the constructor parameter
+`str | None`: `None` means "read it at tick time", and a blank raises
+`VultronWiringError` at construction (`reject_blank_id`). Keep the latched value
+as `str | None` and read it through a property that calls `require_latched`,
+which raises `VultronWiringError` while it is still `None`. If a subclass passes
+`""` as a placeholder instead, nothing catches it: an unlatched read looks up a
+blank id, and a lookup that finds nothing reaches the sender as a refusal of its
+message (ARCH-15-002, `CreateParticipantStatusNode`).
 
 `update()` catches only the specific error types that say its condition is
 unmet, plus the parser's validation error at a node that validates received data.
@@ -621,15 +642,24 @@ Rules for the arm:
   guard that cannot answer has no safe status — FAILURE and SUCCESS both admit —
   so it must raise; `BTBridge` turns that into whole-tree FAILURE. This inverts
   BT-HELPER-01 for these nodes.
-- **Call `require_indexed_record_readable` before you act on `has_role`'s
-  `False`.** Do this in every guard or condition where "holds no role" passes
-  the act or picks a branch, such as "the sender is not the Case Owner" or the
-  owner vs. non-owner Leave arm. Give it the same actor and case as `has_role`.
-  If you omit it, a record that the case's index names but the store cannot
-  supply reads as "holds no role": the tree admits the act or runs the wrong
-  branch, for example it closes the Owner as an ordinary leaver (#4097). Until
-  #7090 decides whether `has_role` raises on this fault itself, each caller
-  makes the check.
+- **When a check on the CASE_MANAGER's copy reads a participant record to
+  answer "holds this role" or "is a participant", ask `has_role` or a sender
+  guard, or call `require_indexed_record_readable_at_case_manager` first.**
+  These raise `VultronOwnRecordMissingError` when the case's index names a
+  record for the actor that neither the store nor an inline copy supplies. A
+  check that reads the record directly answers "no role" instead, and refuses
+  the sender for the manager's own broken state (BTND-09-004). Do not raise on
+  a participant's copy: there the gap can be a copy that has not yet caught up
+  with the manager. A missing record for the store's own actor also passes,
+  because without it the store cannot tell from the roster that it is the
+  manager.
+- **When a guard or condition that can run on a participant's copy acts on
+  `has_role`'s `False`, call `require_indexed_record_readable` first.** This
+  applies where "holds no role" passes the act or picks a branch, such as the
+  owner vs. non-owner Leave arm. Give it the same actor and case as
+  `has_role`. If you omit it, a record that the index names but the store
+  cannot supply reads as "holds no role" there, and the tree runs the wrong
+  branch, for example it closes the Owner as an ordinary leaver (#4097).
 - **An "already answered" guard covers every state the permissive path leaves
   behind**, probing the earliest durable evidence that it began, not its last
   step.

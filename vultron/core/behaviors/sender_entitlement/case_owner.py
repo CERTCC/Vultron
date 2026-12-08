@@ -37,6 +37,9 @@ from vultron.core.behaviors.sender_entitlement.declarations import (
 )
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.participants.role_predicate import (
+    require_indexed_record_readable_at_case_manager,
+)
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.predicates.addressing import (
     participant_id_for_actor,
@@ -52,7 +55,14 @@ __all__ = ["SenderIsCaseOwnerNode", "is_case_owner"]
 def _holds_case_owner_role(
     datalayer: CasePersistence, case: VulnerabilityCase, actor_id: str
 ) -> bool:
-    """Return ``True`` when *actor_id*'s participant record holds CASE_OWNER."""
+    """Return ``True`` when *actor_id*'s participant record holds CASE_OWNER.
+
+    On the CASE_MANAGER's copy, an index entry for *actor_id* whose record
+    nothing supplies raises
+    :class:`~vultron.errors.VultronOwnRecordMissingError` rather than answer
+    "not the Case Owner": the fault is the manager's own (#7090).
+    """
+    require_indexed_record_readable_at_case_manager(actor_id, case, datalayer)
     participant_id = participant_id_for_actor(
         case.actor_participant_index, actor_id
     )

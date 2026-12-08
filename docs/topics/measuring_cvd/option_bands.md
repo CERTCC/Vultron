@@ -16,7 +16,7 @@ The spike tests the option bands of [ADR-0200](../../adr/0200-move-advice-puts-m
 It also tests five scalar aggregates, which give one case score, against the same cases.
 The method is new, so this page gives the method, the results, and the limits.
 
-Read [Random Walks](random_walk.md) and [Desiderata from the Process Models](process_model_desiderata.md) first.
+Read [What Makes a Case Go Well](what_makes_a_case_go_well.md) and [Judging a Case Against Chance](judging_against_chance.md) first.
 The chance model and the desiderata weights come from [ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md).
 
 ---
@@ -26,9 +26,9 @@ The chance model and the desiderata weights come from [ADR-0182](../../adr/0182-
 ### Scopes and outcome shifts
 
 A **scope** is one vendor in the case, notified or not.
-A vendor's scope holds the twelve original desiderata, the report-handling desiderata, and the embargo desiderata, for that vendor.
-It does not hold $\evV_i \prec \evF_j$, which relates two vendors.
-It does not hold $\evF_i \prec \evP$ either, because the original $\evF \prec \evP$ already holds it for the vendor.
+A vendor's scope holds the desiderata of every theme, for that vendor, as the [catalog](what_makes_a_case_go_well.md#the-catalog) lists them.
+It does not hold $\evV_i \prec \evF_j$, which relates two vendors and is contested.
+It does not hold $\evF_i \prec \evP$ either, because $\evF \prec \evP$ already holds it for the vendor.
 Each group of equivalent desiderata counts once.
 For example, $\evE \prec \evP$ stands for $\evE \prec \evX$ and $\evE \prec \evA$, because the three hold in the same histories.
 
@@ -63,6 +63,22 @@ When all end parts are equal, the embargo parts decide in the same way.
 An option's **layer** is its depth in the dominance order.
 A **top option** is a harm-free or trade-off option in layer 1.
 A coordinator's harm-free or trade-off option is **leading among yours** when no other coordinator option dominates it.
+
+!!! info "In the reference implementation"
+
+    The standing record of a case (`vultron/measure/standing/`) lists the steps that the state machines allow from each state, and names each step by its machine and its trigger.
+    Each step that a participant chooses names the participant who can take it.
+    In the record, any participant can propose an embargo, and only the Case Owner can accept, reject or end one.
+    For each step that changes a state, the record gives each vendor's change in the expected outcome of each desideratum if that step came next (`vultron/measure/baselines/values.py`).
+    A step that is an unobservable event, or that changes a desideratum over one, gives the reason instead of a number.
+    A desideratum whose scope the case never enters counts as met.
+    A step that takes a desideratum's scope out of reach changes that desideratum by 0.
+    A vendor that the case has not yet notified, at Report Management (RM) Start, is a vendor of the record too, so its notice has a number.
+    A step that changes no state is listed as advice, with no number.
+    The record also lists the CVD actions that each vendor's case state makes possible (`vultron/core/states/cs_actions.py`).
+    For example, before attacks are observed, the record lists monitoring for attacks.
+    These actions change no state, so each one is advice, with no number.
+    Case advice puts each open option that has a number in an option band (`vultron/measure/advice/`).
 
 ### The spike
 
@@ -212,8 +228,8 @@ Thus neither option dominates the other, and both are top.
 
 For a ready vendor, publication now adds a loss on $\evD \prec \evP$ and gains on $\evP \prec \evX$ and $\evP \prec \evA$.
 The sum is +0.040.
-The three desiderata are all in the original group.
-Thus one scope for each vendor and desideratum group does not show this trade-off either.
+The three desiderata are all in the end part.
+Thus one scope for each vendor and part does not show this trade-off either.
 
 ### Equivalent desiderata
 

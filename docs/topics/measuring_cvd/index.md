@@ -12,9 +12,7 @@ contents: generated
 
 Coordinated Vulnerability Disclosure (CVD) is the accepted response to vulnerable software.
 But few measures exist to show how well CVD works.
-This section describes what a Vultron case records.
-The section then shows how to turn that record into desiderata and metrics.
-Desiderata are the orders of events that a case should achieve, and metrics are measurements on cases.
+This section describes what a Vultron case records, what makes a case go well, and how to judge a case against chance.
 The pages are research material for people who study the CVD process, and no page in this section is normative.
 
 Vultron has modeled Multi-Party CVD (MPCVD) from the start.
@@ -31,10 +29,11 @@ Every main page in this section uses the difference between two kinds of state:
 Each main page tells how its measures change in a two-party case.
 A measure can stay the same, become simpler, or not apply.
 
-The [Foundations](foundations/index.md) group keeps the first-principles model from the report [A State-Based Model for Multi-Party Coordinated Vulnerability Disclosure (MPCVD)](https://doi.org/10.1184/R1/16416771){:target="_blank"} by Allen Householder and Jonathan Spring.
+The [Foundations](foundations/index.md) group keeps the first-principles model from the report [A State-Based Model for Multi-Party Coordinated Vulnerability Disclosure (MPCVD)](https://doi.org/10.1184/R1/16416771){:target="_blank"} by Allen Householder and Jonathan Spring, as the report wrote it.
 The Foundations model finds every possible history of a case with six events.
 The model then ranks the histories by twelve desired outcomes.
 Last, the model compares the observed histories against chance, and uses the difference as a measure of skill.
+The main pages count those twelve outcomes as rows of one catalog, beside the outcomes that the process models added.
 [What Does *Success* Mean in CVD?](../background/cvd_success.md) gives the twelve outcomes in plain words.
 Start with that page if the state notation is new to you.
 
@@ -46,12 +45,18 @@ The Foundations group comes after the main pages.
 <!-- BEGIN GENERATED SECTION CONTENTS — do not edit; change the mkdocs.yml nav or a listed page's description: frontmatter, then run `uv run docs-site --write` -->
 
 - [What a Case Records](what_a_case_records.md) — The events that a Vultron case records, which events belong to the case or to one participant, the two times on each entry, and the data gaps.
-- [Desiderata from the Process Models](process_model_desiderata.md) — Ordering preferences beyond the original twelve, distilled from the report, embargo, consent, and multi-party process models.
+- [What Makes a Case Go Well](what_makes_a_case_go_well.md) — What a desideratum is, the five themes that sort every desideratum by the protection it puts before an exposure, the other kinds of measure, and the catalog.
+- [Judging a Case Against Chance](judging_against_chance.md) — How a case is compared with chance: the indifference walk, each desideratum's chance baseline and weight, the desiderata that imply each other, and the scores of a case in progress and of many vendors.
+- [Defense Ready Before Exposure](defense_before_exposure.md) — The Defense theme: the desiderata that put a ready or deployed fix before public awareness, a public exploit, or attacks.
+- [Awareness Before Exposure](awareness_before_exposure.md) — The Awareness theme: the desiderata that put a vendor's knowledge of the vul, or its decision on the report, before public awareness, a public exploit, or attacks.
+- [Warning Before Harm](warning_before_harm.md) — The Warning theme: the desiderata that put public awareness before a public exploit and attacks, and a public exploit before attacks.
+- [Embargo](embargo_desiderata.md) — The Embargo theme: the desiderata that put an embargo's start, and its end on its own terms, before public awareness, a public exploit, or attacks, and every fix before that end.
+- [Handling and Completion](handling_and_completion.md) — The Handling theme: the desiderata about how a vendor handles its report, accepting it before its fix is ready, and learning of the vul before another vendor's fix is ready.
+- [Timing Metrics Within a Case](timing_metrics.md) — Intervals, dwell times, margins, and spreads that the case ledger's timestamps make measurable within one case.
 - [Option Bands Against Pathology Cases](option_bands.md) — A spike that tests option bands, and five scalar aggregates, against pathology cases written first.
 - [Chance Values for Path Preferences](path_preference_chance.md) — A spike that adds embargo Invites, their answers, and joining to the indifference walk, and finds which path preferences get a chance value.
 - [Can a Chance Model See an Embargo's Protection?](embargo_protection_chance.md) — A spike that asks if a chance model can show that an active embargo protects the fix desiderata, and finds that a chance baseline cannot.
 - [Action Rules Against Case Advice](action_rule_comparison.md) — The action rules that case advice gives one vendor, and where the authored action rules agree or disagree with them.
-- [Timing Metrics Within a Case](timing_metrics.md) — Intervals, dwell times, margins, and spreads that the case ledger's timestamps make measurable within one case.
 - [Open Questions](open_questions.md) — What measuring CVD still leaves open, from transition probabilities and the order of histories to fairness across vendors.
 - [Foundations](foundations/index.md) — The first-principles model of the original research: six events, the histories they allow, and a skill measure against chance.
 

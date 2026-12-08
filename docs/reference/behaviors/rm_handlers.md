@@ -33,12 +33,18 @@ _repo = Path.cwd()
 if str(_repo) not in sys.path:
     sys.path.insert(0, str(_repo))
 
+from datetime import UTC, datetime
+
 import py_trees
 from vultron.core.models.events.report import CreateReportReceivedEvent
+from vultron.core.models.report import VulnerabilityReport
 from vultron.core.behaviors.report.received_report_trees import create_report_received_tree
 
+report = VulnerabilityReport(
+    id_="r1", published=datetime(2026, 1, 1, tzinfo=UTC), updated=None
+)
 tree = create_report_received_tree(
-    CreateReportReceivedEvent(activity_id="a1", actor_id="actor1")
+    CreateReportReceivedEvent(activity_id="a1", actor_id="actor1", object_=report)
 )
 print("```")
 print(py_trees.display.unicode_tree(tree))

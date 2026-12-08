@@ -80,7 +80,6 @@ groups:
   - id: EMB-01-002
     priority: MUST
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       The case is at P/X/A when the vulnerability is public (q^cs ∈ ···P··), an
       exploit is public (q^cs ∈ ····X·), or attacks are observed
@@ -105,6 +104,23 @@ groups:
       proposal (MSM-02-006, MSM-02-010). A bare object URI matches no pattern's object
       type, so a receiver that lacks the terms cannot tell an embargo Invite from an
       actor Invite until it fetches them (#5266).
+    verification: >-
+      Integration tests drive an embargo Invite into a case at P, X or A and observe the
+      refusal. In `test/core/use_cases/received/test_embargo_relay_replay.py` the
+      addressee answers with one `Reject` to the CASE_MANAGER (or, at the CASE_MANAGER,
+      to the proposer) whose sealed `object` is the Invite's id, and EM and consent do
+      not move; an unaddressed copy, a `cc` copy and a peer's Invite are refused with no
+      `Reject` queued; a bare-URI Invite gets its `Reject` only after its terms are
+      fetched, and is not refused outside P/X/A; a re-delivery is refused at the
+      seen-before door with no second `Reject`.
+      `test/core/use_cases/received/test_arrival_order.py` asserts that a re-delivery
+      after the refusal is skipped by the answered-Invite guard with only one `Reject`
+      queued, `test/core/use_cases/received/test_embargo_door_check.py` holds the
+      unaddressed-copy case at the door,
+      `test/core/services/embargo_lifecycle/test_creation.py` asserts that a proposal at
+      P/X/A is refused before any write, and the unit tests in
+      `test/core/behaviors/embargo/nodes/test_pxa_refusal.py` assert that any one P, X
+      or A bit bars the embargo and that the refusal names the right recipient.
     adr:
     - ADR-0118
     testable: true
@@ -782,11 +798,15 @@ groups:
     - ADR-0113
     - ADR-0212
     verification: >-
-      Integration tests in `test/demo/` confirm that receiving EJ in EM REVISE
-      with CS matching ...pxa and no other open proposal transitions EM back to
-      ACTIVE, and that the CASE_MANAGER's
-      ledger commit and announcement of the received EJ discharge EK with no EK message
-      queued.
+      Integration tests hold a case in EM Revise at ···pxa with one open revision and
+      deliver its EJ.
+      `test/core/use_cases/received/test_last_revision_rejected_returns_to_active.py`
+      has the CASE_MANAGER receive it and asserts that EM returns to Active under the
+      embargo in force, the revision is `REJECTED`, the EJ is committed to the ledger,
+      and only `Add(CaseLedgerEntry)` fan-out is queued, with no EK of its own.
+      `test/core/behaviors/sync/nodes/test_embargo_activation_effect.py` applies the
+      rejection entry on a replica and asserts that EM returns to Active under the prior
+      embargo and that the replica queues nothing.
     testable: true
     preconditions:
     - em_state:
@@ -1511,7 +1531,6 @@ groups:
   - id: EMB-11-003
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       A Participant in RM Closed or Deferred (q^rm ∈ {C, D}) in EM Active
       while other Participants remain engaged MUST NOT automatically terminate
@@ -1521,6 +1540,16 @@ groups:
       deferral SHALL NOT automatically terminate the embargo. The embargo
       persists as long as other Participants remain engaged and the EM process
       is Active.
+    verification: >-
+      Integration tests put a case in EM Active with another participant still engaged
+      and drive one participant's own closure or deferral, the forbidden trigger.
+      `test/core/use_cases/received/case/test_closure_keeps_the_embargo.py` delivers the
+      RM Closed or Deferred activity to the CASE_MANAGER and asserts that the EM state,
+      the active embargo, the register and the Case Owner's signature are unchanged and
+      that no embargo-ending entry is committed.
+      `test/core/use_cases/triggers/case/test_own_exit_ends_no_embargo.py` runs the
+      participant's close and defer triggers on its own copy and asserts that the one
+      message queued names no embargo and that EM and the register stay as they were.
     testable: true
     preconditions:
     - em_state:
@@ -1629,7 +1658,6 @@ groups:
   - id: EMB-12-002
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       A Participant in RM Closed or Deferred (q^rm ∈ {C, D}) in EM Revise
       while other Participants remain engaged MUST NOT automatically terminate
@@ -1638,6 +1666,16 @@ groups:
       VP-13-009 applies equally in Revise state. A single Participant's closure
       or deferral SHALL NOT automatically terminate the embargo. The embargo
       remains in force even when one Participant's engagement has declined.
+    verification: >-
+      Integration tests put a case in EM Revise with another participant still engaged
+      and drive one participant's own closure or deferral, the forbidden trigger.
+      `test/core/use_cases/received/case/test_closure_keeps_the_embargo.py` delivers the
+      RM Closed or Deferred activity to the CASE_MANAGER and asserts that the EM state,
+      the active embargo, the register and the Case Owner's signature are unchanged and
+      that no embargo-ending entry is committed.
+      `test/core/use_cases/triggers/case/test_own_exit_ends_no_embargo.py` runs the
+      participant's close and defer triggers on its own copy and asserts that the one
+      message queued names no embargo and that EM and the register stay as they were.
     testable: true
     preconditions:
     - em_state:
@@ -2246,7 +2284,6 @@ groups:
   - id: EMB-13-002
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       A Participant in EM Exited MUST NOT seek new embargoes or accept new
       embargo proposals (EP) for this case when the CS state is public
@@ -2256,6 +2293,17 @@ groups:
       VP-06-001 prohibits seeking new embargoes once public disclosure, exploit
       publication, or attacks have occurred. The EXITED state
       after any of these events is terminal for embargo negotiations on this case.
+    verification: >-
+      Integration tests hold a case in EM Exited with P, X or A set and try both
+      forbidden acts.
+      `test/core/use_cases/triggers/embargo/test_no_embargo_sought_after_exit_or_attacks.py`
+      runs the propose-embargo trigger as the CASE_MANAGER and as a participant and
+      asserts that it is refused, that EM stays Exited, and that no `EmbargoEvent` is
+      stored and nothing is queued.
+      `test/core/use_cases/received/test_exited_embargo_proposal_is_rejected.py`
+      delivers a new proposal to a participant and asserts that it is refused, that the
+      only message queued is the participant's `Reject` to the CASE_MANAGER, and that
+      EM, the register and the active embargo are unchanged.
     testable: true
     preconditions:
     - em_state:
@@ -3410,7 +3458,6 @@ groups:
   - id: EMB-17-005
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       The accepted embargo is neither the Active Embargo nor an open proposal. The
       CASE_MANAGER MUST NOT then record the stale Accept as consent to the current
@@ -3419,6 +3466,17 @@ groups:
       Recording the stale Accept as consent would make the participant a signatory
       to terms they never saw. An Accept of an open proposal is not stale: the case
       can still record it on that proposal's own row (EMB-17-002). See ADR-0065.
+    verification: >-
+      Integration tests drive an Accept of terms that are neither the Active Embargo nor
+      an open proposal.
+      `test/core/use_cases/received/test_embargo_invite_lapse.py::TestLateAcceptHandling::test_late_accept_reinvite_when_stale_embargo`
+      delivers the Accept to the CASE_MANAGER and asserts that it is refused with a
+      `SUPERSEDED` refusal notice and that the accepter's row for the current embargo is
+      `INVITED` by a fresh re-invite, not `AGREED`.
+      `test/core/services/embargo_lifecycle/test_answers.py`
+      (`test_a_late_answer_naming_a_final_entry_records_nothing`) asserts at the
+      lifecycle service that a late Accept of a superseded or rejected entry changes no
+      row and makes no signatory.
     relationships:
     - rel_type: extends
       spec_id: EMB-17-003
@@ -4198,7 +4256,6 @@ groups:
   - id: EMB-19-002
     priority: MUST
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       When a case has no participants besides the CASE_MANAGER, the teardown
       announcement MUST be skipped rather than emitted with an empty recipient list.
@@ -4206,6 +4263,12 @@ groups:
       An activity addressed to nobody is undeliverable, and delivery discards it anyway; constructing one
       only adds a queue entry that can never be resolved. Skipping keeps the teardown itself unaffected,
       consistent with the announcement being best-effort — a notification gap MUST NOT block a teardown.
+    verification: >-
+      An integration test in
+      `test/core/behaviors/embargo/test_teardown_with_no_one_to_tell.py` runs the
+      embargo teardown tree on a case whose only participant is the CASE_MANAGER. It
+      asserts that the teardown succeeds, EM is Exited and the teardown entry is
+      committed, while no announcement is built and the outbox stays empty.
     relationships:
     - rel_type: extends
       spec_id: EMB-19-001

@@ -16,7 +16,7 @@ A strict ``xfail``: nothing in ``vultron/`` encrypts a message, so the
 CASE_MANAGER's outbox hands the emitter the sealed body in cleartext.
 The encryption scheme is not chosen yet (ENC-02-002's rationale), and no
 actor profile can publish an encryption key (``notes/encryption.md``); both
-are #5388. When it lands, the test XPASSes and ``strict=True`` fails the
+are #1164. When it lands, the test XPASSes and ``strict=True`` fails the
 build, so the builder adds a check against the chosen scheme and the
 recipient's published key.
 """
@@ -59,7 +59,7 @@ def _readable(body: str) -> bool:
     """Whether *body* shows the Invite's cleartext to anyone who holds it.
 
     An encrypted message can still be a JSON object with a ``type`` (an AS2
-    envelope around the ciphertext, #5388), so the check is on content.
+    envelope around the ciphertext, #1164), so the check is on content.
     """
     return _CLEARTEXT in body
 
@@ -75,7 +75,7 @@ def test_a_readable_body_is_recognized() -> None:
     strict=True,
     raises=AssertionError,
     reason="ENC-02-002: nothing in vultron/ encrypts a message, so the"
-    " CASE_MANAGER delivers each one in cleartext. Tracked by #5388.",
+    " CASE_MANAGER delivers each one in cleartext. Tracked by #1164.",
 )
 def test_the_case_manager_encrypts_each_message_to_its_recipient(
     dl: SqliteDataLayer,

@@ -251,7 +251,7 @@ class InviteToEmbargoOnCaseReceivedUseCase:
 
     def execute(self) -> HandlerResult:
         request = self._request
-        case_id = request.context_id or ""
+        case_id = request.case_id
         # ``activity_id`` is a required ``NonEmptyString`` on every event.
         invite_id = request.activity_id
         self._warn_if_deadline_past(invite_id)

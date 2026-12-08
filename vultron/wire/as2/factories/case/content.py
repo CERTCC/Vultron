@@ -21,10 +21,10 @@ from datetime import datetime
 from typing import Any
 
 from vultron.core.models.status_history import status_history_id
-from vultron.wire.as2.context_agreement import case_uri_of
 from vultron.wire.as2.factories._construct import build_activity
 from vultron.wire.as2.factories._context import (
     case_target_ref,
+    required_ref_uri,
     with_case_context,
 )
 from vultron.wire.as2.vocab.activities.case.content import (
@@ -136,7 +136,7 @@ def add_status_to_case_activity(
         at,
         lambda: {
             "object_": status,
-            "target": status_history_id(case_uri_of(case) or ""),
+            "target": status_history_id(required_ref_uri(case, "case")),
             **with_case_context(kwargs, case),
         },
         also=(ValueError,),

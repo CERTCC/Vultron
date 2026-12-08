@@ -185,12 +185,18 @@ nav:
     - Measuring CVD:
       - 'topics/measuring_cvd/index.md'
       - What a Case Records: 'topics/measuring_cvd/what_a_case_records.md'
-      - Desiderata from the Process Models: 'topics/measuring_cvd/process_model_desiderata.md'
+      - What Makes a Case Go Well: 'topics/measuring_cvd/what_makes_a_case_go_well.md'
+      - Judging a Case Against Chance: 'topics/measuring_cvd/judging_against_chance.md'
+      - Timing Metrics Within a Case: 'topics/measuring_cvd/timing_metrics.md'
+      - Defense Ready Before Exposure: 'topics/measuring_cvd/defense_before_exposure.md'
+      - Awareness Before Exposure: 'topics/measuring_cvd/awareness_before_exposure.md'
+      - Warning Before Harm: 'topics/measuring_cvd/warning_before_harm.md'
+      - Embargo: 'topics/measuring_cvd/embargo_desiderata.md'
+      - Handling and Completion: 'topics/measuring_cvd/handling_and_completion.md'
       - Option Bands Against Pathology Cases: 'topics/measuring_cvd/option_bands.md'
       - Chance Values for Path Preferences: 'topics/measuring_cvd/path_preference_chance.md'
       - Can a Chance Model See an Embargo's Protection?: 'topics/measuring_cvd/embargo_protection_chance.md'
       - Action Rules Against Case Advice: 'topics/measuring_cvd/action_rule_comparison.md'
-      - Timing Metrics Within a Case: 'topics/measuring_cvd/timing_metrics.md'
       - Open Questions: 'topics/measuring_cvd/open_questions.md'
       - Foundations:
         - 'topics/measuring_cvd/foundations/index.md'
@@ -507,6 +513,9 @@ plugins:
         topics/future_work/reward_functions.md: topics/measuring_cvd/reward_functions.md
         topics/measuring_cvd/mod_sim.md: topics/measuring_cvd/reward_functions.md
         topics/measuring_cvd/move_bands.md: topics/measuring_cvd/option_bands.md
+        # The desiderata page became the catalog of What Makes a Case Go Well,
+        # with its chance material on Judging a Case Against Chance (#6991).
+        topics/measuring_cvd/process_model_desiderata.md: topics/measuring_cvd/what_makes_a_case_go_well.md
         topics/other_uses/cvd_directory.md: topics/future_work/open_questions.md
         # CS Model Limitations became the Measuring CVD section's Open Questions (#5141).
         topics/process_models/cs/cs_model_limitations.md: topics/measuring_cvd/open_questions.md

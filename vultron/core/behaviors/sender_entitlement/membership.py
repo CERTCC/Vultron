@@ -50,6 +50,9 @@ from vultron.core.participants.recipients import (
     is_case_content_recipient,
     may_act_on_case,
 )
+from vultron.core.participants.role_predicate import (
+    require_indexed_record_readable_at_case_manager,
+)
 from vultron.errors import VultronRefusalError
 
 # ---------------------------------------------------------------------------
@@ -233,6 +236,10 @@ class SenderIsActiveParticipantNode(
         case, failure = self._require_case(self._case_id)
         if failure is not None:
             return failure  # Regime 1: no case, so no standing to check
+        # The manager's own unreadable record is internal, not "inactive".
+        require_indexed_record_readable_at_case_manager(
+            self.sender_actor_id, case, self.datalayer
+        )
         if may_act_on_case(case, self.datalayer, self.sender_actor_id):
             return Status.SUCCESS
         return self._fail_with_reason(
@@ -307,6 +314,9 @@ class SenderIsActiveLedgerParticipantNode(SenderEntitlementConditionNode):
         case, failure = self._require_case(case_id)
         if failure is not None:
             return failure
+        require_indexed_record_readable_at_case_manager(
+            sender_id, case, self.datalayer
+        )
         if not is_case_content_recipient(case, self.datalayer, sender_id):
             return self._fail_with_reason(
                 f"Sender '{sender_id}' is not an active participant in case"
