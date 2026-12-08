@@ -63,8 +63,8 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.run_cause import declare_cause
+from vultron.core.behaviors.sync.commit_entries import PlannedLedgerEntry
 from vultron.core.behaviors.sync.commit_tree import ComposesLedgerCommit
-from vultron.core.behaviors.sync.commit_work_list import PlannedLedgerEntry
 from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.errors import VultronOwnStateError, VultronWiringError
 
@@ -277,8 +277,9 @@ class _CommitCaseManagerActivityBase(
             return built
         activity_id = built[0]
         self._committing = activity_id
+        act_entry = self._act_entry(*built)
         return self._record(
-            activity_id, PlannedLedgerEntry.of(self._act_entry(*built))
+            activity_id, PlannedLedgerEntry(build=lambda: act_entry)
         )
 
     def _act_entry(self, activity_id: str, blob: str) -> LedgerEntryToCommit:

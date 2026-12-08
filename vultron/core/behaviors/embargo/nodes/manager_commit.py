@@ -72,7 +72,7 @@ from vultron.core.behaviors.helpers import (
     PortInformation,
 )
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.behaviors.sync.commit_work_list import PlannedLedgerEntry
+from vultron.core.behaviors.sync.commit_entries import PlannedLedgerEntry
 from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.models.embargo_apply import ConsentRowChange
 from vultron.core.models.embargo_event import EmbargoEvent

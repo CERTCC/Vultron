@@ -143,10 +143,6 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
     ``Selector``'s next arm (BT-14-001).  A failed step (1) keeps what it
     wrote, as a refused build does (CBT-01-001), unless the node sets
     :attr:`_KEEPS_FAILED_STEP_WRITES` to ``False``.
-
-    The child is :meth:`_create_commit_child`'s: the commit subtree by
-    default, or a work-list loop over it for a node that commits several
-    entries (:mod:`vultron.core.behaviors.sync.commit_work_list`).
     """
 
     #: Whether a step (1) that returns ``FAILURE`` keeps what it wrote.
@@ -159,23 +155,17 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
         # Cooperative: a node mixes this in ahead of its own base, whose
         # constructor takes the arguments.
         super().__init__(*args, **kwargs)
-        commit = self._create_commit_child()
+        commit = create_commit_log_entry_tree()
         commit.parent = self
         self.children = [commit]
         self._entry_published = False
-
-    def _create_commit_child(self) -> py_trees.behaviour.Behaviour:
-        """The one child that commits what the step published."""
-        return create_commit_log_entry_tree()
 
     def _publish_entry(self, entry: LedgerEntryToCommit) -> None:
         """Hand *entry* to the commit subtree that follows this step.
 
         Raises:
             VultronWiringError: the step already published one this tick;
-                the node commits one entry (a node that commits several is
-                a :class:`~vultron.core.behaviors.sync.commit_work_list
-                .ComposesLedgerEntryCommits`).
+                the node commits one entry (#6552 commits several).
         """
         if self._entry_published:
             raise VultronWiringError(

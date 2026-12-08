@@ -75,7 +75,7 @@ from vultron.core.behaviors.helpers import (
 from vultron.core.behaviors.narrative_log import log_em_transition
 from vultron.core.behaviors.node_logger import fail_with_error
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.behaviors.sync.commit_work_list import PlannedLedgerEntry
+from vultron.core.behaviors.sync.commit_entries import PlannedLedgerEntry
 from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.models.embargo_apply import (
     ConsentRowChange,

@@ -34,7 +34,7 @@ from vultron.core.behaviors.embargo.nodes import manager_commit
 from vultron.core.behaviors.embargo.nodes.manager_commit import (
     CommitOwnConsentDecisionNode,
 )
-from vultron.core.behaviors.sync.commit_work_list import PlannedLedgerEntry
+from vultron.core.behaviors.sync.commit_entries import PlannedLedgerEntry
 from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 
 _MANAGER = "https://example.org/actors/manager"

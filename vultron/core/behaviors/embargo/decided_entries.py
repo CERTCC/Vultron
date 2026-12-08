@@ -76,8 +76,8 @@ from vultron.core.behaviors.embargo_case_file import (
 from vultron.core.behaviors.embargo_entry_commits import (
     ComposesEmbargoEntryCommits,
 )
+from vultron.core.behaviors.sync.commit_entries import PlannedLedgerEntry
 from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
-from vultron.core.behaviors.sync.commit_work_list import PlannedLedgerEntry
 from vultron.core.models.embargo_apply import (
     ConsentRowChange,
     ConsentRowVerb,

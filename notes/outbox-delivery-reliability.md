@@ -174,7 +174,7 @@ emission, or every redelivery grows the store and outbox (ID-04-004, #4215).
   races that drain and loses, so it is no fix; firing the wake-up after the commit
   still leaves the poll. `_EmitSingleActivityBase.update` opens it, and a node
   whose commit is its own child (`ComposesLedgerCommit`, the work-list
-  `ComposesLedgerEntryCommits` included) opens it in its `tick`, around the step
+  `ComposesLedgerCommits` included) opens it in its `tick`, around the step
   and the commits; a node with its own `update` that sends and commits calls
   `_one_act()` the same way.
   `test/core/behaviors/test_send_delivered_after_its_act_commits.py` holds the

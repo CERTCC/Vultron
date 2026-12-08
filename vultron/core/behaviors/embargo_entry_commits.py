@@ -62,8 +62,8 @@ from vultron.core.behaviors.embargo_case_file import (
     save_case_file,
 )
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.behaviors.sync.commit_work_list import (
-    ComposesLedgerEntryCommits,
+from vultron.core.behaviors.sync.commit_entries import (
+    ComposesLedgerCommits,
     PlannedLedgerEntry,
 )
 from vultron.core.models.embargo_apply import (
@@ -110,9 +110,7 @@ def trial_apply(
     return states
 
 
-class ComposesEmbargoEntryCommits(
-    ComposesLedgerEntryCommits, StateWriteCapable
-):
+class ComposesEmbargoEntryCommits(ComposesLedgerCommits, StateWriteCapable):
     """A node whose act commits embargo entries and applies them by copying.
 
     The step calls :meth:`_plan_embargo_entries` once; the loop commits the

@@ -141,7 +141,7 @@ policy), then hands the result to `_plan_embargo_entries()` of
 
 The node never runs a commit tree of its own (BT-25-001): its child is a
 `WorkListLoop` over the fixed commit subtree
-(`sync/commit_work_list.py`), which builds and commits each planned entry
+(`sync/commit_entries.py`), which builds and commits each planned entry
 after the step, in order, inside the act's one tree; an entry is built only
 when the loop reaches it, so a later entry can name an earlier one's id. For
 a received act, also run `trial_apply()` among the tree's guards, before

@@ -66,7 +66,7 @@ from vultron.core.behaviors.narrative_log import log_em_transition
 from vultron.core.behaviors.node_logger import fail_with_error
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.behaviors.sync.commit_work_list import PlannedLedgerEntry
+from vultron.core.behaviors.sync.commit_entries import PlannedLedgerEntry
 from vultron.core.models.embargo_apply import EmbargoCaseFile, RegisterStep
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.ports.case_persistence import CasePersistence
