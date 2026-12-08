@@ -114,7 +114,7 @@ A desideratum is one of four kinds of measure that this section uses.
 | Kind | What it measures | Example |
 |---|---|---|
 | Ordering desideratum | Whether a case puts one event before another | $\evF \prec \evP$ |
-| Path preference | A count or ratio over the shape of a case's history | The embargo Invites answered before their RSVP deadline |
+| Path preference | A count, a ratio or a mark over the shape of a case's history | The embargo Invites answered before their RSVP deadline |
 | Margin | How long before the second event the first event came | The time from fix readiness to public awareness |
 | Conformance ordering | An order that the protocol enforces, so a conforming case always meets it | $\evV_i \prec \evF_i$ |
 
@@ -137,9 +137,9 @@ These preferences are about the shape of a history: how many steps it has, or ho
 | Each decision on an embargo proposal follows the advice on embargo length ([ADR-0230](../../adr/0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md)) | For each embargo proposal, and each Case Owner acceptance or rejection of one, a terms mark: good, bad or no mark, from its end time, whether every vendor's fix was ready, and an extension threshold of 30 days |
 
 [Embargo](embargo_desiderata.md#path-preferences) defines the measures about embargoes, and [Awareness Before Exposure](awareness_before_exposure.md#path-preferences) defines the measure of correct validation, each with the events that it reads.
-Each measure is a count or ratio from the event history, and no measure combines them into one reward function ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
+Each measure is a count, a ratio or a mark from the event history, and no measure combines them into one reward function ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
 Most of the preferences grow out of the criteria for reward functions over RM and EM histories in the 2022 reports ([Reward Criteria (2022)](origins/reward_criteria_2022.md)), the outlive and breach preferences come from ADR-0226, and the terms marks from ADR-0230.
-A path preference is not an order of two events, so it has a count or ratio of its own instead of a chance baseline.
+A path preference is not an order of two events, so it has a count, a ratio or a mark of its own instead of a chance baseline.
 [Chance Values for Path Preferences](path_preference_chance.md) gives the chance value of each count or ratio that the walk can give.
 
 The embargo-outlive goal is a path preference because the chance models hold no time, so case advice does not band it.

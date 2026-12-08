@@ -49,6 +49,7 @@ from vultron.measure.preferences.terms_model import (
     TermsMark,
     TermsRelation,
     TermsRule,
+    added_time,
 )
 
 _K = EventKind
@@ -76,29 +77,29 @@ class _InForce:
 class _FixReadiness:
     """Whether every vendor is at ``VF`` at a log index.
 
-    A vendor is a participant with a vendor-awareness or fix-ready event
-    anywhere in the history (CEH-04-003), so a vendor not yet aware at the
-    index counts as not ready there.  A vendor is ready at an index when its
-    first ``F`` is at or before it; a later ``F`` does not reach back.  With
-    no vendor the history names, no fix is ready.
+    The vendors are the participants whose vendor-awareness or fix-ready
+    event (CEH-04-003) is at or before the index: readiness as it stands at
+    the decision, so a vendor that becomes aware later never changes an
+    earlier mark.  A vendor is ready at an index when its first ``F`` is at
+    or before it; a later ``F`` does not reach back.  With no vendor known at
+    the index, no fix is ready.
     """
 
     def __init__(self, history: CaseEventHistory) -> None:
-        self._vendors = {
-            e.participant
-            for e in history.of_kind(CSEvent.V, CSEvent.F)
-            if e.participant is not None
-        }
+        self._known_at: dict[str, int] = {}
         self._fixed_at: dict[str, int] = {}
-        for event in history.of_kind(CSEvent.F):
-            if event.participant is not None:
+        for event in history.of_kind(CSEvent.V, CSEvent.F):
+            if event.participant is None:
+                continue
+            self._known_at.setdefault(event.participant, event.log_index)
+            if event.kind is CSEvent.F:
                 self._fixed_at.setdefault(event.participant, event.log_index)
 
     def at(self, log_index: int) -> bool:
-        """Whether every vendor's fix is ready at *log_index*."""
-        return bool(self._vendors) and all(
-            self._fixed_at.get(v, log_index + 1) <= log_index
-            for v in self._vendors
+        """Whether every vendor known at *log_index* has its fix ready."""
+        vendors = [v for v, i in self._known_at.items() if i <= log_index]
+        return bool(vendors) and all(
+            self._fixed_at.get(v, log_index + 1) <= log_index for v in vendors
         )
 
 
@@ -261,13 +262,8 @@ def _mark(
         event.committed_at
     )
     later = _later(decision, event, end_time, in_force, walk)
-    added = (
-        end_time - in_force.end_time
-        if end_time is not None
-        and in_force is not None
-        and in_force.end_time is not None
-        and relation is TermsRelation.EXTENSION
-        else None
+    added = added_time(
+        relation, end_time, None if in_force is None else in_force.end_time
     )
     if past:
         rule, mark = (

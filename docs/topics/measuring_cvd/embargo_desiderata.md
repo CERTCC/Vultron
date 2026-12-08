@@ -114,7 +114,7 @@ Thus the rule that the Case Owner does not close the case while an embargo is ac
 
 ## Path preferences
 
-A path preference is a count or ratio over the shape of a case's history, not an order of two events ([Path preferences](what_makes_a_case_go_well.md#path-preferences)).
+A path preference is a count, a ratio or a mark over the shape of a case's history, not an order of two events ([Path preferences](what_makes_a_case_go_well.md#path-preferences)).
 The measure layer computes each preference of this theme from the case's event history (`vultron/measure/preferences/`), with the two extra revision counts that [Embargo revisions](#embargo-revisions) names.
 [Chance Values for Path Preferences](path_preference_chance.md) gives the value that chance gives each one, where the indifference walk can give one.
 
@@ -128,7 +128,7 @@ The measure layer computes each preference of this theme from the case's event h
 | Each decision on an embargo proposal follows the advice on embargo length | For each embargo proposal, and each Case Owner acceptance or rejection of one, a terms mark: good, bad or no mark | The case | The embargo proposals with their end times and `ledgerPosition`, the Case Owner's rejections, the embargo starts ($\evE$) and exits ($\evEx$), and fix readiness ($\evF_i$) of each vendor |
 
 The first three grow out of the 2022 criteria for reward functions over EM histories ([Reward Criteria (2022)](origins/reward_criteria_2022.md)), the outlive and breach preferences out of [ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md), and the terms marks out of [ADR-0230](../../adr/0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md).
-Each count or ratio stays separate, so a reader can see which preference a case met and which it did not ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
+Each count, ratio or mark stays separate, so a reader can see which preference a case met and which it did not ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
 
 ### Invites answered before their deadline
 

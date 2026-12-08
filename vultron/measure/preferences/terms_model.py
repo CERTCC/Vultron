@@ -139,6 +139,22 @@ DECISIONS_OF: dict[TermsRule, frozenset[TermsDecision]] = {
 }
 
 
+def added_time(
+    relation: TermsRelation,
+    end_time: datetime | None,
+    in_force_end_time: datetime | None,
+) -> timedelta | None:
+    """The time an extension adds: its end time less that of the embargo in
+    force (CEH-09-005); ``None`` for anything but an extension."""
+    if (
+        relation is not TermsRelation.EXTENSION
+        or end_time is None
+        or in_force_end_time is None
+    ):
+        return None
+    return end_time - in_force_end_time
+
+
 class EmbargoTermsMark(BaseModel):
     """The terms mark of one proposal or Case Owner decision (ADR-0230).
 
@@ -193,13 +209,7 @@ class EmbargoTermsMark(BaseModel):
     def added(self) -> timedelta | None:
         """The time an extension adds: its end time less that of the
         embargo in force; ``None`` for anything but an extension."""
-        if (
-            self.relation is not TermsRelation.EXTENSION
-            or self.end_time is None
-            or self.in_force_end_time is None
-        ):
-            return None
-        return self.end_time - self.in_force_end_time
+        return added_time(self.relation, self.end_time, self.in_force_end_time)
 
     @model_validator(mode="after")
     def _facts_agree(self) -> EmbargoTermsMark:
@@ -240,4 +250,5 @@ __all__ = [
     "TermsMark",
     "TermsRelation",
     "TermsRule",
+    "added_time",
 ]

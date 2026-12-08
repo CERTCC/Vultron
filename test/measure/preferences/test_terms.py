@@ -385,14 +385,27 @@ def test_a_vendor_not_at_vf_leaves_the_fix_not_ready() -> None:
 
 
 @pytest.mark.spec("CEH-09-002")
-def test_a_vendor_aware_only_after_the_decision_is_not_ready_at_it() -> None:
+def test_a_vendor_aware_only_after_the_decision_does_not_change_its_mark() -> (
+    None
+):
+    """Readiness is read as it stands at the decision: a vendor that
+    becomes aware later does not reach back."""
     other = "https://example.org/actors/vendor-2"
     case = Case()
     case.aware()
     case.fixed()
     case.propose(E1, day(30))
+    case.reject(E1)
+    before = case.marks()
     case.aware(other)
-    assert case.mark(P, E1).fixes_ready is False
+    case.propose(E2, day(40))
+    after = case.marks()
+    assert after[: len(before)] == before
+    assert [(m.fixes_ready, m.mark) for m in before] == [
+        (True, NONE),
+        (True, GOOD),
+    ]
+    assert after[-1].fixes_ready is False
 
 
 @pytest.mark.spec("CEH-09-002")

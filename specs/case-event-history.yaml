@@ -2100,7 +2100,8 @@ groups:
       marks one decision for each row of the table in both columns, and one the table
       does not list;
       `test/measure/preferences/test_terms_record.py::test_a_real_ledger_marks_its_proposals_and_the_owners_rejection`
-      marks a hand-built ledger's proposals and rejection through `path_preferences`, and
+      marks a hand-built ledger's proposals and rejection through `path_preferences`,
+      and
       `test/measure/preferences/test_terms_record.py::test_a_consent_answer_a_cancellation_and_the_seated_default_get_no_mark`
       asserts a `pec.decline`, a cancellation and the seated default get no mark.
     relationships:
@@ -2119,12 +2120,13 @@ groups:
     rationale: >-
       `VF` means every planned fix for the vendor's affected products is ready
       (ADR-0220), so a partly fixed vendor still needs the embargo. A `VF` that comes
-      after the decision does not change its mark. A vendor is a participant whose
-      vendor-awareness or fix-ready event the history holds, so one not yet aware at the
-      decision is not ready there; with no vendor, no fix is ready.
+      after the decision does not change its mark. The vendors are the participants
+      whose vendor-awareness or fix-ready event is at or before that index, so
+      readiness is read as it stands at the decision and a vendor aware only later
+      changes no earlier mark (ADR-0230); with no vendor known there, no fix is ready.
     verification: >-
       `test/measure/preferences/test_terms.py::test_a_vendor_not_at_vf_leaves_the_fix_not_ready`,
-      `test/measure/preferences/test_terms.py::test_a_vendor_aware_only_after_the_decision_is_not_ready_at_it`,
+      `test/measure/preferences/test_terms.py::test_a_vendor_aware_only_after_the_decision_does_not_change_its_mark`,
       `test/measure/preferences/test_terms.py::test_a_vf_after_the_decision_does_not_change_its_mark`,
       `test/measure/preferences/test_terms.py::test_a_proposal_reads_readiness_at_its_position`
       and
@@ -2154,7 +2156,9 @@ groups:
       `test/measure/preferences/test_terms.py::test_a_proposer_that_held_no_entry_makes_a_first_proposal`.
     see_also:
     - spec_id: SYNC-18-005
-      reason: "the measure reads the split position this rule defines; it judges the proposal, it does not refine the CASE_MANAGER's handling"
+      reason: >-
+        the measure reads the split position this rule defines; it judges the
+        proposal, it does not refine the CASE_MANAGER's handling
     relationships:
     - rel_type: refines
       spec_id: CEH-09-001
@@ -2185,7 +2189,9 @@ groups:
       `test/measure/preferences/test_terms.py::test_each_acceptance_moves_the_embargo_decisions_are_judged_against`.
     see_also:
     - spec_id: EP-08-001
-      reason: 'the participant rule the mark follows; the measure judges a decision by it, it does not refine it'
+      reason: >-
+        the participant rule the mark follows; the measure judges a decision by
+        it, it does not refine it
     relationships:
     - rel_type: refines
       spec_id: CEH-09-001
@@ -2229,7 +2235,9 @@ groups:
       `test/measure/preferences/test_terms.py::test_a_revision_proposed_after_the_first_rejection_is_marked_alone`.
     see_also:
     - spec_id: EP-08-005
-      reason: 'the participant rule the mark follows; the measure judges a decision by it, it does not refine it'
+      reason: >-
+        the participant rule the mark follows; the measure judges a decision by
+        it, it does not refine it
     relationships:
     - rel_type: refines
       spec_id: CEH-09-001
