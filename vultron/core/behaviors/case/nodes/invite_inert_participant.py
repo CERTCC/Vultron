@@ -387,7 +387,7 @@ class AdvanceInviteeVFToVendorAwareNode(NamedSubtree):
                 memory=False,
                 children=[
                     CreateParticipantStatusNode(
-                        actor_id="",
+                        actor_id=None,
                         rm_state=None,
                         vf_state=CS_vf.Vf,
                         d_state=None,

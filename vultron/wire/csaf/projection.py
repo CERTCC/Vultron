@@ -464,7 +464,9 @@ class _Act:
 def _read_act(entry: object) -> _Act | None:
     """The act *entry* records, or ``None`` when it has no CSAF meaning or
     shows too little to be an action: no act id, actor or time."""
-    semantic_type = str(_shown(getattr(entry, "semantic_type", None)) or "")
+    semantic_type = _shown_text(getattr(entry, "semantic_type", None))
+    if semantic_type is None:
+        return None
     category = ACTION_CATEGORIES.get(semantic_type)
     payload = _shown(getattr(entry, "payload_snapshot", None))
     if category is None or not isinstance(payload, dict):

@@ -22,7 +22,7 @@ Per specs/behavior-tree-integration.yaml:
 """
 
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 import py_trees
 from py_trees.common import Status
@@ -44,6 +44,35 @@ from vultron.core.behaviors.helpers.messages import (
     DATALAYER_UNAVAILABLE,
     TRIGGER_FACTORY_UNAVAILABLE,
 )
+from vultron.errors import VultronWiringError
+
+
+class _RunsAsAnActor(Protocol):
+    """A node that reads the executing actor from the blackboard."""
+
+    name: str
+    actor_id: str | None
+
+
+def executing_actor_id(node: _RunsAsAnActor) -> str:
+    """The actor *node*'s run executes as: the blackboard's ``actor_id``.
+
+    Call it in ``update()`` (or ``initialise()``) wherever the node needs
+    the executing actor as a ``str``, in place of a blank-string fallback:
+    a blank id compares equal to another blank and fails later on a field
+    that does not name it (BT-HELPER-01, ARCH-15-002).
+
+    Raises:
+        VultronWiringError: The run carries no ``actor_id``.  ``BTBridge``
+            seeds it on every run, so none is a composition fault, which
+            ``BTBridge`` reports as an internal error, never a refusal of
+            the sender (BTND-09-004, ADR-0223).
+    """
+    if not node.actor_id:
+        raise VultronWiringError(
+            f"{node.name}: the run carries no executing actor_id"
+        )
+    return node.actor_id
 
 
 class DataLayerCondition(py_trees.behaviour.Behaviour):

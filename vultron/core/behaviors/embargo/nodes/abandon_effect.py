@@ -37,7 +37,7 @@ from vultron.core.models.embargo_apply import (
     RegisterStep,
     RegisterStepKind,
 )
-from vultron.core.predicates.addressing import snapshot_actor_id
+from vultron.core.predicates.addressing import snapshot_sender_id
 from vultron.errors import VultronValidationError
 
 
@@ -78,7 +78,7 @@ class ApplyEmbargoAbandonmentFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
         ):
             log_em_transition(
                 self.logger,
-                snapshot_actor_id(entry.payload_snapshot.get("actor")) or "",
+                snapshot_sender_id(entry.payload_snapshot),
                 entry.context,
                 before.em_state,
                 after.em_state,

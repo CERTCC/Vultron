@@ -93,7 +93,10 @@ class UnresolvableObjectUseCase:
 
     def execute(self) -> HandlerResult:
         request = self._request
-        unresolvable_uri = request.object_id or ""
+        # The bare id that ends the object chain, at any depth: the object
+        # this receiver lacks.  Required on the event (VAM-01-009), so the
+        # record never names a blank or an outer object it did resolve.
+        unresolvable_uri = request.unresolved_object_id
         logger.warning(
             "Unresolvable object_ URI '%s' in activity '%s' (actor '%s'); "
             "storing dead-letter record.",

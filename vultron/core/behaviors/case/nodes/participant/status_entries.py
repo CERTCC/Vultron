@@ -156,7 +156,6 @@ class CommitParticipantStatusEntriesNode(
         super().initialise()
         self._subject_actor_id = self._subject()
         self._given_case_id = self._given_case()
-        self._case_id = self._given_case_id or ""
 
     def _subject(self) -> str:
         """The actor whose statuses are recorded: the sender."""

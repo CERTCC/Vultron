@@ -40,7 +40,10 @@ from vultron.core.behaviors.case.nodes.participant.status_effective import (
     EffectiveStates,
     effective_states,
 )
-from vultron.core.behaviors.helpers import DataLayerActionWithPorts
+from vultron.core.behaviors.helpers import (
+    DataLayerActionWithPorts,
+    executing_actor_id,
+)
 from vultron.core.behaviors.narrative_log import (
     log_cs_transition,
     log_rm_transition,
@@ -88,7 +91,7 @@ class CreateParticipantStatusNode(
 
     def __init__(
         self,
-        actor_id: str,
+        actor_id: str | None,
         rm_state: RM | None,
         vf_state: CS_vf | None,
         d_state: CS_d | None,
@@ -109,7 +112,9 @@ class CreateParticipantStatusNode(
             actor_id: The subject — the actor whose participant this write
                 records (BTND-10-005).  On the received side it is the sender
                 (``request.actor_id``), never the receiving actor whose store
-                the tree executes in (RSH-08-001).
+                the tree executes in (RSH-08-001).  ``None`` reads it when the
+                node ticks: from *subject_key* when given, else the executing
+                actor on ``/actor_id``.  Never blank.
             rm_rule: The RM rule the node's own evaluator call applies
                 (BTND-10-003).  ``TRANSITION`` (the default) is the adjacency
                 rule.  ``DECLARATION`` is the received-side acceptance rule
@@ -163,7 +168,7 @@ class CreateParticipantStatusNode(
                 follows (CM-35-004, CM-35-005).
             subject_key: The bare blackboard key the subject is read from
                 on every tick, instead of *actor_id*, which must then be
-                empty (BT-25-003).  A parent that composes the writer as a
+                ``None`` (BT-25-003).  A parent that composes the writer as a
                 child and finds the subject at run time publishes it there:
                 a :class:`~vultron.core.behaviors.work_list_loop
                 .WorkListLoop` item key, or a per-act key a scope seeds.
@@ -172,21 +177,28 @@ class CreateParticipantStatusNode(
                 composing tree failed to seed it, never the sender.
 
         Raises:
-            VultronWiringError: *subject_key* is given with a non-empty
-                *actor_id* (two channels for one value, BTND-01-007), or is
-                empty or ``/``-prefixed.
+            VultronWiringError: *actor_id* is blank, or *subject_key* is
+                given with an *actor_id* (two channels for one value,
+                BTND-01-007), or is empty or ``/``-prefixed.
         """
+        if actor_id is not None and not actor_id.strip():
+            raise VultronWiringError(
+                f"{name or type(self).__name__}: actor_id names the subject"
+                " or is None, never blank (BT-HELPER-01)"
+            )
         if subject_key is not None and (
-            actor_id or not subject_key.strip() or subject_key.startswith("/")
+            actor_id is not None
+            or not subject_key.strip()
+            or subject_key.startswith("/")
         ):
             raise VultronWiringError(
                 f"{name or type(self).__name__}: a subject_key must be a"
-                " non-empty bare key, given with an empty actor_id, got"
+                " non-empty bare key, given with no actor_id, got"
                 f" subject_key={subject_key!r}, actor_id={actor_id!r}"
                 " (BTND-01-007)"
             )
         super().__init__(name=name or self.__class__.__name__)
-        self._actor_id = actor_id
+        self._latched_actor_id = actor_id
         # The value handed to the constructor is the execution-scoped baseline.
         # ``stop()`` restores it after every tick so a pre-built node re-used
         # for a second actor cannot inherit the first actor's latched id (#3268).
@@ -226,15 +238,29 @@ class CreateParticipantStatusNode(
                     f"{self.name}: no subject on '/{self._subject_key}'"
                     f" for the status write (got {subject!r})"
                 )
-            self._actor_id = subject
-        elif not self._actor_id:
-            self._actor_id = self.actor_id or ""
+            self._latched_actor_id = subject
+        elif self._latched_actor_id is None:
+            self._latched_actor_id = executing_actor_id(self)
+
+    @property
+    def _actor_id(self) -> str:
+        """The subject latched for this tick.
+
+        Raises:
+            VultronWiringError: Read before ``initialise`` latched one.
+        """
+        if self._latched_actor_id is None:
+            raise VultronWiringError(
+                f"{self.name}: the status write's subject is read before the"
+                " node is initialised"
+            )
+        return self._latched_actor_id
 
     def stop(self, new_status: Status = Status.INVALID) -> None:
         """Reset the execution-scoped actor id after each tick.
 
         ``_actor_id`` is latched on ``initialise`` when the constructor left
-        it empty: from the ``subject_key`` port when the node has one, else
+        it ``None``: from the ``subject_key`` port when the node has one, else
         from the ``actor_id`` port — the executing actor, which is the
         subject when a CASE_MANAGER records its own status, as
         ``AddCaseActorParticipantNode``'s writers do (BTND-10-004,
@@ -244,7 +270,7 @@ class CreateParticipantStatusNode(
         makes the actor id execution-scoped: the next ``initialise``
         re-reads it from the port.
         """
-        self._actor_id = self._initial_actor_id
+        self._latched_actor_id = self._initial_actor_id
         super().stop(new_status)
 
     def _persist_status(

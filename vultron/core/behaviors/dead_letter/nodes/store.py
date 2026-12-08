@@ -55,7 +55,9 @@ class StoreDeadLetterRecordNode(DataLayerAction):
         assert self.datalayer is not None
 
         request = self._request
-        unresolvable_uri = request.object_id or ""
+        # Required on the event: the bare id ending the object chain
+        # (VAM-01-009), the object this receiver could not resolve.
+        unresolvable_uri = request.unresolved_object_id
         # A local record, not a message: the summary is stored in the
         # persistence shape (Python field names, no ``@context``; ARCH-25-001,
         # ADR-0099) and is opaque and write-only (ADR-0035), so it needs no AS2

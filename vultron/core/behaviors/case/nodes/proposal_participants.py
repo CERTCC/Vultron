@@ -45,7 +45,7 @@ from vultron.core.behaviors.case.nodes.proposal_case_inputs import (
 from vultron.core.behaviors.case.report_author import report_author_id
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.models._helpers import _as_id, authored_times
+from vultron.core.models._helpers import authored_times, reference_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.product import Product
@@ -56,7 +56,8 @@ from vultron.core.predicates.addressing import (
 )
 from vultron.core.services.report_case_inputs import ReportCaseInputs
 from vultron.core.services.report_statements import (
-    statements_from_proposed,
+    products_from_proposed,
+    statuses_from_proposed,
 )
 from vultron.enums.roles import CVDRole
 from vultron.errors import (
@@ -301,28 +302,27 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
                 self._owner_uri,
             )
             return [], []
-        item_ids = [_as_id(ref) or "" for ref in case.vulnerability_items]
+        item_ids = [reference_id(ref) for ref in case.vulnerability_items]
         if len(item_ids) != len(inputs.proposed_items):
             raise VultronOwnStateError(
                 f"case '{case.id_}' lists {len(item_ids)} item(s) but was"
                 f" built from {len(inputs.proposed_items)}"
             )
-        statuses = (
+        at = self._require_act_instant()
+        built = products_from_proposed(inputs.owner_products, at=at)
+        if reporter_id is None:
+            return list(built.values()), []
+        return list(built.values()), statuses_from_proposed(
+            built,
             [
                 (item_id, item.reporter_statuses)
                 for item_id, item in zip(
                     item_ids, inputs.proposed_items, strict=True
                 )
-            ]
-            if reporter_id is not None
-            else []
-        )
-        return statements_from_proposed(
-            inputs.owner_products,
-            statuses,
-            reporter_id=reporter_id or "",
+            ],
+            reporter_id=reporter_id,
             case_id=case.id_,
-            at=self._require_act_instant(),
+            at=at,
         )
 
     def _reporter_id(self) -> str | None:

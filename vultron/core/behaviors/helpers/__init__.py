@@ -36,6 +36,7 @@ from py_trees.ports import PortInformation
 from vultron.core.behaviors.helpers.base import (
     DataLayerAction,
     DataLayerCondition,
+    executing_actor_id,
 )
 from vultron.core.behaviors.helpers.case_resolution import (
     require_case,
@@ -89,6 +90,7 @@ __all__ = [
     "ReadObject",
     "UpdateActorOutbox",
     "UpdateObject",
+    "executing_actor_id",
     "read_rm_states",
     "read_sync_port",
     "read_wire_render_port",

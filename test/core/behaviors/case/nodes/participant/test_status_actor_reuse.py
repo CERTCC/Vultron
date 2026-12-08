@@ -24,6 +24,8 @@ a second execution wrote to the first actor's participant.  ``stop`` now restore
 the constructor value after every tick, making ``_actor_id`` execution-scoped.
 """
 
+import pytest
+
 from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.act_runner import run_tree
 from test.support.objects import make
@@ -36,6 +38,7 @@ from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.participant_status import participant_status_rm_state
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
+from vultron.errors import VultronWiringError
 
 # Co-hosted with the scenario's store owner, so each executes in its own store
 # on the same container (BT-05-005).
@@ -79,9 +82,9 @@ def test_prebuilt_node_writes_to_the_executing_actor_each_tick(
         for obj in (participant_a, participant_b, case):
             store.save(obj)
 
-    # One node, built once (BTND-10-004) with an empty constructor actor_id.
+    # One node, built once (BTND-10-004) with no constructor actor_id.
     node = CreateParticipantStatusNode(
-        actor_id="",
+        actor_id=None,
         rm_state=RM.RECEIVED,
         vf_state=None,
         d_state=None,
@@ -115,15 +118,15 @@ def test_prebuilt_node_writes_to_the_executing_actor_each_tick(
 def test_stop_restores_the_constructor_actor_id() -> None:
     """``stop`` resets ``_actor_id`` to the value handed to the constructor."""
     node = CreateParticipantStatusNode(
-        actor_id="",
+        actor_id=None,
         rm_state=RM.RECEIVED,
         vf_state=None,
         d_state=None,
         pxa_state=None,
     )
-    node._actor_id = ACTOR_A  # simulate a latched execution
+    node._latched_actor_id = ACTOR_A  # simulate a latched execution
     node.stop()
-    assert node._actor_id == ""
+    assert node._latched_actor_id is None
 
     pinned = CreateParticipantStatusNode(
         actor_id=ACTOR_A,
@@ -132,6 +135,31 @@ def test_stop_restores_the_constructor_actor_id() -> None:
         d_state=None,
         pxa_state=None,
     )
-    pinned._actor_id = ACTOR_B
+    pinned._latched_actor_id = ACTOR_B
     pinned.stop()
     assert pinned._actor_id == ACTOR_A
+
+
+def test_a_blank_constructor_actor_id_is_a_wiring_fault() -> None:
+    """``None`` asks for the executing actor; a blank names no one (#3889)."""
+    with pytest.raises(VultronWiringError, match="never blank"):
+        CreateParticipantStatusNode(
+            actor_id="",
+            rm_state=RM.RECEIVED,
+            vf_state=None,
+            d_state=None,
+            pxa_state=None,
+        )
+
+
+def test_an_unlatched_subject_is_a_wiring_fault() -> None:
+    """Reading the subject before ``initialise`` latched one raises (#3889)."""
+    node = CreateParticipantStatusNode(
+        actor_id=None,
+        rm_state=RM.RECEIVED,
+        vf_state=None,
+        d_state=None,
+        pxa_state=None,
+    )
+    with pytest.raises(VultronWiringError, match="before the node"):
+        _ = node._actor_id

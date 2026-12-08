@@ -109,6 +109,14 @@ reaches the sender as a refusal, with a refusal notice that blames it, and
 lookup serves both kinds of caller, keep it on `VultronNotFoundError`, and wrap
 each call whose id is our own in `own_record_expected()`.
 
+Never turn a missing id into `""` (`x or ""`) to fit a `str` parameter. A blank
+id type-checks, compares equal to another blank, and fails later on a field that
+does not name it. Decide by where the value comes from. A slot the message's
+meaning requires is a required slot of its event (`required_slots`, ARCH-10-001).
+A value from this actor's own records or run is read through a raising helper
+(`executing_actor_id`, `snapshot_sender_id`, `reference_id`). A genuine absence
+stays `None` in the type, and the reader handles the `None` (CS-08-001, #3889).
+
 `update()` catches only the specific error types that say its condition is
 unmet, plus the parser's validation error at a node that validates received data.
 Every other error leaves the tree. Only an escaping `VultronRefusalError` is a
