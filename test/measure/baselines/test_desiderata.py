@@ -282,7 +282,7 @@ def test_a_vendors_scope_is_the_catalog_less_the_contested_and_repeats() -> (
     None
 ):
     """The one list case advice, the case scores and the case shadow tool
-    read (#6669): the twelve, then the extended desiderata in page order,
+    read (#6669): the twelve, then the extended desiderata in catalog order,
     with no contested one and each equivalent group under its first."""
     scope = scope_desiderata()
     assert scope[: len(ORIGINAL)] == ORIGINAL

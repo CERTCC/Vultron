@@ -69,7 +69,8 @@ The one-vendor and two-vendor walks obey these rules:
 - The RM, Case State (CS), and Embargo Management (EM) transition tables.
 - Vendor awareness and report receipt are one event ([Vendor Notification](../process_models/model_interactions/rm_em_cs.md#vendor-notification)).
 - A fix is ready only after the vendor's report is Accepted, Deferred, or Closed (CSB-18-001).
-- No embargo is active beside public awareness or a public exploit (CSB-18-002, CSB-18-003), nor, by this codebase's stricter rule, beside observed attacks (CSB-18-004). Thus each of these events ends an active embargo in the same step, as $\evExThreat$.
+- No embargo is active beside public awareness or a public exploit (CSB-18-002, CSB-18-003), nor, by this codebase's stricter rule, beside observed attacks (CSB-18-004).
+  Thus each of these events ends an active embargo in the same step, as $\evExThreat$.
 - Each of these events also cancels a pending embargo proposal (EMB-16-001), and after any of them no new embargo is proposed.
 - An embargo that ends without a threat signal ends either on its own terms or otherwise, with the same probability.
 
@@ -110,11 +111,12 @@ Thus a case can show skill on this desideratum only by a small margin, and a cas
 A met desideratum adds its **weight** $1 - f_d$ to a score.
 A rare desideratum adds nearly 1, and a common one adds little.
 A desideratum that chance always meets would add 0.
-The weight is at most 1, so no single desideratum can outweigh the rest by itself.
+The weight is at most 1, so a desideratum that is very rare by chance still adds a bounded amount.
 
 A history's score is the sum of the weights of the desiderata that it meets.
 Over the twelve desiderata of the 2021 report, the history $(\evV, \evF, \evD, \evP, \evX, \evA)$ meets all twelve and scores about 7.37, and a history that meets none scores 0.
 The 2021 report ranked its histories by another sum, of $-\log(f_d)$, which [Reasoning over Possible Histories](reasoning_over_histories.md) gives as the report wrote it.
+That term grows without bound as $f_d$ nears 0, while $1 - f_d$ never passes 1.
 No measure on these pages scores with that sum.
 
 ---
@@ -171,9 +173,12 @@ The measures score such a case through the histories it can still become ([ADR-0
     Each completion is weighted by the probability that the walk reaches it from where the case stands, so the weights of a case's completions sum to 1.
     The case then reports three scores:
 
-    - The **expected score** is the weighted mean of the completions' scores. It is what the case would score if every remaining event happened by chance.
-    - The **best score** is the highest score of any completion. It is the most the case can still reach.
-    - The **worst score** is the lowest score of any completion. It is the least the case can still fall to.
+    - The **expected score** is the weighted mean of the completions' scores.
+      It is what the case would score if every remaining event happened by chance.
+    - The **best score** is the highest score of any completion.
+      It is the most the case can still reach.
+    - The **worst score** is the lowest score of any completion.
+      It is the least the case can still fall to.
 
     A complete history is its own only completion, so its expected, best and worst scores are all equal to its score.
 

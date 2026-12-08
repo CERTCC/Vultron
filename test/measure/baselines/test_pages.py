@@ -151,9 +151,19 @@ def test_the_catalog_reaches_a_reader_through_its_page() -> None:
     assert _includers(CATALOG) == ["what_makes_a_case_go_well.md"]
 
 
+#: Each theme's page, the one page that includes its slice of the catalog.
+_THEME_PAGES = {
+    Theme.DEFENSE: "defense_before_exposure.md",
+    Theme.AWARENESS: "awareness_before_exposure.md",
+    Theme.WARNING: "warning_before_harm.md",
+    Theme.EMBARGO: "embargo_desiderata.md",
+    Theme.HANDLING: "handling_and_completion.md",
+}
+
+
 @pytest.mark.parametrize("theme", list(Theme))
-def test_each_theme_fragment_reaches_a_reader_through_one_page(
+def test_each_theme_fragment_reaches_a_reader_through_its_theme_page(
     theme: Theme,
 ) -> None:
-    """Each theme's slice is included by exactly one page, its theme page."""
-    assert len(_includers(THEME_FRAGMENTS[theme])) == 1
+    """Each theme's slice is included by exactly one page, its own theme's."""
+    assert _includers(THEME_FRAGMENTS[theme]) == [_THEME_PAGES[theme]]

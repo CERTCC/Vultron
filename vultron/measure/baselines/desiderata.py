@@ -14,7 +14,8 @@
 """The desiderata, each with the smallest model that holds it, and their baselines.
 
 Every ordering desideratum of the catalog on
-``docs/topics/measuring_cvd/what_makes_a_case_go_well.md`` is one :class:`Desideratum`: the ordering, the :class:`Theme` it serves, the
+``docs/topics/measuring_cvd/what_makes_a_case_go_well.md`` is one
+:class:`Desideratum`: the ordering, the :class:`Theme` it serves, the
 events that scope it, the model it takes chance from (ADR-0182, on the
 smallest model that holds it), and the :class:`Origin` that first listed it.
 The models:
@@ -62,7 +63,7 @@ NEAR_EQUAL_RATIO = Fraction(9, 10)
 
 When one desideratum implies another, the ratio of their baselines is the
 chance that a history meeting the weaker also meets the stronger.  At or above
-this share, the skill score's ``-log(f_d)`` terms count nearly the same
+this share, the score's ``1 - f_d`` weights count nearly the same
 histories, and so nearly the same skill, twice.
 """
 

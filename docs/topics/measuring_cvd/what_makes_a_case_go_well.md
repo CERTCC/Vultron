@@ -49,8 +49,11 @@ A conforming case is a case in which every participant follows the protocol.
 
 The process models contain rules of two kinds:
 
-- A MUST is a requirement that the implementation enforces. An order that a MUST sets is a **conformance ordering**. A history that breaks it shows a broken implementation, not a case that went badly.
-- A SHOULD, or a preference that a model states without a requirement, is not enforced. A conforming case can break it, so it can be a desideratum.
+- A MUST is a requirement that the implementation enforces.
+  An order that a MUST sets is a **conformance ordering**.
+  A history that breaks it shows a broken implementation, not a case that went badly.
+- A SHOULD, or a preference that a model states without a requirement, is not enforced.
+  A conforming case can break it, so it can be a desideratum.
 
 ---
 

@@ -413,7 +413,7 @@ For embargo times, the measure connects the embargo register and the consent row
     When the ledger never records public awareness after a published exploit, the sequence adds an implied public-awareness event at the exploit's log index and times, and marks it.
     The case's event history stays as the ledger records it.
     The layer reports every other participant with the reason it has no sequence, and it computes no score.
-    The measures that score these sequences, and the standing record that gathers the results for one case, are on [Judging a Case Against Chance](judging_against_chance.md#scoring-a-case-in-progress).
+    The measures that score these sequences, and the standing record that gathers the results for one case, are on [Judging a Case Against Chance](judging_against_chance.md#many-vendors).
 
 ## Further reading
 

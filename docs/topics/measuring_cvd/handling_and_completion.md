@@ -51,8 +51,11 @@ Its intent is to keep a later vendor's time to fix from starting late.
 The desideratum is contested.
 The planning interview for issue [#6450](https://github.com/CERTCC/Vultron/issues/6450) found three objections:
 
-- It is a proxy for an interest the per-vendor desiderata already measure. For the vendor that learns later, its own $\evF_i \prec \evP$ and $\evD_i \prec \evP$ measure what matters to it. A fix that is ready but not released costs that vendor nothing in itself.
-- It is backwards in supply-chain cases. A downstream vendor often cannot fix until the upstream fix exists, and often learns of the vul because of the upstream fix.
+- It is a proxy for an interest the per-vendor desiderata already measure.
+  For the vendor that learns later, its own $\evF_i \prec \evP$ and $\evD_i \prec \evP$ measure what matters to it.
+  A fix that is ready but not released costs that vendor nothing in itself.
+- It is backwards in supply-chain cases.
+  A downstream vendor often cannot fix until the upstream fix exists, and often learns of the vul because of the upstream fix.
 - Its chance baseline is 393/400, so it holds almost always by chance, and its weight tells little.
 
 The desideratum remains in the catalog because the research may still use it.

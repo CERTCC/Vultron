@@ -25,7 +25,8 @@ It exists to give vendors time for fix readiness ($\evF$) and fix deployment ($\
 The theme protects that time: an embargo in place before the exposure, an end that the participants planned, and every fix ready by then.
 A case that achieves $\evF \prec \evP$ without an embargo is not a worse case.
 
-A score keeps this theme in a part of its own, the embargo part, and compares the end part first ([Judging a Case Against Chance](judging_against_chance.md#the-end-part-and-the-embargo-part)).
+A score keeps this theme in a part of its own, the embargo part ([Judging a Case Against Chance](judging_against_chance.md#the-end-part-and-the-embargo-part)).
+Case advice bands an option by its end parts first, and by its embargo parts only when every end part is zero ([Option Bands Against Pathology Cases](option_bands.md#bands-layers-and-marks)).
 
 ---
 
