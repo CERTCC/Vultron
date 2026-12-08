@@ -191,7 +191,11 @@ class _Deriver:
     #: Each embargo register entry's status as the ledger's steps leave it.
     register: RebuiltRegister = field(default_factory=RebuiltRegister)
     #: The proposed embargoes whose opening Invite named no proposer.
-    unattributed_proposals: set[str] = field(default_factory=set)
+    #: Each one's opening entry's ``ledgerPosition``, the proposer's view,
+    #: which the event takes when a later Invite names the proposer.
+    unattributed_proposals: dict[str, LedgerPosition | None] = field(
+        default_factory=dict
+    )
     #: Every public-state observation a status made (CEH-04-022).
     observed: ObservationKeeper = field(default_factory=ObservationKeeper)
 
@@ -348,8 +352,9 @@ class _Deriver:
         opens its entry and is its proposal (proposer: :func:`requester_of`).
         An opening Invite naming no proposer still opens the entry, and a
         later one naming it records it.  The event carries the embargo's end
-        time and the ``ledgerPosition`` its entry carries, the proposer's
-        view of the case (CEH-04-026, SYNC-18-006).
+        time and the ``ledgerPosition`` the opening entry carries, the
+        proposer's view of the case (CEH-04-026, SYNC-18-006), never that of
+        a later relay.
         """
         self._remember_end_time(obj)
         embargo_id = actor_uri(obj)
@@ -365,22 +370,27 @@ class _Deriver:
         )
         if not (opened or waiting):
             return
+        position = (
+            self._ledger_position(context)
+            if opened
+            else self.unattributed_proposals[embargo_id]
+        )
         proposer = requester_of(context.payload, context.actor)
         if proposer is None:
             if opened:
-                self.unattributed_proposals.add(embargo_id)
+                self.unattributed_proposals[embargo_id] = position
                 self._unreadable(
                     context.log_index, "an embargo proposal names no proposer"
                 )
             return
-        self.unattributed_proposals.discard(embargo_id)
+        self.unattributed_proposals.pop(embargo_id, None)
         self.events.append(
             context.event(
                 EventKind.EMBARGO_PROPOSED,
                 embargo_id=embargo_id,
                 proposer=proposer,
                 end_time=self.end_times.get(embargo_id),
-                ledger_position=self._ledger_position(context),
+                ledger_position=position,
             )
         )
 

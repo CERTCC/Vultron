@@ -224,8 +224,11 @@ class CaseEvent(BaseModel):
         closed_by: For an embargo rejection or cancellation, the actor
             whose entry recorded it: the entry's ``attributedTo`` when the
             CASE_MANAGER acted for that actor, else its ``actor``
-            (CEH-04-025, CM-24-002).  Required there and absent on every
-            other kind.
+            (CEH-04-025, CM-24-002).  For a step the ledger records it is
+            the actor that took the step; for a case snapshot carrying a
+            register already closed, as in a merge missing the step, it is
+            the actor that carried the snapshot, not the one that decided.
+            Required there and absent on every other kind.
         end_time: For an embargo proposal or start, the embargo's end time
             as the ledger stated it up to that entry, or ``None`` when it
             stated none (CEH-04-026, CEH-04-027).  Absent on every other

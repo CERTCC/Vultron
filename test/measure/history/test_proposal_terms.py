@@ -36,6 +36,7 @@ from test.measure.history.builders import (
     REPORTER,
     VENDOR,
     Ledger,
+    consent,
     embargo,
     ended_embargo,
 )
@@ -137,19 +138,36 @@ def test_each_rejected_and_cancelled_proposal_is_one_event() -> None:
     assert closing[0].semantic_type is (
         MessageSemantics.REJECT_EMBARGO_PROPOSAL_ON_CASE
     )
-    # The CASE_MANAGER's Reject abandons the proposal: it is no consent
-    # answer of its own.
-    assert not [
-        e
-        for e in history.of_kind(EventKind.CONSENT_DECLINED)
-        if e.participant == CM
-    ]
     assert reached.embargo_register == {
         EMBARGO: EmbargoRegisterStatus.ACTIVE,
         EMBARGO_2: EmbargoRegisterStatus.REJECTED,
         EMBARGO_3: EmbargoRegisterStatus.CANCELLED,
         EMBARGO_4: EmbargoRegisterStatus.CANCELLED,
     }
+
+
+@pytest.mark.spec("CEH-04-025")
+def test_the_case_managers_reject_of_an_invite_is_no_consent_answer() -> None:
+    """The CASE_MANAGER relays and never answers (EMB-16-001): its
+    ``Reject`` of a proposal's Invite cancels the proposal and leaves its
+    own consent row as it stood."""
+    ledger = Ledger()
+    ledger.standard_genesis()
+    _propose(ledger, EMBARGO_2)
+    ledger.add(
+        "create_embargo_consent",
+        "Create",
+        CM,
+        consent(CM, "UNINVITED", EMBARGO_2),
+    )
+    ledger.add(
+        "reject_invite_to_embargo_on_case", "Reject", CM, _invite_of(EMBARGO_2)
+    )
+    history = ledger.history()
+    assert history.of_kind(EventKind.CONSENT_DECLINED) == []
+    assert [e.kind for e in history.of_kind(*_CLOSED)] == [
+        EventKind.EMBARGO_CANCELLED
+    ]
 
 
 @pytest.mark.spec("CEH-04-025")
@@ -312,6 +330,30 @@ def test_a_first_proposal_and_a_revision_carry_their_terms_and_view() -> None:
         datetime.fromisoformat(_FIRST_END),
     )
     assert history.unreadable_entries == []
+
+
+@pytest.mark.spec("CEH-04-026")
+def test_a_late_attributed_proposal_keeps_the_opening_entrys_view() -> None:
+    """An opening Invite naming no proposer leaves the event to a later
+    relay naming it; the relay's position is the CASE_MANAGER's view, so
+    the event keeps the one the opening entry carried."""
+    ledger = Ledger()
+    ledger.standard_genesis()
+    opening = _propose(
+        ledger, EMBARGO_2, proposer="", ledgerPosition=_position(0)
+    )
+    relay = _propose(
+        ledger,
+        EMBARGO_2,
+        proposer=CM,
+        attributedTo=REPORTER,
+        ledgerPosition=_position(opening),
+    )
+    (proposal,) = ledger.history().of_kind(EventKind.EMBARGO_PROPOSED)
+    assert (proposal.log_index, proposal.proposer) == (relay, REPORTER)
+    assert proposal.ledger_position == LedgerPosition(
+        log_index=0, entry_hash="hash-0"
+    )
 
 
 @pytest.mark.spec("CEH-04-027")

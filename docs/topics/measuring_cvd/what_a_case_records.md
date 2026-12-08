@@ -420,6 +420,7 @@ For embargo times, the measure connects the embargo register and the consent row
     An embargo proposal event names its proposer and carries the proposed end time and the proposer's ledger position (CEH-04-024, CEH-04-026).
     An embargo start event carries the end time of the embargo that started (CEH-04-027).
     A proposal that is rejected or canceled gives one rejection or cancellation event, which names the actor that rejected or canceled it (CEH-04-025).
+    When only a later copy of the case shows the proposal closed, as in a merged ledger that lacks the step, the event names the actor that sent that copy instead.
     A relayed copy of a rejection or a cancellation gives no second event.
     The history lists every entry that named a state behind the state already reached, and it records no event for that state.
     `vultron-case-history` (`vultron/measure/history/cli.py`) writes the event history of a case from the ledger files it is given, as JSON for a program or as a Markdown table for a person.
