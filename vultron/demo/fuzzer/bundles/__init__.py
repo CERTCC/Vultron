@@ -93,12 +93,6 @@ from vultron.demo.fuzzer.bundles.prioritization import (
     PRIORITIZATION_STOCHASTIC,
     PrioritizationCallOutBundle,
 )
-from vultron.demo.fuzzer.bundles.public_state_evidence import (
-    PUBLIC_STATE_EVIDENCE_DETERMINISTIC,
-    PUBLIC_STATE_EVIDENCE_KEPT_ON_STATUS,
-    PUBLIC_STATE_EVIDENCE_STOCHASTIC,
-    PublicStateEvidenceCallOutBundle,
-)
 from vultron.demo.fuzzer.bundles.publication import (
     PUBLICATION_DETERMINISTIC,
     PUBLICATION_STOCHASTIC,
@@ -132,7 +126,6 @@ __all__ = [
     "ParticipantSuggestionCallOutBundle",
     "PrioritizationCallOutBundle",
     "PublicationCallOutBundle",
-    "PublicStateEvidenceCallOutBundle",
     "StatusAuthorizationCallOutBundle",
     "ValidationCallOutBundle",
     # Deterministic singletons
@@ -150,8 +143,6 @@ __all__ = [
     "PARTICIPANT_SUGGESTION_DETERMINISTIC",
     "PRIORITIZATION_DETERMINISTIC",
     "PUBLICATION_DETERMINISTIC",
-    "PUBLIC_STATE_EVIDENCE_DETERMINISTIC",
-    "PUBLIC_STATE_EVIDENCE_KEPT_ON_STATUS",
     "STATUS_AUTHORIZATION_DETERMINISTIC",
     "STATUS_AUTHORIZATION_PERMISSIVE",
     "VALIDATION_DETERMINISTIC",
@@ -171,7 +162,6 @@ __all__ = [
     "PARTICIPANT_SUGGESTION_STOCHASTIC",
     "PRIORITIZATION_STOCHASTIC",
     "PUBLICATION_STOCHASTIC",
-    "PUBLIC_STATE_EVIDENCE_STOCHASTIC",
     "STATUS_AUTHORIZATION_STOCHASTIC",
     "VALIDATION_STOCHASTIC",
 ]

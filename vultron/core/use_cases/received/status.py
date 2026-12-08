@@ -6,14 +6,6 @@ from typing import TYPE_CHECKING, ClassVar
 import py_trees
 from py_trees.common import Status
 
-from vultron.core.behaviors.call_out.bundles.public_state_evidence import (
-    PUBLIC_STATE_EVIDENCE_DETERMINISTIC,
-    PublicStateEvidenceCallOutBundle,
-)
-from vultron.core.behaviors.call_out.bundles.status_authorization import (
-    STATUS_AUTHORIZATION_DETERMINISTIC,
-    StatusAuthorizationCallOutBundle,
-)
 from vultron.core.behaviors.case.received_run import (
     OutcomeReader,
     ReceivedOutcome,
@@ -35,6 +27,9 @@ from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.case_persistence import CasePersistence
 
 if TYPE_CHECKING:
+    from vultron.core.behaviors.call_out.bundles.status_authorization import (
+        StatusAuthorizationCallOutBundle,
+    )
     from vultron.core.ports.sync_activity import SyncActivityPort
     from vultron.core.ports.trigger_activity import TriggerActivityPort
     from vultron.core.ports.wire_render import WireRenderPort
@@ -152,9 +147,9 @@ class AddParticipantStatusToParticipantReceivedUseCase:
     4. If all participant RM states are CLOSED and this actor is the
        CASE_MANAGER, emit Leave(VulnerabilityCase) to trigger case closure.
 
-    5. At the CASE_MANAGER, add the evidence the status's public-state bases
-       link as case references, at the Case Owner's choice
-       (``evidence_call_out``; by default at once, CM-34-012, CM-34-013).
+    5. At the CASE_MANAGER, add each evidence reference the status's
+       public-state bases link that the case lacks as a case reference
+       (CM-34-013).
 
     The tree runs with ``actor_id=receiving_actor_id`` so that
     ``CheckIsCaseManagerNode`` (step 4 gate) correctly evaluates the
@@ -186,7 +181,6 @@ class AddParticipantStatusToParticipantReceivedUseCase:
         *,
         sync_port: SyncActivityPort,
         wire_render_port: WireRenderPort,
-        evidence_call_out: PublicStateEvidenceCallOutBundle | None = None,
     ) -> None:
         self._dl = dl
         self._wire_render_port = wire_render_port
@@ -194,7 +188,6 @@ class AddParticipantStatusToParticipantReceivedUseCase:
         self._trigger_activity = trigger_activity
         self._sync_port = sync_port
         self._call_out = call_out
-        self._evidence_call_out = evidence_call_out
 
     def execute(self) -> HandlerResult:
         request = self._request
@@ -207,14 +200,14 @@ class AddParticipantStatusToParticipantReceivedUseCase:
         # HP-08-013, HP-08-014).
         case_id = request.case_id
 
+        call_out_kwargs = (
+            {"call_out": self._call_out} if self._call_out is not None else {}
+        )
         tree = add_participant_status_tree(
             request=request,
             case_id=case_id,
-            call_out=self._call_out or STATUS_AUTHORIZATION_DETERMINISTIC,
             sender_rule=self.sender_entitlement,
-            evidence_call_out=(
-                self._evidence_call_out or PUBLIC_STATE_EVIDENCE_DETERMINISTIC
-            ),
+            **call_out_kwargs,
         )
         # Only the CASE_MANAGER adjudicates the status: the tree declares the
         # manager path alone, so its path stage refuses any other receiver

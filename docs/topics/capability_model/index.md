@@ -30,7 +30,6 @@ The protocol coordinates the case; the judgment, the data, and the side effects 
 | prioritize cases | [EvaluateCasePriority](#report-prioritization), the natural home for a Stakeholder-Specific Vulnerability Categorization (SSVC) decision | Evaluator |
 | decide which cases to host for others | [EvaluateCaseProposal](#case-admission) | Evaluator |
 | decide which participant claims about a case to admit without review | [AdmitCaseContentOffer](#case-admission) | Evaluator |
-| decide whether the evidence for a public-state claim becomes case references | [LiftPublicStateEvidence](#case-admission) | Evaluator |
 | set or accept embargo terms | [SelectEmbargoOfferTerms, EvaluateEmbargoProposal](#embargo-management) | Evaluator |
 | assign Common Vulnerabilities and Exposures (CVE) IDs | [IdAssigned, InScope, AssignId](#cve-vulnerability-id-assignment) | Retriever, Evaluator, Composer |
 | develop or deploy fixes | [CreateFix](#fix-development), [DeployFix](#fix-and-mitigation-deployment) | Composer, Evaluator |
@@ -277,11 +276,6 @@ The [Propose case](../behavior_logic/use-cases/propose-case.md#where-judgment-en
 `AdmitCaseContentOffer` is a CASE_MANAGER's choice to admit a participant's offered vulnerability item, case reference or item update with no review ([CM-34-010](../../reference/vultron-spec/requirements/case-management.md#cm-34-010)).
 Answering *yes* admits the offer at once; the default answers *no*, which holds the offer for the CASE_MANAGER to accept or reject through its triggers.
 An offer the case cannot take is declined before the call-out is asked, so an automatic admission never admits one.
-
-`LiftPublicStateEvidence` asks whether the evidence a status links to a public-state claim becomes case references ([CM-34-012](../../reference/vultron-spec/requirements/case-management.md#cm-34-012)).
-The choice is the Case Owner's, which it may delegate to the CASE_MANAGER.
-Answering *yes* adds each evidence reference the case does not hold; the default answers *yes* ([CM-34-013](../../reference/specs/project.md#cm-34-013)).
-Answering *no* keeps the evidence on the recorded status, and a participant can still offer any of it as a case reference.
 
 ```python exec="true" idprefix=""
 from vultron.metadata.docs.capability_catalog import render_capability_table

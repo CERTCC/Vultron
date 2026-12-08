@@ -18,13 +18,13 @@
 A status that raises P, X or A may link evidence to each basis, as case
 references (SDO-03-011).  Whether that evidence becomes the case's own
 references is the Case Owner's choice, which it may delegate to the
-CASE_MANAGER and set as a default policy (CM-34-012); this codebase's
-default lifts it (CM-34-013).  The choice is the ``LiftPublicStateEvidence``
-call-out point, and the lift takes the reference-offer path's change step:
-each new reference is the CASE_MANAGER's own ``Add(CaseReference)`` with the
-case as its target, committed as its own entry after the status's entry,
-then listed on the case (CM-34-005, CLP-07-021).  Each names the status
-update that carried it in ``inReplyTo`` (RF-08-005).
+CASE_MANAGER (CM-34-012).  This prototype's default delegation lifts it
+every time, and the other path is not built (CM-34-013).  The lift takes the
+reference-offer path's change step: each new reference is the CASE_MANAGER's
+own ``Add(CaseReference)`` with the case as its target, committed as its own
+entry after the status's entry, then listed on the case (CM-34-005,
+CLP-07-021).  Each names the status update that carried it in ``inReplyTo``
+(RF-08-005).
 
 A reference the case already holds, by id or by link, is not added again,
 however many bases or updates carry it (CM-34-014,
@@ -33,8 +33,6 @@ however many bases or updates carry it (CM-34-014,
     LiftBasisEvidence (Selector)
     ├─ NoBasisEvidenceToLift (Inverter)
     │   └─ HasBasisEvidenceToLiftNode   # A reference the case lacks and can take
-    ├─ BasisEvidenceKeptOnStatus (Inverter)
-    │   └─ LiftPublicStateEvidence       # Call-out: the Case Owner's choice
     └─ LiftBasisEvidenceNode             # One Add(CaseReference) entry each
 
 Both nodes read the case from ``/case_id`` and the received status from
@@ -50,10 +48,6 @@ from vultron.core.behaviors.act_key_ports import (
     act_value,
 )
 from vultron.core.behaviors.act_keys import CASE_ID, OBJECT_ID
-from vultron.core.behaviors.call_out.bundles.public_state_evidence import (
-    PUBLIC_STATE_EVIDENCE_DETERMINISTIC,
-    PublicStateEvidenceCallOutBundle,
-)
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
@@ -85,11 +79,10 @@ _KEY_PORTS: dict[str, PortInformation] = act_key_ports(CASE_ID, OBJECT_ID)
 class HasBasisEvidenceToLiftNode(DataLayerConditionWithPorts):
     """SUCCESS when the received status's bases link a reference the case lacks.
 
-    So the Case Owner's choice is asked only when there is something to
-    choose: a status with no evidence, or only evidence the case holds or
-    cannot take, skips the lift (CM-34-014).  A reference whose id names
-    another stored object is reported here at WARNING, whatever the choice:
-    listing the id would list that other object.
+    A status with no evidence, or only evidence the case holds or cannot
+    take, skips the lift (CM-34-014).  A reference whose id names another
+    stored object is reported here at WARNING: listing the id would list
+    that other object.
 
     Raises:
         VultronOwnRecordMissingError: the case or the received status is not
@@ -263,13 +256,10 @@ class LiftBasisEvidenceNode(
         return Status.SUCCESS
 
 
-def lift_basis_evidence(
-    call_out: PublicStateEvidenceCallOutBundle = PUBLIC_STATE_EVIDENCE_DETERMINISTIC,
-) -> py_trees.behaviour.Behaviour:
-    """The lift of a received status's evidence, asked of *call_out*.
+def lift_basis_evidence() -> py_trees.behaviour.Behaviour:
+    """The lift of a received status's evidence (CM-34-013).
 
-    Succeeds having lifted nothing when the bases link nothing new, or when
-    the Case Owner's choice keeps the evidence on the status (CM-34-012);
+    Succeeds having lifted nothing when the bases link nothing new;
     otherwise its result is the lift's.  The caller binds ``/case_id`` and
     ``/object_id``, the received status.
     """
@@ -280,12 +270,6 @@ def lift_basis_evidence(
             py_trees.decorators.Inverter(
                 name="NoBasisEvidenceToLift",
                 child=HasBasisEvidenceToLiftNode(),
-            ),
-            py_trees.decorators.Inverter(
-                name="BasisEvidenceKeptOnStatus",
-                child=call_out.lift_evidence_factory(
-                    "LiftPublicStateEvidence"
-                ),
             ),
             LiftBasisEvidenceNode(),
         ],

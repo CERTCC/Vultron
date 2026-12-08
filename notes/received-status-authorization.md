@@ -101,13 +101,11 @@ tree, in order, with no inbox round-trip (RSH-01-003, RSH-01-004).
 replica, from the CASE_MANAGER, and writes nothing on receipt (RSH-04-005,
 RSH-08-003).
 
-**The evidence lift does not wait on adoption (CM-34-012, CM-34-013).** After
-the adoption, adopted or withheld, the tree adds each evidence reference of
-the status's bases that the case lacks as a case reference, at the Case
-Owner's choice (`PublicStateEvidenceCallOutBundle`, default: lift). A basis is
-an observation recorded as received (RSH-09-016), and the lift adds case
-content, not canonical state, so it is not one of RSH-01-004's side effects.
-It sits outside `AdoptStatus` for that reason.
+**The evidence lift does not wait on adoption (CM-34-013).** After the
+adoption, adopted or withheld, the tree adds each evidence reference of the
+status's bases that the case lacks as a case reference. Reason: a basis is an
+observation recorded as received (RSH-09-016), so the lift sits outside
+`AdoptStatus` (the maintainer on PR #7141, 2026-12-08).
 
 **Assert a P/X/A report against `case.current_status`, not the sender's
 record.** Teardown reads the report itself, so checks on the sender's record

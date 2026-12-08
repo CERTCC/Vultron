@@ -38,10 +38,6 @@ Submodules:
 - ``lifecycle``: Auto-close emit node and the re-exported P/X/A teardown
   branch (ThreatTerminationBranchNode, EmitCloseCaseNode)
 - ``rm_anomaly``: RM transition anomaly notification (EmitRMGapNoteNode)
-- ``adopt_or_withhold``: The received status's adoption subtree, which keeps
-  the act when the adoption is withheld (adopt_or_withhold)
-- ``basis_evidence``: The lift of a status's public-state evidence into case
-  references (lift_basis_evidence, CM-34-012, CM-34-013)
 - ``case_status``: Idempotency guard for the AddCaseStatusToCase
   workflow.  EmitCaseStatusUpdateNode (direct ledger
   writes after EM/PXA mutations, RSH-04-002/RSH-04-003) is shared with the

@@ -61,7 +61,7 @@ path by which a participant's P, X or A report reaches the case status:
                 │       │   └─ ThreatTerminationBranchNode  # RSH-03-001 (ADR-0166)
                 │       ├─ PxaEmInvariantDiagnosticNode  # CSB-18-002..004 check (#4829)
                 │       └─ EmitRMGapNoteNode  # add_note_to_case on RM anomaly (RSH-06-004)
-                └─ LiftBasisEvidence (Selector)  # Evidence → case references (CM-34-012/013)
+                └─ LiftBasisEvidence (Selector)  # Evidence → case references (CM-34-013)
 
     A replica holding a copy of the ``Add(ParticipantStatus)`` writes nothing: the whole
     adoption body runs only at the CASE_MANAGER, and the replica takes the move
@@ -89,10 +89,6 @@ import py_trees
 
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID, OBJECT_ID
-from vultron.core.behaviors.call_out.bundles.public_state_evidence import (
-    PUBLIC_STATE_EVIDENCE_DETERMINISTIC,
-    PublicStateEvidenceCallOutBundle,
-)
 from vultron.core.behaviors.call_out.bundles.status_authorization import (
     STATUS_AUTHORIZATION_DETERMINISTIC,
     StatusAuthorizationCallOutBundle,
@@ -126,9 +122,6 @@ from vultron.core.behaviors.status.append_participant_status_tree import (
 from vultron.core.behaviors.status.nodes import (
     CheckParticipantStatusAcceptableNode,
     rm_gap_note,
-)
-from vultron.core.behaviors.status.nodes.adopt_or_withhold import (
-    adopt_or_withhold,
 )
 from vultron.core.behaviors.status.nodes.basis_evidence import (
     lift_basis_evidence,
@@ -186,13 +179,43 @@ class TeardownOrSkip(py_trees.decorators.FailureIsSuccess):
         return super().update()
 
 
+def _adopt_or_withhold(
+    adoption_gate: py_trees.behaviour.Behaviour,
+    adoption: list[py_trees.behaviour.Behaviour],
+) -> py_trees.behaviour.Behaviour:
+    """Adopt the status when *adoption_gate* passes; else withhold, and succeed.
+
+    A withheld adoption is not a failure of the act: the raw claim is on the
+    participant record and its entry is committed (RSH-01-001, RSH-09-008).
+    So the act keeps them, and only a failure of *adoption* itself fails the
+    act and rolls it back (CLP-07-015).  The shape is the CASE_MANAGER
+    gate's: the ``Inverter`` makes a withheld adoption the Selector's
+    success, and a failed adoption its failure::
+
+        AdoptOrWithhold (Selector)
+        ├── AdoptionWithheld (Inverter(adoption_gate))
+        └── AdoptStatus (Sequence[*adoption])
+    """
+    return py_trees.composites.Selector(
+        name="AdoptOrWithhold",
+        memory=False,
+        children=[
+            py_trees.decorators.Inverter(
+                name="AdoptionWithheld", child=adoption_gate
+            ),
+            py_trees.composites.Sequence(
+                name="AdoptStatus", memory=False, children=adoption
+            ),
+        ],
+    )
+
+
 def add_participant_status_tree(
     request: AddParticipantStatusToParticipantReceivedEvent,
     case_id: str | None = None,
     call_out: StatusAuthorizationCallOutBundle = STATUS_AUTHORIZATION_DETERMINISTIC,
     *,
     sender_rule: SenderRule,
-    evidence_call_out: PublicStateEvidenceCallOutBundle = PUBLIC_STATE_EVIDENCE_DETERMINISTIC,
 ) -> py_trees.behaviour.Behaviour:
     """Create the behavior tree for the AddParticipantStatus workflow.
 
@@ -269,11 +292,6 @@ def add_participant_status_tree(
             approves (ADR-0076, RSH-07-001).
         sender_rule: The use case's declared sender rule; the factory
             composes the sender guard from it (HP-01-025).
-        evidence_call_out: Call-out backend bundle for the Case Owner's
-            choice to lift the status's public-state evidence into the
-            case's references (CM-34-012).  Defaults to
-            :data:`PUBLIC_STATE_EVIDENCE_DETERMINISTIC`, which lifts every
-            reference the case does not hold (CM-34-013).
 
     Returns:
         Root node of the ``AddParticipantStatusBT`` Sequence.
@@ -401,7 +419,7 @@ def add_participant_status_tree(
                 status_obj_fallback=status_obj,
                 validate_rm=False,
             ),
-            adopt_or_withhold(
+            _adopt_or_withhold(
                 status_adoption_gate,
                 [
                     # The canonical CaseStatus adds every P, X or A latch the sender
@@ -447,14 +465,10 @@ def add_participant_status_tree(
                     rm_gap_note(actor_id, tree_case_id),
                 ],
             ),
-            # The evidence the status's bases link becomes case references
-            # at the Case Owner's choice, by default at once (CM-34-012,
-            # CM-34-013): each new one is its own entry after the status's,
-            # and one the case holds is not added again (CM-34-014).  The
-            # evidence is an observation recorded as received, so the lift
-            # does not wait on adopting the status (RSH-09-016).
+            # Each evidence reference the case lacks becomes its own entry
+            # after the status's, adopted or not (CM-34-013, CM-34-014).
             with_act_keys(
-                lift_basis_evidence(evidence_call_out),
+                lift_basis_evidence(),
                 {CASE_ID: tree_case_id, OBJECT_ID: status_id},
             ),
         ]

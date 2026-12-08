@@ -127,7 +127,9 @@ case's references (CM-34-012 to CM-34-014); the rest is not.
 - **Lifting evidence into the case's references is the Case Owner's choice.** It
   may delegate the choice to the CASE_MANAGER and set "add automatically" as a
   default policy; this codebase implements that default as a project choice. The
-  protocol says only that the choice is the Case Owner's.
+  protocol says only that the choice is the Case Owner's. The other path is not
+  built: the maintainer on PR #7141, "YAGNI says we already have the default
+  prototype decision that we just automatically lift anything that arrives".
 - **Demos publish only after a normal end.** Reason: a demo that publishes during
   its embargo looks like a rogue publication, which none of them intends.
 

@@ -75,27 +75,8 @@ class AdmitCaseContentOfferCapability(EvaluatorCapability):
     """
 
 
-class LiftPublicStateEvidenceCapability(EvaluatorCapability):
-    """Decide whether a status's public-state evidence becomes case references.
-
-    The Case Owner's choice, which it may delegate to the CASE_MANAGER and
-    set as a default policy (CM-34-012).  *Yes* adds every evidence
-    reference of the received status's bases that the case does not hold
-    yet, each as the CASE_MANAGER's own ``Add(CaseReference)``; this
-    codebase's default (CM-34-013).  *No* leaves the evidence on the
-    recorded status only, where a participant may still offer it as a case
-    reference (CM-34-003).
-
-    Blackboard contract (BT-18-001):
-      Input keys:  (none — reads the received status from the DataLayer)
-      Output keys: (none — the verdict is the decision)
-      Refusal keys: call_out_refusal_reason: str  (no only)
-    """
-
-
 __all__ = [
     "CASE_PROPOSAL_DECLINE_REASON_KEY",
     "AdmitCaseContentOfferCapability",
     "EvaluateCaseProposalCapability",
-    "LiftPublicStateEvidenceCapability",
 ]

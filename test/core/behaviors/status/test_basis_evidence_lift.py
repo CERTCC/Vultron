@@ -14,17 +14,15 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 """The evidence of a received status's public-state bases becomes case
-references at the Case Owner's choice, by default at once (CM-34-012 to
-CM-34-014).
+references, the prototype's default delegation (CM-34-012 to CM-34-014).
 
 Runs the whole ``AddParticipantStatusBT`` at the CASE_MANAGER, so the
-ledger order, the cause link and the policy seam are the tree's own.
+ledger order and the cause link are the tree's own.
 """
 
 import logging
 
 import pytest
-from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
 from test.support.act_runner import run_tree
@@ -39,11 +37,6 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
-from vultron.core.behaviors.call_out.bundles.public_state_evidence import (
-    PUBLIC_STATE_EVIDENCE_DETERMINISTIC,
-    PUBLIC_STATE_EVIDENCE_KEPT_ON_STATUS,
-    PublicStateEvidenceCallOutBundle,
-)
 from vultron.core.behaviors.call_out.bundles.status_authorization import (
     STATUS_AUTHORIZATION_DETERMINISTIC,
     StatusAuthorizationCallOutBundle,
@@ -180,7 +173,6 @@ def _receive(
     dl: SqliteDataLayer,
     activity: as_Add,
     *,
-    evidence: PublicStateEvidenceCallOutBundle = PUBLIC_STATE_EVIDENCE_DETERMINISTIC,
     adoption: StatusAuthorizationCallOutBundle = STATUS_AUTHORIZATION_DETERMINISTIC,
 ) -> BTExecutionResult:
     event = received_event(activity)
@@ -190,7 +182,6 @@ def _receive(
         case_id=CASE_ID,
         sender_rule=_RULE,
         call_out=adoption,
-        evidence_call_out=evidence,
     )
     bridge = BTBridge(
         datalayer=dl,
@@ -288,20 +279,18 @@ def test_a_reference_the_case_holds_is_not_added_twice() -> None:
 
 
 @pytest.mark.spec("CM-34-012")
-def test_a_case_owner_may_keep_the_evidence_on_the_status() -> None:
-    """With the choice answered *no*, the case gains no reference and the
-    recorded status keeps its evidence as received."""
+def test_the_lift_is_the_case_managers_act_as_the_owners_delegate() -> None:
+    """The Case Owner's choice, delegated to the CASE_MANAGER: each lifted
+    reference's ``Add`` is the CASE_MANAGER's own act, not the sender's,
+    and the recorded status keeps its evidence as received."""
     store = _store()
     advisory = _reference("advisory")
-    activity = _report("s1", [_basis(advisory)])
 
-    result = _receive(
-        store, activity, evidence=PUBLIC_STATE_EVIDENCE_KEPT_ON_STATUS
-    )
+    result = _receive(store, _report("s1", [_basis(advisory)]))
 
     assert result.status == Status.SUCCESS, result.feedback_message
-    assert _listed(store) == []
-    assert _reference_entries(store) == []
+    (entry,) = _reference_entries(store)
+    assert entry.payload_snapshot["actor"] == CASE_MANAGER_ID
     stored = store.read(f"{VENDOR_RECORD_ID}/statuses/s1")
     assert isinstance(stored, ParticipantStatus)
     assert stored.case_status is not None
@@ -336,27 +325,11 @@ def test_the_evidence_of_a_withheld_status_is_lifted() -> None:
     assert _listed(store) == [advisory.id_]
 
 
-class _AskedChoice(AlwaysSucceed):
-    """The lift choice, counting how often it is asked."""
-
-    asked = 0
-
-    def update(self) -> Status:
-        type(self).asked += 1
-        return super().update()
-
-
-def _counting_choice(name: str) -> Behaviour:
-    return _AskedChoice(name)
-
-
 @pytest.mark.spec("CM-34-014")
 @pytest.mark.parametrize("held", [False, True], ids=["none", "all-held"])
-def test_the_choice_is_asked_only_for_evidence_the_case_lacks(
-    held: bool, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A status with no evidence, or only evidence the case holds, asks no
-    one and commits no reference entry."""
+def test_a_status_with_nothing_new_commits_no_reference(held: bool) -> None:
+    """A status with no evidence, or only evidence the case holds, commits
+    no reference entry."""
     store = _store()
     advisory = _reference("advisory")
     if held:
@@ -364,19 +337,11 @@ def test_the_choice_is_asked_only_for_evidence_the_case_lacks(
             Status.SUCCESS
         )
     before = _reference_entries(store)
-    monkeypatch.setattr(_AskedChoice, "asked", 0)
     bases = [_basis(advisory)] if held else [_basis()]
 
-    result = _receive(
-        store,
-        _report("s1", bases),
-        evidence=PublicStateEvidenceCallOutBundle(
-            lift_evidence_factory=_counting_choice
-        ),
-    )
+    result = _receive(store, _report("s1", bases))
 
     assert result.status == Status.SUCCESS, result.feedback_message
-    assert _AskedChoice.asked == 0
     assert _reference_entries(store) == before
 
 
@@ -542,11 +507,11 @@ def test_a_status_with_no_case_status_lifts_nothing() -> None:
 
 
 @pytest.mark.spec("CM-34-014")
-def test_a_status_linking_only_clashing_evidence_asks_no_one(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+def test_a_status_linking_only_clashing_evidence_lifts_nothing(
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A reference the case cannot take is no choice to ask; the clash is
-    still reported."""
+    """A reference the case cannot take commits nothing; the clash is
+    reported."""
     store = _store()
     taken = _reference("taken")
     store.create(
@@ -556,19 +521,11 @@ def test_a_status_linking_only_clashing_evidence_asks_no_one(
             url=CaseReferenceLink(href="https://elsewhere.example/other"),
         )
     )
-    monkeypatch.setattr(_AskedChoice, "asked", 0)
 
     with caplog.at_level(logging.WARNING):
-        result = _receive(
-            store,
-            _report("s1", [_basis(taken)]),
-            evidence=PublicStateEvidenceCallOutBundle(
-                lift_evidence_factory=_counting_choice
-            ),
-        )
+        result = _receive(store, _report("s1", [_basis(taken)]))
 
     assert result.status == Status.SUCCESS, result.feedback_message
-    assert _AskedChoice.asked == 0
     assert _reference_entries(store) == []
     assert any(
         taken.id_ in r.getMessage() and r.levelno == logging.WARNING
