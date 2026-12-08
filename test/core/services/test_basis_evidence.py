@@ -1,0 +1,153 @@
+#!/usr/bin/env python
+
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+
+"""Which evidence of a status's bases is new to a case (CM-34-014)."""
+
+import pytest
+
+from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
+from vultron.core.models.embargo_termination import ThreatSignal
+from vultron.core.models.note import VultronNote
+from vultron.core.models.public_state_basis import (
+    MadePublicBy,
+    PublicStateBasis,
+)
+from vultron.core.services.basis_evidence import (
+    EvidenceLift,
+    basis_evidence,
+    evidence_lift,
+)
+from vultron.errors import VultronOwnRecordMissingError
+
+ACTOR_ID = "https://example.org/actors/case-actor"
+CASE_ID = "https://example.org/cases/case-01"
+
+
+def _reference(name: str, href: str | None = None) -> CaseReference:
+    return make(
+        CaseReference,
+        id_=f"https://example.org/refs/{name}",
+        url=CaseReferenceLink(href=href or f"https://news.example/{name}"),
+    )
+
+
+def _basis(
+    *evidence: CaseReference, signal: ThreatSignal = ThreatSignal.P
+) -> PublicStateBasis:
+    return PublicStateBasis(
+        signal=signal,
+        made_public_by=(
+            MadePublicBy.OUTSIDE if signal is not ThreatSignal.A else None
+        ),
+        evidence=list(evidence),
+    )
+
+
+@pytest.fixture
+def dl() -> SqliteDataLayer:
+    return SqliteDataLayer("sqlite:///:memory:", actor_id=ACTOR_ID)
+
+
+@pytest.fixture
+def case() -> VulnerabilityCase:
+    return make(VulnerabilityCase, id_=CASE_ID, attributed_to=ACTOR_ID)
+
+
+def test_basis_evidence_flattens_every_basis_in_order() -> None:
+    a, b, c = _reference("a"), _reference("b"), _reference("c")
+
+    assert basis_evidence(
+        [_basis(a, b), _basis(signal=ThreatSignal.A), _basis(c, a)]
+    ) == [a, b, c, a]
+
+
+@pytest.mark.spec("CM-34-014")
+def test_every_new_reference_is_lifted_once_in_order(
+    dl: SqliteDataLayer, case: VulnerabilityCase
+) -> None:
+    """A repeat by id or by link, in another basis, counts once."""
+    a, b = _reference("a"), _reference("b")
+    same_link_as_a = _reference("a-again", href=a.url.href)
+
+    lift = evidence_lift(
+        dl, case, [_basis(a), _basis(b, a), _basis(same_link_as_a, b)]
+    )
+
+    assert lift == EvidenceLift(new=(a, b))
+
+
+@pytest.mark.spec("CM-34-014")
+@pytest.mark.parametrize("inline", [False, True], ids=["by-id", "inline"])
+def test_a_reference_the_case_lists_is_not_new(
+    dl: SqliteDataLayer, case: VulnerabilityCase, inline: bool
+) -> None:
+    """Held by id or by link, listed by id or inline."""
+    held = _reference("held")
+    if inline:
+        case.case_references = [held]
+    else:
+        dl.create(held)
+        case.case_references = [held.id_]
+    same_link = _reference("same-link", href=held.url.href)
+    same_id = make(
+        CaseReference,
+        id_=held.id_,
+        url=CaseReferenceLink(href="https://news.example/moved"),
+    )
+    fresh = _reference("fresh")
+
+    lift = evidence_lift(dl, case, [_basis(held, same_link, same_id, fresh)])
+
+    assert lift == EvidenceLift(new=(fresh,))
+
+
+@pytest.mark.spec("CM-34-014")
+def test_an_id_naming_another_object_clashes(
+    dl: SqliteDataLayer, case: VulnerabilityCase
+) -> None:
+    """A clash is reported once, and does not hold its link: another
+    reference to the same link under a free id is new."""
+    taken = _reference("taken")
+    dl.create(make(VultronNote, id_=taken.id_, content="not a reference"))
+    free = _reference("free", href=taken.url.href)
+
+    lift = evidence_lift(dl, case, [_basis(taken, taken), _basis(free)])
+
+    assert lift == EvidenceLift(new=(free,), clashing=(taken,))
+
+
+def test_a_stored_copy_of_the_same_reference_is_new_not_a_clash(
+    dl: SqliteDataLayer, case: VulnerabilityCase
+) -> None:
+    """Another case's lift leaves the reference stored; listing it here
+    lists that very reference."""
+    shared = _reference("shared")
+    dl.create(shared)
+
+    assert evidence_lift(dl, case, [_basis(shared)]) == EvidenceLift(
+        new=(shared,)
+    )
+
+
+def test_a_listed_id_the_store_cannot_read_is_a_broken_store(
+    dl: SqliteDataLayer, case: VulnerabilityCase
+) -> None:
+    case.case_references = ["https://example.org/refs/missing"]
+
+    with pytest.raises(VultronOwnRecordMissingError):
+        evidence_lift(dl, case, [_basis(_reference("a"))])

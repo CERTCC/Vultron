@@ -17,8 +17,9 @@
 
 This module provides probabilistic stub ``py_trees`` behaviour nodes for
 case-management call-out points: the admission decision a case actor service
-makes on an inbound ``Create(CaseProposal)``, and a CASE_MANAGER's choice to
-admit a participant's content offer at once.
+makes on an inbound ``Create(CaseProposal)``, a CASE_MANAGER's choice to
+admit a participant's content offer at once, and the Case Owner's choice to
+lift a status's public-state evidence into the case's references.
 
 Nodes are built on the probabilistic base types in
 ``vultron.demo.fuzzer.base`` and satisfy BT-16-003 and BT-16-007 (named
@@ -28,7 +29,7 @@ categorization).
 References
 ----------
 - Spec: ``specs/case-proposal.yaml`` CP-05-002
-- Spec: ``specs/case-management.yaml`` CM-34-010
+- Spec: ``specs/case-management.yaml`` CM-34-010, CM-34-012
 - Spec: ``specs/behavior-tree-integration.yaml`` BT-16-003, BT-16-005, BT-18-001
 """
 
@@ -37,6 +38,7 @@ from __future__ import annotations
 from vultron.core.behaviors.call_out.capabilities.case_management import (
     AdmitCaseContentOfferCapability,
     EvaluateCaseProposalCapability,
+    LiftPublicStateEvidenceCapability,
 )
 from vultron.demo.fuzzer.base import AlmostAlwaysFail, AlmostAlwaysSucceed
 
@@ -93,4 +95,34 @@ class AdmitCaseContentOffer(AdmitCaseContentOfferCapability, AlmostAlwaysFail):
     """
 
 
-__all__ = ["AdmitCaseContentOffer", "EvaluateCaseProposal"]
+class LiftPublicStateEvidence(
+    LiftPublicStateEvidenceCapability, AlmostAlwaysSucceed
+):
+    """Decide whether a status's public-state evidence becomes case references.
+
+    Simulates :class:`LiftPublicStateEvidenceCapability`,
+    whose ports are its blackboard contract (BT-18-021).
+
+    Semantic function:
+        Condition — the Case Owner, or the CASE_MANAGER it delegates to,
+        decides whether the evidence a participant links to a P, X or A
+        claim becomes the case's own references (CM-34-012).  Modeled as
+        almost always succeeding, because the links are participants'
+        observations the case usually wants to keep, and this codebase's
+        default adds them (CM-34-013).
+
+    Input category: Human decision / policy evaluation.
+
+    Success probability: 0.90 (``AlmostAlwaysSucceed``).
+
+    Automation potential: **High** — most links are advisories, posts or
+    exploit records a case cites as they are; a Case Owner that reviews
+    evidence first answers by hand.
+    """
+
+
+__all__ = [
+    "AdmitCaseContentOffer",
+    "EvaluateCaseProposal",
+    "LiftPublicStateEvidence",
+]

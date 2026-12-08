@@ -152,6 +152,11 @@ opens still refuses an offer that is not admissible. It defaults to the floor
 (hold) for another reason: CM-34-010 makes asking the default, so
 `CASE_CONTENT_OFFER_AUTO_ADMIT` is an explicit opt-in.
 
+`PublicStateEvidenceCallOutBundle.lift_evidence_factory`
+(`LiftPublicStateEvidence`, CM-34-012) does not qualify either: it adds case
+references, never a case state. Its stochastic `p` is 0.90, so it takes the
+ceiling, which is also this codebase's default policy (CM-34-013).
+
 ---
 
 ## Domain Bundles

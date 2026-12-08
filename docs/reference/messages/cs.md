@@ -56,6 +56,8 @@ A raised flag with no basis reads as made public by an unknown party (RSH-09-015
 What the observations mean, such as which `madePublicBy` a breach is attributed to, is left to the Case Manager or Case Owner.
 The CASE_MANAGER records the participant status with its bases as received.
 The case status it adopts from that report carries the same basis, except that `SENDER` becomes `PARTICIPANT` with the reporter's actor id, so the case status does not read as the CASE_MANAGER's own publication (RSH-09-016, RSH-09-018).
+Whether the `evidence` becomes the case's own references is the Case Owner's choice (CM-34-012).
+The reference implementation adds each one the case does not hold yet, as described in [Add a case reference](case_management.md#add-case-reference-to-case) (CM-34-013, CM-34-014).
 
 ```json
 "caseStatus": {
