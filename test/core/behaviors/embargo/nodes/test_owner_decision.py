@@ -639,8 +639,8 @@ class TestActivationCommitFaults:
     def test_an_accept_frame_that_does_not_commit_fails_and_writes_nothing(
         self, dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The Accept's commit frame returned FAILURE (the case vanished):
-        the activation fails and nothing is written."""
+        """The Accept's build returned FAILURE when the loop reached it (the
+        case vanished): the activation fails and nothing is written."""
         from vultron.core.behaviors import case_manager_commit
 
         case, active_id, revision_id, _owner_pid = _case_with_owner(
@@ -648,7 +648,7 @@ class TestActivationCommitFaults:
         )
         monkeypatch.setattr(
             case_manager_commit._CommitCaseManagerActivityBase,
-            "update",
+            "_build_act",
             lambda self: Status.FAILURE,
         )
         node = with_act_keys(

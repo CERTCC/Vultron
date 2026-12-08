@@ -125,26 +125,34 @@ re-issue (#4715), termination (#4714), the received withdrawal (#4717),
 activation on the received path and expiry (#4716), and the owner's-rejection
 replica slot (#4784) are converted. A
 converted CASE_MANAGER arm decides first (guards, `EmbargoLifecycle` checks,
-policy), then hands the result to `commit_and_apply_embargo_entries()`
-(`copy_commit.py`) as `PlannedEmbargoEntry` values in commit order:
+policy), then hands the result to `_plan_embargo_entries()` of
+`ComposesEmbargoEntryCommits` (`core/behaviors/embargo_entry_commits.py`) as
+`PlannedEmbargoEntry` values in commit order:
 
 1. The act's own entry, whose `change` is the `RegisterStep` the activity
    carries (`ACTIVATE` includes the supersede, `TERMINATE` the cancels), or,
    for a participant's `Accept`/`Reject(Invite(EmbargoEvent))`, the row the
    answer states (`ConsentRowChange.answer()`: that entry is the row's entry,
    and no second one records it, ADR-0212), and
-   whose `commit` queues and commits the act; `commit=None` when the guarded
-   commit already committed it (a received act, same transaction).
+   whose `commit` is the `PlannedLedgerEntry` that builds its entry;
+   `commit=None` when the guarded commit already committed it (a received
+   act, same transaction).
 2. One `consent_row_entry()` per consent row the act changes.
 
-For a received act, also run `trial_apply()` among the tree's guards, before
-the guarded commit, so a refused step refuses the act. The helper
-trial-applies every planned entry through `apply_embargo_change()` before
-committing any, so a refused trial (`VultronEntryRefusedError`) commits
-nothing. The trial, every commit and the case-file save run in one
-`CasePersistence.transaction()`, so a failed commit writes nothing either
-(CLP-07-015, ADR-0146); do not add a repair pass for a half-done act. Several
-acts that must land together go through one call, as one entry list. A later
+The node never runs a commit tree of its own (BT-25-001): its child is a
+`WorkListLoop` over the fixed commit subtree
+(`sync/commit_work_list.py`), which builds and commits each planned entry
+after the step, in order, inside the act's one tree; an entry is built only
+when the loop reaches it, so a later entry can name an earlier one's id. For
+a received act, also run `trial_apply()` among the tree's guards, before
+the guarded commit, so a refused step refuses the act. The node
+trial-applies every planned entry through `apply_embargo_change()` in its
+step, before committing any, so a refused trial (`VultronEntryRefusedError`)
+commits nothing. The trial, every commit and the case-file save run in the
+node's one `CasePersistence.transaction()`, so a failed commit writes
+nothing either (CLP-07-015, ADR-0146); do not add a repair pass for a
+half-done act. Several acts that must land together go through one call, as
+one entry list. A later
 node that commits a consequence of the act (`ReissueStubInvitesNode`, a
 `RelayEmbargoInviteToEachNode`) must run with the act's commit node in one
 `ActTransaction` (`core/behaviors/act_transaction.py`): a trigger arm passes
@@ -163,10 +171,14 @@ re-derive its row changes by hand: run it on a staged store and let
 lifecycle node takes `.deciding()` (the arm's `CommitEmbargoDecisionNode`,
 given `decision_from=result_out`, commits the act first) or
 `.applying_after()` (a received act's guarded commit, named on `/cause_id`, ran first);
-other nodes call `decide_commit_and_apply()`. A received answer's entry is
-committed before its effects, so its tree runs the same decision among its
-guards (`EmbargoAnswerAppliesNode`, `nodes/answer_record.py`) and refuses an
-answer that would record nothing the case can take. A received withdrawal
+other nodes subclass `ComposesEmbargoDecisionCommits` (`decided_entries.py`),
+run `decide_embargo_act()` and plan with `_plan_decision()`.
+`decide_commit_and_apply()` and `commit_and_apply_decision()` are the nested
+form, kept only for the embargo relays until they compose the loop (#6552).
+A received answer's entry is committed before its effects, so its tree runs
+the same decision among its guards (`EmbargoAnswerAppliesNode`,
+`nodes/answer_record.py`) and refuses an answer that would record nothing the
+case can take. A received withdrawal
 does the same (`EmbargoWithdrawalAppliesNode`); both guards subclass
 `EmbargoDecisionAppliesNode` and carry no gate: a caller runs them bare only where
 its tree declares the CASE_MANAGER path alone, else wraps them in `OnPaths`
