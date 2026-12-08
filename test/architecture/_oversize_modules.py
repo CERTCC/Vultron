@@ -70,7 +70,6 @@ KNOWN_OVERSIZE_MODULES: frozenset[str] = frozenset(
         "vultron/demo/exchange/manage_participants_demo.py",
         "vultron/demo/helpers/milestones/lifecycle.py",
         "vultron/demo/in_process.py",
-        "vultron/demo/recordings/traces.py",
         "vultron/errors.py",
         "vultron/measure/action_rules/authored.py",
         "vultron/measure/action_rules/model.py",

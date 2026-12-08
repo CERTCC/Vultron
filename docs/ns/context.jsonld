@@ -93,6 +93,11 @@
         "@container": "@list"
       },
       "entryHash": "vultron:entryHash",
+      "evidence": {
+        "@id": "vultron:evidence",
+        "@type": "@id",
+        "@container": "@set"
+      },
       "expectedSenderSequence": "vultron:expectedSenderSequence",
       "exploitPublic": "vultron:exploitPublic",
       "failureClass": {
@@ -126,6 +131,7 @@
         "@id": "vultron:logObjectId",
         "@type": "@id"
       },
+      "madePublicBy": "vultron:madePublicBy",
       "maximumDuration": "vultron:maximumDuration",
       "minimumDuration": "vultron:minimumDuration",
       "notes": {
@@ -141,6 +147,10 @@
         "@id": "vultron:parentCases",
         "@type": "@id",
         "@container": "@set"
+      },
+      "participant": {
+        "@id": "vultron:participant",
+        "@type": "@id"
       },
       "participantStatuses": {
         "@id": "vultron:participantStatuses",
@@ -190,6 +200,10 @@
         "@id": "vultron:proposerCaseRoles",
         "@container": "@set"
       },
+      "publicStateBasis": {
+        "@id": "vultron:publicStateBasis",
+        "@container": "@set"
+      },
       "pxaState": "vultron:pxaState",
       "receivedAt": "vultron:receivedAt",
       "referenceLinks": {
@@ -233,6 +247,7 @@
         "@type": "@id",
         "@container": "@set"
       },
+      "signal": "vultron:signal",
       "signals": {
         "@id": "vultron:signals",
         "@container": "@set"

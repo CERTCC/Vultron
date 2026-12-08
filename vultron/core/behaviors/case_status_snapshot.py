@@ -56,6 +56,10 @@ from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import EmDimension, PxaDimension
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.public_state_basis import (
+    MadePublicBy,
+    PublicStateBasis,
+)
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.states.cs import CS_pxa
 from vultron.core.sync_helpers import (
@@ -66,6 +70,7 @@ from vultron.errors import (
     VultronOwnRecordMissingError,
     VultronValidationError,
 )
+from vultron.primitives import normalise_actor_id
 
 logger = logging.getLogger(__name__)
 
@@ -180,9 +185,10 @@ class EmitCaseStatusUpdateNode(
        its ``published`` strictly after the current status's (CM-29-005).
        With ``adopts_reported_status``, the ``pxa`` also sets every P/X/A
        latch the adopted ``ParticipantStatus`` reports, clearing none
-       (RSH-01-003).  A snapshot whose EM and PXA equal the last committed
-       status's is no change: the node returns ``SUCCESS`` having written
-       nothing (CLP-07-013, ADR-0152).
+       (RSH-01-003), and carries the basis it states, "the sender" named
+       by actor id (RSH-09-018).  A snapshot whose EM and PXA equal the
+       last committed status's is no change: the node returns ``SUCCESS``
+       having written nothing (CLP-07-013, ADR-0152).
     3. Builds the CASE_MANAGER's ``Add(CaseStatus)`` through the
        trigger-activity port and commits its sealed blob as a CaseLedgerEntry
        through the commit subtree it holds as its child (VM-08-003,
@@ -243,13 +249,13 @@ class EmitCaseStatusUpdateNode(
             else None
         )
 
-    def _reported(self) -> CaseStatus | None:
-        """The case status the adopted ``ParticipantStatus`` embeds.
+    def _reported(self) -> ParticipantStatus | None:
+        """The adopted ``ParticipantStatus``, ``None`` when none is named.
 
         Read from the stored status the append step saved, which is the
         status as received (RSH-09-001), so a status received by reference is
-        adopted too.  ``None`` when no report is named, or the status embeds
-        no ``case_status`` (it reports no P/X/A).
+        adopted too.  Its embedded ``case_status`` reports P/X/A, and states
+        their basis; with none it reports neither.
 
         Raises:
             VultronOwnRecordMissingError: no ``ParticipantStatus`` is stored at
@@ -265,7 +271,37 @@ class EmitCaseStatusUpdateNode(
             raise VultronOwnRecordMissingError(
                 "ParticipantStatus", self.reported_status_id
             )
-        return reported.case_status
+        return reported
+
+    def _adopted_basis(
+        self, reported: ParticipantStatus | None
+    ) -> list[PublicStateBasis]:
+        """The basis *reported* states, as the adopted case status carries it.
+
+        Carried as received, but "the sender" is written as the reporter's
+        actor id, since the adopted status is the CASE_MANAGER's
+        (RSH-09-018).  The reporter is the status's author, else the
+        received activity's sender: the basis is the author's observation.
+        Every basis is carried as stated, several for one flag included.
+
+        Raises:
+            VultronValidationError: a basis states ``SENDER`` but no sender
+                is known, so "the sender" names no one.
+        """
+        if reported is None or reported.case_status is None:
+            return []
+        bases = reported.case_status.public_state_basis
+        sender = reported.attributed_to or self._received_sender_id()
+        if sender is None:
+            if any(b.made_public_by is MadePublicBy.SENDER for b in bases):
+                raise VultronValidationError(
+                    f"status '{reported.id_}' states SENDER as who made it"
+                    " public, but names no sender"
+                )
+            return list(bases)
+        return [
+            basis.naming_sender(normalise_actor_id(sender)) for basis in bases
+        ]
 
     def _adopted_pxa(
         self, current: CaseStatus, reported: CaseStatus | None
@@ -359,7 +395,21 @@ class EmitCaseStatusUpdateNode(
             return Status.FAILURE
         # A missing reported status is a broken store: it leaves the tree as
         # an internal error (#6922).
-        reported = self._reported()
+        reported_status = self._reported()
+        try:
+            basis = self._adopted_basis(reported_status)
+        except VultronValidationError as exc:
+            self.feedback_message = (
+                f"Cannot adopt reported status into case '{self.case_id}':"
+                f" {exc}"
+            )
+            self.logger.exception("%s: %s", self.name, self.feedback_message)
+            return Status.FAILURE
+        reported = (
+            reported_status.case_status
+            if reported_status is not None
+            else None
+        )
         em = EmDimension(state=case.em_state)
         pxa = PxaDimension(state=self._adopted_pxa(current, reported))
         if (done := self._unchanged(em, pxa)) is not None:
@@ -372,6 +422,7 @@ class EmitCaseStatusUpdateNode(
             attributed_to=self.actor_id,
             em=em,
             pxa=pxa,
+            public_state_basis=basis,
             published=stamp_after(
                 self._require_act_instant(), current.published
             ),

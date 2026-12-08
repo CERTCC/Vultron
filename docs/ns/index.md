@@ -76,6 +76,7 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `embargoPolicy` | plain | The embargo policy an actor publishes in its profile: an EmbargoPolicy object |
 | `embargoRegister` | list | Every embargo ever proposed on a case, in the order proposed, each an EmbargoEvent that gives its own status |
 | `entryHash` | plain | The SHA-256 hash, in hex, of a case ledger entry's canonical content; the case's genesis hash in a ledger position that names no entry |
+| `evidence` | set of iri | The evidence for a public-state basis, as case references in the CVE reference format |
 | `expectedSenderSequence` | plain | On a refusal notice for an activity's senderSequence: the positive integer the CASE_MANAGER expects next from that sender, so the sender numbers its next activity for the case no lower |
 | `exploitPublic` | plain | Whether a case proposer states that an exploit is public |
 | `failureClass` | iri | The URI of the class of failure that stopped a received activity from being processed |
@@ -91,11 +92,13 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `ledgerPosition` | plain | The last entry of a case's ledger that a case file, or the sender of an activity about the case, holds: an object whose logIndex and entryHash name that entry, or logIndex -1 with the case's genesis hash when it holds none |
 | `logIndex` | plain | The position of an entry in its case's ledger, counting from 0; -1 in a ledger position that names no entry |
 | `logObjectId` | iri | The id of the activity or object a case ledger entry records |
+| `madePublicBy` | plain | Who made a vulnerability or its exploit public: SENDER, PARTICIPANT, OUTSIDE or UNKNOWN |
 | `maximumDuration` | plain | The longest embargo duration an actor accepts, as an ISO 8601 duration |
 | `minimumDuration` | plain | The shortest embargo duration an actor accepts, as an ISO 8601 duration |
 | `notes` | list of iri | The ids of the Notes attached to a case, in the order added |
 | `ownerProducts` | list | The products a case proposer states for the Case Owner's participant record, each with no id of its own |
 | `parentCases` | set of iri | The ids of a case's parent cases |
+| `participant` | iri | The actor id of the case participant a public-state basis names as having made the information public |
 | `participantStatuses` | list | A participant's statuses in a case, oldest first; the last is its current status |
 | `payloadSnapshot` | json | The activity a case ledger entry records, kept verbatim as its sender sent it |
 | `pendingEmbargoProposalIndex` | index of iri | A map from the id of each open embargo proposal on a case to the id of the Invite that relayed it |
@@ -110,6 +113,7 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `proposedEmbargo` | iri | The embargo a reporter proposes for a report, on its Offer of the report: an EmbargoEvent or its id |
 | `proposedItems` | list | The vulnerability items a case proposer states for a new case, each with no id of its own |
 | `proposerCaseRoles` | set | The CVD roles a case proposer holds in a case it owns |
+| `publicStateBasis` | set | Why a case status raises public awareness (P), a public exploit (X) or observed attacks (A): the public-state bases its sender observed |
 | `pxaState` | plain | The public-awareness, exploit and attack (P, X, A) dimensions of a case's Case State (CS), as one state name |
 | `receivedAt` | plain | When the CASE_MANAGER received the activity a case ledger entry records, as a UTC date-time |
 | `referenceLinks` | set of iri | The external references a case proposer states, each a Link to the referenced resource |
@@ -126,6 +130,7 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `semanticType` | plain | The Vultron message-semantics label of the act a case ledger entry records |
 | `senderSequence` | plain | A participant's number for a case activity it sends the CASE_MANAGER: a positive integer, 1 for its first on the case and one more for each next one, kept by a resend |
 | `siblingCases` | set of iri | The ids of a case's sibling cases |
+| `signal` | plain | The public-state flag (P, X or A) a case status raises that a public-state basis explains |
 | `signals` | set | The threat signals (P, X, A) set on a case when its embargo ended |
 | `state` | plain | A participant's consent to one embargo: UNINVITED, INVITED, AGREED, DECLINED or TIMED_OUT |
 | `status` | plain | The status of an embargo in its case's embargo register, such as PROPOSED, ACTIVE or TERMINATED |
