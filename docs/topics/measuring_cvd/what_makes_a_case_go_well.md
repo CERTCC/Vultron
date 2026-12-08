@@ -132,11 +132,11 @@ These preferences are about the shape of a history: how many steps it has, or ho
 | A case revises its embargo few times | For the case, the number of embargo revisions that the Case Owner activates, not counting the replacement of a default embargo |
 | An embargo is as short as the fixes allow ([EM Principles](../process_models/em/principles.md)) | For the case, the embargo duration divided by the time from embargo start until the last vendor's fix is ready |
 | A report is judged correctly: a real vul is Valid and a bogus report is Invalid | For each participant, the validation decisions known to be correct out of those whose correctness is known |
-| The embargo does not outlive public awareness, a public exploit or observed attacks ([ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)) | For the case, the time from the first status reporting each signal to the embargo exit, and that time as a share of the time the embargo had left; for public awareness and a public exploit, whether the exit came within a protocol default allowance of 24 hours |
+| The embargo does not outlive public awareness, a public exploit or observed attacks ([ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)) | For the case, the time from the first status reporting each signal to the embargo exit, and that time as a share of the time the embargo had left; and whether the exit came within a protocol default allowance of 24 hours |
 
 [Embargo](embargo_desiderata.md#path-preferences) defines the four measures about embargoes, and [Awareness Before Exposure](awareness_before_exposure.md#path-preferences) defines the measure of correct validation, each with the events that it reads.
 Each measure is a count or ratio from the event history, and no measure combines them into one reward function ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
-The preferences grow out of the criteria for reward functions over RM and EM histories in the 2022 reports ([Reward Criteria (2022)](origins/reward_criteria_2022.md)).
+Most of the preferences grow out of the criteria for reward functions over RM and EM histories in the 2022 reports ([Reward Criteria (2022)](origins/reward_criteria_2022.md)), and the outlive preference comes from ADR-0226.
 A path preference is not an order of two events, so it has a count or ratio of its own instead of a chance baseline.
 [Chance Values for Path Preferences](path_preference_chance.md) gives the chance value of each count or ratio that the walk can give.
 

@@ -196,6 +196,6 @@ A high median with a wide spread means a few Vendors are being left behind, whic
     [What Makes a Case Go Well](../topics/measuring_cvd/what_makes_a_case_go_well.md) lists every desideratum, these twelve among them, with the others about report handling, embargoes, and multi-party cases.
     [Margins and Intervals](../topics/measuring_cvd/margins_and_intervals.md) describes measures of the intervals between events.
     These pages are draft research.
-    [Judging a Case Against Chance](../topics/measuring_cvd/judging_against_chance.md) gives the chance baseline of every desideratum, and the timing page has no baseline yet.
+    [Judging a Case Against Chance](../topics/measuring_cvd/judging_against_chance.md) gives the chance baseline of every desideratum, and no timing measure has a chance value yet.
 
 {% include-markdown "../start/_paths/coordinate-cases/howto__measure_your_cvd_program.md" %}

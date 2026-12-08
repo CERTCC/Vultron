@@ -81,10 +81,11 @@ The timing measures of this theme are of two families: how a case closes, and ho
 |---|---|
 | Case duration | Case creation to the case being fully closed |
 | Time open after disclosure | Public awareness ($\evP$) to the case being fully closed |
-| Embargo Invites timed out at close | Embargo Invites still awaiting a reply that the owner's close sets to `TIMED_OUT` (CM-23-014) |
+| Embargo Invites timed out at close | Every embargo Invite still awaiting a reply that the owner's close sets to `TIMED_OUT` (CM-23-014), including Invites already past their RSVP deadline |
 | Ownership transfer latency | An offer to transfer case ownership to its acceptance, rejection, withdrawal, or expiry |
 
 A case is fully closed when the Case Owner leaves the case and the CASE_MANAGER closes its own report (CM-23-002).
+The Embargo theme's Invite ratio counts only the Invites that the close timed out before their deadline, and leaves them out of the ratio ([Invites answered before their deadline](embargo_desiderata.md#invites-answered-before-their-deadline)).
 An ownership-transfer expiry has no ledger entry, so its time comes from the end time on the offer ([What a Case Records](what_a_case_records.md#an-ownership-transfer-expiry-is-not-ledgered)).
 
 ### Process health

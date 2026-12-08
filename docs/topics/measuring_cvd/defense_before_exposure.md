@@ -105,6 +105,7 @@ Thus the case cannot give a time to deploy for each vendor.
 
 The spreads are MPCVD measures.
 The 2021 model has one vendor, so it has no spreads.
+[Benchmarking MPCVD](benchmarking_mpcvd.md) combines the outcomes of all vendors into one score, but does not decide how to combine them.
 The fix spread and the last-fix gap show the cost of the slowest vendor directly.
 The fix spread shows how long the slowest vendor holds the case, and the last-fix gap shows whether the embargo waited for the slowest vendor.
 

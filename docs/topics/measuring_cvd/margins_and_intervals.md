@@ -20,12 +20,13 @@ Each theme page gives the timing measures of its own theme, and this page gives 
 
 ## What is built
 
-Two timing measures are built.
-The interval query computes the time between any two kinds of event in a case's event history ([Computing an interval](#computing-an-interval)).
-The case shadow tool reads that query to show the margin of each ordering desideratum of each scored vendor, on commit stamps ([Run the Case Shadow](../../howto/run_the_case_shadow.md)).
+The interval query is built.
+It computes the time between any two kinds of event in a case's event history ([Computing an interval](#computing-an-interval)).
+The case shadow tool reads that query to show the margin of each desideratum of a vendor's scope, on commit stamps ([Run the Case Shadow](../../howto/run_the_case_shadow.md)).
+Two path preferences of the Embargo theme also read times: the embargo duration against the time until the last fix, and how long an embargo outlived a threat signal ([Embargo](embargo_desiderata.md#path-preferences)).
 
 No other timing measure is built.
-No code computes the metric families of the theme pages, such as the time to fix or the embargo's time left at exit.
+No code computes the timing families of the theme pages, such as the time to fix or the embargo's time left at exit.
 No code judges an interval against a limit, and no code gives a margin a chance value ([Planned](#planned)).
 
 ---
@@ -108,7 +109,7 @@ An event of a participant, such as fix readiness or report acceptance, can occur
 ## Where each theme's timing measures are
 
 Each family of timing measures is on the page of the theme that it measures.
-The margin of a desideratum is on the page of the desideratum's theme.
+Every desideratum has a margin ([A margin is a signed interval](#a-margin-is-a-signed-interval)), and a theme page lists the margins that matter most to its theme.
 
 | Family | Theme page |
 |---|---|
@@ -205,6 +206,7 @@ A CVD program that wants a short set can start with the measures below.
 | Case duration | The total effort and time that a case takes | [Handling and Completion](handling_and_completion.md#timing) |
 
 The other measures are mainly for research or for tuning the protocol.
+These measures include the process-health counts, the pocket-veto rate, the lapse count, the exposure dwell times, and report to case.
 
 ---
 
