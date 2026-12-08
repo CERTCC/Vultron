@@ -1,9 +1,9 @@
 ---
 description: How large the Vultron protocol state space is for each participant role and for a whole case, and why coordination keeps it tractable.
-stakeholder_type: [process-researcher]
+stakeholder_type: [platform-developer, process-researcher]
 level: 500
 page_type: explanation
-subject: neutral
+subject: protocol
 ---
 
 # About the Size of the Protocol State Space
