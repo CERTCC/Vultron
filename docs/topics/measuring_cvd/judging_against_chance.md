@@ -30,7 +30,7 @@ No one can observe such a case, so the 2021 report took the model from the princ
 
 The model is a random walk over the states of a case.
 At each state, each event that the model permits next has the same probability.
-The measures apply the same walk to the larger models of the process, where the principle is not yet justified ([How far indifference is justified](#how-far-indifference-is-justified)).
+The measures apply the same walk to the larger models of the process, where whether the principle is justified is still open ([How far indifference is justified](#how-far-indifference-is-justified)).
 The walk obeys every rule that the protocol enforces, so it never reaches a state that a conforming case cannot reach.
 A preference that the protocol states only as a SHOULD does not constrain the walk, because the desiderata measure exactly those preferences.
 [A Random Walk through CVD States](random_walk.md) gives the walk of the 2021 report over the six-event model, as the report wrote it.
@@ -87,13 +87,18 @@ A vendor's score counts that ordering once, as $\evF \prec \evP$ with the six-ev
 ### How far indifference is justified
 
 The 2021 model was built on a simplified set of assumptions about the process.
-At that level, the principle of indifference suits it: with six events and few rules between them, treating each next event as equally likely is a fair picture of a case that no one coordinates.
+At that level, the principle of indifference suits it: with six events, treating each allowed next event as equally likely is a fair picture of a case that no one coordinates.
 
-The one-vendor and two-vendor models apply the same indifference to many more options at each step.
-That is not yet justified.
-Many of the added events have causes, as [Events that require other events](what_makes_a_case_go_well.md#events-that-require-other-events) shows, so fewer of them happen at random than a walk of equal chances assumes.
-The reasoning about which events happen at random in the larger model, and with what chance, has not been done.
-Thus the baselines of the desiderata from the larger models are provisional, not settled.
+The one-vendor and two-vendor walks apply the same indifference to many more options at each step.
+They already obey every rule that the protocol enforces, so an order that the protocol forbids gets chance zero.
+What is open is whether every allowed next event is equally likely.
+Causes can change how likely an allowed event is without ruling it out, so fewer events may happen at random than a walk of equal chances assumes.
+
+[ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md) weighed other chance models and chose equal chances among allowed events.
+It chose them to keep the new baselines comparable with the twelve, and because the project has no corpus of cases to weight events by.
+Whether equal chances are realistic for a model with this many options is unsettled, and no one has yet shown that they are justified there.
+[How likely is each transition?](open_questions.md#how-likely-is-each-transition) states the objection, for the twelve and for every other desideratum.
+Thus the baselines from the larger models are provisional, not settled.
 
 The twelve desiderata of the 2021 report stay on the 2021 model until that reasoning is done.
 That is a property of the models' assumptions, not a class apart for the twelve: each of the twelve is a row of the one catalog and counts like every other desideratum.
