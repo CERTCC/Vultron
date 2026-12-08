@@ -36,7 +36,7 @@ step (EMB-04-002, MSM-07-032), and the teardown slot copies that one.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime
 
 from py_trees.common import Status
 
@@ -48,6 +48,7 @@ from vultron.core.behaviors.sync.nodes.embargo_copy_effect import (
 from vultron.core.behaviors.sync.nodes.event_conditions import (
     _SingleSemanticTypeNode,
 )
+from vultron.core.models._helpers import published_as_sent
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.embargo_apply import (
     EmbargoCaseFile,
@@ -105,28 +106,20 @@ def _published_as_sent(value: object) -> datetime:
     """The instant a payload's ``published`` names, at the offset it was sent.
 
     Kept at its own offset (CS-13-005), as the CASE_MANAGER's copy of the
-    received activation is; a naive value is read as UTC, as
-    :func:`~vultron.core.models._helpers.parse_published` reads it.
+    received activation is; a naive value is read as UTC
+    (:func:`~vultron.core.models._helpers.published_as_sent`).
 
     Raises:
         VultronValidationError: the value is absent or not a readable time
             (CLP-07-011).
     """
-    if isinstance(value, datetime):
-        sent = value
-    elif isinstance(value, str) and value:
-        try:
-            sent = datetime.fromisoformat(value)
-        except ValueError as exc:
-            raise VultronValidationError(
-                f"the activation's published is not a readable time: {value!r}"
-                " (CLP-07-011)"
-            ) from exc
-    else:
+    sent = published_as_sent(value)
+    if sent is None:
         raise VultronValidationError(
-            "the activation carries no readable published (CLP-07-011)"
+            f"the activation carries no readable published, got {value!r}"
+            " (CLP-07-011)"
         )
-    return sent if sent.utcoffset() is not None else sent.replace(tzinfo=UTC)
+    return sent
 
 
 class ApplyEmbargoActivationFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
