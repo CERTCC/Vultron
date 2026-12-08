@@ -54,7 +54,7 @@ from vultron.errors import (
     VultronInvalidStateTransitionError,
     VultronValidationError,
 )
-from vultron.measure.baselines import Group, completion_probabilities
+from vultron.measure.baselines import Theme, completion_probabilities
 from vultron.measure.scoring.complete import history_score
 from vultron.primitives import NonEmptyString
 
@@ -203,7 +203,7 @@ class TermScore(BaseModel):
     Fields:
         notation: The desideratum as ``process_model_desiderata.md`` writes
             it.
-        group: Its group on that page.
+        theme: The protection it puts before an exposure.
         vendors: The vendors its vendor numbers stand for, vendor 1 first;
             empty when it names only the case's events.
         weight: What meeting it adds to the score, ``1 - f_d`` for its
@@ -218,7 +218,7 @@ class TermScore(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     notation: NonEmptyString
-    group: Group
+    theme: Theme
     vendors: tuple[NonEmptyString, ...] = ()
     weight: Fraction
     met: Fraction
@@ -304,8 +304,9 @@ class ExtendedScore(BaseModel):
     stands, so each part's best and worst are exact.
 
     Fields:
-        end: The report-handling desiderata.
-        embargo: The embargo desiderata, ``F_i ≺ Ex_own`` included.
+        end: The desiderata of every theme but Embargo.
+        embargo: The desiderata of the Embargo theme, ``F_i ≺ Ex_own``
+            included.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -368,22 +369,23 @@ class PartScore(BaseModel):
 class VendorScore(BaseModel):
     """One vendor, scored on every desideratum in its scope (ADR-0200).
 
-    Its score has two parts (ADR-0200).  The end part adds up the
-    twelve original desiderata, scored on its case-state sequence, and the
-    report-handling desiderata; the embargo part is the embargo
-    desiderata, ``F_i ≺ Ex_own`` included.  The original twelve and the
-    extended desiderata take chance from different models, each the
-    smallest that holds its desiderata (ADR-0182), so the end part's best
-    and worst add up each one's: a bound on what the vendor can still
-    reach, not a score it can reach, because the walks share the vendor's
-    events and the case's.  The total adds up both parts, and is a bound
-    the same way.
+    Its score has two parts (ADR-0200).  The end part adds up every
+    desideratum of every theme but Embargo: those the six-event model
+    scores, on its case-state sequence, and those the one-vendor walk
+    scores; the embargo part is the Embargo theme's desiderata,
+    ``F_i ≺ Ex_own`` included.  The two sets take chance from different
+    models, each the smallest that holds its desiderata (ADR-0182), so the
+    end part's best and worst add up each one's: a bound on what the vendor
+    can still reach, not a score it can reach, because the walks share the
+    vendor's events and the case's.  The total adds up both parts, and is
+    a bound the same way.
 
     Fields:
         participant: The vendor the sequence belongs to.
-        score: Its sequence scored through its completions, on the twelve
-            original desiderata.
-        extended: Its extended desiderata, or why they have no score.
+        score: Its sequence scored through its completions, on the
+            desiderata the six-event model scores.
+        extended: The desiderata its one-vendor walk scores, or why they
+            have no score.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -395,8 +397,8 @@ class VendorScore(BaseModel):
     @computed_field
     @property
     def end(self) -> PartScore | None:
-        """The end part: the original twelve and report handling;
-        ``None`` with the extended desiderata unscored."""
+        """The end part: every theme but Embargo, on both models; ``None``
+        with the one-vendor walk's desiderata unscored."""
         if isinstance(self.extended, UnscoredScope):
             return None
         return PartScore.of((self.score, self.extended.end))
@@ -404,7 +406,7 @@ class VendorScore(BaseModel):
     @computed_field
     @property
     def embargo(self) -> PartScore | None:
-        """The embargo part; ``None`` with the extended desiderata
+        """The embargo part; ``None`` with the one-vendor walk's desiderata
         unscored."""
         if isinstance(self.extended, UnscoredScope):
             return None
@@ -413,8 +415,8 @@ class VendorScore(BaseModel):
     @computed_field
     @property
     def total(self) -> PartScore | None:
-        """Both parts added up; ``None`` with the extended desiderata
-        unscored."""
+        """Both parts added up; ``None`` with the one-vendor walk's
+        desiderata unscored."""
         if self.end is None or self.embargo is None:
             return None
         return PartScore.of((self.end, self.embargo))

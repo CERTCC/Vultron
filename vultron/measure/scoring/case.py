@@ -17,7 +17,7 @@ A case is never scored as one sequence: each vendor's sequence is scored
 on its own, and several vendors' sequences are never combined (CEH-05-006).
 :func:`score_case` scores every scope of ADR-0200, and a scope is one
 vendor: there is no case-wide scope.  Each vendor's score has an end part,
-the twelve original desiderata and report handling, and an embargo part
+every theme's desiderata but Embargo's, and an embargo part, Embargo's
 (:mod:`~vultron.measure.scoring.extended`).  The case reports every
 vendor's score, and for each of the expected, best and worst totals their
 unweighted median and spread across the vendors (:class:`AcrossVendors`).
