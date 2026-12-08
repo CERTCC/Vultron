@@ -194,9 +194,11 @@ is the owner's own decline, which leaves the proposal open.
 status, and for an activation its start, set to the moment of acceptance, the
 `Update`'s own `published` (VP-05-003). The CASE_MANAGER refuses one whose embargo
 differs from the register's copy in a term (`OwnerUpdateKeepsEmbargoTermsNode`,
-`EmbargoEvent.changed_terms`), and an activation whose embargo starts at another
-time. Reason: terms change only by a revision proposal, so other participants
-consent to every term, and every node stores the start the ledgered `Update` states.
+`EmbargoEvent.changed_terms`), and an activation whose embargo states another
+start; one stating no start takes the `published` as its start, on the
+CASE_MANAGER and on a paused replica told by the activation's notice. Reason:
+terms change only by a revision proposal, so other participants consent to every
+term, and every node stores a start the ledgered `Update` does not contradict.
 
 **The decision's `inReplyTo` names the proposer's own Invite** (RF-08-001, #6626).
 The owner's store records an Invite for the proposal

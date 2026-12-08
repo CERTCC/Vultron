@@ -1268,9 +1268,10 @@ groups:
     statement: >-
       `ACTIVATE_EMBARGO_ON_CASE` MUST be represented as
       `Update(EmbargoEvent{status: ACTIVE})[context=VulnerabilityCase]`. Its object is the
-      accepted `EmbargoEvent`, with its `status` set to `ACTIVE` and its start at the
-      acceptance. Its `inReplyTo` names the proposer's own `Invite(EmbargoEvent)`, not
-      an Invite the CASE_MANAGER relayed from it (ADR-0199).
+      accepted `EmbargoEvent`, with its `status` set to `ACTIVE`. A start it states is
+      the acceptance, and a receiver takes the `Update`'s `published` as the start of one
+      that states none. Its `inReplyTo` names the proposer's own
+      `Invite(EmbargoEvent)`, not an Invite the CASE_MANAGER relayed from it (ADR-0199).
     rationale: >-
       The Case Owner decides whether a proposed embargo goes into force, so it sends the
       act (ADR-0199). The proposal already put the embargo on the register

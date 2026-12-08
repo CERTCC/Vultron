@@ -51,12 +51,16 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.narrative_log import log_em_transition
 from vultron.core.behaviors.node_logger import fail_with_error
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_termination import (
     EmbargoTermination,
     end_time_violations,
+)
+from vultron.core.models.events.embargo import (
+    AnnounceEmbargoActivationReceivedEvent,
 )
 from vultron.core.participants.recipients import awaits_embargo_ending_notice
 from vultron.core.ports.case_persistence import CasePersistence
@@ -73,6 +77,7 @@ from vultron.errors import (
     VultronError,
     VultronRefusalError,
     VultronValidationError,
+    VultronWiringError,
 )
 
 
@@ -255,9 +260,10 @@ class _ObservedRevisionActivationNode(
         """The start the CASE_MANAGER's notice states for the revision.
 
         The moment the revision was accepted (VP-05-003), as the inline copy
-        the notice carries states it: a paused replica never received the
-        activation itself, so it copies the CASE_MANAGER's copy, whose
-        activation was admitted only starting at its own ``published``.
+        the notice carries states it: a paused replica told of the revision
+        by its termination never received the activation, so it copies the
+        CASE_MANAGER's record, which its activation started.  The ``Update``
+        here is the termination, so its ``published`` is not that moment.
 
         Raises:
             VultronValidationError: the notice carries no inline revision,
@@ -305,7 +311,9 @@ class _ObservedRevisionActivationNode(
         return fail_with_error(self, exc)
 
 
-class ApplyAnnouncedEmbargoRevisionNode(_ObservedRevisionActivationNode):
+class ApplyAnnouncedEmbargoRevisionNode(
+    ReceivedRequestInputMixin, _ObservedRevisionActivationNode
+):
     """Apply a shorter revision a paused replica was told of (CM-31-010).
 
     The CASE_MANAGER's ``Announce`` of the activating ``Update`` names the
@@ -321,7 +329,27 @@ class ApplyAnnouncedEmbargoRevisionNode(_ObservedRevisionActivationNode):
     ends later: none of those is a shortening this replica is bound by.
     ``applied`` says whether the revision was applied.  An announced embargo
     that belongs to another case, or that cannot be read, fails the node.
+
+    The revision starts at the announced activation's ``published``, as the
+    CASE_MANAGER and every ledger replica read it (VP-05-003): one whose
+    embargo states no start takes it as its start (VAM-05-008).  The
+    received ``Announce`` is read from ``/activity``.
     """
+
+    def _announced_start(self) -> datetime:
+        """The announced activation's ``published``: when it was accepted.
+
+        Raises:
+            VultronWiringError: the run carries no received activation
+                notice on ``/activity`` (ARCH-15-001).
+        """
+        event = self._received
+        if not isinstance(event, AnnounceEmbargoActivationReceivedEvent):
+            raise VultronWiringError(
+                f"{self.name}: no received activation notice on the"
+                " blackboard to read the revision's start from (ARCH-15-001)"
+            )
+        return event.activated_at
 
     def update(self) -> Status:
         self.applied = False

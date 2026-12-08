@@ -107,16 +107,17 @@ def received_acceptance_instant(node_name: str, event: object) -> datetime:
     as received: the instant the owner made its act, which the activated
     entry stores as its start (VP-05-003).  Every replica copying the
     ledger entry reads the same ``published`` from the entry's payload.
-    The activation carries the embargo starting then (VAM-05-008), so one
-    whose embargo states another start, or none, is refused: every node
-    stores the ``published``, and the ledgered ``Update`` must say the same.
+    The activation carries the embargo starting then, or states no start
+    and leaves the ``published`` to be its start (VAM-05-008).  One whose
+    embargo states another start is refused: every node stores the
+    ``published``, and the ledgered ``Update`` must not say otherwise.
 
     Raises:
         VultronWiringError: *event* is not a received event carrying its
             activity, so the tree was built without ``/activity``
             (ARCH-15-001).
-        VultronRefusalError: the carried embargo does not start at the
-            activation's ``published`` (VAM-05-008).
+        VultronRefusalError: the carried embargo states a start other than
+            the activation's ``published`` (VAM-05-008).
     """
     if not isinstance(event, VultronEvent) or event.activity is None:
         raise VultronWiringError(
@@ -127,14 +128,17 @@ def received_acceptance_instant(node_name: str, event: object) -> datetime:
     # The received activation carries its embargo inline: the event's
     # required slot refuses a bare id at the edge (VAM-05-010).
     carried = event.activity.object_
-    if isinstance(carried, EmbargoEvent) and carried.start_time != accepted_at:
-        stated = carried.start_time
+    if (
+        isinstance(carried, EmbargoEvent)
+        and (stated := carried.start_time) is not None
+        and stated != accepted_at
+    ):
         raise VultronRefusalError(
-            f"the activation of embargo '{carried.id_}' states its start"
-            f" as {stated.isoformat() if stated else 'absent'}, not its own"
-            f" published {accepted_at.isoformat()}: an embargo begins at the"
-            " moment it is accepted, so the activation carries it starting"
-            " then (VP-05-003, VAM-05-008)"
+            f"the activation of embargo '{carried.id_}' states"
+            f" its start as {stated.isoformat()}, not its own published"
+            f" {accepted_at.isoformat()}: an embargo begins at the moment it"
+            " is accepted, so the activation carries it starting then, or"
+            " states no start (VP-05-003, VAM-05-008)"
         )
     return accepted_at
 

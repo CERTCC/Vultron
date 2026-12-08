@@ -1178,6 +1178,55 @@ def test_paused_replica_starts_a_shorter_revision_when_the_owner_accepted_it() -
     assert held.start_time == accepted_at
 
 
+@pytest.mark.spec("VP-05-003")
+@pytest.mark.spec("VAM-05-008")
+def test_paused_replica_starts_an_unstarted_revision_at_its_activation() -> (
+    None
+):
+    """An announced activation whose revision states no start is applied.
+
+    The revision starts at the activation's ``published``, as the
+    CASE_MANAGER and every ledger replica start it (VAM-05-008).
+    """
+    replica = _Replica(REMOVED)
+    accepted_at = authored_at() - timedelta(hours=3)
+    revision = make(
+        as_EmbargoEvent,
+        id_=REVISION_ID,
+        context=CASE_ID,
+        end_time=days_from_now(30),
+    )
+    activation = activate_embargo_activity(
+        revision,
+        in_reply_to=SEEDED_PROPOSAL_ID,
+        context=CASE_ID,
+        actor=OWNER,
+        to=[MANAGER],
+        at=accepted_at,
+    )
+    assert isinstance(activation.object_, as_EmbargoEvent)
+    unstarted = activation.model_copy(
+        update={
+            "object_": activation.object_.model_copy(
+                update={"start_time": None}
+            )
+        }
+    )
+
+    result = replica.receive(
+        _announced(unstarted, to=replica.actor_id, sender=MANAGER)
+    )
+
+    assert result.disposition is HandlerDisposition.APPLIED
+    active = replica.case().active_embargo
+    assert active is not None
+    assert active.id_ == REVISION_ID
+    assert active.start_time == accepted_at
+    held = replica.dl.read(REVISION_ID)
+    assert isinstance(held, as_EmbargoEvent)
+    assert held.start_time == accepted_at
+
+
 @pytest.mark.spec("CM-31-010")
 @pytest.mark.spec("EMB-18-001")
 @pytest.mark.spec("EP-05-001")

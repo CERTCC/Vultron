@@ -589,6 +589,42 @@ class TestCommitAndApplyEmbargoActivationNode:
         assert isinstance(held, as_EmbargoEvent)
         assert held.start_time == ACCEPTED_AT
 
+    @pytest.mark.spec("VP-05-003")
+    @pytest.mark.spec("VAM-05-008")
+    def test_an_activation_stating_no_start_starts_at_its_published(
+        self, dl: SqliteDataLayer
+    ) -> None:
+        """The ``published`` is copied as the start of an embargo carried with
+        none, on the register entry and the held record alike."""
+        case, _active_id, revision_id, _owner_pid = _case_with_owner(
+            dl, "act-no-start", em_state=EM.ACTIVE
+        )
+        held = cast(EmbargoEvent, dl.read(revision_id))
+        carried = EmbargoEvent.model_validate(
+            {
+                **held.with_register_state(
+                    EmbargoRegisterStatus.ACTIVE
+                ).model_dump(),
+                "start_time": None,
+            }
+        )
+        setup_blackboard(
+            dl, actor_id=MANAGER, activity=_received_activation(carried)
+        )
+
+        node = with_act_keys(
+            CommitAndApplyEmbargoActivationNode(result_out={}),
+            {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: revision_id},
+        )
+
+        assert _tick(node) is Status.SUCCESS
+        active = _case(dl, case.id_).active_embargo
+        assert active is not None
+        assert active.start_time == ACCEPTED_AT
+        stored = dl.read(revision_id)
+        assert isinstance(stored, EmbargoEvent)
+        assert stored.start_time == ACCEPTED_AT
+
     def test_an_embargo_already_in_force_fails_strict(
         self, dl: SqliteDataLayer
     ) -> None:
@@ -792,16 +828,17 @@ class TestActivationAppliesNode:
         [
             (ACCEPTED_AT, True),
             (ACCEPTED_AT + timedelta(hours=1), False),
-            (None, False),
+            (None, True),
         ],
         ids=["at-its-published", "another-start", "no-start"],
     )
-    def test_an_activation_is_admitted_only_starting_at_its_published(
+    def test_an_activation_stating_another_start_is_refused(
         self, dl: SqliteDataLayer, start: datetime | None, admitted: bool
     ) -> None:
         """Every node stores the activation's ``published`` as the start, so
-        one whose embargo states another start, or none, is refused: the
-        ledgered ``Update`` would contradict what every node holds."""
+        one whose embargo states another start is refused: the ledgered
+        ``Update`` would contradict what every node holds.  One stating no
+        start takes the ``published`` as its start (VAM-05-008)."""
         case, _active_id, revision_id, _owner_pid = _case_with_owner(
             dl, f"applies-start-{admitted}-{start is None}", em_state=EM.ACTIVE
         )

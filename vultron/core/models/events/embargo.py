@@ -249,6 +249,21 @@ class AnnounceEmbargoActivationReceivedEvent(_AnnouncedEmbargoUpdateEvent):
     semantic_type: Literal[MessageSemantics.ANNOUNCE_EMBARGO_ACTIVATION] = (
         MessageSemantics.ANNOUNCE_EMBARGO_ACTIVATION
     )
+    required_slots: ClassVar[tuple[str, ...]] = (
+        *_AnnouncedEmbargoUpdateEvent.required_slots,
+        "activated_at",
+    )
+
+    @property
+    def activated_at(self) -> datetime:
+        """The announced activation's ``published`` time, as received.
+
+        The moment the owner accepted the revision, which every node stores
+        as its start (VP-05-003).  Required: the ledgered act states its own
+        instant, and a receiver never substitutes its clock for a missing
+        one (CLP-15-008).
+        """
+        return self._required("activated_at", self.announced_act.published)
 
 
 class InviteToEmbargoOnCaseReceivedEvent(LedgerPositionedEvent):
