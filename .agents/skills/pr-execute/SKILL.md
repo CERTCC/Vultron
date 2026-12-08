@@ -411,8 +411,9 @@ uv run ruff check && uv run ruff format --check \
 ```
 
 ruff over the whole repository, and pyright on the branch's changed Python files
-(PAD-18-026). The whole-project pyright run is CI's `lint-pyright` job, and the
-required `CI gate` refuses a merge until it is green (PAD-18-027).
+and the test files importing them (PAD-18-026). The whole-project pyright run is
+CI's `lint-pyright` job, and the required `CI gate` refuses a merge until it is
+green (PAD-18-027).
 `pyright-changed` runs through `run-if-changed.sh`, so the mirror below reuses
 its pass instead of type-checking the files a second time.
 
