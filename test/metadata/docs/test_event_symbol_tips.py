@@ -47,7 +47,7 @@ ADOPTED = [
     DOCS / "topics" / "measuring_cvd" / "warning_before_harm.md",
     DOCS / "topics" / "measuring_cvd" / "embargo_desiderata.md",
     DOCS / "topics" / "measuring_cvd" / "handling_and_completion.md",
-    DOCS / "topics" / "measuring_cvd" / "timing_metrics.md",
+    DOCS / "topics" / "measuring_cvd" / "margins_and_intervals.md",
     DOCS / "topics" / "measuring_cvd" / "open_questions.md",
     DOCS / "howto" / "measure_your_cvd_program.md",
     DOCS / "includes" / "twelve_desiderata.md",

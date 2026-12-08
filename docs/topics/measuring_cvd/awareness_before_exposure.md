@@ -58,8 +58,108 @@ The case does not record which vendors the vul affects, so these desiderata meas
 
 ---
 
+## Path preferences
+
+### A report is judged correctly
+
+A real vul should reach Valid, and a bogus report should reach Invalid.
+The measure is, for each participant, the validation decisions known to be correct out of the decisions whose correctness is known.
+It reads report validation ($\evVa_i$), the participant's status update to Invalid, and fix readiness ($\evF_i$).
+The measure layer does not compute this ratio yet.
+
+The case does not record which vendors the vul affects.
+Thus the correctness of a validation decision is known only for some decisions.
+
+The event history shows the correctness of some decisions by itself.
+Usually a vendor decides that the report is Valid, accepts it, and later has a fix ready.
+That fix readiness shows that the Valid decision was correct.
+A vendor can also decide that the report is Invalid, later validate it again, accept it, and have a fix ready.
+A fix is ready only after the vendor accepts the report (CSB-18-001).
+The fix readiness shows that the vul was real for that vendor, so the earlier Invalid decision was wrong.
+Fix readiness is a vendor event, so the ledger alone shows correctness only for vendors.
+
+Other decisions need a judgment from outside the ledger, for example a quorum of participants that agree a vendor's products are affected, or a later public advisory.
+A measure counts these decisions only when such a judgment is available, and names its source.
+
+For participant $i$, the measure is:
+
+$$
+\frac{\text{decisions of } i \text{ known to be correct}}{\text{decisions of } i \text{ whose correctness is known}}
+$$
+
+A participant with no decision of known correctness has no ratio.
+The preference comes from the 2022 criterion of validation accuracy ([Reward Criteria (2022)](origins/reward_criteria_2022.md)).
+
+---
+
+## Timing
+
+[Margins and Intervals](margins_and_intervals.md) defines a margin and the other shapes of a timing measure, and says which timing measures are built.
+The timing measures of this theme are the intake and triage intervals: how fast a report becomes a case and a commitment.
+They are per participant, because RM is per participant.
+
+!!! note "Invitees and their two Invites"
+
+    An Invitee is a participant that the case invites to join.
+    The case first sends the Invitee a Stub Invite, which asks the Invitee to join and carries a preview of the case: its summary, its Case Owner and the embargo in force, with the case's content withheld.
+    After the Invitee joins, the case sends a Full-Case Invite, which carries the full case and asks the Invitee to judge the report (CM-11-011).
+    The [Glossary](../../reference/glossary.md#messaging-and-protocol) defines both Invites.
+
+| Measure | Definition |
+|---|---|
+| Time to validate | Report receipt by participant $i$ ($\evR_i$) to report validation by participant $i$ ($\evVa_i$) |
+| Time to accept | $\evVa_i$ to report acceptance by participant $i$ ($\evAc_i$) |
+| Time to join, for an Invitee | Its Stub Invite to joining by participant $i$ ($\evJ_i$) |
+| Time to judge, for an Invitee | Its Full-Case Invite to its answer, which is $\evVa_i$ when it accepts (CM-11-011) |
+| Report to case | The time on the report that created the case to case creation, when the report carries a time |
+
+For an Invitee $i$, $\evR_i$ and $\evJ_i$ are the same event.
+The reason is that acceptance of the Stub Invite puts the Invitee at RM Received (CM-11-001).
+For an Invitee, then, time to validate is time to judge plus the wait between joining and receiving the Full-Case Invite.
+
+The Case Owner's $\evR$ and the reporter's $\evAc$ are set when the case is created ([Statuses seated at case creation](what_a_case_records.md#statuses-seated-at-case-creation)).
+The validation and acceptance by the Case Owner come later, each in its own ledger entry.
+Thus time to validate is measurable for the Case Owner from case creation, and time to accept is measurable from the validation.
+The reporter's $\evAc$ is not a decision, so the reporter has no time to accept.
+The time that the Case Owner held the report before it created the case is not on the ledger.
+
+Report to case is a bound on that time.
+The ledger entry that adds the report to the case carries the report as received, with the time that the reporter put on the report (CLP-15-007, CLP-15-011).
+The Case Owner received the report after that time and before it created the case.
+Thus, when the reporter's clock agrees with the CASE_MANAGER's clock, report to case is an upper bound on how long the Case Owner held the report.
+A reporter's clock that runs fast makes report to case too small, and it can make the value negative.
+The interval uses two clocks, so it is a research measure.
+A report that the Case Owner adds to the case later has no report to case.
+
+---
+
+## In a two-party case
+
+A two-party case has one reporter and one vendor.
+The desiderata, the path preference, and the intake and triage measures of the vendor do not change, and vendor $i$ is always the one vendor.
+
+---
+
+## Planned
+
+No Epic plans a goal for this theme yet.
+
+---
+
+## Summary
+
+| Kind of measure | In this theme |
+|---|---|
+| Ordering desiderata | Vendor awareness, report acceptance, and report validation, each before the exposure |
+| Path preferences | A report is judged correctly |
+| Timing | Time to validate, accept, join and judge, and report to case |
+| Planned | None |
+
+---
+
 ## Further reading
 
 - [What Makes a Case Go Well](what_makes_a_case_go_well.md) — the definition of a desideratum, the five themes, and the catalog.
 - [Judging a Case Against Chance](judging_against_chance.md) — the chance baseline and weight of each desideratum on this page, and the pairs that imply each other.
+- [Margins and Intervals](margins_and_intervals.md) — the margin of each desideratum, the clocks, and which timing measures are built.
 - [Handling and Completion](handling_and_completion.md) — the theme for the vendor's handling of its report after acceptance.

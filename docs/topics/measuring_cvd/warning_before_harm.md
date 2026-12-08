@@ -49,8 +49,71 @@ It says that a history in which an exploit is public before attacks gives attack
 
 ---
 
+## Path preferences
+
+This theme has no path preference.
+
+---
+
+## Timing
+
+[Margins and Intervals](margins_and_intervals.md) defines a margin and the other shapes of a timing measure, and says which timing measures are built.
+The timing measures of this theme are the time between the warning and the harm, and the time that users stay exposed.
+
+| Measure | Definition |
+|---|---|
+| $m(\evP \prec \evX)$ | Time between the vul being public and an exploit being public |
+| $m(\evX \prec \evA)$ | Time between a public exploit and observed attacks |
+| Public exposure | Time during which $\evP$ holds and fix deployment ($\evD$) does not, per deployer |
+| Exploit exposure | Time during which $\evX$ holds and $\evD$ does not, per deployer |
+| Unfixed exposure | Time during which $\evP$ holds and fix readiness ($\evF$) does not, per vendor |
+
+Some states are bad to be in.
+For these states, the time spent in the state matters more than the order of entry.
+The three exposure measures are dwell times in those states.
+They measure how long a warning stayed without a defense, which is the case that this theme protects against.
+
+[Open Questions](open_questions.md#what-timing-should-a-case-meet) proposes a test of the vulnerability management of a deployer.
+The test compares two intervals that start at $\evF$.
+The interval to $\evD$ should be shorter than the interval to $\evA$.
+Exploit exposure measures a related race as a duration: the time during which an exploit is public and the deployer has not deployed the fix.
+
+---
+
+## In a two-party case
+
+A two-party case has one reporter and one vendor.
+
+| Measure | In a two-party case |
+|---|---|
+| The desiderata, $m(\evP \prec \evX)$, $m(\evX \prec \evA)$, unfixed exposure | No change |
+| Public exposure, exploit exposure | Not available, unless the vendor also has the Deployer role |
+
+The exposure measures of a deployer need a participant with a deployment state.
+A vendor has a deployment state only when the vendor also has the Deployer role (SDO-03-002).
+
+---
+
+## Planned
+
+No Epic plans a goal for this theme yet.
+
+---
+
+## Summary
+
+| Kind of measure | In this theme |
+|---|---|
+| Ordering desiderata | Public awareness before a public exploit and before attacks, and a public exploit before attacks |
+| Path preferences | None |
+| Timing | The margins of $\evP \prec \evX$ and $\evX \prec \evA$, and public, exploit and unfixed exposure |
+| Planned | None |
+
+---
+
 ## Further reading
 
 - [What Makes a Case Go Well](what_makes_a_case_go_well.md) — the definition of a desideratum, the five themes, and the catalog.
 - [Judging a Case Against Chance](judging_against_chance.md) — the chance baseline and weight of each desideratum on this page.
+- [Margins and Intervals](margins_and_intervals.md) — the margin of each desideratum, the clocks, and which timing measures are built.
 - [Defense Ready Before Exposure](defense_before_exposure.md) — the theme for a fix that comes before the exposure.

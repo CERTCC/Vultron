@@ -230,7 +230,7 @@ Thus the commit stamps of these two statuses show the creation time, not the tim
 
 For the Case Owner, the time of report receipt ($\evR$) is the creation time.
 The time that the Case Owner actually received the report stays with the Case Owner, outside the case ledger.
-The time on the report gives a bound on how long the Case Owner held the report ([Timing Metrics Within a Case](./timing_metrics.md#intake-and-triage)).
+The time on the report gives a bound on how long the Case Owner held the report ([Awareness Before Exposure](awareness_before_exposure.md#timing)).
 For the reporter, report acceptance ($\evAc$) is not a decision, so $\evAc$ has no interval to measure.
 The later validation and acceptance by the Case Owner are separate entries.
 Thus the time from case creation to the validation and acceptance by the Case Owner is measurable.
@@ -405,7 +405,7 @@ For embargo times, the measure connects the embargo register and the consent row
     The command fails with an error when a file is missing, when the files it is given hold no ledger entry, or when they do not hold the case it is asked for.
     The same walk gives the case narrative (`vultron/measure/history/narrative.py`), which the case shadow tool shows.
     The narrative has one line for each entry, with its two times, its actor, its object, its phrase, and each state that the entry changed.
-    The interval query (`vultron/measure/history/intervals.py`) gives the time between any two events of the history, as [Timing Metrics Within a Case](timing_metrics.md#computing-an-interval) describes.
+    The interval query (`vultron/measure/history/intervals.py`) gives the time between any two events of the history, as [Margins and Intervals](margins_and_intervals.md#computing-an-interval) describes.
     From the history, the measure layer builds one case-state sequence for each participant that has a vendor-awareness event (`vultron/measure/sequences/`).
     Each sequence holds that vendor's fix-path and deployment events and the case's public-state events, in log order, and must replay as a valid start of a case history.
     The model counts the public as aware once an exploit is published, and the vendor as aware once the public is.
@@ -420,5 +420,5 @@ For embargo times, the measure connects the embargo register and the consent row
 - [The CASE_MANAGER and the Case Ledger](../case_lifecycle/case_manager_and_ledger.md) — the ledger that supplies every entry and every time on this page.
 - [What Makes a Case Go Well](what_makes_a_case_go_well.md) — the orders of these events that a case should achieve.
 - [Judging a Case Against Chance](judging_against_chance.md) — how a case's record is compared with chance.
-- [Timing Metrics Within a Case](timing_metrics.md) — the intervals between these events that the two clocks make measurable.
+- [Margins and Intervals](margins_and_intervals.md) — the intervals between these events that the two clocks make measurable.
 - [Open Questions](open_questions.md) — the questions about measuring CVD that are still open.

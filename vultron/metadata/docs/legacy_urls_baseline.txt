@@ -906,10 +906,12 @@ topics/measuring_cvd/foundations/index.md
 topics/measuring_cvd/handling_and_completion.md
 topics/measuring_cvd/index.md
 topics/measuring_cvd/judging_against_chance.md
+topics/measuring_cvd/margins_and_intervals.md
 topics/measuring_cvd/move_bands.md
 topics/measuring_cvd/observing_skill.md
 topics/measuring_cvd/open_questions.md
 topics/measuring_cvd/option_bands.md
+topics/measuring_cvd/origins/reward_criteria_2022.md
 topics/measuring_cvd/path_preference_chance.md
 topics/measuring_cvd/possible_histories.md
 topics/measuring_cvd/process_model_desiderata.md
