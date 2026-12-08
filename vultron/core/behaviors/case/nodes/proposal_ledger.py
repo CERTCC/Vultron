@@ -46,7 +46,7 @@ from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.run_cause import declare_cause
 from vultron.core.behaviors.sync.commit_entries import ComposesLedgerCommits
 from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
-from vultron.core.models._helpers import _as_id
+from vultron.core.models._helpers import reference_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_status import CaseStatus
@@ -238,7 +238,7 @@ class CommitNativeLedgerEntriesNode(
             # Resolve through the store even when the case carries the report
             # inline: the stored record StoreProposalReportNode wrote is the
             # authoritative copy, and an inline one may be a partial projection.
-            report_id = _as_id(report_ref) or ""
+            report_id = reference_id(report_ref)
             raw_report = self.datalayer.read(report_id)
             if not isinstance(raw_report, VulnerabilityReport):
                 logger.warning(

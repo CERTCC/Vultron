@@ -368,7 +368,7 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/embargo/nodes/reject_proposed.py::EmbargoOutlivesDisclosureNode::case_id": 6579,
         "vultron/core/behaviors/embargo/nodes/reject_proposed.py::OwnerRejectionAppliesNode::case_id": 6579,
         "vultron/core/behaviors/embargo/nodes/reject_proposed.py::OwnerRejectionAppliesNode::embargo_id": 6579,
-        "vultron/core/behaviors/embargo/nodes/relay.py::CollectEmbargoInviteRecipientsNode::case_id": 6579,
+        "vultron/core/behaviors/embargo/nodes/relay_recipients.py::CollectEmbargoInviteRecipientsNode::case_id": 6579,
         "vultron/core/behaviors/embargo/nodes/relay.py::RelayEmbargoInviteToEachNode::answers": 6579,
         "vultron/core/behaviors/embargo/nodes/relay.py::RelayEmbargoInviteToEachNode::case_id": 6579,
         "vultron/core/behaviors/embargo/nodes/relay.py::RelayEmbargoInviteToEachNode::embargo_id": 6579,
@@ -701,9 +701,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/nodes/invite_actor_emit.py::build_stub_invite::in_reply_to": 6585,
         "vultron/core/behaviors/case/nodes/invite_actor_emit.py::build_stub_invite::invitee_id": 6585,
         "vultron/core/behaviors/case/nodes/invite_actor_emit.py::build_stub_invite::offered_roles": 6585,
-        "vultron/core/behaviors/case/nodes/invite_actor_emit.py::commit_stub_invite::activity_id": 6585,
-        "vultron/core/behaviors/case/nodes/invite_actor_emit.py::commit_stub_invite::actor_id": 6585,
-        "vultron/core/behaviors/case/nodes/invite_actor_emit.py::commit_stub_invite::case_id": 6585,
         "vultron/core/behaviors/case/nodes/ledger_payload.py::_extract_payload_snapshot::activity": 6585,
         "vultron/core/behaviors/case/nodes/ledger_payload.py::carries_no_received_body::activity": 6585,
         "vultron/core/behaviors/case/nodes/ledger_payload.py::unrecordable_resend_reason::activity_id": 6585,
@@ -1019,17 +1016,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         #   request_id, a tick-time value helper with no key to read
         "vultron/core/behaviors/embargo/copy_commit.py::consent_row_entry::in_reply_to": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::_answer_out_of::case_id": 6588,
-        "vultron/core/behaviors/embargo/decided_entries.py::commit_and_apply_decision::actor_id": 6588,
-        "vultron/core/behaviors/embargo/decided_entries.py::commit_and_apply_decision::cause_id": 6588,
-        # #6726: the act's immediate cause (RF-08-005); as #6464's
-        #   request_id, a tick-time value helper with no key to read
-        "vultron/core/behaviors/embargo/decided_entries.py::commit_and_apply_decision::in_reply_to": 6588,
-        "vultron/core/behaviors/embargo/decided_entries.py::decide_commit_and_apply::actor_id": 6588,
-        "vultron/core/behaviors/embargo/decided_entries.py::decide_commit_and_apply::case_id": 6588,
-        "vultron/core/behaviors/embargo/decided_entries.py::decide_commit_and_apply::cause_id": 6588,
-        # #6726: the act's immediate cause (RF-08-005); as #6464's
-        #   request_id, a tick-time value helper with no key to read
-        "vultron/core/behaviors/embargo/decided_entries.py::decide_commit_and_apply::in_reply_to": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::decide_embargo_act::case_id": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::decide_on_stage::case_id": 6588,
         "vultron/core/behaviors/embargo/embargo_clock_decisions.py::embargo_clock_decisions::case_id": 6588,

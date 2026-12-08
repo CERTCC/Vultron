@@ -51,6 +51,7 @@ from vultron.primitives import normalise_actor_id
 from vultron.wire.csaf._shown import (
     csaf_value,
     shown,
+    shown_entry,
     shown_items,
     shown_text,
     shown_time,
@@ -146,9 +147,7 @@ def _statements(
         for status in shown_items(
             getattr(vendor.record, "product_statuses", None)
         ):
-            product = products.get(
-                shown_text(getattr(status, "product", None)) or ""
-            )
+            product = shown_entry(products, getattr(status, "product", None))
             item = shown_text(getattr(status, "vulnerability_item", None))
             author = shown_text(getattr(status, "attributed_to", None))
             if product is None or item is None or author is None:

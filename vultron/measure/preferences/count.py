@@ -16,7 +16,7 @@
 :class:`~vultron.measure.history.CaseEventHistory`, never the ledger: the
 invitations, answers and timeouts are its consent events, the revisions its
 embargo starts, and the case's close its ``CASE_CLOSED`` event.
-``docs/topics/measuring_cvd/reward_functions.md`` defines the measures.  Two
+``docs/topics/measuring_cvd/embargo_desiderata.md`` defines the measures.  Two
 it describes are not computed here, because the history records no
 proposal event: the count of revision proposals the Case Owner did not
 activate, and the split of the revisions by proposer.

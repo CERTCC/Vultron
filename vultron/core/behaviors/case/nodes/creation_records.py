@@ -35,7 +35,7 @@ import py_trees
 from py_trees.common import Status
 
 from vultron.core.behaviors.node_logger import fail_with_reason
-from vultron.core.models._helpers import _as_id
+from vultron.core.models._helpers import reference_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.embargo_event import EmbargoEvent
@@ -218,7 +218,7 @@ def _read_listed[T: (VulnerabilityItem, CaseReference)](
     Raises:
         _EntryNotCommitted: This store holds no *cls* under *ref*'s id.
     """
-    ref_id = _as_id(ref) or ""
+    ref_id = reference_id(ref)
     record = datalayer.read(ref_id)
     if not isinstance(record, cls):
         raise _EntryNotCommitted(

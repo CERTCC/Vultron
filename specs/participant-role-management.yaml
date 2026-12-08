@@ -343,7 +343,6 @@ groups:
   - id: PRM-06-001
     priority: MUST
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       Participant status is self-declaratory by default: each participant
       asserts its own RM and VFD state without external approval.  This is why
@@ -355,6 +354,12 @@ groups:
       The self-declaratory model keeps state authority with the role holder.
       Deviations must be narrow, externally evidenced, and explicitly named
       (ADR-0121).
+    verification: >-
+      An integration test,
+      `test/core/use_cases/triggers/test_case_joining_trigger.py::test_stub_invite_writes_only_the_invitee_birth_status`,
+      sends a stub Invite from the CASE_MANAGER and asserts that the invitee's record
+      then holds exactly one participant status, at RM `RECEIVED`: the CASE_MANAGER
+      writes the record's birth and no status of the invitee's own.
     adr:
     - ADR-0121
     tags:

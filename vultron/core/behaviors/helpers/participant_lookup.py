@@ -18,10 +18,14 @@
 from py_trees.common import Status
 from py_trees.ports import PortInformation
 
+from vultron.core.behaviors.helpers.latched_ids import LatchedId
 from vultron.core.behaviors.helpers.ports_base import (
     DataLayerConditionWithPorts,
 )
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.participants.role_predicate import (
+    require_indexed_record_readable_at_case_manager,
+)
 
 
 class FindParticipantByActorIdNode(DataLayerConditionWithPorts):
@@ -31,15 +35,44 @@ class FindParticipantByActorIdNode(DataLayerConditionWithPorts):
     Iterates ``case.case_participants`` and resolves each participant reference
     until it finds a participant whose ``attributed_to`` matches the target
     actor ID. On success the matched participant is written to the blackboard.
+
+    On the CASE_MANAGER's copy of the case, an index entry for the target
+    actor whose record nothing supplies raises
+    :class:`~vultron.errors.VultronOwnRecordMissingError` before the scan: it
+    is the manager's own fault, never "no participant" (#7090).  On a
+    participant's copy the scan runs as before.
+
+    A subclass that learns the case or the actor only when it ticks passes
+    ``None`` and latches the value before this node's ``update`` runs
+    (BT-HELPER-01, ARCH-15-002).
     """
+
+    case_id: LatchedId = LatchedId()
+    """The case to search; raises when read before it is latched."""
+    target_actor_id: LatchedId = LatchedId()
+    """The actor whose record to find; raises when read before it is latched."""
 
     def __init__(
         self,
-        case_id: str,
-        target_actor_id: str,
+        case_id: str | None,
+        target_actor_id: str | None,
         participant_key: str = "participant",
         name: str | None = None,
     ) -> None:
+        """Build the lookup.
+
+        Args:
+            case_id: The case to search.  ``None`` when a subclass latches it
+                at tick time.  Never blank.
+            target_actor_id: The actor whose record to find.  ``None`` when a
+                subclass latches it at tick time.  Never blank.
+            participant_key: The blackboard key the found record is
+                published under.
+            name: Optional node name.
+
+        Raises:
+            VultronWiringError: *case_id* or *target_actor_id* is blank.
+        """
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
         self.target_actor_id = target_actor_id
@@ -142,6 +175,9 @@ class FindParticipantByActorIdNode(DataLayerConditionWithPorts):
         case_obj, failure = self._require_case(self.case_id)
         if failure is not None:
             return failure  # Regime 1 (ADR-0087)
+        require_indexed_record_readable_at_case_manager(
+            self.target_actor_id, case_obj, self.datalayer
+        )
 
         index_match = case_obj.actor_participant_index.get(
             self.target_actor_id

@@ -164,9 +164,9 @@ it would have written into the entries. A lifecycle node takes `.deciding()` (th
 arm's `CommitEmbargoDecisionNode`, given `decision_from=result_out`, commits the act
 first) or `.applying_after()` (a received act's guarded commit, named on `/cause_id`,
 ran first); other nodes subclass `ComposesEmbargoDecisionCommits`
-(`decided_entries.py`), run `decide_embargo_act()` and plan with `_plan_decision()`;
-the nested `decide_commit_and_apply()` and `commit_and_apply_decision()` stay only for
-the relays until they compose the loop (#6552). A received answer's entry commits
+(`decided_entries.py`), run `decide_embargo_act()` and plan with `_plan_decision()`,
+or, for several decisions in one act, put each one's `_decision_entries()` in one
+`_plan_embargo_entries()` call (`nodes/relay.py`). A received answer's entry commits
 before its effects, so its tree runs the same decision among its guards
 (`EmbargoAnswerAppliesNode`, `nodes/answer_record.py`) and refuses an answer that
 would record nothing the case can take. A received withdrawal does the same

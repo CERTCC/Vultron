@@ -57,6 +57,7 @@ from vultron.core.participants.recipients import invitation_recipients
 from vultron.errors import (
     VultronError,
     VultronOwnStateError,
+    VultronWiringError,
 )
 
 if TYPE_CHECKING:
@@ -112,6 +113,8 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
     a revision whose parties cannot be resolved, or a winning party that is
     not an invitation recipient raises: the creation act rolls back, since
     the fault is the manager's own, never a refusal of the sender's proposal.
+    A published revision with no ``/case_id`` on the run raises
+    ``VultronWiringError``: the composing tree failed to seed it.
 
     Args:
         proposal_id: The ``Create(CaseProposal)``'s proposal; the relay
@@ -129,12 +132,12 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
         actor_config: ActorConfig | None = None,
         name: str | None = None,
     ) -> None:
-        # The case, embargo and proposer are known only at tick time;
-        # ``_load_relay_inputs`` and ``_resolve_parties`` set them, so the
-        # base constructor gets placeholders.
+        # The case, embargo and proposer are known only at tick time:
+        # ``_load_relay_inputs``, ``update`` and ``_resolve_parties`` latch
+        # them, so the base constructor gets ``None``.
         super().__init__(
-            case_id="",
-            embargo_id="",
+            case_id=None,
+            embargo_id=None,
             name=name or self.__class__.__name__,
             actor_config=actor_config,
             answers=proposal_id,
@@ -148,7 +151,6 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
         CANDIDATE_KEY: PortInformation(
             data_type=CreationTimeRevisionCandidate | None, required=False
         ),
-        "sync_port": PortInformation(data_type=object, required=False),
     }
 
     @classmethod
@@ -156,13 +158,16 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
         return {
             "case_id": "/case_id",
             CANDIDATE_KEY: f"/{CANDIDATE_KEY}",
-            "sync_port": "/sync_port",
         }
 
     def _load_relay_inputs(self) -> None:
         self._recipients = []
+        # Absent until the creation act seeds ``/case_id``; ``update`` needs
+        # it only when there is a candidate to relay.
         case_id = self._try_get_input("case_id")
-        self._case_id = case_id if isinstance(case_id, str) else ""
+        self._latched_case_id = (
+            case_id if isinstance(case_id, str) and case_id.strip() else None
+        )
         candidate = self._try_get_input(CANDIDATE_KEY)
         self._candidate = (
             candidate
@@ -178,6 +183,13 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
             self.feedback_message = "no creation-time revision to relay"
             self.logger.debug("%s: %s", self.name, self.feedback_message)
             return Status.SUCCESS
+        if self._latched_case_id is None:
+            # The act that registered the revision created the case and
+            # seeds ``/case_id``; none is this run's own composition fault.
+            raise VultronWiringError(
+                f"{self.name}: a creation-time revision is published but"
+                " the run carries no /case_id to relay it on"
+            )
         case, failure = self._require_case(self._case_id)
         if failure is not None:
             return failure  # Regime 1 (ADR-0087)
@@ -199,10 +211,14 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
         if not self._recipients:
             # The owner reported to itself, so there is nobody to invite.
             return Status.SUCCESS
-        if (status := super().update()) is not Status.SUCCESS:
-            return status
+        return super().update()
+
+    def _after_embargo_entries(self) -> Status:
+        # Indexed once the Invite has committed and been sent: the index
+        # follows the entry that records it (CLP-07-013).  Indexed before
+        # the base logs the relay, so a failed index logs no relay.
         self._index_relayed()
-        return Status.SUCCESS
+        return super()._after_embargo_entries()
 
     @staticmethod
     def _open_revision(

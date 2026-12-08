@@ -54,6 +54,7 @@ from typing import Any, Final, Self, Union, get_args, get_origin
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from vultron.core.behaviors.call_out.errors import CallOutContractError
 from vultron.primitives import NonEmptyString, require_non_empty
 
 #: Blackboard key the seam writes a refusal reason to when a capability does
@@ -252,6 +253,20 @@ class CallOutAnswer(BaseModel):
         elif self.diagnostics is not None:
             raise ValueError(f"a {self.verdict} answer carries no diagnostics")
         return self
+
+    @property
+    def no_reason(self) -> str:
+        """The reason of a *no* answer, which the model requires on one.
+
+        Raises:
+            CallOutContractError: The answer is not a *no*, so it carries no
+                reason; reading one is the caller's fault.
+        """
+        if self.verdict is not CallOutVerdict.NO or self.reason is None:
+            raise CallOutContractError(
+                f"a {self.verdict} call-out answer carries no reason"
+            )
+        return self.reason
 
     @classmethod
     def yes(cls, outputs: Mapping[str, object] | None = None) -> CallOutAnswer:

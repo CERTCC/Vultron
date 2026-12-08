@@ -116,8 +116,8 @@ reachable score: the walks share events.
 
 Count each group of equivalent desiderata once in a part, through `count_once`.
 Reason: `E ≺ P`, `E ≺ X` and `E ≺ A` hold together, and so do the three `Ex_own`
-ones, so counting each adds the same skill three times (`process_model_desiderata.md`
-§ "The desiderata are not independent").
+ones, so counting each adds the same skill three times (`judging_against_chance.md`
+§ "Equivalence and implication").
 
 Read a vendor's scope list from `vultron.measure.baselines.scope_desiderata()`, not
 from a filter of the catalog in the consumer: case advice sums it, the case score's
@@ -136,6 +136,15 @@ case stands, and `frequency` serves any joint-model query. Reason: one walk keep
 the completions and the baselines under the same chance model (ADR-0182). Its joint
 models obey only enforced rules — a SHOULD never constrains them, because the
 desiderata measure exactly those preferences.
+
+Never make an active embargo lower the chance of public awareness in the walk. To
+show what an embargo protects, read the same walk among the walks that keep it
+(`given` the own-terms exit), label it with that condition, and show it beside the
+bands; never add it into an option's shift from chance. Reason: a slowdown is a
+number the state model does not give, and it raises the baseline of `Ex_own ≺ P`,
+so chance takes over the adherence that desideratum measures; the kept reading
+assumes that adherence (#6492,
+`docs/topics/measuring_cvd/embargo_protection_chance.md`).
 
 Take a path preference's chance value from `vultron.measure.baselines.consent`
 (`path_counts`, an expected count solved by `ExpectedCounts`), never from a second

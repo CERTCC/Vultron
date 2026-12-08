@@ -83,7 +83,6 @@ groups:
   - id: DUR-02-002
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: 'The following units MUST NOT appear in Vultron duration strings because they introduce calendar ambiguity: years (`Y`), months (`M`, date-part), and weeks (`W`).'
     rationale: >-
       A year is 365 or 366 days depending on leap year; a month is 28, 29, 30, or
@@ -91,6 +90,13 @@ groups:
       These variable lengths make duration arithmetic non-deterministic across
       implementations. ISO 8601 day-based durations (e.g., `P90D`) represent an
       exact number of 86400-second intervals and are unambiguous.
+    verification: >-
+      A unit test,
+      `test/wire/as2/vocab/test_dur_duration_grammar.py::test_a_year_month_or_week_unit_is_refused`,
+      parses strings with a year, a date-part month or a week unit (`P1Y`, `P2M`, `P2W`
+      and mixed forms) through every duration field a message can reach and asserts a
+      validation error for each. The cases a field still accepts are strict xfails
+      tracked by #7048.
     stories:
     - story_2026_012
 - id: DUR-03

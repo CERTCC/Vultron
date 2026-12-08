@@ -53,7 +53,6 @@ KNOWN_OVERSIZE_MODULES: frozenset[str] = frozenset(
         "vultron/core/behaviors/bridge/bt_bridge.py",
         "vultron/core/behaviors/case/receive_activity_tree.py",
         "vultron/core/behaviors/case/receive_stages/doors.py",
-        "vultron/core/behaviors/embargo/decided_entries.py",
         "vultron/core/behaviors/embargo/trigger_lookups.py",
         "vultron/core/behaviors/trigger_lookups.py",
         "vultron/core/models/base/core_object.py",

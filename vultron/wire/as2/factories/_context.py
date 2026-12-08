@@ -28,12 +28,32 @@ case but not the context gets the case URI filled in, while an explicit
 from typing import Any, TypeVar
 
 from vultron.core.models.preview_object import PreviewObject
+from vultron.errors import VultronActivityConstructionError
 
 # Defined beside the parse-edge check that reads it too (HP-08-015), which
 # the parser imports and so cannot import this package.
 from vultron.wire.as2.context_agreement import case_uri_of
 
 _Target = TypeVar("_Target")
+
+
+def required_ref_uri(ref: object, what: str) -> str:
+    """The URI *ref* names: the string itself, or the object's ``id_``.
+
+    For a factory whose activity cannot be built without the id: the caller
+    passed the record, so a record with no id is the caller's misuse.
+
+    Raises:
+        VultronActivityConstructionError: When *ref* names no id.  The
+            message names *what* was missing, where a blank id would fail
+            later on a field the caller never passed.
+    """
+    uri = case_uri_of(ref)
+    if uri is None:
+        raise VultronActivityConstructionError(
+            f"the {what} names no id: {ref!r}"
+        )
+    return uri
 
 
 def with_case_context(

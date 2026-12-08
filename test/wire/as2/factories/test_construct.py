@@ -149,10 +149,14 @@ def test_other_exceptions_propagate_unchanged() -> None:
 
 @pytest.mark.spec("AF-04-001")
 def test_named_case_refusal_reaches_the_caller_as_construction_error() -> None:
-    """``_named_case`` refuses a case with no id inside the factory's scope."""
+    """``_named_case`` refuses a case with no id inside the factory's scope.
+
+    The refusal comes before Pydantic runs, so the error names the missing
+    id rather than wrapping a ``ValidationError`` (#3889).
+    """
     with pytest.raises(
         VultronActivityConstructionError,
-        match=r"^rm_engage_case_activity: invalid arguments$",
+        match=r"^the case names no id: ''$",
     ):
         rm_engage_case_activity(
             "", actor="https://example.org/actors/a", at=_AT

@@ -2375,8 +2375,8 @@ class TestLateAcceptHandling:
         each availability judgment the tree made, and the use case.
         """
         from vultron.core.behaviors.embargo import expiry_tree as _et_module
-        from vultron.core.behaviors.embargo.nodes import (
-            invitation_expiry as _sweep_module,
+        from vultron.core.behaviors.embargo.nodes.expiry_commit import (
+            CommitAndApplyInviteExpiryNode,
         )
 
         dl = _make_dl(actor_id=_COORD)
@@ -2398,14 +2398,18 @@ class TestLateAcceptHandling:
             at=authored_at(),
         )
         dl.create(proposal)
-        # The one expiry path, as the Accept's own decision and the
-        # overdue-invitation sweep (CM-28-015) both reach it.
-        for module in (_et_module, _sweep_module):
-            monkeypatch.setattr(
-                module,
-                "create_commit_and_record_expiry_tree",
-                lambda **_: commit_node,
-            )
+        # The one expiry path, as the Accept's own decision builds it and
+        # the overdue-invitation sweep (CM-28-015) holds it in its loop.
+        monkeypatch.setattr(
+            _et_module,
+            "create_commit_and_record_expiry_tree",
+            lambda **_: commit_node,
+        )
+        monkeypatch.setattr(
+            CommitAndApplyInviteExpiryNode,
+            "update",
+            lambda node: type(commit_node).update(node),
+        )
         from vultron.core.behaviors.embargo.nodes.accept_availability import (
             EmbargoAvailabilityIsNode,
         )
@@ -2685,10 +2689,11 @@ class TestLateAcceptHandling:
         # Spy on the real factory: the CASE_MANAGER also builds the
         # invitee's Update(EmbargoConsent) entry through it (ADR-0124).
         trigger_mock = MagicMock(wraps=TriggerActivityAdapter(dl))
-        new_invite_id = f"{case_id}/proposals/reinvite"
 
         def _sealed_invite(**kwargs: Any) -> tuple[str, str]:
-            """What the factory returns: the id and the sealed Invite body."""
+            """What the factory returns: the id it was given (the relay's
+            derived id, OX-06-002) and the sealed Invite body."""
+            new_invite_id = kwargs["activity_id"]
             return new_invite_id, json.dumps(
                 {
                     "id": new_invite_id,

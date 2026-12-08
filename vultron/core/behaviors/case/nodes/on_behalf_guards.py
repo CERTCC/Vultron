@@ -39,7 +39,11 @@ from vultron.core.behaviors.case.nodes.vfd_role_guards import (
     _read_indexed_participant,
     _resolve_actor_roles,
 )
-from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
+from vultron.core.behaviors.helpers import (
+    DataLayerConditionWithPorts,
+    reject_blank_id,
+    require_latched,
+)
 from vultron.core.states.cs import CS_d, CS_vf
 from vultron.enums.roles import CVDRole
 
@@ -160,19 +164,53 @@ class CheckOnBehalfTargetIsParticipantNode(_OnBehalfGuardNode):
     def __init__(
         self,
         case_id: str,
-        target_actor_id: str,
+        target_actor_id: str | None,
         on_behalf_roles: list[CVDRole],
         name: str | None = None,
     ) -> None:
+        """Build the guard.
+
+        Args:
+            case_id: The case the target must be a participant of.
+            target_actor_id: The actor the status is about.  ``None`` when
+                a subclass learns it at tick time and latches it before this
+                node's ``update`` runs.  Never blank.
+            on_behalf_roles: The roles the target must hold; never empty.
+            name: Optional node name.
+
+        Raises:
+            ValueError: *on_behalf_roles* is empty.
+            VultronWiringError: *target_actor_id* is blank.
+        """
         if not on_behalf_roles:
             raise ValueError(
                 "CheckOnBehalfTargetIsParticipantNode needs at least one"
                 " required role; an empty list would pass every target"
             )
-        super().__init__(name=name or self.__class__.__name__)
+        _name = name or self.__class__.__name__
+        super().__init__(name=_name)
         self._case_id = case_id
-        self._target_actor_id = target_actor_id
+        self._latched_target_actor_id = reject_blank_id(
+            _name, target_actor_id, "target_actor_id"
+        )
         self._required_roles = on_behalf_roles
+
+    @property
+    def _target_actor_id(self) -> str:
+        """The actor the on-behalf status is about.
+
+        Raises:
+            VultronWiringError: Read before the node latched it.
+        """
+        return require_latched(
+            self.name, self._latched_target_actor_id, "target_actor_id"
+        )
+
+    @_target_actor_id.setter
+    def _target_actor_id(self, value: str) -> None:
+        self._latched_target_actor_id = reject_blank_id(
+            self.name, value, "target_actor_id"
+        )
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:

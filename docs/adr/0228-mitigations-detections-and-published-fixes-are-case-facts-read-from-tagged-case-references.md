@@ -85,7 +85,7 @@ The decision has five parts.
 5. **The desiderata order the new facts beside the original twelve.**
    The original twelve stay as they are.
    New desiderata give a fallback credit to a mitigation where a fix is missing, reward a published detection before attacks, and reward a fix before a mitigation or a detection, by the reading of [ADR-0227](0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md).
-   The catalog that lists them is `docs/topics/measuring_cvd/process_model_desiderata.md`.
+   The catalog that lists them is `docs/topics/measuring_cvd/what_makes_a_case_go_well.md`.
 
 ### Consequences
 

@@ -33,6 +33,7 @@ from vultron.measure.baselines.desiderata import (
     NEAR_EQUAL_RATIO,
     ORIGINAL,
     Desideratum,
+    Theme,
     baseline,
     implications,
 )
@@ -79,8 +80,16 @@ def measured_over(desideratum: Desideratum) -> str:
     return desideratum.scope or "every case"
 
 
-def extended_baseline_table() -> str:
-    """The extended desiderata, each with its model and exact baseline."""
+def by_theme() -> list[Desideratum]:
+    """Every desideratum, by theme in :class:`Theme` order, then in catalog
+    order: one list, whichever report first listed each one."""
+    catalog = (*ORIGINAL, *EXTENDED)
+    return [d for theme in Theme for d in catalog if d.theme is theme]
+
+
+def baseline_table() -> str:
+    """Every desideratum, by theme, with what it is measured over, the model
+    its chance comes from, and its exact baseline in that model."""
     return markdown_table(
         ("Theme", "Desideratum", "Measured over", "Model", "$f_d$", "Exact"),
         (
@@ -92,7 +101,7 @@ def extended_baseline_table() -> str:
                 _decimal(baseline(d)),
                 _exact(baseline(d)),
             )
-            for d in EXTENDED
+            for d in by_theme()
         ),
     )
 

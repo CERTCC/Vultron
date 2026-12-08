@@ -14,9 +14,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """The typed case reference a participant's act on a case names it by."""
 
-from vultron.wire.as2.factories._context import (
-    case_uri_of,
-)
+from vultron.wire.as2.factories._context import required_ref_uri
 from vultron.wire.as2.typed_reference import as_TypedReference, case_reference
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -35,7 +33,6 @@ def _named_case(
     holds or its URI; nothing but the id is read from it.
 
     Raises:
-        ValidationError: When *case* names no case id, which each factory
-            reports as :exc:`VultronActivityConstructionError`.
+        VultronActivityConstructionError: When *case* names no case id.
     """
-    return case_reference(case_uri_of(case) or "")
+    return case_reference(required_ref_uri(case, "case"))

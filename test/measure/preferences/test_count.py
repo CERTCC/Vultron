@@ -12,7 +12,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Path-preference counts from hand-built histories (ADR-0182).
 
-``docs/topics/measuring_cvd/reward_functions.md`` defines each count.  Entry
+``docs/topics/measuring_cvd/embargo_desiderata.md`` defines each count.  Entry
 *i* of a hand-built ledger is committed at second ``2 i + 1``, which the
 hand-computed ratios below read.
 """
