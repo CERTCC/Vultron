@@ -2688,10 +2688,11 @@ class TestLateAcceptHandling:
         # Spy on the real factory: the CASE_MANAGER also builds the
         # invitee's Update(EmbargoConsent) entry through it (ADR-0124).
         trigger_mock = MagicMock(wraps=TriggerActivityAdapter(dl))
-        new_invite_id = f"{case_id}/proposals/reinvite"
 
         def _sealed_invite(**kwargs: Any) -> tuple[str, str]:
-            """What the factory returns: the id and the sealed Invite body."""
+            """What the factory returns: the id it was given (the relay's
+            derived id, OX-06-002) and the sealed Invite body."""
+            new_invite_id = kwargs["activity_id"]
             return new_invite_id, json.dumps(
                 {
                     "id": new_invite_id,
