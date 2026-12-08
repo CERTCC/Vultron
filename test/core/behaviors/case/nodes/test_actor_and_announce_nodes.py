@@ -40,6 +40,7 @@ from vultron.core.behaviors.act_keys import (
 )
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.announce import SeedAnnouncedCaseNode
+from vultron.core.behaviors.case.nodes.case_copy import HoldCaseCopyNode
 from vultron.core.behaviors.case.nodes.owner_invite import (
     EmitOwnerDecidedStubInviteNode,
 )
@@ -59,6 +60,7 @@ from vultron.core.models.events import MessageSemantics
 from vultron.core.models.events.actor import (
     AnnounceVulnerabilityCaseReceivedEvent,
 )
+from vultron.core.models.held_case_copy import HeldCaseCopy
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
@@ -1222,6 +1224,30 @@ class TestSeedAnnouncedCaseNode:
         )
         result = run_tree(bridge, tree=tree, actor_id=ACTOR_ID, activity=event)
         assert result.status == Status.FAILURE
+        assert dl.read(CASE_ID2) is None
+
+    @pytest.mark.spec("EMB-18-003")
+    @pytest.mark.spec("SYNC-16-007")
+    def test_refuses_to_hold_a_copy_naming_an_unheld_embargo(
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
+        """A copy ahead of the chain is refused when it arrives, not held,
+        so its adoption cannot fail on the embargo later."""
+        case = make(
+            as_VulnerabilityCase,
+            attributed_to=CASE_OWNER_ID,
+            id_=CASE_ID2,
+            name="Unheld Embargo",
+            embargo_register=register(
+                active=f"{CASE_ID2}/embargo_events/unheld"
+            ),
+        )
+        event = _announce_event_for(case)
+        tree = HoldCaseCopyNode(case_id=CASE_ID2, case_obj=case, request=event)
+        result = run_tree(bridge, tree=tree, actor_id=ACTOR_ID, activity=event)
+        assert result.status == Status.FAILURE
+        assert "EMB-18-003" in result.feedback_message
+        assert dl.read(HeldCaseCopy.build_id(CASE_ID2)) is None
         assert dl.read(CASE_ID2) is None
 
     @pytest.mark.spec("EMB-18-003")

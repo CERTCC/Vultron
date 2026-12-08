@@ -67,6 +67,7 @@ from vultron.core.states.rm import RM
 from vultron.core.use_cases.received.sync.add_log_entry import (
     AddLedgerEntryReceivedUseCase,
 )
+from vultron.errors import VultronBTInternalError
 from vultron.wire.as2.factories import (
     add_note_to_case_activity,
     rm_engage_case_activity,
@@ -848,3 +849,25 @@ def test_an_entry_past_a_reached_copy_waits_for_its_adoption() -> None:
         e.log_index for e in [*reflected, later[0]]
     ]
     assert net.case(BYSTANDER).ledger_position.log_index == later[0].log_index
+
+
+@pytest.mark.spec("SYNC-16-007")
+@pytest.mark.spec("SYNC-14-009")
+def test_reaching_a_held_copy_without_an_inbox_replay_is_a_wiring_fault() -> (
+    None
+):
+    """The adoption runs as a delivery of its own, never inline: a tree that
+    reaches a held copy with no replay port raises instead of adopting."""
+    net = _joining("no-replay-port")
+    manager_entries = ledger_entries(net.stores[MANAGER], net.case_id)
+    net.receive(BYSTANDER, _copy_to(net, BYSTANDER))
+    for entry in manager_entries[:-1]:
+        net.receive(BYSTANDER, _announce_body(entry, as_actor=BYSTANDER))
+
+    with pytest.raises(VultronBTInternalError, match="inbox_replay"):
+        net.receive(
+            BYSTANDER,
+            _announce_body(manager_entries[-1], as_actor=BYSTANDER),
+            without=frozenset({"inbox_replay"}),
+        )
+    assert net.stores[BYSTANDER].read_case(net.case_id) is None
