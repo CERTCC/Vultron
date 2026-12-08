@@ -27,6 +27,14 @@ from vultron.core.models.base import (
     vultron_property,
 )
 from vultron.core.models.dimensions import EmDimension, PxaDimension
+from vultron.core.models.embargo_termination import (
+    ThreatSignal,
+    threat_signals_of,
+)
+from vultron.core.models.public_state_basis import (
+    PublicStateBasis,
+    bases_for,
+)
 from vultron.core.states.em import EM
 
 
@@ -55,6 +63,13 @@ class CaseStatus(CoreObject):
     appended, so ``published`` is its one time, and a status this process
     authors carries no ``updated`` (CM-29-006).  A received status keeps the
     ``updated`` its sender sent (CLP-15-007).
+
+    ``public_state_basis`` says why the status raises P, X or A, as its
+    sender observed it (SDO-03-011).  Each basis is an observation, so the
+    list is kept as stated: several for one flag, or one for a flag the
+    status does not raise, are recorded, not refused (RSH-09-017).  A raised
+    flag with none reads as made public by an unknown party
+    (:meth:`bases_for`, RSH-09-015).
     """
 
     type_: Literal["CaseStatus"] = Field(
@@ -115,6 +130,21 @@ class CaseStatus(CoreObject):
         ),
     )
 
+    # Optional: a raised flag with no basis reads as unknown, so a peer that
+    # sends none is not refused (RSH-09-017, ADR-0226).  Kept as stated: what
+    # the observations mean is the Case Manager's or Case Owner's call.
+    public_state_basis: list[PublicStateBasis] = Field(
+        default_factory=list,
+        json_schema_extra=vultron_property(
+            (
+                "Why a case status raises public awareness (P), a public "
+                "exploit (X) or observed attacks (A): the public-state bases "
+                "its sender observed"
+            ),
+            PropertyValueKind.SET,
+        ),
+    )
+
     # There is deliberately no ``_migrate_flat_fields`` before-validator and no
     # flat ``em_state`` / ``pxa_state`` view (SDO-03-003): the dimension owns
     # the state machine (ADR-0036, SDO-03-001), so readers use ``em.state`` and
@@ -124,6 +154,17 @@ class CaseStatus(CoreObject):
     # ``status.em.state = ...`` raise ``ValidationError`` (SDO-03-010,
     # EMB-18-001).  The owning ``VulnerabilityCase`` stamps the derived EM onto
     # a copy via :meth:`with_em` rather than mutating the status (ADR-0122).
+
+    def bases_for(self, signal: ThreatSignal) -> list[PublicStateBasis]:
+        """Every basis this status states for *signal*, as stated.
+
+        A raised flag with none stated reads as made public by an unknown
+        party (RSH-09-015); a flag the status does not raise has only the
+        bases it states, possibly none.
+        """
+        if signal in threat_signals_of(self.pxa.state):
+            return bases_for(self.public_state_basis, signal)
+        return [b for b in self.public_state_basis if b.signal is signal]
 
     @model_validator(mode="after")
     def _set_name(self) -> CaseStatus:

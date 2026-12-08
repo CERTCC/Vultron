@@ -419,6 +419,116 @@ groups:
       spec_id: SDO-03-006
     adr:
     - ADR-0212
+  - id: SDO-03-011
+    priority: MAY
+    kind: protocol
+    statement: >-
+      A `CaseStatus` MAY carry public-state bases for P, X or A. A basis names its
+      signal, and can carry a `summary` and evidence references in the
+      `CaseReference` format.
+    rationale: >-
+      A basis is its sender's observation of why a public state holds, and a status
+      has room to share the evidence for it (ADR-0226). The case's reference format
+      already carries the CVE data model's reference tags.
+    verification: >-
+      `test/core/models/test_public_state_basis.py::test_a_status_carries_a_basis_for_each_flag_it_raises`
+      and `test_a_basis_is_optional`.
+    adr:
+    - ADR-0226
+    stories:
+    - story_2022_018
+    - story_2022_019
+    - story_2022_081
+  - id: SDO-03-012
+    priority: SHOULD
+    kind: protocol
+    statement: >-
+      A public-state basis for P or X SHOULD state who made the information public:
+      the sender, another participant of the case that it names, someone outside the
+      case, or unknown.
+    rationale: >-
+      The "who" is the observation's implication about cause, which later
+      interpretation (such as breach attribution) reads (ADR-0226). A basis that
+      states none still supports its flag, and reads as unknown (RSH-09-015).
+    verification: >-
+      `test/core/models/test_public_state_basis.py::test_a_basis_for_p_or_x_that_states_no_who_is_kept`
+      shows a basis without one is read, not refused.
+    relationships:
+    - rel_type: refines
+      spec_id: SDO-03-011
+    adr:
+    - ADR-0226
+    stories:
+    - story_2022_018
+    - story_2022_019
+    - story_2022_081
+  - id: SDO-03-013
+    priority: SHOULD_NOT
+    kind: protocol
+    statement: >-
+      A public-state basis for A SHOULD NOT state who made it public.
+    rationale: >-
+      Attacks are observed, not published, so the basis for A carries evidence
+      (ADR-0226). A basis that states a "who" is still an observation, and is
+      recorded as stated (RSH-09-017).
+    verification: >-
+      `test/core/models/test_public_state_basis.py::test_a_basis_for_a_that_states_a_who_is_kept`.
+    relationships:
+    - rel_type: refines
+      spec_id: SDO-03-011
+    adr:
+    - ADR-0226
+    stories:
+    - story_2022_018
+    - story_2022_019
+    - story_2022_081
+  - id: SDO-03-014
+    priority: MAY
+    kind: protocol
+    statement: >-
+      A `CaseStatus` MAY carry several public-state bases for one flag, and a basis
+      for a flag it does not raise. Each basis supports its flag on its own, and
+      bases that state different "who" values are kept side by side.
+    rationale: >-
+      Each basis is a separate, true observation of the same fact: "I posted it"
+      and "I saw it posted", each with its link, both show the information is
+      public. The "who" values are implications about cause, not a contradiction,
+      and choosing between them is later interpretation work (#6898), done by the
+      Case Manager or Case Owner, not by the status's shape.
+    verification: >-
+      `test/core/models/test_public_state_basis.py::test_several_bases_for_one_flag_are_kept_as_stated`
+      and `test_a_basis_for_a_flag_the_status_does_not_raise_is_kept`.
+    relationships:
+    - rel_type: refines
+      spec_id: SDO-03-011
+    adr:
+    - ADR-0226
+    stories:
+    - story_2022_018
+    - story_2022_019
+    - story_2022_081
+  - id: SDO-03-015
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A public-state basis MUST name a participant, by its actor id, exactly when it
+      states that another participant of the case made the information public.
+    rationale: >-
+      A basis that says a participant made it public but names none, or names one
+      while saying someone else did, cannot be read (ADR-0226).
+    verification: >-
+      `test/core/models/test_public_state_basis.py::test_only_a_participant_basis_names_a_participant`,
+      `test_a_participant_basis_names_the_participant` and
+      `test_a_participant_basis_names_it_by_a_normalised_actor_id`.
+    relationships:
+    - rel_type: refines
+      spec_id: SDO-03-011
+    adr:
+    - ADR-0226
+    stories:
+    - story_2022_018
+    - story_2022_019
+    - story_2022_081
 - id: SDO-04
   title: Wire Projection and Migration Scope
   specs:

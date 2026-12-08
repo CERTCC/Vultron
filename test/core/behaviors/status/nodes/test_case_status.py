@@ -22,6 +22,7 @@ Per issue #758 AC-1, AC-3.
 """
 
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from py_trees.common import Status
@@ -55,7 +56,12 @@ from vultron.core.models.case import (
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import PxaDimension
+from vultron.core.models.embargo_termination import ThreatSignal
 from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.public_state_basis import (
+    MadePublicBy,
+    PublicStateBasis,
+)
 from vultron.core.states.cs import CS_pxa
 from vultron.errors import VultronMissingActInstantError
 from vultron.wire.as2.vocab.objects.case_status import as_CaseStatus
@@ -309,6 +315,131 @@ class TestEmitCaseStatusUpdateNode:
         assert isinstance(entry, CaseLedgerEntry)
         snapshot_object = entry.payload_snapshot["object"]
         assert snapshot_object["pxaState"] == expected.name
+
+    def _adopt_basis(
+        self,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        author: str | None,
+        *,
+        who: MadePublicBy = MadePublicBy.SENDER,
+        received_from: str | None = None,
+    ) -> Status:
+        """Adopt a ``Pxa`` report whose P basis states *who*, authored by
+        *author*, received from *received_from* (``None``: outside any
+        received run, so no ``/activity``)."""
+        dl.create(case)
+        report = make(
+            ParticipantStatus,
+            context=CASE_ID,
+            attributed_to=author,
+            case_status=make(
+                CaseStatus,
+                context=CASE_ID,
+                pxa=PxaDimension(state=CS_pxa.Pxa),
+                public_state_basis=[
+                    PublicStateBasis(signal=ThreatSignal.P, made_public_by=who)
+                ],
+            ),
+        )
+        dl.create(report)
+        node = with_act_keys(
+            EmitCaseStatusUpdateNode(adopts_reported_status=True),
+            {CASE_KEY: CASE_ID, OBJECT_KEY: report.id_},
+        )
+        return run_tree(
+            BTBridge(
+                datalayer=dl,
+                wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
+                trigger_activity=TriggerActivityAdapter(dl),
+            ),
+            tree=node,
+            actor_id=ACTOR_ID,
+            activity=(
+                None
+                if received_from is None
+                else SimpleNamespace(actor_id=received_from)
+            ),
+        ).status
+
+    def _adopted_basis(self, dl: SqliteDataLayer) -> list[PublicStateBasis]:
+        stored = dl.read(CASE_ID)
+        assert isinstance(stored, CoreCase)
+        return stored.current_status.public_state_basis
+
+    @staticmethod
+    def _named(participant: str) -> list[PublicStateBasis]:
+        return [
+            PublicStateBasis(
+                signal=ThreatSignal.P,
+                made_public_by=MadePublicBy.PARTICIPANT,
+                participant=participant,
+            )
+        ]
+
+    @pytest.mark.spec("RSH-09-018")
+    def test_the_adopted_status_names_the_author_not_the_relayer(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
+        """ "The sender" is the status's author, whose observation the
+        basis is."""
+        relayer = "https://example.org/users/coordinator"
+        author = "https://example.org/users/finder"
+
+        status = self._adopt_basis(dl, case, author, received_from=relayer)
+
+        assert status == Status.SUCCESS
+        assert self._adopted_basis(dl) == self._named(author)
+
+    @pytest.mark.spec("RSH-09-018")
+    def test_the_adopted_status_names_the_received_sender_with_no_author(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
+        """A status with no author is named by who sent it, normalised."""
+        sender = "https://example.org/users/coordinator"
+
+        status = self._adopt_basis(dl, case, None, received_from=f"{sender}/")
+
+        assert status == Status.SUCCESS
+        assert self._adopted_basis(dl) == self._named(sender)
+
+    @pytest.mark.spec("RSH-09-018")
+    def test_the_adopted_status_names_the_reports_author_as_the_sender(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
+        """With no received activity, the report's author is its sender."""
+        author = "https://example.org/users/finder"
+
+        assert self._adopt_basis(dl, case, author) == Status.SUCCESS
+        assert self._adopted_basis(dl) == self._named(author)
+
+    @pytest.mark.spec("RSH-09-018")
+    def test_a_basis_naming_no_sender_is_carried_with_no_sender_known(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
+        """A basis that does not say SENDER needs no sender to carry."""
+        status = self._adopt_basis(dl, case, None, who=MadePublicBy.OUTSIDE)
+
+        assert status == Status.SUCCESS
+        assert self._adopted_basis(dl) == [
+            PublicStateBasis(
+                signal=ThreatSignal.P, made_public_by=MadePublicBy.OUTSIDE
+            )
+        ]
+
+    @pytest.mark.spec("RSH-09-018")
+    def test_a_sender_basis_with_no_sender_known_adopts_nothing(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
+        """ "The sender" naming no one is a broken record, never a guess."""
+        before = len(case.case_statuses)
+
+        assert self._adopt_basis(dl, case, None) == Status.FAILURE
+
+        stored = dl.read(CASE_ID)
+        assert isinstance(stored, CoreCase)
+        assert len(stored.case_statuses) == before
 
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("RSH-04-003")

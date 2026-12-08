@@ -11,14 +11,24 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from collections.abc import Sequence
 from datetime import timedelta
 
+from vultron.core.models.case_reference import (
+    CVE_REFERENCE_TAG_RELS,
+    CaseReferenceLink,
+)
 from vultron.core.models.dimensions import (
     DDimension,
     EmDimension,
     PxaDimension,
     RmDimension,
     VfDimension,
+)
+from vultron.core.models.embargo_termination import ThreatSignal
+from vultron.core.models.public_state_basis import (
+    MadePublicBy,
+    PublicStateBasis,
 )
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
 from vultron.core.states.em import EM
@@ -39,18 +49,24 @@ from vultron.wire.as2.vocab.examples._base import (
     finder,
     vendor,
 )
+from vultron.wire.as2.vocab.objects.case_reference import as_CaseReference
 from vultron.wire.as2.vocab.objects.case_status import (
     as_CaseStatus,
     as_ParticipantStatus,
 )
 
 
-def case_status(pxa: CS_pxa = CS_pxa.pxa, number: int = 1) -> as_CaseStatus:
+def case_status(
+    pxa: CS_pxa = CS_pxa.pxa,
+    number: int = 1,
+    basis: Sequence[PublicStateBasis] = (),
+) -> as_CaseStatus:
     """A case status for the example case, with *pxa* as its public state.
 
     Status *number* is the *number*-th the CASE_MANAGER appended, so its
     ``published`` is a minute after the one before it (CM-29-005).  An
-    authored status carries no ``updated`` (CM-29-006).
+    authored status carries no ``updated`` (CM-29-006).  *basis* says why
+    it raises P, X or A (SDO-03-011).
     """
     status = as_CaseStatus(
         id_=f"https://vultron.example/cases/1/status/{number}",
@@ -58,9 +74,78 @@ def case_status(pxa: CS_pxa = CS_pxa.pxa, number: int = 1) -> as_CaseStatus:
         context=case().id_,
         em=EmDimension(state=EM.EMBARGO_MANAGEMENT_NONE),
         pxa=PxaDimension(state=pxa),
+        public_state_basis=list(basis),
         published=EXAMPLE_TIMESTAMP + timedelta(minutes=number - 1),
     )
     return status
+
+
+def _evidence(number: int, href: str, tag: str) -> as_CaseReference:
+    """Evidence for a public-state basis, in the case reference format."""
+    return as_CaseReference(
+        id_=f"https://vultron.example/cases/1/evidence/{number}",
+        url=CaseReferenceLink(href=href, rel=[CVE_REFERENCE_TAG_RELS[tag]]),
+        **_example_stamp(),
+    )
+
+
+def _public_awareness_basis() -> list[PublicStateBasis]:
+    """The public learned of the vul from a news story outside the case."""
+    return [
+        PublicStateBasis(
+            signal=ThreatSignal.P,
+            made_public_by=MadePublicBy.OUTSIDE,
+            summary="A news site wrote about the vulnerability.",
+            evidence=[
+                _evidence(
+                    1,
+                    "https://news.example.org/widget-flaw",
+                    "media-coverage",
+                )
+            ],
+        )
+    ]
+
+
+def _exploit_public_basis() -> list[PublicStateBasis]:
+    """The sender published a proof-of-concept exploit itself.
+
+    As the sender states it, the "who" is ``SENDER`` (SDO-03-012); on the
+    case status the CASE_MANAGER adopts from it, the sender is named by
+    actor id (RSH-09-018, :meth:`PublicStateBasis.naming_sender`).
+    """
+    return [
+        PublicStateBasis(
+            signal=ThreatSignal.P, made_public_by=MadePublicBy.UNKNOWN
+        ),
+        PublicStateBasis(
+            signal=ThreatSignal.X,
+            made_public_by=MadePublicBy.SENDER,
+            summary="We published a proof-of-concept exploit.",
+            evidence=[
+                _evidence(
+                    2, "https://finder.example.org/poc/widget", "exploit"
+                )
+            ],
+        ),
+    ]
+
+
+def _attacks_observed_basis() -> list[PublicStateBasis]:
+    """Attacks were seen; A carries evidence, and no "who" (SDO-03-013)."""
+    return [
+        PublicStateBasis(
+            signal=ThreatSignal.A,
+            summary="An intrusion report describes attacks on the flaw.",
+            evidence=[
+                _evidence(
+                    3,
+                    "https://cert.example.org/reports/widget-attacks",
+                    "third-party-advisory",
+                )
+            ],
+        )
+    ]
 
 
 def add_status_to_case() -> as_Add:
@@ -75,11 +160,14 @@ def add_status_to_case() -> as_Add:
     )
 
 
-def _add_case_status(pxa: CS_pxa, number: int) -> as_Add:
+def _add_case_status(
+    pxa: CS_pxa, number: int, basis: Sequence[PublicStateBasis]
+) -> as_Add:
     """The CASE_MANAGER's ``Add(CaseStatus)`` recording *pxa* as the case's
-    adopted public state, sent to a participant (RSH-04-001, RSH-04-005)."""
+    adopted public state, sent to a participant (RSH-04-001, RSH-04-005).
+    *basis* is the basis of the report it adopted (RSH-09-018)."""
     return add_status_to_case_activity(
-        case_status(pxa, number),
+        case_status(pxa, number, basis),
         actor=case_actor().id_,
         case=case().id_,
         to=[finder().id_],
@@ -89,7 +177,7 @@ def _add_case_status(pxa: CS_pxa, number: int) -> as_Add:
 
 def add_public_awareness_to_case() -> as_Add:
     """Public awareness (CP): the case's public state moves to ``Pxa``."""
-    return _add_case_status(CS_pxa.Pxa, 2)
+    return _add_case_status(CS_pxa.Pxa, 2, _public_awareness_basis())
 
 
 def add_exploit_public_to_case() -> as_Add:
@@ -98,12 +186,17 @@ def add_exploit_public_to_case() -> as_Add:
     An exploit made public makes the public aware too (the pX → PX
     invariant), so the state is ``PXa`` rather than ``pXa``.
     """
-    return _add_case_status(CS_pxa.PXa, 3)
+    # The Finder's own report (add_exploit_public_to_participant), adopted.
+    adopted = [
+        b.naming_sender(_organization_id("finder"))
+        for b in _exploit_public_basis()
+    ]
+    return _add_case_status(CS_pxa.PXa, 3, adopted)
 
 
 def add_attacks_observed_to_case() -> as_Add:
     """Attacks observed (CA): the case's public state moves to ``pxA``."""
-    return _add_case_status(CS_pxa.pxA, 4)
+    return _add_case_status(CS_pxa.pxA, 4, _attacks_observed_basis())
 
 
 def participant_status() -> as_ParticipantStatus:
@@ -120,6 +213,11 @@ def participant_status() -> as_ParticipantStatus:
     return status
 
 
+def _organization_id(slug: str) -> str:
+    """The actor id of the example organization *slug*."""
+    return f"https://vultron.example/organizations/{slug}"
+
+
 def _add_participant_status(
     number: int,
     slug: str,
@@ -127,15 +225,17 @@ def _add_participant_status(
     vf: CS_vf | None = None,
     d: CS_d | None = None,
     pxa: CS_pxa = CS_pxa.pxa,
+    basis: Sequence[PublicStateBasis] = (),
 ) -> as_Add:
     """``Add(ParticipantStatus)`` sent by the participant whose state changed.
 
     *slug* names both the example organization and its participant record,
     so the vendor path is sent by the example Vendor and the deployer path by
     an example Deployer.  *pxa* is the public state of the case as the
-    participant sees it, carried in the status's embedded case status.
+    participant sees it, carried in the status's embedded case status,
+    with *basis* saying why it raises P, X or A (SDO-03-011).
     """
-    sender_id = f"https://vultron.example/organizations/{slug}"
+    sender_id = _organization_id(slug)
     participant_id = f"https://vultron.example/cases/1/participants/{slug}"
     pstatus = as_ParticipantStatus(
         id_=f"{participant_id}/status/{number}",
@@ -148,7 +248,9 @@ def _add_participant_status(
         # A changed public state gets a case status of its own, numbered
         # apart from the unchanged one every other example embeds.
         case_status=(
-            case_status() if pxa is CS_pxa.pxa else case_status(pxa, number)
+            case_status()
+            if pxa is CS_pxa.pxa
+            else case_status(pxa, number, basis)
         ),
         **_example_stamp(),
     )
@@ -179,7 +281,11 @@ def add_public_awareness_to_participant() -> as_Add:
     """Public awareness (CP) in the Finder's own participant status: its
     embedded case status carries ``pxaState`` ``Pxa``."""
     return _add_participant_status(
-        5, "finder", CVDRole.REPORTER, pxa=CS_pxa.Pxa
+        5,
+        "finder",
+        CVDRole.REPORTER,
+        pxa=CS_pxa.Pxa,
+        basis=_public_awareness_basis(),
     )
 
 
@@ -188,7 +294,11 @@ def add_exploit_public_to_participant() -> as_Add:
     embedded case status carries ``pxaState`` ``PXa`` (the pX → PX
     invariant)."""
     return _add_participant_status(
-        6, "finder", CVDRole.REPORTER, pxa=CS_pxa.PXa
+        6,
+        "finder",
+        CVDRole.REPORTER,
+        pxa=CS_pxa.PXa,
+        basis=_exploit_public_basis(),
     )
 
 
@@ -196,7 +306,11 @@ def add_attacks_observed_to_participant() -> as_Add:
     """Attacks observed (CA) in the Finder's own participant status: its
     embedded case status carries ``pxaState`` ``pxA``."""
     return _add_participant_status(
-        7, "finder", CVDRole.REPORTER, pxa=CS_pxa.pxA
+        7,
+        "finder",
+        CVDRole.REPORTER,
+        pxa=CS_pxa.pxA,
+        basis=_attacks_observed_basis(),
     )
 
 

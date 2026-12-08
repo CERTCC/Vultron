@@ -190,6 +190,7 @@ export interface CaseStatus {
   "@context"?: string | Array<string> | null
   emState?: EmState
   pxaState?: PxaState
+  publicStateBasis?: Array<Record<string, unknown>>
 }
 
 export interface CaseParticipant {
@@ -405,6 +406,7 @@ export const LEDGER_SHAPES = {
       { key: "@context", required: false, nullable: true, shape: { kind: "union", of: [{ kind: "string", nonEmpty: true }, { kind: "array", items: { kind: "string", nonEmpty: true }, minItems: 1 }] } },
       { key: "emState", required: false, nullable: false, shape: { kind: "enum", type: "EmState", values: EM_STATE_VALUES } },
       { key: "pxaState", required: false, nullable: false, shape: { kind: "enum", type: "PxaState", values: PXA_STATE_VALUES } },
+      { key: "publicStateBasis", required: false, nullable: false, shape: { kind: "array", items: { kind: "object" } } },
     ],
   },
   CaseParticipant: {
