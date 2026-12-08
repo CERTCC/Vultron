@@ -54,6 +54,10 @@ from vultron.measure.history import (
     IntervalForm,
     SignalReport,
 )
+from vultron.measure.preferences.attacks import (
+    AttacksAfterClose,
+    AttacksAfterDeployment,
+)
 from vultron.measure.preferences.breach import EmbargoBreach
 from vultron.primitives import NonEmptyString
 
@@ -71,152 +75,6 @@ def _ratio(part: timedelta, whole: timedelta) -> Fraction:
 #: CEH-08-002).  A caller passes another to
 #: :func:`~vultron.measure.preferences.path_preferences`.
 EMBARGO_OUTLIVE_ALLOWANCE = timedelta(hours=24)
-
-
-class AttackTiming(StrEnum):
-    """Where the first observed attacks fall against one point of a case.
-
-    The first observation of attacks is the first status that reports them,
-    or the case's ``A`` if that is earlier.  Only the first is recorded, so
-    an attack observed again later is not seen.
-    """
-
-    #: No attacks were observed.
-    NO_ATTACK = "no_attack"
-    #: Attacks were first observed in an earlier entry or the same one.
-    BEFORE = "before"
-    #: Attacks were first observed in a later entry.
-    AFTER = "after"
-
-
-class AttacksAfterClose(BaseModel):
-    """Whether attacks were observed after one participant's report closure.
-
-    A hindsight indicator, not a desideratum (ADR-0229): an attack succeeds
-    only on a system without the fix, so attacks after the close show that
-    deployment was not complete somewhere then, inside the case or outside
-    it.  They are no fault of the closer.
-
-    Fields:
-        close: The participant's report-closed event.
-        attack: Where the case's first observed attacks fall against it.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    close: CaseEvent
-    attack: AttackTiming
-
-    @model_validator(mode="after")
-    def _a_report_closure(self) -> AttacksAfterClose:
-        if self.close.kind is not EventKind.REPORT_CLOSED:
-            raise ValueError("the close is not a report closure")
-        return self
-
-    @computed_field
-    @property
-    def observed_after(self) -> bool:
-        """Whether attacks were observed after the close."""
-        return self.attack is AttackTiming.AFTER
-
-
-class DeploymentUndefined(StrEnum):
-    """Why a case has no moment at which every deployer had deployed."""
-
-    #: The case has no deployer, so no deployment can be complete.  It is
-    #: not read as every deployer having deployed.
-    NO_DEPLOYER = "no_deployer"
-    #: Some deployer of the case has no fix-deployed event.
-    NOT_ALL_DEPLOYED = "not_all_deployed"
-
-
-class AttacksAfterDeployment(BaseModel):
-    """Whether attacks were observed after every deployer of the case had
-    deployed.
-
-    A hindsight indicator, not a desideratum (ADR-0229): attacks after that
-    point are direct evidence of vulnerable systems outside the case, since
-    the case's own deployers all had the fix.  They can inform which large
-    deployers a case brings in before publication.
-
-    Fields:
-        deployers: Every deployer of the case, in the order the ledger
-            first records each.
-        not_deployed: The deployers with no fix-deployed event.
-        all_deployed: The last deployer's first fix-deployed event: when
-            every deployer had deployed.  Set exactly when :attr:`undefined`
-            is ``None``.
-        attack: Where the case's first observed attacks fall against
-            :attr:`all_deployed`; set exactly when it is.
-        undefined: Why there is no such moment; ``None`` exactly when there
-            is one.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    deployers: tuple[NonEmptyString, ...] = ()
-    not_deployed: tuple[NonEmptyString, ...] = ()
-    all_deployed: CaseEvent | None = None
-    attack: AttackTiming | None = None
-    undefined: DeploymentUndefined | None = None
-
-    @model_validator(mode="after")
-    def _a_moment_or_why_not(self) -> AttacksAfterDeployment:
-        """Each reason, or the moment, holds exactly what it implies."""
-        problems: list[str] = []
-        expected = (
-            DeploymentUndefined.NO_DEPLOYER
-            if not self.deployers
-            else DeploymentUndefined.NOT_ALL_DEPLOYED
-            if self.not_deployed
-            else None
-        )
-        if self.undefined is not expected:
-            problems.append(
-                f"a reading with {len(self.deployers)} deployers, "
-                f"{len(self.not_deployed)} not deployed, is "
-                f"{expected or 'defined'}, not {self.undefined or 'defined'}"
-            )
-        if not set(self.not_deployed) <= set(self.deployers):
-            problems.append("a deployer not deployed is not a deployer")
-        for name, listed in (
-            ("deployer", self.deployers),
-            ("deployer not deployed", self.not_deployed),
-        ):
-            if len(set(listed)) != len(listed):
-                problems.append(f"a {name} is listed twice")
-        if (
-            self.all_deployed is not None
-            and self.all_deployed.participant not in self.deployers
-        ):
-            problems.append("the moment is not a deployer's deployment")
-        defined = self.undefined is None
-        if defined != (self.all_deployed is not None):
-            problems.append(
-                "the moment every deployer had deployed is set exactly"
-                " when the reading is defined"
-            )
-        if defined != (self.attack is not None):
-            problems.append(
-                "the attack timing is set exactly when the reading is defined"
-            )
-        if (
-            self.all_deployed is not None
-            and self.all_deployed.kind is not CSEvent.D
-        ):
-            problems.append("the moment is not a fix-deployed event")
-        if problems:
-            raise ValueError("; ".join(problems))
-        return self
-
-    @computed_field
-    @property
-    def observed_after(self) -> bool | None:
-        """Whether attacks were observed after every deployer had deployed;
-        ``None`` when :attr:`undefined` says why there is no such moment."""
-        if self.attack is None:
-            return None
-        return self.attack is AttackTiming.AFTER
 
 
 class ParticipantPathCounts(BaseModel):

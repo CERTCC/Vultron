@@ -23,6 +23,8 @@ neither is a desideratum, so neither has a chance baseline either (ADR-0229).
 * :mod:`~vultron.measure.preferences.count` — :func:`path_preferences`, which
   reads them from a :class:`~vultron.measure.history.CaseEventHistory`, and
   the case's deployers from the states the same walk reached.
+* :mod:`~vultron.measure.preferences.attacks` — the two attack indicators
+  and their readings, :func:`case_deployers` among them.
 
 One is judged against a limit: the outlive goal (ADR-0226,
 :class:`EmbargoOutlive`), whether an embargo in force at public awareness, a
@@ -40,15 +42,18 @@ An attack succeeds only on a system without the fix, so either shows a
 vulnerable system somewhere, and neither is a fault of the closer.
 """
 
-from vultron.measure.preferences.breach import BREACH_SIGNALS, EmbargoBreach
-from vultron.measure.preferences.count import case_deployers, path_preferences
-from vultron.measure.preferences.model import (
-    EMBARGO_OUTLIVE_ALLOWANCE,
+from vultron.measure.preferences.attacks import (
     AttacksAfterClose,
     AttacksAfterDeployment,
     AttackTiming,
-    CasePathCounts,
     DeploymentUndefined,
+    case_deployers,
+)
+from vultron.measure.preferences.breach import BREACH_SIGNALS, EmbargoBreach
+from vultron.measure.preferences.count import path_preferences
+from vultron.measure.preferences.model import (
+    EMBARGO_OUTLIVE_ALLOWANCE,
+    CasePathCounts,
     DurationUndefined,
     EmbargoDuration,
     EmbargoOutlive,
