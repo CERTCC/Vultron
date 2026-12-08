@@ -32,10 +32,11 @@ from test.core.behaviors.embargo.nodes.conftest import (
     make_case_with_manager,
     setup_blackboard,
 )
-from test.support.act_runner import in_act, run_tree
+from test.support.act_runner import run_tree
 from test.support.embargo_register import propose, write_consent_rows
 from test.support.future_dates import days_from_now
 from test.support.ledger import committed_semantic_types, fail_commits
+from test.support.ledger_commit import commit_sealed_activity
 from test.support.objects import authored_at, make
 from test.support.received import archive_received
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
@@ -52,7 +53,6 @@ from vultron.core.behaviors.embargo.nodes import (
 from vultron.core.behaviors.embargo.trigger_tree import (
     reject_proposed_embargo_bt,
 )
-from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
@@ -139,16 +139,14 @@ def _relay(dl: SqliteDataLayer, case_id: str, embargo_id: str) -> str:
         attributed_to=OTHER_PARTICIPANT_ACTOR,
         at=authored_at(),
     )
-    with in_act():
-        commit_emitted_activity(
-            datalayer=dl,
-            actor_id=CASE_MANAGER_ACTOR,
-            case_id=case_id,
-            activity_id=invite_id,
-            activity_blob=blob,
-            semantic_type=MessageSemantics.INVITE_TO_EMBARGO_ON_CASE.value,
-            sync_port=SyncActivityAdapter(dl),
-        )
+    commit_sealed_activity(
+        dl,
+        actor_id=CASE_MANAGER_ACTOR,
+        case_id=case_id,
+        activity_id=invite_id,
+        activity_blob=blob,
+        semantic_type=MessageSemantics.INVITE_TO_EMBARGO_ON_CASE.value,
+    )
     return invite_id
 
 
@@ -420,8 +418,8 @@ def test_an_unreadable_invite_fails_before_anything_moves() -> None:
 def _fail_commits_after(monkeypatch: pytest.MonkeyPatch, allowed: int) -> None:
     """Let the first *allowed* abandonment commits through, then fail each.
 
-    The stand-in is the commit tree itself, so the real
-    ``commit_emitted_activity`` sees a failed commit and raises.
+    The stand-in is the commit subtree itself, so the node composing it
+    sees a refused commit.
     """
 
     fail_commits(

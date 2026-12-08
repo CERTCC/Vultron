@@ -19,8 +19,6 @@ from dataclasses import dataclass
 
 from py_trees.common import Status
 
-from vultron.errors import VultronBTInternalError
-
 
 @dataclass
 class BTExecutionResult:
@@ -37,11 +35,8 @@ class BTExecutionResult:
     unmet and lets every other error escape the tree (BTND-09-004,
     ADR-0223), so an escaped error is what sets the flag.
     ``test/architecture/test_no_broad_except_outside_bt_update.py`` keeps
-    every node free of a broad catch.  One known gap: a node that runs a
-    sub-tree through its own ``BTBridge`` must pass the inner result's flag on
-    with :meth:`raise_if_internal`; one that returns only the inner status
-    hides a crash inside the nested subtree from the outer result
-    (CONCERN-3019).
+    every node free of a broad catch, and no node runs a sub-tree through
+    its own ``BTBridge`` (BT-25-001), so an inner crash reaches this flag.
     """
 
     status: Status
@@ -51,23 +46,3 @@ class BTExecutionResult:
     # The tree never ran: this node is not the replication leader. A caller
     # reports that as "not my job", so it must not have to match the message.
     leader_skipped: bool = False
-
-    def raise_if_internal(self, what: str) -> None:
-        """Raise when an internal error reached this run's bridge.
-
-        A node that runs a nested tree calls this on the nested result, so
-        the outer bridge flags the error too and a received verdict never
-        reads it as a refusal (ADR-0095, ADR-0223).
-
-        Args:
-            what: Names the nested run in the message, e.g. ``"Node: nested
-                ledger commit for case 'c1'"``.
-
-        Raises:
-            VultronBTInternalError: ``internal_error`` is set.  The message
-                is *what*, then ``failed:`` and this result's feedback.
-        """
-        if self.internal_error:
-            raise VultronBTInternalError(
-                f"{what} failed: {self.feedback_message}"
-            )

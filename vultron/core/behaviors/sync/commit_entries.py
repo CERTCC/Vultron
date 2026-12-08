@@ -33,7 +33,9 @@ A work-list item is a ready :class:`LedgerEntryToCommit`, or a
 :class:`PlannedLedgerEntry` whose ``build`` runs just before that item's
 commit, after every earlier entry has committed, so an entry can depend on
 what the commits before it wrote; its ``on_commit`` runs once its entry has
-committed.  Both run inside the node's one transaction.
+committed.  Both run inside the node's one transaction.  A plan may mark
+its build's refusal as the entry's (``refused_build_fails``): the loop then
+stops there as at a refused commit.
 """
 
 from collections.abc import Callable, Iterator, Sequence
@@ -57,7 +59,11 @@ from vultron.core.behaviors.sync.ledger_entry_input import (
     LedgerEntryToCommit,
 )
 from vultron.core.behaviors.work_list_loop import WorkListLoop
-from vultron.errors import VultronBTInternalError, VultronWiringError
+from vultron.errors import (
+    VultronBTInternalError,
+    VultronRefusalError,
+    VultronWiringError,
+)
 
 #: The work list of entries a :class:`ComposesLedgerCommits` node commits.
 LEDGER_ENTRIES_TO_COMMIT_KEY = "ledger_entries_to_commit"
@@ -72,22 +78,28 @@ class PlannedLedgerEntry(BaseModel):
     Attributes:
         build: Returns the entry.  Called just before the entry's commit,
             after every earlier entry in the list has committed; a raise is
-            the act's internal error.
+            the act's internal error, unless *refused_build_fails*.
         on_commit: Called with the built entry once it has committed;
             ``None`` for nothing to do.
+        refused_build_fails: Whether a ``VultronRefusalError`` from *build*
+            stops the loop at this entry as a refused commit does, its
+            message the reason, rather than being the act's internal error.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     build: Callable[[], LedgerEntryToCommit]
     on_commit: Callable[[LedgerEntryToCommit], None] | None = None
+    refused_build_fails: bool = False
 
 
 class _PlaceLedgerEntryNode(py_trees.behaviour.Behaviour):
     """Hand the current item's entry to the commit subtree after it.
 
     A ready entry is handed over as it is; a :class:`PlannedLedgerEntry` is
-    built first.  Each entry handed over is appended to :attr:`built`.
+    built first.  Each entry handed over is appended to :attr:`built`.  A
+    plan whose build is refused, when it says so, fails here
+    (``refused_build_fails``).
 
     Raises:
         VultronWiringError: the item is neither.
@@ -112,8 +124,15 @@ class _PlaceLedgerEntryNode(py_trees.behaviour.Behaviour):
             )
         item = value_if_set(self._blackboard, PLANNED_LEDGER_ENTRY_KEY)
         self.current = item if isinstance(item, PlannedLedgerEntry) else None
+        self.feedback_message = ""
         if self.current is not None:
-            item = self.current.build()
+            try:
+                item = self.current.build()
+            except VultronRefusalError as exc:
+                if not self.current.refused_build_fails:
+                    raise
+                self.feedback_message = str(exc)
+                return Status.FAILURE
         if not isinstance(item, LedgerEntryToCommit):
             raise VultronWiringError(
                 f"{self.name}: work-list item is a {type(item).__name__},"
@@ -177,7 +196,9 @@ class ComposesLedgerCommits(ComposesLedgerCommit):
     - the first entry the ledger refuses stops the loop, rolls back
       everything the tick wrote, the entries committed before it included,
       and goes to :meth:`_on_commit_refused`, which can name it through
-      :meth:`_refused_entry` and :meth:`_refused_index`;
+      :meth:`_refused_entry` and :meth:`_refused_index`; so does a plan's
+      refused build that says it fails (``refused_build_fails``), with
+      :meth:`_refused_entry` ``None``, as nothing was built;
     - :meth:`_after_commit` runs once every entry has committed, and also
       when the step published an empty list.
 
