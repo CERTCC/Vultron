@@ -90,7 +90,7 @@ The 2021 report gave the first of them: a fix is deployed only after it is ready
 | Event | Requires | Rule |
 |---|---|---|
 | Fix deployed ($\evD_k$) | A fix ready from some vendor ($\evF_i$) | The vendor fix path; CSB-15-004 for a deployer that is not a vendor |
-| Fix ready ($\evF_i$) | Vendor awareness ($\evV_i$), and the report Accepted, Deferred, or Closed | The vendor fix path; CSB-18-001 |
+| Fix ready ($\evF_i$) | Vendor awareness ($\evV_i$), and the report Accepted, Deferred, or Closed; in the chance model, a report that has passed through Accepted | The vendor fix path; CSB-18-001 and its rationale |
 | Report acceptance ($\evAc_i$) | Report receipt ($\evR_i$), which is vendor awareness for a vendor | The RM model; [Vendor Notification](../process_models/model_interactions/rm_em_cs.md#vendor-notification) |
 | Embargo start ($\evE$) | No public awareness, public exploit, or observed attacks yet | CSB-18-002, CSB-18-003, CSB-18-004 |
 
@@ -203,7 +203,8 @@ The column "Origin" names the report that first listed the desideratum.
 {% include-markdown "./_desiderata_catalog.md" %}
 
 The catalog has no order of desirability.
-The twelve desiderata of the 2021 report are in the order that report printed them, which runs from the rarest by chance to the most common.
+The twelve desiderata of the 2021 report are in the order that report printed them, which runs from the rarest by chance to the most common in that report's model.
+The current model keeps the two rarest first but changes the order below them ([The twelve in 2021 and now](judging_against_chance.md#the-twelve-in-2021-and-now)).
 Rarity by chance tells how much skill a met desideratum shows, not how much the desideratum matters ([The chance baseline of a desideratum](judging_against_chance.md#the-chance-baseline-of-a-desideratum)).
 
 ---

@@ -127,10 +127,15 @@ When a node learns an id only when it ticks, type the constructor parameter
 `LatchedId` attribute with its annotation (`case_id: LatchedId = LatchedId()`):
 it holds `None` until latched, refuses a blank, and raises `VultronWiringError`
 on a read while it is still `None`. Without the annotation, pyright widens the
-attribute to what `__init__` assigns (#7118). If a subclass passes
-`""` as a placeholder instead, nothing catches it: an unlatched read looks up a
-blank id, and a lookup that finds nothing reaches the sender as a refusal of its
-message (ARCH-15-002, `CreateParticipantStatusNode`).
+attribute to what `__init__` assigns (#7118). When the error should name the
+id in words, pass a label (`LatchedId("the proposer")`); without one, the error
+names the attribute, its leading underscores dropped. To ask whether the id is
+latched without raising, call `type(self).case_id.is_latched(self)`. Do not read
+the `_latched_*` slot: pyright reports it as an unknown attribute, and the slot
+name can change with the descriptor (#7119). If a subclass
+passes `""` as a placeholder instead, nothing catches it: an unlatched read looks
+up a blank id, and a lookup that finds nothing reaches the sender as a refusal of
+its message (ARCH-15-002, `CreateParticipantStatusNode`).
 
 `update()` catches only the specific error types that say its condition is
 unmet, plus the parser's validation error at a node that validates received data.
@@ -387,20 +392,15 @@ was created fresh in an `except KeyError` branch — it is not stored until assi
 its `update()` `try`) when it is not `SUCCESS`; ignoring it reports success for a
 failed subtree.
 
-### …And That Idiom Is Why `internal_error` Cannot See a Nested Crash
+### A Node Holds Its Subtree, So `internal_error` Sees Its Crash
 
 `BTExecutionResult.internal_error` means "an internal error reached the bridge",
-never "no bug occurred". The idiom above converts a nested failure into the outer
-node's own `FAILURE`, and most nodes running a subtree discard the inner
-`internal_error`, so a crash inside a subtree is invisible in the outer result.
-A node that runs a subtree calls `result.raise_if_internal(what)` on the nested
-result, which raises `VultronBTInternalError` that the bridge classifies as
-internal (ADR-0095). A node that holds the subtree as its child instead
-(`ComposesLedgerCommit`) needs no such call.
-Call it at every nested site, and never wrap the nested run in a catch: the
-bridge already returns every error as a result. Until the flag is propagated
-everywhere (CONCERN-3019), do not branch on `internal_error is False` as proof a
-failure was deliberate. Test-side mirror:
+never "no bug occurred". A nested `BTBridge` run would turn an inner crash into
+the outer node's own `FAILURE` and hide it, so no node runs one (BT-25-001): a
+node holds its subtree as its child (`ComposesLedgerCommit`), and an inner crash
+escapes to the outer run as internal (ADR-0095). A node that catches more than it
+expects still hides one, so do not branch on `internal_error is False` as proof a
+failure was deliberate (CONCERN-3019). Test-side mirror:
 [testing-pitfalls.md](testing-pitfalls.md) § "A FAILURE Test Must Prove the
 Harness Can Produce Its Named Reason".
 

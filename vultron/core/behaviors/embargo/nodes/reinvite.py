@@ -41,9 +41,8 @@ from vultron.core.behaviors.embargo.nodes.relay import (
 from vultron.core.behaviors.embargo.proposer import embargo_proposal
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
+    LatchedId,
     PortInformation,
-    reject_blank_id,
-    require_latched,
 )
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
@@ -95,6 +94,10 @@ class ReinviteStaleAccepterNode(RelayEmbargoInviteToEachNode):
 
     _NAMES_PROPOSAL = True
 
+    _invitee_id: LatchedId = LatchedId()
+    """The accepter the re-invite is addressed to; raises when read before
+    it is latched."""
+
     def __init__(
         self,
         case_id: str,
@@ -130,26 +133,7 @@ class ReinviteStaleAccepterNode(RelayEmbargoInviteToEachNode):
             actor_config=actor_config,
             answers=answers,
         )
-        self._latched_invitee_id = reject_blank_id(
-            self.name, invitee_id, "invitee_id"
-        )
-
-    @property
-    def _invitee_id(self) -> str:
-        """The accepter the re-invite is addressed to.
-
-        Raises:
-            VultronWiringError: Read before the node latched it.
-        """
-        return require_latched(
-            self.name, self._latched_invitee_id, "invitee_id"
-        )
-
-    @_invitee_id.setter
-    def _invitee_id(self, value: str) -> None:
-        self._latched_invitee_id = reject_blank_id(
-            self.name, value, "invitee_id"
-        )
+        self._invitee_id = invitee_id
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,

@@ -41,8 +41,7 @@ from vultron.core.behaviors.case.nodes.vfd_role_guards import (
 )
 from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
-    reject_blank_id,
-    require_latched,
+    LatchedId,
 )
 from vultron.core.states.cs import CS_d, CS_vf
 from vultron.enums.roles import CVDRole
@@ -161,6 +160,10 @@ class CheckOnBehalfTargetIsParticipantNode(_OnBehalfGuardNode):
     own store is broken, which is an internal error, not a refusal (#6922).
     """
 
+    _target_actor_id: LatchedId = LatchedId()
+    """The actor the on-behalf status is about; raises when read before it
+    is latched."""
+
     def __init__(
         self,
         case_id: str,
@@ -187,30 +190,10 @@ class CheckOnBehalfTargetIsParticipantNode(_OnBehalfGuardNode):
                 "CheckOnBehalfTargetIsParticipantNode needs at least one"
                 " required role; an empty list would pass every target"
             )
-        _name = name or self.__class__.__name__
-        super().__init__(name=_name)
+        super().__init__(name=name or self.__class__.__name__)
         self._case_id = case_id
-        self._latched_target_actor_id = reject_blank_id(
-            _name, target_actor_id, "target_actor_id"
-        )
+        self._target_actor_id = target_actor_id
         self._required_roles = on_behalf_roles
-
-    @property
-    def _target_actor_id(self) -> str:
-        """The actor the on-behalf status is about.
-
-        Raises:
-            VultronWiringError: Read before the node latched it.
-        """
-        return require_latched(
-            self.name, self._latched_target_actor_id, "target_actor_id"
-        )
-
-    @_target_actor_id.setter
-    def _target_actor_id(self, value: str) -> None:
-        self._latched_target_actor_id = reject_blank_id(
-            self.name, value, "target_actor_id"
-        )
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:

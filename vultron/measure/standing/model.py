@@ -14,16 +14,15 @@
 
 A :class:`StandingRecord` holds, for the case, its EM state and public state
 (:class:`CaseStanding`), and for each participant its report-management
-state and, for a vendor with a case-state sequence, its compound case state,
-that sequence's score and its extended desiderata's score
-(:class:`ParticipantStanding`).  EM is one state
-for the case, derived from its embargo register (ADR-0122); each
-participant stands in it.
+state and, for a vendor with a case-state sequence, that sequence, its
+compound case state and its scope's score (:class:`ParticipantStanding`).
+EM is one state for the case, derived from its embargo register (ADR-0122);
+each participant stands in it.
 
 Everything that follows from the states is read from them, never stored
 beside them, so it cannot disagree: each desideratum's status is read from
-the score, an original one's from the sequence's completions and an extended
-one's from the vendor's walk (:mod:`~vultron.measure.standing.desiderata`),
+its term in the score, on the vendor's walk
+(:mod:`~vultron.measure.standing.desiderata`),
 each allowed option from the states (:mod:`~vultron.measure.standing.options`),
 and each CVD action a participant's case state makes possible from the
 action rules (:class:`ActionAdvice`, :mod:`~vultron.core.states.cs_actions`).
@@ -64,12 +63,11 @@ from vultron.measure.history import (
 )
 from vultron.measure.ledger import UnusableRow
 from vultron.measure.preferences import PathPreferences
-from vultron.measure.scoring import (
-    ExtendedScore,
-    SequenceScore,
-    UnscoredScope,
+from vultron.measure.scoring import ScopeScore, UnscoredScope
+from vultron.measure.sequences import (
+    CaseStatePrefix,
+    UnprojectableParticipant,
 )
-from vultron.measure.sequences import UnprojectableParticipant
 from vultron.measure.standing.desiderata import (
     DesideratumStanding,
     desiderata_standing,
@@ -116,15 +114,14 @@ class ParticipantStanding(BaseModel):
         rm: Its report-management state.
         case: The case's EM and public state, which every participant stands
             in, and the case-state events its source cannot observe.
-        score: The score of its case-state sequence, for a vendor with one
-            (:func:`~vultron.measure.scoring.score_sequence`).  The prefix
-            scored is the history an allowed :class:`CSOption` extends.
-        extended: Its extended desiderata, scored on its one-vendor walk
+        sequence: Its case-state sequence, for a vendor with one: the
+            history an allowed :class:`CSOption` extends.
+        scope: Its scope, scored on its one-vendor walk
             (:func:`~vultron.measure.scoring.vendor_scope`), or why the walk
-            cannot go on from the case; set exactly when *score* is.
+            cannot go on from the case; set exactly when *sequence* is.
         unscored: Why it has no case-state sequence, for every other
-            participant (CEH-05-007).  Exactly one of *score* and *unscored*
-            is set.
+            participant (CEH-05-007).  Exactly one of *sequence* and
+            *unscored* is set.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -134,21 +131,21 @@ class ParticipantStanding(BaseModel):
     joined: bool = True
     rm: RM
     case: CaseStanding
-    score: SequenceScore | None = None
-    extended: ExtendedScore | UnscoredScope | None = None
+    sequence: CaseStatePrefix | None = None
+    scope: ScopeScore | UnscoredScope | None = None
     unscored: UnprojectableParticipant | None = None
 
     @model_validator(mode="after")
     def _scored_or_says_why_not(self) -> ParticipantStanding:
         problems: list[str] = []
-        if (self.score is None) == (self.unscored is None):
+        if (self.sequence is None) == (self.unscored is None):
             problems.append(
-                "a participant has either a score or the reason it has none"
+                "a participant has either a sequence or the reason it has none"
             )
-        if (self.score is None) != (self.extended is None):
+        if (self.sequence is None) != (self.scope is None):
             problems.append(
-                "a scored vendor's extended desiderata are scored with its"
-                " sequence, and an unscored participant has neither"
+                "a vendor's scope is scored with its sequence, and an"
+                " unscored participant has neither"
             )
         if (
             self.unscored is not None
@@ -165,22 +162,20 @@ class ParticipantStanding(BaseModel):
     @computed_field
     @property
     def case_state(self) -> CSName | None:
-        """The compound case state its scored sequence reaches; ``None``
-        with no sequence."""
-        if self.score is None:
+        """The compound case state its sequence reaches; ``None`` with no
+        sequence."""
+        if self.sequence is None:
             return None
-        return replay_cs_history(self.score.prefix)
+        return replay_cs_history(self.sequence)
 
     @computed_field
     @property
     def desiderata(self) -> tuple[DesideratumStanding, ...]:
         """Each desideratum of its scope met, broken, open, unknown or
         unscored; none for a participant with no score."""
-        if self.score is None or self.extended is None:
+        if self.scope is None:
             return ()
-        return desiderata_standing(
-            self.score, self.extended, self.case.unobservable
-        )
+        return desiderata_standing(self.scope, self.case.unobservable)
 
     @computed_field
     @property
@@ -220,9 +215,9 @@ class ParticipantStanding(BaseModel):
 
     @property
     def case_state_prefix(self) -> tuple[CSEvent, ...]:
-        """The case-state history scored, which a :class:`CSOption` extends;
+        """Its case-state history so far, which a :class:`CSOption` extends;
         empty without a sequence."""
-        return () if self.score is None else self.score.prefix
+        return () if self.sequence is None else self.sequence
 
 
 class DesideratumChange(BaseModel):

@@ -818,11 +818,11 @@ class TestCreateCaseTriggerLedger:
     def test_a_crash_in_a_creation_commit_is_an_internal_error(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A crash in a nested creation commit is ours, never a refusal.
+        """A crash in a creation commit is ours, never a refusal.
 
-        The node carries the nested run's classification across the hop
-        (``raise_if_internal``), so the trigger raises an internal error and
-        the act keeps nothing of the case.
+        The commit is the node's own child, so the crash escapes the act's
+        tree as an internal error, the trigger raises, and the act keeps
+        nothing of the case.
         """
 
         def _crash(*_args: object, **_kwargs: object) -> None:
