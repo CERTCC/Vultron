@@ -38,12 +38,13 @@ and publishes the entry, so the commit runs in the act's own tree
 """
 
 import json
-import logging
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
+import py_trees
 from py_trees.common import Status
 
+from vultron.core.behaviors.node_logger import fail_with_reason
 from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.events.base import MessageSemantics
@@ -65,13 +66,14 @@ class FailsOnRefusedCommit:
     """
 
     name: str
-    feedback_message: str
-    logger: logging.Logger
 
     def _on_commit_refused(self, reason: str) -> Status:
-        self.feedback_message = f"{self.name}: {reason}"
-        self.logger.error("%s", self.feedback_message)
-        return Status.FAILURE
+        # A reason the handler may report as a refusal: DEBUG (SL-03-003).
+        return fail_with_reason(
+            cast(py_trees.behaviour.Behaviour, self),
+            f"{self.name}: {reason}",
+            prefix="",
+        )
 
 
 #: ``semantic_type`` of the entry recording one participant status.

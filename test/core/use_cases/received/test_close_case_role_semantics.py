@@ -1999,11 +1999,7 @@ class TestLeaveCommitsEachClosureStep:
         dl = _make_full_dl()
         _seed_rm(dl, VENDOR_ID, RM.VALID)
         before = _case_file(dl, VENDOR_ID)
-        monkeypatch.setattr(
-            "vultron.core.behaviors.case.nodes.participant.status_entries"
-            ".create_commit_log_entry_tree",
-            lambda *a, **kw: py_trees.behaviours.Failure(name="ForcedFailure"),
-        )
+        fail_commits(monkeypatch)
 
         result = _close(
             dl, VENDOR_ID, "https://example.org/activities/leave-vendor"
@@ -2039,11 +2035,7 @@ class TestLeaveCommitsEachClosureStep:
         """The Leave is not lost: a redelivery walks the closure again."""
         dl = _make_full_dl()
         with monkeypatch.context() as patch:
-            patch.setattr(
-                "vultron.core.behaviors.case.nodes.participant.status_entries"
-                ".create_commit_log_entry_tree",
-                lambda *a, **kw: py_trees.behaviours.Failure(name="Forced"),
-            )
+            fail_commits(patch)
             _close(
                 dl, VENDOR_ID, "https://example.org/activities/leave-vendor"
             )
@@ -2062,24 +2054,18 @@ class TestLeaveCommitsEachClosureStep:
     ) -> None:
         """A refused commit fails the node; a bug in the commit raises.
 
-        A crash inside the nested commit tree is carried across the hop as
-        an internal error, so the received verdict does not log it as a
-        WARNING and report the closure as applied (CONCERN-3019, #4113).
+        The commit runs in the act's own tree, so a crash in it is the
+        act's internal error: the received verdict does not log it as a
+        WARNING and report the closure as applied (CONCERN-3019, #6552).
         """
-
-        class _Crash(py_trees.behaviour.Behaviour):
-            def update(self) -> py_trees.common.Status:
-                raise RuntimeError("simulated crash in the step commit")
-
         dl = _make_full_dl()
-        monkeypatch.setattr(
-            "vultron.core.behaviors.case.nodes.participant.status_entries"
-            ".create_commit_log_entry_tree",
-            lambda *a, **kw: _Crash(name="CrashingCommit"),
+        fail_commits(
+            monkeypatch,
+            raises=RuntimeError("simulated crash in the step commit"),
         )
 
         before = _case_file(dl, VENDOR_ID)
-        with pytest.raises(VultronBTInternalError, match="nested commit"):
+        with pytest.raises(VultronBTInternalError, match="simulated crash"):
             _close(
                 dl, VENDOR_ID, "https://example.org/activities/leave-vendor"
             )

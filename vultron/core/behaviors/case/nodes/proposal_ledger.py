@@ -459,12 +459,15 @@ class CommitNativeLedgerEntriesNode(
     def _on_commit_refused(self, reason: str) -> Status:
         """FAILURE naming the entry the ledger refused; none after it ran."""
         index, refused = self._refused_index(), self._refused_entry()
-        if index is None or refused is None or index < self._genesis_count:
+        if index is None or refused is None:
             return self._genesis_failed(reason)
-        return self._sequence_stopped(
+        failed = (
             f"could not commit the '{refused.semantic_type}' entry for"
             f" '{refused.object_id}' on case '{refused.case_id}': {reason}"
         )
+        if index < self._genesis_count:
+            return self._genesis_failed(failed)
+        return self._sequence_stopped(failed)
 
     def _sequence_stopped(self, failed: str) -> Status:
         """Every creation entry is required (CLP-07-013): stop and fail."""

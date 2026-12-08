@@ -230,7 +230,7 @@ def test_an_empty_work_list_commits_nothing_and_finishes(
     assert datalayer.outbox_list() != []
 
 
-class _PublishTwiceNode(_AuthorsNode):
+class _PublishListTwiceNode(_AuthorsNode):
     def update(self) -> Status:
         self._publish_entries(self._entries)
         self._publish_entry(_entry(10))
@@ -242,7 +242,9 @@ def test_a_second_work_list_in_one_tick_is_a_wiring_fault(
     bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
 ) -> None:
     """A second publish would replace the first list."""
-    status, internal, message = _run(bridge, _PublishTwiceNode([_entry(9)]))
+    status, internal, message = _run(
+        bridge, _PublishListTwiceNode([_entry(9)])
+    )
 
     assert (status, internal) == (Status.FAILURE, True)
     assert "second work list" in message
