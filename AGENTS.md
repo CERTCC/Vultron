@@ -61,8 +61,8 @@ Streamlit, shadow tool only: ADR-0192).
 
 ---
 
-> **Architecture details** (layer rules, hexagonal architecture, message
-> pipeline): see [notes/architecture-hexagonal.md](notes/architecture-hexagonal.md).
+> **Architecture** (layer rules ARCH-01–08, hexagon, message pipeline): see
+> [hexagonal_architecture.md](docs/reference/code/hexagonal_architecture.md).
 
 ## Coding Rules (Non-Negotiable)
 
