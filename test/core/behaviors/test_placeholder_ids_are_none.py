@@ -59,7 +59,16 @@ from vultron.core.behaviors.embargo.nodes.reinvite import (
 from vultron.core.behaviors.embargo.nodes.relay import (
     RelayEmbargoInviteToEachNode,
 )
-from vultron.core.behaviors.helpers import reject_blank_id, require_latched
+from vultron.core.behaviors.helpers import (
+    FindParticipantByActorIdNode,
+    reject_blank_id,
+    require_latched,
+)
+from vultron.core.behaviors.sender_entitlement.membership import (
+    SenderClosureNotRecordedNode,
+    SenderIsActiveParticipantNode,
+    SenderIsParticipantNode,
+)
 from vultron.core.behaviors.status.nodes.status_subject import (
     CheckOnBehalfRecordTargetIsParticipantNode,
     CheckOnBehalfStatusShapeNode,
@@ -123,6 +132,12 @@ _BLANK_BUILDS: dict[str, Callable[[str], object]] = {
     ),
     "reference-edit-case": lambda b: CaseReferenceEditPendingNode(
         ref_id=STATUS_ID, case_id=b, field="notes", attach=True
+    ),
+    "participant-lookup-case": lambda b: FindParticipantByActorIdNode(
+        case_id=b, target_actor_id=ACTOR_ID
+    ),
+    "participant-lookup-target": lambda b: FindParticipantByActorIdNode(
+        case_id=CASE_ID, target_actor_id=b
     ),
     "on-behalf-target": lambda b: CheckOnBehalfTargetIsParticipantNode(
         case_id=CASE_ID,
@@ -195,6 +210,20 @@ _UNLATCHED_READS: dict[str, Callable[[], object]] = {
     "content-offer-repeat-case": lambda: (
         OfferIsNotARepeatNode(CASE_REFERENCE_OFFER).case_id
     ),
+    "sender-participant-case": lambda: SenderIsParticipantNode().case_id,
+    "sender-participant-target": lambda: (
+        SenderIsParticipantNode().target_actor_id
+    ),
+    "sender-participant-sender": lambda: (
+        SenderIsParticipantNode().sender_actor_id
+    ),
+    "sender-active-participant-sender": lambda: (
+        SenderIsActiveParticipantNode().sender_actor_id
+    ),
+    "sender-closure-case": lambda: SenderClosureNotRecordedNode().case_id,
+    "sender-closure-sender": lambda: (
+        SenderClosureNotRecordedNode().sender_actor_id
+    ),
     "on-behalf-record-target": lambda: (
         CheckOnBehalfRecordTargetIsParticipantNode(
             case_id=CASE_ID,
@@ -249,6 +278,14 @@ def test_the_invite_bases_given_a_real_case_keep_it() -> None:
     assert _SeatInertInviteeBase(case_id=CASE_ID).case_id == CASE_ID
 
 
+def test_the_participant_lookup_given_real_ids_keeps_them() -> None:
+    node = FindParticipantByActorIdNode(
+        case_id=CASE_ID, target_actor_id=ACTOR_ID
+    )
+
+    assert (node.case_id, node.target_actor_id) == (CASE_ID, ACTOR_ID)
+
+
 def test_the_on_behalf_guard_given_a_real_target_keeps_it() -> None:
     node = CheckOnBehalfTargetIsParticipantNode(
         case_id=CASE_ID,
@@ -275,3 +312,19 @@ def test_latching_a_blank_id_raises() -> None:
 
     with pytest.raises(VultronWiringError, match="never blank"):
         node._invitee_id = ""
+
+
+def test_a_latched_sender_is_read_back() -> None:
+    node = SenderIsActiveParticipantNode()
+
+    node.sender_actor_id = SENDER_ID
+
+    assert node.sender_actor_id == SENDER_ID
+
+
+@BLANKS
+def test_latching_a_blank_sender_raises(blank: str) -> None:
+    node = SenderClosureNotRecordedNode()
+
+    with pytest.raises(VultronWiringError, match="never blank"):
+        node.sender_actor_id = blank
