@@ -30,6 +30,7 @@ from test.support.act_runner import run_in_act
 from test.support.ledger import commit_case_manager_closure
 from test.support.objects import authored_at
 from test.support.received import MakePayload
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -137,6 +138,7 @@ def test_a_late_embargo_activity_is_refused_before_any_write(
                 make_payload=make_payload,
             ),
             trigger_activity=TriggerActivityAdapter(dl),
+            **use_case_ports(dl),
         )
     )
 

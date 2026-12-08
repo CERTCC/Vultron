@@ -33,6 +33,7 @@ from test.support.case_manager import (
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
 from test.support.trigger_results import activity_of
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
@@ -125,6 +126,7 @@ class TestSvcAddReportToCaseUseCase:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -149,6 +151,7 @@ class TestSvcAddReportToCaseUseCase:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -226,6 +229,7 @@ class TestSvcAddReportToCaseUseCase:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -254,6 +258,7 @@ class TestSvcAddReportToCaseUseCase:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -279,6 +284,7 @@ class TestSvcAddReportToCaseUseCase:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -305,6 +311,7 @@ class TestSvcAddReportToCaseUseCase:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -342,6 +349,7 @@ class TestSvcAddReportToCaseUseCase:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -377,6 +385,7 @@ class TestSvcAddReportToCaseUseCase:
                 request1,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -392,6 +401,7 @@ class TestSvcAddReportToCaseUseCase:
                 request2,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 

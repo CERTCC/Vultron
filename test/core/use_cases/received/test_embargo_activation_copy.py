@@ -56,7 +56,6 @@ from vultron.core.behaviors.embargo.nodes import (
     EMBARGO_ACTIVATION_SEMANTIC_TYPE,
     EMBARGO_PROPOSAL_REJECTION_SEMANTIC_TYPE,
 )
-from vultron.core.behaviors.sync import commit_tree
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_consent_semantic_types import (
@@ -339,7 +338,6 @@ class TestReceivedActivation:
         since = _count(net)
         failed = fail_commits(
             monkeypatch,
-            commit_tree,
             allowed=1,
             when=lambda kw: (
                 kw["semantic_type"] == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
@@ -347,7 +345,9 @@ class TestReceivedActivation:
         )
 
         # A failed commit is not a refusal: the handler raises (BT-14-001).
-        with pytest.raises(VultronBTInternalError, match="ledger commit"):
+        with pytest.raises(
+            VultronBTInternalError, match="VultronLedgerCommitRefusedError"
+        ):
             _owner_activates(net, revision_id)
 
         assert len(failed) == 2
@@ -502,7 +502,7 @@ class TestTriggerActivation:
                 active_at_commit.append(net.case(MANAGER).active_embargo_id)
             return False  # every commit runs
 
-        fail_commits(monkeypatch, commit_tree, when=_observe)
+        fail_commits(monkeypatch, when=_observe)
         _manager_activates(net)
 
         assert active_at_commit == [net.initial_embargo_id]
@@ -527,14 +527,15 @@ class TestTriggerActivation:
         register, rows = net.register(MANAGER), _rows(net, MANAGER)
         failed = fail_commits(
             monkeypatch,
-            commit_tree,
             when=lambda kw: (
                 kw["semantic_type"] == EMBARGO_ACTIVATION_SEMANTIC_TYPE
             ),
         )
 
         # A failed commit is not a refusal: the handler raises (BT-14-001).
-        with pytest.raises(VultronBTInternalError, match="ledger commit"):
+        with pytest.raises(
+            VultronBTInternalError, match="VultronLedgerCommitRefusedError"
+        ):
             _manager_activates(net)
 
         assert len(failed) == 1
@@ -614,7 +615,6 @@ class TestInviteTimeOut:
         net, revision_id = _invited_bystander("ac-timeout-fail")
         failed = fail_commits(
             monkeypatch,
-            commit_tree,
             when=lambda kw: (
                 kw["semantic_type"] == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
             ),

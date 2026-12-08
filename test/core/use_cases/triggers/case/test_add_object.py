@@ -38,6 +38,7 @@ from test.support.case_owner import CASE_OWNER_ID
 from test.support.future_dates import days_from_now
 from test.support.objects import make
 from test.support.trigger_results import activity_of
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
@@ -146,6 +147,7 @@ class TestSvcAddObjectToCaseUseCase:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -170,6 +172,7 @@ class TestSvcAddObjectToCaseUseCase:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -407,6 +410,7 @@ class TestSvcAddObjectToCaseUseCase:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -432,6 +436,7 @@ class TestSvcAddObjectToCaseUseCase:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -450,6 +455,7 @@ class TestSvcAddObjectToCaseUseCase:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -476,6 +482,7 @@ class TestSvcAddObjectToCaseUseCase:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -517,6 +524,7 @@ class TestSvcAddObjectToCaseUseCase:
                 request1,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -532,6 +540,7 @@ class TestSvcAddObjectToCaseUseCase:
                 request2,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -587,6 +596,7 @@ class TestSvcAddObjectToCaseUseCase:
             ),
             trigger_activity=TriggerActivityAdapter(self.dl),
             clock=SystemClock(),
+            **use_case_ports(self.dl),
         )
         use_case._result_out = {}  # execute() sets it before the tree runs
 

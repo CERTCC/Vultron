@@ -27,10 +27,11 @@ The node decides the row first, trial-applies it, commits the ``Update`` from it
 sealed blob, and only then writes the row through the one apply function.  A
 commit the ledger refuses leaves the row as it was, and the node fails (it
 does not raise); an internal error, including a missing consent row, raises
-(CLP-10-025, ADR-0095).  A replica copies the row from the ``Update`` entry
-through the consent slot, as it copies every other consent-row change
-(CM-23-016).  The trees place the node behind the CASE_MANAGER role gate
-(CM-28-016, BT-17-001).
+(CLP-10-025, ADR-0095).  The commit is the node's child, a work-list loop
+over the commit subtree, so it runs in the act's own tree (BT-25-001).  A
+replica copies the row from the ``Update`` entry through the consent slot,
+as it copies every other consent-row change (CM-23-016).  The trees place
+the node behind the CASE_MANAGER role gate (CM-28-016, BT-17-001).
 """
 
 from typing import ClassVar, cast
@@ -49,26 +50,26 @@ from vultron.core.behaviors.act_keys import (
     INVITEE_ID,
 )
 from vultron.core.behaviors.embargo.copy_commit import (
-    commit_and_apply_embargo_entries,
     consent_row_entry,
     read_embargo_case_file,
+)
+from vultron.core.behaviors.embargo_entry_commits import (
+    ComposesEmbargoEntryCommits,
 )
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
 )
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
+from vultron.core.models.embargo_apply import ConsentRowChange
 from vultron.core.models.embargo_consent_move import consent_row_move
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.states.participant_embargo_consent import PEC_Trigger
-from vultron.errors import (
-    VultronEntryRefusedError,
-    VultronLedgerCommitRefusedError,
-)
+from vultron.errors import VultronEntryRefusedError
 
 
 class _CommitConsentRowDecisionNode(
-    DataLayerActionWithPorts, StateWriteCapable
+    ComposesEmbargoEntryCommits, StateWriteCapable
 ):
     """Commit the CASE_MANAGER's ``Update(EmbargoConsent)`` for a decision, then apply.
 
@@ -76,10 +77,11 @@ class _CommitConsentRowDecisionNode(
        (:func:`~vultron.core.models.embargo_consent_move.consent_row_move`);
        a row the trigger does not move changes nothing and commits nothing.
     2. **Trial, commit, apply** through
-       :func:`~vultron.core.behaviors.embargo.copy_commit.commit_and_apply_embargo_entries`:
+       :class:`~vultron.core.behaviors.embargo_entry_commits.ComposesEmbargoEntryCommits`:
        the CASE_MANAGER's ``Update(EmbargoConsent)`` carrying the row in full,
        built through the trigger-activity port and committed from its sealed
-       blob, and only then is the row written.
+       blob by the node's child (BT-25-002), and only then is the row
+       written.
 
     The case, the invitee and the embargo are read from ``/case_id``,
     ``/invitee_id`` and ``/embargo_id``, and what the decision is about (the
@@ -106,6 +108,7 @@ class _CommitConsentRowDecisionNode(
 
     def __init__(self, *, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
+        self._change: ConsentRowChange | None = None
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
@@ -160,7 +163,6 @@ class _CommitConsentRowDecisionNode(
             self.logger.debug("%s: %s", self.name, self.feedback_message)
             return Status.SUCCESS
         planned = consent_row_entry(
-            datalayer=dl,
             trigger_activity=self._require_trigger_activity_port(),
             actor_id=cast(str, self.actor_id),
             case_id=self._case_id,
@@ -172,14 +174,20 @@ class _CommitConsentRowDecisionNode(
             at=self._require_act_instant(),
         )
         try:
-            commit_and_apply_embargo_entries(dl, self._case_id, [planned])
+            self._plan_embargo_entries(self._case_id, [planned])
         except VultronEntryRefusedError as exc:
             return self._fail(str(exc))
-        except VultronLedgerCommitRefusedError as exc:
-            # The ledger refused the entry (commit_emitted_activity): the row
-            # is unwritten, and the decision fails as a guard would, so a
-            # clock-decision stage logs it and goes on (CLP-10-025).
-            return self._fail(f"the entry did not commit: {exc}")
+        self._change = change
+        return Status.SUCCESS
+
+    def _on_commit_refused(self, reason: str) -> Status:
+        # The ledger refused the entry: the row is unwritten, and the
+        # decision fails as a guard would, so a clock-decision stage logs it
+        # and goes on (CLP-10-025).
+        return self._fail(f"the entry did not commit: {reason}")
+
+    def _after_embargo_entries(self) -> Status:
+        change = cast(ConsentRowChange, self._change)
         self.feedback_message = (
             f"committed the {change.row.state} row of '{self._invitee_id}'"
             f" for embargo '{self._embargo_id}' on case '{self._case_id}'"

@@ -40,6 +40,7 @@ from vultron.core.ports.case_persistence import CasePersistence
 from vultron.errors import VultronMissingActInstantError, VultronWiringError
 
 if TYPE_CHECKING:
+    from vultron.core.ports.sync_activity import SyncActivityPort
     from vultron.core.ports.trigger_activity import TriggerActivityPort
     from vultron.core.ports.wire_render import WireRenderPort
 
@@ -51,7 +52,6 @@ from vultron.core.behaviors.helpers.messages import (
     DATALAYER_OR_ACTOR_UNAVAILABLE,
     DATALAYER_UNAVAILABLE,
     TRIGGER_FACTORY_UNAVAILABLE,
-    WIRE_RENDER_PORT_UNAVAILABLE,
 )
 
 # BTBridge writes datalayer and actor_id as flat root-level blackboard keys.
@@ -76,6 +76,52 @@ TRIGGER_PORT_INPUT: dict[str, PortInformation] = {
 }
 #: The trigger port's binding to its run key.
 TRIGGER_PORT_REMAPPING: dict[str, str] = {TRIGGER_PORT: f"/{TRIGGER_PORT}"}
+
+#: The sync and wire-render ports' names and run keys.  Every received use
+#: case and every BT-backed trigger is built with both ports (HP-01-046,
+#: #4187), and ``BTBridge`` places them here, so a node that sends or renders
+#: through one declares it required (:data:`SYNC_PORT_INPUT`,
+#: :data:`WIRE_RENDER_PORT_INPUT`), binds it, and reads it with
+#: :func:`read_sync_port` or :func:`read_wire_render_port` in ``initialise()``
+#: (BTND-03-011).  A run without the port is a composition fault:
+#: ``get_input`` raises ``NoDataAvailable``, and ``BTBridge`` reports it as an
+#: internal error.
+#: No node checks for the port by hand (ARCH-10-001).
+SYNC_PORT = "sync_port"
+WIRE_RENDER_PORT = "wire_render_port"
+#: The sync port's required input-port declaration.
+SYNC_PORT_INPUT: dict[str, PortInformation] = {
+    SYNC_PORT: PortInformation(data_type=object, required=True)
+}
+#: The sync port's binding to its run key.
+SYNC_PORT_REMAPPING: dict[str, str] = {SYNC_PORT: f"/{SYNC_PORT}"}
+#: The wire-render port's required input-port declaration.
+WIRE_RENDER_PORT_INPUT: dict[str, PortInformation] = {
+    WIRE_RENDER_PORT: PortInformation(data_type=object, required=True)
+}
+#: The wire-render port's binding to its run key.
+WIRE_RENDER_PORT_REMAPPING: dict[str, str] = {
+    WIRE_RENDER_PORT: f"/{WIRE_RENDER_PORT}"
+}
+
+
+def read_sync_port(node: BehaviourWithPorts) -> SyncActivityPort:
+    """The sync port of *node*'s run; *node* declares :data:`SYNC_PORT_INPUT`.
+
+    Raises:
+        NoDataAvailable: The run carries no sync port.
+    """
+    return cast("SyncActivityPort", node.get_input(SYNC_PORT))
+
+
+def read_wire_render_port(node: BehaviourWithPorts) -> WireRenderPort:
+    """The wire-render port of *node*'s run; *node* declares
+    :data:`WIRE_RENDER_PORT_INPUT`.
+
+    Raises:
+        NoDataAvailable: The run carries no wire-render port.
+    """
+    return cast("WireRenderPort", node.get_input(WIRE_RENDER_PORT))
 
 
 class PortRemappingHooks:
@@ -269,8 +315,8 @@ class DataLayerActionWithPorts(
     """Base class for typed-Ports BT action nodes with DataLayer access.
 
     Declares ``datalayer``, ``actor_id``, and optionally
-    ``trigger_activity_factory`` and ``wire_render_port`` as input ports,
-    remapped to BTBridge flat keys.  Subclasses extend ``INPUT_PORTS`` / ``OUTPUT_PORTS`` (e.g.
+    ``trigger_activity_factory`` as input ports, remapped to BTBridge flat
+    keys.  Subclasses extend ``INPUT_PORTS`` / ``OUTPUT_PORTS`` (e.g.
     ``{**DataLayerActionWithPorts.INPUT_PORTS, ...}``) and implement
     ``update()``.
 
@@ -285,13 +331,11 @@ class DataLayerActionWithPorts(
         self.datalayer: CasePersistence | None = None
         self.actor_id: str | None = None
         self.trigger_activity_factory: TriggerActivityPort | None = None
-        self.wire_render_port: WireRenderPort | None = None
 
     INPUT_PORTS: dict[str, PortInformation] = {
         "datalayer": PortInformation(data_type=object, required=True),
         "actor_id": PortInformation(data_type=str, required=True),
         **TRIGGER_PORT_INPUT,
-        "wire_render_port": PortInformation(data_type=object, required=False),
         ACT_INSTANT_KEY: PortInformation(data_type=object, required=False),
     }
 
@@ -303,7 +347,6 @@ class DataLayerActionWithPorts(
                 "datalayer": _DL_KEY,
                 "actor_id": _ACTOR_KEY,
                 **TRIGGER_PORT_REMAPPING,
-                "wire_render_port": "/wire_render_port",
                 ACT_INSTANT_KEY: _AT_KEY,
                 **self.bound_port_remappings(),
             },
@@ -323,10 +366,6 @@ class DataLayerActionWithPorts(
             self.trigger_activity_factory = self.get_input(TRIGGER_PORT)
         except NoDataAvailable, NotImplementedError:
             self.trigger_activity_factory = None
-        try:
-            self.wire_render_port = self.get_input("wire_render_port")
-        except NoDataAvailable, NotImplementedError:
-            self.wire_render_port = None
 
     def _require_datalayer(self) -> Status | None:
         if self.datalayer is None:
@@ -339,20 +378,6 @@ class DataLayerActionWithPorts(
             self.feedback_message = DATALAYER_OR_ACTOR_UNAVAILABLE
             return Status.FAILURE
         return None
-
-    def _require_wire_render_port(self) -> WireRenderPort:
-        """Return the rendering port, or raise if the tree was built without it.
-
-        Core never produces the AS2 shape of an object itself (ARCH-20-001), so
-        a node that needs it has no fallback: a missing port is a composition
-        fault, never the sender's doing.  Raises
-        :class:`~vultron.errors.VultronWiringError`, which ``BTBridge`` reports
-        as an internal error and a received handler re-raises rather than
-        refusing the sender (#2255, ADR-0095).
-        """
-        if self.wire_render_port is None:
-            raise VultronWiringError(WIRE_RENDER_PORT_UNAVAILABLE)
-        return self.wire_render_port
 
     def _require_trigger_activity_port(self) -> TriggerActivityPort:
         """Return the trigger-activity port, or raise if the tree lacks it.

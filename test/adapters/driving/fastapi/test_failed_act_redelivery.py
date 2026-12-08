@@ -52,7 +52,6 @@ from test.support.ledger import fail_commits, ledger_entries
 from test.support.ledger_rebuild import case_file_differences
 from test.support.objects import authored_at, make
 from test.support.received import delivered_body
-from vultron.core.behaviors.sync import commit_tree
 from vultron.core.models._helpers.inbound import without_proofs
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.fault_classes import (
@@ -150,7 +149,6 @@ def _fail_the_relay(client: TestClient, body: dict[str, Any]) -> None:
     with pytest.MonkeyPatch.context() as mp:
         failed = fail_commits(
             mp,
-            commit_tree,
             allowed=1,
             when=lambda kw: (
                 kw["semantic_type"] == _PROPOSAL_ENTRY

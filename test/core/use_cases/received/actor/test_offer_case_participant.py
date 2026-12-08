@@ -2327,17 +2327,17 @@ class TestActorSuggestionAnswersAreSentOnceOnRetry:
         semantic_type: str,
     ) -> str:
         from test.support.ledger import fail_commits
-        from vultron.core.behaviors.sync import commit_tree
 
         with pytest.MonkeyPatch.context() as mp:
             failed = fail_commits(
                 mp,
-                commit_tree,
                 when=lambda kw: kw["semantic_type"] == semantic_type,
             )
             # The answer is queued, so the failed commit escapes rather than
             # failing the tree into another arm (BT-14-001).
-            with pytest.raises(VultronBTInternalError, match="commit failed"):
+            with pytest.raises(
+                VultronBTInternalError, match="ForcedCommitFailure"
+            ):
                 self._run(use_case_class, dl, event)
         (answer_id,) = failed
         # The failed act keeps nothing it queued (CLP-07-015).
@@ -2422,7 +2422,6 @@ class TestAFailedAnswerCommitDoesNotFallThrough:
             seed_case_participant,
         )
         from test.support.ledger import fail_commits
-        from vultron.core.behaviors.sync import commit_tree
         from vultron.core.use_cases.received.actor.suggest import (
             OfferActorToCaseReceivedUseCase,
         )
@@ -2436,12 +2435,13 @@ class TestAFailedAnswerCommitDoesNotFallThrough:
         with pytest.MonkeyPatch.context() as mp:
             failed = fail_commits(
                 mp,
-                commit_tree,
                 when=lambda kw: (
                     kw["semantic_type"] == "accept_actor_recommendation"
                 ),
             )
-            with pytest.raises(VultronBTInternalError, match="commit failed"):
+            with pytest.raises(
+                VultronBTInternalError, match="ForcedCommitFailure"
+            ):
                 run_in_act(
                     OfferActorToCaseReceivedUseCase(
                         dl,

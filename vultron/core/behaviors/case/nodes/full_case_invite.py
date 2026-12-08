@@ -23,7 +23,6 @@ Composed by ``full_case_invite_trees`` (BTND-07-003).
 """
 
 import logging
-from typing import cast
 
 from py_trees.common import Status
 
@@ -31,20 +30,18 @@ from vultron.core.behaviors.helpers import (
     DataLayerAction,
     DataLayerCondition,
 )
-from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.node_logger import (
     fail_with_fault,
     fail_with_reason,
 )
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
-from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
+from vultron.core.behaviors.sync.commit_tree import EmitsWithComposedCommit
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_preview import previewed_case_id
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.ledger_position import LedgerPosition
-from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.sync_helpers import (
     ledger_position_refusal,
     ledger_tail_position,
@@ -208,7 +205,7 @@ class CheckFullCaseReplyNode(DataLayerCondition):
 
 
 class EmitInviteActorToFullCaseNode(
-    ReceivedRequestInputMixin, _EmitSingleActivityBase
+    ReceivedRequestInputMixin, EmitsWithComposedCommit
 ):
     """Create the full-case Invite, queue it in the outbox, and commit it.
 
@@ -226,6 +223,8 @@ class EmitInviteActorToFullCaseNode(
     join are one act (CLP-07-015): an attempt whose commit failed keeps
     neither the queued Invite nor the join, so its redelivery runs afresh.
     """
+
+    _SENT_SEMANTIC_TYPE = FULL_CASE_INVITE_SEMANTIC_TYPE
 
     def __init__(
         self,
@@ -303,18 +302,6 @@ class EmitInviteActorToFullCaseNode(
             # The invitee's received Accept it follows from (ADR-0204).
             in_reply_to=self._followed_act_id(),
             at=self._require_act_instant(),
-        )
-
-    def _record_sent(self, activity_id: str, activity_blob: str) -> None:
-        assert self.datalayer is not None
-        assert self.actor_id is not None
-        commit_emitted_activity(
-            datalayer=cast(CaseOutboxPersistence, self.datalayer),
-            actor_id=self.actor_id,
-            case_id=self.case_id,
-            activity_id=activity_id,
-            activity_blob=activity_blob,
-            semantic_type=FULL_CASE_INVITE_SEMANTIC_TYPE,
         )
 
     def _on_success(self, activity_id: str, activity_blob: str) -> None:

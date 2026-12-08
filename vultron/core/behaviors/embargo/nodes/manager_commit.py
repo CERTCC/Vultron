@@ -54,26 +54,29 @@ from vultron.core.behaviors.case_manager_commit import (
 )
 from vultron.core.behaviors.embargo.copy_commit import (
     PlannedEmbargoEntry,
-    commit_and_apply_embargo_entries,
     consent_row_entry,
 )
 from vultron.core.behaviors.embargo.decided_entries import (
     EMBARGO_DECISION_KEY,
+    ComposesEmbargoDecisionCommits,
     EmbargoDecision,
-    commit_and_apply_decision,
 )
 from vultron.core.behaviors.embargo.proposal_index import (
     record_embargo_proposal_index,
+)
+from vultron.core.behaviors.embargo_entry_commits import (
+    ComposesEmbargoEntryCommits,
 )
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
 )
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
+from vultron.core.behaviors.sync.commit_entries import PlannedLedgerEntry
+from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.models.embargo_apply import ConsentRowChange
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.base import MessageSemantics
-from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.errors import VultronBTInternalError
 
 #: Build the decision activity addressed to *to* (``None``: nobody) and
@@ -93,7 +96,9 @@ COMMITTED_ACTIVITY_KEY = "committed_activity_id"
 
 
 class CommitEmbargoDecisionNode(
-    _CommitCaseManagerActivityBase, StateWriteCapable
+    ComposesEmbargoDecisionCommits,
+    _CommitCaseManagerActivityBase,
+    StateWriteCapable,
 ):
     """Commit the decision a trigger use case builds (EP-09-008, #4085).
 
@@ -107,9 +112,9 @@ class CommitEmbargoDecisionNode(
     in ``decision_from[EMBARGO_DECISION_KEY]``, and this node commits the act's
     entry first, carrying the decision's register step, then one CASE_MANAGER
     entry per consent row the decision changes, and only then applies them by
-    copying (``commit_and_apply_decision``), all in one transaction: a commit
-    that fails leaves no write behind (ADR-0146).  A missing
-    decision is a fault in the tree and raises.
+    copying, all in one transaction, through the work-list loop that is the
+    node's child (BT-25-002): a commit that fails leaves no write behind
+    (ADR-0146).  A missing decision is a fault in the tree and raises.
     """
 
     def __init__(
@@ -136,11 +141,10 @@ class CommitEmbargoDecisionNode(
         return activity_id, blob
 
     def _record(
-        self, activity_id: str, send_and_commit: Callable[[], None]
-    ) -> None:
+        self, activity_id: str, act_entry: PlannedLedgerEntry
+    ) -> Status:
         if self._decision_from is None:
-            send_and_commit()
-            return
+            return super()._record(activity_id, act_entry)
         decision = self._decision_from.pop(EMBARGO_DECISION_KEY, None)
         if not isinstance(decision, EmbargoDecision):
             raise VultronBTInternalError(
@@ -148,18 +152,15 @@ class CommitEmbargoDecisionNode(
                 f" '{activity_id}' on case '{self._act_case_id()}'; a deciding"
                 " lifecycle node must run first"
             )
-        commit_and_apply_decision(
-            datalayer=cast(CaseOutboxPersistence, self.datalayer),
-            decision=decision,
-            trigger_activity=self._require_trigger_activity_port(),
-            actor_id=cast(str, self.actor_id),
+        self._plan_decision(
+            decision,
             cause_id=activity_id,
             # The rows follow the CASE_MANAGER's own act, which started the
             # thread: each names it (RF-08-005, ADR-0204).
             in_reply_to=activity_id,
-            act_commit=send_and_commit,
-            at=self._require_act_instant(),
+            act_commit=act_entry,
         )
+        return Status.SUCCESS
 
 
 class CommitEmbargoProposalNode(CommitEmbargoDecisionNode):
@@ -214,7 +215,7 @@ class CommitEmbargoProposalNode(CommitEmbargoDecisionNode):
 
 
 class CommitOwnConsentDecisionNode(
-    DataLayerActionWithPorts, StateWriteCapable
+    ComposesEmbargoEntryCommits, StateWriteCapable
 ):
     """Commit the CASE_MANAGER's own consent change as its row's entry alone.
 
@@ -228,7 +229,8 @@ class CommitOwnConsentDecisionNode(
     lifecycle node before this one left an
     :class:`~vultron.core.behaviors.embargo.decided_entries.EmbargoDecision`
     in ``decision_from[EMBARGO_DECISION_KEY]``; the row its act states is
-    committed first, then any other row it changes, and only then applied by
+    committed first, then any other row it changes, through the work-list
+    loop that is the node's child (BT-25-002), and only then applied by
     copying (ADR-0124, CLP-07-013), in one transaction (ADR-0146).  The
     act's own row answers the proposal, so it names the proposal's act in
     ``inReplyTo``; each row after it names that row (RF-08-005).  The
@@ -258,6 +260,8 @@ class CommitOwnConsentDecisionNode(
         super().__init__(name=name or self.__class__.__name__)
         self._decision_from = decision_from
         self._captured = captured
+        self._committed: list[dict[str, Any]] = []
+        self._row_count = 0
 
     def initialise(self) -> None:
         super().initialise()
@@ -298,45 +302,54 @@ class CommitOwnConsentDecisionNode(
         """The entry of one row, naming its immediate cause when it commits.
 
         The act's own row answers the proposal, so names *answers*; each row
-        after it follows that row, so names it (RF-08-005).  Read at commit
-        time, since the own row's id is known only once it commits.
+        after it follows that row, so names it (RF-08-005).  Built when the
+        loop reaches it, since the own row's id is known only once it
+        commits.
         """
 
-        def _commit() -> object:
+        def _build() -> LedgerEntryToCommit:
             cause = committed[0].get("id") if committed else answers
             planned = consent_row_entry(
-                datalayer=cast(CaseOutboxPersistence, self.datalayer),
                 trigger_activity=self._require_trigger_activity_port(),
                 actor_id=cast(str, self.actor_id),
                 case_id=self._case_id,
                 change=change,
                 cause_id=f"own-consent:{self._embargo_id}",
                 in_reply_to=cause if isinstance(cause, str) else None,
-                on_commit=committed.append,
                 at=self._require_act_instant(),
             )
             assert planned.commit is not None  # a row's entry always commits
-            return planned.commit()
+            return planned.commit.build()
 
-        return PlannedEmbargoEntry(change=change, commit=_commit)
+        def _committed(entry: LedgerEntryToCommit) -> None:
+            if entry.payload_snapshot is not None:
+                committed.append(entry.payload_snapshot)
+
+        return PlannedEmbargoEntry(
+            change=change,
+            commit=PlannedLedgerEntry(build=_build, on_commit=_committed),
+        )
 
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
         rows = self._rows()
         answers = self._proposal_id()
-        committed: list[dict[str, Any]] = []
-        commit_and_apply_embargo_entries(
-            cast(CaseOutboxPersistence, self.datalayer),
+        self._committed = []
+        self._row_count = len(rows)
+        self._plan_embargo_entries(
             self._case_id,
-            [self._row_entry(row, committed, answers) for row in rows],
+            [self._row_entry(row, self._committed, answers) for row in rows],
         )
-        if self._captured is not None and committed:
-            self._captured["activity"] = committed[0]
+        return Status.SUCCESS
+
+    def _after_embargo_entries(self) -> Status:
+        if self._captured is not None and self._committed:
+            self._captured["activity"] = self._committed[0]
         self.feedback_message = (
             f"CASE_MANAGER committed its own consent change(s) for embargo"
             f" '{self._embargo_id}' on case '{self._case_id}' as"
-            f" {len(rows)} Update(EmbargoConsent) entr(y/ies)"
+            f" {self._row_count} Update(EmbargoConsent) entr(y/ies)"
         )
         self.logger.info("%s: %s", self.name, self.feedback_message)
         return Status.SUCCESS

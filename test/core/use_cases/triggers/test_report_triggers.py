@@ -38,6 +38,7 @@ from test.support.embargo_register import activate
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.trigger_results import activity_of
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
@@ -270,6 +271,7 @@ class TestSvcValidateReportUseCase:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -304,6 +306,7 @@ class TestSvcValidateReportUseCase:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -330,6 +333,7 @@ class TestSvcValidateReportUseCase:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
         after = set(self.dl.outbox_list())
@@ -352,6 +356,7 @@ class TestSvcValidateReportUseCase:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
         after = set(self.dl.outbox_list())
@@ -395,6 +400,7 @@ class TestSvcValidateReportUseCase:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -411,6 +417,7 @@ class TestSvcValidateReportUseCase:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -432,6 +439,7 @@ class TestSvcValidateReportUseCase:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -448,6 +456,7 @@ class TestSvcValidateReportUseCase:
                     request,
                     trigger_activity=None,
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -464,6 +473,7 @@ class TestSvcValidateReportUseCase:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -479,7 +489,11 @@ class TestSvcValidateReportUseCase:
         ta = TriggerActivityAdapter(self.dl)
         run_in_act(
             SvcValidateReportUseCase(
-                self.dl, request, trigger_activity=ta, clock=SystemClock()
+                self.dl,
+                request,
+                trigger_activity=ta,
+                clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -494,7 +508,11 @@ class TestSvcValidateReportUseCase:
         # participant_statuses list must not grow.
         run_in_act(
             SvcValidateReportUseCase(
-                self.dl, request, trigger_activity=ta, clock=SystemClock()
+                self.dl,
+                request,
+                trigger_activity=ta,
+                clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -579,6 +597,7 @@ class TestSvcInvalidateReportUseCase(_ReportTriggerBase):
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -600,6 +619,7 @@ class TestSvcInvalidateReportUseCase(_ReportTriggerBase):
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
         after = set(self.dl.outbox_list())
@@ -617,6 +637,7 @@ class TestSvcInvalidateReportUseCase(_ReportTriggerBase):
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -632,6 +653,7 @@ class TestSvcInvalidateReportUseCase(_ReportTriggerBase):
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -669,6 +691,7 @@ class TestSvcRejectReportUseCase(_ReportTriggerBase):
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -691,6 +714,7 @@ class TestSvcRejectReportUseCase(_ReportTriggerBase):
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
         after = set(self.dl.outbox_list())
@@ -709,6 +733,7 @@ class TestSvcRejectReportUseCase(_ReportTriggerBase):
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -736,6 +761,7 @@ class TestSvcRejectReportUseCase(_ReportTriggerBase):
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
         assert set(self.dl.outbox_list()) == before
@@ -755,6 +781,7 @@ class TestSvcRejectReportUseCase(_ReportTriggerBase):
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -772,6 +799,7 @@ class TestSvcRejectReportUseCase(_ReportTriggerBase):
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -801,6 +829,7 @@ class TestSvcRejectReportOnACase(_ReportTriggerBase):
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
         assert set(self.dl.outbox_list()) == before
@@ -869,6 +898,7 @@ class TestReportTriggersRefuseAnActorNotSentTheOffer(_ReportTriggerBase):
                     request_cls(actor_id=joiner.id_, offer_id=offer_id),
                     trigger_activity=TriggerActivityAdapter(joiner_dl),
                     clock=SystemClock(),
+                    **use_case_ports(joiner_dl),
                 )
             )
 
@@ -916,6 +946,7 @@ class TestSvcSubmitReportUseCase:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -945,6 +976,7 @@ class TestSvcSubmitReportUseCase:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -973,6 +1005,7 @@ class TestSvcSubmitReportUseCase:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -997,6 +1030,7 @@ class TestSvcSubmitReportUseCase:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
         after = set(self.dl.outbox_list())
@@ -1017,6 +1051,7 @@ class TestSvcSubmitReportUseCase:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
         after = set(self.dl.outbox_list())
@@ -1062,6 +1097,7 @@ class TestSvcSubmitReportUseCase:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -1094,6 +1130,7 @@ class TestSvcSubmitReportUseCase:
                     request,
                     trigger_activity=_Failing(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -1116,6 +1153,7 @@ class TestSvcSubmitReportUseCase:
                     request,
                     trigger_activity=None,
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -1130,12 +1168,20 @@ class TestSvcSubmitReportUseCase:
         ta = TriggerActivityAdapter(self.dl)
         r1 = run_in_act(
             SvcSubmitReportUseCase(
-                self.dl, request, trigger_activity=ta, clock=SystemClock()
+                self.dl,
+                request,
+                trigger_activity=ta,
+                clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
         r2 = run_in_act(
             SvcSubmitReportUseCase(
-                self.dl, request, trigger_activity=ta, clock=SystemClock()
+                self.dl,
+                request,
+                trigger_activity=ta,
+                clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
         # Both calls return a valid offer
@@ -1185,6 +1231,7 @@ class TestSubmitReportProposedEmbargo:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -1281,6 +1328,7 @@ class TestSubmitReportProposedEmbargo:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=FixedClock(ACT_AT),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -1305,6 +1353,7 @@ class TestSubmitReportProposedEmbargo:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=FixedClock(ACT_AT),
+                **use_case_ports(self.dl),
             )
         ).offer
 

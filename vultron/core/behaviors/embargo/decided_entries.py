@@ -44,28 +44,40 @@ stated row the operation did not write, and that is not already in place,
 is refused (:class:`~vultron.errors.VultronEntryRefusedError`): committed, it
 would carry a change no node could apply.
 
-:func:`commit_and_apply_decision` then commits the act's entry (or relies on
-intake having committed it, for a received act, ADR-0111), then each
-consent-row entry, and applies them by copying, all in one transaction,
-through
-:func:`~vultron.core.behaviors.embargo.copy_commit.commit_and_apply_embargo_entries`.
-Call both from a BT node's ``update()``, never from a use case's
-``execute()`` (CLP-10-020).
+:class:`ComposesEmbargoDecisionCommits` then plans the act's entry (none for
+a received act, whose entry intake committed, ADR-0111), then each
+consent-row entry, for its work-list loop to commit and the node to apply
+by copying, all in one transaction
+(:mod:`~vultron.core.behaviors.embargo_entry_commits`).  Call both from a
+BT node's ``update()``, never from a use case's ``execute()``
+(CLP-10-020).
+
+:func:`commit_and_apply_decision` and :func:`decide_commit_and_apply`
+commit the same entries as nested commits; only the embargo relays still
+call them, until they compose the loop as well (#6552).
 """
 
+import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from vultron.core.behaviors.embargo.copy_commit import (
     PlannedEmbargoEntry,
-    commit_and_apply_embargo_entries,
     consent_row_entry,
     trial_apply,
 )
-from vultron.core.behaviors.embargo_case_file import read_embargo_case_file
+from vultron.core.behaviors.embargo_case_file import (
+    read_embargo_case_file,
+    save_case_file,
+)
+from vultron.core.behaviors.embargo_entry_commits import (
+    ComposesEmbargoEntryCommits,
+)
+from vultron.core.behaviors.sync.commit_entries import PlannedLedgerEntry
+from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
 from vultron.core.models.embargo_apply import (
     ConsentRowChange,
     ConsentRowVerb,
@@ -310,6 +322,98 @@ def decide_embargo_act(
     return decide_on_stage(datalayer, staged, case_id, step, answer)
 
 
+def decision_entries(
+    decision: EmbargoDecision,
+    row_entry: Callable[[ConsentRowChange], PlannedEmbargoEntry],
+    act_commit: PlannedLedgerEntry | None = None,
+) -> list[PlannedEmbargoEntry]:
+    """The entries that record *decision*, in commit order.
+
+    The act's own entry comes first, carrying :attr:`EmbargoDecision.act`
+    and committed by *act_commit*: left out when the act changes nothing
+    and has no commit here (a received act's entry is committed by its
+    guarded commit, ADR-0151).  One *row_entry* follows per consent row the
+    decision changes.
+    """
+    entries: list[PlannedEmbargoEntry] = []
+    if decision.act is not None or act_commit is not None:
+        entries.append(
+            PlannedEmbargoEntry(change=decision.act, commit=act_commit)
+        )
+    entries.extend(row_entry(row) for row in decision.rows)
+    return entries
+
+
+class ComposesEmbargoDecisionCommits(ComposesEmbargoEntryCommits):
+    """A node that records an :class:`EmbargoDecision` as entries in its tree.
+
+    :meth:`_decision_entries` plans the decision's entries, the act's own
+    and then each consent row's, the CASE_MANAGER (the executing actor)
+    authoring every row; :meth:`_plan_decision` hands them to the
+    work-list commit (:class:`~vultron.core.behaviors.embargo_entry_commits
+    .ComposesEmbargoEntryCommits`).
+    """
+
+    def _decision_entries(
+        self,
+        decision: EmbargoDecision,
+        *,
+        cause_id: str,
+        in_reply_to: str | None,
+        act_commit: PlannedLedgerEntry | None = None,
+    ) -> list[PlannedEmbargoEntry]:
+        """The entries that record *decision*, in commit order.
+
+        *act_commit* commits the act's own entry; ``None`` when the guarded
+        commit already committed it in the act's transaction (a received
+        act, ADR-0151) or when the act has no entry of its own.  *cause_id*
+        names the act each consent-row ``Update`` follows; its id is derived
+        from it and the row (ID-04-004).  *in_reply_to* is the act the rows
+        follow in their thread, which each names, or ``None`` when they
+        start it (RF-08-005, ADR-0204).
+        """
+        trigger_activity = self._require_trigger_activity_port()
+        actor_id = cast(str, self.actor_id)
+        at = self._require_act_instant()
+        return decision_entries(
+            decision,
+            lambda row: consent_row_entry(
+                trigger_activity=trigger_activity,
+                actor_id=actor_id,
+                case_id=decision.case_id,
+                change=row,
+                cause_id=cause_id,
+                in_reply_to=in_reply_to,
+                at=at,
+            ),
+            act_commit,
+        )
+
+    def _plan_decision(
+        self,
+        decision: EmbargoDecision,
+        *,
+        cause_id: str,
+        in_reply_to: str | None,
+        act_commit: PlannedLedgerEntry | None = None,
+    ) -> EmbargoCaseFile:
+        """Plan :meth:`_decision_entries` for the loop; return the case file.
+
+        Raises:
+            VultronEntryRefusedError: the case changed since the decision,
+                and the trial refused an entry; nothing is planned.
+        """
+        return self._plan_embargo_entries(
+            decision.case_id,
+            self._decision_entries(
+                decision,
+                cause_id=cause_id,
+                in_reply_to=in_reply_to,
+                act_commit=act_commit,
+            ),
+        )
+
+
 def commit_and_apply_decision(
     *,
     datalayer: CaseOutboxPersistence,
@@ -322,18 +426,15 @@ def commit_and_apply_decision(
     on_row_commit: Callable[[dict[str, Any]], None] | None = None,
     at: datetime,
 ) -> EmbargoCaseFile:
-    """Commit the act's entry, then each consent-row entry; apply by copying.
+    """Commit the act's entry, then each consent-row entry, nested; apply.
 
-    *act_commit* commits the act's own entry; ``None`` when the guarded
-    commit already committed it in the act's transaction (a received act,
-    ADR-0151) or when the act has no entry of
-    its own (the CASE_MANAGER's policy consent is its row's entry alone).
-    *cause_id* names the act each consent-row ``Update`` follows; its id is
-    derived from it and the row (ID-04-004).  *in_reply_to* is the act the
-    rows follow in their thread, which each names, or ``None`` when they
-    start it (RF-08-005, ADR-0204).  *actor_id* is the executing
-    CASE_MANAGER, who authors every consent-row entry.  *on_row_commit*,
-    when given, is called with each consent-row entry's committed snapshot.
+    The nested form of :meth:`ComposesEmbargoDecisionCommits._plan_decision`,
+    kept for the embargo relays until they compose the work-list loop
+    (#6552); every other node plans its entries instead.  *act_commit*
+    commits the act's own entry (``None``: already committed, or none of
+    its own), and *on_row_commit*, when given, is called with each
+    consent-row entry's committed snapshot.  The other arguments are
+    :meth:`~ComposesEmbargoDecisionCommits._decision_entries`'.
 
     Raises:
         VultronEntryRefusedError: the case changed since the decision, and
@@ -341,14 +442,11 @@ def commit_and_apply_decision(
         Exception: whatever a commit raised; nothing the act wrote is kept
             (the act is one transaction, ADR-0146).
     """
-    entries: list[PlannedEmbargoEntry] = []
-    if decision.act is not None or act_commit is not None:
-        entries.append(
-            PlannedEmbargoEntry(change=decision.act, commit=act_commit)
-        )
-    entries.extend(
-        consent_row_entry(
-            datalayer=datalayer,
+    # The act's entry, when listed, has no commit of its own here: the
+    # caller's *act_commit* commits it first.
+    entries = decision_entries(
+        decision,
+        lambda row: consent_row_entry(
             trigger_activity=trigger_activity,
             actor_id=actor_id,
             case_id=decision.case_id,
@@ -357,12 +455,31 @@ def commit_and_apply_decision(
             in_reply_to=in_reply_to,
             on_commit=on_row_commit,
             at=at,
-        )
-        for row in decision.rows
+        ),
     )
-    return commit_and_apply_embargo_entries(
-        datalayer, decision.case_id, entries
-    )
+    with datalayer.transaction():
+        before = read_embargo_case_file(datalayer, decision.case_id)
+        states = trial_apply(before, [planned.change for planned in entries])
+        if act_commit is not None:
+            act_commit()
+        for planned in entries:
+            if planned.commit is None:
+                continue
+            entry = planned.commit.build()
+            commit_emitted_activity(
+                datalayer=datalayer,
+                actor_id=actor_id,
+                case_id=entry.case_id,
+                activity_id=entry.object_id,
+                activity_blob=json.dumps(entry.payload_snapshot),
+                semantic_type=entry.semantic_type,
+                check_freshness=entry.check_freshness,
+            )
+            if planned.commit.on_commit is not None:
+                planned.commit.on_commit(entry)
+        applied = states[-1] if states else before
+        save_case_file(datalayer, before, applied)
+    return applied
 
 
 def decide_commit_and_apply(
@@ -382,9 +499,10 @@ def decide_commit_and_apply(
     """Decide on a staged copy, then commit and apply; return the decision.
 
     :func:`decide_embargo_act` followed by
-    :func:`commit_and_apply_decision`, for a node whose decision and record
-    happen in one tick.  Whatever *decide* raises propagates, and nothing is
-    committed or written.
+    :func:`commit_and_apply_decision`, for a relay whose decision and record
+    happen in one tick (#6552 converts them; every other node plans with
+    :class:`ComposesEmbargoDecisionCommits`).  Whatever *decide* raises
+    propagates, and nothing is committed or written.
     """
     decision = decide_embargo_act(datalayer, case_id, decide, step, answer)
     commit_and_apply_decision(
@@ -402,10 +520,12 @@ def decide_commit_and_apply(
 
 __all__ = [
     "EMBARGO_DECISION_KEY",
+    "ComposesEmbargoDecisionCommits",
     "EmbargoDecision",
     "commit_and_apply_decision",
     "consent_row_changes",
     "decide_commit_and_apply",
+    "decision_entries",
     "decide_embargo_act",
     "decide_on_stage",
 ]

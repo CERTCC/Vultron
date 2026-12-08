@@ -51,10 +51,11 @@ run that leaves its clients registered grows both maps by one entry per node,
 for the life of the process (#6727).
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from typing import Any
 
 import py_trees
+from py_trees.common import Status
 
 #: A key's pre-execution state: whether it was present, and what it held.
 KeyState = tuple[bool, Any]
@@ -109,6 +110,45 @@ def restore_keys(storage: dict[str, Any], saved: dict[str, KeyState]) -> None:
             storage[alias] = value
         else:
             storage.pop(alias, None)
+
+
+class SeededKeysDecorator(py_trees.decorators.Decorator):
+    """Decorator: tick the child with some keys seeded, then put them back.
+
+    The one shape every seeding scope shares (CS-22-001).  A subclass names
+    the keys it seeds (:meth:`_seeded_keys`) and writes them
+    (:meth:`_seed`); the tick records each key's state first and restores
+    it when the child's tick ends, on every outcome: success, failure, an
+    exception, or a parent that stops the tick at the child.  It then calls
+    :meth:`_release`, for anything else the scope must take off the
+    blackboard.  The decorator passes the child's status and reason through
+    unchanged.
+    """
+
+    def _seeded_keys(self) -> Iterable[str]:
+        """The bare names of the keys :meth:`_seed` writes."""
+        raise NotImplementedError
+
+    def _seed(self, storage: dict[str, Any]) -> None:
+        """Write the seeded keys into *storage* for the child's tick."""
+        raise NotImplementedError
+
+    def _release(self, storage: dict[str, Any]) -> None:
+        """Run after the keys are restored; by default, nothing."""
+
+    def tick(self) -> Iterator[py_trees.behaviour.Behaviour]:
+        storage = py_trees.blackboard.Blackboard.storage
+        saved = snapshot_keys(storage, self._seeded_keys())
+        try:
+            self._seed(storage)
+            yield from super().tick()
+        finally:
+            restore_keys(storage, saved)
+            self._release(storage)
+
+    def update(self) -> Status:
+        self.feedback_message = self.decorated.feedback_message
+        return self.decorated.status
 
 
 def release_clients(clients: Iterable[py_trees.blackboard.Client]) -> None:

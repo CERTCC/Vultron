@@ -1282,6 +1282,23 @@ class TestOwnerHoldingTheCaseManagerRoleInvitesDirectly:
         case = cast(Any, dl.read(activity["object"]["id"]))
         assert invitee.id_ in case.actor_participant_index
 
+    @pytest.mark.spec("RF-08-005")
+    def test_the_seating_follows_the_committed_stub(self) -> None:
+        """The stub is the CASE_MANAGER's own act, declared as the cause once
+        its entry commits, so the seating's ``Add`` names it in
+        ``inReplyTo``."""
+        activity, dl, _, invitee = self._invite([CVDRole.VENDOR])
+        case = cast(Any, dl.read(activity["object"]["id"]))
+        record_id = case.actor_participant_index[invitee.id_]
+
+        (seating,) = [
+            e
+            for e in _entries_for(dl, record_id)
+            if e.semantic_type == "add_case_participant_to_case"
+        ]
+
+        assert seating.payload_snapshot["inReplyTo"] == activity["id"]
+
 
 class TestInviteRolesAndEmbargoEnrichment:
     """Roles and embargo enrichment on the CASE_MANAGER's Invite (CM-17-002/003).
@@ -1548,7 +1565,6 @@ class TestInviteRetrySendsOnce:
         retried step is the CASE_MANAGER's tree for the owner's Invite.
         """
         from test.support.ledger import fail_commits
-        from vultron.core.behaviors.sync import commit_tree
 
         harness = _OwnerDirectInvite()
         offer = harness.trigger(roles=[CVDRole.VENDOR])
@@ -1559,7 +1575,6 @@ class TestInviteRetrySendsOnce:
         with pytest.MonkeyPatch.context() as mp:
             failed = fail_commits(
                 mp,
-                commit_tree,
                 when=lambda kw: (
                     kw["semantic_type"] == "invite_actor_to_case"
                     and kw["object_id"] != offer["id"]
@@ -1567,7 +1582,9 @@ class TestInviteRetrySendsOnce:
             )
             # The Invite is queued, so the failed commit escapes rather than
             # failing the tree into another arm (BT-14-001).
-            with pytest.raises(VultronBTInternalError, match="commit failed"):
+            with pytest.raises(
+                VultronBTInternalError, match="ForcedCommitFailure"
+            ):
                 harness.deliver_to_manager(offer["id"], make_payload)
         assert len(failed) == 1, "the first attempt never built the Invite"
         invite_id = failed[0]

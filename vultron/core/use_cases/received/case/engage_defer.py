@@ -40,8 +40,9 @@ class EngageCaseReceivedUseCase:
         dl: CasePersistence,
         request: EngageCaseReceivedEvent,
         trigger_activity: TriggerActivityPort | None = None,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._wire_render_port = wire_render_port
@@ -104,8 +105,9 @@ class DeferCaseReceivedUseCase:
         dl: CasePersistence,
         request: DeferCaseReceivedEvent,
         trigger_activity: TriggerActivityPort | None = None,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._wire_render_port = wire_render_port

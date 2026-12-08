@@ -423,11 +423,9 @@ def _fail_commits_after(monkeypatch: pytest.MonkeyPatch, allowed: int) -> None:
     The stand-in is the commit tree itself, so the real
     ``commit_emitted_activity`` sees a failed commit and raises.
     """
-    from vultron.core.behaviors.sync import commit_tree
 
     fail_commits(
         monkeypatch,
-        commit_tree,
         allowed=allowed,
         when=lambda kw: kw.get("semantic_type") in _ABANDONMENT_TYPES,
     )
@@ -539,13 +537,15 @@ def test_a_cancel_the_register_refuses_commits_no_entry(
 
 @pytest.mark.spec("CLP-07-013")
 def test_each_cancel_follows_its_own_entry() -> None:
-    """Commit, then write, per proposal: the ledger holds each ER before the
-    cancel it records is in the case (CLP-07-013)."""
-    from vultron.core.behaviors.embargo import copy_commit
+    """Commit, then write: the ledger holds every ER before the cancels it
+    records are in the case (CLP-07-013).  The act's work-list loop commits
+    them all, in record order, and the case file is saved once after
+    (BT-25-002, ADR-0146)."""
+    from vultron.core.behaviors import embargo_entry_commits
 
     case, dl, _proposals = _proposed_case("abandon-order", days=(60, 15, 30))
     order: list[tuple[str, object]] = []
-    original = copy_commit.save_case_file
+    original = embargo_entry_commits.save_case_file
 
     def _spy(
         datalayer: CasePersistence,
@@ -557,10 +557,10 @@ def test_each_cancel_follows_its_own_entry() -> None:
 
     with pytest.MonkeyPatch.context() as patch:
         # The write: each cancel is copied from its committed entry (ADR-0124).
-        patch.setattr(copy_commit, "save_case_file", _spy)
+        patch.setattr(embargo_entry_commits, "save_case_file", _spy)
         assert _run(dl, case.id_, CASE_MANAGER_ACTOR) == Status.SUCCESS
 
-    assert order == [("cancel", 1), ("cancel", 2), ("cancel", 3)]
+    assert order == [("cancel", 3)]
     assert (
         cast(VulnerabilityCase, dl.read(case.id_)).proposed_embargo_ids == []
     )

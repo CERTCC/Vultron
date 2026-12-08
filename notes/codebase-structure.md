@@ -313,6 +313,12 @@ descriptions, so keep those accurate and put new endpoints on the right router.
   and are split again when they re-accumulate (CS-18-002, CS-18-005). A BT process
   area's leaf modules go in a `nodes/` subpackage grouped by semantic concern
   (BTND-07-001).
+- **A module over 500 lines is a baseline entry or a pinned exemption.**
+  `test/architecture/test_module_size_ratchet.py` fails any other, and fails a
+  pull request that grows a baseline module, so extract a concern before adding
+  code to one. Pin a module in `COHERENT_OVERSIZE_EXEMPTIONS` only with the reason
+  it holds one responsibility (CS-18-001); a BT `nodes/` leaf is never pinned
+  (BTND-07-004, #6730).
 - **Check `wc -l` before documenting a leaf.** A BT leaf module within ~20 lines of the
   500-line cap (BTND-07-004) is split before docstrings or audit comments are added.
 - **A split re-exports what it moved, only where the old name is still a live

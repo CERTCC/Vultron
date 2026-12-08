@@ -59,9 +59,9 @@ class _EmbargoEventReceivedUseCase:
         dl: CaseOutboxPersistence,
         request: EmbargoEventRequest,
         *,
-        sync_port: SyncActivityPort | None = None,
+        sync_port: SyncActivityPort,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._request = request

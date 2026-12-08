@@ -52,75 +52,29 @@ from test.architecture._nested_tree_runs import (
 )
 
 #: The Tasks of Epic #6644 that convert the remaining sites.
-_OWNERS = frozenset({6551, 6552, 6700})
+_OWNERS = frozenset({6552, 6700})
 
 # Keyed ``<path>::<qualname>``.  Delete an entry in the commit that converts
 # it; never add one.
 # owner: #6554
 KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType(
     {
-        # #6551: the single-entry ledger commits.
-        "vultron/core/behaviors/case/nodes/content_offer.py::ApplyAdmittedCaseContentNode.update": 6551,
-        "vultron/core/behaviors/case/nodes/content_offer.py::_AnswerCaseContentOfferNode._record_sent": 6551,
-        "vultron/core/behaviors/case/nodes/embargo_revision_relay.py::RelayCreationTimeRevisionNode.update": 6551,
-        "vultron/core/behaviors/case/nodes/full_case_invite.py::EmitInviteActorToFullCaseNode._record_sent": 6551,
-        "vultron/core/behaviors/case/nodes/full_case_invite.py::EmitInviteActorToFullCaseNode.update": 6551,
-        "vultron/core/behaviors/case/nodes/invite_revision_relay.py::RelayOpenProposalsToJoinerNode.update": 6551,
-        "vultron/core/behaviors/case/nodes/lifecycle.py::CommitCaseLedgerEntryNode.update": 6551,
-        "vultron/core/behaviors/case/nodes/stub_reissue.py::ReissueStubInvitesNode._commit_with_invitee_row": 6551,
-        "vultron/core/behaviors/case/nodes/suggest_actor/emit.py::EmitNoteDuplicateRecommendationToOwnerNode.update": 6551,
-        "vultron/core/behaviors/case_manager_commit.py::_CommitCaseManagerActivityBase._update_in_act": 6551,
-        "vultron/core/behaviors/case_manager_commit.py::_CommitCaseManagerActivityBase.update": 6551,
-        "vultron/core/behaviors/case_status_snapshot.py::EmitCaseStatusUpdateNode.update": 6551,
-        "vultron/core/behaviors/embargo/copy_commit.py::consent_row_entry": 6551,
-        "vultron/core/behaviors/embargo/decided_entries.py::commit_and_apply_decision": 6551,
-        "vultron/core/behaviors/embargo/decided_entries.py::decide_commit_and_apply": 6551,
-        "vultron/core/behaviors/embargo/nodes/abandon.py::AbandonEmbargoProposalsLifecycleNode.update": 6551,
-        "vultron/core/behaviors/embargo/nodes/expiry_commit.py::_CommitConsentRowDecisionNode.update": 6551,
-        "vultron/core/behaviors/embargo/nodes/lifecycle.py::_EmbargoLifecycleNode._decide": 6551,
-        "vultron/core/behaviors/embargo/nodes/lifecycle.py::_EmbargoLifecycleNode.update": 6551,
-        "vultron/core/behaviors/embargo/nodes/manager_commit.py::CommitEmbargoDecisionNode._record": 6551,
-        "vultron/core/behaviors/embargo/nodes/manager_commit.py::CommitOwnConsentDecisionNode._row_entry": 6551,
-        "vultron/core/behaviors/embargo/nodes/manager_commit.py::CommitOwnConsentDecisionNode.update": 6551,
-        "vultron/core/behaviors/embargo/nodes/manager_consent.py::RecordManagerEmbargoConsentNode.update": 6551,
-        "vultron/core/behaviors/embargo/nodes/proposal.py::RecordParticipantAcceptanceNode.update": 6551,
-        "vultron/core/behaviors/embargo/nodes/proposal.py::RecordParticipantRejectionNode.update": 6551,
-        "vultron/core/behaviors/embargo/nodes/proposal.py::_RecordReceivedConsentNode._record": 6551,
-        "vultron/core/behaviors/embargo/nodes/reinvite.py::ReinviteStaleAccepterNode.update": 6551,
-        "vultron/core/behaviors/embargo/nodes/relay.py::RelayEmbargoInviteToEachNode._commit_emission": 6551,
-        "vultron/core/behaviors/embargo/nodes/relay.py::RelayEmbargoInviteToEachNode._invite_where_legal": 6551,
-        "vultron/core/behaviors/embargo/nodes/relay.py::RelayEmbargoInviteToEachNode._relay_to": 6551,
-        "vultron/core/behaviors/embargo/nodes/relay.py::RelayEmbargoInviteToEachNode.update": 6551,
-        "vultron/core/behaviors/embargo/nodes/termination_commit.py::CommitAndApplyEmbargoTerminationNode._commit_update": 6551,
-        "vultron/core/behaviors/embargo/nodes/termination_commit.py::CommitAndApplyEmbargoTerminationNode.update": 6551,
-        "vultron/core/behaviors/embargo/nodes/withdrawal.py::RecordParticipantWithdrawalNode.update": 6551,
-        "vultron/core/behaviors/note/case_manager_note.py::_CommitCaseManagerNoteBase.update": 6551,
         # #6552: the multi-entry ledger commits (work-list loop).
-        "vultron/core/behaviors/case/nodes/invite_inert_participant.py::_SeatInertInviteeBase.update": 6552,
-        "vultron/core/behaviors/case/nodes/invite_participant_persist.py::CommitInviteeAcceptEntriesNode.update": 6552,
-        "vultron/core/behaviors/case/nodes/invite_reject_participant.py::ApplyInviteRejectToParticipantNode.update": 6552,
-        "vultron/core/behaviors/case/nodes/invite_reject_participant.py::_commit_latest_status": 6552,
-        "vultron/core/behaviors/case/nodes/participant/status_entries.py::CommitParticipantStatusEntriesNode._commit_status": 6552,
-        "vultron/core/behaviors/case/nodes/participant/status_entries.py::CommitParticipantStatusEntriesNode._record": 6552,
-        "vultron/core/behaviors/case/nodes/participant/status_entries.py::CommitParticipantStatusEntriesNode.update": 6552,
-        "vultron/core/behaviors/case/nodes/proposal_ledger.py::CommitNativeLedgerEntriesNode._commit_add_reports": 6552,
-        "vultron/core/behaviors/case/nodes/proposal_ledger.py::CommitNativeLedgerEntriesNode._commit_case_statuses": 6552,
-        "vultron/core/behaviors/case/nodes/proposal_ledger.py::CommitNativeLedgerEntriesNode._commit_creation_embargoes": 6552,
-        "vultron/core/behaviors/case/nodes/proposal_ledger.py::CommitNativeLedgerEntriesNode._commit_genesis": 6552,
-        "vultron/core/behaviors/case/nodes/proposal_ledger.py::CommitNativeLedgerEntriesNode._commit_one": 6552,
-        "vultron/core/behaviors/case/nodes/proposal_ledger.py::CommitNativeLedgerEntriesNode._commit_participant_records": 6552,
-        "vultron/core/behaviors/case/nodes/proposal_ledger.py::CommitNativeLedgerEntriesNode.update": 6552,
-        "vultron/core/behaviors/case/participant_ledger.py::commit_case_participant_added": 6552,
-        "vultron/core/behaviors/case/participant_ledger.py::commit_participant_status_added": 6552,
+        "vultron/core/behaviors/case/nodes/embargo_revision_relay.py::RelayCreationTimeRevisionNode.update": 6552,
+        "vultron/core/behaviors/case/nodes/invite_revision_relay.py::RelayOpenProposalsToJoinerNode.update": 6552,
+        "vultron/core/behaviors/case/nodes/stub_reissue.py::ReissueStubInvitesNode._commit_with_invitee_row": 6552,
+        "vultron/core/behaviors/embargo/decided_entries.py::commit_and_apply_decision": 6552,
+        "vultron/core/behaviors/embargo/decided_entries.py::decide_commit_and_apply": 6552,
         "vultron/core/behaviors/embargo/nodes/invitation_expiry.py::ExpireInvitationsNode._expire": 6552,
         "vultron/core/behaviors/embargo/nodes/invitation_expiry.py::ExpireInvitationsNode.update": 6552,
+        "vultron/core/behaviors/embargo/nodes/reinvite.py::ReinviteStaleAccepterNode.update": 6552,
+        "vultron/core/behaviors/embargo/nodes/relay.py::RelayEmbargoInviteToEachNode._commit_emission": 6552,
+        "vultron/core/behaviors/embargo/nodes/relay.py::RelayEmbargoInviteToEachNode._invite_where_legal": 6552,
+        "vultron/core/behaviors/embargo/nodes/relay.py::RelayEmbargoInviteToEachNode._relay_to": 6552,
+        "vultron/core/behaviors/embargo/nodes/relay.py::RelayEmbargoInviteToEachNode.update": 6552,
         # #6700: ownership transfer, actor suggestion, the stub Invite, and
         # commit_emitted_activity() itself.
-        "vultron/core/behaviors/case/nodes/invite_actor_emit.py::_StubInviteEmitBase._record_sent": 6700,
         "vultron/core/behaviors/case/nodes/invite_actor_emit.py::commit_stub_invite": 6700,
-        "vultron/core/behaviors/case/nodes/owner_invite_stub.py::EmitOwnerDecidedStubInviteNode._record_sent": 6700,
-        "vultron/core/behaviors/case/nodes/ownership_transfer.py::MakeOwnershipTransferOfferNode._record_sent": 6700,
-        "vultron/core/behaviors/case/nodes/ownership_transfer.py::MakeOwnershipTransferOfferNode.update": 6700,
         "vultron/core/behaviors/case/nodes/ownership_transfer_apply.py::_TransferCaseOwnershipNode._commit": 6700,
         "vultron/core/behaviors/case/nodes/ownership_transfer_apply.py::_TransferCaseOwnershipNode._record_consequences": 6700,
         "vultron/core/behaviors/case/nodes/ownership_transfer_apply.py::_TransferCaseOwnershipNode._transfer": 6700,
@@ -128,11 +82,6 @@ KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/nodes/stub_reissue.py::ReissueStubInvitesNode._build_send_and_commit": 6700,
         "vultron/core/behaviors/case/nodes/stub_reissue.py::ReissueStubInvitesNode._reissue": 6700,
         "vultron/core/behaviors/case/nodes/stub_reissue.py::ReissueStubInvitesNode.update": 6700,
-        "vultron/core/behaviors/case/nodes/suggest_actor/emit.py::EmitOfferCaseParticipantToOwnerNode._record_sent": 6700,
-        "vultron/core/behaviors/case/nodes/suggest_actor/emit_response.py::EmitAcceptActorRecommendationNode.update": 6700,
-        "vultron/core/behaviors/case/nodes/suggest_actor/emit_response.py::_AnswerRecommenderNode._record_sent": 6700,
-        "vultron/core/behaviors/case/nodes/suggest_actor/recorded_offer.py::RecordedOfferAnswerInputMixin.update": 6700,
-        "vultron/core/behaviors/helpers/emit.py::_EmitSingleActivityBase.update": 6700,
         "vultron/core/behaviors/sync/commit_tree.py::commit_emitted_activity": 6700,
     }
 )

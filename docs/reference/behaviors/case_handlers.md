@@ -117,6 +117,7 @@ print("```")
 
 Commits a new entry to the case ledger and fans it out to participants. Constructed from
 `vultron.core.behaviors.sync.commit_tree.create_commit_log_entry_tree`.
+The tree is built with no entry: it records the one the node ahead of it writes to the blackboard, so every committing node holds the same subtree as its child.
 
 ```python exec="true" idprefix=""
 import sys
@@ -128,11 +129,7 @@ if str(_repo) not in sys.path:
 import py_trees
 from vultron.core.behaviors.sync.commit_tree import create_commit_log_entry_tree
 
-tree = create_commit_log_entry_tree(
-    case_id="urn:uuid:case-1",
-    object_id="urn:uuid:obj-1",
-    semantic_type="create",
-)
+tree = create_commit_log_entry_tree()
 print("```")
 print(py_trees.display.unicode_tree(tree))
 print("```")

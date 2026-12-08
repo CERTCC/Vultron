@@ -25,19 +25,19 @@ the current case advice and the authored table:
   authored rule.
 
 ``--check`` exits 1 when a committed fragment differs from what the command
-builds (SHD-05-009).  Building them walks the one-vendor chance model, which
-takes seconds, so the docs build only includes the committed fragments and
-never computes them.  Nobody edits a fragment by hand.
+builds (SHD-05-009); both come from :mod:`vultron.measure.fragments`.
+Building them walks the one-vendor chance model, which takes seconds, so
+the docs build only includes the committed fragments and never computes
+them.  Nobody edits a fragment by hand.
 """
 
 from __future__ import annotations
 
-import argparse
-import sys
 from collections.abc import Iterable, Mapping, Sequence
 from functools import cache
 from pathlib import Path
 
+from vultron.measure import fragments
 from vultron.measure.action_rules.authored import authored_rules
 from vultron.measure.action_rules.generated import (
     ConditionalVerdict,
@@ -64,8 +64,8 @@ from vultron.measure.action_rules.report import (
 WRITE_COMMAND = "uv run action-rules-docs --write"
 """The command that rebuilds every fragment (SHD-05-008)."""
 
-#: The repository root, which the fragments' paths are relative to.
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = fragments.ROOT
+"""The repository root, which the fragments' paths are relative to."""
 
 GENERATED_RULES = Path("docs/topics/measuring_cvd/_generated_action_rules.md")
 """The generated rules and the conditional verdicts."""
@@ -307,57 +307,17 @@ def built_fragments() -> Mapping[Path, str]:
 def stale_fragments(root: Path = ROOT) -> list[Path]:
     """Each fragment under *root* that is missing or differs from what the
     command builds (SHD-05-009)."""
-    return [
-        path
-        for path, text in built_fragments().items()
-        if not (root / path).is_file()
-        or (root / path).read_text(encoding="utf-8") != text
-    ]
-
-
-def rebuild_fragments(root: Path = ROOT) -> list[Path]:
-    """Write every fragment under *root*; return the paths written."""
-    written = []
-    for path, text in built_fragments().items():
-        target = root / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
-        written.append(path)
-    return written
+    return fragments.stale_fragments(built_fragments(), root)
 
 
 def main(argv: list[str] | None = None) -> int:
     """``uv run action-rules-docs --check | --write [--root DIR]``."""
-    parser = argparse.ArgumentParser(
-        description=(__doc__ or "").partition("\n")[0]
+    return fragments.fragments_main(
+        argv,
+        description=(__doc__ or "").partition("\n")[0],
+        write_command=WRITE_COMMAND,
+        build=built_fragments,
     )
-    mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument(
-        "--check",
-        action="store_true",
-        help="exit 1 if a committed fragment is stale",
-    )
-    mode.add_argument(
-        "--write",
-        action="store_true",
-        dest="rebuild",
-        help="rebuild every fragment",
-    )
-    parser.add_argument(
-        "--root",
-        type=Path,
-        default=ROOT,
-        help="the repository root the fragments are under",
-    )
-    args = parser.parse_args(argv)
-    if args.rebuild:
-        for path in rebuild_fragments(args.root):
-            print(f"wrote {path}")
-        return 0
-    stale = stale_fragments(args.root)
-    for path in stale:
-        print(f"stale: {path}; run {WRITE_COMMAND}", file=sys.stderr)
-    return 1 if stale else 0
 
 
 __all__ = [
@@ -372,5 +332,4 @@ __all__ = [
     "generated_rules_markdown",
     "main",
     "stale_fragments",
-    "rebuild_fragments",
 ]

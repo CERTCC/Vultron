@@ -165,7 +165,6 @@ def test_a_manager_revision_whose_relay_commit_fails_is_not_kept(
     proposal later, because there is no proposal left to relay.
     """
     from test.support.ledger import fail_commits
-    from vultron.core.behaviors.sync import commit_tree
     from vultron.errors import VultronBTInternalError
 
     actor, dl = finder_actor_and_dl
@@ -189,7 +188,7 @@ def test_a_manager_revision_whose_relay_commit_fails_is_not_kept(
         return True
 
     with pytest.MonkeyPatch.context() as mp:
-        fail_commits(mp, commit_tree, when=_is_relayed_invite)
+        fail_commits(mp, when=_is_relayed_invite)
         with pytest.raises(VultronBTInternalError, match="commit failed"):
             run_in_act(
                 SvcProposeEmbargoRevisionUseCase(

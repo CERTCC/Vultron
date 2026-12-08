@@ -18,6 +18,7 @@ from test.support.embargo_register import (
 )
 from test.support.future_dates import days_from_now
 from test.support.objects import make
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
@@ -198,6 +199,7 @@ class TestLeaveCaseTriggersOutboxActivity:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
         after = set(self.dl.outbox_list())
@@ -216,6 +218,7 @@ class TestLeaveCaseTriggersOutboxActivity:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
         after = set(self.dl.outbox_list())
@@ -255,6 +258,7 @@ class TestLeaveCaseTriggersOutboxActivity:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -270,6 +274,7 @@ class TestLeaveCaseTriggersOutboxActivity:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -316,6 +321,7 @@ class TestLeaveCaseTriggersOutboxActivity:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -405,6 +411,7 @@ class TestLeaveCaseTrigger:
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 call_out=call_out,
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 

@@ -23,7 +23,6 @@ Per issue #758 AC-1, AC-3.
 
 from datetime import datetime, timedelta
 
-import py_trees
 import pytest
 from py_trees.common import Status
 
@@ -728,6 +727,34 @@ class TestEmitCaseStatusUpdateNode:
             " with semantic_type='add_case_status_to_case'"
         )
 
+    @pytest.mark.spec("BT-25-001")
+    @pytest.mark.spec("SYNC-02-003")
+    def test_a_missing_sync_port_is_an_internal_error_and_persists_nothing(
+        self, populated_dl: SqliteDataLayer
+    ) -> None:
+        """The commit is the node's child, so its port guard's raise is the run's.
+
+        A nested commit's internal error once read here as a refused commit:
+        the node logged it and failed, and the received verdict took it for
+        a refusal (#6551).  Composed, it is the act's internal error, and
+        neither the status nor its entry is stored.
+        """
+        bridge = BTBridge(
+            datalayer=populated_dl,
+            wire_render_port=As2WireRenderAdapter(),
+            trigger_activity=TriggerActivityAdapter(populated_dl),
+        )
+        before = populated_dl.list_objects("CaseStatus")
+        node = with_act_keys(EmitCaseStatusUpdateNode(), {CASE_KEY: CASE_ID})
+
+        result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is True
+        assert "sync_port" in (result.feedback_message or "")
+        assert populated_dl.list_objects("CaseLedgerEntry") == []
+        assert populated_dl.list_objects("CaseStatus") == before
+
     @pytest.mark.spec("ARCH-15-001")
     @pytest.mark.spec("RSH-01-003")
     @pytest.mark.parametrize(
@@ -837,64 +864,25 @@ class TestEmitCaseStatusUpdateNode:
             or "case_id" in node.feedback_message.lower()
         )
 
-    @pytest.mark.spec("CLP-08-005")
-    def test_inner_btbridge_inherits_is_leader_false_from_blackboard(
+    @pytest.mark.spec("SYNC-09-003")
+    def test_a_follower_runs_no_commit(
         self, populated_dl: SqliteDataLayer
     ) -> None:
-        """Inner BTBridge must inherit is_leader=False from the blackboard.
+        """The commit runs in the act's own run, so the act's leader guard holds.
 
-        When an outer BTBridge.setup_tree() wrote is_leader=False (future
-        multi-node cluster: this actor is a follower), the inner
-        BTBridge(datalayer=...) created inside update() must inherit that
-        guard and refuse to mint a ledger entry rather than defaulting to
-        always-True (CLP-08-005).
-
-        The node is invoked directly (bypassing the outer bridge's own guard)
-        to isolate the inner-bridge behaviour.
+        A run whose ``is_leader`` says this actor is a follower is skipped
+        whole before any node ticks: the snapshot's commit, a child of the
+        node, mints nothing.  No nested bridge exists whose guard the node
+        would have to carry (BT-25-001).
         """
-        bb = py_trees.blackboard.Client(name="test-outer-emit-leader")
-        bb.register_key(key="datalayer", access=py_trees.common.Access.WRITE)
-        bb.register_key(key="actor_id", access=py_trees.common.Access.WRITE)
-        bb.register_key(key="is_leader", access=py_trees.common.Access.WRITE)
-        bb.register_key(key="at", access=py_trees.common.Access.WRITE)
-        bb.register_key(
-            key="wire_render_port", access=py_trees.common.Access.WRITE
+        result = run_tree(
+            BTBridge(datalayer=populated_dl, is_leader=lambda: False),
+            tree=with_act_keys(
+                EmitCaseStatusUpdateNode(), {CASE_KEY: CASE_ID}
+            ),
+            actor_id=ACTOR_ID,
+            trigger_activity_factory=TriggerActivityAdapter(populated_dl),
         )
-        bb.register_key(
-            key="trigger_activity_factory",
-            access=py_trees.common.Access.WRITE,
-        )
-        bb.datalayer = populated_dl
-        bb.actor_id = ACTOR_ID
-        bb.is_leader = lambda: False
-        # The act's instant an outer run would carry (ADR-0176), so the node
-        # reaches the leader guard rather than failing on a missing /at.
-        bb.at = ACT_AT
-        bb.wire_render_port = As2WireRenderAdapter()
-        bb.trigger_activity_factory = TriggerActivityAdapter(populated_dl)
 
-        try:
-            py_trees.blackboard.Blackboard.storage[CASE_KEY.path] = CASE_ID
-            node = EmitCaseStatusUpdateNode()
-            node.setup()
-            node.initialise()
-            result = node.update()
-            assert result == Status.FAILURE
-        finally:
-            storage = py_trees.blackboard.Blackboard.storage
-            for key in [
-                "is_leader",
-                "/is_leader",
-                "at",
-                "/at",
-                "datalayer",
-                "/datalayer",
-                "actor_id",
-                "/actor_id",
-                CASE_KEY.path,
-                "wire_render_port",
-                "/wire_render_port",
-                "trigger_activity_factory",
-                "/trigger_activity_factory",
-            ]:
-                storage.pop(key, None)
+        assert result.leader_skipped is True
+        assert populated_dl.list_objects("CaseLedgerEntry") == []

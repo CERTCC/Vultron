@@ -30,6 +30,7 @@ from test.support.act_runner import run_in_act
 from test.support.objects import authored_at, make
 from test.support.received import received_event
 from test.support.signing import resigned
+from test.support.use_case_ports import use_case_ports
 from test.wire.csaf._documents import section, vulnerability_report_document
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -150,6 +151,7 @@ class Receipt:
                     self.event,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     actor_config=actor_config,
+                    **use_case_ports(self.dl),
                 ),
                 at=at,
             )

@@ -344,12 +344,11 @@ class RecordParticipantWithdrawalNode(_RecordReceivedConsentNode):
             self.logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE
 
-        self.feedback_message = (
+        self._report_once_committed(
             f"Recorded withdrawal of '{self.withdrawing_actor_id}' from"
             f" embargo '{self.embargo_id}' on case '{self.case_id}'"
             f" ({len(decision.rows)} declined row entr(ies))"
         )
-        self.logger.info("%s: %s", self.name, self.feedback_message)
         return Status.SUCCESS
 
 

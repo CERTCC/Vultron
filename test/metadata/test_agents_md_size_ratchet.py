@@ -31,16 +31,32 @@ Two files are over the per-directory target and are recorded in
 file's current size is slack the file could silently regrow into, which is the
 same failure mode at a smaller scale.
 
+Lines alone are the wrong unit.  Root held at ~399 lines from 2026-09-07 to
+2026-12-07 while it grew from 23,956 to 34,749 bytes and its longest line from
+773 to 2,002 characters: PRs packed new content into existing pitfall-table
+cells, adding as many lines as they removed.  So every file also has a **byte
+budget**: its line budget times the 88-character width markdownlint's
+``MD013`` holds prose to outside ``docs/`` (:data:`LINE_LIMIT`), which is
+35,200 bytes for root and 17,600 for a per-directory file.  Root has no
+headroom by policy, so :func:`test_no_pr_grows_root_or_a_byte_overage` also
+fails any pull request that grows root's bytes, or those of a file in
+:data:`KNOWN_BYTE_OVERAGE`, since the merge base: the file can only shrink,
+with no committed count for concurrent PRs to race on (#3984,
+:mod:`vultron.metadata.size_budgets`).
+
 Lives in ``test/metadata/`` alongside the other markdown and frontmatter checks
 rather than in ``test/architecture/``, whose hygiene ratchet (TB-13-003) requires
 file discovery to route through the Python-source corpus in ``_corpus.py``.
 
-Source: ISSUE-2954.
+Source: ISSUE-2954, #6730.
 """
 
 from pathlib import Path
 
 import pytest
+
+from vultron.metadata.line_length import LINE_LIMIT
+from vultron.metadata.size_budgets import byte_size, grown_since_base
 
 _REPO_ROOT = Path(__file__).parents[2]
 
@@ -55,6 +71,16 @@ KNOWN_OVERAGE: dict[str, int] = {
     "vultron/core/AGENTS.md": 247,
     "vultron/core/behaviors/AGENTS.md": 202,
 }
+
+#: Each file's byte budget: its line budget at the MD013 width.
+ROOT_BYTE_BUDGET = ROOT_TARGET * LINE_LIMIT
+PER_DIRECTORY_BYTE_BUDGET = PER_DIRECTORY_TARGET * LINE_LIMIT
+
+# Per-directory files over their byte budget when it was introduced (#6730).
+# Paths only: no PR may grow one (the growth guard), and an entry back within
+# budget must be removed.  Never add an entry: condense the file.
+# owner: #3932
+KNOWN_BYTE_OVERAGE: frozenset[str] = frozenset({"vultron/metadata/AGENTS.md"})
 
 # Directories whose AGENTS.md files are agent-tooling copies, not repo guidance.
 _EXCLUDED_DIRS = (".git", ".agents", ".claude", "node_modules", ".venv")
@@ -72,6 +98,10 @@ def _agents_md_files() -> list[Path]:
 
 def _line_count(path: Path) -> int:
     return len(path.read_text(encoding="utf-8").splitlines())
+
+
+def _byte_count(path: Path) -> int:
+    return byte_size(path.read_text(encoding="utf-8"))
 
 
 def test_discovery_finds_the_known_agents_md_files() -> None:
@@ -169,4 +199,75 @@ def test_known_overage_entries_exist() -> None:
     missing = [rel for rel in KNOWN_OVERAGE if not (_REPO_ROOT / rel).exists()]
     assert not missing, (
         f"KNOWN_OVERAGE names files that do not exist: {missing}"
+    )
+
+
+def test_root_agents_md_within_byte_budget() -> None:
+    """Root AGENTS.md MUST stay within its byte budget, whatever its lines."""
+    size = _byte_count(_REPO_ROOT / "AGENTS.md")
+    assert size <= ROOT_BYTE_BUDGET, (
+        f"Root AGENTS.md is {size} bytes, over its {ROOT_BYTE_BUDGET}-byte "
+        f"budget ({ROOT_TARGET} lines x {LINE_LIMIT} characters). Run the "
+        f"condense-agents-md skill; do not widen lines to fit the line count."
+    )
+
+
+@pytest.mark.parametrize(
+    "rel_path",
+    [
+        pytest.param(
+            str(p.relative_to(_REPO_ROOT)), id=str(p.relative_to(_REPO_ROOT))
+        )
+        for p in _agents_md_files()
+        if p != _REPO_ROOT / "AGENTS.md"
+        and str(p.relative_to(_REPO_ROOT)) not in KNOWN_BYTE_OVERAGE
+    ],
+)
+def test_per_directory_agents_md_within_byte_budget(rel_path: str) -> None:
+    """Each per-directory AGENTS.md stays within its byte budget."""
+    size = _byte_count(_REPO_ROOT / rel_path)
+    assert size <= PER_DIRECTORY_BYTE_BUDGET, (
+        f"{rel_path} is {size} bytes, over the {PER_DIRECTORY_BYTE_BUDGET}-"
+        f"byte budget ({PER_DIRECTORY_TARGET} lines x {LINE_LIMIT} "
+        f"characters). Condense it rather than packing longer lines; do not "
+        f"add it to KNOWN_BYTE_OVERAGE."
+    )
+
+
+def test_byte_overage_entries_are_still_needed() -> None:
+    """A KNOWN_BYTE_OVERAGE entry MUST name a file still over budget."""
+    sizes = {
+        rel: _byte_count(_REPO_ROOT / rel)
+        if (_REPO_ROOT / rel).exists()
+        else 0
+        for rel in KNOWN_BYTE_OVERAGE
+    }
+    stale = {
+        rel: size
+        for rel, size in sizes.items()
+        if size <= PER_DIRECTORY_BYTE_BUDGET
+    }
+    assert not stale, (
+        f"Remove these KNOWN_BYTE_OVERAGE entries: each file is gone (0) or "
+        f"within the {PER_DIRECTORY_BYTE_BUDGET}-byte budget: {stale}"
+    )
+
+
+def test_no_pr_grows_root_or_a_byte_overage() -> None:
+    """Root and each byte overage MUST NOT gain bytes in a pull request.
+
+    Root runs at its budget by policy (notes/agents-md-structure.md), so
+    adding to it means trimming at least as many bytes as you add.
+    """
+    growth = grown_since_base(
+        {"AGENTS.md", *KNOWN_BYTE_OVERAGE}, byte_size, repo_root=_REPO_ROOT
+    )
+    if growth.skipped:
+        pytest.skip(growth.skipped)
+    assert not growth.grown, growth.failure_message(
+        "bytes",
+        "Trim at least as many bytes as you add: move a write-up to the "
+        "nearest notes/ file or per-directory AGENTS.md and shorten its "
+        "index cell (condense-agents-md). Shifting text into longer lines "
+        "does not help; the guard counts bytes, not lines.",
     )

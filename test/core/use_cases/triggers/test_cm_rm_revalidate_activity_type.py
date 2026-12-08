@@ -30,6 +30,7 @@ from test.core.use_cases.triggers.test_report_triggers import (
 from test.support.act_runner import run_in_act
 from test.support.objects import make
 from test.support.trigger_results import activity_of
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -63,6 +64,7 @@ class TestRevalidationSendsTheValidateActivity(_ReportTriggerBase):
                 ),
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
         assert result.activity is not None
