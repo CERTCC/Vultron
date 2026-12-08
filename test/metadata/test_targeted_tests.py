@@ -1301,8 +1301,9 @@ def test_cli_paths_with_overlap_is_a_usage_error(
 # --- The index of a test file is kept on disk (#7036) -----------------------
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def empty_text_cache(tmp_path: Path, monkeypatch: MonkeyPatch) -> Path:
+    """Index test files afresh, never into the host's shared cache."""
     cache = tmp_path / "text-cache"
     monkeypatch.setenv(CACHE_DIR_ENV, str(cache))
     return cache
@@ -1340,7 +1341,12 @@ def test_a_cached_index_entry_reads_back_as_the_parse(
 
 
 def test_a_file_that_does_not_parse_indexes_as_none_from_the_cache_too(
-    empty_text_cache: Path,
+    empty_text_cache: Path, monkeypatch: MonkeyPatch
 ) -> None:
     assert index_test_file("test/test_bad.py", "def (:\n") is None
+
+    def refuse(source: str) -> None:
+        raise AssertionError("parsed again despite a cache entry")
+
+    monkeypatch.setattr(_symbols, "_index_source", refuse)
     assert index_test_file("test/test_bad.py", "def (:\n") is None

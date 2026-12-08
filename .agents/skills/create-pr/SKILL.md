@@ -246,9 +246,9 @@ Run the appropriate suite based on PR type:
 
 ```bash
 # Linters only — no Python changed. Each tool reads its scope from config.
-# ruff over the repository, pyright on the changed files: the whole-project
-# pyright run is CI's (PAD-18-026, PAD-18-027). pyright-changed goes through
-# run-if-changed.sh, so Phase 3c reuses the pass.
+# ruff over the repository, pyright on the changed files and their test
+# importers: the whole-project pyright run is CI's (PAD-18-026, PAD-18-027).
+# pyright-changed goes through run-if-changed.sh, so Phase 3c reuses the pass.
 G=.agents/skills/shared/run-if-changed.sh
 uv run ruff check && uv run ruff format --check
 "$G" pyright-changed-main vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed
@@ -363,10 +363,10 @@ Run CI's cheap pull-request checks on the whole branch diff, last, right before
 the push (PAD-18-021). The gate above does not cover them. The mirror runs CI's
 generated-file sync, front matter, ADR index, spec-lint, Markdown and workflow
 checks — the ones that answer in a few minutes — on whatever PR type this is,
-and pyright on the branch's changed files. It runs none of CI's expensive
-checks: whole-project pyright, the spec-corpus suite, the guard tests and the
-site build are CI's, and the required `CI gate` judges the
-jobs that run them (PAD-18-023, PAD-18-031). The tree must be clean: commit
+and pyright on the branch's changed files and their test importers. It runs
+none of CI's expensive checks: whole-project pyright, the spec-corpus suite,
+the guard tests and the site build are CI's, and the required `CI gate` judges
+the jobs that run them (PAD-18-023, PAD-18-031). The tree must be clean: commit
 every fix from Phases 3 and 3b first.
 
 ```bash

@@ -66,9 +66,14 @@ PYRIGHT_ARGV = ("uv", "run", "pyright")
 
 #: A slice of more files than this runs pyright in a heavy-check slot
 #: (#5947). A change to a widely imported module selects hundreds of test
-#: files, and pyright over them takes the time and memory of a heavy check;
-#: a smaller slice answers in seconds and waits for no slot.
+#: files, and pyright over them takes the time and memory of a heavy check
+#: (664 files took about 130 s, #7036); a smaller slice waits for no slot.
 HEAVY_SLICE = 100
+
+#: How long a large slice waits for a slot, in seconds, before the wrapper
+#: gives up (exit 75). Below the pre-push mirror's 1200 s check timeout, so
+#: a long wait there is reported as no slot, not as a timed-out pyright.
+HEAVY_SLICE_WAIT = 600
 
 
 class PyrightScopeError(ValueError):
@@ -173,12 +178,12 @@ def select_slice(
 def pyright_argv(files: Sequence[str]) -> list[str]:
     """The pyright command for *files*, in a heavy-check slot when large.
 
-    A run already in a slot (the pre-push mirror's) takes no second one:
-    the slot wrapper runs a nested command directly.
+    A command already running in a slot takes no second one: the wrapper
+    runs a nested command directly (``VULTRON_HEAVY_LOCK_HELD``).
     """
     command = [*PYRIGHT_ARGV, *files]
     if len(files) > HEAVY_SLICE:
-        return list(under_heavy_lock(command))
+        return list(under_heavy_lock(command, wait=HEAVY_SLICE_WAIT))
     return command
 
 
@@ -221,7 +226,8 @@ def _may_have_importers(path: str) -> bool:
 
     The import index parses every test file, which takes seconds, so it is
     built only when a change can select one. A deleted module counts: the
-    tests importing it break.
+    tests importing it break. A ``.pyi`` stub selects none: the index maps
+    ``.py`` modules only, and the tree holds no stub.
     """
     return path.endswith(".py") and path.startswith(
         (SOURCE_PREFIX, TEST_PREFIX)
@@ -233,7 +239,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     try:
         root, chosen = _selected(args.base)
-    except (BackstopError, PyrightScopeError, OSError) as exc:
+    except (
+        BackstopError,
+        PyrightScopeError,
+        OSError,
+        UnicodeDecodeError,
+    ) as exc:
         print(f"pyright-changed: {exc}", file=sys.stderr)
         return 2
     files = chosen.files
@@ -249,7 +260,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(
         f"pyright-changed: checking {len(files)} file(s): "
         f"{len(chosen.changed)} changed, "
-        f"{len(chosen.importing)} test(s) importing a change",
+        f"{len(chosen.importing)} test(s) targeted-tests selects for it",
         flush=True,
     )
     # A fixed argv plus paths git listed, run from the repository root.

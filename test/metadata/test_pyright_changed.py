@@ -10,12 +10,13 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""``pyright-changed`` checks the branch's changed files in pyright's scope.
+"""``pyright-changed`` checks the changed files and their test importers.
 
-The local linter step runs pyright on what the change touches, and CI runs it
-on the whole project (PAD-18-026, PAD-18-027). The file selection is the
-part that can go wrong silently: a file left out is a type error first seen
-in CI, and a file outside pyright's configured scope is one CI never checks.
+The local linter step runs pyright on what the change touches, the changed
+files and the test files importing them, and CI runs it on the whole project
+(PAD-18-026, PAD-18-027). The file selection is the part that can go wrong
+silently: a file left out is a type error first seen in CI, and a file
+outside pyright's configured scope is one CI never checks.
 """
 
 from __future__ import annotations
@@ -28,9 +29,11 @@ import pytest
 
 from test.metadata._git_repo import commit_all, commit_base, git
 from vultron.metadata.planning import pyright_changed
+from vultron.metadata.planning.ci_mirror import DEFAULT_TIMEOUT
 from vultron.metadata.planning.heavy_lock import under_heavy_lock
 from vultron.metadata.planning.pyright_changed import (
     HEAVY_SLICE,
+    HEAVY_SLICE_WAIT,
     PYRIGHT_ARGV,
     PyrightScope,
     PyrightScopeError,
@@ -39,8 +42,16 @@ from vultron.metadata.planning.pyright_changed import (
     select_files,
     select_slice,
 )
+from vultron.metadata.text_cache import CACHE_DIR_ENV
 
 _REPO_ROOT = Path(__file__).parents[2]
+
+
+@pytest.fixture(autouse=True)
+def _empty_text_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Index test files afresh, never into the host's shared cache."""
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path / "text-cache"))
+
 
 #: The project's scope as `pyrightconfig.json` declares it, in its shapes: a
 #: directory, a `**` glob, a nested directory and a top-level one.
@@ -338,7 +349,7 @@ def test_an_unchanged_test_importing_a_changed_module_is_checked(
     files = ["test/test_mod.py", "vultron/mod.py"]
     assert calls == [([*PYRIGHT_ARGV, *files], package_branch)]
     out = capsys.readouterr().out
-    assert "checking 2 file(s): 1 changed, 1 test(s) importing a change" in out
+    assert "checking 2 file(s): 1 changed, 1 test(s) targeted-tests" in out
 
 
 @pytest.mark.spec("PAD-18-026")
@@ -374,6 +385,7 @@ def test_a_changed_test_helper_selects_the_tests_importing_it(
     ]
 
 
+@pytest.mark.spec("PAD-18-026")
 def test_a_diff_with_no_package_python_builds_no_index(
     package_branch: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -391,6 +403,7 @@ def test_a_diff_with_no_package_python_builds_no_index(
     assert capsys.readouterr().out.split() == []
 
 
+@pytest.mark.spec("PAD-18-026")
 def test_a_large_slice_runs_pyright_in_a_heavy_check_slot() -> None:
     """Hundreds of importers cost what a heavy check costs (#5947)."""
     small = [f"test/test_{i}.py" for i in range(HEAVY_SLICE)]
@@ -398,5 +411,37 @@ def test_a_large_slice_runs_pyright_in_a_heavy_check_slot() -> None:
 
     assert pyright_argv(small) == [*PYRIGHT_ARGV, *small]
     assert pyright_argv(large) == list(
-        under_heavy_lock((*PYRIGHT_ARGV, *large))
+        under_heavy_lock((*PYRIGHT_ARGV, *large), wait=HEAVY_SLICE_WAIT)
     )
+
+
+def test_the_slot_wait_ends_inside_the_mirror_check_timeout() -> None:
+    """A wait past the mirror's timeout would read as a pyright timeout."""
+    assert HEAVY_SLICE_WAIT < DEFAULT_TIMEOUT
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        OSError("test/test_mod.py: permission denied"),
+        UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"),
+    ],
+)
+def test_a_test_file_the_index_cannot_read_is_reported_not_raised(
+    package_branch: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    fault: Exception,
+) -> None:
+    """An unreadable or non-UTF-8 test file exits 2 with one line."""
+
+    def unreadable(*args: object) -> None:
+        raise fault
+
+    monkeypatch.setattr(pyright_changed, "branch_selection", unreadable)
+    (package_branch / "vultron/mod.py").write_text("y = 1\n", encoding="utf-8")
+    calls = _record_calls(monkeypatch)
+
+    assert pyright_changed.main([]) == 2
+    assert calls == []
+    assert capsys.readouterr().err.startswith("pyright-changed: ")
