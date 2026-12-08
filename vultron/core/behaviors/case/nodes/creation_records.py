@@ -21,12 +21,15 @@ the ``Create(VulnerabilityCase)`` the creation built and queued, so the case's
 creation is one activity, delivered and ledgered (CLP-07-011, ADR-0157).
 :func:`creation_embargoes` is each embargo the creation wrote, which follows
 genesis as its own ``create_embargo_event`` entry (CLP-07-013).
+:func:`creation_contents` is the ``Add`` entry each item and reference the
+creation wrote takes.  :class:`_CreationRefusals` holds the creation commit
+node's failure reasons: a ledger refusal logs at DEBUG (SL-03-003), an entry
+that cannot be built (our fault) at WARNING (SL-03-001).
 """
 
 import logging
-from collections.abc import Callable
 from datetime import datetime
-from typing import cast
+from typing import Protocol, cast
 
 import py_trees
 from py_trees.common import Status
@@ -55,9 +58,17 @@ class _EntryNotCommitted(VultronError):
     """A creation entry that cannot be built, so none is committed (CLP-07-013)."""
 
 
-#: How a node records a failure reason (``fail_with_reason`` or
-#: ``fail_with_fault``).
-_Fail = Callable[..., Status]
+class _Fail(Protocol):
+    """How a node records a failure reason (``fail_with_reason`` or
+    ``fail_with_fault``)."""
+
+    def __call__(
+        self,
+        node: py_trees.behaviour.Behaviour,
+        reason: str,
+        *,
+        prefix: str | None = None,
+    ) -> Status: ...
 
 
 class _CreationRefusals:

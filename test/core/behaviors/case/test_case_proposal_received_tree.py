@@ -2880,6 +2880,7 @@ class TestADR0041GenesisCommitFailure:
         self,
         make_payload: Callable[..., Any],
         monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
         create_id: str | None,
         reason: str,
     ) -> None:
@@ -2898,6 +2899,8 @@ class TestADR0041GenesisCommitFailure:
             {} if create_id is None else {"create_case_activity_id": create_id}
         )
 
+        caplog.set_level(logging.DEBUG)
+
         result = self._run_commit_node(dl, case.id_, **context)
 
         assert result.status == Status.FAILURE
@@ -2906,6 +2909,17 @@ class TestADR0041GenesisCommitFailure:
         assert "genesis create_case ledger commit failed" in message
         assert reason in message
         assert dl.list_objects("CaseLedgerEntry") == []
+        # Our own records' fault, never hidden at DEBUG (SL-03-001).
+        own = [
+            r
+            for r in caplog.records
+            if "genesis create_case ledger commit failed" in r.message
+            and r.name.endswith(
+                "proposal_ledger.CommitNativeLedgerEntriesNode"
+            )
+        ]
+        assert own
+        assert {r.levelno for r in own} == {logging.WARNING}, own
 
     @pytest.mark.spec("CLP-07-013")
     def test_a_failed_later_entry_fails_and_stops_the_sequence(
@@ -3071,11 +3085,14 @@ class TestADR0041GenesisCommitFailure:
         assert own
         assert {r.levelno for r in own} == {logging.WARNING}, own
 
-    @pytest.mark.spec("BT-25-002")
     def test_a_refusal_the_loop_names_no_entry_for_is_a_wiring_fault(
         self,
     ) -> None:
-        """The refusal names the refused entry; with none, it is our fault."""
+        """The refusal names the refused entry; with none, it is our fault.
+
+        Defensive: the commit loop always stops at an entry this node
+        published, so only a direct call reaches the branch.
+        """
         from vultron.core.behaviors.case.nodes import (
             CommitNativeLedgerEntriesNode,
         )

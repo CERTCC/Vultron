@@ -142,7 +142,6 @@ def test_an_id_that_names_no_status_is_a_fault(dl: SqliteDataLayer) -> None:
         node._written_case_id()
 
 
-@pytest.mark.spec("BT-25-002")
 def test_a_refusal_naming_no_status_entry_is_a_wiring_fault() -> None:
     """A refused commit names its RM step; with no entry to name, our fault.
 

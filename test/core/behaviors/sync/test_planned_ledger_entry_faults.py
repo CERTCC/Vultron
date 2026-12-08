@@ -55,7 +55,7 @@ def _run(bridge: BTBridge, node: _PlannedAuthorsNode) -> tuple[bool, str]:
     return result.internal_error, result.feedback_message or ""
 
 
-@pytest.mark.spec("BT-25-008")
+@pytest.mark.spec("BTND-09-004")
 def test_a_work_list_item_of_another_type_is_a_wiring_fault(
     bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
 ) -> None:
