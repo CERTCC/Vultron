@@ -314,14 +314,14 @@ class TestCaseManagerCommitsFirst:
     ) -> None:
         """The trial apply runs before the commit: a step the apply function
         refuses stops the act with nothing committed or written."""
-        from vultron.core.behaviors.embargo import copy_commit
+        from vultron.core.behaviors import embargo_entry_commits
         from vultron.errors import VultronEntryRefusedError
 
         def _refuse(*_args: object, **_kwargs: object) -> Never:
             raise VultronEntryRefusedError("the step does not apply")
 
-        # The commit helper trial-applies the step before it commits.
-        monkeypatch.setattr(copy_commit, "trial_apply", _refuse)
+        # The node trial-applies the step before the loop commits it.
+        monkeypatch.setattr(embargo_entry_commits, "trial_apply", _refuse)
         net = _net("tc-trial")
         before = committed_semantic_types(net.stores[MANAGER], net.case_id)
         register = net.register(MANAGER)

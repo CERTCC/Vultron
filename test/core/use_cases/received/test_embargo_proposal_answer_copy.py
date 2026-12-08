@@ -347,7 +347,9 @@ def test_a_forced_commit_failure_leaves_no_write_behind(
 
     with pytest.MonkeyPatch.context() as patch:
         fail_commits(patch)
-        with pytest.raises(VultronBTInternalError, match="commit failed"):
+        with pytest.raises(
+            VultronBTInternalError, match="VultronLedgerCommitRefusedError"
+        ):
             act(net)
 
     assert _case_file(net, MANAGER) == before_file
@@ -399,7 +401,9 @@ def test_a_row_commit_that_fails_leaves_no_write_behind() -> None:
                 kw["semantic_type"] == CREATE_EMBARGO_CONSENT_SEMANTIC_TYPE
             ),
         )
-        with pytest.raises(VultronBTInternalError, match="commit failed"):
+        with pytest.raises(
+            VultronBTInternalError, match="VultronLedgerCommitRefusedError"
+        ):
             _propose(net)
 
     assert failed, "the act's own entry committed before the row's failed"
@@ -901,7 +905,9 @@ def test_an_accept_whose_re_issued_row_did_not_commit_is_not_kept() -> None:
     at = _later()
     with pytest.MonkeyPatch.context() as patch:
         failed = fail_commits(patch, when=_is_invitee_row_update)
-        with pytest.raises(VultronBTInternalError, match="commit failed"):
+        with pytest.raises(
+            VultronBTInternalError, match="VultronLedgerCommitRefusedError"
+        ):
             _accept(net, at=at)
     assert len(failed) == 1
 
@@ -1075,7 +1081,9 @@ def test_a_received_withdrawal_whose_row_commit_fails_writes_no_row() -> None:
 
     with pytest.MonkeyPatch.context() as patch:
         fail_commits(patch)
-        with pytest.raises(VultronBTInternalError, match="commit failed"):
+        with pytest.raises(
+            VultronBTInternalError, match="VultronLedgerCommitRefusedError"
+        ):
             _bystander_leaves(net)
 
     assert _row(net, MANAGER, BYSTANDER, net.initial_embargo_id) is (_S.AGREED)
@@ -1100,7 +1108,9 @@ def test_a_received_act_whose_consequence_fails_keeps_no_entry_for_it() -> (
 
     with pytest.MonkeyPatch.context() as patch:
         failed = fail_commits(patch)
-        with pytest.raises(VultronBTInternalError, match="commit failed"):
+        with pytest.raises(
+            VultronBTInternalError, match="VultronLedgerCommitRefusedError"
+        ):
             _bystander_leaves(net)
     assert failed, "the fault came after the Leave's own commit"
 

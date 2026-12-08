@@ -29,8 +29,8 @@ copy model (ADR-0124, #4294):
    commit subtree, BT-25-002) commits the
    ``Update(EmbargoEvent{status: TERMINATED})`` entry that carries it
    (ADR-0203), and only then is the result saved
-   (:class:`~vultron.core.behaviors.embargo_entry_commits.ComposesEmbargoEntryCommits`).  The termination
-   it stores is the one the ``Update`` states, its ``summary`` set
+   (:class:`~vultron.core.behaviors.embargo_entry_commits.ComposesEmbargoEntryCommits`).
+   The termination it stores is the one the ``Update`` states, its ``summary`` set
    (:meth:`~vultron.core.models.embargo_termination.EmbargoTermination.stated`),
    so a replica copying the entry stores the same one (EMB-13-010).
 

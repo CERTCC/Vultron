@@ -25,7 +25,7 @@ from fastapi.testclient import TestClient
 
 from test.demo.conftest import node_config
 from test.support.act_clock import ACT_AT
-from test.support.act_runner import run_in_act, run_tree
+from test.support.act_runner import run_in_act
 from test.support.objects import authored_at, make, with_times
 from test.support.received import delivered, peer_position, received_event
 from test.support.signing import signed_body
@@ -725,8 +725,7 @@ def test_a_diverged_replica_converges_after_the_case_managers_reseed(
     copy reflects (SYNC-16-023).  The peer ends with the CASE_MANAGER's case
     file and chain tail, and neither ledger records the fault (SYNC-16-002).
     """
-    from py_trees.common import Status
-
+    from test.support.embargo_entry_commits import commit_embargo_entries
     from test.support.embargo_register import propose, write_consent_rows
     from test.support.future_dates import days_from_now
     from test.support.inbox_replay import held_depth
@@ -735,11 +734,7 @@ def test_a_diverged_replica_converges_after_the_case_managers_reseed(
         TriggerActivityAdapter,
     )
     from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
-    from vultron.core.behaviors.bridge.bt_bridge import BTBridge
     from vultron.core.behaviors.embargo.copy_commit import consent_row_entry
-    from vultron.core.behaviors.embargo_entry_commits import (
-        ComposesEmbargoEntryCommits,
-    )
     from vultron.core.models.case import VulnerabilityCase
     from vultron.core.models.case_participant import CaseParticipant
     from vultron.core.models.embargo_apply import (
@@ -847,33 +842,22 @@ def test_a_diverged_replica_converges_after_the_case_managers_reseed(
         ),
     )
 
-    class _CommitRowNode(ComposesEmbargoEntryCommits):
-        """The CASE_MANAGER's row entry, committed in the node's own loop."""
-
-        def update(self) -> Status:
-            self._plan_embargo_entries(
-                case.id_,
-                [
-                    consent_row_entry(
-                        trigger_activity=TriggerActivityAdapter(case_actor_dl),
-                        actor_id=case_actor_id,
-                        case_id=case.id_,
-                        change=row_change,
-                        cause_id=f"{case.id_}/activities/invite",
-                        in_reply_to=None,
-                        at=authored_at(),
-                    )
-                ],
+    commit_embargo_entries(
+        case_actor_dl,
+        case_actor_id,
+        case.id_,
+        [
+            consent_row_entry(
+                trigger_activity=TriggerActivityAdapter(case_actor_dl),
+                actor_id=case_actor_id,
+                case_id=case.id_,
+                change=row_change,
+                cause_id=f"{case.id_}/activities/invite",
+                in_reply_to=None,
+                at=authored_at(),
             )
-            return Status.SUCCESS
-
-    committed = run_tree(
-        BTBridge(datalayer=case_actor_dl),
-        _CommitRowNode(name="CommitRow"),
-        actor_id=case_actor_id,
-        sync_port=SyncActivityAdapter(case_actor_dl),
+        ],
     )
-    assert committed.status == Status.SUCCESS, committed.feedback_message
     manager_ledger = ledger_entries(case_actor_dl, case.id_)
     assert len(manager_ledger) == 1
 

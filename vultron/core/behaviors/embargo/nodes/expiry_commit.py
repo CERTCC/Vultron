@@ -28,10 +28,10 @@ sealed blob, and only then writes the row through the one apply function.  A
 commit the ledger refuses leaves the row as it was, and the node fails (it
 does not raise); an internal error, including a missing consent row, raises
 (CLP-10-025, ADR-0095).  The commit is the node's child, a work-list loop
-over the commit subtree, so it runs in the act's own tree (BT-25-001).  A replica copies the row from the ``Update`` entry
-through the consent slot, as it copies every other consent-row change
-(CM-23-016).  The trees place the node behind the CASE_MANAGER role gate
-(CM-28-016, BT-17-001).
+over the commit subtree, so it runs in the act's own tree (BT-25-001).  A
+replica copies the row from the ``Update`` entry through the consent slot,
+as it copies every other consent-row change (CM-23-016).  The trees place
+the node behind the CASE_MANAGER role gate (CM-28-016, BT-17-001).
 """
 
 from typing import ClassVar, cast
