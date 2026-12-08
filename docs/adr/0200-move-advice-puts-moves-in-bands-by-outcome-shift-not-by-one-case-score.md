@@ -133,7 +133,7 @@ The cases of #6450 do not call for it: the one sum that hides a trade-off is pub
 
 ## Validation
 
-The spike #6450 wrote the pathology cases as tests first, then ran the bands and the five aggregates against them ([Move Bands Against Pathology Cases](../topics/measuring_cvd/option_bands.md)).
+The spike #6450 wrote the pathology cases as tests first, then ran the bands and the five aggregates against them ([Move Bands Against Pathology Cases](../research/option_bands.md)).
 The bands fail one case of one pathology: an embargo extension is unhelpful where it should be harm-free, because the chance model cannot see the embargo's protection (#6492).
 Each aggregate fails at least four of the eight pathologies.
 The spike changed rule 2, which now counts each group of equivalent desiderata once, and confirmed the strict sign test of rule 5.
