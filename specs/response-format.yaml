@@ -346,8 +346,16 @@ groups:
     rationale: >-
       Activities are state-change assertions; the initiator must receive the response to update
       their model of the case state
-    verification: Integration tests in `test/demo/test_case_proposal_round_trip.py` confirm that response activities are
-      addressed to and delivered at the initiating actor's inbox, not the inbox that received the original activity.
+    verification: >-
+      `test_the_answer_is_addressed_to_the_proposer_not_the_receiving_inbox` in
+      `test/adapters/driving/fastapi/test_proposal_answer_delivery.py` has the
+      CASE_MANAGER answer a `Create(CaseProposal)` with an `Accept` and with a `Reject`.
+      For each answer it asserts that `to` is exactly the proposer and that no
+      addressing field names the CASE_MANAGER, whose inbox received the proposal.
+      `test_the_answer_is_delivered_to_the_proposers_inbox` in the same file runs the
+      outbox with the real HTTP delivery adapter and asserts one POST to the proposer's
+      inbox URL. The tests check the case-proposal answers only, not every response
+      type.
     stories:
     - story_2022_040
 - id: RF-07

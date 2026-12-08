@@ -279,16 +279,17 @@ groups:
       `test_add_log_entry_kwargs_forwarded` in
       `test/wire/as2/factories/test_sync_factories.py` asserts that the
       `Add(CaseLedgerEntry)` factory names the sender as `actor`.
-      `test_add_log_entry_object_is_entry` in the same file asserts that the `object` is
-      the entry itself, which carries `entry_hash` and `prev_log_hash`.
-      `test_commits_a_canonical_entry_and_returns_its_identity` in
-      `test/core/use_cases/triggers/test_sync_log_entry.py` and
-      `test_returns_202_with_the_entry_identity` in
+      `test_add_log_entry_object_is_entry` in the same file asserts that the factory's
+      `object` is the entry it is given, the model that carries `entry_hash` and
+      `prev_log_hash`. `test_fans_the_entry_out_to_the_peer_participant` in
+      `test/core/use_cases/triggers/test_sync_log_entry.py` asserts that the queued
+      `Add` names the peer participant as a recipient. Two tests check the trigger's
+      return value, not a replication message:
+      `test_commits_a_canonical_entry_and_returns_its_identity` in the trigger test file
+      and `test_returns_202_with_the_entry_identity` in
       `test/adapters/driving/fastapi/routers/test_demo_triggers.py` assert that the
-      committed entry's id and `entry_hash` are returned.
-      `test_fans_the_entry_out_to_the_peer_participant` in the trigger test file asserts
-      that the queued `Add` names the peer participant as a recipient. No test asserts
-      the predecessor hash on a delivered message.
+      committed entry's id and `entry_hash` are returned. No test asserts `entryHash` or
+      `prevLogHash` on a delivered body.
     stories:
     - story_2026_045
     - story_2022_089
@@ -1374,13 +1375,17 @@ groups:
       entry stays in the peer's append-only ledger, so a lower position is never true.
     verification: >-
       Tests in `test/core/use_cases/received/test_replica_projection.py` record each
-      position a replica states and assert that the sequence never decreases.
+      position a replica states and check the sequence.
       `test_a_replicas_stated_position_never_moves_back` delivers the entries, a repeat
       of every entry and then a stale case copy. It asserts that the replica's stamped
       position, its case `ledger_position` and each `Read(<case>/ledger)` it sends are
       in nondecreasing order, and that the stale copy is skipped.
-      `test_a_replica_seeded_by_a_copy_never_states_less_than_the_copy` asserts that no
-      position the replica states after a seeding copy is below the copy's position.
+      `test_a_replica_seeded_by_a_copy_never_states_less_than_the_copy` is a strict
+      xfail tracked by #7029. It checks that no position a replica states after a
+      seeding copy is below the copy's position, and it fails today: a replica seeded by
+      a copy states the copy's position in its `Read`, then stamps its empty chain's
+      index -1 on its next activity. Thus a copy-seeded replica can regress its stated
+      position today.
     stories:
     - story_2026_045
   - id: SYNC-08-005
@@ -1824,17 +1829,22 @@ groups:
     rationale: Channelling all replica writes through the receive behavior tree ensures that effects are applied in
       the correct order and that the already-stored gate (SYNC-12-003) is the sole idempotency mechanism.
     verification: >-
-      Tests deliver an `Add(CaseLedgerEntry)` from an actor that is not the case's
-      CASE_MANAGER and observe the replica. `test_case_actor_spoofed_sender_fails` in
-      `test/core/behaviors/sync/test_add_log_entry_tree.py` uses a chain-consistent
-      entry for a seeded case, so only the sender check can refuse it. It asserts that
-      the tree fails and stores no entry. `test_announce_from_non_case_actor_is_refused`
-      in `test/core/use_cases/received/test_sync.py` asserts that the use case refuses
-      the delivery, names the sender in its reason and stores nothing.
+      `test_only_the_case_manager_commits_a_participant_assertion` in
+      `test/core/behaviors/sync/test_ledger_commit_authority.py` delivers a
+      participant's `Add(Note)` directly to a replica and to the CASE_MANAGER. It
+      asserts that the replica refuses it and writes no ledger entry, while the
+      CASE_MANAGER commits one. Thus a received case activity other than
+      `Add(CaseLedgerEntry)` is not a source of replica entries. The marked tests check
+      who may send the `Add(CaseLedgerEntry)` itself.
+      `test_case_actor_spoofed_sender_fails` in
+      `test/core/behaviors/sync/test_add_log_entry_tree.py` and
+      `test_announce_from_non_case_actor_is_refused` in
+      `test/core/use_cases/received/test_sync.py` assert that a ledger Add from an actor
+      that is not the CASE_MANAGER stores no entry, and
       `test_ledger_context_composes_the_in_case_guard` in
       `test/core/behaviors/test_sender_guard.py` asserts that a ledger activity gets the
-      in-case sender guard. The tests check the `Add` path only; no test looks for other
-      paths that write a replica entry.
+      in-case sender guard. The tests check the `Add(Note)` path only; no test checks
+      other received activities or local writes for a replica entry.
     stories:
     - story_2026_057
   - id: SYNC-13-003

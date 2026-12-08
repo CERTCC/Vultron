@@ -25,7 +25,7 @@ groups:
       the handlers. These stages can then rely on the AS2 structure.
     verification: >-
       Unit tests in `test/wire/as2/test_parser.py` check that `parse_activity` refuses a
-      body that breaks AS2 structure:
+      body whose `type` is missing, blank or unknown:
       `test_parse_activity_raises_missing_type_when_type_absent` and
       `test_parse_activity_reads_blank_type_as_missing_not_unknown` assert a missing or
       blank `type` raises `VultronParseMissingTypeError`, and
@@ -33,7 +33,8 @@ groups:
       `type` raises `VultronParseUnknownTypeError`.
       `test_none_parse_result_returns_rejected` in
       `test/core/behaviors/inbox/test_process_payload.py` asserts that a body the parser
-      refuses gives a `rejected` inbox outcome with no extracted event.
+      refuses gives a `rejected` inbox outcome with no extracted event. The named tests
+      exercise only the `type` rule; other AS2 structural rules are not exercised.
     note: >-
       Two distinct type lookups act on an inbound activity, and this requirement
       governs the first. Vocabulary-level type resolution (the AS2 `WIRE_TYPE_MAP`,

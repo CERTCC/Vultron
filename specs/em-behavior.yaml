@@ -1206,10 +1206,10 @@ groups:
       `test/core/behaviors/embargo/nodes/test_lifecycle.py` runs the teardown as the
       CASE_MANAGER and asserts that EM is EXITED and a teardown entry is committed.
       `test_emits_announce_when_active_embargo_removed` in
-      `test/core/behaviors/embargo/test_announce_teardown_tree.py` delivers ET to the
-      CASE_MANAGER. It asserts that EM is EXITED and that one `Announce` of the received
-      `Update` is queued for the other participants. The tests do not assert that no EK
-      message is queued.
+      `test/core/behaviors/embargo/test_announce_teardown_tree.py` runs the
+      CASE_MANAGER's teardown tree on an ET. It asserts that EM is EXITED and that one
+      `Announce` of the received `Update` is queued for the other participants. The
+      tests do not assert that no EK message is queued.
     testable: true
     adr:
     - ADR-0212

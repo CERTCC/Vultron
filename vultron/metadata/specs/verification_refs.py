@@ -312,38 +312,68 @@ def check_test_refs(
 #: without a test file (MS-10-009): those the MS-10-011 marker check holds.
 DIRECTORY_ONLY_KINDS: frozenset[SpecKind] = IMPLEMENTER_KINDS
 
+#: A path under a test root that is not a ``.py`` file, with or without a
+#: trailing slash: ``test/``, ``test/demo``, ``integration_tests/x/``.
+_TEST_DIR_RE = re.compile(
+    r"(?<![\w./-])((?:test|integration_tests)/(?:[\w.-]+/)*[\w.-]*)"
+    r"(?![\w./-])"
+)
+#: The basename of a module pytest collects as tests. A ``conftest.py`` or a
+#: ``_helpers.py`` holds no test, so naming one names no check.
+_TEST_MODULE_RE = re.compile(r"^(?:test_[\w.-]*|[\w.-]*_test)\.py$")
 
-def directory_only_problem(
-    spec_id: str, spec: Spec, index: SuiteIndex
-) -> str | None:
-    """The error for a clause that names a test directory and no test file.
 
-    Only :data:`DIRECTORY_ONLY_KINDS` are held to this. A clause that names
-    a test file, or no test directory, passes; whether a named file exists is
-    MS-15-001's finding, and whether it carries the marker is MS-10-011's.
+def _named_test_dirs(text: str) -> list[str]:
+    """Test directories *text* names, in order, without repeats."""
+    return list(
+        dict.fromkeys(
+            d for d in _TEST_DIR_RE.findall(text) if not d.endswith(".py")
+        )
+    )
+
+
+def _names_a_test_module(text: str) -> bool:
+    """Whether *text* names a test module, whether or not it exists yet.
+
+    A missing file is MS-15-001's finding, and a spec written before its
+    test may suppress that one (``phantom_path_ref``), so existence is not
+    read here.
     """
-    if spec.kind not in DIRECTORY_ONLY_KINDS or not spec.verification:
+    return any(
+        _TEST_MODULE_RE.match(ref.rsplit("/", 1)[-1])
+        for ref, _node in _PY_REF_RE.findall(text)
+    )
+
+
+def directory_only_problem(spec_id: str, spec: Spec) -> str | None:
+    """The error for a clause that names a test directory and no test module.
+
+    Only :data:`DIRECTORY_ONLY_KINDS` are held to this. A clause that names a
+    test module, or no test directory, passes. A source file, a
+    ``conftest.py`` or a helper module is not a test module. Whether a named
+    module exists is MS-15-001's finding, and whether it carries the marker
+    is MS-10-011's.
+    """
+    text = spec.verification
+    if spec.kind not in DIRECTORY_ONLY_KINDS or not text:
         return None
-    refs = clause_refs(spec.verification, index)
-    if not refs.dirs or refs.files:
+    dirs = _named_test_dirs(text)
+    if not dirs or _names_a_test_module(text):
         return None
     return (
         f"{spec_id}: kind={spec.kind.value} verification names no test "
-        f"file, only {', '.join(f'`{d}`' for d in refs.dirs)} (MS-10-009). "
+        f"file, only {', '.join(f'`{d}`' for d in dirs)} (MS-10-009). "
         f"Name the test file that carries "
         f'@pytest.mark.spec("{spec_id}") and say what it asserts.'
     )
 
 
-def check_directory_only_clauses(
-    registry: SpecRegistry, index: SuiteIndex
-) -> list[str]:
+def check_directory_only_clauses(registry: SpecRegistry) -> list[str]:
     """Hard errors for every :func:`directory_only_problem` in the corpus."""
     return [
         problem
         for spec_id, spec in sorted(registry.all_specs.items())
-        if (problem := directory_only_problem(spec_id, spec, index))
-        is not None
+        if (problem := directory_only_problem(spec_id, spec)) is not None
     ]
 
 

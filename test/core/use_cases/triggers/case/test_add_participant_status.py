@@ -630,7 +630,12 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
             )
         )
         case = cast(VulnerabilityCase, self.dl.read(self.case.id_))
-        assert case.em_state == EM.NONE
+        # Setup checks use pytest.fail, not assert: raises=AssertionError must
+        # catch only the missing proposal, never a broken fixture.
+        if case.em_state != EM.NONE:
+            pytest.fail(
+                f"setup: the case must start at EM None, not {case.em_state}"
+            )
 
         request = AddParticipantStatusTriggerRequest(
             actor_id=self.actor.id_,
@@ -649,7 +654,8 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         )
 
         sent = [self.dl.read(i) for i in set(self.dl.outbox_list()) - before]
-        assert sent, "the Vendor Aware status itself is queued"
+        if not sent:
+            pytest.fail("setup: the Vendor Aware status itself is not queued")
         objects = [getattr(activity, "object_", None) for activity in sent]
         proposals = [
             obj

@@ -536,7 +536,7 @@ groups:
       `TentativeReject(Offer(VulnerabilityReport))`. In
       `test/wire/as2/factories/test_report_factories.py`,
       `test_rm_invalidate_report_returns_tentative_reject` and
-      `test_rm_invalidate_report_object_is_offer` assert that the factory builds an
+      `test_rm_invalidate_report_object_is_offer` assert that the factory builds a
       `TentativeReject` whose object is the `Offer`. No marked test matches the built
       activity against the pattern.
     adr:
@@ -617,7 +617,7 @@ groups:
     verification: >-
       `test/wire/as2/test_case_management_message_forms.py` checks both sides.
       `test_the_registered_pattern_has_the_form` asserts that the `DEFER_CASE` pattern
-      names a `Ignore` of the case.
+      names an `Ignore` of the case.
       `test_the_sent_message_has_the_form_and_reads_as_its_semantic` asserts that the
       sent body has that type and object type and reads back as `DEFER_CASE`.
       `test_the_other_verb_on_the_case_is_the_other_semantic` asserts that the same body

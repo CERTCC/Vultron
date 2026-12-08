@@ -1049,8 +1049,12 @@ groups:
       Checked at spec review: for each new or changed `verification:` clause the
       reviewer asks whether the named check would fail if the requirement were violated,
       and reports a FAIL when it would not (`.agents/skills/pr-triage`). The existence
-      of a named path is enforced by MS-15-001, of a named test by MS-10-010, and of
-      a protocol requirement's marker in a named test by MS-10-011.
+      of a named path is enforced by MS-15-001, of a named test by MS-10-010, and of a
+      protocol requirement's marker in a named test by MS-10-011. A `protocol` or
+      `foundation` clause that names a test directory and no test module is a spec-lint
+      hard error: `TestDirectoryOnlyClauses` in
+      `test/metadata/specs/test_verification_refs.py` checks that such a clause fails
+      `lint()`, and that one naming a test module passes.
     relationships:
     - rel_type: refines
       spec_id: MS-10-003

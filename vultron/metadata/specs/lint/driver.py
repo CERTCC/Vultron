@@ -202,7 +202,7 @@ def lint(
     hard_errors.extend(_check_phantom_paths(registry, spec_dir.parent))
     suite_index = SuiteIndex.build(spec_dir.parent)
     hard_errors.extend(check_test_refs(registry, spec_dir.parent, suite_index))
-    hard_errors.extend(check_directory_only_clauses(registry, suite_index))
+    hard_errors.extend(check_directory_only_clauses(registry))
     source_scan = _SourceScan(spec_dir.parent)
     hard_errors.extend(_check_phantom_spec_id_citations(registry, source_scan))
     hard_errors.extend(_check_phantom_symbols(registry, source_scan))

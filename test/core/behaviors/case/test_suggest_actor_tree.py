@@ -37,15 +37,25 @@ import pytest
 from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
+from test.core.use_cases.received._ledger_network import (
+    BYSTANDER,
+    MANAGER,
+    OWNER,
+    PROPOSER,
+    LedgerNetwork,
+)
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_tree
 from test.support.clock_decisions import clock_decision_node_ids
+from test.support.ledger import ledger_entries
+from test.support.objects import authored_at
 from test.support.refusal_effects import refusal_effect_node_ids
 from test.support.sender_sequence_stage import sender_sequence_node_ids
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.nodes.actor import (
     EvaluateDefaultRolesNode,
@@ -110,6 +120,8 @@ from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.protocol_pair import (
     ProtocolPair,
 )
+from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.states.em import EM
 from vultron.core.use_cases.received.actor.offer_case_participant import (
     AcceptOfferCaseParticipantReceivedUseCase,
     OfferCaseParticipantReceivedUseCase,
@@ -120,6 +132,7 @@ from vultron.core.use_cases.received.actor.suggest import (
 )
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronWiringError
+from vultron.wire.as2.factories import recommend_actor_activity
 
 _REC_ID = "https://example.org/recommendations/rec-1"
 _RECOMMENDER = "https://example.org/actors/recommender"
@@ -132,6 +145,7 @@ _RECOMMEND_RULE = OfferActorToCaseReceivedUseCase.sender_entitlement
 _ACCEPT_RULE = AcceptOfferCaseParticipantReceivedUseCase.sender_entitlement
 _REJECT_RULE = RejectOfferCaseParticipantReceivedUseCase.sender_entitlement
 _MANAGER = "https://example.org/actors/case-manager"
+_DUPLICATE_RECOMMENDED = "https://example.org/users/vendor-c"
 
 
 def _invite_id_as_manager(
@@ -1120,6 +1134,44 @@ def test_another_pending_offer_is_a_duplicate_beside_this_ones_own() -> None:
         object_ids={0: own},
     )
     assert _pending_offer_status(dl) == Status.SUCCESS
+
+
+@pytest.mark.spec("CM-16-008")
+def test_a_duplicate_recommendation_is_recorded_in_the_ledger() -> None:
+    """A second ``Offer(Actor)`` for an actor whose ``Offer(CaseParticipant)``
+    to the Case Owner is still pending is committed to the CASE_MANAGER's
+    ledger as its own entry, and is not offered to the Case Owner again
+    (CM-16-008)."""
+    net = LedgerNetwork(
+        "https://example.org/cases/duplicate-recommendation", em_state=EM.NONE
+    )
+    recommendation_ids: list[str] = []
+    for recommender in (PROPOSER, BYSTANDER):
+        recommendation = recommend_actor_activity(
+            _DUPLICATE_RECOMMENDED,
+            target=net.case_id,
+            actor=recommender,
+            to=[MANAGER],
+            at=authored_at(),
+        )
+        verdict = net.receive(
+            MANAGER, json.loads(dump_outbound_body(recommendation))
+        )
+        assert verdict.disposition is HandlerDisposition.APPLIED, (
+            verdict.reason
+        )
+        recommendation_ids.append(recommendation.id_)
+
+    # The second arrived while the first's Offer was pending: a duplicate.
+    assert len(net.queued(MANAGER, to=OWNER, type_="Offer")) == 1
+    recorded = [
+        entry
+        for entry in ledger_entries(net.stores[MANAGER], net.case_id)
+        if entry.log_object_id == recommendation_ids[1]
+    ]
+    assert [entry.semantic_type for entry in recorded] == [
+        "offer_actor_to_case"
+    ], recorded
 
 
 def _pending_offer_status(dl: SqliteDataLayer) -> Status:

@@ -82,11 +82,13 @@ groups:
       Unit tests in `test/core/behaviors/case/nodes/test_guarded_commit_tree.py` check
       the commit side of the CASE_MANAGER's authority.
       `test_guarded_commit_tree_calls_commit_for_case_manager` and
-      `test_guarded_commit_tree_skips_commit_for_non_manager` run the guarded commit
-      tree and assert that only the CASE_MANAGER's run commits a ledger entry.
-      `test_guarded_commit_tree_entry_references_correct_case_id` asserts that the
-      committed `CaseLedgerEntry` names the case. No test checks that a participant
-      reads canonical state from the CASE_MANAGER rather than from a peer.
+      `test_guarded_commit_tree_skips_commit_for_non_manager` patch the commit node and
+      assert that the commit node runs for the CASE_MANAGER's run of the guarded commit
+      tree and not for a non-manager's; they see no committed entry.
+      `test_guarded_commit_tree_entry_references_correct_case_id` runs the tree
+      unpatched and asserts that each committed `CaseLedgerEntry` names the case. No
+      test checks that a participant reads canonical state from the CASE_MANAGER rather
+      than from a peer.
     stories:
     - story_2026_059
   - id: CM-02-003
@@ -145,22 +147,31 @@ groups:
       any participant can start them through the CASE_MANAGER, a participant can close
       the case, change the embargo, admit a party that nobody checked, or take the case.
     verification: >-
-      Unit tests deliver each owner-only decision to the CASE_MANAGER from an actor that
-      is not the Case Owner and assert that it is refused and changes nothing. In
-      `test/core/use_cases/received/test_sender_entitlement.py`,
+      Unit tests deliver owner-only decisions to the CASE_MANAGER from an actor that is
+      not the Case Owner. In `test/core/use_cases/received/test_sender_entitlement.py`,
       `test_recommendation_accept_from_non_owner_is_refused` and
-      `test_recommendation_reject_from_non_owner_is_refused` cover the decision on a
-      participant invitation, `test_owner_embargo_decision_from_a_non_owner_is_refused`
-      covers embargo activation, and
+      `test_recommendation_reject_from_non_owner_is_refused` send the decision on a
+      participant invitation from a participant. Both assert that it is refused and that
+      only a refusal notice goes out; only the Reject test also asserts that no ledger
+      entry is committed. `test_owner_embargo_decision_from_a_non_owner_is_refused`
+      covers embargo activation and the rejection of a proposal, and
       `test_embargo_termination_from_a_non_owner_is_refused` covers termination of the
-      active embargo. `test_proposal_from_a_non_owner_cannot_win_ownership` in
-      `test/core/use_cases/received/actor/test_ownership.py` covers ownership transfer,
-      and `test_offer_from_a_participant_that_is_not_the_owner_is_refused` in
-      `test/core/use_cases/received/actor/test_role_offer_routing.py` covers an
-      additional role. For case closure,
+      active embargo. Each asserts that the activity is refused, that the EM state,
+      active embargo and consent rows are unchanged, and that no ledger entry is
+      committed. In `test/core/use_cases/received/actor/test_ownership.py`,
+      `test_proposal_from_a_non_owner_cannot_win_ownership` sends an ownership-transfer
+      proposal from an actor off the roster, so the participant rule alone can refuse
+      it; `test_offer_from_a_participant_that_is_not_case_owner_is_refused` sends it
+      from a participant and asserts that it is refused and that the owner, roles and
+      ledger are unchanged.
+      `test_offer_from_a_participant_that_is_not_the_owner_is_refused` in
+      `test/core/use_cases/received/actor/test_role_offer_routing.py` asserts that a
+      role offer from a participant is refused and commits no entry. For case closure,
       `test_non_owner_leave_does_not_close_case_actor` in
-      `test/core/use_cases/received/test_close_case_role_semantics.py` asserts that a
-      non-owner Leave leaves the CASE_MANAGER open.
+      `test/core/use_cases/received/test_close_case_role_semantics.py` delivers a
+      non-owner's Leave, which the test does not assert is refused, and asserts only
+      that the CASE_MANAGER's RM state is not CLOSED. No test delivers a case closure
+      from a non-owner and asserts that it is refused and changes nothing.
     scope:
     - production
     stories:
@@ -1346,9 +1357,10 @@ groups:
       `test_add_note_trigger_makes_one_add_note_to_case_entry`, runs the add-note
       trigger for a participant and delivers its `Add(Note)` to the CASE_MANAGER. It
       asserts that the CASE_MANAGER commits one `add_note_to_case` entry and that
-      another active participant receives it once and holds the note. The author also
-      receives the entry, and the test asserts that the note is not attached to the
-      author's case twice. `TestAddNoteToCaseTriggerBT` in
+      another active participant receives it once and holds the note. The test conflicts
+      with the statement's exclusion of the author: it asserts that the author also
+      receives the entry, and checks only that the note is not attached to the author's
+      case twice. #7180 tracks the conflict. `TestAddNoteToCaseTriggerBT` in
       `test/core/behaviors/note/test_add_note_trigger_tree.py` asserts only that the
       trigger tree queues its activity.
     relationships:
@@ -3797,13 +3809,17 @@ groups:
       Unit tests in `test/core/use_cases/received/actor/test_offer_case_participant.py`
       deliver the Case Owner's `Accept(Offer(CaseParticipant))` to the CASE_MANAGER.
       `test_first_accept_still_invites` asserts that a ledger entry is committed.
-      `test_recommender_notified_via_core_state` asserts that an activity goes to the
-      recommender. `test_the_deferred_answer_embeds_the_recommendation_as_received`
-      asserts that this answer embeds the recommender's Offer as it arrived, and
+      `test_recommender_notified_via_core_state` in class
+      `TestAcceptOfferCaseParticipantReceivedUseCase` (not the Reject class's test of
+      the same name) asserts that an activity goes to the recommender.
+      `test_the_deferred_answer_embeds_the_recommendation_as_received` asserts that this
+      answer embeds the recommender's Offer as it arrived, and
       `test_the_invite_credits_the_owner_and_answers_its_accept` asserts the stub Invite
       the CASE_MANAGER sends. `test_answer_routes_to_its_own_semantics_with_in_reply_to`
-      in `test/core/use_cases/received/actor/test_recommendation_answer.py` asserts that
-      the answer's `inReplyTo` names the recommendation.
+      in `test/core/use_cases/received/actor/test_recommendation_answer.py` builds the
+      answer with the CASE_MANAGER's trigger-activity adapter and asserts that its
+      `inReplyTo` names the recommendation; it checks the adapter's builder, not the
+      answer the use case queues.
       `test_the_guards_run_before_the_commit_and_either_emit` in
       `test/core/behaviors/case/test_suggest_actor_tree.py` asserts that the guards come
       before the commit and both emits. No test asserts the fan-out of the entry.
@@ -3887,15 +3903,18 @@ groups:
       CASE_MANAGER records it but does not forward a second Offer. This keeps one
       pending decision for each actor (CM-16-017).
     verification: >-
-      Unit tests in `test/core/behaviors/case/test_suggest_actor_tree.py` check how the
-      CASE_MANAGER finds a pending decision.
-      `test_success_when_a_request_for_the_actor_is_unanswered` asserts that the
-      pending-Offer lookup finds an unanswered `Offer(CaseParticipant)` in the ledger.
-      `test_another_pending_offer_is_a_duplicate_beside_this_ones_own` and
+      `test_a_duplicate_recommendation_is_recorded_in_the_ledger` in
+      `test/core/behaviors/case/test_suggest_actor_tree.py` delivers two `Offer(Actor)`
+      for the same actor from two participants to the CASE_MANAGER. It asserts that both
+      are applied, that only one `Offer(CaseParticipant)` goes to the Case Owner, so the
+      second was handled as a duplicate of a pending decision, and that the
+      CASE_MANAGER's ledger holds one `offer_actor_to_case` entry for the second
+      recommendation. Unit tests in the same file check the detection of the pending
+      decision. `test_success_when_a_request_for_the_actor_is_unanswered` asserts that
+      the pending-Offer lookup finds an unanswered `Offer(CaseParticipant)` in the
+      ledger, and `test_another_pending_offer_is_a_duplicate_beside_this_ones_own` and
       `test_the_offer_this_recommendation_forwarded_is_not_its_duplicate` assert that
-      only another pending Offer counts as a duplicate. These tests check the detection
-      of the duplicate. No test asserts the ledger entry for the duplicate
-      recommendation.
+      only another pending Offer counts as a duplicate.
     stories:
     - story_2022_053
     - story_2026_069
@@ -3921,8 +3940,12 @@ groups:
       `test_the_in_flight_and_participant_arms_emit_no_invite` in
       `test/core/behaviors/case/test_suggest_actor_tree.py` asserts, by tree structure,
       that the invite-in-flight and already-participant arms each send the recommender's
-      Accept and no Invite. No test asserts the ledger entry or its fan-out for this
-      case.
+      Accept and no Invite. `test_answer_routes_to_its_own_semantics_with_in_reply_to`
+      in `test/core/use_cases/received/actor/test_recommendation_answer.py` asserts that
+      the `inReplyTo` of the Accept the trigger-activity adapter builds names the
+      recommendation. That is the builder these arms use, but no test asserts
+      `in_reply_to` on the Accept this path queues. No test asserts the ledger entry or
+      its fan-out for this case.
     stories:
     - story_2022_013
     - story_2022_053
@@ -4281,7 +4304,9 @@ groups:
       `test/core/use_cases/received/actor/test_invite.py` delivers an inert invitee's
       Accept to the CASE_MANAGER. It asserts that the invitee's record is joined, that
       the ledger is sent to it in log-index order with the Accept's own entry included,
-      and that the full-case Invite entry comes last.
+      and that the full-case Invite entry comes last. Its case holds only the
+      CASE_MANAGER and the invitee, so no other active participant exists and the
+      fan-out of step (1) to every active participant is not observed.
       `test_case_announce_and_backfill_precede_the_first_committing_effect` in
       `test/core/behaviors/case/test_accept_invite_tree.py` asserts that the tree orders
       `Announce(VulnerabilityCase)`, then the backfill, then the full-case Invite.
@@ -5953,9 +5978,10 @@ groups:
     verification: >-
       `test_emit_accept_to_is_case_actor_id` in
       `test/core/behaviors/case/nodes/test_actor_and_announce_nodes.py` runs the
-      transferee's Accept emit node with a mock factory and asserts that the `to` it
-      passes names the CASE_MANAGER. The test does not assert that `to` names the
-      CASE_MANAGER only or that the offerer is left out.
+      transferee's Accept emit node with a mock factory. It asserts that the `to` the
+      node passes is exactly the CASE_MANAGER, so neither the offerer nor anyone else is
+      addressed. The test reads the `to` argument the node gives the factory; it does
+      not check the `cc` or other addressing fields of the built activity.
     relationships:
     - rel_type: refines
       spec_id: PCR-08-001
@@ -6853,8 +6879,12 @@ groups:
       with a `close_case` entry and no CLOSED status entry as still open.
       `test_close_report_on_an_open_case_is_refused` in
       `test/core/use_cases/received/test_close_report_on_case.py` asserts that a report
-      closure is refused and changes no RM state. No test asserts that an
-      `Add(ParticipantStatus)` carrying `rmState=CLOSED` is not used as a closure.
+      closure is refused and changes no RM state. No test checks the prohibition.
+      `test_a_status_reaching_closed_records_its_vf_advance` in
+      `test/core/behaviors/status/test_participant_status_acceptance.py` conflicts with
+      the statement: it runs the CASE_MANAGER's received tree on a participant's status
+      with `rmState=CLOSED` and asserts that the participant's latest status reads
+      RM.CLOSED. #7180 tracks the conflict.
     adr:
     - ADR-0050
     - ADR-0108
@@ -7393,8 +7423,9 @@ groups:
       asserts that the CASE_MANAGER's participant record is created with RM.RECEIVED in
       its `add_case_participant_to_case` entry and that RM.VALID and then RM.ACCEPTED
       follow as status entries. `test_exactly_one_creation_entry_per_participant`
-      asserts that these two status entries are the only ones after the participant
-      creation entries.
+      asserts that the ledger holds one `add_case_participant_to_case` entry for each
+      participant record, in roster order, and exactly two status entries. It counts the
+      status entries; it does not check their position or whose status they carry.
     relationships:
     - rel_type: refines
       spec_id: CM-23-005
