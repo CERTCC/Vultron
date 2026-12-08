@@ -5,8 +5,9 @@
     "https://w3id.org/security/data-integrity/v2"
   ],
   "type": "Reject",
-  "id": "urn:uuid:78fbaa3b-85ca-4322-a607-90941aca4e8d",
+  "id": "urn:uuid:5b163784-2b30-43ae-bab1-f21d7e7deb25",
   "name": "https://example.org/case-actors/alpha Reject urn:uuid:653760f5-776e-4047-a522-1174526ad048",
+  "inReplyTo": "urn:uuid:78fbaa3b-85ca-4322-a607-90941aca4e8d",
   "published": "2026-06-01T19:12:00.000000+00:00",
   "updated": "2026-06-01T19:12:00.000000+00:00",
   "to": [
@@ -73,6 +74,6 @@
     "verificationMethod": "https://example.org/case-actors/alpha#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z635QM4ZcuvNFFa1BBktKhs43Rifn9ednj6dkqjTMQaGbTqRAHBsLZxF6wStMfDrcyj2bjLjrhMNudDb72RZ8zbiS"
+    "proofValue": "z5v21hq3x2556S1tC3u7bCLKtKsQkdZoeW7kTJAVczfiGj3DgCQmN9NuiLk1CcZERp8jbBgSVrCARAfPta7RryU7C"
   }
 }

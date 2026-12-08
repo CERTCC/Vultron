@@ -94,6 +94,9 @@ from vultron.core.behaviors.case.nodes.proposal_case_lookup import (
     find_proposer_case,
     proposal_case_ids,
 )
+from vultron.core.behaviors.case.nodes.proposal_emits import (
+    EmitAcceptCaseProposalNode,
+)
 from vultron.core.behaviors.sender_entitlement import SenderRule
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.actor import VultronOrganization
@@ -526,6 +529,22 @@ class TestAFailedRejectDoesNotBecomeAnAccept:
 
         with pytest.raises(RuntimeError, match="no decline record"):
             node._on_success("https://example.org/reject/1", "{}")
+
+
+@pytest.mark.spec("RF-08-001")
+@pytest.mark.parametrize(
+    "node_cls", [EmitAcceptCaseProposalNode, EmitRejectCaseProposalNode]
+)
+def test_an_answer_with_no_received_create_is_a_wiring_error(
+    node_cls: type[EmitAcceptCaseProposalNode | EmitRejectCaseProposalNode],
+) -> None:
+    """The answer names the received ``Create(CaseProposal)``; a run that put
+    none on the blackboard cannot build one, so the node raises rather than
+    send an answer naming nothing."""
+    node = node_cls(proposal_id=_PROPOSAL_URI, proposer_uri=_VENDOR_URI)
+
+    with pytest.raises(VultronWiringError, match="RF-08-001"):
+        node._require_received_request_id()
 
 
 # ---------------------------------------------------------------------------

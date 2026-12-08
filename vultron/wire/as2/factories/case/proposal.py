@@ -24,6 +24,10 @@ from vultron.core.models.actor import CoreActor
 from vultron.wire.as2.factories._construct import build_activity
 from vultron.wire.as2.factories._inline import require_inline
 from vultron.wire.as2.factories.errors import VultronActivityConstructionError
+from vultron.wire.as2.vocab.activities.case_proposal import (
+    _AcceptCaseProposalActivity,
+    _RejectCaseProposalActivity,
+)
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
     as_Create,
@@ -89,6 +93,7 @@ def accept_case_proposal_activity(
     proposal: as_CaseProposal,
     to: list[str],
     *,
+    in_reply_to: str,
     at: datetime,
     **kwargs: Any,
 ) -> as_Accept:
@@ -103,19 +108,30 @@ def accept_case_proposal_activity(
         proposal: The ``as_CaseProposal`` being accepted (embedded inline as
             ``object_``).
         to: List of recipient URIs (typically the report receiver URI).
+        in_reply_to: The id of the ``Create(CaseProposal)`` the Accept
+            answers.  The proposal is not that activity, so the Accept
+            cannot take it from its ``object`` (RF-08-001, RF-08-005).
         **kwargs: Optional AS2 fields forwarded to the constructor.
 
     Returns:
-        An ``as_Accept`` whose ``object_`` is the ``as_CaseProposal``.
+        An ``Accept(CaseProposal)`` whose ``object_`` is the
+        ``as_CaseProposal`` and whose ``in_reply_to`` is *in_reply_to*.
 
     Raises:
-        VultronActivityConstructionError: If Pydantic validation fails.
+        VultronActivityConstructionError: If Pydantic validation fails,
+            *in_reply_to* blank included (RF-08-003).
     """
     return build_activity(
         "accept_case_proposal_activity",
-        as_Accept,
+        _AcceptCaseProposalActivity,
         at,
-        lambda: {"actor": actor_id, "object_": proposal, "to": to, **kwargs},
+        lambda: {
+            "actor": actor_id,
+            "object_": proposal,
+            "to": to,
+            "in_reply_to": in_reply_to,
+            **kwargs,
+        },
     )
 
 
@@ -124,6 +140,7 @@ def reject_case_proposal_activity(
     proposal: as_CaseProposal,
     to: list[str],
     *,
+    in_reply_to: str,
     at: datetime,
     **kwargs: Any,
 ) -> as_Reject:
@@ -138,17 +155,28 @@ def reject_case_proposal_activity(
         proposal: The ``as_CaseProposal`` being rejected (embedded inline as
             ``object_``).
         to: List of recipient URIs (typically the report receiver URI).
+        in_reply_to: The id of the ``Create(CaseProposal)`` the Reject
+            answers (RF-08-001, RF-08-005), as for
+            :func:`accept_case_proposal_activity`.
         **kwargs: Optional AS2 fields forwarded to the constructor.
 
     Returns:
-        An ``as_Reject`` whose ``object_`` is the ``as_CaseProposal``.
+        A ``Reject(CaseProposal)`` whose ``object_`` is the
+        ``as_CaseProposal`` and whose ``in_reply_to`` is *in_reply_to*.
 
     Raises:
-        VultronActivityConstructionError: If Pydantic validation fails.
+        VultronActivityConstructionError: If Pydantic validation fails,
+            *in_reply_to* blank included (RF-08-003).
     """
     return build_activity(
         "reject_case_proposal_activity",
-        as_Reject,
+        _RejectCaseProposalActivity,
         at,
-        lambda: {"actor": actor_id, "object_": proposal, "to": to, **kwargs},
+        lambda: {
+            "actor": actor_id,
+            "object_": proposal,
+            "to": to,
+            "in_reply_to": in_reply_to,
+            **kwargs,
+        },
     )

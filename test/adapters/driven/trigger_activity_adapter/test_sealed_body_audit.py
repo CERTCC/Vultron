@@ -101,6 +101,8 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 _ACTOR = "https://example.org/actors/coordinator"
 _PEER = "https://example.org/actors/vendor"
 _CASE_ACTOR = "https://example.org/actors/case-actor"
+#: The received ``Create(CaseProposal)`` a proposal answer names (RF-08-001).
+_PROPOSAL_CREATE = f"{_PEER}/creates/proposal-1"
 #: The act an ``Update`` record follows (an accepted ownership-transfer Offer).
 _CAUSE_ID = "https://example.org/activities/accepted-offer"
 
@@ -637,6 +639,7 @@ RECIPES: dict[str, Recipe] = {
         actor=_CASE_ACTOR,
         proposal=w.case_proposal(),
         to=[_PEER],
+        in_reply_to=_PROPOSAL_CREATE,
         at=authored_at(),
     ),
     "accept_case_proposal": lambda w: w.adapter_as(
@@ -646,6 +649,7 @@ RECIPES: dict[str, Recipe] = {
         proposal=w.case_proposal(),
         to=[_PEER],
         result=w.case_id,
+        in_reply_to=_PROPOSAL_CREATE,
         at=authored_at(),
     ),
     "emit_prepared_create_case": lambda w: w.adapter_as(
@@ -1503,7 +1507,11 @@ def test_a_proposal_reply_embeds_the_reporters_offer_as_received(
     proposal = {**world.case_proposal(), "inReplyTo": offer}
 
     activity_id, _ = getattr(world.adapter_as(_CASE_ACTOR), method)(
-        actor=_CASE_ACTOR, proposal=proposal, to=[_PEER], at=authored_at()
+        actor=_CASE_ACTOR,
+        proposal=proposal,
+        to=[_PEER],
+        in_reply_to=_PROPOSAL_CREATE,
+        at=authored_at(),
     )
 
     _store, sealed = world.sealed_by(activity_id)
@@ -1517,7 +1525,11 @@ def test_a_proposal_naming_its_offer_by_id_keeps_the_id(world: _World) -> None:
     proposal = {**world.case_proposal(), "inReplyTo": offer_id}
 
     activity_id, _ = world.adapter_as(_CASE_ACTOR).accept_case_proposal(
-        actor=_CASE_ACTOR, proposal=proposal, to=[_PEER], at=authored_at()
+        actor=_CASE_ACTOR,
+        proposal=proposal,
+        to=[_PEER],
+        in_reply_to=_PROPOSAL_CREATE,
+        at=authored_at(),
     )
 
     _store, sealed = world.sealed_by(activity_id)
@@ -1540,5 +1552,9 @@ def test_a_proposal_carrying_a_malformed_offer_is_refused(
 
     with pytest.raises(VultronRefusalError, match=method):
         getattr(world.adapter_as(_CASE_ACTOR), method)(
-            actor=_CASE_ACTOR, proposal=proposal, to=[_PEER], at=authored_at()
+            actor=_CASE_ACTOR,
+            proposal=proposal,
+            to=[_PEER],
+            in_reply_to=_PROPOSAL_CREATE,
+            at=authored_at(),
         )

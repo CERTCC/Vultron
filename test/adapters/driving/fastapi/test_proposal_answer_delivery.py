@@ -20,6 +20,8 @@ Each answer is a response activity:
 * it is addressed to the actor that initiated the exchange, the proposal's
   sender, and not to the inbox that received the proposal (RF-06-002);
 * the outbox delivers it to that actor's inbox (RF-06-001);
+* it names the ``Create(CaseProposal)`` it answers in ``inReplyTo``
+  (RF-08-001);
 * a second delivery of the same proposal produces no second answer
   (RF-09-001).
 """
@@ -132,6 +134,52 @@ def test_the_answer_is_delivered_to_the_proposers_inbox(
     body = json.loads(posts[0].content)
     assert body["id"] == answer.id_
     assert body["type"] == verb
+
+
+@pytest.mark.spec("RF-08-001")
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("CP-05-003")
+@pytest.mark.spec("CP-05-004")
+@pytest.mark.parametrize(("call_out", "verb", "disposition"), _ANSWERS)
+def test_the_answer_names_the_create_it_answers(
+    call_out: CaseProposalCallOutBundle | None,
+    verb: str,
+    disposition: HandlerDisposition,
+) -> None:
+    """The proposer ties the answer to its proposal by ``inReplyTo``: the
+    sealed body, which is the body the outbox delivers, names the received
+    ``Create(CaseProposal)``."""
+    event = case_proposal_event()
+    dl, answer = _answer_of(call_out, verb, disposition, event=event)
+
+    body = json.loads(_sealed_body(dl, answer.id_))
+
+    assert body["type"] == verb
+    assert body["inReplyTo"] == event.activity_id
+
+
+@pytest.mark.spec("CP-05-006")
+@pytest.mark.spec("CP-05-012")
+@pytest.mark.parametrize(("call_out", "verb", "disposition"), _ANSWERS)
+def test_a_proposal_resent_in_a_new_create_gets_the_first_answer(
+    call_out: CaseProposalCallOutBundle | None,
+    verb: str,
+    disposition: HandlerDisposition,
+) -> None:
+    """The answer is the stored one, unchanged: it still names the
+    ``Create`` that first carried the proposal, not the one that resent
+    it."""
+    first_event = case_proposal_event()
+    dl, first = _answer_of(call_out, verb, disposition, event=first_event)
+    resent = case_proposal_event()
+    assert resent.activity_id != first_event.activity_id
+
+    creation = accept_case_proposal(call_out=call_out, dl=dl, event=resent)
+
+    (answer,) = _answers(creation.dl)
+    assert answer.id_ == first.id_
+    body = json.loads(_sealed_body(creation.dl, answer.id_))
+    assert body["inReplyTo"] == first_event.activity_id
 
 
 @pytest.mark.spec("RF-09-001")

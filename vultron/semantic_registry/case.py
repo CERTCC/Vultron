@@ -97,6 +97,10 @@ from vultron.wire.as2.vocab.activities.case.rm import (
     _RmDeferCaseActivity,
     _RmEngageCaseActivity,
 )
+from vultron.wire.as2.vocab.activities.case_proposal import (
+    _AcceptCaseProposalActivity,
+    _RejectCaseProposalActivity,
+)
 
 ENTRIES: list[SemanticEntry] = [
     # CaseProposal entries (CP-03-001 through CP-03-004): must appear before
@@ -138,7 +142,7 @@ ENTRIES: list[SemanticEntry] = [
         event_class=AcceptCaseProposalReceivedEvent,
         use_case_class=AcceptCaseProposalReceivedUseCase,
         phrase="{actor} accepted the case proposal",
-        wire_activity_class=None,
+        wire_activity_class=_AcceptCaseProposalActivity,
         include_activity=True,
         occasions=(
             Occasion(
@@ -161,7 +165,7 @@ ENTRIES: list[SemanticEntry] = [
         event_class=RejectCaseProposalReceivedEvent,
         use_case_class=RejectCaseProposalReceivedUseCase,
         phrase="{actor} declined the case proposal",
-        wire_activity_class=None,
+        wire_activity_class=_RejectCaseProposalActivity,
         include_activity=True,
         occasions=(
             Occasion(
