@@ -210,6 +210,8 @@ The disagreement shows this limit of the chance model, as issue [#6492](https://
 - The spike computes the slowed walk and the kept reading for one vendor only.
   For two vendors, it checks only that the indifference walk gives each embargo step a change of zero in $\evD \prec \evP$.
 - The spike tests one slowdown pattern: public awareness alone is slowed, while the embargo is active.
+  An exploit ($\evX$) or an attack ($\evA$) under an active embargo keeps its full weight and ends the embargo, and an exploit makes public awareness the next step.
+  Thus public awareness by way of an exploit is not slowed.
   The reasons above apply to each pattern that makes public awareness less likely under an embargo.
 - The kept reading uses $\evExOwn$, which in the walk can occur at any step.
   The walk does not know the end date or the fix status that the embargo terms name.

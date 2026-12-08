@@ -38,6 +38,7 @@ from vultron.measure.baselines.desiderata import (
     ORIGINAL,
     Desideratum,
     ModelName,
+    baseline,
     desideratum_by_notation,
 )
 from vultron.measure.baselines.joint import (
@@ -58,19 +59,16 @@ from vultron.measure.baselines.walk import (
     ordering,
     reachable_states,
     replay,
+    take_step,
 )
 
 _K = EventKind
 _V, _VA, _AC = Event(_K.V, 1), Event(_K.VALIDATED, 1), Event(_K.ACCEPTED, 1)
 _F, _D, _P = Event(_K.F, 1), Event(_K.D, 1), Event(_K.P)
-_E, _EP, _ER = (
-    Event(_K.EMBARGO_START),
-    Event(_K.EMBARGO_PROPOSED),
-    Event(_K.EMBARGO_REJECTED),
-)
+_EP, _ER = Event(_K.EMBARGO_PROPOSED), Event(_K.EMBARGO_REJECTED)
 _RP, _EX_OWN = Event(_K.REVISION_PROPOSED), Event(_K.EXIT_OWN_TERMS)
 
-#: The steps that move the embargo and nothing else.
+#: The steps that change only the embargo.
 _EM_KINDS = frozenset(
     {
         _K.EMBARGO_PROPOSED,
@@ -97,14 +95,15 @@ class _Tagged(NamedTuple):
 
 
 class _SlowedPublication:
-    """The one-vendor model, with public awareness *slowdown* times less likely under an active embargo.
+    """The one-vendor model, with direct publication slowed under an active embargo.
 
     While the embargo is active, each step other than public awareness is
     given *slowdown* copies, each to the same joint state with a different
     copy number, and public awareness keeps one.  The indifference walk over
     the copies then takes public awareness with one *slowdown*-th of the
     weight of each other step.  The copy number changes no step, so the
-    copies of a state have the same future.
+    copies of a state have the same future.  An exploit or an attack keeps
+    its full weight, so public awareness by way of an exploit is not slowed.
     """
 
     def __init__(self, slowdown: int) -> None:
@@ -209,7 +208,7 @@ def test_no_embargo_step_changes_d_before_p_for_two_vendors() -> None:
     assert set(changes) == {0}
 
 
-def test_case_advice_reads_d_before_p_from_a_model_with_no_embargo() -> None:
+def test_d_before_p_takes_its_chance_from_a_model_with_no_embargo() -> None:
     """``D ≺ P`` takes its chance from the six-event model, which has no embargo.
 
     The report-handling desiderata of the end part take theirs from the
@@ -243,19 +242,13 @@ def test_starting_and_keeping_the_embargo_beats_rejecting_it(
     """
     prefix = replay(ONE_VENDOR_MODEL, history)
     started = prefix.then(active_start(ONE_VENDOR_MODEL, prefix.state))
-    rejected = prefix.then(
-        next(s for s in ONE_VENDOR_MODEL.steps(prefix.state) if s.event == _ER)
-    )
+    rejected = prefix.then(take_step(ONE_VENDOR_MODEL, prefix.state, _ER))
     values = ChanceValues(ONE_VENDOR_MODEL, ordering(_D, _P))
     assert values.at(rejected) == rejected_value
     assert values.at(started) == rejected_value
 
     reading = ChanceValues(ONE_VENDOR_MODEL, _kept(_D, _P)).reading(started)
     assert reading.value == kept_value
-    kept, plain = reading.value, values.at(rejected)
-    assert kept is not None
-    assert plain is not None
-    assert kept > plain
     assert reading.entered == Fraction(1, 5)
 
 
@@ -287,21 +280,33 @@ def test_a_slowed_publication_credits_the_embargo() -> None:
     """
     model = _SlowedPublication(2)
     prefix = _slowed_prefix(_FIX_READY)
-    plain_start = active_start(
-        ONE_VENDOR_MODEL, replay(ONE_VENDOR_MODEL, _FIX_READY).state
-    )
+    plain_start = active_start(ONE_VENDOR_MODEL, prefix.state.state)
     start = Step(plain_start.event, _Tagged(plain_start.state, 0))
     values = ChanceValues(model, ordering(_D, _P))
     assert values.change(prefix, start) == Fraction(4, 187)
     assert values.change(prefix, _ER) == Fraction(-4, 561)
 
 
+_EX_OWN_BEFORE_P = desideratum_by_notation(r"$\evExOwn \prec \evP$")
+_E_BEFORE_P = desideratum_by_notation(r"$\evE \prec \evP$")
+
+
+@pytest.mark.parametrize("desideratum", [_EX_OWN_BEFORE_P, _E_BEFORE_P])
+def test_no_slowdown_is_the_indifference_walk(
+    desideratum: Desideratum,
+) -> None:
+    """At a slowdown of one, the slowed walk gives each desideratum its baseline."""
+    assert frequency(_SlowedPublication(1), desideratum.query) == baseline(
+        desideratum
+    )
+
+
 @pytest.mark.parametrize(
-    ("slowdown", "baseline"),
+    ("slowdown", "expected"),
     [(1, Fraction(2, 115)), (2, Fraction(4, 207)), (4, Fraction(8, 391))],
 )
 def test_a_slowed_publication_raises_the_kept_embargo_baseline(
-    slowdown: int, baseline: Fraction
+    slowdown: int, expected: Fraction
 ) -> None:
     """The slower publication is, the likelier ``Ex_own ≺ P`` is by chance.
 
@@ -309,11 +314,11 @@ def test_a_slowed_publication_raises_the_kept_embargo_baseline(
     the desideratum that measures a kept embargo reads it.
     """
     model = _SlowedPublication(slowdown)
-    assert frequency(model, ordering(_EX_OWN, _P)) == baseline
+    assert frequency(model, _EX_OWN_BEFORE_P.query) == expected
 
 
 @pytest.mark.parametrize("slowdown", [1, 2, 4])
 def test_a_slowed_publication_leaves_e_before_p_alone(slowdown: int) -> None:
     """Before an embargo starts, nothing is slowed, so ``E ≺ P`` keeps its baseline."""
     model = _SlowedPublication(slowdown)
-    assert frequency(model, ordering(_E, _P)) == Fraction(2, 23)
+    assert frequency(model, _E_BEFORE_P.query) == Fraction(2, 23)
