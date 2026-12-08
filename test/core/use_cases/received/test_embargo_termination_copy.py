@@ -334,6 +334,30 @@ class TestCaseManagerCommitsFirst:
         assert net.register(MANAGER) == register
         assert _queued_terminations(net) == []
 
+    @pytest.mark.spec("CLP-07-015")
+    def test_the_update_built_before_a_refused_trial_is_not_kept(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The node builds and stores its ``Update`` before the trial that
+        refuses it; nothing of that build outlives the refused act
+        (ADR-0146).  The node's own ``_KEEPS_FAILED_STEP_WRITES`` rolls it
+        back even outside an enclosing act transaction
+        (``test_failed_step_writes.py``)."""
+        from vultron.core.behaviors import embargo_entry_commits
+        from vultron.errors import VultronEntryRefusedError
+
+        def _refuse(*_args: object, **_kwargs: object) -> Never:
+            raise VultronEntryRefusedError("the step does not apply")
+
+        monkeypatch.setattr(embargo_entry_commits, "trial_apply", _refuse)
+        net = _net("tc-trial-build")
+        dl = net.stores[MANAGER]
+        held = {u.id_ for u in dl.list_objects("Update")}
+
+        assert _cascade(net) == py_trees.common.Status.FAILURE
+
+        assert {u.id_ for u in dl.list_objects("Update")} == held
+
 
 class TestReplicaCopiesTheTermination:
     """AC-2 and AC-4: a replica's register and rows equal the CASE_MANAGER's."""

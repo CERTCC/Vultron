@@ -37,6 +37,7 @@ relevant_packages:
   - transitions
   - vultron/bt/embargo_management
   - vultron/core/behaviors/embargo
+  - vultron/core/behaviors/embargo_entry_commits.py
   - vultron/core/models/case_participant/
   - vultron/core/models/embargo_apply/
   - vultron/core/behaviors/sync/nodes

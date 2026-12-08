@@ -127,6 +127,7 @@ class ComposesEmbargoEntryCommits(ComposesLedgerCommits, StateWriteCapable):
         self._case_file_change: (
             tuple[EmbargoCaseFile, EmbargoCaseFile] | None
         ) = None
+        self._committed_report: str | None = None
 
     def _plan_embargo_entries(
         self, case_id: str, entries: Sequence[PlannedEmbargoEntry]
@@ -153,6 +154,15 @@ class ComposesEmbargoEntryCommits(ComposesLedgerCommits, StateWriteCapable):
         self._case_file_change = (before, applied)
         return applied
 
+    def _report_once_committed(self, message: str) -> None:
+        """Report *message* as the node's feedback, at INFO, once its
+        entries have committed and the case file is saved.
+
+        A refused or failed commit rolls the act back, so the node never
+        reports a change the ledger did not keep.
+        """
+        self._committed_report = message
+
     def _after_embargo_entries(self) -> Status:
         """The node's writes once its entries are committed and applied."""
         return Status.SUCCESS
@@ -161,10 +171,15 @@ class ComposesEmbargoEntryCommits(ComposesLedgerCommits, StateWriteCapable):
         change, self._case_file_change = self._case_file_change, None
         if change is not None:
             save_case_file(cast(CasePersistence, self.datalayer), *change)
+        report, self._committed_report = self._committed_report, None
+        if report is not None:
+            self.feedback_message = report
+            self.logger.info("%s: %s", self.name, report)
         return self._after_embargo_entries()
 
     def tick(self) -> Iterator[py_trees.behaviour.Behaviour]:
         self._case_file_change = None
+        self._committed_report = None
         yield from super().tick()
 
 

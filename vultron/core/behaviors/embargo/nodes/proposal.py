@@ -289,11 +289,10 @@ class RecordParticipantAcceptanceNode(_RecordParticipantAnswerNode):
             self.logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE
 
-        self.feedback_message = (
+        self._report_once_committed(
             f"Recorded acceptance of embargo '{self.embargo_id}'"
             f" for case '{self.case_id}'"
         )
-        self.logger.info("%s: %s", self.name, self.feedback_message)
         return Status.SUCCESS
 
 
@@ -367,9 +366,8 @@ class RecordParticipantRejectionNode(_RecordParticipantAnswerNode):
             )
             return Status.FAILURE
 
-        self.feedback_message = (
+        self._report_once_committed(
             f"Recorded rejection of embargo '{self.embargo_id}' by"
             f" '{self.answering_actor_id}' on case '{self.case_id}'"
         )
-        self.logger.info("%s: %s", self.name, self.feedback_message)
         return Status.SUCCESS

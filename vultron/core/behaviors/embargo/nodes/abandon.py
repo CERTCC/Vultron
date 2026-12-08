@@ -332,12 +332,11 @@ class AbandonEmbargoProposalsLifecycleNode(_EmbargoLifecycleNode):
             )
         ]
         applied = self._plan_embargo_entries(self._case_id_value, planned)
-        self.feedback_message = (
+        self._report_once_committed(
             f"CASE_MANAGER abandoned {len(self._proposals)} open proposal(s)"
             f" on case '{self._case_id_value}' with {len(planned)} committed"
             " entr(y/ies)"
         )
-        self.logger.info("%s: %s", self.name, self.feedback_message)
         return EmbargoLifecycleResult(
             em_before=em_before,
             em_after=applied.case.em_state,

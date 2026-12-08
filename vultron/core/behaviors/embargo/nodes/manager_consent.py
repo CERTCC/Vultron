@@ -239,11 +239,10 @@ class RecordManagerEmbargoConsentNode(
             # Consenting answers the proposal: the row names it (RF-08-005).
             in_reply_to=self._cause_id,
         )
-        self.feedback_message = (
+        self._report_once_committed(
             f"Recorded the manager's own {trigger.name} of embargo"
             f" '{self._embargo_id}' on case '{self._case_id}' (EP-09-002)"
         )
-        self.logger.info("%s: %s", self.name, self.feedback_message)
         return Status.SUCCESS
 
 
