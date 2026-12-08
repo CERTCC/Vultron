@@ -16,7 +16,7 @@ stakeholder_type: [project-contributor]
 
 ## Context and Problem Statement
 
-The authored action rule "the Case Owner rejects a proposed embargo or revision" gives the reason "Coordination; rejection is rarely the advised answer", with the docs' terms advice, and names no desideratum ([ADR-0216](0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)).
+The authored action rule "the Case Owner rejects a proposed embargo or revision" gives the reason "Coordination; rejection is rarely the advised answer", with the docs' terms advice, and names no desideratum ([ADR-0216](archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)).
 The comparison therefore shows it as an unscored rule.
 
 Two different actors answer a proposal.

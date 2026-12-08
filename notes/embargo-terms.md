@@ -34,7 +34,7 @@ related_notes:
 related_adrs:
   - docs/adr/0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md
   - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
-  - docs/adr/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
+  - docs/adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md
   - docs/adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md
 relevant_packages:
   - vultron.measure

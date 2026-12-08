@@ -34,7 +34,7 @@ related_notes:
   - notes/documentation-strategy.md
   - notes/rfc-review-rubric.md
 related_adrs:
-  - docs/adr/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
+  - docs/adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md
 relevant_packages:
   - transitions
   - vultron/bt/embargo_management

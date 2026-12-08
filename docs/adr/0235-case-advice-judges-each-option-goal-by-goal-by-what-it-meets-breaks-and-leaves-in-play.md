@@ -1,0 +1,186 @@
+---
+status: proposed
+date: 2026-12-08
+created: 2026-12-08
+updated: 2026-12-08
+revision: 1
+deciders: Allen D. Householder
+consulted: >-
+  Claude Opus 5.5; the grill-with-docs interview on case advice of 2026-12-08;
+  Epic #7114, Idea #7115, Idea #7116; #6450 (pathology spike); #6492 and draft
+  PR #7111 (embargo protection); draft PR #7108 (measuring-CVD spine); ADR-0060;
+  ADR-0182; ADR-0190; docs/topics/measuring_cvd/
+informed: Vultron implementers
+supersedes:
+  - 0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md
+  - 0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
+stakeholder_type: [project-contributor]
+---
+
+# Case Advice Judges Each Option Goal by Goal, by What It Meets, Breaks and Leaves in Play
+
+## Context and Problem Statement
+
+The case shadow shows, for each participant of a case, the options open to them next (ADR-0190).
+ADR-0200 put each option in a band (harm-free, trade-off or unhelpful) by its outcome shift: the change in each vendor's expected desiderata outcome, summed over that vendor's desiderata with rarity weights, against a random next step.
+ADR-0216 compared action rules that a person writes with action rules generated from those bands.
+
+The goal of CVD is not only to do better than chance.
+It is to reach the best outcome that is still possible from where the case stands.
+The best outcome is a future in which every desideratum still open ends up met.
+
+A summed expected shift cannot show what an analyst needs to judge that:
+
+- Which desiderata an option meets now, which it breaks, and which it leaves open.
+- How much has to go right for an open desideratum to be met, and who controls it.
+- Whether an option takes nothing away from anyone.
+
+For example, "publish now while vendor 5 has no fix" can have a high expected shift and still break vendor 5's fix before public.
+"Keep the embargo until all five vendors have a fix" keeps every vendor's fix before public open, but only if vendors 3 to 5 deliver and nothing leaks.
+A band hides the first trade-off inside a sum and cannot show the second risk at all.
+
+The question: **how does case advice describe and compare the open options, so that an analyst sees what each option gains, loses and puts at risk, desideratum by desideratum?**
+
+## Decision Drivers
+
+- The advice informs the decider and does not decide.
+  A real trade-off is shown with what each side gives up, and nothing resolves it in silence.
+- The advice prefers an option that keeps good outcomes possible over one that closes them.
+- An outcome that is already secured is worth more than one that is only still possible.
+- No weights between desiderata and no weights between vendors.
+  The rarity weight `1 − f_d` measures how hard a desideratum is to meet by chance, not how much it matters.
+- The chance model is provisional, so the advice does not depend on fine differences in its numbers.
+- A CVD case is a cooperative game: an option that serves one participant and harms another is a trade-off, not a gain.
+- One list of things that a participant could do next, not two.
+
+## Considered Options
+
+- Keep the bands, and show reachable outcomes beside them (Idea #7115 as first filed)
+- Judge each option desideratum by desideratum, with a state and a likelihood zone for each, and compare options by those states
+- The same, with likelihoods that assume every participant plays its best for the case
+- One case score
+
+## Decision Outcome
+
+Chosen option: "Judge each option desideratum by desideratum, with a state and a likelihood zone for each, and compare options by those states", because it is the only option that shows what each option secures, breaks and leaves at risk without adding desiderata or vendors into one number.
+
+1. **A desideratum has one state after each option.**
+   - **Met**: its first event has happened before its second, so nothing later can break it.
+     An option that causes the first event locks the desideratum in.
+   - **Broken**: its second event came first, so no future can meet it.
+   - **No longer applies**: the case's path has left it without a case to answer, such as an acceptance desideratum after a vendor closes the report as not valid.
+     It is neither met nor broken, and the advice does not call it a loss.
+   - **In play**: not met, not broken, and still possible in some future of the case.
+
+   The desiderata are the whole catalog that case advice uses, not only the original twelve: each vendor's desiderata of every theme, each group of equivalent desiderata once.
+   `V_i ≺ F_j` stays out (#6502).
+2. **An in-play desideratum has a likelihood zone.**
+   The likelihood is the chance that the desideratum ends up met from the state after the option, taken from the chance model of ADR-0182.
+   In that model, every allowed next step is equally likely: the acts of every participant and the events that no participant chooses, such as a public exploit.
+   - **Likely**: more than 2/3.
+   - **Toss-up**: from 1/3 to 2/3, both ends included.
+   - **Unlikely**: less than 1/3.
+3. **An in-play desideratum has a move mark.**
+   The mark compares the likelihood after the option with the likelihood if the next step is chosen at random from where the case stands (the chance value).
+   - **=** when the two are exactly equal.
+   - **+** or **−** for any other rise or fall, however small.
+   - **++** when the desideratum goes from unlikely to likely, and **−−** when it goes from likely to unlikely.
+
+   The zones and the marks are ordered labels.
+   The advice does not average them, add them, or weight them.
+   Exact likelihoods are available to a reader who asks for them.
+4. **Options are compared desideratum by desideratum.**
+   The order of the states is: met, then likely, then toss-up, then unlikely, then broken and no longer applies, which are equal.
+   Option X **beats** option Y when X is at least as good as Y on every desideratum in view and better on at least one.
+   Two options where each is better on some desideratum do not beat each other: they are a trade-off.
+   The advice shows first the options that no open option beats.
+   For each option that another option beats, it names that option and the desiderata on which it does better.
+5. **A no-harm option comes first.**
+   A no-harm option meets or raises at least one desideratum in view and breaks or lowers none.
+   Among the options that no option beats, the no-harm options come first, and the trade-offs follow, each with what it gives up.
+6. **Each option says what has to go right.**
+   For each desideratum the option leaves in play, the advice lists the events still needed, sorted by who controls them: the participant in view, another participant, or nobody.
+   Where another participant must act, the advice shows "ask that participant to take that action" with the stakes of the action: the desiderata it would meet or raise, and for whom.
+   The suggestion has no score of its own.
+7. **Two pickers set the view.**
+   One picker chooses whose options are shown and the other whose desiderata are judged.
+   Each can be one participant or the whole case.
+   Each outcome records whom it concerns: one vendor, or every vendor for a desideratum of only shared events, such as public before exploit.
+   The whole-case view shows a shared desideratum once.
+   A one-participant view shows every desideratum that concerns that participant, shared ones included, and notes a no-harm option that harms another vendor.
+8. **A hindsight mark grades a step by the options open before it.**
+   The step is **not beaten** when no open option beat it, or **beaten** when one did, and the mark names that option and the desiderata on which it would have done better.
+   Every mark says what the step gained, lost and traded.
+   *Chance* (an event that no participant chooses), *not graded* (with a reason), and *no change* stay as they are.
+9. **One list of what a participant could do next.**
+   The list holds the open options and the good practices.
+   A **good practice** is an action that changes no state that the chance model holds, such as monitoring for attacks or publishing a detection after the vul is public.
+   It has a role that takes it, a reason, and a pattern over one vendor's position.
+   An action rule for an action that changes state is no longer a second list.
+   It becomes an **expectation**: a test that, at the positions its pattern matches, its option meets or raises the desiderata it names.
+   A failed expectation is reported to a person, because it marks either a wrong expectation or a blind spot of the chance model, such as an embargo's protection (#6492).
+10. **A pattern reads one vendor's position.**
+    The position is the vendor's report management (RM) state, the vendor's compound case state (CS), the case's embargo management (EM) state, and the vendor's participant embargo consent (PEC) state for the embargo in force and for an open proposal.
+    Each part of a pattern names a set of states or matches any state, and the CS part keeps the six-position `vfdpxa` pattern.
+    A part that the case reading does not hold is undecided, never matched or unmatched.
+    A good practice or an expectation suggests and never forbids: a person can take any open option.
+    `CS_ACTION_RULES` stays as it is, equal to its legacy oracle (ADR-0060).
+11. **The bands retire after the new comparison is checked.**
+    The bands, the layers and the action rules generated from the bands stay in the code until the new comparison passes the validation below.
+    They are then removed, with the specs, notes, pages and glossary terms that describe them.
+
+### Consequences
+
+- Good, because the analyst sees, for each desideratum, whether an option secures it, breaks it, or leaves it at risk, and how much.
+- Good, because a trade-off between desiderata or between vendors stays visible, and nothing weights it.
+- Good, because "met beats in play" makes securing an outcome now and holding out for a better one a visible trade-off.
+- Good, because an option that only works when much has to go right shows it: its desiderata stay unlikely, and the list of what has to go right names who must act.
+- Good, because coarse zones do not depend on fine differences in a provisional chance model.
+- Good, because the analyst gets one list, and a person's judgment still checks the model through the expectations.
+- Bad, because with many vendors most options are trade-offs, so the options that no option beats can be many.
+- Bad, because the likelihoods treat every participant as random, so they are pessimistic about participants that do their part.
+  A future reading that assumes every participant does its part can bound them from above.
+- Bad, because two likelihoods in the same zone compare as equal, so the comparison does not see a rise from 0.4 to 0.6.
+  The move marks still show it.
+- Bad, because the chance model still cannot see that an active embargo protects anything (#6492), and it has no clock, so an embargo extension changes no likelihood (#6893).
+- Neutral, because a participant with no vendor path, such as a reporter, has few desiderata of its own until Epic #6461 gives them chance values.
+- Neutral, because the case cannot yet say which vendor depends on which, so the advice cannot yet suggest asking an upstream vendor for its fix (#7116).
+
+## Validation
+
+Before the bands are removed, the eight pathology cases of #6450 (P1 to P8, `test/measure/advice/pathologies.py`) run against the new comparison.
+Each case states the result that the new comparison must give, and the results are recorded on a page beside the spike record.
+Tests hold the zone boundaries (1/3 and 2/3 are toss-up), the move marks (any change that is not zero is at least a + or a −), the order of the states, and the no-harm test against cases built for each rule.
+A result that overturns a rule above changes this record.
+
+## Pros and Cons of the Options
+
+### Keep the bands, and show reachable outcomes beside them
+
+- Good, because the bands and their tests already exist.
+- Bad, because the order on the page still comes from a sum that hides a trade-off inside one vendor.
+- Bad, because the reachable outcomes are notes that the analyst must find, while the band sets the order.
+
+### Judge each option desideratum by desideratum, and compare options by those states
+
+- Good, because each rule above has a fixed meaning at every point in a case.
+- Good, because it uses no weights.
+- Bad, because the page shows more marks than one band per option.
+
+### The same, with likelihoods that assume every participant plays its best for the case
+
+- Good, because the number is then only the risk from events that no participant chooses.
+- Bad, because it assumes away the part that has to go right: an option that needs three vendors to deliver looks safe.
+- Bad, because it needs a plan for the case, and the best plan for one desideratum can be the worst for another.
+
+### One case score
+
+- Good, because one number orders every option.
+- Bad, because ADR-0200 showed that each way to combine vendors into one number advises against the case in some pathology case (#6450).
+
+## More Information
+
+Decided by the maintainer in the interview on case advice of 2026-12-08.
+This record supersedes [ADR-0200](archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md) and [ADR-0216](archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md).
+The chance model is [ADR-0182](0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md), and the shadow is [ADR-0190](0190-shadow-mode-is-a-standalone-read-only-advisor-that-translates-a-case-on-request.md).
+The work is under Epic #7114, starting from Idea #7115.
