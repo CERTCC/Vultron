@@ -146,6 +146,7 @@ def test_accept_path_invites_finds_accepts_and_waits_for_replica(
     assert chain_mocks.invite.call_args.kwargs == {
         "invitee_id": "urn:t:vendor",
         "roles": [CVDRole.VENDOR],
+        "stub_summary": DEMO_STUB_SUMMARY,
     }
     chain_mocks.accept.assert_called_once_with(invite_id="urn:t:invite")
     chain_mocks.reject.assert_not_called()
