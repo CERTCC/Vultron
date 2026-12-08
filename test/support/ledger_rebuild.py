@@ -277,6 +277,21 @@ def rebuild_from_ledger(
     return replica
 
 
+def announcement_body(
+    entry: CaseLedgerEntry, *, manager_id: str, to: str
+) -> dict[str, Any]:
+    """A fresh ``Add`` of *entry* from *manager_id* to *to*, as a replay
+    sends it: built here, not read from an outbox, so signed here
+    (SIG-01-001)."""
+    wire_entry = as_CaseLedgerEntry.model_validate(
+        with_times(as_CaseLedgerEntry, entry.model_dump(mode="json"))
+    )
+    announce = add_log_entry_activity(
+        entry=wire_entry, actor=manager_id, to=[to], at=authored_at()
+    )
+    return signed_body(json.loads(dump_outbound_body(announce)))
+
+
 def _replay(
     replica: SqliteDataLayer,
     entries: list[CaseLedgerEntry],
@@ -286,14 +301,7 @@ def _replay(
 ) -> None:
     """Deliver each entry as the CASE_MANAGER's announcement; each applies."""
     for entry in entries:
-        wire_entry = as_CaseLedgerEntry.model_validate(
-            with_times(as_CaseLedgerEntry, entry.model_dump(mode="json"))
-        )
-        announce = add_log_entry_activity(
-            entry=wire_entry, actor=manager_id, to=[as_actor], at=authored_at()
-        )
-        # Built here, not read from an outbox, so signed here (SIG-01-001).
-        body = signed_body(json.loads(dump_outbound_body(announce)))
+        body = announcement_body(entry, manager_id=manager_id, to=as_actor)
         verdict = receive_into(replica, body, as_actor)
         assert verdict.disposition is HandlerDisposition.APPLIED, (
             f"rebuild of '{entry.context}' as '{as_actor}': entry"

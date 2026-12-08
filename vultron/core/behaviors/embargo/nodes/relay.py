@@ -346,20 +346,15 @@ class RelayEmbargoInviteToEachNode(
         dl = cast(CaseOutboxPersistence, self.datalayer)
         # The manager stamps the deadline it alone will evaluate (CM-28-012).
         # Regime 1 (ADR-0087): the embargo is one the manager itself holds,
-        # so a missing record is its own store's fault, never the sender's —
-        # re-raised as internal, as ``_invite_where_legal`` does (ADR-0095).
-        try:
-            stamp = stamp_invite_rsvp_deadline(
-                dl,
-                self._embargo_id,
-                self._require_act_instant(),
-                self._actor_config,
-            )
-        except VultronNotFoundError as exc:
-            raise RuntimeError(
-                f"{self.name}: cannot stamp the RSVP deadline of embargo"
-                f" '{self._embargo_id}' on case '{self._case_id}': {exc}"
-            ) from exc
+        # so a missing record is its own store's fault, never the sender's:
+        # the helper raises VultronOwnRecordMissingError, an internal error
+        # (ADR-0095, #6922).
+        stamp = stamp_invite_rsvp_deadline(
+            dl,
+            self._embargo_id,
+            self._require_act_instant(),
+            self._actor_config,
+        )
         # The manager's own ask (no proposer) is self-asked: the helper
         # sets neither delegation field (CM-24-021).
         authorship = delegated_authorship(

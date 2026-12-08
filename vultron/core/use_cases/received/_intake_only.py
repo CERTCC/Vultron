@@ -38,8 +38,8 @@ def run_intake_only(
     request: VultronEvent,
     *,
     name: str,
-    sync_port: SyncActivityPort | None,
-    wire_render_port: WireRenderPort | None,
+    sync_port: SyncActivityPort,
+    wire_render_port: WireRenderPort,
 ) -> HandlerResult:
     """Build the intake-only tree *name*, run it once, and return its verdict."""
     return run_received_tree(

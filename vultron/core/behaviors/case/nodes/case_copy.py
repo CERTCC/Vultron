@@ -23,14 +23,15 @@ and the node that states the position a first copy seeded the replica at
 does the seed or replacement between them (ADR-0142).
 """
 
-from typing import cast
-
 from py_trees.common import Status
-from py_trees.ports import NoDataAvailable, PortInformation
+from py_trees.ports import PortInformation
 
 from vultron.core.behaviors.helpers import (
+    SYNC_PORT_INPUT,
+    SYNC_PORT_REMAPPING,
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
+    read_sync_port,
 )
 from vultron.core.behaviors.idempotency import FlaggedRepeatGuardMixin
 from vultron.core.behaviors.sync.nodes.position_statement import (
@@ -48,7 +49,7 @@ from vultron.core.services.case_copy import (
     CaseCopyVerdict,
     judge_case_copy,
 )
-from vultron.errors import VultronNotFoundError, VultronWiringError
+from vultron.errors import VultronOwnRecordMissingError
 
 #: Blackboard key: whether the announced copy replaces a case this replica
 #: already holds, written by :class:`CaseCopyNotStaleNode` and read by
@@ -201,21 +202,22 @@ class RequestCaseCopyBackfillNode(DataLayerActionWithPorts):
     cause, and the replay it asks for is the same.
 
     Raises:
-        VultronWiringError: A ``Reject`` or ``Read`` is due and no
-            ``sync_port`` was injected.
+        NoDataAvailable: The run carries no ``sync_port`` (HP-01-046).
     """
+
+    _sync_port: SyncActivityPort
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
         CASE_COPY_REPLACES_KEY: PortInformation(data_type=bool, required=True),
-        "sync_port": PortInformation(data_type=object, required=False),
+        **SYNC_PORT_INPUT,
     }
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
         return {
             CASE_COPY_REPLACES_KEY: f"/{CASE_COPY_REPLACES_KEY}",
-            "sync_port": "/sync_port",
+            **SYNC_PORT_REMAPPING,
         }
 
     def __init__(
@@ -230,17 +232,11 @@ class RequestCaseCopyBackfillNode(DataLayerActionWithPorts):
         self.case_obj = case_obj
         self._request = request
         self._replaces = False
-        self._sync_port: SyncActivityPort | None = None
 
     def initialise(self) -> None:
         super().initialise()
+        self._sync_port = read_sync_port(self)
         self._replaces = bool(self.get_input(CASE_COPY_REPLACES_KEY))
-        try:
-            self._sync_port = cast(
-                SyncActivityPort, self.get_input("sync_port")
-            )
-        except NoDataAvailable, NotImplementedError:
-            self._sync_port = None
 
     def update(self) -> Status:
         if not self._replaces:
@@ -259,11 +255,6 @@ class RequestCaseCopyBackfillNode(DataLayerActionWithPorts):
     def _send_reject(
         self, judgement: CaseCopyJudgement, position: LedgerPosition
     ) -> None:
-        if self._sync_port is None:
-            raise VultronWiringError(
-                f"{self.name}: sync_port must be injected to ask for the"
-                " entries a replacing case copy is ahead by (SYNC-16-007)"
-            )
         assert self.actor_id is not None
         to = [self._request.actor_id]
         chain_tail = judgement.chain_tail
@@ -328,38 +319,33 @@ class StateSeededLedgerPositionNode(DataLayerActionWithPorts):
     (SYNC-16-027).
 
     Raises:
-        VultronWiringError: A statement is due and no ``sync_port`` was
-            injected.
+        NoDataAvailable: The run carries no ``sync_port`` (HP-01-046).
     """
+
+    _sync_port: SyncActivityPort
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
         CASE_COPY_REPLACES_KEY: PortInformation(data_type=bool, required=True),
-        "sync_port": PortInformation(data_type=object, required=False),
+        **SYNC_PORT_INPUT,
     }
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
         return {
             CASE_COPY_REPLACES_KEY: f"/{CASE_COPY_REPLACES_KEY}",
-            "sync_port": "/sync_port",
+            **SYNC_PORT_REMAPPING,
         }
 
     def __init__(self, case_id: str, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
         self._replaces = False
-        self._sync_port: SyncActivityPort | None = None
 
     def initialise(self) -> None:
         super().initialise()
+        self._sync_port = read_sync_port(self)
         self._replaces = bool(self.get_input(CASE_COPY_REPLACES_KEY))
-        try:
-            self._sync_port = cast(
-                SyncActivityPort, self.get_input("sync_port")
-            )
-        except NoDataAvailable, NotImplementedError:
-            self._sync_port = None
 
     def update(self) -> Status:
         if self._replaces:
@@ -371,7 +357,9 @@ class StateSeededLedgerPositionNode(DataLayerActionWithPorts):
         case = self._resolve_case_replica(self.case_id)
         if case is None:
             # The seed before this node stores the case (BT-HELPER-01).
-            raise VultronNotFoundError("VulnerabilityCase", self.case_id)
+            raise VultronOwnRecordMissingError(
+                "VulnerabilityCase", self.case_id
+            )
         manager_id = position_statement_recipient(
             case, self.datalayer, self.actor_id
         )
@@ -383,11 +371,6 @@ class StateSeededLedgerPositionNode(DataLayerActionWithPorts):
                 self.case_id,
             )
             return Status.SUCCESS
-        if self._sync_port is None:
-            raise VultronWiringError(
-                f"{self.name}: sync_port must be injected to state the"
-                " ledger position a case copy seeded (SYNC-17-008)"
-            )
         position = stated_replica_position(case, self.datalayer)
         self._sync_port.send_read_ledger(
             case_id=self.case_id,

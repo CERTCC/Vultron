@@ -168,25 +168,14 @@ class CaseCreation:
         return record
 
 
-def accept_case_proposal(
-    *,
-    with_policy: bool = False,
-    exploit_public: bool = False,
-    at: datetime | None = None,
-    dl: CreationOrderStore | None = None,
-    call_out: CaseProposalCallOutBundle | None = None,
-) -> CaseCreation:
-    """Run the CASE_MANAGER's acceptance of the receiver's proposal.
+def case_proposal_event(
+    *, with_policy: bool = False, exploit_public: bool = False
+) -> CreateCaseProposalReceivedEvent:
+    """The receiver's ``Create(CaseProposal)`` as the CASE_MANAGER receives it.
 
     *exploit_public* has the proposal state a public exploit, which sets
     X (and so P) at creation: the case is not embargo-eligible (EP-04-008).
-    *dl* is the CASE_MANAGER's store; a fresh one when not given, seeded
-    with the report either way.  *call_out* is the CASE_MANAGER's
-    admission policy (CP-05-002); the default admits the proposal.
     """
-    dl = dl if dl is not None else CreationOrderStore()
-    if dl.read(REPORT) is None:
-        dl.save(make(VulnerabilityReport, id_=REPORT, attributed_to=REPORTER))
     proposal = make(
         CaseProposal,
         id_=PROPOSAL,
@@ -205,6 +194,41 @@ def accept_case_proposal(
     )
     event = received_event(activity, receiving_actor_id=MANAGER)
     assert isinstance(event, CreateCaseProposalReceivedEvent)
+    return event
+
+
+def accept_case_proposal(
+    *,
+    with_policy: bool = False,
+    exploit_public: bool = False,
+    at: datetime | None = None,
+    dl: CreationOrderStore | None = None,
+    call_out: CaseProposalCallOutBundle | None = None,
+    event: CreateCaseProposalReceivedEvent | None = None,
+) -> CaseCreation:
+    """Run the CASE_MANAGER's acceptance of the receiver's proposal.
+
+    *with_policy* and *exploit_public* shape the proposal
+    (:func:`case_proposal_event`).  *dl* is the CASE_MANAGER's store; a
+    fresh one when not given, seeded with the report either way.
+    *call_out* is the CASE_MANAGER's admission policy (CP-05-002); the
+    default admits the proposal.  *event* is a received proposal to deliver
+    again, byte for byte; a new one is built when not given.  *event*
+    already fixes the proposal's shape, so passing it with *with_policy*
+    or *exploit_public* raises ``ValueError``.
+    """
+    if event is not None and (with_policy or exploit_public):
+        raise ValueError(
+            "event already fixes the proposal; build it with"
+            " case_proposal_event(with_policy=..., exploit_public=...)"
+        )
+    dl = dl if dl is not None else CreationOrderStore()
+    if dl.read(REPORT) is None:
+        dl.save(make(VulnerabilityReport, id_=REPORT, attributed_to=REPORTER))
+    if event is None:
+        event = case_proposal_event(
+            with_policy=with_policy, exploit_public=exploit_public
+        )
     result = run_in_act(
         CreateCaseProposalReceivedUseCase(
             dl,

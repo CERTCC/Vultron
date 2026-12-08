@@ -37,6 +37,7 @@ from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
 from test.support.trigger_results import activity_of, note_of
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
@@ -46,6 +47,7 @@ from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.case import VulnerabilityCase
@@ -245,6 +247,7 @@ class TestSvcAddNoteToCaseUseCase:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -415,6 +418,7 @@ class TestSvcAddNoteToCaseUseCase:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -558,6 +562,7 @@ class TestSvcAddNoteToCaseUseCase:
                 trigger_activity=TriggerActivityAdapter(manager_dl),
                 sync_port=SyncActivityAdapter(manager_dl),
                 clock=SystemClock(),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -585,6 +590,7 @@ class TestSvcAddNoteToCaseUseCase:
                 trigger_activity=TriggerActivityAdapter(manager_dl),
                 sync_port=SyncActivityAdapter(manager_dl),
                 clock=SystemClock(),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
         return result, manager, manager_dl, case

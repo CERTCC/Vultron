@@ -369,7 +369,7 @@ def test_case_manager_records_an_owner_cause_as_given(
     assert recorded.cause == cause
     # The one entry is the owner's own Update, admitted with no act of the
     # CASE_MANAGER's own (ADR-0199); it carries the cause on the embargo,
-    # and the stored termination names it as causedBy (EMB-13-010).
+    # and the stored termination is the one it carries (EMB-13-010).
     (entry,) = [
         e
         for e in ledger_entries(net.stores[MANAGER], net.case_id)
@@ -380,7 +380,9 @@ def test_case_manager_records_an_owner_cause_as_given(
     assert snapshot["object"]["termination"]["cause"] == cause.model_dump(
         mode="json", by_alias=True
     )
-    assert recorded.caused_by == entry.log_object_id
+    assert snapshot["object"]["termination"] == recorded.model_dump(
+        mode="json", by_alias=True, exclude_none=True
+    )
 
 
 @pytest.mark.spec("EMB-13-005")
@@ -456,11 +458,10 @@ def _assert_replicas_copy_the_termination(
 ) -> None:
     """Replay the ledger to each replica; its register must equal the
     CASE_MANAGER's, the ``TERMINATED`` embargo's termination included, its
-    ``causedBy`` and ``summary`` too (EMB-13-010)."""
+    its ``summary`` too (EMB-13-010)."""
     expected = net.case(MANAGER).embargo_termination
     assert expected is not None
     assert expected.cause == cause
-    assert expected.caused_by is not None
     for replica in REPLICAS:
         assert EMBARGO_TEARDOWN_SEMANTIC_TYPE in net.replay_ledger(replica)
         assert net.case(replica).em_state is EM.EXITED, replica
@@ -595,7 +596,6 @@ def test_the_threat_cascade_update_carries_the_signals_it_records() -> None:
     ]
     snapshot = entry.payload_snapshot or {}
     assert snapshot["object"]["termination"] == expected
-    assert recorded.caused_by == entry.log_object_id
     assert recorded.summary is not None
 
 
@@ -653,8 +653,8 @@ def test_a_participant_ask_carries_the_cause_it_may_name() -> None:
     assert _cause_of(ask) == FixDeployedCause().model_dump(
         mode="json", by_alias=True
     )
-    # The ask names itself as the act that ends the embargo (EMB-13-010).
-    assert ask["object"]["termination"]["causedBy"] == ask["id"]
+    # The termination names no act; the ask is the Update itself (EMB-13-010).
+    assert "causedBy" not in ask["object"]["termination"]
 
 
 @pytest.mark.spec("EMB-13-005")

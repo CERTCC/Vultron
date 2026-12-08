@@ -323,6 +323,9 @@ def test_a_prefix_before_a_hole_has_a_standing_and_one_past_it_has_none(
     assert past is not None
     assert past.gap is not None
     assert past.gap.missing_log_indices == [2]
+    whole = analyse(holed).standing
+    assert whole is not None
+    assert whole.gap is not None
 
 
 @pytest.mark.parametrize("count", [-1, 99])

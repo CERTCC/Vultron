@@ -24,13 +24,13 @@ copy model (ADR-0124, #4294):
    :func:`~vultron.core.services.embargo_lifecycle.decide_termination`
    names the embargo in force and resolves the termination (a threat
    signal's signals, an end time that is due); nothing is written.
-2. **Trial, commit, apply** —
-   :func:`~vultron.core.behaviors.embargo.copy_commit.commit_and_apply_embargo_entries`
-   trial-applies the ``TERMINATE`` step through the one apply function,
-   commits the ``Update(EmbargoEvent{status: TERMINATED})`` entry that
-   carries it (ADR-0203), and only then saves the result.  The termination
-   it stores is the one the ``Update`` states, its ``causedBy`` naming the
-   ``Update`` and its ``summary`` set
+2. **Trial, commit, apply** — the node trial-applies the ``TERMINATE`` step
+   through the one apply function, its child (the work-list loop over the
+   commit subtree, BT-25-002) commits the
+   ``Update(EmbargoEvent{status: TERMINATED})`` entry that carries it
+   (ADR-0203), and only then is the result saved
+   (:class:`~vultron.core.behaviors.embargo_entry_commits.ComposesEmbargoEntryCommits`).
+   The termination it stores is the one the ``Update`` states, its ``summary`` set
    (:meth:`~vultron.core.models.embargo_termination.EmbargoTermination.stated`),
    so a replica copying the entry stores the same one (EMB-13-010).
 
@@ -42,7 +42,6 @@ the register, EM and the consent rows as they were, and the queued
 a retry can still end the embargo.
 """
 
-from collections.abc import Callable
 from typing import cast
 
 from py_trees.common import Status
@@ -56,10 +55,7 @@ from vultron.core.behaviors.act_keys import TERMINATION
 from vultron.core.behaviors.case_manager_commit import (
     _CommitCaseManagerActivityBase,
 )
-from vultron.core.behaviors.embargo.copy_commit import (
-    PlannedEmbargoEntry,
-    commit_and_apply_embargo_entries,
-)
+from vultron.core.behaviors.embargo.copy_commit import PlannedEmbargoEntry
 from vultron.core.behaviors.embargo.nodes.chosen_cause import act_termination
 from vultron.core.behaviors.embargo.nodes.em_state import read_case_em_state
 from vultron.core.behaviors.embargo.nodes.manager_commit import (
@@ -70,6 +66,7 @@ from vultron.core.behaviors.narrative_log import log_em_transition
 from vultron.core.behaviors.node_logger import fail_with_error
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
+from vultron.core.behaviors.sync.commit_entries import PlannedLedgerEntry
 from vultron.core.models.embargo_apply import EmbargoCaseFile, RegisterStep
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.ports.case_persistence import CasePersistence
@@ -77,10 +74,12 @@ from vultron.core.services.embargo_lifecycle import (
     EmbargoLifecycleResult,
     decide_termination,
 )
+from vultron.core.states.em import EM
 from vultron.errors import (
     BtNodePreconditionError,
     VultronEntryRefusedError,
     VultronError,
+    VultronOwnStateError,
     VultronRefusalError,
 )
 
@@ -110,7 +109,7 @@ class CommitAndApplyEmbargoTerminationNode(
     FAILURE, with the error in ``result_out["error"]`` and nothing committed
     or written, when the decision or the trial apply refuses the termination.
     A commit that fails raises, as every CASE_MANAGER commit does
-    (BT-14-001); nothing has been written by then.  On SUCCESS
+    (BT-14-001), and nothing the act wrote is kept.  On SUCCESS
     ``result_out`` holds ``em_before``, ``em_after`` and the
     ``lifecycle_result`` the trigger use case reports.
 
@@ -137,6 +136,7 @@ class CommitAndApplyEmbargoTerminationNode(
         self._builder = builder
         self._step: RegisterStep | None = None
         self._applied: EmbargoCaseFile | None = None
+        self._em_before: EM | None = None
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
@@ -165,45 +165,29 @@ class CommitAndApplyEmbargoTerminationNode(
         )
 
     def _record(
-        self, activity_id: str, send_and_commit: Callable[[], None]
-    ) -> None:
-        """Commit the built ``Update`` *activity_id*, then apply its step.
+        self, activity_id: str, act_entry: PlannedLedgerEntry
+    ) -> Status:
+        """Plan the built ``Update`` *activity_id*'s entry and its step.
 
-        The step's termination is stored as the ``Update`` states it, naming
-        *activity_id* as ``causedBy`` (EMB-13-010).  The helper repeats the
-        trial on a fresh read, so a case changed since the decision is still
-        refused before the commit.  A commit that fails raises past this: it
-        is not a refusal (BT-14-001), and nothing has been written by then.
+        The step's termination is stored as the ``Update`` states it
+        (EMB-13-010).  The trial runs on a fresh read, so a case changed
+        since the decision is still refused before the commit.
+
+        Raises:
+            VultronEntryRefusedError: the trial refused the step.
         """
         assert self._step is not None  # decided before the commit runs
         recorded = cast(EmbargoTermination, self._step.termination)
         stated = RegisterStep(
             kind=self._step.kind,
             embargo=self._step.embargo,
-            termination=recorded.stated(activity_id),
+            termination=recorded.stated(),
         )
-        self._applied = commit_and_apply_embargo_entries(
-            cast(CasePersistence, self.datalayer),
+        self._applied = self._plan_embargo_entries(
             self._act_case_id(),
-            [PlannedEmbargoEntry(change=stated, commit=send_and_commit)],
+            [PlannedEmbargoEntry(change=stated, commit=act_entry)],
         )
-
-    def _commit_update(self) -> EmbargoCaseFile:
-        """Build, commit and apply the ``Update``: the base frame's ``update()``.
-
-        Raises:
-            BtNodePreconditionError: the frame returned FAILURE (the case
-                vanished after the decision), so the entry did not commit.
-            VultronEntryRefusedError: the repeated trial refused the step.
-        """
-        self._applied = None
-        if super().update() != Status.SUCCESS or self._applied is None:
-            raise BtNodePreconditionError(
-                f"{self.name}: the termination Update of case"
-                f" '{self._act_case_id()}' did not commit:"
-                f" {self.feedback_message}"
-            )
-        return self._applied
+        return Status.SUCCESS
 
     def _refuse(self, exc: VultronError) -> Status:
         self._result_out["error"] = exc
@@ -215,7 +199,7 @@ class CommitAndApplyEmbargoTerminationNode(
         dl = cast(CasePersistence, self.datalayer)
         case_id = self._act_case_id()
         try:
-            em_before = read_case_em_state(dl, case_id, self._result_out)
+            self._em_before = read_case_em_state(dl, case_id, self._result_out)
         except BtNodePreconditionError as exc:
             self.feedback_message = str(exc)
             return Status.FAILURE
@@ -227,17 +211,33 @@ class CommitAndApplyEmbargoTerminationNode(
         # fault, not a refusal (VultronWiringError escapes update()).
         termination = act_termination(self)
         try:
-            step = decide_termination(
+            self._step = decide_termination(
                 case, termination, self._require_act_instant()
             )
         except VultronRefusalError as exc:
             return self._refuse(exc)
-        self._step = step
+        self._applied = None
         try:
-            applied = self._commit_update()
+            # The base frame: build the Update, then plan it (_record).
+            status = super().update()
         except VultronEntryRefusedError as exc:
+            # The build is rolled back with the act (_KEEPS_FAILED_STEP_WRITES).
             return self._refuse(exc)
+        if status != Status.SUCCESS or self._applied is None:
+            raise VultronOwnStateError(
+                f"{self.name}: the termination Update of case"
+                f" '{case_id}' did not commit: {self.feedback_message}"
+            )
+        return Status.SUCCESS
 
+    def _after_embargo_entries(self) -> Status:
+        status = super()._after_embargo_entries()
+        applied, em_before = self._applied, self._em_before
+        # All three were set by update() before it planned the entries.
+        assert applied is not None
+        assert em_before is not None
+        assert self._step is not None
+        case_id = self._act_case_id()
         em_after = applied.case.em_state
         self._result_out["em_after"] = em_after
         self._result_out["lifecycle_result"] = EmbargoLifecycleResult(
@@ -247,7 +247,7 @@ class CommitAndApplyEmbargoTerminationNode(
             case_embargo_changed=True,
         )
         self.feedback_message = (
-            f"CASE_MANAGER terminated embargo '{step.embargo_id}' on"
+            f"CASE_MANAGER terminated embargo '{self._step.embargo_id}' on"
             f" case '{case_id}' after committing its Update"
             f" (EM {em_before} → {em_after})"
         )
@@ -259,7 +259,7 @@ class CommitAndApplyEmbargoTerminationNode(
             em_before,
             em_after,
         )
-        return Status.SUCCESS
+        return status
 
 
 __all__ = ["CommitAndApplyEmbargoTerminationNode"]

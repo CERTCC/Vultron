@@ -26,6 +26,7 @@ from test.support.embargo_announce import announced_activation
 from test.support.embargo_register import activate
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -89,7 +90,9 @@ class TestAnnounceEmbargoActivationReceivedUseCase:
         event = make_payload(activity, at=dl)
 
         result = run_in_act(
-            AnnounceEmbargoActivationReceivedUseCase(dl, event)
+            AnnounceEmbargoActivationReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
         )
         assert result.disposition is HandlerDisposition.SKIPPED
 
@@ -143,7 +146,11 @@ class TestAnnounceEmbargoActivationReceivedUseCase:
         event = make_payload(activity, at=dl)
 
         with caplog.at_level(logging.INFO):
-            run_in_act(AnnounceEmbargoActivationReceivedUseCase(dl, event))
+            run_in_act(
+                AnnounceEmbargoActivationReceivedUseCase(
+                    dl, event, **use_case_ports(dl)
+                )
+            )
 
         assert isinstance(
             dl.read(ReceivedActivityRecord.build_id(activity.id_)),
@@ -196,7 +203,9 @@ class TestAnnounceEmbargoActivationReceivedUseCase:
         )
 
         result = run_in_act(
-            AnnounceEmbargoActivationReceivedUseCase(dl, event)
+            AnnounceEmbargoActivationReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
         )
 
         assert result.disposition is HandlerDisposition.REFUSED

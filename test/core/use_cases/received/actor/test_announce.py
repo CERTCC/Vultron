@@ -36,9 +36,11 @@ from test.support.inbox_replay import (
 )
 from test.support.objects import authored_at, make, with_times
 from test.support.received import MakePayload
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
+from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.case.nodes.case_copy import (
     StateSeededLedgerPositionNode,
 )
@@ -203,7 +205,11 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
         _anchor_expected_authority(dl)
         assert dl.read(_CASE_ID) is None
 
-        run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, event))
+        run_in_act(
+            AnnounceVulnerabilityCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
+        )
 
         result = dl.read(_CASE_ID)
         assert result is not None
@@ -217,7 +223,11 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
     ) -> None:
         """The seeded case retains the name from the Announce payload."""
         _anchor_expected_authority(dl)
-        run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, event))
+        run_in_act(
+            AnnounceVulnerabilityCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
+        )
 
         result = cast(Any, dl.read(_CASE_ID))
         assert result.name == "DR-10 Announce Case"
@@ -239,7 +249,11 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
         import logging
 
         with caplog.at_level(logging.WARNING):
-            run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, event))
+            run_in_act(
+                AnnounceVulnerabilityCaseReceivedUseCase(
+                    dl, event, **use_case_ports(dl)
+                )
+            )
 
         result = dl.read(_CASE_ID)
         assert result is None, "Case must NOT be seeded without a trust anchor"
@@ -274,7 +288,11 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
             at=dl,
         )
 
-        run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, linked_event))
+        run_in_act(
+            AnnounceVulnerabilityCaseReceivedUseCase(
+                dl, linked_event, **use_case_ports(dl)
+            )
+        )
 
         link = dl.read(VultronReportCaseLink.build_id(_REPORT_ID))
         assert isinstance(link, VultronReportCaseLink)
@@ -317,7 +335,9 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
         )
 
         first_result = run_in_act(
-            AnnounceVulnerabilityCaseReceivedUseCase(dl, event)
+            AnnounceVulnerabilityCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
         )
         first = cast(Any, dl.read(_CASE_ID))
         assert first_result.disposition is HandlerDisposition.APPLIED
@@ -325,7 +345,9 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
         assert first.name == "DR-10 Announce Case"
 
         second_result = run_in_act(
-            AnnounceVulnerabilityCaseReceivedUseCase(dl, event)
+            AnnounceVulnerabilityCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
         )
         second = cast(Any, dl.read(_CASE_ID))
         assert second_result.disposition is HandlerDisposition.APPLIED, (
@@ -388,7 +410,9 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
         )
 
         result = run_in_act(
-            AnnounceVulnerabilityCaseReceivedUseCase(dl, event)
+            AnnounceVulnerabilityCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
         )
 
         assert result.disposition is HandlerDisposition.APPLIED, result.reason
@@ -407,7 +431,11 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
         event = event.model_copy(update={"activity": None})
 
         # Must not raise
-        run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, event))
+        run_in_act(
+            AnnounceVulnerabilityCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
+        )
 
         assert dl.read(_CASE_ID) is None
 
@@ -444,7 +472,9 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
         event = event.model_copy(update={"activity": patched_activity})
 
         result = run_in_act(
-            AnnounceVulnerabilityCaseReceivedUseCase(dl, event)
+            AnnounceVulnerabilityCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
         )
 
         assert result.disposition == HandlerDisposition.REFUSED
@@ -476,7 +506,11 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
         event = make_payload(announce, at=dl)
 
         with caplog.at_level(logging.WARNING):
-            run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, event))
+            run_in_act(
+                AnnounceVulnerabilityCaseReceivedUseCase(
+                    dl, event, **use_case_ports(dl)
+                )
+            )
 
         assert dl.read(_CASE_ID) is None
         assert any(
@@ -505,7 +539,11 @@ class TestAnnounceFirstContactTrustGap:
         import logging
 
         with caplog.at_level(logging.WARNING):
-            run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, event))
+            run_in_act(
+                AnnounceVulnerabilityCaseReceivedUseCase(
+                    dl, event, **use_case_ports(dl)
+                )
+            )
 
         assert dl.read(_CASE_ID) is None, (
             "Case MUST NOT be seeded when no trust anchor exists (PCR-03-004)"
@@ -528,7 +566,9 @@ class TestAnnounceFirstContactTrustGap:
         post-bootstrap replay, so a refused seed must not look applied.
         """
         result = run_in_act(
-            AnnounceVulnerabilityCaseReceivedUseCase(dl, event)
+            AnnounceVulnerabilityCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
         )
 
         assert result.disposition == HandlerDisposition.REFUSED
@@ -551,7 +591,9 @@ class TestAnnounceFirstContactTrustGap:
         _anchor_expected_authority(dl)
 
         result = run_in_act(
-            AnnounceVulnerabilityCaseReceivedUseCase(dl, event)
+            AnnounceVulnerabilityCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
         )
 
         assert result.disposition == HandlerDisposition.APPLIED
@@ -565,7 +607,9 @@ class TestAnnounceFirstContactTrustGap:
         event = event.model_copy(update={"activity": None})
 
         result = run_in_act(
-            AnnounceVulnerabilityCaseReceivedUseCase(dl, event)
+            AnnounceVulnerabilityCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
         )
 
         assert result.disposition == HandlerDisposition.REFUSED
@@ -587,7 +631,11 @@ class TestAnnounceFirstContactTrustGap:
             )
         )
 
-        run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, event))
+        run_in_act(
+            AnnounceVulnerabilityCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
+        )
 
         result = dl.read(_CASE_ID)
         assert result is not None, (
@@ -624,7 +672,9 @@ class TestAnnounceFirstContactTrustGap:
         )
 
         result = run_in_act(
-            AnnounceVulnerabilityCaseReceivedUseCase(dl, event)
+            AnnounceVulnerabilityCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
         )
 
         assert result.disposition == HandlerDisposition.REFUSED
@@ -649,7 +699,11 @@ class TestAnnounceFirstContactTrustGap:
             )
         )
 
-        run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, event))
+        run_in_act(
+            AnnounceVulnerabilityCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
+        )
 
         assert dl.read(_CASE_ID) is None, (
             "A pending record with case_actor_id=None must NOT admit any Announce"
@@ -680,7 +734,11 @@ class TestAnnounceFirstContactTrustGap:
         )
         event = make_payload(imposter_announce, at=dl)
 
-        run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, event))
+        run_in_act(
+            AnnounceVulnerabilityCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
+        )
 
         assert dl.read(_CASE_ID) is None, (
             "Case MUST NOT be seeded when the sender does not match the trust anchor"
@@ -768,7 +826,11 @@ class TestAnnounceDrainsPreGenesisBuffer:
         event = make_payload(activity, at=dl)
         return event, run_in_act(
             AnnounceVulnerabilityCaseReceivedUseCase(
-                dl, event, sync_port=SyncActivityAdapter(dl), **ports
+                dl,
+                event,
+                sync_port=SyncActivityAdapter(dl),
+                wire_render_port=As2WireRenderAdapter(),
+                **ports,
             )
         )
 
@@ -813,6 +875,7 @@ class TestAnnounceDrainsPreGenesisBuffer:
                     ev,
                     sync_port=SyncActivityAdapter(dl),
                     inbox_replay=replay,
+                    wire_render_port=As2WireRenderAdapter(),
                 )
             ),
         )
@@ -933,7 +996,7 @@ class TestAnnounceStoresEmbeddedParticipants:
         independently (#566 — Announce path mirrors Create bootstrap path)."""
         run_in_act(
             AnnounceVulnerabilityCaseReceivedUseCase(
-                dl, announce_with_participants_event
+                dl, announce_with_participants_event, **use_case_ports(dl)
             )
         )
 
@@ -952,7 +1015,7 @@ class TestAnnounceStoresEmbeddedParticipants:
         independently — BT nodes can then look it up by UUID (#566)."""
         run_in_act(
             AnnounceVulnerabilityCaseReceivedUseCase(
-                dl, announce_with_participants_event
+                dl, announce_with_participants_event, **use_case_ports(dl)
             )
         )
 
@@ -986,7 +1049,11 @@ class TestAnnounceStoresEmbeddedParticipants:
         )
         event = make_payload(activity, at=dl)
 
-        run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, event))
+        run_in_act(
+            AnnounceVulnerabilityCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
+        )
 
         # The bare string ref must NOT cause a spurious record to appear
         stored = dl.read(_VENDOR_PARTICIPANT_ID)
@@ -1025,7 +1092,11 @@ class TestAnnounceStoresEmbeddedParticipants:
             at=dl,
         )
 
-        run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, announce))
+        run_in_act(
+            AnnounceVulnerabilityCaseReceivedUseCase(
+                dl, announce, **use_case_ports(dl)
+            )
+        )
 
         stored_ca = dl.read(_CASE_ACTOR_PARTICIPANT_ID)
         stored_vendor = dl.read(_VENDOR_PARTICIPANT_ID)
@@ -1109,7 +1180,9 @@ class TestFirstSeedStatesLedgerPosition:
             at=authored_at(),
         )
         event = make_payload(activity, at=dl)
-        return AnnounceVulnerabilityCaseReceivedUseCase(dl, event, **ports)
+        return AnnounceVulnerabilityCaseReceivedUseCase(
+            dl, event, **{**use_case_ports(dl), **ports}
+        )
 
     def _seed(
         self,
@@ -1237,16 +1310,6 @@ class TestFirstSeedStatesLedgerPosition:
         assert result.disposition is HandlerDisposition.APPLIED
         assert _queued_reads(dl) == []
 
-    @pytest.mark.spec("SYNC-17-008")
-    def test_missing_sync_port_is_a_wiring_error(
-        self, dl: SqliteDataLayer, make_payload: Callable[..., Any]
-    ) -> None:
-        """A statement is due, so a missing port is a composition fault."""
-        _anchor_expected_authority(dl)
-
-        with pytest.raises(VultronBTInternalError, match="sync_port"):
-            run_in_act(self._announce(dl, make_payload, _joined_case()))
-
     @pytest.mark.spec("SYNC-17-008", "SYNC-17-007")
     def test_a_statement_lost_to_a_failed_send_is_made_at_restart(
         self, dl: SqliteDataLayer, make_payload: Callable[..., Any]
@@ -1323,5 +1386,5 @@ class TestFirstSeedStatesLedgerPosition:
         )
 
         assert result.status is Status.FAILURE
-        assert "VultronNotFoundError" in result.feedback_message
+        assert "VultronOwnRecordMissingError" in result.feedback_message
         port.send_read_ledger.assert_not_called()

@@ -21,11 +21,20 @@ the ``Create(VulnerabilityCase)`` the creation built and queued, so the case's
 creation is one activity, delivered and ledgered (CLP-07-011, ADR-0157).
 :func:`creation_embargoes` is each embargo the creation wrote, which follows
 genesis as its own ``create_embargo_event`` entry (CLP-07-013).
+:func:`creation_contents` is the ``Add`` entry each item and reference the
+creation wrote takes.  :class:`_CreationRefusals` holds the creation commit
+node's failure reasons: a ledger refusal logs at DEBUG (SL-03-003), an entry
+that cannot be built (our fault) at WARNING (SL-03-001).
 """
 
 import logging
 from datetime import datetime
+from typing import Protocol, cast
 
+import py_trees
+from py_trees.common import Status
+
+from vultron.core.behaviors.node_logger import fail_with_reason
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_reference import CaseReference
@@ -35,7 +44,7 @@ from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.trigger_activity import TriggerActivityPort
 from vultron.core.sync_helpers import recorded_entries_for_case
-from vultron.errors import VultronError, VultronNotFoundError
+from vultron.errors import VultronError, VultronOwnRecordMissingError
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +55,53 @@ CREATE_CASE_SEMANTIC_TYPE = MessageSemantics.CREATE_CASE.value
 
 
 class _EntryNotCommitted(VultronError):
-    """A creation entry the commit tree did not commit (CLP-07-013)."""
+    """A creation entry that cannot be built, so none is committed (CLP-07-013)."""
+
+
+class _Fail(Protocol):
+    """How a node records a failure reason (``fail_with_reason`` or
+    ``fail_with_fault``)."""
+
+    def __call__(
+        self,
+        node: py_trees.behaviour.Behaviour,
+        reason: str,
+        *,
+        prefix: str | None = None,
+    ) -> Status: ...
+
+
+class _CreationRefusals:
+    """The creation commit node's failure reasons (CLP-07-013).
+
+    Split from ``proposal_ledger.py`` for the BTND-07-004 line limit.
+    """
+
+    _case_id_bb: str | None
+
+    def _sequence_stopped(
+        self, failed: str, fail: _Fail = fail_with_reason
+    ) -> Status:
+        """Every creation entry is required (CLP-07-013): stop and fail.
+
+        *fail* logs a ledger refusal at DEBUG (SL-03-003), an entry that
+        cannot be built (our fault) at WARNING (SL-03-001).
+        """
+        return fail(
+            cast(py_trees.behaviour.Behaviour, self),
+            f"{failed} — the case's creation entries stop there (CLP-07-013)",
+        )
+
+    def _genesis_failed(
+        self, reason: str, fail: _Fail = fail_with_reason
+    ) -> Status:
+        """Report a failed genesis entry as FAILURE (*fail* as above)."""
+        return fail(
+            cast(py_trees.behaviour.Behaviour, self),
+            f"genesis create_case ledger commit failed for case"
+            f" '{self._case_id_bb}' ({reason}) — the CASE_MANAGER ledger has"
+            " no root",
+        )
 
 
 def genesis_record(
@@ -83,7 +138,7 @@ def genesis_record(
         )
     try:
         return port.record_case_created(create_activity_id=create_activity_id)
-    except VultronNotFoundError as exc:
+    except VultronOwnRecordMissingError as exc:
         raise _EntryNotCommitted(
             f"the Create(VulnerabilityCase) '{create_activity_id}' built for"
             f" case '{case_id}' is not sealed: {exc}"

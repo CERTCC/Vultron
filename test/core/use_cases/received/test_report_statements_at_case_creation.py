@@ -47,6 +47,7 @@ from vultron.core.models.report_claims import ClaimOutcome
 from vultron.core.models.reported_version_range import RewrittenVersionRange
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.enums.roles import CVDRole
+from vultron.errors import VultronBTInternalError
 
 OWNER_NAME = "Example Vendor"
 OTHER_NAME = "Other Co"
@@ -458,9 +459,10 @@ def test_a_case_whose_items_differ_from_its_inputs_raises(
     )
     receipt = Receipt(csaf(two_vendor_document()), receiver_name=OWNER_NAME)
     receipt.handle()
-    result = CaseManager().receive(receipt.proposal_body())
+    # The case this run built is ours, so the break is internal (#6922).
+    with pytest.raises(VultronBTInternalError) as excinfo:
+        CaseManager().receive(receipt.proposal_body())
 
-    assert result.disposition is not HandlerDisposition.APPLIED
-    assert "BtNodePreconditionError" in (result.reason or "")
-    assert "lists 0 item(s)" in (result.reason or "")
+    assert "VultronOwnStateError" in str(excinfo.value)
+    assert "lists 0 item(s)" in str(excinfo.value)
     assert "no reporter" not in caplog.text

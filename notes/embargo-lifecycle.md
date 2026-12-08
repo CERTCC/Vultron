@@ -21,6 +21,7 @@ related_specs:
   - specs/datalayer.yaml
   - specs/embargo-policy.yaml
   - specs/em-behavior.yaml
+  - specs/response-format.yaml
   - specs/message-semantics-mapping.yaml
   - specs/participant-case-replica.yaml
   - specs/received-status-handling.yaml
@@ -143,9 +144,9 @@ Statuses and triggers are in `vultron/core/states/embargo_register.py`.
   replica learns the why only from the ledger entry: it stores the termination
   the `Update` carries, never works a cause out from its own PXA
   (`ApplyEmbargoTeardownNode`, EMB-13-016/017). The sender stores what it sends
-  (`EmbargoTermination.stated`: `causedBy` its `Update`'s id, a default `summary`
-  per cause kind); a receiver stores the termination as carried, with `causedBy`
-  the `Update`'s id when it names none (`caused_by_default`). An owner's
+  (`EmbargoTermination.stated`: a default `summary` per cause kind), and a
+  receiver stores the termination as carried, so stated. The termination names
+  no act: the `Update`'s `inReplyTo` names its cause (RF-08-005). An owner's
   `Update` may claim `FIX_READY`, `FIX_DEPLOYED` or `OTHER`, recorded as
   given, and is admitted as the ledger entry with no `Accept` and no `Update` of
   the CASE_MANAGER's own (ADR-0199); one naming `THREAT_SIGNAL` is refused before
@@ -423,7 +424,10 @@ to each bound signatory the ledger no longer reaches (CM-31-009; see
    `BtNodePreconditionError` when the case cannot be read (BT-HELPER-01): catch
    it in `update()` and return `FAILURE`, except in a refusal arm of a Selector,
    which lets it propagate (`notes/bt-pitfalls.md` § "A Refusal Arm in a
-   Selector Fails Toward 'Admit'").
+   Selector Fails Toward 'Admit'"). When the case id is this actor's own (it
+   read or created the case earlier in the run), re-raise the error as
+   `VultronOwnStateError`. Otherwise the miss is reported to the sender as a
+   refusal of its message, though the fault is ours (#6922).
 
 ---
 

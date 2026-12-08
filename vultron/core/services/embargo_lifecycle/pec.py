@@ -44,7 +44,10 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
     PEC_Trigger,
 )
-from vultron.errors import VultronNotFoundError, VultronValidationError
+from vultron.errors import (
+    VultronOwnRecordMissingError,
+    VultronValidationError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -111,8 +114,8 @@ def participant_consent_row(
     partial replica, or an actor the case does not hold).
 
     Raises:
-        VultronNotFoundError: the record holds no row for *embargo_id*, a
-            defect (ADR-0122).
+        VultronOwnRecordMissingError: the record holds no row for *embargo_id*,
+            a defect (ADR-0122).
     """
     resolved = find_actor_participant(persistence, case, actor_id)
     return None if resolved is None else resolved[1].consent_for(embargo_id)
@@ -244,11 +247,13 @@ class _PecEffectsMixin(_ActivationArmMixin):
         """*actor_id*'s participant record on *case*, or raise.
 
         Raises:
-            VultronNotFoundError: the actor has no participant record on it.
+            VultronOwnRecordMissingError: the actor has no participant record
+                on it.  Every caller takes the actor from this actor's own
+                roster or stored stub, so the miss is ours (#6922).
         """
         resolved = self._find_participant(case, actor_id)
         if resolved is None:
-            raise VultronNotFoundError(
+            raise VultronOwnRecordMissingError(
                 "CaseParticipant", f"{actor_id} on case {case.id_}"
             )
         return resolved

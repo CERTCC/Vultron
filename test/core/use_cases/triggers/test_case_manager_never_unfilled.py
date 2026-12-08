@@ -22,6 +22,7 @@ import pytest
 
 from test.support.act_runner import run_in_act
 from test.support.objects import make
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -34,7 +35,7 @@ from vultron.core.use_cases.triggers.actor import (
 from vultron.core.use_cases.triggers.requests import (
     OfferCaseOwnershipTransferTriggerRequest,
 )
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronBTInternalError
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 
 OWNER = "https://example.org/actors/owner"
@@ -43,7 +44,11 @@ TRANSFEREE = "https://example.org/actors/transferee"
 
 @pytest.mark.spec("CM-24-014", "CM-24-008")
 def test_delegated_trigger_fails_when_no_case_manager_holds_the_role() -> None:
-    """A roster with no CASE_MANAGER is a fault, not a fallback."""
+    """A roster with no CASE_MANAGER is our own fault, not a fallback.
+
+    The held case breaks CM-02-014, so the trigger fails as an internal
+    error, not as the client's 404 (#6922).
+    """
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=OWNER)
     dl.create(make(as_Service, id_=OWNER, name="Owner"))
     case = make(VulnerabilityCase, name="Corrupt roster", attributed_to=OWNER)
@@ -52,12 +57,13 @@ def test_delegated_trigger_fails_when_no_case_manager_holds_the_role() -> None:
         actor_id=OWNER, case_id=case.id_, transferee_id=TRANSFEREE
     )
 
-    with pytest.raises(VultronNotFoundError, match="CASE_MANAGER"):
+    with pytest.raises(VultronBTInternalError, match="names no CASE_MANAGER"):
         run_in_act(
             SvcOfferCaseOwnershipTransferUseCase(
                 dl,
                 request,
                 trigger_activity=TriggerActivityAdapter(dl),
                 clock=SystemClock(),
+                **use_case_ports(dl),
             )
         )

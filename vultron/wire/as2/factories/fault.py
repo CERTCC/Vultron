@@ -23,8 +23,12 @@ ADR-0141, ADR-0196).
 from datetime import datetime
 from typing import Any
 
+from vultron.errors import VultronUnembeddableActivityError
 from vultron.wire.as2.errors import VultronParseError
-from vultron.wire.as2.factories._construct import build_activity
+from vultron.wire.as2.factories._construct import (
+    build_activity,
+    guarded_build,
+)
 from vultron.wire.as2.factories._held import as_answered
 from vultron.wire.as2.factories._inline import require_inline
 from vultron.wire.as2.parser import parse_activity
@@ -105,24 +109,33 @@ def refusal_notice_activity(
         An ``as_Refuse`` whose ``object_`` is the refused activity.
 
     Raises:
-        VultronActivityConstructionError: If *refused* is not an activity
-            the vocabulary parses, or Pydantic validation fails.
+        VultronUnembeddableActivityError: If *refused* is not an activity
+            the vocabulary parses, or does not validate as the inline
+            activity the notice embeds.  The body is the asserter's, so this is a
+            refusal (#6922).
+        VultronActivityConstructionError: If Pydantic validation of the
+            notice fails: its other arguments are this actor's own.
     """
-
-    def fields() -> dict[str, Any]:
-        activity = parse_activity(refused)
-        return {
-            # Embedded as the asserter sent it, every key included (DL-06-004).
-            "object_": as_answered(as_Activity, activity),
-            "in_reply_to": activity.id_,
-            "summary": reason,
-            **kwargs,
-        }
-
+    activity = guarded_build(
+        "refusal_notice_activity: the refused body",
+        lambda: parse_activity(refused),
+        also=(VultronParseError,),
+        error=VultronUnembeddableActivityError,
+    )
+    # Embedded as the asserter sent it, every key included (DL-06-004).
+    embedded = guarded_build(
+        "refusal_notice_activity: the refused body",
+        lambda: as_answered(as_Activity, activity),
+        error=VultronUnembeddableActivityError,
+    )
     return build_activity(
         "refusal_notice_activity",
         _RefusalNoticeActivity,
         at,
-        fields,
-        also=(VultronParseError,),
+        lambda: {
+            "object_": embedded,
+            "in_reply_to": activity.id_,
+            "summary": reason,
+            **kwargs,
+        },
     )

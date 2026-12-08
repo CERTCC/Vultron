@@ -5,7 +5,6 @@ kind: plan
 tracks:
   - "#6895"   # the public-state basis on a status update
   - "#6896"   # evidence becomes case references at the Case Owner's choice
-  - "#6897"   # the threat-signal termination names its cause
   - "#6898"   # breach path preferences
   - "#6899"   # the embargo does not outlive P, X or A (24-hour default)
   - "#6900"   # demos publish only after a normal end
@@ -25,6 +24,7 @@ related_specs:
   - specs/status-dimension-objects.yaml
   - specs/received-status-handling.yaml
   - specs/em-behavior.yaml
+  - specs/response-format.yaml
   - specs/case-management.yaml
   - specs/case-event-history.yaml
   - specs/case-shadow.yaml
@@ -52,8 +52,10 @@ relevant_packages:
 
 The measures judge an embargo by what made it end (ADR-0226). A planned
 disclosure follows a normal end; a P, X or A that arrives while the embargo is
-active is a bad end, and the status that raised it says why. None of this is
-built yet.
+active is a bad end, and the status that raised it says why. A teardown names
+the status update that started it in its `Update`'s `inReplyTo` (EMB-13-018).
+The outlive goal is built (`EmbargoOutlive` in `vultron.measure.preferences`,
+CEH-08); the rest is not.
 
 ## Rulings and Their Reasons
 
@@ -100,12 +102,16 @@ built yet.
   declare A and keep its embargo; this codebase ends it in the adopting act as
   best practice (CSB-18-004, RSH-03-007, both `project`). Reason: A does not
   make the embargo moot, so declaring it does not contradict an active embargo.
-- **Open: how much embargo is left at A matters.** Keeping an embargo three months
-  after attacks is worse than keeping it a few days; how to measure that is not
-  decided (#6899).
+- **A is judged like P and X, beside the time the embargo had left.** Every
+  reading, A included, gets the 24-hour verdict, and records the delta from the
+  first report to the exit, the time the embargo had left then, and the delta's
+  share of it. Reason: the maintainer on #6899, "Yes, keep A's 24h pass/fail",
+  and the share answers "was the embargo meaningfully shortened by the
+  discovery of attacks occurring?" (CEH-08-004, CEH-08-005).
 - **The goal is met within an allowance**, a documented **protocol default of 24
-  hours**, made configurable later. Reason: a small gap between the signal and
-  the end is close enough.
+  hours** (`EMBARGO_OUTLIVE_ALLOWANCE`, a parameter of `path_preferences`), made
+  configurable later (#6901). Reason: a small gap between the signal and the end
+  is close enough.
 - **Lifting evidence into the case's references is the Case Owner's choice.** It
   may delegate the choice to the CASE_MANAGER and set "add automatically" as a
   default policy; this codebase implements that default as a project choice. The
@@ -137,9 +143,9 @@ built yet.
 
 ## Order
 
-- **Basis first** (#6895, #6897). The status basis and the caused-by link are
-  the facts the measures read; the breach record (#6898), the lifted references
-  (#6896) and the demos wait for the basis.
+- **Basis first** (#6895). The status basis and the teardown's `inReplyTo`
+  link to its status update are the facts the measures read; the breach record
+  (#6898), the lifted references (#6896) and the demos wait for the basis.
 - **The outlive goal needs only the ledger** (#6899). It reads the commit stamps
   of the first status reporting the signal and of the exit, so it can land beside
   the basis; its configurability (#6901) follows it.
@@ -176,12 +182,11 @@ IDs are proposals; each Task takes the next free ID in the named group.
 - In this codebase the default policy MUST add them automatically, through the
   reference-offer path (CM-34-003, CM-34-005).
 
-### The caused-by link (em-behavior, EMB-13)
+### The teardown's cause (em-behavior, EMB-13)
 
-- A `THREAT_SIGNAL` termination the CASE_MANAGER commits MUST set `causedBy` to
-  the id of the status update whose P, X or A started the teardown (EMB-13-010).
-- A replica MUST store that `causedBy` as the termination's ledger entry carries
-  it (EMB-13-016).
+Now EMB-13-018: a `THREAT_SIGNAL` termination's `Update` names the status
+update that started the teardown in `inReplyTo` (RF-08-005). The termination
+itself names no act, so a measure reads the cause from that `inReplyTo`.
 
 ### The measures (case-event-history)
 
@@ -190,17 +195,12 @@ IDs are proposals; each Task takes the next free ID in the named group.
 - The path preferences MUST count, for each participant, each P or X it made
   public while an embargo was active, by its own basis or another participant's
   naming it; and for the case, its breaches, outside leaks and unknown causes.
-- The path preferences MUST record, for each embargo active when P, X or A
-  arrived, whether it ended within the allowance after the signal, measured on
-  commit stamps from the ledger as it happened: from the entry that records the
-  first status reporting the signal to the embargo's exit.
-- The allowance MUST be a documented protocol default of 24 hours.
+- The outlive goal landed as CEH-04-019, CEH-04-020 and group CEH-08 in
+  `specs/case-event-history.yaml`; the spec is the requirement text.
 
 ### The action rules (case-shadow, SHD-05)
 
-- The authored rules that end the embargo once P, X or A is seen MUST name the
-  outlive goal as their reason. It is not a case-advice desideratum, so the
-  comparison still gives them an unscored-rule result (SHD-05-004, SHD-05-028).
+- Landed as SHD-05-031 and SHD-05-032 in `specs/case-shadow.yaml`.
 
 ## Where the Folded Step Stays
 

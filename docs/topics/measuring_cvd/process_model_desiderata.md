@@ -316,6 +316,7 @@ These preferences are about the shape of a history: how many steps the history h
 | A case revises its embargo few times | For the case, the number of embargo revisions that the Case Owner activates, not counting the replacement of a default embargo |
 | An embargo is as short as the fixes allow ([EM Principles](../process_models/em/principles.md)) | For the case, the embargo duration divided by the time from embargo start until the last vendor's fix is ready |
 | A report is judged correctly: a real vul is Valid and a bogus report is Invalid | For each participant, the validation decisions known to be correct out of those whose correctness is known |
+| The embargo does not outlive public awareness, a public exploit or observed attacks ([ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)) | For the case, the time from the first status reporting each signal to the embargo exit, and that time as a share of the time the embargo had left; for public awareness and a public exploit, whether the exit came within a protocol default allowance of 24 hours |
 
 [Reward Functions](./reward_functions.md) defines each measure and the events that it reads.
 Each measure is a simple count or ratio from the event history, and no measure combines them into one reward function ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
@@ -324,6 +325,19 @@ Order desiderata and path preferences need different measures.
 An order desideratum fits the skill coefficient ($\alpha_d$), which counts how often the order holds.
 A path preference is not an order of two events, so it has a count or ratio of its own instead.
 [Chance Values for Path Preferences](./path_preference_chance.md) gives the chance value of each count or ratio that the walk can give.
+
+The embargo-outlive goal is a path preference because the chance models hold no time, so case advice does not band it.
+It is read from the ledger as it happened, not through the step of the chance models that ends the embargo at once.
+A case lags the world: a participant's status that reports public awareness is recorded on receipt, but adopting it into the case waits for the Case Owner's authorization by default.
+So the measure starts at the commit stamp of the first status that reports the signal, and a log from an implementation that waits shows the wait.
+Observed attacks are judged against the same 24-hour allowance as public awareness and a public exploit.
+For each signal, the measure also reports the time as a share of the time that was left, which shows whether the discovery of attacks meaningfully shortened the embargo.
+
+The 24-hour allowance is a default, and an analyst can set another.
+A measure run sets it with the `outlive_allowance` argument of `case_standing()` in `vultron.measure.standing`, or of `path_preferences()` in `vultron.measure.preferences`.
+The case shadow tool reads it from the `VULTRON_SHADOW__OUTLIVE_ALLOWANCE` environment variable, an ISO 8601 duration such as `PT48H` for 48 hours.
+With no allowance set, both use the 24-hour default.
+A negative allowance is refused: the measure raises an error, and the case shadow tool stops with the reason before it reads a case.
 
 ---
 

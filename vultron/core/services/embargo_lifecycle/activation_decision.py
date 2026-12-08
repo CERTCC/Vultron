@@ -100,7 +100,7 @@ def carry_over_changes(
     already agreed is not carried again.  In the case file's order.
 
     Raises:
-        VultronNotFoundError: a participant holds no row for
+        VultronOwnRecordMissingError: a participant holds no row for
             *previous_embargo_id* (ADR-0122).
     """
     changes: list[ConsentRowChange] = []

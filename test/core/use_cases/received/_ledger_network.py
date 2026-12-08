@@ -25,7 +25,7 @@ import json
 from collections.abc import Sequence
 from typing import Any, cast
 
-from test.support.act_runner import in_act
+from test.support.embargo_entry_commits import commit_embargo_entries
 from test.support.embargo_register import (
     activate,
     propose,
@@ -53,17 +53,18 @@ from vultron.adapters.driven.ledger_position_stamp import (
     with_sender_ledger_position,
 )
 from vultron.adapters.driven.sender_sequence_stamp import with_sender_sequence
-from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driving.fastapi.sender_sequence_holds import (
     end_expired_holds,
 )
-from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
+from vultron.adapters.outbox_sealed_body import (
+    dump_outbound_body,
+    read_sealed_body_dict,
+)
 from vultron.core.behaviors.embargo.copy_commit import (
     PlannedEmbargoEntry,
-    commit_and_apply_embargo_entries,
     consent_row_entry,
 )
 from vultron.core.models._helpers import _as_id
@@ -73,7 +74,11 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_status import CaseStatus
-from vultron.core.models.dimensions import EmDimension, PxaDimension
+from vultron.core.models.dimensions import (
+    EmDimension,
+    PxaDimension,
+    RmDimension,
+)
 from vultron.core.models.embargo_apply import (
     ConsentRowChange,
     ConsentRowVerb,
@@ -94,9 +99,11 @@ from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
+from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import add_status_to_participant_activity
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.objects.case_participant import (
     as_CaseParticipant,
@@ -137,13 +144,9 @@ def commit_entries_in_act(
     case_id: str,
     entries: Sequence[PlannedEmbargoEntry],
 ) -> EmbargoCaseFile:
-    """Commit *entries* as one act, as the node that plans them would.
-
-    The ledger commit reads the act's instant (ADR-0176), so a test that
-    commits planned entries outside a tree run opens the act itself.
-    """
-    with in_act():
-        return commit_and_apply_embargo_entries(datalayer, case_id, entries)
+    """Commit *entries* as the CASE_MANAGER's one act, as the node planning
+    them would: a trial, a work-list loop of commits, then a save."""
+    return commit_embargo_entries(datalayer, MANAGER, case_id, entries)
 
 
 class LedgerNetwork:
@@ -314,6 +317,17 @@ class LedgerNetwork:
             receiving_actor_id=receiver,
         )
         return self.receive_event(receiver, event, without=without)
+
+    def send(self, activity: as_Activity) -> HandlerResult:
+        """Deliver *activity* to the CASE_MANAGER, as its sender's outbox
+        would, and require that it is applied."""
+        verdict = self.receive(
+            MANAGER, json.loads(dump_outbound_body(activity))
+        )
+        assert verdict.disposition is HandlerDisposition.APPLIED, (
+            verdict.reason
+        )
+        return verdict
 
     def delivered_body(
         self, body: dict[str, Any], *, receiver: str | None = None
@@ -520,8 +534,12 @@ class LedgerNetwork:
             semantic_types.append(entry["semanticType"])
         return semantic_types
 
-    def pxa_report(self, member: str, pxa: CS_pxa) -> as_Add:
+    def pxa_report(
+        self, member: str, pxa: CS_pxa, *, to: Sequence[str] = (MANAGER,)
+    ) -> as_Add:
         """*member*'s own ``Add(ParticipantStatus)`` reporting the case at *pxa*.
+
+        Addressed to the CASE_MANAGER unless *to* names other recipients.
 
         A participant reports P, X or A only in the case status its
         participant status embeds (RSH-04-007); every other dimension
@@ -559,7 +577,7 @@ class LedgerNetwork:
                 attributed_to=member,
             ),
             actor=member,
-            to=[MANAGER],
+            to=list(to),
             at=authored_at(),
         )
 
@@ -598,6 +616,30 @@ class LedgerNetwork:
             self.stores[holder].read(case.actor_participant_index[actor_id]),
         )
 
+    def rm(self, holder: str, actor_id: str) -> RM:
+        """*actor_id*'s RM state as *holder*'s copy of its record states it."""
+        status = self.record(holder, actor_id).participant_status
+        assert status is not None, (holder, actor_id)
+        return status.rm.state
+
+    def set_rm(self, actor_id: str, rm: RM) -> None:
+        """Record *actor_id* at *rm* in every store, as the ledger had it."""
+        for dl in self.stores.values():
+            case = cast(VulnerabilityCase, dl.read(self.case_id))
+            participant = cast(
+                CaseParticipant,
+                dl.read(case.actor_participant_index[actor_id]),
+            )
+            participant.add_participant_status(
+                make(
+                    ParticipantStatus,
+                    context=self.case_id,
+                    attributed_to=actor_id,
+                    rm=RmDimension(state=rm),
+                )
+            )
+            dl.save(participant)
+
     def drop_consent_row(self, holder: str, actor_id: str) -> None:
         """Make *holder*'s copy of *actor_id*'s record lose its consent row.
 
@@ -631,13 +673,11 @@ class LedgerNetwork:
         """The CASE_MANAGER's planned entry for *change*, caused by *cause_id*."""
         dl = self.stores[MANAGER]
         return consent_row_entry(
-            datalayer=dl,
             trigger_activity=TriggerActivityAdapter(dl),
             actor_id=MANAGER,
             case_id=self.case_id,
             change=change,
             cause_id=cause_id,
-            sync_port=SyncActivityAdapter(dl),
             in_reply_to=None,
             at=authored_at(),
         )

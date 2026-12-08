@@ -141,9 +141,10 @@ class _ProposalOperationsMixin(_PecActivationMixin):
             ``participant_changes`` is always empty.
 
         Raises:
-            VultronNotFoundError: If *case_id* does not resolve to a case, or
-                no *embargo* is given and the store holds none under
-                *embargo_id*.
+            VultronOwnRecordMissingError: If *case_id* does not resolve to
+                a case.
+            VultronNotFoundError: If no *embargo* is given and the store
+                holds none under *embargo_id*.
             VultronValidationError: If *embargo* carries another id.
             VultronInvalidStateTransitionError: If the register refuses the
                 proposal (``STRICT`` mode only), or if any of P/X/A is set on
@@ -235,7 +236,8 @@ class _ProposalOperationsMixin(_PecActivationMixin):
         caller applies them, so the register's own rules are checked too.
 
         Raises:
-            VultronNotFoundError: If *case_id* does not resolve to a case.
+            VultronOwnRecordMissingError: If *case_id* does not resolve to a
+                case.
             VultronValidationError: An id is not an open proposal of the
                 case, or *embargo_ids* is empty.
             VultronInvalidStateTransitionError: An embargo is in force, or

@@ -24,6 +24,7 @@ from test.support.case_owner import CASE_OWNER_ID
 from test.support.embargo_register import activate, write_consent_rows
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
@@ -256,6 +257,7 @@ class TestValidateEngageChain:
                 ),
                 trigger_activity=TriggerActivityAdapter(dl),
                 clock=SystemClock(),
+                **use_case_ports(dl),
             )
         )
 
@@ -271,6 +273,7 @@ class TestValidateEngageChain:
                 ),
                 trigger_activity=TriggerActivityAdapter(dl),
                 clock=SystemClock(),
+                **use_case_ports(dl),
             )
         )
 
@@ -470,6 +473,7 @@ class TestValidateEngageChain:
                 ),
                 trigger_activity=TriggerActivityAdapter(dl),
                 clock=SystemClock(),
+                **use_case_ports(dl),
             )
         )
         after = set(dl.outbox_list())

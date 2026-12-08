@@ -451,25 +451,6 @@ def test_a_store_that_is_not_the_case_manager_answers_nothing(
 
 
 @pytest.mark.spec("SYNC-18-007")
-def test_a_stamp_at_the_tail_needs_no_sync_port(dl: SqliteDataLayer) -> None:
-    """Nothing is replayed at the tail, so no send port is asked for."""
-    entries = seed_ledger(dl, 2)
-
-    result = run_tree(
-        BTBridge(datalayer=dl),
-        tree=create_ledger_position_stage(CASE_ID, SIGNATORY_ID),
-        actor_id=MANAGER_ID,
-        activity=_note(SIGNATORY_ID, _position(entries[-1])),
-    )
-
-    assert result.status == Status.SUCCESS
-    assert not result.internal_error
-    state = _state(dl, SIGNATORY_ID)
-    assert state is not None
-    assert state.last_acknowledged_hash == entries[-1].entry_hash
-
-
-@pytest.mark.spec("SYNC-18-007")
 @pytest.mark.spec("SYNC-18-001")
 def test_an_empty_replicas_stamp_is_recorded_and_replayed_from_genesis(
     dl: SqliteDataLayer,

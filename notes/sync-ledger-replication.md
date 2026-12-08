@@ -229,29 +229,42 @@ again from the receipt stub, and the gap would never fill. Stop a duplicate by
 not sending it, as above and as the position answer does for an activity already
 judged in order (SYNC-18-007, SYNC-21-018).
 
-## A Missing Sync Port Is a Wiring Fault
+## The Sync Port Is a Required Argument
 
-`SendLogEntryToEachNode` (`sync/nodes/fanout.py`), the reject sender and the
-replay sender raise `VultronWiringError` when `/sync_port` is absent, and
-`RequireSyncPortNode` (`port_guard.py`) raises before any entry is minted. A
-committed entry that is never announced breaks SYNC-02-003; skipping and
-reporting success masks a delivery failure (BT-14-001, #4113).
+Every received use case and BT-backed trigger takes `sync_port` as a required
+keyword argument, never `X | None` (HP-01-046, ARCH-10-001, #4187). A committed
+entry that is never announced breaks SYNC-02-003, so the port must reach every
+commit; the type makes pyright refuse a construction that leaves it out.
 
-**Rule**: wherever a ledger commit can run, the sync port must reach it.
+**Rule**: when a node sends through the sync port, declare `SYNC_PORT_INPUT`
+(required) and read the port with `read_sync_port()` in `initialise()`
+(BTND-03-011). Do not check for the port by hand. A run without it then raises
+`NoDataAvailable` when the node starts, and `BTBridge` reports an internal error;
+a hand-written check is a second place to skip the send and report success
+(BT-14-001).
+
+**Rule**: when a node only hands the port on to a nested commit's `BTBridge`
+(the embargo relays, `commit_emitted_activity`, `copy_commit`), declare the input
+optional and pass the value on unchanged. Do not branch on it. The fan-out node
+inside the nested commit requires the port, so a commit that sends still fails
+fast. A required read here fails a tree that sends nothing for want of a port it
+never uses (a reinvite with no trigger port, #4187).
 
 - The inbox dispatcher gives every semantic the port via
   `with_received_baseline_ports()` (`inbox_port_factories.py`).
-- Every received use case passes it to the `BTBridge` constructor, never as an
-  `execute_with_setup` kwarg
-  (`test/architecture/test_received_use_cases_fan_out_commits.py`).
-- Tests that reach a commit inject `SyncActivityAdapter(dl)`, or
-  `MagicMock(spec=SyncActivityPort)` when not about fan-out. `BTTestScenario`
-  injects the real adapter.
+- Every received use case passes it to the `BTBridge` constructor through
+  `run_received_tree`, which requires it, never as an `execute_with_setup`
+  kwarg (`test/architecture/test_use_cases_require_ports.py`).
+- Tests that build a use case pass `**use_case_ports(dl)`
+  (`test/support/use_case_ports.py`), or `MagicMock(spec=SyncActivityPort)`
+  when not about fan-out. `BTTestScenario` injects the real adapter.
 
-A missing port inside a nested commit is re-raised by `CommitCaseLedgerEntryNode`
-as `VultronBTInternalError`, so the handler raises instead of reporting `REFUSED`
-(ADR-0095). See [bt-pitfalls.md](bt-pitfalls.md) § "…And That Idiom Is Why
-`internal_error` Cannot See a Nested Crash".
+A missing port is the fan-out node's `NoDataAvailable`. A node that holds
+the commit as its child (`ComposesLedgerCommit`) lets it reach the outer run as an
+internal error, so the handler raises instead of reporting `REFUSED` (ADR-0095);
+a commit still run as a nested tree must call `raise_if_internal()`. See
+[bt-pitfalls.md](bt-pitfalls.md) § "…And That Idiom Is Why `internal_error`
+Cannot See a Nested Crash".
 
 ## Fan-Out Recipients and the Embargo Gate (CM-10-005, CM-10-006)
 
@@ -488,12 +501,20 @@ same entry forever (ADR-0142).
   position leaves the position where it is: a replica seeded ahead of its chain
   stores the replayed entries as no-ops, and moving back would make the next
   copy look ahead again (SYNC-16-024).
-- **A different entry at the position is refused, never stored.** The entries
-  before the position carry no hash the case names, so a divergence among them
-  shows only at the position's index. `CheckEntryAgreesWithCasePositionNode`
+- **A different entry at the position is refused, never stored.** The case
+  names no hash for the entries before its position, so it shows a divergence
+  among them only at the position's index. `CheckEntryAgreesWithCasePositionNode`
   refuses that entry at ERROR before any effect, and `store_ledger_entry()`
   raises for it, so the chain never names one entry and the case another
   (SYNC-16-025, SYNC-16-026).
+- **A stored entry is never replaced.** `store_ledger_entry()` also raises for
+  a different entry under the id of one already stored, at any index, so a
+  committed entry stays immutable at the one write every path shares
+  (SYNC-08-001, #7021). The same entry again writes nothing, since fields
+  outside the hash (`published`, `updated`) could still differ. No path
+  reaches it today: a commit takes the tail plus one, and a replica's
+  already-stored door skips a stored id first. It is defence in depth, so
+  the next caller cannot overwrite an entry.
 - **A case copy is judged by the position it names.** Chain already past it:
   stale, `SKIPPED`, because an old copy can arrive late. A different entry at its
   index: `REFUSED` at ERROR. Otherwise the copy replaces the case, position

@@ -46,6 +46,7 @@ from test.support.received import (
 )
 from test.support.refusal_notice import assert_refusal_notice
 from test.support.signing import resigned, signed_body
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
@@ -106,7 +107,11 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.core.use_cases.received.fault import RefusalNoticeReceivedUseCase
-from vultron.errors import VultronValidationError
+from vultron.errors import (
+    VultronRefusalError,
+    VultronUnembeddableActivityError,
+    VultronValidationError,
+)
 from vultron.wire.as2.factories import (
     add_status_to_participant_activity,
     em_accept_embargo_activity,
@@ -572,13 +577,13 @@ def test_a_rerun_of_a_refused_rm_regression_records_no_second_note() -> None:
     from vultron.core.states.em import EM
     from vultron.core.states.rm import RM
 
-    from .test_case_manager_note_replay import _notes, _set_rm
+    from .test_case_manager_note_replay import _notes
 
     net = LedgerNetwork(
         "https://example.org/cases/refusal-notice-rm-regression-rerun",
         em_state=EM.NONE,
     )
-    _set_rm(net, BYSTANDER, RM.ACCEPTED)
+    net.set_rm(BYSTANDER, RM.ACCEPTED)
     manager_dl = net.stores[MANAGER]
     participant = manager_dl.read(
         net.case(MANAGER).actor_participant_index[BYSTANDER]
@@ -690,13 +695,23 @@ class _RanAfterNotice(EmitCapable, py_trees.behaviour.Behaviour):
 
 
 @pytest.mark.spec("CLP-10-045")
+@pytest.mark.parametrize(
+    "error",
+    [
+        VultronValidationError("cannot render the refused activity"),
+        # The refused body will not embed: the sender's fault, so the
+        # notice fails and the refusal stands (#6922).
+        VultronUnembeddableActivityError("the refused body has no id"),
+    ],
+    ids=["validation", "unembeddable-body"],
+)
 def test_a_notice_that_cannot_be_built_does_not_stop_the_next_effect(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, error: VultronRefusalError
 ) -> None:
     """Each refusal effect is best-effort on its own (the RSH-06-004 note)."""
 
     def _broken(self: EmitRefusalNoticeNode) -> tuple[str, str]:
-        raise VultronValidationError("cannot render the refused activity")
+        raise error
 
     monkeypatch.setattr(EmitRefusalNoticeNode, "_call_factory", _broken)
     net, _, invite_id = _network("best-effort")
@@ -955,7 +970,11 @@ def test_a_notice_naming_no_case_is_refused() -> None:
     assert routed.case_id is None
 
     verdict = run_in_act(
-        RefusalNoticeReceivedUseCase(net.stores[BYSTANDER], routed)
+        RefusalNoticeReceivedUseCase(
+            net.stores[BYSTANDER],
+            routed,
+            **use_case_ports(net.stores[BYSTANDER]),
+        )
     )
 
     assert verdict.disposition is HandlerDisposition.REFUSED
@@ -1087,13 +1106,13 @@ def test_a_refused_rm_regression_gets_the_notice_and_the_note() -> None:
     from vultron.core.states.em import EM
     from vultron.core.states.rm import RM
 
-    from .test_case_manager_note_replay import _declare_rm, _notes, _set_rm
+    from .test_case_manager_note_replay import _declare_rm, _notes
 
     net = LedgerNetwork(
         "https://example.org/cases/refusal-notice-rm-regression",
         em_state=EM.NONE,
     )
-    _set_rm(net, BYSTANDER, RM.ACCEPTED)
+    net.set_rm(BYSTANDER, RM.ACCEPTED)
 
     verdict = _declare_rm(net, BYSTANDER, RM.VALID)
 

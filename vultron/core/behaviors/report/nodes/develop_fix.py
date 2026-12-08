@@ -56,9 +56,10 @@ from vultron.core.behaviors.report.nodes.develop_fix_conditions import (
     CheckIsVendorRoleNode,
 )
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
+from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.states.cs import CS_vf
-from vultron.errors import VultronRefusalError
+from vultron.errors import VultronOwnRecordMissingError, VultronRefusalError
 
 logger = logging.getLogger(__name__)
 
@@ -97,6 +98,33 @@ class _VendorAlreadyAwareNode(
                 f"actor '{self.actor_id}' is not yet vendor-aware"
                 f" (vf={current_vf!r}); vf → Vf comes first",
             )
+        return Status.SUCCESS
+
+
+class _WrittenStepsStoredNode(DataLayerConditionWithPorts):
+    """Check that the ``Vf`` statuses this run wrote are stored.
+
+    The ``VF`` write follows them, and its lookup would read a missing one
+    as the sender's refusal.  They are this run's own writes, so a missing
+    one is this actor's fault: it raises, and the error leaves the tree as
+    an internal one (#6922).
+    """
+
+    def __init__(self, written: list[str], name: str) -> None:
+        super().__init__(name=name)
+        self._written = written
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer()) is not None:
+            return f
+        assert self.datalayer is not None
+        for status_id in self._written:
+            if not isinstance(
+                self.datalayer.read(status_id), ParticipantStatus
+            ):
+                raise VultronOwnRecordMissingError(
+                    "ParticipantStatus", status_id
+                )
         return Status.SUCCESS
 
 
@@ -146,6 +174,7 @@ class TransitionCStoFixReady(NamedSubtree, StateWriteCapable):
                 ├── <name>._VendorAwareFirst (Selector)
                 │   ├── _VendorAlreadyAwareNode       # skip the Vf step
                 │   └── <name>._VendorAware           # vf → Vf write
+                ├── <name>._VendorAwareStored         # own Vf write is stored
                 ├── <name>._Create                    # Vf → VF write
                 └── <name>._RecordSteps               # result_out["status_ids"]
 
@@ -205,6 +234,10 @@ class TransitionCStoFixReady(NamedSubtree, StateWriteCapable):
                         ),
                         self._vendor_aware_node,
                     ],
+                ),
+                _WrittenStepsStoredNode(
+                    self._vendor_aware_ids,
+                    name=f"{_name}._VendorAwareStored",
                 ),
                 self._fix_ready_node,
                 _RecordStoredStepsNode(

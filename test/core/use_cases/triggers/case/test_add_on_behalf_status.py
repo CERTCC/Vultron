@@ -34,6 +34,7 @@ import pytest
 from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
@@ -59,7 +60,7 @@ from vultron.core.use_cases.triggers.case import (
     SvcAddParticipantStatusUseCase,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronValidationError
+from vultron.errors import VultronBTInternalError, VultronValidationError
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.case_participant import (
     as_CaseParticipant,
@@ -182,6 +183,7 @@ def _run(
             request,
             trigger_activity=TriggerActivityAdapter(dl),
             clock=SystemClock(),
+            **use_case_ports(dl),
         )
     )
 
@@ -351,22 +353,24 @@ class TestAddOnBehalfStatusVtoV:
         assert "does not hold vendor" in str(excinfo.value)
         assert _store_state(self.dl, self.case.id_) == before
 
-    def test_refuses_target_whose_indexed_record_is_missing(self) -> None:
-        """An index entry with no stored record is refused, not repaired."""
+    def test_target_whose_indexed_record_is_missing_is_internal(self) -> None:
+        """An index entry with no stored record is our own fault, not repaired.
+
+        The case's own index names the record, so the miss is internal
+        (#6922), never a refusal of the request.
+        """
         self.case.actor_participant_index[self.vendor_actor.id_] = (
             "https://example.org/participants/missing"
         )
         self.dl.save(self.case)
         before = _store_state(self.dl, self.case.id_)
 
-        with pytest.raises(VultronValidationError) as excinfo:
+        with pytest.raises(VultronBTInternalError) as excinfo:
             _run(self.dl, self._request())
 
         message = str(excinfo.value)
-        assert self.vendor_actor.id_ in message
-        assert "participant record" in message
-        assert "could not be read" in message
-        assert "is not a participant" not in message
+        assert "ParticipantRecordUnreadableError" in message
+        assert "https://example.org/participants/missing" in message
         assert _store_state(self.dl, self.case.id_) == before
 
     def test_blocked_when_asserting_actor_not_cm_or_co(self) -> None:
@@ -750,5 +754,6 @@ class TestVendorImpliesVInvariant:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )

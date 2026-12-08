@@ -72,6 +72,7 @@ from vultron.wire.as2.errors import (
     VultronMultikeyError,
     VultronProofInvalidError,
     VultronRefusedJsonError,
+    VultronSecretKeyError,
     VultronUnsignableJsonError,
 )
 
@@ -160,8 +161,15 @@ class SigningKey:
 
     @classmethod
     def from_secret_multibase(cls, secret: str, key_id: str) -> SigningKey:
-        """Load a key from a ``secretKeyMultibase`` value, as test vectors give one."""
-        seed = _decode_multibase(secret, _ED25519_SECRET_PREFIX, "secret key")
+        """Load a key from a ``secretKeyMultibase`` value, as test vectors give one.
+
+        Raises:
+            VultronSecretKeyError: *secret* is not a base58btc Ed25519
+                secret key; the key is this actor's own (#6922).
+        """
+        seed = _decode_multibase(
+            secret, _ED25519_SECRET_PREFIX, "secret key", VultronSecretKeyError
+        )
         return cls(Ed25519PrivateKey.from_private_bytes(seed), key_id)
 
     def _sign(self, data: bytes) -> bytes:
@@ -240,26 +248,39 @@ def decode_public_key_multibase(value: str) -> Ed25519PublicKey:
     Raises:
         VultronMultikeyError: *value* is not a base58btc Ed25519 ``Multikey``.
     """
-    raw = _decode_multibase(value, _ED25519_PUBLIC_PREFIX, "public key")
+    raw = _decode_multibase(
+        value, _ED25519_PUBLIC_PREFIX, "public key", VultronMultikeyError
+    )
     return Ed25519PublicKey.from_public_bytes(raw)
 
 
-def _decode_multibase(value: str, prefix: bytes, what: str) -> bytes:
+def _decode_multibase(
+    value: str,
+    prefix: bytes,
+    what: str,
+    error: type[VultronMultikeyError | VultronSecretKeyError],
+) -> bytes:
+    """Return the raw key bytes of the multibase *value*, or raise *error*.
+
+    *error* names whose key it is: a peer's public key is the sender's
+    fault (:class:`VultronMultikeyError`, a refusal), this actor's own
+    secret key is its own (:class:`VultronSecretKeyError`, internal).
+    """
     if not isinstance(value, str) or not value.startswith(_BASE58BTC):
-        raise VultronMultikeyError(
+        raise error(
             f"an Ed25519 {what} must be multibase base58btc ('z' prefix)"
         )
     decoded = _decode_base58btc(value)
     if decoded is None:
-        raise VultronMultikeyError(f"an Ed25519 {what} is not valid base58btc")
+        raise error(f"an Ed25519 {what} is not valid base58btc")
     if not decoded.startswith(prefix):
-        raise VultronMultikeyError(
+        raise error(
             f"an Ed25519 {what} must carry the multicodec prefix "
             f"0x{prefix.hex()}"
         )
     raw = decoded[len(prefix) :]
     if len(raw) != _ED25519_KEY_LENGTH:
-        raise VultronMultikeyError(
+        raise error(
             f"an Ed25519 {what} must be {_ED25519_KEY_LENGTH} bytes, "
             f"not {len(raw)}"
         )

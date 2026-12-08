@@ -45,6 +45,7 @@ from py_trees.common import Status
 
 import vultron.core.use_cases.triggers as triggers_pkg
 from test.support.act_runner import run_in_act
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.use_case_result import ActivityResult
@@ -86,7 +87,9 @@ class _ExecuteAs(SvcActivityTriggerBase):
         *,
         clock: ClockPort,
     ) -> None:
-        super().__init__(dl=dl, request=None, clock=clock)
+        super().__init__(
+            dl=dl, request=None, clock=clock, **use_case_ports(dl)
+        )
         self._executing_actor_id = executing_actor_id
         self._ticked = ticked
 

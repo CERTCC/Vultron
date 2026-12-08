@@ -150,8 +150,8 @@ A receiver refuses an `Update` whose `termination` has no `cause`.
 Do not put a reason in the activity's `content` or `summary`: the protocol does not read them.
 If you want a human-readable account, put it in the `termination`'s `summary`.
 The protocol does not read that `summary` either.
-The `termination`'s `causedBy` names the act that ended the embargo.
-If you leave it out, the CASE_MANAGER records the id of your `Update`.
+The `termination` names no act: your `Update` is what ends the embargo.
+If another act caused your `Update`, name that act in the `Update`'s `inReplyTo`.
 
 The CASE_MANAGER records the cause as you give it.
 If you end the embargo with the `terminate-embargo` trigger, give the cause as `cause` in the request body.

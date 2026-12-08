@@ -48,7 +48,7 @@ from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.predicates.addressing import same_actor_id
 from vultron.core.sync_helpers import recorded_entries_for_case
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronNotFoundError, VultronOwnRecordMissingError
 
 #: The ``semantic_type`` of the entry that records an admitted role Offer.
 OFFER_CASE_PARTICIPANT_ROLE_SEMANTIC_TYPE = (
@@ -174,8 +174,9 @@ def answered_role_offer(
     Raises:
         VultronNotFoundError: no role Offer for *case_id* was ledgered under
             *offer_id*, and *offer_id* is not a forward whose ``inReplyTo``
-            links to one for the same target; or the recorded Offer names no
-            target.
+            links to one for the same target.
+        VultronOwnRecordMissingError: the recorded Offer names no target: this actor's
+            own ledger entry is malformed (#6922).
     """
     entries = recorded_entries_for_case(case_id=case_id, dl=dl)
     offers = [
@@ -199,7 +200,7 @@ def answered_role_offer(
         )
     target_id = entry_target(entry)
     if target_id is None:
-        raise VultronNotFoundError(
+        raise VultronOwnRecordMissingError(
             f"Target of recorded role Offer for case '{case_id}'",
             entry.log_object_id,
         )

@@ -16,7 +16,8 @@
 The `vultron.errors` module provides exceptions for Vultron
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from typing import NamedTuple
 
 from vultron.primitives import NonEmptyString
@@ -109,14 +110,66 @@ class VultronNotFoundError(VultronRefusalError):
     """Raised when a requested resource cannot be found.
 
     A refusal: the request named the resource, and this receiver does not
-    hold it.  A read of a record this receiver's own state says must exist
-    raises an internal error instead.
+    hold it.  Raise it when the id came from the sender's message or body,
+    or from a client's request.  A read of a record this receiver's own
+    state says must exist raises :class:`VultronOwnRecordMissingError`
+    instead (#6922).
     """
 
     def __init__(self, resource_type: str, resource_id: str) -> None:
         self.resource_type = resource_type
         self.resource_id = resource_id
         super().__init__(f"{resource_type} '{resource_id}' not found.")
+
+
+class VultronOwnStateError(VultronError):
+    """Raised when this actor's own state is not what its code relies on.
+
+    Internal, not a refusal: the fault is ours, so ``BTBridge`` reports it as
+    an internal error and no refusal notice goes to the sender (BTND-09-004,
+    ADR-0223).  Raise it when a precondition fails on state this actor wrote
+    itself: its stored records, its case, its ledger, a blackboard key an
+    earlier node of the same run set, or an entry this act committed.  When
+    the precondition is on what the sender sent or named, raise
+    :class:`BtNodePreconditionError` (or another refusal) instead (#6922).
+    """
+
+
+class VultronOwnRecordMissingError(VultronOwnStateError):
+    """Raised when a record this actor's own state says must exist is missing.
+
+    The internal twin of :class:`VultronNotFoundError`, with the same
+    arguments.  Raise it when the id came from this actor's own records or
+    run state (an id its case holds, such as an ``actor_participant_index``
+    entry or ``active_embargo``; an id its ledger or a stored record names;
+    a record this act created) and the read finds nothing, or a record of
+    another type.  When the id came from the sender's message or a client's
+    request, raise :class:`VultronNotFoundError` instead (#6922).
+    """
+
+    def __init__(self, resource_type: str, resource_id: str) -> None:
+        self.resource_type = resource_type
+        self.resource_id = resource_id
+        super().__init__(
+            f"{resource_type} '{resource_id}' not found, though this actor's"
+            " own state names it."
+        )
+
+
+@contextmanager
+def own_record_expected() -> Iterator[None]:
+    """Re-raise a :class:`VultronNotFoundError` in the block as our own fault.
+
+    For a caller of a shared lookup that other callers use for a sender's
+    reference: here the id comes from this actor's own state, so the miss is
+    a :class:`VultronOwnRecordMissingError`, not a refusal (#6922).
+    """
+    try:
+        yield
+    except VultronNotFoundError as exc:
+        raise VultronOwnRecordMissingError(
+            exc.resource_type, exc.resource_id
+        ) from exc
 
 
 class VultronNotACaseParticipantError(VultronRefusalError):
@@ -137,12 +190,18 @@ class VultronNotACaseParticipantError(VultronRefusalError):
         )
 
 
-class VultronAlreadyExistsError(VultronRefusalError, ValueError):
+class VultronAlreadyExistsError(VultronError, ValueError):
     """Raised when creating a record whose ``id_`` is already present.
 
     The counterpart of :exc:`VultronNotFoundError`, and the *only* cause a
     caller of ``DataLayer.create()`` may legitimately swallow: the record it
     wanted stored is already stored.
+
+    Internal, not a refusal (#6922): the store raises it, and the store
+    cannot tell whose id collided.  Every caller that expects a duplicate
+    catches it by name; one that escapes means this actor's own code meant
+    to create a record it already holds.  A caller whose duplicate is the
+    sender's fault catches it and raises a refusal that says so.
 
     This type exists so that "already there" stays separable from "could not be
     projected".  ``crud.create`` previously raised a bare ``ValueError`` for the
@@ -552,6 +611,22 @@ class VultronActivityConstructionError(VultronError):
     functions MUST catch ``pydantic.ValidationError`` and re-raise as this
     exception to keep internal activity class names out of public error
     messages.  See ``specs/activity-factories.yaml`` AF-04-001, AF-04-002.
+
+    Internal: the arguments are this actor's, so a failure is its misuse.
+    When the value that will not build is a received activity's body that
+    the new activity embeds, raise :class:`VultronUnembeddableActivityError`
+    instead (#6922).
+    """
+
+
+class VultronUnembeddableActivityError(VultronRefusalError):
+    """Raised when a received activity's body cannot be embedded as sent.
+
+    A refusal: the body is the sender's, and it does not rebuild as the
+    inline activity an outbound one carries (the refusal notice embeds the
+    refused activity, CLP-05-001).  Raise it only for that body; a failure
+    of this actor's own arguments to the same factory is a
+    :class:`VultronActivityConstructionError` (#6922).
     """
 
 
@@ -586,6 +661,11 @@ class BtNodePreconditionError(VultronRefusalError):
     fails.  ``update()`` is the single ``try/except`` handler that converts
     the exception to ``Status.FAILURE`` and sets ``self.feedback_message``.
     See ADR-0032 and ``notes/bt-integration.md`` BT-HELPER-01.
+
+    A refusal: raise it when the unmet precondition is on what the sender
+    sent or named.  When it is on this actor's own state, raise
+    :class:`VultronOwnStateError` instead, which leaves the tree as an
+    internal error (#6922).
     """
 
 
@@ -764,9 +844,10 @@ class VultronBTInternalError(VultronError):
 class VultronLedgerCommitRefusedError(VultronError):
     """Raised when the case ledger refuses an entry this actor commits.
 
-    ``commit_emitted_activity`` raises it when its nested commit tree ends in
-    a plain ``FAILURE``: a guard in it refused the entry, for example a
-    gapped local prefix (SYNC-10-001), and nothing was committed.
+    A node that composes the commit subtree (``ComposesLedgerCommit``), and
+    ``commit_emitted_activity`` for its nested commit, raise it when the
+    commit ends in a plain ``FAILURE``: a guard in it refused the entry, for
+    example a gapped local prefix (SYNC-10-001), and nothing was committed.
 
     Not a :class:`VultronRefusalError`: the ledger is the committing actor's
     own, so a refusal no node expects is that actor's fault.  It leaves a

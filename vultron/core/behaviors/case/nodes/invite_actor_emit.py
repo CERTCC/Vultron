@@ -37,13 +37,18 @@ from vultron.core.behaviors.delegated_authorship import (
 from vultron.core.behaviors.embargo.rsvp_stamp import (
     stamp_rsvp_deadline,
 )
-from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
-from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
+from vultron.core.behaviors.sync.commit_tree import (
+    EmitsWithComposedCommit,
+    commit_emitted_activity,
+)
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.trigger_activity import TriggerActivityPort
-from vultron.errors import VultronNotFoundError, VultronValidationError
+from vultron.errors import (
+    VultronOwnRecordMissingError,
+    VultronValidationError,
+)
 
 #: Kind label of a stub Invite's derived id (see ``derived_activity_id``).
 INVITE_ID_KIND = "invite-actor-to-case"
@@ -71,9 +76,11 @@ def build_stub_invite(
     The one build every stub Invite takes, first or replacement: the
     CASE_MANAGER stamps the deadline (CM-11-014, CM-28-012) and the stub
     carries the terms of the embargo active now (CM-17-002).  The caller
-    queues it and then commits it with :func:`commit_stub_invite` (CM-17-006,
-    ADR-0119).  *at* is the sending act's instant (ADR-0176): the Invite's
-    ``published``, which its deadline is measured from.
+    queues it and then commits it (CM-17-006, ADR-0119): an emit node
+    through its commit child (:class:`_StubInviteEmitBase`), the reissue
+    through :func:`commit_stub_invite`.  *at* is the sending act's instant
+    (ADR-0176): the Invite's ``published``, which its deadline is measured
+    from.
     *authorship*, from :func:`delegated_authorship`, names who asked for the
     Invite and the request it carries out (CM-24-005, CM-24-020); ``None`` is
     the CASE_MANAGER's own invitation.  *in_reply_to*, when given, is the
@@ -85,8 +92,9 @@ def build_stub_invite(
     Returns ``(activity_id, activity_blob)``.
 
     Raises:
-        VultronNotFoundError: When *datalayer* holds no case under
-            *case_id*: the preview is built from the case.
+        VultronOwnRecordMissingError: When *datalayer* holds no case under
+            *case_id*: the preview is built from the case, which every
+            caller already resolved (#6922).
     """
     # CM-17-002: pass the full case object so the adapter+factory can
     # project it to the case's preview (embedding the full active embargo,
@@ -95,7 +103,7 @@ def build_stub_invite(
     # gets no stub Invite (CM-17-010, ADR-0205).
     case = datalayer.read_case(case_id)
     if case is None:
-        raise VultronNotFoundError("VulnerabilityCase", case_id)
+        raise VultronOwnRecordMissingError("VulnerabilityCase", case_id)
     # The CASE_MANAGER states the reply deadline once, the way it does on an
     # embargo Invite (CM-11-014, CM-28-012, ASK-03-004); the cap is the end of
     # the embargo the stub carries, when it carries one.
@@ -136,6 +144,8 @@ def commit_stub_invite(
     owns its completeness (``context``, inline objects), and this same text
     is what the outbox delivers (VM-08-003).  Raises
     ``VultronLedgerCommitRefusedError`` when the ledger refuses the commit.
+    The commit runs as a nested tree: only the stub reissue still calls
+    this, until it composes the commit as a child (BT-25-001).
     """
     commit_emitted_activity(
         datalayer=datalayer,
@@ -147,7 +157,7 @@ def commit_stub_invite(
     )
 
 
-class _StubInviteEmitBase(_EmitSingleActivityBase):
+class _StubInviteEmitBase(EmitsWithComposedCommit):
     """Create stub Invite(<case>)[target=<invitee>], queue it in this actor's
     outbox, and commit it.
 
@@ -159,8 +169,11 @@ class _StubInviteEmitBase(_EmitSingleActivityBase):
     (:meth:`_requester`) and the request it carries out
     (:meth:`_carried_out_request`) give its ``attributedTo`` and
     ``inReplyTo`` through the delegated-authorship helper (CM-24-005,
-    CM-24-020).
+    CM-24-020).  The commit is the node's child, run once the Invite is
+    queued (CM-17-006, BT-25-001).
     """
+
+    _SENT_SEMANTIC_TYPE = INVITE_SEMANTIC_TYPE
 
     def __init__(
         self,
@@ -251,17 +264,6 @@ class _StubInviteEmitBase(_EmitSingleActivityBase):
             actor_config=self._actor_config,
             activity_id=self._invite_id(),
             at=self._require_act_instant(),
-        )
-
-    def _record_sent(self, activity_id: str, activity_blob: str) -> None:
-        assert self.datalayer is not None
-        assert self.actor_id is not None
-        commit_stub_invite(
-            datalayer=cast(CaseOutboxPersistence, self.datalayer),
-            actor_id=self.actor_id,
-            case_id=self.case_id,
-            activity_id=activity_id,
-            activity_blob=activity_blob,
         )
 
     def _invite_id(self) -> str | None:

@@ -28,7 +28,14 @@ It is for a Coordinated Vulnerability Disclosure (CVD) coordinator who wants Vul
 
 ## Step 1: Start the dashboard
 
-From the `docker/` directory of the repository, run:
+From the `docker/` directory of the repository, create the `.env` file that Docker Compose reads, if you have not created it yet:
+
+```bash
+cp .env.example .env
+```
+
+The `.env` file names the Compose project, and the build stops with an error without it.
+Then run:
 
 ```bash
 docker compose up shadow
@@ -41,6 +48,9 @@ The tool holds a case only in memory, and it removes its temporary files when it
 
 To run the tool without Docker, run `uv run vultron-shadow` from the repository root.
 It listens on `127.0.0.1:8501`; `--port` changes the port.
+
+To judge the goal "the embargo does not outlive public awareness, a public exploit or observed attacks" against an allowance other than the 24-hour default, set `VULTRON_SHADOW__OUTLIVE_ALLOWANCE` to an ISO 8601 duration, such as `PT48H` for 48 hours, before you start the tool.
+The tool refuses a negative allowance and shows why on the page.
 
 The tool writes its log to standard error, at `INFO` and above; `--log-level DEBUG` adds a record for each ledger entry it reads.
 A log record names the case, its activity and actor ids, and the case's tracker reference, such as its Vulnerability Information and Coordination Environment (VINCE) case URL.
@@ -189,8 +199,8 @@ The tool reads each line from the ledger; nobody writes it by hand.
 | ⚠️ sub-optimal | Any other trade-off option. |
 | ➖ neutral | An unhelpful option that changes no Vendor's values, an option that keeps every state, such as a second embargo proposal, or an entry that changes no state, such as a note. |
 | 👎 bad | An unhelpful option that leaves a Vendor below the chance value. |
-| 🎲 chance | An event no participant chooses: an exploit made public, attacks observed, or the public becoming aware of the vul, unless an embargo ended on its own terms before that. |
-| 🔘 not graded | A state change the case advice does not grade: a change to a participant's consent to an embargo alone, such as its answer to an embargo invitation; a change no single listed option makes; an option with no band; or a change with no case advice open before it, at the case's first entry or after a missing ledger entry. |
+| 🎲 chance | An event no participant chooses: an exploit made public, attacks observed, or the public becoming aware of the vul, unless the embargo ended on its own terms at or before that entry and no exploit was public before it. |
+| 🔘 not graded | A state change the case advice does not grade: a change to a participant's consent to an embargo alone, such as its answer to an embargo invitation; a change no single listed option makes; an option with no band; an embargo change that leaves the embargo register with no EM state; or a change with no case advice open before it, at the case's first entry or after a gap in the ledger, such as a missing entry. |
 
 The icons differ in shape, so you can read them without color.
 A best, good or sub-optimal mark also takes the shade its layer has on its band's legend.

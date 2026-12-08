@@ -33,34 +33,45 @@ the stub-Invite workflow:
   of the stub Invite, records vendor awareness (VF ``Vf``) on a VENDOR
   invitee's participant record (CM-11-009).  A no-op for non-VENDOR roles.
 
-- :class:`~vultron.core.behaviors.case.nodes.invite_reject_participant.ApplyInviteRejectToParticipantNode`
-  — on ``Reject``, moves the inert participant to RM ``CLOSED``, sets VF ``Vf``
-  (VENDOR), and applies PEC ``DECLINED`` when an active embargo is in force
-  (CM-11-007, CM-11-009); lives in its own module (BTND-07-004).
+- :mod:`~vultron.core.behaviors.case.nodes.invite_reject_participant`
+  — on ``Reject``, the nodes that move the inert participant to RM
+  ``CLOSED``, set VF ``Vf`` (VENDOR), and apply PEC ``DECLINED`` when an
+  active embargo is in force (CM-11-007, CM-11-009); in its own module
+  (BTND-07-004).
 """
 
 import logging
 from typing import cast
 
+import py_trees
 from py_trees.common import Status
 
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID, INVITEE_ID
+from vultron.core.behaviors.case.nodes.invitee_vf_advance import (
+    INVITEE_VF_STATUS_SUBJECTS_KEY,
+    _DecideInviteeVFAdvanceNode,
+    _PublishInviteeVFStatusNode,
+)
 from vultron.core.behaviors.case.nodes.participant.common import (
     _create_and_attach_participant,
 )
 from vultron.core.behaviors.case.nodes.participant.status import (
     CreateParticipantStatusNode,
 )
+from vultron.core.behaviors.case.nodes.participant.status_subjects import (
+    STATUS_SUBJECT_KEY,
+    for_each_status_subject,
+)
 from vultron.core.behaviors.case.participant_ledger import (
-    commit_case_participant_added,
+    FailsOnRefusedCommit,
+    case_participant_added_entry,
 )
 from vultron.core.behaviors.case.stub_invite_lifetime import invitee_record
-from vultron.core.behaviors.helpers import (
-    DataLayerActionWithPorts,
-    PortInformation,
-)
+from vultron.core.behaviors.named_subtree import NamedSubtree
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
+from vultron.core.behaviors.sync.commit_tree import ComposesLedgerCommit
 from vultron.core.models._helpers import authored_times
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
@@ -70,15 +81,11 @@ from vultron.core.models.participant_status import (
     carried_tracking_ids,
 )
 from vultron.core.models.report_statements import ReportStatements
-from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.states.cs import CS_vf
 from vultron.core.states.participant_embargo_consent import PEC_Trigger
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole, validate_roles
-from vultron.errors import (
-    VultronLedgerCommitRefusedError,
-    VultronValidationError,
-)
+from vultron.errors import VultronValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +106,10 @@ def validated_invitee_roles(raw: list | tuple | None) -> list[CVDRole]:
 
 
 class _SeatInertInviteeBase(
-    ReceivedRequestInputMixin, DataLayerActionWithPorts, StateWriteCapable
+    FailsOnRefusedCommit,
+    ReceivedRequestInputMixin,
+    ComposesLedgerCommit,
+    StateWriteCapable,
 ):
     """Create the invitee's inert participant record at invite-send time.
 
@@ -125,6 +135,9 @@ class _SeatInertInviteeBase(
     ``inReplyTo`` (RF-08-005, CM-24-023): the received act (the Owner's
     Invite, or the Owner's Accept of a recorded Offer), or on the
     CASE_MANAGER's own direct-invite trigger the act that started the run.
+    The commit is the node's child (:class:`ComposesLedgerCommit`,
+    BT-25-001): a refused commit takes the seated record back and is the
+    node's ``FAILURE``, and an internal error in it is the act's.
     An invitee that already has a record is decided before anything is
     built (:meth:`_existing_record_outcome`): a re-invite keeps the same
     record (CM-11-015), so the node never resets or re-seats it.
@@ -138,6 +151,7 @@ class _SeatInertInviteeBase(
     def __init__(self, case_id: str, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
+        self._seated: CaseParticipant | None = None
 
     def _invitee(self) -> str:
         """The actor whose inert record the node seats."""
@@ -303,9 +317,8 @@ class _SeatInertInviteeBase(
                 f"{self.name}: record '{participant_id}' not stored"
             )
             return Status.FAILURE
-        try:
-            commit_case_participant_added(
-                datalayer=cast(CaseOutboxPersistence, self.datalayer),
+        self._publish_entry(
+            case_participant_added_entry(
                 actor_id=cast(str, self.actor_id),
                 case_id=self.case_id,
                 participant=stored,
@@ -313,138 +326,88 @@ class _SeatInertInviteeBase(
                 in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
-        except VultronLedgerCommitRefusedError as exc:
-            self.feedback_message = f"{self.name}: {exc}"
-            self.logger.exception("%s", self.feedback_message)
-            return Status.FAILURE
+        )
+        self._seated = stored
+        return Status.SUCCESS
 
+    def _after_commit(self) -> Status:
+        seated = self._seated
+        assert seated is not None
         self.logger.info(
             "%s: seated inert participant '%s' for invitee '%s' in case '%s'"
             " (RM.RECEIVED, joined=False, CM-11-026), with %d product(s) and"
             " %d reporter status(es) from the original report (ADR-0220)",
             self.name,
-            participant_id,
-            invitee_id,
+            seated.id_,
+            self._invitee(),
             self.case_id,
-            len(participant.products),
-            len(participant.product_statuses),
+            len(seated.products),
+            len(seated.product_statuses),
         )
         return Status.SUCCESS
 
 
-class AdvanceInviteeVFToVendorAwareNode(
-    DataLayerActionWithPorts, StateWriteCapable
-):
+class AdvanceInviteeVFToVendorAwareNode(NamedSubtree):
     """Record VF ``Vf`` (vendor aware) on a VENDOR invitee after a stub reply.
 
     CM-11-009: any reply to the stub Invite — Accept or Reject — is evidence
     the vendor knows of the case, so VF advances to ``Vf``.  For non-VENDOR
-    roles the node is a no-op (SUCCESS).
+    roles, a missing record, or a vendor already aware, nothing is written
+    (SUCCESS).  On a write, the new status's id is published on
+    ``/invitee_vf_status_id`` for ``CommitInviteeAcceptEntriesNode``; it is
+    ``""`` otherwise.
 
-    Uses :class:`~vultron.core.behaviors.case.nodes.participant.status.CreateParticipantStatusNode`
-    via an inner BTBridge to append the new status through the sole writer
-    (BTND-10-001).
+    The write is :class:`~vultron.core.behaviors.case.nodes.participant.status.CreateParticipantStatusNode`,
+    the sole writer (BTND-10-001), composed as a child (BT-25-001)::
+
+        AdvanceInviteeVFToVendorAwareNode (NamedSubtree)
+        └── ActKeyScope(case_id, invitee_id)
+            └── <name>Step (Sequence)
+                ├── _DecideInviteeVFAdvanceNode   # [] or [invitee]
+                └── EachSubject (WorkListLoop)
+                    └── Sequence
+                        ├── CreateParticipantStatus.Vf
+                        └── _PublishInviteeVFStatusNode
+
+    The writer runs in the receiving actor's store (the CASE_MANAGER's) and
+    reads its subject from the loop's item (BT-25-003).
     """
-
-    OUTPUT_PORTS: dict[str, PortInformation] = {
-        "invitee_vf_status_id": PortInformation(data_type=str, required=False),
-    }
-
-    @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
-        return {"invitee_vf_status_id": "/invitee_vf_status_id"}
 
     def __init__(
         self, case_id: str, invitee_id: str, name: str | None = None
     ) -> None:
-        super().__init__(name=name or self.__class__.__name__)
+        _name = name or self.__class__.__name__
         self.case_id = case_id
         self.invitee_id = invitee_id
-        self._vf_node = CreateParticipantStatusNode(
-            actor_id=invitee_id,
-            rm_state=None,
-            vf_state=CS_vf.Vf,
-            d_state=None,
-            pxa_state=None,
+        written: list[str] = []
+        step = for_each_status_subject(
+            _DecideInviteeVFAdvanceNode(name=f"{_name}.Decide"),
+            py_trees.composites.Sequence(
+                name=f"{_name}.Write",
+                memory=False,
+                children=[
+                    CreateParticipantStatusNode(
+                        actor_id="",
+                        rm_state=None,
+                        vf_state=CS_vf.Vf,
+                        d_state=None,
+                        pxa_state=None,
+                        subject_key=STATUS_SUBJECT_KEY,
+                        written_ids=written,
+                        name=f"{_name}.CreateParticipantStatus.Vf",
+                    ),
+                    _PublishInviteeVFStatusNode(
+                        written, name=f"{_name}.Published"
+                    ),
+                ],
+            ),
+            work_list_key=INVITEE_VF_STATUS_SUBJECTS_KEY,
+            name=f"{_name}Step",
         )
-
-    def update(self) -> Status:
-        if (f := self._require_datalayer_and_actor()) is not None:
-            return f
-        assert self.datalayer is not None
-        assert self.actor_id is not None
-        # Always written, so a value left by an earlier execution is not read
-        # as this Accept's (the blackboard is process-global).
-        self._set_output("invitee_vf_status_id", "")
-
-        participant_id = (
-            f"{self.case_id}/participants/{self.invitee_id.split('/')[-1]}"
+        super().__init__(
+            with_act_keys(step, {CASE_ID: case_id, INVITEE_ID: invitee_id}),
+            name=_name,
         )
-        participant = self.datalayer.read(participant_id)
-        if not isinstance(participant, CaseParticipant):
-            self.logger.warning(
-                "%s: invitee participant '%s' not found — skipping VF advance",
-                self.name,
-                participant_id,
-            )
-            return Status.SUCCESS
-
-        if CVDRole.VENDOR not in participant.case_roles:
-            self.logger.debug(
-                "%s: invitee '%s' is not a VENDOR — VF advance is a no-op",
-                self.name,
-                self.invitee_id,
-            )
-            return Status.SUCCESS
-
-        # A vendor already aware (a repeated Accept) is left as it is: a second
-        # Vf status would be a second state change to ledger.
-        latest = (
-            participant.participant_statuses[-1]
-            if participant.participant_statuses
-            else None
-        )
-        if (
-            latest is not None
-            and latest.vf is not None
-            and latest.vf.state is not CS_vf.vf
-        ):
-            self.logger.debug(
-                "%s: invitee '%s' is already vendor-aware — VF advance is a"
-                " no-op",
-                self.name,
-                self.invitee_id,
-            )
-            return Status.SUCCESS
-
-        # Run as the receiving actor (case manager), not the invitee —
-        # _store_for_actor resolves the DL from the actor_id and the invitee
-        # has no store here (the CASE_MANAGER's own store).
-        result = BTBridge(datalayer=self.datalayer).execute_with_setup(
-            self._vf_node,
-            actor_id=self.actor_id,
-            case_id=self.case_id,
-        )
-        if result.status != Status.SUCCESS:
-            self.logger.error(
-                "%s: failed to advance VF to Vf for invitee '%s'",
-                self.name,
-                self.invitee_id,
-            )
-            return result.status
-        # The new status is a state change; CommitInviteeAcceptEntriesNode
-        # ledgers it after the announce and the backfill (ADR-0114, #2898).
-        stored = self.datalayer.read(participant_id)
-        if isinstance(stored, CaseParticipant) and stored.participant_statuses:
-            self._set_output(
-                "invitee_vf_status_id", stored.participant_statuses[-1].id_
-            )
-        self.logger.info(
-            "%s: advanced VF to Vf for VENDOR invitee '%s' (CM-11-009)",
-            self.name,
-            self.invitee_id,
-        )
-        return Status.SUCCESS
 
 
 __all__ = [

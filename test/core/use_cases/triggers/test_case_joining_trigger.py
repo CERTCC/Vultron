@@ -362,6 +362,7 @@ def test_joined_participant_never_answers_the_original_report_offer(
                 trigger_activity=TriggerActivityAdapter(dl),
                 sync_port=SyncActivityAdapter(dl),
                 clock=SystemClock(),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
     except VultronError:
@@ -419,6 +420,7 @@ def test_on_behalf_assertion_for_absent_target_is_refused(
                 trigger_activity=TriggerActivityAdapter(dl),
                 sync_port=SyncActivityAdapter(dl),
                 clock=SystemClock(),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 

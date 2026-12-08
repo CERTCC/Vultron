@@ -70,7 +70,8 @@ class _AnswerOperationsMixin(_PecActivationMixin):
             ``participant_changes`` carry the sender's row change, if any.
 
         Raises:
-            VultronNotFoundError: If *case_id* does not resolve to a case.
+            VultronOwnRecordMissingError: If *case_id* does not resolve to a
+                case.
         """
         case = self._read_case(case_id)
         em_state = case.em_state
@@ -130,7 +131,8 @@ class _AnswerOperationsMixin(_PecActivationMixin):
             :class:`EmbargoLifecycleResult` describing what changed.
 
         Raises:
-            VultronNotFoundError: If *case_id* does not resolve to a case.
+            VultronOwnRecordMissingError: If *case_id* does not resolve to a
+                case.
             VultronValidationError: If *embargo_id* is not an open proposal
                 of the case.
         """
