@@ -827,6 +827,55 @@ class TestTransferRecordsEachChange:
         assert cast(Any, dl.read(old.id_)).has_role(CVDRole.CASE_OWNER)
         assert not cast(Any, dl.read(new.id_)).has_role(CVDRole.CASE_OWNER)
 
+    @pytest.mark.spec("BTND-09-004")
+    @pytest.mark.spec("CLP-07-013")
+    def test_a_refused_case_entry_build_fails_and_keeps_no_entry(
+        self, dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A refusal building the case entry is ``FAILURE``, not internal.
+
+        The case entry is built after the participant entries commit; a
+        refusal there (the seal refusing a carried object, say) fails the
+        transfer as a participant entry's refused build does, with the
+        refusal as its reason, and rolls back the participant entries.
+        """
+        from vultron.adapters.driven.trigger_activity_adapter import (
+            TriggerActivityAdapter,
+        )
+
+        old, new = _owned_case(dl)
+
+        def _refuse(*_args: object, **_kwargs: object) -> tuple[str, str]:
+            raise VultronValidationError("the carried report is another copy")
+
+        monkeypatch.setattr(
+            TriggerActivityAdapter, "record_case_owner_updated", _refuse
+        )
+        bridge = BTBridge(
+            datalayer=dl,
+            trigger_activity=TriggerActivityAdapter(dl),
+            sync_port=SyncActivityAdapter(dl),
+        )
+
+        result = run_tree(
+            bridge,
+            tree=AcceptCaseOwnershipTransferNode(
+                case_id=CASE_ID, new_owner_id=NEW_OWNER_ID, cause_id=CAUSE_ID
+            ),
+            actor_id=NEW_OWNER_ID,
+        )
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is False
+        assert result.feedback_message == (
+            "AcceptCaseOwnershipTransferNode: the carried report is another"
+            " copy"
+        )
+        assert committed_semantic_types(dl, CASE_ID) == []
+        assert _as_id(cast(Any, dl.read(CASE_ID)).attributed_to) == ACTOR_ID
+        assert cast(Any, dl.read(old.id_)).has_role(CVDRole.CASE_OWNER)
+        assert not cast(Any, dl.read(new.id_)).has_role(CVDRole.CASE_OWNER)
+
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("BTND-09-004")
     def test_an_entry_that_cannot_be_built_is_internal_and_changes_nothing(

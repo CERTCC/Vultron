@@ -20,9 +20,10 @@
 - :class:`AcceptRecordedOwnershipOfferNode` — transfers ownership to the
   transferee of the Offer the CASE_MANAGER recorded (CM-21-011).
 
-Both move ``CVDRole.CASE_OWNER`` and ``attributed_to`` in one atomic write
-(CM-21-004), then commit each changed object as its own ledger entry
-(CLP-07-013, ADR-0124).  Re-exported from ``ownership_transfer``.
+Both commit each changed object as its own ledger entry (CLP-07-013,
+ADR-0124), then move ``CVDRole.CASE_OWNER`` and ``attributed_to`` in one
+write (CM-21-004), all in the node's one transaction (ADR-0146).
+Re-exported from ``ownership_transfer``.
 """
 
 import logging
@@ -121,9 +122,9 @@ class _TransferCaseOwnershipNode(
     ``SUCCESS`` without mutation.
 
     Returns ``FAILURE`` when the DataLayer is unavailable or the case is not
-    found, when the new owner cannot be named, when a participant entry's
-    build is refused, or when the ledger refuses an entry; ``SUCCESS``
-    otherwise.  A missing
+    found, when the new owner cannot be named, when an entry's build is
+    refused, or when the ledger refuses an entry; ``SUCCESS`` otherwise.
+    A missing
     trigger-activity port raises before this node changes anything: without
     it no entry can be built (ARCH-15-001).  So does a new owner with no
     participant record (``VultronBTInternalError``, above).  The node is an effect of the
@@ -301,7 +302,7 @@ class _TransferCaseOwnershipNode(
             )
         except VultronRefusalError as exc:
             self.feedback_message = f"{self.name}: {exc}"
-            self.logger.exception("%s", self.feedback_message)
+            self.logger.debug("%s", self.feedback_message)
             return Status.FAILURE
         self._to_save = to_save
         self._transfer_ids = (current_owner_id, new_owner_id)
@@ -339,12 +340,16 @@ class _TransferCaseOwnershipNode(
 
         The tick's writes, the entries committed before the refused one
         included, are already rolled back.  The base class has logged the
-        refusal; only the received runner reports it (SL-03-002).
+        refusal; only the received runner reports it (SL-03-002).  A refused
+        build of the case entry names no entry: its reason is the refusal's.
 
         Raises:
             VultronWiringError: the loop stopped at no entry of this node.
         """
         refused = self._refused_entry()
+        if refused is None and self._refused_index() is not None:
+            self.feedback_message = f"{self.name}: {reason}"
+            return Status.FAILURE
         if refused is None:
             raise VultronWiringError(
                 f"{self.name}: a refused commit stopped at no entry of the"
@@ -403,7 +408,11 @@ class _TransferCaseOwnershipNode(
                 ),
             )
 
-        entries.append(PlannedLedgerEntry(build=_build_case_entry))
+        entries.append(
+            PlannedLedgerEntry(
+                build=_build_case_entry, refused_build_fails=True
+            )
+        )
         return entries
 
     def _entry(

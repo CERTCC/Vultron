@@ -387,20 +387,15 @@ was created fresh in an `except KeyError` branch — it is not stored until assi
 its `update()` `try`) when it is not `SUCCESS`; ignoring it reports success for a
 failed subtree.
 
-### …And That Idiom Is Why `internal_error` Cannot See a Nested Crash
+### A Node Holds Its Subtree, So `internal_error` Sees Its Crash
 
 `BTExecutionResult.internal_error` means "an internal error reached the bridge",
-never "no bug occurred". The idiom above converts a nested failure into the outer
-node's own `FAILURE`, and most nodes running a subtree discard the inner
-`internal_error`, so a crash inside a subtree is invisible in the outer result.
-A node that runs a subtree calls `result.raise_if_internal(what)` on the nested
-result, which raises `VultronBTInternalError` that the bridge classifies as
-internal (ADR-0095). A node that holds the subtree as its child instead
-(`ComposesLedgerCommit`) needs no such call.
-Call it at every nested site, and never wrap the nested run in a catch: the
-bridge already returns every error as a result. Until the flag is propagated
-everywhere (CONCERN-3019), do not branch on `internal_error is False` as proof a
-failure was deliberate. Test-side mirror:
+never "no bug occurred". A nested `BTBridge` run would turn an inner crash into
+the outer node's own `FAILURE` and hide it, so no node runs one (BT-25-001): a
+node holds its subtree as its child (`ComposesLedgerCommit`), and an inner crash
+escapes to the outer run as internal (ADR-0095). A node that catches more than it
+expects still hides one, so do not branch on `internal_error is False` as proof a
+failure was deliberate (CONCERN-3019). Test-side mirror:
 [testing-pitfalls.md](testing-pitfalls.md) § "A FAILURE Test Must Prove the
 Harness Can Produce Its Named Reason".
 
