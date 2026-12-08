@@ -243,10 +243,11 @@ The gaps in this section limit some measures.
 The Case Owner creates the case after it receives the report.
 The [RM model](../process_models/rm/index.md) gives each participant a report state, such as Received, Valid, Accepted, Deferred, or Closed.
 The creation sequence puts the Case Owner at RM Received (CM-14-009), and puts the reporter at RM Accepted (CM-14-012).
+A Case Owner with the Vendor role is also Vendor Aware in that first status, because the report is how the Case Owner learned of the vulnerability (VP-03-002).
 The CASE_MANAGER commits these two statuses during the creation sequence.
 Thus the commit stamps of these two statuses show the creation time, not the time of each event.
 
-For the Case Owner, the time of report receipt ($\evR$) is the creation time.
+For the Case Owner, the time of report receipt ($\evR$) is the creation time, and so is the time of vendor awareness ($\evV$) for a Case Owner with the Vendor role.
 The time that the Case Owner actually received the report stays with the Case Owner, outside the case ledger.
 The time on the report gives a bound on how long the Case Owner held the report ([Awareness Before Exposure](awareness_before_exposure.md#timing)).
 For the reporter, report acceptance ($\evAc$) is not a decision, so $\evAc$ has no interval to measure.

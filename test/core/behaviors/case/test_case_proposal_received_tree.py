@@ -4761,16 +4761,27 @@ class _WriterFault(RuntimeError):
 
 @pytest.mark.spec("BT-25-001")
 @pytest.mark.parametrize(
-    "writer",
+    ("writer", "vendor_owner"),
     [
-        "AddCaseActorParticipantNode.CreateParticipantStatus.RECEIVED",
-        "AddCaseActorParticipantNode.CreateParticipantStatus.ACCEPTED",
-        "AddOwnerParticipantNode.CreateParticipantStatus.RECEIVED",
-        "AddReporterParticipantNode.CreateParticipantStatus.ACCEPTED",
+        (
+            "AddCaseActorParticipantNode.CreateParticipantStatus.RECEIVED",
+            False,
+        ),
+        (
+            "AddCaseActorParticipantNode.CreateParticipantStatus.ACCEPTED",
+            False,
+        ),
+        ("AddOwnerParticipantNode.CreateParticipantStatus.RECEIVED", False),
+        # A VENDOR owner's writer also records VF ``Vf`` (VP-03-002).
+        ("AddOwnerParticipantNode.CreateParticipantStatus.RECEIVEDVf", True),
+        ("AddReporterParticipantNode.CreateParticipantStatus.ACCEPTED", False),
     ],
 )
 def test_an_internal_error_in_a_bootstrap_status_writer_is_the_acts(
-    make_payload: MakePayload, monkeypatch: pytest.MonkeyPatch, writer: str
+    make_payload: MakePayload,
+    monkeypatch: pytest.MonkeyPatch,
+    writer: str,
+    vendor_owner: bool,
 ) -> None:
     """The writers are children of the act's tree, not a nested run.
 
@@ -4798,6 +4809,9 @@ def test_an_internal_error_in_a_bootstrap_status_writer_is_the_acts(
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
     _seed_report(dl)
 
+    from vultron.enums.roles import CVDRole
+
+    roles = [CVDRole.VENDOR] if vendor_owner else None
     with pytest.raises(VultronBTInternalError, match=f"{writer} broke"):
-        _run_full_bt(make_payload, dl)
+        _run_full_bt(make_payload, dl, proposer_case_roles=roles)
     _assert_nothing_of_the_case_is_left(dl)
