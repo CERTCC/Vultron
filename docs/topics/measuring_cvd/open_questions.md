@@ -87,7 +87,8 @@ The model adds a short statement of each question in terms of the six events.
 Each statement shows which data a CVD practice must collect to answer the question.
 
 The same question applies to every desideratum of the [catalog](what_makes_a_case_go_well.md#the-catalog).
-[ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md) takes each baseline from a model of one vendor, or of two vendors, not from a walk over the whole case, and [ADR-0234](../../adr/0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md) takes every desideratum's baseline from that current model, the twelve of the 2021 report included.
+[ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md) takes each baseline from a model of one vendor, or of two vendors, not from a walk over the whole case.
+[ADR-0234](../../adr/0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md) takes every desideratum's baseline from that current model, the twelve of the 2021 report included.
 [Where each desideratum's chance comes from](judging_against_chance.md#where-each-desideratums-chance-comes-from) gives these baselines, and the walk gives each one exactly.
 
 ---

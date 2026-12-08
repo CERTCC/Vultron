@@ -78,7 +78,8 @@ The models do not hold embargo consent or joining, because no desideratum names 
 [Chance Values for Path Preferences](path_preference_chance.md) adds them for the path preferences, and the extension changes no baseline on this page.
 
 Every desideratum is scored on the vendor's one-vendor walk, so the completions that a desideratum is judged over ([Scoring a case in progress](#scoring-a-case-in-progress)) are the ends that the walk can still reach.
-$\evF \prec \evP$ and $\evF_i \prec \evP$ order the same two events in the same model, so they have one baseline, and a vendor's score counts that ordering once, as $\evF \prec \evP$.
+$\evF \prec \evP$ and $\evF_i \prec \evP$ order the same two events in the same model, so they have one baseline.
+A vendor's score counts that ordering once, as $\evF \prec \evP$.
 
 ### The twelve in 2021 and now
 
@@ -114,7 +115,8 @@ Thus every baseline on this page is provisional, not settled.
 
 The current model reflects the project's current understanding of the process, so the measures use it for every desideratum ([ADR-0234](../../adr/0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md)).
 Equal chances also have a known blind spot in it.
-The walk treats a fix after a Closed report as being as likely as a fix after an Accepted report, so closing a report can bring a fix nearer by chance, and case advice can then favor the closure.
+The walk treats a fix after a Closed report as being as likely as a fix after an Accepted report.
+So closing a report can bring a fix nearer by chance, and case advice can then favor the closure.
 
 ### Every baseline
 
@@ -141,7 +143,8 @@ A desideratum that chance always meets would add 0.
 The weight is at most 1, so a desideratum that is very rare by chance still adds a bounded amount.
 
 A history's score is the sum of the weights of the desiderata that it meets.
-Over the twelve desiderata of the 2021 report, with their current baselines, the history $(\evV, \evF, \evD, \evP, \evX, \evA)$ meets all twelve and scores about 7.94, and a history that meets none scores 0.
+Take the twelve desiderata of the 2021 report, with their current baselines.
+The history $(\evV, \evF, \evD, \evP, \evX, \evA)$ meets all twelve and scores about 7.94, and a history that meets none scores 0.
 The 2021 report ranked its histories by another sum, of $-\log(f_d)$, which [Reasoning over Possible Histories](reasoning_over_histories.md) gives as the report wrote it.
 That term grows without bound as $f_d$ nears 0, while $1 - f_d$ never passes 1.
 No measure on these pages scores with that sum.
