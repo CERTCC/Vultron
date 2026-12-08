@@ -26,9 +26,10 @@ CM-18-003 allows it (EP-09-004), is committed as the CASE_MANAGER's own
 ``Update(EmbargoConsent)`` entry and written by copying it (ADR-0124).
 
 The precondition guards (``relay_guards.py``) and the collect node
-(``relay_recipients.py``), both re-exported here, and three leaf nodes, in the shape of the ledger fan-out (``sync/nodes/fanout.py``).  The collect node is a read-only routing
-guard the tree places *before* the EM write (BT-19-001), the relay node after
-it:
+(``relay_recipients.py``), both re-exported here, and three leaf nodes, in
+the shape of the ledger fan-out (``sync/nodes/fanout.py``).  The collect node
+is a read-only routing guard the tree places *before* the EM write
+(BT-19-001), the relay node after it:
 
     precondition_guards
     ├─ EmbargoProposalNotYetRecordedNode    # idempotency: same Invite again
