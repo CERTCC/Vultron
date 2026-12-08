@@ -47,6 +47,7 @@ How does the case record whether the vul was made public on purpose, and how do 
 - New values in the "who" list, such as "the sender published it" and "the sender leaked it"
 - Any statement that a participant published on purpose grades that participant's step
 - The publication act of this implementation's publish pipeline marks a publication as deliberate
+- A protocol publication act of its own marks a publication as deliberate
 - Keep the order rule, with no new fact
 
 ## Decision Outcome
@@ -112,6 +113,14 @@ The requirements that carry each part name their tests: the basis field in `spec
 - Good, because the fact needs no statement from the participant.
 - Bad, because a log from another implementation holds no such act, so the measures could not read it.
 
+### A protocol publication act of its own marks a publication as deliberate
+
+Idea #6912 proposes that publishing an advisory, a fix or an exploit be an activity of its own.
+
+- Good, because the act itself shows the publication was deliberate, from a log of any implementation.
+- Bad, because the act does not exist yet, and a participant that publishes outside the protocol sends none.
+- Neutral, because it does not exclude the chosen option: if the act is built, it is a second source of the same fact, and the grade can read either.
+
 ### Keep the order rule, with no new fact
 
 - Good, because nothing changes on the wire.
@@ -120,4 +129,5 @@ The requirements that carry each part name their tests: the basis field in `spec
 ## More Information
 
 The parts of this decision become Tasks under Epic #6721.
+If the publication act of Idea #6912 is built, its planning decides how the grade reads it beside a stated "how".
 The requirement text they add, and the order they land in, are in `notes/embargo-ending-basis.md` § "Deliberate Publication and Leaks".
