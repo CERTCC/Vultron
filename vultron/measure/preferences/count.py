@@ -117,12 +117,8 @@ class _Revisions(NamedTuple):
     """The case's embargo revisions, as :class:`CasePathCounts` names them."""
 
     default_replaced: bool
+    count: int
     by_proposer: dict[str, int]
-    without_proposal: int
-
-    @property
-    def count(self) -> int:
-        return sum(self.by_proposer.values()) + self.without_proposal
 
 
 def _revisions(history: CaseEventHistory) -> _Revisions:
@@ -132,7 +128,7 @@ def _revisions(history: CaseEventHistory) -> _Revisions:
     The default embargo is the one the case's creation seated (EP-04-012);
     a revision is an embargo start that replaced an embargo in force.  Its
     proposer is the one its embargo's proposal names; a revision whose
-    proposal the history lacks has none.
+    proposal the history lacks is counted, but by no proposer.
     """
     starts = history.of_kind(_K.EMBARGO_START)
     default = next(
@@ -148,19 +144,18 @@ def _revisions(history: CaseEventHistory) -> _Revisions:
     }
     default_replaced = False
     by_proposer: dict[str, int] = {}
-    without_proposal = 0
+    count = 0
     for start in starts:
         if start.replaces_embargo_id is None:
             continue
         if start.replaces_embargo_id == default:
             default_replaced = True
             continue
+        count += 1
         proposer = proposers.get(start.embargo_id)
-        if proposer is None:
-            without_proposal += 1
-        else:
+        if proposer is not None:
             by_proposer[proposer] = by_proposer.get(proposer, 0) + 1
-    return _Revisions(default_replaced, by_proposer, without_proposal)
+    return _Revisions(default_replaced, count, by_proposer)
 
 
 def _unactivated_proposals(history: CaseEventHistory) -> int:
@@ -362,7 +357,6 @@ def path_preferences(
             default_replaced=revisions.default_replaced,
             revisions=revisions.count,
             revisions_by_proposer=revisions.by_proposer,
-            revisions_without_proposal=revisions.without_proposal,
             unactivated_proposals=_unactivated_proposals(history),
             duration=_duration(history, close),
             outlive=[

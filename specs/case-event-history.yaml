@@ -1791,21 +1791,16 @@ groups:
     statement: >-
       The path preferences MUST split the revisions the Case Owner activated by the
       proposer that the revision's proposal event names, leave out the replacement of
-      the default embargo, and count apart each revision whose proposal the history
-      lacks.
+      the default embargo.
     rationale: >-
       A case revised by one participant's repeated proposals reads differently from
       one revised by many. The replacement of a default embargo is the normal path,
-      not churn, so it is left out, as the revision count leaves it out. A merge
-      missing a proposal entry leaves a revision with no proposer, and a count of
-      those keeps the split summing to the revisions.
+      not churn, so it is left out, as the revision count leaves it out.
     verification: >-
       `test/measure/preferences/test_count.py::test_the_revisions_are_split_by_their_proposers`
-      asserts two proposers' revisions, the default's replacement left out and a
-      revision with no proposal counted apart;
-      `test/measure/preferences/test_count.py::test_the_revision_split_sums_to_the_revisions`
-      asserts a split that does not sum to the revisions, or that lists a proposer
-      with no revision, is refused.
+      asserts two proposers' revisions and the default's replacement left out;
+      `test/measure/preferences/test_count.py::test_the_revision_split_lists_no_proposer_without_a_revision`
+      asserts a split that lists a proposer with no revision is refused.
     relationships:
     - rel_type: depends_on
       spec_id: CEH-04-021

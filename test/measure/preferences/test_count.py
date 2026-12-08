@@ -345,7 +345,7 @@ def test_a_proposal_with_no_embargo_in_force_is_no_revision_proposal() -> None:
 def test_the_revisions_are_split_by_their_proposers() -> None:
     """The reporter's replacement of the default is left out; the vendor's
     and the reporter's later revisions count once each, and a revision
-    whose proposal the history lacks belongs to no proposer."""
+    whose proposal the history lacks counts only in the total."""
     ledger = Ledger()
     ledger.standard_genesis()
     _propose(ledger, REPORTER, EMBARGO_2)
@@ -359,7 +359,6 @@ def test_the_revisions_are_split_by_their_proposers() -> None:
     assert (case.default_replaced, case.revisions) == (True, 3)
     assert case.revisions_by_proposer == {VENDOR: 1, REPORTER: 1}
     assert list(case.revisions_by_proposer) == [VENDOR, REPORTER]
-    assert case.revisions_without_proposal == 1
     assert case.unactivated_proposals == 0
 
 
@@ -367,20 +366,14 @@ def test_the_revisions_are_split_by_their_proposers() -> None:
 @pytest.mark.parametrize(
     ("fields", "message"),
     [
-        ({"revisions": 1}, "do not sum"),
-        ({"revisions_by_proposer": {VENDOR: 1}}, "do not sum"),
         (
-            {"revisions": 0, "revisions_by_proposer": {VENDOR: 0}},
+            {"revisions": 1, "revisions_by_proposer": {VENDOR: 0}},
             "greater than 0",
         ),
     ],
-    ids=[
-        "revisions-over-split",
-        "split-over-revisions",
-        "zero-count-proposer",
-    ],
+    ids=["zero-count-proposer"],
 )
-def test_the_revision_split_sums_to_the_revisions(
+def test_the_revision_split_lists_no_proposer_without_a_revision(
     fields: dict[str, object], message: str
 ) -> None:
     duration = _counts(_revised_case()).case.duration

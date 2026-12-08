@@ -378,10 +378,8 @@ class CasePathCounts(BaseModel):
             with :attr:`duration`, since a trailing vendor can need one.
         revisions_by_proposer: :attr:`revisions` split by the participant
             that proposed each, in the order each proposer's first counted
-            revision starts (CEH-08-008).
-        revisions_without_proposal: The revisions whose embargo the history
-            records no proposal for, as a merge missing the proposal entry
-            gives; they belong to no proposer.
+            revision starts (CEH-08-008).  A revision whose proposal the
+            history lacks is in :attr:`revisions` only.
         unactivated_proposals: The revision proposals, made while an
             embargo was in force, that the Case Owner never activated:
             rejected, cancelled or still open (CEH-08-007).
@@ -398,7 +396,6 @@ class CasePathCounts(BaseModel):
     revisions_by_proposer: dict[NonEmptyString, PositiveInt] = Field(
         default_factory=dict
     )
-    revisions_without_proposal: int = Field(default=0, ge=0)
     unactivated_proposals: int = Field(default=0, ge=0)
     duration: EmbargoDuration
     outlive: list[EmbargoOutlive] = Field(default_factory=list)
@@ -410,13 +407,6 @@ class CasePathCounts(BaseModel):
         if signals != [s for s in THREAT_SIGNALS if s in signals]:
             problems.append(
                 "the outlive readings are one per signal, in P, X, A order"
-            )
-        split = sum(self.revisions_by_proposer.values())
-        if split + self.revisions_without_proposal != self.revisions:
-            problems.append(
-                f"the revisions split by proposer ({split}) and those with"
-                f" no proposal ({self.revisions_without_proposal}) do not"
-                f" sum to the revisions ({self.revisions})"
             )
         if problems:
             raise ValueError("; ".join(problems))

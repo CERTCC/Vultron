@@ -188,7 +188,7 @@ Each activation names the proposal that it activates, and the proposal entry nam
 Thus the count of revisions is also split by the proposing participant.
 A relayed copy of a proposal, or a fresh Invite after a late `Accept` (EMB-17-003), is not a new proposal, so the split uses the proposal entry, not every `Invite(EmbargoEvent)`.
 The event history records one embargo proposal event for each proposal entry, and that event names the proposer.
-When the history has no proposal for a revision, as a merge of replicas can lose one, the revision is counted apart, with no proposer.
+When the history has no proposal for a revision, as a merge of replicas can lose one, the revision counts in the total but under no proposer.
 
 A case usually starts with a default embargo ([Default Embargoes](../process_models/em/defaults.md)).
 Then the first negotiated embargo is itself a revision, because it replaces the default embargo.
