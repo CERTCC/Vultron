@@ -47,6 +47,7 @@ from vultron.core.ports.inbox_replay import InboxReplayPort
 from vultron.core.services.held_case_copies import (
     chain_reached_held_copy,
     entry_ahead_of_held_copy,
+    held_case_copy,
 )
 from vultron.core.sync_helpers import reconstruct_tail_hash
 from vultron.errors import VultronValidationError, VultronWiringError
@@ -197,6 +198,10 @@ class ReplayHeldCaseCopyNode(DataLayerActionWithPorts):
             return f
         assert self.datalayer is not None
         case_id = require_case_id_from_activity(self.activity, self.name)
+        # No copy waits on most entries: one keyed read, before the chain's
+        # entries are listed for its tail.
+        if held_case_copy(self.datalayer, case_id) is None:
+            return Status.SUCCESS
         try:
             tail_hash, tail_index = reconstruct_tail_hash(
                 case_id, self.datalayer

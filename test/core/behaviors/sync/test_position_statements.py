@@ -32,6 +32,7 @@ from test.core.behaviors.sync.nodes._embargo_gate_support import (
     close,
     manager_datalayer,
     seed_case,
+    seed_incorporated_ledger,
     seed_ledger,
 )
 from test.core.behaviors.sync.nodes.conftest import CASE_ID, _make_entry
@@ -62,7 +63,6 @@ from vultron.core.models.use_case_result import (
     HandlerResult,
 )
 from vultron.core.ports.sync_activity import SyncActivityPort
-from vultron.core.sync_helpers import store_ledger_entry
 from vultron.core.use_cases.received.sync import (
     ReadLedgerReceivedUseCase,
 )
@@ -604,8 +604,7 @@ def _participant_store() -> SqliteDataLayer:
     """
     store = SqliteDataLayer("sqlite:///:memory:", actor_id=SIGNATORY_ID)
     seed_case(store, embargo_active=False)
-    for entry in seed_ledger(store, 2):
-        store_ledger_entry(entry, store)
+    seed_incorporated_ledger(store, 2)
     return store
 
 

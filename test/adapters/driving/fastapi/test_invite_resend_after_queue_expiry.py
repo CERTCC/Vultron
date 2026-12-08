@@ -34,9 +34,11 @@ sealed bodies each outbox delivers:
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -69,6 +71,9 @@ from vultron.adapters.driving.fastapi.inbox_orchestration import (
     FastAPIDispatchAdapter,
     FastAPIIngressAdapter,
     FastAPIQueuePort,
+)
+from vultron.adapters.driving.fastapi.inbox_orchestration.pipeline import (
+    replay_inbox_queue,
 )
 from vultron.adapters.inbox_holding import InboxHolding
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
@@ -151,6 +156,24 @@ def _expire_pending_queue(dl: SqliteDataLayer) -> None:
     )
 
 
+def _backfill(queued: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """The joiner's backfill ``Add(CaseLedgerEntry)`` bodies, in log order."""
+    adds = [
+        body
+        for body in queued.values()
+        if body["type"] == "Add"
+        and isinstance(body["object"], dict)
+        and body["object"].get("type") == "CaseLedgerEntry"
+        and JOINER in body.get("to", [])
+    ]
+    return sorted(adds, key=lambda body: body["object"]["logIndex"])
+
+
+def _replay_queue(dl: SqliteDataLayer) -> None:
+    """Run what the joiner's inbox queued, as its next delivery's loop would."""
+    asyncio.run(replay_inbox_queue(dl, JOINER, make_dispatcher(), AsyncMock()))
+
+
 def _received(dl: SqliteDataLayer, activity_id: str) -> bool:
     return dl.read(ReceivedActivityRecord.build_id(activity_id)) is not None
 
@@ -208,19 +231,31 @@ def test_an_inert_joiners_post_seed_read_brings_its_dropped_invites_back(
         EmbargoConsentState.INVITED
     )
 
-    # 4. The case copy seeds the replica; the queued Invites are dropped and
-    # the joiner states its position (SYNC-17-008).
-    seeded = _deliver(joiner_dl, JOINER, announce)
-    assert seeded.status is InboxOutcomeStatus.PROCESSED, seeded.failure_reason
+    # 4. The case copy is ahead of the joiner's empty chain, so it is held
+    # until the backfill brings the chain to it (SYNC-16-007); the entry that
+    # does replays the Announce, which seeds the replica.  The queued Invites
+    # are dropped and the joiner states the seeded position (SYNC-17-008).
+    held = _deliver(joiner_dl, JOINER, announce)
+    assert held.status is InboxOutcomeStatus.DEFERRED, held.failure_reason
+    for entry in _backfill(queued):
+        _deliver(joiner_dl, JOINER, entry)
+        _replay_queue(joiner_dl)
     assert isinstance(joiner_dl.read(_CASE_ID), VulnerabilityCase)
     assert not _received(joiner_dl, embargo_invite)
     assert not _received(joiner_dl, full_case_invite)
-    (read,) = [b for b in _queued_bodies(joiner_dl) if b["type"] == "Read"]
+    # The first Read asked for the backfill from the empty chain; the last
+    # states the position the adopted copy is at.
+    reads = sorted(
+        (b for b in _queued_bodies(joiner_dl) if b["type"] == "Read"),
+        key=lambda body: body["published"],
+    )
+    assert reads[-1]["ledgerPosition"] == announce["object"]["ledgerPosition"]
 
     # 5. The CASE_MANAGER refuses the inert joiner's statement, recording
     # nothing for it, and resends both Invites as first sent.
-    stated = _deliver(cm_dl, MANAGER, read)
-    assert stated.status is InboxOutcomeStatus.REJECTED
+    for read in reads:
+        stated = _deliver(cm_dl, MANAGER, read)
+        assert stated.status is InboxOutcomeStatus.REJECTED
     state_id = VultronReplicationState(
         case_id=_CASE_ID, peer_id=JOINER, updated_at=ACT_AT
     ).id_
@@ -240,6 +275,12 @@ def test_an_inert_joiners_post_seed_read_brings_its_dropped_invites_back(
         assert _received(joiner_dl, invite_id)
     deadline = datetime.fromisoformat(resent[embargo_invite]["endTime"])
     assert datetime.now(UTC) < deadline
+    # The joiner holds its ledger now, so it numbers its activities past its
+    # own ledgered ones (SYNC-21-006): its reply to the full-case Invite goes
+    # to the CASE_MANAGER first, so the embargo Accept is next in order.
+    for reply in _queued_bodies(joiner_dl):
+        if "senderSequence" in reply:
+            _deliver(cm_dl, MANAGER, reply)
 
     accept_id, _ = TriggerActivityAdapter(joiner_dl).accept_embargo(
         proposal_id=embargo_invite,

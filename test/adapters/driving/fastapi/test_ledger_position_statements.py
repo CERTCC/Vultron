@@ -27,7 +27,7 @@ from test.core.behaviors.sync.nodes._embargo_gate_support import (
     MANAGER_ID,
     SIGNATORY_ID,
     seed_case,
-    seed_ledger,
+    seed_incorporated_ledger,
 )
 from test.support.objects import authored_at
 from vultron.adapters.driven import actor_hosts
@@ -54,10 +54,14 @@ def _ledger_tail(dl: SqliteDataLayer) -> CaseLedgerEntry:
 
 @pytest.fixture
 def participant_dl() -> SqliteDataLayer:
-    """SIGNATORY_ID's replica of a case managed by MANAGER_ID, two entries."""
+    """SIGNATORY_ID's replica of a case managed by MANAGER_ID, two entries.
+
+    Its case has incorporated both, which is the position it states
+    (SYNC-16-005, SYNC-18-001).
+    """
     store = SqliteDataLayer("sqlite:///:memory:", actor_id=SIGNATORY_ID)
     seed_case(store, embargo_active=False)
-    seed_ledger(store, 2)
+    seed_incorporated_ledger(store, 2)
     return store
 
 

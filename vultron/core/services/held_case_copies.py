@@ -156,17 +156,14 @@ def hold_case_copy(
     )
 
 
-def entry_reflected_by_held_copy(
-    entry: CaseLedgerEntry, dl: CasePersistence
-) -> bool:
-    """Whether the copy held for *entry*'s case already reflects *entry*.
+def copy_reflects(held: HeldCaseCopy | None, entry: CaseLedgerEntry) -> bool:
+    """Whether the *held* copy already reflects *entry*.
 
-    True for an entry before the held copy's position, and for the entry at
-    it that the position names (SYNC-16-023).  Such an entry is stored
-    without its effects: the copy, adopted once the chain reaches it, already
-    holds them.
+    True for an entry before the copy's position, and for the entry at it
+    that the position names (SYNC-16-023).  Such an entry is stored without
+    its effects: the copy, adopted once the chain reaches it, already holds
+    them.
     """
-    held = held_case_copy(dl, entry.context)
     if held is None:
         return False
     if entry.log_index < held.log_index:
@@ -177,21 +174,32 @@ def entry_reflected_by_held_copy(
     )
 
 
-def entry_conflicts_with_held_copy(
-    entry: CaseLedgerEntry, dl: CasePersistence
-) -> bool:
-    """Whether *entry* sits at the held copy's position with another hash.
+def copy_conflicts(held: HeldCaseCopy | None, entry: CaseLedgerEntry) -> bool:
+    """Whether *entry* sits at the *held* copy's position with another hash.
 
     The copy names the entry at its position, so an entry there with another
     hash is from a different chain and is refused (SYNC-16-025): storing it
     would leave the chain naming one entry where the copy names another.
     """
-    held = held_case_copy(dl, entry.context)
     return (
         held is not None
         and entry.log_index == held.log_index
         and entry.entry_hash != held.entry_hash
     )
+
+
+def entry_reflected_by_held_copy(
+    entry: CaseLedgerEntry, dl: CasePersistence
+) -> bool:
+    """Whether the copy held for *entry*'s case already reflects *entry*."""
+    return copy_reflects(held_case_copy(dl, entry.context), entry)
+
+
+def entry_conflicts_with_held_copy(
+    entry: CaseLedgerEntry, dl: CasePersistence
+) -> bool:
+    """Whether *entry* conflicts with the copy held for its case."""
+    return copy_conflicts(held_case_copy(dl, entry.context), entry)
 
 
 def entry_ahead_of_held_copy(
@@ -221,6 +229,8 @@ def chain_reached_held_copy(
 
 __all__ = [
     "chain_reached_held_copy",
+    "copy_conflicts",
+    "copy_reflects",
     "entry_ahead_of_held_copy",
     "entry_conflicts_with_held_copy",
     "entry_reflected_by_held_copy",

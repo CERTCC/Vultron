@@ -11,8 +11,9 @@ from vultron.core.models.ledger_position import (
 )
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.held_case_copies import (
-    entry_conflicts_with_held_copy,
-    entry_reflected_by_held_copy,
+    copy_conflicts,
+    copy_reflects,
+    held_case_copy,
 )
 from vultron.core.sync_helpers.ledger_reads import _get_case_genesis_hash
 from vultron.errors import (
@@ -22,7 +23,7 @@ from vultron.errors import (
 
 
 def store_ledger_entry(
-    entry: CaseLedgerEntry, dl: CasePersistence
+    entry: CaseLedgerEntry, dl: CasePersistence, *, replica: bool = True
 ) -> VulnerabilityCase | None:
     """Store *entry* and move its case's ``ledger_position`` to it, as one write.
 
@@ -43,7 +44,8 @@ def store_ledger_entry(
     case once the chain reaches it, so the case still names only what it has
     incorporated.  Before the participant holds the case at all, the chain is
     anchored by the held copy's genesis hash, and the entry is stored with no
-    case to move.
+    case to move.  *replica* is ``False`` for the CASE_MANAGER's own commit,
+    which never holds a copy of its own case, so no held copy is read.
 
     The position never moves back.  An entry at the position's index, or the
     held copy's, with another hash is refused, not stored: the chain would
@@ -72,14 +74,15 @@ def store_ledger_entry(
     """
     with dl.transaction():
         case = dl.read_case(entry.context)
-        if entry_conflicts_with_held_copy(entry, dl):
+        held_copy = held_case_copy(dl, entry.context) if replica else None
+        if copy_conflicts(held_copy, entry):
             raise VultronEntryRefusedError(
                 f"ledger entry '{entry.id_}' is at index {entry.log_index}"
                 f" with hash {entry.entry_hash:.16}…, but the copy of case"
                 f" '{entry.context}' held for the chain names another entry"
                 " there: the chains conflict (SYNC-16-025)"
             )
-        reflected = entry_reflected_by_held_copy(entry, dl)
+        reflected = copy_reflects(held_copy, entry)
         if case is None and not reflected:
             raise VultronNotFoundError("VulnerabilityCase", entry.context)
         if case is not None:

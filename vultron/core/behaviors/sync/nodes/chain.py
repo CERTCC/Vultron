@@ -460,7 +460,7 @@ class PersistLogEntryNode(DataLayerActionWithPorts):
         # case, so a missing case is its own fault, never the sender's: it
         # leaves the tree as an internal error (SYNC-16-005, #6922).
         with own_record_expected():
-            store_ledger_entry(entry, self.datalayer)
+            store_ledger_entry(entry, self.datalayer, replica=False)
         self.logger.info(
             "%s: committed log entry case_id=%s semantic_type=%s log_index=%d actor_id=%s",
             self.name,

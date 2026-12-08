@@ -340,7 +340,7 @@ def test_reply_fails_closed_with_409_when_the_tail_cannot_be_read(
     participant: tuple[as_Service, SqliteDataLayer, str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An unreadable ledger tail is a retryable refusal, never a 422."""
+    """An unreadable ledger position is a retryable refusal, never a 422."""
     from vultron.core.behaviors.case.nodes import (
         reply_position_lookup as module,
     )
@@ -353,7 +353,7 @@ def test_reply_fails_closed_with_409_when_the_tail_cannot_be_read(
     def _unreadable(*_args: object, **_kwargs: object) -> Never:
         raise VultronValidationError("genesis hash unavailable")
 
-    monkeypatch.setattr(module, "ledger_tail_position", _unreadable)
+    monkeypatch.setattr(module, "stated_ledger_position", _unreadable)
 
     with pytest.raises(VultronInvalidStateTransitionError, match="caught up"):
         _run(

@@ -52,6 +52,7 @@ from vultron.core.states.participant_embargo_consent import (
     PEC_Trigger,
 )
 from vultron.core.states.rm import RM
+from vultron.core.sync_helpers import store_ledger_entry
 from vultron.enums.roles import CVDRole
 
 MANAGER_ID = OWNER_ACTOR_ID
@@ -152,6 +153,21 @@ def seed_ledger(
         entries.append(_make_entry(index, entries[-1].entry_hash))
     for entry in entries:
         datalayer.save(entry)
+    return entries
+
+
+def seed_incorporated_ledger(
+    datalayer: SqliteDataLayer, count: int
+) -> list[CaseLedgerEntry]:
+    """Seed *count* entries as a replica stores them, moving its case to each.
+
+    :func:`seed_ledger` saves the rows alone, leaving the case at its empty
+    ledger; a test of the position a participant states needs the case to
+    have incorporated them (SYNC-16-005, SYNC-18-001).
+    """
+    entries = seed_ledger(datalayer, count)
+    for entry in entries:
+        store_ledger_entry(entry, datalayer)
     return entries
 
 
