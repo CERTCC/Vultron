@@ -449,7 +449,7 @@ def _status_not_stored() -> py_trees.behaviour.Behaviour:
         _bare(
             CommitParticipantStatusEntriesNode,
             _status_ids=["urn:uuid:never-stored"],
-            _latched_subject="urn:actor",
+            _subject_actor_id="urn:actor",
         )
     )
     assert node._record(object()) is Status.FAILURE  # type: ignore[arg-type]

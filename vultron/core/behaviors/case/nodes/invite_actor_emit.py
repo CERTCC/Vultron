@@ -38,7 +38,7 @@ from vultron.core.behaviors.embargo.rsvp_stamp import (
     InviteRsvpStamp,
     stamp_rsvp_deadline,
 )
-from vultron.core.behaviors.helpers import reject_blank_id, require_latched
+from vultron.core.behaviors.helpers import LatchedId
 from vultron.core.behaviors.sync.commit_tree import EmitsWithComposedCommit
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.case import VulnerabilityCase
@@ -163,6 +163,9 @@ class _StubInviteEmitBase(EmitsWithComposedCommit):
 
     _SENT_SEMANTIC_TYPE = INVITE_SEMANTIC_TYPE
 
+    case_id: LatchedId = LatchedId()
+    """The case the stub Invite offers; raises when read before latched."""
+
     def __init__(
         self,
         case_id: str | None,
@@ -193,24 +196,11 @@ class _StubInviteEmitBase(EmitsWithComposedCommit):
             VultronWiringError: *case_id* is blank.
         """
         super().__init__(captured=captured, name=name)
-        self._latched_case_id = reject_blank_id(self.name, case_id, "case_id")
+        self.case_id = case_id
         self.attributed_to = attributed_to
         self._in_reply_to = in_reply_to
         self._replaces_previous_stub = replaces_previous_stub
         self._actor_config = actor_config
-
-    @property
-    def case_id(self) -> str:
-        """The case the stub Invite offers.
-
-        Raises:
-            VultronWiringError: Read before the node latched it.
-        """
-        return require_latched(self.name, self._latched_case_id, "case_id")
-
-    @case_id.setter
-    def case_id(self, value: str) -> None:
-        self._latched_case_id = reject_blank_id(self.name, value, "case_id")
 
     def _invitee(self) -> str:
         """The actor the Invite is addressed to."""

@@ -85,9 +85,8 @@ from vultron.core.behaviors.embargo_entry_commits import PlannedEmbargoEntry
 from vultron.core.behaviors.emit_capable import EmitCapable
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
+    LatchedId,
     PortInformation,
-    reject_blank_id,
-    require_latched,
 )
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
@@ -182,50 +181,23 @@ class RelayEmbargoInviteToEachNode(
         Raises:
             VultronWiringError: *case_id* or *embargo_id* is blank.
         """
-        _name = name or self.__class__.__name__
-        super().__init__(name=_name)
-        self._latched_case_id = reject_blank_id(_name, case_id, "case_id")
-        self._latched_embargo_id = reject_blank_id(
-            _name, embargo_id, "embargo_id"
-        )
-        # Latched when the node ticks: ``_load_relay_inputs`` here, or a
-        # subclass's own read of the proposal.
-        self._latched_proposer_id: str | None = None
+        super().__init__(name=name or self.__class__.__name__)
+        self._case_id = case_id
+        self._embargo_id = embargo_id
+        # The proposer is latched when the node ticks: by
+        # ``_load_relay_inputs`` here, or a subclass's own read.
+        self._proposer_id = None
         self._actor_config = actor_config
         self._answers = answers
         self._proposal_request: str | None = None
         self._recipients: list[str] = []
         self._relayed: list[tuple[str, str, str | None]] = []
 
-    @property
-    def _case_id(self) -> str:
-        """The case the relay is on.
-
-        Raises:
-            VultronWiringError: Read before the node latched it.
-        """
-        return require_latched(self.name, self._latched_case_id, "case_id")
-
-    @_case_id.setter
-    def _case_id(self, value: str) -> None:
-        self._latched_case_id = reject_blank_id(self.name, value, "case_id")
-
-    @property
-    def _embargo_id(self) -> str:
-        """The embargo the relayed Invites carry.
-
-        Raises:
-            VultronWiringError: Read before the node latched it.
-        """
-        return require_latched(
-            self.name, self._latched_embargo_id, "embargo_id"
-        )
-
-    @_embargo_id.setter
-    def _embargo_id(self, value: str) -> None:
-        self._latched_embargo_id = reject_blank_id(
-            self.name, value, "embargo_id"
-        )
+    _case_id: LatchedId = LatchedId()
+    """The case the relay is on; raises when read before it is latched."""
+    _embargo_id: LatchedId = LatchedId()
+    """The embargo the relayed Invites carry; raises when read before it is
+    latched."""
 
     # Set by a subclass whose *answers* is not the proposal it carries out
     # (CM-24-020): see :meth:`_carried_out_request`.

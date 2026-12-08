@@ -56,6 +56,7 @@ from vultron.core.behaviors.helpers import (
     PortInformation,
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
+from vultron.core.behaviors.helpers.latched_ids import LatchedId
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.models.activity_ids import derived_activity_id
@@ -123,13 +124,15 @@ class ReissueStubInvitesNode(
             **act_key_remappings(CASE_ID),
         }
 
+    case_id: LatchedId = LatchedId()
+    """The case, latched from ``/case_id`` in ``initialise()``."""
+
     def __init__(
         self,
         actor_config: ActorConfig | None = None,
         name: str | None = None,
     ) -> None:
         super().__init__(name=name)
-        self.case_id = ""
         self._actor_config = actor_config
         self._reissued: list[tuple[RecordedStubInvite, str]] = []
 

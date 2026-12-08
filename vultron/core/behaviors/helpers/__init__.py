@@ -44,11 +44,7 @@ from vultron.core.behaviors.helpers.case_resolution import (
     resolve_case_replica,
 )
 from vultron.core.behaviors.helpers.emit import UpdateActorOutbox
-from vultron.core.behaviors.helpers.latched_ids import (
-    LatchedId,
-    reject_blank_id,
-    require_latched,
-)
+from vultron.core.behaviors.helpers.latched_ids import LatchedId
 from vultron.core.behaviors.helpers.messages import (
     ACTIVITY_UNAVAILABLE,
     DATALAYER_OR_ACTOR_UNAVAILABLE,
@@ -101,8 +97,6 @@ __all__ = [
     "read_rm_states",
     "read_sync_port",
     "read_wire_render_port",
-    "reject_blank_id",
     "require_case",
-    "require_latched",
     "resolve_case_replica",
 ]
