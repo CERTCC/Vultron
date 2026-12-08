@@ -175,17 +175,27 @@ The kept reading changes no baseline, so the baseline of $\evExOwn \prec \evP$ s
 ## Recommendation for case advice
 
 Case advice is a practical guide.
-It answers this question for the analyst: from where the case is now, which options align with more desiderata met, and with desiderata of higher quality?
+An analyst can decide only with what is known at the point of the decision.
+Two kinds of information serve that decision:
+
+- **Better than chance.** Does the option make the desiderata likelier than leaving the case to chance? The option bands give this answer.
+- **Outcomes still in reach.** Which preferred outcomes can the case still reach after the option, and how likely are they? The kept reading is one answer of this kind.
+
+Case advice shows both, so that the analyst sees each trade-off.
+When two options are close, prefer the option that keeps more good paths open.
+That option leaves the highest chance to reach the preferred outcomes.
+An option that closes good paths is worse, even when its shift from chance is equal.
 
 1. Keep the indifference walk as the one chance model.
    Do not slow public awareness under an embargo.
-2. Keep the option bands as they are.
-   The bands compare options with chance, and chance does not see the protection.
+2. Keep the option bands as the comparison with chance.
+   Chance does not see the protection, and the bands do not pretend that it does.
 3. Show the kept reading beside the bands, with its condition, so that the analyst sees what an embargo option serves.
    For example: "If the embargo is started and kept, $\evD \prec \evP$ is 4/9. If the embargo is rejected, it is 1/3."
-   The kept reading does not set a band, because it is not a shift from chance.
+   Do not add the kept reading into the shift from chance, because the kept reading assumes that the parties keep the embargo.
 4. An extension needs a model with time.
    No walk over orderings can give an extension a value.
+   Issue [#6893](https://github.com/CERTCC/Vultron/issues/6893) asks if the chance model can carry a clock.
 
 The authored action rule that proposes an extension to serve $\evD \prec \evP$ keeps its rule disagreement.
 The disagreement shows this limit of the chance model, as issue [#6492](https://github.com/CERTCC/Vultron/issues/6492) records.
