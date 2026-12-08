@@ -323,6 +323,7 @@ class InitializeCreationEmbargoNode(
             ).initialize_creation_embargo(
                 case_id=case_id,
                 embargo=embargo,
+                accepted_at=self._require_act_instant(),
                 actor_id=self.actor_id,
                 revision=revision,
             )

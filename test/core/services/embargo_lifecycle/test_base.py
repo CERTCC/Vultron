@@ -142,6 +142,7 @@ def test_activate_embargo_strict_raises_when_pxa_set(
     lifecycle = EmbargoLifecycle(persistence=dl)
     with pytest.raises(VultronInvalidStateTransitionError):
         lifecycle.activate_embargo(
+            accepted_at=ACT_AT,
             case_id=case.id_,
             embargo_id=embargo.id_,
             actor_id=owner.id_,
@@ -163,6 +164,7 @@ def test_activate_embargo_strict_allowed_when_pxa_clear(
 
     lifecycle = EmbargoLifecycle(persistence=dl)
     result = lifecycle.activate_embargo(
+        accepted_at=ACT_AT,
         case_id=case.id_,
         embargo_id=embargo.id_,
         actor_id=owner.id_,
@@ -187,6 +189,7 @@ def test_activate_embargo_observed_bypasses_pxa_guard(
 
     lifecycle = EmbargoLifecycle(persistence=dl)
     result = lifecycle.activate_embargo(
+        accepted_at=ACT_AT,
         case_id=case.id_,
         embargo_id=embargo.id_,
         actor_id=owner.id_,

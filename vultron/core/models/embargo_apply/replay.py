@@ -68,8 +68,9 @@ def change_is_in_place(
     (its case saved, the process stopped before the entry was persisted):
     the entry is then an idempotent no-op, not a refusal, as every other
     replica slot treats a re-delivered entry.  A register step is in place
-    when the entry it names holds the status the step leaves it in (the
-    step's other moves were saved with it); a consent row is in place when
+    when the entry it names holds the status the step leaves it in, and for
+    an activation the start it sets (the step's other moves were saved with
+    it); a consent row is in place when
     the participant holds exactly the carried row.  Reads only *case_file*.
 
     The CASE_MANAGER does not use this: its trial apply refuses an entry
@@ -82,6 +83,12 @@ def change_is_in_place(
             entry is not None
             and entry.status == _STEP_RESULT[change.kind]
             and entry.termination == change.termination
+            # An activation is in place only at the start it sets
+            # (VP-05-003); another start is a register that disagrees.
+            and (
+                change.kind is not RegisterStepKind.ACTIVATE
+                or entry.start_time == change.start_time
+            )
         )
     participant = case_file.participants.get(change.actor_id)
     if participant is None or (

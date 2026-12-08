@@ -36,8 +36,11 @@ step (EMB-04-002, MSM-07-032), and the teardown slot copies that one.
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from py_trees.common import Status
 
+from vultron.core.behaviors.helpers import LatchedId
 from vultron.core.behaviors.sync.nodes._helpers import _extract_id_from_field
 from vultron.core.behaviors.sync.nodes.embargo_copy_effect import (
     ApplyEmbargoChangeFromLedgerNode,
@@ -45,6 +48,7 @@ from vultron.core.behaviors.sync.nodes.embargo_copy_effect import (
 from vultron.core.behaviors.sync.nodes.event_conditions import (
     _SingleSemanticTypeNode,
 )
+from vultron.core.models._helpers import published_as_sent
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.embargo_apply import (
     EmbargoCaseFile,
@@ -55,7 +59,10 @@ from vultron.core.models.embargo_apply import (
 from vultron.core.models.embargo_consent_move import owner_agreement
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.base import MessageSemantics
-from vultron.core.services.carried_embargo import carried_entry_embargo
+from vultron.core.services.carried_embargo import (
+    carried_entry_embargo,
+    start_held_embargo,
+)
 from vultron.errors import (
     VultronRefusalError,
     VultronValidationError,
@@ -95,11 +102,32 @@ class IsRejectEmbargoProposalEventNode(_SingleSemanticTypeNode):
     matched_semantic_type = EMBARGO_PROPOSAL_REJECTION_SEMANTIC_TYPE
 
 
+def _published_as_sent(value: object) -> datetime:
+    """The instant a payload's ``published`` names, at the offset it was sent.
+
+    Kept at its own offset (CS-13-005), as the CASE_MANAGER's copy of the
+    received activation is; a naive value is read as UTC
+    (:func:`~vultron.core.models._helpers.published_as_sent`).
+
+    Raises:
+        VultronValidationError: the value is absent or not a readable time
+            (CLP-07-011).
+    """
+    sent = published_as_sent(value)
+    if sent is None:
+        raise VultronValidationError(
+            f"the activation carries no readable published, got {value!r}"
+            " (CLP-07-011)"
+        )
+    return sent
+
+
 class ApplyEmbargoActivationFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
     """Copy the owner's activation onto the replica (EM → ACTIVE or REVISE).
 
     The entry's ``object`` names the embargo.  The change is the
-    ``ACTIVATE`` step (with the ``SUPERSEDE`` of the embargo in force), then
+    ``ACTIVATE`` step (with the ``SUPERSEDE`` of the embargo in force),
+    starting the embargo at the activation's ``published`` (VP-05-003), then
     the owner's ``AGREED`` row the activation states, decided from the case
     file as the step leaves it, exactly as the CASE_MANAGER decided it
     (:func:`~vultron.core.models.embargo_consent_move.owner_agreement`).  No
@@ -115,7 +143,13 @@ class ApplyEmbargoActivationFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
     written when the replica holds no copy of the case (Regime 2, ADR-0087).
     """
 
+    #: The embargo and start this tick's activation names, once read.
+    _started_embargo_id: LatchedId = LatchedId("the activated embargo")
+    _started_at: datetime | None = None
+
     def update(self) -> Status:
+        self._started_embargo_id = None
+        self._started_at = None
         # The register entry this activates names an embargo this store must
         # hold (EMB-18-003).  The entry carries it inline: check it here,
         # store it once the step has applied, so a refused entry stores
@@ -125,7 +159,8 @@ class ApplyEmbargoActivationFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
         assert self.datalayer is not None
         entry = self._get_entry()
         pending: EmbargoEvent | None = None
-        if self._resolve_case_replica(entry.context) is not None:
+        held_case = self._resolve_case_replica(entry.context) is not None
+        if held_case:
             try:
                 pending = carried_entry_embargo(
                     self.datalayer,
@@ -139,9 +174,16 @@ class ApplyEmbargoActivationFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
         status = super().update()
         if status == Status.SUCCESS and pending is not None:
             # The Update carries the embargo with its status set; the held
-            # record keeps its terms alone (ADR-0202).  A save, so a record
-            # stored meanwhile is written over with the same terms.
+            # record keeps its terms and start, not its status (ADR-0202).  A
+            # save, so a record stored meanwhile is written over with the
+            # same terms.
             self.datalayer.save(pending.with_register_state())
+        if held_case and status == Status.SUCCESS and self._started_at:
+            # The held record starts as the register entry now does, as the
+            # CASE_MANAGER's does (VP-05-003).
+            start_held_embargo(
+                self.datalayer, self._started_embargo_id, self._started_at
+            )
         return status
 
     def _change(self, entry: CaseLedgerEntry) -> EmbargoChange:
@@ -152,7 +194,19 @@ class ApplyEmbargoActivationFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
             raise VultronValidationError(
                 "the activation names no EmbargoEvent"
             )
-        return RegisterStep(kind=RegisterStepKind.ACTIVATE, embargo=embargo_id)
+        # The embargo begins when the owner accepted it, the activation's
+        # own ``published``, as the CASE_MANAGER read it (VP-05-003): at the
+        # offset it was sent with, so every node stores one string for it
+        # (CS-13-005, CS-13-007).
+        accepted_at = _published_as_sent(
+            entry.payload_snapshot.get("published")
+        )
+        self._started_embargo_id, self._started_at = embargo_id, accepted_at
+        return RegisterStep(
+            kind=RegisterStepKind.ACTIVATE,
+            embargo=embargo_id,
+            start_time=accepted_at,
+        )
 
     def _stated_changes(
         self, entry: CaseLedgerEntry, after: EmbargoCaseFile

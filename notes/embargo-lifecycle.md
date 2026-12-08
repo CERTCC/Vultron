@@ -18,6 +18,7 @@ description: >
   CASE_MANAGER gate (HP-01-038, ADR-0153).
 related_specs:
   - specs/case-management.yaml
+  - specs/vultron-protocol-spec.yaml
   - specs/datalayer.yaml
   - specs/embargo-policy.yaml
   - specs/em-behavior.yaml
@@ -81,8 +82,16 @@ An embargo operation touches two records:
    never removed. EM is *derived* from the statuses (`case.em_state`).
    `active_embargo`, `active_embargo_id` and `proposed_embargo_ids` are views
    of its `ACTIVE` and `PROPOSED` embargoes; a stored `EmbargoEvent` record
-   holds only the terms (`with_register_state()`), and two copies of one
-   embargo are compared only by `EmbargoEvent.changed_terms`.
+   holds the terms and the start (`with_register_state()`), and two copies
+   of one embargo are compared only by `EmbargoEvent.changed_terms`.
+   The start is register state too: the `ACTIVATE` step carries the moment
+   of acceptance and the entry starts then, because an embargo binds from
+   its acceptance (VP-05-003). The CASE_MANAGER takes it from the owner's act
+   (its act instant, or the received activation's `published`), a ledger
+   replica from the entry's `published`, and a paused replica from the
+   CASE_MANAGER's copy the notice carries. Each node then restarts its
+   stored record (`start_held_embargo`), so every node holds the same record
+   and a later `Update` carrying it states the start.
 2. **The consent rows** (`CaseParticipant.embargo_consents`) — one per
    participant per registered embargo (ADR-0212). "Signatory" and "lapsed" are read
    from the rows, never stored.

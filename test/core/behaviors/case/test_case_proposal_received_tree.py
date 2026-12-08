@@ -41,6 +41,7 @@ from unittest.mock import patch
 import py_trees
 import pytest
 
+from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_in_act, run_tree
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.embargo_register import register, terminate
@@ -1369,7 +1370,10 @@ class TestOwnerChecksOnACaseTheCaseActorCreated:
 
         dl, case, revision_id = _proposed_case_with_open_revision(make_payload)
         EmbargoLifecycle(persistence=dl).activate_embargo(
-            case_id=case.id_, embargo_id=revision_id, actor_id=_VENDOR_URI
+            accepted_at=ACT_AT,
+            case_id=case.id_,
+            embargo_id=revision_id,
+            actor_id=_VENDOR_URI,
         )
 
         stored = dl.read(case.id_)
@@ -3999,6 +4003,52 @@ class TestEP04SenderProposalAtCaseCreation:
         assert embargo.context == case.id_
         assert embargo.end_time == terms.end_time
         assert case.proposed_embargo_ids == []
+
+    @pytest.mark.spec("VP-05-003")
+    def test_the_senders_terms_begin_when_the_case_accepts_them(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
+        """The Reporter wrote its terms a day before the case accepted them.
+
+        The embargo in force begins at the creation act that accepted them,
+        not when the Reporter wrote them (#6985).  The stored record keeps
+        the Reporter's terms and starts with its register entry.
+        """
+        from vultron.core.behaviors.bridge.act_instant import (
+            inherited_act_instant,
+        )
+        from vultron.core.models.embargo_event import EmbargoEvent
+
+        dl = self._store()
+        # The class runs each delivery inside one act (``_inside_an_act``).
+        created_at = inherited_act_instant()
+        assert created_at is not None
+        written_at = created_at - timedelta(days=1)
+        terms = make(
+            EmbargoEvent,
+            id_=f"{_REPORT_URI}/embargo_proposals/1",
+            context=_REPORT_URI,
+            published=written_at,
+            updated=written_at,
+            start_time=written_at,
+            end_time=created_at + timedelta(days=self._SENDER_END_DAYS),
+        )
+
+        case, _ = self._run(
+            make_payload,
+            dl,
+            sender_days=self._SENDER_END_DAYS,
+            terms=terms,
+        )
+
+        active = case.active_embargo
+        assert active is not None
+        assert active.id_ == terms.id_
+        assert active.start_time == created_at
+        held = dl.read(terms.id_)
+        assert isinstance(held, EmbargoEvent)
+        assert held.start_time == created_at
+        assert held.end_time == terms.end_time
 
     @pytest.mark.spec("EP-04-003")
     @pytest.mark.spec("EP-04-016")

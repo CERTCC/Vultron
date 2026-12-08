@@ -291,12 +291,94 @@ def test_register_state_is_no_term() -> None:
     assert terminated.changed_terms(replaced) == ()
 
 
+@pytest.mark.spec("VP-05-003")
+def test_the_start_is_register_state_not_a_term() -> None:
+    """An activation sets the start to the moment it was accepted.
+
+    So the ``Update`` that carries the activated embargo, and every later
+    copy of it, holds the proposal's terms with another start (#6985).
+    """
+    held = _held_terms()
+    assert held.start_time is not None
+    accepted_at = held.start_time + timedelta(days=1)
+
+    activated = held.with_register_state(
+        EmbargoRegisterStatus.ACTIVE, start_time=accepted_at
+    )
+
+    assert activated.start_time == accepted_at
+    assert activated.end_time == held.end_time
+    assert activated.name == held.name
+    assert activated.changed_terms(held) == ()
+    assert held.changed_terms(activated) == ()
+
+
+def _unnamed_copy(embargo: EmbargoEvent, **change: Any) -> EmbargoEvent:
+    """*embargo* as a sender carrying no ``name`` sends it, with *change*."""
+    data = {**embargo.model_dump(), **change}
+    data.pop("name")
+    return EmbargoEvent.model_validate(data)
+
+
+@pytest.mark.spec("VP-05-003")
+@pytest.mark.spec("EMB-18-015")
+def test_an_unnamed_copy_differing_only_in_its_start_changes_no_term() -> None:
+    """An unnamed embargo's label names its start, so it is not compared.
+
+    Both the record as proposed and the record its activation restarted
+    keep a label derived from the proposal's start; an unnamed copy
+    starting at the acceptance derives another, and neither is a name a
+    sender chose (#6985).
+    """
+    held = _held_terms()
+    assert held.start_time is not None
+    accepted_at = held.start_time + timedelta(days=1)
+    restarted = held.with_register_state(start_time=accepted_at)
+
+    incoming = _unnamed_copy(held, start_time=accepted_at)
+
+    assert incoming.name != held.name
+    assert incoming.changed_terms(held) == ()
+    assert incoming.changed_terms(restarted) == ()
+    assert restarted.changed_terms(incoming) == ()
+
+
+def test_an_unnamed_copy_with_another_end_names_only_the_end() -> None:
+    """A label is still not a term when the end, which is one, changes."""
+    held = _held_terms()
+
+    incoming = _unnamed_copy(held, end_time=_FUTURE_DT + timedelta(days=1))
+
+    assert incoming.changed_terms(held) == ("end_time",)
+
+
+def test_a_chosen_name_is_still_compared_with_a_label() -> None:
+    """A sender's own name differs from an unnamed embargo's label."""
+    held = _held_terms()
+
+    incoming = EmbargoEvent.model_validate(
+        {**held.model_dump(), "name": "Embargo for the summer"}
+    )
+
+    assert incoming.changed_terms(held) == ("name",)
+
+
+def test_register_state_keeps_the_start_unless_one_is_given() -> None:
+    """With no start given, a register-state copy keeps the embargo's own."""
+    held = _held_terms()
+
+    assert held.with_register_state().start_time == held.start_time
+    assert (
+        held.with_register_state(EmbargoRegisterStatus.REJECTED).start_time
+        == held.start_time
+    )
+
+
 @pytest.mark.spec("VAM-05-010")
 @pytest.mark.parametrize(
     ("change", "field"),
     [
         ({"end_time": _FUTURE_DT + timedelta(days=1)}, "end_time"),
-        ({"start_time": _FUTURE_DT - timedelta(days=1)}, "start_time"),
         ({"name": "Other terms"}, "name"),
     ],
 )

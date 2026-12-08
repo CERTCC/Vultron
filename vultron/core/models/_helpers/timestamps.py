@@ -114,6 +114,26 @@ def blank_as_none[T](value: T) -> T | None:
     return value
 
 
+def published_as_sent(value: object) -> datetime | None:
+    """Return *value* as a timezone-aware datetime at its own offset, or ``None``.
+
+    As :func:`parse_published` reads it, but an aware input keeps the offset
+    it was sent with, so a copy of it stores the same string (CS-13-005,
+    CS-13-007).  Naive inputs are assumed UTC; anything unreadable yields
+    ``None``.
+    """
+    if isinstance(value, _datetime_type):
+        parsed: datetime | None = value
+    elif isinstance(value, str):
+        try:
+            parsed = _datetime_type.fromisoformat(value)
+        except ValueError:
+            return None
+    else:
+        return None
+    return as_utc(parsed)
+
+
 def parse_published(value: object) -> datetime | None:
     """Return *value* as a timezone-aware UTC datetime, or ``None``.
 
@@ -133,20 +153,8 @@ def parse_published(value: object) -> datetime | None:
     predecessor lookup that feeds it, so both read a claimed
     ``payloadSnapshot.published`` the same way (CS-22-001).
     """
-    if isinstance(value, _datetime_type):
-        parsed: datetime | None = value
-    elif isinstance(value, str):
-        try:
-            parsed = _datetime_type.fromisoformat(value)
-        except ValueError:
-            return None
-    else:
-        return None
-    aware = as_utc(parsed)
-    assert (
-        aware is not None
-    )  # parsed is a datetime here; as_utc only returns None for None input
-    return aware.astimezone(UTC)
+    sent = published_as_sent(value)
+    return None if sent is None else sent.astimezone(UTC)
 
 
 class MissingClaimedTimeError(ValueError):

@@ -24,6 +24,7 @@ from typing import cast
 
 import pytest
 
+from test.support.act_clock import ACT_AT
 from test.support.embargo_register import (
     activate,
     propose,
@@ -36,6 +37,7 @@ from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.services.embargo_lifecycle import (
     EmbargoLifecycle,
     TransitionMode,
+    activation as activation_module,
 )
 from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
@@ -87,7 +89,10 @@ def test_activate_embargo_prunes_the_proposal_from_both_records(
     write_consent_rows(dl, case)
 
     result = EmbargoLifecycle(persistence=dl).activate_embargo(
-        case_id=case.id_, embargo_id=embargo.id_, actor_id=owner.id_
+        accepted_at=ACT_AT,
+        case_id=case.id_,
+        embargo_id=embargo.id_,
+        actor_id=owner.id_,
     )
 
     # The other proposal is still open, so it is now a revision of the
@@ -128,7 +133,10 @@ def test_activate_embargo_replacing_a_longer_one_carries_signatories_over(
     _seed_consent(dl, signer_p.id_, active.id_, ECS.AGREED)
 
     result = EmbargoLifecycle(persistence=dl).activate_embargo(
-        case_id=case.id_, embargo_id=revision.id_, actor_id=owner.id_
+        accepted_at=ACT_AT,
+        case_id=case.id_,
+        embargo_id=revision.id_,
+        actor_id=owner.id_,
     )
 
     assert result.em_after == EM.ACTIVE
@@ -180,6 +188,7 @@ def test_activate_embargo_replacing_a_shorter_one_lapses_non_acceptors(
     _seed_consent(dl, acceptor_p.id_, revision.id_, ECS.AGREED)
 
     result = EmbargoLifecycle(persistence=dl).activate_embargo(
+        accepted_at=ACT_AT,
         case_id=case.id_,
         embargo_id=revision.id_,
         actor_id=owner.id_,
@@ -226,7 +235,10 @@ def test_activate_embargo_first_activation_writes_only_the_owners_agreement(
     _seed_consent(dl, invitee_p.id_, embargo.id_, ECS.INVITED)
 
     result = EmbargoLifecycle(persistence=dl).activate_embargo(
-        case_id=case.id_, embargo_id=embargo.id_, actor_id=owner.id_
+        accepted_at=ACT_AT,
+        case_id=case.id_,
+        embargo_id=embargo.id_,
+        actor_id=owner.id_,
     )
 
     assert result.em_after == EM.ACTIVE
@@ -241,6 +253,44 @@ def test_activate_embargo_first_activation_writes_only_the_owners_agreement(
     assert _is_signatory(dl, case.id_, proposer_p.id_)
     assert not _is_signatory(dl, case.id_, invitee_p.id_)
     assert not _has_lapsed(dl, case.id_, invitee_p.id_)
+
+
+@pytest.mark.spec("VP-05-003")
+@pytest.mark.spec("CLP-07-015")
+def test_an_activation_whose_held_record_write_fails_writes_nothing(
+    owner_and_dl: tuple[as_Service, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The entry, the held record's start and the consent rows commit as one.
+
+    A paused replica activates with no act transaction around it.  If
+    restarting the held record fails after the case was saved, the entry
+    must not stay started with the record at the proposal's start: a
+    redelivery finds the entry in place and would never repair it.
+    """
+    owner, dl = owner_and_dl
+    case, (owner_p,) = _make_case(dl, owner.id_)
+    embargo = _make_embargo(dl, case.id_)
+    propose(case, embargo)
+    dl.save(case)
+    write_consent_rows(dl, case)
+
+    def _fail(*_args: object, **_kwargs: object) -> None:
+        raise VultronValidationError("held record write failed")
+
+    monkeypatch.setattr(activation_module, "start_held_embargo", _fail)
+    with pytest.raises(VultronValidationError, match="held record write"):
+        EmbargoLifecycle(persistence=dl).activate_embargo(
+            accepted_at=ACT_AT,
+            case_id=case.id_,
+            embargo_id=embargo.id_,
+            actor_id=owner.id_,
+            transition_mode=TransitionMode.OBSERVED,
+        )
+
+    _assert_activation_wrote_nothing(
+        dl, case, owner_p, active_id=None, activated_id=embargo.id_
+    )
 
 
 @pytest.mark.spec("EP-05-001")
@@ -269,6 +319,7 @@ def test_activate_embargo_records_the_owners_acceptance_of_a_longer_revision(
     _seed_consent(dl, signer_p.id_, active.id_, ECS.AGREED)
 
     result = EmbargoLifecycle(persistence=dl).activate_embargo(
+        accepted_at=ACT_AT,
         case_id=case.id_,
         embargo_id=revision.id_,
         actor_id="https://example.org/actors/replica",
@@ -311,7 +362,10 @@ def test_activate_embargo_of_equal_terms_carries_signatories_over(
     _seed_consent(dl, signer_p.id_, active.id_, ECS.AGREED)
 
     EmbargoLifecycle(persistence=dl).activate_embargo(
-        case_id=case.id_, embargo_id=same.id_, actor_id=owner.id_
+        accepted_at=ACT_AT,
+        case_id=case.id_,
+        embargo_id=same.id_,
+        actor_id=owner.id_,
     )
 
     assert _consent_of(dl, signer_p.id_, same.id_) == "AGREED"
@@ -339,6 +393,7 @@ def test_activate_embargo_with_an_unreadable_previous_embargo_changes_nothing(
 
     with pytest.raises(VultronNotFoundError):
         EmbargoLifecycle(persistence=dl).activate_embargo(
+            accepted_at=ACT_AT,
             case_id=case.id_,
             embargo_id=revision.id_,
             actor_id=owner.id_,
@@ -375,6 +430,7 @@ def test_activation_of_an_unheld_embargo_writes_nothing(
 
     with pytest.raises(VultronNotFoundError) as excinfo:
         EmbargoLifecycle(persistence=dl).activate_embargo(
+            accepted_at=ACT_AT,
             case_id=case.id_,
             embargo_id=UNHELD_EMBARGO_ID,
             actor_id=owner.id_,
@@ -412,6 +468,7 @@ def test_activation_of_a_non_embargo_record_writes_nothing(
 
     with pytest.raises(VultronValidationError):
         EmbargoLifecycle(persistence=dl).activate_embargo(
+            accepted_at=ACT_AT,
             case_id=case.id_,
             embargo_id=stranger.id_,
             actor_id=owner.id_,
@@ -452,7 +509,10 @@ def test_a_strict_activation_by_an_owner_that_declined_it_is_refused(
         VultronInvalidStateTransitionError, match="Accept the invitation"
     ):
         EmbargoLifecycle(persistence=dl).activate_embargo(
-            case_id=case.id_, embargo_id=embargo_id, actor_id=owner.id_
+            accepted_at=ACT_AT,
+            case_id=case.id_,
+            embargo_id=embargo_id,
+            actor_id=owner.id_,
         )
 
     stored = cast(VulnerabilityCase, dl.read(case.id_))
@@ -473,6 +533,7 @@ def test_an_observed_activation_copies_the_owners_agreement(
     owner, dl, case, owner_p_id, embargo_id = _declined_by_owner(owner_and_dl)
 
     result = EmbargoLifecycle(persistence=dl).activate_embargo(
+        accepted_at=ACT_AT,
         case_id=case.id_,
         embargo_id=embargo_id,
         actor_id=owner.id_,
@@ -508,6 +569,7 @@ def test_a_refused_observed_activation_of_an_unrecorded_embargo_writes_no_row(
     unrecorded = _make_embargo(dl, case.id_, days=90)
 
     result = EmbargoLifecycle(persistence=dl).activate_embargo(
+        accepted_at=ACT_AT,
         case_id=case.id_,
         embargo_id=unrecorded.id_,
         actor_id=owner.id_,

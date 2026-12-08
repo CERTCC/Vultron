@@ -18,6 +18,7 @@ The callers say *what happened*; these builders say which embargoes move.
 """
 
 from collections.abc import Sequence
+from datetime import datetime
 
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_register.change import (
@@ -47,11 +48,20 @@ def proposal_changes(embargo: EmbargoEvent) -> list[RegisterChange]:
 
 
 def activation_changes(
-    embargoes: Sequence[EmbargoEvent], embargo_id: str
+    embargoes: Sequence[EmbargoEvent],
+    embargo_id: str,
+    *,
+    start_time: datetime,
 ) -> list[RegisterChange]:
-    """The step that activates *embargo_id*, superseding any ``ACTIVE`` embargo."""
+    """The step that activates *embargo_id*, superseding any ``ACTIVE`` embargo.
+
+    *start_time* is the moment the embargo was accepted, which the activated
+    embargo stores as its start (VP-05-003).
+    """
     return [
-        RegisterChange(embargo_id=embargo_id, trigger=_T.ACTIVATE),
+        RegisterChange(
+            embargo_id=embargo_id, trigger=_T.ACTIVATE, start_time=start_time
+        ),
         *(
             RegisterChange(embargo_id=active_id, trigger=_T.SUPERSEDE)
             for active_id in _ids_with(embargoes, _S.ACTIVE)

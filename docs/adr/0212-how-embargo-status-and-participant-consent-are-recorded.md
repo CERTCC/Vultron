@@ -2,8 +2,8 @@
 status: accepted-provisional
 date: 2026-11-18
 created: 2026-11-18
-updated: 2026-12-07
-revision: 2
+updated: 2026-12-08
+revision: 3
 status_override: >-
   The maintainer approved this consolidated record on 2026-12-04, in the #6510
   epic run, and on the same day asked for its text to be restated in positive
@@ -96,7 +96,7 @@ In option 1, EM, "signatory" and "lapsed" are reads that cannot disagree with wh
 
 1. **The case's embargo register is its ordered list of embargoes.**
    Every embargo proposed on the case is appended to the register and stays there (ADR-0202).
-   In addition to its terms, each embargo stores its `status`, the embargo that an activated revision `replaces`, and its termination after it is terminated (detail 7).
+   In addition to its terms, each embargo stores its `status`, the embargo that an activated revision `replaces`, its termination after it is terminated (detail 7), and its start, which its activation sets to the moment it was accepted (VP-05-003).
    A copy of the case carries the list, with each embargo in a form that an object slot allows.
 
    | Status | Meaning |
@@ -226,7 +226,7 @@ In option 1, EM, "signatory" and "lapsed" are reads that cannot disagree with wh
      Each `Update` names in `inReplyTo` the `Invite(EmbargoEvent)` that the proposer itself sent (ADR-0199, #6626).
      The CASE_MANAGER admits either `Update` only from the Case Owner and only for an open proposal.
      It refuses activation while the case is public, exploited or attacked (EMB-02-002).
-     An `Update` of an embargo changes its status, and its termination when it ends.
+     An `Update` of an embargo changes its status, its start when it is activated, and its termination when it ends.
      The terms of an embargo change only through a revision proposal.
    - Activation is `ACTIVATE`, with `SUPERSEDE` of any embargo in force, and with `CARRY_OVER` as detail 3 says.
      When the owner's row holds no answer that the owner gave (`UNINVITED`, `INVITED` or `TIMED_OUT`), activation records the owner's `AGREE`.

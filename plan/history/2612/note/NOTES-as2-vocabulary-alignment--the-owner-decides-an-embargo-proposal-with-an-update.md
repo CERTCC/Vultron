@@ -43,9 +43,10 @@ Issues: #6487, #6625. Records: ADR-0199 revision 2 and ADR-0212.
   (`ACTIVATE_EMBARGO_ON_CASE`, `REJECT_EMBARGO_PROPOSAL_ON_CASE`, the termination).
   An `Update(EmbargoEvent)` with no `status`, or one no pattern names, matches
   nothing.
-- **An `Update` of an embargo changes only its status**, and its termination when it
-  ends. Its terms change only by a revision proposal, so an `Update` that carries a
-  changed term is refused.
+- **An `Update` of an embargo changes only its register state**: its status, its
+  termination when it ends, and for an activation its start, the moment of
+  acceptance (VP-05-003). Its terms change only by a revision proposal, so an
+  `Update` that carries a changed term is refused.
 
 **AS2 basis.** VOC Update: "the actor has updated the object"; `Update` is partial
 (§ "Update Versus a New Object"). FEP-8a8e sends an event's status change as

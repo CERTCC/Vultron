@@ -179,6 +179,9 @@ def _entry_after(
         status,
         replaces=replaces,
         termination=change.termination or entry.termination,
+        # Set on ACTIVATE alone: the embargo begins when it is accepted
+        # (VP-05-003); every other step keeps the start it holds.
+        start_time=change.start_time,
     )
 
 
@@ -201,7 +204,8 @@ def apply_register_step(
     (ADR-0130, EMB-18-006).  Every node — the CASE_MANAGER and each replica —
     applies a step only through this function, so all of them make the same
     checks.  An activated embargo
-    records the embargo it superseded in ``replaces``.  A proposed embargo
+    records the embargo it superseded in ``replaces``, and starts at the
+    step's ``start_time``, the moment it was accepted (VP-05-003).  A proposed embargo
     is appended; none is removed.  Each changed embargo is a new, revalidated
     object; *entries* and the objects in it are left as they were.
 
