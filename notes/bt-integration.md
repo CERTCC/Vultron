@@ -416,6 +416,9 @@ leaves subtrees no walk can reach.
   writes each item to its item key and ticks one fixed subtree per item, which
   reads the item from there. The ledger commit is such a subtree. Write `[]`
   for nothing to do: a missing list is a wiring error, not an empty one.
+  A node that commits several entries subclasses `ComposesLedgerCommits`
+  (`core/behaviors/sync/commit_entries.py`): it builds every entry, publishes
+  them with `_publish_entries`, and its refusal names `_refused_entry()`.
 - **Build per act, release at the end of the run** (BT-25-004, BT-25-005). A reused
   tree carries node attributes across acts; py_trees releases no blackboard
   client, so the runner unregisters every client the tree registered with

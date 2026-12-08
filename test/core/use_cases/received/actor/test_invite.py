@@ -13,6 +13,7 @@
 """Tests for actor invitation received use cases."""
 
 import json
+import logging
 from collections.abc import Callable
 from typing import Any, cast
 from unittest.mock import MagicMock, patch
@@ -33,7 +34,7 @@ from test.support.act_runner import run_in_act
 from test.support.broken_ledger_entry import tampered
 from test.support.embargo_register import activate
 from test.support.future_dates import days_from_now
-from test.support.ledger import ledger_entries
+from test.support.ledger import fail_commits, ledger_entries
 from test.support.ledger_records import with_ledger_records
 from test.support.objects import authored_at, make
 from test.support.received import MakePayload, case_stub, settle_as_the_inbox
@@ -64,7 +65,6 @@ from vultron.core.use_cases.received.actor.invite import (
 )
 from vultron.errors import (
     VultronBTInternalError,
-    VultronLedgerCommitRefusedError,
     VultronValidationError,
 )
 from vultron.wire.as2.factories import (
@@ -81,11 +81,10 @@ from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 
 _REJECT_CASE_ID = "https://example.org/cases/d-rj2-with-record"
 
-#: Where the Reject's closing-status commit is looked up when it runs.
-_REJECT_STATUS_COMMIT = (
-    "vultron.core.behaviors.case.nodes.invite_reject_participant"
-    ".commit_participant_status_added"
-)
+
+def _is_status_entry(entry: dict[str, Any]) -> bool:
+    """Whether a commit is of an ``Add(ParticipantStatus)`` entry."""
+    return entry["semantic_type"] == "add_participant_status_to_participant"
 
 
 def _addressed_to_inviter(
@@ -2702,19 +2701,38 @@ class TestInviteDispositions:
         assert [c["inReplyTo"] for c in closing] == [event.activity_id]
 
     @pytest.mark.spec("BTND-09-004")
+    @pytest.mark.spec("SL-03-003")
     def test_a_ledger_that_refuses_the_closing_status_refuses_the_reject(
-        self, make_payload: Callable[..., Any]
+        self,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
-        """The ledger refusing the closing status's entry is a refusal."""
-        _dl, _event, use_case = self._reject_with_inert_record(make_payload)
+        """The ledger refusing the closing status's entry is a refusal.
 
-        with patch(
-            _REJECT_STATUS_COMMIT,
-            side_effect=VultronLedgerCommitRefusedError("ledger refused"),
-        ):
+        The node records the reason as one DEBUG fact, never at ERROR
+        (SL-03-003); the received runner logs the refusal.
+        """
+        dl, _event, use_case = self._reject_with_inert_record(make_payload)
+        caplog.set_level(logging.DEBUG)
+
+        with pytest.MonkeyPatch.context() as mp:
+            attempted = fail_commits(mp, when=_is_status_entry)
             result = run_in_act(use_case)
 
+        assert attempted, "the closing status's commit ran"
         assert result.disposition == HandlerDisposition.REFUSED
+        record = dl.read(
+            f"{_REJECT_CASE_ID}/participants/{self._INVITEE.split('/')[-1]}"
+        )
+        assert isinstance(record, CaseParticipant)
+        assert record.rm_closed is False, "the refused act keeps no closure"
+        own = [r for r in caplog.records if "ForcedCommitFailure" in r.message]
+        assert any(
+            r.levelno == logging.DEBUG
+            and r.message.startswith("ApplyInviteRejectToParticipantNode: ")
+            for r in own
+        ), own
+        assert not [r for r in own if r.levelno >= logging.ERROR], own
 
     @pytest.mark.spec("BTND-09-004")
     @pytest.mark.spec("HP-01-003")
@@ -2728,14 +2746,16 @@ class TestInviteDispositions:
         """
         _dl, _event, use_case = self._reject_with_inert_record(make_payload)
 
-        with (
-            patch(
-                _REJECT_STATUS_COMMIT,
-                side_effect=RuntimeError("database is locked"),
-            ),
-            pytest.raises(VultronBTInternalError, match="database is locked"),
-        ):
-            run_in_act(use_case)
+        with pytest.MonkeyPatch.context() as mp:
+            fail_commits(
+                mp,
+                when=_is_status_entry,
+                raises=RuntimeError("database is locked"),
+            )
+            with pytest.raises(
+                VultronBTInternalError, match="database is locked"
+            ):
+                run_in_act(use_case)
 
     @pytest.mark.spec("BT-25-001")
     @pytest.mark.spec("CM-11-007")

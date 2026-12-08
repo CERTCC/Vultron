@@ -165,7 +165,9 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
 
         Raises:
             VultronWiringError: the step already published one this tick;
-                the node commits one entry (#6552 commits several).
+                the node commits one entry
+                (:class:`~vultron.core.behaviors.sync.commit_entries.ComposesLedgerCommits`
+                commits several).
         """
         if self._entry_published:
             raise VultronWiringError(

@@ -61,24 +61,8 @@ KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType(
     {
         # #6552: the multi-entry ledger commits (work-list loop).
         "vultron/core/behaviors/case/nodes/embargo_revision_relay.py::RelayCreationTimeRevisionNode.update": 6552,
-        "vultron/core/behaviors/case/nodes/invite_inert_participant.py::_SeatInertInviteeBase.update": 6552,
-        "vultron/core/behaviors/case/nodes/invite_participant_persist.py::CommitInviteeAcceptEntriesNode.update": 6552,
-        "vultron/core/behaviors/case/nodes/invite_reject_participant.py::ApplyInviteRejectToParticipantNode.update": 6552,
-        "vultron/core/behaviors/case/nodes/invite_reject_participant.py::_commit_latest_status": 6552,
         "vultron/core/behaviors/case/nodes/invite_revision_relay.py::RelayOpenProposalsToJoinerNode.update": 6552,
-        "vultron/core/behaviors/case/nodes/participant/status_entries.py::CommitParticipantStatusEntriesNode._commit_status": 6552,
-        "vultron/core/behaviors/case/nodes/participant/status_entries.py::CommitParticipantStatusEntriesNode._record": 6552,
-        "vultron/core/behaviors/case/nodes/participant/status_entries.py::CommitParticipantStatusEntriesNode.update": 6552,
-        "vultron/core/behaviors/case/nodes/proposal_ledger.py::CommitNativeLedgerEntriesNode._commit_add_reports": 6552,
-        "vultron/core/behaviors/case/nodes/proposal_ledger.py::CommitNativeLedgerEntriesNode._commit_case_statuses": 6552,
-        "vultron/core/behaviors/case/nodes/proposal_ledger.py::CommitNativeLedgerEntriesNode._commit_creation_embargoes": 6552,
-        "vultron/core/behaviors/case/nodes/proposal_ledger.py::CommitNativeLedgerEntriesNode._commit_genesis": 6552,
-        "vultron/core/behaviors/case/nodes/proposal_ledger.py::CommitNativeLedgerEntriesNode._commit_one": 6552,
-        "vultron/core/behaviors/case/nodes/proposal_ledger.py::CommitNativeLedgerEntriesNode._commit_participant_records": 6552,
-        "vultron/core/behaviors/case/nodes/proposal_ledger.py::CommitNativeLedgerEntriesNode.update": 6552,
         "vultron/core/behaviors/case/nodes/stub_reissue.py::ReissueStubInvitesNode._commit_with_invitee_row": 6552,
-        "vultron/core/behaviors/case/participant_ledger.py::commit_case_participant_added": 6552,
-        "vultron/core/behaviors/case/participant_ledger.py::commit_participant_status_added": 6552,
         "vultron/core/behaviors/embargo/decided_entries.py::commit_and_apply_decision": 6552,
         "vultron/core/behaviors/embargo/decided_entries.py::decide_commit_and_apply": 6552,
         "vultron/core/behaviors/embargo/nodes/invitation_expiry.py::ExpireInvitationsNode._expire": 6552,
@@ -98,7 +82,6 @@ KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/nodes/stub_reissue.py::ReissueStubInvitesNode._build_send_and_commit": 6700,
         "vultron/core/behaviors/case/nodes/stub_reissue.py::ReissueStubInvitesNode._reissue": 6700,
         "vultron/core/behaviors/case/nodes/stub_reissue.py::ReissueStubInvitesNode.update": 6700,
-        "vultron/core/behaviors/case/nodes/suggest_actor/recorded_offer.py::RecordedOfferAnswerInputMixin.update": 6700,
         "vultron/core/behaviors/sync/commit_tree.py::commit_emitted_activity": 6700,
     }
 )
