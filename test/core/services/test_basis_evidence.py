@@ -134,14 +134,21 @@ def test_an_id_naming_another_object_clashes(
 def test_a_stored_copy_of_the_same_reference_is_new_not_a_clash(
     dl: SqliteDataLayer, case: VulnerabilityCase
 ) -> None:
-    """Another case's lift leaves the reference stored; listing it here
-    lists that very reference."""
-    shared = _reference("shared")
-    dl.create(shared)
-
-    assert evidence_lift(dl, case, [_basis(shared)]) == EvidenceLift(
-        new=(shared,)
+    """Another case's lift leaves the reference stored; it is new here as
+    the stored copy, so the entry carries what the store lists."""
+    stored = _reference("shared")
+    dl.create(stored)
+    sent = make(
+        CaseReference,
+        id_=stored.id_,
+        name="the sender's own title",
+        url=CaseReferenceLink(href=stored.url.href),
     )
+
+    lift = evidence_lift(dl, case, [_basis(sent)])
+
+    assert lift == EvidenceLift(new=(stored,))
+    assert lift.new[0].name is None
 
 
 def test_a_listed_id_the_store_cannot_read_is_a_broken_store(

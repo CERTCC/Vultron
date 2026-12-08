@@ -12753,9 +12753,9 @@ groups:
     kind: protocol
     statement: >-
       Whether the evidence references of a status's public-state basis become
-      references of the case MUST be the Case Owner's choice. The Case Owner MAY
-      delegate the choice to the CASE_MANAGER, and MAY set adding them automatically
-      as a default policy.
+      references of the case MUST be the Case Owner's choice, made by the Case Owner
+      or by the CASE_MANAGER it delegates the choice to, case by case or as a default
+      policy such as adding them automatically.
     rationale: >-
       A basis is a participant's observation, recorded as received (RSH-09-016), and
       what the case cites as its own is the Case Owner's call, as what the

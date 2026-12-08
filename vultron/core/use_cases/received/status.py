@@ -1,11 +1,19 @@
 """Use cases for case and participant status activities."""
 
 import logging
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 import py_trees
 from py_trees.common import Status
 
+from vultron.core.behaviors.call_out.bundles.public_state_evidence import (
+    PUBLIC_STATE_EVIDENCE_DETERMINISTIC,
+    PublicStateEvidenceCallOutBundle,
+)
+from vultron.core.behaviors.call_out.bundles.status_authorization import (
+    STATUS_AUTHORIZATION_DETERMINISTIC,
+    StatusAuthorizationCallOutBundle,
+)
 from vultron.core.behaviors.case.received_run import (
     OutcomeReader,
     ReceivedOutcome,
@@ -27,12 +35,6 @@ from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.case_persistence import CasePersistence
 
 if TYPE_CHECKING:
-    from vultron.core.behaviors.call_out.bundles.public_state_evidence import (
-        PublicStateEvidenceCallOutBundle,
-    )
-    from vultron.core.behaviors.call_out.bundles.status_authorization import (
-        StatusAuthorizationCallOutBundle,
-    )
     from vultron.core.ports.sync_activity import SyncActivityPort
     from vultron.core.ports.trigger_activity import TriggerActivityPort
     from vultron.core.ports.wire_render import WireRenderPort
@@ -205,16 +207,14 @@ class AddParticipantStatusToParticipantReceivedUseCase:
         # HP-08-013, HP-08-014).
         case_id = request.case_id
 
-        call_out_kwargs: dict[str, Any] = (
-            {"call_out": self._call_out} if self._call_out is not None else {}
-        )
-        if self._evidence_call_out is not None:
-            call_out_kwargs["evidence_call_out"] = self._evidence_call_out
         tree = add_participant_status_tree(
             request=request,
             case_id=case_id,
+            call_out=self._call_out or STATUS_AUTHORIZATION_DETERMINISTIC,
             sender_rule=self.sender_entitlement,
-            **call_out_kwargs,
+            evidence_call_out=(
+                self._evidence_call_out or PUBLIC_STATE_EVIDENCE_DETERMINISTIC
+            ),
         )
         # Only the CASE_MANAGER adjudicates the status: the tree declares the
         # manager path alone, so its path stage refuses any other receiver

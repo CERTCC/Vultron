@@ -32,7 +32,7 @@ however many bases or updates carry it (CM-34-014,
 
     LiftBasisEvidence (Selector)
     ├─ NoBasisEvidenceToLift (Inverter)
-    │   └─ HasBasisEvidenceToLiftNode   # The bases link a reference the case lacks
+    │   └─ HasBasisEvidenceToLiftNode   # A reference the case lacks and can take
     ├─ BasisEvidenceKeptOnStatus (Inverter)
     │   └─ LiftPublicStateEvidence       # Call-out: the Case Owner's choice
     └─ LiftBasisEvidenceNode             # One Add(CaseReference) entry each
@@ -109,8 +109,10 @@ class HasBasisEvidenceToLiftNode(DataLayerConditionWithPorts):
     """SUCCESS when the received status's bases link a reference the case lacks.
 
     So the Case Owner's choice is asked only when there is something to
-    choose: a status with no evidence, or only evidence the case holds,
-    skips the lift (CM-34-014).
+    choose: a status with no evidence, or only evidence the case holds or
+    cannot take, skips the lift (CM-34-014).  A reference whose id names
+    another stored object is reported here at WARNING, whatever the choice:
+    listing the id would list that other object.
 
     Raises:
         VultronOwnRecordMissingError: the case or the received status is not
@@ -142,16 +144,24 @@ class HasBasisEvidenceToLiftNode(DataLayerConditionWithPorts):
             # The act already read this case, so a miss is a broken store,
             # never a reason to skip the lift (#6922).
             raise VultronOwnRecordMissingError("VulnerabilityCase", case_id)
-        lift = received_status_evidence(
-            self.datalayer, case, act_value(self, OBJECT_ID, str)
-        )
-        if lift.new or lift.clashing:
+        status_id = act_value(self, OBJECT_ID, str)
+        lift = received_status_evidence(self.datalayer, case, status_id)
+        for reference in lift.clashing:
+            self.logger.warning(
+                "%s: evidence reference '%s' of status '%s' cannot be lifted"
+                " into case '%s': its id names another stored object",
+                self.name,
+                reference.id_,
+                status_id,
+                case_id,
+            )
+        if lift.new:
             return Status.SUCCESS
         self.logger.debug(
-            "%s: status '%s' links no evidence case '%s' lacks",
+            "%s: status '%s' links no evidence case '%s' can take",
             self.name,
-            act_value(self, OBJECT_ID, str),
-            case.id_,
+            status_id,
+            case_id,
         )
         return Status.FAILURE
 
@@ -168,9 +178,13 @@ class LiftBasisEvidenceNode(
     ``inReplyTo``: the status carried the reference, so it is the change's
     cause, whatever an earlier node of the run declared (RF-08-005).
 
-    A reference whose id names another stored object is not lifted, and is
-    reported at WARNING: listing the id would list that other object.  The
-    status keeps it as received either way.
+    A reference whose id names another stored object is not lifted
+    (:class:`HasBasisEvidenceToLiftNode` reports it).  The status keeps
+    every reference as received.
+
+    Raises:
+        VultronOwnRecordMissingError: the case or the received status is not
+            stored, before or after a commit.
 
     The entries run in the received act's transaction, so a refused commit
     rolls the act back with them (CLP-07-015).
@@ -200,17 +214,9 @@ class LiftBasisEvidenceNode(
         status_id = act_value(self, OBJECT_ID, str)
         case, failure = self._require_case(case_id)
         if failure is not None:
-            return failure  # Regime 1 (ADR-0087)
+            # As in HasBasisEvidenceToLiftNode: a broken store (#6922).
+            raise VultronOwnRecordMissingError("VulnerabilityCase", case_id)
         lift = received_status_evidence(self.datalayer, case, status_id)
-        for reference in lift.clashing:
-            self.logger.warning(
-                "%s: evidence reference '%s' of status '%s' is not lifted"
-                " into case '%s': its id names another stored object",
-                self.name,
-                reference.id_,
-                status_id,
-                case_id,
-            )
         # A missing port is a wiring fault, raised before anything is
         # planned (ARCH-15-001).
         self._require_trigger_activity_port()

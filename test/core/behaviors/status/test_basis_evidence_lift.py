@@ -512,3 +512,117 @@ def test_a_status_with_no_case_status_lifts_nothing() -> None:
 
     assert result.status == Status.SUCCESS
     assert _reference_entries(store) == []
+
+
+@pytest.mark.spec("CM-34-014")
+def test_a_status_linking_only_clashing_evidence_asks_no_one(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A reference the case cannot take is no choice to ask; the clash is
+    still reported."""
+    store = _store()
+    taken = _reference("taken")
+    store.create(
+        make(
+            CaseReference,
+            id_=taken.id_,
+            url=CaseReferenceLink(href="https://elsewhere.example/other"),
+        )
+    )
+    monkeypatch.setattr(_AskedChoice, "asked", 0)
+
+    with caplog.at_level(logging.WARNING):
+        result = _receive(
+            store,
+            _report("s1", [_basis(taken)]),
+            evidence=PublicStateEvidenceCallOutBundle(
+                lift_evidence_factory=_counting_choice
+            ),
+        )
+
+    assert result.status == Status.SUCCESS, result.feedback_message
+    assert _AskedChoice.asked == 0
+    assert _reference_entries(store) == []
+    assert any(
+        taken.id_ in r.getMessage() and r.levelno == logging.WARNING
+        for r in caplog.records
+    )
+
+
+@pytest.mark.spec("CM-23-044")
+def test_the_entry_carries_the_stored_copy_of_a_shared_reference() -> None:
+    """A reference another case already lifted is listed as stored, and the
+    entry carries that copy, so a replica holds what this store holds."""
+    store = _store()
+    stored = _reference("shared")
+    store.create(stored)
+    sent = make(
+        CaseReference,
+        id_=stored.id_,
+        name="the sender's own title",
+        url=CaseReferenceLink(href=stored.url.href),
+    )
+
+    result = _receive(store, _report("s1", [_basis(sent)]))
+
+    assert result.status == Status.SUCCESS, result.feedback_message
+    assert _listed(store) == [stored.id_]
+    (entry,) = _reference_entries(store)
+    assert "name" not in entry.payload_snapshot["object"]
+    kept = store.read(stored.id_)
+    assert isinstance(kept, CaseReference)
+    assert kept.name is None
+
+
+@pytest.mark.parametrize("node", ["condition", "lift"])
+def test_a_case_the_store_does_not_hold_is_a_broken_store(node: str) -> None:
+    """Both nodes raise on a missing case: the act already read it."""
+    from vultron.core.behaviors.act_key_scope import with_act_keys
+    from vultron.core.behaviors.act_keys import (
+        CASE_ID as CASE_KEY,
+        OBJECT_ID as OBJECT_KEY,
+    )
+    from vultron.core.behaviors.status.nodes.basis_evidence import (
+        HasBasisEvidenceToLiftNode,
+        LiftBasisEvidenceNode,
+    )
+
+    store = _store()
+    _store_status(store, _reference("advisory"))
+    bridge = BTBridge(
+        datalayer=store,
+        trigger_activity=TriggerActivityAdapter(store),
+        wire_render_port=As2WireRenderAdapter(),
+        sync_port=SyncActivityAdapter(store),
+    )
+    leaf = (
+        HasBasisEvidenceToLiftNode()
+        if node == "condition"
+        else LiftBasisEvidenceNode()
+    )
+    tree = with_act_keys(
+        leaf,
+        {
+            CASE_KEY: "https://example.org/cases/missing",
+            OBJECT_KEY: f"{VENDOR_RECORD_ID}/statuses/s1",
+        },
+    )
+
+    result = run_tree(bridge, tree=tree, actor_id=CASE_MANAGER_ID)
+
+    assert result.internal_error
+
+
+def test_a_case_gone_after_the_commit_is_a_broken_store() -> None:
+    from vultron.core.behaviors.status.nodes.basis_evidence import (
+        LiftBasisEvidenceNode,
+    )
+    from vultron.errors import VultronOwnRecordMissingError
+
+    node = LiftBasisEvidenceNode()
+    node.datalayer = SqliteDataLayer(
+        "sqlite:///:memory:", actor_id=CASE_MANAGER_ID
+    )
+
+    with pytest.raises(VultronOwnRecordMissingError):
+        node._list(CASE_ID, _reference("advisory"))

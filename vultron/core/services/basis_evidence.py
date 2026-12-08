@@ -47,7 +47,8 @@ class EvidenceLift:
 
     Attributes:
         new: The references the case does not hold, each once, in the order
-            the bases state them.  Lifting them adds each to the case.
+            the bases state them, each as the store holds it when it already
+            does.  Lifting them adds each to the case.
         clashing: References whose id already names another object in the
             CASE_MANAGER's store, one that is not the same reference.
             Listing the id would list that other object, so they are not
@@ -99,8 +100,8 @@ def evidence_lift(
     ``url.href``.  A new reference whose id names a stored object that is
     not the same reference is clashing instead, and does not count as held,
     so another reference to its link may still be new.  A stored copy of the same
-    reference, as another case's lift leaves, is not a clash: listing it
-    lists that very reference.
+    reference, as another case's lift leaves, is not a clash: it is new as
+    the stored copy, so the entry carries what the store lists.
 
     Raises:
         VultronOwnRecordMissingError: *case* lists a reference by an id its
@@ -122,7 +123,10 @@ def evidence_lift(
                 clashing.append(reference)
             continue
         held.add(reference)
-        new.append(reference)
+        # A stored copy of the same reference is the one the case lists, so
+        # the entry carries that copy and the replicas hold what this store
+        # holds.
+        new.append(stored if isinstance(stored, CaseReference) else reference)
     return EvidenceLift(new=tuple(new), clashing=tuple(clashing))
 
 

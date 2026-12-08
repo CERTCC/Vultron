@@ -120,7 +120,5 @@ def test_the_use_case_hands_its_bundle_to_the_tree(
     with pytest.raises(_Stop):
         use_case.execute()
 
-    if given is None:
-        assert "evidence_call_out" not in seen
-    else:
-        assert seen["evidence_call_out"] is given
+    expected = given or PUBLIC_STATE_EVIDENCE_DETERMINISTIC
+    assert seen["evidence_call_out"] is expected
