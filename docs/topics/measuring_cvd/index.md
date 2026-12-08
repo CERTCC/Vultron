@@ -55,6 +55,7 @@ The Foundations group comes after the main pages.
 - [Handling and Completion](handling_and_completion.md) — The Handling theme: the desiderata about how a vendor handles its report, accepting it before its fix is ready, and learning of the vul before another vendor's fix is ready.
 - [Option Bands Against Pathology Cases](option_bands.md) — A spike that tests option bands, and five scalar aggregates, against pathology cases written first.
 - [Chance Values for Path Preferences](path_preference_chance.md) — A spike that adds embargo Invites, their answers, and joining to the indifference walk, and finds which path preferences get a chance value.
+- [Can a Chance Model See an Embargo's Protection?](embargo_protection_chance.md) — A spike that asks if a chance model can show that an active embargo protects the fix desiderata, and finds that a chance baseline cannot.
 - [Action Rules Against Case Advice](action_rule_comparison.md) — The action rules that case advice gives one vendor, and where the authored action rules agree or disagree with them.
 - [Open Questions](open_questions.md) — What measuring CVD still leaves open, from transition probabilities and the order of histories to fairness across vendors.
 - [Foundations](foundations/index.md) — The first-principles model of the original research: six events, the histories they allow, and a skill measure against chance.

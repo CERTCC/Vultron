@@ -169,6 +169,7 @@ The bands fail P2 in one case: unready-unready, with an active embargo.
 There, the embargo extension is unhelpful, not harm-free.
 A proposed revision of the embargo has a shift of zero for every vendor.
 The chance model cannot see that an embargo protects the end desiderata (#6492).
+[Can a Chance Model See an Embargo's Protection?](embargo_protection_chance.md) shows that a chance baseline cannot see it.
 Publication now is unhelpful in that case, as P2 requires.
 
 ### What the aggregates fail
@@ -263,6 +264,7 @@ The options with a shift of zero share one layer, because they do not dominate e
 
 - The chance model cannot see that an embargo protects the end desiderata (#6492).
   An embargo extension has no effect, and an embargo end changes only the embargo parts.
+  A chance baseline cannot see this protection, and the walk has no clock to give an extension a value ([Can a Chance Model See an Embargo's Protection?](embargo_protection_chance.md)).
 - The chance model cannot see real pressure to publish, for example after one vendor's fix is ready.
 - The case has no supply-chain order (#6501), so the advice cannot say which vendor's fix the others need.
 - The joint model lets the embargo end on its own terms at any time.

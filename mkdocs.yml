@@ -195,6 +195,7 @@ nav:
       - Handling and Completion: 'topics/measuring_cvd/handling_and_completion.md'
       - Option Bands Against Pathology Cases: 'topics/measuring_cvd/option_bands.md'
       - Chance Values for Path Preferences: 'topics/measuring_cvd/path_preference_chance.md'
+      - Can a Chance Model See an Embargo's Protection?: 'topics/measuring_cvd/embargo_protection_chance.md'
       - Action Rules Against Case Advice: 'topics/measuring_cvd/action_rule_comparison.md'
       - Open Questions: 'topics/measuring_cvd/open_questions.md'
       - Foundations:
