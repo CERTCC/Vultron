@@ -45,6 +45,9 @@ Each concern has its own module, and every name is imported from here:
   band's legend.
 * :mod:`~vultron.shadow.dashboard.view.action_rules` — the authored action
   rules beside the bands, compared with them (ADR-0216).
+* :mod:`~vultron.shadow.dashboard.view.preferences` — the case's path
+  preferences: embargo Invites, revisions, duration, outlive readings
+  against the allowance, and embargo breaches with their perspectives.
 * :mod:`~vultron.shadow.dashboard.view.narrative` — the case narrative.
 * :mod:`~vultron.shadow.dashboard.view.marks` — each narrative line's
   hindsight mark: its icon, note and shade (#6672).
@@ -124,6 +127,33 @@ from vultron.shadow.dashboard.view.points import (
     point_note,
     point_options,
 )
+from vultron.shadow.dashboard.view.preferences import (
+    BREACHES_NOTE,
+    DURATION_UNDEFINED_TEXT,
+    GOAL_BADGES,
+    INVITES_NOTE,
+    MADE_PUBLIC_BY_TEXT,
+    NO_AUTHOR,
+    NO_BREACH,
+    NO_OUTLIVE,
+    NO_VALUE,
+    OUTLIVE_FORM_TEXT,
+    OUTLIVE_NOTE,
+    allowance_line,
+    breach_line,
+    default_line,
+    duration_line,
+    embargo_lines,
+    evidence_lines,
+    invite_rows,
+    made_public_by_text,
+    outlive_rows,
+    percent_text,
+    perspective_rows,
+    ratio_text,
+    reference_text,
+    revisions_line,
+)
 from vultron.shadow.dashboard.view.reader_report import (
     NOT_TRANSLATED_NOTE,
     UNOBSERVABLE_NOTE,
@@ -146,6 +176,31 @@ from vultron.shadow.dashboard.view.standing import (
 )
 
 __all__ = [
+    "BREACHES_NOTE",
+    "DURATION_UNDEFINED_TEXT",
+    "GOAL_BADGES",
+    "INVITES_NOTE",
+    "MADE_PUBLIC_BY_TEXT",
+    "NO_AUTHOR",
+    "NO_BREACH",
+    "NO_OUTLIVE",
+    "NO_VALUE",
+    "OUTLIVE_FORM_TEXT",
+    "OUTLIVE_NOTE",
+    "allowance_line",
+    "breach_line",
+    "default_line",
+    "duration_line",
+    "embargo_lines",
+    "evidence_lines",
+    "invite_rows",
+    "made_public_by_text",
+    "outlive_rows",
+    "percent_text",
+    "perspective_rows",
+    "ratio_text",
+    "reference_text",
+    "revisions_line",
     "ACTION_RULES_NOTE",
     "NO_CHECKED_RULE",
     "NO_UNNUMBERED_RULE",

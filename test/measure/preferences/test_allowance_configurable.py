@@ -20,8 +20,7 @@ it against an allowance of 48 hours, through a measure's
 tool's analysis and its ``VULTRON_SHADOW__OUTLIVE_ALLOWANCE`` setting.
 """
 
-import json
-from datetime import datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -29,15 +28,7 @@ from pydantic import ValidationError
 from streamlit.testing.v1 import AppTest
 
 import vultron.shadow.dashboard.page.reading as reading_page
-from test.measure.history.builders import (
-    VENDOR,
-    Ledger,
-    case_status,
-    exit_embargo,
-    publish,
-    seat_vendor,
-    status,
-)
+from test.measure.preferences._support import LATE, late_exit_ledger
 from test.shadow.dashboard._support import TIMEOUT, texts
 from vultron.config import clear_config_cache, config_override
 from vultron.config.shadow import ShadowConfig
@@ -48,60 +39,22 @@ from vultron.shadow.analysis import CaseAnalysis, analyse, point_analysis
 from vultron.shadow.dashboard.app import APP_PATH, outlive_allowance
 from vultron.shadow.readers import VultronCaseReader
 
-_THREAT = {"kind": "THREAT_SIGNAL", "signals": ["P"]}
-_LATE = timedelta(hours=30)
 _LONGER = timedelta(hours=48)
 _CASE_FILE = "late-exit.jsonl"
-
-
-def _late_exit_ledger() -> Ledger:
-    """A vendor reports P, and the embargo ends 30 hours later."""
-    ledger = Ledger()
-    ledger.standard_genesis()
-    seat_vendor(ledger, VENDOR, "Vf")
-    ledger.add_status(
-        VENDOR,
-        status(
-            f"{VENDOR}-P",
-            VENDOR,
-            "ACCEPTED",
-            vf="Vf",
-            roles=("VENDOR",),
-            case_status=case_status(f"{VENDOR}-cs-P", "Pxa"),
-        ),
-    )
-    adoption = publish(ledger, "Pxa")
-    exit_embargo(ledger, _THREAT)
-    for entry in ledger.entries[adoption:]:
-        entry["published"] = (
-            datetime.fromisoformat(entry["published"]) + _LATE
-        ).isoformat()
-    return ledger
 
 
 def _outlive(standing: StandingRecord | None) -> EmbargoOutlive:
     assert standing is not None
     assert standing.path_preferences is not None
     (reading,) = standing.path_preferences.case.outlive
-    assert reading.delta > _LATE
+    assert reading.delta > LATE
     return reading
 
 
 @pytest.fixture
 def ledger_dir(tmp_path: Path) -> Path:
     """A ledger directory holding the late-exit case as one file."""
-    # The measure builders leave out what only a case reader checks.
-    rows = (
-        json.dumps(
-            {
-                **e,
-                "logObjectId": e["payloadSnapshot"]["id"],
-                "receivedAt": e["published"],
-            }
-        )
-        for e in _late_exit_ledger().entries
-    )
-    (tmp_path / _CASE_FILE).write_text("\n".join(rows) + "\n")
+    late_exit_ledger().write_reader_file(tmp_path / _CASE_FILE)
     return tmp_path
 
 
@@ -111,7 +64,7 @@ def _reading(ledger_dir: Path) -> CaseReading:
 
 @pytest.mark.spec("CEH-08-006")
 def test_a_measure_run_judges_the_default_allowance_when_none_is_set() -> None:
-    standing = case_standing(_late_exit_ledger().case_ledger())
+    standing = case_standing(late_exit_ledger().case_ledger())
     reading = _outlive(standing)
     assert reading.allowance == timedelta(hours=24)
     assert reading.met is False
@@ -120,7 +73,7 @@ def test_a_measure_run_judges_the_default_allowance_when_none_is_set() -> None:
 @pytest.mark.spec("CEH-08-006")
 def test_a_measure_run_judges_the_allowance_it_sets() -> None:
     standing = case_standing(
-        _late_exit_ledger().case_ledger(), outlive_allowance=_LONGER
+        late_exit_ledger().case_ledger(), outlive_allowance=_LONGER
     )
     reading = _outlive(standing)
     assert reading.allowance == _LONGER
