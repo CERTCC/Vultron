@@ -14,6 +14,7 @@
 
 from collections.abc import Mapping
 
+from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.measure.ledger import actor_uri, first_present
 
@@ -51,12 +52,25 @@ def invited_embargo(invite: object) -> str | None:
     )
 
 
-def proposer_of(invite: Mapping[str, object], actor: str | None) -> str | None:
-    """Who proposed the embargo an ``Invite`` sent by *actor* invites to.
+def requester_of(
+    activity: Mapping[str, object], actor: str | None
+) -> str | None:
+    """The actor an *activity* sent by *actor* was done for.
 
-    Its ``attributedTo`` when the CASE_MANAGER relayed it for the proposer,
-    else *actor*, the proposer that sent it and so names no ``attributedTo``
-    (CM-24-002, CM-24-021).
+    Its ``attributedTo`` when the CASE_MANAGER sent it for another actor,
+    as it relays a proposal for its proposer, else *actor*, which did it
+    for itself and so names no ``attributedTo`` (CM-24-002, CM-24-021).
     """
-    attributed = first_present(invite, "attributedTo", "attributed_to")
+    attributed = first_present(activity, "attributedTo", "attributed_to")
     return actor_uri(attributed) or actor
+
+
+def proposal_position(activity: Mapping[str, object]) -> LedgerPosition | None:
+    """The ``ledgerPosition`` *activity* carries, the proposer's view of the
+    case (SYNC-18-006), or ``None`` when it carries none.
+
+    Raises:
+        ValueError: When the position it carries does not parse.
+    """
+    raw = first_present(activity, "ledgerPosition", "ledger_position")
+    return None if raw is None else LedgerPosition.model_validate(raw)
