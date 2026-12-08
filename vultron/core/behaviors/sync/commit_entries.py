@@ -28,13 +28,22 @@ ADR-0207).
 :class:`~vultron.core.behaviors.sync.commit_tree.ComposesLedgerCommit` tick
 (the node's step, the commit, then :meth:`_after_commit`, in one DataLayer
 transaction, ADR-0146), with the loop as its one child.
+
+A work-list item is a ready :class:`LedgerEntryToCommit`, or a
+:class:`PlannedLedgerEntry` whose ``build`` runs just before that item's
+commit, after every earlier entry has committed, so an entry can depend on
+what the commits before it wrote; its ``on_commit`` runs once its entry has
+committed.  Both run inside the node's one transaction.
 """
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from typing import Any
 
 import py_trees
+from py_trees.common import Access, Status
+from pydantic import BaseModel, ConfigDict
 
+from vultron.core.behaviors.blackboard_read import value_if_set
 from vultron.core.behaviors.blackboard_scope import (
     restore_keys,
     snapshot_keys,
@@ -44,7 +53,7 @@ from vultron.core.behaviors.sync.commit_tree import (
     create_commit_log_entry_tree,
 )
 from vultron.core.behaviors.sync.ledger_entry_input import (
-    LEDGER_ENTRY_TO_COMMIT_KEY,
+    LedgerEntryScope,
     LedgerEntryToCommit,
 )
 from vultron.core.behaviors.work_list_loop import WorkListLoop
@@ -53,18 +62,104 @@ from vultron.errors import VultronWiringError
 #: The work list of entries a :class:`ComposesLedgerCommits` node commits.
 LEDGER_ENTRIES_TO_COMMIT_KEY = "ledger_entries_to_commit"
 
+#: The work-list item the loop hands its step: an entry, or its plan.
+PLANNED_LEDGER_ENTRY_KEY = "planned_ledger_entry"
+
+
+class PlannedLedgerEntry(BaseModel):
+    """A work-list entry built only when its turn to commit comes.
+
+    Attributes:
+        build: Returns the entry.  Called just before the entry's commit,
+            after every earlier entry in the list has committed; a raise is
+            the act's internal error.
+        on_commit: Called with the built entry once it has committed;
+            ``None`` for nothing to do.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    build: Callable[[], LedgerEntryToCommit]
+    on_commit: Callable[[LedgerEntryToCommit], None] | None = None
+
+
+class _PlaceLedgerEntryNode(py_trees.behaviour.Behaviour):
+    """Hand the current item's entry to the commit subtree after it.
+
+    A ready entry is handed over as it is; a :class:`PlannedLedgerEntry` is
+    built first.  Each entry handed over is appended to :attr:`built`.
+
+    Raises:
+        VultronWiringError: the item is neither.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(name="PlaceLedgerEntry")
+        self.built: list[LedgerEntryToCommit] = []
+        self.current: PlannedLedgerEntry | None = None
+        self._blackboard: py_trees.blackboard.Client | None = None
+
+    def setup(self, **kwargs: Any) -> None:
+        self._blackboard = self.attach_blackboard_client(name=self.name)
+        self._blackboard.register_key(
+            key=PLANNED_LEDGER_ENTRY_KEY, access=Access.READ
+        )
+
+    def update(self) -> Status:
+        if self._blackboard is None:
+            raise VultronWiringError(
+                f"{self.name}: ticked before setup() (BTND-03-001)"
+            )
+        item = value_if_set(self._blackboard, PLANNED_LEDGER_ENTRY_KEY)
+        self.current = item if isinstance(item, PlannedLedgerEntry) else None
+        if self.current is not None:
+            item = self.current.build()
+        if not isinstance(item, LedgerEntryToCommit):
+            raise VultronWiringError(
+                f"{self.name}: work-list item is a {type(item).__name__},"
+                " not a LedgerEntryToCommit or PlannedLedgerEntry"
+            )
+        LedgerEntryScope.publish(item)
+        self.built.append(item)
+        return Status.SUCCESS
+
+
+class _OnEntryCommittedNode(py_trees.behaviour.Behaviour):
+    """Run the committed item's ``on_commit``, when it has one."""
+
+    def __init__(self, place: _PlaceLedgerEntryNode) -> None:
+        super().__init__(name="OnLedgerEntryCommitted")
+        self._place = place
+
+    def update(self) -> Status:
+        planned = self._place.current
+        if planned is not None and planned.on_commit is not None:
+            planned.on_commit(self._place.built[-1])
+        return Status.SUCCESS
+
 
 def create_commit_log_entries_loop() -> WorkListLoop:
     """The commit subtree under a loop over ``/ledger_entries_to_commit``.
 
-    Each entry is committed in list order under its own index; the first
-    entry the subtree does not commit stops the loop, and no later entry is
-    tried (:class:`~vultron.core.behaviors.work_list_loop.WorkListLoop`).
+    Per item: place (or build) the entry, commit it, then run its
+    ``on_commit``.  Each entry is committed in list order under its own
+    index; the first entry the subtree does not commit stops the loop, and
+    no later item is built or tried
+    (:class:`~vultron.core.behaviors.work_list_loop.WorkListLoop`).
     """
+    place = _PlaceLedgerEntryNode()
     return WorkListLoop(
-        create_commit_log_entry_tree(),
+        py_trees.composites.Sequence(
+            name="CommitPlannedLogEntry",
+            memory=False,
+            children=[
+                place,
+                create_commit_log_entry_tree(),
+                _OnEntryCommittedNode(place),
+            ],
+        ),
         work_list_key=LEDGER_ENTRIES_TO_COMMIT_KEY,
-        item_key=LEDGER_ENTRY_TO_COMMIT_KEY,
+        item_key=PLANNED_LEDGER_ENTRY_KEY,
         name="CommitLogEntries",
     )
 
@@ -96,10 +191,17 @@ class ComposesLedgerCommits(ComposesLedgerCommit):
         loop = create_commit_log_entries_loop()
         loop.parent = self
         self.children = [loop]
-        self._published: tuple[LedgerEntryToCommit, ...] = ()
+        self._published: tuple[
+            LedgerEntryToCommit | PlannedLedgerEntry, ...
+        ] = ()
 
-    def _publish_entries(self, entries: Sequence[LedgerEntryToCommit]) -> None:
+    def _publish_entries(
+        self, entries: Sequence[LedgerEntryToCommit | PlannedLedgerEntry]
+    ) -> None:
         """Hand *entries* to the loop, to commit in this order.
+
+        An item may be a :class:`PlannedLedgerEntry`, built when its turn
+        comes.
 
         Raises:
             VultronWiringError: the step already published in this tick.
@@ -132,14 +234,27 @@ class ComposesLedgerCommits(ComposesLedgerCommit):
         return index
 
     def _refused_entry(self) -> LedgerEntryToCommit | None:
-        """The entry the loop stopped at, ``None`` when it stopped at none."""
+        """The entry the loop stopped at, ``None`` when it stopped at none.
+
+        A planned entry is the one its ``build`` returned.
+        """
         index = self._refused_index()
-        return None if index is None else self._published[index]
+        built = self._place().built
+        return (
+            built[index] if index is not None and index < len(built) else None
+        )
+
+    def _place(self) -> _PlaceLedgerEntryNode:
+        for node in self.children[0].iterate():
+            if isinstance(node, _PlaceLedgerEntryNode):
+                return node
+        raise VultronWiringError(f"{self.name}: its loop has no place step")
 
     def tick(self) -> Iterator[py_trees.behaviour.Behaviour]:
         storage = py_trees.blackboard.Blackboard.storage
         saved = snapshot_keys(storage, [LEDGER_ENTRIES_TO_COMMIT_KEY])
         self._published = ()
+        self._place().built.clear()
         try:
             yield from super().tick()
         finally:
@@ -148,6 +263,8 @@ class ComposesLedgerCommits(ComposesLedgerCommit):
 
 __all__ = [
     "LEDGER_ENTRIES_TO_COMMIT_KEY",
+    "PLANNED_LEDGER_ENTRY_KEY",
     "ComposesLedgerCommits",
+    "PlannedLedgerEntry",
     "create_commit_log_entries_loop",
 ]

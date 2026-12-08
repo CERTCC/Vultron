@@ -34,6 +34,7 @@ from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.sync.commit_entries import (
     LEDGER_ENTRIES_TO_COMMIT_KEY,
     ComposesLedgerCommits,
+    PlannedLedgerEntry,
 )
 from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.models._helpers import now_utc
@@ -248,4 +249,110 @@ def test_a_second_work_list_in_one_tick_is_a_wiring_fault(
 
     assert (status, internal) == (Status.FAILURE, True)
     assert "second work list" in message
+    assert _stored(datalayer) == []
+
+
+# --- Planned entries: built when their turn comes --------------------------
+
+
+class _PlannedAuthorsNode(_AuthorsNode):
+    """Publish planned entries whose builds read what was committed so far."""
+
+    def __init__(
+        self, items: list[LedgerEntryToCommit | PlannedLedgerEntry]
+    ) -> None:
+        super().__init__([])
+        self._items = items
+
+    def update(self) -> Status:
+        self._publish_entries(self._items)
+        return Status.SUCCESS
+
+
+@pytest.mark.spec("BT-25-002")
+def test_a_planned_entry_is_built_after_the_earlier_ones_commit(
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
+    """A build sees the entries before it committed; on_commit follows its own."""
+    events: list[tuple[str, int]] = []
+
+    def _build_third() -> LedgerEntryToCommit:
+        events.append(("build", len(_stored(datalayer))))
+        return _entry(13)
+
+    def _on_commit(entry: LedgerEntryToCommit) -> None:
+        stored = [e.log_object_id for e in _stored(datalayer)]
+        events.append(("on_commit", stored.index(entry.object_id)))
+
+    node = _PlannedAuthorsNode(
+        [
+            PlannedLedgerEntry(build=lambda: _entry(11)),
+            _entry(12),  # a ready entry mixes with planned ones
+            PlannedLedgerEntry(build=_build_third, on_commit=_on_commit),
+        ]
+    )
+
+    status, internal, _ = _run(bridge, node)
+
+    assert (status, internal) == (Status.SUCCESS, False)
+    assert [e.log_object_id for e in _stored(datalayer)] == [
+        _entry(n).object_id for n in (11, 12, 13)
+    ]
+    assert events == [("build", 2), ("on_commit", 2)]
+
+
+@pytest.mark.spec("BT-25-001", "BTND-09-004")
+def test_a_build_that_raises_is_the_act_s_internal_error(
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
+    """Nothing the tick wrote is kept, the first entry included."""
+
+    def _broken() -> LedgerEntryToCommit:
+        raise RuntimeError("factory fault")
+
+    node = _PlannedAuthorsNode(
+        [
+            PlannedLedgerEntry(build=lambda: _entry(14)),
+            PlannedLedgerEntry(build=_broken),
+        ]
+    )
+
+    status, internal, message = _run(bridge, node)
+
+    assert (status, internal) == (Status.FAILURE, True)
+    assert "factory fault" in message
+    assert _stored(datalayer) == []
+
+
+@pytest.mark.spec("BT-25-002", "CLP-07-013")
+def test_a_refused_commit_stops_the_loop_before_later_builds(
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_obj: VulnerabilityCase,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No later builder runs, the refused one's on_commit never fires."""
+    calls: list[str] = []
+    fail_commits(monkeypatch, allowed=1)
+
+    def _plan(n: int) -> PlannedLedgerEntry:
+        def _build() -> LedgerEntryToCommit:
+            calls.append(f"build {n}")
+            return _entry(n)
+
+        def _committed(_entry: LedgerEntryToCommit) -> None:
+            calls.append(f"committed {n}")
+
+        return PlannedLedgerEntry(build=_build, on_commit=_committed)
+
+    node = _PlannedAuthorsNode([_plan(15), _plan(16), _plan(17)])
+
+    status, internal, _ = _run(bridge, node)
+
+    assert (status, internal) == (Status.FAILURE, False)
+    assert calls == ["build 15", "committed 15", "build 16"]
+    index, refused = node.refused
+    assert index == 1
+    assert refused is not None
+    assert refused.object_id == _entry(16).object_id
     assert _stored(datalayer) == []
