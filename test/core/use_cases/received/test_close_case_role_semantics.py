@@ -725,6 +725,7 @@ class TestNonOwnerLeaveReceivePath:
         )
 
     @pytest.mark.spec("CM-23-030")
+    @pytest.mark.spec("CM-23-003")
     def test_non_owner_leave_does_not_close_owner(self) -> None:
         """Non-owner Leave: the case owner remains open (CM-23-030)."""
         dl = _make_full_dl()
@@ -746,6 +747,7 @@ class TestNonOwnerLeaveReceivePath:
 
     @pytest.mark.spec("CM-23-030")
     @pytest.mark.spec("CM-02-005")
+    @pytest.mark.spec("CM-23-003")
     def test_non_owner_leave_does_not_close_case_actor(self) -> None:
         """Non-owner Leave: the CaseActor remains open (CM-23-030)."""
         dl = _make_full_dl()

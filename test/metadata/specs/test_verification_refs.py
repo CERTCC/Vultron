@@ -85,13 +85,19 @@ def _tree(root: Path) -> SuiteIndex:
     return SuiteIndex.build(root)
 
 
+def _write_specs(root: Path, data: dict) -> Path:
+    """Write *data* as the one spec file under ``root/specs``; return the dir."""
+    specs = root / "specs"
+    specs.mkdir(exist_ok=True)
+    write_yaml(specs, data)
+    return specs
+
+
 def _spec(
     root: Path, verification: str, kind: str = "project"
 ) -> BehavioralSpec | StatementSpec:
-    specs = root / "specs"
-    specs.mkdir(exist_ok=True)
-    write_yaml(
-        specs,
+    specs = _write_specs(
+        root,
         spec_file_data(
             [("TST-01-001", "MUST", kind, {"verification": verification})]
         ),
@@ -300,10 +306,8 @@ class TestNamedTestsLackMarker:
 
 def _lint_one_protocol_must(root: Path, extra: Mapping[str, object]) -> int:
     """Lint one protocol MUST that only its ``verification:`` can fail."""
-    specs = root / "specs"
-    specs.mkdir(exist_ok=True)
-    write_yaml(
-        specs,
+    specs = _write_specs(
+        root,
         lint_clean_spec_file_data([("TST-01-001", "MUST", "protocol", extra)]),
     )
     return lint(specs, adr_dir=root / "no-adrs")
@@ -323,6 +327,9 @@ class TestDirectoryOnlyClauses:
             "Inspection of `vultron/x.py` and tests in `test/pkg/` confirm it.",
             "Tests in `test/pkg/` with `test/pkg/conftest.py` fixtures.",
             "Tests in `test/pkg/` using `test/pkg/_helpers.py`.",
+            "Tests in `test/pkg/` and `vultron/thing_test.py` check it.",
+            "Tests in `test/pkg/` and `scripts/test_x.py` check it.",
+            "Integration tests in test/demo.",
         ],
     )
     @pytest.mark.parametrize("kind", ["protocol", "foundation"])
@@ -338,11 +345,11 @@ class TestDirectoryOnlyClauses:
 
     def test_the_error_names_every_directory(self, tmp_path: Path) -> None:
         spec = _spec(
-            tmp_path, "Tests in `test/pkg/` and `test/other`.", "protocol"
+            tmp_path, "Tests in `test/pkg/` and test/other.", "protocol"
         )
         problem = directory_only_problem("TST-01-001", spec)
         assert problem is not None
-        assert "`test/pkg/`, `test/other`" in problem
+        assert "only `test/pkg/`, `test/other` (MS-10-009)" in problem
 
     @pytest.mark.parametrize(
         "verification",
@@ -353,6 +360,10 @@ class TestDirectoryOnlyClauses:
             "Tests in `test/pkg/`, chiefly `test/pkg/test_planned.py`.",
             "Tests in `test/pkg/`, chiefly `test/pkg/thing_test.py`.",
             "Inspection of `vultron/x.py` confirms it.",
+            "`integration_tests/demo/run_demo_integration_test.sh` runs it.",
+            "Its input is the fixture `test/fixtures/case.json`.",
+            "The modules matching `test/pkg/test_*.py` check it.",
+            "It is checked by `test/pkg/test_a.py`.",
             "`test_alpha` checks it.",
             "A unit test checks it.",
         ],

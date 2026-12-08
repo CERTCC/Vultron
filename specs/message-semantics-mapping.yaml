@@ -1730,15 +1730,19 @@ groups:
       `test_an_update_that_changes_a_term_is_refused_uncommitted` asserts that an
       `Update` that changes a term is refused and commits nothing.
       `test/core/services/embargo_lifecycle/test_activation_decision.py` asserts that
-      activating a revision gives an `ACTIVATE` step, moves EM from `REVISE` to
-      `ACTIVE`, and carries signatories over to a shorter revision
+      the decision to activate a revision names an `ACTIVATE` step, states EM moving
+      from `REVISE` to `ACTIVE`, and carries signatories over to a shorter revision
       (`test_a_shorter_revision_names_the_step_the_owner_and_each_carry_over`), and
       refuses an embargo that is not an open proposal
       (`test_an_embargo_that_is_not_an_open_proposal_is_refused`).
       `test_a_declined_owner_agrees_on_the_replica` in
       `test/core/behaviors/sync/nodes/test_embargo_activation_effect.py` asserts that a
-      replica copying the entry records the owner's agreement. No test reads the
-      register status of the replaced entry after a revision is activated.
+      replica copying the entry records the owner's agreement.
+      `test_the_owners_activation_activates_the_embargo_in_the_register` in
+      `test/core/use_cases/received/test_cm_embargo_acceptance.py` asserts that the
+      CASE_MANAGER's applying the owner's activation of a revision leaves the revision
+      `ACTIVE`, the embargo it replaces `SUPERSEDED` and EM `ACTIVE`, and that a replica
+      reaches the same register from the ledger broadcast.
     relationships:
     - rel_type: uses_definition
       spec_id: VAM-05-008
@@ -1898,7 +1902,8 @@ groups:
       the CASE_MANAGER commits the Case Owner's `Update(EmbargoEvent{status: REJECTED})`
       itself as the one ledger entry,
       `test_the_case_manager_applies_and_commits_the_owners_rejection` asserts that EM
-      ends `NONE` (ER) or `ACTIVE` with the prior terms (EJ), and
+      ends `NONE` (ER) or `ACTIVE` (EJ) with no proposal open, without checking which
+      embargo is in force, and
       `test_an_update_that_changes_a_term_is_refused_uncommitted` asserts that an
       `Update` that changes a term is refused and commits nothing.
       `TestReceivedRejection` in

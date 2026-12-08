@@ -315,8 +315,9 @@ groups:
       `Add(CaseLedgerEntry)` is sent once, addressed only to the other participant.
       `test_ledger_fanout_reaches_only_active_participants` in
       `test/core/behaviors/sync/nodes/test_active_participant_fanout.py` asserts that
-      inert participants (an unanswered stub Invite, a participant that has not
-      consented to the active embargo) get no announcement.
+      the fan-out's recipient list holds only the consenting participant and leaves out
+      inert ones (an unanswered stub Invite, a participant that has not consented to the
+      active embargo); it does not send the announcement.
       `test_owner_invite_dispatched_by_inbox_fans_out_every_commit` in
       `test/adapters/driving/fastapi/test_inbox_commit_fan_out.py` asserts that every
       entry an inbox-dispatched Invite commits is announced to the finder.
@@ -928,11 +929,11 @@ groups:
       `test_reject_tree_updates_replication_state_and_replays_entries` in
       `test/core/behaviors/sync/test_reject_tree.py` assert the same through the use
       case and the tree. `test_peers_are_tracked_independently` in
-      `test/core/behaviors/sync/nodes/test_replay_guard.py` asserts that the replay
-      guard keeps a separate state for each peer.
-      `test_sync_predecessor_mismatch_reject_and_replay` in
-      `test/demo/test_sync_ledger_replication.py` asserts, across two running apps, that
-      the CASE_MANAGER stores the peer's last acknowledged hash.
+      `test/core/behaviors/sync/nodes/test_replay_guard.py` asserts that a replay
+      recorded for one peer does not stop the replay guard admitting another peer's
+      replay from the same position. `test_sync_predecessor_mismatch_reject_and_replay`
+      in `test/demo/test_sync_ledger_replication.py` asserts, across two running apps,
+      that the CASE_MANAGER stores the peer's last acknowledged hash.
     stories:
     - story_2026_047
   - id: SYNC-04-002
@@ -1709,9 +1710,10 @@ groups:
       and assert that the entry is not stored.
       `test_participant_reaches_em_exited_on_termination_entry`,
       `test_participant_status_applied_on_matching_entry` and
-      `test_participant_updates_attributed_to_on_ownership_transfer` assert that an
-      entry the replica stores has its effect in the replica.
-      `test_an_unreadable_status_fails_so_the_entry_is_not_persisted` in
+      `test_participant_updates_attributed_to_on_ownership_transfer` assert that a tree
+      run that succeeds leaves the entry's effect in the replica (EM `EXITED`, the
+      participant status, the new `attributed_to`); they do not read back the stored
+      entry. `test_an_unreadable_status_fails_so_the_entry_is_not_persisted` in
       `test/core/behaviors/sync/nodes/test_case_status_effect.py` asserts that a status
       effect that cannot apply fails its node and changes nothing.
     stories:
@@ -1742,7 +1744,8 @@ groups:
       already-stored check can answer it. Effect-node tests, such as
       `test_apply_note_idempotent` in
       `test/core/behaviors/sync/nodes/test_note_effect.py`, assert that an effect
-      applied twice changes nothing; they do not check the skip.
+      applied twice does not duplicate its result (the note appears on the case once);
+      they do not check the skip.
     stories:
     - story_2026_014
 - id: SYNC-13
@@ -2460,8 +2463,8 @@ groups:
       `test/core/behaviors/sync/nodes/test_replay_guard.py` assert that the replay guard
       suppresses a repeat at the same position
       (`test_repeat_claim_at_same_hash_is_suppressed`), admits it again after the
-      cooldown (`test_suppression_lapses_after_cooldown`), and doubles the cooldown for
-      each replay at an unchanged position
+      cooldown (`test_suppression_lapses_after_cooldown`), and, after a second replay at
+      an unchanged position, waits twice the base cooldown before admitting another
       (`test_unchanged_position_cooldown_doubles_per_replay`).
       `test_second_lagging_position_inside_the_cooldown_replays_nothing` in
       `test/core/behaviors/sync/test_position_statements.py` asserts that the bound also

@@ -54,7 +54,6 @@ from vultron.metadata.specs.registry import SpecRegistry, load_registry
 from vultron.metadata.specs.schema import (
     IMPLEMENTER_KINDS,
     BehavioralSpec,
-    SpecKind,
     StatementSpec,
 )
 
@@ -65,9 +64,12 @@ TEST_ROOTS: tuple[str, ...] = ("test", "integration_tests")
 _PY_REF_RE = re.compile(
     r"(?<![\w./-])((?:[\w.-]+/)*[\w.-]+\.py)((?:::[\w]+(?:\[[^\]\s]*\])?)+)?"
 )
+#: The test roots as one regex alternation, so the path patterns below
+#: follow :data:`TEST_ROOTS`.
+_ROOTS_ALT = "|".join(map(re.escape, TEST_ROOTS))
 #: A directory under a test root, written with its trailing slash.
 _DIR_REF_RE = re.compile(
-    r"(?<![\w./-])((?:test|integration_tests)/[\w./-]*/)(?![\w.-])"
+    rf"(?<![\w./-])((?:{_ROOTS_ALT})/[\w./-]*/)(?![\w.-])"
 )
 #: A bare ``test_<name>`` token. Not part of a path or node (no ``/``, ``.``
 #: or ``:`` before it), not a file or attribute (no ``.x`` after it). A
@@ -308,15 +310,13 @@ def check_test_refs(
     return errors
 
 
-#: The kinds whose ``verification:`` clause may not name a test directory
-#: without a test file (MS-10-009): those the MS-10-011 marker check holds.
-DIRECTORY_ONLY_KINDS: frozenset[SpecKind] = IMPLEMENTER_KINDS
-
-#: A path under a test root that is not a ``.py`` file, with or without a
-#: trailing slash: ``test/``, ``test/demo``, ``integration_tests/x/``.
+#: A directory under a test root, with or without a trailing slash:
+#: ``test/``, ``test/demo``, ``integration_tests/x/``. Its last segment has
+#: no extension, so a file (``test/fixtures/case.json``, ``run_demo.sh``) or
+#: a glob (``test/pkg/test_*.py``) is not a directory; a full stop that ends
+#: the sentence is not part of the path.
 _TEST_DIR_RE = re.compile(
-    r"(?<![\w./-])((?:test|integration_tests)/(?:[\w.-]+/)*[\w.-]*)"
-    r"(?![\w./-])"
+    rf"(?<![\w./-])((?:{_ROOTS_ALT})/(?:[\w.-]+/)*[\w-]*)(?![\w/*-]|\.\w)"
 )
 #: The basename of a module pytest collects as tests. A ``conftest.py`` or a
 #: ``_helpers.py`` holds no test, so naming one names no check.
@@ -325,22 +325,21 @@ _TEST_MODULE_RE = re.compile(r"^(?:test_[\w.-]*|[\w.-]*_test)\.py$")
 
 def _named_test_dirs(text: str) -> list[str]:
     """Test directories *text* names, in order, without repeats."""
-    return list(
-        dict.fromkeys(
-            d for d in _TEST_DIR_RE.findall(text) if not d.endswith(".py")
-        )
-    )
+    return list(dict.fromkeys(_TEST_DIR_RE.findall(text)))
 
 
 def _names_a_test_module(text: str) -> bool:
     """Whether *text* names a test module, whether or not it exists yet.
 
-    A missing file is MS-15-001's finding, and a spec written before its
-    test may suppress that one (``phantom_path_ref``), so existence is not
-    read here.
+    A module counts when pytest would collect it as tests: a ``test_*.py``
+    or ``*_test.py`` basename, named bare or under a :data:`TEST_ROOTS`
+    root. ``vultron/foo_test.py`` is a source file. A missing file is
+    MS-15-001's finding, and a spec written before its test may suppress
+    that one (``phantom_path_ref``), so existence is not read here.
     """
     return any(
         _TEST_MODULE_RE.match(ref.rsplit("/", 1)[-1])
+        and ("/" not in ref or ref.split("/", 1)[0] in TEST_ROOTS)
         for ref, _node in _PY_REF_RE.findall(text)
     )
 
@@ -348,14 +347,15 @@ def _names_a_test_module(text: str) -> bool:
 def directory_only_problem(spec_id: str, spec: Spec) -> str | None:
     """The error for a clause that names a test directory and no test module.
 
-    Only :data:`DIRECTORY_ONLY_KINDS` are held to this. A clause that names a
+    Only :data:`IMPLEMENTER_KINDS` are held to this, the kinds the MS-10-011
+    marker check holds. A clause that names a
     test module, or no test directory, passes. A source file, a
     ``conftest.py`` or a helper module is not a test module. Whether a named
     module exists is MS-15-001's finding, and whether it carries the marker
     is MS-10-011's.
     """
     text = spec.verification
-    if spec.kind not in DIRECTORY_ONLY_KINDS or not text:
+    if spec.kind not in IMPLEMENTER_KINDS or not text:
         return None
     dirs = _named_test_dirs(text)
     if not dirs or _names_a_test_module(text):
@@ -449,7 +449,6 @@ def changed_requirement_ids(
 
 
 __all__ = [
-    "DIRECTORY_ONLY_KINDS",
     "TEST_ROOTS",
     "ClauseRefs",
     "SuiteIndex",

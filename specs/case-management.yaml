@@ -1262,10 +1262,11 @@ groups:
     verification: >-
       `test_each_participant_gets_its_own_announce` in
       `test/core/behaviors/case/nodes/test_broadcast_case_update.py` runs the
-      CASE_MANAGER's broadcast node and asserts that each recipient gets its own
-      `Announce` of the case under a distinct id. The test stubs the recipient list. The
-      selection of active participants is checked by
-      `test_case_content_reaches_only_active_open_participants` in
+      CASE_MANAGER's broadcast node with the recipient list and the `Announce` build
+      both stubbed. It asserts that the node requests one `Announce` of the case per
+      recipient, each addressed to that recipient alone under a distinct derived id, and
+      that the outbox holds those ids. The selection of active participants is checked
+      by `test_case_content_reaches_only_active_open_participants` in
       `test/core/participants/test_recipients.py`, which asserts that case content goes
       to active, open participants and not to inert or closed ones.
     relationships:
@@ -3271,9 +3272,9 @@ groups:
     verification: >-
       Unit tests in `test/core/behaviors/case/test_case_proposal_received_tree.py` run
       case creation from a proposal that names a reporter.
-      `test_contested_creation_leaves_vendor_and_reporter_as_signatories` asserts that
-      the reporter and the owner are both signatories of the active embargo, also when a
-      revision is pending. `test_reporter_seeded_as_signatory` asserts the same for the
+      `test_contested_creation_leaves_vendor_and_reporter_as_signatories` asserts that,
+      while a revision is pending, the reporter and the owner are both signatories of
+      the active embargo. `test_reporter_seeded_as_signatory` asserts the same for the
       reporter on an uncontested creation.
       `test_seeded_embargo_records_the_owners_consent` in
       `test/demo/test_seeding_active_embargo.py` checks only the owner's consent, not
@@ -3629,10 +3630,10 @@ groups:
     verification: >-
       `test_a_coordinators_suggestion_goes_to_the_case_manager_inbox` in
       `test/core/use_cases/received/actor/test_cm20_coordinator_participant.py` runs the
-      suggest-actor trigger for a participant. It asserts that the `Offer(Actor)` is
-      addressed to the CASE_MANAGER only, with the Case Owner in no address field, and
-      that the Case Owner gets it only as the CASE_MANAGER's forward. In
-      `test/core/use_cases/received/actor/test_suggest.py`,
+      suggest-actor trigger for a participant. It asserts that the sent `Offer` has `to`
+      set to the CASE_MANAGER alone, with the Case Owner in no address field (its object
+      and `target` are not checked), and that the Case Owner gets it only as the
+      CASE_MANAGER's forward. In `test/core/use_cases/received/actor/test_suggest.py`,
       `test_suggestion_from_non_participant_is_refused` and
       `test_suggestion_from_participant_is_forwarded` check the CASE_MANAGER's receipt
       of the Offer.
@@ -3878,15 +3879,18 @@ groups:
     verification: >-
       Unit tests in `test/core/use_cases/received/actor/test_offer_case_participant.py`
       deliver the Case Owner's `Reject(Offer(CaseParticipant))` to the CASE_MANAGER.
-      `test_step_3_the_owners_reject_is_recorded_then_its_answer` asserts that the
-      Reject is recorded before the answer is sent. The Reject class's
-      `test_recommender_notified_via_core_state` asserts that an activity goes to the
-      recommender, and its `test_refuses_a_recommendation_it_never_recorded` and
+      `test_step_3_the_owners_reject_is_recorded_then_its_answer` asserts that the use
+      case commits a ledger entry before it queues anything and that the answer is
+      queued before its own entry is committed; it does not check that the first entry
+      is the Reject's. The Reject class's `test_recommender_notified_via_core_state`
+      asserts that an activity goes to the recommender, and its
+      `test_refuses_a_recommendation_it_never_recorded` and
       `test_refuses_an_offer_that_names_no_recommendation` assert refusals.
       `test_answer_routes_to_its_own_semantics_with_in_reply_to` in
-      `test/core/use_cases/received/actor/test_recommendation_answer.py` asserts that
-      the Reject's `inReplyTo` names the recommendation. No test asserts the fan-out of
-      the entry.
+      `test/core/use_cases/received/actor/test_recommendation_answer.py` builds the
+      `Reject` with the CASE_MANAGER's adapter directly and asserts that its `inReplyTo`
+      names the recommendation; no test checks the `inReplyTo` of the `Reject` the use
+      case sends. No test asserts the fan-out of the entry.
     stories:
     - story_2022_054
   - id: CM-16-008
@@ -5571,9 +5575,9 @@ groups:
       `test_a_coordinators_suggestion_goes_to_the_case_manager_inbox` in
       `test/core/use_cases/received/actor/test_cm20_coordinator_participant.py` runs the
       suggest-actor trigger for a participant that holds COORDINATOR without
-      CASE_MANAGER. It asserts that the `Offer(Actor)` is addressed to the CASE_MANAGER
-      only, that no Invite is queued, and that the CASE_MANAGER forwards it to the Case
-      Owner.
+      CASE_MANAGER. It asserts that the sent `Offer` has `to` set to the CASE_MANAGER
+      alone (its object and `target` are not checked), that no Invite is queued, and
+      that the CASE_MANAGER forwards it to the Case Owner.
     relationships:
     - rel_type: refines
       spec_id: CM-16-001
@@ -5762,7 +5766,11 @@ groups:
       same for a record held only inline.
       `test_ownership_transfer_moves_the_owner_of_a_proposal_created_case` in
       `test/core/behaviors/case/test_case_proposal_received_tree.py` asserts that only
-      the new owner holds CASE_OWNER after the transfer.
+      the new owner holds CASE_OWNER after the transfer. These run the transfer node
+      directly. `test_the_previous_owner_remains_a_participant` in
+      `test/core/use_cases/received/actor/test_cm21_ownership_transfer_keeps_owner.py`
+      delivers the transferee's `Accept(Offer(VulnerabilityCase))` to the CASE_MANAGER
+      and asserts that the previous owner's record no longer holds CASE_OWNER.
     relationships:
     - rel_type: implements
       spec_id: CM-21-001
@@ -5819,8 +5827,10 @@ groups:
       CASE_MANAGER only and with no `cc`. `test_emit_offer_to_is_case_actor_id` in
       `test/core/behaviors/case/nodes/test_actor_and_announce_nodes.py` asserts that the
       emit node addresses the CASE_MANAGER, and
-      `test_emit_offer_with_no_case_manager_sends_nothing` asserts that a case with no
-      CASE_MANAGER fails the emit and queues nothing.
+      `test_emit_offer_with_no_case_manager_sends_nothing` runs the emit node with no
+      case in the store and asserts that it fails as an internal error naming
+      CASE_MANAGER and queues nothing; the node is not run on a held case that has no
+      CASE_MANAGER.
     relationships:
     - rel_type: refines
       spec_id: PCR-08-001
@@ -9013,9 +9023,10 @@ groups:
       `test_an_observer_has_a_record_the_rm_lifecycle_and_the_consent_gate` in
       `test/core/use_cases/received/actor/test_cm25_observer_participant.py` invites an
       Observer under an active embargo. It asserts that the Observer has a record at
-      RM.RECEIVED, is not active and gets no case content while its consent row is
-      INVITED. After its Accept the row is AGREED, the Observer gets case content, and
-      it moves to RM.VALID and RM.ACCEPTED on its own record.
+      RM.RECEIVED, is not active and is not among the case-content recipients while its
+      consent row is INVITED. After its Accept the row is AGREED and the Observer is a
+      case-content recipient, and its own RM.VALID and RM.ACCEPTED reports land on its
+      record. The test reads the recipient set, not what is delivered.
     relationships:
     - rel_type: uses_definition
       spec_id: MV-10-005
@@ -9214,8 +9225,11 @@ groups:
       them. `test_a_d_value_needs_the_deployer_role` in
       `test/core/behaviors/status/test_participant_status_acceptance.py` asserts that a
       D value from a participant that holds VENDOR only is refused and that the same
-      value from a participant that holds VENDOR and DEPLOYER is admitted. No test
-      checks a MUST NOT of one role that yields to a permission of another.
+      value from a participant that holds VENDOR and DEPLOYER is admitted.
+      `test_not_sole_observer_success_for_observer_plus_vendor` in
+      `test/core/behaviors/case/nodes/test_vfd_role_guards.py` asserts that the
+      sole-Observer v→V guard passes for a participant that holds OBSERVER and VENDOR,
+      so the Observer's MUST NOT gives way to the Vendor's permission.
     adr:
     - ADR-0057
     stories:

@@ -60,6 +60,10 @@ from vultron.wire.as2.vocab.base.objects.actors import as_Service
 # ---------------------------------------------------------------------------
 
 
+class _NoEmbargoProposalError(Exception):
+    """The CSB-09-001 xfail's one expected failure: no embargo proposal."""
+
+
 class _FakeParticipantStatus:
     """Minimal stand-in for ParticipantStatus (core shape)."""
 
@@ -601,7 +605,7 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
     @pytest.mark.spec("CSB-09-001")
     @pytest.mark.xfail(
         strict=True,
-        raises=AssertionError,
+        raises=_NoEmbargoProposalError,
         reason=(
             "CSB-09-001: a Vendor entering Vendor Aware with EM None does not "
             "yet begin embargo negotiation. Tracked by #7179."
@@ -630,8 +634,9 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
             )
         )
         case = cast(VulnerabilityCase, self.dl.read(self.case.id_))
-        # Setup checks use pytest.fail, not assert: raises=AssertionError must
-        # catch only the missing proposal, never a broken fixture.
+        # Setup checks use pytest.fail, and the missing proposal raises its
+        # own error: the xfail must catch only that, never a broken fixture
+        # or a bare assert inside the code under test.
         if case.em_state != EM.NONE:
             pytest.fail(
                 f"setup: the case must start at EM None, not {case.em_state}"
@@ -664,10 +669,11 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
             )
             if isinstance(obj, as_EmbargoEvent)
         ]
-        assert proposals, (
-            "CSB-09-001: a Vendor entering Vendor Aware with EM None begins "
-            "embargo negotiation"
-        )
+        if not proposals:
+            raise _NoEmbargoProposalError(
+                "CSB-09-001: a Vendor entering Vendor Aware with EM None begins "
+                "embargo negotiation"
+            )
 
     @pytest.mark.spec("PCR-08-001")
     @pytest.mark.parametrize(

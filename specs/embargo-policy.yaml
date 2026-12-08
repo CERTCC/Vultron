@@ -2254,7 +2254,8 @@ groups:
       `test_the_case_manager_applies_and_commits_the_owners_activation` and
       `test_the_case_manager_applies_and_commits_the_owners_rejection` assert that the
       CASE_MANAGER applies the owner's `Update`, commits it as one ledger entry, and
-      that a rejection of a revision keeps the prior embargo `ACTIVE`.
+      that after a rejection of a revision EM stays `ACTIVE`; the rejection test does
+      not check which embargo is in force afterwards.
       `test_owners_accept_of_an_invite_is_its_consent_and_decides_nothing` in
       `test_answers.py` asserts that the owner's `Accept` of an Invite records only its
       own consent and leaves the proposal open; it uses a first proposal, not a

@@ -26,6 +26,7 @@ from vultron.core.models.actor import VultronService
 from vultron.core.models.report import VulnerabilityReport
 
 
+@pytest.mark.spec("CM-02-008")
 def test_create_case_node(
     bt_scenario: BTTestScenario,
     actor: VultronService,

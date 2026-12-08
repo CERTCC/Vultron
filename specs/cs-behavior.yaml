@@ -1293,14 +1293,17 @@ groups:
       other Participants that a Vendor is now aware, enabling them to coordinate
       embargo and fix timing accordingly.
     verification: >-
-      An integration test, `test_the_accept_commits_only_a_vendors_status_entry` in
-      `test/core/behaviors/case/nodes/test_invitee_accept_entries.py`, has the
-      CASE_MANAGER process an invitee's `Accept` of a case invitation, for each mix of
-      roles. For a Vendor, it asserts that the record's VF states go from `vf` to `Vf`
-      and that the CASE_MANAGER commits one new `add_participant_status_to_participant`
-      entry, which is the CV the case fan-out carries. For other roles, it asserts that
-      no status entry is committed. The test checks the commit, not the fan-out, and
-      only the join path covers the Vendor Aware entry.
+      A unit test, `test_the_accept_commits_only_a_vendors_status_entry` in
+      `test/core/behaviors/case/nodes/test_invitee_accept_entries.py`, runs the
+      CASE_MANAGER's invitee-Accept nodes for each mix of roles, with and without an
+      embargo. For a Vendor, it asserts that the record's VF states go from `vf` to `Vf`
+      and that exactly one new entry is committed, of type
+      `add_participant_status_to_participant`; it does not read that entry's payload.
+      For other roles, it asserts that no status entry is committed.
+      `test_a_vendor_recipient_announces_it_is_vendor_aware` in
+      `test/core/behaviors/case/test_vendor_aware_on_report_receipt.py` asserts that, on
+      the report-receipt path, the Vendor's committed participant-creation entry carries
+      VF `Vf`. Neither test checks the fan-out to other participants.
     testable: true
     preconditions:
     - cs_pattern: "Vfd..."
@@ -1372,9 +1375,10 @@ groups:
       A unit test, `test_each_stored_step_is_sent_to_the_case_manager_in_order` in
       `test/core/behaviors/report/test_develop_fix_tree.py`, moves a Vendor to Fix Ready
       with `TransitionCStoFixReady` and then runs `EmitCFActivity`. It asserts that the
-      node queues one `Add(ParticipantStatus)` for each status step the transition
-      stored, in order, each one addressed only to the CASE_MANAGER, which relays it to
-      the other participants (PCR-08). The test does not check the relay.
+      node queues one activity for each status step the transition stored, in order,
+      whose object is that step, each one addressed only to the CASE_MANAGER, which
+      relays it to the other participants (PCR-08). The test does not check the
+      activity's type or the relay.
     testable: true
     preconditions:
     - cs_pattern: "VFd..."
@@ -1897,8 +1901,16 @@ groups:
       propose an embargo and asserts that it raises. `test_pxa_set_blocks_ep_processing`
       in `test/core/use_cases/received/test_embargo_propose_accept_reject.py` delivers
       an embargo proposal and asserts that the use case refuses it, citing EMB-01-002,
-      and that EM stays NONE. The tests do not drive a participant's own `Accept` of a
-      proposal made before X was set.
+      and that EM stays NONE. `test_the_case_owner_does_not_accept_an_embargo_at_pxa` in
+      `test/core/use_cases/triggers/embargo/test_negotiation_refused_at_pxa.py` sets P,
+      X or A on a case with an open proposal and asserts that the owner-manager's Accept
+      trigger raises, EM stays PROPOSED and nothing is queued.
+      `test_pxa_set_blocks_ea_processing` in
+      `test/core/use_cases/received/test_embargo_propose_accept_reject.py` asserts that
+      a received Accept at P, X or A is refused and EM stays PROPOSED. A non-manager
+      participant's own Accept at P, X or A is a strict xfail
+      (`test_a_participant_does_not_accept_an_embargo_at_pxa`, #6984): its trigger does
+      not refuse yet.
     testable: false
     preconditions:
     - cs_pattern: "....X."

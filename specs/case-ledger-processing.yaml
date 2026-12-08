@@ -1160,10 +1160,10 @@ groups:
       An integration test, `test_one_admitted_assertion_is_one_ledger_entry` in
       `test/core/use_cases/received/test_participant_assertion_intake.py`, has the
       CASE_MANAGER admit a participant's engage activity. It asserts that exactly one
-      new entry records the act, with the participant as its actor, and that each other
-      new entry is a status change whose actor is the CASE_MANAGER. It asserts that no
-      two new entries record the same act, and that a second delivery of the act adds no
-      entry.
+      new entry records the act, with the participant as its actor, and that at least
+      one other new entry exists and each has the CASE_MANAGER as its actor; it does not
+      check that those entries are status changes. It asserts that no two new entries
+      record the same act, and that a second delivery of the act adds no entry.
     adr:
     - ADR-0019
     stories:

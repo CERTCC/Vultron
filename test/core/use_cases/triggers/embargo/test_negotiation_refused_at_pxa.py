@@ -152,6 +152,7 @@ def test_the_case_manager_does_not_propose_an_embargo_at_pxa(
 
 @pytest.mark.spec("VP-06-001")
 @_PXA_STATES
+@pytest.mark.spec("CSB-13-003")
 def test_the_case_owner_does_not_accept_an_embargo_at_pxa(
     owner_actor_and_dl: tuple[as_Service, SqliteDataLayer], pxa: CS_pxa
 ) -> None:

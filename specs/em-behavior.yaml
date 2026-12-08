@@ -186,8 +186,9 @@ groups:
       `test/core/use_cases/received/test_embargo_revision_relay.py`, delivers a proposal
       to the CASE_MANAGER, which moves EM to PROPOSED, and then a counter-proposal from
       another participant. It asserts that the CASE_MANAGER applies the counter, that EM
-      stays PROPOSED, that both proposals stay open, and that the ledger gains an entry
-      for the counter. The test does not check that no EK message is queued.
+      stays PROPOSED, that both proposals stay open, and that the ledger has more
+      entries than before the counter; it does not check which entry was added. The test
+      does not check that no EK message is queued.
     testable: true
     preconditions:
     - em_state:
@@ -1318,8 +1319,9 @@ groups:
     verification: >-
       In `test/core/behaviors/embargo/nodes/test_teardown.py`, the two
       `test_idempotent_when_already_exited` tests run the teardown node and copy a
-      termination entry on an EXITED case. They assert success and that EM stays EXITED,
-      and the copy test asserts that the embargo register does not change.
+      termination entry on an EXITED case. Both assert success; the node test asserts
+      that EM stays EXITED, and the copy test asserts that the embargo register does not
+      change, without reading EM.
       `test_an_owner_update_after_the_end_time_termination_changes_nothing` in
       `test/core/use_cases/received/test_termination_reason.py` ends an embargo at its
       end time and then delivers the Case Owner's ET. It asserts that the CASE_MANAGER

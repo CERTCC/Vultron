@@ -269,11 +269,20 @@ def test_live_table_protocol_marker_is_hard_error(
     assert "MS-10-026" in captured.err
 
 
+#: The kinds that still own a verification backlog in the live table.
+_LIVE_OWNER_KINDS = [k for k in SpecKind if k in VERIFICATION_DEBT_OWNERS]
+
+
+def test_some_kind_still_owns_a_backlog() -> None:
+    """Keeps the parametrized test below from going empty and skipping.
+
+    When the last backlog finishes, delete this test and that one together.
+    """
+    assert _LIVE_OWNER_KINDS
+
+
 @pytest.mark.spec("MS-10-005")
-@pytest.mark.parametrize(
-    "kind",
-    [k for k in SpecKind if k in VERIFICATION_DEBT_OWNERS],
-)
+@pytest.mark.parametrize("kind", _LIVE_OWNER_KINDS)
 def test_live_table_marked_non_protocol_item_is_only_counted(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], kind: SpecKind
 ) -> None:

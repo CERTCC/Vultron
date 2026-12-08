@@ -532,13 +532,14 @@ groups:
       `Reject` would read as final and is the form of the close in VAM-02-006.
     verification: >-
       Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that
-      `InvalidateReportPattern` is registered as
-      `TentativeReject(Offer(VulnerabilityReport))`. In
+      `InvalidateReportPattern` is `TentativeReject(Offer(VulnerabilityReport))`, and
+      `vultron/semantic_registry/report.py` registers it for `INVALIDATE_REPORT`. In
       `test/wire/as2/factories/test_report_factories.py`,
       `test_rm_invalidate_report_returns_tentative_reject` and
       `test_rm_invalidate_report_object_is_offer` assert that the factory builds a
       `TentativeReject` whose object is the `Offer`. No marked test matches the built
-      activity against the pattern.
+      activity against the pattern. No test checks the Invite-joined participant's RI
+      reply.
     adr:
     - ADR-0121
     stories:
