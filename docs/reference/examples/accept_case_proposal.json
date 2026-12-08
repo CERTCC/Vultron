@@ -5,9 +5,9 @@
     "https://w3id.org/security/data-integrity/v2"
   ],
   "type": "Accept",
-  "id": "urn:uuid:1343f44a-f73b-4fba-b7fd-0261443eb494",
-  "name": "https://example.org/case-actors/alpha Accept urn:uuid:a648c870-1171-4a99-b25e-e597809e9976",
-  "inReplyTo": "urn:uuid:cb5ff260-de32-4968-82d8-fef52f3a1872",
+  "id": "urn:uuid:a648c870-1171-4a99-b25e-e597809e9976",
+  "name": "https://example.org/case-actors/alpha Accept urn:uuid:700b7242-5173-4097-8a52-ecf75811488e",
+  "inReplyTo": "urn:uuid:78ef8c6a-e721-43c9-b3b5-65f5d72ddea9",
   "published": "2026-06-01T19:12:00.000000+00:00",
   "updated": "2026-06-01T19:12:00.000000+00:00",
   "to": [
@@ -15,7 +15,7 @@
   ],
   "actor": "https://example.org/case-actors/alpha",
   "object": {
-    "id": "urn:uuid:a648c870-1171-4a99-b25e-e597809e9976",
+    "id": "urn:uuid:700b7242-5173-4097-8a52-ecf75811488e",
     "type": "CaseProposal",
     "published": "2026-06-01T19:12:00.000000+00:00",
     "updated": "2026-06-01T19:12:00.000000+00:00",
@@ -60,7 +60,7 @@
       "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
       "proofPurpose": "assertionMethod",
       "created": "2026-06-01T19:12:00.000000+00:00",
-      "proofValue": "z2Dzidu53SYTAg4t16M2KCqeSGoFpymJPS8PVahgArdt21BqBcotQkN1wPkV5U6w4MoziLivShLUPFPjFkc8SbWsR"
+      "proofValue": "z2EuSHXFdMhFe7AXpm3EyRoL3jbXkWSGWC5dgjHDNcdpi9GUFkTgqNKa2nHEVEyh1223ajiACDRH5dv1eoEB6U99B"
     }
   },
   "proof": {
@@ -74,6 +74,6 @@
     "verificationMethod": "https://example.org/case-actors/alpha#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "zoKaojU5hKyaWNCrpHSfrDu2N9YerbtLBoovGzpiVuJwHDBRrB1WbajpwPeJUakDNeMqp2zwCqspRY85wJ2b6rwW"
+    "proofValue": "z3GUhrnsTEbzuRhxGf8iZXpPe1gUkfaAAesYL14RArDg1Sun9K4c3upN6qc5te4EtV1VmyBKFwJf7EiNMN8wB5JsK"
   }
 }

@@ -25,14 +25,12 @@ import pytest
 from pydantic import ValidationError
 
 from test.support.objects import authored_at, make, with_times
+from vultron.core.models.events.base import MessageSemantics
+from vultron.semantic_registry import semantics_to_activity_class
 from vultron.wire.as2.factories import (
     VultronActivityConstructionError,
     accept_case_proposal_activity,
     reject_case_proposal_activity,
-)
-from vultron.wire.as2.vocab.activities.case_proposal import (
-    _AcceptCaseProposalActivity,
-    _RejectCaseProposalActivity,
 )
 from vultron.wire.as2.vocab.objects.case_proposal import as_CaseProposal
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
@@ -43,12 +41,19 @@ _MANAGER = "https://example.org/actors/case-actor"
 _OWNER = "https://example.org/actors/vendor"
 _CREATE = "https://example.org/activities/create-case-proposal-1"
 
+#: Each answer's class is read from the registry, not imported, so the test
+#: also pins the class each entry coerces stored rows to (AF-05-001).
+_CLASSES = semantics_to_activity_class()
 _FACTORIES = [
     pytest.param(
-        accept_case_proposal_activity, _AcceptCaseProposalActivity, id="accept"
+        accept_case_proposal_activity,
+        _CLASSES[MessageSemantics.ACCEPT_CASE_PROPOSAL],
+        id="accept",
     ),
     pytest.param(
-        reject_case_proposal_activity, _RejectCaseProposalActivity, id="reject"
+        reject_case_proposal_activity,
+        _CLASSES[MessageSemantics.REJECT_CASE_PROPOSAL],
+        id="reject",
     ),
 ]
 

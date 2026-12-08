@@ -537,14 +537,37 @@ class TestAFailedRejectDoesNotBecomeAnAccept:
 )
 def test_an_answer_with_no_received_create_is_a_wiring_error(
     node_cls: type[EmitAcceptCaseProposalNode | EmitRejectCaseProposalNode],
+    dl: SqliteDataLayer,
 ) -> None:
     """The answer names the received ``Create(CaseProposal)``; a run that put
     none on the blackboard cannot build one, so the node raises rather than
-    send an answer naming nothing."""
-    node = node_cls(proposal_id=_PROPOSAL_URI, proposer_uri=_VENDOR_URI)
+    send an answer naming nothing.  The node is ticked through the bridge, as
+    its trees run it, so the raise is the one its own ``update`` reaches."""
+    node = node_cls(
+        proposal_id=_PROPOSAL_URI,
+        proposer_uri=_VENDOR_URI,
+        proposal_dict=_proposal(
+            _PROPOSAL_URI, _VENDOR_URI, _REPORTER_URI
+        ).model_dump(mode="json", by_alias=True, serialize_as_any=True),
+    )
 
-    with pytest.raises(VultronWiringError, match="RF-08-001"):
-        node._require_received_request_id()
+    result = run_tree(
+        BTBridge(
+            datalayer=dl,
+            wire_render_port=As2WireRenderAdapter(),
+            trigger_activity=TriggerActivityAdapter(dl),
+            sync_port=SyncActivityAdapter(dl),
+        ),
+        tree=node,
+        actor_id=_CASE_ACTOR_URI,
+    )
+
+    assert result.status == Status.FAILURE
+    assert result.internal_error is True
+    assert "RF-08-001" in result.feedback_message + " ".join(
+        result.errors or []
+    )
+    assert _types_in_outbox(dl) == []
 
 
 # ---------------------------------------------------------------------------
