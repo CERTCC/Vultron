@@ -110,6 +110,9 @@ class EmbargoAuthoredTimes(AuthoredTimes):
 def embargo_authored_times(at: datetime) -> EmbargoAuthoredTimes:
     """The times of an embargo authored at *at*: it starts when it is made.
 
+    A proposal's start is its authoring instant until its activation sets the
+    start to the moment it was accepted (VP-05-003).
+
     Pass as ``**embargo_authored_times(at)`` (ADR-0176).
     """
     return EmbargoAuthoredTimes(published=at, updated=at, start_time=at)

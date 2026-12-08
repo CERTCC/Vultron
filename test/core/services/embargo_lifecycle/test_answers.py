@@ -28,6 +28,7 @@ from typing import cast
 
 import pytest
 
+from test.support.act_clock import ACT_AT
 from test.support.embargo_register import (
     activate,
     propose,
@@ -101,6 +102,7 @@ def test_activate_embargo_owner_strict_valid(
 
     lifecycle = EmbargoLifecycle(persistence=dl)
     result = lifecycle.activate_embargo(
+        accepted_at=ACT_AT,
         case_id=case.id_,
         embargo_id=embargo.id_,
         actor_id=owner.id_,
@@ -165,6 +167,7 @@ def test_activate_embargo_strict_invalid_state_raises(
     lifecycle = EmbargoLifecycle(persistence=dl)
     with pytest.raises(VultronInvalidStateTransitionError):
         lifecycle.activate_embargo(
+            accepted_at=ACT_AT,
             case_id=case.id_,
             embargo_id=embargo.id_,
             actor_id=owner.id_,
@@ -187,6 +190,7 @@ def test_activate_embargo_observed_invalid_state_no_raise(
 
     lifecycle = EmbargoLifecycle(persistence=dl)
     result = lifecycle.activate_embargo(
+        accepted_at=ACT_AT,
         case_id=case.id_,
         embargo_id=embargo.id_,
         actor_id=owner.id_,
@@ -217,6 +221,7 @@ def test_activate_embargo_observed_already_active_syncs_embargo(
 
     lifecycle = EmbargoLifecycle(persistence=dl)
     result = lifecycle.activate_embargo(
+        accepted_at=ACT_AT,
         case_id=case.id_,
         embargo_id=new_embargo.id_,
         actor_id=owner.id_,
@@ -523,7 +528,10 @@ def test_owner_activation_prunes_the_proposal_and_a_repeat_changes_nothing(
 
     lifecycle = EmbargoLifecycle(persistence=dl)
     lifecycle.activate_embargo(
-        case_id=case.id_, embargo_id=embargo.id_, actor_id=owner.id_
+        accepted_at=ACT_AT,
+        case_id=case.id_,
+        embargo_id=embargo.id_,
+        actor_id=owner.id_,
     )
     first = cast(VulnerabilityCase, dl.read(case.id_))
     assert first.em_state == EM.ACTIVE
@@ -531,6 +539,7 @@ def test_owner_activation_prunes_the_proposal_and_a_repeat_changes_nothing(
     assert first.pending_embargo_proposal_index == {}
 
     second_result = lifecycle.activate_embargo(
+        accepted_at=ACT_AT,
         case_id=case.id_,
         embargo_id=embargo.id_,
         actor_id=owner.id_,
@@ -616,7 +625,10 @@ def test_owner_may_activate_a_revision_before_anyone_else_answers(
     assert proposed.em_after == EM.REVISE
 
     decided = lifecycle.activate_embargo(
-        case_id=case.id_, embargo_id=revision.id_, actor_id=owner.id_
+        accepted_at=ACT_AT,
+        case_id=case.id_,
+        embargo_id=revision.id_,
+        actor_id=owner.id_,
     )
 
     assert decided.em_after == EM.ACTIVE
@@ -716,7 +728,10 @@ def test_owner_activating_a_shorter_revision_carries_every_signatory_over(
     )
 
     result = EmbargoLifecycle(persistence=dl).activate_embargo(
-        case_id=case.id_, embargo_id=revision_id, actor_id=owner.id_
+        accepted_at=ACT_AT,
+        case_id=case.id_,
+        embargo_id=revision_id,
+        actor_id=owner.id_,
     )
 
     assert result.em_before == EM.REVISE
@@ -787,7 +802,10 @@ def test_owner_activating_a_longer_revision_lapses_signatories_lacking_it(
     }
 
     result = EmbargoLifecycle(persistence=dl).activate_embargo(
-        case_id=case.id_, embargo_id=revision_id, actor_id=owner.id_
+        accepted_at=ACT_AT,
+        case_id=case.id_,
+        embargo_id=revision_id,
+        actor_id=owner.id_,
     )
 
     assert result.em_after == EM.ACTIVE
@@ -828,6 +846,7 @@ def test_activation_cascade_runs_in_observed_mode_too(
     )
 
     result = EmbargoLifecycle(persistence=dl).activate_embargo(
+        accepted_at=ACT_AT,
         case_id=case.id_,
         embargo_id=revision_id,
         actor_id=owner.id_,
@@ -947,7 +966,10 @@ def test_non_signatory_accepting_a_proposed_revision_waits_for_activation(
     assert not _is_signatory(dl, case.id_, ids["invited_with_b"])
 
     lifecycle.activate_embargo(
-        case_id=case.id_, embargo_id=revision_id, actor_id=owner.id_
+        accepted_at=ACT_AT,
+        case_id=case.id_,
+        embargo_id=revision_id,
+        actor_id=owner.id_,
     )
     assert _is_signatory(dl, case.id_, ids["invited_with_b"])
 
@@ -1129,7 +1151,10 @@ def test_owner_accepting_a_first_proposal_makes_its_non_owner_proposer_a_signato
     assert not _is_signatory(dl, case.id_, proposer_p.id_)
 
     result = lifecycle.activate_embargo(
-        case_id=case.id_, embargo_id=embargo.id_, actor_id=owner.id_
+        accepted_at=ACT_AT,
+        case_id=case.id_,
+        embargo_id=embargo.id_,
+        actor_id=owner.id_,
     )
 
     assert result.em_after == EM.ACTIVE
@@ -1163,6 +1188,7 @@ def test_owner_activation_with_an_unreadable_previous_embargo_changes_nothing(
 
     with pytest.raises(VultronNotFoundError):
         EmbargoLifecycle(persistence=dl).activate_embargo(
+            accepted_at=ACT_AT,
             case_id=case.id_,
             embargo_id=revision.id_,
             actor_id=owner.id_,
@@ -1219,7 +1245,10 @@ def test_withdrawal_from_the_active_embargo_leaves_its_revisions_too(
 
     # The owner activates B: the withdrawn signer holds no accepting row.
     lifecycle.activate_embargo(
-        case_id=case.id_, embargo_id=revision.id_, actor_id=owner.id_
+        accepted_at=ACT_AT,
+        case_id=case.id_,
+        embargo_id=revision.id_,
+        actor_id=owner.id_,
     )
     assert _consents_of(dl, signer_p.id_) == {
         active.id_: "DECLINED",
@@ -1278,6 +1307,7 @@ def test_owner_activation_of_an_unheld_embargo_writes_nothing(
 
     with pytest.raises(VultronNotFoundError) as excinfo:
         EmbargoLifecycle(persistence=dl).activate_embargo(
+            accepted_at=ACT_AT,
             case_id=case.id_,
             embargo_id=UNHELD_EMBARGO_ID,
             actor_id=owner.id_,
@@ -1315,6 +1345,7 @@ def test_owner_activation_of_a_non_embargo_record_writes_nothing(
 
     with pytest.raises(VultronValidationError):
         EmbargoLifecycle(persistence=dl).activate_embargo(
+            accepted_at=ACT_AT,
             case_id=case.id_,
             embargo_id=stranger.id_,
             actor_id=owner.id_,
@@ -1412,7 +1443,10 @@ def test_carry_over_lifts_a_declined_revision_row(
     lifecycle = EmbargoLifecycle(persistence=dl)
 
     activation = lifecycle.activate_embargo(
-        case_id=case.id_, embargo_id=revision_id, actor_id=owner.id_
+        accepted_at=ACT_AT,
+        case_id=case.id_,
+        embargo_id=revision_id,
+        actor_id=owner.id_,
     )
 
     assert activation.em_after == EM.ACTIVE
@@ -1489,7 +1523,10 @@ def test_the_owners_activation_leaves_an_agreed_owner_row_unchanged(
     _seed_consent(dl, owner_p.id_, revision_id, ECS.AGREED)
 
     result = EmbargoLifecycle(persistence=dl).activate_embargo(
-        case_id=case.id_, embargo_id=revision_id, actor_id=owner.id_
+        accepted_at=ACT_AT,
+        case_id=case.id_,
+        embargo_id=revision_id,
+        actor_id=owner.id_,
     )
 
     assert result.em_after == EM.ACTIVE

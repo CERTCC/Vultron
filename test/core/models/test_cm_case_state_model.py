@@ -10,7 +10,8 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""Where each part of a case's state lives (CM-03), and what a case needs (CM-05).
+"""Where each part of a case's state lives (CM-03), and whether a case needs a
+report (CM-05-002).
 
 The case state model splits a case's state three ways (CM-03-001): Report
 Management (RM) and the vendor fix and deployment (VFD) dimensions belong to
@@ -29,11 +30,13 @@ requirement puts it, and nowhere else:
 """
 
 import pytest
-from pydantic import ValidationError
 
+from test.support.act_clock import ACT_AT
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.embargo_register import activate, propose
 from test.support.objects import authored_at, make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.datalayer_sqlite.engine import fresh_memory_url
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_status import CaseStatus
@@ -223,7 +226,9 @@ def test_each_machine_refuses_a_move_its_own_table_lacks() -> None:
     case = _case(_participant(ALICE, [CVDRole.COORDINATOR], RM.RECEIVED))
     with pytest.raises(VultronInvalidStateTransitionError):
         case.apply_embargo_register_step(
-            activation_changes(case.embargo_register, EMBARGO_ID)
+            activation_changes(
+                case.embargo_register, EMBARGO_ID, start_time=ACT_AT
+            )
         )
     assert case.em_state == EM.NONE
 
@@ -413,13 +418,13 @@ def test_the_case_status_holds_no_vfd_state() -> None:
 
 
 # ---------------------------------------------------------------------------
-# CM-05-002: a case has at least one report
+# CM-05-002: a case may exist before any report reaches it
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.spec("CM-05-002")
 def test_a_case_that_names_a_report_is_built() -> None:
-    """The positive half: a case with one report reference is a valid case."""
+    """A case with one report reference is a valid case."""
     case = make(
         VulnerabilityCase,
         id_=CASE_ID,
@@ -430,15 +435,23 @@ def test_a_case_that_names_a_report_is_built() -> None:
 
 
 @pytest.mark.spec("CM-05-002")
-@pytest.mark.xfail(
-    strict=True,
-    raises=pytest.fail.Exception,
-    reason="CM-05-002: VulnerabilityCase defaults vulnerability_reports to"
-    " an empty list, so a case with no report is built and stored, and the"
-    " create-case trigger makes one when no report_id is given."
-    " Tracked by #6979.",
-)
-def test_a_case_with_no_report_is_refused_at_construction() -> None:
-    """A ``VulnerabilityCase`` cannot exist without a report reference."""
-    with pytest.raises(ValidationError):
-        make(VulnerabilityCase, id_=CASE_ID, attributed_to=CASE_OWNER_ID)
+def test_a_case_with_no_report_is_stored_and_gathers_a_report_later() -> None:
+    """A placeholder case names no report: it is built and stored, read back
+    as it was, and a report added later is kept (CM-05-002)."""
+    with SqliteDataLayer(
+        fresh_memory_url("placeholder-case"), actor_id=CASE_OWNER_ID
+    ) as dl:
+        dl.create(
+            make(VulnerabilityCase, id_=CASE_ID, attributed_to=CASE_OWNER_ID)
+        )
+
+        placeholder = dl.read_case(CASE_ID)
+        assert isinstance(placeholder, VulnerabilityCase)
+        assert placeholder.vulnerability_reports == []
+
+        placeholder.add_report(REPORT_ID)
+        dl.save(placeholder)
+
+        gathered = dl.read_case(CASE_ID)
+        assert isinstance(gathered, VulnerabilityCase)
+        assert gathered.vulnerability_reports == [REPORT_ID]

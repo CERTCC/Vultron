@@ -36,7 +36,7 @@ and every time it records is measured from it, even if the act takes a while to 
 **Case**:
 The unit of coordination in Vultron. A case captures all state and history for one MPCVD
 engagement: participants, embargo status, report management state, and the canonical ledger.
-*Avoid*: ticket, report (a report is what initiates a case, not the case itself)
+*Avoid*: ticket, report (a report is what a case coordinates, not the case itself)
 
 **Participant-Specific State**:
 State that each participant in a case holds for itself: its report management status,
