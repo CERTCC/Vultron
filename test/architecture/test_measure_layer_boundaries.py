@@ -230,8 +230,8 @@ _WRITE_MODE_CHARS = frozenset("wax+")
 OUTPUT_FILE_WRITERS: frozenset[str] = frozenset(
     {
         "vultron/measure/history/cli.py::_write_output",
-        # The generated action rule docs fragments (SHD-05-008).
-        "vultron/measure/action_rules/pages.py::rebuild_fragments",
+        # The generated docs fragments (SHD-05-008, ADR-0128).
+        "vultron/measure/fragments.py::write_fragments",
     }
 )
 

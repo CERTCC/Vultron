@@ -47,6 +47,7 @@ from test.support.embargo_register import (
 from test.support.ledger import ledger_entries
 from test.support.objects import authored_at, make
 from test.support.received import received_event
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -471,7 +472,9 @@ class _Replica:
             ),
         )
         return run_in_act(
-            AnnounceVulnerabilityCaseReceivedUseCase(self.dl, event)
+            AnnounceVulnerabilityCaseReceivedUseCase(
+                self.dl, event, **use_case_ports(self.dl)
+            )
         )
 
 

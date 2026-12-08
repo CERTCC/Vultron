@@ -43,6 +43,7 @@ from test.support.act_runner import run_in_act
 from test.support.objects import make
 from test.support.received import received_event
 from test.support.trigger_results import activity_of
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -139,6 +140,7 @@ class Invitation:
                     self.receipt.dl,
                     event,
                     trigger_activity=TriggerActivityAdapter(self.receipt.dl),
+                    **use_case_ports(self.receipt.dl),
                 ),
                 at=RECEIVED_AT,
             )

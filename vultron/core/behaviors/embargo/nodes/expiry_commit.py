@@ -34,6 +34,7 @@ as it copies every other consent-row change (CM-23-016).  The trees place
 the node behind the CASE_MANAGER role gate (CM-28-016, BT-17-001).
 """
 
+from dataclasses import dataclass
 from typing import ClassVar, cast
 
 from py_trees.common import Status
@@ -48,6 +49,7 @@ from vultron.core.behaviors.act_keys import (
     CAUSE_ID,
     EMBARGO_ID,
     INVITEE_ID,
+    ActKey,
 )
 from vultron.core.behaviors.embargo.copy_commit import (
     consent_row_entry,
@@ -66,6 +68,32 @@ from vultron.core.models.embargo_consent_move import consent_row_move
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.states.participant_embargo_consent import PEC_Trigger
 from vultron.errors import VultronEntryRefusedError
+
+
+@dataclass(frozen=True)
+class InvitationToExpire:
+    """One invitation whose expiry :class:`CommitAndApplyInviteExpiryNode` commits.
+
+    *invite_id* is the expired Invite, ``None`` when the ledger records none.
+    """
+
+    case_id: str
+    invitee_id: str
+    invite_id: str | None
+    embargo_id: str
+
+    def act_keys(self) -> dict[ActKey, str]:
+        """The act keys the expiry node reads, each with its value.
+
+        The cause is the expired Invite, or the case when the ledger names
+        none; it seeds the ``Update``'s derived id (ID-04-004).
+        """
+        return {
+            CASE_ID: self.case_id,
+            INVITEE_ID: self.invitee_id,
+            EMBARGO_ID: self.embargo_id,
+            CAUSE_ID: self.invite_id or self.case_id,
+        }
 
 
 class _CommitConsentRowDecisionNode(
@@ -214,4 +242,5 @@ class CommitAndApplyInviteExpiryNode(_CommitConsentRowDecisionNode):
 
 __all__ = [
     "CommitAndApplyInviteExpiryNode",
+    "InvitationToExpire",
 ]

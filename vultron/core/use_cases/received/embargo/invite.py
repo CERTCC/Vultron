@@ -182,10 +182,11 @@ class InviteToEmbargoOnCaseReceivedUseCase:
         self,
         dl: CaseOutboxPersistence,
         request: InviteToEmbargoOnCaseReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         actor_config: ActorConfig | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._wire_render_port = wire_render_port
@@ -250,7 +251,7 @@ class InviteToEmbargoOnCaseReceivedUseCase:
 
     def execute(self) -> HandlerResult:
         request = self._request
-        case_id = request.context_id or ""
+        case_id = request.case_id
         # ``activity_id`` is a required ``NonEmptyString`` on every event.
         invite_id = request.activity_id
         self._warn_if_deadline_past(invite_id)

@@ -1112,6 +1112,7 @@ class TestAddCaseStatusToCaseReceivedUseCase:
                     dl,
                     make_payload(_from_manager(status_obj), at=dl),
                     wire_render_port=As2WireRenderAdapter(),
+                    sync_port=SyncActivityAdapter(dl),
                 )
             )
 
@@ -1158,6 +1159,7 @@ class TestAddCaseStatusToCaseReceivedUseCase:
                     dl,
                     make_payload(_from_manager(bad_status), at=dl),
                     wire_render_port=As2WireRenderAdapter(),
+                    sync_port=SyncActivityAdapter(dl),
                 )
             )
 
@@ -1201,7 +1203,10 @@ class TestAddCaseStatusToCaseReceivedUseCase:
             with caplog.at_level(logging.DEBUG):
                 result = run_in_act(
                     AddCaseStatusToCaseReceivedUseCase(
-                        dl, event, wire_render_port=As2WireRenderAdapter()
+                        dl,
+                        event,
+                        wire_render_port=As2WireRenderAdapter(),
+                        sync_port=SyncActivityAdapter(dl),
                     )
                 )
 
@@ -1249,7 +1254,10 @@ class TestAddCaseStatusToCaseReceivedUseCase:
 
         result = run_in_act(
             AddCaseStatusToCaseReceivedUseCase(
-                dl, event, wire_render_port=As2WireRenderAdapter()
+                dl,
+                event,
+                wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
 

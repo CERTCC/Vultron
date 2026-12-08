@@ -42,9 +42,10 @@ class UnknownUseCase:
         self,
         dl: CasePersistence,
         request: UnknownReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         # The received baseline supplies the trigger port to every use case;
@@ -61,8 +62,8 @@ class UnknownUseCase:
 
 
 class UnresolvableObjectUseCase:
-    """Stores a dead-letter record for activities whose object_ URI could not
-    be resolved after rehydration.
+    """Stores a dead-letter record for an activity whose object chain ends in
+    a bare URI that could not be resolved after rehydration (VAM-01-009).
 
     See ``specs/semantic-extraction.yaml`` SE-04-003, SE-04-007.
     """
@@ -79,9 +80,10 @@ class UnresolvableObjectUseCase:
         self,
         dl: CasePersistence,
         request: UnresolvableObjectReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._trigger_activity = trigger_activity
@@ -91,9 +93,12 @@ class UnresolvableObjectUseCase:
 
     def execute(self) -> HandlerResult:
         request = self._request
-        unresolvable_uri = request.object_id or ""
+        # The bare id that ends the object chain, at any depth: the object
+        # this receiver lacks.  Required on the event (VAM-01-009), so the
+        # record never names a blank or an outer object it did resolve.
+        unresolvable_uri = request.unresolved_object_id
         logger.warning(
-            "Unresolvable object_ URI '%s' in activity '%s' (actor '%s'); "
+            "Unresolvable object URI '%s' in activity '%s' (actor '%s'); "
             "storing dead-letter record.",
             unresolvable_uri,
             request.activity_id,

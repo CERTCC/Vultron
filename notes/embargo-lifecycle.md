@@ -309,8 +309,8 @@ catch-up path.
   can only expire, so `ExpirePendingInvitesOnCloseNode` runs right after the
   `close_case` entry, before any closure step: the CASE_MANAGER's own
   `RM.CLOSED` entry is the write boundary, and a Case Owner holding
-  CASE_MANAGER writes it in its own closure. It reuses the
-  late-Accept expiry subtree for each pending invitation. Its `published` is the
+  CASE_MANAGER writes it in its own closure. Its work-list loop runs the
+  late-Accept expiry node for each pending invitation. Its `published` is the
   CASE_MANAGER's clock, because the invitee sent nothing. Each expiry commits
   before it writes the consent row, so a refused one writes nothing; it is
   logged and the close goes on.

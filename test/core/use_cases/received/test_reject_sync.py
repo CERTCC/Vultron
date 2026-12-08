@@ -28,6 +28,7 @@ from test.support.objects import authored_at, make, with_times
 from test.support.received import peer_position, received_event
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
+from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
@@ -250,7 +251,10 @@ class TestRejectLedgerEntryReceivedUseCase:
         # SendMissingEntries raises VultronWiringError without a sync port
         # (#3776), so inject one as the replay test below does.
         uc = RejectLedgerEntryReceivedUseCase(
-            manager_dl, event, sync_port=SyncActivityAdapter(manager_dl)
+            manager_dl,
+            event,
+            sync_port=SyncActivityAdapter(manager_dl),
+            wire_render_port=As2WireRenderAdapter(),
         )
         run_in_act(uc)
 
@@ -292,6 +296,7 @@ class TestRejectLedgerEntryReceivedUseCase:
                     entry1, entry0.entry_hash, to=[CASE_ACTOR_URI, dl.actor_id]
                 ),
                 sync_port=sync_port,
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -326,7 +331,10 @@ class TestRejectLedgerEntryReceivedUseCase:
         sync_port = SyncActivityAdapter(manager_dl)
         result = run_in_act(
             RejectLedgerEntryReceivedUseCase(
-                manager_dl, event, sync_port=sync_port
+                manager_dl,
+                event,
+                sync_port=sync_port,
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
         assert result.disposition == HandlerDisposition.APPLIED

@@ -52,7 +52,6 @@ import py_trees
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import (
     CASE_ID,
-    CAUSE_ID,
     EMBARGO_ID,
     INVITEE_ID,
 )
@@ -64,6 +63,7 @@ from vultron.core.behaviors.embargo.nodes.expiry import (
 )
 from vultron.core.behaviors.embargo.nodes.expiry_commit import (
     CommitAndApplyInviteExpiryNode,
+    InvitationToExpire,
 )
 
 # Keep the old alias so existing imports of CONSENT_CHANGED_KEY from this
@@ -80,11 +80,11 @@ def create_commit_and_record_expiry_tree(
 ) -> py_trees.behaviour.Behaviour:
     """Commit one expired invitation's ``TIMED_OUT`` row, then apply it.
 
-    The commit → effect half of the CM-28-009 expiry, shared by the lazy
-    Accept-time evaluation (:func:`invite_expiry_decision`), the
+    The commit → effect half of the CM-28-009 expiry, for the lazy
+    Accept-time evaluation (:func:`invite_expiry_decision`).  The
     owner-close settle step (CM-23-014) and the overdue-invitation sweep
-    (CM-28-015), which both reach it through
-    :class:`~vultron.core.behaviors.embargo.nodes.invitation_expiry.ExpireInvitationsNode`.
+    (CM-28-015) hold the same node in their work-list loop
+    (:class:`~vultron.core.behaviors.embargo.nodes.invitation_expiry.ExpireInvitationsNode`).
     The caller decides *that* the invitation has expired, the occasion; this
     node commits the CASE_MANAGER's act on it, the factory-built
     ``Update(EmbargoConsent)`` carrying the row, and only then writes it, so
@@ -101,12 +101,12 @@ def create_commit_and_record_expiry_tree(
     """
     return with_act_keys(
         CommitAndApplyInviteExpiryNode(name="CommitAndApplyExpiry"),
-        {
-            CASE_ID: case_id,
-            INVITEE_ID: invitee_id,
-            EMBARGO_ID: embargo_id,
-            CAUSE_ID: invite_id or case_id,
-        },
+        InvitationToExpire(
+            case_id=case_id,
+            invitee_id=invitee_id,
+            invite_id=invite_id,
+            embargo_id=embargo_id,
+        ).act_keys(),
     )
 
 

@@ -80,6 +80,7 @@ from vultron.core.behaviors.case.stub_invite_lifetime import (
     replacement_for,
     stub_invite_expired,
 )
+from vultron.core.behaviors.embargo.decided_entries import EmbargoDecision
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_preview import preview_embargo_id
@@ -632,6 +633,44 @@ def test_a_replacement_carries_a_new_deadline_and_current_terms_and_roles(
     )
 
 
+@pytest.mark.spec("SYNC-18-002")
+@pytest.mark.spec("CM-11-016")
+def test_each_replacement_states_the_tail_after_the_previous_ones_entries(
+    actor_store: ActorStore,
+) -> None:
+    """Each replacement is built at its turn, so it states the tail then.
+
+    Two stubs are re-issued by one termination: each replacement's
+    ``ledgerPosition`` names the entry just before its own (SYNC-18-002),
+    not the tail before the act.
+    """
+    owner, dl = actor_store("Vendor Owner")
+    finder, _ = actor_store("Finder")
+    first, _ = actor_store("Vendor Two")
+    second, _ = actor_store("Vendor Three")
+    for actor in (finder, first, second):
+        dl.create(actor)
+    case, _, _ = _build_active_embargo_case(dl, owner.id_, finder.id_)
+    stubs = {
+        _send_stub_invite(dl, owner.id_, case.id_, invitee.id_)["id"]
+        for invitee in (first, second)
+    }
+
+    _terminate(dl, owner.id_, case.id_)
+
+    replacements = [
+        entry
+        for entry in ledger_entries(dl, case.id_)
+        if entry.semantic_type == "invite_actor_to_case"
+        and entry.payload_snapshot.get("inReplyTo") in stubs
+    ]
+    assert len(replacements) == 2
+    assert [
+        entry.payload_snapshot["ledgerPosition"]["logIndex"]
+        for entry in replacements
+    ] == [entry.log_index - 1 for entry in replacements]
+
+
 @pytest.mark.spec("CLP-07-015")
 @pytest.mark.spec("CM-11-016")
 def test_a_termination_whose_stub_re_issue_fails_is_not_kept(
@@ -667,7 +706,9 @@ def test_a_termination_whose_stub_re_issue_fails_is_not_kept(
             mp,
             when=lambda kw: kw["semantic_type"] == "invite_actor_to_case",
         )
-        with pytest.raises(VultronBTInternalError, match="commit failed"):
+        with pytest.raises(
+            VultronBTInternalError, match="VultronLedgerCommitRefusedError"
+        ):
             _terminate(dl, owner.id_, case.id_)
     (replacement_id,) = failed
 
@@ -1158,8 +1199,20 @@ def test_a_re_issue_credits_the_asker_and_names_the_stub_it_supersedes(
         attributed_to=asker,
     )
 
+    # The row decision is not under test; the build runs at the entry's turn.
+    monkeypatch.setattr(
+        node,
+        "_invitee_row_decision",
+        lambda *_a: EmbargoDecision(case_id=node.case_id, act=None, rows=()),
+    )
+    monkeypatch.setattr(
+        stub_reissue, "stub_invite_rsvp_stamp", lambda *_a: MagicMock()
+    )
+    (sent,) = node._reissue(MagicMock(), MagicMock(), stale, None)
+    assert sent.commit is not None
+
     with pytest.raises(_Built):
-        node._build_send_and_commit(MagicMock(), stale, None)
+        sent.commit.build()
 
     assert captured["in_reply_to"] == "https://example.org/invites/stale"
     authorship = captured["authorship"]

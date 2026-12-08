@@ -189,7 +189,9 @@ def test_a_manager_revision_whose_relay_commit_fails_is_not_kept(
 
     with pytest.MonkeyPatch.context() as mp:
         fail_commits(mp, when=_is_relayed_invite)
-        with pytest.raises(VultronBTInternalError, match="commit failed"):
+        with pytest.raises(
+            VultronBTInternalError, match="VultronLedgerCommitRefusedError"
+        ):
             run_in_act(
                 SvcProposeEmbargoRevisionUseCase(
                     dl,

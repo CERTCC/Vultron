@@ -29,6 +29,7 @@ from test.support.act_runner import run_in_act
 from test.support.embargo_announce import announced_activation
 from test.support.objects import authored_at
 from test.support.owner_decision import SEEDED_PROPOSAL_ID
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.received_activity_record import (
@@ -165,7 +166,9 @@ def test_an_unaddressed_copy_is_refused_before_any_write(
 
     result = run_in_act(
         use_case(
-            dl, make_payload(activity, receiving_actor_id=_BYSTANDER, at=dl)
+            dl,
+            make_payload(activity, receiving_actor_id=_BYSTANDER, at=dl),
+            **use_case_ports(dl),
         )
     )
 

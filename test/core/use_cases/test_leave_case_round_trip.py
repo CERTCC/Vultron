@@ -38,6 +38,7 @@ from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
 from test.support.received import TEST_SENDER_POSITION, with_evidence
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -283,6 +284,7 @@ class TestLeaveCaseRoundTrip:
                 request,
                 trigger_activity=TriggerActivityAdapter(vendor_dl),
                 clock=SystemClock(),
+                **use_case_ports(vendor_dl),
             )
         )
         after = set(vendor_dl.outbox_list())
@@ -356,6 +358,7 @@ class TestLeaveCaseRoundTrip:
                 request,
                 trigger_activity=TriggerActivityAdapter(vendor_dl),
                 clock=SystemClock(),
+                **use_case_ports(vendor_dl),
             )
         )
 
@@ -423,6 +426,7 @@ class TestLeaveCaseRoundTrip:
                 request,
                 trigger_activity=TriggerActivityAdapter(vendor_dl),
                 clock=SystemClock(),
+                **use_case_ports(vendor_dl),
             )
         )
         after = set(vendor_dl.outbox_list())

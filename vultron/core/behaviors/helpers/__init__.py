@@ -24,6 +24,7 @@ DataLayer for persistent state access, grouped by concern:
 - ``base``: blackboard-client base classes
 - ``ports_base``: typed-Ports base classes (BTND-03-009 through BTND-03-011)
 - ``emit``: the shared outbox-enqueue seam (OX-14-001)
+- ``latched_ids``: ids given at construction or latched at tick time
 - ``participant_lookup``: resolve a case participant by actor ID
 - ``object_nodes``: generic read, update and create nodes
 """
@@ -36,18 +37,22 @@ from py_trees.ports import PortInformation
 from vultron.core.behaviors.helpers.base import (
     DataLayerAction,
     DataLayerCondition,
+    executing_actor_id,
 )
 from vultron.core.behaviors.helpers.case_resolution import (
     require_case,
     resolve_case_replica,
 )
 from vultron.core.behaviors.helpers.emit import UpdateActorOutbox
+from vultron.core.behaviors.helpers.latched_ids import (
+    reject_blank_id,
+    require_latched,
+)
 from vultron.core.behaviors.helpers.messages import (
     ACTIVITY_UNAVAILABLE,
     DATALAYER_OR_ACTOR_UNAVAILABLE,
     DATALAYER_UNAVAILABLE,
     TRIGGER_FACTORY_UNAVAILABLE,
-    WIRE_RENDER_PORT_UNAVAILABLE,
     WIRING_UNAVAILABLE_MESSAGES,
 )
 from vultron.core.behaviors.helpers.object_nodes import (
@@ -59,8 +64,14 @@ from vultron.core.behaviors.helpers.participant_lookup import (
     FindParticipantByActorIdNode,
 )
 from vultron.core.behaviors.helpers.ports_base import (
+    SYNC_PORT_INPUT,
+    SYNC_PORT_REMAPPING,
+    WIRE_RENDER_PORT_INPUT,
+    WIRE_RENDER_PORT_REMAPPING,
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
+    read_sync_port,
+    read_wire_render_port,
 )
 from vultron.core.behaviors.helpers.rm_states import read_rm_states
 
@@ -68,8 +79,11 @@ __all__ = [
     "ACTIVITY_UNAVAILABLE",
     "DATALAYER_OR_ACTOR_UNAVAILABLE",
     "DATALAYER_UNAVAILABLE",
+    "SYNC_PORT_INPUT",
+    "SYNC_PORT_REMAPPING",
     "TRIGGER_FACTORY_UNAVAILABLE",
-    "WIRE_RENDER_PORT_UNAVAILABLE",
+    "WIRE_RENDER_PORT_INPUT",
+    "WIRE_RENDER_PORT_REMAPPING",
     "WIRING_UNAVAILABLE_MESSAGES",
     "CreateObject",
     "DataLayerAction",
@@ -81,7 +95,12 @@ __all__ = [
     "ReadObject",
     "UpdateActorOutbox",
     "UpdateObject",
+    "executing_actor_id",
     "read_rm_states",
+    "read_sync_port",
+    "read_wire_render_port",
+    "reject_blank_id",
     "require_case",
+    "require_latched",
     "resolve_case_replica",
 ]

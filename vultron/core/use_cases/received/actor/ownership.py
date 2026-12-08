@@ -79,9 +79,10 @@ class OfferCaseOwnershipTransferReceivedUseCase:
         self,
         dl: CaseOutboxPersistence,
         request: OfferCaseOwnershipTransferReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._wire_render_port = wire_render_port
@@ -149,9 +150,10 @@ class AcceptCaseOwnershipTransferReceivedUseCase:
         self,
         dl: CaseOutboxPersistence,
         request: AcceptCaseOwnershipTransferReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._wire_render_port = wire_render_port
@@ -213,9 +215,10 @@ class RejectCaseOwnershipTransferReceivedUseCase:
         self,
         dl: CaseOutboxPersistence,
         request: RejectCaseOwnershipTransferReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._trigger_activity = trigger_activity
@@ -278,9 +281,10 @@ class UndoCaseOwnershipTransferReceivedUseCase:
         self,
         dl: CaseOutboxPersistence,
         request: UndoCaseOwnershipTransferReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._trigger_activity = trigger_activity

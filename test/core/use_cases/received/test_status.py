@@ -83,7 +83,6 @@ from vultron.core.use_cases.received.status import (
     AddParticipantStatusToParticipantReceivedUseCase,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronBTInternalError
 from vultron.wire.as2.enums import as_TransitiveActivityType
 from vultron.wire.as2.errors import VultronParseValidationError
 from vultron.wire.as2.factories import (
@@ -350,7 +349,10 @@ class TestStatusUseCases:
 
         result = run_in_act(
             AddCaseStatusToCaseReceivedUseCase(
-                dl, event, wire_render_port=As2WireRenderAdapter()
+                dl,
+                event,
+                wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
 
@@ -428,6 +430,7 @@ class TestStatusUseCases:
                 event,
                 trigger_activity=mock_trigger,
                 wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
 
@@ -484,6 +487,7 @@ class TestStatusUseCases:
                 event,
                 trigger_activity=None,
                 wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
 
@@ -564,6 +568,7 @@ class TestStatusUseCases:
                 event,
                 trigger_activity=mock_trigger,
                 wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
         assert result.disposition == HandlerDisposition.REFUSED
@@ -642,6 +647,7 @@ class TestStatusUseCases:
                 dl,
                 event,
                 wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
 
@@ -704,7 +710,10 @@ class TestStatusUseCases:
 
         result = run_in_act(
             AddCaseStatusToCaseReceivedUseCase(
-                dl, event, wire_render_port=As2WireRenderAdapter()
+                dl,
+                event,
+                wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
 
@@ -1538,69 +1547,6 @@ class TestParticipantStatusLogEntryCascade:
         assert cast(CaseLedgerEntry, entries[0]).semantic_type == (
             "add_participant_status_to_participant"
         )
-
-    @pytest.mark.spec("SYNC-02-003")
-    @pytest.mark.spec("BT-14-001")
-    def test_status_without_sync_port_raises_as_wiring_fault(
-        self, make_payload: Callable[..., Any]
-    ) -> None:
-        """A missing sync_port fails the commit instead of skipping fan-out.
-
-        ``RequireSyncPortNode`` raises ``VultronWiringError`` before the entry
-        is minted (#4113).  ``CommitCaseLedgerEntryNode`` carries the nested
-        bridge's ``internal_error`` across the hop, so the handler raises
-        ``VultronBTInternalError`` rather than reporting the sender as refused
-        (ADR-0095).  The status is not attached and nothing is announced.
-        """
-        from vultron.wire.as2.vocab.objects.vulnerability_case import (
-            as_VulnerabilityCase,
-        )
-
-        actor_id = "https://example.org/users/vendor"
-        case_id = "https://example.org/cases/st_le2"
-        dl, case_actor_id, participant, pstatus = self._make_dl(
-            case_id, actor_id
-        )
-        case = cast(as_VulnerabilityCase, dl.read(case_id))
-        assert case is not None
-
-        activity = add_status_to_participant_activity(
-            pstatus,
-            participant=participant,
-            actor=actor_id,
-            to=[case_actor_id],
-            context=case,
-            at=authored_at(),
-        )
-        event = make_payload(activity, receiving_actor_id=case_actor_id, at=dl)
-        with pytest.raises(VultronBTInternalError, match="sync_port"):
-            run_in_act(
-                AddParticipantStatusToParticipantReceivedUseCase(
-                    dl,
-                    event,
-                    sync_port=None,
-                    wire_render_port=As2WireRenderAdapter(),
-                )
-            )
-
-        stored = dl.read(participant.id_)
-        assert stored is not None
-        assert pstatus.id_ not in [
-            getattr(st, "id_", st) for st in stored.participant_statuses
-        ]
-
-        # The port guard refuses before the mint, so no entry is written
-        # that no replica would ever receive.
-        entries = [
-            obj
-            for obj in dl.list_objects("CaseLedgerEntry")
-            if isinstance(obj, CaseLedgerEntry)
-            and cast(CaseLedgerEntry, obj).context == case_id
-        ]
-        assert entries == []
-
-        # Nothing is announced to participants.
-        assert dl.outbox_list() == []
 
     @pytest.mark.spec("CM-04-011")
     def test_terminal_closed_update_does_not_commit_log_entry(

@@ -79,7 +79,7 @@ def all_participants_rm_closed(
     incomplete.
 
     Only participants that have joined are counted (CM-11-041): those seated
-    by the case initialization sequence and those that accepted their stub
+    by case initialization and those that accepted their stub
     Invite.  An inert invitee (``joined=False``) is skipped, whatever its RM.
 
     The CASE_MANAGER is included, not exempt.  It has a full RM lifecycle

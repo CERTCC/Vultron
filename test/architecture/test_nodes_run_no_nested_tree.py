@@ -52,32 +52,15 @@ from test.architecture._nested_tree_runs import (
 )
 
 #: The Tasks of Epic #6644 that convert the remaining sites.
-_OWNERS = frozenset({6552, 6700})
+_OWNERS = frozenset({6700})
 
 # Keyed ``<path>::<qualname>``.  Delete an entry in the commit that converts
 # it; never add one.
 # owner: #6554
 KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType(
     {
-        # #6552: the multi-entry ledger commits (work-list loop).
-        "vultron/core/behaviors/case/nodes/embargo_revision_relay.py::RelayCreationTimeRevisionNode.update": 6552,
-        "vultron/core/behaviors/case/nodes/invite_revision_relay.py::RelayOpenProposalsToJoinerNode.update": 6552,
-        "vultron/core/behaviors/case/nodes/stub_reissue.py::ReissueStubInvitesNode._commit_with_invitee_row": 6552,
-        "vultron/core/behaviors/embargo/decided_entries.py::commit_and_apply_decision": 6552,
-        "vultron/core/behaviors/embargo/decided_entries.py::decide_commit_and_apply": 6552,
-        "vultron/core/behaviors/embargo/nodes/invitation_expiry.py::ExpireInvitationsNode._expire": 6552,
-        "vultron/core/behaviors/embargo/nodes/invitation_expiry.py::ExpireInvitationsNode.update": 6552,
-        "vultron/core/behaviors/embargo/nodes/reinvite.py::ReinviteStaleAccepterNode.update": 6552,
-        "vultron/core/behaviors/embargo/nodes/relay.py::RelayEmbargoInviteToEachNode._commit_emission": 6552,
-        "vultron/core/behaviors/embargo/nodes/relay.py::RelayEmbargoInviteToEachNode._invite_where_legal": 6552,
-        "vultron/core/behaviors/embargo/nodes/relay.py::RelayEmbargoInviteToEachNode._relay_to": 6552,
-        "vultron/core/behaviors/embargo/nodes/relay.py::RelayEmbargoInviteToEachNode.update": 6552,
         # #6700: ownership transfer, actor suggestion, the stub Invite, and
         # commit_emitted_activity() itself.
-        "vultron/core/behaviors/case/nodes/invite_actor_emit.py::commit_stub_invite": 6700,
-        "vultron/core/behaviors/case/nodes/stub_reissue.py::ReissueStubInvitesNode._build_send_and_commit": 6700,
-        "vultron/core/behaviors/case/nodes/stub_reissue.py::ReissueStubInvitesNode._reissue": 6700,
-        "vultron/core/behaviors/case/nodes/stub_reissue.py::ReissueStubInvitesNode.update": 6700,
         "vultron/core/behaviors/sync/commit_tree.py::commit_emitted_activity": 6700,
     }
 )

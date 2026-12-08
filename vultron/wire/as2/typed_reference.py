@@ -127,7 +127,9 @@ def refuse_undefined_preview(value: Mapping[str, Any], path: str = "") -> None:
         return
     type_name = resolved_wire_type_name(value.get("type"), include_core=True)
     where = f" at {path!r}" if path else ""
-    preview_cls = DEFINED_PREVIEWS.get(type_name or "")
+    preview_cls = (
+        DEFINED_PREVIEWS.get(type_name) if type_name is not None else None
+    )
     if preview_cls is None:
         raise VultronParseValidationError(
             f"Typed reference{where} carries a 'preview', but no preview is"
@@ -251,7 +253,9 @@ class as_TypedReference(as_Object):
         if self.preview is None:
             return self
         type_name = resolved_wire_type_name(self.type_, include_core=True)
-        defined = DEFINED_PREVIEWS.get(type_name or "")
+        defined = (
+            DEFINED_PREVIEWS.get(type_name) if type_name is not None else None
+        )
         if defined is None or type(self.preview) is not defined:
             # Pydantic reports a ValueError raised here as a validation error.
             raise ValueError(

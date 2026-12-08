@@ -189,6 +189,7 @@ def _deliver(
             dl,
             event,
             sync_port=SyncActivityAdapter(dl),
+            wire_render_port=As2WireRenderAdapter(),
             trigger_activity=TriggerActivityAdapter(dl),
         )
     )
@@ -201,6 +202,7 @@ def _deliver(
 
 
 @pytest.mark.spec("CLP-02-006")
+@pytest.mark.spec("CLP-14-001")
 def test_every_committed_entry_carries_its_log_index(
     manager_dl: SqliteDataLayer,
 ) -> None:

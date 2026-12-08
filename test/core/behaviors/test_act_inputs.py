@@ -38,6 +38,7 @@ from test.support.received import (
     named_case,
     with_evidence,
 )
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors import act_inputs
 from vultron.core.behaviors.act_inputs import (
@@ -158,11 +159,13 @@ def _note_event() -> AddNoteToCaseReceivedEvent:
 def _run_received(
     tree: py_trees.behaviour.Behaviour, **context: Any
 ) -> HandlerResult:
+    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER)
     return run_received_tree(
         tree,
-        dl=SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER),
+        dl=dl,
         request=_note_event(),
         label="SeededBT",
+        **use_case_ports(dl),
         **context,
     )
 
@@ -586,11 +589,13 @@ class _SeededTrigger(SvcActivityTriggerBase):
         context: dict[str, object] | None = None,
         dl: SqliteDataLayer | None = None,
     ) -> None:
+        store = dl if dl is not None else MagicMock()
         super().__init__(
-            dl if dl is not None else MagicMock(),
+            store,
             request,
             MagicMock(),
             clock=FixedClock(ACT_AT),
+            **use_case_ports(store),
         )
         self._tree = tree
         self._context = context or {}

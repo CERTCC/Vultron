@@ -35,6 +35,7 @@ from vultron.core.behaviors.sync.ledger_entry_input import (
     LedgerEntryScope,
     LedgerEntryToCommit,
 )
+from vultron.core.models._helpers import now_utc
 from vultron.core.models.actor import VultronService
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
@@ -455,18 +456,31 @@ def test_a_missing_sync_port_is_the_outer_run_s_internal_error(
 ) -> None:
     """The commit runs in the act's own tree: nothing carries a flag across.
 
-    With no ``/sync_port`` the commit's port guard raises, and the run the
-    node is part of reports it as an internal error, never a refusal, with
-    no entry written (ADR-0095, #4113).
+    With no ``/sync_port`` the fan-out's required port read raises
+    (HP-01-046, #4187), and the run the node is part of reports it as an
+    internal error, never a refusal.  The mint's transaction takes the
+    entry back, so none is kept (ADR-0095, #4113).
     """
     datalayer.save(
         make(VulnerabilityCase, id_=CASE_ID, attributed_to=ACTOR_ID)
     )
     tree = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID)
+    # A canonical entry, so the mint reaches the fan-out (CLP-07-011).
+    body = {
+        "id": ACTIVITY_ID,
+        "type": "Add",
+        "actor": ACTOR_ID,
+        "published": now_utc().isoformat(),
+        "object": {
+            "type": "Note",
+            "id": "https://example.org/notes/note-001",
+            "context": CASE_ID,
+        },
+        "context": CASE_ID,
+    }
+    activity = _received(body, MessageSemantics.ADD_NOTE_TO_CASE)
 
-    result = run_tree(
-        bridge, tree=tree, actor_id=ACTOR_ID, activity=_received()
-    )
+    result = run_tree(bridge, tree=tree, actor_id=ACTOR_ID, activity=activity)
 
     assert result.status == Status.FAILURE
     assert result.internal_error is True

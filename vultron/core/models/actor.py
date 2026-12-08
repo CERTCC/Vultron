@@ -49,13 +49,13 @@ def endpoint_uri(endpoint: object) -> str | None:
     if isinstance(endpoint, str):
         return endpoint.strip() or None
     if isinstance(endpoint, dict):
-        raw = endpoint.get("id_") or endpoint.get("id") or ""
-        return str(raw).strip() or None
-    fields_set = getattr(endpoint, "model_fields_set", None)
-    if fields_set is not None and "id_" not in fields_set:
-        return None
-    raw = getattr(endpoint, "id_", None) or getattr(endpoint, "id", None) or ""
-    return str(raw).strip() or None
+        raw = endpoint.get("id_") or endpoint.get("id")
+    else:
+        fields_set = getattr(endpoint, "model_fields_set", None)
+        if fields_set is not None and "id_" not in fields_set:
+            return None
+        raw = getattr(endpoint, "id_", None) or getattr(endpoint, "id", None)
+    return None if raw is None else (str(raw).strip() or None)
 
 
 #: An ActivityPub actor's ``endpoints``: the IRI of an endpoints object, or the

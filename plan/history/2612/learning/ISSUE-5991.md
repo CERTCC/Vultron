@@ -28,3 +28,6 @@ Either reading needs the same test, so the PR does not raise it as a question.
 
 **How to apply.** Until the wording is settled, assert outbox order for these
 steps, not delivery time. Don't add a mid-act flush to satisfy the word.
+
+**Promoted**: 2026-12-07 — resolved in `specs/case-management.yaml`: CM-14-004 retired (replacement CM-14-001), and CM-14-011 no longer says "flush the outbox"; it says the Create is queued. The maintainer ruled the CM-14 order overspecified (#6980).
+PR: https://github.com/CERTCC/Vultron/pull/7087.

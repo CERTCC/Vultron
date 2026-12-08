@@ -27,12 +27,13 @@ from vultron.measure.advice import (
     outcome_shift,
 )
 from vultron.measure.baselines import (
+    CONTESTED,
     EXTENDED,
     ORIGINAL,
     Desideratum,
     Event,
     EventKind,
-    Group,
+    Theme,
     baseline,
     expected_outcomes,
     outcome_change,
@@ -54,13 +55,17 @@ def _case(name: str) -> Case:
     return found
 
 
-def test_a_scope_holds_the_twelve_report_handling_and_embargo_desiderata() -> (
+def test_a_scope_holds_every_theme_but_the_contested_and_repeated_ones() -> (
     None
 ):
     scope = set(scope_desiderata())
     assert set(ORIGINAL) <= scope
-    assert {d for d in EXTENDED if d.group is Group.REPORT_HANDLING} <= scope
-    assert not {d for d in scope if d.group is Group.MULTI_PARTY}
+    assert {d.theme for d in scope} == set(Theme)
+    awareness = {d for d in EXTENDED if d.theme is Theme.AWARENESS}
+    assert awareness <= scope
+    assert not CONTESTED & scope
+    # F_i ≺ P is the twelve's F ≺ P for each vendor, already in the scope.
+    assert _named(r"$\evF_i \prec \evP$") not in scope
 
 
 def test_a_scope_counts_each_group_of_equivalent_desiderata_once() -> None:

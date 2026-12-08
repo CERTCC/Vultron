@@ -29,7 +29,6 @@ from unittest.mock import MagicMock
 
 import py_trees
 import pytest
-from py_trees.behaviour import Behaviour
 
 from test.core.use_cases.received.conftest import (
     seed_case_manager_participant,
@@ -38,7 +37,7 @@ from test.core.use_cases.received.conftest import (
 from test.support.act_runner import run_in_act, run_tree
 from test.support.embargo_register import activate, propose, reject
 from test.support.future_dates import days_from_now
-from test.support.ledger import is_consent_row_update
+from test.support.ledger import fail_commits, is_consent_row_update
 from test.support.objects import authored_at, make
 from test.support.owner_decision import (
     seeded_activation,
@@ -56,9 +55,6 @@ from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.embargo.embargo_clock_decisions import (
     OVERDUE_INVITES_SWEEP_NAME,
     embargo_clock_decisions,
-)
-from vultron.core.behaviors.embargo.nodes import (
-    invitation_expiry as _sweep_module,
 )
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
@@ -450,20 +446,15 @@ class TestSweepScope:
         """A refused commit writes no row; the sweep still succeeds, so the
         tree it runs in continues (CLP-10-059)."""
         dl, _embargo = _store(other_deadline=_PAST)
-        original = _sweep_module.create_commit_and_record_expiry_tree
-
-        def _invitee_refused(**kwargs: Any) -> Behaviour:
-            if kwargs["invitee_id"] == _INVITEE:
-                return py_trees.behaviours.Failure(name="RefusedExpiry")
-            return original(**kwargs)
-
-        monkeypatch.setattr(
-            _sweep_module,
-            "create_commit_and_record_expiry_tree",
-            _invitee_refused,
+        # The ledger refuses the invitee's expiry entry; the other's commits.
+        fail_commits(
+            monkeypatch,
+            when=lambda kw: (
+                kw["payload_snapshot"]["object"]["attributedTo"] == _INVITEE
+            ),
         )
 
-        with caplog.at_level("WARNING"):
+        with caplog.at_level("INFO"):
             status = _sweep(dl)
 
         assert status is py_trees.common.Status.SUCCESS
@@ -475,6 +466,131 @@ class TestSweepScope:
             "could not expire the Invite" in r.getMessage()
             for r in caplog.records
         )
+        assert any(
+            "expired 1 of 2 overdue" in r.getMessage() for r in caplog.records
+        )
+
+    @pytest.mark.spec("CM-28-015")
+    def test_a_refusal_raised_in_one_expiry_is_logged_and_the_sweep_goes_on(
+        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """A refusal one expiry raises fails that expiry only (best-effort).
+
+        The CASE_MANAGER expiring its own invitations refuses no sender, so
+        the raise neither refuses the act nor stops the sweep.
+        """
+        from vultron.errors import VultronValidationError
+
+        dl, _embargo = _store(other_deadline=_PAST)
+        fail_commits(
+            monkeypatch,
+            when=lambda kw: (
+                kw["payload_snapshot"]["object"]["attributedTo"] == _INVITEE
+            ),
+            raises=VultronValidationError("refused mid-expiry"),
+        )
+
+        with caplog.at_level("INFO"):
+            status = _sweep(dl)
+
+        assert status is py_trees.common.Status.SUCCESS
+        (entry,) = _expiries(dl)
+        assert _row_actor(entry) == _OTHER
+        assert _consent(dl, _INVITEE) == EmbargoConsentState.INVITED
+        assert any(
+            "could not expire the Invite" in r.getMessage()
+            and "refused mid-expiry" in r.getMessage()
+            for r in caplog.records
+        )
+
+    @pytest.mark.spec("CM-28-015")
+    def test_the_sweep_counts_a_skipped_and_a_refused_invitation(
+        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """Run through the node: a participant with no actor is selected but
+        never tried, a refused expiry is tried but not kept."""
+        from vultron.core.behaviors.embargo.nodes.invitation_expiry import (
+            ExpireOverdueInvitesNode,
+        )
+        from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
+
+        dl, embargo = _store(other_deadline=_PAST)
+        selected = ExpireOverdueInvitesNode._invitations
+
+        def _with_one_unattributed(
+            node: ExpireOverdueInvitesNode, lifecycle: EmbargoLifecycle
+        ) -> list[tuple[Any, str]]:
+            return [
+                *selected(node, lifecycle),
+                (MagicMock(attributed_to=None, id_="p-none"), embargo.id_),
+            ]
+
+        monkeypatch.setattr(
+            ExpireOverdueInvitesNode, "_invitations", _with_one_unattributed
+        )
+        fail_commits(
+            monkeypatch,
+            when=lambda kw: (
+                kw["payload_snapshot"]["object"]["attributedTo"] == _INVITEE
+            ),
+        )
+
+        with caplog.at_level("INFO"):
+            assert _sweep(dl) is py_trees.common.Status.SUCCESS
+
+        assert any(
+            "expired 1 of 3 overdue" in r.getMessage() for r in caplog.records
+        )
+
+    @pytest.mark.spec("BT-17-020")
+    def test_the_sweep_leaves_no_work_list_or_item_keys_behind(self) -> None:
+        """The work list, the item and its seeded act keys are put back when
+        the sweep's tick ends, inside the same run."""
+        from vultron.core.behaviors.act_keys import (
+            CAUSE_ID,
+            EMBARGO_ID,
+            INVITEE_ID,
+        )
+        from vultron.core.behaviors.embargo.nodes.invitation_expiry import (
+            INVITATION_TO_EXPIRE_KEY,
+            INVITATIONS_TO_EXPIRE_KEY,
+        )
+
+        dl, _embargo = _store(other_deadline=_PAST)
+        keys = [
+            f"/{INVITATIONS_TO_EXPIRE_KEY}",
+            f"/{INVITATION_TO_EXPIRE_KEY}",
+            INVITEE_ID.path,
+            EMBARGO_ID.path,
+            CAUSE_ID.path,
+        ]
+        seen: list[dict[str, object]] = []
+
+        class _Probe(py_trees.behaviour.Behaviour):
+            def update(self) -> py_trees.common.Status:
+                storage = py_trees.blackboard.Blackboard.storage
+                seen.append({k: storage.get(k, "<absent>") for k in keys})
+                return py_trees.common.Status.SUCCESS
+
+        (decision,) = embargo_clock_decisions(_CASE_ID)
+        result = run_tree(
+            BTBridge(datalayer=dl, **_ports(dl)),
+            tree=py_trees.composites.Sequence(
+                name="ProbeAroundSweep",
+                memory=False,
+                children=[
+                    _Probe(name="Before"),
+                    decision,
+                    _Probe(name="After"),
+                ],
+            ),
+            actor_id=_MANAGER,
+        )
+
+        assert result.status is py_trees.common.Status.SUCCESS
+        assert len(_expiries(dl)) == 2
+        before, after = seen
+        assert after == before
 
     @pytest.mark.spec("CLP-10-025")
     def test_an_internal_error_in_an_expiry_ends_the_sweep(
@@ -482,16 +598,8 @@ class TestSweepScope:
     ) -> None:
         """An internal error is never absorbed as a refusal (ADR-0095)."""
 
-        class _Crash(py_trees.behaviour.Behaviour):
-            def update(self) -> py_trees.common.Status:
-                raise RuntimeError("boom")
-
         dl, _embargo = _store()
-        monkeypatch.setattr(
-            _sweep_module,
-            "create_commit_and_record_expiry_tree",
-            lambda **_: _Crash(name="Crash"),
-        )
+        fail_commits(monkeypatch, raises=RuntimeError("boom"))
         (decision,) = embargo_clock_decisions(_CASE_ID)
 
         result = run_tree(
@@ -751,3 +859,69 @@ def test_every_received_embargo_tree_with_a_case_takes_the_sweep() -> None:
     }
     unexpected = sorted(unstaged - no_stage_reasons.keys())
     assert unexpected == [], f"embargo trees with no sweep stage: {unexpected}"
+
+
+@pytest.mark.spec("BT-25-003")
+def test_an_expiry_item_of_the_wrong_type_is_a_wiring_fault() -> None:
+    """The expiry step reads only an InvitationToExpire from the loop."""
+    from vultron.core.behaviors.embargo.nodes.invitation_expiry import (
+        INVITATION_TO_EXPIRE_KEY,
+        _SeedInvitationKeys,
+    )
+    from vultron.errors import VultronWiringError
+
+    scope = _SeedInvitationKeys(
+        name="ExpiryKeys", child=py_trees.behaviours.Success(name="Step")
+    )
+    storage = py_trees.blackboard.Blackboard.storage
+    storage[f"/{INVITATION_TO_EXPIRE_KEY}"] = "not an invitation"
+    try:
+        with pytest.raises(VultronWiringError, match="InvitationToExpire"):
+            list(scope.tick())
+    finally:
+        storage.pop(f"/{INVITATION_TO_EXPIRE_KEY}", None)
+
+
+@pytest.mark.spec("CM-28-015")
+@pytest.mark.parametrize(
+    ("planned", "tried", "not_expired", "expected"),
+    [
+        pytest.param(2, 2, 0, "expired 2 of 2", id="all"),
+        pytest.param(2, 2, 1, "expired 1 of 2", id="one-refused"),
+        pytest.param(3, 2, 0, "expired 2 of 3", id="one-skipped"),
+        pytest.param(3, 2, 1, "expired 1 of 3", id="skipped-and-refused"),
+    ],
+)
+def test_the_sweep_reports_the_expiries_it_kept(
+    planned: int, tried: int, not_expired: int, expected: str
+) -> None:
+    """A skipped participant (no actor) is selected but never tried; a
+    refused expiry is tried but not kept; neither counts as expired."""
+    from vultron.core.behaviors.embargo.nodes.invitation_expiry import (
+        ExpireOverdueInvitesNode,
+    )
+
+    node = ExpireOverdueInvitesNode()
+    node._case_id = _CASE_ID
+    node._planned = planned
+    node._not_expired = not_expired
+
+    node._report(tried)
+
+    assert node.feedback_message.startswith(expected)
+    assert f"on case '{_CASE_ID}' (CM-28-015)" in node.feedback_message
+
+
+def test_a_sweep_with_nothing_selected_reports_none() -> None:
+    from vultron.core.behaviors.embargo.nodes.invitation_expiry import (
+        ExpireOverdueInvitesNode,
+    )
+
+    node = ExpireOverdueInvitesNode()
+    node._case_id = _CASE_ID
+
+    node._report(0)
+
+    assert node.feedback_message == (
+        f"no overdue embargo Invite on case '{_CASE_ID}'"
+    )

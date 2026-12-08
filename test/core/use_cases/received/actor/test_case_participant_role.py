@@ -20,7 +20,9 @@ import pytest
 
 from test.support.act_runner import run_in_act
 from test.support.objects import authored_at, make
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.events.actor import (
     OfferCaseParticipantRoleReceivedEvent,
 )
@@ -168,7 +170,11 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
 
         result = run_in_act(
             OfferCaseParticipantRoleReceivedUseCase(
-                dl, event, trigger_activity=MagicMock(), sync_port=MagicMock()
+                dl,
+                event,
+                trigger_activity=MagicMock(),
+                sync_port=MagicMock(),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -315,7 +321,11 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
 
         result = run_in_act(
             OfferCaseParticipantRoleReceivedUseCase(
-                dl, event, trigger_activity=trigger, sync_port=MagicMock()
+                dl,
+                event,
+                trigger_activity=trigger,
+                sync_port=MagicMock(),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -415,7 +425,7 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
         trigger.reject_case_participant_role.side_effect = error
 
         return dl, OfferCaseParticipantRoleReceivedUseCase(
-            dl, event, trigger_activity=trigger
+            dl, event, trigger_activity=trigger, **use_case_ports(dl)
         )
 
     @pytest.mark.spec("HP-01-003")

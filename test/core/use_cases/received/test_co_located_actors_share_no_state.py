@@ -32,6 +32,7 @@ import pytest
 from test.support.act_runner import run_in_act
 from test.support.objects import make
 from test.support.received import received_event
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -117,6 +118,7 @@ def test_co_located_actors_exchange_a_note_only_through_the_inbox(
                     note_content="Is a workaround available?",
                 ),
                 trigger_activity=TriggerActivityAdapter(owner_dl),
+                **use_case_ports(owner_dl),
                 clock=SystemClock(),
             )
         )

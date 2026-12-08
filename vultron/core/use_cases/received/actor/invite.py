@@ -89,10 +89,11 @@ class InviteActorToCaseReceivedUseCase:
         self,
         dl: CaseOutboxPersistence,
         request: InviteActorToCaseReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         actor_config: ActorConfig | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._wire_render_port = wire_render_port
@@ -150,9 +151,10 @@ class AcceptInviteActorToCaseReceivedUseCase:
         self,
         dl: CaseOutboxPersistence,
         request: AcceptInviteActorToCaseReceivedEvent,
-        sync_port: SyncActivityPort,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._wire_render_port = wire_render_port
@@ -214,9 +216,10 @@ class RejectInviteActorToCaseReceivedUseCase:
         self,
         dl: CasePersistence,
         request: RejectInviteActorToCaseReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._wire_render_port = wire_render_port
@@ -234,7 +237,7 @@ class RejectInviteActorToCaseReceivedUseCase:
         tree = create_reject_invite_actor_to_case_received_tree(
             case_id=request.case_id,
             invite_id=request.invite_id,
-            invitee_id=request.actor_id or None,
+            invitee_id=request.actor_id,
             sender_rule=self.sender_entitlement,
         )
         # A Reject from an invitee the case already records as closed would

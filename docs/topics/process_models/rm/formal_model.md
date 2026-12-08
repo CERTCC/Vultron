@@ -134,7 +134,7 @@ We expect the remaining reports to follow small extensions of them.
 
 !!! tip "See also"
 
-    A [reward function](../../measuring_cvd/reward_functions.md) for evaluating RM strings is discussed as future work.
+    A [reward function](../../measuring_cvd/origins/reward_criteria_2022.md) for evaluating RM strings is discussed as future work.
 
 ## The RM DFA fully defined
 

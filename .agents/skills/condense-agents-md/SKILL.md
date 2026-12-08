@@ -3,8 +3,8 @@ name: condense-agents-md
 description: >
   Condense AGENTS.md files that have grown too large by migrating content to
   per-directory AGENTS.md files and notes/ references. Use when root AGENTS.md
-  exceeds ~400 lines, or when asked to clean up, condense, or restructure
-  AGENTS.md.
+  nears 400 lines or 35,200 bytes, or when asked to clean up, condense, or
+  restructure AGENTS.md.
 ---
 
 # Skill: Condense AGENTS.md
@@ -19,7 +19,10 @@ them by migrating content to two destinations:
 2. **`notes/` references** — pitfall write-ups that already have (or should
    have) a canonical `notes/` file are replaced by a single-line pointer.
 
-Target: root `AGENTS.md` ≤ 400 lines.
+Target: root `AGENTS.md` ≤ 400 lines **and** ≤ 35,200 bytes; a per-directory
+file ≤ 200 lines and ≤ 17,600 bytes (each line budget times the 88-character
+`MD013` width, `notes/agents-md-structure.md`). A pull request may not grow root
+in bytes, so joining lines or widening a table cell does not make room.
 
 ## Workflow
 
@@ -29,8 +32,8 @@ Target: root `AGENTS.md` ≤ 400 lines.
 bash .agents/skills/condense-agents-md/scripts/audit.sh AGENTS.md
 ```
 
-Shows: each `##`/`###` section, its line count, the running total, and the
-excess over the 400-line target.
+Shows: each `##`/`###` section, its line and byte counts, and the totals
+with their excess over the 400-line and 35,200-byte targets.
 
 ### Phase 2 — Categorize
 
@@ -63,7 +66,7 @@ For each migration:
 
 ### Phase 5 — Validate and commit
 
-1. `wc -l AGENTS.md` — verify within target.
+1. `wc -lc AGENTS.md` — verify both the line and the byte target.
 2. `./mdlint.sh AGENTS.md <other modified .md files>` — lint the modified
    markdown files.
 3. Commit: `docs: condense AGENTS.md — migrate <N> sections`.

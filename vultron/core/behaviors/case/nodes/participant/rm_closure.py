@@ -277,7 +277,7 @@ class RMClosureWriter(WorkListLoop):
         written: dict[RM, list[str]] = {rung: [] for rung in RM_CLOSURE_RUNGS}
         self._writers: dict[RM, CreateParticipantStatusNode] = {
             rung: CreateParticipantStatusNode(
-                actor_id="",
+                actor_id=None,
                 rm_state=rung,
                 vf_state=None,
                 d_state=None,

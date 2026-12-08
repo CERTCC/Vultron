@@ -142,9 +142,16 @@ def _build_participant_status_object(obj: object) -> dict[str, Any]:
         # field the rebuild below might not name is never replaced by the
         # model's default (AKM-02-006, #5265).
         return {"object_": obj.model_copy(deep=True)}
-    ctx = _get_id(getattr(obj, "context", None)) or ""
+    ctx = _get_id(getattr(obj, "context", None))
     wire_case_status = getattr(obj, "case_status", None)
     if object_id:
+        if ctx is None:
+            # A participant status always names its case (its ``context`` is
+            # required, ARCH-10-001): refused here, under the field's name.
+            raise VultronParseValidationError(
+                f"ParticipantStatus {object_id!r} names no context case"
+                " (ARCH-10-001)"
+            )
         # Extract embedded CaseStatus into a CaseStatus core object so
         # that pxa and em are propagated across the wire boundary.
         core_case_status: CaseStatus | None = None

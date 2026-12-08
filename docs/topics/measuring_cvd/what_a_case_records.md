@@ -128,6 +128,65 @@ The log index gives the authoritative order in which the CASE_MANAGER admitted t
 
 ---
 
+## Events from the process models
+
+The six events of the [Foundations](foundations/index.md) model are vendor awareness, fix readiness, fix deployment, public awareness, a public exploit, and observed attacks.
+The process models add the other events of the event table.
+The table below gives the step of a process model at which each of these events occurs.
+
+| Event | Process model step |
+|---|---|
+| Report receipt ($\evR_i$) | RM Start → Received |
+| Report validation ($\evVa_i$) | RM → Valid |
+| Report acceptance ($\evAc_i$) | RM → Accepted |
+| Report closure ($\evC_i$) | RM → Closed |
+| Embargo start ($\evE$) | EM → Active, the first time on the case |
+| Embargo exit ($\evEx$) | EM → eXited |
+| Joining ($\evJ_i$) | Acceptance of the Stub Invite to the case (CM-11-001) |
+| Embargo agreement ($\evS_i$) | PEC → `AGREED` |
+
+The embargo start ($\evE$) and the embargo exit ($\evEx$) belong to the whole case, because a case has at most one active embargo.
+When an embargo is active, $\evJ_i$ and $\evS_i$ are one event.
+The reason is that acceptance of the Stub Invite both joins the case and agrees to the embargo (CM-11-001).
+Joining and embargo agreement are separate events only for a participant that joins when no embargo is active, or that answers a later embargo.
+
+### Splitting embargo exit by cause
+
+The same change of state can be a success or a failure, depending on its cause.
+Thus the measures split the embargo exit into three outcomes by cause.
+
+| Split | Meaning |
+|---|---|
+| Embargo exit on its own terms ($\evExOwn$) | The embargo ends because its end time is reached, or ends early because fixes are ready or deployed |
+| Embargo exit on a threat signal ($\evExThreat$) | The embargo ends because of public awareness, a public exploit, or observed attacks |
+| Other early embargo exit ($\evExOther$) | The embargo ends early for another reason, or for no recorded reason |
+
+The protocol records this split.
+When the cause is known, a terminated embargo records a structured cause: `END_TIME_REACHED`, `THREAT_SIGNAL`, `FIX_READY`, `FIX_DEPLOYED`, or `OTHER` (EMB-13-010).
+Every cause except `END_TIME_REACHED` means that the embargo ended early.
+
+`END_TIME_REACHED`, `FIX_READY`, and `FIX_DEPLOYED` are $\evExOwn$.
+`THREAT_SIGNAL` is $\evExThreat$.
+An early end with the cause `OTHER`, or with no recorded cause, is $\evExOther$.
+Only the CASE_MANAGER can record `THREAT_SIGNAL`, when a case status update sets public awareness, a public exploit, or observed attacks (EMB-13-005).
+Thus $\evExOther$ is never a recorded threat signal.
+
+### Public awareness is one event
+
+Public awareness ($\evP$) is not split by its source.
+A coordinated publication by a participant and a leak are different causes, but the case cannot tell them apart.
+
+A participant reports public awareness with a case status update that sets P.
+The status update asserts that information about the vul is public.
+It does not say why the information is public.
+A participant can explain the cause in the free text of the activity, but nothing structured records it.
+
+The same is true of a public exploit ($\evX$).
+A status update that sets X does not say who published the exploit.
+Thus a measure cannot tell an exploit that a participant published from any other public exploit.
+
+---
+
 ## Two clocks
 
 Each ledger entry carries two times.
@@ -171,7 +230,7 @@ Thus the commit stamps of these two statuses show the creation time, not the tim
 
 For the Case Owner, the time of report receipt ($\evR$) is the creation time.
 The time that the Case Owner actually received the report stays with the Case Owner, outside the case ledger.
-The time on the report gives a bound on how long the Case Owner held the report ([Timing Metrics Within a Case](./timing_metrics.md#intake-and-triage)).
+The time on the report gives a bound on how long the Case Owner held the report ([Awareness Before Exposure](awareness_before_exposure.md#timing)).
 For the reporter, report acceptance ($\evAc$) is not a decision, so $\evAc$ has no interval to measure.
 The later validation and acceptance by the Case Owner are separate entries.
 Thus the time from case creation to the validation and acceptance by the Case Owner is measurable.
@@ -284,6 +343,12 @@ The table below shows the source of each kind of event.
 | Deployment | The deployer's own report, or a report for the deployer by the CASE_MANAGER or the Case Owner. Deployment is the event that participants report least often. |
 | Public exploit, attacks observed | Events outside the protocol. The case learns of them only when a participant reports them. |
 
+Most of the events that the process models add are protocol acts.
+These acts include $\evAc_i$, $\evE$, $\evEx$, $\evJ_i$, and $\evS_i$.
+The CASE_MANAGER writes each of them to the ledger when it admits the act, except the statuses seated at case creation.
+Thus a measure can read the order of two protocol acts from the ledger alone.
+An order that uses $\evX$ or $\evA$ has the observation problems of those events.
+
 Parties outside the case see only what the participants publish.
 [Observing Skill](observing_skill.md) shows what the public record alone can tell.
 
@@ -340,7 +405,7 @@ For embargo times, the measure connects the embargo register and the consent row
     The command fails with an error when a file is missing, when the files it is given hold no ledger entry, or when they do not hold the case it is asked for.
     The same walk gives the case narrative (`vultron/measure/history/narrative.py`), which the case shadow tool shows.
     The narrative has one line for each entry, with its two times, its actor, its object, its phrase, and each state that the entry changed.
-    The interval query (`vultron/measure/history/intervals.py`) gives the time between any two events of the history, as [Timing Metrics Within a Case](timing_metrics.md#computing-an-interval) describes.
+    The interval query (`vultron/measure/history/intervals.py`) gives the time between any two events of the history, as [Margins and Intervals](margins_and_intervals.md#computing-an-interval) describes.
     From the history, the measure layer builds one case-state sequence for each participant that has a vendor-awareness event (`vultron/measure/sequences/`).
     Each sequence holds that vendor's fix-path and deployment events and the case's public-state events, in log order, and must replay as a valid start of a case history.
     The model counts the public as aware once an exploit is published, and the vendor as aware once the public is.
@@ -348,38 +413,12 @@ For embargo times, the measure connects the embargo register and the consent row
     When the ledger never records public awareness after a published exploit, the sequence adds an implied public-awareness event at the exploit's log index and times, and marks it.
     The case's event history stays as the ledger records it.
     The layer reports every other participant with the reason it has no sequence, and it computes no score.
-    A separate measure scores each vendor's sequence through the complete histories it can still become (`vultron/measure/scoring/`), as [Reasoning over Possible Histories](reasoning_over_histories.md#scoring-a-case-that-is-still-in-progress) describes.
-    The standing record puts these results together for one case at its last entry (`vultron/measure/standing/`).
-    It gives each participant's report-management state, and each vendor's case state and score.
-    It gives the case's embargo-management state, which it derives from the embargo register that the ledger's steps rebuild, and the case's public state.
-    For each vendor, it marks each desideratum of the vendor's scope as met, broken or open.
-    The scope holds the twelve original desiderata, the report-handling desiderata and the embargo desiderata, with each group of equivalent desiderata once, the same list that case advice weighs.
-    An original desideratum is met when every history that the vendor's sequence can still become meets it, and broken when none of them does.
-    An extended desideratum is met when every end that the vendor's walk can still reach meets it or never enters its scope, and broken when none of them does.
-    A desideratum that orders an event the case's source cannot observe is unknown instead, because the sequence cannot say whether that event happened.
-    When the vendor's case stands in no state of the one-vendor model, its extended desiderata are not scored.
-    The record lists the steps that the state machines allow from each state, and names each step by its machine and its trigger.
-    Each step that a participant chooses names the participant who can take it.
-    In the record, any participant can propose an embargo, and only the Case Owner can accept, reject or end one.
-    For each step that changes a state, the record gives each vendor's change in the expected outcome of each desideratum if that step came next (`vultron/measure/baselines/values.py`).
-    A step that is an unobservable event, or that changes a desideratum over one, gives the reason instead of a number.
-    A desideratum whose scope the case never enters counts as met.
-    A step that takes a desideratum's scope out of reach changes that desideratum by 0.
-    A vendor that the case has not yet notified, at RM Start, is a vendor of the record too, so its notice has a number.
-    A step that changes no state is listed as advice, with no number.
-    The record also lists the CVD actions that each vendor's case state makes possible (`vultron/core/states/cs_actions.py`).
-    For example, before attacks are observed, the record lists monitoring for attacks.
-    These actions change no state, so each one is advice, with no number.
-    Case advice puts each open option that has a number in an option band, as [Option Bands Against Pathology Cases](option_bands.md) describes (`vultron/measure/advice/`).
-    The record also gives the path-preference counts of [Reward Functions](reward_functions.md#the-path-preferences) (`vultron/measure/preferences/`).
-    For each participant, the counts give the embargo Invites answered before their RSVP deadline, the Invites that timed out at the deadline, and the Invites that the case's close timed out before the deadline.
-    For the case, the counts give the embargo revisions, and whether a negotiated embargo replaced the default embargo.
-    They also give the embargo duration against the time until the last fix, or the reason that this ratio is not defined.
-    A ledger with a gap in its history gives a record that names the gap and holds no score.
+    The measures that score these sequences, and the standing record that gathers the results for one case, are on [Judging a Case Against Chance](judging_against_chance.md#many-vendors).
 
 ## Further reading
 
 - [The CASE_MANAGER and the Case Ledger](../case_lifecycle/case_manager_and_ledger.md) — the ledger that supplies every entry and every time on this page.
-- [Desiderata from the Process Models](process_model_desiderata.md) — the orders of these events that a case should achieve.
-- [Timing Metrics Within a Case](timing_metrics.md) — the intervals between these events that the two clocks make measurable.
+- [What Makes a Case Go Well](what_makes_a_case_go_well.md) — the orders of these events that a case should achieve.
+- [Judging a Case Against Chance](judging_against_chance.md) — how a case's record is compared with chance.
+- [Margins and Intervals](margins_and_intervals.md) — the intervals between these events that the two clocks make measurable.
 - [Open Questions](open_questions.md) — the questions about measuring CVD that are still open.

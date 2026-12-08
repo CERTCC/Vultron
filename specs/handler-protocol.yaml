@@ -67,6 +67,27 @@ groups:
       `VultronEvent` subclass its `SEMANTIC_REGISTRY` entry pairs it with. The
       `(dl, request)` constructor shape is declared by the `UseCase` Protocol in
       `vultron/core/ports/use_case.py`.
+  - id: HP-01-046
+    priority: MUST
+    kind: project
+    statement: >-
+      Each handler use-case class and each `SvcBTTriggerBase` subclass MUST take
+      `sync_port` and `wire_render_port` as required keyword-only arguments, never
+      `X | None`. Neither has a default.
+    rationale: >-
+      A ledger commit renders its snapshot through the render port (ARCH-20-001)
+      and fans the entry out through the sync port (SYNC-02-003). A required
+      dependency is never optional (ARCH-10-001), so the type checker refuses a
+      construction without them and no node checks for a missing port at run
+      time (#4187).
+    verification: >-
+      `test/architecture/test_use_cases_require_ports.py` checks that each
+      received use case, each BT trigger and `run_received_tree` take both ports
+      keyword-only, with no default and typed as the port, and that the runner
+      hands both to its `BTBridge`.
+    relationships:
+    - rel_type: refines
+      spec_id: HP-01-001
   - id: HP-01-013
     priority: MUST
     kind: project

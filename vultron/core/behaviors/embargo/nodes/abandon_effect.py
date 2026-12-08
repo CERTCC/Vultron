@@ -37,7 +37,7 @@ from vultron.core.models.embargo_apply import (
     RegisterStep,
     RegisterStepKind,
 )
-from vultron.core.predicates.addressing import snapshot_actor_id
+from vultron.core.predicates.addressing import snapshot_sender_id
 from vultron.errors import VultronValidationError
 
 
@@ -68,6 +68,9 @@ class ApplyEmbargoAbandonmentFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
         if (f := self._require_datalayer()) is not None:
             return f
         entry = self._get_entry()
+        # Read before the apply writes anything, so a recorded entry naming
+        # no actor raises with nothing to take back (BT-HELPER-01).
+        sender_id = snapshot_sender_id(entry.payload_snapshot)
         before = self._resolve_case_replica(entry.context)
         status = super().update()
         after = self._resolve_case_replica(entry.context)
@@ -78,7 +81,7 @@ class ApplyEmbargoAbandonmentFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
         ):
             log_em_transition(
                 self.logger,
-                snapshot_actor_id(entry.payload_snapshot.get("actor")) or "",
+                sender_id,
                 entry.context,
                 before.em_state,
                 after.em_state,

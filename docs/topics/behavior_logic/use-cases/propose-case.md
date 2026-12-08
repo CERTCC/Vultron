@@ -79,7 +79,9 @@ When they do not share a container, a proposal sent to that URL goes back to the
 ## The mechanical path
 
 Accepting a proposal is the largest single cascade in the protocol.
-The accepting service does the steps below, and the order is not interchangeable.
+The accepting service does the steps below.
+The protocol fixes no order among the records written before the `Create(VulnerabilityCase)`, except where one record needs another, as the embargo needs the owner's record it seeds (CM-14-002).
+What it does fix is that the `Create` carries every one of those records (CM-14-001), and that the ledger commits come after both the `Accept(CaseProposal)` and the `Create` are queued (CP-09-009).
 
 | Step | What it establishes |
 |---|---|

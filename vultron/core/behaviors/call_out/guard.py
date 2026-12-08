@@ -208,7 +208,7 @@ class SynchronousCallOut(py_trees.decorators.Decorator):
         self._write(self._checked_data(answer))
         if answer.verdict is CallOutVerdict.YES:
             return Status.SUCCESS
-        self.feedback_message = answer.reason or ""
+        self.feedback_message = answer.no_reason
         return Status.FAILURE
 
     def _take_answer(self) -> CallOutAnswer:
@@ -247,10 +247,8 @@ class SynchronousCallOut(py_trees.decorators.Decorator):
                 f"named {contract.refusal_reason_key!r}, its reason key; the "
                 "reason travels only as the answer's reason (ADR-0183)."
             )
-        # The model guarantees a reason on a no answer.
-        assert answer.reason is not None
         payload = {
-            contract.refusal_reason_key: answer.reason,
+            contract.refusal_reason_key: answer.no_reason,
             **answer.refusal,
         }
         _check_data(name, "no", payload, contract.refusal_ports)

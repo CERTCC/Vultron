@@ -42,6 +42,7 @@ from test.support.received import (
     with_evidence,
 )
 from test.support.signing import signed_body
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.case.nodes.intake import (
     IntakeReceivedActivityNode,
@@ -644,7 +645,9 @@ def test_a_sender_guard_refusal_records_nothing() -> None:
     ).model_copy(update={"receiving_actor_id": receiver})
 
     result = run_in_act(
-        AddParticipantStatusToParticipantReceivedUseCase(dl, event)
+        AddParticipantStatusToParticipantReceivedUseCase(
+            dl, event, **use_case_ports(dl)
+        )
     )
 
     assert result.disposition == HandlerDisposition.REFUSED
