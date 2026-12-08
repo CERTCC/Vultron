@@ -364,3 +364,15 @@ def test_an_option_that_is_no_step_from_the_case_is_refused() -> None:
     other = _case("unready-unready no-embargo").options[0]
     with pytest.raises(ValueError, match="not a step"):
         judge_option(_CASE.prefix, other, view_desiderata(2))
+
+
+def test_an_option_the_advice_did_not_judge_has_no_place() -> None:
+    judgment = judge_options(_CASE.prefix, _CASE.options[:1])
+    with pytest.raises(KeyError, match="not a judged option"):
+        judgment.of(_CASE.options[1])
+
+
+def test_a_controller_names_its_kind_and_its_vendor() -> None:
+    assert str(vendor_controller(2)) == "vendor 2"
+    assert str(COORDINATOR) == "coordinator"
+    assert str(NOBODY) == "nobody"

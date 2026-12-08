@@ -232,3 +232,17 @@ def test_an_option_meets_raises_breaks_or_lowers_against_where_the_case_stood(
 ) -> None:
     """A desideratum that no longer applies is not a loss."""
     assert goal.move is move
+
+
+def test_an_in_play_state_with_no_future_in_scope_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The judgment reads a likelihood only where the classifier says in
+    play; a classifier that put a desideratum in play with no future in its
+    scope would leave nothing to read."""
+    from vultron.measure.advice import goals
+
+    monkeypatch.setattr(goals, "desideratum_status", lambda _: _S.IN_PLAY)
+    gone = _reading(None, Fraction(0))
+    with pytest.raises(ValueError, match="no future that enters its scope"):
+        judge_goal(_KEY, gone, gone)
