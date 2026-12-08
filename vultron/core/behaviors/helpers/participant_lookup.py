@@ -22,6 +22,9 @@ from vultron.core.behaviors.helpers.ports_base import (
     DataLayerConditionWithPorts,
 )
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.participants.role_predicate import (
+    require_indexed_record_readable_at_case_manager,
+)
 
 
 class FindParticipantByActorIdNode(DataLayerConditionWithPorts):
@@ -31,6 +34,12 @@ class FindParticipantByActorIdNode(DataLayerConditionWithPorts):
     Iterates ``case.case_participants`` and resolves each participant reference
     until it finds a participant whose ``attributed_to`` matches the target
     actor ID. On success the matched participant is written to the blackboard.
+
+    On the CASE_MANAGER's copy of the case, an index entry for the target
+    actor whose record nothing supplies raises
+    :class:`~vultron.errors.VultronOwnRecordMissingError` before the scan: it
+    is the manager's own fault, never "no participant" (#7090).  On a
+    participant's copy the scan runs as before.
     """
 
     def __init__(
@@ -142,6 +151,9 @@ class FindParticipantByActorIdNode(DataLayerConditionWithPorts):
         case_obj, failure = self._require_case(self.case_id)
         if failure is not None:
             return failure  # Regime 1 (ADR-0087)
+        require_indexed_record_readable_at_case_manager(
+            self.target_actor_id, case_obj, self.datalayer
+        )
 
         index_match = case_obj.actor_participant_index.get(
             self.target_actor_id

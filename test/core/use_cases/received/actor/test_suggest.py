@@ -1151,9 +1151,6 @@ class TestOwnersInviteAtCaseManager:
     ) -> tuple[SqliteDataLayer, OfferActorToCaseReceivedUseCase]:
         """The Owner's Offer(Actor), with the Owner's indexed record deleted."""
         dl = self._setup_dl(seed_case_manager)
-        assert dl.delete(
-            "CaseParticipant", f"{self._CASE_ID}/participants/owner"
-        )
         activity = recommend_actor_activity(
             make(as_Actor, id_=self._INVITEE_ID),
             target=_case_ref(self._CASE_ID),
@@ -1162,7 +1159,12 @@ class TestOwnersInviteAtCaseManager:
             roles=["vendor"],
             at=authored_at(),
         )
+        # Delivered first: the test's sender numbers the Offer from the
+        # store, and that read is not the fault under test.
         event = make_payload(activity, receiving_actor_id=TEST_ACTOR_ID, at=dl)
+        assert dl.delete(
+            "CaseParticipant", f"{self._CASE_ID}/participants/owner"
+        )
         use_case = OfferActorToCaseReceivedUseCase(
             dl,
             event,
@@ -1184,32 +1186,20 @@ class TestOwnersInviteAtCaseManager:
         """A lookup fault on the Owner's record never forwards the Offer.
 
         The delivery commits nothing and forwards no
-        ``Offer(CaseParticipant)`` to the Owner (#4097).  Today the sender
-        guard runs first and refuses the Offer as "not a participant", so
-        this test does not reach the owner guard: the owner guard's raise is
-        pinned in ``test_case_owner_standing_lookup_fault.py``, and the
-        sender guard's refusal is #7090.
+        ``Offer(CaseParticipant)`` to the Owner (#4097).  The sender guard
+        runs first and raises on the CASE_MANAGER's unreadable record
+        (#7090), so this test does not reach the owner guard: the owner
+        guard's raise is pinned in ``test_case_owner_standing_lookup_fault.py``.
         """
         dl, use_case = self._owners_offer_with_unreadable_record(
             make_payload, seed_case_manager
         )
-        try:
-            result = run_in_act(use_case)
-        except VultronBTInternalError:
-            pass  # #7090 fixed: the sender guard raises too
-        else:
-            assert result.disposition is not HandlerDisposition.APPLIED
+        with pytest.raises(VultronBTInternalError):
+            run_in_act(use_case)
         assert list(dl.list_objects("CaseLedgerEntry")) == []
         assert self._sealed_bodies(dl) == []
 
     @pytest.mark.spec("BTND-09-004")
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "#7090: SenderIsParticipantNode reads the unreadable record as"
-            " 'not a participant' and refuses the Owner"
-        ),
-    )
     def test_the_owners_offer_with_an_unreadable_owner_record_is_internal(
         self,
         make_payload: Callable[..., Any],
