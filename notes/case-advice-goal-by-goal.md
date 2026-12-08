@@ -4,6 +4,10 @@ status: draft
 kind: plan
 tracks:
   - "#7115"   # idea: case advice judges each option goal by goal
+  - "#7154"   # the judgement and the pathology results
+  - "#7155"   # the shadow page with the two pickers
+  - "#7156"   # hindsight marks: beaten or not beaten
+  - "#7157"   # one list: options, good practices, expectations
   - "#7131"   # the shared desideratum states
   - "#7125"   # remove the bands once the new comparison is checked
   - "#7114"   # epic: options beside the good outcomes they leave in reach
@@ -79,15 +83,15 @@ in its own PR, and the cited blind spots stay visible without turning CI red.
 
 1. #7131 gives the desideratum status its six states. The judgement uses that
    classifier, so it lands first.
-2. The judgement: each option's per-desideratum state, zone, mark, the
+2. #7154, the judgement: each option's per-desideratum state, zone, mark, the
    *beats* relation, the no-harm options and what has to go right, in
    `vultron/measure/advice/`. The same Task restates the pathology cases P1 to
    P8 (`test/measure/advice/pathologies.py`) for the new comparison and records
    their results on a page beside the spike record,
    `docs/topics/measuring_cvd/option_bands.md` (ADR-0235 § Validation).
-3. The shadow page, the hindsight marks, and the one list of options, good
-   practices and expectations. These read the judgement and do not depend on
-   one another.
+3. The shadow page (#7155), the hindsight marks (#7156), and the one list of
+   options, good practices and expectations (#7157). These read the judgement
+   and do not depend on one another.
 4. #7125 removes the bands, layers and generated action rules, and repoints
    the specs, notes, pages and glossary. #7132 writes the reader pages.
 
