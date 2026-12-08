@@ -94,6 +94,9 @@ from vultron.core.behaviors.case.nodes.proposal_case_lookup import (
     find_proposer_case,
     proposal_case_ids,
 )
+from vultron.core.behaviors.case.nodes.proposal_emits import (
+    EmitAcceptCaseProposalNode,
+)
 from vultron.core.behaviors.sender_entitlement import SenderRule
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.actor import VultronOrganization
@@ -526,6 +529,45 @@ class TestAFailedRejectDoesNotBecomeAnAccept:
 
         with pytest.raises(RuntimeError, match="no decline record"):
             node._on_success("https://example.org/reject/1", "{}")
+
+
+@pytest.mark.spec("RF-08-001")
+@pytest.mark.parametrize(
+    "node_cls", [EmitAcceptCaseProposalNode, EmitRejectCaseProposalNode]
+)
+def test_an_answer_with_no_received_create_is_a_wiring_error(
+    node_cls: type[EmitAcceptCaseProposalNode | EmitRejectCaseProposalNode],
+    dl: SqliteDataLayer,
+) -> None:
+    """The answer names the received ``Create(CaseProposal)``; a run that put
+    none on the blackboard cannot build one, so the node raises rather than
+    send an answer naming nothing.  The node is ticked through the bridge, as
+    its trees run it, so the raise is the one its own ``update`` reaches."""
+    node = node_cls(
+        proposal_id=_PROPOSAL_URI,
+        proposer_uri=_VENDOR_URI,
+        proposal_dict=_proposal(
+            _PROPOSAL_URI, _VENDOR_URI, _REPORTER_URI
+        ).model_dump(mode="json", by_alias=True, serialize_as_any=True),
+    )
+
+    result = run_tree(
+        BTBridge(
+            datalayer=dl,
+            wire_render_port=As2WireRenderAdapter(),
+            trigger_activity=TriggerActivityAdapter(dl),
+            sync_port=SyncActivityAdapter(dl),
+        ),
+        tree=node,
+        actor_id=_CASE_ACTOR_URI,
+    )
+
+    assert result.status == Status.FAILURE
+    assert result.internal_error is True
+    assert "RF-08-001" in result.feedback_message + " ".join(
+        result.errors or []
+    )
+    assert _types_in_outbox(dl) == []
 
 
 # ---------------------------------------------------------------------------
