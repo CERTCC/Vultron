@@ -19,9 +19,10 @@ minutes.
 
 The files are the branch diff against the merge base with ``origin/<base>``,
 committed, uncommitted and untracked, less deleted files, plus the test
-files that import what the diff changed: the targeted set ``targeted-tests``
-selects (:func:`branch_selection`), so one import index answers both. An
-unchanged test that calls a changed signature wrongly is then a local
+files ``targeted-tests`` selects for the same diff (:func:`branch_selection`):
+each test importing a changed name or module, each changed module's mirror
+test, and the importers of a changed test helper, so one import index answers
+both. An unchanged test that calls a changed signature wrongly is then a local
 finding, not a CI one (#7036). Only a file inside pyright's own scope is
 passed: the ``include`` and ``exclude`` lists of ``pyrightconfig.json``, so
 the scope is still declared in one place (IMPLTS-07-021). With no such file
@@ -71,8 +72,9 @@ PYRIGHT_ARGV = ("uv", "run", "pyright")
 HEAVY_SLICE = 100
 
 #: How long a large slice waits for a slot, in seconds, before the wrapper
-#: gives up (exit 75). Below the pre-push mirror's 1200 s check timeout, so
-#: a long wait there is reported as no slot, not as a timed-out pyright.
+#: gives up (exit 75). Below the pre-push mirror's default check timeout
+#: (1200 s), so there a long wait is reported as no slot, not as a
+#: timed-out pyright; a shorter ``--timeout`` can still end the wait first.
 HEAVY_SLICE_WAIT = 600
 
 

@@ -42,15 +42,11 @@ from vultron.metadata.planning.pyright_changed import (
     select_files,
     select_slice,
 )
-from vultron.metadata.text_cache import CACHE_DIR_ENV
+
+#: Index into an empty on-disk cache, never the host's (#7036).
+pytestmark = pytest.mark.usefixtures("empty_text_cache")
 
 _REPO_ROOT = Path(__file__).parents[2]
-
-
-@pytest.fixture(autouse=True)
-def _empty_text_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Index test files afresh, never into the host's shared cache."""
-    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path / "text-cache"))
 
 
 #: The project's scope as `pyrightconfig.json` declares it, in its shapes: a

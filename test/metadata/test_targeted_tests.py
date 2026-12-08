@@ -42,9 +42,11 @@ from vultron.metadata.specs.backstop import (
     module_name,
 )
 from vultron.metadata.specs.backstop._model import TestFile
-from vultron.metadata.text_cache import CACHE_DIR_ENV
 
 #: What every printed gate command starts with: the lock, then the ceiling.
+#: Index into an empty on-disk cache, never the host's (#7036).
+pytestmark = pytest.mark.usefixtures("empty_text_cache")
+
 _GATE_PREFIX = under_heavy_lock(GATE_CEILING)
 
 SOURCE = """\
@@ -1299,14 +1301,6 @@ def test_cli_paths_with_overlap_is_a_usage_error(
 
 
 # --- The index of a test file is kept on disk (#7036) -----------------------
-
-
-@pytest.fixture(autouse=True)
-def empty_text_cache(tmp_path: Path, monkeypatch: MonkeyPatch) -> Path:
-    """Index test files afresh, never into the host's shared cache."""
-    cache = tmp_path / "text-cache"
-    monkeypatch.setenv(CACHE_DIR_ENV, str(cache))
-    return cache
 
 
 _INDEXED_SOURCE = (

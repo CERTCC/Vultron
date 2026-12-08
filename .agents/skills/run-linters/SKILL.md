@@ -29,15 +29,15 @@ ruff runs directly: a whole-tree pass takes about a second, so a fingerprint
 lookup would cost a real share of the work it saves. `pyright-changed` runs
 pyright on the Python files the branch changed against `origin/main`
 (committed, uncommitted and untracked), plus the test files `targeted-tests`
-selects for the same diff (each test importing a changed name or module, and
-the importers of a changed test helper), that lie inside the `include` and
-`exclude` scope of `pyrightconfig.json`. With no such file, it passes without
-running pyright. It goes through the shared `run-if-changed.sh` guard, which
-skips it when its inputs (the `vultron/`+`test/` sources,
-`pyrightconfig.json`, and `uv.lock`) are unchanged since its last successful
-run; the import index reads nothing outside them. A slice of more than
-`HEAVY_SLICE` (100) files runs pyright in a heavy-check slot, waiting at most
-600 s; a smaller one takes no slot.
+selects for the same diff (each test importing a changed name or module, each
+changed module's mirror test, and the importers of a changed test helper), that
+lie inside the `include` and `exclude` scope of `pyrightconfig.json`. With no
+such file, it passes without running pyright. It goes through the shared
+`run-if-changed.sh` guard, which skips it when its inputs (the
+`vultron/`+`test/` sources, `pyrightconfig.json`, and `uv.lock`) are unchanged
+since its last successful run; the import index reads nothing outside them. A
+slice of more than `HEAVY_SLICE` (100) files runs pyright in a heavy-check
+slot, waiting at most 600 s; a smaller one takes no slot.
 
 Measured runtimes (2026-12-08, one heavy-check slot on a 16-CPU host, #7036):
 
