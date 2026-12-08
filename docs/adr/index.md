@@ -299,7 +299,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0222 An Embedded Act or Object Travels Exactly as Its Author Signed It, or by Its Id](0222-an-embedded-act-travels-exactly-as-its-author-sent-it-or-by-its-id.md) *(revision 3)* *(provisional)*
 - [ADR-0223 A Behavior Tree Node Catches Only the Errors It Expects, and Every Other Error Escapes the Tree](0223-a-behavior-tree-node-catches-only-the-errors-it-expects-and-every-other-error-escapes-the-tree.md) *(provisional)*
 - [ADR-0224 A Received Activity Is Routed and Handled as Its Sender Sent It](0224-a-received-activity-is-routed-and-handled-as-its-sender-sent-it.md) *(revision 3)* *(provisional)*
-- [ADR-0226 How an Embargo Ends Is Judged by What Made It End, and a Public-State Claim States Its Basis](0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md) *(revision 5)* *(provisional)* — partially supersedes 0210-how-the-case-manager-accepts-a-reported-p-x-or-a-value.md
+- [ADR-0226 How an Embargo Ends Is Judged by What Made It End, and a Public-State Claim States Its Basis](0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md) *(revision 6)* *(provisional)* — partially supersedes 0210-how-the-case-manager-accepts-a-reported-p-x-or-a-value.md
 - [ADR-0232 Every Message Is Point to Point](0232-every-message-is-point-to-point.md) *(provisional)*
 
 ## Proposed ADRs

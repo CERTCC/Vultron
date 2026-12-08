@@ -63,6 +63,12 @@ These rules live in `vultron/measure/history/` (`derive.py`, `snapshot.py`).
 - **Read the case's public state from case statuses only.** A case status nested in
   a participant status is that participant's report; adoption is the event
   (CEH-03-012).
+- **Read public-state bases from every status, as observations.** The P, X or A
+  event carries only its adopting case status's bases (CEH-04-021), but a
+  participant's report is ledgered first, so the history keeps every stated basis,
+  and each flag an author first raises with none, as an observation beside the
+  events (CEH-04-022). A breach is one per embargo, read from those observations,
+  and never counted against a participant (CEH-08-007, CEH-08-009).
 - **Activation is the owner's consent.** The Case Owner's activating
   `Update(EmbargoEvent)` makes its own row `AGREED`, and a revision ending no
   later carries every signatory over, so derive both from the activation entry

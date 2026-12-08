@@ -46,7 +46,11 @@ from pydantic import (
 
 from vultron.core.models._helpers import as_utc, timestamp_serializer
 from vultron.errors import VinceCaseRecordsError
-from vultron.primitives import NonEmptyString, is_blank_string
+from vultron.primitives import (
+    NonEmptyString,
+    is_blank_string,
+    validation_problems,
+)
 
 
 def _blank_is_absent(value: object) -> object:
@@ -186,12 +190,7 @@ READS = ("case", "report", "posts", "vuls", "vendors", "vendors/vuls", "note")
 
 def _problem(read: str, exc: ValidationError) -> str:
     """*exc* as one line naming each failing field, never its value."""
-    fields = "; ".join(
-        f"{'.'.join(str(part) for part in error['loc']) or '(record)'}:"
-        f" {error['msg']}"
-        for error in exc.errors(include_input=False)
-    )
-    return f"{read}: {fields}"
+    return f"{read}: {validation_problems(exc, root='(record)')}"
 
 
 @dataclass(frozen=True)
