@@ -45,14 +45,14 @@ from vultron.core.behaviors.inbox.nodes.pipeline import (
 
 
 @pytest.fixture(autouse=True)
-def _reset_blackboard_clients() -> Iterator[None]:
-    """Re-enable the activity stream and drop clients after each test.
+def _enable_activity_stream() -> Iterator[None]:
+    """Re-enable the blackboard activity stream after each test.
 
-    The root ``clear_py_trees_blackboard`` fixture clears the storage.
+    The root ``clear_py_trees_blackboard`` fixture clears the storage and the
+    client registry.
     """
     yield
     py_trees.blackboard.Blackboard.enable_activity_stream()
-    py_trees.blackboard.Blackboard.clients.clear()
 
 
 # ---------------------------------------------------------------------------

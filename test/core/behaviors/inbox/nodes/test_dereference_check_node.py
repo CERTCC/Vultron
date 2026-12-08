@@ -17,7 +17,6 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-import py_trees
 import pytest
 from py_trees.ports import NoDataAvailable
 
@@ -275,7 +274,6 @@ def test_an_unfit_fetched_object_is_a_warning_and_a_failed_fetch(
 
 
 def test_an_unwired_port_input_raises_no_data_available() -> None:
-    py_trees.blackboard.Blackboard.clients.clear()
     node = DereferenceCheckNode(name="DereferenceCheckNode")
     node.setup_ports()
 

@@ -95,7 +95,8 @@ def _make_event(
 def _enable_activity_stream() -> Iterator[None]:
     """Re-enable the blackboard activity stream after each test.
 
-    The root ``clear_py_trees_blackboard`` fixture clears the storage.
+    The root ``clear_py_trees_blackboard`` fixture clears the storage and the
+    client registry.
     """
     yield
     py_trees.blackboard.Blackboard.enable_activity_stream()

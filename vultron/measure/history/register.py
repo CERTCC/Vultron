@@ -87,9 +87,14 @@ class RebuiltRegister:
     def _ids_at(self, status: EmbargoRegisterStatus) -> list[str]:
         return [i for i, held in self.statuses.items() if held is status]
 
-    def propose(self, embargo_id: str) -> None:
-        """A proposal opens a new entry; a repeat of it changes nothing."""
-        self._step(embargo_id, _T.PROPOSE)
+    def propose(self, embargo_id: str) -> bool:
+        """A proposal opens a new entry; a repeat of it changes nothing.
+
+        Returns whether it opened the entry: a relayed copy of a proposal,
+        or a re-invitation to an entry already open or in force
+        (EMB-17-003), opens none.
+        """
+        return self._step(embargo_id, _T.PROPOSE)
 
     def activate(self, embargo_id: str) -> None:
         """An activation puts *embargo_id* in force, superseding the other.
