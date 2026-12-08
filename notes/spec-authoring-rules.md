@@ -19,8 +19,8 @@ description: >
   PR-only marker-coverage guards (an added untested requirement, and an edit
   to an untested one, SR-05-019) and the strict-xfail pattern; priority tiers
   (MS-02-003/004); the `verification_debt` ratchet and its growth guard
-  (MS-10-005 to MS-10-009, MS-10-016); a protocol clause naming a test file,
-  not a directory (MS-10-009); one
+  (MS-10-005 to MS-10-009, MS-10-016); a protocol or foundation clause
+  naming a test file, not a directory (MS-10-009); one
   obligation per requirement in plain sentences, and how to split a compound
   one (MS-03); stating the decided obligation, not an implementation setting
   such as a cron or timeout; guards that
@@ -360,9 +360,9 @@ Name a test the way pytest does: `file.py::Class::method`, not
 the files and directories the clause names, so name its module when it lives
 elsewhere. A `protocol` or `foundation` clause that names test files needs the
 spec's marker in one of them (MS-10-011); `spec-lint --changed-since
-origin/main` reports a requirement you touched that lacks it. A `protocol`
-clause names a test file, not only a test directory: "tests in `test/demo/`
-confirm ..." names no check a reader can open and skips the marker check, so
+origin/main` reports a requirement you touched that lacks it. Such a clause
+names a test file, not only a test directory: "tests in `test/demo/` confirm
+..." names no check a reader can open and skips the marker check, so
 `spec-lint` fails it (MS-10-009).
 
 ---
