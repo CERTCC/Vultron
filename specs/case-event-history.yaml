@@ -1914,10 +1914,11 @@ groups:
     adr:
     - ADR-0229
     statement: >-
-      The path preferences MUST record, for each report closure, whether attacks
-      were first observed in a later entry than the closure, in the same entry or
-      an earlier one, or not at all. Attacks are first observed at the earlier of
-      the first status that reports them and the case's observed-attacks event.
+      For each report closure, the path preferences MUST record whether attacks
+      were first observed after it, at or before it, or not at all. Attacks are
+      first observed at the earlier of the first status that reports them and the
+      case's observed-attacks event. Attacks in the closing entry are not after
+      the closure.
     rationale: >-
       An attack succeeds only on a system without the fix, so attacks after a
       close show that deployment was not complete somewhere then, inside the case
@@ -1944,12 +1945,11 @@ groups:
     adr:
     - ADR-0229
     statement: >-
-      The path preferences MUST record, for the case, whether attacks were first
-      observed after every deployer of the case had a fix-deployed event. A case
-      with no deployer MUST be recorded as having no deployer, and a case with a
-      deployer that has no fix-deployed event as not all deployed, never as a
-      reading of attacks after deployment. Attacks in the entry of the last
-      deployment are not after it.
+      For the case, the path preferences MUST record whether attacks were first
+      observed after every deployer had deployed, or why that moment never came.
+      The reason is no deployer, or a deployer with no fix-deployed event, and
+      neither is read as a deployment. Attacks in the entry of the last deployment
+      are not after it.
     rationale: >-
       The case's own deployers all had the fix, so attacks after that point are
       direct evidence of vulnerable systems outside the case (ADR-0229), which can
@@ -1979,8 +1979,8 @@ groups:
     - ADR-0229
     statement: >-
       A deployer of the case MUST be a participant that has joined and holds the
-      Deployer role, or that has a fix-deployed event. An invitee that has not
-      joined MUST NOT be a deployer of the case.
+      Deployer role, or a participant with a fix-deployed event. An invitee that
+      has not joined is outside the case.
     rationale: >-
       The history records no roles, so the deployers are read from the states the
       same walk reached. The walk emits a fix-deployed event only for a Deployer or
