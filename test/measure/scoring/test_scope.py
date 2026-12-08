@@ -44,6 +44,7 @@ from vultron.measure.baselines import (
     EXTENDED,
     ONE_VENDOR_MODEL,
     ORIGINAL,
+    ChanceReading,
     EmbargoEnd,
     Event,
     EventKind,
@@ -660,6 +661,7 @@ def _scored(met: Fraction = Fraction(1, 2)) -> TermScore:
         theme=Theme.EMBARGO,
         weight=Fraction(1, 2),
         met=met,
+        entered=Fraction(1),
     )
 
 
@@ -667,6 +669,59 @@ def _scored(met: Fraction = Fraction(1, 2)) -> TermScore:
 def test_a_probability_outside_zero_and_one_is_refused(met: Fraction) -> None:
     with pytest.raises(ValidationError, match=r"probability .* is not in"):
         _scored(met)
+
+
+@pytest.mark.parametrize("entered", [Fraction(-1), Fraction(3, 2)])
+def test_a_chance_of_entering_the_scope_outside_zero_and_one_is_refused(
+    entered: Fraction,
+) -> None:
+    with pytest.raises(ValidationError, match=r"entering the scope .* is not"):
+        TermScore(
+            notation=r"$\evE \prec \evP$",
+            theme=Theme.EMBARGO,
+            weight=Fraction(1, 2),
+            met=Fraction(1),
+            entered=entered,
+        )
+
+
+def test_an_outcome_below_the_share_never_entering_the_scope_is_refused() -> (
+    None
+):
+    """Ends that never enter the scope count as met, so with half the ends
+    outside it the outcome is at least 1/2."""
+    with pytest.raises(ValidationError, match="never entered"):
+        TermScore(
+            notation=r"$\evE \prec \evP$",
+            theme=Theme.EMBARGO,
+            weight=Fraction(1, 2),
+            met=Fraction(1, 4),
+            entered=Fraction(1, 2),
+        )
+
+
+@pytest.mark.parametrize(
+    ("met", "entered", "value"),
+    [
+        (Fraction(3, 4), Fraction(1, 2), Fraction(1, 2)),
+        (Fraction(1, 2), Fraction(1, 2), Fraction(0)),
+        (Fraction(1), Fraction(0), None),
+        (Fraction(1, 3), Fraction(1), Fraction(1, 3)),
+    ],
+)
+def test_a_term_gives_back_the_reading_it_was_scored_from(
+    met: Fraction, entered: Fraction, value: Fraction | None
+) -> None:
+    term = TermScore(
+        notation=r"$\evE \prec \evP$",
+        theme=Theme.EMBARGO,
+        weight=Fraction(1, 2),
+        met=met,
+        entered=entered,
+    )
+    assert term.reading == ChanceReading(
+        value=value, entered=entered, outcome=met
+    )
 
 
 @pytest.mark.parametrize("weight", [Fraction(-1), Fraction(3, 2)])
@@ -677,6 +732,7 @@ def test_a_weight_outside_zero_and_one_is_refused(weight: Fraction) -> None:
             theme=Theme.EMBARGO,
             weight=weight,
             met=Fraction(1, 2),
+            entered=Fraction(1),
         )
 
 

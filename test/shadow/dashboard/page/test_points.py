@@ -106,7 +106,7 @@ def test_the_full_desiderata_table_follows_the_picked_point(
     assert isinstance(captions, list)
     assert DESIDERATA_NOTE in captions
     open_, broken = (
-        DESIDERATUM_BADGES[DesideratumStatus.OPEN],
+        DESIDERATUM_BADGES[DesideratumStatus.IN_PLAY],
         DESIDERATUM_BADGES[DesideratumStatus.BROKEN],
     )
     assert _vendor_status(at_point, "ExOwn ≺ P") == open_

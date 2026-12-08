@@ -364,8 +364,8 @@ the case from where it stands.
 *Avoid*: open (an open option is a different thing), kept, at stake
 
 **Broken** (desideratum):
-A desideratum that can no longer be met in any future of the case, because its
-second event came first.
+A desideratum that no future of the case can meet, while some future still enters
+its scope, such as when its second event came first.
 *Avoid*: lost, failed, out of reach
 
 **No longer applies** (desideratum):

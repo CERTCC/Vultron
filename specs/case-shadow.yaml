@@ -252,6 +252,32 @@ groups:
       asserts the page shows it and no caption says "darkest".
     stories:
     - story_2026_103
+  - id: SHD-03-005
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      The case shadow tool MUST mark each desideratum of a vendor's scope with
+      one of six states: met, broken, in play, no longer applies, unknown or
+      not scored. A scored desideratum's state MUST be read from the ends the
+      vendor's walk can still reach: no longer applies when no end enters its
+      scope; broken when some end enters its scope and no end meets it; met
+      when every end enters its scope and meets it; and in play otherwise.
+    rationale: >-
+      A case's standing and case advice use one list of states, so "met"
+      means the same thing on every page (ADR-0235 rule 1). A desideratum whose
+      scope the case can no longer enter is neither met nor broken. A case
+      score still counts such a desideratum as met (ADR-0182); that is a
+      scoring rule, not a state, so the score does not change.
+    verification: >-
+      `test/measure/standing/test_standing.py::test_a_desideratums_state_is_read_from_the_ends_the_walk_can_reach`
+      asserts each state, the mixed "meet or never enter" case among them,
+      and
+      `test/measure/standing/test_standing.py::test_a_report_closed_as_invalid_leaves_its_valid_desiderata_behind`
+      asserts that a desideratum that no longer applies still scores as met.
+    stories:
+    - story_2026_103
 - id: SHD-04
   title: Live Vultron Case Reader
   specs:
