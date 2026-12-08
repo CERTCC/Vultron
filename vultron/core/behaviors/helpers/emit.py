@@ -42,15 +42,19 @@ class _EmitSingleActivityBase(DataLayerActionWithPorts, EmitCapable):
     ``(activity_id, activity_dict)``.  A node whose activity is recorded in
     the case ledger subclasses
     :class:`~vultron.core.behaviors.sync.commit_tree.EmitsWithComposedCommit`
-    and overrides ``_record_sent()`` to publish the entry: ``update()``
-    calls it after the outbox write, because a ledger entry records a
-    completed act and a send is complete once the activity is in this
-    actor's outbox (ADR-0119, SYNC-09-002).  The commit is the node's own
-    child, run after ``update()`` in the same act, so the outbox entry is
-    not delivered before the commit, and a refused commit leaves nothing
-    queued (OX-03-002, ADR-0146, BT-25-001).  The optional ``_on_success()``
-    hook is called once the act's send (and its commit, if any) has landed,
-    and is useful for domain-specific log messages.
+    and names the entry's type in ``_SENT_SEMANTIC_TYPE``; only a node
+    whose type is chosen per act overrides ``_record_sent()``, which
+    publishes the entry.  ``update()`` calls it after the outbox write,
+    because a ledger entry records a completed act and a send is complete
+    once the activity is in this actor's outbox (ADR-0119, SYNC-09-002).
+    For such a node the commit is its own child, run after ``update()`` in
+    the same act, so the outbox entry is not delivered before the commit,
+    and a refused commit leaves nothing queued (OX-03-002, ADR-0146,
+    BT-25-001).  A node that commits as a nested tree in its own
+    ``update()`` (``_CommitCaseManagerActivityBase``) does neither.  The
+    optional ``_on_success()`` hook is called once the act's send (and its
+    commit, if any) has landed, and is useful for domain-specific log
+    messages.
 
     When *captured* is provided, ``captured["activity"]`` is set to the
     serialised activity dict on success, avoiding a follow-up ``dl.read()``
@@ -101,10 +105,11 @@ class _EmitSingleActivityBase(DataLayerActionWithPorts, EmitCapable):
         Called after the outbox write, in the same act (:meth:`_one_act`),
         whether or not that write queued the activity: an id already pending
         is not queued again (OX-06-002) and is still recorded (ADR-0119).
-        The commit child that follows ``update()`` records the entry; a
+        In an
+        :class:`~vultron.core.behaviors.sync.commit_tree.EmitsWithComposedCommit`
+        node, the commit child that follows ``update()`` records the entry; a
         refused commit rolls the act back, taking the outbox write with it,
-        and raises to ``BTBridge``
-        (:class:`~vultron.core.behaviors.sync.commit_tree.EmitsWithComposedCommit`).
+        and raises to ``BTBridge``.
         """
 
     def _one_act(self) -> AbstractContextManager[None]:
