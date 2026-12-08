@@ -88,8 +88,7 @@ class DataLayerClient(BaseModel):
     ADR-0073: a container may host more than one actor (a CaseActor co-hosted
     in a single-container exchange demo, say), so ``/datalayer/{case_id}``
     alone no longer says whose replica to read.  Use :meth:`dl_path` to build inspection
-    paths rather than
-    hand-writing ``/datalayer/...``.
+    paths rather than hand-writing ``/datalayer/...``.
     """
 
     base_url: str = BASE_URL

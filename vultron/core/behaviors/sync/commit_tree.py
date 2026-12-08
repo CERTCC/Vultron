@@ -43,11 +43,10 @@ def create_commit_log_entry_tree() -> py_trees.behaviour.Behaviour:
 
     Guarded by
     :class:`~vultron.core.behaviors.sync.nodes.ledger_authority.DeclineForeignLedgerCommitNode`
-    so that only the store holding the canonical log claims an index in it.  The
-    guard is the Sequence's first child and raises, having written nothing, when
-    the executing actor is not one this container hosts: no sanctioned path runs
-    a commit there, so it is a fault, never a decline (CLP-10-014, BT-05-005,
-    ADR-0109).
+    so that only the store holding the canonical log claims an index in it.  The guard
+    is the Sequence's first child and raises, having written nothing, when the executing
+    actor is not one this container hosts: no sanctioned path runs a commit there, so it
+    is a fault, never a decline (CLP-10-014, BT-05-005, ADR-0109).
 
     The mint sequence is one
     :class:`~vultron.core.behaviors.act_transaction.ActTransaction`, so the

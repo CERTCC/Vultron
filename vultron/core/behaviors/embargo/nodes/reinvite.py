@@ -22,8 +22,8 @@ earliest-expiring open proposal, either one before its end time
 (EMB-17-003).  The
 re-invite is a relay
 (:class:`~vultron.core.behaviors.embargo.nodes.relay.RelayEmbargoInviteToEachNode`),
-narrowed to one fixed recipient: ``attributedTo`` names the current embargo's
-proposer, and it is committed as ``invite_to_embargo_on_case`` (ADR-0152).
+narrowed to one fixed recipient: ``attributedTo`` names the current embargo's proposer,
+and it is committed as ``invite_to_embargo_on_case`` (ADR-0152).
 """
 
 from typing import TYPE_CHECKING

@@ -24,10 +24,10 @@ in a top-level class and every module-level function, and lists each
 parameter whose name names a per-act value (:func:`names_a_per_act_value`).
 Each site is keyed ``<path>::<qualname>::<parameter>``.  The sites that
 predate the rule are in
-:data:`~test.architecture._per_act_parameter_sites.KNOWN_PER_ACT_PARAMETERS`,
-each tagged with the migration Task that removes it.  A new site fails; a
-listed site that is gone fails until its entry is removed, so the list only
-shrinks.  The close-out Task (#6593) asserts it is empty.
+:data:`~test.architecture._per_act_parameter_sites.KNOWN_PER_ACT_PARAMETERS`, each
+tagged with the migration Task that removes it.  A new site fails; a listed site that is
+gone fails until its entry is removed, so the list only shrinks.  The close-out Task
+(#6593) asserts it is empty.
 
 Every module-level function is read, tick-time helpers included, as the
 #6514 plan and its factory Tasks list them.  Each factory Task decides per

@@ -368,8 +368,7 @@ class as_Announce(as_TransitiveActivity):
 class as_Follow(as_TransitiveActivity):
     """The actor is "following" the object.
     Following is defined in the sense commonly used in Social systems in which the actor
-    is interested in any activity
-    performed by or on the object.
+    is interested in any activity performed by or on the object.
     The target and origin typically have no defined meaning.
     See definition in ActivityStreams Vocabulary <https://www.w3.org/TR/activitystreams-vocabulary/#dfn-follow>
     """
@@ -383,8 +382,7 @@ class as_Follow(as_TransitiveActivity):
 
 class as_Accept(as_TransitiveActivity):
     """The actor accepts the object. The target property can be used in certain
-    circumstances to indicate the context into
-    which the object has been accepted.
+    circumstances to indicate the context into which the object has been accepted.
     """
 
     type_: TA_type = Field(

@@ -28,10 +28,9 @@ Usage (in a markdown-exec Python block)::
     registry = load_registry()
     print(render_for_kind("architecture", registry))
 
-A callout needs one call::
+A page writes a callout as one line, these two statements joined with ``;``::
 
     from vultron.metadata.specs.docs_render import requirement_callout
-
     print(requirement_callout("VM-10-001"))
 
 Submodules, by concern: ``rows`` (one requirement's table row and its cells)

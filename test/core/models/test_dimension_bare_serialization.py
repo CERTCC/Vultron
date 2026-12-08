@@ -303,8 +303,7 @@ class TestStatePersistsThroughTheNormalisationRoundTrip:
     reconstituted the object through the wire vocabulary. When the wire
     class's before-validator recognised only the mapping form of a
     dimension, the bare form left the key unconsumed, the flat field was never set, and
-    the state fell back to its
-    initial value with no error — the #2262 pattern.
+    the state fell back to its initial value with no error — the #2262 pattern.
     """
 
     @staticmethod

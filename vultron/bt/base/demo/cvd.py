@@ -54,12 +54,11 @@ def main(args: argparse.Namespace | SimpleNamespace | None = None) -> None:
          implement any actual communication mechanisms or simulate any complex real-world processes.
 
          One interesting effect of this design is that the places where the demo uses a
-         fuzzer node are often
-         indicative of places where an actual bot would either need to call out to
-         either a data source or
-         a human to decide what to do next. This is a good example of how the Vultron behavior tree
-         can be used to model complex reactive processes in a way that is still easy to
-         understand and reason about.
+         fuzzer node are often indicative of places where an actual bot would either
+         need to call out to either a data source or a human to decide what to do next.
+         This is a good example of how the Vultron behavior tree can be used to model
+         complex reactive processes in a way that is still easy to understand and reason
+         about.
 
     !!! note
 
@@ -70,8 +69,7 @@ def main(args: argparse.Namespace | SimpleNamespace | None = None) -> None:
     !!! warning
 
          This demo is not intended to be a fully realistic simulation of a CVD case. It
-         is only intended
-         to demonstrate the behavior of the Vultron behavior tree.
+         is only intended to demonstrate the behavior of the Vultron behavior tree.
     """
     if args is None:
         args = _parse_args()

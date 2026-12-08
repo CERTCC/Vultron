@@ -27,7 +27,8 @@ A comment keeps its marker (``#``, ``#:``) on each piece. A docstring piece
 keeps the line's indent, and a list item or a Google-style ``name: text``
 entry gets a hanging indent, so the item still reads as one. A line the
 script cannot split without changing what it shows is reported and left
-alone: a code sample in a ``::`` literal block, a fenced block or a doctest,
+alone: a code sample in a ``::`` literal block or a directive such as
+``.. code-block::``, a fenced block or a doctest and its output,
 a table or tree diagram aligned with runs of spaces or box-drawing
 characters, and a comment carrying a pragma (``# noqa``, ``# type:`` …).
 
@@ -81,6 +82,9 @@ _ENTRY_HANG = 4
 #: A line that opens or closes a fenced code block.
 _FENCE_RE = re.compile(r"^\s*```[\w+-]*\s*$")
 
+#: A line that opens a literal block: a ``::`` paragraph end or a directive.
+_LITERAL_OPENER_RE = re.compile(r"::\s*$|^\s*\.\. [\w-]+::")
+
 #: A pragma comment inside a comment's text, which must stay last on its line.
 _PRAGMA_RE = re.compile(
     r"#\s*(?:noqa|type:|nosec|pragma|pyright:|fmt:|ruff:|isort:)",
@@ -133,13 +137,53 @@ def _hang(text: str) -> str:
     return " " * len(bullet.group(0)) if bullet else ""
 
 
-def wrap_comment(line: str) -> list[str]:
-    """A comment *line* split into pieces that each keep its marker.
+#: Text that ends a sentence or a paragraph, after which no line is pulled up.
+_SENTENCE_END = (".", ":", ";", "!", "?", '"""', "'''")
+
+
+def _comment_tail(
+    lines: Sequence[str], index: int, head: tuple[str, str]
+) -> list[str]:
+    """The texts of the comment lines after ``lines[index]`` that end its sentence.
+
+    A split leaves the reported line's last words on a short line of their own,
+    so the lines that finish the same sentence are pulled up and wrapped with
+    it. They must carry the same indent and marker (*head*) and hold plain
+    prose: not blank, not a list item, a pragma or aligned text.
+    """
+    texts: list[str] = []
+    prev = _COMMENT_RE.match(lines[index])
+    last = prev.group(4) if prev else ""
+    for line in lines[index + 1 :]:
+        if last.endswith(_SENTENCE_END):
+            break
+        match = _COMMENT_RE.match(line)
+        if match is None:
+            break
+        indent, marker, _space, text = match.groups()
+        if (
+            (indent, marker) != head
+            or not text
+            or _BULLET_RE.match(text)
+            or _PRAGMA_RE.search(text)
+            or _ALIGNED_RE.search(text)
+        ):
+            break
+        texts.append(text)
+        last = text
+    return texts
+
+
+def wrap_comment(lines: Sequence[str], index: int) -> tuple[list[str], int]:
+    """Comment ``lines[index]`` split into pieces that each keep its marker.
+
+    Returns the pieces and how many lines they replace: the reported line and
+    any lines that finish its sentence (:func:`_comment_tail`).
 
     Raises:
-        Unwrappable: the comment is aligned or carries a second ``#``.
+        Unwrappable: the comment is aligned or carries a pragma.
     """
-    match = _COMMENT_RE.match(line)
+    match = _COMMENT_RE.match(lines[index])
     if match is None:
         raise Unwrappable("not a comment line")
     indent, marker, space, text = match.groups()
@@ -148,46 +192,108 @@ def wrap_comment(line: str) -> list[str]:
     if _ALIGNED_RE.search(text):
         raise Unwrappable("aligned text")
     prefix = f"{indent}{marker}{space or ' '}"
-    return _wrap(text, prefix, prefix + _hang(text))
+    tail = _comment_tail(lines, index, (indent, marker))
+    pieces = _wrap(" ".join([text, *tail]), prefix, prefix + _hang(text))
+    return pieces, 1 + len(tail)
+
+
+def _indent(line: str) -> int:
+    """The width of *line*'s leading whitespace."""
+    return len(line) - len(line.lstrip())
+
+
+def _in_doctest(doc_lines: list[str], index: int) -> bool:
+    """Whether ``doc_lines[index]`` is a doctest prompt or its output.
+
+    A doctest runs from a ``>>>`` line to the next blank line, so a line is
+    doctest output when a line above it in the same unbroken run is a prompt.
+    """
+    for line in reversed(doc_lines[: index + 1]):
+        if not line.strip():
+            return False
+        if line.lstrip().startswith(">>>"):
+            return True
+    return False
+
+
+def _in_literal_block(doc_lines: list[str], index: int) -> bool:
+    """Whether ``doc_lines[index]`` sits in a ``::`` literal block or directive.
+
+    Walking up, each line less indented than every line seen so far encloses
+    the one below it. The line is code when one of its enclosing lines ends a
+    paragraph with ``::`` or opens a directive (``.. code-block:: python``), so
+    a line nested deeper inside a literal block is code too.
+    """
+    floor = _indent(doc_lines[index])
+    for prior in reversed(doc_lines[:index]):
+        if not prior.strip() or _indent(prior) >= floor:
+            continue
+        if _LITERAL_OPENER_RE.search(prior):
+            return True
+        floor = _indent(prior)
+    return False
 
 
 def _in_code(doc_lines: list[str], index: int) -> bool:
     """Whether ``doc_lines[index]`` is code: a literal block, fence or doctest."""
-    line = doc_lines[index]
-    stripped = line.strip()
-    if stripped.startswith((">>>", "... ")):
-        return True
     before = doc_lines[:index]
-    if sum(bool(_FENCE_RE.match(ln)) for ln in before) % 2:
-        return True
-    indent = len(line) - len(line.lstrip())
-    for prior in reversed(before):
-        if prior.strip() and len(prior) - len(prior.lstrip()) < indent:
-            return prior.rstrip().endswith("::")
-    return False
+    return (
+        _in_doctest(doc_lines, index)
+        or sum(bool(_FENCE_RE.match(ln)) for ln in before) % 2 == 1
+        or _in_literal_block(doc_lines, index)
+    )
 
 
 def _in_section(doc_lines: list[str], index: int) -> bool:
     """Whether ``doc_lines[index]`` is an entry of a Google-style section."""
     line = doc_lines[index]
-    indent = len(line) - len(line.lstrip())
+    indent = _indent(line)
     for prior in reversed(doc_lines[:index]):
         if not prior.strip():
             return False
-        prior_indent = len(prior) - len(prior.lstrip())
-        if prior_indent < indent:
+        if _indent(prior) < indent:
             return bool(_SECTION_RE.match(prior))
     return False
 
 
+def _docstring_tail(
+    doc_lines: list[str], index: int, indent: int
+) -> list[str]:
+    """The texts of the docstring lines after ``doc_lines[index]`` that end its sentence.
+
+    As :func:`_comment_tail`: each must sit at *indent*, the indent of the
+    split's later pieces, and hold plain prose, not a list item, a field, a
+    directive, a section header or aligned text.
+    """
+    texts: list[str] = []
+    last = doc_lines[index].strip()
+    for line in doc_lines[index + 1 :]:
+        text = line.strip()
+        if (
+            last.endswith(_SENTENCE_END)
+            or not text
+            or _indent(line) != indent
+            or text.startswith(('"""', "'''", "..", ">>>", ":"))
+            or _BULLET_RE.match(text)
+            or _ALIGNED_RE.search(text)
+            or _SECTION_RE.match(line)
+        ):
+            break
+        texts.append(text)
+        last = text
+    return texts
+
+
 def wrap_docstring_line(
     doc_lines: list[str], index: int, *, opens: bool
-) -> list[str]:
+) -> tuple[list[str], int]:
     """``doc_lines[index]``, a docstring line, split into indented pieces.
 
     *doc_lines* are the docstring's lines, for the context the line sits in;
     *opens* says the line holds the opening quotes, which stay on the first
-    piece while the rest take the line's indent.
+    piece while the rest take the line's indent. Returns the pieces and how
+    many lines they replace: the line and any lines that finish its sentence
+    (:func:`_docstring_tail`).
 
     Raises:
         Unwrappable: the line is code or aligned text.
@@ -197,14 +303,16 @@ def wrap_docstring_line(
         raise Unwrappable("a code sample")
     if _ALIGNED_RE.search(line.strip()):
         raise Unwrappable("aligned text")
-    indent = line[: len(line) - len(line.lstrip())]
+    indent = line[: _indent(line)]
     text = line.strip()
     hang = ""
     if not opens:
         hang = _hang(text)
         if _ENTRY_RE.match(text) and _in_section(doc_lines, index):
             hang += " " * _ENTRY_HANG
-    return _wrap(text, indent, indent + hang)
+    rest = indent + hang
+    tail = _docstring_tail(doc_lines, index, len(rest))
+    return _wrap(" ".join([text, *tail]), indent, rest), 1 + len(tail)
 
 
 def _docstring_spans(source: str) -> list[tuple[int, int]]:
@@ -221,45 +329,55 @@ def wrap_file(path: Path, rel: str, rows: Sequence[int]) -> list[Report]:
     """Split each of *rows* in *path*, in place, and report what it skipped.
 
     A row is a standalone comment or a line of a docstring, as ruff's
-    ``W505`` reads them; anything else is reported.
+    ``W505`` reads them; anything else is reported. Rows are taken top down,
+    and a row already pulled into the split above it is not split again.
     """
     source = path.read_text(encoding="utf-8")
     lines = source.splitlines(keepends=True)
-    spans = _docstring_spans(source)
     reports: list[Report] = []
-    for row in sorted(set(rows), reverse=True):
-        line = lines[row - 1]
+    offset = 0
+    done_through = 0
+    for row in sorted(set(rows)):
+        if row <= done_through:
+            continue
+        at = row + offset
+        line = lines[at - 1]
         ending = line[len(line.rstrip("\r\n")) :]
         try:
-            pieces = _wrap_row(lines, spans, row)
+            pieces, used = _wrap_row(
+                lines, _docstring_spans("".join(lines)), at
+            )
         except Unwrappable as err:
             reports.append(Report(rel, row, str(err)))
             continue
-        lines[row - 1 : row] = [piece + ending for piece in pieces]
+        lines[at - 1 : at - 1 + used] = [piece + ending for piece in pieces]
+        done_through = row + used - 1
+        offset += len(pieces) - used
     new_source = "".join(lines)
     if new_source != source:
         path.write_text(new_source, encoding="utf-8")
-    return sorted(reports, key=lambda r: r.row)
+    return reports
 
 
 def _wrap_row(
     lines: list[str], spans: list[tuple[int, int]], row: int
-) -> list[str]:
-    """The pieces of line *row* (1-based) of the file *lines*.
+) -> tuple[list[str], int]:
+    """The pieces of line *row* (1-based) of *lines*, and the lines they replace.
 
     Raises:
         Unwrappable: the row cannot be split, or is not a doc line.
     """
-    line = lines[row - 1].rstrip("\r\n")
+    plain = [ln.rstrip("\r\n") for ln in lines]
+    line = plain[row - 1]
     for first, last in spans:
         if first <= row <= last:
-            doc = [ln.rstrip("\r\n") for ln in lines[first - 1 : last]]
             opens = row == first
             if opens and not re.match(r"^\s*[rRuU]?(\"\"\"|''')", line):
-                raise Unwrappable("the docstring opens mid-line")
+                raise Unwrappable("a string opened mid-line")
+            doc = plain[first - 1 : last]
             return wrap_docstring_line(doc, row - first, opens=opens)
     if line.lstrip().startswith("#"):
-        return wrap_comment(line)
+        return wrap_comment(plain, row - 1)
     raise Unwrappable("neither a comment nor a docstring line")
 
 

@@ -99,8 +99,8 @@ def state_change(
     key: str, transition: EnumStateTransition
 ) -> type[FallbackNode]:
     """Factory method that returns a FallbackNode object that returns SUCCESS when the
-    blackboard[key]
-    starts in one of start_states and changes to end_state, and FAILURE otherwise
+    blackboard[key] starts in one of start_states and changes to end_state, and FAILURE
+    otherwise
     """
     start_states = transition.start_states
     end_state = transition.end_state

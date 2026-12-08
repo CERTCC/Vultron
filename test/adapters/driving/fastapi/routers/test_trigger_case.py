@@ -732,8 +732,7 @@ def short_id_env(report: VulnerabilityReport) -> Iterator[SimpleNamespace]:
     A trigger route resolves its ``{actor_id}`` path segment by *computation* —
     ``base_url + "actors/" + segment``, no registry and no cross-actor scan
     (ADR-0073#url-segment-computed-not-looked-up).  Only an actor whose id already has
-    that shape can be
-    reached by its short id at all.
+    that shape can be reached by its short id at all.
 
     That rules out both actors this test used to be written against.  The
     ``actor`` fixture's id is a ``urn:uuid:``, and the old ``http_actor``'s was

@@ -20,9 +20,8 @@ older than the window the moment the claim is taken.
 
 The decisions (``claim_issue_number``, ``part_of_issues``, ``claim_activity``,
 ``is_stale_issue_claim``, ``is_stale_epic_claim``) are pure functions the test suite
-pins without the
-GitHub API; everything else is thin ``gh`` plumbing. Flagging is idempotent: a
-claim that already carries ``stale-claim`` is skipped.
+pins without the GitHub API; everything else is thin ``gh`` plumbing. Flagging is
+idempotent: a claim that already carries ``stale-claim`` is skipped.
 
 Usage: stale_claim_sweeper.py [--dry-run] [--repo OWNER/NAME] [--days N]
 """

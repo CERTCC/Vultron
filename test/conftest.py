@@ -542,8 +542,8 @@ def seed_case_owner_participant(
 
     Embargo initialization seeds that participant as a signatory, with an
     ``AGREED`` row for the embargo (CM-14-003), and fails when it is missing, because
-    the owner's record is created before the
-    embargo (CM-14-002).  Call this before persisting *case*.
+    the owner's record is created before the embargo (CM-14-002).  Call this before
+    persisting *case*.
     """
     from vultron.core.models._helpers import _as_id
     from vultron.core.models.case_participant import CaseParticipant

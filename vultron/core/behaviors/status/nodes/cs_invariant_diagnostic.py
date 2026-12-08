@@ -61,9 +61,9 @@ class PxaEmInvariantDiagnosticNode(_CommitCaseManagerNoteBase):
     (ADR-0166).  It is a safety net for a teardown that fails for another
     reason:
     :func:`~vultron.core.behaviors.status.add_participant_status_tree.add_participant_status_tree`
-    wraps the teardown in a ``FailureIsSuccess`` decorator, so this node
-    still runs, and reading fresh DataLayer state reflects the post-teardown
-    (or failed-teardown) EM value, allowing accurate post-hoc detection.
+    wraps the teardown in a ``FailureIsSuccess`` decorator, so this node still runs, and
+    reading fresh DataLayer state reflects the post-teardown (or failed-teardown) EM
+    value, allowing accurate post-hoc detection.
 
     No violation, no case context or an unresolvable case is a no-op
     SUCCESS (lenient diagnostic, ADR-0087).  The case is read from

@@ -55,8 +55,7 @@ class MyTestCase(unittest.TestCase):
     def test_handle_cx(self) -> None:
         """
         Test that the _HandleCx node transitions to the correct state based on the
-        current message type and the current
-        case state.
+        current message type and the current case state.
         """
         cls = vmc._HandleCx
         expect_success_on = Mt.CX

@@ -91,16 +91,14 @@ class ParallelNode(BtNode):
         In the current implementation, the ParallelNode does not actually tick its
         children in parallel.
         Instead, it ticks them in a random order and counts the results until either
-        SUCCESS or FAILURE is
-        indicated as above. This is good enough for demonstration purposes, but it
-        should be replaced with
-        a proper parallel implementation.
+        SUCCESS or FAILURE is indicated as above. This is good enough for demonstration
+        purposes, but it should be replaced with a proper parallel implementation.
     """
 
     # todo this needs to have a policy for how to handle failures/successes in the children
     # e.g., a Sequence-like policy where all children must succeed, or a Selector-like
-    # policy where only one child needs to succeed
-    # or just actually implement the parallelism as described in the docstring
+    # policy where only one child needs to succeed or just actually implement the
+    # parallelism as described in the docstring
 
     name_pfx = "="
     m = 1

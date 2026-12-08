@@ -29,6 +29,7 @@ from types import ModuleType
 
 import pytest
 
+from test.metadata._line_text import words
 from vultron.metadata.line_length import (
     DOC_LINE_CEILING,
     LINE_LIMIT,
@@ -53,14 +54,8 @@ def _load(name: str) -> ModuleType:
 wrap = _load("wrap_doc_lines")
 
 
-def _words(n: int) -> str:
-    """A line of *n* characters made of words, so it can be wrapped."""
-    text = ("word " * n)[:n]
-    return text if not text.endswith(" ") else text[:-1] + "x"
-
-
 #: Text that runs past the ceiling after any prefix the tests give it.
-_LONG = _words(DOC_LINE_CEILING + 10)
+_LONG = words(DOC_LINE_CEILING + 10)
 
 
 def _run(tmp_path: Path, source: str) -> tuple[str, list[str]]:
@@ -69,6 +64,17 @@ def _run(tmp_path: Path, source: str) -> tuple[str, list[str]]:
     path.write_text(source, encoding="utf-8")
     reports = wrap.wrap_tree(tmp_path)
     return path.read_text(encoding="utf-8"), [str(r) for r in reports]
+
+
+@pytest.fixture(autouse=True)
+def _fixed_ruff_config(tmp_path: Path) -> None:
+    """A ``ruff.toml`` in the tree, so no config above *tmp_path* is read.
+
+    The script runs ruff with the tree's own configuration; without one of its
+    own the tree would pick up whatever ruff config the user or a parent
+    directory holds.
+    """
+    (tmp_path / "ruff.toml").write_text("[lint]\n", encoding="utf-8")
 
 
 def _lines_fit(text: str) -> None:
@@ -108,6 +114,21 @@ class TestComments:
         assert reports == []
         _lines_fit(text)
 
+    def test_the_rest_of_the_sentence_is_pulled_up(
+        self, tmp_path: Path
+    ) -> None:
+        source = f"# {_LONG}\n# ends here.\n# Next sentence stays.\nx = 1\n"
+        text, _ = _run(tmp_path, source)
+        lines = text.splitlines()
+        assert lines[1].endswith("ends here.")
+        assert lines[2] == "# Next sentence stays."
+        _lines_fit(text)
+
+    def test_a_list_item_below_is_not_pulled_up(self, tmp_path: Path) -> None:
+        source = f"# {_LONG}\n# - item\n"
+        text, _ = _run(tmp_path, source)
+        assert text.splitlines()[-1] == "# - item"
+
     def test_a_trailing_comment_on_code_is_left_alone(
         self, tmp_path: Path
     ) -> None:
@@ -137,6 +158,35 @@ class TestDocstrings:
         first, second = text.splitlines()[3:5]
         assert first.startswith("    word")
         assert second.startswith("    word")
+        _lines_fit(text)
+
+    def test_the_rest_of_the_sentence_is_pulled_up(
+        self, tmp_path: Path
+    ) -> None:
+        source = f'"""Summary.\n\n{_LONG}\nends here.\nNext stays.\n"""\n'
+        text, _ = _run(tmp_path, source)
+        lines = text.splitlines()
+        assert lines[3].endswith("ends here.")
+        assert lines[4] == "Next stays."
+        _lines_fit(text)
+
+    @pytest.mark.parametrize(
+        "below", ["- item", ".. note::", ":param x: y", "    deeper"]
+    )
+    def test_a_line_that_is_not_plain_prose_is_not_pulled_up(
+        self, tmp_path: Path, below: str
+    ) -> None:
+        source = f'"""Summary.\n\n{_LONG}\n{below}\n"""\n'
+        text, _ = _run(tmp_path, source)
+        assert below in text.splitlines()
+
+    def test_two_reported_lines_in_one_sentence_wrap_once(
+        self, tmp_path: Path
+    ) -> None:
+        source = f'"""Summary.\n\n{_LONG}\n{_LONG}.\n"""\n'
+        text, reports = _run(tmp_path, source)
+        assert reports == []
+        assert " ".join(text.splitlines()[2:-1]) == f"{_LONG} {_LONG}."
         _lines_fit(text)
 
     def test_a_section_entry_gets_a_hanging_indent(
@@ -182,6 +232,36 @@ class TestDocstrings:
         source = f'"""Run.\n\n``` `x` ```.\n{_LONG}\n"""\n'
         assert _run(tmp_path, source)[1] == []
 
+    def test_doctest_output_is_reported(self, tmp_path: Path) -> None:
+        source = f'"""Run.\n\n>>> f()\n{_LONG}\n"""\n'
+        assert _run(tmp_path, source)[1] == [
+            "m.py:4: not wrapped (a code sample)"
+        ]
+
+    def test_a_nested_literal_block_line_is_reported(
+        self, tmp_path: Path
+    ) -> None:
+        source = f'"""Run::\n\n    if x:\n        {_LONG}\n"""\n'
+        assert _run(tmp_path, source)[1] == [
+            "m.py:4: not wrapped (a code sample)"
+        ]
+
+    def test_a_code_block_directive_line_is_reported(
+        self, tmp_path: Path
+    ) -> None:
+        source = f'"""Run.\n\n.. code-block:: bash\n\n    {_LONG}\n"""\n'
+        assert _run(tmp_path, source)[1] == [
+            "m.py:5: not wrapped (a code sample)"
+        ]
+
+    def test_prose_after_a_literal_block_is_wrapped(
+        self, tmp_path: Path
+    ) -> None:
+        source = f'"""Run::\n\n    code\n\n{_LONG}\n"""\n'
+        text, reports = _run(tmp_path, source)
+        assert reports == []
+        _lines_fit(text)
+
     def test_a_doctest_line_is_reported(self, tmp_path: Path) -> None:
         source = f'"""Run.\n\n>>> {_LONG}\n"""\n'
         assert _run(tmp_path, source)[1] == [
@@ -199,11 +279,40 @@ class TestDocstrings:
 
 
 @pytest.mark.spec("PD-10-007")
+class TestGuards:
+    """Branches ruff's own output does not reach, called directly."""
+
+    def test_a_split_ending_in_a_backslash_is_refused(self) -> None:
+        text = words(LINE_LIMIT - 4) + " \\ " + words(40)
+        with pytest.raises(wrap.Unwrappable, match="backslash"):
+            wrap.wrap_comment([f"# {text}"], 0)
+
+    def test_a_docstring_opened_mid_line_is_refused(self) -> None:
+        line = f'x = 1; """{_LONG}"""'
+        with pytest.raises(wrap.Unwrappable, match="mid-line"):
+            wrap._wrap_row([line + "\n"], [(1, 1)], 1)
+
+    def test_a_code_line_is_refused(self) -> None:
+        with pytest.raises(wrap.Unwrappable, match="neither"):
+            wrap._wrap_row([f"x = {_LONG!r}\n"], [], 1)
+
+    def test_a_reported_row_is_kept_by_wrap_file(self, tmp_path: Path) -> None:
+        path = tmp_path / "m.py"
+        source = f"x = {_LONG!r}\n"
+        path.write_text(source, encoding="utf-8")
+        reports = wrap.wrap_file(path, "m.py", [1])
+        assert [str(r) for r in reports] == [
+            "m.py:1: not wrapped (a string opened mid-line)"
+        ]
+        assert path.read_text(encoding="utf-8") == source
+
+
+@pytest.mark.spec("PD-10-007")
 class TestTree:
     def test_a_line_under_the_ceiling_is_left_alone(
         self, tmp_path: Path
     ) -> None:
-        source = f"# {_words(DOC_LINE_CEILING - 2)}\n"
+        source = f"# {words(DOC_LINE_CEILING - 2)}\n"
         assert _run(tmp_path, source) == (source, [])
 
     def test_a_second_run_changes_nothing(self, tmp_path: Path) -> None:
