@@ -219,7 +219,7 @@ Thus a threshold hides a gain or a harm in each case where it changes a band: th
 The bands keep the strict sign test.
 
 In all nine cases, every aware vendor has accepted its report, so deferring or closing it changes nothing.
-A vendor that closes a report it has only received ends its chance of a fix, because the walk allows a fix only once a report has passed through Accepted ([Where each desideratum's chance comes from](judging_against_chance.md#where-each-desideratums-chance-comes-from)), so that close is unhelpful.
+A vendor that closes a report it has only received ends its chance of a fix, because the walk allows a fix only once a report has passed through Accepted ([Where each desideratum's chance comes from](../topics/measuring_cvd/judging_against_chance.md#where-each-desideratums-chance-comes-from)), so that close is unhelpful.
 
 Publication now helps an unaware vendor when the chance model is the reference.
 Public awareness makes that vendor aware at once, before any exploit or attack.
