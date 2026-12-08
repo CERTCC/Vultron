@@ -557,6 +557,7 @@ def _fresh_replica(net: LedgerNetwork, actor: str) -> SqliteDataLayer:
 
 @pytest.mark.spec("SYNC-08-004")
 @pytest.mark.spec("SYNC-16-005")
+@pytest.mark.spec("SYNC-17-008")
 def test_a_replica_seeded_by_a_copy_never_states_less_than_the_copy() -> None:
     """A replica first seeded by a case copy holds the copy until its chain
     reaches it (SYNC-16-007), so its case never reflects an entry its chain

@@ -668,7 +668,7 @@ def test_a_reject_naming_no_entry_is_refused_at_parse() -> None:
 
 @pytest.mark.spec("SYNC-16-024")
 @pytest.mark.spec("SYNC-16-016")
-def test_storing_an_entry_behind_the_case_position_leaves_it() -> None:
+def test_storing_an_entry_the_held_copy_reflects_leaves_the_case() -> None:
     """The entries a held copy reflects are stored without moving the case:
     their effects are in the copy, which the case has not yet become."""
     dl = _replica_holding("replica")
@@ -697,7 +697,7 @@ def test_storing_an_entry_behind_the_case_position_leaves_it() -> None:
 
 @pytest.mark.spec("SYNC-16-023")
 @pytest.mark.spec("PCR-02-003")
-def test_a_first_seed_ahead_of_the_chain_stores_the_backfill_as_no_ops(
+def test_a_first_seed_waits_for_its_backfill_and_is_adopted_with_it(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """A joining replica's first copy at entry 2 waits for its chain: entries
@@ -752,7 +752,7 @@ def test_a_first_seed_ahead_of_the_chain_stores_the_backfill_as_no_ops(
 
 @pytest.mark.spec("SYNC-16-020")
 @pytest.mark.spec("SYNC-16-006")
-def test_a_copy_behind_the_last_replacement_is_stale() -> None:
+def test_a_copy_behind_the_held_copy_is_stale() -> None:
     """Until the chain catches up, the replica holds the newer copy, so an
     older copy cannot replace it (SYNC-16-006, SYNC-16-007)."""
     dl = _replica_holding("short replica")
@@ -880,7 +880,7 @@ def test_a_genesis_copy_the_chain_is_past_is_skipped() -> None:
 
 @pytest.mark.spec("SYNC-16-021")
 @pytest.mark.spec("SYNC-16-006")
-def test_a_copy_conflicting_with_the_last_replacement_is_refused() -> None:
+def test_a_copy_conflicting_with_the_held_copy_is_refused() -> None:
     """While the chain is short of the copy it holds, that copy names the
     entry at its index, so a copy naming another hash there conflicts."""
     dl = _replica_holding("short replica")
@@ -909,7 +909,7 @@ def test_a_copy_conflicting_with_the_last_replacement_is_refused() -> None:
 
 
 @pytest.mark.spec("SYNC-16-023")
-def test_only_the_entry_the_case_position_names_is_reflected() -> None:
+def test_only_the_entry_the_held_copy_names_is_reflected() -> None:
     dl = _replica_holding("short replica")
     entries = _chain(
         dl,
@@ -1231,7 +1231,7 @@ def test_a_reflected_entry_copies_nothing_from_a_case_an_act_names(
 
 @pytest.mark.spec("SYNC-16-023")
 @pytest.mark.spec("CM-23-016")
-def test_a_reflected_entry_copies_each_record_the_case_names_and_no_other() -> (
+def test_a_reflected_entry_copies_each_record_the_copy_names_and_no_other() -> (
     None
 ):
     """An embargo proposal and a nested case status the held copy names by
@@ -1312,7 +1312,7 @@ def _hold_ahead(
 
 
 @pytest.mark.spec("SYNC-16-025")
-def test_storing_another_entry_at_the_case_position_is_refused() -> None:
+def test_storing_another_entry_at_the_held_copys_position_is_refused() -> None:
     """The store never leaves the chain naming one entry at the held copy's
     position and the copy another: it refuses, storing nothing."""
     dl = _replica_holding("replaced replica")
@@ -1339,7 +1339,7 @@ def test_storing_another_entry_at_the_case_position_is_refused() -> None:
 
 @pytest.mark.spec("SYNC-16-026")
 @pytest.mark.spec("SYNC-16-006")
-def test_an_entry_conflicting_with_the_case_position_is_refused_at_error(
+def test_an_entry_conflicting_with_the_held_copy_is_refused_at_error(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """An entry that extends the chain but is not the one the held copy's
@@ -1419,7 +1419,7 @@ def test_the_extracted_copy_keeps_the_position_it_names() -> None:
 @pytest.mark.spec("SYNC-16-006")
 @pytest.mark.spec("SYNC-16-007")
 @pytest.mark.spec("IO-03-004")
-def test_the_inbox_takes_the_position_of_a_copy_ahead() -> None:
+def test_the_inbox_holds_a_copy_ahead() -> None:
     """Through the real inbox a copy ahead of the chain is held, the case at
     its chain's tail, and an older copy after it is then stale."""
     dl = _replica_holding("replica case")
@@ -1589,7 +1589,7 @@ def test_a_reflected_entry_whose_records_fail_is_not_stored(
 
 
 @pytest.mark.spec("SYNC-16-023")
-def test_a_reflected_entry_copies_nothing_without_its_case_or_a_valid_record(
+def test_a_reflected_entry_copies_nothing_without_a_held_copy_or_a_valid_record(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """No held copy, nothing to copy; a carried record that does not

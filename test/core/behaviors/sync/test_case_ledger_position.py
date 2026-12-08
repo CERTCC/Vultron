@@ -235,6 +235,26 @@ def test_storing_an_entry_moves_the_case_to_it(dl: SqliteDataLayer) -> None:
     assert dl.read(second.id_) is not None
 
 
+@pytest.mark.spec("SYNC-16-016")
+def test_storing_an_entry_the_position_is_past_or_names_leaves_it(
+    dl: SqliteDataLayer,
+) -> None:
+    """A re-store of the entry the position names, or of one before it,
+    leaves the position where it is: it never moves back."""
+    case = _case()
+    dl.save(case)
+    first = _entry(case, 0, case.genesis_hash)
+    second = _entry(case, 1, first.entry_hash)
+    store_ledger_entry(first, dl)
+    store_ledger_entry(second, dl)
+
+    for again in (second, first):
+        store_ledger_entry(again, dl)
+        stored = dl.read_case(CASE_ID)
+        assert stored is not None
+        assert stored.ledger_position == _position(second)
+
+
 @pytest.mark.spec("SYNC-16-015")
 def test_the_entry_and_the_move_commit_together(
     dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch

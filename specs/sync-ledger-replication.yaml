@@ -1605,16 +1605,19 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      A CaseLedgerEntry record is written to an actor's DataLayer ONLY by that actor's core
-      ledger write path — the CASE_MANAGER's authoritative append (SYNC-01-004) for its own
-      case, or a participant's PersistReceivedLogEntry step (SYNC-12-001) for a replica.
-      Presence of a CaseLedgerEntry in the DataLayer is defined to mean "this actor's core
-      has committed the entry and applied its effects."
+      A CaseLedgerEntry record is written to an actor's DataLayer ONLY by that actor's
+      core ledger write path — the CASE_MANAGER's authoritative append (SYNC-01-004) for
+      its own case, or a participant's PersistReceivedLogEntry step (SYNC-12-001) for a
+      replica. Presence of a CaseLedgerEntry in the DataLayer means its actor's core has
+      committed the entry and applied its effects. An entry a participant stores while a
+      held case copy waits has its effects in that copy until the copy is adopted.
     rationale: >-
       The already-stored check (SYNC-12-003) reads a stored entry as proof that its
-      effects were applied. That proof holds only when the code that stores the entry
-      is the code that applies its effects. If another path stores an entry, the check
-      succeeds on first delivery and the effects never run.
+      effects were applied. That proof holds only when the code that stores the entry is
+      the code that applies its effects. If another path stores an entry, the check
+      succeeds on first delivery and the effects never run. A held copy already reflects
+      the entries stored for it, and becomes the case once the chain reaches it, so
+      their effects are not lost (SYNC-16-023, #7029).
     verification: >-
       Integration tests in `test/demo/` confirm that no code path other than the
       CASE_MANAGER's authoritative append or the participant's PersistReceivedLogEntry step
@@ -3016,18 +3019,18 @@ groups:
       An actor MUST leave the case's ledger position unchanged when it stores an entry
       that the position is already past or already names.
     rationale: >-
-      Never moving the position back keeps a case that a copy put ahead of its chain at
-      the copy's position while the chain catches up (SYNC-16-007). A different entry at
-      the position's index is a conflict, not one the position already reflects.
+      Never moving the position back keeps the case naming the last entry it has
+      incorporated while entries it already reflects are stored again. A different entry
+      at the position's index is a conflict, not one the position already reflects.
     relationships:
     - rel_type: supersedes
       spec_id: SYNC-16-015
     adr:
     - ADR-0142
     verification: >-
-      `test_storing_an_entry_behind_the_case_position_leaves_it` in
-      `test/core/behaviors/sync/test_divergence_recovery.py` asserts that storing an
-      entry behind the position leaves it.
+      `test_storing_an_entry_the_position_is_past_or_names_leaves_it` in
+      `test/core/behaviors/sync/test_case_ledger_position.py` stores the entry the
+      position names and one before it again and asserts the position stays.
     stories:
     - story_2026_049
   - id: SYNC-16-017
@@ -3139,20 +3142,21 @@ groups:
     verification: >-
       `test_a_copy_behind_the_replica_chain_is_skipped`,
       `test_a_copy_the_chain_is_past_is_skipped` and
-      `test_a_copy_behind_the_last_replacement_is_stale` in
+      `test_a_copy_behind_the_held_copy_is_stale` in
       `test/core/behaviors/sync/test_divergence_recovery.py` assert a stale copy leaves
-      the case file unchanged.
+      the case file, and any held copy, unchanged.
     stories:
     - story_2026_050
   - id: SYNC-16-021
     priority: MUST
     kind: protocol
     statement: >-
-      A participant MUST refuse the copy, leaving its case file unchanged, when it
-      holds, or its case names, another entry at the copy's index.
+      A participant MUST refuse the copy, its case file unchanged, when its chain, case
+      or held copy names another entry at the copy's index.
     rationale: >-
-      A different entry at the same index means the chains themselves disagree, which
-      no copy repairs.
+      A different entry at the same index means the chains themselves disagree, which no
+      copy repairs. A held copy names the entry at its position, so it counts as the
+      case's own position does.
     relationships:
     - rel_type: extends
       spec_id: SYNC-16-006
@@ -3160,31 +3164,35 @@ groups:
     - ADR-0142
     verification: >-
       `test_a_genesis_copy_naming_another_genesis_hash_is_refused` and
-      `test_a_copy_conflicting_with_the_last_replacement_is_refused` in
+      `test_a_copy_conflicting_with_the_held_copy_is_refused` in
       `test/core/behaviors/sync/test_divergence_recovery.py` assert a conflicting copy
-      is refused.
+      is refused and the held copy kept.
     stories:
     - story_2026_050
   - id: SYNC-16-022
     priority: MUST
     kind: protocol
     statement: >-
-      When neither SYNC-16-020 nor SYNC-16-021 applies, the participant MUST replace its
-      case file with the copy, taking the copy's position.
+      When neither SYNC-16-020 nor SYNC-16-021 applies, the participant MUST adopt the
+      copy, taking its position, once its chain is at that position.
     rationale: >-
       A copy at or past the participant's own position, with no conflicting entry, is
       the CASE_MANAGER's current case. Replacing the case file with it repairs a
-      diverged replica (SYNC-16-003).
+      diverged replica (SYNC-16-003). A copy ahead of the chain is held until the chain
+      reaches it, so the case never reflects an entry its chain does not store
+      (SYNC-16-007, #7029).
     relationships:
     - rel_type: extends
       spec_id: SYNC-16-006
     adr:
     - ADR-0142
     verification: >-
-      `test_a_copy_at_the_replicas_tail_replaces_its_case` and
-      `test_the_inbox_takes_the_position_of_a_copy_ahead` in
-      `test/core/behaviors/sync/test_divergence_recovery.py` assert a current copy
-      replaces the case file and gives it the copy's position.
+      `test_a_copy_at_the_replicas_tail_replaces_its_case` in
+      `test/core/behaviors/sync/test_divergence_recovery.py` asserts a current copy at
+      the chain's tail replaces the case file and gives it the copy's position;
+      `test_the_inbox_holds_a_copy_ahead` in
+      `test/core/behaviors/sync/test_divergence_recovery.py` asserts a copy ahead of the
+      chain is held, through the real inbox.
     stories:
     - story_2026_050
     see_also:
@@ -3216,10 +3224,14 @@ groups:
     - ADR-0156
     verification: >-
       `test_a_copy_ahead_of_the_chain_asks_for_the_rest` in
-      `test/core/behaviors/sync/test_divergence_recovery.py` replaces a short replica's
-      case and asserts it sends the Reject;
-      `test/core/use_cases/received/test_case_copy_replacement.py` backfills a replaced
-      replica to the CASE_MANAGER's tail with matching case files.
+      `test/core/behaviors/sync/test_divergence_recovery.py` holds a copy ahead of a
+      short replica's chain, leaves its case at the chain's tail and asserts the Reject;
+      `test_a_first_seed_waits_for_its_chain_and_is_adopted_with_it` in
+      `test/core/use_cases/received/test_replica_projection.py` adopts a first copy once
+      its chain reaches it;
+      `test_a_short_replica_is_replaced_then_backfilled_to_the_tail` in
+      `test/core/use_cases/received/test_case_copy_replacement.py` backfills a held copy
+      and adopts it at the CASE_MANAGER's tail.
     stories:
     - story_2026_045
   - id: SYNC-16-023
@@ -3240,9 +3252,11 @@ groups:
     adr:
     - ADR-0142
     verification: >-
-      `test_a_first_seed_ahead_of_the_chain_stores_the_backfill_as_no_ops` in
-      `test/core/behaviors/sync/test_divergence_recovery.py` asserts a first seed ahead
-      of the chain stores the backfilled entries as no-ops at the copy's position.
+      `test_a_first_seed_waits_for_its_backfill_and_is_adopted_with_it` in
+      `test/core/behaviors/sync/test_divergence_recovery.py` asserts the entries a held
+      first copy reflects are stored without their effects and the last adopts the copy
+      at its position; `test_a_reflected_entry_stores_the_record_the_copy_names` asserts
+      the records they carry are copied.
     stories:
     - story_2026_050
     relationships:
@@ -3270,12 +3284,12 @@ groups:
     adr:
     - ADR-0142
     verification: >-
-      `test_storing_an_entry_behind_the_case_position_leaves_it` in
-      `test/core/behaviors/sync/test_divergence_recovery.py` asserts that storing an
-      entry behind the position leaves it, and
+      `test_storing_an_entry_the_held_copy_reflects_leaves_the_case` in
+      `test/core/behaviors/sync/test_divergence_recovery.py` asserts that storing the
+      entries a held copy reflects leaves the case's position, and
       `test_a_short_replica_is_replaced_then_backfilled_to_the_tail` in
-      `test/core/use_cases/received/test_case_copy_replacement.py` backfills a replaced
-      replica without moving its position back.
+      `test/core/use_cases/received/test_case_copy_replacement.py` asserts the position
+      is the copy's once it is adopted.
     stories:
     - story_2026_050
   - id: SYNC-16-025
@@ -3294,7 +3308,7 @@ groups:
     adr:
     - ADR-0142
     verification: >-
-      `test_storing_another_entry_at_the_case_position_is_refused` in
+      `test_storing_another_entry_at_the_held_copys_position_is_refused` in
       `test/core/behaviors/sync/test_divergence_recovery.py` asserts that such an entry
       is refused and not stored.
     stories:
@@ -3306,16 +3320,16 @@ groups:
       A participant MUST log at ERROR each conflicting entry it refuses under
       SYNC-16-025.
     rationale: >-
-      A conflict at the position's index means the replica's chain and its case
-      disagree, which no replay repairs. The ERROR record makes it visible to an
-      operator.
+      A conflict at the held copy's index means the replica's chain and the copy it is
+      about to adopt disagree, which no replay repairs. The ERROR record makes it
+      visible to an operator.
     relationships:
     - rel_type: extends
       spec_id: SYNC-16-025
     adr:
     - ADR-0142
     verification: >-
-      `test_an_entry_conflicting_with_the_case_position_is_refused_at_error` in
+      `test_an_entry_conflicting_with_the_held_copy_is_refused_at_error` in
       `test/core/behaviors/sync/test_divergence_recovery.py` asserts the refusal is
       logged at ERROR.
     stories:
@@ -3719,8 +3733,11 @@ groups:
     verification: >-
       Tests marked `SYNC-17-008` deliver `Announce(VulnerabilityCase)` to a participant
       that holds no replica and assert one `Read(<case>/ledger)` stating the copy's
-      position is queued to the CASE_MANAGER, and deliver it to a participant that
-      already holds the case and assert none is queued.
+      position is queued to the CASE_MANAGER once the copy is adopted, as
+      `test_a_replica_seeded_by_a_copy_never_states_less_than_the_copy` in
+      `test/core/use_cases/received/test_replica_projection.py` does after the backfill,
+      and deliver it to a participant that already holds the case and assert none is
+      queued.
     stories:
     - story_2026_005
     relationships:
