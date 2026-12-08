@@ -7,6 +7,7 @@ import pytest
 from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
@@ -162,6 +163,7 @@ class TestDeferCaseRMTransitionViaBT:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -217,6 +219,7 @@ class TestDeferCaseRMTransitionViaBT:
                     ),
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -244,6 +247,7 @@ class TestDeferCaseRMTransitionViaBT:
                     ),
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -261,6 +265,7 @@ class TestDeferCaseRMTransitionViaBT:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -276,6 +281,7 @@ class TestDeferCaseRMTransitionViaBT:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -323,5 +329,6 @@ class TestDeferCaseRMTransitionViaBT:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )

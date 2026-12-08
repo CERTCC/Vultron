@@ -49,6 +49,7 @@ from test.support.owner_decision import (
     seeded_activation,
     seeded_proposal_rejection,
 )
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -712,6 +713,7 @@ def test_add_note_trigger_makes_one_add_note_to_case_entry() -> None:
             ),
             trigger_activity=TriggerActivityAdapter(net.stores[BYSTANDER]),
             clock=SystemClock(),
+            **use_case_ports(net.stores[BYSTANDER]),
         )
     )
     assert result.activity is not None
@@ -821,6 +823,7 @@ def test_add_object_trigger_pending_entry_clears_on_the_managers_commit(
                 ),
                 trigger_activity=TriggerActivityAdapter(dl),
                 clock=SystemClock(),
+                **use_case_ports(dl),
             )
         )
 

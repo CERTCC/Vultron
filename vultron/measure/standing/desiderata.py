@@ -14,10 +14,12 @@
 
 :func:`desiderata_standing` reads one status for each desideratum of
 :func:`~vultron.measure.baselines.scope_desiderata`, the list case advice
-sums too: an original desideratum's from the case-state sequence's
-completions, an extended one's from its term in the vendor's case score
-(:mod:`~vultron.measure.scoring.extended`).  Each status agrees with the
-score it is read from, so the page and the score cannot disagree.
+sums too: a desideratum the six-event model scores from the case-state
+sequence's completions, one the one-vendor walk scores from its term in the
+vendor's case score (:mod:`~vultron.measure.scoring.extended`).  The two
+take their chance from different models, and so are read in different ways.
+Each status agrees with the score it is read from, so the page and the score
+cannot disagree.
 """
 
 from __future__ import annotations
@@ -31,7 +33,8 @@ from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines import (
     Desideratum,
     EventKind,
-    Group,
+    ModelName,
+    Theme,
     ordered_cs_events,
     scope_desiderata,
 )
@@ -48,9 +51,10 @@ from vultron.primitives import NonEmptyString
 class DesideratumStatus(StrEnum):
     """Whether a vendor's case has met a desideratum (ADR-0190)."""
 
-    #: Nothing left can break it: every valid completion of the sequence
-    #: meets an original desideratum, and every end the vendor's walk can
-    #: reach meets an extended one or never enters its scope.
+    #: Nothing left can break it.  For a desideratum the six-event model
+    #: scores, every valid completion of the sequence meets it; for one the
+    #: walk scores, every end the vendor's walk can reach meets it or never
+    #: enters its scope.
     MET = "met"
     #: Nothing left can meet it: no valid completion, or no reachable end,
     #: meets it.
@@ -61,8 +65,9 @@ class DesideratumStatus(StrEnum):
     #: It orders an event the case's source cannot observe, so the case
     #: cannot say whether it is met (CRD-02-005).
     UNKNOWN = "unknown"
-    #: An extended desideratum of a vendor whose case stands in no state of
-    #: the one-vendor model, so no walk reads it (``UnscoredScope``).
+    #: A desideratum the one-vendor walk scores, of a vendor whose case
+    #: stands in no state of that model, so no walk reads it
+    #: (``UnscoredScope``).
     UNSCORED = "unscored"
 
 
@@ -73,7 +78,7 @@ class DesideratumStanding(BaseModel):
         notation: The desideratum as the Measuring CVD pages print it.  The
             first of a group of equivalent desiderata stands for the group
             (ADR-0200).
-        group: Its group on ``process_model_desiderata.md``.
+        theme: The protection it puts before an exposure.
         before: The event the desideratum wants first.
         after: The event it wants after *before*.
         status: Met, broken, still open, unknown when it orders an event
@@ -83,7 +88,7 @@ class DesideratumStanding(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     notation: NonEmptyString
-    group: Group
+    theme: Theme
     before: EventKind
     after: EventKind
     status: DesideratumStatus
@@ -93,8 +98,9 @@ def _status(share: Fraction) -> DesideratumStatus:
     """Met when *share* is 1, broken when it is 0, else open.
 
     *share* is the part of what can still happen that meets the
-    desideratum: of an original one's valid completions, or an extended
-    one's expected outcome on the vendor's walk.  That outcome is 1 exactly
+    desideratum: the share of valid completions that meet one the six-event
+    model scores, or the expected outcome on the vendor's walk of one the
+    walk scores.  That outcome is 1 exactly
     when every reachable end meets it or never enters its scope, and 0
     exactly when none does, since every step the walk can take has a
     chance above 0.
@@ -120,7 +126,7 @@ def _standing(
     (ordering,) = desideratum.query.orderings
     return DesideratumStanding(
         notation=desideratum.notation,
-        group=desideratum.group,
+        theme=desideratum.theme,
         before=ordering.before.kind,
         after=ordering.after.kind,
         status=status,
@@ -137,17 +143,18 @@ def desiderata_standing(
 
     A desideratum that orders an event in *unobservable* is unknown: the
     sequence reads that event as not yet happened, which the source cannot
-    say (CRD-02-005).  Of the rest, an original one is read from *score*'s
-    completions: met when every completion meets it, broken when none does,
-    and open otherwise.  An extended one is read from its term in
+    say (CRD-02-005).  Of the rest, one that takes its chance from the
+    six-event model is read from *score*'s completions: met when every
+    completion meets it, broken when none does, and open otherwise.  One
+    that takes it from the one-vendor model is read from its term in
     *extended*, the vendor's walk from where it stands, in the same three
     ways (:func:`_status`), and is unscored when *extended* is an
     :class:`~vultron.measure.scoring.UnscoredScope`.  Each status agrees
     with the score it is read from.
 
     Raises:
-        ValueError: *extended* holds no term for an extended desideratum of
-            the scope, so it was not scored from the same list.
+        ValueError: *extended* holds no term for a desideratum of the scope
+            that the walk scores, so it was not scored from the same list.
     """
     met_by = [set(met_desiderata(c.history)) for c in score.completions]
     terms = _terms(extended)
@@ -155,7 +162,7 @@ def desiderata_standing(
     for desideratum in scope_desiderata():
         if ordered_cs_events(desideratum) & unobservable:
             status = DesideratumStatus.UNKNOWN
-        elif desideratum.group is Group.ORIGINAL:
+        elif desideratum.model is ModelName.CASE_STATE:
             status = _status(
                 Fraction(
                     sum(desideratum in met for met in met_by), len(met_by)

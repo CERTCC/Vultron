@@ -213,19 +213,19 @@ class SvcInviteActorToCaseUseCase(_SvcRecommendActorBase):
         request: object,
         trigger_activity: object = None,
         call_out: ActorResolutionCallOutBundle = ACTOR_RESOLUTION_DETERMINISTIC,
-        wire_render_port: WireRenderPort | None = None,
-        sync_port: SyncActivityPort | None = None,
         actor_config: ActorConfig | None = None,
         *,
+        wire_render_port: WireRenderPort,
+        sync_port: SyncActivityPort,
         clock: ClockPort,
     ) -> None:
         super().__init__(
             dl,
             request,
-            trigger_activity,
-            call_out,
-            wire_render_port,
-            sync_port,
+            trigger_activity=trigger_activity,
+            call_out=call_out,
+            wire_render_port=wire_render_port,
+            sync_port=sync_port,
             clock=clock,
         )
         # The RSVP window of the stub Invite an Owner that is the

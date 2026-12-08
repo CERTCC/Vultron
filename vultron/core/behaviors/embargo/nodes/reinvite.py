@@ -42,6 +42,8 @@ from vultron.core.behaviors.embargo.proposer import embargo_proposal
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
+    reject_blank_id,
+    require_latched,
 )
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
@@ -96,13 +98,30 @@ class ReinviteStaleAccepterNode(RelayEmbargoInviteToEachNode):
     def __init__(
         self,
         case_id: str,
-        embargo_id: str,
-        invitee_id: str,
+        embargo_id: str | None,
+        invitee_id: str | None,
         name: str | None = None,
         actor_config: ActorConfig | None = None,
         *,
         answers: str | None = None,
     ) -> None:
+        """Build the re-invite.
+
+        Args:
+            case_id: The case the re-invite is on.
+            embargo_id: The embargo the accepter is re-invited to.  ``None``
+                when a subclass resolves it in :meth:`_invite_owed`.  Never
+                blank.
+            invitee_id: The accepter.  ``None`` when a subclass reads it in
+                :meth:`_invite_owed`.  Never blank.
+            name: Optional node name.
+            actor_config: Source of the RSVP windows (CM-28-012).
+            answers: The received activity the re-invite answers.
+
+        Raises:
+            VultronWiringError: *case_id*, *embargo_id* or *invitee_id* is
+                blank.
+        """
         # The proposer is read from the ledger once the embargo is known.
         super().__init__(
             case_id=case_id,
@@ -111,7 +130,26 @@ class ReinviteStaleAccepterNode(RelayEmbargoInviteToEachNode):
             actor_config=actor_config,
             answers=answers,
         )
-        self._invitee_id = invitee_id
+        self._latched_invitee_id = reject_blank_id(
+            self.name, invitee_id, "invitee_id"
+        )
+
+    @property
+    def _invitee_id(self) -> str:
+        """The accepter the re-invite is addressed to.
+
+        Raises:
+            VultronWiringError: Read before the node latched it.
+        """
+        return require_latched(
+            self.name, self._latched_invitee_id, "invitee_id"
+        )
+
+    @_invitee_id.setter
+    def _invitee_id(self, value: str) -> None:
+        self._latched_invitee_id = reject_blank_id(
+            self.name, value, "invitee_id"
+        )
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
@@ -206,10 +244,10 @@ class ReinviteRefusedAccepterNode(ReinviteStaleAccepterNode):
         *,
         answers: str | None = None,
     ) -> None:
-        # The embargo is resolved at tick time.
+        # The embargo is resolved at tick time, in ``_invite_owed``.
         super().__init__(
             case_id=case_id,
-            embargo_id="",
+            embargo_id=None,
             invitee_id=invitee_id,
             name=name or self.__class__.__name__,
             actor_config=actor_config,
@@ -309,11 +347,12 @@ class InviteReinstatedParticipantToEmbargoNode(ReinviteStaleAccepterNode):
         *,
         answers: str | None = None,
     ) -> None:
-        # The embargo and the invitee are resolved at tick time.
+        # The embargo and the invitee are resolved at tick time, in
+        # ``_invite_owed``.
         super().__init__(
             case_id=case_id,
-            embargo_id="",
-            invitee_id="",
+            embargo_id=None,
+            invitee_id=None,
             name=name or self.__class__.__name__,
             actor_config=actor_config,
             answers=answers,

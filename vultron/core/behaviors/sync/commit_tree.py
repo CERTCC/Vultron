@@ -30,7 +30,6 @@ from vultron.core.behaviors.sync.nodes import (
     FanOutLogEntryNode,
     PersistLogEntryNode,
     ReconstructChainTailNode,
-    RequireSyncPortNode,
 )
 from vultron.errors import VultronLedgerCommitRefusedError, VultronWiringError
 
@@ -52,14 +51,6 @@ def create_commit_log_entry_tree() -> py_trees.behaviour.Behaviour:
     the executing actor is not one this container hosts: no sanctioned path runs
     a commit there, so it is a fault, never a decline (CLP-10-014, BT-05-005,
     ADR-0109).
-
-    The mint sequence opens with
-    :class:`~vultron.core.behaviors.sync.nodes.port_guard.RequireSyncPortNode`:
-    a store that would mint needs ``/sync_port`` to announce the entry
-    (SYNC-02-003), and refusing before anything is persisted keeps the ledger
-    free of entries no replica receives (#4113).  Composed as a child of the
-    act's own tree (:class:`ComposesLedgerCommit`), the raise is the act's
-    internal error, with no flag carried across a hop (ADR-0095, BT-25-001).
 
     The mint sequence is one
     :class:`~vultron.core.behaviors.act_transaction.ActTransaction`, so the
@@ -91,10 +82,6 @@ def create_commit_log_entry_tree() -> py_trees.behaviour.Behaviour:
                 ActTransaction(
                     name="MintAndFanOutLogEntry",
                     children=[
-                        # Refuse before anything is written: a committed
-                        # entry that cannot be announced is a silent fork
-                        # (#4113).
-                        RequireSyncPortNode(name="RequireSyncPort"),
                         CheckEntryFreshnessNode(name="CheckLedgerFreshness"),
                         ReconstructChainTailNode(name="ReconstructChainTail"),
                         CreateEntryLogEntryNode(name="CreateLogEntry"),

@@ -524,6 +524,11 @@ groups:
       Delivery is at-least-once, so a receiver sees some activities more than once. If
       each copy produced a new response, the initiator would receive duplicate or
       conflicting answers and could apply the same state change twice.
-    verification_debt: '#3612'
+    verification: >-
+      An integration test,
+      `test/adapters/driving/fastapi/test_proposal_answer_delivery.py::test_a_redelivered_proposal_gets_the_same_answer_once`,
+      delivers the same `Create(CaseProposal)` twice, for an admitted and for a declined
+      proposal, and asserts that the store holds one answer, with the same id and the
+      same sealed body as the first, and that the second delivery queues nothing more.
     stories:
     - story_2026_014

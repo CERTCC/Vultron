@@ -59,9 +59,10 @@ class _LedgerReplayRequestUseCase:
     def __init__(
         self,
         dl: CaseOutboxPersistence,
-        sync_port: SyncActivityPort | None,
         trigger_activity: TriggerActivityPort | None,
-        wire_render_port: WireRenderPort | None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._sync_port = sync_port
@@ -124,11 +125,17 @@ class RejectLedgerEntryReceivedUseCase(_LedgerReplayRequestUseCase):
         self,
         dl: CaseOutboxPersistence,
         request: RejectLogEntryReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
-        super().__init__(dl, sync_port, trigger_activity, wire_render_port)
+        super().__init__(
+            dl,
+            trigger_activity,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+        )
         self._request = request
 
     def execute(self) -> HandlerResult:
@@ -183,11 +190,17 @@ class ReadLedgerReceivedUseCase(_LedgerReplayRequestUseCase):
         self,
         dl: CaseOutboxPersistence,
         request: ReadLedgerReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
-        super().__init__(dl, sync_port, trigger_activity, wire_render_port)
+        super().__init__(
+            dl,
+            trigger_activity,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+        )
         self._request = request
 
     def execute(self) -> HandlerResult:

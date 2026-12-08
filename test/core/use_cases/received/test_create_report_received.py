@@ -22,6 +22,7 @@ from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
 from test.support.received import with_evidence
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -88,7 +89,11 @@ class TestUseCaseExecution:
         )
 
         mock_dl = MagicMock()
-        result = run_in_act(CreateReportReceivedUseCase(mock_dl, event))
+        result = run_in_act(
+            CreateReportReceivedUseCase(
+                mock_dl, event, **use_case_ports(mock_dl)
+            )
+        )
         assert result == HandlerResult.applied()
 
     def test_create_case_executes_with_valid_semantics(
@@ -113,7 +118,9 @@ class TestUseCaseExecution:
             "sqlite:///:memory:",
             actor_id="https://test.example/api/v2/actors/test-actor",
         )
-        result = run_in_act(CreateCaseReceivedUseCase(dl, event))
+        result = run_in_act(
+            CreateCaseReceivedUseCase(dl, event, **use_case_ports(dl))
+        )
         # No ReportCaseLink names the sender: an untrusted Create is refused
         # (HP-01-003, CBT-01-011).
         assert result.disposition == HandlerDisposition.REFUSED
@@ -138,7 +145,9 @@ class TestUseCaseExecution:
             to=[dl.actor_id],
         )
         event = make_payload(create_activity)
-        result = run_in_act(CreateReportReceivedUseCase(dl, event))
+        result = run_in_act(
+            CreateReportReceivedUseCase(dl, event, **use_case_ports(dl))
+        )
         assert result == HandlerResult.applied()
 
 
@@ -176,7 +185,9 @@ def _run_create_report(
             activity=activity,
         )
     )
-    return run_in_act(CreateReportReceivedUseCase(dl, event)), dl
+    return run_in_act(
+        CreateReportReceivedUseCase(dl, event, **use_case_ports(dl))
+    ), dl
 
 
 class TestCreateReportNoStandaloneParticipantStatus:
@@ -319,6 +330,7 @@ class TestDuplicateReportHandling:
                     event,
                     trigger_activity=TriggerActivityAdapter(dl),
                     actor_config=ActorConfig(auto_create_case=False),
+                    **use_case_ports(dl),
                 )
             )
 
@@ -367,7 +379,9 @@ class TestDuplicateReportHandling:
         dl.save(report)
 
         with caplog.at_level(logging.WARNING):
-            run_in_act(CreateReportReceivedUseCase(dl, event))
+            run_in_act(
+                CreateReportReceivedUseCase(dl, event, **use_case_ports(dl))
+            )
 
         warning_records = [
             r for r in caplog.records if r.levelno >= logging.WARNING
@@ -413,4 +427,6 @@ class TestCreateReportDisposition:
         with pytest.raises(
             VultronBTInternalError, match="CreateReportReceivedBT"
         ):
-            run_in_act(CreateReportReceivedUseCase(dl, event))
+            run_in_act(
+                CreateReportReceivedUseCase(dl, event, **use_case_ports(dl))
+            )

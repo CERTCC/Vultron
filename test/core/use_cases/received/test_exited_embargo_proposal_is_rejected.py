@@ -35,6 +35,7 @@ from test.support.embargo_register import activate, terminate
 from test.support.future_dates import days_from_now
 from test.support.objects import make
 from test.support.received import received_event
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -98,6 +99,7 @@ def test_a_new_proposal_after_an_exit_at_pxa_is_rejected(
                 received_event(proposal, receiving_actor_id=_RECEIVER, at=dl),
             ),
             trigger_activity=TriggerActivityAdapter(dl),
+            **use_case_ports(dl),
         )
     )
 

@@ -33,6 +33,7 @@ from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.received import received_event
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID, INVITE_ID, SENDER_ID
@@ -173,7 +174,10 @@ def _receive_reject(
     event = _reject_event(dl, proposal, case_id, rejecting_actor_id, to=to)
     return run_in_act(
         RejectInviteToEmbargoOnCaseReceivedUseCase(
-            dl, event, wire_render_port=As2WireRenderAdapter()
+            dl,
+            event,
+            wire_render_port=As2WireRenderAdapter(),
+            sync_port=SyncActivityAdapter(dl),
         )
     )
 
@@ -343,7 +347,10 @@ def test_the_managers_reject_judges_the_pending_accept_at_the_acts_instant(
     at = deadline if overdue else deadline - timedelta(microseconds=1)
     event = _reject_event(dl, proposal, case.id_, _MANAGER)
     use_case = RejectInviteToEmbargoOnCaseReceivedUseCase(
-        dl, event, wire_render_port=As2WireRenderAdapter()
+        dl,
+        event,
+        wire_render_port=As2WireRenderAdapter(),
+        sync_port=SyncActivityAdapter(dl),
     )
 
     with recorded_clock_reads() as clock_reads:
@@ -371,7 +378,10 @@ def test_case_managers_reject_at_a_replica_is_refused_by_the_tree() -> None:
 
     result = run_in_act(
         RejectInviteToEmbargoOnCaseReceivedUseCase(
-            dl, event, wire_render_port=As2WireRenderAdapter()
+            dl,
+            event,
+            wire_render_port=As2WireRenderAdapter(),
+            sync_port=SyncActivityAdapter(dl),
         )
     )
 

@@ -21,6 +21,7 @@ from test.conftest import TEST_ACTOR_ID
 from test.support.act_runner import run_in_act
 from test.support.objects import make
 from test.support.received import received_event
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.events import MessageSemantics
 from vultron.core.models.events.unknown import UnresolvableObjectReceivedEvent
@@ -29,7 +30,10 @@ from vultron.core.models.received_activity_record import (
 )
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.use_cases.received.unknown import UnresolvableObjectUseCase
-from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Accept
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Accept,
+    as_Offer,
+)
 
 ACTOR_URI = "https://example.org/coordinator"
 UNRESOLVABLE_URI = "urn:uuid:some-offer-id-that-does-not-exist"
@@ -62,7 +66,9 @@ class TestUnresolvableObjectUseCase:
         )
         event = _make_unresolvable_event()
 
-        result = run_in_act(UnresolvableObjectUseCase(dl, event))
+        result = run_in_act(
+            UnresolvableObjectUseCase(dl, event, **use_case_ports(dl))
+        )
 
         # HP-01-003: the activity could not be processed; the dead-letter
         # record is bookkeeping, not an application of the activity (#2255).
@@ -89,7 +95,7 @@ class TestUnresolvableObjectUseCase:
         )
         event = _make_unresolvable_event()
 
-        run_in_act(UnresolvableObjectUseCase(dl, event))
+        run_in_act(UnresolvableObjectUseCase(dl, event, **use_case_ports(dl)))
 
         stored = dl.by_type("DeadLetterRecord")
         record_data = next(iter(stored.values()))
@@ -103,7 +109,7 @@ class TestUnresolvableObjectUseCase:
         )
         event = _make_unresolvable_event()
 
-        run_in_act(UnresolvableObjectUseCase(dl, event))
+        run_in_act(UnresolvableObjectUseCase(dl, event, **use_case_ports(dl)))
 
         stored = dl.by_type("DeadLetterRecord")
         record_data = next(iter(stored.values()))
@@ -117,7 +123,7 @@ class TestUnresolvableObjectUseCase:
         )
         event = _make_unresolvable_event()
 
-        run_in_act(UnresolvableObjectUseCase(dl, event))
+        run_in_act(UnresolvableObjectUseCase(dl, event, **use_case_ports(dl)))
 
         stored = dl.by_type("DeadLetterRecord")
         record_data = next(iter(stored.values()))
@@ -131,7 +137,7 @@ class TestUnresolvableObjectUseCase:
         )
         event = _make_unresolvable_event()
 
-        run_in_act(UnresolvableObjectUseCase(dl, event))
+        run_in_act(UnresolvableObjectUseCase(dl, event, **use_case_ports(dl)))
 
         stored = dl.by_type("DeadLetterRecord")
         record_data = next(iter(stored.values()))
@@ -151,7 +157,7 @@ class TestUnresolvableObjectUseCase:
         )
         event = _make_unresolvable_event()
 
-        run_in_act(UnresolvableObjectUseCase(dl, event))
+        run_in_act(UnresolvableObjectUseCase(dl, event, **use_case_ports(dl)))
 
         record_data = next(iter(dl.by_type("DeadLetterRecord").values()))
         summary = record_data["activity_summary"]
@@ -167,8 +173,8 @@ class TestUnresolvableObjectUseCase:
         )
         event = _make_unresolvable_event()
 
-        run_in_act(UnresolvableObjectUseCase(dl, event))
-        run_in_act(UnresolvableObjectUseCase(dl, event))
+        run_in_act(UnresolvableObjectUseCase(dl, event, **use_case_ports(dl)))
+        run_in_act(UnresolvableObjectUseCase(dl, event, **use_case_ports(dl)))
 
         stored = dl.by_type("DeadLetterRecord")
         # Two separate records are stored (idempotency would require dedup logic
@@ -189,7 +195,9 @@ class TestUnresolvableObjectUseCase:
         event = _make_unresolvable_event()
 
         with caplog.at_level(logging.WARNING):
-            run_in_act(UnresolvableObjectUseCase(dl, event))
+            run_in_act(
+                UnresolvableObjectUseCase(dl, event, **use_case_ports(dl))
+            )
 
         assert any(
             record.levelno == logging.WARNING
@@ -198,3 +206,37 @@ class TestUnresolvableObjectUseCase:
         ), (
             f"Expected warning about {UNRESOLVABLE_URI!r} in {[r.message for r in caplog.records]}"
         )
+
+    @pytest.mark.spec("SE-04-007")
+    def test_a_nested_chain_records_the_bare_id_it_ends_in(self) -> None:
+        """The record names the object the receiver lacks, at any depth.
+
+        An ``Accept`` of an inline ``Offer`` of a bare id: the ``Offer`` is
+        the activity's object, but the bare id is what could not be
+        resolved (VAM-01-009), so the record and the refusal name it
+        (#3889).
+        """
+        dl = SqliteDataLayer(
+            "sqlite:///:memory:",
+            actor_id="https://test.example/api/v2/actors/test-actor",
+        )
+        offer = make(
+            as_Offer,
+            id_="https://example.org/offers/inline-offer",
+            actor=TEST_ACTOR_ID,
+            object_=UNRESOLVABLE_URI,
+        )
+        accept = make(
+            as_Accept, actor=ACTOR_URI, to=[TEST_ACTOR_ID], object_=offer
+        )
+        event = received_event(accept)
+        assert isinstance(event, UnresolvableObjectReceivedEvent)
+
+        result = run_in_act(
+            UnresolvableObjectUseCase(dl, event, **use_case_ports(dl))
+        )
+
+        record_data = next(iter(dl.by_type("DeadLetterRecord").values()))
+        assert record_data["unresolvable_uri"] == UNRESOLVABLE_URI
+        assert result.reason is not None
+        assert UNRESOLVABLE_URI in result.reason

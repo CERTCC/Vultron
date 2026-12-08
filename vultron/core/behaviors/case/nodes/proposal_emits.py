@@ -32,7 +32,10 @@ from vultron.core.behaviors.case.nodes.proposal_announcement import (
     create_case_activity_id,
 )
 from vultron.core.behaviors.helpers import (
+    WIRE_RENDER_PORT_INPUT,
+    WIRE_RENDER_PORT_REMAPPING,
     DataLayerActionWithPorts,
+    read_wire_render_port,
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.models._helpers import authored_times
@@ -41,6 +44,7 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.vulnerability_item import VulnerabilityItem
+from vultron.core.ports.wire_render import WireRenderPort
 from vultron.core.services.case_inline import inline_owned
 from vultron.errors import (
     VultronNotFoundError,
@@ -210,8 +214,11 @@ class EmitCreateVulnerabilityCaseNode(_EmitSingleActivityBase):
         self._case_id_bb: str | None = None
         self._accept_activity_id_bb: str | None = None
 
+    _wire_render_port: WireRenderPort
+
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
+        **WIRE_RENDER_PORT_INPUT,
         "case_id": PortInformation(data_type=str, required=False),
         "accept_activity_id": PortInformation(data_type=str, required=False),
     }
@@ -225,6 +232,7 @@ class EmitCreateVulnerabilityCaseNode(_EmitSingleActivityBase):
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
         return {
+            **WIRE_RENDER_PORT_REMAPPING,
             "case_id": "/case_id",
             "accept_activity_id": "/accept_activity_id",
             "create_case_activity_id": "/create_case_activity_id",
@@ -232,6 +240,7 @@ class EmitCreateVulnerabilityCaseNode(_EmitSingleActivityBase):
 
     def initialise(self) -> None:
         super().initialise()
+        self._wire_render_port = read_wire_render_port(self)
         try:
             self._case_id_bb = self.get_input("case_id")
         except NoDataAvailable, NotImplementedError:
@@ -387,7 +396,7 @@ class EmitCreateVulnerabilityCaseNode(_EmitSingleActivityBase):
         )
         # ``create_activity`` is a core-branch object, so its wire shape comes
         # from the port (ARCH-20-001).
-        return self._require_wire_render_port().render(create_activity)
+        return self._wire_render_port.render(create_activity)
 
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:

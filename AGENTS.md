@@ -20,10 +20,10 @@ documentation structure guidance.
 - Pipeline: FastAPI inbox → AS2 parser → semantic extraction
   (`vultron/wire/as2/extractor/`) → dispatcher → use-case callable
   (`vultron/core/use_cases/`).
-- Use-Case Protocol: `__init__(dl, request)` + `execute() -> HandlerResult`
-  (received, ADR-0095) or the verb's `TriggerResult` subtype (trigger, ADR-0110),
-  both in `core/models/use_case_result.py`; routing via `use_case_map()` key
-  lookup. `DispatchNode` maps the verdict onto `InboxOutcome.status`.
+- Use-Case Protocol: `__init__(dl, request, *, sync_port, wire_render_port)` +
+  `execute() -> HandlerResult` (received, ADR-0095) or the verb's `TriggerResult`
+  subtype (ADR-0110), both in `core/models/use_case_result.py`; routing via
+  `use_case_map()`. `DispatchNode` maps the verdict onto `InboxOutcome.status`.
 - ASGI entrypoint: `vultron.adapters.driving.fastapi.main:app`.
 <!-- markdownlint-disable-next-line MD013 -->
 - Tests: one gate, always targeted — `logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"; git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }; gate=$(PYTHONPATH= uv run targeted-tests --base origin/main --pytest); rc=$?; [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)`
@@ -274,15 +274,15 @@ Full doctrine: `.claude/skills/shared/completeness-doctrine.md` (loaded by
 This is an **index**, not the write-ups. Find your symptom area below, read the
 linked file before touching that area. New pitfalls MUST be routed per
 [notes/agents-md-structure.md](notes/agents-md-structure.md): write-up in the nearest
-`notes/` or per-directory `AGENTS.md`, then **extend a cell below — this file has a
-400-line budget, so trim as you add, never append**.
+`notes/` or per-directory `AGENTS.md`, then **extend a cell below — its line and byte
+budgets are full, so trim as you add**.
 
 ### Where to look
 
 | Symptom area | Read | Pitfalls covered |
 |---|---|---|
 | Wire/core boundary | [wire-core-boundary](notes/wire-core-boundary.md) | wire may import only `core/models`+`core/states` (ARCH-22-001), core never wire (ARCH-01-001); core owns the AS2 base classes, kept AS2 (ADR-0208); union validators raise `ValueError`; core `extra="forbid"`, no alias key beside its twin (ARCH-12-003); IRI branch is `NonEmptyString` → `strip_annotated()` (#3876); unknown inbound keys decided at the parse edge, `@id`/`@type` are near misses (MV-11, #3900) |
-| Core needs camelCase | [core-wire-rendering-port](notes/core-wire-rendering-port.md) | `to_camel` inherited by every `CoreObject` (ADR-0211), but core never builds wire shape — delivery via `WireRenderPort` (ARCH-20-001, CLP-07-009/010); empty `by_alias` baseline; missing port is `VultronWiringError`, never a fallback (#3930) |
+| Core needs camelCase | [core-wire-rendering-port](notes/core-wire-rendering-port.md) | `to_camel` inherited by every `CoreObject` (ADR-0211), but core never builds wire shape — delivery via `WireRenderPort` (ARCH-20-001, CLP-07-009/010); empty `by_alias` baseline; the port is a required use-case argument, never a fallback (HP-01-046, #4187) |
 | Wire vs. core class names | [vocabulary-registry](notes/vocabulary-registry.md) | `as_` prefix (ARCH-14-001); `VOCABULARY` (class name) vs. `WIRE_TYPE_MAP` (derived `type` value) are disjoint (ARCH-23-002, VM-01-004/008); a typed reference holds no key (VM-01-017); `find_in_vocabulary` is wire-only unless `include_core=True` (VM-06-013); needs a `Literal` `type_` to register (VM-03-002) |
 | Domain object validation | [domain-validation](notes/domain-validation.md) | assignment/`append` bypass validation (CM-27-001); no `self` assignment in `mode="after"` (ARCH-21-004); silent `None` = fake `SUCCESS` (ARCH-15); `getattr` misses `ValueError`; `__init_subclass__` pitfalls; report every violation (EH-07-001); `participant_transition_violations()` only (BTND-10-002); `force_rm_state` is bootstrap-only (RMB-14-005); trigger admits only valid steps, receive any forward move, both refuse whole (Postel, RSH-09) |
 | Behavior tree nodes | [bt-pitfalls](notes/bt-pitfalls.md) | write nodes validate own transitions (CSB-16); guarded commits as CASE_MANAGER (BT-17-005); store follows executing actor, but a received RM write is about the sender (RSH-08-001); don't clear keys you don't own; guards name the transition; a skip-if-done guard skips only what it encloses, reads before the write, and is read by node type, so one tree asks one question (#5006); **refusal arms fail toward admit** — decide and emit in one `RefusalActTransaction`, guards raise, key on the request; log via `node_logger(node)` (SL-01-005, [structured-logging](notes/structured-logging.md)); time is the act's instant (`_require_act_instant()`), never a clock read (ADR-0176, [act-instant](notes/act-instant.md)) |

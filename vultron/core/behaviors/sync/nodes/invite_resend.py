@@ -46,7 +46,6 @@ from datetime import datetime
 from typing import cast
 
 from py_trees.common import Status
-from py_trees.ports import NoDataAvailable
 
 from vultron.config.app import get_config
 from vultron.core.behaviors.act_key_ports import (
@@ -56,8 +55,11 @@ from vultron.core.behaviors.act_key_ports import (
 )
 from vultron.core.behaviors.act_keys import CASE_ID, SENDER_ID
 from vultron.core.behaviors.helpers import (
+    SYNC_PORT_INPUT,
+    SYNC_PORT_REMAPPING,
     DataLayerActionWithPorts,
     PortInformation,
+    read_sync_port,
 )
 from vultron.core.behaviors.sync.nodes.replay_guard import (
     cooldown_elapsed,
@@ -72,12 +74,12 @@ from vultron.core.models.invite_resend_record import InviteResendRecord
 from vultron.core.participants.recipients import invitation_recipients
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.sync_activity import ResendOutcome, SyncActivityPort
+from vultron.core.predicates.addressing import snapshot_sender_id
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.core.sync_helpers import sorted_case_ledger_entries
-from vultron.errors import VultronWiringError
 from vultron.primitives import same_actor_id
 
 __all__ = [
@@ -120,11 +122,16 @@ class OwedInvite:
 def _addressed_to(snapshot: dict, peer_id: str) -> bool:
     to = snapshot.get("to") or []
     recipients = to if isinstance(to, list) else [to]
-    return any(same_actor_id(_as_id(r) or "", peer_id) for r in recipients)
+    return any(
+        same_actor_id(recipient_id, peer_id)
+        for r in recipients
+        if (recipient_id := _as_id(r)) is not None
+    )
 
 
 def _sent_by(snapshot: dict, actor_id: str) -> bool:
-    return same_actor_id(_as_id(snapshot.get("actor")) or "", actor_id)
+    # A recorded entry always names its actor (BT-HELPER-01).
+    return same_actor_id(snapshot_sender_id(snapshot), actor_id)
 
 
 def _latest_embargo_invites(
@@ -307,11 +314,13 @@ class ResendOwedInvitesNode(DataLayerActionWithPorts):
     Spec: SYNC-20-001 to SYNC-20-005, SYNC-20-007.
     """
 
+    _sync_port: SyncActivityPort
+
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
         **act_key_ports(CASE_ID, SENDER_ID),
         "activity": PortInformation(data_type=object, required=True),
-        "sync_port": PortInformation(data_type=object, required=False),
+        **SYNC_PORT_INPUT,
     }
 
     @classmethod
@@ -319,24 +328,18 @@ class ResendOwedInvitesNode(DataLayerActionWithPorts):
         return {
             **act_key_remappings(CASE_ID, SENDER_ID),
             "activity": "/activity",
-            "sync_port": "/sync_port",
+            **SYNC_PORT_REMAPPING,
         }
 
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.resent: list[str] = []
-        self._sync_port: SyncActivityPort | None = None
 
     def initialise(self) -> None:
         super().initialise()
+        self._sync_port = read_sync_port(self)
         self.resent = []
         self.activity = self.get_input("activity")
-        try:
-            self._sync_port = cast(
-                "SyncActivityPort | None", self.get_input("sync_port")
-            )
-        except NoDataAvailable, NotImplementedError:
-            self._sync_port = None
 
     def _answered_ids(self) -> set[str]:
         """The Invite the received activity answers, if it answers one."""
@@ -372,10 +375,6 @@ class ResendOwedInvitesNode(DataLayerActionWithPorts):
         )
         if not owed:
             return Status.SUCCESS
-        if self._sync_port is None:
-            raise VultronWiringError(
-                f"{self.name}: sync_port must be injected to resend Invites"
-            )
         for invite in owed:
             self._resend(dl, invite, at)
         return Status.SUCCESS
@@ -383,7 +382,6 @@ class ResendOwedInvitesNode(DataLayerActionWithPorts):
     def _resend(
         self, dl: CasePersistence, invite: OwedInvite, at: datetime
     ) -> None:
-        assert self._sync_port is not None
         if not _resend_due(dl, invite.invite_id, self.sender_id, at=at):
             self.logger.debug(
                 "%s: Invite '%s' (%s) to '%s' was resent inside its cooldown;"

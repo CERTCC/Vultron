@@ -990,7 +990,7 @@ def _creation_end(
     """The log index of the first entry after the creation sequence.
 
     The creation sequence is the genesis entry and the CASE_MANAGER's own
-    entries that follow it without a break: the steps of case initialization
+    entries that follow it without a break: the entries of case initialization
     (CM-14-001) commit before any other actor's activity is ledgered.
     """
     end = 1

@@ -76,6 +76,7 @@ from vultron.core.behaviors.embargo.nodes.relay_guards import (
 from vultron.core.behaviors.embargo.nodes.relay_recipients import (
     RECIPIENTS_KEY,
     CollectEmbargoInviteRecipientsNode,
+    LatchesProposer,
 )
 from vultron.core.behaviors.embargo.rsvp_stamp import (
     stamp_invite_rsvp_deadline,
@@ -85,6 +86,8 @@ from vultron.core.behaviors.emit_capable import EmitCapable
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
+    reject_blank_id,
+    require_latched,
 )
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
@@ -107,7 +110,10 @@ EMBARGO_INVITE_SEMANTIC_TYPE = MessageSemantics.INVITE_TO_EMBARGO_ON_CASE.value
 
 
 class RelayEmbargoInviteToEachNode(
-    ReceivedRequestInputMixin, ComposesEmbargoDecisionCommits, EmitCapable
+    LatchesProposer,
+    ReceivedRequestInputMixin,
+    ComposesEmbargoDecisionCommits,
+    EmitCapable,
 ):
     """Emit, commit and record one relayed ``Invite(EmbargoEvent)`` per recipient.
 
@@ -153,22 +159,73 @@ class RelayEmbargoInviteToEachNode(
 
     def __init__(
         self,
-        case_id: str,
-        embargo_id: str,
+        case_id: str | None,
+        embargo_id: str | None,
         name: str | None = None,
         actor_config: ActorConfig | None = None,
         *,
         answers: str | None = None,
     ) -> None:
-        super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
-        self._embargo_id = embargo_id
-        self._proposer_id = ""
+        """Build the relay.
+
+        Args:
+            case_id: The case the relay is on.  ``None`` when a subclass
+                learns it at tick time and latches it before the relay runs.
+                Never blank.
+            embargo_id: The embargo the Invites carry.  ``None`` when a
+                subclass resolves it at tick time.  Never blank.
+            name: Optional node name.
+            actor_config: Source of the RSVP windows (CM-28-012).
+            answers: The request the relay answers; given, each Invite's id
+                derives from it (ID-04-004, OX-06-002).
+
+        Raises:
+            VultronWiringError: *case_id* or *embargo_id* is blank.
+        """
+        _name = name or self.__class__.__name__
+        super().__init__(name=_name)
+        self._latched_case_id = reject_blank_id(_name, case_id, "case_id")
+        self._latched_embargo_id = reject_blank_id(
+            _name, embargo_id, "embargo_id"
+        )
+        # Latched when the node ticks: ``_load_relay_inputs`` here, or a
+        # subclass's own read of the proposal.
+        self._latched_proposer_id: str | None = None
         self._actor_config = actor_config
         self._answers = answers
         self._proposal_request: str | None = None
         self._recipients: list[str] = []
         self._relayed: list[tuple[str, str, str | None]] = []
+
+    @property
+    def _case_id(self) -> str:
+        """The case the relay is on.
+
+        Raises:
+            VultronWiringError: Read before the node latched it.
+        """
+        return require_latched(self.name, self._latched_case_id, "case_id")
+
+    @_case_id.setter
+    def _case_id(self, value: str) -> None:
+        self._latched_case_id = reject_blank_id(self.name, value, "case_id")
+
+    @property
+    def _embargo_id(self) -> str:
+        """The embargo the relayed Invites carry.
+
+        Raises:
+            VultronWiringError: Read before the node latched it.
+        """
+        return require_latched(
+            self.name, self._latched_embargo_id, "embargo_id"
+        )
+
+    @_embargo_id.setter
+    def _embargo_id(self, value: str) -> None:
+        self._latched_embargo_id = reject_blank_id(
+            self.name, value, "embargo_id"
+        )
 
     # Set by a subclass whose *answers* is not the proposal it carries out
     # (CM-24-020): see :meth:`_carried_out_request`.

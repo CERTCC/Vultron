@@ -894,12 +894,17 @@ topics/measuring_cvd/_history_constraints.md
 topics/measuring_cvd/_ordered_pairs_events.md
 topics/measuring_cvd/_table_possible_histories.md
 topics/measuring_cvd/action_rule_comparison.md
+topics/measuring_cvd/awareness_before_exposure.md
 topics/measuring_cvd/benchmarking.md
 topics/measuring_cvd/benchmarking_mpcvd.md
+topics/measuring_cvd/defense_before_exposure.md
 topics/measuring_cvd/desirable_histories.md
 topics/measuring_cvd/discriminating_skill_and_luck.md
+topics/measuring_cvd/embargo_desiderata.md
 topics/measuring_cvd/foundations/index.md
+topics/measuring_cvd/handling_and_completion.md
 topics/measuring_cvd/index.md
+topics/measuring_cvd/judging_against_chance.md
 topics/measuring_cvd/move_bands.md
 topics/measuring_cvd/observing_skill.md
 topics/measuring_cvd/open_questions.md
@@ -912,7 +917,9 @@ topics/measuring_cvd/reasoning_over_histories.md
 topics/measuring_cvd/reward_functions.md
 topics/measuring_cvd/state_space_size.md
 topics/measuring_cvd/timing_metrics.md
+topics/measuring_cvd/warning_before_harm.md
 topics/measuring_cvd/what_a_case_records.md
+topics/measuring_cvd/what_makes_a_case_go_well.md
 topics/message_semantics.md
 topics/other_uses/_action_rules_table.md
 topics/other_uses/action_rules.md

@@ -52,8 +52,9 @@ review.
 - `AGENTS.md` — If a recurring agent gap was identified (optional), route it per
   `notes/agents-md-structure.md`: write-up in the nearest `notes/` or
   per-directory `AGENTS.md`, and at most an extended cell in root's **Common
-  Pitfalls** index. Root is at its 400-line budget — trim as you add; appending
-  fails `test/metadata/test_agents_md_size_ratchet.py`.
+  Pitfalls** index. Root is at its line and byte budgets — trim at least as
+  many bytes as you add; growing it fails
+  `test/metadata/test_agents_md_size_ratchet.py`.
 - ADR in `docs/adr/` if ADR determination recommended one
 
 These are planning docs. The reader-facing `docs/` pages the implementation

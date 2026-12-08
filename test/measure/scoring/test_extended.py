@@ -15,8 +15,8 @@
 
 An incomplete case is scored through its completions (ADR-0182), in each
 vendor's scope, with an end part and an embargo part (ADR-0200).
-The hand-checked values use the baselines of ``process_model_desiderata.md``
-§ "The baselines".
+The hand-checked values use the baselines of ``judging_against_chance.md``
+§ "Every baseline".
 """
 
 from datetime import UTC, datetime, timedelta
@@ -39,13 +39,15 @@ from vultron.core.models.events.base import MessageSemantics
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.demo.recordings.layout import RECORDINGS_DIR
 from vultron.measure.baselines import (
+    CONTESTED,
     EXTENDED,
     EmbargoEnd,
     Event,
     EventKind,
-    Group,
     ModelName,
+    Theme,
     WalkPrefix,
+    desideratum_by_notation,
     expected_outcome,
     implications,
 )
@@ -157,10 +159,16 @@ def _extended(vendor: VendorScore) -> ExtendedScore:
 # ---------------------------------------------------------------------------
 
 
+#: The desiderata no scope holds: the contested ones, and ``F_i ≺ P``, which
+#: the twelve's ``F ≺ P`` already counts for the vendor.
+_LEFT_OUT = CONTESTED | {desideratum_by_notation(r"$\evF_i \prec \evP$")}
+
+
 def test_every_one_vendor_extended_desideratum_is_scored_once() -> None:
     """Each lands in one part, unless an equivalent one is listed before
-    it: the embargo part keeps ``E ≺ P`` and ``Ex_own ≺ P``.  The
-    multi-party desiderata are in neither part (ADR-0200)."""
+    it: the embargo part keeps ``E ≺ P`` and ``Ex_own ≺ P``.  The contested
+    ``V_i ≺ F_j`` and ``F_i ≺ P``, the twelve's ``F ≺ P`` for each vendor,
+    are in neither part (ADR-0200)."""
     scopes = scope_parts()
     listed = [d for part in scopes for d in part]
     assert len(set(listed)) == len(listed)
@@ -170,7 +178,7 @@ def test_every_one_vendor_extended_desideratum_is_scored_once() -> None:
         if i.equivalent
     }
     for d in EXTENDED:
-        if d.group is Group.MULTI_PARTY:
+        if d in _LEFT_OUT:
             assert d not in listed, d.notation
             continue
         assert d in listed or any(
@@ -181,7 +189,8 @@ def test_every_one_vendor_extended_desideratum_is_scored_once() -> None:
         r"$\evExOwn \prec \evP$",
         r"$\evF_i \prec \evExOwn$",
     ]
-    assert {d.group for d in scopes.end} == {Group.REPORT_HANDLING}
+    assert {d.theme for d in scopes.end} == {Theme.AWARENESS, Theme.HANDLING}
+    assert {d.theme for d in scopes.embargo} == {Theme.EMBARGO}
 
 
 def test_a_scope_desideratum_no_one_vendor_walk_holds_is_refused(
@@ -193,7 +202,7 @@ def test_a_scope_desideratum_no_one_vendor_walk_holds_is_refused(
     from vultron.measure.scoring import extended as module
 
     (pair,) = [d for d in EXTENDED if d.model is ModelName.TWO_VENDOR]
-    misfiled = pair._replace(group=Group.REPORT_HANDLING)
+    misfiled = pair._replace(theme=Theme.AWARENESS)
     module.scope_parts.cache_clear()
     monkeypatch.setattr(module, "scope_desiderata", lambda: (misfiled,))
     try:
@@ -282,13 +291,15 @@ def test_a_recorded_vendors_score_has_an_end_part_and_an_embargo_part() -> (
     assert vendor.total.expected == vendor.end.expected + by_hand
 
 
-def test_no_vendor_is_scored_on_a_multi_party_desideratum() -> None:
+def test_no_vendor_is_scored_on_a_desideratum_left_out_of_its_scope() -> None:
     """``F_i ≺ P`` is the original twelve's ``F ≺ P``, already counted, and
     case advice does not use ``V_i ≺ F_j`` (ADR-0200, #6502)."""
     for vendor in _recording("rvv").vendors:
         extended = _extended(vendor)
         terms = extended.end.terms + extended.embargo.terms
-        assert all(t.group is not Group.MULTI_PARTY for t in terms)
+        assert not {t.notation for t in terms} & {
+            d.notation for d in _LEFT_OUT
+        }
 
 
 # ---------------------------------------------------------------------------
@@ -565,7 +576,7 @@ def test_a_vendor_the_record_did_not_read_is_refused() -> None:
 def _scored(met: Fraction = Fraction(1, 2)) -> TermScore:
     return TermScore(
         notation=r"$\evE \prec \evP$",
-        group=Group.EMBARGO,
+        theme=Theme.EMBARGO,
         weight=Fraction(1, 2),
         met=met,
     )
@@ -582,7 +593,7 @@ def test_a_weight_outside_zero_and_one_is_refused(weight: Fraction) -> None:
     with pytest.raises(ValidationError, match=r"weight .* is not in"):
         TermScore(
             notation=r"$\evE \prec \evP$",
-            group=Group.EMBARGO,
+            theme=Theme.EMBARGO,
             weight=weight,
             met=Fraction(1, 2),
         )

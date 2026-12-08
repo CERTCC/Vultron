@@ -22,7 +22,7 @@ Per specs/behavior-tree-integration.yaml:
 """
 
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 import py_trees
 from py_trees.common import Status
@@ -33,7 +33,6 @@ from vultron.core.ports.case_persistence import CasePersistence
 
 if TYPE_CHECKING:
     from vultron.core.ports.trigger_activity import TriggerActivityPort
-    from vultron.core.ports.wire_render import WireRenderPort
 
 from vultron.core.behaviors.blackboard_read import value_if_set
 from vultron.core.behaviors.helpers.case_resolution import (
@@ -45,6 +44,35 @@ from vultron.core.behaviors.helpers.messages import (
     DATALAYER_UNAVAILABLE,
     TRIGGER_FACTORY_UNAVAILABLE,
 )
+from vultron.errors import VultronWiringError
+
+
+class _RunsAsAnActor(Protocol):
+    """A node that reads the executing actor from the blackboard."""
+
+    name: str
+    actor_id: str | None
+
+
+def executing_actor_id(node: _RunsAsAnActor) -> str:
+    """The actor *node*'s run executes as: the blackboard's ``actor_id``.
+
+    Call it in ``update()`` (or ``initialise()``) wherever the node needs
+    the executing actor as a ``str``, in place of a blank-string fallback:
+    a blank id compares equal to another blank and fails later on a field
+    that does not name it (BT-HELPER-01, ARCH-15-002).
+
+    Raises:
+        VultronWiringError: The run carries no ``actor_id``.  ``BTBridge``
+            seeds it on every run, so none is a composition fault, which
+            ``BTBridge`` reports as an internal error, never a refusal of
+            the sender (BTND-09-004, ADR-0223).
+    """
+    if not node.actor_id:
+        raise VultronWiringError(
+            f"{node.name}: the run carries no executing actor_id"
+        )
+    return node.actor_id
 
 
 class DataLayerCondition(py_trees.behaviour.Behaviour):
@@ -75,7 +103,6 @@ class DataLayerCondition(py_trees.behaviour.Behaviour):
         self.logger = node_logger(self)
         self.datalayer: CasePersistence | None = None
         self.actor_id: str | None = None
-        self.wire_render_port: WireRenderPort | None = None
 
     def setup(self, **kwargs: Any) -> None:
         """Set up blackboard access for DataLayer and actor_id."""
@@ -86,21 +113,11 @@ class DataLayerCondition(py_trees.behaviour.Behaviour):
         self.blackboard.register_key(
             key="actor_id", access=py_trees.common.Access.READ
         )
-        self.blackboard.register_key(
-            key="wire_render_port",
-            access=py_trees.common.Access.READ,
-        )
 
     def initialise(self) -> None:
         """Initialize condition node by reading blackboard state."""
         self.datalayer = self.blackboard.datalayer
         self.actor_id = self.blackboard.actor_id
-
-        # Optional key: registered in setup() but may carry no value on
-        # this tick (BTND-09-004).
-        self.wire_render_port = value_if_set(
-            self.blackboard, "wire_render_port"
-        )
 
         if self.datalayer is None:
             self.logger.error(
@@ -178,7 +195,6 @@ class DataLayerAction(py_trees.behaviour.Behaviour):
         self.datalayer: CasePersistence | None = None
         self.actor_id: str | None = None
         self.trigger_activity_factory: TriggerActivityPort | None = None
-        self.wire_render_port: WireRenderPort | None = None
 
     def setup(self, **kwargs: Any) -> None:
         """Set up blackboard access for DataLayer, actor_id, and trigger_activity_factory."""
@@ -193,23 +209,16 @@ class DataLayerAction(py_trees.behaviour.Behaviour):
             key="trigger_activity_factory",
             access=py_trees.common.Access.READ,
         )
-        self.blackboard.register_key(
-            key="wire_render_port",
-            access=py_trees.common.Access.READ,
-        )
 
     def initialise(self) -> None:
         """Initialize action node by reading blackboard state."""
         self.datalayer = self.blackboard.datalayer
         self.actor_id = self.blackboard.actor_id
 
-        # Optional keys: registered in setup() but may carry no value on
+        # Optional key: registered in setup() but may carry no value on
         # this tick (BTND-09-004).
         self.trigger_activity_factory = value_if_set(
             self.blackboard, "trigger_activity_factory"
-        )
-        self.wire_render_port = value_if_set(
-            self.blackboard, "wire_render_port"
         )
 
         if self.datalayer is None:

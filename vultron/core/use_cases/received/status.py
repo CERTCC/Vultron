@@ -97,8 +97,9 @@ class AddCaseStatusToCaseReceivedUseCase:
         dl: CasePersistence,
         request: AddCaseStatusToCaseReceivedEvent,
         trigger_activity: TriggerActivityPort | None = None,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._wire_render_port = wire_render_port
@@ -172,9 +173,10 @@ class AddParticipantStatusToParticipantReceivedUseCase:
         dl: CaseOutboxPersistence,
         request: AddParticipantStatusToParticipantReceivedEvent,
         trigger_activity: TriggerActivityPort | None = None,
-        sync_port: SyncActivityPort | None = None,
         call_out: StatusAuthorizationCallOutBundle | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._wire_render_port = wire_render_port

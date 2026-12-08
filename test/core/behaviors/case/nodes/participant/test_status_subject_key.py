@@ -45,7 +45,7 @@ KEY = "probe_status_subject"
 
 def _writer() -> CreateParticipantStatusNode:
     return CreateParticipantStatusNode(
-        actor_id="",
+        actor_id=None,
         rm_state=RM.RECEIVED,
         vf_state=None,
         d_state=None,
@@ -120,11 +120,11 @@ def test_a_missing_subject_is_a_wiring_fault(
 
 @pytest.mark.parametrize(
     ("actor_id", "subject_key"),
-    [(ACTOR_A, KEY), ("", ""), ("", "/probe_status_subject")],
+    [(ACTOR_A, KEY), (None, ""), (None, "/probe_status_subject")],
     ids=["two-channels", "empty-key", "absolute-key"],
 )
 def test_a_subject_key_takes_no_constructor_subject(
-    actor_id: str, subject_key: str
+    actor_id: str | None, subject_key: str
 ) -> None:
     """Two channels for one value, or a key the port cannot bind, is wiring."""
     with pytest.raises(VultronWiringError, match="subject_key"):

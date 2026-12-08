@@ -57,7 +57,7 @@ class CheckInviteeNotAlreadyParticipantNode(
 
     - **Joined or removed record** → ``_idempotent_failure`` (FAILURE, INFO
       log, no ledger write; CLP-13-001, CLP-13-002).  A participant is joined
-      when the case initialization sequence seated it or it already accepted
+      when case initialization seated it or it already accepted
       its stub Invite (CM-10-004), so its Accept changes nothing.  A
       *removed* participant (CM-31-001) is sent no full-case Invite and no
       backfill until it is reinstated (CM-31-013).

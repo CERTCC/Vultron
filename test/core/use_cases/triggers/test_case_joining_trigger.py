@@ -362,6 +362,7 @@ def test_joined_participant_never_answers_the_original_report_offer(
                 trigger_activity=TriggerActivityAdapter(dl),
                 sync_port=SyncActivityAdapter(dl),
                 clock=SystemClock(),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
     except VultronError:
@@ -419,6 +420,7 @@ def test_on_behalf_assertion_for_absent_target_is_refused(
                 trigger_activity=TriggerActivityAdapter(dl),
                 sync_port=SyncActivityAdapter(dl),
                 clock=SystemClock(),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -677,7 +679,7 @@ def test_closure_check_skips_only_participants_that_never_joined(
     out of the closure check, so the joined vendor keeps the case open.  A
     directly seated participant that has not closed keeps it open too.  This
     is what tells "count only joined participants" apart from "skip every
-    ``RECEIVED`` participant".  Today the stub Invite creates no record.
+    ``RECEIVED`` participant".
     """
     manager, dl = actor_store("CaseManager")
     silent, _ = actor_store("Silent Vendor")
@@ -818,7 +820,7 @@ def test_stub_invite_writes_only_the_invitee_birth_status(
 
     Straight after the stub Invite the invitee's record holds exactly one
     participant status, at RM ``RECEIVED``; every later status is the
-    participant's own.  Today the stub Invite creates no record at all.
+    participant's own.
     """
     manager, dl = actor_store("CaseManager")
     invitee, _ = actor_store("Vendor")

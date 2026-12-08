@@ -28,6 +28,7 @@ from test.support.received import (
     received_record,
     with_evidence,
 )
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -101,7 +102,10 @@ class TestSubmitReportLogMessages:
         with caplog.at_level(logging.INFO):
             run_in_act(
                 SubmitReportReceivedUseCase(
-                    dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                    dl,
+                    event,
+                    trigger_activity=TriggerActivityAdapter(dl),
+                    **use_case_ports(dl),
                 )
             )
 
@@ -172,7 +176,10 @@ class TestSubmitReportCreatesCase:
         event, dl = self._make_event_and_dl()
         run_in_act(
             SubmitReportReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
 
@@ -193,7 +200,10 @@ class TestSubmitReportCreatesCase:
         event, dl = self._make_event_and_dl()
         run_in_act(
             SubmitReportReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
 
@@ -206,7 +216,10 @@ class TestSubmitReportCreatesCase:
         event, dl = self._make_event_and_dl()
         run_in_act(
             SubmitReportReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
 
@@ -227,7 +240,10 @@ class TestSubmitReportCreatesCase:
         event, dl = self._make_event_and_dl()
         run_in_act(
             SubmitReportReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
 
@@ -252,12 +268,18 @@ class TestSubmitReportCreatesCase:
         event, dl = self._make_event_and_dl()
         run_in_act(
             SubmitReportReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
         run_in_act(
             SubmitReportReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
 
@@ -310,7 +332,10 @@ class TestSubmitReportCreatesCase:
 
         run_in_act(
             SubmitReportReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
 
@@ -358,7 +383,10 @@ class TestSubmitReportCreatesCase:
 
         run_in_act(
             SubmitReportReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
 
@@ -425,6 +453,7 @@ class TestSubmitReportAutoCreateCasePolicy:
                 event,
                 trigger_activity=TriggerActivityAdapter(dl),
                 actor_config=ActorConfig(auto_create_case=False),
+                **use_case_ports(dl),
             )
         )
 
@@ -446,6 +475,7 @@ class TestSubmitReportAutoCreateCasePolicy:
                 event,
                 trigger_activity=TriggerActivityAdapter(dl),
                 actor_config=ActorConfig(auto_create_case=False),
+                **use_case_ports(dl),
             )
         )
 
@@ -463,6 +493,7 @@ class TestSubmitReportAutoCreateCasePolicy:
                 event,
                 trigger_activity=TriggerActivityAdapter(dl),
                 actor_config=ActorConfig(auto_create_case=True),
+                **use_case_ports(dl),
             )
         )
 
@@ -475,7 +506,10 @@ class TestSubmitReportAutoCreateCasePolicy:
         dl.save(make(VulnerabilityReport, id_=self.REPORT_ID))
         run_in_act(
             SubmitReportReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
 
@@ -540,7 +574,10 @@ class TestOfferAddressingSemantics:
 
         run_in_act(
             SubmitReportReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
 
@@ -564,7 +601,10 @@ class TestOfferAddressingSemantics:
 
         run_in_act(
             SubmitReportReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
 
@@ -586,7 +626,10 @@ class TestOfferAddressingSemantics:
 
         run_in_act(
             SubmitReportReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
 
@@ -648,7 +691,10 @@ class TestOfferAddressingSemantics:
         with caplog.at_level(logging.WARNING):
             run_in_act(
                 SubmitReportReceivedUseCase(
-                    dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                    dl,
+                    event,
+                    trigger_activity=TriggerActivityAdapter(dl),
+                    **use_case_ports(dl),
                 )
             )
 
@@ -679,7 +725,10 @@ class TestOfferAddressingSemantics:
         with caplog.at_level(logging.WARNING):
             run_in_act(
                 SubmitReportReceivedUseCase(
-                    dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                    dl,
+                    event,
+                    trigger_activity=TriggerActivityAdapter(dl),
+                    **use_case_ports(dl),
                 )
             )
 
@@ -712,7 +761,10 @@ class TestOfferAddressingSemantics:
 
         run_in_act(
             SubmitReportReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
 
@@ -738,7 +790,10 @@ class TestOfferAddressingSemantics:
 
         run_in_act(
             SubmitReportReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
 
@@ -798,7 +853,10 @@ class TestSubmitReportStoresOfferRecord:
         event, dl = self._make_event_and_dl()
         run_in_act(
             SubmitReportReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
 
@@ -819,12 +877,18 @@ class TestSubmitReportStoresOfferRecord:
         event, dl = self._make_event_and_dl()
         run_in_act(
             SubmitReportReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
         run_in_act(
             SubmitReportReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
 
@@ -873,10 +937,15 @@ class TestSubmitReportUnresolvableReceiver:
             )
         )
         inner = SqliteDataLayer("sqlite:///:memory:", actor_id=self.VENDOR_ID)
+        store = anonymous_store(inner)
 
         with pytest.raises(VultronValidationError):
             run_in_act(
-                SubmitReportReceivedUseCase(anonymous_store(inner), event)
+                SubmitReportReceivedUseCase(
+                    store,
+                    event,
+                    **use_case_ports(store),
+                )
             )
 
         assert inner.read(self.REPORT_ID) is None
@@ -931,6 +1000,7 @@ class TestSubmitReportDisposition:
                 event,
                 trigger_activity=TriggerActivityAdapter(dl),
                 actor_config=actor_config,
+                **use_case_ports(dl),
             )
         )
         return result, dl
@@ -1137,6 +1207,7 @@ class TestSubmitReportKeepsWhatArrived:
                 event,
                 trigger_activity=TriggerActivityAdapter(dl),
                 actor_config=actor_config,
+                **use_case_ports(dl),
             )
         )
         return result, dl

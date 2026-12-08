@@ -70,8 +70,9 @@ class ValidateReportReceivedUseCase:
         dl: CasePersistence,
         request: ValidateReportReceivedEvent,
         trigger_activity: TriggerActivityPort | None = None,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._wire_render_port = wire_render_port
@@ -128,8 +129,9 @@ class InvalidateReportReceivedUseCase:
         dl: CasePersistence,
         request: InvalidateReportReceivedEvent,
         trigger_activity: TriggerActivityPort | None = None,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._wire_render_port = wire_render_port
@@ -179,9 +181,10 @@ class AckReportReceivedUseCase:
         self,
         dl: CasePersistence,
         request: AckReportReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._trigger_activity = trigger_activity
@@ -238,8 +241,9 @@ class CloseReportReceivedUseCase:
         dl: CasePersistence,
         request: CloseReportReceivedEvent,
         trigger_activity: TriggerActivityPort | None = None,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._wire_render_port = wire_render_port

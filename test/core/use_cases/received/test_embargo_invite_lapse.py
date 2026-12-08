@@ -1731,6 +1731,7 @@ class TestInviteeIsTheAddressee:
                 make_payload(invite, receiving_actor_id=_INVITEE, at=dl),
                 trigger_activity=TriggerActivityAdapter(dl),
                 wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
 

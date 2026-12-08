@@ -13,11 +13,12 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Who the CASE_MANAGER relays an embargo proposal to (EP-09-002).
+"""Who the CASE_MANAGER relays an embargo proposal to, and its proposer.
 
-Split out of ``relay.py`` (BTND-07-004, BTND-07-013), which re-exports it:
-the collect node is the read-only routing guard the tree places before the
-EM write (BT-19-001); the relay node after the write reads what it wrote.
+``CollectEmbargoInviteRecipientsNode`` is the read-only routing guard the
+relay tree places before the EM write (BT-19-001); ``relay.py`` re-exports
+it.  ``LatchesProposer`` holds the proposer both it and the relay node
+latch when they tick.
 """
 
 from py_trees.common import Status
@@ -30,15 +31,44 @@ from vultron.core.behaviors.embargo.nodes.proposer_port import (
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
+    reject_blank_id,
+    require_latched,
 )
 from vultron.core.participants.recipients import invitation_recipients
 
-#: Blackboard key the collect node writes the recipients under, for the
-#: relay node.
 RECIPIENTS_KEY = "embargo_invite_recipients"
 
 
-class CollectEmbargoInviteRecipientsNode(DataLayerActionWithPorts):
+class LatchesProposer:
+    """The embargo proposer a relay node latches when it ticks.
+
+    ``None`` until then, never a blank placeholder (BT-HELPER-01).
+    """
+
+    name: str
+    _latched_proposer_id: str | None = None
+
+    @property
+    def _proposer_id(self) -> str:
+        """The proposer whose terms the relayed Invites carry.
+
+        Raises:
+            VultronWiringError: Read before the node latched it.
+        """
+        return require_latched(
+            self.name, self._latched_proposer_id, "the proposer"
+        )
+
+    @_proposer_id.setter
+    def _proposer_id(self, value: str | None) -> None:
+        self._latched_proposer_id = reject_blank_id(
+            self.name, value, "the proposer"
+        )
+
+
+class CollectEmbargoInviteRecipientsNode(
+    LatchesProposer, DataLayerActionWithPorts
+):
     """Resolve who the CASE_MANAGER relays a proposal to, before anything moves.
 
     Every participant except the proposer (EP-09-002) and the executing actor
@@ -53,7 +83,8 @@ class CollectEmbargoInviteRecipientsNode(DataLayerActionWithPorts):
     def __init__(self, case_id: str, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self._case_id = case_id
-        self._proposer_id = ""
+        # Read in ``update`` from the port an earlier node published.
+        self._latched_proposer_id: str | None = None
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
@@ -103,4 +134,8 @@ class CollectEmbargoInviteRecipientsNode(DataLayerActionWithPorts):
         return Status.SUCCESS
 
 
-__all__ = ["RECIPIENTS_KEY", "CollectEmbargoInviteRecipientsNode"]
+__all__ = [
+    "RECIPIENTS_KEY",
+    "LatchesProposer",
+    "CollectEmbargoInviteRecipientsNode",
+]

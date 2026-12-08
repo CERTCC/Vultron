@@ -74,6 +74,7 @@ from test.support.owner_decision import (
     seeded_proposal_rejection,
 )
 from test.support.received import case_stub, received_event
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -871,7 +872,9 @@ def test_case_proposal_accept_from_non_addressee_is_refused(
         at=dl,
     )
 
-    result = run_in_act(AcceptCaseProposalReceivedUseCase(dl, event))
+    result = run_in_act(
+        AcceptCaseProposalReceivedUseCase(dl, event, **use_case_ports(dl))
+    )
 
     assert result.disposition is HandlerDisposition.REFUSED
     link = dl.read(link_id)
@@ -900,7 +903,9 @@ def test_case_proposal_reject_from_non_addressee_is_refused(
         at=dl,
     )
 
-    result = run_in_act(RejectCaseProposalReceivedUseCase(dl, event))
+    result = run_in_act(
+        RejectCaseProposalReceivedUseCase(dl, event, **use_case_ports(dl))
+    )
 
     assert result.disposition is HandlerDisposition.REFUSED
     link = dl.read(link_id)
@@ -929,7 +934,9 @@ def test_case_proposal_reply_with_no_recorded_addressee_is_refused(
         at=dl,
     )
 
-    result = run_in_act(AcceptCaseProposalReceivedUseCase(dl, event))
+    result = run_in_act(
+        AcceptCaseProposalReceivedUseCase(dl, event, **use_case_ports(dl))
+    )
 
     assert result.disposition is HandlerDisposition.REFUSED
     link = dl.read(link_id)
@@ -965,7 +972,9 @@ def test_case_proposal_accept_after_case_established_keeps_case_manager(
         at=dl,
     )
 
-    run_in_act(AcceptCaseProposalReceivedUseCase(dl, event))
+    run_in_act(
+        AcceptCaseProposalReceivedUseCase(dl, event, **use_case_ports(dl))
+    )
 
     reloaded = dl.read(link_id)
     assert isinstance(reloaded, VultronReportCaseLink)
@@ -999,7 +1008,9 @@ def test_case_proposal_reject_after_case_established_leaves_link_unchanged(
         at=dl,
     )
 
-    run_in_act(RejectCaseProposalReceivedUseCase(dl, event))
+    run_in_act(
+        RejectCaseProposalReceivedUseCase(dl, event, **use_case_ports(dl))
+    )
 
     reloaded = dl.read(link_id)
     assert isinstance(reloaded, VultronReportCaseLink)
@@ -1030,7 +1041,9 @@ def test_case_proposal_accept_from_addressee_with_trailing_slash_is_applied(
         at=dl,
     )
 
-    result = run_in_act(AcceptCaseProposalReceivedUseCase(dl, event))
+    result = run_in_act(
+        AcceptCaseProposalReceivedUseCase(dl, event, **use_case_ports(dl))
+    )
 
     assert result.disposition is HandlerDisposition.APPLIED
     reloaded = dl.read(link_id)
@@ -1068,7 +1081,10 @@ def test_note_removal_by_stranger_is_refused(
 
     result = run_in_act(
         RemoveNoteFromCaseReceivedUseCase(
-            cm_store, event, wire_render_port=As2WireRenderAdapter()
+            cm_store,
+            event,
+            wire_render_port=As2WireRenderAdapter(),
+            sync_port=SyncActivityAdapter(cm_store),
         )
     )
 
@@ -1102,7 +1118,11 @@ def test_report_addition_by_non_owner_is_refused(
         at=cm_store,
     )
 
-    result = run_in_act(AddReportToCaseReceivedUseCase(cm_store, event))
+    result = run_in_act(
+        AddReportToCaseReceivedUseCase(
+            cm_store, event, **use_case_ports(cm_store)
+        )
+    )
 
     assert result.disposition is HandlerDisposition.REFUSED
     assert "is not the Case Owner" in (result.reason or "")
@@ -1130,7 +1150,10 @@ def test_ledger_reject_from_non_participant_is_refused() -> None:
 
     result = run_in_act(
         RejectLedgerEntryReceivedUseCase(
-            dl, event, sync_port=SyncActivityAdapter(dl)
+            dl,
+            event,
+            sync_port=SyncActivityAdapter(dl),
+            wire_render_port=As2WireRenderAdapter(),
         )
     )
 
@@ -1153,7 +1176,10 @@ def test_ledger_reject_for_unknown_case_is_refused() -> None:
 
     result = run_in_act(
         RejectLedgerEntryReceivedUseCase(
-            dl, event, sync_port=SyncActivityAdapter(dl)
+            dl,
+            event,
+            sync_port=SyncActivityAdapter(dl),
+            wire_render_port=As2WireRenderAdapter(),
         )
     )
 
@@ -1718,7 +1744,10 @@ def test_embargo_announce_from_a_non_manager_is_refused(
 
     result = run_in_act(
         AnnounceEmbargoActivationReceivedUseCase(
-            cm_store, event, sync_port=SyncActivityAdapter(cm_store)
+            cm_store,
+            event,
+            sync_port=SyncActivityAdapter(cm_store),
+            wire_render_port=As2WireRenderAdapter(),
         )
     )
 
@@ -1800,7 +1829,10 @@ def test_embargo_announce_at_a_participant_from_a_peer_is_refused(
 
     result = run_in_act(
         AnnounceEmbargoActivationReceivedUseCase(
-            replica, event, sync_port=SyncActivityAdapter(replica)
+            replica,
+            event,
+            sync_port=SyncActivityAdapter(replica),
+            wire_render_port=As2WireRenderAdapter(),
         )
     )
 
@@ -1858,7 +1890,11 @@ def test_report_addition_by_a_closed_owner_is_refused(
         at=cm_store,
     )
 
-    result = run_in_act(AddReportToCaseReceivedUseCase(cm_store, event))
+    result = run_in_act(
+        AddReportToCaseReceivedUseCase(
+            cm_store, event, **use_case_ports(cm_store)
+        )
+    )
 
     assert result.disposition is HandlerDisposition.REFUSED
     assert "already closed" in (result.reason or "")

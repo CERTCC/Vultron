@@ -41,6 +41,7 @@ from test.support.objects import authored_at, make
 from test.support.received import received_event
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
@@ -142,7 +143,12 @@ def _answer(
     sync_port: SyncActivityPort,
 ) -> HandlerResult:
     return run_in_act(
-        ReadLedgerReceivedUseCase(dl, event, sync_port=sync_port)
+        ReadLedgerReceivedUseCase(
+            dl,
+            event,
+            sync_port=sync_port,
+            wire_render_port=As2WireRenderAdapter(),
+        )
     )
 
 

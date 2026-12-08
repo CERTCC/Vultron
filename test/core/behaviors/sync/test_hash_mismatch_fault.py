@@ -34,6 +34,7 @@ from test.support.inbox_replay import held_depth, ledger_announce_event
 from test.support.ledger_rebuild import run_use_case
 from test.support.objects import authored_at, make
 from test.support.received import received_event
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import ledger_entry_to_wire
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -311,6 +312,7 @@ def _fault(
                     activity, receiving_actor_id=_CASE_ACTOR_ID, at=dl
                 ),
             ),
+            **use_case_ports(dl),
         )
     )
 

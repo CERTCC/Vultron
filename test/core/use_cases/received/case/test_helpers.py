@@ -31,6 +31,7 @@ import pytest
 from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import authored_at, make
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.case_participant import (
     CaseParticipant,
@@ -123,7 +124,7 @@ def test_reporter_participant_stored_at_accepted_when_inline(
     )
     event = make_payload(activity, receiving_actor_id=_FINDER_ID, at=dl)
 
-    run_in_act(CreateCaseReceivedUseCase(dl, event))
+    run_in_act(CreateCaseReceivedUseCase(dl, event, **use_case_ports(dl)))
 
     stored = dl.read(_FINDER_PARTICIPANT_ID)
     assert stored is not None, (
@@ -190,7 +191,9 @@ def test_bootstrap_bare_uri_participant_is_refused(
         case, actor=_VENDOR_ID, to=[_FINDER_ID], at=authored_at()
     )
     event = make_payload(activity, receiving_actor_id=_FINDER_ID, at=dl)
-    result = run_in_act(CreateCaseReceivedUseCase(dl, event))
+    result = run_in_act(
+        CreateCaseReceivedUseCase(dl, event, **use_case_ports(dl))
+    )
 
     # Rejected before any write, as a refusal the inbox reports (#2255).
     assert result.disposition == HandlerDisposition.REFUSED
@@ -292,7 +295,9 @@ def test_bootstrap_from_an_actor_no_anchor_names_is_refused(
     )
     event = make_payload(activity, receiving_actor_id=_FINDER_ID, at=dl)
 
-    result = run_in_act(CreateCaseReceivedUseCase(dl, event))
+    result = run_in_act(
+        CreateCaseReceivedUseCase(dl, event, **use_case_ports(dl))
+    )
 
     assert result.disposition == HandlerDisposition.REFUSED
     assert result.reason is not None
