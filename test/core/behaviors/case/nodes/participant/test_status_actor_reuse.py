@@ -124,9 +124,9 @@ def test_stop_restores_the_constructor_actor_id() -> None:
         d_state=None,
         pxa_state=None,
     )
-    node._latched_actor_id = ACTOR_A  # simulate a latched execution
+    node._actor_id = ACTOR_A  # simulate a latched execution
     node.stop()
-    assert node._latched_actor_id is None
+    assert not CreateParticipantStatusNode._actor_id.is_latched(node)
 
     pinned = CreateParticipantStatusNode(
         actor_id=ACTOR_A,
@@ -135,7 +135,7 @@ def test_stop_restores_the_constructor_actor_id() -> None:
         d_state=None,
         pxa_state=None,
     )
-    pinned._latched_actor_id = ACTOR_B
+    pinned._actor_id = ACTOR_B
     pinned.stop()
     assert pinned._actor_id == ACTOR_A
 

@@ -27,6 +27,7 @@ from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
     PortInformation,
 )
+from vultron.core.behaviors.helpers.latched_ids import LatchedId
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.states.em import EM, EM_EMBARGO_ACTIVE
 from vultron.errors import VultronInvalidStateTransitionError
@@ -242,13 +243,15 @@ class HasActiveEmbargoNode(DataLayerConditionWithPorts):
     def _domain_port_remappings(cls) -> dict[str, str]:
         return act_key_remappings(CASE_ID)
 
+    case_id: LatchedId = LatchedId()
+    """The case, latched from ``/case_id`` in ``initialise()``."""
+
     def __init__(
         self,
         result_out: dict[str, object],
         name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.case_id = ""
         self._result_out = result_out
 
     def initialise(self) -> None:

@@ -43,6 +43,7 @@ from vultron.core.behaviors.act_key_ports import (
 )
 from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
+from vultron.core.behaviors.helpers.latched_ids import LatchedId
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.errors import VultronOwnRecordMissingError
 
@@ -76,6 +77,9 @@ class _EmitOwnershipAnswerNode(_EmitSingleActivityBase):
             **act_key_remappings(CASE_ID),
         }
 
+    case_id: LatchedId = LatchedId()
+    """The case the answer is about, latched from ``/case_id``."""
+
     def __init__(
         self,
         offer_id: str,
@@ -84,7 +88,6 @@ class _EmitOwnershipAnswerNode(_EmitSingleActivityBase):
     ) -> None:
         super().__init__(captured=captured, name=name)
         self.offer_id = offer_id
-        self.case_id = ""
 
     def initialise(self) -> None:
         super().initialise()

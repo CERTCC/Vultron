@@ -165,7 +165,7 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
         # Absent until the creation act seeds ``/case_id``; ``update`` needs
         # it only when there is a candidate to relay.
         case_id = self._try_get_input("case_id")
-        self._latched_case_id = (
+        self._case_id = (
             case_id if isinstance(case_id, str) and case_id.strip() else None
         )
         candidate = self._try_get_input(CANDIDATE_KEY)
@@ -183,7 +183,7 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
             self.feedback_message = "no creation-time revision to relay"
             self.logger.debug("%s: %s", self.name, self.feedback_message)
             return Status.SUCCESS
-        if self._latched_case_id is None:
+        if not type(self)._case_id.is_latched(self):
             # The act that registered the revision created the case and
             # seeds ``/case_id``; none is this run's own composition fault.
             raise VultronWiringError(

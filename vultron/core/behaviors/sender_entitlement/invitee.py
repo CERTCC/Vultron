@@ -35,6 +35,7 @@ from vultron.core.behaviors.act_keys import (
     SENDER_ID,
 )
 from vultron.core.behaviors.helpers import executing_actor_id
+from vultron.core.behaviors.helpers.latched_ids import LatchedId
 from vultron.core.behaviors.sender_entitlement.addressee import (
     NoStandingError,
     RecordedRequest,
@@ -106,6 +107,9 @@ class SenderIsInviteeNode(SenderEntitlementConditionNode):
     def _domain_port_remappings(cls) -> dict[str, str]:
         return act_key_remappings(INVITE_ID, SENDER_ID, CASE_ID)
 
+    _sender_actor_id: LatchedId = LatchedId()
+    """The sender, latched from ``/sender_id`` in ``initialise()``."""
+
     def __init__(
         self,
         name: str | None = None,
@@ -115,7 +119,6 @@ class SenderIsInviteeNode(SenderEntitlementConditionNode):
         super().__init__(name=name or self.__class__.__name__)
         self._case_join = case_join
         self._invite_id: str | None = None
-        self._sender_actor_id = ""
         self._case_id: str | None = None
         self._closure_case_id: str | None = None
 
@@ -259,9 +262,11 @@ class SenderIsRoleOfferTargetNode(SenderIsRequestAddresseeNode):
             **act_key_remappings(CASE_ID, OFFER_ID),
         }
 
+    _case_id: LatchedId = LatchedId()
+    """The case the answer names, latched from ``/case_id``."""
+
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name)
-        self._case_id = ""
         self._offer_id: str | None = None
         self._case: VulnerabilityCase | None = None
         """The case :meth:`_recorded_request` last read."""

@@ -46,8 +46,8 @@ from vultron.core.behaviors.case.participant_ledger import (
 from vultron.core.behaviors.helpers import (
     TRIGGER_FACTORY_UNAVAILABLE,
     DataLayerActionWithPorts,
+    LatchedId,
     PortInformation,
-    require_latched,
 )
 from vultron.core.behaviors.node_logger import (
     fail_with_fault,
@@ -109,6 +109,11 @@ class CommitParticipantStatusEntriesNode(
     #: case-closure commits turn it off (CM-23-002, SYNC-10-001/002).
     check_freshness: bool = True
 
+    _subject_actor_id: LatchedId = LatchedId("the subject")
+    """The subject latched in ``initialise``; raises when read before."""
+    _case_id: LatchedId = LatchedId("the case")
+    """The case latched in ``update``; raises when read before."""
+
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
         **act_key_ports(CASE_ID, SENDER_ID),
@@ -150,33 +155,15 @@ class CommitParticipantStatusEntriesNode(
         # Set when the node ticks: the subject in ``initialise``, the case in
         # ``update``.  ``None`` until then, never a blank placeholder, so a
         # read before then is a wiring fault (BT-HELPER-01, #3889).
-        self._latched_subject: str | None = None
+        self._subject_actor_id = None
         self._given_case_id: str | None = None
-        self._latched_case: str | None = None
+        self._case_id = None
         self._status_ids = status_ids
         self._steps: dict[str, str] = {}
 
-    @property
-    def _subject_actor_id(self) -> str:
-        """The subject latched in ``initialise``.
-
-        Raises:
-            VultronWiringError: Read before ``initialise``.
-        """
-        return require_latched(self.name, self._latched_subject, "the subject")
-
-    @property
-    def _case_id(self) -> str:
-        """The case latched in ``update``.
-
-        Raises:
-            VultronWiringError: Read before ``update`` resolved it.
-        """
-        return require_latched(self.name, self._latched_case, "the case")
-
     def initialise(self) -> None:
         super().initialise()
-        self._latched_subject = self._subject()
+        self._subject_actor_id = self._subject()
         self._given_case_id = self._given_case()
 
     def _subject(self) -> str:
@@ -205,7 +192,7 @@ class CommitParticipantStatusEntriesNode(
             )
             return Status.SUCCESS
 
-        self._latched_case = self._given_case_id or self._written_case_id()
+        self._case_id = self._given_case_id or self._written_case_id()
         case, failure = self._require_case(self._case_id)
         if failure is not None:
             return failure  # Regime 1: case must exist (ADR-0087)
