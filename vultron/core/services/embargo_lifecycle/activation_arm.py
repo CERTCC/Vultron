@@ -22,6 +22,7 @@ unreadable record fails closed before the case is mutated.
 """
 
 import logging
+from datetime import datetime
 
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_event import EmbargoEvent
@@ -48,7 +49,7 @@ logger = logging.getLogger(__name__)
 
 
 def _propose_then_activate_is_legal(
-    case: VulnerabilityCase, embargo: EmbargoEvent
+    case: VulnerabilityCase, embargo: EmbargoEvent, accepted_at: datetime
 ) -> bool:
     """Whether proposing *embargo* and then activating it are both legal."""
     try:
@@ -58,7 +59,8 @@ def _propose_then_activate_is_legal(
     except VultronInvalidStateTransitionError:
         return False
     return register_step_is_legal(
-        proposed, activation_changes(proposed, embargo.id_)
+        proposed,
+        activation_changes(proposed, embargo.id_, start_time=accepted_at),
     )
 
 
@@ -125,14 +127,16 @@ class _ActivationArmMixin(_LifecycleBase):
         case: VulnerabilityCase,
         embargo_id: str,
         *,
+        accepted_at: datetime,
         transition_mode: TransitionMode,
         actor_id: str | None = None,
     ) -> bool:
         """Activate *embargo_id* in *case*'s register, in memory.
 
-        One step: ``ACTIVATE`` the entry, ``SUPERSEDE`` any ``ACTIVE`` one,
-        and record what it replaced (ADR-0122); the entry leaves the open
-        proposals with it (EP-08-003).  In ``OBSERVED`` mode a replica that
+        One step: ``ACTIVATE`` the entry, starting it at *accepted_at*
+        (VP-05-003), ``SUPERSEDE`` any ``ACTIVE`` one, and record what it
+        replaced (ADR-0122); the entry leaves the open proposals with it
+        (EP-08-003).  In ``OBSERVED`` mode a replica that
         never recorded the proposal adds it first, so it can follow the
         CASE_MANAGER's activation.  Call it only after
         :meth:`_activation_arm` has passed, so nothing is decided until the
@@ -151,7 +155,7 @@ class _ActivationArmMixin(_LifecycleBase):
             # activation after it would leave those rows for an entry the
             # unsaved case never records (ADR-0122).
             embargo = read_embargo_event(self._persistence, embargo_id)
-            if not _propose_then_activate_is_legal(case, embargo):
+            if not _propose_then_activate_is_legal(case, embargo, accepted_at):
                 logger.warning(
                     "OBSERVED mode: activation of unrecorded embargo '%s' on"
                     " case '%s' refused, case left unchanged",
@@ -167,7 +171,9 @@ class _ActivationArmMixin(_LifecycleBase):
             )
         return self._apply_register_step(
             case,
-            activation_changes(case.embargo_register, embargo_id),
+            activation_changes(
+                case.embargo_register, embargo_id, start_time=accepted_at
+            ),
             transition_mode=transition_mode,
             actor_id=actor_id,
         )

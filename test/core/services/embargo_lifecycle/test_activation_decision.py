@@ -22,6 +22,7 @@ from typing import cast
 
 import pytest
 
+from test.support.act_clock import ACT_AT
 from test.support.embargo_register import (
     activate,
     propose,
@@ -91,7 +92,7 @@ def _decide(
     dl: SqliteDataLayer, case_id: str, embargo_id: str
 ) -> ActivationDecision:
     return EmbargoLifecycle(persistence=dl).decide_activation(
-        read_embargo_case_file(dl, case_id), embargo_id
+        read_embargo_case_file(dl, case_id), embargo_id, accepted_at=ACT_AT
     )
 
 
@@ -110,6 +111,7 @@ def test_a_shorter_revision_names_the_step_the_owner_and_each_carry_over() -> (
 
     assert decision.step.kind is RegisterStepKind.ACTIVATE
     assert decision.step.embargo_id == revision
+    assert decision.step.start_time == ACT_AT
     assert decision.owner_agreement is not None
     assert decision.owner_agreement.actor_id == owner_p.attributed_to
     assert [c.actor_id for c in decision.carry_overs] == [

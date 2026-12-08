@@ -55,12 +55,15 @@ def _owner_embargo_decision(
     context: as_VulnerabilityCaseRef | None,
     at: datetime,
     kwargs: dict[str, Any],
+    *,
+    start_time: datetime | None = None,
 ) -> as_Update:
     """Build the owner's ``Update(EmbargoEvent)`` setting *status* (ADR-0199).
 
-    The embargo is carried with its terms as given and *status* set, and no
-    other register state: an ``Update`` of an embargo changes only its
-    status (ADR-0199).
+    The embargo is carried with its terms as given and *status* set: an
+    ``Update`` of an embargo changes only its register state (ADR-0199).
+    A *start_time* is the start an activation sets (VP-05-003); ``None``
+    keeps the embargo's own.
     """
     return build_activity(
         factory_name,
@@ -71,7 +74,7 @@ def _owner_embargo_decision(
             # reported as a construction failure (AF-04-001).
             "object_": as_EmbargoEvent.model_validate(
                 embargo
-            ).with_register_state(status),
+            ).with_register_state(status, start_time=start_time),
             "context": case_target_ref(context),
             "in_reply_to": in_reply_to,
             **kwargs,
@@ -93,11 +96,13 @@ def activate_embargo_activity(
     the receiver activates the embargo's register entry, superseding any
     entry in force, and records the owner's agreement.  Distinct from
     :func:`em_accept_embargo_activity`, the sender's own consent to an
-    Invite.  Only the case owner sends it.
+    Invite.  Only the case owner sends it.  The embargo begins at *at*, the
+    moment the owner accepts it (VP-05-003), so it is carried starting then.
 
     Args:
         embargo: The ``as_EmbargoEvent`` being activated, carried inline
-            with its terms unchanged and its ``status`` set to ``ACTIVE``.
+            with its terms unchanged, its ``status`` set to ``ACTIVE`` and
+            its ``start_time`` set to *at*.
         in_reply_to: The id of the proposer's own ``Invite(EmbargoEvent)``
             (RF-08-001, ADR-0199).
         context: The ``VulnerabilityCase`` (or its URI) the embargo was
@@ -120,6 +125,7 @@ def activate_embargo_activity(
         context,
         at,
         kwargs,
+        start_time=at,
     )
 
 

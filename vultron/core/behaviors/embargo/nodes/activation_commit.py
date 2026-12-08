@@ -43,6 +43,7 @@ with the activation unrecorded, the register, EM and the consent rows are as
 they were.
 """
 
+from datetime import datetime
 from typing import cast
 
 from py_trees.common import Status
@@ -74,6 +75,7 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.narrative_log import log_em_transition
 from vultron.core.behaviors.node_logger import fail_with_error
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.behaviors.sync.commit_entries import PlannedLedgerEntry
 from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
@@ -81,8 +83,10 @@ from vultron.core.models.embargo_apply import (
     ConsentRowChange,
     EmbargoCaseFile,
 )
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.base import VultronEvent
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
+from vultron.core.services.carried_embargo import start_held_embargo
 from vultron.core.services.embargo_lifecycle import (
     ActivationDecision,
     EmbargoLifecycle,
@@ -94,6 +98,49 @@ from vultron.errors import (
     VultronRefusalError,
     VultronWiringError,
 )
+
+
+def received_acceptance_instant(node_name: str, event: object) -> datetime:
+    """The moment the owner accepted, read from its received activation.
+
+    The ``published`` of the owner's ``Update(EmbargoEvent{status: ACTIVE})``
+    as received: the instant the owner made its act, which the activated
+    entry stores as its start (VP-05-003).  Every replica copying the
+    ledger entry reads the same ``published`` from the entry's payload.
+    The activation carries the embargo starting then, or states no start
+    and leaves the ``published`` to be its start (VAM-05-008).  One whose
+    embargo states another start is refused: every node stores the
+    ``published``, and the ledgered ``Update`` must not say otherwise.
+
+    Raises:
+        VultronWiringError: *event* is not a received event carrying its
+            activity, so the tree was built without ``/activity``
+            (ARCH-15-001).
+        VultronRefusalError: the carried embargo states a start other than
+            the activation's ``published`` (VAM-05-008).
+    """
+    if not isinstance(event, VultronEvent) or event.activity is None:
+        raise VultronWiringError(
+            f"{node_name}: no received activation on the blackboard to read"
+            " its acceptance instant from (ARCH-15-001)"
+        )
+    accepted_at = event.activity.published
+    # The received activation carries its embargo inline: the event's
+    # required slot refuses a bare id at the edge (VAM-05-010).
+    carried = event.activity.object_
+    if (
+        isinstance(carried, EmbargoEvent)
+        and (stated := carried.start_time) is not None
+        and stated != accepted_at
+    ):
+        raise VultronRefusalError(
+            f"the activation of embargo '{carried.id_}' states"
+            f" its start as {stated.isoformat()}, not its own published"
+            f" {accepted_at.isoformat()}: an embargo begins at the moment it"
+            " is accepted, so the activation carries it starting then, or"
+            " states no start (VP-05-003, VAM-05-008)"
+        )
+    return accepted_at
 
 
 class CommitAndApplyEmbargoActivationNode(
@@ -118,8 +165,9 @@ class CommitAndApplyEmbargoActivationNode(
     entries commit through the node's work-list loop, in its one
     transaction (ADR-0146).  On SUCCESS ``result_out``
     holds ``em_before``, ``em_after`` and the ``lifecycle_result`` the
-    trigger use case reports.  The case is read from ``/case_id`` and the
-    embargo from ``/embargo_id`` (BTND-01-008).
+    trigger use case reports.  The activated entry and the held record
+    start at the moment the owner accepted (VP-05-003).  The case is read
+    from ``/case_id`` and the embargo from ``/embargo_id`` (BTND-01-008).
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
@@ -163,6 +211,17 @@ class CommitAndApplyEmbargoActivationNode(
         activity_id, blob = self._builder(to)
         self._accept_id = activity_id
         return activity_id, blob
+
+    def _accepted_at(self) -> datetime:
+        """The moment the owner accepted the embargo (VP-05-003).
+
+        On the trigger path the owner is this act's actor, so it is the act's
+        instant, the ``published`` of the activation it commits; on the
+        received path, the received activation's ``published``.
+        """
+        if self._builder is not None:
+            return self._require_act_instant()
+        return received_acceptance_instant(self.name, self._event)
 
     def _cause_id(self) -> str:
         """The activation the carry-over entries follow."""
@@ -227,7 +286,7 @@ class CommitAndApplyEmbargoActivationNode(
         try:
             before = read_embargo_case_file(dl, self._act_case_id())
             decision = EmbargoLifecycle(persistence=dl).decide_activation(
-                before, self._embargo_id
+                before, self._embargo_id, accepted_at=self._accepted_at()
             )
             # The trial applies every entry before the first commit, so a
             # refused step commits nothing.  A commit that fails raises past
@@ -244,6 +303,15 @@ class CommitAndApplyEmbargoActivationNode(
         status = super()._after_embargo_entries()
         assert self._decided is not None  # planned by update()
         before, decision = self._decided
+        if status == Status.SUCCESS:
+            # The held record starts as its register entry now does
+            # (VP-05-003), as every replica's will from the same entry.
+            assert decision.step.start_time is not None  # required on ACTIVATE
+            start_held_embargo(
+                cast(CaseOutboxPersistence, self.datalayer),
+                self._embargo_id,
+                decision.step.start_time,
+            )
         participant_ids = {
             actor_id: record.id_
             for actor_id, record in before.participants.items()
@@ -284,14 +352,18 @@ class CommitAndApplyEmbargoActivationNode(
         return status
 
 
-class ActivationAppliesNode(DataLayerConditionWithPorts):
+class ActivationAppliesNode(
+    ReceivedRequestInputMixin, DataLayerConditionWithPorts
+):
     """Guard: the CASE_MANAGER's decision and trial apply admit the activation.
 
     The received owner's activation is committed by the guarded commit before
     its effects run (ADR-0111), so its trial runs here, among the guards: a step
     the register refuses refuses the act, and no entry is committed for it
-    (ADR-0124).  Read-only.  The case is read from ``/case_id`` and the
-    embargo from ``/embargo_id`` (BTND-01-008).
+    (ADR-0124).  Read-only.  The case is read from ``/case_id``, the
+    embargo from ``/embargo_id`` and the received activation, whose
+    ``published`` the activation starts at (VP-05-003), from ``/activity``
+    (BTND-01-008).
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
@@ -304,7 +376,10 @@ class ActivationAppliesNode(DataLayerConditionWithPorts):
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return act_key_remappings(CASE_ID, EMBARGO_ID)
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(CASE_ID, EMBARGO_ID),
+        }
 
     def initialise(self) -> None:
         super().initialise()
@@ -318,7 +393,11 @@ class ActivationAppliesNode(DataLayerConditionWithPorts):
         try:
             before = read_embargo_case_file(dl, self._case_id)
             decision = EmbargoLifecycle(persistence=dl).decide_activation(
-                before, self._embargo_id
+                before,
+                self._embargo_id,
+                accepted_at=received_acceptance_instant(
+                    self.name, self._received
+                ),
             )
             trial_apply(before, [decision.step, *decision.consent_rows])
         except VultronRefusalError as exc:
@@ -326,4 +405,8 @@ class ActivationAppliesNode(DataLayerConditionWithPorts):
         return Status.SUCCESS
 
 
-__all__ = ["ActivationAppliesNode", "CommitAndApplyEmbargoActivationNode"]
+__all__ = [
+    "ActivationAppliesNode",
+    "CommitAndApplyEmbargoActivationNode",
+    "received_acceptance_instant",
+]
