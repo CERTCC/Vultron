@@ -364,9 +364,10 @@ So the replica can tell a current copy from a stale one ([SYNC-16-005](../../ref
 A copy the replica's chain is already past changes nothing ([SYNC-16-020](../../reference/vultron-spec/requirements/ledger-replication.md#sync-16-020)).
 A copy that names a different entry at a position the replica holds is refused as a conflict ([SYNC-16-021](../../reference/vultron-spec/requirements/ledger-replication.md#sync-16-021)).
 
-Any other copy replaces the replica's case.
-When that copy is ahead of the replica's chain, the replica asks for the missing entries with a `Reject`.
-It also stores each entry the copy already reflects, without applying it again or moving its position back ([SYNC-16-023](../../reference/vultron-spec/requirements/ledger-replication.md#sync-16-023), [SYNC-16-024](../../reference/vultron-spec/requirements/ledger-replication.md#sync-16-024)).
+A copy at the replica's chain tail replaces its case.
+A copy ahead of the chain is held until the chain reaches it, and adopted then, because the case is a projection of the ledger ([SYNC-16-007](../../reference/vultron-spec/requirements/ledger-replication.md#sync-16-007)).
+While it holds the copy, the replica asks for the missing entries with a `Reject`.
+It stores each entry the copy already reflects without applying it, and its case's position stays until it adopts the copy ([SYNC-16-023](../../reference/vultron-spec/requirements/ledger-replication.md#sync-16-023), [SYNC-16-024](../../reference/vultron-spec/requirements/ledger-replication.md#sync-16-024)).
 An entry at the copy's position that is not the entry the copy names comes from a different chain.
 So the replica refuses it as a conflict and does not store it ([SYNC-16-025](../../reference/vultron-spec/requirements/ledger-replication.md#sync-16-025)).
 

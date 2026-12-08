@@ -128,7 +128,7 @@ It replays that `Add` when the predecessor arrives (ADR-0037, SYNC-14-009).
 {% include-markdown "./_occasions/sections/reject-case-ledger-entry.md" %}
 
 - **Context:** the case.
-- **`ledgerPosition`:** the participant's ledger tail, the `logIndex` and `entryHash` of the last entry it accepted, so the CASE_MANAGER can determine which entries to replay (SYNC-03-002, SYNC-18-001).
+- **`ledgerPosition`:** the participant's ledger position, the `logIndex` and `entryHash` of the last entry its case has incorporated, so the CASE_MANAGER can determine which entries to replay (SYNC-03-002, SYNC-18-001).
   A participant that does not hold the case yet has no tail, sends no `ledgerPosition`, and is answered with the case and a replay from genesis (SYNC-15-015), unless the last replay from genesis already sent the rejected entry, in which case the CASE_MANAGER may send nothing (SYNC-15-019).
 - **Triggering transition:** triggered by hash-chain mismatch detection — not a protocol shorthand.
 - **Spec:** SYNC-03-001, SYNC-03-002, SYNC-03-005.
@@ -137,7 +137,7 @@ It replays that `Add` when the predecessor arrives (ADR-0037, SYNC-14-009).
 - **Example artifact:** [reject_case_ledger_entry.json](../examples/reject_case_ledger_entry.json).
 
 A participant that holds no entry has none to reject.
-If its case is replaced by a copy ahead of its chain, it states its position instead, with [`Read(<case>/ledger)`](#read-case-ledger) at `logIndex` -1, which asks for every entry (SYNC-16-027, SYNC-16-029).
+If it holds a case copy ahead of its chain, a first seed's among them, it states its position instead, with [`Read(<case>/ledger)`](#read-case-ledger) at `logIndex` -1, which asks for every entry (SYNC-16-027, SYNC-16-029).
 Every `Reject` names an object: one that names none is refused when it is parsed (SYNC-16-028, [ADR-0204](../../adr/0204-the-case-ledger-and-status-histories-are-named-ordered-collections.md)).
 
 Buffering takes priority over rejection (ADR-0037).
@@ -249,13 +249,14 @@ A `Create(VulnerabilityCase)` seed sends no such statement, because SYNC-17-008 
 
 Each `Announce(VulnerabilityCase)` carries the case with its `ledgerPosition`: the `logIndex` and `entryHash` of the last ledger entry its case file reflects (SYNC-16-005).
 A participant that already holds the case judges the copy by that position.
-The participant skips a copy it is already past.
+The participant skips a copy it is already past, or one behind a copy it already holds.
 It refuses a copy that names a different entry at an index the participant holds.
-Any other copy replaces the case, position included (SYNC-16-022).
+A copy at the participant's chain tail replaces the case, position included (SYNC-16-022).
 
-After a replacement whose position is ahead of its chain, the participant sends `Reject(CaseLedgerEntry)` naming its own tail.
+A copy ahead of the participant's chain is held, as the `Announce(VulnerabilityCase)` that carried it, until the chain reaches the copy's position (SYNC-16-007).
+Meanwhile the participant sends `Reject(CaseLedgerEntry)` stating the last entry its case has incorporated, to ask for the rest.
 Its `inReplyTo` names the `Announce(VulnerabilityCase)` that carried the copy (RF-08-004).
-It stores each entry the copy already reflects as a no-op, and does not move its case's position back (SYNC-16-023, SYNC-16-024).
+It stores each entry the copy already reflects without applying it, and its case's position stays until it adopts the copy (SYNC-16-023, SYNC-16-024).
 
 The activity and its rendered example are documented under [Announce vulnerability case](case_management.md#announce-vulnerability-case).
 

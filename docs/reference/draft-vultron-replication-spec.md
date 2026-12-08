@@ -273,7 +273,7 @@ Committing or storing an entry moves the position to that entry in the same tran
 The case is a projection of the ledger, so a participant's case never reflects an entry its chain does not store.
 A participant compares a copy's position with its own chain, and with any copy it already holds. (SYNC-16-006, SYNC-16-020, SYNC-16-021, SYNC-16-022)
 
-- If its chain is already past the position, or it already holds a copy at or past it, the copy is stale and the participant leaves its case unchanged.
+- If its chain is already past the position, or it already holds a copy past it, the copy is stale and the participant leaves its case unchanged.
 - If it holds a different entry at the position's index, or holds a copy that names another, the chains conflict and the participant leaves its case unchanged.
 - If its chain is at the copy's position, it adopts the copy as its case.
 - Otherwise the copy is ahead of its chain.
@@ -290,9 +290,10 @@ The copy carries each participant and report as the CASE_MANAGER's store holds i
 The CASE_MANAGER receives its own announcement as a participant and skips it, because its case is the copy's source.
 A replica already past the position that holds a different entry at the position's index reports the conflict, not a stale copy, because the chains disagree.
 The replica's own position is its chain's tail, and it holds one copy per case, the newer, so a copy older than the one it holds is stale too.
+A copy at the held copy's position replaces it and asks again for the entries, under the same request, so a lost request is made again when the CASE_MANAGER sends its copy again.
 A re-delivery of the same announcement is judged the same way: current while the replica is still at the copy's position, stale once its chain is past it.
 A replica stores an entry the held copy reflects without applying it, but still stores each record the entry carries that the copy names by id only, such as a note, a case status or a proposed embargo.
-The `Reject(CaseLedgerEntry)` names the last entry the replica's chain stores.
+The `Reject(CaseLedgerEntry)` names the last entry the replica's chain stores, and states as its `ledgerPosition` the last entry its case has incorporated, from which the CASE_MANAGER replays (SYNC-18-001).
 A replica whose chain stores no entry has none to name, so it states its position instead, with `Read(<case>/ledger)` at `logIndex` -1 (§5.6); the CASE_MANAGER answers it by replaying every entry. (SYNC-16-027, SYNC-16-029)
 A `Reject` that names no object is refused when it arrives. (SYNC-16-028)
 
@@ -685,11 +686,11 @@ authoritative source identifiers in `specs/sync-ledger-replication.yaml`.
 | SYNC-16-006 | §5.5 | Participant MUST compare a copy's position with its own |
 | SYNC-16-020 | §5.5 | A stale copy MUST leave the case file unchanged |
 | SYNC-16-021 | §5.5 | A conflicting copy MUST be refused |
-| SYNC-16-022 | §5.5 | Any other copy MUST replace the case file |
-| SYNC-16-007 | §5.5 | After replacement, participant MUST backfill to the copy's position |
-| SYNC-16-023 | §5.5 | A participant ahead of its chain MUST store each entry at or before the position as a no-op |
-| SYNC-16-024 | §5.5 | Storing such an entry MUST NOT move the position back |
-| SYNC-16-025 | §5.5 | An entry at the position's index with another hash MUST be refused |
+| SYNC-16-022 | §5.5 | Any other copy MUST be adopted once the chain is at its position |
+| SYNC-16-007 | §5.5 | A copy ahead of the chain MUST be held, not adopted, while the participant backfills to it |
+| SYNC-16-023 | §5.5 | A participant holding a copy ahead of its chain MUST store each entry at or before the copy's position without its effects |
+| SYNC-16-024 | §5.5 | Storing such an entry MUST NOT move the case's position |
+| SYNC-16-025 | §5.5 | An entry at the held copy's position with another hash MUST be refused |
 | SYNC-16-026 | §5.5 | That conflict MUST be logged at ERROR |
 | SYNC-16-027 | §5.5 | A chain that stores no entry MUST state `Read(<case>/ledger)` at -1 |
 | SYNC-16-028 | §5.5 | A receiver MUST refuse a `Reject` that names no object |
