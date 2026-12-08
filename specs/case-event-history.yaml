@@ -982,6 +982,116 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: CEH-04-019
+  - id: CEH-04-021
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      A case-level P, X or A event MUST carry the public-state bases that the case
+      status raising it states for its flag. They are carried as stated and in order. An
+      empty list records that the status stated none.
+    rationale: >-
+      The basis records what the status said made the information public, kept as
+      one perspective among others (ADR-0226), and the event is where a measure
+      reads the case's public state.
+      Only the adopting case status carries a basis, so the event is read from
+      it, never from the current case status. An empty list is the record of "no
+      basis stated", which reads as unknown (RSH-09-015).
+    verification: >-
+      `test/measure/history/test_public_state_basis.py::test_a_public_state_event_carries_the_bases_its_status_stated`
+      asserts two P bases with different "who" values are both carried, and X
+      carries only its own;
+      `test/measure/history/test_public_state_basis.py::test_a_public_state_event_whose_status_stated_none_records_none`
+      asserts an empty list for a status that states none, and
+      `test/measure/history/test_public_state_basis.py::test_only_a_public_state_event_carries_a_basis_for_its_own_flag`
+      that any other event, or a basis for another flag, is refused.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-03-012
+    - rel_type: depends_on
+      spec_id: SDO-03-011
+  - id: CEH-04-022
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      The layer MUST keep every public-state observation beside the events. An
+      observation is a basis a status states, or a flag a status raises with no basis
+      that its author had not raised before. Each is kept once per author, signal and
+      basis. It carries its author, its entry's log index and clocks, and the embargo in
+      force before that entry.
+    rationale: >-
+      A participant's status is ledgered on receipt, before any adoption, and a
+      basis is its sender's observation, kept beside the others (RSH-09-016,
+      SDO-03-014). A breach needs the embargo in force when it arrived. A flag
+      an author already raised, or a basis its reporter restates, says nothing
+      new. An adopted case status relays the
+      reporter's basis (RSH-09-018), so its author is the CASE_MANAGER relaying it.
+    verification: >-
+      `test/measure/history/test_public_state_basis.py::test_every_basis_and_every_flag_raised_with_none_is_an_observation`
+      asserts a sender's basis, a status raising P with none, and the adoption's
+      basis are all kept with their authors and embargo;
+      `test/measure/history/test_public_state_basis.py::test_a_flag_already_raised_adds_no_observation_without_a_basis`
+      asserts a repeated flag adds nothing while a basis for an unraised flag is
+      kept;
+      `test/measure/history/test_public_state_basis.py::test_an_observation_names_the_embargo_in_force_before_its_entry`
+      asserts the embargo in force before the entry is recorded;
+      `test/measure/history/test_public_state_basis.py::test_a_basis_restated_by_its_reporter_is_one_observation`
+      asserts a restated basis is kept once; and
+      `test/measure/history/test_public_state_basis.py::test_a_p_basis_that_states_no_who_reads_as_unknown`
+      asserts a P basis with no "who" reads as unknown.
+    relationships:
+    - rel_type: depends_on
+      spec_id: RSH-09-015
+  - id: CEH-04-023
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      The layer MUST report a public-state basis it cannot read as an unreadable entry.
+      The case status's other bases are kept.
+    rationale: >-
+      A receiver refuses such a basis (RSH-09-014), so a ledger holding one is
+      not this codebase's; dropping it silently would hide that (EH-07-001).
+    verification: >-
+      `test/measure/history/test_public_state_basis.py::test_an_unreadable_basis_is_reported_and_the_others_kept`
+      and
+      `test/measure/history/test_public_state_basis.py::test_a_basis_that_is_not_a_list_is_reported`
+      assert the unreadable entry and the bases kept, and
+      `test/measure/history/test_public_state_basis.py::test_an_unreadable_basis_in_a_participant_status_is_reported`
+      that every problem of a participant status's basis is named.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-04-021
+  - id: CEH-04-024
+    priority: MUST
+    kind: project
+    statement: >-
+      The layer MUST emit one embargo-proposed event for the case for each embargo
+      register entry the ledger records a proposal of, derived from the entry
+      recording that proposal and naming the register entry and its proposer.
+    rationale: >-
+      The revision counts split the revisions by proposer and count the proposals
+      never activated. The CASE_MANAGER relays copies of a proposal and re-invites a
+      late accepter to registered terms (EMB-17-003), so only the first
+      `Invite(EmbargoEvent)` of an embargo is its proposal. Its proposer is the
+      Invite's `attributedTo` for a relay, else its `actor` (CM-24-002, CM-24-021).
+    verification: >-
+      `test/measure/history/test_derive.py::test_each_proposed_register_entry_is_one_proposal_event`
+      asserts one event for a sent and for a relayed proposal, each naming its
+      proposer, and none for a relayed copy or a re-invitation;
+      `test/measure/history/test_derive.py::test_a_reinvitation_to_an_activated_proposal_is_no_proposal`
+      asserts none for an Invite to an activated proposal;
+      `test/measure/history/test_derive.py::test_a_proposal_naming_no_embargo_or_proposer_is_reported`
+      asserts a proposal naming no embargo or proposer is an unreadable entry; and
+      `test/measure/preferences/test_count.py::test_a_recorded_revision_replaces_the_default_and_is_answered`
+      asserts one event for a recorded proposal and its two relayed copies.
+    relationships:
+    - rel_type: depends_on
+      spec_id: EP-09-001
 - id: CEH-05
   title: Per-Participant Case-State Sequences
   specs:
@@ -1132,13 +1242,12 @@ groups:
     statement: >-
       The layer MUST NOT score a projected sequence.
     rationale: >-
-      The existing desiderata scorer admits only a complete six-event history and
-      raises on anything shorter, while CEH-05-005 makes an incomplete sequence the
-      normal result, so there is no score this layer could compute for a typical case.
-      An incomplete sequence is scored through its valid completions by a separate
-      measure that reads the sequence (ADR-0182), and the measures computed from a
-      history are out of this topic's scope in any case. The layer's deliverable is the
-      validated sequence.
+      CEH-05-005 makes an incomplete sequence the normal result, and a sequence is
+      not scored on its own: it is the input of the one-vendor walk, which scores the
+      vendor from where the case stands, through its completions, in a separate
+      measure (ADR-0182, ADR-0234). The measures computed from a history are out of
+      this topic's scope in any case. The layer's deliverable is the validated
+      sequence.
     verification: >-
       `test/measure/sequences/test_project.py::test_the_layer_imports_no_scoring_entry_point`,
       `test/measure/sequences/test_project.py::test_importing_the_layer_loads_no_scoring_entry_point`
@@ -1736,3 +1845,135 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: CEH-08-002
+  - id: CEH-08-007
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      The path preferences MUST record one breach for each embargo in force when the
+      case first observed P or X. A revision continues the embargo it replaces.
+    rationale: >-
+      A breach is a fact about the case's embargo, not about a participant: "it's
+      just one breach with different perspectives on the story of what happened"
+      (maintainer, 2026-12-08). Observed attacks do not make the information
+      public, so they break no embargo (VP-09-003). A publication after a normal
+      end follows the exit on the ledger, so it is no breach.
+    verification: >-
+      `test/measure/preferences/test_breach.py::test_a_breach_by_the_senders_own_basis_is_one_case_breach`,
+      `test/measure/preferences/test_breach.py::test_p_and_x_in_one_embargo_are_one_breach`
+      and
+      `test/measure/preferences/test_breach.py::test_a_revision_while_p_stood_is_still_one_breach`
+      and
+      `test/measure/preferences/test_breach.py::test_a_chain_of_revisions_while_p_stood_is_one_breach`
+      assert one breach per embargo;
+      `test/measure/preferences/test_breach.py::test_an_embargo_started_after_p_was_public_is_not_breached`,
+      `test/measure/preferences/test_breach.py::test_publication_after_the_embargo_ended_is_no_breach`,
+      `test/measure/preferences/test_breach.py::test_a_case_created_public_breaks_no_embargo`
+      and
+      `test/measure/preferences/test_breach.py::test_observed_attacks_alone_break_no_embargo`
+      assert no breach.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-04-022
+  - id: CEH-08-008
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      An embargo breach MUST hold every observation of P or X received while its embargo
+      was in force. Each keeps its author and its basis as stated. The breach also holds
+      its signals, its first report, and the evidence those bases carry.
+    rationale: >-
+      "I posted to reddit" and "I saw this on reddit" are both true, and either
+      shows the information is public (maintainer, PR #7082). The breach keeps
+      what each status said about it, so a reader sees the story, and the Case
+      Manager or Case Owner decides what it means (ADR-0226). Its signals are
+      the ones the case first observed while the embargo was in force, and its
+      first report is the first observation of one of them; a later observation
+      of a signal already public before the embargo is still a perspective.
+    verification: >-
+      `test/measure/preferences/test_breach.py::test_a_later_embargo_x_breached_keeps_its_p_observations`
+      asserts a breach keeps an observation of a signal public before its
+      embargo;
+      `test/measure/preferences/test_breach.py::test_a_participant_named_by_another_is_a_perspective_not_a_count`,
+      `test/measure/preferences/test_breach.py::test_an_outside_leak_is_a_breach_with_its_evidence`
+      and
+      `test/measure/preferences/test_breach.py::test_a_status_with_no_basis_is_a_breach_of_unknown_cause`
+      assert the perspectives and evidence of a named participant, an outside
+      leak and a status with no basis;
+      `test/measure/preferences/test_breach.py::test_a_breach_refuses_signals_its_perspectives_do_not_report`,
+      `test/measure/preferences/test_breach.py::test_a_breach_refuses_an_attacks_or_embargo_free_perspective`,
+      `test/measure/preferences/test_breach.py::test_a_breach_refuses_an_embargo_its_first_report_was_not_under`
+      and
+      `test/measure/preferences/test_breach.py::test_a_breach_refuses_a_first_report_that_is_not_its_first`
+      assert the record refuses fields that disagree.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-08-007
+  - id: CEH-08-009
+    priority: MUST_NOT
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      The path preferences MUST NOT count an embargo breach against a
+      participant, nor choose one observation of a breach over another.
+    rationale: >-
+      "I don't want this to turn into a blame game ... even if participant A says
+      'I posted it', that's still just one of the facts of the evidence for 'it's
+      public'. Those aren't distinct breaches" (maintainer, 2026-12-08).
+    verification: >-
+      `test/measure/preferences/test_breach.py::test_i_posted_it_and_i_saw_it_are_one_breach_side_by_side`
+      asserts a sender's, another participant's and the adoption's perspectives
+      are one breach, in order, and
+      `test/measure/preferences/test_breach.py::test_a_basis_changes_no_count_but_the_breach`
+      asserts the same case with and without bases gives every participant,
+      and the case outside its breaches, the same counts.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-08-007
+  - id: CEH-08-010
+    priority: MUST
+    kind: project
+    statement: >-
+      The path preferences MUST count the revision proposals the Case Owner never
+      activated: the proposals made while an embargo was in force whose embargo never
+      started, whether rejected, cancelled or still open.
+    rationale: >-
+      The Case Owner decides each revision (EP-09-005), and a proposal it did not
+      activate is churn the activation count does not show. A proposal made with no
+      embargo in force revises nothing, so it is not counted, while a default embargo
+      is in force, so a proposal against it is. The count reads the proposal and
+      start events only, and does not split by how a proposal stopped.
+    verification: >-
+      `test/measure/preferences/test_count.py::test_a_rejected_a_cancelled_and_an_open_proposal_are_unactivated`
+      asserts a rejected, a cancelled and an open revision proposal count three, and
+      the activated one none;
+      `test/measure/preferences/test_count.py::test_a_proposal_with_no_embargo_in_force_is_no_revision_proposal`
+      asserts a proposal with no embargo in force is not counted, and
+      `test/measure/preferences/test_count.py::test_a_proposal_against_the_default_embargo_is_a_revision_proposal`
+      that a rejected proposal against the default embargo is.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-04-024
+  - id: CEH-08-011
+    priority: MUST
+    kind: project
+    statement: >-
+      The path preferences MUST split the revisions the Case Owner activated by the
+      proposer that the revision's proposal event names, leave out the replacement of
+      the default embargo.
+    rationale: >-
+      A case revised by one participant's repeated proposals reads differently from
+      one revised by many. The replacement of a default embargo is the normal path,
+      not churn, so it is left out, as the revision count leaves it out.
+    verification: >-
+      `test/measure/preferences/test_count.py::test_the_revisions_are_split_by_their_proposers`
+      asserts two proposers' revisions and the default's replacement left out;
+      `test/measure/preferences/test_count.py::test_the_revision_split_lists_no_proposer_without_a_revision`
+      asserts a split that lists a proposer with no revision is refused.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-04-024

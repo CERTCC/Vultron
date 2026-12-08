@@ -43,8 +43,9 @@ groups:
     statement: 'The VulnerabilityCase staged family MUST consist of exactly three types: `IncomingReport` (report data, no
       case), `Case` (a case exists), and `EmbargoedCase` (an embargo is active), because only these boundaries change the
       guaranteed-field set.'
-    rationale: Case existence and embargo-active each add a guaranteed field; no other case-universal milestone does. See
-      ADR-0033.
+    rationale: Initialization from a report and embargo-active each add a guaranteed
+      field; no other case-universal milestone does. A placeholder case that names
+      no report (CM-05-002) is in none of the three stages. See ADR-0033.
     verification: 'Inspection of `vultron/core/models/` confirms exactly three VulnerabilityCase staged types exist:
       `IncomingReport`, `Case`, and `EmbargoedCase`.'
     adr:
@@ -59,7 +60,9 @@ groups:
     statement: A `Case` MUST guarantee at least one vulnerability report, the reporter and receiver participants (at least
       two parties), and a seeded `case_statuses` list.
     rationale: ADR-0041 (superseding ADR-0015) requires the CASE_MANAGER to author all initialization entries when accepting a
-      CaseProposal, so these structural minimums are guaranteed for any case that exists.
+      CaseProposal, so these structural minimums are guaranteed for any case
+      initialized from a report. A placeholder case that names no report
+      (CM-05-002) is not a `Case`.
     verification: A unit test confirms that constructing a `Case` without a vulnerability report or without at least two
       participants raises a validation error.
     relationships:

@@ -408,9 +408,9 @@ leaves subtrees no walk can reach.
 
 - **A node never runs a tree** (BT-25-001). Compose the subtree as a child, and
   turn the parent's "branch on the nested result" into a Selector or Sequence.
-  The ratchet `test/architecture/test_nodes_run_no_nested_tree.py` lists each
-  site left (`KNOWN_NESTED_TREE_RUN_SITES`, one `<path>::<qualname>` per line,
-  tagged with its Task): a converting PR deletes its lines, and a new site fails.
+  `test/architecture/test_nodes_run_no_nested_tree.py` fails on any site it
+  finds, named `<path>::<qualname>`; only the act's own runners are pinned, in
+  `TREE_RUNNER_EXEMPTIONS`.
 - **A run-time count is a loop over a work list** (BT-25-002/003). An upstream
   node writes the list; `WorkListLoop` (`core/behaviors/work_list_loop.py`)
   writes each item to its item key and ticks one fixed subtree per item, which
@@ -434,11 +434,16 @@ leaves subtrees no walk can reach.
   tree carries node attributes across acts; py_trees releases no blackboard
   client, so the runner unregisters every client the tree registered with
   `clear=False`, leaving key restore to the bridge (BT-17-007).
-- **A subtree a node re-runs attaches its clients in `setup()`** (BT-25-004,
-  until BT-25-001 lands). Reason: the release ends every client the run held,
-  and `setup()` re-attaches only its own, so a build-time client (a call-out
-  seam, a `Capability`, an `Actuator`) reads as released on the second run.
-  See `release_tree_clients` in `core/behaviors/blackboard_scope.py`.
+- **Node code attaches its clients; only a runner builds a bare one**
+  (BT-25-004). Reason: the release walks each node's `blackboards` list, which
+  only `attach_blackboard_client` fills, so a bare `py_trees.blackboard.Client(`
+  in a node is never released. The runners' own clients are pinned in
+  `RUNNER_CLIENT_EXEMPTIONS` (`test_no_bare_blackboard_client_in_nodes.py`).
+- **A built tree runs once** (BT-25-004, BT-25-005). Reason: the release ends
+  every client the run held, and `setup()` re-attaches only its own, so a
+  build-time client (a call-out seam, a `Capability`, an `Actuator`) reads as
+  released on a second run. See `release_tree_clients` in
+  `core/behaviors/blackboard_scope.py`.
 
 ### The Received-Side Stages (ADR-0214)
 

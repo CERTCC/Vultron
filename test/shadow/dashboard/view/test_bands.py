@@ -98,12 +98,15 @@ def test_each_shaded_option_takes_its_layers_shade_in_its_bands_map(
         ):
             assert row["Layer"] == option.layer
     harm_free = views[Band.HARM_FREE]
-    (top,) = [
+    tops = [
         s
         for s, r in zip(harm_free.shades, harm_free.rows, strict=True)
         if r["Layer"] == 1
     ]
-    assert top.background == view.COLOUR_STOPS[ColourMap.VIRIDIS][0]
+    assert tops
+    assert {top.background for top in tops} == {
+        view.COLOUR_STOPS[ColourMap.VIRIDIS][0]
+    }
 
 
 def test_only_a_top_option_carries_the_top_icon(advice: CaseAdvice) -> None:

@@ -6,7 +6,8 @@ description: >
   Rules for changing the read-only layer that turns a case ledger into CVD event
   histories and per-vendor scores (`vultron/measure/`): what the derivation reads,
   which entry points a measure scores through, how desiderata are grouped, how
-  action rules are compared with case advice and their docs rebuilt, the ledger
+  action rules are compared with case advice and their docs rebuilt, why case
+  advice reads one likelihood per desideratum, the ledger
   shapes the recorded test corpus does not cover, and where the shared JSONL
   walker lives.
 related_specs:
@@ -28,6 +29,7 @@ related_adrs:
   - docs/adr/0174-cvd-measures-read-a-case-ledger-through-a-read-only-event-history.md
   - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
   - docs/adr/0190-shadow-mode-is-a-standalone-read-only-advisor-that-translates-a-case-on-request.md
+  - docs/adr/0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md
   - docs/adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md
   - docs/adr/0075-split-vfd-state-machine.md
   - docs/adr/0060-re-express-legacy-cs-invariants.md
@@ -57,11 +59,24 @@ These rules live in `vultron/measure/history/` (`derive.py`, `snapshot.py`).
 - **Identify a status by its `id`.** A carried participant or case repeats its whole
   status list, so a status seen before is a restatement, never a regression; only an
   unseen status is compared with the state reached (CEH-04-013, CEH-04-015).
+- **Only the Invite that opens a register entry is a proposal.** The CASE_MANAGER
+  ledgers relayed copies and re-invites a late accepter to registered terms
+  (EMB-17-003), so the proposal event comes from the first `Invite(EmbargoEvent)`
+  of an embargo; its proposer is `attributedTo`, else `actor` (CM-24-021,
+  CEH-04-024). An opening Invite naming no proposer still opens the entry, since
+  the reached EM state reads the register; a later Invite naming the proposer
+  while the entry is still proposed records the event.
 - **Skip everything under an `Offer`.** A recommendation and an ownership offer both
   carry copies that are not the record's own state (CEH-04-014).
 - **Read the case's public state from case statuses only.** A case status nested in
   a participant status is that participant's report; adoption is the event
   (CEH-03-012).
+- **Read public-state bases from every status, as observations.** The P, X or A
+  event carries only its adopting case status's bases (CEH-04-021), but a
+  participant's report is ledgered first, so the history keeps every stated basis,
+  and each flag an author first raises with none, as an observation beside the
+  events (CEH-04-022). A breach is one per embargo, read from those observations,
+  and never counted against a participant (CEH-08-007, CEH-08-009).
 - **Activation is the owner's consent.** The Case Owner's activating
   `Update(EmbargoEvent)` makes its own row `AGREED`, and a revision ending no
   later carries every signatory over, so derive both from the activation entry
@@ -90,28 +105,30 @@ These rules live in `vultron/measure/history/` (`derive.py`, `snapshot.py`).
 
 ## Score Through the Measure Layer's Entry Points
 
-A measure scores each vendor's sequence against a baseline from the smallest model
-that holds the desideratum's events: one vendor and the case's shared events, or two
-vendors for a desideratum relating them (ADR-0182). Reason: a walk over the whole
-case grows with the participant count, and its baselines change with that count, so
-no table would serve every case. Do not build a whole-case walk, and do not key a
-baseline on the number of participants. An incomplete sequence is scored through its
-completions under the same walk (expected, best and worst), and a case reports
-per-vendor scores with their unweighted median and spread (`score_case`).
+A measure scores each vendor against a baseline from the current model: one vendor
+and the case's shared events, or two vendors for a desideratum relating them
+(ADR-0182). The twelve 2021 desiderata take chance from the one-vendor model too,
+never from the six-event model (ADR-0234). Reason: a walk over the whole case grows
+with the participant count, and its baselines change with that count, so no table
+would serve every case; and every desideratum is counted the same. Do not build a
+whole-case walk, and do not key a baseline on the number of participants. An
+incomplete case is scored through the ends its walk can still reach (expected, best
+and worst), and a case reports per-vendor scores with their unweighted median and
+spread (`score_case`).
 
 Take the spread as the range (highest minus lowest), never a variance. Reason: the
 vendors share P, X and A, so their scores are not a sample, and the spread reads as
 evenness across vendors, not across users (ADR-0182).
 
-Score each one-vendor extended desideratum in every vendor's scope, on that vendor's
-one-vendor walk, in two parts: the end part (every theme but Embargo, the original
-twelve included) and the embargo part (the Embargo theme, `F_i ≺ Ex_own` included)
-(`vultron/measure/scoring/extended.py`). Reason: a scope is one vendor and case
-advice compares the end part first (ADR-0200), and a walk that reads one vendor
-never combines the vendors (CEH-05-006). Leave two desiderata out:
-`F_i ≺ P` is the twelve's `F ≺ P`, and `V_i ≺ F_j` is contested (#6502). Read a best
-and worst summed over two walks (the end part, or the total) as a bound, not a
-reachable score: the walks share events.
+Score every desideratum of a vendor's scope on that vendor's one-vendor walk, in two
+parts: the end part (every theme but Embargo, the original twelve included) and the
+embargo part (the Embargo theme, `F_i ≺ Ex_own` included)
+(`vultron/measure/scoring/scope.py`). Reason: a scope is one vendor and case advice
+compares the end part first (ADR-0200), and a walk that reads one vendor never
+combines the vendors (CEH-05-006). Leave two desiderata out: `F_i ≺ P` is the
+twelve's `F ≺ P`, and `V_i ≺ F_j` is contested (#6502). Read a best and worst summed
+over the two parts (the total) as a bound, not a reachable score: the walks share
+events.
 
 Count each group of equivalent desiderata once in a part, through `count_once`.
 Reason: `E ≺ P`, `E ≺ X` and `E ≺ A` hold together, and so do the three `Ex_own`
@@ -129,12 +146,13 @@ Score a case term whose scope the case never enters as met: it adds its full
 the case-advice rule below, and one combining function, `expected_outcome`, serves
 both case scoring and case advice.
 
-Score through `vultron.measure.baselines`, never a second walk: its
-`completion_probabilities(prefix)` weights each six-event completion from where the
-case stands, and `frequency` serves any joint-model query. Reason: one walk keeps
-the completions and the baselines under the same chance model (ADR-0182). Its joint
-models obey only enforced rules — a SHOULD never constrains them, because the
-desiderata measure exactly those preferences.
+Score through `vultron.measure.baselines`, never a second walk: `frequency` and
+`ChanceValues` serve any joint-model query, from the start or from where the case
+stands. Reason: one walk keeps the reachable ends and the baselines under the same
+chance model (ADR-0182). Its joint models obey only enforced rules — a SHOULD never
+constrains them, because the desiderata measure exactly those preferences. Read the
+six-event model only through `vultron.measure.baselines.report_2021`, for the pages
+that show the 2021 report's baselines; no measure takes chance from it (ADR-0234).
 
 Never make an active embargo lower the chance of public awareness in the walk. To
 show what an embargo protects, read the same walk among the walks that keep it
@@ -177,6 +195,24 @@ it, so closing a report from RM Received came out harm-free and top (user decisi
 on #6369; ADR-0200). Case scoring of a history is unchanged: a scope never entered
 still counts as met there.
 
+Read an in-play desideratum's likelihood from the chance walk alone, and do not add a
+second likelihood that assumes every participant does its part. Show how much a
+desideratum depends on others through its in-play state, the order that ranks it below
+met, and the list of events still needed, by who controls them (ADR-0235 items 1, 4
+and 6). Reason: those already say whether a good outcome is still possible and who
+must act, and a cooperative likelihood needs one plan for the case, which a joint model
+cannot hold past two or three vendors: its states grow about fifteenfold with each
+vendor (maintainer and measurements, #7126). To ask whether one future can still meet
+every in-play desideratum together, search each vendor's one-vendor model with the set
+of broken orderings in each node: a vendor's whole scope fits in a few thousand nodes.
+
+Let a vendor's fix into the walk only once its report has passed through Accepted,
+and carry that as a fact of the vendor's path (`VendorPath.accepted`), never as a
+special case in case advice. Reason: CSB-18-001's state check is sound but not
+complete, since a Deferred or Closed report passes it either way; without the history
+rule a closure from RM Received raised the twelve's fix orderings and came out
+harm-free (maintainer, #7113).
+
 Read a generated action rule's verdict from case advice's own shift, as the option's
 band for one vendor: harm-free when that vendor's deciding part (its end part, or its
 embargo part when the end part is zero) is positive, unhelpful otherwise. Never score
@@ -203,16 +239,12 @@ let the docs build only include them. Reason: building them walks the one-vendor
 model for seconds, and `test_pages.py` fails when a committed fragment is stale
 (SHD-05-008, SHD-05-009).
 
-Group desiderata by `Desideratum.theme`, and tell the twelve original ones apart by
-their model (`ModelName.CASE_STATE`), never by `origin`; rebuild the catalog
-fragments with `uv run desiderata-docs --write` after changing one. Reason: `origin`
-is a record for the docs catalog, and `test_themes.py` fails on any code that
-branches on it; `test_pages.py` fails on a stale fragment (#6990, ADR-0128).
-
-Score a complete history with `vultron.measure.scoring.history_score`, never
-`CVDmodel.score_hist`: it is the same `Σ (1 − f_d)` over the twelve original
-desiderata, with exact baselines and no import of `vultron/core/case_states/`. A test
-holds the two equal over the 70 histories.
+Group desiderata by `Desideratum.theme`, and never tell the twelve original ones
+apart in a measure, by `origin` or by model; rebuild the catalog fragments with
+`uv run desiderata-docs --write` after changing one. Reason: every desideratum is
+counted the same (#6990, ADR-0234), `origin` is a record for the docs catalog,
+`test_themes.py` fails on any code that branches on it, and `test_pages.py` fails on
+a stale fragment (ADR-0128).
 
 ## What the Recorded Corpus Does Not Cover
 

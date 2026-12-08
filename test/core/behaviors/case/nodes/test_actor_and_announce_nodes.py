@@ -17,6 +17,7 @@
 and the CASE_MANAGER's stub Invite emit."""
 
 from collections.abc import Callable, Iterator
+from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -28,6 +29,7 @@ from test.support.act_runner import run_tree
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.embargo_register import register
 from test.support.future_dates import days_from_now
+from test.support.ledger import committed_semantic_types, fail_commits
 from test.support.objects import authored_at, make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -61,6 +63,7 @@ from vultron.core.models.events.actor import (
     AnnounceVulnerabilityCaseReceivedEvent,
 )
 from vultron.core.models.held_case_copy import HeldCaseCopy
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
@@ -162,7 +165,9 @@ class TestAcceptCaseOwnershipTransferNode:
             _TransferCaseOwnershipNode,
         )
 
-        with patch.object(_TransferCaseOwnershipNode, "_record_consequences"):
+        with patch.object(
+            _TransferCaseOwnershipNode, "_consequence_entries", return_value=[]
+        ):
             yield
 
     @pytest.mark.spec("CM-21-002")
@@ -240,10 +245,10 @@ class TestAcceptCaseOwnershipTransferNode:
         ("fault", "internal"),
         [
             (VultronWiringError("no act instant"), True),
-            (VultronBTInternalError("nested commit crashed"), True),
-            (VultronValidationError("the ledger refused the entry"), False),
+            (VultronBTInternalError("entry build crashed"), True),
+            (VultronValidationError("the entry's build was refused"), False),
         ],
-        ids=["wiring-fault", "nested-internal-error", "refusal"],
+        ids=["wiring-fault", "build-internal-error", "refused-build"],
     )
     def test_a_fault_recording_the_transfer_is_internal_not_a_refusal(
         self,
@@ -254,8 +259,8 @@ class TestAcceptCaseOwnershipTransferNode:
     ) -> None:
         """Our own fault recording the transfer leaves the tree (BTND-09-004).
 
-        A missing act instant or a crash inside the nested commit is ours, so
-        the bridge flags it as internal; a refused entry is still a plain
+        A missing act instant or a crash building the entries is ours, so
+        the bridge flags it as internal; a refused build is still a plain
         ``FAILURE``.  Either way the case keeps its old owner.
         """
         from unittest.mock import patch
@@ -287,7 +292,7 @@ class TestAcceptCaseOwnershipTransferNode:
 
         with patch.object(
             _TransferCaseOwnershipNode,
-            "_record_consequences",
+            "_consequence_entries",
             side_effect=fault,
         ):
             result = run_tree(bridge, tree=tree, actor_id=NEW_OWNER_ID)
@@ -724,10 +729,13 @@ class TestTransferRecordsEachChange:
         assert not cast(Any, dl.read(new.id_)).has_role(CVDRole.CASE_OWNER)
 
     def _transfer_with_commit(
-        self, dl: SqliteDataLayer, side_effect: Exception
+        self,
+        dl: SqliteDataLayer,
+        monkeypatch: pytest.MonkeyPatch,
+        raises: Exception | None,
     ) -> BTExecutionResult:
-        """Run the transfer with each entry's commit raising *side_effect*."""
-        from unittest.mock import MagicMock, patch
+        """Run the transfer with each entry's commit refused, or raising *raises*."""
+        from unittest.mock import MagicMock
 
         from vultron.adapters.driven.trigger_activity_adapter import (
             TriggerActivityAdapter,
@@ -737,33 +745,24 @@ class TestTransferRecordsEachChange:
         port.record_case_participant_updated.return_value = ("urn:x", "{}")
         bridge = BTBridge(datalayer=dl, trigger_activity=port)
 
-        with patch(
-            "vultron.core.behaviors.case.nodes.ownership_transfer_apply"
-            ".commit_emitted_activity",
-            side_effect=side_effect,
-        ):
-            return run_tree(
-                bridge,
-                tree=AcceptCaseOwnershipTransferNode(
-                    case_id=CASE_ID,
-                    new_owner_id=NEW_OWNER_ID,
-                    cause_id=CAUSE_ID,
-                ),
-                actor_id=NEW_OWNER_ID,
-            )
+        fail_commits(monkeypatch, raises=raises)
+        return run_tree(
+            bridge,
+            tree=AcceptCaseOwnershipTransferNode(
+                case_id=CASE_ID,
+                new_owner_id=NEW_OWNER_ID,
+                cause_id=CAUSE_ID,
+            ),
+            actor_id=NEW_OWNER_ID,
+        )
 
     @pytest.mark.spec("CLP-07-013")
     def test_an_entry_that_does_not_commit_fails_the_transfer(
-        self, dl: SqliteDataLayer
+        self, dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-
-        from vultron.errors import VultronLedgerCommitRefusedError
-
         old, new = _owned_case(dl)
 
-        result = self._transfer_with_commit(
-            dl, VultronLedgerCommitRefusedError("ledger commit failed")
-        )
+        result = self._transfer_with_commit(dl, monkeypatch, raises=None)
 
         assert result.status == Status.FAILURE
         assert result.internal_error is False
@@ -775,17 +774,108 @@ class TestTransferRecordsEachChange:
 
     @pytest.mark.spec("BTND-09-004")
     def test_a_store_fault_committing_an_entry_is_internal_not_a_refusal(
-        self, dl: SqliteDataLayer
+        self, dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A plain ``RuntimeError`` from the store is not the ledger's refusal."""
         old, new = _owned_case(dl)
 
         result = self._transfer_with_commit(
-            dl, RuntimeError("database is locked")
+            dl, monkeypatch, raises=RuntimeError("database is locked")
         )
 
         assert result.status == Status.FAILURE
         assert result.internal_error is True
+        assert _as_id(cast(Any, dl.read(CASE_ID)).attributed_to) == ACTOR_ID
+        assert cast(Any, dl.read(old.id_)).has_role(CVDRole.CASE_OWNER)
+        assert not cast(Any, dl.read(new.id_)).has_role(CVDRole.CASE_OWNER)
+
+    @pytest.mark.spec("CLP-07-013")
+    @pytest.mark.spec("CM-21-004")
+    def test_a_refused_case_entry_rolls_back_the_participant_entries(
+        self, dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The case entry commits last; refusing it keeps no entry at all.
+
+        The two participant entries commit first, in the node's one
+        transaction, so the refusal rolls them back with the change, and the
+        reason names the refused entry.
+        """
+        from vultron.adapters.driven.trigger_activity_adapter import (
+            TriggerActivityAdapter,
+        )
+
+        old, new = _owned_case(dl)
+        committed = fail_commits(monkeypatch, allowed=2)
+        bridge = BTBridge(
+            datalayer=dl,
+            trigger_activity=TriggerActivityAdapter(dl),
+            sync_port=SyncActivityAdapter(dl),
+        )
+
+        result = run_tree(
+            bridge,
+            tree=AcceptCaseOwnershipTransferNode(
+                case_id=CASE_ID, new_owner_id=NEW_OWNER_ID, cause_id=CAUSE_ID
+            ),
+            actor_id=NEW_OWNER_ID,
+        )
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is False
+        assert len(committed) == 3, "the case entry was not tried third"
+        assert "ledger commit failed for update_case_owner/" in (
+            result.feedback_message
+        )
+        assert committed_semantic_types(dl, CASE_ID) == []
+        assert _as_id(cast(Any, dl.read(CASE_ID)).attributed_to) == ACTOR_ID
+        assert cast(Any, dl.read(old.id_)).has_role(CVDRole.CASE_OWNER)
+        assert not cast(Any, dl.read(new.id_)).has_role(CVDRole.CASE_OWNER)
+
+    @pytest.mark.spec("BTND-09-004")
+    @pytest.mark.spec("CLP-07-013")
+    def test_a_refused_case_entry_build_fails_and_keeps_no_entry(
+        self, dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A refusal building the case entry is ``FAILURE``, not internal.
+
+        The case entry is built after the participant entries commit; a
+        refusal there (the seal refusing a carried object, say) fails the
+        transfer as a participant entry's refused build does, with the
+        refusal as its reason, and rolls back the participant entries.
+        """
+        from vultron.adapters.driven.trigger_activity_adapter import (
+            TriggerActivityAdapter,
+        )
+
+        old, new = _owned_case(dl)
+
+        def _refuse(*_args: object, **_kwargs: object) -> tuple[str, str]:
+            raise VultronValidationError("the carried report is another copy")
+
+        monkeypatch.setattr(
+            TriggerActivityAdapter, "record_case_owner_updated", _refuse
+        )
+        bridge = BTBridge(
+            datalayer=dl,
+            trigger_activity=TriggerActivityAdapter(dl),
+            sync_port=SyncActivityAdapter(dl),
+        )
+
+        result = run_tree(
+            bridge,
+            tree=AcceptCaseOwnershipTransferNode(
+                case_id=CASE_ID, new_owner_id=NEW_OWNER_ID, cause_id=CAUSE_ID
+            ),
+            actor_id=NEW_OWNER_ID,
+        )
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is False
+        assert result.feedback_message == (
+            "AcceptCaseOwnershipTransferNode: the carried report is another"
+            " copy"
+        )
+        assert committed_semantic_types(dl, CASE_ID) == []
         assert _as_id(cast(Any, dl.read(CASE_ID)).attributed_to) == ACTOR_ID
         assert cast(Any, dl.read(old.id_)).has_role(CVDRole.CASE_OWNER)
         assert not cast(Any, dl.read(new.id_)).has_role(CVDRole.CASE_OWNER)
@@ -1120,6 +1210,60 @@ class TestSeedAnnouncedCaseNode:
             copied: "urn:manager-copied",
             unrecorded: "urn:relayed-unrecorded",
         }
+
+    @pytest.mark.spec("VP-05-003")
+    @pytest.mark.spec("CM-23-016")
+    @pytest.mark.spec("PCR-02-004")
+    @pytest.mark.parametrize(
+        "holds_case", [True, False], ids=["replace", "seed"]
+    )
+    def test_a_copy_restarts_a_held_proposal_record_its_register_activated(
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        holds_case: bool,
+    ) -> None:
+        """The replica held the proposal's record; the copy shows the embargo
+        activated a day later, and the record starts with that entry.
+
+        Both paths restart it: replacing a held case, and seeding one the
+        replica did not hold yet.
+        """
+        proposed_at = authored_at() - timedelta(days=2)
+        accepted_at = proposed_at + timedelta(days=1)
+        proposal = make(
+            EmbargoEvent,
+            id_=f"{CASE_ID2}/embargo_events/activated",
+            context=CASE_ID2,
+            start_time=proposed_at,
+            end_time=days_from_now(45),
+        )
+        dl.create(proposal)
+        if holds_case:
+            dl.create(
+                _owned(case).model_copy(
+                    update={"embargo_register": register(proposed=[proposal])}
+                )
+            )
+
+        self._replace_with(
+            bridge,
+            _owned(case).model_copy(
+                update={
+                    "embargo_register": [
+                        proposal.with_register_state(
+                            EmbargoRegisterStatus.ACTIVE,
+                            start_time=accepted_at,
+                        )
+                    ]
+                }
+            ),
+        )
+
+        held = dl.read(proposal.id_)
+        assert isinstance(held, EmbargoEvent)
+        assert held.start_time == accepted_at
 
     @pytest.mark.spec("EP-08-003")
     @pytest.mark.spec("EP-08-004")

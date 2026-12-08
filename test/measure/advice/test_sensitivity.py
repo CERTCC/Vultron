@@ -17,7 +17,7 @@ ADR-0200's sign test is strict.  These tests record which bands rest on very
 small parts: counting each part of at most a small threshold as zero
 changes the band of publication now and of ending the embargo on its own
 terms, and of no other option.  The research page
-``docs/topics/measuring_cvd/option_bands.md`` reports the sizes.
+``docs/research/option_bands.md`` reports the sizes.
 """
 
 from fractions import Fraction
@@ -54,23 +54,18 @@ def test_publication_now_changes_band_under_a_small_threshold() -> None:
         case.name: _changed(case, Fraction(1, 20)).get("P") for case in CASES
     }
     # With no unaware vendor, publication now loses its small gain for the
-    # ready vendor and is unhelpful; with one, it loses the small losses and
-    # is harm-free.
+    # ready vendor and is unhelpful.  With one, its losses for the other
+    # vendors are above the threshold in the one-vendor model (ADR-0234),
+    # so its band holds.
     assert changed == {
         "ready-unready embargo": (Band.TRADE_OFF, Band.UNHELPFUL),
         "ready-unready no-embargo": (Band.TRADE_OFF, Band.UNHELPFUL),
         "unready-unready embargo": None,
         "unready-unready no-embargo": None,
-        "ready-unready-unaware embargo": (Band.TRADE_OFF, Band.HARM_FREE),
-        "ready-unready-unaware no-embargo": (Band.TRADE_OFF, Band.HARM_FREE),
-        "deployed-ready-unready-unaware embargo": (
-            Band.TRADE_OFF,
-            Band.HARM_FREE,
-        ),
-        "deployed-ready-unready-unaware no-embargo": (
-            Band.TRADE_OFF,
-            Band.HARM_FREE,
-        ),
+        "ready-unready-unaware embargo": None,
+        "ready-unready-unaware no-embargo": None,
+        "deployed-ready-unready-unaware embargo": None,
+        "deployed-ready-unready-unaware no-embargo": None,
     }
 
 

@@ -26,7 +26,7 @@ The theme protects that time: an embargo in place before the exposure, an end th
 A case that achieves $\evF \prec \evP$ without an embargo is not a worse case.
 
 A score keeps this theme in a part of its own, the embargo part ([Judging a Case Against Chance](judging_against_chance.md#the-end-part-and-the-embargo-part)).
-Case advice bands an option by its end parts first, and by its embargo parts only when every end part is zero ([Option Bands Against Pathology Cases](option_bands.md#bands-layers-and-marks)).
+The option-band spike banded an option by its end parts first, and by its embargo parts only when every end part was zero ([Option Bands Against Pathology Cases](../../research/option_bands.md#bands-layers-and-marks)).
 
 ---
 
@@ -68,11 +68,17 @@ Disclosure did not force the end of the embargo.
 An embargo that ends early for another reason ($\evExOther$) fails the desideratum, because it did not end as planned.
 But $\evExOther$ is not a threat signal, so the measure does not count it as $\evExThreat$.
 
-This desideratum also covers two preferences that the measure cannot observe directly.
+A publication counts as planned only after a normal end: at the end time, or after an early end because fixes are ready or deployed ([ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)).
+There are two reasons.
+The Case Owner tracks the case but does not dictate the behavior of the other participants, so its publication is no more planned than theirs.
+And a participant can break an embargo of its own free will and still report that it published, so counting any participant's own publication as planned would score a breach as a planned disclosure.
+The CASE_MANAGER checks the end time before it judges a received status, so a publication received at or after the end time follows the end on the ledger.
+
+This desideratum also covers two preferences of the protocol.
 Participants SHOULD NOT publish while an embargo is active (VP-05-006, VP-05-014), and exploit publishers SHOULD NOT release exploit code while an embargo is active (VP-14-012).
-The case cannot tell who made the vul public or who published the exploit.
-But a participant that publishes during the embargo sets $\evP$ or $\evX$, and the embargo ends on a threat signal.
+A participant that publishes during the embargo sets $\evP$ or $\evX$, and the embargo ends on a threat signal.
 Thus the case fails $\evExOwn \prec \evP$ or $\evExOwn \prec \evX$.
+The path preferences also record that embargo as breached ([An embargo breach](#an-embargo-breach)).
 
 ### Every vendor's fix before the embargo ends on its own terms
 
@@ -109,7 +115,7 @@ Thus the rule that the Case Owner does not close the case while an embargo is ac
 ## Path preferences
 
 A path preference is a count or ratio over the shape of a case's history, not an order of two events ([Path preferences](what_makes_a_case_go_well.md#path-preferences)).
-This theme has four, and the measure layer computes each of them from the case's event history (`vultron/measure/preferences/`), except the two extra revision counts that [Embargo revisions](#embargo-revisions) names.
+The measure layer computes each preference of this theme from the case's event history (`vultron/measure/preferences/`), with the two extra revision counts that [Embargo revisions](#embargo-revisions) names.
 [Chance Values for Path Preferences](path_preference_chance.md) gives the value that chance gives each one, where the indifference walk can give one.
 
 | Preference | Measure | For | Events it reads |
@@ -118,8 +124,9 @@ This theme has four, and the measure layer computes each of them from the case's
 | A case revises its embargo few times | The number of embargo revisions that the Case Owner activates, not counting the replacement of a default embargo | The case | The revision proposal's `Invite(EmbargoEvent)` and the Case Owner's `Update(EmbargoEvent)` that activates it |
 | An embargo is as short as the fixes allow | The embargo duration, divided by the time until the last vendor's fix is ready | The case | Embargo start ($\evE$), embargo exit ($\evEx$), and fix readiness ($\evF_i$) of each vendor |
 | The embargo does not outlive public awareness, a public exploit or observed attacks | For each of the three signals whose first report finds an embargo in force: the time from that report to the embargo exit, and that time as a share of the time the embargo had left; and whether the exit came within an allowance of 24 hours | The case | The first status that reports the signal, the embargo exit ($\evEx$), the case-close entry, and the embargo's end time |
+| An embargo is not breached | For each embargo that public awareness or a public exploit reached while it was in force, one breach: its signals, when it was first reported, its evidence, and what each status said about it | The case | Every public-state basis that a status states, every status that sets P or X with no basis, and the embargo start ($\evE$) and exit ($\evEx$) |
 
-The first three grow out of the 2022 criteria for reward functions over EM histories ([Reward Criteria (2022)](origins/reward_criteria_2022.md)), and the last one out of [ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md).
+The first three grow out of the 2022 criteria for reward functions over EM histories ([Reward Criteria (2022)](origins/reward_criteria_2022.md)), and the last two out of [ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md).
 Each count or ratio stays separate, so a reader can see which preference a case met and which it did not ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
 
 ### Invites answered before their deadline
@@ -181,14 +188,18 @@ The participants answer the revision, but their answers are only their own conse
 The Case Owner decides the revision: its `Update(EmbargoEvent)` setting `status` to `ACTIVE` activates the revision, and the activated revision replaces the embargo in force (EP-09-005).
 
 For the case, the measure is the number of the Case Owner's activation entries that activate a revision while an embargo is in force.
-The revision proposals that the Case Owner did not activate are a second, separate count, which the measure layer does not compute yet.
+The revision proposals that the Case Owner did not activate are a second, separate count.
+A revision proposal is a proposal made while an embargo is in force, a default embargo included.
+The count includes each such proposal that the Case Owner rejected, that the CASE_MANAGER canceled, or that is still open.
 Each activation names the proposal that it activates, and the proposal entry names the participant that proposed it.
-Thus the count can also be split by the proposing participant, and the measure layer does not compute this split yet.
+Thus the count of revisions is also split by the proposing participant.
 A relayed copy of a proposal, or a fresh Invite after a late `Accept` (EMB-17-003), is not a new proposal, so the split uses the proposal entry, not every `Invite(EmbargoEvent)`.
+The event history records one embargo proposal event for each proposal entry, and that event names the proposer.
+When the history has no proposal for a revision, as a merge of replicas can lose one, the revision counts in the total but under no proposer.
 
 A case usually starts with a default embargo ([Default Embargoes](../process_models/em/defaults.md)).
 Then the first negotiated embargo is itself a revision, because it replaces the default embargo.
-That replacement is the normal path, not churn, so the measure reports it separately and counts the revisions after it.
+That replacement is the normal path, not churn, so the measure reports it separately and counts the revisions after it, in the count and in its split by proposer.
 
 A low count is the preference.
 A count of zero does not mean the case did well, because a case can need a revision to give a vendor whose fix is not ready yet more time (VP-14-009).
@@ -259,6 +270,28 @@ The measure reads the ledger as it happened.
 The chance walk instead ends an embargo in force at once when one of the three signals arrives, because this codebase ends the embargo in the act that adopts the signal.
 A log from an implementation that waits would read as an immediate end through that step.
 
+### An embargo breach
+
+An embargo is breached when public awareness or a public exploit reaches it while it is in force.
+A breach is a fact about the case's embargo, not about a participant.
+"I posted it" and "I saw it posted" are two perspectives on one breach, not two breaches.
+The measure counts no breach against a participant, and it does not choose one perspective over another.
+
+For each breached embargo, the measure records one breach.
+A revision continues the embargo that it replaces, so an embargo revised while P stood is breached once.
+The breach holds its signals, the log index and commit stamp of its first report, and every observation of P or X received while the embargo was in force.
+Its signals are the ones the case first observed while the embargo was in force, and its first report is the first observation of one of them.
+An observation of a signal that was already public before the embargo started is still a perspective on the breach.
+Each observation keeps its author and its public-state basis as stated, or records that the status stated none ([Public awareness is one event](what_a_case_records.md#public-awareness-is-one-event)).
+The breach also lists the evidence links of those bases, each link once.
+
+Information that was public before an embargo was in force breaks no embargo, and neither does a publication after a normal end.
+Observed attacks do not make the information public, so they break no embargo.
+
+The breach is a path preference, not an ordering desideratum, so the chance models do not change.
+The desideratum $\evExOwn \prec \evP$ already counts a publication during an embargo as a bad outcome.
+The breach adds what is known about it: its evidence, and what each participant said.
+
 ---
 
 ## Timing
@@ -319,9 +352,9 @@ The desiderata, the path preferences, and the timing measures of this theme do n
 | Kind of measure | In this theme |
 |---|---|
 | Ordering desiderata | An embargo, and its end on its own terms, before the exposure, and every vendor's fix before that end |
-| Path preferences | Invites answered before their deadline, few revisions, an embargo as short as the fixes allow, and an embargo that does not outlive the threat signals |
+| Path preferences | Invites answered before their deadline, few revisions, an embargo as short as the fixes allow, an embargo that does not outlive the threat signals, and each embargo breach with its evidence and perspectives |
 | Timing | Time to embargo, decision latency, proposed revisions and time in Revise, planned and actual length, time left at exit, exit cause, response latency, pocket-veto rate, lapse count |
-| Planned | Who broke the embargo, and the terms of each proposal and decision |
+| Planned | The terms of each proposal and decision |
 
 ---
 

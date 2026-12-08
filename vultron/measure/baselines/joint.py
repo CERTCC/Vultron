@@ -37,6 +37,12 @@ Every rule comes from :mod:`vultron.core.states`, never restated here:
   (:func:`~vultron.core.states.composite_state_invariants\
 .violation_pxa_em_entailment`, CSB-18-002 to CSB-18-004 — no active embargo
   beside public awareness, a public exploit or observed attacks).
+* **A fix follows the report's history** (CSB-18-001's rationale).  The state
+  check above is sound but not complete: a report Deferred or Closed passes it
+  whether or not it was ever Accepted.  So each vendor's path records whether
+  its report has passed through ``ACCEPTED`` (:attr:`VendorPath.accepted`),
+  and ``F`` is allowed only once it has (:func:`path_violations`).  This is a
+  rule of the walk's chance model; the protocol's runtime check is unchanged.
 * **EM steps** follow :data:`~vultron.core.states.em.EM_TRANSITIONS`.
 
 Four couplings join the tables, from
@@ -72,6 +78,7 @@ from enum import StrEnum
 from typing import NamedTuple
 
 from vultron.core.states.composite_state_invariants import (
+    RM_STATES_CONSISTENT_WITH_FIX,
     composite_state_violations,
     violation_pxa_em_entailment,
     violation_pxa_em_move,
@@ -174,11 +181,43 @@ class Event(NamedTuple):
 
 
 class VendorPath(NamedTuple):
-    """One vendor's report-management state, fix path and fix deployment."""
+    """One vendor's report-management state, fix path and fix deployment.
+
+    ``accepted`` is whether its report has passed through ``ACCEPTED``: true
+    at ``ACCEPTED``, and kept through a later ``DEFERRED`` or ``CLOSED``.
+    """
 
     rm: RM
     vf: CS_vf
     d: CS_d
+    accepted: bool
+
+
+#: The RM states a report reaches only before it is ever Accepted: every
+#: state that cannot hold a fix (CSB-18-001).
+_BEFORE_ACCEPTED = frozenset(RM) - RM_STATES_CONSISTENT_WITH_FIX
+
+
+def path_violations(path: VendorPath) -> list[str]:
+    """Why *path* is no vendor path of the walk; empty when it is one.
+
+    The composite invariants (CSB-18-001), plus the history rule they leave
+    out: a fix needs a report that has passed through ``ACCEPTED``.
+    """
+    problems = [
+        v.message for v in composite_state_violations(path.rm, path.vf, path.d)
+    ]
+    if path.accepted and path.rm in _BEFORE_ACCEPTED:
+        problems.append(
+            f"a report at {path.rm.name} has never passed through ACCEPTED"
+        )
+    if not path.accepted and path.rm is RM.ACCEPTED:
+        problems.append("a report at ACCEPTED is marked as never accepted")
+    if not path.accepted and path.vf is CS_vf.VF:
+        problems.append(
+            "a fix is ready although the report never passed through ACCEPTED"
+        )
+    return problems
 
 
 class JointState(NamedTuple):
@@ -223,7 +262,7 @@ def _projection(vendor: VendorPath, pxa: CS_pxa) -> CS:
 
 
 def _consistent(vendor: VendorPath) -> bool:
-    return not composite_state_violations(vendor.rm, vendor.vf, vendor.d)
+    return not path_violations(vendor)
 
 
 def _em_event(source: EM, dest: EM) -> EventKind:
@@ -257,7 +296,7 @@ class JointModel:
     @property
     def initial(self) -> JointState:
         """No vendor aware, nothing public, no embargo."""
-        start = VendorPath(RM.START, CS_vf.vf, CS_d.d)
+        start = VendorPath(RM.START, CS_vf.vf, CS_d.d, accepted=False)
         return JointState((start,) * self.vendor_count, CS_pxa.pxa, EM.NONE)
 
     def steps(self, state: JointState) -> tuple[Step[JointState, Event], ...]:
@@ -324,7 +363,9 @@ class JointModel:
         found = []
         for number, vendor in enumerate(state.vendors, start=1):
             moved = [
-                VendorPath(dest, vendor.vf, vendor.d)
+                vendor._replace(
+                    rm=dest, accepted=vendor.accepted or dest is RM.ACCEPTED
+                )
                 for dest in RM
                 if is_valid_rm_transition(vendor.rm, dest)
                 and vendor.rm is not RM.START
@@ -332,15 +373,15 @@ class JointModel:
             if vendor.rm is RM.START and is_valid_vf_transition(
                 vendor.vf, CS_vf.Vf
             ):
-                moved.append(VendorPath(RM.RECEIVED, CS_vf.Vf, vendor.d))
+                moved.append(vendor._replace(rm=RM.RECEIVED, vf=CS_vf.Vf))
             moved += [
-                VendorPath(vendor.rm, dest, vendor.d)
+                vendor._replace(vf=dest)
                 for dest in CS_vf
                 if vendor.vf is CS_vf.Vf
                 and is_valid_vf_transition(vendor.vf, dest)
             ]
             moved += [
-                VendorPath(vendor.rm, vendor.vf, dest)
+                vendor._replace(d=dest)
                 for dest in CS_d
                 if is_valid_d_transition(vendor.d, dest)
             ]

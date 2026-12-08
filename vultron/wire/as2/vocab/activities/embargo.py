@@ -128,8 +128,10 @@ class _OwnerEmbargoDecisionMixin(DeferredBuild, as_Update):
     embargo's ``status``: the owner decides, so it sends the act itself, to
     the CASE_MANAGER, which admits it as the ledger entry or refuses it.
     The embargo is carried inline with its terms as proposed and the status
-    the decision sets; an ``Update`` that changes a term is refused, since
-    terms change only by a revision proposal.  Only the case owner sends it.
+    the decision sets; an activation also carries it starting at its own
+    ``published``, the moment it was accepted (VP-05-003).  An ``Update``
+    that changes a term is refused, since terms change only by a revision
+    proposal.  Only the case owner sends it.
 
     object_: the as_EmbargoEvent decided, inline, its ``status`` set
         (VAM-05-010)

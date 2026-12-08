@@ -50,17 +50,18 @@ path by which a participant's P, X or A report reaches the case status:
         └─ AdoptParticipantStatusIfCaseManager (CaseManagerGate, from the factory)  # RSH-08-003
             └─ Body (Sequence)                 # CASE_MANAGER only (#3814)
                 ├─ AppendParticipantStatusNode # Step 2: append status to participant record
-                └─ AdoptOrWithhold (Selector)  # A withheld adoption keeps the act
-                    ├─ AdoptionWithheld (Inverter)
-                    │   └─ StatusAdoptionGate (Selector)  # Authorization (RSH-01-002)
-                    │       ├─ SenderIsCaseOwner          # Hard bypass: CASE_OWNER gospel
-                    │       └─ CaseOwnerApprovesStatusUpdate  # Call-out: non-owners
-                    └─ AdoptStatus (Sequence)
-                        ├─ EmitCaseStatusUpdateNode  # Adopted P/X/A (RSH-01-003)
-                        ├─ TeardownOrSkip (FailureIsSuccess)
-                        │   └─ ThreatTerminationBranchNode  # RSH-03-001 (ADR-0166)
-                        ├─ PxaEmInvariantDiagnosticNode  # CSB-18-002..004 check (#4829)
-                        └─ EmitRMGapNoteNode  # add_note_to_case on RM anomaly (RSH-06-004)
+                ├─ AdoptOrWithhold (Selector)  # A withheld adoption keeps the act
+                │   ├─ AdoptionWithheld (Inverter)
+                │   │   └─ StatusAdoptionGate (Selector)  # Authorization (RSH-01-002)
+                │   │       ├─ SenderIsCaseOwner          # Hard bypass: CASE_OWNER gospel
+                │   │       └─ CaseOwnerApprovesStatusUpdate  # Call-out: non-owners
+                │   └─ AdoptStatus (Sequence)
+                │       ├─ EmitCaseStatusUpdateNode  # Adopted P/X/A (RSH-01-003)
+                │       ├─ TeardownOrSkip (FailureIsSuccess)
+                │       │   └─ ThreatTerminationBranchNode  # RSH-03-001 (ADR-0166)
+                │       ├─ PxaEmInvariantDiagnosticNode  # CSB-18-002..004 check (#4829)
+                │       └─ EmitRMGapNoteNode  # add_note_to_case on RM anomaly (RSH-06-004)
+                └─ LiftBasisEvidence (Selector)  # Evidence → case references (CM-34-013)
 
     A replica holding a copy of the ``Add(ParticipantStatus)`` writes nothing: the whole
     adoption body runs only at the CASE_MANAGER, and the replica takes the move
@@ -121,6 +122,9 @@ from vultron.core.behaviors.status.append_participant_status_tree import (
 from vultron.core.behaviors.status.nodes import (
     CheckParticipantStatusAcceptableNode,
     rm_gap_note,
+)
+from vultron.core.behaviors.status.nodes.basis_evidence import (
+    lift_basis_evidence,
 )
 from vultron.core.behaviors.status.nodes.cs_invariant_diagnostic import (
     PxaEmInvariantDiagnosticNode,
@@ -460,6 +464,12 @@ def add_participant_status_tree(
                     ),
                     rm_gap_note(actor_id, tree_case_id),
                 ],
+            ),
+            # Each evidence reference the case lacks becomes its own entry
+            # after the status's, adopted or not (CM-34-013, CM-34-014).
+            with_act_keys(
+                lift_basis_evidence(),
+                {CASE_ID: tree_case_id, OBJECT_ID: status_id},
             ),
         ]
         if tree_case_id

@@ -4,7 +4,7 @@
 import json
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, nullcontext
-from typing import TYPE_CHECKING, Any, ClassVar, cast
+from typing import Any, ClassVar, cast
 
 import py_trees
 from py_trees.common import Status
@@ -20,17 +20,13 @@ from vultron.core.behaviors.sync.ledger_entry_input import (
     LedgerEntryScope,
     LedgerEntryToCommit,
 )
-from vultron.core.ports.case_outbox import CaseOutboxPersistence
-
-if TYPE_CHECKING:
-    from vultron.core.ports.sync_activity import SyncActivityPort
-
 from vultron.core.behaviors.sync.nodes import (
     DeclineForeignLedgerCommitNode,
     FanOutLogEntryNode,
     PersistLogEntryNode,
     ReconstructChainTailNode,
 )
+from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.errors import VultronLedgerCommitRefusedError, VultronWiringError
 
 
@@ -370,69 +366,3 @@ class EmitsWithComposedCommit(ComposesLedgerCommit, _EmitSingleActivityBase):
             unreported, self._unreported = self._unreported, []
             super()._report_sent(unreported)
         return status
-
-
-def commit_emitted_activity(
-    *,
-    datalayer: CaseOutboxPersistence,
-    actor_id: str,
-    case_id: str,
-    activity_id: str,
-    activity_blob: str,
-    semantic_type: str,
-    sync_port: SyncActivityPort | None = None,
-    check_freshness: bool = True,
-) -> dict[str, Any]:
-    """Commit an activity this actor just emitted as a canonical entry.
-
-    The one shape every emit node that commits in-tree shares (ADR-0109): the
-    sealed *activity_blob* the factory returned is the snapshot, verbatim —
-    the same text the outbox delivers (VM-08-003) — and the commit runs as a
-    nested tree.  The caller queues the activity first: the entry records a
-    completed act, and a send is complete once it is in the outbox
-    (SYNC-09-002, ADR-0119).  The caller runs the queue write and this
-    commit in one transaction, so the activity is not delivered before the
-    entry commits (OX-03-002, ADR-0146).  Returns the decoded snapshot;
-    raises :class:`~vultron.errors.VultronLedgerCommitRefusedError` when the
-    ledger refused the commit, so a caller that is itself a BT node fails
-    and its act rolls the queued activity back, and
-    :class:`~vultron.errors.VultronBTInternalError` when the nested commit
-    failed on an internal error, so no caller absorbs it as a refusal
-    (ADR-0095).
-
-    *sync_port* fans the entry out to the case's participants when given; an
-    emit node that reads ``/sync_port`` passes it through so a relayed
-    emission is announced like any received commit.  *check_freshness* is
-    is the entry's (:class:`LedgerEntryToCommit`).
-    """
-    entry = LedgerEntryToCommit(
-        case_id=case_id,
-        object_id=activity_id,
-        semantic_type=semantic_type,
-        payload_snapshot=json.loads(activity_blob),
-        check_freshness=check_freshness,
-    )
-    # Passed only when given: an explicit ``sync_port=None`` would shadow the
-    # outer execution's port on the blackboard and silence the fan-out that a
-    # nested commit otherwise inherits.
-    context: dict[str, Any] = (
-        {"sync_port": sync_port} if sync_port is not None else {}
-    )
-    result = BTBridge(datalayer=datalayer).execute_with_setup(
-        tree=create_commit_log_entry_tree(),
-        actor_id=actor_id,
-        ledger_entry_to_commit=entry,
-        **context,
-    )
-    # Carry the nested bridge's classification across the hop: a missing sync
-    # port or a crash in the commit tree is our fault, never a refusal a
-    # caller may absorb (ADR-0095, #4113).
-    result.raise_if_internal(
-        f"nested ledger commit for {semantic_type}/{activity_id}"
-    )
-    if result.status != py_trees.common.Status.SUCCESS:
-        raise VultronLedgerCommitRefusedError(
-            f"ledger commit failed for {semantic_type}/{activity_id}:"
-            f" {result.feedback_message}"
-        )
-    return cast(dict[str, Any], entry.payload_snapshot)

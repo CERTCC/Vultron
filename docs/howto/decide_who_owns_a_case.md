@@ -36,9 +36,9 @@ Five protocol rules decide what each path gives you.
 Read them before you choose a path.
 
 **The receiver of a report creates the case and owns it.**
-No actor creates a case without a report.
 Any actor that receives a report can create a case for it: a vendor, a coordinator, or you, if you report to yourself.
 The receiver becomes the Case Owner, and the Reporter becomes a participant ([CM-14-008](../reference/vultron-spec/requirements/case-management.md#cm-14-008), [CM-14-009](../reference/vultron-spec/requirements/case-management.md#cm-14-009), [CM-14-012](../reference/vultron-spec/requirements/case-management.md#cm-14-012)).
+An actor can also open a placeholder case before any report reaches it, to have a case id to share while it gathers reports ([CM-05-002](../reference/vultron-spec/requirements/case-management.md#cm-05-002)).
 
 **The Case Owner holds the [CASE_MANAGER](../topics/case_lifecycle/case_manager_and_ledger.md) role, or delegates it.**
 Each case has a CASE_MANAGER, which keeps the history of the case and sends each change to the participants.

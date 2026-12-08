@@ -258,25 +258,6 @@ print(requirement_callout(
 ))
 ```
 
-### Tracked by [#6985](https://github.com/CERTCC/Vultron/issues/6985)
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "VP-05-003",
-))
-```
-
-### Tracked by [#6986](https://github.com/CERTCC/Vultron/issues/6986)
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "RMB-01-002",
-    "VP-03-002",
-))
-```
-
 ### Tracked by [#6987](https://github.com/CERTCC/Vultron/issues/6987)
 
 ```python exec="true" idprefix=""
@@ -348,15 +329,6 @@ print(requirement_callout(
 ))
 ```
 
-### Tracked by [#6979](https://github.com/CERTCC/Vultron/issues/6979)
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "CM-05-002",
-))
-```
-
 ### Tracked by [#6984](https://github.com/CERTCC/Vultron/issues/6984)
 
 ```python exec="true" idprefix=""
@@ -404,8 +376,6 @@ from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
     "VP-01-001",
     "VP-01-002",
-    "VP-01-003",
-    "VP-02-002",
     "VP-02-005",
     "VP-02-006",
     "VP-02-007",
@@ -540,7 +510,6 @@ print(requirement_callout(
     "VP-13-015",
     "VP-13-016",
     "VP-13-018",
-    "VP-14-004",
     "VP-14-005",
     "VP-14-006",
     "VP-14-007",

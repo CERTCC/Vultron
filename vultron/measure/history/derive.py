@@ -21,9 +21,10 @@ an event for each state it moves forward, nothing for a state already reached
 CEH-04-016).  A status is identified by its ``id``, so a snapshot that carries
 a participant's whole status list re-reports nothing it already recorded.
 
-Joining, embargo start and exit, consent answers and the Case Owner's close
-of the case move no status dimension, so they come from the entry's
-**semantic type and carried object** (CEH-04-005, CEH-04-010, CEH-04-018).
+Joining, an embargo's proposal, start and exit, consent answers and the Case
+Owner's close of the case move no status dimension, so they come from the
+entry's **semantic type and carried object** (CEH-04-005, CEH-04-010,
+CEH-04-018, CEH-04-024).
 An embargo invitation comes from a carried consent row that newly reads
 ``INVITED`` with an RSVP deadline (CEH-04-017).
 ``notes/case-event-history.md`` gives the reasoning.
@@ -38,26 +39,39 @@ event, only its consent answer.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from pydantic import JsonValue
-
 from vultron.core.models.embargo_termination import TerminationCauseKind
 from vultron.core.models.events.base import MessageSemantics
-from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
+from vultron.core.models.public_state_basis import PublicStateBasis
+from vultron.core.states.cs import CS_d, CS_vf
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.core.states.rm import RM, RMDeclaration, classify_rm_declaration
+from vultron.measure.history.entry import LedgerEntryContext as _Entry
+from vultron.measure.history.flags import (
+    D_FLAGS,
+    PXA_FLAGS,
+    VF_FLAGS,
+    pxa_of,
+    read_flags,
+    spelled,
+)
+from vultron.measure.history.invites import (
+    case_invitee,
+    in_force_embargo_of,
+    invited_embargo,
+    proposer_of,
+)
 from vultron.measure.history.model import (
     RM_EVENT_KINDS,
-    THREAT_SIGNALS,
     CaseEvent,
     CaseEventHistories,
     CaseEventHistory,
@@ -65,8 +79,16 @@ from vultron.measure.history.model import (
     EventKind,
     ExcludedState,
     GapLabel,
-    SignalReport,
     UnreadableEntry,
+)
+from vultron.measure.history.observing import (
+    ObservationKeeper,
+    read_bases,
+)
+from vultron.measure.history.public_state import (
+    THREAT_SIGNALS,
+    SignalReport,
+    bases_stated_for,
 )
 from vultron.measure.history.reached import ReachedParticipant, ReachedState
 from vultron.measure.history.register import RebuiltRegister
@@ -100,87 +122,9 @@ _CONSENT_EVENT_KINDS: dict[EmbargoConsentState, EventKind] = {
     EmbargoConsentState.TIMED_OUT: EventKind.CONSENT_TIMED_OUT,
 }
 
-#: The flags a fix-path or public-state value spells, one letter each, with
-#: the case-state event that raises each flag, in the order they are raised.
-_VF_FLAGS: tuple[tuple[str, CSEvent], ...] = (
-    ("v", CSEvent.V),
-    ("f", CSEvent.F),
-)
-_D_FLAGS: tuple[tuple[str, CSEvent], ...] = (("d", CSEvent.D),)
-_PXA_FLAGS: tuple[tuple[str, CSEvent], ...] = (
-    ("p", CSEvent.P),
-    ("x", CSEvent.X),
-    ("a", CSEvent.A),
-)
-
 _VENDOR = "VENDOR"
 _DEPLOYER = "DEPLOYER"
 _CASE_OWNER = "CASE_OWNER"
-
-
-def _flags(
-    value: str, letters: tuple[tuple[str, CSEvent], ...]
-) -> tuple[bool, ...] | None:
-    """Read a ``vf``/``d``/``pxa`` spelling as raised flags, or ``None``.
-
-    Each letter is lower-case when its flag is down and upper-case when it is
-    up, in the fixed order of *letters*.
-    """
-    if len(value) != len(letters):
-        return None
-    flags: list[bool] = []
-    for char, (letter, _) in zip(value, letters, strict=True):
-        if char == letter:
-            flags.append(False)
-        elif char == letter.upper():
-            flags.append(True)
-        else:
-            return None
-    return tuple(flags)
-
-
-@dataclass
-class _Entry:
-    """The fields every event derived from one entry shares."""
-
-    log_index: int
-    semantic_type: MessageSemantics
-    committed_at: datetime
-    claimed_at: datetime | None
-    creation: bool
-    actor: str | None
-    payload: dict[str, Any]
-
-    def event(
-        self,
-        kind: CaseEventKind,
-        *,
-        participant: str | None = None,
-        gaps: Iterable[GapLabel] = (),
-        deadline: datetime | None = None,
-        rsvp_deadline: datetime | None = None,
-        embargo_id: str | None = None,
-        replaces_embargo_id: str | None = None,
-        exit_cause: dict[str, JsonValue] | None = None,
-    ) -> CaseEvent:
-        """Build the event of *kind* this entry records."""
-        labels = set(gaps)
-        if self.creation:
-            labels.add(GapLabel.SEATED_AT_CREATION)
-        return CaseEvent(
-            kind=kind,
-            participant=participant,
-            semantic_type=self.semantic_type,
-            log_index=self.log_index,
-            committed_at=self.committed_at,
-            claimed_at=self.claimed_at,
-            gaps=[label for label in GapLabel if label in labels],
-            deadline=deadline,
-            rsvp_deadline=rsvp_deadline,
-            embargo_id=embargo_id,
-            replaces_embargo_id=replaces_embargo_id,
-            exit_cause=exit_cause,
-        )
 
 
 @dataclass
@@ -239,6 +183,10 @@ class _Deriver:
     pending_reports: dict[CSEvent, str | None] = field(default_factory=dict)
     #: Each embargo register entry's status as the ledger's steps leave it.
     register: RebuiltRegister = field(default_factory=RebuiltRegister)
+    #: The proposed embargoes whose opening Invite named no proposer.
+    unattributed_proposals: set[str] = field(default_factory=set)
+    #: Every public-state observation a status made (CEH-04-022).
+    observed: ObservationKeeper = field(default_factory=ObservationKeeper)
 
     # -- one entry -----------------------------------------------------
 
@@ -249,7 +197,7 @@ class _Deriver:
         context = self._context(entry, log_index, creation)
         if context is None:
             return
-        in_force_before = self.active_embargo
+        context.in_force_before = self.active_embargo
         self._acts(context)
         records = snapshot_records(context.payload)
         for _ in range(records.nameless_participants):
@@ -275,11 +223,9 @@ class _Deriver:
             self._consent_row(context, row, None)
         for register_entry in records.register_entries:
             self._register_entry(context, register_entry)
-        self._keep_reports(context, in_force_before)
+        self._keep_reports(context)
 
-    def _keep_reports(
-        self, context: _Entry, in_force_before: str | None
-    ) -> None:
+    def _keep_reports(self, context: _Entry) -> None:
         """Date the signals the entry reports first (CEH-04-019).
 
         The embargo in force at the report is the one in force before the
@@ -287,7 +233,7 @@ class _Deriver:
         an embargo the same entry starts, as a case created already public
         with its default embargo does.
         """
-        embargo_id = in_force_before or self.active_embargo
+        embargo_id = context.in_force_before or self.active_embargo
         for signal, participant in self.pending_reports.items():
             self.signal_reports[signal] = SignalReport(
                 signal=signal,
@@ -350,15 +296,46 @@ class _Deriver:
         self._remember_end_time(obj)
 
     def _on_proposal(self, context: _Entry, obj: object) -> None:
-        """A proposed embargo: keep its end time; a new one is ``PROPOSED``.
+        """A proposed embargo: keep its end time; a new one is ``PROPOSED``,
+        and its proposal an event (CEH-04-024).
 
         The CASE_MANAGER fans one proposal out as an Invite to each
-        participant, so only the first Invite of an embargo opens its entry.
+        participant, and re-invites a late accepter to an embargo already
+        registered (EMB-17-003), so only the first Invite of an embargo
+        opens its entry and is its proposal (proposer: :func:`proposer_of`).
+        An opening Invite naming no proposer still opens the entry, and a
+        later one naming it records it.
         """
         self._remember_end_time(obj)
         embargo_id = actor_uri(obj)
-        if embargo_id is not None:
-            self.register.propose(embargo_id)
+        if embargo_id is None:
+            self._unreadable(
+                context.log_index, "an embargo proposal names no embargo"
+            )
+            return
+        opened = self.register.propose(embargo_id)
+        held = self.register.statuses.get(embargo_id)
+        waiting = embargo_id in self.unattributed_proposals and (
+            held is EmbargoRegisterStatus.PROPOSED
+        )
+        if not (opened or waiting):
+            return
+        proposer = proposer_of(context.payload, context.actor)
+        if proposer is None:
+            if opened:
+                self.unattributed_proposals.add(embargo_id)
+                self._unreadable(
+                    context.log_index, "an embargo proposal names no proposer"
+                )
+            return
+        self.unattributed_proposals.discard(embargo_id)
+        self.events.append(
+            context.event(
+                EventKind.EMBARGO_PROPOSED,
+                embargo_id=embargo_id,
+                proposer=proposer,
+            )
+        )
 
     def _on_proposal_rejected(self, context: _Entry, obj: object) -> None:
         """The Case Owner's ``Update(EmbargoEvent{status: REJECTED})`` of a
@@ -370,7 +347,7 @@ class _Deriver:
     def _on_invite_undone(self, context: _Entry, invite: object) -> None:
         """The CASE_MANAGER's ``Undo(Invite(EmbargoEvent))``: an abandoned
         proposal is cancelled (EMB-16-001)."""
-        embargo_id = _invited_embargo(invite)
+        embargo_id = invited_embargo(invite)
         if embargo_id is not None:
             self.register.cancel(embargo_id)
 
@@ -401,13 +378,13 @@ class _Deriver:
         self.events.append(context.event(EventKind.CASE_CLOSED))
 
     def _on_stub_accept(self, context: _Entry, invite: object) -> None:
-        invitee = _case_invitee(invite) or context.actor
+        invitee = case_invitee(invite) or context.actor
         if invitee is not None:
             self._join(context, invitee, invite)
 
     def _on_stub_reject(self, context: _Entry, invite: object) -> None:
         """A refused stub Invite declines the embargo in force (CM-11-007)."""
-        invitee = _case_invitee(invite) or context.actor
+        invitee = case_invitee(invite) or context.actor
         embargo_id = self._embargo_of_stub(invite)
         if invitee is not None and embargo_id is not None:
             self._answer(
@@ -416,7 +393,7 @@ class _Deriver:
 
     def _on_embargo_reply(self, context: _Entry, invite: object) -> None:
         """A participant's ``Accept`` or ``Reject`` of an embargo Invite."""
-        embargo_id = _invited_embargo(invite)
+        embargo_id = invited_embargo(invite)
         if context.actor is None or embargo_id is None:
             self._unreadable(
                 context.log_index,
@@ -451,7 +428,7 @@ class _Deriver:
                 else None
             )
             if isinstance(preview, dict):
-                return _in_force_embargo_of(preview)
+                return in_force_embargo_of(preview)
         return None
 
     def _join(self, context: _Entry, invitee: str, invite: object) -> None:
@@ -620,7 +597,10 @@ class _Deriver:
     # -- consent answers (CEH-04-008, CEH-04-009) ----------------------
 
     def _consent_row(
-        self, context: _Entry, row: Mapping[str, Any], actor: str | None
+        self,
+        context: _Entry,
+        row: Mapping[str, Any],
+        actor: str | None,
     ) -> None:
         """A carried consent row: record its deadline, and any new answer."""
         participant = actor or actor_uri(
@@ -719,7 +699,10 @@ class _Deriver:
             self._consent_row(context, row, record.actor)
 
     def _emit(
-        self, context: _Entry, tracker: _Participant, kind: CaseEventKind
+        self,
+        context: _Entry,
+        tracker: _Participant,
+        kind: CaseEventKind,
     ) -> None:
         if tracker.joined:
             self.events.append(context.event(kind, participant=tracker.actor))
@@ -754,7 +737,10 @@ class _Deriver:
         )
 
     def _status(
-        self, context: _Entry, tracker: _Participant, status: Mapping[str, Any]
+        self,
+        context: _Entry,
+        tracker: _Participant,
+        status: Mapping[str, Any],
     ) -> None:
         """One participant status the history may not have seen."""
         status_id = actor_uri(status)
@@ -765,21 +751,30 @@ class _Deriver:
         tracker.roles |= roles_of(first_present(status, "cvdRole", "cvd_role"))
         reported = first_present(status, "caseStatus", "case_status")
         if isinstance(reported, Mapping):
-            self._report_signals(context, tracker.actor, reported)
+            raised = self._report_signals(context, tracker.actor, reported)
+            self.observed.observe(
+                context,
+                tracker.actor,
+                self._bases(context, reported),
+                self.observed.newly_raised(tracker.actor, raised),
+            )
         self._rm(context, tracker, status)
         vf = dimension_state([dict(status)], Dimension.VF)
         if vf is not None and (_VENDOR in tracker.roles or not tracker.roles):
             tracker.vf = self._flag_change(
-                context, tracker, Dimension.VF, vf, tracker.vf, _VF_FLAGS
+                context, tracker, Dimension.VF, vf, tracker.vf, VF_FLAGS
             )
         d = dimension_state([dict(status)], Dimension.D)
         if d is not None and (_DEPLOYER in tracker.roles or not tracker.roles):
             tracker.d = self._flag_change(
-                context, tracker, Dimension.D, d, tracker.d, _D_FLAGS
+                context, tracker, Dimension.D, d, tracker.d, D_FLAGS
             )
 
     def _rm(
-        self, context: _Entry, tracker: _Participant, status: Mapping[str, Any]
+        self,
+        context: _Entry,
+        tracker: _Participant,
+        status: Mapping[str, Any],
     ) -> None:
         raw = dimension_state([dict(status)], Dimension.RM)
         declared = member_of(RM, raw)
@@ -808,14 +803,18 @@ class _Deriver:
         raw: str,
         reached: tuple[bool, ...],
         letters: tuple[tuple[str, CSEvent], ...],
+        *,
+        bases: Sequence[PublicStateBasis] = (),
     ) -> tuple[bool, ...]:
         """Compare a flag spelling with *reached*; return the state kept.
 
         Each newly raised flag yields its case-state event, in letter order;
         a lowered flag is a state behind the one reached, so the whole value
-        is excluded and *reached* kept (CEH-04-015).
+        is excluded and *reached* kept (CEH-04-015).  A case-level event
+        carries the *bases* its case status states for its flag
+        (CEH-04-021).
         """
-        named = _flags(raw, letters)
+        named = read_flags(raw, letters)
         if dimension is Dimension.VF and named == (False, True):
             named = None  # a fix ready with no vendor aware has no spelling
         if named is None:
@@ -832,23 +831,43 @@ class _Deriver:
                 tracker.actor if tracker else None,
                 dimension,
                 raw,
-                _spelled(reached, letters),
+                spelled(reached, letters),
             )
             return reached
         for (_, event), was, now in zip(letters, reached, named, strict=True):
             if now and not was:
                 if tracker is None:
-                    self.events.append(self._case_event(context, event))
+                    self.events.append(self._case_event(context, event, bases))
                 else:
                     self._emit(context, tracker, event)
         return named
 
-    def _case_event(self, context: _Entry, event: CSEvent) -> CaseEvent:
-        """A public-state event: adopted, and out of band for X and A."""
+    def _case_event(
+        self,
+        context: _Entry,
+        event: CSEvent,
+        bases: Sequence[PublicStateBasis],
+    ) -> CaseEvent:
+        """A public-state event: adopted, and out of band for X and A,
+        with the bases its case status states for it (CEH-04-021)."""
         gaps = [GapLabel.STAMPED_AT_ADOPTION]
         if event in (CSEvent.X, CSEvent.A):
             gaps.append(GapLabel.REPORTED_OUT_OF_BAND)
-        return context.event(event, gaps=gaps)
+        return context.event(
+            event,
+            gaps=gaps,
+            bases=bases_stated_for(bases, event),
+        )
+
+    def _bases(
+        self, context: _Entry, case_status: Mapping[str, Any]
+    ) -> list[PublicStateBasis]:
+        """The bases *case_status* states; each unreadable one is reported
+        (CEH-04-023)."""
+        bases, problems = read_bases(case_status)
+        for problem in problems:
+            self._unreadable(context.log_index, problem)
+        return bases
 
     def _case_status(
         self, context: _Entry, case_status: Mapping[str, Any]
@@ -859,20 +878,36 @@ class _Deriver:
             if status_id in self.seen_case_statuses:
                 return
             self.seen_case_statuses.add(status_id)
-        self._report_signals(context, None, case_status)
+        raised = self._report_signals(context, None, case_status)
+        bases = self._bases(context, case_status)
         pxa = dimension_state([dict(case_status)], Dimension.PXA)
         if pxa is not None:
             self.pxa = self._flag_change(
-                context, None, Dimension.PXA, pxa, self.pxa, _PXA_FLAGS
+                context,
+                None,
+                Dimension.PXA,
+                pxa,
+                self.pxa,
+                PXA_FLAGS,
+                bases=bases,
             )
+        self.observed.observe(
+            context,
+            actor_uri(
+                first_present(case_status, "attributedTo", "attributed_to")
+            ),
+            bases,
+            self.observed.newly_raised(None, raised),
+        )
 
     def _report_signals(
         self,
         context: _Entry,
         participant: str | None,
         case_status: Mapping[str, Any],
-    ) -> None:
-        """Keep the first status reporting each raised public-state flag.
+    ) -> list[CSEvent]:
+        """Keep the first status reporting each raised public-state flag,
+        and return the flags *case_status* raises.
 
         A participant's status reports the signals its case status raises,
         and is ledgered on receipt; a case status reports them too, so a
@@ -884,8 +919,8 @@ class _Deriver:
         """
         raw = dimension_state([dict(case_status)], Dimension.PXA)
         if raw is None:
-            return
-        named = _flags(raw, _PXA_FLAGS)
+            return []
+        named = read_flags(raw, PXA_FLAGS)
         if named is None:
             if participant is not None:
                 self._unreadable(
@@ -893,25 +928,16 @@ class _Deriver:
                     f"a participant status reports an unreadable "
                     f"{Dimension.PXA.value} state {raw!r}",
                 )
-            return
-        for (_, signal), raised in zip(_PXA_FLAGS, named, strict=True):
-            if raised and signal not in self.signal_reports:
+            return []
+        raised_flags = [
+            signal
+            for (_, signal), raised in zip(PXA_FLAGS, named, strict=True)
+            if raised
+        ]
+        for signal in raised_flags:
+            if signal not in self.signal_reports:
                 self.pending_reports.setdefault(signal, participant)
-
-
-def _pxa_of(flags: tuple[bool, ...]) -> CS_pxa:
-    """The public state the raised *flags* spell, one per ``p``, ``x``, ``a``."""
-    return CS_pxa[_spelled(flags, _PXA_FLAGS)]
-
-
-def _spelled(
-    flags: tuple[bool, ...], letters: tuple[tuple[str, CSEvent], ...]
-) -> str:
-    """The ``vf``/``d``/``pxa`` spelling of *flags*: upper-case when up."""
-    return "".join(
-        letter.upper() if up else letter
-        for (letter, _), up in zip(letters, flags, strict=True)
-    )
+        return raised_flags
 
 
 def _reached(deriver: _Deriver) -> ReachedState:
@@ -921,48 +947,15 @@ def _reached(deriver: _Deriver) -> ReachedState:
             ReachedParticipant(
                 participant=tracker.actor,
                 rm=tracker.rm,
-                vf=CS_vf(_spelled(tracker.vf, _VF_FLAGS)),
-                d=CS_d(_spelled(tracker.d, _D_FLAGS)),
+                vf=CS_vf(spelled(tracker.vf, VF_FLAGS)),
+                d=CS_d(spelled(tracker.d, D_FLAGS)),
                 roles=tuple(sorted(tracker.current_roles)),
                 joined=tracker.joined,
             )
             for tracker in deriver.participants.values()
         ],
-        pxa=_pxa_of(deriver.pxa),
+        pxa=pxa_of(deriver.pxa),
         embargo_register=dict(deriver.register.statuses),
-    )
-
-
-def _case_invitee(invite: object) -> str | None:
-    """The actor a case ``Invite`` invites: its ``target`` (ADR-0205)."""
-    return (
-        actor_uri(invite.get("target")) if isinstance(invite, dict) else None
-    )
-
-
-def _in_force_embargo_of(preview: Mapping[str, object]) -> str | None:
-    """The id of the embargo a stub Invite's *preview* shows in force.
-
-    The embargo of its ``embargoRegister`` whose status is ``ACTIVE``
-    (CM-17-002, ADR-0202); ``None`` when it shows none, or withholds the
-    register.
-    """
-    register = first_present(preview, "embargoRegister", "embargo_register")
-    if not isinstance(register, list):
-        return None
-    for entry in register:
-        if (
-            isinstance(entry, dict)
-            and entry.get("status") == EmbargoRegisterStatus.ACTIVE.value
-        ):
-            return actor_uri(entry)
-    return None
-
-
-def _invited_embargo(invite: object) -> str | None:
-    """The id of what an embargo ``Invite`` invites to: its ``object``."""
-    return (
-        actor_uri(invite.get("object")) if isinstance(invite, dict) else None
     )
 
 
@@ -1068,6 +1061,7 @@ def derive_case_steps(
             for signal in THREAT_SIGNALS
             if signal in deriver.signal_reports
         ],
+        observations=deriver.observed.observations,
         last_committed_at=deriver.last_committed_at,
     )
     return history, steps

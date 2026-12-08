@@ -3,7 +3,6 @@ title: "How an Embargo Ends: Public-State Basis and Embargo-Ending Measures"
 status: draft
 kind: plan
 tracks:
-  - "#6896"   # evidence becomes case references at the Case Owner's choice
   - "#6898"   # breach path preferences
   - "#6899"   # the embargo does not outlive P, X or A (24-hour default)
   - "#6900"   # demos publish only after a normal end
@@ -54,8 +53,11 @@ disclosure follows a normal end; a P, X or A that arrives while the embargo is
 active is a bad end, and the status that raised it says why. A teardown names
 the status update that started it in its `Update`'s `inReplyTo` (EMB-13-018).
 The status basis is built (SDO-03-011 to SDO-03-015, RSH-09-014 to
-RSH-09-018), and so is the outlive goal (`EmbargoOutlive` in
-`vultron.measure.preferences`, CEH-08); the rest is not.
+RSH-09-018), and so are the outlive goal (`EmbargoOutlive` in
+`vultron.measure.preferences`, CEH-08-001 to CEH-08-006), the breach record
+(`EmbargoBreach`, CEH-04-021 to CEH-04-023, CEH-08-007 to CEH-08-009) and the
+lift of evidence into the case's references (CM-34-012 to CM-34-014); the rest
+is not.
 
 ## Rulings and Their Reasons
 
@@ -81,8 +83,8 @@ RSH-09-018), and so is the outlive goal (`EmbargoOutlive` in
   Reason: it already matches the needed shape and the case already holds it.
 - **Who made it public:** the sender, another participant it names, someone
   outside the case, or unknown. A carries evidence, because attacks are
-  observed, not published. Reason: the measures split bad endings by who, so a
-  participant's breach is told apart from an outside leak.
+  observed, not published. Reason: a breach's record keeps what each status
+  said made the information public, beside its evidence.
 - **A basis is an observation, recorded as received.** Each basis supports its
   flag on its own; several for one flag, even from one sender, are kept side by
   side, and their "who" values are implications about cause, not a
@@ -90,15 +92,20 @@ RSH-09-018), and so is the outlive goal (`EmbargoOutlive` in
   RSH-09-017). Reason: "I posted to reddit" and "I saw this on reddit", with
   links, are both true, and either shows the information is public (maintainer,
   PR #7082, 2026-12-08).
-- **The Case Manager or Case Owner decides what the observations mean.**
-  Choosing between "who" values, such as for breach attribution (#6898), is
-  interpretation work and is not done yet. Reason: "it's still up to the Case
-  Manager/Case Owner to decide what to do with those observations" (maintainer,
-  PR #7082, 2026-12-08).
+- **The Case Manager or Case Owner decides what the observations mean.** The
+  measures choose no "who" between observations. Reason: "it's still up to the
+  Case Manager/Case Owner to decide what to do with those observations"
+  (maintainer, PR #7082, 2026-12-08).
+- **A breach is one fact of the case, with perspectives.** An embargo that P
+  or X reached while in force is one breach, holding its evidence and what each
+  status said about it; no breach is counted against a participant (CEH-08-007
+  to CEH-08-009). Reason: "I don't want this to turn into a blame game ...
+  Those aren't distinct breaches, it's just one breach with different
+  perspectives on the story of what happened" (maintainer, 2026-12-08).
 - **A breach is a path preference, not a desideratum.** Reason: case advice
   already penalizes publishing during an embargo through "the embargo ends on its
-  own terms before P", so the new fact adds attribution, which needs no chance
-  model.
+  own terms before P", so the new fact adds the breach's record, which needs no
+  chance model.
 - **"The embargo does not outlive P, X or A" is a measured goal**, read from the
   ledger as it happened. Reason: the protocol's rule is instantaneous logic (a
   public vul makes the embargo moot, so it ends, VP-09-001), but a case lags the
@@ -127,7 +134,9 @@ RSH-09-018), and so is the outlive goal (`EmbargoOutlive` in
 - **Lifting evidence into the case's references is the Case Owner's choice.** It
   may delegate the choice to the CASE_MANAGER and set "add automatically" as a
   default policy; this codebase implements that default as a project choice. The
-  protocol says only that the choice is the Case Owner's.
+  protocol says only that the choice is the Case Owner's. The other path is not
+  built: the maintainer on PR #7141, "YAGNI says we already have the default
+  prototype decision that we just automatically lift anything that arrives".
 - **Demos publish only after a normal end.** Reason: a demo that publishes during
   its embargo looks like a rogue publication, which none of them intends.
 
@@ -164,7 +173,7 @@ RSH-09-018), and so is the outlive goal (`EmbargoOutlive` in
 
 - **Basis first** (#6895). The status basis and the teardown's `inReplyTo`
   link to its status update are the facts the measures read; the breach record
-  (#6898), the lifted references (#6896) and the demos wait for the basis.
+  (#6898) and the demos wait for the basis.
 - **The outlive goal needs only the ledger** (#6899). It reads the commit stamps
   of the first status reporting the signal and of the exit, so it can land beside
   the basis; its configurability (#6901) follows it.
@@ -181,11 +190,10 @@ IDs are proposals; each Task takes the next free ID in the named group.
 
 ### Lifting evidence (case-management, beside CM-34)
 
-- Whether a basis's evidence references become case references MUST be the Case
-  Owner's choice. The Case Owner MAY delegate it to the CASE_MANAGER and MAY set
-  adding them automatically as a default policy.
-- In this codebase the default policy MUST add them automatically, through the
-  reference-offer path (CM-34-003, CM-34-005).
+- Landed as CM-34-012 to CM-34-014 in `specs/case-management.yaml`; the spec
+  is the requirement text. The lift reads the received status, so it does not
+  wait on adoption, and a reference counts as held by its id or its link's
+  `href`.
 
 ### The teardown's cause (em-behavior, EMB-13)
 
@@ -195,13 +203,9 @@ itself names no act, so a measure reads the cause from that `inReplyTo`.
 
 ### The measures (case-event-history)
 
-- A public awareness, public exploit or observed attacks event MUST carry the
-  bases its status stated, or record that it stated none (beside CEH-04-007).
-  Which "who" a measure counts when bases differ is the deferred
-  interpretation above; settle it before writing the breach requirements.
-- The path preferences MUST count, for each participant, each P or X it made
-  public while an embargo was active, by its own basis or another participant's
-  naming it; and for the case, its breaches, outside leaks and unknown causes.
+- Landed as CEH-04-021 to CEH-04-023 (the event's bases and the observations)
+  and CEH-08-007 to CEH-08-009 (one breach per embargo, with its perspectives)
+  in `specs/case-event-history.yaml`; the spec is the requirement text.
 - The outlive goal landed as CEH-04-019, CEH-04-020 and group CEH-08 in
   `specs/case-event-history.yaml`; the spec is the requirement text.
 

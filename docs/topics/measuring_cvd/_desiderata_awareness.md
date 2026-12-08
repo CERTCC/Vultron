@@ -5,9 +5,9 @@ Do not edit by hand: change the catalog, then re-run the command.
 
 | Desideratum | Measured over | Model | Origin |
 |---|---|---|---|
-| $\evV \prec \evP$ | every case | six-event case state | 2021 report |
-| $\evV \prec \evX$ | every case | six-event case state | 2021 report |
-| $\evV \prec \evA$ | every case | six-event case state | 2021 report |
+| $\evV \prec \evP$ | every case | one vendor | 2021 report |
+| $\evV \prec \evX$ | every case | one vendor | 2021 report |
+| $\evV \prec \evA$ | every case | one vendor | 2021 report |
 | $\evAc_i \prec \evP$ | vendors whose report reaches Valid | one vendor | process models |
 | $\evAc_i \prec \evX$ | vendors whose report reaches Valid | one vendor | process models |
 | $\evAc_i \prec \evA$ | vendors whose report reaches Valid | one vendor | process models |

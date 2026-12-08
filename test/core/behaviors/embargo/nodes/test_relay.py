@@ -386,6 +386,22 @@ class TestProposedEmbargoIsTheCasesNode:
         assert result.status == Status.SUCCESS
 
     @pytest.mark.executes_as(MANAGER)
+    @pytest.mark.spec("EMB-18-015")
+    @pytest.mark.spec("VP-05-003")
+    def test_an_inline_embargo_differing_only_in_its_start_passes(
+        self, bt_scenario: BTTestScenario
+    ) -> None:
+        """The start is register state its acceptance sets, not a term (#6985)."""
+        _seed_case(bt_scenario)
+        held = cast(as_EmbargoEvent, bt_scenario.dl.read(EMBARGO_ID))
+        assert held.start_time is not None
+        restarted = held.with_register_state(
+            start_time=held.start_time + timedelta(days=1)
+        )
+        result = bt_scenario.run(_embargo_guard(restarted))
+        assert result.status == Status.SUCCESS
+
+    @pytest.mark.executes_as(MANAGER)
     def test_a_bare_id_the_store_does_not_hold_is_left_to_the_terms_read(
         self, bt_scenario: BTTestScenario
     ) -> None:

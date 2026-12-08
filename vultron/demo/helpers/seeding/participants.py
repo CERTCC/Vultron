@@ -32,7 +32,7 @@ from vultron.core.models.activity_ids import derived_object_id
 from vultron.core.models.actor import VultronService, hosted_endpoints
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.dimensions import RmDimension
+from vultron.core.models.dimensions import RmDimension, VfDimension
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.ports.case_persistence import CasePersistence
@@ -42,6 +42,7 @@ from vultron.core.services.embargo_duration import (
     stored_actor_profile,
 )
 from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
+from vultron.core.states.cs import CS_vf
 from vultron.core.states.rm import RM
 from vultron.demo import wall_clock
 from vultron.demo.utils import configured_case_actor_id
@@ -76,7 +77,9 @@ def _seed_vendor_participant(
         return
     # Seed vendor at RM.RECEIVED — the minimum state needed so that the
     # validate-report trigger can advance RECEIVED → VALID and emit the
-    # validate_report semanticType to the case-actor ledger.
+    # validate_report semanticType to the case-actor ledger.  As the Case
+    # Owner with the VENDOR role it is Vendor Aware (VF Vf) in that same first
+    # status: the report is how it learned of the vul (VP-03-002).
     #
     # In a multi-server deployment the CaseProposal acceptance round-trip would
     # drive this transition automatically (SubmitReportReceivedUseCase creates
@@ -92,6 +95,7 @@ def _seed_vendor_participant(
         participant_statuses=[
             ParticipantStatus(
                 rm=RmDimension(state=RM.RECEIVED),
+                vf=VfDimension(state=CS_vf.Vf),
                 context=case_id,
                 attributed_to=vendor_actor_id,
                 **authored_times(at),
@@ -101,7 +105,8 @@ def _seed_vendor_participant(
     )
     _attach(case_obj, vendor_p, dl)
     logger.debug(
-        "seed_case_participants_for_demo: added vendor '%s' at RM.RECEIVED",
+        "seed_case_participants_for_demo: added vendor '%s' at RM.RECEIVED"
+        " and VF Vf",
         vendor_actor_id,
     )
 
@@ -228,7 +233,7 @@ def _seed_active_embargo(
     # (EMB-18-001): one save at EM.ACTIVE, with the owner's consent recorded
     # and the owner's consent row seeded AGREED as the creation arm does (CM-14-005).
     EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
-        case_id=case_id, embargo=embargo, actor_id=owner_id
+        case_id=case_id, embargo=embargo, accepted_at=at, actor_id=owner_id
     )
     logger.debug(
         "seed_case_participants_for_demo: seeded active embargo for '%s'",

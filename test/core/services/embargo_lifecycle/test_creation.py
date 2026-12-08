@@ -90,7 +90,10 @@ def test_initialization_is_logged_at_info(
 
     with caplog.at_level(logging.INFO):
         EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
-            case_id=case.id_, embargo=embargo, actor_id=owner.id_
+            accepted_at=ACT_AT,
+            case_id=case.id_,
+            embargo=embargo,
+            actor_id=owner.id_,
         )
 
     # The creation service's own record, not the consent move it also logs.
@@ -133,14 +136,18 @@ def test_none_to_active_in_one_commit(
     monkeypatch.setattr(dl, "save_many", recording_save_many)
 
     result = EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
-        case_id=case.id_, embargo=embargo, actor_id=owner.id_
+        accepted_at=ACT_AT,
+        case_id=case.id_,
+        embargo=embargo,
+        actor_id=owner.id_,
     )
 
     # EM.PROPOSED is never handed to the store (EP-04-002), and the owner's
-    # consent goes in the same commit as the case (#4142).
+    # consent goes in the same commit as the case (#4142), as does the held
+    # embargo, which starts at the creation act (VP-05-003).
     assert saved_states == [EM.ACTIVE]
     assert [sorted(commit) for commit in commits] == [
-        sorted([case.id_, owner_p.id_])
+        sorted([case.id_, owner_p.id_, embargo.id_])
     ]
     assert (result.em_before, result.em_after) == (EM.NONE, EM.ACTIVE)
     stored = _stored_case(dl, case.id_)
@@ -168,7 +175,10 @@ def test_consent_matches_propose_then_activate(
     embargo = _make_embargo(dl, case.id_)
 
     EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
-        case_id=case.id_, embargo=embargo, actor_id=owner.id_
+        accepted_at=ACT_AT,
+        case_id=case.id_,
+        embargo=embargo,
+        actor_id=owner.id_,
     )
 
     assert _consents_of(dl, owner_p.id_) == {embargo.id_: "AGREED"}
@@ -191,6 +201,7 @@ def test_a_non_participant_proposer_still_has_the_owner_seeded(
     embargo = _make_embargo(dl, case.id_)
 
     result = EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
+        accepted_at=ACT_AT,
         case_id=case.id_,
         embargo=embargo,
         actor_id="https://example.org/actors/not-a-participant",
@@ -216,7 +227,10 @@ def test_an_owner_already_signatory_stays_signatory(
     _seed_consent(dl, owner_p.id_, embargo.id_, ECS.AGREED)
 
     EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
-        case_id=case.id_, embargo=embargo, actor_id=owner.id_
+        accepted_at=ACT_AT,
+        case_id=case.id_,
+        embargo=embargo,
+        actor_id=owner.id_,
     )
 
     assert _consents_of(dl, owner_p.id_) == {embargo.id_: "AGREED"}
@@ -237,6 +251,7 @@ def test_a_declined_owner_is_not_agreed_by_the_seed(
     _seed_consent(dl, owner_p.id_, embargo.id_, ECS.DECLINED)
 
     result = EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
+        accepted_at=ACT_AT,
         case_id=case.id_,
         embargo=embargo,
         actor_id="https://example.org/actors/not-a-participant",
@@ -264,7 +279,10 @@ def test_an_owner_without_a_participant_record_fails_unchanged(
 
     with pytest.raises(VultronOwnRecordMissingError, match="for owner"):
         EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
-            case_id=case.id_, embargo=embargo, actor_id=owner.id_
+            accepted_at=ACT_AT,
+            case_id=case.id_,
+            embargo=embargo,
+            actor_id=owner.id_,
         )
 
     _assert_untouched(dl, case.id_)
@@ -305,7 +323,10 @@ def test_a_case_that_has_left_none_is_refused_unchanged(
 
     with pytest.raises(VultronInvalidStateTransitionError, match="not NONE"):
         EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
-            case_id=case.id_, embargo=embargo, actor_id=owner.id_
+            accepted_at=ACT_AT,
+            case_id=case.id_,
+            embargo=embargo,
+            actor_id=owner.id_,
         )
 
     stored = _stored_case(dl, case.id_)
@@ -326,7 +347,10 @@ def test_pxa_set_is_refused_before_any_write(
 
     with pytest.raises(VultronInvalidStateTransitionError):
         EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
-            case_id=case.id_, embargo=embargo, actor_id=owner.id_
+            accepted_at=ACT_AT,
+            case_id=case.id_,
+            embargo=embargo,
+            actor_id=owner.id_,
         )
 
     _assert_untouched(dl, case.id_)
@@ -345,7 +369,10 @@ def test_an_unstored_embargo_is_stored_in_the_activating_commit(
     batches = _record_save_many(dl, monkeypatch)
 
     EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
-        case_id=case.id_, embargo=embargo, actor_id=owner.id_
+        accepted_at=ACT_AT,
+        case_id=case.id_,
+        embargo=embargo,
+        actor_id=owner.id_,
     )
 
     (batch,) = batches
@@ -369,7 +396,10 @@ def test_a_failed_commit_leaves_no_embargo_event_behind(
         _fail_save_many(dl, patch)
         with pytest.raises(VultronError, match="forced store fault"):
             EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
-                case_id=case.id_, embargo=embargo, actor_id=owner.id_
+                accepted_at=ACT_AT,
+                case_id=case.id_,
+                embargo=embargo,
+                actor_id=owner.id_,
             )
 
     _assert_untouched(dl, case.id_)
@@ -385,7 +415,10 @@ def test_an_embargo_about_another_subject_is_refused_before_any_write(
 
     with pytest.raises(VultronValidationError):
         EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
-            case_id=case.id_, embargo=embargo, actor_id=owner.id_
+            accepted_at=ACT_AT,
+            case_id=case.id_,
+            embargo=embargo,
+            actor_id=owner.id_,
         )
 
     _assert_untouched(dl, case.id_)
@@ -404,7 +437,10 @@ def test_a_different_object_at_the_embargo_id_is_refused_before_any_write(
 
     with pytest.raises(VultronValidationError, match="already held"):
         EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
-            case_id=case.id_, embargo=clash, actor_id=owner.id_
+            accepted_at=ACT_AT,
+            case_id=case.id_,
+            embargo=clash,
+            actor_id=owner.id_,
         )
 
     _assert_untouched(dl, case.id_)
@@ -437,14 +473,20 @@ def test_a_failed_commit_writes_nothing_and_a_rerun_completes(
         _fail_save_many(dl, patch)
         with pytest.raises(VultronError, match="forced store fault"):
             EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
-                case_id=case.id_, embargo=embargo, actor_id=owner.id_
+                accepted_at=ACT_AT,
+                case_id=case.id_,
+                embargo=embargo,
+                actor_id=owner.id_,
             )
 
     _assert_untouched(dl, case.id_)
     assert _consents_of(dl, owner_p.id_) == {}
 
     EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
-        case_id=case.id_, embargo=embargo, actor_id=owner.id_
+        accepted_at=ACT_AT,
+        case_id=case.id_,
+        embargo=embargo,
+        actor_id=owner.id_,
     )
 
     assert _stored_case(dl, case.id_).active_embargo_id == embargo.id_
@@ -476,6 +518,7 @@ def test_a_revision_is_stored_and_proposed_in_the_same_commit(
     batches = _record_save_many(dl, monkeypatch)
 
     result = EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
+        accepted_at=ACT_AT,
         case_id=case.id_,
         embargo=embargo,
         actor_id=owner.id_,
@@ -483,7 +526,7 @@ def test_a_revision_is_stored_and_proposed_in_the_same_commit(
     )
 
     assert [{obj.id_ for obj in batch} for batch in batches] == [
-        {case.id_, owner_p.id_, revision.id_}
+        {case.id_, owner_p.id_, embargo.id_, revision.id_}
     ]
     assert (result.em_before, result.em_after) == (EM.NONE, EM.REVISE)
     stored = _stored_case(dl, case.id_)
@@ -521,6 +564,7 @@ def test_the_revision_is_consented_to_by_its_proposer_not_the_executor(
     revision = _revision(case.id_)
 
     EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
+        accepted_at=ACT_AT,
         case_id=case.id_,
         embargo=embargo,
         actor_id=executor_id,
@@ -553,6 +597,7 @@ def test_a_failed_revision_commit_leaves_the_revision_unstored(
         _fail_save_many(dl, patch)
         with pytest.raises(VultronError, match="forced store fault"):
             EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
+                accepted_at=ACT_AT,
                 case_id=case.id_,
                 embargo=embargo,
                 actor_id=owner.id_,
@@ -581,6 +626,7 @@ def test_a_revision_id_held_by_other_terms_is_refused_unchanged(
 
     with pytest.raises(VultronValidationError, match="already held"):
         EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
+            accepted_at=ACT_AT,
             case_id=case.id_,
             embargo=embargo,
             actor_id=owner.id_,

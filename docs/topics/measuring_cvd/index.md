@@ -29,18 +29,29 @@ Every main page in this section uses the difference between two kinds of state:
 Each main page tells how its measures change in a two-party case.
 A measure can stay the same, become simpler, or not apply.
 
-The [Foundations](foundations/index.md) group keeps the first-principles model from the report [A State-Based Model for Multi-Party Coordinated Vulnerability Disclosure (MPCVD)](https://doi.org/10.1184/R1/16416771){:target="_blank"} by Allen Householder and Jonathan Spring, as the report wrote it.
-The Foundations model finds every possible history of a case with six events.
+The [Origins: the 2021 Model](origins/index.md) group keeps the first-principles model from the report [A State-Based Model for Multi-Party Coordinated Vulnerability Disclosure (MPCVD)](https://doi.org/10.1184/R1/16416771){:target="_blank"} by Allen Householder and Jonathan Spring, as the report wrote it.
+The 2021 model finds every possible history of a case with six events.
 The model then ranks the histories by twelve desired outcomes.
 Last, the model compares the observed histories against chance, and uses the difference as a measure of skill.
-The main pages count those twelve outcomes as rows of one catalog, beside the outcomes that the process models added.
+The main pages count those twelve outcomes as rows of one catalog, beside the outcomes that the process models added, and judge every one against chance in the same way.
 [What Does *Success* Mean in CVD?](../background/cvd_success.md) gives the twelve outcomes in plain words.
 Start with that page if the state notation is new to you.
 
 ## Pages in this section
 
-The main pages come first, in the order in which each page builds on the page before it.
-The Foundations group comes after the main pages.
+The main pages come first, in the order in which each page builds on the page before it:
+
+1. What a Case Records, the record that every other page uses.
+2. What Makes a Case Go Well, which defines what a case should achieve and lists the catalog.
+3. Judging a Case Against Chance, which compares a case with chance.
+4. Margins and Intervals, which measures how long one event came before another.
+5. The five theme pages, one for each theme of the catalog.
+6. Case Advice, and Expectations and Good Practices, which Task [#7132](https://github.com/CERTCC/Vultron/issues/7132){:target="_blank"} will add.
+   Until then, the section keeps two spike pages and its page on action rules, which the list below gives before Open Questions.
+7. Open Questions, which lists what the measures still leave open.
+
+The Origins group comes after the main pages.
+The record of the spike that tested option bands is on the Research tab, at [Option Bands Against Pathology Cases](../../research/option_bands.md).
 
 <!-- BEGIN GENERATED SECTION CONTENTS — do not edit; change the mkdocs.yml nav or a listed page's description: frontmatter, then run `uv run docs-site --write` -->
 
@@ -53,12 +64,11 @@ The Foundations group comes after the main pages.
 - [Warning Before Harm](warning_before_harm.md) — The Warning theme: the desiderata that put public awareness before a public exploit and attacks, and a public exploit before attacks.
 - [Embargo](embargo_desiderata.md) — The Embargo theme: the desiderata that put an embargo's start, and its end on its own terms, before public awareness, a public exploit, or attacks, and every fix before that end.
 - [Handling and Completion](handling_and_completion.md) — The Handling theme: the desiderata about how a vendor handles its report, accepting it before its fix is ready, and learning of the vul before another vendor's fix is ready.
-- [Option Bands Against Pathology Cases](option_bands.md) — A spike that tests option bands, and five scalar aggregates, against pathology cases written first.
 - [Chance Values for Path Preferences](path_preference_chance.md) — A spike that adds embargo Invites, their answers, and joining to the indifference walk, and finds which path preferences get a chance value.
 - [Can a Chance Model See an Embargo's Protection?](embargo_protection_chance.md) — A spike that asks if a chance model can show that an active embargo protects the fix desiderata, and finds that a chance baseline cannot.
 - [Action Rules Against Case Advice](action_rule_comparison.md) — The action rules that case advice gives one vendor, and where the authored action rules agree or disagree with them.
 - [Open Questions](open_questions.md) — What measuring CVD still leaves open, from transition probabilities and the order of histories to fairness across vendors.
-- [Foundations](foundations/index.md) — The first-principles model of the original research: six events, the histories they allow, and a skill measure against chance.
+- [Origins: the 2021 Model](origins/index.md) — The 2021 model as its report wrote it: six events, the histories they allow, and a skill measure against chance, with the 2022 reward criteria.
 
 <!-- END GENERATED SECTION CONTENTS -->
 

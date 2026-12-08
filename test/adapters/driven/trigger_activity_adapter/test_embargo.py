@@ -25,6 +25,7 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.core.models._helpers import parse_published
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.errors import (
     VultronActivityConstructionError,
@@ -667,6 +668,35 @@ class TestOwnerEmbargoDecision:
         assert body["object"]["type"] == ["EmbargoEvent", "Event"]
         assert body["object"]["id"] == embargo_id
         assert body["object"]["status"] == status
+
+    @pytest.mark.spec("VP-05-003")
+    def test_only_the_activation_restarts_the_embargo_at_its_instant(
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        method: str,
+        status: str,
+    ) -> None:
+        """The activation carries the embargo starting at the owner's act.
+
+        The embargo begins when it is accepted (#6985); a rejection keeps
+        the start as proposed.
+        """
+        embargo = _make_embargo(dl)
+        decided_at = datetime(2026, 7, 8, 9, 10, 11, tzinfo=UTC)
+
+        _, blob = getattr(adapter, method)(
+            embargo_id=embargo.id_,
+            proposal_id=self._PROPOSAL_ID,
+            case_id=_CASE_ID,
+            actor=_ACTOR,
+            to=[_PEER],
+            at=decided_at,
+        )
+
+        carried = json.loads(blob)["object"]
+        expected = decided_at if status == "ACTIVE" else embargo.start_time
+        assert parse_published(carried["startTime"]) == expected
 
     def test_case_is_the_context(
         self,

@@ -27,7 +27,8 @@ relays a contested creation's revision:
 
   1. Resolve (or create) the case, attributed to the proposer (CP-09-001)
   2. Add the proposer as CASE_OWNER at RM.RECEIVED, plus the roles it
-     stated on the proposal (AC-1, CP-09-007, ADR-0133)
+     stated on the proposal (AC-1, CP-09-007, ADR-0133); a VENDOR owner is
+     Vendor Aware (VF ``Vf``) in that first status (VP-03-002)
   3. Add reporter as participant at RM.ACCEPTED (AC-2)
   4. Initialize the default embargo, seeding the CASE_OWNER as a signatory
      (AC-3, CM-14-003); a contest registers the losing terms as a revision

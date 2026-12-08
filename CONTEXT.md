@@ -36,7 +36,7 @@ and every time it records is measured from it, even if the act takes a while to 
 **Case**:
 The unit of coordination in Vultron. A case captures all state and history for one MPCVD
 engagement: participants, embargo status, report management state, and the canonical ledger.
-*Avoid*: ticket, report (a report is what initiates a case, not the case itself)
+*Avoid*: ticket, report (a report is what a case coordinates, not the case itself)
 
 **Participant-Specific State**:
 State that each participant in a case holds for itself: its report management status,
@@ -411,8 +411,8 @@ claim or a blind spot of the chance model, and a person says which.
 **Chance value**:
 The expected desiderata outcome of a scope if the case is left to chance from where
 it stands: for each desideratum, the mean over every allowed next step in its
-smallest model, including events no participant chooses, such as the vul becoming
-public.
+chance model (the one-vendor or two-vendor joint model), including events no
+participant chooses, such as the vul becoming public.
 *Avoid*: baseline, do-nothing value (chance can still pick any participant's option)
 
 **Outcome shift**:

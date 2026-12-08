@@ -372,7 +372,7 @@ def test_an_expected_outcome_weighs_the_value_by_the_scope_chance() -> None:
 
 
 def _end_states() -> tuple[JointModel, JointState, JointState, Event, Event]:
-    done = VendorPath(RM.CLOSED, CS_vf.VF, CS_d.D)
+    done = VendorPath(RM.CLOSED, CS_vf.VF, CS_d.D, accepted=True)
     active = JointState((done,), CS_pxa.pxa, EM.ACTIVE)
     ended = JointState(
         (done,), CS_pxa.PXA, EM.EXITED, EmbargoEnd.THREAT_SIGNAL
