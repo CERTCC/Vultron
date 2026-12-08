@@ -39,6 +39,7 @@ from test.measure.history.builders import (
     status,
     two_vendors_ledger,
 )
+from test.measure.scoring._support import scope_after
 from vultron.core.states.cs import CS, CS_pxa
 from vultron.core.states.cs_invariants import (
     CSEvent,
@@ -51,11 +52,11 @@ from vultron.core.states.em import EM, EM_Trigger
 from vultron.core.states.rm import RM, is_valid_rm_transition
 from vultron.demo.recordings.layout import RECORDINGS_DIR, recording_path
 from vultron.measure.baselines import (
-    ONE_VENDOR_MODEL,
     ORIGINAL,
+    ChanceReading,
     Event,
     EventKind,
-    replay,
+    expected_outcome,
     scope_desiderata,
 )
 from vultron.measure.history import derive_case, read_case_event_histories
@@ -77,10 +78,9 @@ from vultron.measure.preferences import (
 )
 from vultron.measure.scoring import (
     ScopeScore,
+    TermScore,
     UnscoredScope,
-    scope_parts,
     score_case,
-    walk_score,
 )
 from vultron.measure.sequences import (
     UnprojectableParticipant,
@@ -94,6 +94,7 @@ from vultron.measure.standing import (
     StandingRecord,
     case_standing,
     desiderata_standing,
+    desideratum_status,
 )
 from vultron.measure.standing.desiderata import DesideratumStanding
 
@@ -120,6 +121,37 @@ def _originals(
     return [s for s in standings if s.notation in _ORIGINAL_NOTATIONS]
 
 
+#: The statuses that nothing left can change.
+_SETTLED = frozenset(
+    {
+        DesideratumStatus.MET,
+        DesideratumStatus.BROKEN,
+        DesideratumStatus.NO_LONGER_APPLIES,
+    }
+)
+
+
+def _status_from_score(term: TermScore) -> DesideratumStatus:
+    """The status SHD-03-006 gives a term, read from its expected
+    outcome and its chance of entering the scope alone.
+
+    A scope never entered counts as met in the outcome, so the outcome is
+    ``1 - entered`` exactly when no end that enters the scope meets it.
+    """
+    if term.entered == 0:
+        return DesideratumStatus.NO_LONGER_APPLIES
+    if term.met == 1 - term.entered:
+        return DesideratumStatus.BROKEN
+    if term.met == 1 and term.entered == 1:
+        return DesideratumStatus.MET
+    return DesideratumStatus.IN_PLAY
+
+
+def _scored(steps: list[Event]) -> ScopeScore:
+    """The vendor's scope scored on its one-vendor walk after *steps*."""
+    return scope_after(steps, VENDOR)
+
+
 def _walked(history: str) -> ScopeScore:
     """A vendor's scope scored on its one-vendor walk after the case-state
     *history*, the vendor validating and accepting its report as soon as it
@@ -133,12 +165,7 @@ def _walked(history: str) -> ScopeScore:
                 Event(EventKind.VALIDATED, 1),
                 Event(EventKind.ACCEPTED, 1),
             ]
-    prefix = replay(ONE_VENDOR_MODEL, steps)
-    parts = scope_parts()
-    return ScopeScore(
-        end=walk_score(prefix, parts.end, (VENDOR,)),
-        embargo=walk_score(prefix, parts.embargo, (VENDOR,)),
-    )
+    return _scored(steps)
 
 
 def _sequence(history: str) -> tuple[CSEvent, ...]:
@@ -280,20 +307,23 @@ def test_every_vendor_is_scored_as_vultron_measure_scores_it(
         assert end.best <= reachable
 
 
-def test_a_complete_history_meets_or_breaks_every_desideratum() -> None:
+def test_a_complete_history_settles_every_desideratum() -> None:
     """``VFDPXA`` meets all twelve, and the report-handling desiderata of a
-    vendor that accepts its report at once."""
+    vendor that accepts its report at once; ``F_i ≺ Ex_own`` no longer
+    applies, as no embargo can start once the vul is public."""
     statuses = desiderata_standing(_walked("VFDPXA"))
     assert {s.status for s in _originals(statuses)} == {DesideratumStatus.MET}
-    assert {s.status for s in statuses} <= {
-        DesideratumStatus.MET,
-        DesideratumStatus.BROKEN,
-    }
+    assert {s.status for s in statuses} <= _SETTLED
+    by_notation = {s.notation: s.status for s in statuses}
+    assert (
+        by_notation[r"$\evF_i \prec \evExOwn$"]
+        is DesideratumStatus.NO_LONGER_APPLIES
+    )
 
 
-def test_an_empty_history_leaves_every_desideratum_open() -> None:
+def test_an_empty_history_leaves_every_desideratum_in_play() -> None:
     statuses = _originals(desiderata_standing(_walked("")))
-    assert {s.status for s in statuses} == {DesideratumStatus.OPEN}
+    assert {s.status for s in statuses} == {DesideratumStatus.IN_PLAY}
     assert [(s.before, s.after) for s in statuses][:2] == [
         (EventKind.D, EventKind.P),
         (EventKind.F, EventKind.P),
@@ -338,7 +368,7 @@ def test_each_vendor_stands_on_every_desideratum_its_scope_holds(
         ]
         assert isinstance(standing.scope, ScopeScore)
         terms = {
-            t.notation: t.met
+            t.notation: t
             for t in (
                 *standing.scope.end.terms,
                 *standing.scope.embargo.terms,
@@ -347,14 +377,9 @@ def test_each_vendor_stands_on_every_desideratum_its_scope_holds(
         for s in standing.desiderata:
             if s.status is DesideratumStatus.UNKNOWN:
                 continue
-            met = terms[s.notation]
-            assert s.status is (
-                DesideratumStatus.MET
-                if met == 1
-                else DesideratumStatus.BROKEN
-                if met == 0
-                else DesideratumStatus.OPEN
-            ), s.notation
+            assert s.status is _status_from_score(terms[s.notation]), (
+                s.notation
+            )
 
 
 def test_a_finished_case_settles_its_report_handling_desiderata() -> None:
@@ -366,10 +391,7 @@ def test_a_finished_case_settles_its_report_handling_desiderata() -> None:
         s for s in vendor.desiderata if s.notation not in _ORIGINAL_NOTATIONS
     ]
     assert extended
-    assert {s.status for s in extended} <= {
-        DesideratumStatus.MET,
-        DesideratumStatus.BROKEN,
-    }
+    assert {s.status for s in extended} <= _SETTLED
 
 
 def test_an_unwalked_vendor_leaves_every_desideratum_unscored() -> None:
@@ -431,7 +453,110 @@ def test_publication_before_the_fix_breaks_what_it_precedes() -> None:
     assert by_order["VP"] is DesideratumStatus.MET
     assert by_order["FP"] is DesideratumStatus.BROKEN
     assert by_order["DP"] is DesideratumStatus.BROKEN
-    assert by_order["XA"] is DesideratumStatus.OPEN
+    assert by_order["XA"] is DesideratumStatus.IN_PLAY
+
+
+@pytest.mark.spec("SHD-03-005")
+def test_the_status_has_exactly_the_six_states_of_adr_0235() -> None:
+    assert [s.value for s in DesideratumStatus] == [
+        "met",
+        "broken",
+        "in play",
+        "no longer applies",
+        "unknown",
+        "unscored",
+    ]
+
+
+@pytest.mark.spec("SHD-03-006")
+@pytest.mark.parametrize(
+    ("value", "entered", "status"),
+    [
+        (Fraction(1), Fraction(1), DesideratumStatus.MET),
+        (Fraction(0), Fraction(1), DesideratumStatus.BROKEN),
+        (Fraction(0), Fraction(1, 3), DesideratumStatus.BROKEN),
+        (Fraction(1, 2), Fraction(1), DesideratumStatus.IN_PLAY),
+        (Fraction(1, 2), Fraction(1, 3), DesideratumStatus.IN_PLAY),
+        (Fraction(1), Fraction(1, 3), DesideratumStatus.IN_PLAY),
+        (None, Fraction(0), DesideratumStatus.NO_LONGER_APPLIES),
+    ],
+    ids=[
+        "every-end-enters-and-meets",
+        "every-end-enters-and-fails",
+        "no-end-meets-some-never-enter",
+        "some-meet-some-fail",
+        "some-meet-some-fail-some-never-enter",
+        "meet-or-never-enter",
+        "no-end-enters",
+    ],
+)
+def test_a_desideratums_state_is_read_from_the_ends_the_walk_can_reach(
+    value: Fraction | None, entered: Fraction, status: DesideratumStatus
+) -> None:
+    """SHD-03-006: the ends that enter the scope decide met, broken
+    and in play; no end entering it is no longer applies.  Ends that meet
+    it beside ends that never enter its scope leave it in play."""
+    reading = ChanceReading(
+        value=value, entered=entered, outcome=expected_outcome(entered, value)
+    )
+    assert desideratum_status(reading) is status
+
+
+@pytest.mark.spec("SHD-03-006")
+def test_a_report_closed_as_invalid_leaves_its_valid_desiderata_behind() -> (
+    None
+):
+    """A report invalidated and closed can no longer reach Valid, so the
+    desiderata scoped to valid reports no longer apply, while the score
+    still counts each as met (ADR-0182).  ``F_i ≺ Ex_own`` is broken: an
+    embargo could still exit on its own terms, and no fix will be ready."""
+    scope = _scored(
+        [
+            Event(EventKind.V, 1),
+            Event(EventKind.INVALIDATED, 1),
+            Event(EventKind.CLOSED, 1),
+        ]
+    )
+    statuses = {s.notation: s.status for s in desiderata_standing(scope)}
+    terms = {t.notation: t for t in (*scope.end.terms, *scope.embargo.terms)}
+    for notation in (
+        r"$\evAc_i \prec \evP$",
+        r"$\evAc_i \prec \evX$",
+        r"$\evAc_i \prec \evA$",
+        r"$\evVa_i \prec \evP$",
+    ):
+        assert statuses[notation] is DesideratumStatus.NO_LONGER_APPLIES
+        assert terms[notation].met == 1
+    held = terms[r"$\evF_i \prec \evExOwn$"]
+    assert 0 < held.entered < 1
+    assert statuses[r"$\evF_i \prec \evExOwn$"] is DesideratumStatus.BROKEN
+
+
+@pytest.mark.spec("SHD-03-006")
+def test_a_fix_ready_before_any_embargo_leaves_its_exit_desideratum_in_play() -> (
+    None
+):
+    """With the fix ready, every end that sees an embargo exit on its own
+    terms meets ``F_i ≺ Ex_own``, and the other ends never enter its scope:
+    in play, not met, though its expected outcome is 1."""
+    scope = _scored(
+        [
+            Event(EventKind.V, 1),
+            Event(EventKind.VALIDATED, 1),
+            Event(EventKind.ACCEPTED, 1),
+            Event(EventKind.F, 1),
+        ]
+    )
+    statuses = {s.notation: s.status for s in desiderata_standing(scope)}
+    (held,) = (
+        t
+        for t in scope.embargo.terms
+        if t.notation == r"$\evF_i \prec \evExOwn$"
+    )
+    assert held.met == 1
+    assert 0 < held.entered < 1
+    assert statuses[held.notation] is DesideratumStatus.IN_PLAY
+    assert statuses[r"$\evAc_i \prec \evF_i$"] is DesideratumStatus.MET
 
 
 def test_a_vendors_options_are_the_state_machines_from_its_states(
@@ -510,7 +635,7 @@ def test_a_hand_built_case_stands_as_its_entries_state() -> None:
         s.status
         for s in vendor.desiderata
         if s.before not in (EventKind.V, EventKind.EMBARGO_START)
-    } == {DesideratumStatus.OPEN}
+    } == {DesideratumStatus.IN_PLAY}
 
 
 def test_a_fix_after_a_deferral_with_no_acceptance_is_scored() -> None:

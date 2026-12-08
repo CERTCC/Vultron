@@ -105,11 +105,11 @@ def test_the_full_desiderata_table_follows_the_picked_point(
     captions = at_point["captions"]
     assert isinstance(captions, list)
     assert DESIDERATA_NOTE in captions
-    open_, broken = (
-        DESIDERATUM_BADGES[DesideratumStatus.OPEN],
+    in_play, broken = (
+        DESIDERATUM_BADGES[DesideratumStatus.IN_PLAY],
         DESIDERATUM_BADGES[DesideratumStatus.BROKEN],
     )
-    assert _vendor_status(at_point, "ExOwn ≺ P") == open_
+    assert _vendor_status(at_point, "ExOwn ≺ P") == in_play
     assert _vendor_status(now, "ExOwn ≺ P") == broken
     # #6891 AC-3: the margins are the picked point's, under their caption.
     assert MARGIN_NOTE in captions

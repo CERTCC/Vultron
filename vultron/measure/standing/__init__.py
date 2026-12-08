@@ -14,10 +14,10 @@
 """Where a case stands: its states, its desiderata, its options (ADR-0190).
 
 The first level of the shadow's insights reads a case ledger as it stands:
-each participant's states, the desiderata each vendor's case has met, broken
-or left open (or cannot know, where its source cannot observe an event, or
-cannot score, where the vendor's walk cannot go on), and the options the state
-machines allow from here.  It reads a
+each participant's states, where each vendor's case stands on each
+desideratum (met, broken, in play or no longer applies, or unknown where its
+source cannot observe an event, or not scored where the vendor's walk cannot
+go on), and the options the state machines allow from here.  It reads a
 ledger through the layers below it and adds no rule of its own.
 
 * :mod:`~vultron.measure.standing.options` — the allowed options, one typed
@@ -41,6 +41,7 @@ from vultron.measure.standing.desiderata import (
     DesideratumStanding,
     DesideratumStatus,
     desiderata_standing,
+    desideratum_status,
 )
 from vultron.measure.standing.joint import (
     NoJointStep,
@@ -103,6 +104,7 @@ __all__ = [
     "desiderata_margins",
     "desiderata_standing",
     "desideratum_margin",
+    "desideratum_status",
     "em_options",
     "joint_step",
     "missing_entries",

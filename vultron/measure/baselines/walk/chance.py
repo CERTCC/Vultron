@@ -60,6 +60,18 @@ def expected_outcome(entered: Fraction, value: Fraction | None) -> Fraction:
     return (1 - entered) + entered * held
 
 
+def conditional_value(entered: Fraction, outcome: Fraction) -> Fraction | None:
+    """The conditional value an *outcome* of :func:`expected_outcome` holds.
+
+    The inverse of :func:`expected_outcome`: the chance the query holds
+    among the walks that enter its scope, with the never-entered share
+    ``1 − entered`` taken out of *outcome*; ``None`` when *entered* is ``0``.
+    """
+    if entered == 0:
+        return None
+    return 1 - (1 - outcome) / entered
+
+
 class ChanceValues[S: Hashable, E: Hashable]:
     """The exact value of one query under the indifference walk, from any point.
 
