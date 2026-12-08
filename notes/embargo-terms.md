@@ -260,9 +260,9 @@ IDs are proposals; each Task takes the next free ID in the named group.
 
 ### The projection (case-event-history, CEH-04)
 
-- The layer MUST emit an embargo-proposed event for each embargo register entry
-  that enters `PROPOSED`, naming the entry, its proposer, its end time and the
-  `ledgerPosition` the proposal carries, if any (SYNC-18-006).
+- The embargo-proposed event of CEH-04-024, which names the entry and its
+  proposer, MUST also carry its end time and the `ledgerPosition` the proposal
+  carries, if any (SYNC-18-006).
 - The layer MUST emit an embargo-rejected event and an embargo-cancelled event
   for each entry that leaves `PROPOSED` that way, naming the entry and the actor
   whose entry recorded it.

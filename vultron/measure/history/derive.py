@@ -21,9 +21,10 @@ an event for each state it moves forward, nothing for a state already reached
 CEH-04-016).  A status is identified by its ``id``, so a snapshot that carries
 a participant's whole status list re-reports nothing it already recorded.
 
-Joining, embargo start and exit, consent answers and the Case Owner's close
-of the case move no status dimension, so they come from the entry's
-**semantic type and carried object** (CEH-04-005, CEH-04-010, CEH-04-018).
+Joining, an embargo's proposal, start and exit, consent answers and the Case
+Owner's close of the case move no status dimension, so they come from the
+entry's **semantic type and carried object** (CEH-04-005, CEH-04-010,
+CEH-04-018, CEH-04-024).
 An embargo invitation comes from a carried consent row that newly reads
 ``INVITED`` with an RSVP deadline (CEH-04-017).
 ``notes/case-event-history.md`` gives the reasoning.
@@ -44,8 +45,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from pydantic import JsonValue
-
 from vultron.core.models.embargo_termination import TerminationCauseKind
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.public_state_basis import PublicStateBasis
@@ -56,6 +55,7 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.core.states.rm import RM, RMDeclaration, classify_rm_declaration
+from vultron.measure.history.entry import LedgerEntryContext as _Entry
 from vultron.measure.history.flags import (
     D_FLAGS,
     PXA_FLAGS,
@@ -68,6 +68,7 @@ from vultron.measure.history.invites import (
     case_invitee,
     in_force_embargo_of,
     invited_embargo,
+    proposer_of,
 )
 from vultron.measure.history.model import (
     RM_EVENT_KINDS,
@@ -127,54 +128,6 @@ _CASE_OWNER = "CASE_OWNER"
 
 
 @dataclass
-class _Entry:
-    """The fields every event derived from one entry shares."""
-
-    log_index: int
-    semantic_type: MessageSemantics
-    committed_at: datetime
-    claimed_at: datetime | None
-    creation: bool
-    actor: str | None
-    payload: dict[str, Any]
-    #: The embargo in force before this entry was read.
-    in_force_before: str | None = None
-
-    def event(
-        self,
-        kind: CaseEventKind,
-        *,
-        participant: str | None = None,
-        gaps: Iterable[GapLabel] = (),
-        deadline: datetime | None = None,
-        rsvp_deadline: datetime | None = None,
-        embargo_id: str | None = None,
-        replaces_embargo_id: str | None = None,
-        exit_cause: dict[str, JsonValue] | None = None,
-        bases: Iterable[PublicStateBasis] = (),
-    ) -> CaseEvent:
-        """Build the event of *kind* this entry records."""
-        labels = set(gaps)
-        if self.creation:
-            labels.add(GapLabel.SEATED_AT_CREATION)
-        return CaseEvent(
-            kind=kind,
-            participant=participant,
-            semantic_type=self.semantic_type,
-            log_index=self.log_index,
-            committed_at=self.committed_at,
-            claimed_at=self.claimed_at,
-            gaps=[label for label in GapLabel if label in labels],
-            deadline=deadline,
-            rsvp_deadline=rsvp_deadline,
-            embargo_id=embargo_id,
-            replaces_embargo_id=replaces_embargo_id,
-            exit_cause=exit_cause,
-            bases=list(bases),
-        )
-
-
-@dataclass
 class _Participant:
     """What the history has reached for one participant."""
 
@@ -230,6 +183,8 @@ class _Deriver:
     pending_reports: dict[CSEvent, str | None] = field(default_factory=dict)
     #: Each embargo register entry's status as the ledger's steps leave it.
     register: RebuiltRegister = field(default_factory=RebuiltRegister)
+    #: The proposed embargoes whose opening Invite named no proposer.
+    unattributed_proposals: set[str] = field(default_factory=set)
     #: Every public-state observation a status made (CEH-04-022).
     observed: ObservationKeeper = field(default_factory=ObservationKeeper)
 
@@ -341,15 +296,46 @@ class _Deriver:
         self._remember_end_time(obj)
 
     def _on_proposal(self, context: _Entry, obj: object) -> None:
-        """A proposed embargo: keep its end time; a new one is ``PROPOSED``.
+        """A proposed embargo: keep its end time; a new one is ``PROPOSED``,
+        and its proposal an event (CEH-04-024).
 
         The CASE_MANAGER fans one proposal out as an Invite to each
-        participant, so only the first Invite of an embargo opens its entry.
+        participant, and re-invites a late accepter to an embargo already
+        registered (EMB-17-003), so only the first Invite of an embargo
+        opens its entry and is its proposal (proposer: :func:`proposer_of`).
+        An opening Invite naming no proposer still opens the entry, and a
+        later one naming it records it.
         """
         self._remember_end_time(obj)
         embargo_id = actor_uri(obj)
-        if embargo_id is not None:
-            self.register.propose(embargo_id)
+        if embargo_id is None:
+            self._unreadable(
+                context.log_index, "an embargo proposal names no embargo"
+            )
+            return
+        opened = self.register.propose(embargo_id)
+        held = self.register.statuses.get(embargo_id)
+        waiting = embargo_id in self.unattributed_proposals and (
+            held is EmbargoRegisterStatus.PROPOSED
+        )
+        if not (opened or waiting):
+            return
+        proposer = proposer_of(context.payload, context.actor)
+        if proposer is None:
+            if opened:
+                self.unattributed_proposals.add(embargo_id)
+                self._unreadable(
+                    context.log_index, "an embargo proposal names no proposer"
+                )
+            return
+        self.unattributed_proposals.discard(embargo_id)
+        self.events.append(
+            context.event(
+                EventKind.EMBARGO_PROPOSED,
+                embargo_id=embargo_id,
+                proposer=proposer,
+            )
+        )
 
     def _on_proposal_rejected(self, context: _Entry, obj: object) -> None:
         """The Case Owner's ``Update(EmbargoEvent{status: REJECTED})`` of a
@@ -611,7 +597,10 @@ class _Deriver:
     # -- consent answers (CEH-04-008, CEH-04-009) ----------------------
 
     def _consent_row(
-        self, context: _Entry, row: Mapping[str, Any], actor: str | None
+        self,
+        context: _Entry,
+        row: Mapping[str, Any],
+        actor: str | None,
     ) -> None:
         """A carried consent row: record its deadline, and any new answer."""
         participant = actor or actor_uri(
@@ -710,7 +699,10 @@ class _Deriver:
             self._consent_row(context, row, record.actor)
 
     def _emit(
-        self, context: _Entry, tracker: _Participant, kind: CaseEventKind
+        self,
+        context: _Entry,
+        tracker: _Participant,
+        kind: CaseEventKind,
     ) -> None:
         if tracker.joined:
             self.events.append(context.event(kind, participant=tracker.actor))
@@ -745,7 +737,10 @@ class _Deriver:
         )
 
     def _status(
-        self, context: _Entry, tracker: _Participant, status: Mapping[str, Any]
+        self,
+        context: _Entry,
+        tracker: _Participant,
+        status: Mapping[str, Any],
     ) -> None:
         """One participant status the history may not have seen."""
         status_id = actor_uri(status)
@@ -776,7 +771,10 @@ class _Deriver:
             )
 
     def _rm(
-        self, context: _Entry, tracker: _Participant, status: Mapping[str, Any]
+        self,
+        context: _Entry,
+        tracker: _Participant,
+        status: Mapping[str, Any],
     ) -> None:
         raw = dimension_state([dict(status)], Dimension.RM)
         declared = member_of(RM, raw)
