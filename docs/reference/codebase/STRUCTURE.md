@@ -16,7 +16,7 @@ stakeholder_type: [project-contributor]
 | `vultron/adapters/` | Adapter layer: driving (FastAPI HTTP, CLI, shared-inbox stub), driven (SQLite, delivery, trigger-activity adapter, wire render), connectors, outbox dead-letter and sealed-body helpers | `vultron/adapters/AGENTS.md` |
 | `vultron/semantic_registry/` | Ordered ActivityStreams pattern registry and `use_case_map()` for received activities | `vultron/semantic_registry/__init__.py` |
 | `vultron/trigger_registry/` | Verb-keyed `TRIGGER_REGISTRY` table for trigger use cases, one sub-module per domain (ADR-0110); a data table for enumeration, not a router | `vultron/trigger_registry/__init__.py` |
-| `vultron/bt/` | Original behavior tree simulator (read-only reference for the protocol BTs; backs the `vultrabot*` CLIs); production BTs live in `vultron/core/behaviors/` | `notes/bt-composability.md`, `vultron/bt/base/bt_node.py` |
+| `vultron/bt/` | Original behavior tree simulator (read-only reference for the protocol BTs; backs the `vultrabot*` CLIs); production BTs live in `vultron/core/behaviors/` | `vultron/core/behaviors/AGENTS.md`, `vultron/bt/base/bt_node.py` |
 | `vultron/config/` | Layer-neutral configuration models and loading logic, including the VINCE connector settings (`vince.py`), the type-declared secret settings a config file may not name (`secrets.py`), and the key-path-to-variable rule (`env_names.py`) | `vultron/config/app.py`, `vultron/config/actor.py`, `vultron/config/ledger.py`, `vultron/config/secrets.py` |
 | `vultron/enums/` | Shared CVD-domain enums (roles, object types) imported by config and core | `vultron/enums/roles.py`, `vultron/enums/object_types.py` |
 | `vultron/errors.py`, `vultron/primitives.py`, `vultron/logging_setup.py`, `vultron/logging_correlation.py`, `vultron/subclasses.py` | Shared exception hierarchy, shared type aliases (`NonEmptyString`), logging configuration and correlation ids on log records, the one subclass-tree walk (`all_subclasses`) | `vultron/errors.py`, `vultron/primitives.py` |
@@ -219,7 +219,7 @@ Enforced by: `test/architecture/test_core_no_adapter_imports.py`, `test/architec
 - `vultron/core/AGENTS.md`
 - `vultron/trigger_registry/__init__.py`
 - `notes/architecture-hexagonal.md`
-- `notes/bt-composability.md`
+- `vultron/core/behaviors/AGENTS.md`
 - `AGENTS.md`
 - `Makefile`
 - `ui/AGENTS.md`

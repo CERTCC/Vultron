@@ -84,6 +84,35 @@ core --> driven_ports
 driven_ports --> driven_adapters
 ```
 
+## The wire format
+
+The core holds one object model, and ActivityStreams Vocabulary 2.0 (AS2) is how that model is written out for delivery between actors (ARCH-25-001, ARCH-25-011, ADR-0211).
+AS2 was chosen because its vocabulary maps closely to Vultron's semantics (ADR-0005).
+The core still does not depend on it.
+The wire layer is replaceable as a unit without touching the core or the adapters (ARCH-06-001).
+
+An inbound message passes through the wire layer before it reaches the core:
+
+1. The AS2 parser checks that the JSON is structurally valid.
+2. The semantic extractor matches the activity's shape to one domain meaning, a `MessageSemantics` value (ARCH-03-001).
+3. The dispatcher hands the message to the use case registered for that meaning.
+4. The use case runs with no knowledge of AS2.
+
+`MessageSemantics` is defined in the core (ARCH-02-001).
+The semantic extractor is the only place where AS2 vocabulary is mapped to domain concepts.
+
+An outbound activity leaves through a driven port.
+The port's adapter builds the activity with a factory from `vultron/wire/as2/factories/` (ARCH-04-003), and the outbox delivers it by HTTP POST to the recipient's inbox (OX-12-001).
+
+| Package | What it holds |
+|---|---|
+| `vultron/core/` | Domain models, use cases, behavior trees and ports. |
+| `vultron/wire/as2/` | The AS2 vocabulary, parser, semantic extractor and activity factories. |
+| `vultron/adapters/` | Driving, driven and connector adapters. |
+
+The core imports nothing from `vultron/wire/`, `vultron/adapters/` or any external framework (ARCH-01-001).
+Architecture tests under `test/architecture/` enforce the boundary.
+
 ## Use cases and behavior trees
 
 Inside the core, every request takes the same path.

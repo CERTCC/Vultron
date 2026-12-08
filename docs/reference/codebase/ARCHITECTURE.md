@@ -116,7 +116,7 @@ The `OutboxMonitor` in `vultron/adapters/driving/fastapi/outbox_monitor.py` also
 | `vultron/config/` | Settings models, YAML + env loading, `get_config()` | Adapter or core imports | `vultron/config/app.py`, `vultron/config/actor.py` |
 | `vultron/measure/` | Read-only case-ledger readers, the CVD event history, the desiderata chance baselines, case advice and the action rules | Store or ledger writes (CEH-01-002); being imported by `core/`, `wire/` or `adapters/` (CEH-01-001) | `vultron/measure/__init__.py`, `test/architecture/test_measure_layer_boundaries.py` |
 | `vultron/shadow/` | The case shadow tool: a standalone read-only advisor over one case, reading it only through a `CaseReader` (the Vultron ledger-file reader over the recorded demo cases by default; an outside system's reader or the live reader over a running node's ledger when the analyst picks that source, `select_case_reader`) and the measure layer (ADR-0190) | An inbox, outbox or activity delivery (SHD-01-001) | `vultron/shadow/__init__.py`, `vultron/shadow/readers/selection.py` |
-| `vultron/bt/` | Legacy BT simulator (custom engine, read-only reference for protocol BTs) | Use by production code or demo scenarios | `notes/bt-composability.md`, `test/architecture/test_demo_no_bt_imports.py` |
+| `vultron/bt/` | Legacy BT simulator (custom engine, read-only reference for protocol BTs) | Use by production code or demo scenarios | `vultron/core/behaviors/AGENTS.md`, `test/architecture/test_demo_no_bt_imports.py` |
 
 ### 4) Reused Patterns
 
