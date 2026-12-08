@@ -12529,7 +12529,9 @@ groups:
     or declines it, and answers the sender either way; a deployment may admit offers
     automatically (ADR-0187). An item or reference offer is an `Offer` of the act it
     proposes: an `Add` of a new `VulnerabilityItem` to the case, an `Update` of one, or
-    an `Add` of a new `CaseReference` to the case.
+    an `Add` of a new `CaseReference` to the case. The evidence a status links to a
+    public-state claim reaches the case's references by the same change, at the Case
+    Owner's choice, which this codebase delegates to the CASE_MANAGER (ADR-0226).
   specs:
   - id: CM-34-001
     priority: MUST
@@ -12749,6 +12751,89 @@ groups:
     adr:
     - ADR-0187
     - ADR-0217
+    stories:
+    - story_2022_030
+  - id: CM-34-012
+    priority: MUST
+    kind: protocol
+    statement: >-
+      Whether the evidence references of a status's public-state basis become
+      references of the case MUST be the Case Owner's choice, made by the Case Owner
+      or by the CASE_MANAGER it delegates the choice to.
+    rationale: >-
+      A basis is a participant's observation, recorded as received (RSH-09-016), and
+      what the case cites as its own is the Case Owner's call, as what the
+      observations mean is (ADR-0226). The protocol says only whose choice it is.
+    verification: >-
+      A test marked `CM-34-012` delivers a status whose basis links evidence and
+      asserts each lifted reference's `Add` is the CASE_MANAGER's own act, as the
+      Case Owner's delegate, while the recorded status keeps the evidence as
+      received.
+    relationships:
+    - rel_type: extends
+      spec_id: RSH-09-016
+    adr:
+    - ADR-0226
+    stories:
+    - story_2022_030
+  - id: CM-34-013
+    priority: MUST
+    kind: project
+    statement: >-
+      Under this codebase's default delegation (CM-34-012), the CASE_MANAGER MUST lift
+      each evidence reference of a received status's bases that the case lacks,
+      whether or not it adopts the status. Each lift is its own `Add` of the
+      `CaseReference` with the case as its `target`, committed as its own ledger entry
+      after the status's entry and naming the status update in `inReplyTo`.
+    rationale: >-
+      The CASE_MANAGER ledgers the observation, and ledgers the lift beside it, so
+      both sync out (CM-34-005, RF-08-005). Lifting every time is the prototype's
+      default delegation, as proposing a case at report receipt is (CM-12-001); the
+      path where the Case Owner keeps the evidence on the status is not built
+      (YAGNI). The basis is recorded whether or not the case adopts the status, so
+      the lift does not wait on adoption.
+    verification: >-
+      A test marked `CM-34-013` delivers a Case Owner's status whose bases link two
+      references and asserts the case lists both and the ledger holds, after the
+      status's entry, one `add_case_reference_to_case` entry for each, in order,
+      carrying the reference in full and naming the status update in `inReplyTo`;
+      another delivers a non-owner's status whose adoption is withheld and asserts
+      its reference is listed.
+    relationships:
+    - rel_type: implements
+      spec_id: CM-34-012
+    - rel_type: uses_definition
+      spec_id: CM-34-005
+    adr:
+    - ADR-0226
+    stories:
+    - story_2022_030
+  - id: CM-34-014
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      Lifting a status's evidence MUST NOT add a reference the case already holds. A
+      reference is the one the case holds when it has that reference's id, or when
+      its link's `href` is that reference's, compared as written.
+    rationale: >-
+      A basis is an observation, so the same link arrives in several bases, from
+      several senders and in several updates (RSH-09-016). Each sender writes its own
+      `CaseReference` under an id of its own, so the id alone would list one advisory
+      once per sender. A reference whose id names another stored object is not
+      lifted either: listing the id would list that other object. The status keeps
+      every reference as received.
+    verification: >-
+      A test marked `CM-34-014` delivers a status whose bases repeat one reference
+      by id and by link, then a later status from another sender carrying both
+      again with a new one, and asserts each reference is listed and committed
+      once; others assert a status linking only held evidence commits no reference
+      entry, and that a reference whose id names another
+      stored object is not listed.
+    relationships:
+    - rel_type: refines
+      spec_id: CM-34-013
+    adr:
+    - ADR-0226
     stories:
     - story_2022_030
 - id: CM-35
