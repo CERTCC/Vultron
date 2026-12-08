@@ -40,18 +40,17 @@ class _EmitSingleActivityBase(DataLayerActionWithPorts, EmitCapable):
     Subclasses override ``_call_factory()`` (required) to invoke the
     appropriate ``TriggerActivityPort`` method and return
     ``(activity_id, activity_dict)``.  A node whose activity is recorded in
-    the case ledger overrides ``_record_sent()`` to commit it: ``update()``
+    the case ledger subclasses
+    :class:`~vultron.core.behaviors.sync.commit_tree.EmitsWithComposedCommit`
+    and overrides ``_record_sent()`` to publish the entry: ``update()``
     calls it after the outbox write, because a ledger entry records a
     completed act and a send is complete once the activity is in this
-    actor's outbox (ADR-0119, SYNC-09-002).  The build, the outbox write
-    and the commit run in one act (:meth:`_one_act`), so the outbox entry
-    is not delivered before the commit, and a failed commit leaves nothing
-    queued (OX-03-002, ADR-0146).  The optional ``_on_success()`` hook is
-    called after the act commits and is useful for domain-specific log
-    messages.  A node whose commit is its own child
-    (:class:`~vultron.core.behaviors.sync.commit_tree.EmitsWithComposedCommit`)
-    only publishes its entry in ``_record_sent()``; the commit, and then
-    ``_on_success()``, run after ``update()``, in the same act.
+    actor's outbox (ADR-0119, SYNC-09-002).  The commit is the node's own
+    child, run after ``update()`` in the same act, so the outbox entry is
+    not delivered before the commit, and a refused commit leaves nothing
+    queued (OX-03-002, ADR-0146, BT-25-001).  The optional ``_on_success()``
+    hook is called once the act's send (and its commit, if any) has landed,
+    and is useful for domain-specific log messages.
 
     When *captured* is provided, ``captured["activity"]`` is set to the
     serialised activity dict on success, avoiding a follow-up ``dl.read()``
@@ -97,17 +96,15 @@ class _EmitSingleActivityBase(DataLayerActionWithPorts, EmitCapable):
         return [self._call_factory()]
 
     def _record_sent(self, activity_id: str, activity_blob: str) -> None:
-        """Commit the ledger entry of the activity just queued; default: none.
+        """Publish the ledger entry of the activity just queued; default: none.
 
         Called after the outbox write, in the same act (:meth:`_one_act`),
         whether or not that write queued the activity: an id already pending
         is not queued again (OX-06-002) and is still recorded (ADR-0119).
-        Raises when the commit fails;
-        ``update()`` does not catch it, so the act rolls back, taking the
-        outbox write with it, and the exception reaches ``BTBridge``.  A node
-        whose commit is its own child publishes the entry here instead, and
-        the commit that follows ``update()`` rolls the act back the same
-        way.
+        The commit child that follows ``update()`` records the entry; a
+        refused commit rolls the act back, taking the outbox write with it,
+        and raises to ``BTBridge``
+        (:class:`~vultron.core.behaviors.sync.commit_tree.EmitsWithComposedCommit`).
         """
 
     def _one_act(self) -> AbstractContextManager[None]:
@@ -192,10 +189,11 @@ class _EmitSingleActivityBase(DataLayerActionWithPorts, EmitCapable):
                 # Not caught: the activity is queued in this act, so a
                 # FAILURE here would let an enclosing Selector fall through to
                 # another arm and send a second, contradictory answer after
-                # it.  A failed commit rolls the act back, taking the queued
-                # activity with it, and escapes to ``BTBridge`` as an internal
-                # error instead (BT-14-001, ARCH-15-001), as in the relay node
-                # and ``_CommitCaseManagerActivityBase``.
+                # it.  A raise rolls the act back, taking the queued activity
+                # with it, and escapes to ``BTBridge`` as an internal error
+                # instead (BT-14-001, ARCH-15-001); so does a refusal of the
+                # commit child that follows ``update()``
+                # (``EmitsWithComposedCommit``).
                 for activity_id, activity_blob in built:
                     self._record_sent(activity_id, activity_blob)
         if failure is not None:
