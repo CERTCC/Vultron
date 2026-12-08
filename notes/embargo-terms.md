@@ -125,7 +125,8 @@ A participant's consent answer is not judged here. None of this is built yet.
   fact the consent rows hold exactly, and a share would be a second number with
   no basis in the docs. A participant that never answered has not agreed, so
   silence cannot make a rejection bad. The CASE_MANAGER relays and never
-  answers, so counting it would make a quorum unreachable. The production value
+  answers, so counting it would make a quorum unreachable. With no counted
+  participant there is no quorum, because no one agreed. The production value
   (a majority, 60 %, …) is an open policy question; a community, or a single
   Case Owner, may set it. A proposal is judged on its proposer's view, before
   anyone else has answered, so only the small rule can make one good.
@@ -310,7 +311,8 @@ IDs are proposals; each Task takes the next free ID in the named group.
   on a quorum-agreed one when, at the decision's log index, at least the quorum
   share of the counted participants holds an `AGREED` consent row for the
   extension. The counted participants are every participant except the Case
-  Owner and any participant whose only role is CASE_MANAGER.
+  Owner and any participant whose only role is CASE_MANAGER. With no counted
+  participant, no extension is quorum-agreed.
 - The terms check MUST read the quorum share from a parameter, and this
   codebase MUST set it to one, so every counted participant must agree.
 - The terms check MUST judge a proposal as reasonable only when it is small.
