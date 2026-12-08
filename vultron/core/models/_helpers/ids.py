@@ -119,6 +119,25 @@ def new_object_id(prefix: str | None = None) -> str:
     return f"{prefix}/{minted}"
 
 
+class _Identified(Protocol):
+    """An object that carries its id."""
+
+    @property
+    def id_(self) -> str: ...
+
+
+def reference_id(ref: str | _Identified) -> str:
+    """The id a typed reference names: the string itself, or the object's id.
+
+    For an entry of a reference list typed ``list[NonEmptyString | X]``,
+    such as a case's ``vulnerability_reports`` or ``vulnerability_items``:
+    every entry names an id, so reading one needs no ``None`` branch, and
+    never a blank-string fallback (BT-HELPER-01).  A value that may name no
+    id is read with :func:`_as_id`, and its ``None`` handled.
+    """
+    return ref if isinstance(ref, str) else ref.id_
+
+
 def _as_id(obj: object) -> str | None:
     """Return the ActivityStreams id of *obj* as a plain string.
 

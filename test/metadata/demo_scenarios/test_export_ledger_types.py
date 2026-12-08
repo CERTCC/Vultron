@@ -58,6 +58,9 @@ from vultron.core.states.participant_embargo_consent import (
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.metadata.demo_scenarios import export_ledger_types
+from vultron.metadata.demo_scenarios._annotation_shapes import (
+    strip_absent_as_empty,
+)
 from vultron.metadata.demo_scenarios.export_ledger_types import (
     LEDGER_TYPES,
     OUTPUT_PATH,
@@ -423,9 +426,7 @@ def test_the_null_reader_is_stripped_and_other_metadata_kept() -> None:
         dict[str, int], BeforeValidator(absent_as_empty), kept
     ]
 
-    stripped, reads_null = export_ledger_types._strip_absent_as_empty(
-        annotation
-    )
+    stripped, reads_null = strip_absent_as_empty(annotation)
 
     assert reads_null
     assert typing.get_origin(stripped) is typing.Annotated
@@ -435,7 +436,7 @@ def test_the_null_reader_is_stripped_and_other_metadata_kept() -> None:
 def test_an_annotation_without_the_null_reader_is_left_alone() -> None:
     annotation = Annotated[dict[str, int], annotated_types.Ge(0)]
 
-    assert export_ledger_types._strip_absent_as_empty(annotation) == (
+    assert strip_absent_as_empty(annotation) == (
         annotation,
         False,
     )

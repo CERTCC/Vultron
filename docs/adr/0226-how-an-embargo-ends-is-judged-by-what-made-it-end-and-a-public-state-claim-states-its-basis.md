@@ -3,11 +3,14 @@ status: accepted-provisional
 status_override: >-
   Revision 4 edited in place while the ADR was days old (maintainer, PR #7046,
   2026-12-07): the teardown names its cause in the termination Update's
-  inReplyTo, and the termination carries no caused-by field.
+  inReplyTo, and the termination carries no caused-by field. Revision 5 edited
+  in place (maintainer, PR #7082, 2026-12-08: "Detail: revise in place"): each
+  basis is an observation, recorded as received; "participants are reporting
+  their observations of the world. Those observations are valid information."
 date: 2026-12-03
 created: 2026-12-03
-updated: 2026-12-07
-revision: 4
+updated: 2026-12-08
+revision: 5
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the planning interview of Issue #6709; ADR-0122; ADR-0182; ADR-0210;
@@ -27,7 +30,7 @@ Why an embargo ended matters.
 An embargo that ends because the participants disclose as planned is a good outcome.
 An embargo that ends because the vul leaked, because an exploit was published, or because attacks were seen is not.
 
-The measures already split an embargo's end by its recorded cause ([Splitting embargo exit by cause](../topics/measuring_cvd/process_model_desiderata.md#splitting-embargo-exit-by-cause)), and take each goal's chance value from its smallest model ([ADR-0182](0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
+The measures already split an embargo's end by its recorded cause ([Splitting embargo exit by cause](../topics/measuring_cvd/what_a_case_records.md#splitting-embargo-exit-by-cause)), and take each goal's chance value from its smallest model ([ADR-0182](0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
 An end at the end time, or an early end because fixes are ready or deployed, is an end on the embargo's own terms.
 An end because public awareness, a public exploit or observed attacks arrived while the embargo was active is an end on a threat signal.
 
@@ -87,12 +90,16 @@ The decision has seven parts.
    The goal that the embargo ends on its own terms before public awareness, a public exploit and observed attacks stays the measure of a good ending.
    The CASE_MANAGER checks the end time before it judges an incoming status update, so a publication received at or after the end time follows the end on the ledger.
 2. **A public-state claim states its basis.**
-   A status update that raises P, X or A may carry a basis for each flag it raises.
-   For P and X, the basis says who made the information public: the sender, another participant of the case that it names, someone outside the case, or unknown.
-   For A, the basis carries evidence only, because attacks are observed, not published.
+   A status update that raises P, X or A may carry bases for the flags it raises.
+   For P and X, a basis says who made the information public: the sender, another participant of the case that it names, someone outside the case, or unknown.
+   For A, the basis carries evidence, because attacks are observed, not published.
    Each basis may carry a human-readable summary and evidence links in the case's reference format, written by the status update's sender.
+   A basis is its sender's observation of the world, and each one supports its flag on its own: "I posted this" and "I saw this posted", each with a link, both show the information is public.
+   So one update may carry several bases for one flag, and their "who" values, which are implications about cause, are kept side by side rather than treated as a contradiction.
+   A receiver refuses only a basis it cannot read, and records every other one as stated.
+   What the observations mean, such as which "who" a breach is attributed to, is the Case Manager's or Case Owner's call, and that interpretation is later work.
    A raised flag with no basis reads as unknown, so a peer that sends none is not refused.
-   The CASE_MANAGER records the status with its basis as it received it.
+   The CASE_MANAGER records the status with its bases as it received them.
    When it adopts the state for the case, the basis it carries names the sender by its actor id, so the case's status does not read as the CASE_MANAGER's own publication.
 3. **The teardown names its cause.**
    A threat-signal termination's `Update` names the status update that started the cascade in its `inReplyTo`, the field every act uses to name its cause: if A causes B and C, B and C are each `inReplyTo` A (RF-08-005).

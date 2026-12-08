@@ -24,6 +24,7 @@ DataLayer for persistent state access, grouped by concern:
 - ``base``: blackboard-client base classes
 - ``ports_base``: typed-Ports base classes (BTND-03-009 through BTND-03-011)
 - ``emit``: the shared outbox-enqueue seam (OX-14-001)
+- ``latched_ids``: ids given at construction or latched at tick time
 - ``participant_lookup``: resolve a case participant by actor ID
 - ``object_nodes``: generic read, update and create nodes
 """
@@ -36,12 +37,18 @@ from py_trees.ports import PortInformation
 from vultron.core.behaviors.helpers.base import (
     DataLayerAction,
     DataLayerCondition,
+    executing_actor_id,
 )
 from vultron.core.behaviors.helpers.case_resolution import (
     require_case,
     resolve_case_replica,
 )
 from vultron.core.behaviors.helpers.emit import UpdateActorOutbox
+from vultron.core.behaviors.helpers.latched_ids import (
+    LatchedId,
+    reject_blank_id,
+    require_latched,
+)
 from vultron.core.behaviors.helpers.messages import (
     ACTIVITY_UNAVAILABLE,
     DATALAYER_OR_ACTOR_UNAVAILABLE,
@@ -85,13 +92,17 @@ __all__ = [
     "DataLayerCondition",
     "DataLayerConditionWithPorts",
     "FindParticipantByActorIdNode",
+    "LatchedId",
     "PortInformation",
     "ReadObject",
     "UpdateActorOutbox",
     "UpdateObject",
+    "executing_actor_id",
     "read_rm_states",
     "read_sync_port",
     "read_wire_render_port",
+    "reject_blank_id",
     "require_case",
+    "require_latched",
     "resolve_case_replica",
 ]

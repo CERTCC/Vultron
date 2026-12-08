@@ -39,7 +39,7 @@ for each vendor, as the events of
   starts after publication, whatever follows it, is refused with its reason
   (:class:`NotAJointStateError`), never scored.
 
-The embargo exit splits by cause as ``process_model_desiderata.md``
+The embargo exit splits by cause as ``what_a_case_records.md``
 § "Splitting embargo exit by cause" splits it: ``END_TIME_REACHED``,
 ``FIX_READY`` and ``FIX_DEPLOYED`` are on its own terms, ``THREAT_SIGNAL`` is
 a threat signal, and any other early end is other.  The history records no

@@ -68,7 +68,7 @@ def case_actor_registration(
             memory=False,
             children=[
                 CreateParticipantStatusNode(
-                    actor_id="",
+                    actor_id=None,
                     rm_state=rm_state,
                     vf_state=None,
                     d_state=None,
@@ -94,7 +94,7 @@ def owner_registration(
     return for_each_status_subject(
         node,
         CreateParticipantStatusNode(
-            actor_id="",
+            actor_id=None,
             rm_state=RM.RECEIVED,
             vf_state=None,
             d_state=None,
@@ -119,7 +119,7 @@ def reporter_registration(
     return for_each_status_subject(
         node,
         CreateParticipantStatusNode(
-            actor_id="",
+            actor_id=None,
             rm_state=RM.ACCEPTED,
             vf_state=None,
             d_state=None,

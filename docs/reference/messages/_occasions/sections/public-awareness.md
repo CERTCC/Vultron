@@ -14,7 +14,7 @@ Tells a participant that the case status now records that the public knows of th
     - **Formal definition:** [Public Awareness (CP)](../../../formal_protocol/messages.md#cs-message-types)
     - **Mapping status:** [collapse](../../index.md#mapping-status)
 
-    Only the CASE_MANAGER sends a case status, as its record of the `pxaState` it adopted, added to the case's status history `<case>/statuses` (ADR-0204), and a receiver refuses one from any other sender. A participant reports public awareness, a public exploit or observed attacks in its own participant status instead.
+    Only the CASE_MANAGER sends a case status, as its record of the `pxaState` it adopted, added to the case's status history `<case>/statuses` (ADR-0204), and a receiver refuses one from any other sender. A participant reports public awareness, a public exploit or observed attacks in its own participant status instead. The case status carries the `publicStateBasis` of the report it adopted, as received, except that a basis whose `madePublicBy` is `SENDER` names the reporter as a `PARTICIPANT` by actor id (RSH-09-018).
 
 === "Example activity"
 

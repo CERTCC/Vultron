@@ -137,6 +137,23 @@ def _report_claims_kwargs(
     return {}
 
 
+def _sender_id_as_written(activity: as_Activity) -> str:
+    """The id of *activity*'s ``actor``, as the sender wrote it.
+
+    Raises:
+        VultronParseValidationError: The ``actor`` names no id.  Every
+            received event names its sender (``actor_id`` is required,
+            ARCH-10-001, ADR-0032), so the activity is refused here, under
+            the field's name, not passed on as a blank id.
+    """
+    actor_id = _get_id(getattr(activity, "actor", None))
+    if actor_id is None:
+        raise VultronParseValidationError(
+            f"Activity {activity.id_!r} names no actor id (ARCH-10-001)"
+        )
+    return actor_id
+
+
 def extract_intent(
     activity: as_Activity,
     semantics: MessageSemantics,
@@ -174,7 +191,7 @@ def extract_intent(
     # The sender id as written, for the activity snapshot: the stored
     # activity and the ledger postmark keep the sender's spelling.  The event
     # gets the normalised id (OID-01-006, OID-01-007).
-    actor_id = _get_id(getattr(activity, "actor", None)) or ""
+    actor_id = _sender_id_as_written(activity)
     sender_id = normalise_actor_id(actor_id)
     obj = _named_case_only(semantics, getattr(activity, "object_", None))
     target = getattr(activity, "target", None)

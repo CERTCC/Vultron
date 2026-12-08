@@ -35,6 +35,7 @@ from vultron.core.behaviors.case.nodes.case_lookup import (
 from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
     FindParticipantByActorIdNode,
+    LatchedId,
 )
 from vultron.core.behaviors.node_logger import fail_with_reason
 from vultron.core.behaviors.sender_entitlement.base import (
@@ -49,6 +50,9 @@ from vultron.core.participants.recipients import (
     closure_recorded,
     is_case_content_recipient,
     may_act_on_case,
+)
+from vultron.core.participants.role_predicate import (
+    require_indexed_record_readable_at_case_manager,
 )
 from vultron.errors import VultronRefusalError
 
@@ -106,15 +110,17 @@ class SenderIsParticipantNode(
             **act_key_remappings(SENDER_ID),
         }
 
+    sender_actor_id: LatchedId = LatchedId()
+    """The sender, latched from ``/sender_id`` in ``initialise()``."""
+
     def __init__(self, name: str | None = None) -> None:
-        # The case and the sender are read when the node ticks.
+        # The case and the sender are latched when the node ticks.
         super().__init__(
-            case_id="",
-            target_actor_id="",
+            case_id=None,
+            target_actor_id=None,
             participant_key="sender_participant",
             name=name or self.__class__.__name__,
         )
-        self.sender_actor_id = ""
         self._case_id: str | None = None
 
     def initialise(self) -> None:
@@ -210,9 +216,11 @@ class SenderIsActiveParticipantNode(
             **act_key_remappings(SENDER_ID),
         }
 
+    sender_actor_id: LatchedId = LatchedId()
+    """The sender, latched from ``/sender_id`` in ``initialise()``."""
+
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.sender_actor_id = ""
         self._case_id: str | None = None
 
     def initialise(self) -> None:
@@ -233,6 +241,10 @@ class SenderIsActiveParticipantNode(
         case, failure = self._require_case(self._case_id)
         if failure is not None:
             return failure  # Regime 1: no case, so no standing to check
+        # The manager's own unreadable record is internal, not "inactive".
+        require_indexed_record_readable_at_case_manager(
+            self.sender_actor_id, case, self.datalayer
+        )
         if may_act_on_case(case, self.datalayer, self.sender_actor_id):
             return Status.SUCCESS
         return self._fail_with_reason(
@@ -307,6 +319,9 @@ class SenderIsActiveLedgerParticipantNode(SenderEntitlementConditionNode):
         case, failure = self._require_case(case_id)
         if failure is not None:
             return failure
+        require_indexed_record_readable_at_case_manager(
+            sender_id, case, self.datalayer
+        )
         if not is_case_content_recipient(case, self.datalayer, sender_id):
             return self._fail_with_reason(
                 f"Sender '{sender_id}' is not an active participant in case"
@@ -379,6 +394,11 @@ class SenderClosureNotRecordedNode(DataLayerConditionWithPorts):
     def _domain_port_remappings(cls) -> dict[str, str]:
         return act_key_remappings(CASE_ID, SENDER_ID)
 
+    case_id: LatchedId = LatchedId()
+    """The case, latched from ``/case_id`` in ``initialise()``."""
+    sender_actor_id: LatchedId = LatchedId()
+    """The sender, latched from ``/sender_id`` in ``initialise()``."""
+
     def __init__(
         self,
         name: str | None = None,
@@ -387,8 +407,6 @@ class SenderClosureNotRecordedNode(DataLayerConditionWithPorts):
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.refusal_label = refusal_label
-        self.case_id = ""
-        self.sender_actor_id = ""
         self.sender_closed = False
         """``True`` when the last run found the sender's closure recorded."""
 

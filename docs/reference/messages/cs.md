@@ -35,6 +35,56 @@ The protocol names one form for each: `Add(CaseStatus)` brings a case status int
 A received `Create(CaseStatus)` or `Create(ParticipantStatus)` is not a protocol message, and its receiver must not change the case file because of it (VAM-01-019).
 This implementation's inbox refuses either one as an unrecognized activity and changes nothing (VAM-01-017).
 
+## Public-state basis
+
+A case status that raises `P`, `X` or `A` may say why, in its `publicStateBasis` (SDO-03-011, [ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)).
+Each basis is its sender's observation, and any one of them supports its flag.
+A status may carry several bases for one flag, such as "I posted it" and "I saw it posted", each with its link, and their `madePublicBy` values are kept side by side (SDO-03-014).
+Each basis has these fields:
+
+| Field | Meaning |
+|---|---|
+| `signal` | The flag it explains: `P`, `X` or `A`. |
+| `madePublicBy` | Who made the information public: `SENDER`, `PARTICIPANT`, `OUTSIDE` or `UNKNOWN`. A sender should state it for `P` and `X` (SDO-03-012), and a basis for `P` or `X` that states none reads as `UNKNOWN`. A sender should not state it for `A`, because attacks are observed, not published (SDO-03-013). |
+| `participant` | The actor id of the participant that made it public. A `PARTICIPANT` basis has one, and no other basis does (SDO-03-015). |
+| `summary` | Optional. A human account the protocol does not read. |
+| `evidence` | Optional. Evidence links, each a `CaseReference` whose Link carries the CVE reference tags as its `rel`. |
+
+The receiver refuses only a basis it cannot read: an unknown `signal` or `madePublicBy` value, or a `participant` named or missing against `madePublicBy` (RSH-09-014).
+It records every other basis as stated, and refuses no status for what its bases observe (RSH-09-017).
+A raised flag with no basis reads as made public by an unknown party (RSH-09-015).
+What the observations mean, such as which `madePublicBy` a breach is attributed to, is left to the Case Manager or Case Owner.
+The CASE_MANAGER records the participant status with its bases as received.
+The case status it adopts from that report carries the same basis, except that `SENDER` becomes `PARTICIPANT` with the reporter's actor id, so the case status does not read as the CASE_MANAGER's own publication (RSH-09-016, RSH-09-018).
+
+```json
+"caseStatus": {
+  "type": "CaseStatus",
+  "pxaState": "PXa",
+  "publicStateBasis": [
+    {"signal": "P", "madePublicBy": "UNKNOWN", "evidence": []},
+    {
+      "signal": "X",
+      "madePublicBy": "SENDER",
+      "summary": "We published a proof-of-concept exploit.",
+      "evidence": [
+        {
+          "id": "https://vultron.example/cases/1/evidence/2",
+          "type": "CaseReference",
+          "url": {
+            "type": "Link",
+            "href": "https://finder.example.org/poc/widget",
+            "rel": ["https://certcc.github.io/Vultron/ns/rel/exploit"]
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+The occasions below show a full status carrying a basis in each example activity.
+
 ## Occasions
 
 {% include-markdown "./_occasions/lookup-cs.md" %}

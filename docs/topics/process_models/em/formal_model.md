@@ -268,7 +268,7 @@ There are 3<sup>*n*−2</sup> admitted histories of length *n*, for *n* of two o
 
 EM is a scheduling process run by people, and people tolerate only so much churn in a negotiation.
 Most histories in practice should therefore be near the short end of this list.
-[Reward Functions](../../measuring_cvd/reward_functions.md) sketches a reward function over EM histories.
+[Reward Criteria (2022)](../../measuring_cvd/origins/reward_criteria_2022.md) sketches a reward function over EM histories.
 
 For example, a Vendor can accept the embargo that the Reporter proposes, and then propose a revision to the Vendor's preferred timeline.
 This path is usually better than the alternative, where the two trade proposals and rejections and never establish an embargo.

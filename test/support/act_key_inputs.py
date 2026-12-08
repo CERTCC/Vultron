@@ -76,12 +76,41 @@ def assert_unseeded_key_raises(
     Raises:
         AssertionError: The tick did not raise a wiring error naming *key*.
     """
+    _assert_tick_raises(build, key, keys, None, match=key.path)
+
+
+def assert_blank_key_raises(
+    build: NodeBuild, key: ActKey, keys: tuple[ActKey, ...], blank: str
+) -> None:
+    """Tick *build*'s node with *key* seeded *blank*, every other key real.
+
+    A blank id on a key is a composition fault, never an id to look up
+    (BT-HELPER-01), so the node raises a wiring error when it latches it.
+
+    Raises:
+        AssertionError: The tick did not raise a "never blank" wiring error.
+    """
+    _assert_tick_raises(build, key, keys, blank, match="never blank")
+
+
+def _assert_tick_raises(
+    build: NodeBuild,
+    key: ActKey,
+    keys: tuple[ActKey, ...],
+    value: str | None,
+    *,
+    match: str,
+) -> None:
+    """Tick *build*'s node with *key* holding *value* (``None``: unseeded)."""
     node = build()
     storage = py_trees.blackboard.Blackboard.storage
     for other in keys:
         if other is not key:
             storage[other.path] = "urn:uuid:stand-in"
-    storage.pop(key.path, None)
+    if value is None:
+        storage.pop(key.path, None)
+    else:
+        storage[key.path] = value
     py_trees.blackboard.Blackboard.enable_activity_stream()
     client = py_trees.blackboard.Client(name="act-key-inputs")
     for name in ("datalayer", "actor_id"):
@@ -93,5 +122,5 @@ def assert_unseeded_key_raises(
     tree = py_trees.trees.BehaviourTree(root=node)
     tree.setup()
 
-    with in_act(), pytest.raises(VultronWiringError, match=key.path):
+    with in_act(), pytest.raises(VultronWiringError, match=match):
         tree.tick()

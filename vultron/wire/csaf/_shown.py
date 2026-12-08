@@ -19,6 +19,7 @@ A withheld value is an absence: a ``Redacted`` marker anywhere in a preview
 reads as nothing, as an omitted field does.
 """
 
+from collections.abc import Mapping
 from datetime import datetime
 
 from pydantic import (
@@ -43,6 +44,17 @@ def shown_text(value: object) -> str | None:
     """*value* when it is shown, non-empty text."""
     value = shown(value)
     return value if isinstance(value, str) and value else None
+
+
+def shown_entry[V](mapping: Mapping[str, V], value: object) -> V | None:
+    """The entry *mapping* holds under *value*'s shown text, if any.
+
+    ``None`` when *value* is withheld, absent or not non-empty text, as when
+    *mapping* holds nothing under it: a reference the preview does not show
+    names no entry, and is never looked up as a blank key.
+    """
+    key = shown_text(value)
+    return None if key is None else mapping.get(key)
 
 
 def shown_items(value: object) -> list[object]:
@@ -96,6 +108,7 @@ def csaf_value[M: BaseModel](
 __all__ = [
     "csaf_value",
     "shown",
+    "shown_entry",
     "shown_items",
     "shown_text",
     "shown_time",

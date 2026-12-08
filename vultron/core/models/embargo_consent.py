@@ -107,7 +107,13 @@ class EmbargoConsent(CoreObject):
 
     @classmethod
     def build_id(cls, embargo_id: str, actor_id: str | None) -> str:
-        """The row's id: derived from its embargo and its participant actor."""
+        """The row's id: derived from its embargo and its participant actor.
+
+        A row not yet seated has no actor, and the empty part stands for
+        that in the derivation: it is no id passed on.  The row is
+        re-derived under its actor when a participant seats it
+        (:meth:`for_actor`), so no row is held under this id.
+        """
         return derived_activity_id(
             "embargo-consent", actor_id or "", embargo_id
         )

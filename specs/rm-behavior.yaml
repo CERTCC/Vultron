@@ -1076,7 +1076,6 @@ groups:
   - id: RMB-10-002
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       A Participant in RM Valid MUST NOT close the report directly from the
       Valid state (q^rm V → C) without first transitioning through Accepted
@@ -1085,6 +1084,19 @@ groups:
       Closing directly from Valid skips the mandatory prioritization step.
       Reports with no further action should be Deferred first and then
       Closed, preserving the prioritization record.
+    verification: >-
+      Integration tests drive a close from RM Valid and assert that no `V → C` step is
+      recorded. In
+      `test/core/use_cases/triggers/case/test_valid_report_does_not_close_directly.py`,
+      a participant at Valid that asks to close is refused with an error naming `VALID`
+      and `CLOSED`, its status is unchanged and nothing is sent, while the same request
+      from Accepted or Deferred sends a Closed status. In
+      `test/core/behaviors/report/test_trigger_report_trees.py`,
+      `TestRejectReportTriggerTree::test_reject_from_valid_is_refused_before_emit`
+      asserts that the reject tree fails, the report stays at Valid and nothing is
+      queued. In `test/core/use_cases/received/test_close_case_role_semantics.py`,
+      `TestClosureRMBoundary::test_leave_from_valid_is_recorded_through_deferred`
+      asserts that a Leave from Valid is recorded as `V → D → C`.
     testable: true
     preconditions:
     - rm_state:

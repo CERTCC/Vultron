@@ -272,7 +272,7 @@ class TransitionCStoFixDeployed(NamedSubtree, StateWriteCapable):
         self._actor_id = actor_id
         self._result_out = result_out if result_out is not None else {}
         self._fix_deployed_node = CreateParticipantStatusNode(
-            actor_id="",
+            actor_id=None,
             rm_state=None,
             vf_state=None,
             d_state=CS_d.D,

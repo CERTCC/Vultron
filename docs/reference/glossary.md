@@ -275,7 +275,8 @@ The rows below carry the names and the distinctions, not the obligations.
 | **Message Queue** (or **Channel**) | A FIFO buffer from Participant i to Participant j containing ordered messages. Formal notation denotes it C_ij. [§2.3 Protocol Objects and Messages](vultron-spec/introduction.md#23-protocol-objects-and-messages) defines the channel as the path a message travels: inbox to inbox, routed through the CASE_MANAGER for case-scoped messages | Message buffer, transport channel |
 | **Reachable State** | A state logically possible for a Participant given protocol constraints. [States](formal_protocol/states.md#unreachable-states) removes the impossible combinations, and [About the Size of the Protocol State Space](../topics/measuring_cvd/state_space_size.md) counts what remains for each role | Valid state, achievable state |
 | **Unreachable State** | A state impossible due to protocol constraints (e.g., RM Start/Closed states make EM and CS irrelevant); enumerated in [States](formal_protocol/states.md#unreachable-states) | Invalid state, forbidden state |
-| **Ordering Preference** | One of 12 formally-defined preferences for CVD outcomes (e.g., D ≺ P: Fix Deployed Before Public Awareness); guides protocol design | Success metric, outcome goal |
+| **Ordering Preference** | A preference that one CVD event happen before another (e.g., D ≺ P: Fix Deployed Before Public Awareness); guides protocol design, and as a measure is a **Desideratum** | Success metric, outcome goal |
+| **Desideratum** | An order of two events (plural *desiderata*) that a case should achieve, usually a protection before an exposure, measured against chance. [What Makes a Case Go Well](../topics/measuring_cvd/what_makes_a_case_go_well.md) defines it and lists every one; the twelve of the 2021 report are rows of that catalog, counted like the rest | Success criterion |
 | **Avoid Surprise** | Core CVD principle embedded in protocol: participants whose state changes SHOULD send messages to other participants to minimize surprise | Transparency principle, communication imperative |
 
 ---
@@ -360,7 +361,7 @@ The rows below carry the names and the distinctions, not the obligations.
 
 **Success Metrics:**
 
-- 12 **Ordering Preferences** define CVD success; **Embargo Active** is primary mechanism for achieving top preferences (D ≺ P, F ≺ P).
+- **Desiderata** define CVD success, the twelve **Ordering Preferences** of the 2021 report among them; **Embargo Active** is a primary mechanism for achieving the Defense desiderata over public awareness (D ≺ P, F ≺ P).
 
 **Architecture Integration:**
 

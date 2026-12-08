@@ -36,7 +36,7 @@ A part counts each group of equivalent desiderata once
 starts, and ends on its own terms,
 only before all of ``P``, ``X`` and ``A``, so ``E ≺ P``, ``E ≺ X`` and
 ``E ≺ A`` are one desideratum, and so are the three ``Ex_own`` ones
-(``process_model_desiderata.md`` § "The desiderata are not independent").
+(``judging_against_chance.md`` § "Equivalence and implication").
 
 A desideratum the record has settled is met or not; one it has not is met
 with the probability the walk gives it from where the case stands, the way

@@ -157,9 +157,9 @@ class EmitOwnerDecidedStubInviteNode(
         captured: dict | None = None,
         name: str | None = None,
     ) -> None:
-        # The case is the act's, read in ``initialise()`` (BTND-01-008).
+        # The case is the act's, latched in ``initialise()`` (BTND-01-008).
         super().__init__(
-            case_id="",
+            case_id=None,
             captured=captured,
             name=name,
             replaces_previous_stub=replaces_previous_stub,
@@ -211,8 +211,8 @@ class SeatOwnerInvitedInviteeNode(_InviteKeysMixin, _SeatInertInviteeBase):
     def __init__(
         self, offered_roles: list[str], name: str | None = None
     ) -> None:
-        # The case is the act's, read in ``initialise()`` (BTND-01-008).
-        super().__init__(case_id="", name=name)
+        # The case is the act's, latched in ``initialise()`` (BTND-01-008).
+        super().__init__(case_id=None, name=name)
         self._roles = list(offered_roles)
 
     def _report_statements(self) -> ReportStatements | None:
