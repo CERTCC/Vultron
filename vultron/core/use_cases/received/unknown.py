@@ -62,8 +62,8 @@ class UnknownUseCase:
 
 
 class UnresolvableObjectUseCase:
-    """Stores a dead-letter record for activities whose object_ URI could not
-    be resolved after rehydration.
+    """Stores a dead-letter record for an activity whose object chain ends in
+    a bare URI that could not be resolved after rehydration (VAM-01-009).
 
     See ``specs/semantic-extraction.yaml`` SE-04-003, SE-04-007.
     """
@@ -98,7 +98,7 @@ class UnresolvableObjectUseCase:
         # record never names a blank or an outer object it did resolve.
         unresolvable_uri = request.unresolved_object_id
         logger.warning(
-            "Unresolvable object_ URI '%s' in activity '%s' (actor '%s'); "
+            "Unresolvable object URI '%s' in activity '%s' (actor '%s'); "
             "storing dead-letter record.",
             unresolvable_uri,
             request.activity_id,

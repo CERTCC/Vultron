@@ -146,9 +146,12 @@ class CommitParticipantStatusEntriesNode(
             name: Node name.
         """
         super().__init__(name=name or self.__class__.__name__)
-        self._subject_actor_id = ""
+        # Set when the node ticks: the subject in ``initialise``, the case in
+        # ``update``.  Declared, not given a blank placeholder, so a read
+        # before then fails loudly (#3889).
+        self._subject_actor_id: str
         self._given_case_id: str | None = None
-        self._case_id = ""
+        self._case_id: str
         self._status_ids = status_ids
         self._steps: dict[str, str] = {}
 

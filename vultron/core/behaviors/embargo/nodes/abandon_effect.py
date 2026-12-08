@@ -68,6 +68,9 @@ class ApplyEmbargoAbandonmentFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
         if (f := self._require_datalayer()) is not None:
             return f
         entry = self._get_entry()
+        # Read before the apply writes anything, so a recorded entry naming
+        # no actor raises with nothing to take back (BT-HELPER-01).
+        sender_id = snapshot_sender_id(entry.payload_snapshot)
         before = self._resolve_case_replica(entry.context)
         status = super().update()
         after = self._resolve_case_replica(entry.context)
@@ -78,7 +81,7 @@ class ApplyEmbargoAbandonmentFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
         ):
             log_em_transition(
                 self.logger,
-                snapshot_sender_id(entry.payload_snapshot),
+                sender_id,
                 entry.context,
                 before.em_state,
                 after.em_state,

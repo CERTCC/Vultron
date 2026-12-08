@@ -57,7 +57,7 @@ from vultron.core.predicates.addressing import (
 from vultron.core.services.report_case_inputs import ReportCaseInputs
 from vultron.core.services.report_statements import (
     products_from_proposed,
-    statuses_from_proposed,
+    statements_from_proposed,
 )
 from vultron.enums.roles import CVDRole
 from vultron.errors import (
@@ -309,11 +309,11 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
                 f" built from {len(inputs.proposed_items)}"
             )
         at = self._require_act_instant()
-        built = products_from_proposed(inputs.owner_products, at=at)
         if reporter_id is None:
+            built = products_from_proposed(inputs.owner_products, at=at)
             return list(built.values()), []
-        return list(built.values()), statuses_from_proposed(
-            built,
+        return statements_from_proposed(
+            inputs.owner_products,
             [
                 (item_id, item.reporter_statuses)
                 for item_id, item in zip(

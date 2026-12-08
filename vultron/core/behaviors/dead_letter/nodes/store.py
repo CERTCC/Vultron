@@ -16,8 +16,8 @@
 """Dead-letter storage BT leaf node.
 
 Provides a leaf action node that constructs and persists a
-``DeadLetterRecord`` for an activity whose ``object_`` URI could not be
-resolved after rehydration.
+``DeadLetterRecord`` for an activity whose object chain ends in a bare URI
+that could not be resolved after rehydration (VAM-01-009).
 
 Per ``specs/semantic-extraction.yaml`` SE-04-003, SE-04-007.
 """

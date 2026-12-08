@@ -137,6 +137,7 @@ def test_an_id_that_names_no_status_is_a_fault(dl: SqliteDataLayer) -> None:
     dl.create(record)
     node = CommitParticipantStatusEntriesNode(status_ids=[record.id_])
     node.datalayer = dl
+    node._subject_actor_id = "https://example.org/actors/subject"  # initialise
 
     with pytest.raises(VultronBTInternalError):
         node._written_case_id()
@@ -149,6 +150,9 @@ def test_a_refusal_naming_no_status_entry_is_a_wiring_fault() -> None:
     so only a direct call reaches the branch.
     """
     node = CommitParticipantStatusEntriesNode(status_ids=[])
+    # As ``initialise`` and ``update`` set them before a commit can refuse.
+    node._subject_actor_id = "https://example.org/actors/subject"
+    node._case_id = _CASE
 
     with pytest.raises(VultronWiringError, match="no status entry"):
         node._on_commit_refused("refused")

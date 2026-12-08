@@ -113,9 +113,12 @@ Never turn a missing id into `""` (`x or ""`) to fit a `str` parameter. A blank
 id type-checks, compares equal to another blank, and fails later on a field that
 does not name it. Decide by where the value comes from. A slot the message's
 meaning requires is a required slot of its event (`required_slots`, ARCH-10-001).
-A value from this actor's own records or run is read through a raising helper
-(`executing_actor_id`, `snapshot_sender_id`, `reference_id`). A genuine absence
-stays `None` in the type, and the reader handles the `None` (CS-08-001, #3889).
+A value from this actor's own records or run is read through a helper that
+raises when it is missing (`executing_actor_id`, `snapshot_sender_id`), or one
+whose type rules the absence out (`reference_id` on a `list[NonEmptyString | X]`
+entry). A genuine absence stays `None` in the type, and the reader handles the
+`None` (CS-08-001, #3889). The one kept blank is a fixed part of a derived id,
+`EmbargoConsent.build_id`'s "not yet seated": an encoding, not an id passed on.
 
 `update()` catches only the specific error types that say its condition is
 unmet, plus the parser's validation error at a node that validates received data.
