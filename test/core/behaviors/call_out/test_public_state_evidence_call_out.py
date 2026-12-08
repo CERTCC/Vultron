@@ -26,6 +26,7 @@ from typing import Any
 import pytest
 from py_trees.behaviour import Behaviour
 
+from test.support.act_runner import run_in_act
 from vultron.core.behaviors.call_out.bundles.public_state_evidence import (
     PUBLIC_STATE_EVIDENCE_DETERMINISTIC,
     PUBLIC_STATE_EVIDENCE_KEPT_ON_STATUS,
@@ -118,7 +119,7 @@ def test_the_use_case_hands_its_bundle_to_the_tree(
     )
 
     with pytest.raises(_Stop):
-        use_case.execute()
+        run_in_act(use_case)
 
     expected = given or PUBLIC_STATE_EVIDENCE_DETERMINISTIC
     assert seen["evidence_call_out"] is expected

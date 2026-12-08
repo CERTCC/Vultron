@@ -36,9 +36,11 @@ from dataclasses import dataclass
 
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.public_state_basis import PublicStateBasis
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.held_references import read_held
+from vultron.errors import VultronOwnRecordMissingError
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,12 +109,17 @@ def evidence_lift(
         VultronOwnRecordMissingError: *case* lists a reference by an id its
             store does not hold as a ``CaseReference`` (:func:`read_held`).
     """
+    evidence = basis_evidence(bases)
+    if not evidence:
+        # Nothing to sort, so the case's references are not read: a status
+        # with no evidence never depends on them.
+        return EvidenceLift()
     held = _HeldReferences(
         read_held(list(case.case_references), CaseReference, dl)
     )
     new: list[CaseReference] = []
     clashing: list[CaseReference] = []
-    for reference in basis_evidence(bases):
+    for reference in evidence:
         if held.holds(reference):
             continue
         stored = dl.read(reference.id_)
@@ -130,4 +137,34 @@ def evidence_lift(
     return EvidenceLift(new=tuple(new), clashing=tuple(clashing))
 
 
-__all__ = ["EvidenceLift", "basis_evidence", "evidence_lift"]
+def received_status_evidence(
+    dl: CasePersistence, case_id: str, status_id: str
+) -> EvidenceLift:
+    """The evidence the stored status *status_id* links, against *case_id*.
+
+    Read from the status as the append step stored it, as received
+    (RSH-09-016).  A status that embeds no case status states no basis.
+
+    Raises:
+        VultronOwnRecordMissingError: no ``VulnerabilityCase`` is stored at
+            *case_id*, or no ``ParticipantStatus`` at *status_id*; the act
+            already read the case and the append step stored the status, so
+            this is a broken store (#6922).
+    """
+    case = dl.read(case_id)
+    if not isinstance(case, VulnerabilityCase):
+        raise VultronOwnRecordMissingError("VulnerabilityCase", case_id)
+    status = dl.read(status_id)
+    if not isinstance(status, ParticipantStatus):
+        raise VultronOwnRecordMissingError("ParticipantStatus", status_id)
+    if status.case_status is None:
+        return EvidenceLift()
+    return evidence_lift(dl, case, status.case_status.public_state_basis)
+
+
+__all__ = [
+    "EvidenceLift",
+    "basis_evidence",
+    "evidence_lift",
+    "received_status_evidence",
+]

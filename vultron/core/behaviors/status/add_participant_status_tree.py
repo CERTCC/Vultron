@@ -127,6 +127,9 @@ from vultron.core.behaviors.status.nodes import (
     CheckParticipantStatusAcceptableNode,
     rm_gap_note,
 )
+from vultron.core.behaviors.status.nodes.adopt_or_withhold import (
+    adopt_or_withhold,
+)
 from vultron.core.behaviors.status.nodes.basis_evidence import (
     lift_basis_evidence,
 )
@@ -181,37 +184,6 @@ class TeardownOrSkip(py_trees.decorators.FailureIsSuccess):
                 self.decorated.feedback_message or "no feedback",
             )
         return super().update()
-
-
-def _adopt_or_withhold(
-    adoption_gate: py_trees.behaviour.Behaviour,
-    adoption: list[py_trees.behaviour.Behaviour],
-) -> py_trees.behaviour.Behaviour:
-    """Adopt the status when *adoption_gate* passes; else withhold, and succeed.
-
-    A withheld adoption is not a failure of the act: the raw claim is on the
-    participant record and its entry is committed (RSH-01-001, RSH-09-008).
-    So the act keeps them, and only a failure of *adoption* itself fails the
-    act and rolls it back (CLP-07-015).  The shape is the CASE_MANAGER
-    gate's: the ``Inverter`` makes a withheld adoption the Selector's
-    success, and a failed adoption its failure::
-
-        AdoptOrWithhold (Selector)
-        ├── AdoptionWithheld (Inverter(adoption_gate))
-        └── AdoptStatus (Sequence[*adoption])
-    """
-    return py_trees.composites.Selector(
-        name="AdoptOrWithhold",
-        memory=False,
-        children=[
-            py_trees.decorators.Inverter(
-                name="AdoptionWithheld", child=adoption_gate
-            ),
-            py_trees.composites.Sequence(
-                name="AdoptStatus", memory=False, children=adoption
-            ),
-        ],
-    )
 
 
 def add_participant_status_tree(
@@ -429,7 +401,7 @@ def add_participant_status_tree(
                 status_obj_fallback=status_obj,
                 validate_rm=False,
             ),
-            _adopt_or_withhold(
+            adopt_or_withhold(
                 status_adoption_gate,
                 [
                     # The canonical CaseStatus adds every P, X or A latch the sender

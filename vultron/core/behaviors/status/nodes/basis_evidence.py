@@ -69,9 +69,7 @@ from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.events.base import MessageSemantics
-from vultron.core.models.participant_status import ParticipantStatus
-from vultron.core.ports.case_persistence import CasePersistence
-from vultron.core.services.basis_evidence import EvidenceLift, evidence_lift
+from vultron.core.services.basis_evidence import received_status_evidence
 from vultron.core.services.case_content import attach_case_content
 from vultron.errors import (
     VultronInvalidStateTransitionError,
@@ -82,27 +80,6 @@ _ADD_CASE_REFERENCE = MessageSemantics.ADD_CASE_REFERENCE_TO_CASE.value
 
 #: The ports both nodes read: the case and the received status.
 _KEY_PORTS: dict[str, PortInformation] = act_key_ports(CASE_ID, OBJECT_ID)
-
-
-def received_status_evidence(
-    dl: CasePersistence, case: VulnerabilityCase, status_id: str
-) -> EvidenceLift:
-    """The evidence the stored status *status_id* links, against *case*.
-
-    Read from the status as the append step stored it, as received
-    (RSH-09-016).  A status that embeds no case status states no basis.
-
-    Raises:
-        VultronOwnRecordMissingError: no ``ParticipantStatus`` is stored at
-            *status_id*; the append step stored it, so this is a broken
-            store (#6922).
-    """
-    status = dl.read(status_id)
-    if not isinstance(status, ParticipantStatus):
-        raise VultronOwnRecordMissingError("ParticipantStatus", status_id)
-    if status.case_status is None:
-        return EvidenceLift()
-    return evidence_lift(dl, case, status.case_status.public_state_basis)
 
 
 class HasBasisEvidenceToLiftNode(DataLayerConditionWithPorts):
@@ -139,13 +116,10 @@ class HasBasisEvidenceToLiftNode(DataLayerConditionWithPorts):
             return f
         assert self.datalayer is not None
         case_id = act_value(self, CASE_ID, str)
-        case, failure = self._require_case(case_id)
-        if failure is not None:
-            # The act already read this case, so a miss is a broken store,
-            # never a reason to skip the lift (#6922).
-            raise VultronOwnRecordMissingError("VulnerabilityCase", case_id)
         status_id = act_value(self, OBJECT_ID, str)
-        lift = received_status_evidence(self.datalayer, case, status_id)
+        # A missing case or status is a broken store, never a reason to skip
+        # the lift (#6922).
+        lift = received_status_evidence(self.datalayer, case_id, status_id)
         for reference in lift.clashing:
             self.logger.warning(
                 "%s: evidence reference '%s' of status '%s' cannot be lifted"
@@ -212,11 +186,7 @@ class LiftBasisEvidenceNode(
         assert self.datalayer is not None
         case_id = act_value(self, CASE_ID, str)
         status_id = act_value(self, OBJECT_ID, str)
-        case, failure = self._require_case(case_id)
-        if failure is not None:
-            # As in HasBasisEvidenceToLiftNode: a broken store (#6922).
-            raise VultronOwnRecordMissingError("VulnerabilityCase", case_id)
-        lift = received_status_evidence(self.datalayer, case, status_id)
+        lift = received_status_evidence(self.datalayer, case_id, status_id)
         # A missing port is a wiring fault, raised before anything is
         # planned (ARCH-15-001).
         self._require_trigger_activity_port()
@@ -262,9 +232,9 @@ class LiftBasisEvidenceNode(
         Raises:
             VultronOwnRecordMissingError: the case is gone.
             VultronInvalidStateTransitionError: the case already lists it.
-                :func:`evidence_lift` makes this unreachable; raised, not
-                logged, so a committed ``Add`` that changed nothing rolls
-                back with the act.
+                :func:`~vultron.core.services.basis_evidence.evidence_lift`
+                makes this unreachable; raised, not logged, so a committed
+                ``Add`` that changed nothing rolls back with the act.
         """
         assert self.datalayer is not None
         case = self.datalayer.read(case_id)
@@ -326,5 +296,4 @@ __all__ = [
     "HasBasisEvidenceToLiftNode",
     "LiftBasisEvidenceNode",
     "lift_basis_evidence",
-    "received_status_evidence",
 ]

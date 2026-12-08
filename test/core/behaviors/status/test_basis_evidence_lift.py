@@ -29,6 +29,7 @@ from py_trees.common import Status
 
 from test.support.act_runner import run_tree
 from test.support.case_owner import CASE_OWNER_ID
+from test.support.ledger import fail_commits
 from test.support.objects import authored_at, make
 from test.support.received import received_event
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
@@ -428,6 +429,32 @@ def test_a_failed_listing_keeps_nothing_the_act_wrote(
 
     assert result.status == Status.FAILURE
     assert "already listed" in result.feedback_message
+    assert {e.id_ for e in _entries(store)} == ledger_before
+    assert _listed(store) == []
+    vendor = store.read(VENDOR_RECORD_ID)
+    assert isinstance(vendor, CaseParticipant)
+    assert f"{VENDOR_RECORD_ID}/statuses/s1" not in [
+        s if isinstance(s, str) else s.id_ for s in vendor.participant_statuses
+    ]
+
+
+@pytest.mark.spec("CLP-07-015")
+def test_a_refused_reference_commit_keeps_nothing_the_act_wrote() -> None:
+    """The ledger refusing a lifted reference's ``Add`` rolls the act back:
+    no reference entry, no listing, and no appended status."""
+    store = _store()
+    ledger_before = {e.id_ for e in _entries(store)}
+
+    with pytest.MonkeyPatch.context() as patch:
+        fail_commits(
+            patch, when=lambda kw: kw["semantic_type"] == _ADD_REFERENCE
+        )
+        result = _receive(
+            store, _report("s1", [_basis(_reference("advisory"))])
+        )
+
+    assert result.status == Status.FAILURE
+    assert "VultronLedgerCommitRefusedError" in result.feedback_message
     assert {e.id_ for e in _entries(store)} == ledger_before
     assert _listed(store) == []
     vendor = store.read(VENDOR_RECORD_ID)

@@ -158,3 +158,33 @@ def test_a_listed_id_the_store_cannot_read_is_a_broken_store(
 
     with pytest.raises(VultronOwnRecordMissingError):
         evidence_lift(dl, case, [_basis(_reference("a"))])
+
+
+def test_bases_with_no_evidence_read_none_of_the_case_references(
+    dl: SqliteDataLayer, case: VulnerabilityCase
+) -> None:
+    """A status with nothing to lift never depends on the case's listing,
+    so one broken listed id cannot fail an unrelated status update."""
+    case.case_references = ["https://example.org/refs/missing"]
+
+    lift = evidence_lift(dl, case, [_basis(), _basis(signal=ThreatSignal.A)])
+
+    assert lift == EvidenceLift()
+
+
+@pytest.mark.spec("CM-34-014")
+def test_a_later_reference_reusing_an_earlier_id_is_held(
+    dl: SqliteDataLayer, case: VulnerabilityCase
+) -> None:
+    """Within one status, a reference whose id an earlier one took is the
+    same reference by id, whatever its link, so it is not lifted again."""
+    first = _reference("a")
+    same_id = make(
+        CaseReference,
+        id_=first.id_,
+        url=CaseReferenceLink(href="https://news.example/elsewhere"),
+    )
+
+    lift = evidence_lift(dl, case, [_basis(first), _basis(same_id)])
+
+    assert lift == EvidenceLift(new=(first,))
