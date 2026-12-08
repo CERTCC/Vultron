@@ -14,12 +14,15 @@
 
 A path preference is about the shape of a history rather than the order of
 two events, so it is a count or a ratio, never a score against chance
-(``docs/topics/measuring_cvd/embargo_desiderata.md``):
+(``docs/topics/measuring_cvd/embargo_desiderata.md``).  The two hindsight
+indicators below are the exception: each reads the order of two events, but
+neither is a desideratum, so neither has a chance baseline either (ADR-0229).
 
 * :mod:`~vultron.measure.preferences.model` — the typed counts: one record
   for each participant and one for the case.
 * :mod:`~vultron.measure.preferences.count` — :func:`path_preferences`, which
-  reads them from a :class:`~vultron.measure.history.CaseEventHistory`.
+  reads them from a :class:`~vultron.measure.history.CaseEventHistory`, and
+  the case's deployers from the states the same walk reached.
 
 One is judged against a limit: the outlive goal (ADR-0226,
 :class:`EmbargoOutlive`), whether an embargo in force at public awareness, a

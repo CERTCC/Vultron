@@ -171,6 +171,44 @@ def test_each_closer_is_read_against_its_own_close() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "kept",
+    ["event", "report"],
+    ids=["case-event-only", "status-report-only"],
+)
+def test_either_record_of_attacks_alone_is_an_observation(kept: str) -> None:
+    """Attacks are first observed at the earlier of the first status that
+    reports them and the case's ``A`` event, so either one alone is read."""
+    ledger = _vendor_case()
+    _close(ledger)
+    _attack(ledger)
+    history, reached = ledger.derived()
+    assert history.of_kind(CSEvent.A)
+    assert any(r.signal is CSEvent.A for r in history.signal_reports)
+    if kept == "event":
+        history = history.model_copy(
+            update={
+                "signal_reports": [
+                    r
+                    for r in history.signal_reports
+                    if r.signal is not CSEvent.A
+                ]
+            }
+        )
+    else:
+        history = history.model_copy(
+            update={
+                "events": [
+                    e for e in history.events if e.kind is not CSEvent.A
+                ]
+            }
+        )
+    counts = path_preferences(history, reached).for_participant(VENDOR)
+    assert counts is not None
+    assert counts.attacks_after_close is not None
+    assert counts.attacks_after_close.attack is AttackTiming.AFTER
+
+
 def test_attacks_a_participant_reported_before_the_close_are_not_after() -> (
     None
 ):

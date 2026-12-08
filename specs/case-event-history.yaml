@@ -1933,7 +1933,9 @@ groups:
       `test/measure/preferences/test_attacks.py::test_with_no_attacks_a_close_has_none_after_it`
       assert the three readings;
       `test/measure/preferences/test_attacks.py::test_attacks_a_participant_reported_before_the_close_are_not_after`
-      that a report before the close counts though the adoption follows it; and
+      that a report before the close counts though the adoption follows it;
+      `test/measure/preferences/test_attacks.py::test_either_record_of_attacks_alone_is_an_observation`
+      that the status report or the case event alone is read; and
       `test/measure/preferences/test_attacks.py::test_attacks_in_the_closing_entry_are_not_after_it`
       the same-entry case.
     relationships:

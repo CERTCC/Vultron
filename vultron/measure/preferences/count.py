@@ -233,7 +233,9 @@ def _deployers(
 def case_deployers(
     history: CaseEventHistory, reached: ReachedState
 ) -> list[str]:
-    """Every deployer of the case, in the order the ledger first records each.
+    """Every deployer of the case: in the order *reached* lists each, which
+    is the order the ledger first records each, then any deployer *reached*
+    omits, in history order.  A *reached* from the same walk omits none.
 
     A deployer is a participant that has joined and holds the Deployer role,
     or that has a fix-deployed event: the history emits that event only for

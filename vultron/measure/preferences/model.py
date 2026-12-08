@@ -75,8 +75,9 @@ EMBARGO_OUTLIVE_ALLOWANCE = timedelta(hours=24)
 class AttackTiming(StrEnum):
     """Where the first observed attacks fall against one point of a case.
 
-    The history records only the first observation of attacks, the case's
-    ``A``, so an attack observed again later is not seen.
+    The first observation of attacks is the first status that reports them,
+    or the case's ``A`` if that is earlier.  Only the first is recorded, so
+    an attack observed again later is not seen.
     """
 
     #: No attacks were observed.
@@ -218,7 +219,8 @@ class AttacksAfterDeployment(BaseModel):
 
 
 class ParticipantPathCounts(BaseModel):
-    """One participant's embargo Invites, by how each ended.
+    """One participant's embargo Invites, by how each ended, and whether
+    attacks were observed after its report closure.
 
     An Invite is counted when it puts an RSVP deadline on the participant's
     consent row (CEH-04-017).  The first stub Invite to the case records
@@ -527,7 +529,8 @@ class EmbargoOutlive(BaseModel):
 
 class CasePathCounts(BaseModel):
     """The case's embargo revisions, its embargo duration, how long its
-    embargo outlived each public signal, and its embargo breaches.
+    embargo outlived each public signal, its embargo breaches, and whether
+    attacks were observed after every deployer had deployed.
 
     Fields:
         default_replaced: Whether a negotiated embargo replaced the default

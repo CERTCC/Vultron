@@ -125,6 +125,7 @@ A margin is the time between the two events of an ordering desideratum, so each 
 
 Some preferences are not orders of two events.
 These preferences are about the shape of a history: how many steps it has, or how the participants reached a decision.
+The two attack indicators are the exception: each one reads the order of two events, but neither is a desideratum ([ADR-0229](../../adr/0229-a-close-is-judged-against-the-closers-completion-events.md)).
 
 | Preference | Measure |
 |---|---|
@@ -134,13 +135,13 @@ These preferences are about the shape of a history: how many steps it has, or ho
 | A report is judged correctly: a real vul is Valid and a bogus report is Invalid | For each participant, the validation decisions known to be correct out of those whose correctness is known |
 | The embargo does not outlive public awareness, a public exploit or observed attacks ([ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)) | For the case, the time from the first status reporting each signal to the embargo exit, and that time as a share of the time the embargo had left; and whether the exit came within a protocol default allowance of 24 hours |
 | An embargo is not breached ([ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)) | For the case, one breach for each embargo that public awareness or a public exploit reached while it was in force, with its evidence and what each status said about it, never a count against a participant |
-| Attacks are not observed after a close ([ADR-0229](../../adr/0229-a-close-is-judged-against-the-closers-completion-events.md)) | For each participant that closed its report, whether attacks were first observed after the close |
+| Attacks are not observed after a close (ADR-0229) | For each participant that closed its report, whether attacks were first observed after the close |
 | Attacks are not observed after every deployer deployed (ADR-0229) | For the case, whether attacks were first observed after every deployer of the case had deployed; "no deployer" or "not all deployed" when no such moment came |
 
 [Embargo](embargo_desiderata.md#path-preferences) defines the measures about embargoes, [Awareness Before Exposure](awareness_before_exposure.md#path-preferences) defines the measure of correct validation, and [Defense Ready Before Exposure](defense_before_exposure.md#attacks-after-deployment-show-a-vulnerable-system-somewhere) defines the two attack indicators, each with the events that it reads.
-Each measure is a count or ratio from the event history, and no measure combines them into one reward function ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
-Most of the preferences grow out of the criteria for reward functions over RM and EM histories in the 2022 reports ([Reward Criteria (2022)](origins/reward_criteria_2022.md)), and the outlive and breach preferences come from ADR-0226.
-A path preference is not an order of two events, so it has a count or ratio of its own instead of a chance baseline.
+Each measure is a count, a ratio or a reading from the event history, and no measure combines them into one reward function ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
+Most of the preferences grow out of the criteria for reward functions over RM and EM histories in the 2022 reports ([Reward Criteria (2022)](origins/reward_criteria_2022.md)), the outlive and breach preferences come from ADR-0226, and the attack indicators come from ADR-0229.
+A path preference has a count, ratio or reading of its own instead of a chance baseline.
 [Chance Values for Path Preferences](path_preference_chance.md) gives the chance value of each count or ratio that the walk can give.
 
 The embargo-outlive goal is a path preference because the chance models hold no time, so case advice does not band it.
