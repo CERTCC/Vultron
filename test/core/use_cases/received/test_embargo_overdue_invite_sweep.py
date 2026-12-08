@@ -29,7 +29,6 @@ from unittest.mock import MagicMock
 
 import py_trees
 import pytest
-from py_trees.behaviour import Behaviour
 
 from test.core.use_cases.received.conftest import (
     seed_case_manager_participant,
@@ -38,7 +37,7 @@ from test.core.use_cases.received.conftest import (
 from test.support.act_runner import run_in_act, run_tree
 from test.support.embargo_register import activate, propose, reject
 from test.support.future_dates import days_from_now
-from test.support.ledger import is_consent_row_update
+from test.support.ledger import fail_commits, is_consent_row_update
 from test.support.objects import authored_at, make
 from test.support.owner_decision import (
     seeded_activation,
@@ -56,9 +55,6 @@ from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.embargo.embargo_clock_decisions import (
     OVERDUE_INVITES_SWEEP_NAME,
     embargo_clock_decisions,
-)
-from vultron.core.behaviors.embargo.nodes import (
-    invitation_expiry as _sweep_module,
 )
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
@@ -450,17 +446,12 @@ class TestSweepScope:
         """A refused commit writes no row; the sweep still succeeds, so the
         tree it runs in continues (CLP-10-059)."""
         dl, _embargo = _store(other_deadline=_PAST)
-        original = _sweep_module.create_commit_and_record_expiry_tree
-
-        def _invitee_refused(**kwargs: Any) -> Behaviour:
-            if kwargs["invitee_id"] == _INVITEE:
-                return py_trees.behaviours.Failure(name="RefusedExpiry")
-            return original(**kwargs)
-
-        monkeypatch.setattr(
-            _sweep_module,
-            "create_commit_and_record_expiry_tree",
-            _invitee_refused,
+        # The ledger refuses the invitee's expiry entry; the other's commits.
+        fail_commits(
+            monkeypatch,
+            when=lambda kw: (
+                kw["payload_snapshot"]["object"]["attributedTo"] == _INVITEE
+            ),
         )
 
         with caplog.at_level("WARNING"):
@@ -482,16 +473,8 @@ class TestSweepScope:
     ) -> None:
         """An internal error is never absorbed as a refusal (ADR-0095)."""
 
-        class _Crash(py_trees.behaviour.Behaviour):
-            def update(self) -> py_trees.common.Status:
-                raise RuntimeError("boom")
-
         dl, _embargo = _store()
-        monkeypatch.setattr(
-            _sweep_module,
-            "create_commit_and_record_expiry_tree",
-            lambda **_: _Crash(name="Crash"),
-        )
+        fail_commits(monkeypatch, raises=RuntimeError("boom"))
         (decision,) = embargo_clock_decisions(_CASE_ID)
 
         result = run_tree(
@@ -751,3 +734,24 @@ def test_every_received_embargo_tree_with_a_case_takes_the_sweep() -> None:
     }
     unexpected = sorted(unstaged - no_stage_reasons.keys())
     assert unexpected == [], f"embargo trees with no sweep stage: {unexpected}"
+
+
+@pytest.mark.spec("BT-25-003")
+def test_an_expiry_item_of_the_wrong_type_is_a_wiring_fault() -> None:
+    """The expiry step reads only an InvitationToExpire from the loop."""
+    from vultron.core.behaviors.embargo.nodes.invitation_expiry import (
+        INVITATION_TO_EXPIRE_KEY,
+        _SeedInvitationKeys,
+    )
+    from vultron.errors import VultronWiringError
+
+    scope = _SeedInvitationKeys(
+        name="ExpiryKeys", child=py_trees.behaviours.Success(name="Step")
+    )
+    storage = py_trees.blackboard.Blackboard.storage
+    storage[f"/{INVITATION_TO_EXPIRE_KEY}"] = "not an invitation"
+    try:
+        with pytest.raises(VultronWiringError, match="InvitationToExpire"):
+            list(scope.tick())
+    finally:
+        storage.pop(f"/{INVITATION_TO_EXPIRE_KEY}", None)

@@ -48,16 +48,16 @@ proposer.
 """
 
 import json
-from collections.abc import Callable
 from datetime import datetime
 from typing import TYPE_CHECKING, ClassVar, cast
 
-import py_trees
 from py_trees.common import Status
 
 from vultron.core.behaviors.delegated_authorship import delegated_authorship
 from vultron.core.behaviors.embargo.decided_entries import (
-    decide_commit_and_apply,
+    ComposesEmbargoDecisionCommits,
+    EmbargoDecision,
+    decide_embargo_act,
 )
 from vultron.core.behaviors.embargo.nodes.proposer_port import (
     EMBARGO_PROPOSER_INPUT,
@@ -75,14 +75,13 @@ from vultron.core.behaviors.embargo.rsvp_stamp import (
     invite_rsvp_deadline,
     stamp_invite_rsvp_deadline,
 )
+from vultron.core.behaviors.embargo_entry_commits import PlannedEmbargoEntry
 from vultron.core.behaviors.emit_capable import EmitCapable
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
 )
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
-from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.participants.recipients import invitation_recipients
@@ -94,7 +93,6 @@ from vultron.errors import (
 
 if TYPE_CHECKING:
     from vultron.config.actor import ActorConfig
-    from vultron.core.ports.sync_activity import SyncActivityPort
 
 #: Ledger ``semantic_type`` of a relayed ``Invite(EmbargoEvent)`` emission — the
 #: same value the guarded commit derives for the received proposal, so the
@@ -170,10 +168,7 @@ class CollectEmbargoInviteRecipientsNode(DataLayerActionWithPorts):
 
 
 class RelayEmbargoInviteToEachNode(
-    ReceivedRequestInputMixin,
-    DataLayerActionWithPorts,
-    EmitCapable,
-    StateWriteCapable,
+    ReceivedRequestInputMixin, ComposesEmbargoDecisionCommits, EmitCapable
 ):
     """Emit, commit and record one relayed ``Invite(EmbargoEvent)`` per recipient.
 
@@ -202,8 +197,10 @@ class RelayEmbargoInviteToEachNode(
     the exception escapes to ``BTBridge``, which reports the tree as FAILURE
     with ``internal_error`` set, and the handler raises rather than reporting
     REFUSED (BT-14-001 without the masking the pitfalls table warns of).
-    Every Invite of the relay is built, queued and committed, each followed
-    by its invitee's row, in one transaction, and the tree runs this node in
+    Every Invite of the relay is built and its row decided in the step;
+    the node's work-list loop then queues and commits each Invite, followed
+    by its invitee's row, in the act's own tree (BT-25-002) and in one
+    transaction, and the tree runs this node in
     the same ``ActTransaction`` as the proposal it relays (CLP-07-015,
     ADR-0146): a fault for any recipient keeps no Invite for any of them,
     no row change and not the proposal's own entries either, so no
@@ -230,8 +227,8 @@ class RelayEmbargoInviteToEachNode(
         self._actor_config = actor_config
         self._answers = answers
         self._proposal_request: str | None = None
-        self._sync_port: SyncActivityPort | None = None
         self._recipients: list[str] = []
+        self._relayed: list[tuple[str, str, str | None]] = []
 
     # Set by a subclass whose *answers* is not the proposal it carries out
     # (CM-24-020): see :meth:`_carried_out_request`.
@@ -241,7 +238,6 @@ class RelayEmbargoInviteToEachNode(
         **DataLayerActionWithPorts.INPUT_PORTS,
         _RECIPIENTS_KEY: PortInformation(data_type=list, required=True),
         **EMBARGO_PROPOSER_INPUT,
-        "sync_port": PortInformation(data_type=object, required=False),
     }
 
     @classmethod
@@ -258,18 +254,12 @@ class RelayEmbargoInviteToEachNode(
         return {
             _RECIPIENTS_KEY: f"/{_RECIPIENTS_KEY}",
             **EMBARGO_PROPOSER_REMAPPING,
-            "sync_port": "/sync_port",
         }
 
     def initialise(self) -> None:
         super().initialise()
+        self._relayed = []
         self._load_relay_inputs()
-        try:
-            self._sync_port = cast(
-                "SyncActivityPort | None", self.get_input("sync_port")
-            )
-        except py_trees.ports.NoDataAvailable, NotImplementedError:
-            self._sync_port = None
 
     def _load_relay_inputs(self) -> None:
         """Read what to relay: the recipients the collect node resolved and
@@ -325,22 +315,27 @@ class RelayEmbargoInviteToEachNode(
         if (f := self._require_factory()) is not None:
             self.logger.error("%s: %s", self.name, self.feedback_message)
             return f
-        # Every Invite is built (which stores it), queued and committed, with
-        # its invitee's row, in one transaction: a failure for any recipient
-        # leaves no Invite and no row for any of them.  Inside the act's
-        # ActTransaction this block is part of the act (ADR-0146).
-        with cast(CaseOutboxPersistence, self.datalayer).transaction():
-            for recipient_id in self._recipients:
-                self._relay_to(recipient_id)
-        self.feedback_message = (
+        self._plan_relays(
+            [e for r in self._recipients for e in self._relay_to(r)],
             f"Relayed embargo '{self._embargo_id}' on case '{self._case_id}'"
-            f" to {len(self._recipients)} participant(s)"
+            f" to {len(self._recipients)} participant(s)",
         )
-        self.logger.info("%s: %s", self.name, self.feedback_message)
         return Status.SUCCESS
 
-    def _relay_to(self, recipient_id: str) -> None:
-        """Factory → outbox → commit → consent, for one invitee; raises on failure."""
+    def _plan_relays(
+        self, entries: list[PlannedEmbargoEntry], report: str
+    ) -> None:
+        """Plan every Invite and row entry for the loop; *report* once kept.
+
+        Each Invite is built (which stores it) and its row decided now; the
+        loop then queues each Invite just before its entry commits, then
+        commits its row's, in the node's one transaction (ADR-0146).
+        """
+        self._plan_embargo_entries(self._case_id, entries)
+        self._report_once_committed(report)
+
+    def _relay_to(self, recipient_id: str) -> list[PlannedEmbargoEntry]:
+        """Build the Invite to *recipient_id* and decide its row; the entries."""
         assert self.trigger_activity_factory is not None
         assert self.actor_id is not None
         dl = cast(CaseOutboxPersistence, self.datalayer)
@@ -374,29 +369,69 @@ class RelayEmbargoInviteToEachNode(
             min_rsvp_window=stamp.min_rsvp_window,
             at=self._require_act_instant(),
         )
-        rsvp_deadline = invite_rsvp_deadline(json.loads(blob))
-
-        def _send_and_commit() -> None:
-            # Sent, then recorded: the entry records a completed act
-            # (ADR-0119).  Both run in the act's transaction, so a failed
-            # commit takes the queued Invite back out with it (ADR-0146).
-            self._queue(activity_id)
-            self._commit_emission(activity_id, blob)
-
-        self._invite_where_legal(
-            dl,
-            recipient_id,
-            rsvp_deadline,
+        decision = self._decide_invite(
+            recipient_id, invite_rsvp_deadline(json.loads(blob))
+        )
+        self._relayed.append(
+            (self._embargo_id, recipient_id, self._attributed_to())
+        )
+        # Sent, then recorded: the entry records a completed act (ADR-0119);
+        # the row's Update follows and names the Invite, its immediate
+        # cause (RF-08-005), then the row is copied in (ADR-0124).
+        return self._decision_entries(
+            decision,
             cause_id=activity_id,
-            send_and_commit=_send_and_commit,
+            in_reply_to=activity_id,
+            act_commit=self._sent_just_before(
+                self._sent_activity_entry(
+                    case_id=self._case_id,
+                    activity_id=activity_id,
+                    activity_blob=blob,
+                    semantic_type=self._SEMANTIC_TYPE,
+                ),
+                send=lambda: self._queue(activity_id),
+            ),
         )
-        self.logger.info(
-            "CASE_MANAGER '%s' relayed embargo '%s' to '%s' for '%s' (EP-09-002)",
-            self.actor_id,
-            self._embargo_id,
-            recipient_id,
-            self._attributed_to() or self.actor_id,
-        )
+
+    def _decide_invite(
+        self, recipient_id: str, rsvp_deadline: datetime | None
+    ) -> EmbargoDecision:
+        """PEC ``INVITE`` on *recipient_id*'s row where legal, decided on a
+        staged store, with the Invite's deadline (CM-18-003, CM-28-013).
+
+        Where INVITE does not apply, the decision changes no row, and no
+        row entry follows the Invite.
+        """
+        # Regime 1 (ADR-0087): the relay follows the manager's own EM write on
+        # this case, so a missing case or invitee is an anomaly, not a lenient
+        # skip.  ``record_embargo_invite`` raises a ``VultronNotFoundError``,
+        # which would read as the sender's fault (REFUSED, ADR-0095), so it is
+        # re-raised as the internal error it is in the manager's own store.
+        try:
+            decision = decide_embargo_act(
+                cast(CaseOutboxPersistence, self.datalayer),
+                self._case_id,
+                lambda staged: EmbargoLifecycle(
+                    persistence=staged
+                ).record_embargo_invite(
+                    case_id=self._case_id,
+                    invitee_id=recipient_id,
+                    embargo_id=self._embargo_id,
+                    rsvp_deadline=rsvp_deadline,
+                ),
+            )
+        except VultronNotFoundError as exc:
+            raise RuntimeError(
+                f"{self.name}: the CASE_MANAGER's roster names '{recipient_id}'"
+                f" but its store has no record for it: {exc}"
+            ) from exc
+        if not decision.rows:
+            self.logger.info(
+                "%s: INVITE does not apply to '%s' (EP-09-004)",
+                self.name,
+                recipient_id,
+            )
+        return decision
 
     def _queue(self, activity_id: str) -> None:
         """Queue *activity_id* in the outbox.
@@ -414,73 +449,17 @@ class RelayEmbargoInviteToEachNode(
                 activity_id,
             )
 
-    def _commit_emission(self, activity_id: str, blob: str) -> None:
-        """Commit the emitted Invite as a canonical entry (ADR-0109, VM-08-003)."""
-        commit_emitted_activity(
-            datalayer=cast(CaseOutboxPersistence, self.datalayer),
-            actor_id=cast(str, self.actor_id),
-            case_id=self._case_id,
-            activity_id=activity_id,
-            activity_blob=blob,
-            semantic_type=self._SEMANTIC_TYPE,
-            sync_port=self._sync_port,
-        )
-
-    def _invite_where_legal(
-        self,
-        dl: CaseOutboxPersistence,
-        recipient_id: str,
-        rsvp_deadline: datetime | None,
-        *,
-        cause_id: str,
-        send_and_commit: Callable[[], None],
-    ) -> None:
-        """Commit the Invite, then the invitee's row; apply it by copying.
-
-        PEC ``INVITE`` on *recipient_id*'s row where legal, with the Invite's
-        deadline (CM-18-003, CM-28-013), decided on a staged store.  The
-        Invite *cause_id* commits first (*send_and_commit*), then the row's
-        ``Update(EmbargoConsent)``, naming that Invite, its immediate cause
-        (RF-08-005), then the row is copied in (ADR-0124, CLP-07-013).
-        Where INVITE does not apply, no row entry follows the Invite.
-        """
-        # Regime 1 (ADR-0087): the relay follows the manager's own EM write on
-        # this case, so a missing case or invitee is an anomaly, not a lenient
-        # skip.  ``record_embargo_invite`` raises a ``VultronNotFoundError``,
-        # which would read as the sender's fault (REFUSED, ADR-0095), so it is
-        # re-raised as the internal error it is in the manager's own store.
-        assert self.trigger_activity_factory is not None
-        assert self.actor_id is not None
-        try:
-            decision = decide_commit_and_apply(
-                datalayer=dl,
-                case_id=self._case_id,
-                decide=lambda staged: EmbargoLifecycle(
-                    persistence=staged
-                ).record_embargo_invite(
-                    case_id=self._case_id,
-                    invitee_id=recipient_id,
-                    embargo_id=self._embargo_id,
-                    rsvp_deadline=rsvp_deadline,
-                ),
-                trigger_activity=self.trigger_activity_factory,
-                actor_id=self.actor_id,
-                cause_id=cause_id,
-                in_reply_to=cause_id,  # the row follows the Invite
-                act_commit=send_and_commit,
-                at=self._require_act_instant(),
-            )
-        except VultronNotFoundError as exc:
-            raise RuntimeError(
-                f"{self.name}: the CASE_MANAGER's roster names '{recipient_id}'"
-                f" but its store has no record for it: {exc}"
-            ) from exc
-        if not decision.rows:
+    def _after_embargo_entries(self) -> Status:
+        for embargo_id, recipient_id, asker in self._relayed:
             self.logger.info(
-                "%s: INVITE does not apply to '%s' (EP-09-004)",
-                self.name,
+                "CASE_MANAGER '%s' relayed embargo '%s' to '%s' for '%s'"
+                " (EP-09-002)",
+                self.actor_id,
+                embargo_id,
                 recipient_id,
+                asker or self.actor_id,
             )
+        return Status.SUCCESS
 
 
 __all__ = [

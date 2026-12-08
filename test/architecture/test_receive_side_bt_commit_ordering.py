@@ -339,26 +339,18 @@ def _commit_node_types() -> tuple[type, ...]:
     received activity's commit.  ``ComposesLedgerCommit`` is every node
     that holds the commit subtree as its child (BT-25-001), the received
     commit, ``EmitCaseStatusUpdateNode`` and the CASE_MANAGER's notes among
-    them.  The others commit a CASE_MANAGER-authored activity they build
-    themselves in a nested tree only they can see (#6552), so they are named
-    here to be checked: ``CommitAndApplyInviteExpiryNode``
-    (the invitation expiry and its ``TIMED_OUT`` row, decided first so the
-    row is written only once both commit, ADR-0124),
-    ``RelayEmbargoInviteToEachNode`` (each relayed Invite and its
-    invitee's row, the late-Accept re-invite among them, a CASE_MANAGER
-    diversion's commit, CLP-10-026, ADR-0152), ``ExpireInvitationsNode`` (the overdue-invitation
-    sweep and the owner-close settle step, each running that expiry per row
-    in a nested tree, CM-28-015, CM-23-014),
-    ``_CaseManagerActivityBase`` (the termination ``Remove``,
-    ``CommitAndApplyEmbargoTerminationNode``),
+    them, the embargo relays, the invitation expiry and the stub re-issue
+    too.  The others are named here to be checked:
+    ``ExpireInvitationsNode`` (the overdue-invitation sweep and the
+    owner-close settle step, whose loop holds the expiry commit,
+    CM-28-015, CM-23-014), ``_CaseManagerActivityBase`` (the termination
+    ``Remove``,
+    ``CommitAndApplyEmbargoTerminationNode``) and
     ``EmitCaseStatusUpdateNode`` (the ``Add(CaseStatus)`` that follows an EM
-    change) and ``ReissueStubInvitesNode`` (each re-issued stub ``Invite``).
+    change).
     """
     from vultron.core.behaviors.case.nodes.lifecycle import (
         CommitCaseLedgerEntryNode,
-    )
-    from vultron.core.behaviors.case.nodes.stub_reissue import (
-        ReissueStubInvitesNode,
     )
     from vultron.core.behaviors.case_manager_commit import (
         _CaseManagerActivityBase,
@@ -366,28 +358,19 @@ def _commit_node_types() -> tuple[type, ...]:
     from vultron.core.behaviors.case_status_snapshot import (
         EmitCaseStatusUpdateNode,
     )
-    from vultron.core.behaviors.embargo.nodes.expiry_commit import (
-        CommitAndApplyInviteExpiryNode,
-    )
     from vultron.core.behaviors.embargo.nodes.invitation_expiry import (
         ExpireInvitationsNode,
-    )
-    from vultron.core.behaviors.embargo.nodes.relay import (
-        RelayEmbargoInviteToEachNode,
     )
     from vultron.core.behaviors.sync.commit_tree import ComposesLedgerCommit
     from vultron.core.behaviors.sync.nodes import CreateLogEntryNode
 
     return (
         ComposesLedgerCommit,
-        RelayEmbargoInviteToEachNode,
-        CommitAndApplyInviteExpiryNode,
         ExpireInvitationsNode,
         CommitCaseLedgerEntryNode,
         CreateLogEntryNode,
         _CaseManagerActivityBase,
         EmitCaseStatusUpdateNode,
-        ReissueStubInvitesNode,
     )
 
 

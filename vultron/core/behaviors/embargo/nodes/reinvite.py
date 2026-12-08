@@ -115,14 +115,11 @@ class ReinviteStaleAccepterNode(RelayEmbargoInviteToEachNode):
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
-        "sync_port": PortInformation(data_type=object, required=False),
     }
 
     @classmethod
     def _relay_input_remappings(cls) -> dict[str, str]:
-        return {
-            "sync_port": "/sync_port",
-        }
+        return {}
 
     def _load_relay_inputs(self) -> None:
         self._recipients = []

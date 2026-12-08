@@ -667,7 +667,9 @@ def test_a_termination_whose_stub_re_issue_fails_is_not_kept(
             mp,
             when=lambda kw: kw["semantic_type"] == "invite_actor_to_case",
         )
-        with pytest.raises(VultronBTInternalError, match="commit failed"):
+        with pytest.raises(
+            VultronBTInternalError, match="VultronLedgerCommitRefusedError"
+        ):
             _terminate(dl, owner.id_, case.id_)
     (replacement_id,) = failed
 
@@ -1159,7 +1161,7 @@ def test_a_re_issue_credits_the_asker_and_names_the_stub_it_supersedes(
     )
 
     with pytest.raises(_Built):
-        node._build_send_and_commit(MagicMock(), stale, None)
+        node._reissue(MagicMock(), stale, None)
 
     assert captured["in_reply_to"] == "https://example.org/invites/stale"
     authorship = captured["authorship"]

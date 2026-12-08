@@ -40,6 +40,7 @@ from vultron.core.behaviors.embargo.nodes.relay import (
     RelayEmbargoInviteToEachNode,
 )
 from vultron.core.behaviors.embargo.proposer import embargo_proposal
+from vultron.core.behaviors.embargo_entry_commits import PlannedEmbargoEntry
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
@@ -87,14 +88,11 @@ class RelayOpenProposalsToJoinerNode(RelayEmbargoInviteToEachNode):
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
-        "sync_port": PortInformation(data_type=object, required=False),
     }
 
     @classmethod
     def _relay_input_remappings(cls) -> dict[str, str]:
-        return {
-            "sync_port": "/sync_port",
-        }
+        return {}
 
     def _load_relay_inputs(self) -> None:
         self._recipients = [self._invitee_id]
@@ -130,17 +128,18 @@ class RelayOpenProposalsToJoinerNode(RelayEmbargoInviteToEachNode):
         entries = recorded_entries_for_case(
             case_id=case.id_, dl=self.datalayer
         )
+        planned: list[PlannedEmbargoEntry] = []
         for embargo_id in pending:
             self._embargo_id = embargo_id
             self._proposer_id, self._proposal_request = self._proposer_of(
                 case, embargo_id, entries
             )
-            self._relay_to(self._invitee_id)
-        self.feedback_message = (
+            planned.extend(self._relay_to(self._invitee_id))
+        self._plan_relays(
+            planned,
             f"Relayed {len(pending)} open embargo proposal(s) on case"
-            f" '{self._case_id}' to joiner '{self._invitee_id}'"
+            f" '{self._case_id}' to joiner '{self._invitee_id}'",
         )
-        self.logger.info("%s: %s", self.name, self.feedback_message)
         return Status.SUCCESS
 
     def _consent_row_for(

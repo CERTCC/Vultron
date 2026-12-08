@@ -834,6 +834,52 @@ class TestRelayEmbargoInviteToEachNode:
             )
 
     @pytest.mark.executes_as(MANAGER)
+    @pytest.mark.spec("BT-25-002")
+    @pytest.mark.spec("CLP-07-013")
+    @pytest.mark.spec("EP-09-004")
+    def test_each_invite_is_sent_and_committed_then_its_row_in_turn(
+        self, bt_scenario: BTTestScenario, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """One recipient's Invite and row commit before the next is sent.
+
+        The node's work-list loop keeps the per-recipient order the nested
+        commits had: queue the Invite, commit it, commit the invitee's row,
+        then the next recipient (ADR-0119, CLP-07-013).
+        """
+        from test.support.ledger import record_sends_and_commits
+        from vultron.core.models.embargo_consent_semantic_types import (
+            UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
+        )
+
+        _seed_case(
+            bt_scenario,
+            relayed=True,
+            participants={OTHER_A: None, OTHER_B: None},
+        )
+        events = record_sends_and_commits(monkeypatch, MANAGER)
+
+        bt_scenario.assert_success(
+            self._relay(bt_scenario, [OTHER_A, OTHER_B])
+        )
+
+        first, second = [a.id_ for a in _queued_invites(bt_scenario)]
+        kinds = [
+            kind if kind != "queued" else f"queued {object_id}"
+            for kind, object_id in events
+            if kind != "queued" or object_id in (first, second)
+        ]
+        assert kinds == [
+            f"queued {first}",
+            EMBARGO_INVITE_SEMANTIC_TYPE,
+            UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
+            f"queued {second}",
+            EMBARGO_INVITE_SEMANTIC_TYPE,
+            UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
+        ]
+        committed = [o for k, o in events if k == EMBARGO_INVITE_SEMANTIC_TYPE]
+        assert committed == [first, second]
+
+    @pytest.mark.executes_as(MANAGER)
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("SYNC-09-002")
     @pytest.mark.spec("CLP-07-015")

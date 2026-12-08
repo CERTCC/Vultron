@@ -80,11 +80,11 @@ def create_commit_and_record_expiry_tree(
 ) -> py_trees.behaviour.Behaviour:
     """Commit one expired invitation's ``TIMED_OUT`` row, then apply it.
 
-    The commit → effect half of the CM-28-009 expiry, shared by the lazy
-    Accept-time evaluation (:func:`invite_expiry_decision`), the
+    The commit → effect half of the CM-28-009 expiry, for the lazy
+    Accept-time evaluation (:func:`invite_expiry_decision`).  The
     owner-close settle step (CM-23-014) and the overdue-invitation sweep
-    (CM-28-015), which both reach it through
-    :class:`~vultron.core.behaviors.embargo.nodes.invitation_expiry.ExpireInvitationsNode`.
+    (CM-28-015) hold the same node in their work-list loop
+    (:class:`~vultron.core.behaviors.embargo.nodes.invitation_expiry.ExpireInvitationsNode`).
     The caller decides *that* the invitation has expired, the occasion; this
     node commits the CASE_MANAGER's act on it, the factory-built
     ``Update(EmbargoConsent)`` carrying the row, and only then writes it, so

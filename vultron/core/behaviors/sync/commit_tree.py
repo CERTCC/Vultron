@@ -155,10 +155,19 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
         # Cooperative: a node mixes this in ahead of its own base, whose
         # constructor takes the arguments.
         super().__init__(*args, **kwargs)
-        commit = create_commit_log_entry_tree()
+        commit = self._build_commit_child()
         commit.parent = self
         self.children = [commit]
         self._entry_published = False
+
+    def _build_commit_child(self) -> py_trees.behaviour.Behaviour:
+        """The node's one child, built once at construction: the commit subtree.
+
+        :class:`~vultron.core.behaviors.sync.commit_entries.ComposesLedgerCommits`
+        overrides it with the work-list loop over that subtree, so no node
+        builds a child it then discards.
+        """
+        return create_commit_log_entry_tree()
 
     def _publish_entry(self, entry: LedgerEntryToCommit) -> None:
         """Hand *entry* to the commit subtree that follows this step.
@@ -186,19 +195,37 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
         semantic_type: str,
         check_freshness: bool = True,
     ) -> None:
-        """Publish the entry recording an activity this node built and sealed.
+        """Publish the entry recording an activity this node built and sealed."""
+        self._publish_entry(
+            self._sent_activity_entry(
+                case_id=case_id,
+                activity_id=activity_id,
+                activity_blob=activity_blob,
+                semantic_type=semantic_type,
+                check_freshness=check_freshness,
+            )
+        )
+
+    @staticmethod
+    def _sent_activity_entry(
+        *,
+        case_id: str,
+        activity_id: str,
+        activity_blob: str,
+        semantic_type: str,
+        check_freshness: bool = True,
+    ) -> LedgerEntryToCommit:
+        """The entry recording an activity this node built and sealed.
 
         The sealed *activity_blob* the factory returned is the snapshot,
         verbatim: the same text the outbox delivers (VM-08-003).
         """
-        self._publish_entry(
-            LedgerEntryToCommit(
-                case_id=case_id,
-                object_id=activity_id,
-                semantic_type=semantic_type,
-                payload_snapshot=json.loads(activity_blob),
-                check_freshness=check_freshness,
-            )
+        return LedgerEntryToCommit(
+            case_id=case_id,
+            object_id=activity_id,
+            semantic_type=semantic_type,
+            payload_snapshot=json.loads(activity_blob),
+            check_freshness=check_freshness,
         )
 
     def _after_commit(self) -> Status:

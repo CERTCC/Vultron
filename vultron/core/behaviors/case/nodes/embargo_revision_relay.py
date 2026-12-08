@@ -148,7 +148,6 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
         CANDIDATE_KEY: PortInformation(
             data_type=CreationTimeRevisionCandidate | None, required=False
         ),
-        "sync_port": PortInformation(data_type=object, required=False),
     }
 
     @classmethod
@@ -156,7 +155,6 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
         return {
             "case_id": "/case_id",
             CANDIDATE_KEY: f"/{CANDIDATE_KEY}",
-            "sync_port": "/sync_port",
         }
 
     def _load_relay_inputs(self) -> None:
@@ -199,10 +197,14 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
         if not self._recipients:
             # The owner reported to itself, so there is nobody to invite.
             return Status.SUCCESS
-        if (status := super().update()) is not Status.SUCCESS:
-            return status
-        self._index_relayed()
-        return Status.SUCCESS
+        return super().update()
+
+    def _after_embargo_entries(self) -> Status:
+        # Indexed once the Invite has committed and been sent: the index
+        # follows the entry that records it (CLP-07-013).
+        if (status := super()._after_embargo_entries()) is Status.SUCCESS:
+            self._index_relayed()
+        return status
 
     @staticmethod
     def _open_revision(

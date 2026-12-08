@@ -188,12 +188,13 @@ class ComposesLedgerCommits(ComposesLedgerCommit):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        loop = create_commit_log_entries_loop()
-        loop.parent = self
-        self.children = [loop]
         self._published: tuple[
             LedgerEntryToCommit | PlannedLedgerEntry, ...
         ] = ()
+
+    def _build_commit_child(self) -> py_trees.behaviour.Behaviour:
+        """The loop over the commit subtree, the node's one child."""
+        return create_commit_log_entries_loop()
 
     def _publish_entries(
         self, entries: Sequence[LedgerEntryToCommit | PlannedLedgerEntry]
@@ -220,6 +221,24 @@ class ComposesLedgerCommits(ComposesLedgerCommit):
     def _publish_entry(self, entry: LedgerEntryToCommit) -> None:
         """Hand one entry to the loop, as a work list of one."""
         self._publish_entries([entry])
+
+    @staticmethod
+    def _sent_just_before(
+        entry: LedgerEntryToCommit, send: Callable[[], object]
+    ) -> PlannedLedgerEntry:
+        """*entry*, recording an activity *send* queues just before it commits.
+
+        The loop runs *send* when it reaches the entry: after every earlier
+        entry committed and right before this one does (ADR-0119), in the
+        node's transaction, so a refused commit takes the queued activity
+        back with it (OX-03-002, ADR-0146).
+        """
+
+        def _build() -> LedgerEntryToCommit:
+            send()
+            return entry
+
+        return PlannedLedgerEntry(build=_build)
 
     def _refused_index(self) -> int | None:
         """The index of the entry the loop stopped at, ``None`` if none.

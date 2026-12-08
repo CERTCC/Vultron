@@ -37,10 +37,7 @@ from vultron.core.behaviors.delegated_authorship import (
 from vultron.core.behaviors.embargo.rsvp_stamp import (
     stamp_rsvp_deadline,
 )
-from vultron.core.behaviors.sync.commit_tree import (
-    EmitsWithComposedCommit,
-    commit_emitted_activity,
-)
+from vultron.core.behaviors.sync.commit_tree import EmitsWithComposedCommit
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
@@ -78,7 +75,7 @@ def build_stub_invite(
     carries the terms of the embargo active now (CM-17-002).  The caller
     queues it and then commits it (CM-17-006, ADR-0119): an emit node
     through its commit child (:class:`_StubInviteEmitBase`), the reissue
-    through :func:`commit_stub_invite`.  *at* is the sending act's instant
+    through its work-list loop (``stub_reissue.py``).  *at* is the sending act's instant
     (ADR-0176): the Invite's ``published``, which its deadline is measured
     from.
     *authorship*, from :func:`delegated_authorship`, names who asked for the
@@ -128,33 +125,6 @@ def build_stub_invite(
         at=at,
     )
     return activity_id, activity_blob
-
-
-def commit_stub_invite(
-    *,
-    datalayer: CaseOutboxPersistence,
-    actor_id: str,
-    case_id: str,
-    activity_id: str,
-    activity_blob: str,
-) -> None:
-    """Commit the stub Invite just queued as its one canonical entry.
-
-    The recorded snapshot is the exact blob the port returned: the factory
-    owns its completeness (``context``, inline objects), and this same text
-    is what the outbox delivers (VM-08-003).  Raises
-    ``VultronLedgerCommitRefusedError`` when the ledger refuses the commit.
-    The commit runs as a nested tree: only the stub reissue still calls
-    this, until it composes the commit as a child (BT-25-001).
-    """
-    commit_emitted_activity(
-        datalayer=datalayer,
-        actor_id=actor_id,
-        case_id=case_id,
-        activity_id=activity_id,
-        activity_blob=activity_blob,
-        semantic_type=INVITE_SEMANTIC_TYPE,
-    )
 
 
 class _StubInviteEmitBase(EmitsWithComposedCommit):
@@ -289,5 +259,4 @@ class _StubInviteEmitBase(EmitsWithComposedCommit):
 __all__ = [
     "INVITE_SEMANTIC_TYPE",
     "build_stub_invite",
-    "commit_stub_invite",
 ]
