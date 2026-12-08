@@ -426,11 +426,8 @@ WRITES_NO_CASE_STATE: dict[tuple[str, str], str] = {
     ): _REPLICATION,
     (f"{_B}.sync.nodes.fanout", "SendLogEntryToEachNode"): _REPLICATION,
     (f"{_B}.sync.nodes.receive", "BufferOutOfOrderEntryNode"): _HELD_ANNOUNCE,
-    (f"{_B}.sync.nodes.receive", "BufferPreGenesisEntryNode"): _HELD_ANNOUNCE,
-    (
-        f"{_B}.sync.nodes.held_copy",
-        "HoldEntryAheadOfHeldCaseCopyNode",
-    ): _HELD_ANNOUNCE,
+    # The base of BufferPreGenesisEntryNode and HoldEntryAheadOfHeldCaseCopyNode.
+    (f"{_B}.sync.nodes._helpers", "HoldReceivedAddNode"): _HELD_ANNOUNCE,
     (f"{_B}.sync.nodes.receive", "PersistReceivedLogEntryNode"): _LEDGER,
     (
         f"{_B}.sync.nodes.genesis_reject",

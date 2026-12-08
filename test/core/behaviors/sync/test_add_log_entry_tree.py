@@ -47,8 +47,8 @@ from vultron.core.behaviors.sync.add_log_entry_tree import (
     create_add_log_entry_tree,
 )
 from vultron.core.behaviors.sync.nodes import (
+    _helpers as _hold_helpers,
     genesis_reject as _genesis_reject,
-    receive as _receive,
 )
 from vultron.core.behaviors.sync.nodes.chain import _to_persistable_entry
 from vultron.core.behaviors.sync.nodes.replay_guard import (
@@ -2951,7 +2951,9 @@ def test_an_unheld_early_entry_inside_the_interval_names_the_withheld_reject(
     first, second = _early_entries(2)
     _set_clock(monkeypatch, _GENESIS_WAIT_START)
     _deliver_early_entry(datalayer, first)
-    monkeypatch.setattr(_receive, "hold_received_announce", lambda *a: False)
+    monkeypatch.setattr(
+        _hold_helpers, "hold_received_announce", lambda *a: False
+    )
 
     py_trees.blackboard.Blackboard.storage.clear()
     result = run_in_act(
@@ -2985,7 +2987,9 @@ def test_an_unheld_early_entry_names_the_genesis_reject_it_sent(
     the case and is refused for it."""
     (first,) = _early_entries(1)
     _set_clock(monkeypatch, _GENESIS_WAIT_START)
-    monkeypatch.setattr(_receive, "hold_received_announce", lambda *a: False)
+    monkeypatch.setattr(
+        _hold_helpers, "hold_received_announce", lambda *a: False
+    )
 
     py_trees.blackboard.Blackboard.storage.clear()
     result = run_in_act(
