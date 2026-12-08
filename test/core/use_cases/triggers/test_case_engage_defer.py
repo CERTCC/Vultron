@@ -322,13 +322,13 @@ class TestAddNoteToCaseViaBT:
         reset_datalayer(self.finder.id_)
         reset_datalayer(self.case_actor.id_)
 
+    @pytest.mark.spec("PCR-03-002")
     def test_add_note_creates_note_via_bt(self) -> None:
-        """SvcAddNoteToCaseUseCase returns a note object and the note_id is in
-        the case's notes list.
+        """SvcAddNoteToCaseUseCase stores the note it creates inside the BT
+        (CreateNoteNode) and leaves the actor's copy of the case alone.
 
-        This verifies AC-2 + AC-3: note creation now runs inside the BT
-        (CreateNoteNode), and attachment runs inside the BT
-        (AttachNoteFromResultNode), not in pre-BT procedural code.
+        The vendor is not the CASE_MANAGER: its copy gains the note only from
+        the CASE_MANAGER's ``add_note_to_case`` entry (PCR-03-005).
         """
         request = AddNoteToCaseTriggerRequest(
             actor_id=self.vendor.id_,
@@ -351,13 +351,10 @@ class TestAddNoteToCaseViaBT:
             "Expected note dict in result after BT-driven creation"
         )
 
-        # The case's notes list should contain the new note id
+        assert self.dl.read(result.note["id"]) is not None
         updated_case = self.dl.read(self.case.id_)
-        assert updated_case is not None
         assert isinstance(updated_case, VulnerabilityCase)
-        assert len(updated_case.notes) >= 1, (
-            "Expected case.notes to contain the new note after BT-driven attachment"
-        )
+        assert updated_case.notes == []
 
     def test_add_note_returns_activity_via_bt(self) -> None:
         """SvcAddNoteToCaseUseCase returns an activity dict built inside the BT."""

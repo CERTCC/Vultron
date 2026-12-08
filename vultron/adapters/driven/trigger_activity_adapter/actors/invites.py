@@ -94,6 +94,7 @@ class _InvitesMixin:
         rsvp_deadline: datetime | None = None,
         in_reply_to: str | None = None,
         report_statements: ReportStatements | None = None,
+        stub_summary: str | None = None,
         *,
         at: datetime,
     ) -> tuple[str, str]:
@@ -109,6 +110,9 @@ class _InvitesMixin:
         ``case`` is the case the factory builds the Invite's preview from,
         with any active embargo entity for CM-17-002 enrichment; when
         ``None`` it is read from the DataLayer by ``case_id``.
+        ``stub_summary``, when given, is the Case Owner's chosen summary
+        (CM-17-020): the preview is built from a copy of the case carrying
+        it, so the stored case is unchanged (PCR-03-002).
 
         Raises:
             VultronValidationError: When no case is given and the DataLayer
@@ -129,6 +133,10 @@ class _InvitesMixin:
             raise VultronValidationError(
                 f"invite_actor_to_case: no case '{case_id}' to build the"
                 " stub Invite's preview from (CM-17-010, ADR-0205)"
+            )
+        if stub_summary is not None:
+            resolved = resolved.model_copy(
+                update={"stub_summary": stub_summary}
             )
 
         activity = rm_invite_to_case_activity(

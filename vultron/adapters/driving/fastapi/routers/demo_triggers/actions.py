@@ -325,12 +325,13 @@ def demo_sync_log_entry(
 @router.post(
     "/{actor_id}/demo/set-stub-summary",
     status_code=status.HTTP_202_ACCEPTED,
-    summary="[Demo] Seed stub_summary on the actor's DataLayer copy of a case.",
+    summary="[Demo] Seed stub_summary on the CASE_MANAGER's copy of a case.",
     description=(
         "Demo-only scaffold. "
-        "Seeds ``stub_summary`` on the actor's local DataLayer copy of the "
-        "case so that a subsequent ``invite-actor-to-case`` trigger can build "
-        "the stub Invite (CM-17-010, MV-10-001, #4165). "
+        "Seeds ``stub_summary`` on the CASE_MANAGER's copy of the case, "
+        "which the stub Invite is built from (CM-17-010, MV-10-001, #4165). "
+        "An actor that is not the case's CASE_MANAGER is refused with 422 "
+        "(PCR-03-002). "
         "Only available in ``RunMode.PROTOTYPE``."
     ),
     operation_id="actors_demo_set_stub_summary",
@@ -343,12 +344,13 @@ def demo_set_stub_summary(
     dispatcher: TriggerDispatcher = Depends(get_trigger_dispatcher),
     actor_dl: DataLayer = Depends(get_trigger_dl),
 ) -> StatusResult:
-    """Seed stub_summary on the actor's DataLayer copy of a case (demo scaffold).
+    """Seed stub_summary on the CASE_MANAGER's copy of a case (demo scaffold).
 
-    Call this before ``invite-actor-to-case`` to satisfy the stub-Invite
-    precondition (CM-17-010, MV-10-001).
+    Call this as the CASE_MANAGER before an ``invite-actor-to-case`` to
+    satisfy the stub-Invite precondition (CM-17-010, MV-10-001).
 
-    Implements: CM-17-010, MV-10-001, TRIG-03-001, TRIG-09-001, TRIG-09-004.
+    Implements: CM-17-010, MV-10-001, PCR-03-002, TRIG-03-001, TRIG-09-001,
+    TRIG-09-004.
     """
     return run_trigger(
         SetStubSummaryTriggerRequest(

@@ -197,9 +197,9 @@ class SetStubSummaryTriggerRequest(
 ):
     """Trigger request for the demo-only ``set-stub-summary`` verb.
 
-    Seeds ``stub_summary`` on the requesting actor's local DataLayer copy of
-    the case so that a subsequent ``invite-actor-to-case`` trigger can build
-    the stub Invite (CM-17-010, MV-10-001, #4165).
+    Seeds ``stub_summary`` on the requesting CASE_MANAGER's copy of the
+    case, which the stub Invite is built from (CM-17-010, MV-10-001, #4165);
+    any other actor is refused (PCR-03-002).
     """
 
 

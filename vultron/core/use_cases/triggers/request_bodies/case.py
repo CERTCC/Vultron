@@ -245,9 +245,9 @@ class SyncLogEntryRequest(CaseTriggerRequest):
 class SetStubSummaryRequest(CaseTriggerRequest):
     """Request body for the demo set-stub-summary trigger.
 
-    Seeds ``stub_summary`` on the actor's local DataLayer copy of the case so
-    that a subsequent ``invite-actor-to-case`` trigger can build the stub
-    Invite (CM-17-010, MV-10-001, #4165).
+    Seeds ``stub_summary`` on the CASE_MANAGER's copy of the case, which the
+    stub Invite is built from (CM-17-010, MV-10-001, #4165).  Any other actor
+    is refused: its copy is a replica (PCR-03-002).
 
     TRIG-03-002: Unknown fields are silently ignored.
     """

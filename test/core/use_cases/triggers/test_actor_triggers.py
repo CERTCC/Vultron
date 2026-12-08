@@ -324,7 +324,9 @@ class _OwnerDirectInvite:
             _open_revision(self.manager_dl, self.case.id_)
 
     def trigger(
-        self, roles: Sequence[CVDRole] | None = (CVDRole.VENDOR,)
+        self,
+        roles: Sequence[CVDRole] | None = (CVDRole.VENDOR,),
+        stub_summary: str | None = None,
     ) -> dict[str, Any]:
         """Run the owner's trigger; return the activity it captured."""
         request = InviteActorToCaseTriggerRequest(
@@ -332,6 +334,7 @@ class _OwnerDirectInvite:
             case_id=self.case.id_,
             invitee_id=self.invitee.id_,
             roles=list(roles) if roles is not None else None,
+            stub_summary=stub_summary,
         )
         result = run_in_act(
             SvcInviteActorToCaseUseCase(
@@ -445,6 +448,42 @@ class TestSvcInviteActorToCaseUseCase:
         assert "attributedTo" not in activity
         assert "inReplyTo" not in activity
         assert "cc" not in activity
+
+    @pytest.mark.spec("CM-17-020")
+    @pytest.mark.spec("PCR-03-002")
+    def test_the_owners_chosen_summary_rides_on_the_request(self) -> None:
+        """The preview shows the summary the request names, and the owner's
+        stored case is unchanged: its copy is a replica it does not write.
+
+        The owner's copy holds no summary of its own, as a replica that was
+        never seeded holds none: the Invite is built all the same.
+        """
+        harness = _OwnerDirectInvite()
+        unseeded = harness.owner_dl.read_case(harness.case.id_)
+        assert unseeded is not None
+        harness.owner_dl.save(
+            unseeded.model_copy(update={"stub_summary": None})
+        )
+        before = harness.owner_dl.read_case(harness.case.id_)
+        assert before is not None
+        assert before.stub_summary is None
+
+        activity = harness.trigger(stub_summary="A flaw in a widget")
+
+        assert activity["object"]["preview"]["summary"] == "A flaw in a widget"
+        assert harness.owner_dl.read_case(harness.case.id_) == before
+
+    @pytest.mark.spec("CM-17-020")
+    def test_without_a_chosen_summary_the_preview_shows_the_cases(
+        self,
+    ) -> None:
+        harness = _OwnerDirectInvite()
+
+        activity = harness.trigger()
+
+        assert activity["object"]["preview"]["summary"] == (
+            "Security issue — details shared after acceptance"
+        )
 
     @pytest.mark.spec("CM-17-007")
     def test_invite_sends_no_recommend_actor_offer(self) -> None:

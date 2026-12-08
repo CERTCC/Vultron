@@ -117,11 +117,13 @@ class CaseTriggers(SessionBinding):
         return self._post("engage-case", {"case_id": self._require_case_id()})
 
     def set_stub_summary(self, stub_summary: str) -> WireTriggerResult:
-        """Seed stub_summary on this actor's DataLayer copy of the bound case.
+        """Seed stub_summary on this CASE_MANAGER's copy of the bound case.
 
-        Demo-only scaffold: sets ``stub_summary`` so a subsequent
-        :meth:`invite_actor_to_case` call can build the stub Invite
-        (CM-17-010, MV-10-001, #4165).
+        Demo-only scaffold: sets ``stub_summary`` so the CASE_MANAGER can
+        build the stub Invite (CM-17-010, MV-10-001, #4165).  The trigger
+        refuses an actor that is not the case's CASE_MANAGER (PCR-03-002); a
+        Case Owner names its own Invite's summary in
+        :meth:`invite_actor_to_case` instead.
         """
         return self._post(
             "set-stub-summary",
@@ -130,7 +132,11 @@ class CaseTriggers(SessionBinding):
         )
 
     def invite_actor_to_case(
-        self, *, invitee_id: str, roles: list[CVDRole] | None = None
+        self,
+        *,
+        invitee_id: str,
+        roles: list[CVDRole] | None = None,
+        stub_summary: str | None = None,
     ) -> WireTriggerResult:
         """Send the CASE_MANAGER this Case Owner's Invite (invite-actor-to-case).
 
@@ -140,11 +146,16 @@ class CaseTriggers(SessionBinding):
         :func:`~vultron.demo.helpers.polling.find_case_invite_for_actor`.  It
         stays the wire ``dict``: its ``object`` is the case's previewed
         reference, which only the case-Invite wire class reads (CM-11-013).
+
+        *stub_summary* is the summary the owner's Invite preview shows
+        (CM-17-020): an owner that is not the CASE_MANAGER does not write
+        its own copy of the case, so it names the summary here (PCR-03-002).
         """
         body: dict[str, Any] = {
             "case_id": self._require_case_id(),
             "invitee_id": invitee_id,
             **self._roles_body(roles),
+            **({"stub_summary": stub_summary} if stub_summary else {}),
         }
         return self._post("invite-actor-to-case", body)
 
