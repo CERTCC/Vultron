@@ -457,6 +457,18 @@ def test_publication_before_the_fix_breaks_what_it_precedes() -> None:
 
 
 @pytest.mark.spec("SHD-03-005")
+def test_the_status_has_exactly_the_six_states_of_adr_0235() -> None:
+    assert [s.value for s in DesideratumStatus] == [
+        "met",
+        "broken",
+        "in play",
+        "no longer applies",
+        "unknown",
+        "unscored",
+    ]
+
+
+@pytest.mark.spec("SHD-03-006")
 @pytest.mark.parametrize(
     ("value", "entered", "status"),
     [
@@ -490,7 +502,7 @@ def test_a_desideratums_state_is_read_from_the_ends_the_walk_can_reach(
     assert desideratum_status(reading) is status
 
 
-@pytest.mark.spec("SHD-03-005")
+@pytest.mark.spec("SHD-03-006")
 def test_a_report_closed_as_invalid_leaves_its_valid_desiderata_behind() -> (
     None
 ):
@@ -520,7 +532,7 @@ def test_a_report_closed_as_invalid_leaves_its_valid_desiderata_behind() -> (
     assert statuses[r"$\evF_i \prec \evExOwn$"] is DesideratumStatus.BROKEN
 
 
-@pytest.mark.spec("SHD-03-005")
+@pytest.mark.spec("SHD-03-006")
 def test_a_fix_ready_before_any_embargo_leaves_its_exit_desideratum_in_play() -> (
     None
 ):

@@ -259,17 +259,37 @@ groups:
     - ADR-0235
     statement: >-
       The case shadow tool MUST mark each desideratum of a vendor's scope with
-      one of six states: met, broken, in play, no longer applies, unknown or
-      not scored. A scored desideratum's state MUST be read from the ends the
-      vendor's walk can still reach: no longer applies when no end enters its
-      scope; broken when some end enters its scope and no end meets it; met
-      when every end enters its scope and meets it; and in play otherwise.
+      one of six states. The states are met, broken, in play, no longer
+      applies, unknown and not scored.
     rationale: >-
       A case's standing and case advice use one list of states, so "met"
-      means the same thing on every page (ADR-0235 rule 1). A desideratum whose
-      scope the case can no longer enter is neither met nor broken. A case
-      score still counts such a desideratum as met (ADR-0182); that is a
-      scoring rule, not a state, so the score does not change.
+      means the same thing on every page (ADR-0235 rule 1).
+    verification: >-
+      `test/measure/standing/test_standing.py::test_the_status_has_exactly_the_six_states_of_adr_0235`
+      asserts the six states, and
+      `test/shadow/dashboard/view/test_labels.py::test_every_state_and_status_has_a_badge`
+      asserts the shadow shows a badge for each.
+    stories:
+    - story_2026_103
+  - id: SHD-03-006
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      A scored desideratum's state MUST be read from the ends the vendor's walk
+      can still reach. It no longer applies when no end enters its scope. It is
+      broken when some end enters its scope and no end meets it. It is met when
+      every end enters its scope and meets it. Otherwise it is in play.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-005
+    rationale: >-
+      A desideratum whose scope the case can no longer enter is neither met
+      nor broken. A case score still counts such a desideratum as met
+      (ADR-0182); that is a scoring rule, not a state, so the score does not
+      change. Ends that meet it beside ends that never enter its scope leave
+      it in play, because the case can still leave it without a case to answer.
     verification: >-
       `test/measure/standing/test_standing.py::test_a_desideratums_state_is_read_from_the_ends_the_walk_can_reach`
       asserts each state, the mixed "meet or never enter" case among them,
