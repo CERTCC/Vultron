@@ -27,6 +27,7 @@ from test.support.act_runner import run_in_act
 from test.support.ledger_rebuild import run_use_case
 from test.support.objects import authored_at, make
 from test.support.received import received_event
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.datalayer_sqlite.engine import fresh_memory_url
@@ -74,6 +75,7 @@ def _submit(dl: SqliteDataLayer, name: str) -> str:
                 recipient_id=VENDOR,
             ),
             trigger_activity=TriggerActivityAdapter(dl),
+            **use_case_ports(dl),
             clock=SystemClock(),
         )
     )

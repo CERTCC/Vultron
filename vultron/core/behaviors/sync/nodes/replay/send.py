@@ -27,11 +27,13 @@ from typing import cast
 
 import py_trees
 from py_trees.common import Status
-from py_trees.ports import NoDataAvailable
 
 from vultron.core.behaviors.helpers import (
+    SYNC_PORT_INPUT,
+    SYNC_PORT_REMAPPING,
     DataLayerActionWithPorts,
     PortInformation,
+    read_sync_port,
 )
 from vultron.core.behaviors.sync.nodes.embargo_pause import (
     LedgerSuffixSend,
@@ -61,7 +63,6 @@ from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.errors import (
     VultronRefusalError,
-    VultronWiringError,
 )
 
 logger = logging.getLogger(__name__)
@@ -89,11 +90,12 @@ class SendMissingEntriesNode(DataLayerActionWithPorts):
     a recorded pause stays, since the suffix was not all sent.
     """
 
+    _sync_port: SyncActivityPort
+
     def __init__(
         self, name: str | None = None, *, scope: str | None = None
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._sync_port: SyncActivityPort | None = None
         self.scope = scope
 
     def _instance_port_remappings(self) -> dict[str, str]:
@@ -108,7 +110,7 @@ class SendMissingEntriesNode(DataLayerActionWithPorts):
             data_type=object, required=True
         ),
         "replay_from_index": PortInformation(data_type=int, required=True),
-        "sync_port": PortInformation(data_type=object, required=False),
+        **SYNC_PORT_INPUT,
     }
 
     @classmethod
@@ -119,11 +121,12 @@ class SendMissingEntriesNode(DataLayerActionWithPorts):
             "replay_peer_id": "/replay_peer_id",
             "replay_case_ledger_entries": "/replay_case_ledger_entries",
             "replay_from_index": "/replay_from_index",
-            "sync_port": "/sync_port",
+            **SYNC_PORT_REMAPPING,
         }
 
     def initialise(self) -> None:
         super().initialise()
+        self._sync_port = read_sync_port(self)
         self.case_actor_id_bb: str = self.get_input("case_actor_id")
         self.replay_case_id: str = self.get_input("replay_case_id")
         self.replay_peer_id: str = self.get_input("replay_peer_id")
@@ -131,22 +134,11 @@ class SendMissingEntriesNode(DataLayerActionWithPorts):
             "replay_case_ledger_entries"
         )
         self.replay_from_index: int = self.get_input("replay_from_index")
-        try:
-            self._sync_port = cast(
-                SyncActivityPort, self.get_input("sync_port")
-            )
-        except NoDataAvailable, NotImplementedError:
-            self._sync_port = None
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
             return f
         assert self.datalayer is not None
-        if self._sync_port is None:
-            raise VultronWiringError(
-                f"{self.name}: sync_port must be injected to replay entries"
-            )
-
         case_id = self.replay_case_id
         peer_id = cast(str, self.replay_peer_id)
         entries = cast(list[CaseLedgerEntry], self.replay_case_ledger_entries)

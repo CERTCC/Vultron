@@ -37,6 +37,7 @@ from test.support.ledger import ledger_entries
 from test.support.objects import authored_at, make
 from test.support.received import received_event
 from test.support.trigger_results import activity_of
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
@@ -120,6 +121,7 @@ def test_a_pending_assertion_marker_is_not_a_ledger_entry(
             ),
             trigger_activity=TriggerActivityAdapter(dl),
             clock=SystemClock(),
+            **use_case_ports(dl),
         )
     )
 

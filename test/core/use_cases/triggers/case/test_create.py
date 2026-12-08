@@ -763,47 +763,6 @@ class TestCreateCaseTriggerLedger:
         activity = self.dl.read(activity_id)
         assert getattr(activity, "type_", None) == "Create"
 
-    @pytest.mark.spec("CLP-07-013")
-    @pytest.mark.parametrize(
-        "missing", ["wire_render_port", "sync_port"], ids=lambda m: m
-    )
-    def test_a_missing_port_refuses_before_anything_is_written(
-        self, missing: str
-    ) -> None:
-        """A trigger that could not commit the entries writes no case.
-
-        The ports are a composition fault, so the tree refuses before its
-        first write rather than leaving a case its ledger never records.
-        """
-        ports: dict[str, object] = {
-            "wire_render_port": As2WireRenderAdapter(),
-            "sync_port": SyncActivityAdapter(self.dl),
-        }
-        del ports[missing]
-        request = CreateCaseTriggerRequest(
-            actor_id=self.actor.id_,
-            name="Unwired Case",
-            content="c",
-            to=[_RECIPIENT],
-        )
-
-        # A composition fault is ours, not the client's: never a 422
-        # validation error (ARCH-20-001).
-        with pytest.raises(VultronBTInternalError, match=missing):
-            run_in_act(
-                SvcCreateCaseUseCase(
-                    self.dl,
-                    request,
-                    trigger_activity=TriggerActivityAdapter(self.dl),
-                    **ports,  # type: ignore[arg-type]
-                    clock=SystemClock(),
-                )
-            )
-
-        assert self.dl.list_objects("VulnerabilityCase") == []
-        assert self.dl.list_objects("CaseLedgerEntry") == []
-        assert self.dl.outbox_list() == []
-
     def _assert_nothing_of_the_case_is_kept(self) -> None:
         """The store holds nothing the failed creation wrote (CLP-07-013).
 

@@ -25,11 +25,13 @@ import logging
 from typing import cast
 
 from py_trees.common import Status
-from py_trees.ports import NoDataAvailable
 
 from vultron.core.behaviors.helpers import (
+    SYNC_PORT_INPUT,
+    SYNC_PORT_REMAPPING,
     DataLayerActionWithPorts,
     PortInformation,
+    read_sync_port,
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
@@ -41,7 +43,6 @@ from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.sync_helpers import sorted_case_ledger_entries
 from vultron.errors import (
     VultronRefusalError,
-    VultronWiringError,
 )
 
 logger = logging.getLogger(__name__)
@@ -57,8 +58,8 @@ class BackfillCanonicalLedgerToInviteeNode(DataLayerActionWithPorts):
     It keeps no replication state: the backfill commits with its Accept in
     one act or not at all (CLP-07-015).
 
-    A missing ``sync_port`` is a wiring fault and raises
-    ``VultronWiringError``, as the fan-out does (SYNC-02-003, #4126).
+    The sync port is a required input, as it is for the fan-out
+    (SYNC-02-003, HP-01-046, #4187).
 
     The entries go out through ``send_ledger_suffix``, the replay's own
     send, so the backfill stops at the first entry whose hash does not
@@ -66,44 +67,33 @@ class BackfillCanonicalLedgerToInviteeNode(DataLayerActionWithPorts):
     act then fails as a whole and keeps nothing (CLP-07-015).
     """
 
+    _sync_port: SyncActivityPort
+
     def __init__(
         self, case_id: str, invitee_id: str, name: str | None = None
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
         self.invitee_id = invitee_id
-        self._sync_port: SyncActivityPort | None = None
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
-        "sync_port": PortInformation(data_type=object, required=False),
+        **SYNC_PORT_INPUT,
     }
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return {"sync_port": "/sync_port"}
+        return dict(SYNC_PORT_REMAPPING)
 
     def initialise(self) -> None:
         super().initialise()
-        try:
-            self._sync_port = cast(
-                SyncActivityPort, self.get_input("sync_port")
-            )
-        except NoDataAvailable, NotImplementedError:
-            self._sync_port = None
+        self._sync_port = read_sync_port(self)
 
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
         assert self.datalayer is not None
         assert self.actor_id is not None
-        if self._sync_port is None:
-            raise VultronWiringError(
-                f"{self.name}: sync_port must be injected to backfill the"
-                f" ledger of case '{self.case_id}' to '{self.invitee_id}'"
-                " (SYNC-02-003, #4126)"
-            )
-
         entries = sorted_case_ledger_entries(
             cast(CasePersistence, self.datalayer), self.case_id
         )

@@ -44,6 +44,7 @@ from test.architecture import _corpus
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_in_act
 from test.support.objects import authored_at, make
+from test.support.use_case_ports import use_case_ports
 from vultron.core.behaviors.call_out import unwrap_call_out
 from vultron.core.models._helpers import own_annotations
 from vultron.core.models.fault_classes import (
@@ -672,7 +673,11 @@ def test_a_processing_fault_is_never_recorded_in_the_ledger() -> None:
         )
         event = received_event(activity, at=dl)
         assert isinstance(event, CreateProcessingFaultReceivedEvent)
-        result = run_in_act(CreateProcessingFaultReceivedUseCase(dl, event))
+        result = run_in_act(
+            CreateProcessingFaultReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
+        )
 
         assert result.disposition is HandlerDisposition.SKIPPED, result
         # The fault did arrive and was handled: intake archived it.

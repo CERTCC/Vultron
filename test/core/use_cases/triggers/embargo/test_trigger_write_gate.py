@@ -32,8 +32,10 @@ from test.support.embargo_register import (
 from test.support.ledger import committed_semantic_types
 from test.support.objects import make
 from test.support.trigger_results import activity_of
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
@@ -129,6 +131,7 @@ def test_non_manager_trigger_asks_and_writes_no_em_state(
             request,
             trigger_activity=TriggerActivityAdapter(finder_dl),
             clock=SystemClock(),
+            **use_case_ports(finder_dl),
         )
     )
 
@@ -169,6 +172,7 @@ def _propose(
             ),
             trigger_activity=TriggerActivityAdapter(dl),
             clock=SystemClock(),
+            **use_case_ports(dl),
         )
     )
 
@@ -254,6 +258,7 @@ def _answer_or_teardown(
                 trigger_activity=factory,
                 wire_render_port=render,
                 clock=SystemClock(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
     if kind == "reject":
@@ -266,6 +271,7 @@ def _answer_or_teardown(
                 trigger_activity=factory,
                 wire_render_port=render,
                 clock=SystemClock(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
     return run_in_act(
@@ -275,6 +281,7 @@ def _answer_or_teardown(
             trigger_activity=factory,
             wire_render_port=render,
             clock=SystemClock(),
+            sync_port=SyncActivityAdapter(dl),
         )
     )
 
@@ -327,6 +334,7 @@ def test_non_manager_revision_asks_and_writes_no_em_state(
             ),
             trigger_activity=TriggerActivityAdapter(finder_dl),
             clock=SystemClock(),
+            **use_case_ports(finder_dl),
         )
     )
 
@@ -375,6 +383,7 @@ def test_non_manager_propose_on_exited_case_is_refused_locally(
                 request,
                 trigger_activity=TriggerActivityAdapter(finder_dl),
                 clock=SystemClock(),
+                **use_case_ports(finder_dl),
             )
         )
 
@@ -420,6 +429,7 @@ def test_non_manager_propose_resolves_the_manager_before_storing_terms(
                 request,
                 trigger_activity=TriggerActivityAdapter(finder_dl),
                 clock=SystemClock(),
+                **use_case_ports(finder_dl),
             )
         )
 

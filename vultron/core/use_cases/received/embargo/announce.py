@@ -87,9 +87,10 @@ class _AnnounceEmbargoUpdateReceivedUseCase:
         self,
         dl: CasePersistence,
         request: object,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._trigger_activity = trigger_activity
@@ -111,12 +112,17 @@ class AnnounceEmbargoTerminationReceivedUseCase(
         self,
         dl: CasePersistence,
         request: AnnounceEmbargoTerminationReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         super().__init__(
-            dl, request, sync_port, wire_render_port, trigger_activity
+            dl,
+            request,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+            trigger_activity=trigger_activity,
         )
         self._request: AnnounceEmbargoTerminationReceivedEvent = request
 
@@ -159,12 +165,17 @@ class AnnounceEmbargoActivationReceivedUseCase(
         self,
         dl: CasePersistence,
         request: AnnounceEmbargoActivationReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         super().__init__(
-            dl, request, sync_port, wire_render_port, trigger_activity
+            dl,
+            request,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+            trigger_activity=trigger_activity,
         )
         self._request: AnnounceEmbargoActivationReceivedEvent = request
 

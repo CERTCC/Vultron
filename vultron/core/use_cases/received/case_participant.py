@@ -108,9 +108,10 @@ class _CaseOwnerParticipantMoveUseCase[
         self,
         dl: CasePersistence,
         request: MoveEvent,
-        sync_port: SyncActivityPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._wire_render_port = wire_render_port
@@ -208,9 +209,10 @@ class ReinstateParticipantInCaseReceivedUseCase(
         self,
         dl: CasePersistence,
         request: ReinstateParticipantInCaseReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         super().__init__(
             dl,
@@ -261,9 +263,10 @@ class RemoveParticipantFromCaseReceivedUseCase(
         self,
         dl: CasePersistence,
         request: RemoveParticipantFromCaseReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         super().__init__(
             dl,
@@ -309,9 +312,10 @@ class AnnounceAdmittedActReceivedUseCase:
         self,
         dl: CasePersistence,
         request: AnnounceAdmittedActReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._request = request

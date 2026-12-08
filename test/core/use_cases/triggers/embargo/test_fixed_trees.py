@@ -28,6 +28,7 @@ from typing import NoReturn
 import py_trees
 import pytest
 
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.core.behaviors.act_key_scope import unscoped
 from vultron.core.behaviors.embargo.trigger_lookups import (
@@ -139,11 +140,13 @@ def _built_tree(
     use_case_class: type[SvcFoundEmbargoTriggerBase], request: object
 ) -> py_trees.behaviour.Behaviour:
     """The tree the use case runs, set up as ``execute()`` sets it up."""
+    store = _UnreadableStore()
     use_case = use_case_class(
-        _UnreadableStore(),  # type: ignore[arg-type]
+        store,  # type: ignore[arg-type]
         request,
         trigger_activity=object(),  # type: ignore[arg-type]
         clock=SystemClock(),
+        **use_case_ports(store),  # type: ignore[arg-type]
     )
     use_case._at = datetime(2026, 12, 5, tzinfo=UTC)
     use_case._captured = {}
@@ -258,11 +261,13 @@ def test_terminate_takes_the_end_time_path_inside_its_one_tree() -> None:
 
 def test_a_request_that_names_no_case_is_a_wiring_fault() -> None:
     """The driving adapter only builds these triggers from case requests."""
+    store = _UnreadableStore()
     use_case = SvcWithdrawEmbargoUseCase(
-        _UnreadableStore(),  # type: ignore[arg-type]
+        store,  # type: ignore[arg-type]
         object(),
         trigger_activity=object(),  # type: ignore[arg-type]
         clock=SystemClock(),
+        **use_case_ports(store),  # type: ignore[arg-type]
     )
     with pytest.raises(VultronWiringError, match="case-scoped"):
         use_case._prepare()
@@ -270,11 +275,13 @@ def test_a_request_that_names_no_case_is_a_wiring_fault() -> None:
 
 def test_only_an_answer_names_the_proposal_it_answers() -> None:
     use_case_class, requests = _REQUESTS["withdraw"]
+    store = _UnreadableStore()
     use_case = use_case_class(
-        _UnreadableStore(),  # type: ignore[arg-type]
+        store,  # type: ignore[arg-type]
         requests[0],
         trigger_activity=object(),  # type: ignore[arg-type]
         clock=SystemClock(),
+        **use_case_ports(store),  # type: ignore[arg-type]
     )
     with pytest.raises(VultronWiringError, match="accept or reject"):
         use_case._answering_requested_proposal(
@@ -287,11 +294,13 @@ def test_a_termination_built_with_no_embargo_found_is_a_wiring_fault() -> None:
     commit node builds the ``Update``; reaching the builder without one
     means the tree is composed wrongly."""
     use_case_class, requests = _REQUESTS["terminate"]
+    store = _UnreadableStore()
     use_case = use_case_class(
-        _UnreadableStore(),  # type: ignore[arg-type]
+        store,  # type: ignore[arg-type]
         requests[0],
         trigger_activity=object(),  # type: ignore[arg-type]
         clock=SystemClock(),
+        **use_case_ports(store),  # type: ignore[arg-type]
     )
     use_case._prepare()
     use_case._result_out = {

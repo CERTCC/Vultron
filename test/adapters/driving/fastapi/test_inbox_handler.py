@@ -792,8 +792,8 @@ def test_make_dispatcher_gives_every_semantic_a_sync_port(
         "sqlite:///:memory:",
         actor_id="https://test.example/api/v2/actors/test-actor",
     )
-    # That each use case accepts the port is the architecture ratchet's job
-    # (test_received_use_cases_fan_out_commits.py); this pins the supply.
+    # That each use case requires the port is pinned by
+    # test/architecture/test_use_cases_require_ports.py; this pins the supply.
     for sem in use_case_map():
         factory = captured["port_factories"].get(sem)
         assert factory is not None, f"{sem.name} has no port factory"

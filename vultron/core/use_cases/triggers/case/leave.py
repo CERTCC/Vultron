@@ -84,10 +84,10 @@ class SvcLeaveCaseUseCase(SvcActivityTriggerBase):
         dl: CaseOutboxPersistence,
         request: object,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
-        sync_port: SyncActivityPort | None = None,
         call_out: CloseReportCallOutBundle = CLOSE_REPORT_DETERMINISTIC,
         *,
+        wire_render_port: WireRenderPort,
+        sync_port: SyncActivityPort,
         clock: ClockPort,
     ) -> None:
         super().__init__(
