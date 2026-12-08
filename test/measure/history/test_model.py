@@ -163,6 +163,27 @@ def test_only_an_embargo_start_replaces_an_embargo() -> None:
         CaseEvent(**_fields(replaces_embargo_id="urn:uuid:embargo-0"))
 
 
+@pytest.mark.spec("CEH-04-021")
+def test_a_proposal_belongs_to_the_case_and_names_its_proposer() -> None:
+    proposed = _fields(
+        kind=EventKind.EMBARGO_PROPOSED,
+        participant=None,
+        semantic_type=MessageSemantics.INVITE_TO_EMBARGO_ON_CASE,
+        embargo_id="urn:uuid:embargo-2",
+    )
+    with pytest.raises(ValidationError, match="name its proposer"):
+        CaseEvent(**proposed)
+    event = CaseEvent(**proposed, proposer="https://example.org/actors/x")
+    assert event.scope is EventScope.CASE
+    with pytest.raises(ValidationError, match="name its embargo"):
+        CaseEvent(
+            **{**proposed, "embargo_id": None},
+            proposer="https://example.org/actors/x",
+        )
+    with pytest.raises(ValidationError, match="only a proposal"):
+        CaseEvent(**_fields(proposer="https://example.org/actors/x"))
+
+
 @pytest.mark.spec("CEH-04-017")
 def test_an_invitation_carries_its_rsvp_deadline_and_only_it_may() -> None:
     invited = _fields(

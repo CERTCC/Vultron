@@ -78,6 +78,11 @@ class EventKind(StrEnum):
     CONSENT_DECLINED = "consent_declined"
     #: A participant's invitation to one embargo register entry timed out.
     CONSENT_TIMED_OUT = "consent_timed_out"
+    #: An embargo register entry was proposed: the entry recording its
+    #: proposal opened it (CEH-04-021).  A relayed copy of the proposal and
+    #: a re-invitation after a late ``Accept`` open no entry, so are none
+    #: (EMB-17-003).
+    EMBARGO_PROPOSED = "embargo_proposed"
     #: An embargo register entry went into force on the case (CEH-04-005).
     EMBARGO_START = "embargo_start"
     #: The embargo in force ended (CEH-04-005, CEH-04-006).
@@ -109,8 +114,13 @@ CONSENT_KINDS: frozenset[EventKind] = frozenset(
         EventKind.CONSENT_TIMED_OUT,
     }
 )
+#: The case's events about one embargo register entry.
 EMBARGO_KINDS: frozenset[EventKind] = frozenset(
-    {EventKind.EMBARGO_START, EventKind.EMBARGO_EXIT}
+    {
+        EventKind.EMBARGO_PROPOSED,
+        EventKind.EMBARGO_START,
+        EventKind.EMBARGO_EXIT,
+    }
 )
 
 #: The kinds that belong to the case rather than to one participant: the
@@ -177,8 +187,11 @@ class CaseEvent(BaseModel):
             row carries.  Required there and absent on every other kind
             (CEH-04-017).
         embargo_id: The embargo register entry a consent answer answers, or
-            the embargo that started or ended (CEH-04-009).  Required on
-            those kinds and absent on every other.
+            the embargo that was proposed, started or ended (CEH-04-009).
+            Required on those kinds and absent on every other.
+        proposer: For an embargo proposal, the participant that proposed
+            it (CEH-04-021).  Required there and absent on every other
+            kind.
         replaces_embargo_id: For an embargo start, the embargo that was in
             force until this one replaced it, as a revision does.
         exit_cause: For an embargo exit, the structured cause the entry
@@ -200,6 +213,7 @@ class CaseEvent(BaseModel):
     deadline: datetime | None = None
     rsvp_deadline: datetime | None = None
     embargo_id: NonEmptyString | None = None
+    proposer: NonEmptyString | None = None
     replaces_embargo_id: NonEmptyString | None = None
     exit_cause: dict[str, JsonValue] | None = None
 
@@ -255,6 +269,11 @@ class CaseEvent(BaseModel):
             problems.append(f"a {kind} event must name its embargo")
         if not needs_embargo and self.embargo_id is not None:
             problems.append(f"a {kind} event names no embargo")
+        proposal = kind is EventKind.EMBARGO_PROPOSED
+        if proposal and self.proposer is None:
+            problems.append("a proposal must name its proposer")
+        if not proposal and self.proposer is not None:
+            problems.append("only a proposal names a proposer")
         if kind is not EventKind.EMBARGO_EXIT and self.exit_cause is not None:
             problems.append("only an embargo exit carries a cause")
         if (

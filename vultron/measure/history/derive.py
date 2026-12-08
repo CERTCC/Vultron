@@ -21,9 +21,10 @@ an event for each state it moves forward, nothing for a state already reached
 CEH-04-016).  A status is identified by its ``id``, so a snapshot that carries
 a participant's whole status list re-reports nothing it already recorded.
 
-Joining, embargo start and exit, consent answers and the Case Owner's close
-of the case move no status dimension, so they come from the entry's
-**semantic type and carried object** (CEH-04-005, CEH-04-010, CEH-04-018).
+Joining, an embargo's proposal, start and exit, consent answers and the Case
+Owner's close of the case move no status dimension, so they come from the
+entry's **semantic type and carried object** (CEH-04-005, CEH-04-010,
+CEH-04-018, CEH-04-021).
 An embargo invitation comes from a carried consent row that newly reads
 ``INVITED`` with an RSVP deadline (CEH-04-017).
 ``notes/case-event-history.md`` gives the reasoning.
@@ -160,6 +161,7 @@ class _Entry:
         deadline: datetime | None = None,
         rsvp_deadline: datetime | None = None,
         embargo_id: str | None = None,
+        proposer: str | None = None,
         replaces_embargo_id: str | None = None,
         exit_cause: dict[str, JsonValue] | None = None,
     ) -> CaseEvent:
@@ -178,6 +180,7 @@ class _Entry:
             deadline=deadline,
             rsvp_deadline=rsvp_deadline,
             embargo_id=embargo_id,
+            proposer=proposer,
             replaces_embargo_id=replaces_embargo_id,
             exit_cause=exit_cause,
         )
@@ -350,15 +353,44 @@ class _Deriver:
         self._remember_end_time(obj)
 
     def _on_proposal(self, context: _Entry, obj: object) -> None:
-        """A proposed embargo: keep its end time; a new one is ``PROPOSED``.
+        """A proposed embargo: keep its end time; a new one is ``PROPOSED``,
+        and its proposal an event (CEH-04-021).
 
         The CASE_MANAGER fans one proposal out as an Invite to each
-        participant, so only the first Invite of an embargo opens its entry.
+        participant, and re-invites a late accepter to an embargo already
+        registered (EMB-17-003), so only the first Invite of an embargo
+        opens its entry and is its proposal.  The proposer is the Invite's
+        ``attributedTo`` when the CASE_MANAGER relayed it for the proposer,
+        and its ``actor`` when the proposer sent it, which then carries no
+        ``attributedTo`` (CM-24-002, CM-24-021).
         """
         self._remember_end_time(obj)
         embargo_id = actor_uri(obj)
-        if embargo_id is not None:
-            self.register.propose(embargo_id)
+        if embargo_id is None:
+            self._unreadable(
+                context.log_index, "an embargo proposal names no embargo"
+            )
+            return
+        if not self.register.propose(embargo_id):
+            return
+        proposer = (
+            actor_uri(
+                first_present(context.payload, "attributedTo", "attributed_to")
+            )
+            or context.actor
+        )
+        if proposer is None:
+            self._unreadable(
+                context.log_index, "an embargo proposal names no proposer"
+            )
+            return
+        self.events.append(
+            context.event(
+                EventKind.EMBARGO_PROPOSED,
+                embargo_id=embargo_id,
+                proposer=proposer,
+            )
+        )
 
     def _on_proposal_rejected(self, context: _Entry, obj: object) -> None:
         """The Case Owner's ``Update(EmbargoEvent{status: REJECTED})`` of a

@@ -29,6 +29,7 @@ from test.measure.history.builders import (
     DEPLOYER,
     EMBARGO,
     EMBARGO_2,
+    EMBARGO_3,
     EMBARGO_END,
     INVITEE,
     OWNER,
@@ -697,6 +698,109 @@ def test_the_case_close_follows_an_ownership_transfer() -> None:
     closed = ledger.leave(REPORTER)
     (event,) = ledger.history().of_kind(EventKind.CASE_CLOSED)
     assert event.log_index == closed
+
+
+def _relay(proposer: str) -> dict[str, str]:
+    """The fields of a CASE_MANAGER's Invite sent for *proposer*: a relayed
+    copy of a proposal, or a re-invitation (EMB-17-003), which names the
+    CASE_MANAGER itself for the default embargo it made."""
+    return {"target": VENDOR, "attributedTo": proposer}
+
+
+@pytest.mark.spec("CEH-04-021")
+@pytest.mark.spec("CEH-03-009")
+def test_each_proposed_register_entry_is_one_proposal_event() -> None:
+    """A proposal its proposer sent names it as ``actor``; one the
+    CASE_MANAGER relayed first names it in ``attributedTo`` (CM-24-002).
+    The relayed copies of a proposal, and the re-invitations after a late
+    ``Accept`` to an embargo in force or open, are no proposal
+    (EMB-17-003)."""
+    ledger = Ledger()
+    ledger.standard_genesis()
+    sent = ledger.add(
+        "invite_to_embargo_on_case", "Invite", REPORTER, embargo(EMBARGO_2)
+    )
+    # A relayed copy of the reporter's proposal, to the vendor.
+    ledger.add(
+        "invite_to_embargo_on_case",
+        "Invite",
+        CM,
+        embargo(EMBARGO_2),
+        **_relay(REPORTER),
+    )
+    relayed = ledger.add(
+        "invite_to_embargo_on_case",
+        "Invite",
+        CM,
+        embargo(EMBARGO_3),
+        **_relay(VENDOR),
+    )
+    # Re-invitations after a late Accept: to the default embargo in force,
+    # which the CASE_MANAGER made without a proposal, and to an open one.
+    ledger.add(
+        "invite_to_embargo_on_case",
+        "Invite",
+        CM,
+        embargo(EMBARGO),
+        **_relay(CM),
+    )
+    ledger.add(
+        "invite_to_embargo_on_case",
+        "Invite",
+        CM,
+        embargo(EMBARGO_3),
+        **_relay(VENDOR),
+    )
+    proposals = ledger.history().of_kind(EventKind.EMBARGO_PROPOSED)
+    assert [
+        (e.log_index, e.embargo_id, e.proposer, e.participant)
+        for e in proposals
+    ] == [
+        (sent, EMBARGO_2, REPORTER, None),
+        (relayed, EMBARGO_3, VENDOR, None),
+    ]
+    assert all(
+        e.semantic_type is MessageSemantics.INVITE_TO_EMBARGO_ON_CASE
+        for e in proposals
+    )
+
+
+@pytest.mark.spec("CEH-04-021")
+def test_a_reinvitation_to_an_activated_proposal_is_no_proposal() -> None:
+    """After its activation, an Invite to the embargo is the late
+    accepter's fresh Invite, naming the proposer it relays for
+    (EMB-17-003)."""
+    ledger = Ledger()
+    ledger.standard_genesis()
+    sent = ledger.add(
+        "invite_to_embargo_on_case", "Invite", REPORTER, embargo(EMBARGO_2)
+    )
+    ledger.add("activate_embargo_on_case", "Add", OWNER, embargo(EMBARGO_2))
+    ledger.add(
+        "invite_to_embargo_on_case",
+        "Invite",
+        CM,
+        embargo(EMBARGO_2),
+        **_relay(REPORTER),
+    )
+    (proposal,) = ledger.history().of_kind(EventKind.EMBARGO_PROPOSED)
+    assert (proposal.log_index, proposal.proposer) == (sent, REPORTER)
+
+
+@pytest.mark.spec("CEH-04-021")
+def test_a_proposal_naming_no_embargo_or_proposer_is_reported() -> None:
+    ledger = Ledger()
+    ledger.standard_genesis()
+    no_embargo = ledger.add("invite_to_embargo_on_case", "Invite", REPORTER)
+    no_proposer = ledger.add(
+        "invite_to_embargo_on_case", "Invite", "", embargo(EMBARGO_2)
+    )
+    history = ledger.history()
+    assert history.of_kind(EventKind.EMBARGO_PROPOSED) == []
+    assert [(u.log_index, u.reason) for u in history.unreadable_entries] == [
+        (no_embargo, "an embargo proposal names no embargo"),
+        (no_proposer, "an embargo proposal names no proposer"),
+    ]
 
 
 @pytest.mark.spec("CEH-04-005")

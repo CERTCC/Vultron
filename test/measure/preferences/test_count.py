@@ -50,6 +50,7 @@ from vultron.measure.history import (
 )
 from vultron.measure.ledger import LedgerSource
 from vultron.measure.preferences import (
+    CasePathCounts,
     DurationUndefined,
     EmbargoDuration,
     ParticipantPathCounts,
@@ -59,6 +60,7 @@ from vultron.measure.preferences import (
 
 EMBARGO_3 = "urn:uuid:embargo-3"
 EMBARGO_4 = "urn:uuid:embargo-4"
+EMBARGO_5 = "urn:uuid:embargo-5"
 
 #: An RSVP deadline after every entry of a hand-built ledger.
 _LATER = stamp(3000)
@@ -257,6 +259,109 @@ def test_an_activation_with_no_embargo_in_force_is_no_revision() -> None:
     assert case.duration.undefined is DurationUndefined.NOT_ENDED
 
 
+def _propose(ledger: Ledger, proposer: str, embargo_id: str) -> int:
+    """*proposer*'s own ``Invite(EmbargoEvent)`` of *embargo_id*."""
+    return ledger.add(
+        "invite_to_embargo_on_case", "Invite", proposer, embargo(embargo_id)
+    )
+
+
+def _activate(ledger: Ledger, embargo_id: str) -> int:
+    return ledger.add(
+        "activate_embargo_on_case", "Update", OWNER, embargo(embargo_id)
+    )
+
+
+@pytest.mark.spec("CEH-08-007")
+def test_a_rejected_a_cancelled_and_an_open_proposal_are_unactivated() -> None:
+    """Three revision proposals the Case Owner never activated, one of
+    each; the activated one, which replaces the default, is not among
+    them."""
+    ledger = Ledger()
+    ledger.standard_genesis()
+    for embargo_id in (EMBARGO_2, EMBARGO_3, EMBARGO_4, EMBARGO_5):
+        _propose(ledger, REPORTER, embargo_id)
+    ledger.add(
+        "reject_embargo_proposal_on_case",
+        "Update",
+        OWNER,
+        {**embargo(EMBARGO_2), "status": "REJECTED"},
+    )
+    ledger.add(
+        "undo_invite_to_embargo_on_case",
+        "Undo",
+        CM,
+        {"id": "urn:uuid:invite-3", "type": "Invite", "object": EMBARGO_3},
+    )
+    _activate(ledger, EMBARGO_5)
+    case = _counts(ledger).case
+    assert case.unactivated_proposals == 3
+    assert (case.default_replaced, case.revisions) == (True, 0)
+
+
+@pytest.mark.spec("CEH-08-007")
+def test_a_proposal_with_no_embargo_in_force_is_no_revision_proposal() -> None:
+    """A first proposal revises nothing, so one left open is not counted;
+    nor is one made after the embargo in force ended."""
+    ledger = Ledger()
+    ledger.genesis(
+        [participant(CM, [status("cm-r", CM, "RECEIVED")])],
+        with_embargo=False,
+    )
+    _propose(ledger, REPORTER, EMBARGO_2)
+    _propose(ledger, REPORTER, EMBARGO_3)
+    _activate(ledger, EMBARGO_3)
+    ledger.add(
+        "terminate_embargo_on_case",
+        "Update",
+        OWNER,
+        ended_embargo(EMBARGO_3, cause={"kind": "OTHER"}),
+    )
+    _propose(ledger, VENDOR, EMBARGO_4)
+    assert _counts(ledger).case.unactivated_proposals == 0
+
+
+@pytest.mark.spec("CEH-08-008")
+def test_the_revisions_are_split_by_their_proposers() -> None:
+    """The reporter's replacement of the default is left out; the vendor's
+    and the reporter's later revisions count once each, and a revision
+    whose proposal the history lacks belongs to no proposer."""
+    ledger = Ledger()
+    ledger.standard_genesis()
+    _propose(ledger, REPORTER, EMBARGO_2)
+    _activate(ledger, EMBARGO_2)
+    _propose(ledger, VENDOR, EMBARGO_3)
+    _activate(ledger, EMBARGO_3)
+    _propose(ledger, REPORTER, EMBARGO_4)
+    _activate(ledger, EMBARGO_4)
+    _activate(ledger, EMBARGO_5)
+    case = _counts(ledger).case
+    assert (case.default_replaced, case.revisions) == (True, 3)
+    assert case.revisions_by_proposer == {VENDOR: 1, REPORTER: 1}
+    assert list(case.revisions_by_proposer) == [VENDOR, REPORTER]
+    assert case.revisions_without_proposal == 1
+    assert case.unactivated_proposals == 0
+
+
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        ({"revisions": 1}, "do not sum"),
+        ({"revisions_by_proposer": {VENDOR: 1}}, "do not sum"),
+        (
+            {"revisions": 1, "revisions_by_proposer": {VENDOR: 0}},
+            "with no revision",
+        ),
+    ],
+)
+def test_the_revision_split_sums_to_the_revisions(
+    fields: dict[str, object], message: str
+) -> None:
+    duration = _counts(_revised_case()).case.duration
+    with pytest.raises(ValidationError, match=message):
+        CasePathCounts.model_validate({"duration": duration, **fields})
+
+
 def test_an_embargo_that_reached_its_end_time_ended_at_it() -> None:
     """The commit stamp is only the latest possible end (CEH-03-015)."""
     ledger = Ledger()
@@ -429,14 +534,24 @@ def test_a_participant_is_counted_once() -> None:
         )
 
 
+@pytest.mark.spec("CEH-04-021")
 def test_a_recorded_revision_replaces_the_default_and_is_answered() -> None:
     """``rcv-embargo``: the reporter's proposal replaces the default embargo,
-    and the vendor accepts its Invite (entries 31 and 32)."""
+    and the vendor accepts its Invite (entries 31 and 32).  The proposal is
+    the reporter's own Invite (entry 23); the CASE_MANAGER's two relayed
+    copies of it (entries 28 and 30) are none."""
     (history,) = read_case_event_histories(
         [recording_path("rcv-embargo")]
     ).histories.values()
+    (proposal,) = history.of_kind(EventKind.EMBARGO_PROPOSED)
+    assert (proposal.log_index, proposal.proposer) == (
+        23,
+        "http://actor0:7999/api/v2/actors/actor0",
+    )
     counts = path_preferences(history)
     assert (counts.case.default_replaced, counts.case.revisions) == (True, 0)
+    assert counts.case.revisions_by_proposer == {}
+    assert counts.case.unactivated_proposals == 0
     vendor = _of(counts, "http://actor1:7999/api/v2/actors/actor1")
     assert (vendor.answered, vendor.timed_out) == (1, 0)
     assert counts.case.duration.ratio is not None

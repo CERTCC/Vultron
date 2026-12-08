@@ -109,7 +109,7 @@ Thus the rule that the Case Owner does not close the case while an embargo is ac
 ## Path preferences
 
 A path preference is a count or ratio over the shape of a case's history, not an order of two events ([Path preferences](what_makes_a_case_go_well.md#path-preferences)).
-This theme has four, and the measure layer computes each of them from the case's event history (`vultron/measure/preferences/`), except the two extra revision counts that [Embargo revisions](#embargo-revisions) names.
+This theme has four, and the measure layer computes each of them from the case's event history (`vultron/measure/preferences/`), with the two extra revision counts that [Embargo revisions](#embargo-revisions) names.
 [Chance Values for Path Preferences](path_preference_chance.md) gives the value that chance gives each one, where the indifference walk can give one.
 
 | Preference | Measure | For | Events it reads |
@@ -181,14 +181,18 @@ The participants answer the revision, but their answers are only their own conse
 The Case Owner decides the revision: its `Update(EmbargoEvent)` setting `status` to `ACTIVE` activates the revision, and the activated revision replaces the embargo in force (EP-09-005).
 
 For the case, the measure is the number of the Case Owner's activation entries that activate a revision while an embargo is in force.
-The revision proposals that the Case Owner did not activate are a second, separate count, which the measure layer does not compute yet.
+The revision proposals that the Case Owner did not activate are a second, separate count.
+A revision proposal is a proposal made while an embargo is in force.
+The count includes each such proposal that the Case Owner rejected, that the CASE_MANAGER canceled, or that is still open.
 Each activation names the proposal that it activates, and the proposal entry names the participant that proposed it.
-Thus the count can also be split by the proposing participant, and the measure layer does not compute this split yet.
+Thus the count of revisions is also split by the proposing participant.
 A relayed copy of a proposal, or a fresh Invite after a late `Accept` (EMB-17-003), is not a new proposal, so the split uses the proposal entry, not every `Invite(EmbargoEvent)`.
+The event history records one embargo proposal event for each proposal entry, and that event names the proposer.
+When the history has no proposal for a revision, as a merge of replicas can lose one, the revision is counted apart, with no proposer.
 
 A case usually starts with a default embargo ([Default Embargoes](../process_models/em/defaults.md)).
 Then the first negotiated embargo is itself a revision, because it replaces the default embargo.
-That replacement is the normal path, not churn, so the measure reports it separately and counts the revisions after it.
+That replacement is the normal path, not churn, so the measure reports it separately and counts the revisions after it, in the count and in its split by proposer.
 
 A low count is the preference.
 A count of zero does not mean the case did well, because a case can need a revision to give a vendor whose fix is not ready yet more time (VP-14-009).
