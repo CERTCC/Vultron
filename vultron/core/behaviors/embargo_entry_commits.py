@@ -116,8 +116,10 @@ class ComposesEmbargoEntryCommits(ComposesLedgerCommits, StateWriteCapable):
     The step calls :meth:`_plan_embargo_entries` once; the loop commits the
     entries after it, and :meth:`_after_commit` saves the trial's case file
     and then runs :meth:`_after_embargo_entries`, the node's own writes once
-    its entries stand.  A step that plans nothing commits and saves
-    nothing.  It saves case and participant state, so it carries the
+    its entries stand; a message the step gave
+    :meth:`_report_once_committed` is reported only once that succeeds.  A
+    step that plans nothing commits and saves nothing.  It saves case and
+    participant state, so it carries the
     :class:`~vultron.core.behaviors.state_write_capable.StateWriteCapable`
     marker (RSH-08-003).
     """
@@ -156,7 +158,8 @@ class ComposesEmbargoEntryCommits(ComposesLedgerCommits, StateWriteCapable):
 
     def _report_once_committed(self, message: str) -> None:
         """Report *message* as the node's feedback, at INFO, once its
-        entries have committed and the case file is saved.
+        entries have committed, the case file is saved and
+        :meth:`_after_embargo_entries` succeeded.
 
         A refused or failed commit rolls the act back, so the node never
         reports a change the ledger did not keep.
@@ -171,11 +174,12 @@ class ComposesEmbargoEntryCommits(ComposesLedgerCommits, StateWriteCapable):
         change, self._case_file_change = self._case_file_change, None
         if change is not None:
             save_case_file(cast(CasePersistence, self.datalayer), *change)
+        status = self._after_embargo_entries()
         report, self._committed_report = self._committed_report, None
-        if report is not None:
+        if status == Status.SUCCESS and report is not None:
             self.feedback_message = report
             self.logger.info("%s: %s", self.name, report)
-        return self._after_embargo_entries()
+        return status
 
     def tick(self) -> Iterator[py_trees.behaviour.Behaviour]:
         self._case_file_change = None

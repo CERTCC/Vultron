@@ -340,9 +340,9 @@ class TestCaseManagerCommitsFirst:
     ) -> None:
         """The node builds and stores its ``Update`` before the trial that
         refuses it; nothing of that build outlives the refused act
-        (ADR-0146).  The node's own ``_KEEPS_FAILED_STEP_WRITES`` rolls it
-        back even outside an enclosing act transaction
-        (``test_failed_step_writes.py``)."""
+        (ADR-0146).  Here the enclosing act transaction rolls it back too;
+        the node's own ``_KEEPS_FAILED_STEP_WRITES``, which holds with no
+        enclosing transaction, is pinned in ``test_failed_step_writes.py``."""
         from vultron.core.behaviors import embargo_entry_commits
         from vultron.errors import VultronEntryRefusedError
 

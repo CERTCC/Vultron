@@ -35,10 +35,16 @@ from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.bridge.result import BTExecutionResult
+from vultron.core.behaviors.case_id_scope import with_case_id
+from vultron.core.behaviors.case_manager_commit import (
+    _CommitCaseManagerActivityBase,
+)
+from vultron.core.behaviors.sync.commit_entries import PlannedLedgerEntry
 from vultron.core.behaviors.sync.commit_tree import ComposesLedgerCommit
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.ports.sync_activity import SyncActivityPort
+from vultron.core.ports.trigger_activity import TriggerActivityPort
 
 OWNER_ACTOR_ID = "https://example.org/actors/vendor"
 PEER_ID = "https://example.org/actors/reporter"
@@ -80,13 +86,16 @@ def case_obj(datalayer: SqliteDataLayer) -> VulnerabilityCase:
 
 
 def _run(
-    bridge: BTBridge, node: py_trees.behaviour.Behaviour
+    bridge: BTBridge,
+    node: py_trees.behaviour.Behaviour,
+    trigger_activity_factory: TriggerActivityPort | None = None,
 ) -> BTExecutionResult:
     return run_tree(
         bridge,
         tree=node,
         actor_id=OWNER_ACTOR_ID,
         sync_port=MagicMock(spec=SyncActivityPort),
+        trigger_activity_factory=trigger_activity_factory,
     )
 
 
@@ -128,3 +137,44 @@ def test_a_failed_step_keeps_its_writes_only_when_the_node_says_so(
 
     assert result.status == Status.FAILURE
     assert [i.rsplit("/", 1)[-1] for i in datalayer.outbox_list()] == kept
+
+
+class _RefusedAfterTheBuildNode(_CommitCaseManagerActivityBase):
+    """Build and queue the act, then refuse it before the commit.
+
+    As the termination node does when the trial of its built ``Update``
+    refuses the step (``termination_commit.py``).
+    """
+
+    def __init__(self) -> None:
+        super().__init__("refused_after_build", name="RefusedAfterTheBuild")
+
+    def _build(self, to: list[str] | None) -> tuple[str, str]:
+        activity_id = "https://example.org/activities/built"
+        cast(SqliteDataLayer, self.datalayer).outbox_append(activity_id)
+        return activity_id, "{}"
+
+    def _record(
+        self, activity_id: str, act_entry: PlannedLedgerEntry
+    ) -> Status:
+        self.feedback_message = "the step does not apply"
+        return Status.FAILURE
+
+
+def test_the_case_manager_commit_keeps_nothing_it_built_before_a_refusal(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
+    """The CASE_MANAGER commit base stores its act before a check that can
+    still refuse it, so a refused step keeps none of the build, with no
+    enclosing act transaction to roll it back (ADR-0146)."""
+    node = with_case_id(_RefusedAfterTheBuildNode(), CASE_ID)
+
+    result = _run(
+        bridge,
+        node,
+        trigger_activity_factory=MagicMock(spec=TriggerActivityPort),
+    )
+
+    assert result.status == Status.FAILURE
+    assert "the step does not apply" in result.feedback_message
+    assert datalayer.outbox_list() == []
