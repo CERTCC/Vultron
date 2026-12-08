@@ -314,17 +314,42 @@ def test_latching_a_blank_id_raises() -> None:
         node._invitee_id = ""
 
 
-def test_a_latched_sender_is_read_back() -> None:
-    node = SenderIsActiveParticipantNode()
-
-    node.sender_actor_id = SENDER_ID
-
-    assert node.sender_actor_id == SENDER_ID
+_LATCHES: dict[str, tuple[Callable[[], object], str]] = {
+    "lookup-case": (SenderIsParticipantNode, "case_id"),
+    "lookup-target": (SenderIsParticipantNode, "target_actor_id"),
+    "participant-sender": (
+        SenderIsParticipantNode,
+        "sender_actor_id",
+    ),
+    "active-participant-sender": (
+        SenderIsActiveParticipantNode,
+        "sender_actor_id",
+    ),
+    "closure-case": (SenderClosureNotRecordedNode, "case_id"),
+    "closure-sender": (
+        SenderClosureNotRecordedNode,
+        "sender_actor_id",
+    ),
+}
 
 
 @BLANKS
-def test_latching_a_blank_sender_raises(blank: str) -> None:
-    node = SenderClosureNotRecordedNode()
+@pytest.mark.parametrize(("build", "attr"), _LATCHES.values(), ids=_LATCHES)
+def test_latching_a_blank_latched_id_raises(
+    build: Callable[[], object], attr: str, blank: str
+) -> None:
+    node = build()
 
     with pytest.raises(VultronWiringError, match="never blank"):
-        node.sender_actor_id = blank
+        setattr(node, attr, blank)
+
+
+@pytest.mark.parametrize(("build", "attr"), _LATCHES.values(), ids=_LATCHES)
+def test_a_latched_id_is_read_back_by_attribute(
+    build: Callable[[], object], attr: str
+) -> None:
+    node = build()
+
+    setattr(node, attr, SENDER_ID)
+
+    assert getattr(node, attr) == SENDER_ID

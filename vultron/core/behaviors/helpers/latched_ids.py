@@ -20,8 +20,11 @@ never a blank placeholder: a blank id compares equal to another blank and
 fails later on a field that does not name it (BT-HELPER-01, ARCH-15-002).
 The node stores the value as ``str | None`` and reads it through a property
 that calls :func:`require_latched`, so a read before the value is latched
-is the composing code's fault, raised as one.
+is the composing code's fault, raised as one.  :class:`LatchedId` is that
+property, declared once per id on the class.
 """
+
+from typing import Protocol, Self, overload
 
 from vultron.errors import VultronWiringError
 
@@ -65,4 +68,54 @@ def require_latched(owner: str, value: str | None, what: str) -> str:
     return value
 
 
-__all__ = ["reject_blank_id", "require_latched"]
+class _Named(Protocol):
+    """A node: anything with a ``name`` for the error message."""
+
+    name: str
+
+
+class LatchedId:
+    """An id attribute a node is given at construction or latches at tick time.
+
+    Declare it on the class with its annotation
+    (``case_id: LatchedId = LatchedId()``): without one, pyright widens the
+    attribute to whatever ``__init__`` assigns.  Assigning ``None``
+    means "not latched yet"; assigning a blank raises (:func:`reject_blank_id`).
+    Reading it before an id is assigned raises (:func:`require_latched`).
+    The value is kept on the instance as ``_latched_<name>``.
+    """
+
+    def __set_name__(self, owner: type, name: str) -> None:
+        self._what = name
+        self._slot = f"_latched_{name}"
+
+    @overload
+    def __get__(self, obj: None, objtype: type | None = None) -> Self: ...
+
+    @overload
+    def __get__(self, obj: _Named, objtype: type | None = None) -> str: ...
+
+    def __get__(
+        self, obj: _Named | None, objtype: type | None = None
+    ) -> Self | str:
+        """The latched id.
+
+        Raises:
+            VultronWiringError: Read before an id was latched.
+        """
+        if obj is None:
+            return self
+        return require_latched(
+            obj.name, getattr(obj, self._slot, None), self._what
+        )
+
+    def __set__(self, obj: _Named, value: str | None) -> None:
+        """Latch *value*, or ``None`` for "not latched yet".
+
+        Raises:
+            VultronWiringError: *value* is blank.
+        """
+        setattr(obj, self._slot, reject_blank_id(obj.name, value, self._what))
+
+
+__all__ = ["LatchedId", "reject_blank_id", "require_latched"]

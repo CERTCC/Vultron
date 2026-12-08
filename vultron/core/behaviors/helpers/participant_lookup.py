@@ -18,10 +18,7 @@
 from py_trees.common import Status
 from py_trees.ports import PortInformation
 
-from vultron.core.behaviors.helpers.latched_ids import (
-    reject_blank_id,
-    require_latched,
-)
+from vultron.core.behaviors.helpers.latched_ids import LatchedId
 from vultron.core.behaviors.helpers.ports_base import (
     DataLayerConditionWithPorts,
 )
@@ -71,45 +68,17 @@ class FindParticipantByActorIdNode(DataLayerConditionWithPorts):
         Raises:
             VultronWiringError: *case_id* or *target_actor_id* is blank.
         """
-        _name = name or self.__class__.__name__
-        super().__init__(name=_name)
-        self._latched_case_id = reject_blank_id(_name, case_id, "case_id")
-        self._latched_target_actor_id = reject_blank_id(
-            _name, target_actor_id, "target_actor_id"
-        )
+        super().__init__(name=name or self.__class__.__name__)
+        self.case_id = case_id
+        self.target_actor_id = target_actor_id
         self.participant_key = participant_key
         self.found_participant: CaseParticipant | None = None
         """The record the last successful run found, else ``None``."""
 
-    @property
-    def case_id(self) -> str:
-        """The case to search.
-
-        Raises:
-            VultronWiringError: Read before a subclass latched it.
-        """
-        return require_latched(self.name, self._latched_case_id, "case_id")
-
-    @case_id.setter
-    def case_id(self, value: str) -> None:
-        self._latched_case_id = reject_blank_id(self.name, value, "case_id")
-
-    @property
-    def target_actor_id(self) -> str:
-        """The actor whose participant record to find.
-
-        Raises:
-            VultronWiringError: Read before a subclass latched it.
-        """
-        return require_latched(
-            self.name, self._latched_target_actor_id, "target_actor_id"
-        )
-
-    @target_actor_id.setter
-    def target_actor_id(self, value: str) -> None:
-        self._latched_target_actor_id = reject_blank_id(
-            self.name, value, "target_actor_id"
-        )
+    case_id: LatchedId = LatchedId()
+    """The case to search; raises when read before it is latched."""
+    target_actor_id: LatchedId = LatchedId()
+    """The actor whose record to find; raises when read before it is latched."""
 
     OUTPUT_PORTS: dict[str, PortInformation] = {
         "participant": PortInformation(data_type=object, required=True),

@@ -45,6 +45,7 @@ from vultron.core.behaviors.helpers.case_resolution import (
 )
 from vultron.core.behaviors.helpers.emit import UpdateActorOutbox
 from vultron.core.behaviors.helpers.latched_ids import (
+    LatchedId,
     reject_blank_id,
     require_latched,
 )
@@ -91,6 +92,7 @@ __all__ = [
     "DataLayerCondition",
     "DataLayerConditionWithPorts",
     "FindParticipantByActorIdNode",
+    "LatchedId",
     "PortInformation",
     "ReadObject",
     "UpdateActorOutbox",

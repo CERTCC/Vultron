@@ -35,8 +35,7 @@ from vultron.core.behaviors.case.nodes.case_lookup import (
 from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
     FindParticipantByActorIdNode,
-    reject_blank_id,
-    require_latched,
+    LatchedId,
 )
 from vultron.core.behaviors.node_logger import fail_with_reason
 from vultron.core.behaviors.sender_entitlement.base import (
@@ -58,46 +57,12 @@ from vultron.core.participants.role_predicate import (
 from vultron.errors import VultronRefusalError
 
 # ---------------------------------------------------------------------------
-# The sender, latched at tick time
-# ---------------------------------------------------------------------------
-
-
-class _LatchedSenderMixin:
-    """The sender a guard reads from ``/sender_id`` in ``initialise()``.
-
-    ``None`` until latched, never blank: a read before ``initialise()`` is a
-    wiring error, not a blank sender that matches nothing and refuses the
-    message (BT-HELPER-01, ARCH-15-002).
-    """
-
-    name: str
-    _latched_sender_actor_id: str | None = None
-
-    @property
-    def sender_actor_id(self) -> str:
-        """The sender of the act this guard judges.
-
-        Raises:
-            VultronWiringError: Read before ``initialise()`` latched it.
-        """
-        return require_latched(
-            self.name, self._latched_sender_actor_id, "sender_actor_id"
-        )
-
-    @sender_actor_id.setter
-    def sender_actor_id(self, value: str) -> None:
-        self._latched_sender_actor_id = reject_blank_id(
-            self.name, value, "sender_actor_id"
-        )
-
-
-# ---------------------------------------------------------------------------
 # Condition node: PARTICIPANT
 # ---------------------------------------------------------------------------
 
 
 class SenderIsParticipantNode(
-    _LatchedSenderMixin, CaseIdInputPortMixin, FindParticipantByActorIdNode
+    CaseIdInputPortMixin, FindParticipantByActorIdNode
 ):
     """Guard: sender must have a participant record on the case.
 
@@ -144,6 +109,9 @@ class SenderIsParticipantNode(
             **super()._domain_port_remappings(),
             **act_key_remappings(SENDER_ID),
         }
+
+    sender_actor_id: LatchedId = LatchedId()
+    """The sender, latched from ``/sender_id`` in ``initialise()``."""
 
     def __init__(self, name: str | None = None) -> None:
         # The case and the sender are latched when the node ticks.
@@ -210,7 +178,7 @@ class SenderIsParticipantNode(
 
 
 class SenderIsActiveParticipantNode(
-    _LatchedSenderMixin, CaseIdInputPortMixin, SenderEntitlementConditionNode
+    CaseIdInputPortMixin, SenderEntitlementConditionNode
 ):
     """Guard: sender must be an active participant whose closure is not recorded.
 
@@ -247,6 +215,9 @@ class SenderIsActiveParticipantNode(
             **super()._domain_port_remappings(),
             **act_key_remappings(SENDER_ID),
         }
+
+    sender_actor_id: LatchedId = LatchedId()
+    """The sender, latched from ``/sender_id`` in ``initialise()``."""
 
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
@@ -364,9 +335,7 @@ class SenderIsActiveLedgerParticipantNode(SenderEntitlementConditionNode):
 # ---------------------------------------------------------------------------
 
 
-class SenderClosureNotRecordedNode(
-    _LatchedSenderMixin, DataLayerConditionWithPorts
-):
+class SenderClosureNotRecordedNode(DataLayerConditionWithPorts):
     """Guard: the case does not record the sender's closure (CM-23-018).
 
     A participant whose closure the case records (RM ``CLOSED``) may act on
@@ -425,6 +394,11 @@ class SenderClosureNotRecordedNode(
     def _domain_port_remappings(cls) -> dict[str, str]:
         return act_key_remappings(CASE_ID, SENDER_ID)
 
+    case_id: LatchedId = LatchedId()
+    """The case, latched from ``/case_id`` in ``initialise()``."""
+    sender_actor_id: LatchedId = LatchedId()
+    """The sender, latched from ``/sender_id`` in ``initialise()``."""
+
     def __init__(
         self,
         name: str | None = None,
@@ -433,22 +407,8 @@ class SenderClosureNotRecordedNode(
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.refusal_label = refusal_label
-        self._latched_case_id: str | None = None
         self.sender_closed = False
         """``True`` when the last run found the sender's closure recorded."""
-
-    @property
-    def case_id(self) -> str:
-        """The case whose record of the sender this guard reads.
-
-        Raises:
-            VultronWiringError: Read before ``initialise()`` latched it.
-        """
-        return require_latched(self.name, self._latched_case_id, "case_id")
-
-    @case_id.setter
-    def case_id(self, value: str) -> None:
-        self._latched_case_id = reject_blank_id(self.name, value, "case_id")
 
     def initialise(self) -> None:
         super().initialise()
