@@ -101,6 +101,22 @@ class IsRejectEmbargoProposalEventNode(_SingleSemanticTypeNode):
     matched_semantic_type = EMBARGO_PROPOSAL_REJECTION_SEMANTIC_TYPE
 
 
+def _published_as_sent(value: object) -> datetime | None:
+    """The instant a payload's ``published`` names, at the offset it was sent.
+
+    As :func:`parse_published` reads it, but keeping an aware value's own
+    offset (CS-13-005), as the CASE_MANAGER's copy of the received
+    activation does.  ``None`` when absent or unreadable.
+    """
+    parsed = parse_published(value)
+    if parsed is None:
+        return None
+    sent = datetime.fromisoformat(value) if isinstance(value, str) else value
+    if isinstance(sent, datetime) and sent.utcoffset() is not None:
+        return sent
+    return parsed
+
+
 class ApplyEmbargoActivationFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
     """Copy the owner's activation onto the replica (EM → ACTIVE or REVISE).
 
@@ -173,8 +189,12 @@ class ApplyEmbargoActivationFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
                 "the activation names no EmbargoEvent"
             )
         # The embargo begins when the owner accepted it, the activation's
-        # own ``published``, as the CASE_MANAGER read it (VP-05-003).
-        accepted_at = parse_published(entry.payload_snapshot.get("published"))
+        # own ``published``, as the CASE_MANAGER read it (VP-05-003): at the
+        # offset it was sent with, so every node stores one string for it
+        # (CS-13-005, CS-13-007).
+        accepted_at = _published_as_sent(
+            entry.payload_snapshot.get("published")
+        )
         if accepted_at is None:
             raise VultronValidationError(
                 "the activation carries no readable published (CLP-07-011)"

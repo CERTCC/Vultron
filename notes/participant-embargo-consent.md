@@ -20,6 +20,7 @@ related_specs:
   - specs/protocol-asks.yaml
   - specs/sync-ledger-replication.yaml
   - specs/vultron-as2-mapping.yaml
+  - specs/vultron-protocol-spec.yaml
 related_notes:
   - notes/stub-objects.md
   - notes/embargo-lifecycle.md
@@ -189,10 +190,13 @@ and a consent then differ by verb, and no shape's meaning depends on its sender.
 Do not answer a proposal for the case with `Reject(Invite(EmbargoEvent))`: that
 is the owner's own decline, which leaves the proposal open.
 
-**An `Update` of an embargo changes only its status** (ADR-0199). The CASE_MANAGER
-refuses one whose embargo differs from the register's copy in anything else
-(`OwnerUpdateKeepsEmbargoTermsNode`, `EmbargoEvent.changed_terms`). Reason: terms
-change only by a revision proposal, so other participants consent to every term.
+**An `Update` of an embargo changes only its register state** (ADR-0199): its
+status, and for an activation its start, set to the moment of acceptance, the
+`Update`'s own `published` (VP-05-003). The CASE_MANAGER refuses one whose embargo
+differs from the register's copy in a term (`OwnerUpdateKeepsEmbargoTermsNode`,
+`EmbargoEvent.changed_terms`), and an activation whose embargo starts at another
+time. Reason: terms change only by a revision proposal, so other participants
+consent to every term, and every node stores the start the ledgered `Update` states.
 
 **The decision's `inReplyTo` names the proposer's own Invite** (RF-08-001, #6626).
 The owner's store records an Invite for the proposal

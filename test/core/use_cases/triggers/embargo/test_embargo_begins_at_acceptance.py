@@ -33,6 +33,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.states.em import EM
 from vultron.core.use_cases.triggers.embargo import SvcAcceptEmbargoUseCase
 from vultron.core.use_cases.triggers.requests import (
@@ -91,3 +92,8 @@ def test_an_embargo_accepted_after_its_proposal_begins_at_the_acceptance(
     updated = cast(VulnerabilityCase, dl.read(case.id_))
     _require_em(updated, EM.ACTIVE)
     assert _start_of(updated, embargo_id) == accepted_at
+    # The held record starts with its register entry, so a later Update
+    # carrying it states the same start (VP-05-003).
+    held = dl.read(embargo_id)
+    assert isinstance(held, EmbargoEvent)
+    assert held.start_time == accepted_at

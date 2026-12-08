@@ -180,7 +180,7 @@ class OwnerUpdateKeepsEmbargoTermsNode(DataLayerConditionWithPorts):
             self.feedback_message = (
                 f"the Update of embargo '{embargo_id}' on case"
                 f" '{self.case_id}' changes {', '.join(changed)}: an Update"
-                " of an embargo sets only its status, and its terms change"
+                " of an embargo sets only its register state, and its terms change"
                 " only by a revision proposal (ADR-0199)"
             )
         self.logger.debug("%s: %s", self.name, self.feedback_message)

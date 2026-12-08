@@ -133,6 +133,26 @@ def test_the_active_embargoed_case_translates_by_its_rows() -> None:
     }
 
 
+@pytest.mark.spec("VP-05-003")
+@pytest.mark.spec("VAM-05-008")
+def test_the_activation_carries_the_embargo_starting_at_its_published() -> (
+    None
+):
+    """VINCE-EM-01's activation states the start a replaying node stores."""
+    reading = translate(ACTIVE)
+    (activation,) = [
+        entry.payload_snapshot
+        for entry in reading.ledger
+        if entry.payload_snapshot.get("type") == "Update"
+        and isinstance(entry.payload_snapshot.get("object"), dict)
+        and entry.payload_snapshot["object"].get("status") == "ACTIVE"
+    ]
+
+    assert datetime.fromisoformat(
+        activation["object"]["startTime"]
+    ) == datetime.fromisoformat(activation["published"])
+
+
 @pytest.mark.spec("CRD-03-001")
 def test_the_inactive_published_case_translates_by_its_rows() -> None:
     reading = translate(INACTIVE)

@@ -227,11 +227,17 @@ def opening(t: CaseTranslation) -> None:
             # (ADR-0199); the case is the entry's context.
             activity_type="Update",
             actor=t.ids.coordinator,
-            # Validated as the embargo it activates, its status set.  Not
+            # Validated as the embargo it activates, its status set and
+            # starting at the activation, the moment it was accepted
+            # (VP-05-003, VAM-05-008).  Not
             # with_register_state(EmbargoRegisterStatus.ACTIVE): a connector
             # may not import vultron.core.states (ARCH-05-002).
             object_=EmbargoEvent.model_validate(
-                {**t.embargo.model_dump(), "status": "ACTIVE"}
+                {
+                    **t.embargo.model_dump(),
+                    "status": "ACTIVE",
+                    "start_time": at,
+                }
             ),
             source_record=source,
             label="embargo",

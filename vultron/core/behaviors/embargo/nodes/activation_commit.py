@@ -83,6 +83,7 @@ from vultron.core.models.embargo_apply import (
     ConsentRowChange,
     EmbargoCaseFile,
 )
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.base import VultronEvent
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.services.carried_embargo import start_held_embargo
@@ -106,18 +107,36 @@ def received_acceptance_instant(node_name: str, event: object) -> datetime:
     as received: the instant the owner made its act, which the activated
     entry stores as its start (VP-05-003).  Every replica copying the
     ledger entry reads the same ``published`` from the entry's payload.
+    The activation carries the embargo starting then (VAM-05-008), so one
+    whose embargo states another start, or none, is refused: every node
+    stores the ``published``, and the ledgered ``Update`` must say the same.
 
     Raises:
         VultronWiringError: *event* is not a received event carrying its
             activity, so the tree was built without ``/activity``
             (ARCH-15-001).
+        VultronRefusalError: the carried embargo does not start at the
+            activation's ``published`` (VAM-05-008).
     """
     if not isinstance(event, VultronEvent) or event.activity is None:
         raise VultronWiringError(
             f"{node_name}: no received activation on the blackboard to read"
             " its acceptance instant from (ARCH-15-001)"
         )
-    return event.activity.published
+    accepted_at = event.activity.published
+    # The received activation carries its embargo inline: the event's
+    # required slot refuses a bare id at the edge (VAM-05-010).
+    carried = event.activity.object_
+    if isinstance(carried, EmbargoEvent) and carried.start_time != accepted_at:
+        stated = carried.start_time
+        raise VultronRefusalError(
+            f"the activation of embargo '{carried.id_}' states its start"
+            f" as {stated.isoformat() if stated else 'absent'}, not its own"
+            f" published {accepted_at.isoformat()}: an embargo begins at the"
+            " moment it is accepted, so the activation carries it starting"
+            " then (VP-05-003, VAM-05-008)"
+        )
+    return accepted_at
 
 
 class CommitAndApplyEmbargoActivationNode(

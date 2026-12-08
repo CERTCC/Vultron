@@ -44,6 +44,7 @@ from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.datalayer import DataLayer
 from vultron.core.services.embargo_ordering import read_embargo_event
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.errors import VultronNotFoundError, VultronValidationError
 
 
@@ -93,6 +94,44 @@ def start_held_embargo(
     held = read_embargo_event(store, embargo_id)
     if held.start_time != accepted_at:
         store.save(held.with_register_state(start_time=accepted_at))
+
+
+#: The register statuses only an activation reaches, so whose entry starts
+#: at the moment it was accepted (VP-05-003).
+_ACTIVATED = frozenset(
+    {
+        EmbargoRegisterStatus.ACTIVE,
+        EmbargoRegisterStatus.SUPERSEDED,
+        EmbargoRegisterStatus.TERMINATED,
+    }
+)
+
+
+def start_held_embargoes_as_registered(
+    store: CasePersistence | DataLayer, case: VulnerabilityCase
+) -> None:
+    """Start each held record of *case*'s activated embargoes as its entry does.
+
+    A case copy carries its register, each activated entry starting at the
+    moment it was accepted (VP-05-003).  A replica adopting the copy may
+    hold an embargo's record from before its activation, the proposal's
+    start still on it, and the activation entry the copy reflects is a
+    no-op there (SYNC-16-023), so :func:`start_held_embargo` would never
+    run for it.  This restarts each such record, so the replica holds the
+    record every other node holds.  A record *store* does not hold is
+    left absent; one already starting then is not written.
+
+    Raises:
+        VultronNotAnEmbargoError: a record held under an entry's id is not
+            an ``EmbargoEvent``.
+    """
+    for entry in case.embargo_register:
+        if (
+            entry.status in _ACTIVATED
+            and entry.start_time is not None
+            and store.read(entry.id_) is not None
+        ):
+            start_held_embargo(store, entry.id_, entry.start_time)
 
 
 def _named_embargo(case_obj: object) -> EmbargoEvent | None:
@@ -351,5 +390,6 @@ __all__ = [
     "entry_embargo",
     "hold_embargo_for_case",
     "start_held_embargo",
+    "start_held_embargoes_as_registered",
     "store_carried_embargo",
 ]

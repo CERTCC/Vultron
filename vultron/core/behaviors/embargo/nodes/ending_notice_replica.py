@@ -251,45 +251,35 @@ class _ObservedRevisionActivationNode(
         self.logger.debug("%s: %s", self.name, self.feedback_message)
         return Status.SUCCESS
 
-    def _announced_start(
-        self, datalayer: CasePersistence, case: VulnerabilityCase
-    ) -> datetime:
+    def _announced_start(self) -> datetime:
         """The start the CASE_MANAGER's notice states for the revision.
 
         The moment the revision was accepted (VP-05-003), as the inline copy
-        the notice carries states it, else as the held record does: a paused
-        replica never received the activation itself, so it copies the
-        CASE_MANAGER's record of it.
+        the notice carries states it: a paused replica never received the
+        activation itself, so it copies the CASE_MANAGER's copy, whose
+        activation was admitted only starting at its own ``published``.
 
         Raises:
-            VultronValidationError: the revision states no start.
+            VultronValidationError: the notice carries no inline revision,
+                or the revision states no start.
         """
-        revision = (
-            self._embargo
-            if self._embargo is not None
-            else embargo_for_case(datalayer, case, self.embargo_id)
-        )
-        if revision.start_time is None:
+        if self._embargo is None or self._embargo.start_time is None:
             raise VultronValidationError(
                 f"announced revision '{self.embargo_id}' on case"
                 f" '{self.case_id}' states no start, so the moment it was"
                 " accepted is unknown (VP-05-003)"
             )
-        return revision.start_time
+        return self._embargo.start_time
 
     def _activate(
-        self,
-        datalayer: CasePersistence,
-        case: VulnerabilityCase,
-        current: str,
-        why: str,
+        self, datalayer: CasePersistence, current: str, why: str
     ) -> Status:
         """Activate the revision in place of *current*; FAILURE on refusal."""
         try:
             result = EmbargoLifecycle(persistence=datalayer).activate_embargo(
                 case_id=self.case_id,
                 embargo_id=self.embargo_id,
-                accepted_at=self._announced_start(datalayer, case),
+                accepted_at=self._announced_start(),
                 actor_id=self.actor_id,
                 transition_mode=TransitionMode.OBSERVED,
             )
@@ -364,7 +354,6 @@ class ApplyAnnouncedEmbargoRevisionNode(_ObservedRevisionActivationNode):
             return Status.SUCCESS
         return self._activate(
             datalayer,
-            case,
             current,
             "from the CASE_MANAGER's shorter-revision notice (CM-31-010)",
         )
@@ -426,7 +415,6 @@ class AdoptEndedEmbargoRevisionNode(_ObservedRevisionActivationNode):
             return self._refuse(exc)
         return self._activate(
             datalayer,
-            case,
             current,
             "ahead of the CASE_MANAGER's termination notice, which names a"
             " revision not yet applied here (CM-31-042, SYNC-19-001)",

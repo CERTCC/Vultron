@@ -23,7 +23,7 @@ as the ``REJECT`` step (CM-23-016).  Either way the register moves and EM
 derives from it.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 import pytest
@@ -46,7 +46,7 @@ from vultron.core.behaviors.embargo.nodes import (
     ApplyEmbargoActivationFromLedgerNode,
     ApplyEmbargoProposalRejectionFromLedgerNode,
 )
-from vultron.core.models._helpers import now_utc
+from vultron.core.models._helpers import format_timestamp, now_utc
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_participant import CaseParticipant
@@ -218,6 +218,35 @@ def test_the_replica_starts_the_embargo_when_the_owner_accepted_it(
     held = datalayer.read(EMBARGO_ID)
     assert isinstance(held, EmbargoEvent)
     assert held.start_time == DECIDED_AT
+
+
+@pytest.mark.spec("CS-13-005")
+def test_the_replica_keeps_the_offset_the_activation_was_sent_with(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
+    """The start is the ``published`` as sent, so every node writes one string.
+
+    The CASE_MANAGER stores the received activation's ``published`` at its
+    own offset (CS-13-005); the replica copying the entry does the same, so
+    the two serialize the start identically (CS-13-007).
+    """
+    _seed(datalayer, EM.PROPOSED)
+    sent = DECIDED_AT.astimezone(timezone(timedelta(hours=2)))
+
+    assert (
+        _apply(bridge, _embargo_snapshot(), published=sent.isoformat()).status
+        == Status.SUCCESS
+    )
+
+    active = _case(datalayer).active_embargo
+    assert active is not None
+    assert active.start_time is not None
+    assert active.start_time.utcoffset() == timedelta(hours=2)
+    held = datalayer.read(EMBARGO_ID)
+    assert isinstance(held, EmbargoEvent)
+    assert format_timestamp(held.start_time or DECIDED_AT) == (
+        format_timestamp(sent)
+    )
 
 
 def test_an_activation_with_no_published_fails(

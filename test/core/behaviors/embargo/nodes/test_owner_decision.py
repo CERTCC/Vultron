@@ -22,7 +22,7 @@ decision before the commit; the lifecycle nodes write ``STRICT``; the send
 node queues the owner's decision to the CASE_MANAGER and fails by raising.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 from unittest.mock import ANY, MagicMock
 
@@ -67,6 +67,7 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_apply import EmbargoCaseFile
 from vultron.core.models.embargo_consent import EmbargoConsent
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.events.base import MessageSemantics, VultronEvent
 from vultron.core.models.note import VultronNote
@@ -95,8 +96,11 @@ MANAGER = "https://example.org/actors/case-manager"
 ACCEPTED_AT = datetime(2026, 4, 5, 6, 7, 8, tzinfo=UTC)
 
 
-def _received_activation() -> VultronEvent:
-    """The owner's received activation, its ``published`` the acceptance."""
+def _received_activation(carried: EmbargoEvent | None = None) -> VultronEvent:
+    """The owner's received activation, its ``published`` the acceptance.
+
+    *carried*, when given, is the embargo it carries inline.
+    """
     activity_id = "https://example.org/activities/owner-activation"
     return VultronEvent(
         semantic_type=MessageSemantics.ACTIVATE_EMBARGO_ON_CASE,
@@ -108,6 +112,7 @@ def _received_activation() -> VultronEvent:
             type_="Update",
             actor=OWNER,
             published=ACCEPTED_AT,
+            **({} if carried is None else {"object_": carried}),
         ),
     )
 
@@ -779,6 +784,50 @@ class TestActivationAppliesNode:
             owner_p.consent_for(revision_id) is EmbargoConsentState.UNINVITED
         )
         assert active_id != revision_id
+
+    @pytest.mark.spec("VP-05-003")
+    @pytest.mark.spec("VAM-05-008")
+    @pytest.mark.parametrize(
+        ("start", "admitted"),
+        [
+            (ACCEPTED_AT, True),
+            (ACCEPTED_AT + timedelta(hours=1), False),
+            (None, False),
+        ],
+        ids=["at-its-published", "another-start", "no-start"],
+    )
+    def test_an_activation_is_admitted_only_starting_at_its_published(
+        self, dl: SqliteDataLayer, start: datetime | None, admitted: bool
+    ) -> None:
+        """Every node stores the activation's ``published`` as the start, so
+        one whose embargo states another start, or none, is refused: the
+        ledgered ``Update`` would contradict what every node holds."""
+        case, _active_id, revision_id, _owner_pid = _case_with_owner(
+            dl, f"applies-start-{admitted}-{start is None}", em_state=EM.ACTIVE
+        )
+        held = cast(EmbargoEvent, dl.read(revision_id))
+        carried = EmbargoEvent.model_validate(
+            {
+                **held.with_register_state(
+                    EmbargoRegisterStatus.ACTIVE
+                ).model_dump(),
+                "start_time": start,
+            }
+        )
+        setup_blackboard(
+            dl, actor_id=MANAGER, activity=_received_activation(carried)
+        )
+        before = _case(dl, case.id_).model_dump()
+
+        node = with_act_keys(
+            ActivationAppliesNode(),
+            {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: revision_id},
+        )
+
+        assert (_tick(node) is Status.SUCCESS) is admitted
+        assert _case(dl, case.id_).model_dump() == before
+        if not admitted:
+            assert "VAM-05-008" in (node.feedback_message or "")
 
     @pytest.mark.spec("EMB-18-003")
     @pytest.mark.spec("CLP-07-013")

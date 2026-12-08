@@ -14,6 +14,8 @@
 """``store_carried_embargo``: a received case's embargo is held first (EMB-18-003)."""
 
 from collections.abc import Generator
+from datetime import UTC, datetime, timedelta
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -35,6 +37,8 @@ from vultron.core.services.carried_embargo import (
     carried_entry_embargo,
     create_held_embargo,
     entry_embargo,
+    start_held_embargo,
+    start_held_embargoes_as_registered,
     store_carried_embargo,
 )
 from vultron.core.services.embargo_lifecycle.creation import (
@@ -632,3 +636,83 @@ def test_the_hold_refuses_and_writes_nothing(
         store_carried_embargo(case, dl)
 
     assert dl.list_objects("EmbargoEvent") == []
+
+
+def _held_proposal(dl: SqliteDataLayer, start: datetime) -> EmbargoEvent:
+    """Store the embargo's record as proposed, starting at *start*."""
+    embargo = make(
+        EmbargoEvent,
+        id_=f"{_CASE}/embargo_events/e1",
+        context=_CASE,
+        start_time=start,
+        end_time=days_from_now(45),
+    )
+    dl.save(embargo)
+    return embargo
+
+
+@pytest.mark.spec("VP-05-003")
+def test_a_held_record_that_already_starts_then_is_not_written(
+    dl: SqliteDataLayer,
+) -> None:
+    """A redelivered activation writes nothing: the record starts then."""
+    start = datetime(2026, 4, 5, 6, 7, 8, tzinfo=UTC)
+    embargo = _held_proposal(dl, start)
+    spy = MagicMock(wraps=dl)
+
+    start_held_embargo(spy, embargo.id_, start)
+
+    spy.save.assert_not_called()
+
+
+@pytest.mark.spec("VP-05-003")
+@pytest.mark.spec("CM-23-016")
+def test_a_case_copy_restarts_the_held_record_of_an_activated_embargo(
+    dl: SqliteDataLayer,
+) -> None:
+    """A replica holding the proposal's record adopts a copy whose register
+    shows the embargo activated later: the record starts with its entry."""
+    proposed_at = datetime(2026, 4, 5, 6, 7, 8, tzinfo=UTC)
+    accepted_at = proposed_at + timedelta(days=1)
+    embargo = _held_proposal(dl, proposed_at)
+    case = make(
+        VulnerabilityCase,
+        attributed_to=CASE_OWNER_ID,
+        id_=_CASE,
+        name="c",
+        embargo_register=[
+            embargo.with_register_state(
+                EmbargoRegisterStatus.ACTIVE, start_time=accepted_at
+            )
+        ],
+    )
+
+    start_held_embargoes_as_registered(dl, case)
+
+    assert read_embargo_event(dl, embargo.id_).start_time == accepted_at
+
+
+def test_a_case_copy_leaves_proposals_and_unheld_records_alone(
+    dl: SqliteDataLayer,
+) -> None:
+    """Only an activation sets a start, and an unheld record stays absent."""
+    proposed_at = datetime(2026, 4, 5, 6, 7, 8, tzinfo=UTC)
+    held = _held_proposal(dl, proposed_at)
+    unheld = make(
+        EmbargoEvent,
+        id_=f"{_CASE}/embargo_events/e2",
+        context=_CASE,
+        end_time=days_from_now(30),
+    )
+    case = make(
+        VulnerabilityCase,
+        attributed_to=CASE_OWNER_ID,
+        id_=_CASE,
+        name="c",
+        embargo_register=register(active=unheld, proposed=[held]),
+    )
+
+    start_held_embargoes_as_registered(dl, case)
+
+    assert read_embargo_event(dl, held.id_).start_time == proposed_at
+    assert dl.read(unheld.id_) is None

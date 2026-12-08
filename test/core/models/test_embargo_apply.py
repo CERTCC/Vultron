@@ -353,6 +353,24 @@ class TestRegisterSteps:
         )
         assert not change_is_in_place(ended, other)
 
+    @pytest.mark.spec("VP-05-003")
+    def test_an_activation_is_in_place_only_at_the_start_it_sets(
+        self,
+    ) -> None:
+        """An ACTIVE entry starting at another time disagrees with the step."""
+        accepted_at = ACT_AT + timedelta(days=1)
+        step = RegisterStep(
+            kind=_K.ACTIVATE, embargo=E1.id_, start_time=accepted_at
+        )
+        active = _apply_all(_case_file(), [_step(_K.PROPOSE, E1), step])
+        assert change_is_in_place(active, step)
+        other = RegisterStep(
+            kind=_K.ACTIVATE,
+            embargo=E1.id_,
+            start_time=accepted_at + timedelta(hours=1),
+        )
+        assert not change_is_in_place(active, other)
+
 
 class TestConsentRows:
     """Each consent row is its own entry, checked against its starting state."""

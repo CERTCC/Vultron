@@ -1172,6 +1172,10 @@ def test_paused_replica_starts_a_shorter_revision_when_the_owner_accepted_it() -
     assert active is not None
     assert active.id_ == REVISION_ID
     assert active.start_time == accepted_at
+    # The held record starts with its register entry (VP-05-003).
+    held = replica.dl.read(REVISION_ID)
+    assert isinstance(held, as_EmbargoEvent)
+    assert held.start_time == accepted_at
 
 
 @pytest.mark.spec("CM-31-010")
@@ -1306,6 +1310,10 @@ def test_paused_replica_starts_an_adopted_revision_as_the_notice_states() -> (
     assert ended is not None
     assert ended.status is EmbargoRegisterStatus.TERMINATED
     assert ended.start_time == accepted_at
+    # The proposal's record the replica held now starts as its entry does.
+    held = replica.dl.read(REVISION_ID)
+    assert isinstance(held, as_EmbargoEvent)
+    assert held.start_time == accepted_at
 
 
 def test_paused_replica_refuses_to_adopt_a_revision_that_states_no_start() -> (

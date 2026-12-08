@@ -156,8 +156,7 @@ class EmbargoEvent(CoreObject):
         (EMB-18-015).  Returns the names of the terms that differ, sorted:
         empty when none does.
         """
-        mine = self.with_register_state().model_dump(exclude={_START})
-        theirs = held.with_register_state().model_dump(exclude={_START})
+        mine, theirs = self._terms(), held._terms()
         return tuple(
             sorted(
                 name
@@ -182,6 +181,46 @@ class EmbargoEvent(CoreObject):
             # the sender chose; drop it so the copy is labelled by the new one.
             data.pop("name")
         return type(self).model_validate(data)
+
+    def _terms(self) -> dict[str, object]:
+        """This embargo's terms as :meth:`changed_terms` compares them.
+
+        Its register state aside, and its ``name`` too when that is only the
+        label :meth:`_set_name` derived: an unnamed embargo's label embeds
+        its start, so comparing it would compare the start after all.
+        """
+        terms = self.with_register_state().model_dump(exclude={_START})
+        if self._is_derived_label():
+            terms.pop("name", None)
+        return terms
+
+    def _is_derived_label(self) -> bool:
+        """Whether ``name`` has the form of a label :meth:`_set_name` derives.
+
+        The label names the window the embargo held when it was labelled:
+        its activation then sets the start (VP-05-003), and a copy carrying
+        another end keeps the held label, so a label for this subject with
+        any window is still not a name a sender chose.
+        """
+        lead = f"Embargo for {self.context} "
+        if self.name is None or not self.name.startswith(lead):
+            return False
+        window = self.name[len(lead) :]
+        start, sep, end = window.partition(" end: ")
+        if sep:
+            times = [start.removeprefix("start: "), end]
+            if not start.startswith("start: "):
+                return False
+        else:
+            times = [window.removeprefix("end: ")]
+            if not window.startswith("end: "):
+                return False
+        try:
+            for time in times:
+                datetime.fromisoformat(time)
+        except ValueError:
+            return False
+        return True
 
     def _derived_name(self) -> str:
         """The label ``_set_name`` gives an unnamed embargo: subject and window."""
