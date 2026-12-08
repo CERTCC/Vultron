@@ -24,7 +24,8 @@ process-global registry for the life of the process (#6727).
 
 The scan covers every module under ``vultron/``, because nodes live outside
 ``core/behaviors/`` too (use-case leaves, the demo fuzzer).  A site is the
-function that builds the client, keyed ``<path>::<qualname>``.  Only the
+function that names ``Client`` itself (a call, an alias, a ``partial``, a
+subclass; never an annotation), keyed ``<path>::<qualname>``.  Only the
 runners in :data:`RUNNER_CLIENT_EXEMPTIONS` may build one: each releases its
 own client itself, on every outcome.
 
@@ -107,26 +108,33 @@ def _dotted(expr: ast.expr) -> str | None:
     return ".".join(reversed(parts))
 
 
-def _is_bare_client(
-    call: ast.Call, clients: frozenset[str], modules: frozenset[str]
+def _names_client(
+    node: ast.AST, clients: frozenset[str], modules: frozenset[str]
 ) -> bool:
-    func = call.func
-    if isinstance(func, ast.Name):
-        return func.id in clients
-    if isinstance(func, ast.Attribute) and func.attr == "Client":
-        owner = _dotted(func.value)
+    """Whether *node* is a read of ``Client`` itself, by any name.
+
+    A read, not only a call: ``make = Client``, ``partial(Client, ...)`` and
+    ``class Mine(Client)`` each build a bare client later.
+    """
+    if isinstance(node, ast.Name):
+        return isinstance(node.ctx, ast.Load) and node.id in clients
+    if isinstance(node, ast.Attribute) and node.attr == "Client":
+        owner = _dotted(node.value)
         return owner is not None and owner in modules
     return False
 
 
-def _scoped_calls(
+def _scoped_nodes(
     body: list[ast.stmt], scope: str
-) -> Iterator[tuple[str, ast.Call]]:
-    """Each call under *body* with the qualname of the scope holding it.
+) -> Iterator[tuple[str, ast.AST]]:
+    """Each node under *body*, outside annotations, with its scope's qualname.
 
-    The scope is the innermost function or class; a call at module level is
+    The scope is the innermost function or class; a node at module level is
     reported under *scope* itself, which is ``<module>`` at the top.  A
-    decorator belongs to the scope around what it decorates.
+    decorator, a default and a base class belong to the scope around what
+    they decorate.  An annotation is never reached: a function's parameter
+    and return annotations are not walked, nor an ``AnnAssign``'s, because
+    naming ``Client`` as a type builds nothing.
     """
     pending: list[tuple[ast.AST, str]] = [(stmt, scope) for stmt in body]
     while pending:
@@ -138,24 +146,31 @@ def _scoped_calls(
                 node.name if where == "<module>" else f"{where}.{node.name}"
             )
             pending += [(stmt, inner) for stmt in node.body]
-            pending += [(d, where) for d in node.decorator_list]
-            if not isinstance(node, ast.ClassDef):
-                defaults = [*node.args.defaults, *node.args.kw_defaults]
-                pending += [(d, where) for d in defaults if d is not None]
+            outer: list[ast.AST] = [*node.decorator_list]
+            if isinstance(node, ast.ClassDef):
+                outer += [*node.bases, *(k.value for k in node.keywords)]
+            else:
+                defaults = (*node.args.defaults, *node.args.kw_defaults)
+                outer += [d for d in defaults if d is not None]
+            pending += [(n, where) for n in outer]
             continue
-        if isinstance(node, ast.Call):
-            yield where, node
-        pending += [(child, where) for child in ast.iter_child_nodes(node)]
+        yield where, node
+        children = (
+            [c for c in (node.target, node.value) if c is not None]
+            if isinstance(node, ast.AnnAssign)
+            else ast.iter_child_nodes(node)
+        )
+        pending += [(child, where) for child in children]
 
 
 def bare_client_sites(tree: ast.AST, rel: str) -> frozenset[str]:
-    """Every ``<rel>::<qualname>`` in *tree* that builds a bare ``Client``."""
+    """Every ``<rel>::<qualname>`` in *tree* that reads ``Client`` itself."""
     clients, modules = _client_names(tree)
     assert isinstance(tree, ast.Module)
     return frozenset(
         f"{rel}::{where}"
-        for where, call in _scoped_calls(tree.body, "<module>")
-        if _is_bare_client(call, clients, modules)
+        for where, node in _scoped_nodes(tree.body, "<module>")
+        if _names_client(node, clients, modules)
     )
 
 
@@ -274,6 +289,39 @@ def _sites(source: str) -> set[str]:
             "CLIENT = py_trees.blackboard.Client(name='module')\n",
             {"<module>"},
             id="module-level",
+        ),
+        pytest.param(
+            "import py_trees\n"
+            "class N(Behaviour):\n"
+            "    def setup(self):\n"
+            "        make = py_trees.blackboard.Client\n"
+            "        self._bb = make(name='n')\n",
+            {"N.setup"},
+            id="class-bound-to-a-name",
+        ),
+        pytest.param(
+            "import functools\n"
+            "from py_trees.blackboard import Client\n"
+            "MAKE = functools.partial(Client, name='n')\n",
+            {"<module>"},
+            id="partial",
+        ),
+        pytest.param(
+            "import py_trees\n"
+            "class Mine(py_trees.blackboard.Client):\n"
+            "    pass\n",
+            {"<module>"},
+            id="subclass",
+        ),
+        pytest.param(
+            "import py_trees\n"
+            "class N(Behaviour):\n"
+            "    def setup(self, bb: py_trees.blackboard.Client = None)"
+            " -> py_trees.blackboard.Client:\n"
+            "        self._bb: py_trees.blackboard.Client = bb\n"
+            "        return bb\n",
+            set(),
+            id="annotations-only",
         ),
         pytest.param(
             "class N(Behaviour):\n"

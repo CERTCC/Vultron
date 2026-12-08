@@ -36,6 +36,7 @@ from types import ModuleType
 from typing import Protocol
 
 from test.support.objects import make
+from vultron.core.behaviors.bridge.lock import _BT_GLOBAL_LOCK
 from vultron.core.models.case_participant import CaseParticipant
 
 # Set VULTRON_DATABASE__DB_URL BEFORE any vultron module imports so that
@@ -463,11 +464,30 @@ def clear_py_trees_blackboard() -> Iterator[None]:
     _clear_blackboard()
 
 
+#: How long the fixture waits for a tree run on another thread to finish.
+_BLACKBOARD_LOCK_WAIT_S = 30.0
+
+
 def _clear_blackboard() -> None:
-    board = py_trees.blackboard.Blackboard
-    board.storage.clear()
-    board.clients.clear()
-    board.metadata.clear()
+    """Clear storage and the client registry under the tree lock.
+
+    A run on another thread (a hold timer, a replay) reads the registry as it
+    ticks, and py_trees raises ``KeyError`` on a key whose metadata vanished
+    mid-run, so the clear waits for that run to end.
+    """
+    if not _BT_GLOBAL_LOCK.acquire(timeout=_BLACKBOARD_LOCK_WAIT_S):
+        raise AssertionError(
+            "a tree run on another thread held the tree lock for over "
+            f"{_BLACKBOARD_LOCK_WAIT_S:.0f} s, so the blackboard could not "
+            "be cleared between tests"
+        )
+    try:
+        board = py_trees.blackboard.Blackboard
+        board.storage.clear()
+        board.clients.clear()
+        board.metadata.clear()
+    finally:
+        _BT_GLOBAL_LOCK.release()
 
 
 @pytest.fixture

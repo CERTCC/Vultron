@@ -3457,6 +3457,9 @@ groups:
       A test delivers an activity through the inbox and asserts the client registry
       is the size it was before the delivery, for a run that succeeds, one that fails
       and one that raises.
+      `test/architecture/test_no_bare_blackboard_client_in_nodes.py` refuses a bare
+      `py_trees.blackboard.Client` in any code outside the runners pinned in
+      `RUNNER_CLIENT_EXEMPTIONS`, so every node client is one a run releases.
     relationships:
     - rel_type: depends_on
       spec_id: BT-25-001
