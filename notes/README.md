@@ -95,8 +95,8 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   The React dashboard that watches live case ledgers over a prototype SSE stream.
   **Load when**: working on `ui/`, the ledger stream endpoint, or presentation demos.
 - **`embargo-ending-basis.md`** · `plan`
-  A public-state claim states who made it public; measures of breaches and of an
-  embargo outliving P, X or A (ADR-0226).
+  A public-state claim states who made it public, and how; measures of breaches,
+  of an embargo outliving P, X or A, and deliberate publication (ADR-0226, 0236).
   **Load when**: building the status basis, the embargo-ending measures, or a
   demo's publish step.
 - **`embargo-terms.md`** · `plan`
