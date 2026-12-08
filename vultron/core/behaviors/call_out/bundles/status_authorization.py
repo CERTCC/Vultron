@@ -84,8 +84,9 @@ class StatusAuthorizationCallOutBundle(CallOutBundle):
 
     It defaults to ``RequireCaseOwnerApprovalNode`` (conservative: blocks
     until Case Owner approves).  No bundle reaches a claim that links no
-    evidence: the gate declines it before the call-out (RSH-07-010).  Use :data:`STATUS_AUTHORIZATION_PERMISSIVE`
-    for demos and trusted-participant deployments (RSH-07-003, ADR-0076).
+    evidence: the gate declines it before the call-out (RSH-07-010).
+    Use :data:`STATUS_AUTHORIZATION_PERMISSIVE` for demos and
+    trusted-participant deployments (RSH-07-003, ADR-0076).
     """
 
     status_adoption_gate_factory: CallOutBackendFactory = field(
