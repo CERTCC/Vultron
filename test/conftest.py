@@ -453,13 +453,15 @@ def clear_py_trees_blackboard() -> Iterator[None]:
     ``/participant`` an earlier test's tree had left behind and transitioned
     that participant instead of its own (#3996).
 
-    This clears ``storage`` only, not the blackboard's client registry: each
-    tree run releases its own clients (BT-25-004, #6727), and the demo tests
-    assert that none outlives a test (``no_blackboard_client_outlives_the_test``).
+    This clears both ``storage`` and the client registry (``clients``). Each
+    tree run releases its own clients (BT-25-004, #6727), so the registry
+    holds only what leaked or was built outside a run.
     """
     py_trees.blackboard.Blackboard.storage.clear()
+    py_trees.blackboard.Blackboard.clients.clear()
     yield
     py_trees.blackboard.Blackboard.storage.clear()
+    py_trees.blackboard.Blackboard.clients.clear()
 
 
 @pytest.fixture
