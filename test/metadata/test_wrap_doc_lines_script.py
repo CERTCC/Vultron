@@ -110,7 +110,9 @@ class TestComments:
     def test_a_hash_in_a_url_fragment_is_not_a_pragma(
         self, tmp_path: Path
     ) -> None:
-        text, reports = _run(tmp_path, f"# see ADR-0073#a-slug {_LONG}\n")
+        text, reports = _run(
+            tmp_path, f"# see https://example.org/page#a-slug {_LONG}\n"
+        )
         assert reports == []
         _lines_fit(text)
 
