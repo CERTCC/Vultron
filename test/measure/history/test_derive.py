@@ -47,11 +47,13 @@ from test.measure.history.builders import (
 )
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.states.cs_invariants import CSEvent
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.measure.history import (
     CaseEvent,
     CaseEventKind,
     EventKind,
     GapLabel,
+    derive_case,
 )
 from vultron.measure.ledger import Dimension, LedgerSource
 
@@ -801,8 +803,12 @@ def test_a_proposal_naming_no_embargo_or_proposer_is_reported() -> None:
         (no_embargo, "an embargo proposal names no embargo"),
         (no_proposer, "an embargo proposal names no proposer"),
     ]
-    # The unreadable Invite opened no entry, so a relayed copy naming the
-    # proposer still records the proposal.
+    # The proposal opened its entry all the same, so the reached embargo
+    # state holds it, and a relayed copy naming the proposer records it.
+    _, reached = derive_case(ledger.case_ledger())
+    assert (
+        reached.embargo_register[EMBARGO_2] is EmbargoRegisterStatus.PROPOSED
+    )
     relayed = ledger.add(
         "invite_to_embargo_on_case",
         "Invite",
@@ -810,8 +816,40 @@ def test_a_proposal_naming_no_embargo_or_proposer_is_reported() -> None:
         embargo(EMBARGO_2),
         **_relay(REPORTER),
     )
-    (proposal,) = ledger.history().of_kind(EventKind.EMBARGO_PROPOSED)
+    history = ledger.history()
+    (proposal,) = history.of_kind(EventKind.EMBARGO_PROPOSED)
     assert (proposal.log_index, proposal.proposer) == (relayed, REPORTER)
+    assert len(history.unreadable_entries) == 2
+
+
+@pytest.mark.spec("CEH-04-021")
+def test_a_repeat_invite_naming_no_proposer_changes_nothing() -> None:
+    """A copy of a recorded proposal records nothing, so a copy naming no
+    proposer is not reported; nor is a late copy of an unattributed
+    proposal the Case Owner has since activated."""
+    ledger = Ledger()
+    ledger.standard_genesis()
+    sent = ledger.add(
+        "invite_to_embargo_on_case", "Invite", REPORTER, embargo(EMBARGO_2)
+    )
+    ledger.add("invite_to_embargo_on_case", "Invite", "", embargo(EMBARGO_2))
+    unattributed = ledger.add(
+        "invite_to_embargo_on_case", "Invite", "", embargo(EMBARGO_3)
+    )
+    ledger.add("activate_embargo_on_case", "Add", OWNER, embargo(EMBARGO_3))
+    ledger.add(
+        "invite_to_embargo_on_case",
+        "Invite",
+        CM,
+        embargo(EMBARGO_3),
+        **_relay(VENDOR),
+    )
+    history = ledger.history()
+    proposals = history.of_kind(EventKind.EMBARGO_PROPOSED)
+    assert [(p.log_index, p.embargo_id) for p in proposals] == [
+        (sent, EMBARGO_2)
+    ]
+    assert [u.log_index for u in history.unreadable_entries] == [unattributed]
 
 
 @pytest.mark.spec("CEH-04-005")
@@ -1444,9 +1482,9 @@ def test_a_stub_preview_names_the_embargo_of_its_in_force_entry(
 ) -> None:
     """The Invite's preview is read for the in-force entry alone; anything
     else names no embargo (CM-17-002)."""
-    from vultron.measure.history.derive import _in_force_embargo_of
+    from vultron.measure.history.invites import in_force_embargo_of
 
-    assert _in_force_embargo_of(preview) == expected
+    assert in_force_embargo_of(preview) == expected
 
 
 # ---------------------------------------------------------------------------

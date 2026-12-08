@@ -1804,7 +1804,8 @@ groups:
       asserts two proposers' revisions, the default's replacement left out and a
       revision with no proposal counted apart;
       `test/measure/preferences/test_count.py::test_the_revision_split_sums_to_the_revisions`
-      asserts a split that does not sum to the revisions is refused.
+      asserts a split that does not sum to the revisions, or that lists a proposer
+      with no revision, is refused.
     relationships:
     - rel_type: depends_on
       spec_id: CEH-04-021

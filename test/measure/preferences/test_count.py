@@ -374,6 +374,11 @@ def test_the_revisions_are_split_by_their_proposers() -> None:
             "greater than 0",
         ),
     ],
+    ids=[
+        "revisions-over-split",
+        "split-over-revisions",
+        "zero-count-proposer",
+    ],
 )
 def test_the_revision_split_sums_to_the_revisions(
     fields: dict[str, object], message: str
