@@ -12,6 +12,7 @@ from vultron.core.models._helpers import (
 )
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_status import CaseStatus
+from vultron.core.models.held_case_copy import HeldCaseCopy
 from vultron.core.models.ledger_position import (
     LedgerPosition,
 )
@@ -80,6 +81,22 @@ def _get_case_genesis_hash(case_id: str, dl: CasePersistence) -> str:
     return ""
 
 
+def chain_genesis_hash(case_id: str, dl: CasePersistence) -> str:
+    """The genesis hash that anchors *dl*'s chain for *case_id*, or ``""``.
+
+    The stored case's (CLP-08-004).  Before *dl* holds the case, the copy it
+    holds until its chain reaches it names the hash instead (SYNC-16-007):
+    the entries that copy reflects are stored as they arrive, so the chain
+    starts before the case does.  The genesis hash is derived from the case,
+    so the copy names the hash the case will.
+    """
+    genesis = _get_case_genesis_hash(case_id, dl)
+    if genesis:
+        return genesis
+    held = dl.read(HeldCaseCopy.build_id(case_id))
+    return held.genesis_hash if isinstance(held, HeldCaseCopy) else ""
+
+
 def is_ledger_fresh_for_case(
     case_id: str,
     dl: CasePersistence,
@@ -138,7 +155,7 @@ def is_ledger_fresh_for_case(
     effective_genesis = (
         genesis_hash
         if genesis_hash is not None
-        else _get_case_genesis_hash(case_id, dl)
+        else chain_genesis_hash(case_id, dl)
     )
     if not effective_genesis:
         return False, (
@@ -172,7 +189,7 @@ def reconstruct_tail_hash(
     """Return the hash and index of the last stored entry for *case_id*.
 
     When no entries are stored locally for *case_id*, returns the per-case
-    genesis hash (looked up from the DataLayer) and index ``-1``.  If the
+    genesis hash (:func:`chain_genesis_hash`) and index ``-1``.  If the
     case's genesis hash is not available in the DataLayer, raises
     :exc:`~vultron.errors.VultronValidationError` — the ledger cannot be
     safely bootstrapped without a known genesis anchor (fail-closed per
@@ -198,7 +215,7 @@ def reconstruct_tail_hash(
     ]
 
     if not all_entries:
-        genesis = _get_case_genesis_hash(case_id, dl)
+        genesis = chain_genesis_hash(case_id, dl)
         if not genesis:
             raise VultronValidationError(
                 f"Cannot reconstruct tail hash for case '{case_id}': "
@@ -259,3 +276,36 @@ def ledger_tail_position(case_id: str, dl: CasePersistence) -> LedgerPosition:
     """
     tail_hash, tail_index = reconstruct_tail_hash(case_id, dl)
     return LedgerPosition(log_index=tail_index, entry_hash=tail_hash)
+
+
+def stated_ledger_position(
+    case_id: str, dl: CasePersistence
+) -> LedgerPosition:
+    """The ledger position *dl*'s actor states for *case_id*.
+
+    The last entry its case has incorporated: the stored case's
+    ``ledger_position`` (SYNC-16-005).  The case is the projection of the
+    ledger, so it never names an entry the chain does not store, and an
+    entry that has arrived but is not yet applied does not count.  For the
+    CASE_MANAGER that is its ledger's tail.  The one position serves every
+    statement: the ``Read(<case>/ledger)`` a participant sends (SYNC-17-001,
+    SYNC-17-008), the ``ledgerPosition`` stamped on each case activity
+    (SYNC-18-001), and the ``Reject(CaseLedgerEntry)`` that asks for what it
+    lacks (SYNC-16-007), so no two readers can disagree.
+
+    Before *dl* holds the case, while a copy waits for its chain
+    (SYNC-16-007), the case has incorporated nothing: the empty ledger's
+    position, index -1 with the copy's genesis hash (SYNC-16-027).  A chain
+    stored with neither case nor copy is stated at its tail.
+
+    Raises:
+        VultronValidationError: *dl* holds no case, no copy waiting for its
+            chain and no entry for *case_id* (:func:`reconstruct_tail_hash`).
+    """
+    case = dl.read_case(case_id)
+    if case is not None:
+        return case.ledger_position
+    genesis = chain_genesis_hash(case_id, dl)
+    if genesis:
+        return LedgerPosition(log_index=-1, entry_hash=genesis)
+    return ledger_tail_position(case_id, dl)

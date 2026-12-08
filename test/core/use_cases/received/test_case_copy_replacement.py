@@ -60,7 +60,7 @@ from ._ledger_network import (
     LedgerNetwork,
 )
 
-_REFLECTED = "storing it as a no-op"
+_REFLECTED = "storing it without its effects"
 
 
 def _case_copy(net: LedgerNetwork, to: str = BYSTANDER) -> dict[str, Any]:
@@ -123,14 +123,15 @@ def _short_replica(net: LedgerNetwork) -> None:
 def test_a_short_replica_is_replaced_then_backfilled_to_the_tail(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Replace, ask for the rest, store each reflected entry as a no-op.
+    """Hold the copy, ask for the rest, store each reflected entry, adopt.
 
     The copy names the CASE_MANAGER's tail, ahead of the replica's chain.
-    The replica replaces its case with it and sends ``Reject(CaseLedgerEntry)``
-    naming its own tail; the CASE_MANAGER answers it, and each entry the copy
-    reflects, whether in flight or replayed, is stored without its effects.
-    The replica ends where seed-plus-replay leaves it: the CASE_MANAGER's tail
-    and case file.
+    The replica holds it, its case still at its chain's tail (SYNC-16-005),
+    and sends ``Reject(CaseLedgerEntry)`` naming that tail; the CASE_MANAGER
+    answers it, and each entry the copy reflects, whether in flight or
+    replayed, is stored without its effects.  The one that brings the chain
+    to the copy adopts it, so the replica ends where seed-plus-replay leaves
+    it: the CASE_MANAGER's tail and case file.
     """
     net = LedgerNetwork("https://example.org/cases/copy-backfill")
     _short_replica(net)
@@ -138,14 +139,13 @@ def test_a_short_replica_is_replaced_then_backfilled_to_the_tail(
 
     verdict = net.receive(BYSTANDER, _case_copy(net))
 
-    assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
-    assert net.case(BYSTANDER).current_status.id_ == (
-        net.case(MANAGER).current_status.id_
+    assert verdict.disposition is HandlerDisposition.DEFERRED, verdict.reason
+    assert net.case(BYSTANDER).ledger_position == LedgerPosition(
+        log_index=replica_tail[0], entry_hash=replica_tail[1]
     )
     manager_at = LedgerPosition(
         log_index=_tail(net, MANAGER)[0], entry_hash=_tail(net, MANAGER)[1]
     )
-    assert net.case(BYSTANDER).ledger_position == manager_at
     rejects = [
         read_sealed_body_dict(net.stores[BYSTANDER], a.id_)
         for a in net.queued(BYSTANDER, to=MANAGER, type_="Reject")
@@ -160,8 +160,11 @@ def test_a_short_replica_is_replaced_then_backfilled_to_the_tail(
         _deliver_entries(net, BYSTANDER)
 
     assert _tail(net, BYSTANDER) == _tail(net, MANAGER)
-    # The replayed entries the copy reflects never moved the case back.
+    # The chain reached the copy, which the replica then adopted.
     assert net.case(BYSTANDER).ledger_position == manager_at
+    assert net.case(BYSTANDER).current_status.id_ == (
+        net.case(MANAGER).current_status.id_
+    )
     assert _statuses(net, BYSTANDER) == _statuses(net, MANAGER)
     assert [_as_id(s) for s in net.case(BYSTANDER).case_statuses] == [
         _as_id(s) for s in net.case(MANAGER).case_statuses
@@ -189,9 +192,10 @@ def test_a_late_copy_from_before_the_replicas_tail_changes_nothing() -> None:
 @pytest.mark.spec("SYNC-16-029")
 @pytest.mark.spec("SYNC-16-027")
 def test_a_replica_with_no_entry_is_replayed_from_genesis() -> None:
-    """A replica holding the case but no entry is replaced by a copy ahead
-    of it, states the empty chain's position with ``Read(<case>/ledger)``,
-    and the CASE_MANAGER's replay of every entry brings it to its tail."""
+    """A replica holding the case but no entry holds a copy ahead of it,
+    states the empty chain's position with ``Read(<case>/ledger)``, and the
+    CASE_MANAGER's replay of every entry brings it to the copy, which it then
+    adopts, and on to its tail."""
     net = LedgerNetwork("https://example.org/cases/copy-genesis")
     net.send(net.pxa_report(OWNER, CS_pxa.pXa))
     # The fan-out left the outbox and was lost in transit.
@@ -200,7 +204,7 @@ def test_a_replica_with_no_entry_is_replayed_from_genesis() -> None:
 
     verdict = net.receive(BYSTANDER, _case_copy(net))
 
-    assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
+    assert verdict.disposition is HandlerDisposition.DEFERRED, verdict.reason
     (request,) = net.queued(BYSTANDER, to=MANAGER, type_="Read")
     read = read_sealed_body_dict(net.stores[BYSTANDER], request.id_)
     assert read is not None
@@ -305,7 +309,7 @@ def test_a_fresh_replica_seeded_by_a_copy_holds_the_notes_it_names() -> None:
     net.stores[OWNER] = SqliteDataLayer("sqlite:///:memory:", actor_id=OWNER)
 
     seeded = net.receive(OWNER, _case_copy(net, to=OWNER))
-    assert seeded.disposition is HandlerDisposition.APPLIED, seeded.reason
+    assert seeded.disposition is HandlerDisposition.DEFERRED, seeded.reason
     assert net.stores[OWNER].read(note_id) is None
     net.replay_ledger(OWNER)
 
@@ -321,7 +325,7 @@ def test_a_replaced_replica_backfilled_holds_the_notes_it_names() -> None:
     net, note_id = _noted("https://example.org/cases/copy-replace-note")
 
     replaced = net.receive(OWNER, _case_copy(net, to=OWNER))
-    assert replaced.disposition is HandlerDisposition.APPLIED, replaced.reason
+    assert replaced.disposition is HandlerDisposition.DEFERRED, replaced.reason
     for _type, answered in net.deliver(OWNER, to=MANAGER, type_="Reject"):
         assert answered.disposition is HandlerDisposition.APPLIED
     _deliver_entries(net, OWNER)

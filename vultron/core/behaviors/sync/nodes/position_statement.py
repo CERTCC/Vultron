@@ -59,7 +59,7 @@ from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.sync_helpers import (
     holds_ledger_position,
-    sorted_case_ledger_entries,
+    stated_ledger_position,
 )
 from vultron.enums.roles import CVDRole
 from vultron.errors import (
@@ -159,21 +159,16 @@ def stated_replica_position(
 ) -> LedgerPosition:
     """The ledger position a participant states for its replica of *case*.
 
-    The position of the last entry its chain stores (SYNC-17-001).  A chain
-    that stores none, as after a first seed from a case copy, is stated at
-    the case's own position: the seeded case reflects every entry up to it,
-    and the replica stores them as no-ops when they arrive (SYNC-16-005,
-    SYNC-16-023, SYNC-17-008).  A case at the empty ledger's position is
-    stated there, index -1 with its genesis hash, which says the replica
-    holds no entry and asks for every one (SYNC-16-027, ADR-0204).
+    The last entry its case has incorporated, the position every statement
+    of it states (:func:`~vultron.core.sync_helpers.stated_ledger_position`,
+    SYNC-17-001, SYNC-18-001).  The case is the projection of its ledger, so
+    that is its chain's tail too, apart from entries that have arrived and
+    are not yet applied, which do not count (SYNC-16-005).  A case at the
+    empty ledger's position is stated there, index -1 with its genesis hash,
+    which says the replica holds no entry and asks for every one
+    (SYNC-16-027, ADR-0204).
     """
-    entries = sorted_case_ledger_entries(dl, case.id_)
-    if entries:
-        tail = entries[-1]
-        return LedgerPosition(
-            log_index=tail.log_index, entry_hash=tail.entry_hash
-        )
-    return case.ledger_position
+    return stated_ledger_position(case.id_, dl)
 
 
 def position_statement_recipient(
@@ -210,12 +205,11 @@ class StateLedgerPositionsNode(DataLayerActionWithPorts):
 
     For each ``VulnerabilityCase`` in the executing actor's store whose
     CASE_MANAGER is another actor, the participant states the position of
-    the last entry its replica has stored to that CASE_MANAGER (SYNC-17-001,
-    SYNC-17-007); a replica whose chain stores no entry yet states the
-    position its case copy seeded it at (:func:`stated_replica_position`),
-    so a post-seed statement lost to a failed delivery is made after the
-    next restart (SYNC-17-008), and one at the empty ledger's position
-    states index -1, asking for every entry (SYNC-16-027).  It sends nothing
+    the last entry its case has incorporated to that CASE_MANAGER
+    (SYNC-17-001, SYNC-17-007, :func:`stated_replica_position`), so a
+    post-seed statement lost to a failed delivery is made after the next
+    restart (SYNC-17-008), and one at the empty ledger's position states
+    index -1, asking for every entry (SYNC-16-027).  It sends nothing
     for a case :func:`position_statement_recipient` names no CASE_MANAGER
     for.
 

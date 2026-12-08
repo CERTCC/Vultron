@@ -209,7 +209,10 @@ def test_a_reseeded_replica_converges_to_the_case_managers_case() -> None:
 
     verdict = net.receive(BYSTANDER, seed)
 
-    assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
+    # The copy is ahead of the chain, so its Announce is held; the held
+    # entry it reflects drains, brings the chain to the copy, and the replay
+    # of that Announce adopts it (SYNC-16-007, SYNC-16-023).
+    assert verdict.disposition is HandlerDisposition.DEFERRED, verdict.reason
     assert held_depth(net.stores[BYSTANDER], net.case_id) == 0
     replica_rows = net.record(BYSTANDER, OWNER).embargo_consents
     manager_rows = net.record(MANAGER, OWNER).embargo_consents

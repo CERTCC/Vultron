@@ -16,8 +16,8 @@
 
 A re-seed is ``Announce(VulnerabilityCase)`` of the CASE_MANAGER's current
 case, sent to one peer.  The copy names the case's ledger position
-(SYNC-16-005), so the peer can replace its case file and backfill whatever
-its chain lacks (SYNC-16-006, SYNC-16-007).
+(SYNC-16-005), so the peer can replace its case file, first holding the copy
+until its chain has the entries the copy reflects (SYNC-16-006, SYNC-16-007).
 
 :class:`ReseedPeerNode` is the one re-seed send.  It is rate-bounded per peer
 (:func:`should_reseed`, SYNC-16-004): the time and position of the last

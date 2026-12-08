@@ -62,6 +62,7 @@ from vultron.core.models.use_case_result import (
     HandlerResult,
 )
 from vultron.core.ports.sync_activity import SyncActivityPort
+from vultron.core.sync_helpers import store_ledger_entry
 from vultron.core.use_cases.received.sync import (
     ReadLedgerReceivedUseCase,
 )
@@ -596,10 +597,15 @@ def test_position_whose_index_holds_another_hash_is_answered_with_nothing(
 
 
 def _participant_store() -> SqliteDataLayer:
-    """SIGNATORY_ID's replica of the case, holding two entries."""
+    """SIGNATORY_ID's replica of the case, which has incorporated two entries.
+
+    Each is stored as a replica stores it, moving the case's position, which
+    is what the participant states (SYNC-16-005, SYNC-18-001).
+    """
     store = SqliteDataLayer("sqlite:///:memory:", actor_id=SIGNATORY_ID)
     seed_case(store, embargo_active=False)
-    seed_ledger(store, 2)
+    for entry in seed_ledger(store, 2):
+        store_ledger_entry(entry, store)
     return store
 
 

@@ -367,15 +367,6 @@ print(requirement_callout(
 ))
 ```
 
-### Tracked by [#7029](https://github.com/CERTCC/Vultron/issues/7029)
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "SYNC-08-004",
-))
-```
-
 ### Tracked by [#7048](https://github.com/CERTCC/Vultron/issues/7048)
 
 ```python exec="true" idprefix=""

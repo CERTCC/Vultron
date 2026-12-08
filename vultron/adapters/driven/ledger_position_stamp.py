@@ -13,13 +13,17 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Stamp an outbound case activity with its sender's ledger tail (SYNC-18-001).
+"""Stamp an outbound case activity with its sender's ledger position (SYNC-18-001).
 
 The adapters that build outbound activities hold the sender's store, which
-the wire factories do not.  :func:`with_sender_ledger_position` reads the tail
-of the case the activity is about from that store and has the factory stamp
-it (:func:`~vultron.wire.as2.factories.stamp_ledger_position`), so the stamp
-is the tail when the activity is built (SYNC-18-002).  Every adapter path that
+the wire factories do not.  :func:`with_sender_ledger_position` reads the
+position of the case the activity is about from that store, the last entry
+the case has incorporated
+(:func:`~vultron.core.sync_helpers.stated_ledger_position`), and has the
+factory stamp it (:func:`~vultron.wire.as2.factories.stamp_ledger_position`),
+so the stamp is that position when the activity is built (SYNC-18-002).  It
+is the position the sender's ``Read(<case>/ledger)`` states too
+(SYNC-17-001), so the two never disagree.  Every adapter path that
 stores or seals an outbound activity calls it before the activity is stored,
 so the stored activity, the sealed body the outbox delivers and the CASE_MANAGER's
 ledger entry for its own act all carry the same position.
@@ -31,7 +35,7 @@ from typing import TypeVar, cast
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.sync_helpers import (
     first_case_with_ledger,
-    ledger_tail_position,
+    stated_ledger_position,
 )
 from vultron.wire.as2.factories import (
     ledger_position_case_ids,
@@ -47,7 +51,7 @@ _Model = TypeVar("_Model")
 def with_sender_ledger_position(
     dl: CasePersistence, activity: _Model
 ) -> _Model:
-    """Return *activity* stamped with the tail of the case it is about.
+    """Return *activity* stamped with its sender's position in the case it is about.
 
     The case is the first one :func:`ledger_position_case_ids` names whose
     ledger *dl* holds (:func:`first_case_with_ledger`).  *activity* is returned
@@ -62,7 +66,7 @@ def with_sender_ledger_position(
     )
     if case_id is None:
         return activity
-    position = ledger_tail_position(case_id, dl)
+    position = stated_ledger_position(case_id, dl)
     logger.debug(
         "Stamped activity '%s' with ledger position %d of case '%s'"
         " (SYNC-18-001)",

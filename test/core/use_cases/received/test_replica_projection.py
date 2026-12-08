@@ -27,16 +27,22 @@ from typing import Any, cast
 import pytest
 
 from test.support import ledger_rebuild
+from test.support.act_runner import run_in_act
+from test.support.inbox_replay import RecordingInboxReplay
 from test.support.ledger import ledger_entries
 from test.support.ledger_rebuild import (
     announcement_body,
     case_file_differences,
     rebuild_from_ledger,
     receive_into,
+    replay_inbox,
 )
 from test.support.objects import authored_at, make
+from test.support.received import received_event
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.datalayer_sqlite.engine import fresh_memory_url
+from vultron.adapters.driven.inbox_replay_adapter import InboxReplayAdapter
 from vultron.adapters.driven.ledger_position_stamp import (
     with_sender_ledger_position,
 )
@@ -51,15 +57,21 @@ from vultron.core.models._helpers import _as_id
 from vultron.core.models.base import CoreObject
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.events.sync import AddLogEntryReceivedEvent
 from vultron.core.models.pending_case_inbox import VultronPendingCaseInbox
 from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.services.held_case_copies import held_case_copy
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
+from vultron.core.use_cases.received.sync.add_log_entry import (
+    AddLedgerEntryReceivedUseCase,
+)
 from vultron.wire.as2.factories import (
     add_note_to_case_activity,
     rm_engage_case_activity,
 )
+from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
@@ -424,11 +436,11 @@ def test_reprocessing_a_prefix_with_duplicates_changes_nothing() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _stated_position(net: LedgerNetwork, actor: str) -> int:
-    """The position *actor* states on the next case activity it sends.
+def _stamp_if_any(net: LedgerNetwork, actor: str) -> int | None:
+    """The position *actor* stamps on its next case activity, if it stamps one.
 
-    The stamp its adapter puts on an outbound case activity is a position
-    statement (SYNC-18-001, SYNC-18-007).
+    A sender that holds no ledger for the case yet stamps none
+    (SYNC-18-017).
     """
     note = make(
         as_Note,
@@ -440,8 +452,19 @@ def _stated_position(net: LedgerNetwork, actor: str) -> int:
         note, target=net.case_id, actor=actor, to=[MANAGER], at=authored_at()
     )
     stamped = with_sender_ledger_position(net.stores[actor], probe)
-    assert stamped.ledger_position is not None
-    return stamped.ledger_position.log_index
+    position = stamped.ledger_position
+    return None if position is None else position.log_index
+
+
+def _stated_position(net: LedgerNetwork, actor: str) -> int:
+    """The position *actor* states on the next case activity it sends.
+
+    The stamp its adapter puts on an outbound case activity is a position
+    statement (SYNC-18-001, SYNC-18-007).
+    """
+    position = _stamp_if_any(net, actor)
+    assert position is not None
+    return position
 
 
 def _read_positions(net: LedgerNetwork, actor: str) -> list[int]:
@@ -531,22 +554,15 @@ def _fresh_replica(net: LedgerNetwork, actor: str) -> SqliteDataLayer:
     return fresh
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "SYNC-08-004: a replica first seeded by a case copy states the"
-        " copy's position in its Read (SYNC-17-008), then stamps its empty"
-        " chain's index -1 on its next activity (SYNC-18-001)."
-        " Tracked by #7029."
-    ),
-)
 @pytest.mark.spec("SYNC-08-004")
+@pytest.mark.spec("SYNC-16-005")
 def test_a_replica_seeded_by_a_copy_never_states_less_than_the_copy() -> None:
-    """A replica first seeded by a case copy states the copy's position in
-    the ``Read(<case>/ledger)`` it sends after the seed (SYNC-17-008).  Every
-    position it states after that, on its own case activities and as it
-    stores the entries the copy reflects, is at or past the one it
-    acknowledged, and past each before."""
+    """A replica first seeded by a case copy holds the copy until its chain
+    reaches it (SYNC-16-007), so its case never reflects an entry its chain
+    does not store (SYNC-16-005).  Every position it states, in its
+    ``Read(<case>/ledger)`` statements and on its own case activities, is at
+    or past the one before, in the order it states them, and once it adopts
+    the copy it states the copy's position (SYNC-17-008)."""
     net = LedgerNetwork(
         "https://example.org/cases/projection-seeded", em_state=EM.NONE
     )
@@ -565,20 +581,270 @@ def test_a_replica_seeded_by_a_copy_never_states_less_than_the_copy() -> None:
     )
     copy = read_sealed_body_dict(net.stores[MANAGER], copy_id)
     assert copy is not None
+    manager_entries = ledger_entries(net.stores[MANAGER], net.case_id)
+    manager_tail = manager_entries[-1]
 
     verdict = net.receive(BYSTANDER, copy)
-    assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
-    (acknowledged,) = _read_positions(net, BYSTANDER)
-    manager_tail = ledger_entries(net.stores[MANAGER], net.case_id)[-1]
-    # The fresh store held no case, so this was a first seed: the Read
-    # acknowledges the copy's position, not the empty chain's.
-    assert acknowledged == manager_tail.log_index
 
-    stated = [_stated_position(net, BYSTANDER)]
+    # The copy is ahead of the empty chain, so it is held, not adopted.
+    assert verdict.disposition is HandlerDisposition.DEFERRED, verdict.reason
+    assert net.stores[BYSTANDER].read_case(net.case_id) is None
+    stated = list(_read_positions(net, BYSTANDER))
+    assert stated == [-1]
+    for entry in manager_entries:
+        if (stamp := _stamp_if_any(net, BYSTANDER)) is not None:
+            stated.append(stamp)
+        net.receive(BYSTANDER, _announce_body(entry, as_actor=BYSTANDER))
+    stated.extend(_read_positions(net, BYSTANDER)[1:])
+    if (stamp := _stamp_if_any(net, BYSTANDER)) is not None:
+        stated.append(stamp)
+
+    assert stated == sorted(stated), stated
+    # The entry that brought the chain to the copy adopted it: the chain
+    # holds every entry the copy reflects, and the case is at its position.
+    assert [
+        e.log_index for e in ledger_entries(net.stores[BYSTANDER], net.case_id)
+    ] == [e.log_index for e in manager_entries]
+    case = net.case(BYSTANDER)
+    assert case.ledger_position.log_index == manager_tail.log_index
+    assert _read_positions(net, BYSTANDER)[-1] == manager_tail.log_index
+    assert stated[-1] == manager_tail.log_index
+
+
+def _copy_to(net: LedgerNetwork, actor: str) -> dict[str, Any]:
+    """The CASE_MANAGER's copy of its case, as sent to *actor*."""
+    copy_id = TriggerActivityAdapter(
+        net.stores[MANAGER]
+    ).announce_vulnerability_case(
+        case_id=net.case_id,
+        actor=MANAGER,
+        context_id=net.case_id,
+        to=[actor],
+        in_reply_to=None,
+        at=authored_at(),
+    )
+    copy = read_sealed_body_dict(net.stores[MANAGER], copy_id)
+    assert copy is not None
+    return copy
+
+
+def _chain_indexes(net: LedgerNetwork, actor: str) -> list[int]:
+    return [
+        e.log_index for e in ledger_entries(net.stores[actor], net.case_id)
+    ]
+
+
+def _joining(suffix: str) -> LedgerNetwork:
+    """A case with entries 0 to 3 and a bystander that holds none of it."""
+    net = LedgerNetwork(
+        f"https://example.org/cases/held-copy-{suffix}", em_state=EM.NONE
+    )
+    net.send(net.pxa_report(OWNER, CS_pxa.Pxa))
+    net.send(net.pxa_report(OWNER, CS_pxa.PXa))
+    _fresh_replica(net, BYSTANDER)
+    return net
+
+
+@pytest.mark.spec("SYNC-16-007")
+@pytest.mark.spec("PCR-02-003")
+@pytest.mark.spec("SYNC-16-023")
+def test_a_first_seed_waits_for_its_chain_and_is_adopted_with_it() -> None:
+    """A first copy is held, not adopted, while the chain lacks its entries;
+    each entry it reflects is stored without its effects, and the one that
+    brings the chain to the copy's position adopts the copy (SYNC-16-005)."""
+    net = _joining("first-seed")
+    manager_entries = ledger_entries(net.stores[MANAGER], net.case_id)
+
+    held = net.receive(BYSTANDER, _copy_to(net, BYSTANDER))
+
+    assert held.disposition is HandlerDisposition.DEFERRED, held.reason
+    assert net.stores[BYSTANDER].read_case(net.case_id) is None
+    for entry in manager_entries[:-1]:
+        net.receive(BYSTANDER, _announce_body(entry, as_actor=BYSTANDER))
+        assert net.stores[BYSTANDER].read_case(net.case_id) is None
+    net.receive(
+        BYSTANDER, _announce_body(manager_entries[-1], as_actor=BYSTANDER)
+    )
+
+    assert _chain_indexes(net, BYSTANDER) == [
+        e.log_index for e in manager_entries
+    ]
+    assert (
+        net.case(BYSTANDER).ledger_position
+        == net.case(MANAGER).ledger_position
+    )
+    assert net.stores[BYSTANDER].list_objects("HeldCaseCopy") == []
+
+
+@pytest.mark.spec("SYNC-15-005")
+@pytest.mark.spec("SYNC-16-007")
+def test_a_copy_whose_entries_are_already_held_is_adopted_at_once() -> None:
+    """Entries that arrive before the copy wait in the holding area; the copy
+    anchors the chain, its hold drains them, and the drain that reaches its
+    position adopts it in the same round of deliveries."""
+    net = _joining("entries-first")
+    manager_entries = ledger_entries(net.stores[MANAGER], net.case_id)
+    for entry in manager_entries:
+        early = net.receive(
+            BYSTANDER, _announce_body(entry, as_actor=BYSTANDER)
+        )
+        assert early.disposition is HandlerDisposition.DEFERRED, early.reason
+
+    net.receive(BYSTANDER, _copy_to(net, BYSTANDER))
+
+    assert _chain_indexes(net, BYSTANDER) == [
+        e.log_index for e in manager_entries
+    ]
+    assert (
+        net.case(BYSTANDER).ledger_position
+        == net.case(MANAGER).ledger_position
+    )
+
+
+@pytest.mark.spec("SYNC-18-001")
+@pytest.mark.spec("SYNC-16-027")
+def test_a_replica_whose_copy_waits_states_the_empty_ledger() -> None:
+    """Before it adopts the copy the replica's case has incorporated nothing,
+    so its first statement is the empty chain's ``Read`` and its stamps state
+    index -1 with the copy's genesis hash, whatever entries have arrived."""
+    net = _joining("stated-while-held")
+    manager_entries = ledger_entries(net.stores[MANAGER], net.case_id)
+    genesis = net.case(MANAGER).genesis_hash
+
+    net.receive(BYSTANDER, _copy_to(net, BYSTANDER))
+    net.receive(
+        BYSTANDER, _announce_body(manager_entries[0], as_actor=BYSTANDER)
+    )
+
+    assert _read_positions(net, BYSTANDER) == [-1]
+    note = make(
+        as_Note, content="probe", attributed_to=BYSTANDER, context=net.case_id
+    )
+    stamped = with_sender_ledger_position(
+        net.stores[BYSTANDER],
+        add_note_to_case_activity(
+            note,
+            target=net.case_id,
+            actor=BYSTANDER,
+            to=[MANAGER],
+            at=authored_at(),
+        ),
+    )
+    assert stamped.ledger_position is not None
+    assert stamped.ledger_position.log_index == -1
+    assert stamped.ledger_position.entry_hash == genesis
+
+
+@pytest.mark.spec("SYNC-16-006")
+@pytest.mark.spec("SYNC-16-007")
+def test_a_newer_copy_replaces_the_held_one_and_an_older_one_is_stale() -> (
+    None
+):
+    """One copy per case waits, the newer: a later copy replaces the held one,
+    and a copy not past the held one is skipped (SYNC-16-006)."""
+    net = _joining("newer-copy")
+    older = _copy_to(net, BYSTANDER)
+    net.send(net.pxa_report(OWNER, CS_pxa.PXA))
+    newer = _copy_to(net, BYSTANDER)
+
+    assert (
+        net.receive(BYSTANDER, older).disposition
+        is HandlerDisposition.DEFERRED
+    )
+    replaced = net.receive(BYSTANDER, newer)
+    assert replaced.disposition is HandlerDisposition.DEFERRED, replaced.reason
+    held = held_case_copy(net.stores[BYSTANDER], net.case_id)
+    assert held is not None
+    assert held.log_index == net.case(MANAGER).ledger_position.log_index
+
+    again = net.receive(BYSTANDER, {**older, "id": f"{older['id']}/again"})
+    assert again.disposition is HandlerDisposition.SKIPPED, again.reason
+
     for entry in ledger_entries(net.stores[MANAGER], net.case_id):
         net.receive(BYSTANDER, _announce_body(entry, as_actor=BYSTANDER))
-        stated.append(_stated_position(net, BYSTANDER))
+    assert (
+        net.case(BYSTANDER).ledger_position
+        == net.case(MANAGER).ledger_position
+    )
 
-    assert stated[0] >= acknowledged
-    assert stated == sorted(stated), (acknowledged, stated)
-    assert stated[-1] == manager_tail.log_index
+
+@pytest.mark.spec("SYNC-16-007")
+def test_a_held_copy_survives_a_restart_mid_join() -> None:
+    """The held copy and its ``Announce`` are stored, so a participant that
+    restarts between entries still adopts the copy once its chain reaches it."""
+    net = _joining("restart")
+    manager_entries = ledger_entries(net.stores[MANAGER], net.case_id)
+    net.receive(BYSTANDER, _copy_to(net, BYSTANDER))
+    net.receive(
+        BYSTANDER, _announce_body(manager_entries[0], as_actor=BYSTANDER)
+    )
+
+    net.reopen(BYSTANDER)
+    for entry in manager_entries[1:]:
+        net.receive(BYSTANDER, _announce_body(entry, as_actor=BYSTANDER))
+
+    assert _chain_indexes(net, BYSTANDER) == [
+        e.log_index for e in manager_entries
+    ]
+    assert (
+        net.case(BYSTANDER).ledger_position
+        == net.case(MANAGER).ledger_position
+    )
+
+
+@pytest.mark.spec("SYNC-16-005")
+@pytest.mark.spec("SYNC-16-007")
+def test_an_entry_past_a_reached_copy_waits_for_its_adoption() -> None:
+    """Once the chain reaches the held copy its replay is queued, not run; an
+    entry past the copy that arrives first is held, never applied to the case
+    the copy has not yet become, and applies once the copy is adopted."""
+    net = _joining("past-the-copy")
+    copy = _copy_to(net, BYSTANDER)
+    net.send(net.pxa_report(OWNER, CS_pxa.PXA))
+    manager_entries = ledger_entries(net.stores[MANAGER], net.case_id)
+    at_copy = cast(dict[str, Any], copy["object"])["ledgerPosition"][
+        "logIndex"
+    ]
+    reflected = [e for e in manager_entries if e.log_index <= at_copy]
+    later = [e for e in manager_entries if e.log_index > at_copy]
+    assert later
+    net.receive(BYSTANDER, copy)
+    for entry in reflected[:-1]:
+        net.receive(BYSTANDER, _announce_body(entry, as_actor=BYSTANDER))
+    dl = net.stores[BYSTANDER]
+
+    recording = RecordingInboxReplay()
+    for entry in (reflected[-1], later[0]):
+        body = net.delivered_body(
+            _announce_body(entry, as_actor=BYSTANDER), receiver=BYSTANDER
+        )
+        verdict = run_in_act(
+            AddLedgerEntryReceivedUseCase(
+                dl,
+                cast(
+                    AddLogEntryReceivedEvent,
+                    received_event(
+                        parse_activity(body),
+                        as_sent=True,
+                        receiving_actor_id=BYSTANDER,
+                    ),
+                ),
+                inbox_replay=recording,
+                **use_case_ports(dl),
+            )
+        )
+
+    # The chain is at the copy, whose replay is queued; the later entry waits.
+    assert verdict.disposition is HandlerDisposition.DEFERRED, verdict.reason
+    assert recording.replayed == [copy["id"]]
+    assert dl.read_case(net.case_id) is None
+    assert _chain_indexes(net, BYSTANDER) == [e.log_index for e in reflected]
+
+    InboxReplayAdapter(dl).replay_held(copy["id"])
+    replay_inbox(dl, BYSTANDER)
+
+    # The adoption drained the waiting entry onto the copy.
+    assert _chain_indexes(net, BYSTANDER) == [
+        e.log_index for e in [*reflected, later[0]]
+    ]
+    assert net.case(BYSTANDER).ledger_position.log_index == later[0].log_index

@@ -532,8 +532,10 @@ class TestReplicaCopies:
         )
 
         # The CASE_MANAGER's copy names its tail, the entry the replica
-        # holds (SYNC-16-005), so it replaces the case and the held entry is
-        # stored as the no-op the copy already reflects (SYNC-16-023).
+        # holds (SYNC-16-005), so the copy is held until the chain reaches
+        # it: the held entry is stored without its effects, which the copy
+        # already reflects, and the copy is then adopted (SYNC-16-007,
+        # SYNC-16-023).
         seed_id = TriggerActivityAdapter(
             net.stores[MANAGER]
         ).announce_vulnerability_case(
@@ -547,7 +549,7 @@ class TestReplicaCopies:
         seed = read_sealed_body_dict(net.stores[MANAGER], seed_id)
         assert seed is not None
         assert net.receive(BYSTANDER, seed).disposition is (
-            HandlerDisposition.APPLIED
+            HandlerDisposition.DEFERRED
         )
 
         assert replica.read(entry_id) is not None

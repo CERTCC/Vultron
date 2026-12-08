@@ -5,7 +5,12 @@ from typing import ClassVar
 from vultron.core.behaviors.case.announce_case_received_tree import (
     create_announce_vulnerability_case_received_tree,
 )
-from vultron.core.behaviors.case.received_run import run_received_tree
+from vultron.core.behaviors.case.nodes.case_copy import HoldCaseCopyNode
+from vultron.core.behaviors.case.received_run import (
+    ReceivedOutcome,
+    node_succeeded,
+    run_received_tree,
+)
 from vultron.core.behaviors.sender_entitlement import (
     SenderEntitlementKind,
     SenderRule,
@@ -21,6 +26,16 @@ from vultron.core.ports.trigger_activity import TriggerActivityPort
 from vultron.core.ports.wire_render import WireRenderPort
 
 
+def _held_copy_reading(outcome: ReceivedOutcome) -> HandlerResult | None:
+    """A copy held until the chain reaches it is ``DEFERRED`` (SYNC-16-007)."""
+    if node_succeeded(outcome.tree, HoldCaseCopyNode):
+        return HandlerResult.deferred(
+            "case copy is ahead of this replica's chain; its Announce is held"
+            " until the chain reaches the copy's position (SYNC-16-007)"
+        )
+    return None
+
+
 class AnnounceVulnerabilityCaseReceivedUseCase:
     """Seed, or update, the local replica from a full VulnerabilityCase copy.
 
@@ -31,10 +46,14 @@ class AnnounceVulnerabilityCaseReceivedUseCase:
     ``SKIPPED``; one naming a different entry at an index the replica holds
     is ``REFUSED`` and logged at ERROR; any other copy replaces the case,
     position included.  The case is unchanged in both of the first two.  A
-    repeat of the same Announce is judged the same way (SYNC-16-006).  After a
-    replacement whose position is ahead of the chain the replica asks for
-    the missing entries and stores each one the copy reflects as a no-op
-    (SYNC-16-007, SYNC-16-023).
+    repeat of the same Announce is judged the same way (SYNC-16-006).  The
+    case is the projection of its ledger, so a copy, a first seed's or a
+    replacement's, is adopted only with the chain at its position
+    (SYNC-16-005).  A copy ahead of the chain is ``DEFERRED``: the
+    ``Announce`` is held as it was received, the replica asks for the entries
+    it lacks and stores each one the copy reflects without its effects, and
+    the entry that brings the chain to the copy's position replays the
+    ``Announce``, which adopts it (SYNC-16-007, SYNC-16-023).
 
     Only the case's CASE_MANAGER sends it, and every receiver, a participant
     replica, takes it from the CASE_MANAGER alone (PCR-03-001): the one its
@@ -91,6 +110,7 @@ class AnnounceVulnerabilityCaseReceivedUseCase:
             dl=self._dl,
             request=request,
             label="AnnounceVulnerabilityCaseReceivedBT",
+            reader=_held_copy_reading,
             trigger_activity=self._trigger_activity,
             sync_port=self._sync_port,
             wire_render_port=self._wire_render_port,

@@ -12,20 +12,25 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""BT nodes that judge a case copy by its ledger position and ask for the rest.
+"""BT nodes that judge a case copy by its ledger position, hold it or ask for the rest.
 
-The guard that decides whether a copy of a case this replica already holds
-may replace it (SYNC-16-006), the node that asks the CASE_MANAGER for the
-entries a replacing copy is ahead of the replica's chain by (SYNC-16-007),
-and the node that states the position a first copy seeded the replica at
-(SYNC-17-008, ADR-0163).
+The guard that decides whether a copy is current against this replica's
+chain (SYNC-16-006); the condition that tells a copy at the chain's tail,
+adopted now, from one ahead of it (SYNC-16-005); the node that holds a copy
+ahead of the chain until the chain reaches it, and the node that asks the
+CASE_MANAGER for the entries it is ahead by (SYNC-16-007, SYNC-16-027); and
+the node that states the position a first copy seeded the replica at once it
+is adopted (SYNC-17-008, ADR-0163).
 :class:`~vultron.core.behaviors.case.nodes.announce.SeedAnnouncedCaseNode`
-does the seed or replacement between them (ADR-0142).
+adopts the copy, as a seed or a replacement (ADR-0142).
 """
 
 from py_trees.common import Status
 from py_trees.ports import PortInformation
 
+from vultron.core.behaviors.case.nodes.announce import (
+    carried_embargo_refusal,
+)
 from vultron.core.behaviors.helpers import (
     SYNC_PORT_INPUT,
     SYNC_PORT_REMAPPING,
@@ -42,14 +47,18 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.events.actor import (
     AnnounceVulnerabilityCaseReceivedEvent,
 )
-from vultron.core.models.ledger_position import LedgerPosition
+from vultron.core.models.ledger_position import (
+    EMPTY_LEDGER_LOG_INDEX,
+    LedgerPosition,
+)
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.services.case_copy import (
     CaseCopyJudgement,
     CaseCopyVerdict,
     judge_case_copy,
 )
-from vultron.errors import VultronOwnRecordMissingError
+from vultron.core.services.held_case_copies import hold_case_copy
+from vultron.errors import VultronOwnRecordMissingError, VultronWiringError
 
 #: Blackboard key: whether the announced copy replaces a case this replica
 #: already holds, written by :class:`CaseCopyNotStaleNode` and read by
@@ -61,12 +70,14 @@ CASE_COPY_REPLACES_KEY = "case_copy_replaces"
 class CaseCopyNotStaleNode(
     FlaggedRepeatGuardMixin, DataLayerConditionWithPorts
 ):
-    """Guard: a copy of a case this replica holds may replace it (SYNC-16-006).
+    """Guard: a copy is current against this replica's chain (SYNC-16-006).
 
-    A replica that does not hold the case yet seeds it from any copy
-    (PCR-02-003): ``SUCCESS``.  One that holds it compares the ledger
-    position the copy names (SYNC-16-005) with its own
-    (:func:`~vultron.core.services.case_copy.judge_case_copy`):
+    The replica compares the ledger position the copy names (SYNC-16-005)
+    with its own, its chain's tail, and with any copy it already holds until
+    its chain reaches it
+    (:func:`~vultron.core.services.case_copy.judge_case_copy`).  A replica
+    that does not hold the case yet judges it the same way: the chain it
+    stores for a held copy can already be past an older one (PCR-02-003):
 
     - the replica is already past the position: ``FAILURE`` with ``is_stale``
       set, logged at INFO; the handler reports ``SKIPPED`` and the case is
@@ -74,7 +85,8 @@ class CaseCopyNotStaleNode(
     - it holds a different entry at the position's index: ``FAILURE`` with
       ``is_conflict`` set, logged at ERROR; the handler reports ``REFUSED``
       and the case is unchanged;
-    - otherwise ``SUCCESS``: the copy replaces the case.
+    - otherwise ``SUCCESS``: the copy is adopted, or held until the chain
+      reaches it (:class:`CaseCopyAtChainTailNode`).
 
     Every case names its position (SYNC-16-005): an ownerless one, which
     could not, is refused when it is built (ARCH-10-001).  A copy this actor
@@ -118,12 +130,8 @@ class CaseCopyNotStaleNode(
             return f
         assert self.datalayer is not None
 
-        if self._resolve_case_replica(self.case_id) is None:
-            # Regime 2 (ADR-0087): no replica yet, so this is a first seed.
-            self._set_output(CASE_COPY_REPLACES_KEY, False)
-            return Status.SUCCESS
-
-        if self._request.actor_id == self.actor_id:
+        replaces = self._resolve_case_replica(self.case_id) is not None
+        if replaces and self._request.actor_id == self.actor_id:
             # The CASE_MANAGER receives its own broadcast as a participant.
             # Its case is the source of the copy, not a replica of it, so the
             # copy has nothing to give it (ADR-0124).
@@ -169,26 +177,125 @@ class CaseCopyNotStaleNode(
             )
             return Status.FAILURE
         self.logger.debug("%s: %s", self.name, judgement.reason)
-        self._set_output(CASE_COPY_REPLACES_KEY, True)
+        # No replica yet is Regime 2 (ADR-0087): this copy is a first seed.
+        self._set_output(CASE_COPY_REPLACES_KEY, replaces)
+        return Status.SUCCESS
+
+
+def _chain_tail_position(
+    judgement: CaseCopyJudgement, case_obj: VulnerabilityCase
+) -> LedgerPosition:
+    """The position of the chain's tail, the empty chain's as the copy names it."""
+    tail = judgement.chain_tail
+    if tail is None:
+        return LedgerPosition(
+            log_index=EMPTY_LEDGER_LOG_INDEX, entry_hash=case_obj.genesis_hash
+        )
+    return LedgerPosition(log_index=tail.log_index, entry_hash=tail.entry_hash)
+
+
+class CaseCopyAtChainTailNode(DataLayerConditionWithPorts):
+    """Gate: the copy is at this replica's chain tail, so it is adopted now.
+
+    The case is the projection of its ledger, so a replica adopts a copy only
+    with its chain at the copy's position, the index and hash of the last
+    entry it stores, or the empty chain's position for a copy at index -1
+    (SYNC-16-005).  ``SUCCESS`` then; ``FAILURE`` for a copy ahead of the
+    chain, which is held until the chain reaches it (SYNC-16-007).  The guard
+    before this node has judged the copy current, so it is never behind.
+    """
+
+    def __init__(
+        self,
+        case_id: str,
+        case_obj: VulnerabilityCase,
+        name: str | None = None,
+    ) -> None:
+        super().__init__(name=name or self.__class__.__name__)
+        self.case_id = case_id
+        self.case_obj = case_obj
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer()) is not None:
+            return f
+        assert self.datalayer is not None
+        position = self.case_obj.ledger_position
+        judgement = judge_case_copy(self.case_id, position, self.datalayer)
+        if _chain_tail_position(judgement, self.case_obj) == position:
+            return Status.SUCCESS
+        return Status.FAILURE
+
+
+class HoldCaseCopyNode(DataLayerActionWithPorts):
+    """Hold a copy ahead of the chain until the chain reaches it (SYNC-16-007).
+
+    The case is the projection of its ledger, so a copy ahead of the chain is
+    not adopted: its case would reflect entries the chain does not store
+    (SYNC-16-005).  The node holds the ``Announce(VulnerabilityCase)`` that
+    carried it, as it was received
+    (:func:`~vultron.core.services.held_case_copies.hold_case_copy`).  The
+    entries the copy reflects are stored without their effects as they
+    arrive (SYNC-16-023), and once the chain reaches the copy's position that
+    ``Announce`` is replayed and adopts it.  A copy already held for the case
+    is dropped: the guard before this node judged this one newer.
+
+    The ``EmbargoEvent`` the copy names is held first, as at adoption, so a
+    copy naming one this store cannot read is refused when it arrives, with
+    ``FAILURE`` and nothing held (EMB-18-003).
+    """
+
+    def __init__(
+        self,
+        case_id: str,
+        case_obj: VulnerabilityCase,
+        request: AnnounceVulnerabilityCaseReceivedEvent,
+        name: str | None = None,
+    ) -> None:
+        super().__init__(name=name or self.__class__.__name__)
+        self.case_id = case_id
+        self.case_obj = case_obj
+        self._request = request
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer()) is not None:
+            return f
+        assert self.datalayer is not None
+        refusal = carried_embargo_refusal(
+            self.case_obj, self.datalayer, self.case_id
+        )
+        if refusal is not None:
+            self.feedback_message = refusal
+            self.logger.warning("%s: %s", self.name, refusal)
+            return Status.FAILURE
+        if not self._request.activity_id:
+            raise VultronWiringError(
+                f"{self.name}: the Announce of case '{self.case_id}' names no"
+                " activity to hold"
+            )
+        hold_case_copy(
+            self.datalayer,
+            self.case_obj,
+            self._request.activity_id,
+            actor_id=self.actor_id,
+        )
         return Status.SUCCESS
 
 
 class RequestCaseCopyBackfillNode(DataLayerActionWithPorts):
-    """Ask for the entries a replacing copy is ahead of this chain by.
+    """Ask for the entries a held copy is ahead of this chain by.
 
-    Runs after :class:`SeedAnnouncedCaseNode`, which stored the case at the
-    copy's position (SYNC-16-007).  When the copy replaced a case this
-    replica held (``/case_copy_replaces``) and its position is ahead of the
-    replica's chain, the node sends the sender ``Reject(CaseLedgerEntry)``
-    carrying the replica's own tail, which the CASE_MANAGER answers by
-    replaying from it (SYNC-03-002).
+    Runs after :class:`HoldCaseCopyNode` has held a copy ahead of the
+    replica's chain, a first seed's or a replacement's (SYNC-16-007).  The
+    node sends the copy's sender ``Reject(CaseLedgerEntry)`` carrying the
+    replica's own position, which the CASE_MANAGER answers by replaying from
+    it (SYNC-03-002).
 
     The ``Reject`` names the last entry the chain stores.  A replica whose
-    chain stores none has no entry to name, so it states its position with
-    ``Read(<case>/ledger)`` at the empty chain's position, index -1 with the
-    case's genesis hash: the CASE_MANAGER answers it by replaying every
-    entry, and each entry up to the copy's position is stored as a no-op
-    (SYNC-16-023, SYNC-16-027, ADR-0204).
+    chain stores none, a first seed among them, has no entry to name, so it
+    states its position with ``Read(<case>/ledger)`` at the empty chain's
+    position, index -1 with the case's genesis hash: the CASE_MANAGER answers
+    it by replaying every entry, and each entry up to the copy's position is
+    stored without its effects (SYNC-16-023, SYNC-16-027, ADR-0204).
 
     A repeat of the same copy asks again while the chain is still short.
     Each request answers the copy, so its id is derived from what it asks
@@ -202,23 +309,17 @@ class RequestCaseCopyBackfillNode(DataLayerActionWithPorts):
     cause, and the replay it asks for is the same.
 
     Raises:
-        NoDataAvailable: The run carries no ``sync_port`` (HP-01-046).
+        VultronWiringError: No ``sync_port`` was injected.
     """
-
-    _sync_port: SyncActivityPort
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
-        CASE_COPY_REPLACES_KEY: PortInformation(data_type=bool, required=True),
         **SYNC_PORT_INPUT,
     }
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return {
-            CASE_COPY_REPLACES_KEY: f"/{CASE_COPY_REPLACES_KEY}",
-            **SYNC_PORT_REMAPPING,
-        }
+        return dict(SYNC_PORT_REMAPPING)
 
     def __init__(
         self,
@@ -231,24 +332,20 @@ class RequestCaseCopyBackfillNode(DataLayerActionWithPorts):
         self.case_id = case_id
         self.case_obj = case_obj
         self._request = request
-        self._replaces = False
+
+    _sync_port: SyncActivityPort
 
     def initialise(self) -> None:
         super().initialise()
         self._sync_port = read_sync_port(self)
-        self._replaces = bool(self.get_input(CASE_COPY_REPLACES_KEY))
 
     def update(self) -> Status:
-        if not self._replaces:
-            return Status.SUCCESS
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
         assert self.datalayer is not None
         assert self.actor_id is not None
         position = self.case_obj.ledger_position
         judgement = judge_case_copy(self.case_id, position, self.datalayer)
-        if position.log_index <= judgement.chain_index:
-            return Status.SUCCESS
         self._send_reject(judgement, position)
         return Status.SUCCESS
 
@@ -259,8 +356,8 @@ class RequestCaseCopyBackfillNode(DataLayerActionWithPorts):
         to = [self._request.actor_id]
         chain_tail = judgement.chain_tail
         self.logger.info(
-            "%s: case '%s' replaced by a copy at entry %d, ahead of this"
-            " replica's chain at %d; sending %s to '%s' (SYNC-16-007)",
+            "%s: case '%s' copy at entry %d held, ahead of this replica's"
+            " chain at %d; sending %s to '%s' (SYNC-16-007)",
             self.name,
             self.case_id,
             position.log_index,
@@ -295,24 +392,22 @@ class RequestCaseCopyBackfillNode(DataLayerActionWithPorts):
 class StateSeededLedgerPositionNode(DataLayerActionWithPorts):
     """State the ledger position a first case copy seeded the replica at.
 
-    Runs after :class:`SeedAnnouncedCaseNode` has stored the case.  When the
+    Runs after :class:`SeedAnnouncedCaseNode` has adopted the copy.  When the
     copy seeded a replica this actor did not hold (``/case_copy_replaces`` is
     ``False``, PCR-02-003), the participant queues one
     ``Read(<case>/ledger)`` to the case's CASE_MANAGER stating the stored
     case's ledger position (SYNC-17-008,
-    :func:`~vultron.core.behaviors.sync.nodes.position_statement.stated_replica_position`).
-    That is the replica's tail: a first seed finds no entry stored, since a
-    replica stores no entry for a case it does not hold, and the case is at
-    the copy's position, which reflects every entry up to it (SYNC-16-005,
-    SYNC-16-023).  If the send fails after the seed, a redelivery replaces
-    the case and states nothing; the participant's restart statement
-    (SYNC-17-007) states the same position instead.  The statement
-    tells the CASE_MANAGER the replica is ready, so it can resend an Invite
-    the participant dropped before the copy arrived (ADR-0163).
+    :func:`~vultron.core.sync_helpers.stated_ledger_position`).  The copy is
+    adopted only once the chain reaches its position (SYNC-16-007), so that
+    position is the chain's tail as well as the case's.  If the send fails
+    after the adoption, a redelivery is stale and states nothing; the
+    participant's restart statement (SYNC-17-007) states the same position
+    instead.  The statement tells the CASE_MANAGER the replica is ready, so
+    it can resend an Invite the participant dropped before the copy was
+    adopted (ADR-0163).
 
     It sends nothing for a copy that replaced a held case: the participant
-    already held the case, and :class:`RequestCaseCopyBackfillNode` asks for
-    what it lacks.  It sends nothing either for a case
+    already held the case, and its activities state its position.  It sends nothing either for a case
     :func:`~vultron.core.behaviors.sync.nodes.position_statement.position_statement_recipient`
     names no CASE_MANAGER for, such as a copy of a case this actor manages.
     A copy at the empty ledger's position is stated there, at index -1
@@ -392,7 +487,9 @@ class StateSeededLedgerPositionNode(DataLayerActionWithPorts):
 
 __all__ = [
     "CASE_COPY_REPLACES_KEY",
+    "CaseCopyAtChainTailNode",
     "CaseCopyNotStaleNode",
+    "HoldCaseCopyNode",
     "RequestCaseCopyBackfillNode",
     "StateSeededLedgerPositionNode",
 ]

@@ -13,10 +13,10 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Store what an entry the case copy already reflects carries (SYNC-16-023).
+"""Store what an entry the held case copy already reflects carries (SYNC-16-023).
 
-An entry at or before the ledger position of this replica's case, which a
-copy that seeded or replaced it put ahead of the chain, is stored as a no-op
+An entry at or before the position of the copy this replica holds until its
+chain reaches it is stored without its effects
 (``EntryReflectedByCaseCopyNode``).  The copy names some records by id only,
 so the records such an entry carries are copied here, or the replica would
 never hold them (CM-23-016, ADR-0142).
@@ -33,9 +33,9 @@ from vultron.core.services.case_copy import records_a_reflected_entry_adds
 class StoreRecordsReflectedEntryCarriesNode(_LedgerEffectNode):
     """Copy each record a reflected entry carries that the case names.
 
-    Runs only for an entry the replacing copy already reflects.  The case
-    file is not touched: the copy already names each record, so the node
-    stores the records alone, unchanged, and only those this replica lacks
+    Runs only for an entry the held copy already reflects.  The case file is
+    not touched: the copy names each record, so the node stores the records
+    alone, unchanged, and only those this replica lacks
     (:func:`~vultron.core.services.case_copy.records_a_reflected_entry_adds`).
     """
 

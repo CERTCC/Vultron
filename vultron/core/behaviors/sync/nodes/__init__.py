@@ -137,6 +137,11 @@ from vultron.core.behaviors.sync.nodes.genesis_reject import (
 from vultron.core.behaviors.sync.nodes.hash_mismatch import (
     ReportHashMismatchNode,
 )
+from vultron.core.behaviors.sync.nodes.held_copy import (
+    EntryNotAheadOfHeldCaseCopyNode,
+    HoldEntryAheadOfHeldCaseCopyNode,
+    ReplayHeldCaseCopyNode,
+)
 from vultron.core.behaviors.sync.nodes.invite_resend import (
     ResendOwedInvitesNode,
 )
@@ -213,6 +218,7 @@ __all__ = [
     "CheckEntryAgreesWithCasePositionNode",
     "CheckLedgerEntryAlreadyStoredNode",
     "CheckLedgerFreshnessNode",
+    "EntryNotAheadOfHeldCaseCopyNode",
     "EntryReflectedByCaseCopyNode",
     "IsTerminateEmbargoEventNode",
     "IsParticipantStatusEventNode",
@@ -275,7 +281,9 @@ __all__ = [
     "CheckHashMatchesNode",
     "BufferOutOfOrderEntryNode",
     "BufferPreGenesisEntryNode",
+    "HoldEntryAheadOfHeldCaseCopyNode",
     # replay_held
+    "ReplayHeldCaseCopyNode",
     "ReplayHeldSuccessorNode",
     "SendRejectLogEntryNode",
     "SendGenesisRejectOnMissingCaseNode",

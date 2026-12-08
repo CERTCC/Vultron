@@ -17,23 +17,21 @@
 
 Each case stores the ledger position its case file is a projection of, and
 the position travels with the case on its wire form (SYNC-16-018).  A replica
-that already holds the case compares the copy's position with its own before
-it replaces anything:
+compares the copy's position with its own before it adopts or holds anything:
 
-- it holds a different entry at the position's index: the chains conflict,
-  and no copy repairs that;
-- it is already past the position: the copy is stale, and replacing with it
-  would drop the effects of the entries it holds past it;
-- otherwise the copy is current, and replaces the case, position included.
+- it holds a different entry at the position's index, or holds a copy that
+  names another entry there: the chains conflict, and no copy repairs that;
+- it is already past the position, or already holds a copy at or past it:
+  the copy is stale, and adopting it would drop the effects of the entries
+  it holds past it;
+- otherwise the copy is current.
 
-The replica's own position is the later of its stored chain's tail and its
-case's ``ledger_position``.  After a replacement the case can be ahead of the
-chain: the copy already reflects the entries up to its position
-(SYNC-16-023), so a copy behind it is stale too.
-
-Every entry the replica stores at or before its case's position is already
-reflected in the case, and is stored as a no-op
-(:func:`entry_reflected_by_case_copy`).
+The replica's own position is its chain's tail.  Its case is never ahead of
+its chain (SYNC-16-005): a current copy ahead of the chain is held until the
+chain reaches it (:mod:`~vultron.core.services.held_case_copies`), and the
+entries it reflects are stored without their effects as they arrive
+(SYNC-16-023), so the chain may run ahead of the case while the copy waits,
+never behind it.
 """
 
 from __future__ import annotations
@@ -46,9 +44,8 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from vultron.core.models._helpers import _as_id, project_wire_snapshot_to_core
+from vultron.core.models._helpers import project_wire_snapshot_to_core
 from vultron.core.models.base import CoreObject
-from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_naming import CASE_NAMING_ACTIVITY_TYPES
 from vultron.core.models.case_status import CaseStatus
@@ -64,6 +61,10 @@ from vultron.core.models.type_terms import (
     type_terms,
 )
 from vultron.core.ports.case_persistence import CasePersistence
+from vultron.core.services.held_case_copies import (
+    entry_conflicts_with_held_copy,
+    held_case_copy,
+)
 from vultron.core.sync_helpers import recorded_entries_for_case
 
 logger = logging.getLogger(__name__)
@@ -111,7 +112,11 @@ def judge_case_copy(
 
     A conflict is checked first: a replica already past the position that
     holds a different entry at its index disagrees with the copy's chain, not
-    only with its age, and that is the fault to report (SYNC-16-006).
+    only with its age, and that is the fault to report (SYNC-16-006).  A copy
+    the replica already holds, waiting for its chain, counts as well: one that
+    names another entry at the same index conflicts with it, and one not past
+    it is stale, since the replica keeps one copy per case and keeps the
+    newer (SYNC-16-007).
 
     Reads only *dl*.
     """
@@ -122,10 +127,13 @@ def judge_case_copy(
     )
     case = dl.read_case(case_id)
     held_at = case.ledger_position if case is not None else None
+    # The case is never ahead of the chain (SYNC-16-005); the later of the
+    # two keeps a store written before that held from moving back.
     own_index = max(
         chain_index,
         held_at.log_index if held_at else EMPTY_LEDGER_LOG_INDEX,
     )
+    waiting = held_case_copy(dl, case_id)
 
     held_hash: str | None = None
     if position.log_index == EMPTY_LEDGER_LOG_INDEX:
@@ -134,6 +142,8 @@ def judge_case_copy(
         held_hash = entries[position.log_index].entry_hash
     elif held_at is not None and held_at.log_index == position.log_index:
         held_hash = held_at.entry_hash
+    elif waiting is not None and waiting.log_index == position.log_index:
+        held_hash = waiting.entry_hash
 
     def judged(verdict: CaseCopyVerdict, reason: str) -> CaseCopyJudgement:
         return CaseCopyJudgement(
@@ -154,6 +164,13 @@ def judge_case_copy(
             f"the copy reflects entry {position.log_index} and this replica"
             f" is already at {own_index}: the copy is stale (SYNC-16-006)",
         )
+    if waiting is not None and waiting.log_index >= position.log_index:
+        return judged(
+            CaseCopyVerdict.STALE,
+            f"the copy reflects entry {position.log_index} and this replica"
+            f" already holds a copy at {waiting.log_index} until its chain"
+            " reaches it: the copy is stale (SYNC-16-006, SYNC-16-007)",
+        )
     return judged(
         CaseCopyVerdict.CURRENT,
         f"the copy reflects entry {position.log_index} and this replica is"
@@ -161,45 +178,22 @@ def judge_case_copy(
     )
 
 
-def entry_reflected_by_case_copy(
-    entry: CaseLedgerEntry, dl: CasePersistence
-) -> bool:
-    """Whether *entry*'s case, as *dl* stores it, already reflects *entry*.
-
-    True for an entry at or before the case's ``ledger_position``
-    (SYNC-16-023): a replica whose case was seeded or replaced by a copy
-    ahead of its chain already holds the entry's effects in its case file,
-    so the entry is stored without applying them again.  The entry at the
-    position's index is reflected only when it is the entry the position
-    names; any other entry there is not, and is applied, or refused, as any
-    entry is.  A replica in step with its chain stores each new entry past
-    its position, so this is ``False`` for it.
-    """
-    case = dl.read_case(entry.context)
-    if case is None:
-        return False
-    position = case.ledger_position
-    if entry.log_index < position.log_index:
-        return True
-    return (
-        entry.log_index == position.log_index
-        and entry.entry_hash == position.entry_hash
-    )
-
-
 def entry_conflicts_with_case_position(
     entry: CaseLedgerEntry, dl: CasePersistence
 ) -> bool:
-    """Whether *entry* sits at its case's ``ledger_position`` with another hash.
+    """Whether *entry* sits at a position this replica names, with another hash.
 
-    The position names the entry its case file reflects (SYNC-16-005).  An
-    entry at that index whose hash differs belongs to a different chain from
-    the copy that set the position, so it is refused, never stored as a
-    no-op or applied (SYNC-16-025): storing it would leave the chain naming
-    one entry at the index and the case another.  The entries before the
-    position carry no hash the case names, so a divergence among them shows
-    here, when the chain reaches the position.
+    Its case's ``ledger_position`` names the entry its case file reflects
+    (SYNC-16-005), and a copy it holds until its chain reaches it names the
+    entry at the copy's position.  An entry at either index whose hash
+    differs belongs to a different chain, so it is refused, never stored or
+    applied (SYNC-16-025): storing it would leave the chain naming one entry
+    at the index and the case, or the copy it is about to adopt, another.
+    The entries before the position carry no hash the copy names, so a
+    divergence among them shows here, when the chain reaches the position.
     """
+    if entry_conflicts_with_held_copy(entry, dl):
+        return True
     case = dl.read_case(entry.context)
     if case is None:
         return False
@@ -210,7 +204,6 @@ def entry_conflicts_with_case_position(
     )
 
 
-#: The case's wire ``type``, as a set for :func:`names_type`.
 _CASE_TYPE: frozenset[str] = frozenset({"VulnerabilityCase"})
 
 #: The record types a case copy names by id but does not carry, by wire
@@ -220,17 +213,6 @@ _NAMED_RECORD_TYPES: dict[str, type[CoreObject]] = {
     "CaseStatus": CaseStatus,
     "EmbargoEvent": EmbargoEvent,
 }
-
-
-def _named_by(case: VulnerabilityCase) -> set[str]:
-    """The ids of the records *case* names but a copy of it does not carry."""
-    named = {str(n) for n in case.notes}
-    named |= {
-        str(i) for ref in case.case_statuses if (i := _as_id(ref)) is not None
-    }
-    named |= {embargo.id_ for embargo in case.embargo_register}
-    named |= {str(v) for v in case.pending_embargo_proposal_index.values()}
-    return named
 
 
 def _names_its_case(value: dict[str, Any], key: str, child: object) -> bool:
@@ -270,24 +252,24 @@ def _snapshot_objects(value: object) -> Iterator[dict[str, Any]]:
 def records_a_reflected_entry_adds(
     entry: CaseLedgerEntry, dl: CasePersistence
 ) -> list[CoreObject]:
-    """The records *entry* carries that the replaced case names and *dl* lacks.
+    """The records *entry* carries that the held copy names and *dl* lacks.
 
     A case copy carries its participants, reports and active embargo
     inline, but names its notes, statuses and other embargoes by id.  An
-    entry the copy reflects is stored as a no-op (SYNC-16-023), so the
-    records it carries would otherwise never reach the replica, and the
-    replica would end short of where seed-plus-replay leaves it (ADR-0142).
-    Copying each one, unchanged, is the copy model (CM-23-016): nothing is
-    minted, no clock is read and the case file is not touched.
+    entry the held copy reflects is stored without its effects
+    (SYNC-16-023), so the records it carries would otherwise never reach the
+    replica, and the replica would end short of where seed-plus-replay
+    leaves it (ADR-0142).  Copying each one, unchanged, is the copy model
+    (CM-23-016): nothing is minted, no clock is read and the case file is
+    not touched.
 
-    An object the case no longer names, such as a note removed later, is
-    left out; one that does not validate as its type is left out with a
-    WARNING.
+    An object the copy does not name, such as a note removed later, is left
+    out; one that does not validate as its type is left out with a WARNING.
     """
-    case = dl.read_case(entry.context)
-    if case is None:
+    held = held_case_copy(dl, entry.context)
+    if held is None:
         return []
-    named = _named_by(case)
+    named = set(held.named_record_ids)
     found: dict[str, CoreObject] = {}
     for data in _snapshot_objects(entry.payload_snapshot):
         record_id = data["id"]
@@ -322,7 +304,6 @@ __all__ = [
     "CaseCopyJudgement",
     "CaseCopyVerdict",
     "entry_conflicts_with_case_position",
-    "entry_reflected_by_case_copy",
     "judge_case_copy",
     "records_a_reflected_entry_adds",
 ]

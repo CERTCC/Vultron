@@ -2359,16 +2359,18 @@ groups:
       After a participant seeds the VulnerabilityCase, through Create or
       Announce(VulnerabilityCase), it MUST drain the holding area for that case. Seeding
       anchors the deterministic per-case genesis hash (CLP-08). The participant finds
-      the held Add, if any, whose entry's prev_log_hash equals that genesis hash,
-      and replays it (SYNC-14-009). The replay applies the entry and then persists it,
-      as in-order delivery does (SYNC-14-004). The drain cascades in hash-chain order
-      (SYNC-14-003) until no held Add extends the current tail.
+      the held Add, if any, whose entry's prev_log_hash equals that genesis hash, and
+      replays it (SYNC-14-009). The replay applies the entry and then persists it, as
+      in-order delivery does (SYNC-14-004). The drain cascades in hash-chain order
+      (SYNC-14-003) until no held Add extends the current tail. A participant that holds
+      a copy of the case until its chain reaches it drains the same way, storing each
+      entry the copy reflects.
     rationale: >-
       A participant can compute the genesis hash from the case object alone: it comes
       from the case id, the creation time and the Case Owner's actor id (CLP-08-002).
       Seeding the case therefore anchors the chain, and the participant need not wait
-      for a second delivery of the genesis entry. Draining on seed turns the pre-genesis
-      hold (SYNC-15-004) into convergence.
+      for a second delivery of the genesis entry. A held copy names the same hash, so
+      the entries it reflects drain while it waits (SYNC-16-023).
     adr:
     - ADR-0059
     verification: >-
@@ -2967,8 +2969,10 @@ groups:
     rationale: >-
       A case copy is the case as applying the ledger up to some entry leaves it
       (ADR-0124); the position names that entry, so a receiver can tell a current copy
-      from a stale one. Stored on the case, it is right on a replica too, whose case can
-      be ahead of its own chain after it replaces its case with a copy.
+      from a stale one. The case is a projection of the ledger, so ledger and case stay
+      in step: a replica's case lags its chain only while entries that have arrived are
+      not yet applied (#7029). So a replica's case never names an entry its chain does
+      not store, and a copy ahead of the chain waits for it (SYNC-16-007).
     adr:
     - ADR-0142
     verification: >-
@@ -3095,15 +3099,16 @@ groups:
     kind: protocol
     statement: >-
       This rule covers a participant that receives `Announce(VulnerabilityCase)` from
-      the case's CASE_MANAGER for a case it already holds, a repeat of an earlier
-      Add included. Such a participant MUST compare the copy's ledger position
-      (SYNC-16-005) with its own. Its own position is the later of its chain's tail and
-      its case's stored position.
+      the case's CASE_MANAGER for a case it holds, or whose copy it holds. A repeat of
+      an earlier Add is included. Such a participant MUST compare the copy's ledger
+      position (SYNC-16-005) with its own. Its own position is its chain's tail, and no
+      copy it holds may be newer.
     rationale: >-
       The transport is unordered and the outbox retries, so an old copy can arrive late.
-      The case's stored position counts as well as the chain, because after a
-      replacement the case can be ahead of the chain, and a copy older than the
-      replacing one must not move it back.
+      The chain's tail counts, not the case's position: while a copy waits, the chain
+      holds entries that have arrived and are not yet applied, and a copy behind them
+      would leave them unapplied. A held copy counts too: one copy per case waits, the
+      newer (SYNC-16-007).
     relationships:
     - rel_type: uses_definition
       spec_id: SYNC-16-005
@@ -3191,12 +3196,18 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      A participant MUST send `Reject(CaseLedgerEntry)` carrying its own tail after it
-      replaces its case file under SYNC-16-006 with a copy ahead of its chain.
+      A participant MUST NOT adopt a copy whose ledger position is ahead of its chain.
+      It holds the `Announce(VulnerabilityCase)` as received, and adopts the copy once
+      its chain reaches the copy's position. While it holds the copy, it sends
+      `Reject(CaseLedgerEntry)` carrying its own position, asking for the entries
+      between them.
     rationale: >-
-      The copy is ahead of the chain, so the replica lacks the entries between them.
-      The Reject asks the CASE_MANAGER to replay them, so the replica ends where
-      seed-plus-replay leaves it (ADR-0114).
+      The case is a projection of the ledger, so ledger and case stay in step: a
+      replica's case lags its chain only while entries that have arrived are not yet
+      applied (#7029). A copy adopted ahead of the chain would reflect entries the chain
+      does not store, and the replica would state a position its chain cannot extend.
+      Holding the copy until its entries are stored keeps the two in step. The Reject
+      asks the CASE_MANAGER to replay what is missing (SYNC-18-001, ADR-0114).
     relationships:
     - rel_type: uses_definition
       spec_id: SYNC-16-006
@@ -3215,18 +3226,17 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      This rule covers a participant whose case's position is ahead of its chain. Such a
-      participant MUST store each entry it receives at or before that position as an
-      idempotent no-op, never refusing it. This covers a case put ahead by a replacement
-      or by a first seed from a copy (PCR-02-003). It covers an entry replayed or
-      drained from the holding area (SYNC-14-003) alike.
+      This rule covers a participant that holds a copy ahead of its chain. Such a
+      participant MUST store each entry it receives at or before the copy's position
+      without applying its effects, never refusing it. This covers a replacing copy and
+      a first seed (PCR-02-003). It covers an entry replayed or drained from the holding
+      area (SYNC-14-003) alike.
     rationale: >-
-      Those entries are already reflected in the copy. The refused entry the replica
-      held under SYNC-16-001 drains first, before any replay arrives, so a rule that
-      covered only replayed entries would refuse it again. Storing them advances the
-      chain to the copy's position, after which the entries that follow apply normally.
-      A first seed is the same case: the copy already reflects the entries the joining
-      replica's backfill brings.
+      Those entries are already reflected in the copy, which becomes the case once the
+      chain reaches it. The refused entry the replica held under SYNC-16-001 drains
+      first, so a rule that covered only replayed entries would refuse it again. Until
+      the copy is adopted these are entries that have arrived and are not yet applied,
+      the one way a replica's case may lag its chain (SYNC-16-005).
     adr:
     - ADR-0142
     verification: >-
@@ -3244,11 +3254,12 @@ groups:
     priority: MUST_NOT
     kind: protocol
     statement: >-
-      A participant MUST NOT move the case's position back for an entry it stores under
+      A participant MUST NOT move the case's position for an entry it stores under
       SYNC-16-023 (SYNC-16-005).
     rationale: >-
-      The case already reflects the copy's position. Moving it back for an older entry
-      would make the case name a position its case file is past.
+      The entry's effects are in the held copy, not in the case, so the case has not
+      incorporated it. Moving the position would make the case name an entry its case
+      file does not reflect; adopting the copy sets the position to the copy's.
     relationships:
     - rel_type: refines
       spec_id: SYNC-16-016
@@ -3271,12 +3282,12 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      A participant that SYNC-16-023 covers MUST refuse, not store, an entry at the
-      position's index whose hash differs from the one the position names.
+      A participant that SYNC-16-023 covers MUST refuse, not store, an entry at the held
+      copy's position whose hash differs from the one that position names.
     rationale: >-
-      The entries before the position carry no hash the case names, so a chain that
+      The entries before the position carry no hash the copy names, so a chain that
       diverged among them shows only at the position's index. Refusing the entry there
-      keeps the chain from naming one entry and the case another.
+      keeps the chain from naming one entry and the copy it is about to adopt another.
     relationships:
     - rel_type: supersedes
       spec_id: SYNC-16-023
@@ -3314,14 +3325,16 @@ groups:
     kind: protocol
     statement: >-
       When the participant's chain stores no entry, it MUST ask under SYNC-16-007 with a
-      position statement, `Read(<case>/ledger)` (SYNC-17-001), stating the empty
-      chain's `ledgerPosition`: index -1 and the case's genesis hash (SYNC-18-001). It
-      names the `Announce(VulnerabilityCase)` that carried the copy in `inReplyTo`.
+      position statement, `Read(<case>/ledger)` (SYNC-17-001). It states the empty
+      chain's `ledgerPosition`: index -1 and the case's genesis hash (SYNC-18-001).
+      Before it holds the case, the held copy names that hash. It names the
+      `Announce(VulnerabilityCase)` that carried the copy in `inReplyTo`.
     rationale: >-
       A replica with no entry has none for a `Reject` to name. Waiting for the next
       fan-out would stall it on a quiet case, so it states that it holds nothing, which
-      asks for everything. The one position-statement form serves it, so no message
-      needs an objectless `Reject` (ADR-0204).
+      asks for everything. A first seed is the same case: the copy waits for every entry
+      up to its position. One position-statement form serves it, so no message needs an
+      objectless `Reject` (ADR-0204).
     relationships:
     - rel_type: refines
       spec_id: SYNC-16-007
@@ -3692,17 +3705,15 @@ groups:
     kind: protocol
     statement: >-
       Once an `Announce(VulnerabilityCase)` has seeded a participant's replica of a case
-      it did not hold (PCR-02-003), the participant SHOULD send the case's CASE_MANAGER
-      one `Read(<case>/ledger)` (SYNC-17-001) stating the ledger position the seeded
-      case is at (SYNC-16-005).
+      it did not hold (PCR-02-003), the participant SHOULD send its CASE_MANAGER one
+      `Read(<case>/ledger)` (SYNC-17-001). It states the ledger position the seeded case
+      is at (SYNC-16-005), once the participant has adopted the copy.
     rationale: >-
-      A joiner that dropped an Invite before its case copy arrived (CBT-03-003) may have
+      A joiner that dropped an Invite before its copy was adopted (CBT-03-003) may have
       nothing else to send, so the CASE_MANAGER never learns that its replica is ready.
-      The statement tells it, and the CASE_MANAGER can then resend each Invite the
-      participant has not answered (ADR-0163). The seeded case reflects every entry up
-      to the copy's position, and the replica stores none of them yet (SYNC-16-007), so
-      that position is the replica's tail. A copy that updates a held replica tells the
-      CASE_MANAGER nothing new, and SYNC-16-007 already asks for what it lacks.
+      The statement tells it, and it can resend each unanswered Invite (ADR-0163). The
+      case is a projection of the ledger, and the copy is adopted only once the chain
+      reaches it, so that position is the chain's tail too (#7029).
     adr:
     - ADR-0163
     verification: >-
@@ -3735,17 +3746,20 @@ groups:
     kind: protocol
     statement: >-
       Every activity about a case whose ledger its sender holds MUST carry the sender's
-      ledger tail for that case as its `ledgerPosition`. Its `logIndex` and `entryHash`
-      name the last entry the sender had committed, or stored as a replica, when it
-      built the activity. For an empty ledger they are index -1 and the per-case
-      genesis hash. A `Read(<case>/ledger)` carries it as the position it states
-      (SYNC-17-001).
+      ledger position for that case as its `ledgerPosition`. Its `logIndex` and
+      `entryHash` name the last entry the sender's case had incorporated when it built
+      the activity. An entry that has arrived but is not yet applied does not count. For
+      an empty ledger, or before the sender holds the case, they are index -1 and the
+      per-case genesis hash. A `Read(<case>/ledger)` carries it as the position it
+      states (SYNC-17-001).
     rationale: >-
       One rule for every sender and message type gives every ledgered act its
-      provenance, and a new message type needs no decision about whether it counts.
-      `Join`, `Ignore`, `Leave` and `Offer` of a case name the case and act on it, so
-      they carry the sender's position. The property is the `ledgerPosition` term that
-      a case copy already carries (SYNC-16-005), so one fact keeps one wire form.
+      provenance; `Join`, `Ignore`, `Leave` and `Offer` of a case act on it, so they
+      carry it too. The case is a projection of the ledger, so ledger and case stay in
+      step: a replica's case lags its chain only while entries that have arrived are not
+      yet applied (#7029). The case has incorporated up to entry N even when N+1 and N+2
+      have arrived. The stamp, the `Read` and the `Reject` state that one position, so
+      none is lower than one stated before (SYNC-08-004).
     adr:
     - ADR-0156
     verification: >-

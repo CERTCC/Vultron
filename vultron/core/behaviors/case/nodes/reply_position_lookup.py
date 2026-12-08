@@ -51,7 +51,7 @@ from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.services.received_activity import read_received_activity
 from vultron.core.sync_helpers import (
     is_ledger_fresh_for_case,
-    ledger_tail_position,
+    stated_ledger_position,
 )
 from vultron.errors import (
     VultronInvalidStateTransitionError,
@@ -144,7 +144,10 @@ class FindReplyLedgerPositionNode(TriggerLookupNode):
     def _caught_up_position(
         self, case_id: str, floor: LedgerPosition
     ) -> LedgerPosition:
-        """This store's tail for *case_id*, once it has reached *floor*.
+        """This store's position for *case_id*, once it has reached *floor*.
+
+        The position every statement of it states, the last entry its case
+        has incorporated (SYNC-18-001).
 
         Raises:
             VultronInvalidStateTransitionError: The copy is not contiguous
@@ -155,7 +158,7 @@ class FindReplyLedgerPositionNode(TriggerLookupNode):
         if not fresh:
             raise self._not_caught_up(case_id, floor, reason)
         try:
-            position = ledger_tail_position(case_id, self.datalayer)
+            position = stated_ledger_position(case_id, self.datalayer)
         except VultronValidationError as exc:
             raise self._not_caught_up(case_id, floor, str(exc)) from exc
         if position.log_index < floor.log_index:

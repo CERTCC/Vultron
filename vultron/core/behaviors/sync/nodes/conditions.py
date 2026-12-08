@@ -34,7 +34,9 @@ from vultron.core.behaviors.idempotency import DeclaredRefusalMixin
 from vultron.core.behaviors.log_entry import require_log_entry
 from vultron.core.services.case_copy import (
     entry_conflicts_with_case_position,
-    entry_reflected_by_case_copy,
+)
+from vultron.core.services.held_case_copies import (
+    entry_reflected_by_held_copy,
 )
 from vultron.core.sync_helpers import is_ledger_fresh_for_case
 
@@ -71,17 +73,16 @@ class CheckLedgerEntryAlreadyStoredNode(DataLayerConditionWithPorts):
 
 
 class EntryReflectedByCaseCopyNode(DataLayerConditionWithPorts):
-    """Gate: the case copy this replica holds already reflects this entry.
+    """Gate: the case copy this replica holds for the chain already reflects this entry.
 
-    ``SUCCESS`` for an entry at or before the case's stored ledger position,
-    which a copy that seeded or replaced the case put ahead of the chain
-    (SYNC-16-023,
-    :func:`~vultron.core.services.case_copy.entry_reflected_by_case_copy`):
-    its effects are already in the case file, so the tree stores it without
-    applying them again, an idempotent no-op rather than a refusal.  The
-    entry still extends the chain, which is checked before this runs, so the
-    chain catches up to the copy's position.  ``FAILURE`` for any other
-    entry, which is applied as usual.
+    ``SUCCESS`` for an entry at or before the position of the copy held until
+    the chain reaches it (SYNC-16-007, SYNC-16-023,
+    :func:`~vultron.core.services.held_case_copies.entry_reflected_by_held_copy`):
+    its effects are in that copy, adopted once the chain reaches it, so the
+    tree stores it without applying them, never refusing it.  The entry still
+    extends the chain, which is checked before this runs, so the chain
+    catches up to the copy's position.  ``FAILURE`` for any other entry,
+    which is applied as usual.
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
@@ -103,11 +104,11 @@ class EntryReflectedByCaseCopyNode(DataLayerConditionWithPorts):
         assert self.datalayer is not None
 
         entry = require_log_entry(self.activity, self.name)
-        if not entry_reflected_by_case_copy(entry, self.datalayer):
+        if not entry_reflected_by_held_copy(entry, self.datalayer):
             return Status.FAILURE
         self.logger.info(
             "%s: log entry '%s' (index %d) is already reflected in the case"
-            " copy that replaced case '%s'; storing it as a no-op"
+            " copy held for case '%s'; storing it without its effects"
             " (SYNC-16-023)",
             self.name,
             entry.id_,
@@ -120,12 +121,12 @@ class EntryReflectedByCaseCopyNode(DataLayerConditionWithPorts):
 class CheckEntryAgreesWithCasePositionNode(
     DeclaredRefusalMixin, DataLayerConditionWithPorts
 ):
-    """Refuse an entry at the case's ledger position that names another hash.
+    """Refuse an entry at a position this replica names, with another hash.
 
     ``FAILURE``, logged at ERROR, for an entry at the index the case's
-    stored ``ledger_position`` names whose hash differs: the chain and the
-    copy that set the position disagree, so the entry is neither stored as a
-    no-op, applied nor stored (SYNC-16-025,
+    stored ``ledger_position``, or the copy held for the chain, names whose
+    hash differs: the chain and that position disagree, so the entry is
+    neither applied nor stored (SYNC-16-025,
     :func:`~vultron.core.services.case_copy.entry_conflicts_with_case_position`).
     ``SUCCESS`` for any other entry.  The failure is a refusal it declares
     (:class:`~vultron.core.behaviors.idempotency.ReportsRefusal`).
@@ -154,9 +155,9 @@ class CheckEntryAgreesWithCasePositionNode(
             return Status.SUCCESS
         self.logger.error(
             "%s: refusing ledger entry '%s' (case '%s', log_index=%d) in"
-            " activity '%s' from actor '%s': the case's ledger position names"
-            " another entry at that index, so the chains conflict"
-            " (SYNC-16-025, SYNC-16-026)",
+            " activity '%s' from actor '%s': the case's ledger position, or"
+            " the held copy's, names another entry at that index, so the"
+            " chains conflict (SYNC-16-025, SYNC-16-026)",
             self.name,
             entry.id_,
             entry.context,
@@ -166,9 +167,9 @@ class CheckEntryAgreesWithCasePositionNode(
         )
         return self._refuse(
             f"ledger entry '{entry.id_}' (log_index={entry.log_index}) is"
-            f" not the entry case '{entry.context}' names at its ledger"
-            " position; the chains conflict, so it is not stored"
-            " (SYNC-16-025)"
+            f" not the entry case '{entry.context}', or the copy of it held"
+            " for the chain, names at that ledger position; the chains"
+            " conflict, so it is not stored (SYNC-16-025)"
         )
 
 

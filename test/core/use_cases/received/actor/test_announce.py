@@ -1115,14 +1115,19 @@ class TestAnnounceStoresEmbeddedParticipants:
 # ---------------------------------------------------------------------------
 
 _RECEIVER_PARTICIPANT_ID = f"{_CASE_ID}/participants/receiver"
-_COPY_POSITION = LedgerPosition(log_index=3, entry_hash="ab" * 32)
 
 
 def _joined_case(
-    position: LedgerPosition = _COPY_POSITION,
+    position: LedgerPosition | None = None,
     manager_id: str = _CASE_ACTOR_ID,
 ) -> as_VulnerabilityCase:
-    """A copy of the case that lists the receiver, at *position*."""
+    """A copy of the case that lists the receiver, at *position*.
+
+    By default the copy is at its empty ledger, the receiver's empty chain's
+    position, so it is adopted when it arrives: a copy ahead of the chain is
+    held until the chain reaches it (SYNC-16-007), which
+    ``test/core/use_cases/received/test_replica_projection.py`` covers.
+    """
     manager = make(
         as_CaseParticipant,
         case_roles=[CVDRole.CASE_MANAGER],
@@ -1148,7 +1153,7 @@ def _joined_case(
             manager_id: _CASE_ACTOR_PARTICIPANT_ID,
             _RECEIVER_ID: _RECEIVER_PARTICIPANT_ID,
         },
-        ledger_position=position,
+        **({} if position is None else {"ledger_position": position}),
     )
 
 
@@ -1212,7 +1217,7 @@ class TestFirstSeedStatesLedgerPosition:
         assert read.to == [_CASE_ACTOR_ID]
         assert _as_id(read.object_) == f"{_CASE_ID}/ledger"
         assert read.context == _CASE_ID
-        assert read.ledger_position == _COPY_POSITION
+        assert read.ledger_position == _joined_case().ledger_position
 
     @pytest.mark.spec("SYNC-17-008", "PCR-02-004")
     def test_a_copy_that_updates_a_held_replica_queues_no_read(
@@ -1225,14 +1230,15 @@ class TestFirstSeedStatesLedgerPosition:
 
         result = self._seed(dl, make_payload, _joined_case(ahead))
 
-        assert result.disposition is HandlerDisposition.APPLIED
+        # The copy is ahead of the chain, so it is held, not adopted: the
+        # case stays where its chain is (SYNC-16-005, SYNC-16-007).
+        assert result.disposition is HandlerDisposition.DEFERRED
         stored = dl.read(_CASE_ID)
         assert isinstance(stored, VulnerabilityCase)
-        assert stored.ledger_position == ahead
-        # The replacement asks for what it lacks (SYNC-16-007): its chain
-        # stores no entry, so it states the empty chain's position, naming
-        # the copy's Announce, beside the first seed's statement
-        # (SYNC-16-027).
+        assert stored.ledger_position == _joined_case().ledger_position
+        # It asks for what it lacks (SYNC-16-007): its chain stores no
+        # entry, so it states the empty chain's position, naming the copy's
+        # Announce, beside the first seed's statement (SYNC-16-027).
         reads = _queued_reads(dl)
         assert reads[: len(seeded_reads)] == seeded_reads
         (backfill,) = reads[len(seeded_reads) :]
@@ -1250,20 +1256,11 @@ class TestFirstSeedStatesLedgerPosition:
 
         self._seed(dl, make_payload, case)
 
-        # The redelivery replaces the case and asks for what the empty chain
-        # lacks, in reply to the Announce (SYNC-16-027); the seed's own
-        # statement, which answers nothing, is made once.
-        reads = _queued_reads(dl)
-        statements = [r for r in reads if r.in_reply_to is None]
-        assert len(statements) == 1
-        # The backfill answers the copy, so its id is derived from it: a
-        # further redelivery of the same copy queues no second one
-        # (ID-04-004).
+        # The redelivery is at the chain's tail, so it replaces the case with
+        # itself and asks for nothing; the seed's own statement is made once.
         self._seed(dl, make_payload, case)
-        reads = _queued_reads(dl)
-        (backfill,) = [r for r in reads if r.in_reply_to is not None]
-        assert backfill.ledger_position is not None
-        assert backfill.ledger_position.log_index == EMPTY_LEDGER_LOG_INDEX
+        (statement,) = _queued_reads(dl)
+        assert statement.in_reply_to is None
 
     @pytest.mark.spec("SYNC-17-001")
     @pytest.mark.spec("SYNC-16-027")
@@ -1339,7 +1336,7 @@ class TestFirstSeedStatesLedgerPosition:
         assert sent == 1
         (read,) = _queued_reads(dl)
         assert read.to == [_CASE_ACTOR_ID]
-        assert read.ledger_position == _COPY_POSITION
+        assert read.ledger_position == _joined_case().ledger_position
 
     @pytest.mark.spec("SYNC-17-008", "SYNC-14-009")
     def test_a_failed_statement_still_replays_the_held_entry(

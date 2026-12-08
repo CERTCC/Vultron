@@ -8,8 +8,8 @@ description: >
   the sync-port wiring rule, the commit as an `Add` to the case's named ledger
   that acknowledges the act it commits (ADR-0204), fan-out recipients and the
   embargo pause, ingress never writing the ledger, the held out-of-order `Add`,
-  arrival-order independence (SYNC-19), divergence recovery, the sender's ledger
-  position on every case activity, replay rate limiting, the resend of unanswered
+  arrival-order independence (SYNC-19), divergence recovery and the case copy held
+  until its chain reaches it, the sender's ledger position on every case activity, replay rate limiting, the resend of unanswered
   Invites on a position statement (SYNC-20), the sender sequence that orders one
   participant's activities (SYNC-21, ADR-0178), what a `Reject(CaseLedgerEntry)`
   names in `inReplyTo` (RF-08-004), and SYNC test patterns.
@@ -497,10 +497,24 @@ same entry forever (ADR-0142).
   before committing passes it through `at_stored_position()` first, or the save
   puts the position back and the snapshot names a stale one (SYNC-16-015,
   SYNC-16-017).
-- **A position never moves back.** Storing an entry at or before the case's
-  position leaves the position where it is: a replica seeded ahead of its chain
-  stores the replayed entries as no-ops, and moving back would make the next
-  copy look ahead again (SYNC-16-024).
+- **A case never names an entry its chain does not store.** The case is a
+  projection of the ledger, so a replica's case lags its chain only while entries
+  that have arrived are not yet applied (SYNC-16-005, #7029). A copy ahead of the
+  chain, a first seed's or a replacement's, is held as its `Announce`
+  (`HeldCaseCopy`, `services/held_case_copies.py`) and adopted when the chain
+  reaches its position: `ReplayHeldCaseCopyNode` replays it then, and the Announce
+  tree's `CaseCopyAtChainTailNode` lets it adopt (SYNC-16-007). Adopted first, the
+  replica would state the copy's position in its `Read` and its empty chain's on
+  its next stamp, a position that moves back (SYNC-08-004).
+- **Every statement reads one position.** `stated_ledger_position()` is the
+  stored case's position, or -1 with the held copy's genesis hash before the case
+  is held; the stamp, the `Read` and the backfill `Reject` all call it, so no two
+  readers can disagree again (SYNC-18-001).
+- **A position never moves back, and a held copy's entries do not move it.**
+  `store_ledger_entry()` stores an entry the held copy reflects without touching
+  the case, and before the case exists anchors the chain on the held copy's
+  genesis hash (`chain_genesis_hash()`); the adoption sets the position
+  (SYNC-16-024).
 - **A different entry at the position is refused, never stored.** The case
   names no hash for the entries before its position, so it shows a divergence
   among them only at the position's index. `CheckEntryAgreesWithCasePositionNode`
@@ -515,38 +529,47 @@ same entry forever (ADR-0142).
   reaches it today: a commit takes the tail plus one, and a replica's
   already-stored door skips a stored id first. It is defence in depth, so
   the next caller cannot overwrite an entry.
-- **A case copy is judged by the position it names.** Chain already past it:
-  stale, `SKIPPED`, because an old copy can arrive late. A different entry at its
-  index: `REFUSED` at ERROR. Otherwise the copy replaces the case, position
-  included (SYNC-16-006). A repeat of an earlier Add takes the same
-  judgement, so it replaces the case only while it is still current
-  (`services/case_copy.py`).
+- **A case copy is judged by the position it names.** Chain already past it, or a
+  held copy at or past it: stale, `SKIPPED`, because an old copy can arrive late.
+  A different entry at its index, in the chain or the held copy: `REFUSED` at
+  ERROR. Otherwise it is adopted at the chain's tail, or held, `DEFERRED`, with a
+  newer copy replacing an older held one (SYNC-16-006). A repeat of an earlier
+  Add takes the same judgement, so it replaces the case only while it is still
+  current (`services/case_copy.py`).
 - **A copy carries each record as the store holds it now.** `_case_for_wire`
   re-reads a participant or report the case holds inline, because a current
   copy replaces the replica's participant records unconditionally; a stale
   inline snapshot regressed a replica's RM (#4797). The CASE_MANAGER skips a
   copy of its own, as it receives its broadcast as a participant: its case is
   the source.
-- **Replace in one transaction.** `SeedAnnouncedCaseNode` writes the
-  participants, reports and the case at the copy's position together (ADR-0146);
-  a split write could leave a replaced case whose reflected entries are applied
-  again.
-- **An entry the copy reflects is gated once, before every apply node.**
-  `EntryReflectedByCaseCopyNode` stores an entry at or before
-  `case.ledger_position` without effects, so no apply node needs its own "copy is
-  past" test; `case_file_is_past()` stays for the embargo register's own replays.
-  That includes the held refused entry, which the seed drains before any replay
-  arrives, and the backfill after a join seed (SYNC-16-023).
+- **Adopt in one transaction.** `SeedAnnouncedCaseNode` writes the
+  participants, reports, the case at the copy's position and the held copy's
+  removal together (ADR-0146); a split write could leave a held row naming a copy
+  that is already the case.
+- **An entry the held copy reflects is gated once, before every apply node.**
+  `EntryReflectedByCaseCopyNode` stores an entry at or before the held copy's
+  position without effects, so no apply node needs its own "copy is past" test;
+  `case_file_is_past()` stays for the embargo register's own replays. That
+  includes the held refused entry, which the hold drains before any replay
+  arrives, and the backfill after a join (SYNC-16-023).
+- **An entry past a held copy waits for its adoption.** Once the chain reaches the
+  copy its replay is queued but has not run, so `EntryNotAheadOfHeldCaseCopyNode`
+  holds a later entry's `Add` for the adoption's drain; applied then, its effects
+  would land on a case that does not reflect the entries before it.
+- **A held copy row that owes no replay is no copy.** `held_case_copy()` answers
+  only while the held `Announce` still owes its replay, so a replay that did not
+  adopt leaves nothing that blocks later entries.
 - **An empty chain still asks, with a `Read`.** A replica with no stored entry
-  states `Read(<case>/ledger)` at index -1 with the case's genesis hash
-  (SYNC-16-027, ADR-0204); every `Reject` names an object (SYNC-16-028). The
-  CASE_MANAGER replays every entry and sends no copy ahead of them: the replica
-  holds the case.
-- **A no-op still copies what the copy names by id.** A copy carries participants,
-  reports and the active embargo inline but names notes, statuses and other
-  embargoes by id; `StoreRecordsReflectedEntryCarriesNode` stores those records
-  from the reflected entry, or the replica ends short of seed-plus-replay
-  (CM-23-016, #5052).
+  states `Read(<case>/ledger)` at index -1 with the case's genesis hash, the held
+  copy's before it holds the case (SYNC-16-027, ADR-0204); every `Reject` names an
+  object (SYNC-16-028). The CASE_MANAGER replays every entry and sends no copy
+  ahead of them. A joiner's first seed asks this way too, so its backfill arrives
+  twice, and the already-stored door skips the second.
+- **A reflected entry still copies what the copy names by id.** A copy carries
+  participants, reports and the active embargo inline but names notes, statuses
+  and other embargoes by id; the held row keeps those ids, and
+  `StoreRecordsReflectedEntryCarriesNode` stores the records from the reflected
+  entry, or the replica ends short of seed-plus-replay (CM-23-016, #5052).
 - **Divergence is a starting-state mismatch, not invalid content.** An entry that is
   wrong in itself, like an impossible participant status, takes RSH-09-013's fault:
   a fresh copy cannot repair it (SYNC-16-001).
@@ -662,12 +685,12 @@ before a quiet period leaves the replica behind with no signal on either side.
   a repeat of the same copy queues one `Read` and a later copy asks anew
   (`SyncActivityAdapter.send_empty_chain_read`). A fresh id would queue one more
   `Read` per copy and leave only the replay rate bound to stop them.
-- **A first seed states the copy's position** (SYNC-17-008): the chain stores no
-  entry yet, so the `Read` states the seeded case's position
-  (`stated_replica_position`), not a chain tail. A replacing copy sends none; its
-  gap goes by the SYNC-16-007 `Reject`, or the empty-chain `Read` above. The send is
-  the tree's last effect and a redelivery replaces rather than seeds, so the restart
-  statement, which also uses `stated_replica_position`, is what recovers a failed one.
+- **A first seed states the copy's position once it is adopted** (SYNC-17-008):
+  the copy waits for its chain, so at adoption the case's position is the chain's
+  tail (`stated_replica_position`). A replacing copy sends none; its gap goes by the
+  SYNC-16-007 `Reject`, or the empty-chain `Read` above. The send is the adoption's
+  last effect and a redelivery is stale, so the restart statement, which also uses
+  `stated_replica_position`, is what recovers a failed one.
 - **The restart round waits for the startup inbox replay** (IE-06-006), so the
   stated tail includes every entry the queue held; a shutdown during that wait
   states nothing (`ledger_position_statements.py`).

@@ -5,8 +5,8 @@ kind: guidance
 description: >
   Rules for participant case replicas: one inbox per actor with internal
   routing on `context`, the CASE_MANAGER as sole replica writer, the
-  locally-derived trust anchors a seeding Announce needs, the late-joiner
-  cascade, report-to-case linking, and actor-scoped deferral of activities
+  locally-derived trust anchors a seeding Announce needs, a seeding copy
+  waiting for its chain, the late-joiner cascade, report-to-case linking, and actor-scoped deferral of activities
   with an unknown case context.
 related_specs:
   - specs/architecture.yaml
@@ -103,6 +103,19 @@ submission. Never move a link already bound to a case: it holds that case's
 trusted CASE_MANAGER, and moving it lets the anchored sender check refuse the new
 case's real CASE_MANAGER (CBT-02-003, PCR-05-002;
 `link_report_case_links` in `vultron/core/services/case_replica_seeding.py`).
+
+## A Seeding Copy Waits for Its Chain (PCR-02-003, SYNC-16-007)
+
+A participant creates its replica from the first `Announce(VulnerabilityCase)` only
+once its chain reaches the copy's ledger position; until then it holds the
+`Announce` as received and stores the entries the copy reflects without their
+effects. Reason: the case is a projection of the ledger, so a replica's case never
+reflects an entry its chain does not store, and every position it states is the
+one its case has incorporated (SYNC-16-005, #7029). The held copy anchors the chain
+before the case exists (`chain_genesis_hash()`), and a held copy survives a restart
+mid-join because both the row and its body are stored
+(`vultron/core/services/held_case_copies.py`). Case-scoped activities that wait for
+the replica (PCR-06) wait for the adoption, not for the `Announce`'s arrival.
 
 ## Unknown Case Context: Queue, Never Apply (PCR-06)
 

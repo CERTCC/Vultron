@@ -33,10 +33,13 @@ from vultron.core.behaviors.sync.nodes import (
     CheckEntryHashIntactNode,
     CheckHashOrRejectOnMismatchNode,
     CheckLedgerEntryAlreadyStoredNode,
+    EntryNotAheadOfHeldCaseCopyNode,
     EntryReflectedByCaseCopyNode,
+    HoldEntryAheadOfHeldCaseCopyNode,
     LogDeliveryConfirmationNode,
     PersistReceivedLogEntryNode,
     ReconstructChainTailNode,
+    ReplayHeldCaseCopyNode,
     ReplayHeldSuccessorNode,
     SendGenesisRejectOnMissingCaseNode,
 )
@@ -133,18 +136,43 @@ def create_add_log_entry_tree(
             CheckHashOrRejectOnMismatchNode(
                 name="CheckHashOrRejectOnMismatch"
             ),
-            # An entry at the case's position with another hash is from a
-            # different chain than the copy that set it: refused at ERROR,
-            # never stored as a no-op (SYNC-16-025).
+            # An entry at the case's position, or at the position of the
+            # copy held for the chain, with another hash is from a different
+            # chain: refused at ERROR, never stored (SYNC-16-025).
             CheckEntryAgreesWithCasePositionNode(
                 name="CheckEntryAgreesWithCasePosition"
             ),
-            # An entry the case copy that replaced this replica's case
-            # already reflects is stored without its effects, an idempotent
-            # no-op: applying it again over the copy could move the case
-            # backwards, or refuse an entry the copy is past.  Only the
-            # records it carries that the copy names by id are copied
-            # (SYNC-16-023, CM-23-016).
+            # An entry past a held copy the chain has already reached waits
+            # for that copy's adoption: the case does not reflect the entries
+            # before it yet (SYNC-16-005).  Its Add is held and the
+            # adoption's drain replays it.
+            py_trees.composites.Selector(
+                name="WaitBehindHeldCaseCopy",
+                memory=False,
+                children=[
+                    EntryNotAheadOfHeldCaseCopyNode(
+                        name="EntryNotAheadOfHeldCaseCopy"
+                    ),
+                    py_trees.composites.Sequence(
+                        name="HoldUntilCaseCopyAdopted",
+                        memory=False,
+                        children=[
+                            HoldEntryAheadOfHeldCaseCopyNode(
+                                name="HoldEntryAheadOfHeldCaseCopy"
+                            ),
+                            py_trees.behaviours.Failure(
+                                name="NotAppliedUntilCaseCopyAdopted"
+                            ),
+                        ],
+                    ),
+                ],
+            ),
+            # An entry the case copy held for the chain already reflects is
+            # stored without its effects: the copy holds them and becomes the
+            # case once the chain reaches it, so the case never reflects an
+            # entry the chain does not store (SYNC-16-005).  Only the records
+            # it carries that the copy names by id are copied (SYNC-16-023,
+            # CM-23-016).
             py_trees.composites.Selector(
                 name="ApplyEffectsUnlessReflected",
                 memory=False,
@@ -216,8 +244,12 @@ def create_add_log_entry_tree(
             ],
         ),
         entry_processing,
-        # The entry this delivery stored (or found stored) may be the
-        # predecessor a held Add waits on.  That Add, as it was
+        # The entry this delivery stored (or found stored) may bring the
+        # chain to a held copy's position: that Announce, as it was
+        # received, is replayed through this actor's inbox and adopts the
+        # copy (SYNC-16-007, SYNC-14-009).
+        ReplayHeldCaseCopyNode(name="ReplayHeldCaseCopy"),
+        # It may also be the predecessor a held Add waits on.  That Add, as it was
         # received, is replayed through this actor's inbox as its own
         # delivery; its tree replays the next one (SYNC-14-009, ADR-0135).
         ReplayHeldSuccessorNode(name="ReplayHeldSuccessor"),

@@ -53,7 +53,7 @@ from vultron.core.models.case_ledger_entry import (
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.sync_activity import ResendOutcome
-from vultron.core.sync_helpers import ledger_tail_position
+from vultron.core.sync_helpers import stated_ledger_position
 from vultron.core.use_cases._helpers import add_activity_to_outbox
 from vultron.wire.as2.factories import (
     add_log_entry_activity,
@@ -275,8 +275,9 @@ class SyncActivityAdapter:
         another Announce sends the stored body, which names the first one.
 
         Raises:
-            VultronNotFoundError: This store holds no *case_id* to read the
-                genesis hash from (``ledger_tail_position``).
+            VultronValidationError: This store holds neither *case_id* nor a
+                copy of it waiting for its chain, to read the genesis hash
+                from (``stated_ledger_position``).
 
         Spec: SYNC-16-007, SYNC-16-027, RF-08-004.
         """
@@ -297,7 +298,7 @@ class SyncActivityAdapter:
             return
         read = read_ledger_position_activity(
             case_id,
-            ledger_tail_position(case_id, self._dl),
+            stated_ledger_position(case_id, self._dl),
             actor=actor_id,
             to=to,
             in_reply_to=in_reply_to,

@@ -45,6 +45,7 @@ from vultron.core.behaviors.sync.nodes import (
     BufferOutOfOrderEntryNode,
     BufferPreGenesisEntryNode,
     CheckLedgerEntryAlreadyStoredNode,
+    HoldEntryAheadOfHeldCaseCopyNode,
 )
 from vultron.core.behaviors.sync.nodes.embargo_copy_effect import (
     ApplyEmbargoChangeFromLedgerNode,
@@ -119,6 +120,12 @@ def _held_or_not_manager(
             f"ledger entry '{entry.id_}' (log_index={entry.log_index})"
             " held in its Add until its predecessor arrives"
             " (SYNC-14-001)"
+        )
+    if node_succeeded(tree, HoldEntryAheadOfHeldCaseCopyNode):
+        return HandlerResult.deferred(
+            f"ledger entry '{entry.id_}' (log_index={entry.log_index})"
+            " held in its Add until the case copy its chain has reached is"
+            " adopted (SYNC-16-005)"
         )
     if any(
         isinstance(node, ApplyEmbargoChangeFromLedgerNode)

@@ -84,12 +84,13 @@ from vultron.core.models.use_case_result import (
     HandlerDisposition,
     HandlerResult,
 )
-from vultron.core.services.case_copy import (
-    entry_reflected_by_case_copy,
-    records_a_reflected_entry_adds,
-)
+from vultron.core.services.case_copy import records_a_reflected_entry_adds
 from vultron.core.services.case_replica_seeding import (
     store_embedded_participants,
+)
+from vultron.core.services.held_case_copies import (
+    entry_reflected_by_held_copy,
+    held_case_copy,
 )
 from vultron.core.states.rm import RM
 from vultron.core.sync_helpers import store_ledger_entry
@@ -555,8 +556,9 @@ def test_a_copy_at_the_replicas_tail_replaces_its_case() -> None:
 @pytest.mark.spec("SYNC-16-007")
 @pytest.mark.spec("RF-08-004")
 def test_a_copy_ahead_of_the_chain_asks_for_the_rest() -> None:
-    """The replica's case takes the copy's position, and it sends
-    ``Reject(CaseLedgerEntry)`` naming its chain's tail, so the CASE_MANAGER
+    """The copy is ahead of the chain, so it is held, not adopted: the case
+    stays at its chain's tail (SYNC-16-005), and the replica sends
+    ``Reject(CaseLedgerEntry)`` naming that tail, so the CASE_MANAGER
     replays from there."""
     dl = _replica_holding("short replica")
     entries = _store_chain(dl, 2)
@@ -570,9 +572,14 @@ def test_a_copy_ahead_of_the_chain_asks_for_the_rest() -> None:
         announce_id=_COPY_ANNOUNCE_ID,
     )
 
-    assert result.disposition is HandlerDisposition.APPLIED, result.reason
-    assert _case_name(dl) == "copy ahead"
-    assert _position(dl) == LedgerPosition(log_index=5, entry_hash="ef" * 32)
+    assert result.disposition is HandlerDisposition.DEFERRED, result.reason
+    assert _case_name(dl) == "short replica"
+    assert _position(dl) == LedgerPosition(
+        log_index=entries[-1].log_index, entry_hash=entries[-1].entry_hash
+    )
+    held = held_case_copy(dl, _CASE_ID)
+    assert held is not None
+    assert held.position == LedgerPosition(log_index=5, entry_hash="ef" * 32)
     (reject_id,) = dl.outbox_list()
     reject = read_sealed_body_dict(dl, reject_id)
     assert reject is not None
@@ -606,9 +613,8 @@ def test_a_replica_with_no_entry_asks_for_a_replay_from_genesis() -> None:
         announce_id=_COPY_ANNOUNCE_ID,
     )
 
-    assert result.disposition is HandlerDisposition.APPLIED, result.reason
-    assert _case_name(dl) == "copy ahead"
-    assert _position(dl) == LedgerPosition(log_index=3, entry_hash="ef" * 32)
+    assert result.disposition is HandlerDisposition.DEFERRED, result.reason
+    assert _case_name(dl) == "empty replica"
     (read_id,) = dl.outbox_list()
     body = read_sealed_body_dict(dl, read_id)
     assert body is not None
@@ -663,9 +669,9 @@ def test_a_reject_naming_no_entry_is_refused_at_parse() -> None:
 @pytest.mark.spec("SYNC-16-024")
 @pytest.mark.spec("SYNC-16-016")
 def test_storing_an_entry_behind_the_case_position_leaves_it() -> None:
-    """A case a copy put ahead of its chain stays at the copy's position
-    while the entries it reflects are stored; the next one moves it on."""
-    dl = _replica_holding("replaced replica")
+    """The entries a held copy reflects are stored without moving the case:
+    their effects are in the copy, which the case has not yet become."""
+    dl = _replica_holding("replica")
     entries = _chain(
         dl,
         [
@@ -674,20 +680,19 @@ def test_storing_an_entry_behind_the_case_position_leaves_it() -> None:
                 "published": "2026-01-01T00:00:00+00:00",
                 "index": i,
             }
-            for i in range(4)
+            for i in range(3)
         ],
     )
+    before = _position(dl)
     ahead = LedgerPosition(log_index=2, entry_hash=entries[2].entry_hash)
-    dl.save(_at(cast(as_VulnerabilityCase, dl.read(_CASE_ID)), ahead))
+    held = _announce(_at(_owned_case("held copy"), ahead), dl)
+    assert held.disposition is HandlerDisposition.DEFERRED, held.reason
 
-    for entry in entries[:3]:
+    for entry in entries:
         store_ledger_entry(entry, dl)
-        assert _position(dl) == ahead
-    store_ledger_entry(entries[3], dl)
+        assert _position(dl) == before
 
-    assert _position(dl) == LedgerPosition(
-        log_index=3, entry_hash=entries[3].entry_hash
-    )
+    assert all(dl.read(entry.id_) is not None for entry in entries)
 
 
 @pytest.mark.spec("SYNC-16-023")
@@ -695,9 +700,9 @@ def test_storing_an_entry_behind_the_case_position_leaves_it() -> None:
 def test_a_first_seed_ahead_of_the_chain_stores_the_backfill_as_no_ops(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A joining replica seeded by a copy at entry 2 stores entries 0 to 2,
-    as the replay brings them, without their effects; its case stays the
-    copy, at the copy's position (ADR-0124)."""
+    """A joining replica's first copy at entry 2 waits for its chain: entries
+    0 to 2, as the replay brings them, are stored without their effects, and
+    the last adopts the copy, at the copy's position (ADR-0124)."""
     dl = _replica_store()
     dl.create(
         make(
@@ -723,8 +728,8 @@ def test_a_first_seed_ahead_of_the_chain_stores_the_backfill_as_no_ops(
 
     seeded = _announce(_at(_owned_case("seeded copy"), at), dl)
 
-    assert seeded.disposition is HandlerDisposition.APPLIED, seeded.reason
-    assert dl.outbox_list() == []
+    assert seeded.disposition is HandlerDisposition.DEFERRED, seeded.reason
+    assert dl.read(_CASE_ID) is None
     with caplog.at_level(logging.INFO):
         for entry in entries:
             result = run_use_case(
@@ -736,9 +741,11 @@ def test_a_first_seed_ahead_of_the_chain_stores_the_backfill_as_no_ops(
             assert result.disposition is HandlerDisposition.APPLIED, (
                 result.reason
             )
-            assert _position(dl) == at
-    no_ops = [r for r in caplog.records if "as a no-op" in r.getMessage()]
-    assert len(no_ops) == len(entries)
+    assert _position(dl) == at
+    reflected = [
+        r for r in caplog.records if "without its effects" in r.getMessage()
+    ]
+    assert len(reflected) == len(entries)
     assert _case_name(dl) == "seeded copy"
     assert all(dl.read(entry.id_) is not None for entry in entries)
 
@@ -746,8 +753,8 @@ def test_a_first_seed_ahead_of_the_chain_stores_the_backfill_as_no_ops(
 @pytest.mark.spec("SYNC-16-020")
 @pytest.mark.spec("SYNC-16-006")
 def test_a_copy_behind_the_last_replacement_is_stale() -> None:
-    """Until the chain catches up, the case is at the position of the copy
-    that replaced it, so an older copy cannot move the case back."""
+    """Until the chain catches up, the replica holds the newer copy, so an
+    older copy cannot replace it (SYNC-16-006, SYNC-16-007)."""
     dl = _replica_holding("short replica")
     _store_chain(dl, 1)
     assert (
@@ -758,7 +765,7 @@ def test_a_copy_behind_the_last_replacement_is_stale() -> None:
             ),
             dl,
         ).disposition
-        is HandlerDisposition.APPLIED
+        is HandlerDisposition.DEFERRED
     )
 
     result = _announce(
@@ -770,7 +777,10 @@ def test_a_copy_behind_the_last_replacement_is_stale() -> None:
     )
 
     assert result.disposition is HandlerDisposition.SKIPPED, result.reason
-    assert _case_name(dl) == "newer copy"
+    assert _case_name(dl) == "short replica"
+    held = held_case_copy(dl, _CASE_ID)
+    assert held is not None
+    assert held.log_index == 6
 
 
 @pytest.mark.spec("SYNC-16-006")
@@ -871,9 +881,8 @@ def test_a_genesis_copy_the_chain_is_past_is_skipped() -> None:
 @pytest.mark.spec("SYNC-16-021")
 @pytest.mark.spec("SYNC-16-006")
 def test_a_copy_conflicting_with_the_last_replacement_is_refused() -> None:
-    """While the chain is short of the last replacing copy, the case's
-    position names the entry held at its index, so a copy naming another
-    hash there conflicts."""
+    """While the chain is short of the copy it holds, that copy names the
+    entry at its index, so a copy naming another hash there conflicts."""
     dl = _replica_holding("short replica")
     _store_chain(dl, 1)
     _announce(
@@ -893,7 +902,10 @@ def test_a_copy_conflicting_with_the_last_replacement_is_refused() -> None:
     )
 
     assert result.disposition is HandlerDisposition.REFUSED
-    assert _case_name(dl) == "first copy"
+    assert _case_name(dl) == "short replica"
+    held = held_case_copy(dl, _CASE_ID)
+    assert held is not None
+    assert held.entry_hash == "ef" * 32
 
 
 @pytest.mark.spec("SYNC-16-023")
@@ -911,17 +923,21 @@ def test_only_the_entry_the_case_position_names_is_reflected() -> None:
         ],
     )
     store_ledger_entry(entries[0], dl)
-    dl.save(
+    held = _announce(
         _at(
-            cast(as_VulnerabilityCase, dl.read(_CASE_ID)),
+            _owned_case("copy ahead"),
             LedgerPosition(log_index=2, entry_hash=entries[2].entry_hash),
-        )
+        ),
+        dl,
     )
+    assert held.disposition is HandlerDisposition.DEFERRED, held.reason
     other = entries[2].model_copy(update={"entry_hash": "34" * 32})
+    past = entries[2].model_copy(update={"log_index": 3})
 
-    assert entry_reflected_by_case_copy(entries[1], dl)
-    assert entry_reflected_by_case_copy(entries[2], dl)
-    assert not entry_reflected_by_case_copy(other, dl)
+    assert entry_reflected_by_held_copy(entries[1], dl)
+    assert entry_reflected_by_held_copy(entries[2], dl)
+    assert not entry_reflected_by_held_copy(other, dl)
+    assert not entry_reflected_by_held_copy(past, dl)
 
 
 @pytest.mark.spec("SYNC-16-023")
@@ -970,7 +986,7 @@ def test_a_reflected_entry_stores_the_record_the_copy_names(
             ),
             dl,
         ).disposition
-        is HandlerDisposition.APPLIED
+        is HandlerDisposition.DEFERRED
     )
 
     with caplog.at_level(logging.INFO):
@@ -982,12 +998,11 @@ def test_a_reflected_entry_stores_the_record_the_copy_names(
         )
 
     assert result.disposition is HandlerDisposition.APPLIED, result.reason
-    assert any("as a no-op" in r.getMessage() for r in caplog.records)
+    assert any("without its effects" in r.getMessage() for r in caplog.records)
     assert dl.read(entries[1].id_) is not None
     note = dl.read(note_id)
     assert note is not None
     assert getattr(note, "content", None) == "a note the copy names"
-    assert cast(as_VulnerabilityCase, dl.read(_CASE_ID)).notes == [note_id]
 
 
 @pytest.mark.spec("SYNC-16-006")
@@ -1198,12 +1213,7 @@ def test_a_reflected_entry_copies_nothing_from_a_case_an_act_names(
     (ADR-0165)."""
     dl = _replica_holding("replaced replica")
     status_id = f"{_CASE_ID}/statuses/s-carried"
-    case = cast(as_VulnerabilityCase, dl.read(_CASE_ID))
-    dl.save(
-        case.model_copy(
-            update={"case_statuses": [*case.case_statuses, status_id]}
-        )
-    )
+    _hold_naming(dl, case_statuses=[status_id])
     carried = {
         "id": _CASE_ID,
         "type": "VulnerabilityCase",
@@ -1224,20 +1234,17 @@ def test_a_reflected_entry_copies_nothing_from_a_case_an_act_names(
 def test_a_reflected_entry_copies_each_record_the_case_names_and_no_other() -> (
     None
 ):
-    """An embargo proposal and a nested case status the copy names by id are
-    copied from the entry; a record the case does not name is not (#5052)."""
+    """An embargo proposal and a nested case status the held copy names by
+    id are copied from the entry; a record the copy does not name is not
+    (#5052)."""
     dl = _replica_holding("replaced replica")
     proposal_id = f"{_CASE_ID}/embargo_events/proposal"
     status_id = f"{_CASE_ID}/statuses/s-1"
     stray_id = f"{_CASE_ID}/notes/removed"
-    case = cast(as_VulnerabilityCase, dl.read(_CASE_ID))
-    dl.save(
-        case.model_copy(
-            update={
-                "pending_embargo_proposal_index": {"proposer": proposal_id},
-                "case_statuses": [*case.case_statuses, status_id],
-            }
-        )
+    _hold_naming(
+        dl,
+        pending_embargo_proposal_index={"proposer": proposal_id},
+        case_statuses=[status_id],
     )
     proposal = make(
         EmbargoEvent,
@@ -1276,22 +1283,38 @@ def test_a_reflected_entry_copies_each_record_the_case_names_and_no_other() -> (
     ]
 
 
-def _put_ahead(
+def _hold_naming(dl: SqliteDataLayer, **names: Any) -> None:
+    """Hold a copy ahead of *dl*'s chain that names the records in *names*."""
+    copy = _owned_case("held copy").model_copy(update=names)
+    held = _announce(
+        _at(copy, LedgerPosition(log_index=5, entry_hash="ef" * 32)), dl
+    )
+    assert held.disposition is HandlerDisposition.DEFERRED, held.reason
+
+
+def _hold_ahead(
     dl: SqliteDataLayer,
     entries: list[CaseLedgerEntry],
     stored: int,
     position: LedgerPosition,
-) -> None:
-    """Store *entries* up to *stored* in *dl*, then put its case at *position*."""
+) -> LedgerPosition:
+    """Store *entries* up to *stored* in *dl*, then hold a copy at *position*.
+
+    Returns the case's own position, which the held copy leaves unchanged.
+    """
     for entry in entries[:stored]:
         store_ledger_entry(entry, dl)
-    dl.save(_at(cast(as_VulnerabilityCase, dl.read(_CASE_ID)), position))
+    held = _announce(_at(_owned_case("held copy"), position), dl)
+    assert held.disposition is HandlerDisposition.DEFERRED, held.reason
+    position_held = _position(dl)
+    assert position_held is not None
+    return position_held
 
 
 @pytest.mark.spec("SYNC-16-025")
 def test_storing_another_entry_at_the_case_position_is_refused() -> None:
-    """The store never leaves the chain naming one entry at the case's
-    position and the case another: it refuses, storing nothing."""
+    """The store never leaves the chain naming one entry at the held copy's
+    position and the copy another: it refuses, storing nothing."""
     dl = _replica_holding("replaced replica")
     entries = _chain(
         dl,
@@ -1305,13 +1328,13 @@ def test_storing_another_entry_at_the_case_position_is_refused() -> None:
         ],
     )
     named = LedgerPosition(log_index=2, entry_hash="ab" * 32)
-    _put_ahead(dl, entries, 2, named)
+    case_at = _hold_ahead(dl, entries, 2, named)
 
     with pytest.raises(VultronEntryRefusedError, match="SYNC-16-025"):
         store_ledger_entry(entries[2], dl)
 
     assert dl.read(entries[2].id_) is None
-    assert _position(dl) == named
+    assert _position(dl) == case_at
 
 
 @pytest.mark.spec("SYNC-16-026")
@@ -1319,9 +1342,9 @@ def test_storing_another_entry_at_the_case_position_is_refused() -> None:
 def test_an_entry_conflicting_with_the_case_position_is_refused_at_error(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """An entry that extends the chain but is not the one the case's position
-    names is from another chain: ``REFUSED`` at ERROR, neither stored as a
-    no-op, applied nor stored, and the position stays."""
+    """An entry that extends the chain but is not the one the held copy's
+    position names is from another chain: ``REFUSED`` at ERROR, neither
+    applied nor stored, and the case's position stays."""
     dl = _replica_holding("replaced replica")
     entries = _chain(
         dl,
@@ -1335,7 +1358,7 @@ def test_an_entry_conflicting_with_the_case_position_is_refused_at_error(
         ],
     )
     named = LedgerPosition(log_index=2, entry_hash="ab" * 32)
-    _put_ahead(dl, entries, 2, named)
+    case_at = _hold_ahead(dl, entries, 2, named)
 
     with caplog.at_level(logging.INFO):
         result = run_use_case(
@@ -1350,16 +1373,19 @@ def test_an_entry_conflicting_with_the_case_position_is_refused_at_error(
     # The check declares the whole reason (#5775).
     assert result.reason == (
         f"ledger entry '{entries[2].id_}' (log_index=2) is not the entry"
-        f" case '{entries[2].context}' names at its ledger position; the"
-        " chains conflict, so it is not stored (SYNC-16-025)"
+        f" case '{entries[2].context}', or the copy of it held for the"
+        " chain, names at that ledger position; the chains conflict, so it"
+        " is not stored (SYNC-16-025)"
     )
     assert dl.read(entries[2].id_) is None
-    assert _position(dl) == named
+    assert _position(dl) == case_at
     assert any(
         r.levelno == logging.ERROR and "chains conflict" in r.getMessage()
         for r in caplog.records
     )
-    assert not any("as a no-op" in r.getMessage() for r in caplog.records)
+    assert not any(
+        "without its effects" in r.getMessage() for r in caplog.records
+    )
 
 
 @pytest.mark.spec("SYNC-16-005")
@@ -1394,10 +1420,13 @@ def test_the_extracted_copy_keeps_the_position_it_names() -> None:
 @pytest.mark.spec("SYNC-16-007")
 @pytest.mark.spec("IO-03-004")
 def test_the_inbox_takes_the_position_of_a_copy_ahead() -> None:
-    """Through the real inbox a copy ahead of the chain replaces the case at
-    the copy's position, and an older copy after it is then stale."""
+    """Through the real inbox a copy ahead of the chain is held, the case at
+    its chain's tail, and an older copy after it is then stale."""
     dl = _replica_holding("replica case")
-    _store_chain(dl, 2)
+    entries = _store_chain(dl, 2)
+    tail = LedgerPosition(
+        log_index=entries[-1].log_index, entry_hash=entries[-1].entry_hash
+    )
     ahead = LedgerPosition(log_index=5, entry_hash="ef" * 32)
 
     def deliver(copy: as_VulnerabilityCase) -> InboxOutcome:
@@ -1423,10 +1452,13 @@ def test_the_inbox_takes_the_position_of_a_copy_ahead() -> None:
             arrived_at=SystemClock().now(),
         )
 
-    replaced = deliver(_at(_owned_case("copy ahead"), ahead))
-    assert replaced.status is InboxOutcomeStatus.PROCESSED, replaced
-    assert _case_name(dl) == "copy ahead"
-    assert _position(dl) == ahead
+    held = deliver(_at(_owned_case("copy ahead"), ahead))
+    assert held.status is InboxOutcomeStatus.DEFERRED, held
+    assert _case_name(dl) == "replica case"
+    assert _position(dl) == tail
+    waiting = held_case_copy(dl, _CASE_ID)
+    assert waiting is not None
+    assert waiting.position == ahead
 
     deliver(
         _at(
@@ -1434,8 +1466,10 @@ def test_the_inbox_takes_the_position_of_a_copy_ahead() -> None:
             LedgerPosition(log_index=3, entry_hash="12" * 32),
         )
     )
-    assert _case_name(dl) == "copy ahead"
-    assert _position(dl) == ahead
+    assert _case_name(dl) == "replica case"
+    waiting = held_case_copy(dl, _CASE_ID)
+    assert waiting is not None
+    assert waiting.position == ahead
 
 
 def _vendor(rm: RM) -> CaseParticipant:
@@ -1526,7 +1560,7 @@ def test_a_reflected_entry_whose_records_fail_is_not_stored(
             },
         ],
     )
-    _put_ahead(
+    _hold_ahead(
         dl,
         entries,
         1,
@@ -1558,16 +1592,11 @@ def test_a_reflected_entry_whose_records_fail_is_not_stored(
 def test_a_reflected_entry_copies_nothing_without_its_case_or_a_valid_record(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """No case, nothing to copy; a carried record that does not validate as
-    its type is left out with a WARNING (#5052)."""
+    """No held copy, nothing to copy; a carried record that does not
+    validate as its type is left out with a WARNING (#5052)."""
     status_id = f"{_CASE_ID}/statuses/bad"
     dl = _replica_holding("replaced replica")
-    case = cast(as_VulnerabilityCase, dl.read(_CASE_ID))
-    dl.save(
-        case.model_copy(
-            update={"case_statuses": [*case.case_statuses, status_id]}
-        )
-    )
+    _hold_naming(dl, case_statuses=[status_id])
     (entry,) = _chain(
         dl,
         [

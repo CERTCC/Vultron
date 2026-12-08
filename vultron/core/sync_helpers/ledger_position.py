@@ -10,6 +10,10 @@ from vultron.core.models.ledger_position import (
     LedgerPosition,
 )
 from vultron.core.ports.case_persistence import CasePersistence
+from vultron.core.services.held_case_copies import (
+    entry_conflicts_with_held_copy,
+    entry_reflected_by_held_copy,
+)
 from vultron.core.sync_helpers.ledger_reads import _get_case_genesis_hash
 from vultron.errors import (
     VultronEntryRefusedError,
@@ -19,7 +23,7 @@ from vultron.errors import (
 
 def store_ledger_entry(
     entry: CaseLedgerEntry, dl: CasePersistence
-) -> VulnerabilityCase:
+) -> VulnerabilityCase | None:
     """Store *entry* and move its case's ``ledger_position`` to it, as one write.
 
     The one place a case's position moves (SYNC-16-005): the CASE_MANAGER's
@@ -34,48 +38,62 @@ def store_ledger_entry(
     carries the case names the position before the entry, and no entry's hash
     depends on itself.
 
-    The position never moves back.  A replica whose case a copy seeded or
-    replaced ahead of its chain stores the entries at or before the copy's
-    position as idempotent no-ops (SYNC-16-023): the entry is stored and the
-    case stays at the copy's position, which already reflects it.  An entry
-    at the position's index with another hash is refused, not stored: the
-    chain would name one entry there and the case another.
+    An entry the copy held for its case reflects (SYNC-16-023) is stored
+    without moving the case: its effects are in that copy, which becomes the
+    case once the chain reaches it, so the case still names only what it has
+    incorporated.  Before the participant holds the case at all, the chain is
+    anchored by the held copy's genesis hash, and the entry is stored with no
+    case to move.
+
+    The position never moves back.  An entry at the position's index, or the
+    held copy's, with another hash is refused, not stored: the chain would
+    name one entry there and the case, or the copy it is about to adopt,
+    another.
 
     A stored entry never changes (SYNC-08-001): a different entry under the
-    id of one already stored, at any index, is refused too.  That leaves
-    SYNC-16-023's no-ops alone, since the entries a copy reflects are the
-    canonical ones.  A re-store of the same entry, one with the stored
-    entry's hash, writes nothing, so fields outside the hash keep their
-    stored values too.  No
-    path reaches the refusal today, because a commit takes the tail plus one
-    and a replica's already-stored door skips a stored id before this runs.
-    It is defence in depth for the one write every path shares.
+    id of one already stored, at any index, is refused too.  A re-store of
+    the same entry, one with the stored entry's hash, writes nothing, so
+    fields outside the hash keep their stored values too.  No path reaches
+    the refusal today, because a commit takes the tail plus one and a
+    replica's already-stored door skips a stored id before this runs.  It is
+    defence in depth for the one write every path shares.
 
     Returns:
-        The case as stored, at its new position.
+        The case as stored, at its new position, or ``None`` when the entry
+        was stored for a copy the participant holds before it holds the case.
 
     Raises:
-        VultronNotFoundError: *dl* holds no case for the entry; a ledger entry
-            belongs to a stored case, whose genesis hash anchors it.
-        VultronEntryRefusedError: *entry* is at the index the case's position
-            names, with another hash (SYNC-16-025), or differs from the entry
-            already stored under its id (SYNC-08-001).
+        VultronNotFoundError: *dl* holds no case for the entry and no copy
+            that reflects it; a ledger entry belongs to a case, whose genesis
+            hash anchors it.
+        VultronEntryRefusedError: *entry* is at the index the case's position,
+            or the held copy's, names, with another hash (SYNC-16-025), or
+            differs from the entry already stored under its id (SYNC-08-001).
     """
     with dl.transaction():
         case = dl.read_case(entry.context)
-        if case is None:
-            raise VultronNotFoundError("VulnerabilityCase", entry.context)
-        held = case.ledger_position
-        if (
-            entry.log_index == held.log_index
-            and entry.entry_hash != held.entry_hash
-        ):
+        if entry_conflicts_with_held_copy(entry, dl):
             raise VultronEntryRefusedError(
                 f"ledger entry '{entry.id_}' is at index {entry.log_index}"
-                f" with hash {entry.entry_hash:.16}…, but case"
-                f" '{entry.context}' names {held.entry_hash:.16}… there: the"
-                " chains conflict (SYNC-16-025)"
+                f" with hash {entry.entry_hash:.16}…, but the copy of case"
+                f" '{entry.context}' held for the chain names another entry"
+                " there: the chains conflict (SYNC-16-025)"
             )
+        reflected = entry_reflected_by_held_copy(entry, dl)
+        if case is None and not reflected:
+            raise VultronNotFoundError("VulnerabilityCase", entry.context)
+        if case is not None:
+            held = case.ledger_position
+            if (
+                entry.log_index == held.log_index
+                and entry.entry_hash != held.entry_hash
+            ):
+                raise VultronEntryRefusedError(
+                    f"ledger entry '{entry.id_}' is at index {entry.log_index}"
+                    f" with hash {entry.entry_hash:.16}…, but case"
+                    f" '{entry.context}' names {held.entry_hash:.16}… there:"
+                    " the chains conflict (SYNC-16-025)"
+                )
         stored = dl.read(entry.id_)
         if isinstance(stored, CaseLedgerEntry):
             if stored.entry_hash != entry.entry_hash:
@@ -90,7 +108,9 @@ def store_ledger_entry(
             # save would replace them in the stored row.
         else:
             dl.save(entry)
-        if entry.log_index <= held.log_index:
+        if case is None or reflected:
+            return case
+        if entry.log_index <= case.ledger_position.log_index:
             return case
         case.ledger_position = LedgerPosition(
             log_index=entry.log_index, entry_hash=entry.entry_hash

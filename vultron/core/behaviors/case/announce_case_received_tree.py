@@ -42,7 +42,9 @@ from vultron.core.behaviors.case.nodes.announce import (
     announced_case_id,
 )
 from vultron.core.behaviors.case.nodes.case_copy import (
+    CaseCopyAtChainTailNode,
     CaseCopyNotStaleNode,
+    HoldCaseCopyNode,
     RequestCaseCopyBackfillNode,
     StateSeededLedgerPositionNode,
 )
@@ -88,19 +90,31 @@ def create_announce_vulnerability_case_received_tree(
         ├── SenderIsCaseManagerNode           # sender guard (anchored)
         ├── IntakeReceivedActivityNode        # intake
         ├── CaseCopyNotStaleNode              # guard (SYNC-16-006)
-        ├── SeedAnnouncedCaseNode             # effect (seed or replace)
-        ├── RequestCaseCopyBackfillNode       # effect (SYNC-16-007)
-        ├── ReplayHeldSuccessorNode           # effect (SYNC-14-009)
-        └── StateSeededLedgerPositionNode     # effect (SYNC-17-008)
+        └── AdoptOrHoldCaseCopy (Selector)
+            ├── AdoptCaseCopy (Sequence)
+            │   ├── CaseCopyAtChainTailNode         # the chain is at the copy
+            │   ├── SeedAnnouncedCaseNode           # effect (seed or replace)
+            │   ├── ReplayHeldSuccessorNode         # effect (SYNC-14-009)
+            │   └── StateSeededLedgerPositionNode   # effect (SYNC-17-008)
+            └── HoldCaseCopy (Sequence)
+                ├── Inverter(CaseCopyAtChainTailNode)
+                ├── HoldCaseCopyNode                # effect (SYNC-16-007)
+                ├── RequestCaseCopyBackfillNode     # effect (SYNC-16-007)
+                └── ReplayHeldSuccessorNode         # effect (SYNC-14-009)
 
-    A replica that already holds the case replaces it only with a copy whose
-    ledger position is current against its own; a stale copy is skipped and
-    a conflicting one refused, with the case unchanged (SYNC-16-021).  A copy
-    ahead of the chain is backfilled: the case takes the copy's position and
-    the replica asks for the missing entries (SYNC-16-007).  A first seed
-    instead states the position the copy seeded the replica at, to the case's
-    CASE_MANAGER, so it can resend an Invite the participant dropped before
-    the copy arrived (SYNC-17-008, ADR-0163).
+    The case is the projection of its ledger, so a replica adopts a copy only
+    with its chain at the copy's position (SYNC-16-005).  A copy that is
+    current against the replica's own position, its chain's tail, and not
+    behind a copy it already holds is adopted when the chain is at it, and
+    otherwise held, the ``Announce`` kept as received, while the replica asks
+    for the entries it lacks (SYNC-16-007, SYNC-16-027).  The entries the
+    copy reflects are stored without their effects as they arrive
+    (SYNC-16-023), and the one that brings the chain to the copy's position
+    replays the held ``Announce``, which this tree then adopts.  A stale copy
+    is skipped and a conflicting one refused, with nothing changed
+    (SYNC-16-021).  A first seed, once adopted, states its position to the
+    case's CASE_MANAGER, so it can resend an Invite the participant dropped
+    before the copy was adopted (SYNC-17-008, ADR-0163).
 
     An Announce that carries no ``VulnerabilityCase`` with an id is refused
     by the same tree's guard instead
@@ -162,28 +176,79 @@ def create_announce_vulnerability_case_received_tree(
             ),
         ],
         replica_effects=[
-            SeedAnnouncedCaseNode(
-                case_id=case_id,
-                case_obj=case_obj,
-                request=request,
+            py_trees.composites.Selector(
+                name="AdoptOrHoldCaseCopy",
+                memory=False,
+                children=[
+                    py_trees.composites.Sequence(
+                        name="AdoptCaseCopy",
+                        memory=False,
+                        children=[
+                            CaseCopyAtChainTailNode(
+                                case_id=case_id, case_obj=case_obj
+                            ),
+                            SeedAnnouncedCaseNode(
+                                case_id=case_id,
+                                case_obj=case_obj,
+                                request=request,
+                            ),
+                            # Seeding anchors the genesis hash, and adopting
+                            # a held copy leaves the entries after it able to
+                            # extend the chain, so the Add held for the
+                            # chain's tail may now apply: replay it, as it was
+                            # received, through this actor's inbox as a
+                            # delivery of its own (SYNC-15-005, SYNC-14-009).
+                            with_case_id(
+                                ReplayHeldSuccessorNode(
+                                    name="ReplayHeldSuccessorOfCopy"
+                                ),
+                                case_id,
+                            ),
+                            # Last, so a failed statement leaves every other
+                            # effect done.
+                            StateSeededLedgerPositionNode(case_id=case_id),
+                        ],
+                    ),
+                    # A copy ahead of the chain is held, never adopted: its
+                    # case would reflect entries the chain does not store
+                    # (SYNC-16-005).  The adoption arm's guard is repeated,
+                    # so a refused adoption does not fall through to a hold.
+                    py_trees.composites.Sequence(
+                        name="HoldCaseCopy",
+                        memory=False,
+                        children=[
+                            py_trees.decorators.Inverter(
+                                name="CaseCopyAheadOfChain",
+                                child=CaseCopyAtChainTailNode(
+                                    case_id=case_id,
+                                    case_obj=case_obj,
+                                    name="CheckCaseCopyAtChainTail",
+                                ),
+                            ),
+                            HoldCaseCopyNode(
+                                case_id=case_id,
+                                case_obj=case_obj,
+                                request=request,
+                            ),
+                            RequestCaseCopyBackfillNode(
+                                case_id=case_id,
+                                case_obj=case_obj,
+                                request=request,
+                            ),
+                            # An Add held for the chain's tail, the
+                            # pre-genesis window's first entry or one a
+                            # diverged case refused, may now be stored for
+                            # the held copy (SYNC-15-005, SYNC-16-023).
+                            with_case_id(
+                                ReplayHeldSuccessorNode(
+                                    name="ReplayHeldSuccessorForCopy"
+                                ),
+                                case_id,
+                            ),
+                        ],
+                    ),
+                ],
             ),
-            RequestCaseCopyBackfillNode(
-                case_id=case_id,
-                case_obj=case_obj,
-                request=request,
-            ),
-            # Seeding anchors the genesis hash, so an Announce held in the
-            # pre-genesis window may now extend the chain: replay it, as it
-            # was received, through this actor's inbox as a delivery of its
-            # own (SYNC-15-005, SYNC-14-009).  After a replacement, an entry
-            # held because the old case refused it extends the chain too, and
-            # is stored as a no-op if the copy reflects it (SYNC-16-023).
-            with_case_id(
-                ReplayHeldSuccessorNode(name="ReplayHeldPreGenesisEntry"),
-                case_id,
-            ),
-            # Last, so a failed statement leaves every other effect done.
-            StateSeededLedgerPositionNode(case_id=case_id),
         ],
     )
     logger.debug("Created %s for case='%s'", _NAME, case_id)

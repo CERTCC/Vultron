@@ -47,6 +47,7 @@ from vultron.core.services.case_replica_seeding import (
     store_embedded_participants,
 )
 from vultron.core.services.genesis_reject_limit import forget_genesis_rejects
+from vultron.core.services.held_case_copies import forget_held_case_copy
 from vultron.errors import (
     VultronNotFoundError,
     VultronRefusalError,
@@ -79,6 +80,25 @@ def announced_case_id(
     if not isinstance(case_id, str) or not case_id:
         raise VultronValidationError("Announced case object has no id")
     return case_id
+
+
+def carried_embargo_refusal(
+    case_obj: VulnerabilityCase, datalayer: CasePersistence, case_id: str
+) -> str | None:
+    """Hold the ``EmbargoEvent`` *case_obj* names; why not, if it cannot.
+
+    The embargo a copy names is held before the copy is held or adopted, and
+    a copy naming one this store cannot read is refused (EMB-18-003).
+    Returns ``None`` once it is held, else the refusal's reason.
+    """
+    try:
+        store_carried_embargo(case_obj, datalayer)
+    except (VultronNotFoundError, VultronValidationError) as exc:
+        return (
+            f"Refusing announced case '{case_id}': it names an active"
+            f" embargo this store cannot read (EMB-18-003): {exc}"
+        )
+    return None
 
 
 def _store_embedded_reports(
@@ -115,11 +135,14 @@ class SeedAnnouncedCaseNode(DataLayerActionWithPorts, StateWriteCapable):
     judged it current by its ledger position (SYNC-16-006), so the node
     replaces the stored case with it, position included, refreshes its
     participants, stores any report it lacks and links them, in one
-    transaction.  A case stored at a position ahead of the replica's chain
-    stores the entries up to it as no-ops (SYNC-16-023).  A re-delivery of
-    the same Announce takes the same judgement (SYNC-16-006): at the case's
-    own position it is current and replaces the case with itself; once the
-    chain is past it, it is stale and skipped.
+    transaction.  The tree runs it only for a copy at the replica's chain
+    tail, so the case it stores never reflects an entry the chain does not
+    store (SYNC-16-005); a copy ahead of the chain was held instead, and is
+    adopted here when its replay finds the chain at its position
+    (SYNC-16-007), its held row dropped in the same transaction.  A
+    re-delivery of the same Announce takes the same judgement
+    (SYNC-16-006): at the case's own position it is current and replaces the
+    case with itself; once the chain is past it, it is stale and skipped.
 
     On both paths the ``EmbargoEvent`` the case names is held *before* the
     case is saved, and a case naming one this store cannot read is refused
@@ -149,13 +172,11 @@ class SeedAnnouncedCaseNode(DataLayerActionWithPorts, StateWriteCapable):
         assert self.datalayer is not None
         # Hold the embargo the case names before saving it, on either path,
         # and refuse a case naming one this store cannot read (EMB-18-003).
-        try:
-            store_carried_embargo(self.case_obj, self.datalayer)
-        except (VultronNotFoundError, VultronValidationError) as exc:
-            self.feedback_message = (
-                f"Refusing announced case '{self.case_id}': it names an"
-                f" active embargo this store cannot read (EMB-18-003): {exc}"
-            )
+        refusal = carried_embargo_refusal(
+            self.case_obj, self.datalayer, self.case_id
+        )
+        if refusal is not None:
+            self.feedback_message = refusal
             self.logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE
 
@@ -196,9 +217,12 @@ class SeedAnnouncedCaseNode(DataLayerActionWithPorts, StateWriteCapable):
             # The seed ends this replica's wait for the case, so the record
             # of its last genesis Reject goes with it: a later wait must not
             # inherit its time (SYNC-15-023, ADR-0146).
+            # The adopted copy is the case now, so a held copy's row goes
+            # in the same transaction (SYNC-16-007).
             with self.datalayer.transaction():
                 self.datalayer.save(_case_to_save)
                 forget_genesis_rejects(self.datalayer, self.case_id)
+                forget_held_case_copy(self.datalayer, self.case_id)
             _store_embedded_reports(self.case_obj, self.datalayer)
             link_report_case_links(self.datalayer, self.case_obj)
             self.logger.info(
@@ -280,3 +304,4 @@ class SeedAnnouncedCaseNode(DataLayerActionWithPorts, StateWriteCapable):
                 )
             )
             link_report_case_links(self.datalayer, self.case_obj)
+            forget_held_case_copy(self.datalayer, self.case_id)

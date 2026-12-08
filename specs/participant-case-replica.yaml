@@ -246,12 +246,17 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      When a participant actor receives `Announce(VulnerabilityCase)` and has no existing
-      local copy for that case ID, it MUST create a local replica from the received case object.
+      A participant that receives `Announce(VulnerabilityCase)` for a case ID it holds
+      no local copy of MUST create a local replica from the received case object. It
+      creates the replica once its chain reaches the copy's ledger position, and holds
+      the copy until then.
     rationale: >-
-      The first case copy a participant receives is its only source for the case. If
-      the participant did not store it, every later ledger entry for the case would
-      name a case the participant does not hold.
+      The first case copy a participant receives is its only source for the case. If the
+      participant did not keep it, every later ledger entry for the case would name a
+      case the participant does not hold. The case is a projection of the ledger, so
+      ledger and case stay in step: a replica's case lags its chain only while entries
+      that have arrived are not yet applied (#7029). A first copy reflects entries the
+      new chain lacks, so it waits for them (SYNC-16-007).
     verification: >-
       A unit test confirms that receiving `Announce(VulnerabilityCase)` when no
       prior local replica exists causes the participant actor to create and
