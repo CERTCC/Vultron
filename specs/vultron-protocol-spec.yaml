@@ -57,12 +57,12 @@ groups:
       A receiver MUST NOT refuse a Participant's reported forward state change only because
       the receiver did not see the states in between.
     rationale: >-
-      Participants in a CVD case never all see the same state at the same moment:
-      messages are delayed, lost, or withheld by embargo scope. A receiver that refused a
-      report for the steps it missed would stall the case at the first lost message.
-      Judging each report on the view the receiver holds keeps the protocol working
-      without perfect information across all Participants. RSH-06-001, RSH-09-003 and
-      RSH-09-005 apply this rule to RM, fix-readiness, deployment and P/X/A states.
+      Participants never all see the same state at once: messages are delayed, lost or
+      withheld. A receiver that refused a report for the steps it missed would stall the
+      case. The protocol's design asks that it not depend on perfect information across
+      all Participants. That guidance is too broad to test on its own, and this rule is
+      its checkable core. RSH-06-001, RSH-09-003 and RSH-09-005 apply it to RM,
+      fix-readiness, deployment and P/X/A states.
     verification: >-
       Unit tests in `test/core/behaviors/status/test_partial_view_receipt.py` take every
       forward RM, fix-readiness and P/X/A move that skips a state; a deployment move has
