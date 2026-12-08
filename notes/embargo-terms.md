@@ -9,17 +9,20 @@ tracks:
   - "#6927"   # the Case Owner's reject rules name the terms goal
   - "#6677"   # case advice scores a participant's consent answers
   - "#6928"   # idea: weigh an extension by size and consent
+  - "#7123"   # the reasonable extension: small, or agreed by a quorum
   - "#6559"   # the history records embargo proposals
-  - "#5637"   # an embargo carries a justification
+  - "#5637"   # an embargo carries a justification (not judged here)
   - "#6970"   # epic: each Case Owner decision on a proposal marked by its terms
 description: >
   The plan for ADR-0230: a terms check marks each Case Owner decision on an
   embargo proposal, and each proposal, good, bad or no mark when it is made,
   from the end times the ledger records, as a path preference beside case
   advice. Every fix is ready when every vendor is at VF. A decision that turns
-  on why or how long gets no mark; terms past one year are bad; once every fix
-  is ready, an extension longer than a parameter (30 days here) is bad. It
-  never marks a participant's consent answer. Holds each ruling with its
+  on why or how long gets no mark; terms past one year are bad; before every
+  fix is ready, a reasonable extension (small, or agreed by a quorum) is good
+  to propose or accept and bad to reject; once every fix is ready, an
+  extension longer than a parameter (30 days here) is bad. It never marks a
+  participant's consent answer, nor judges a justification. Holds each ruling with its
   reason, the marks table, the order of the work and the requirement text each
   Task adds.
 related_specs:
@@ -89,11 +92,43 @@ A participant's consent answer is not judged here. None of this is built yet.
   (`docs/topics/process_models/em/negotiating.md`, "Counterexamples").
   VP-14-007 allows that brief embargo (VP-06-008), but the case does not record
   whether a proposal is one, so the reject mark follows the main rule.
-- **An extension gets no mark while some vendor's fix is not ready yet.**
-  Proposing, accepting and rejecting one all depend on why it was asked for.
+- **While some vendor's fix is not ready yet, a reasonable extension is good to
+  propose or accept, and bad to reject; any other extension gets no mark.**
   Reason: participants should accept a *reasonable* extension so a vendor can
-  finish its fix (VP-14-009) and may propose one (VP-14-014); whether it is
-  reasonable is context the case does not hold.
+  finish its fix (VP-14-009) and may propose one (VP-14-014). The case does not
+  record why an extension was asked for, so the check counts an extension as
+  reasonable only on two facts it holds: the extension is small, or a quorum
+  of participants agreed to it. An extension that is neither may still meet a
+  real vendor need, so it gets no mark.
+- **An extension is small when the time it adds in total is at most a share of
+  the first embargo's length.** The total runs from the end time the case's
+  first activated embargo was accepted with to the extension's end time; the
+  length runs from that embargo's start to that same end time. Later revisions
+  change neither. Reason: an extra week on a five-month embargo is a small
+  change, and an extra month on a one-week embargo is a large one. Counting the
+  total, not each step, keeps a run of small extensions from each being marked
+  good on the way to a long embargo. The cost is that a late one-week extension
+  on an embargo already extended gets no mark in place of good.
+- **The small-extension share is a parameter; this prototype sets it to
+  one-quarter.** The protocol's docs give no figure for a reasonable extension:
+  on a 90-day embargo one-quarter allows about three weeks, and on a 45-day one
+  about eleven days, below the 30-day extension threshold either way. The value
+  is a choice of this prototype, not a protocol rule.
+- **An extension a quorum of participants agreed to is reasonable (VP-14-016).**
+  The protocol states the rule and leaves the quorum's size open, as it does for
+  the quorum of vendors whose fixes are ready (VP-09-007). Reason: the
+  participants' answers are an input to judging the Case Owner's decision, not
+  a decision the check marks; scoring a participant's own answer is #6677.
+- **This prototype's quorum is every participant except the Case Owner and any
+  participant whose only role is CASE_MANAGER, each with an `AGREED` consent row
+  for the proposal at the decision's log index.** Reason: "everyone agreed" is a
+  fact the consent rows hold exactly, and a share would be a second number with
+  no basis in the docs. A participant that never answered has not agreed, so
+  silence cannot make a rejection bad. The CASE_MANAGER relays and never
+  answers, so counting it would make a quorum unreachable. The production value
+  (a majority, 60 %, …) is an open policy question; a community, or a single
+  Case Owner, may set it. A proposal is judged on its proposer's view, before
+  anyone else has answered, so only the small rule can make one good.
 - **Once every vendor's fix is ready, an extension is marked by how much time it
   adds.** Proposing or accepting one that adds more than the extension threshold
   is bad, and rejecting it is good; below the threshold, each gets no mark.
@@ -102,8 +137,9 @@ A participant's consent answer is not judged here. None of this is built yet.
   doubtful, and months need a reason the case does not hold.
 - **The extension threshold is a parameter, and having one is the requirement.**
   This codebase sets it to 30 days. Reason: the right value depends on the
-  community; a slower-moving sector may allow more. Whether 30 days becomes a
-  protocol default is a later decision. Open question: once every fix is ready,
+  community; a slower-moving sector may allow more. 30 days is a choice of this
+  prototype, like the small-extension share and the quorum, and its production
+  value is an open policy question. Open question: once every fix is ready,
   30 days may be too long, so a short range below it where rejecting is good
   may exist; that is a question of the value, not of the rule.
 - **A shortening is good once every vendor's fix is ready, and gets no mark
@@ -148,8 +184,12 @@ A participant's consent answer is not judged here. None of this is built yet.
   the decision's commit stamp, the time the terms would have been accepted.
   VP-05-002 counts from acceptance, so for a proposal its own stamp stands in on
   purpose: terms under one year when proposed can be past it when accepted.
-- **The 90-day justification rule is not read.** Reason: VP-05-021 asks for a
-  justification past 90 days, but no record holds one until #5637 adds it.
+- **The check does not judge a justification.** VP-05-021 asks an embargo past
+  90 days to carry one that all participants agree to, and a proposer can state
+  it in the embargo's own `content` or `summary`. Reason: whether a reason
+  justifies the length depends on the case and on what the reason says. That is
+  a judgment for a person or a model, not a presence check the measures can
+  make, so terms past 90 days are marked by the table alone.
 - **The rules that the check scores name the terms goal.** These are the Case
   Owner's reject rules and the "propose shorter terms" rule, an `em.propose` the
   check marks. Their reasons name no case-advice desideratum today. The Case
@@ -173,13 +213,15 @@ A Case Owner decision is judged against the embargo in force at the decision.
 With no embargo in force, "the only proposal" and "a first proposal" mean the
 open proposal that ends earliest for the Case Owner's decision; its decision on
 any other open first proposal gets no mark.
+"Reasonable" means small, or agreed by a quorum of participants at the Case
+Owner's decision; a proposal is reasonable only when it is small.
 
 | Decision | Not ready | Ready |
 |---|---|---|
 | Reject the only proposal, no embargo in force | bad | good |
 | Propose or accept a first proposal | good | no mark |
-| Propose or accept an extension | no mark | bad if it adds more than the threshold |
-| Reject an extension | no mark | good if it adds more than the threshold |
+| Propose or accept an extension | good if it is reasonable | bad if it adds more than the threshold |
+| Reject an extension | bad if it is reasonable | good if it adds more than the threshold |
 | Propose or accept a shortening | no mark | good |
 | Reject a shortening | no mark | bad |
 | Propose or accept terms past one year | bad | bad |
@@ -206,7 +248,7 @@ rule.
    in the projection (#6925).
 2. The terms check (#6926) follows step 1.
 3. The action rules and the case shadow tool (#6927) follow step 2.
-4. Weighing an extension by its size and by consent (#6928) is a later Idea.
+4. The reasonable extension (#7123) follows step 2.
 
 ## Requirement Text the Work Adds
 
@@ -252,7 +294,26 @@ IDs are proposals; each Task takes the next free ID in the named group.
 - The terms check MUST read the extension threshold from a parameter, and this
   codebase MUST set it to 30 days.
 - The terms check MUST mark terms past 90 days and within one year by the table
-  alone, reading no justification (VP-05-021).
+  alone, and MUST NOT judge a justification (VP-05-021).
+
+### The reasonable extension (case-event-history, the terms-check group)
+
+- While some vendor's fix is not ready at the decision, the terms check MUST
+  mark proposing or accepting a reasonable extension good, and rejecting one
+  bad (VP-14-009, VP-14-016).
+- The terms check MUST treat an extension as small when its end time minus the
+  end time of the case's first activated embargo is at most the small-extension
+  share of that embargo's length, from its start to that end time.
+- The terms check MUST read the small-extension share from a parameter, and
+  this codebase MUST set it to one-quarter.
+- The terms check MUST treat a Case Owner decision on an extension as a decision
+  on a quorum-agreed one when, at the decision's log index, at least the quorum
+  share of the counted participants holds an `AGREED` consent row for the
+  extension. The counted participants are every participant except the Case
+  Owner and any participant whose only role is CASE_MANAGER.
+- The terms check MUST read the quorum share from a parameter, and this
+  codebase MUST set it to one, so every counted participant must agree.
+- The terms check MUST judge a proposal as reasonable only when it is small.
 - The terms check MUST NOT judge a participant's answer to its own Invite.
 
 ### The action rules (case-shadow, SHD-05 and SHD-06)
