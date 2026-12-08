@@ -35,6 +35,7 @@ from vultron.core.behaviors.case.nodes.case_lookup import (
 from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
     FindParticipantByActorIdNode,
+    LatchedId,
 )
 from vultron.core.behaviors.node_logger import fail_with_reason
 from vultron.core.behaviors.sender_entitlement.base import (
@@ -109,15 +110,17 @@ class SenderIsParticipantNode(
             **act_key_remappings(SENDER_ID),
         }
 
+    sender_actor_id: LatchedId = LatchedId()
+    """The sender, latched from ``/sender_id`` in ``initialise()``."""
+
     def __init__(self, name: str | None = None) -> None:
-        # The case and the sender are read when the node ticks.
+        # The case and the sender are latched when the node ticks.
         super().__init__(
-            case_id="",
-            target_actor_id="",
+            case_id=None,
+            target_actor_id=None,
             participant_key="sender_participant",
             name=name or self.__class__.__name__,
         )
-        self.sender_actor_id = ""
         self._case_id: str | None = None
 
     def initialise(self) -> None:
@@ -213,9 +216,11 @@ class SenderIsActiveParticipantNode(
             **act_key_remappings(SENDER_ID),
         }
 
+    sender_actor_id: LatchedId = LatchedId()
+    """The sender, latched from ``/sender_id`` in ``initialise()``."""
+
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.sender_actor_id = ""
         self._case_id: str | None = None
 
     def initialise(self) -> None:
@@ -389,6 +394,11 @@ class SenderClosureNotRecordedNode(DataLayerConditionWithPorts):
     def _domain_port_remappings(cls) -> dict[str, str]:
         return act_key_remappings(CASE_ID, SENDER_ID)
 
+    case_id: LatchedId = LatchedId()
+    """The case, latched from ``/case_id`` in ``initialise()``."""
+    sender_actor_id: LatchedId = LatchedId()
+    """The sender, latched from ``/sender_id`` in ``initialise()``."""
+
     def __init__(
         self,
         name: str | None = None,
@@ -397,8 +407,6 @@ class SenderClosureNotRecordedNode(DataLayerConditionWithPorts):
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.refusal_label = refusal_label
-        self.case_id = ""
-        self.sender_actor_id = ""
         self.sender_closed = False
         """``True`` when the last run found the sender's closure recorded."""
 
