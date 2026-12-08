@@ -4,9 +4,9 @@ status_override: >-
   Revision 4 edited in place while the ADR was days old (maintainer, PR #7046,
   2026-12-07): the teardown names its cause in the termination Update's
   inReplyTo, and the termination carries no caused-by field. Revision 5 edited
-  in place (maintainer, PR #7082, 2026-12-08): each basis is an observation,
-  recorded as received; "participants are reporting their observations of the
-  world. Those observations are valid information."
+  in place (maintainer, PR #7082, 2026-12-08: "Detail: revise in place"): each
+  basis is an observation, recorded as received; "participants are reporting
+  their observations of the world. Those observations are valid information."
 date: 2026-12-03
 created: 2026-12-03
 updated: 2026-12-08
