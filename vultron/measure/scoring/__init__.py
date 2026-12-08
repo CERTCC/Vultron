@@ -48,6 +48,8 @@ from vultron.measure.scoring.record import (
     CaseRecord,
     NotAJointStateError,
     exit_end,
+    joint_state_problems,
+    recorded_vendor_path,
 )
 from vultron.measure.scoring.scope import (
     ScopeDesiderata,
@@ -69,6 +71,8 @@ __all__ = [
     "VendorScore",
     "WalkScore",
     "exit_end",
+    "joint_state_problems",
+    "recorded_vendor_path",
     "score_case",
     "scope_parts",
     "vendor_scope",

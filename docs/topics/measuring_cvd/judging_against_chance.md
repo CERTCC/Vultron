@@ -95,6 +95,8 @@ print(baseline_comparison_table())
 
 In the current model, a fix is ready only after the vendor's report has passed through Accepted.
 A report that is Deferred or Closed allows a fix only if it was Accepted before, so the walk follows the report's history, not only its present state (CSB-18-001).
+The rule limits only the walk's step to $\evF$.
+A case whose vendor made its fix ready after a deferral, with no acceptance, is still scored from where it stands, and $\evAc_i \prec \evF_i$ counts that failure ([Acceptance before a fix](handling_and_completion.md#acceptance-before-a-fix)).
 So each of the twelve that orders $\evF$ or $\evD$ is rarer by chance than in 2021, by a fixed factor: 5/64 when it ends at $\evP$, and 4/27 when it ends at $\evX$ or $\evA$.
 The other six keep their 2021 baselines.
 $\evD \prec \evP$ and $\evF \prec \evP$ are the two rarest of the twelve in both models.
@@ -105,6 +107,7 @@ Below those two, the order changes: for example, $\evF \prec \evA$ is now rarer 
 The walk gives each event that the model permits next the same chance.
 That is a reasonable starting place for a process that no one directs, and the measures do not claim any justification for it beyond that.
 The walk already obeys every rule that the protocol enforces, so an order that the protocol forbids gets chance zero.
+It also follows the report's history: a fix comes only after the report has passed through Accepted, which the protocol's state check does not require.
 What is open is whether every allowed next event is equally likely.
 Causes can change how likely an allowed event is without ruling it out, so fewer events may happen at random than a walk of equal chances assumes.
 [How likely is each transition?](open_questions.md#how-likely-is-each-transition) states the objection, for every desideratum.

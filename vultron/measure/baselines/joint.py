@@ -78,6 +78,7 @@ from enum import StrEnum
 from typing import NamedTuple
 
 from vultron.core.states.composite_state_invariants import (
+    RM_STATES_CONSISTENT_WITH_FIX,
     composite_state_violations,
     violation_pxa_em_entailment,
     violation_pxa_em_move,
@@ -192,8 +193,9 @@ class VendorPath(NamedTuple):
     accepted: bool
 
 
-#: The RM states a report reaches only before it is ever Accepted.
-_BEFORE_ACCEPTED = frozenset({RM.START, RM.RECEIVED, RM.INVALID, RM.VALID})
+#: The RM states a report reaches only before it is ever Accepted: every
+#: state that cannot hold a fix (CSB-18-001).
+_BEFORE_ACCEPTED = frozenset(RM) - RM_STATES_CONSISTENT_WITH_FIX
 
 
 def path_violations(path: VendorPath) -> list[str]:

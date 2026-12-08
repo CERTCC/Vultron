@@ -513,6 +513,46 @@ def test_a_hand_built_case_stands_as_its_entries_state() -> None:
     } == {DesideratumStatus.OPEN}
 
 
+def test_a_fix_after_a_deferral_with_no_acceptance_is_scored() -> None:
+    """A vendor that defers, never accepts, then makes its fix ready
+    stands where the walk can go on: only the step to ``F`` needs an
+    acceptance (ADR-0234), so its options are scored."""
+    ledger = Ledger()
+    ledger.standard_genesis()
+    seat_vendor(ledger, VENDOR, "Vf")
+    for rm in ("VALID", "DEFERRED"):
+        ledger.add_status(VENDOR, status(f"v-{rm}", VENDOR, rm, vf="Vf"))
+    ledger.add_status(VENDOR, status("v-F", VENDOR, "DEFERRED", vf="VF"))
+    record = case_standing(ledger.case_ledger())
+    vendor_options = {
+        m.option.name: m
+        for m in record.options
+        if m.option.participant == VENDOR
+    }
+    for name in ("rm.close", "rm.accept", "cs.fix_is_deployed"):
+        assert vendor_options[name].unscored is None
+        assert vendor_options[name].changes is not None
+
+
+def test_a_case_the_walk_cannot_place_scores_no_option() -> None:
+    """A fix ready at RM Received is no state of the walk, so every option
+    says why instead of a number, as the vendor's score does
+    (``test/measure/scoring/test_scope.py``)."""
+    ledger = Ledger()
+    ledger.standard_genesis()
+    seat_vendor(ledger, VENDOR, "Vf")
+    ledger.add_status(VENDOR, status("v-F", VENDOR, "RECEIVED", vf="VF"))
+    record = case_standing(ledger.case_ledger())
+    moves = [
+        m for m in record.options if m.option.source != m.option.destination
+    ]
+    assert moves
+    for scored in moves:
+        assert scored.changes is None
+        assert scored.unscored is not None
+        assert "no joint-model state" in scored.unscored
+
+
 @pytest.mark.spec("CEH-02-006")
 def test_a_ledger_with_a_hole_names_the_gap_and_scores_nothing(
     tmp_path: Path,

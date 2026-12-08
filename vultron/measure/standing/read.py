@@ -45,7 +45,11 @@ from vultron.measure.preferences import (
     EMBARGO_OUTLIVE_ALLOWANCE,
     path_preferences,
 )
-from vultron.measure.scoring import CaseScoreSummary, score_case
+from vultron.measure.scoring import (
+    CaseScoreSummary,
+    NotAJointStateError,
+    score_case,
+)
 from vultron.measure.sequences import (
     UnprojectableParticipant,
     UnprojectableReason,
@@ -167,6 +171,17 @@ def _unobservable_reason(
     )
 
 
+def _unscored_option(
+    option: RMOption | CSOption | EMOption, reason: str
+) -> ScoredOption:
+    """*option* with *reason* in place of a number, as
+    :func:`scored_option` gives it; an option that keeps its state needs no
+    reason."""
+    if option.source == option.destination:
+        return ScoredOption(option=option)
+    return ScoredOption(option=option, unscored=reason)
+
+
 def scored_option(
     prefix: CasePrefix | None,
     numbers: dict[str, int],
@@ -263,21 +278,26 @@ def case_standing(
     ]
     rm_of = {p.participant: p.rm for p in reached.participants}
     unaware = _unaware_vendors(participants)
-    prefix = case_prefix(
-        history, sequences.sequences, rm_of, em, unaware, reached.pxa
-    )
     numbers = vendor_numbers(sequences.sequences, unaware)
+    options = [option for p in participants for option in _options_of(p)]
+    try:
+        prefix = case_prefix(
+            history, sequences.sequences, rm_of, em, unaware, reached.pxa
+        )
+    except NotAJointStateError as exc:
+        scored = [_unscored_option(option, str(exc)) for option in options]
+    else:
+        scored = [
+            scored_option(prefix, numbers, option, unobservable)
+            for option in options
+        ]
     return StandingRecord(
         case_id=history.case_id,
         end_confirmed=history.end_confirmed,
         case=case,
         participants=participants,
         vendors=list(numbers),
-        options=[
-            scored_option(prefix, numbers, option, unobservable)
-            for p in participants
-            for option in _options_of(p)
-        ],
+        options=scored,
         path_preferences=path_preferences(
             history, outlive_allowance=outlive_allowance
         ),

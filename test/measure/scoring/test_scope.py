@@ -492,6 +492,59 @@ def test_a_fix_ready_before_acceptance_is_not_scored() -> None:
     assert (vendor.end, vendor.embargo, vendor.total) == (None, None, None)
 
 
+def _deferred_then_fixed() -> Ledger:
+    """A vendor that validates and defers its report, never accepting it,
+    and then makes its fix ready: the protocol allows that (CSB-18-001)."""
+    ledger = Ledger()
+    ledger.standard_genesis()
+    seat_vendor(ledger, VENDOR, "Vf")
+    for rm in ("VALID", "DEFERRED"):
+        ledger.add_status(VENDOR, status(f"v-{rm}", VENDOR, rm, vf="Vf"))
+    ledger.add_status(VENDOR, status("v-F", VENDOR, "DEFERRED", vf="VF"))
+    return ledger
+
+
+def test_a_fix_after_a_deferral_with_no_acceptance_is_scored() -> None:
+    """The walk's history rule gates only the step to ``F``, so a recorded
+    fix the protocol allowed is walked on, and ``Ac_i ≺ F_i`` counts the
+    acceptance that never came (ADR-0234)."""
+    history = _deferred_then_fixed().history()
+    assert not history.report_accepted(VENDOR)
+    (vendor,) = score_case(history).vendors
+    scope = _extended(vendor)
+    assert _term(scope.end, r"\evAc_i \prec \evF_i").met == 0
+    record = CaseRecord(history, case_state_sequences(history).sequences)
+    assert record.path(VENDOR).accepted
+
+
+def test_an_acceptance_is_kept_through_a_later_deferral_and_close() -> None:
+    """The recorded path keeps a report accepted once it was, before any
+    fix (ADR-0234)."""
+    ledger = Ledger()
+    ledger.standard_genesis()
+    seat_vendor(ledger, VENDOR, "Vf")
+    for rm in ("VALID", "ACCEPTED", "DEFERRED", "CLOSED"):
+        ledger.add_status(VENDOR, status(f"v-{rm}", VENDOR, rm, vf="Vf"))
+    history = ledger.history()
+    assert history.report_accepted(VENDOR)
+    record = CaseRecord(history, case_state_sequences(history).sequences)
+    assert record.path(VENDOR).accepted
+    (vendor,) = score_case(history).vendors
+    assert not isinstance(vendor.scope, UnscoredScope)
+
+
+def test_a_report_never_accepted_and_with_no_fix_is_not_accepted() -> None:
+    ledger = Ledger()
+    ledger.standard_genesis()
+    seat_vendor(ledger, VENDOR, "Vf")
+    for rm in ("VALID", "DEFERRED"):
+        ledger.add_status(VENDOR, status(f"v-{rm}", VENDOR, rm, vf="Vf"))
+    history = ledger.history()
+    assert not history.report_accepted(VENDOR)
+    record = CaseRecord(history, case_state_sequences(history).sequences)
+    assert not record.path(VENDOR).accepted
+
+
 def test_public_awareness_ends_an_embargo_in_force_at_once() -> None:
     """Public awareness ends the embargo as a threat signal (CSB-18-002),
     so a ledger that has not yet recorded the exit is read as ended."""

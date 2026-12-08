@@ -55,7 +55,7 @@ from vultron.core.models.embargo_termination import TerminationCauseKind
 from vultron.core.states.composite_state_invariants import (
     violation_pxa_em_entailment,
 )
-from vultron.core.states.cs import CS_pxa
+from vultron.core.states.cs import CS_pxa, CS_vf
 from vultron.core.states.cs_invariants import (
     CSEvent,
     cs_dimensions,
@@ -248,6 +248,30 @@ def _vendor_rm(history: CaseEventHistory, participant: str) -> RM:
     return rm
 
 
+def recorded_vendor_path(
+    history: CaseEventHistory, sequence: CaseStateSequence, rm: RM
+) -> VendorPath:
+    """The vendor path *history* records for *sequence*'s vendor, at *rm*.
+
+    Its fix path and deployment are where the sequence reaches.  Its report
+    has passed through ``ACCEPTED`` when the history records that, or when
+    the fix is already ready: the walk's history rule gates only the step to
+    ``F`` (ADR-0234), so once a fix is ready the flag changes no step from
+    there, and a recorded fix the protocol allowed, after a deferral or in a
+    batched update that crossed Accepted (CSB-16-001), is walked on as it
+    stands rather than refused.  ``Ac_i ≺ F_i`` still reads the recorded
+    positions, so a fix with no recorded acceptance still breaks it.
+    """
+    vf, d, _ = cs_dimensions(replay_cs_history(sequence.kinds))
+    accepted = vf is CS_vf.VF or history.report_accepted(sequence.participant)
+    return VendorPath(rm, vf, d, accepted=accepted)
+
+
+def joint_state_problems(paths: Iterable[VendorPath]) -> list[str]:
+    """Every rule *paths* break as vendor paths of the walk (EH-07-001)."""
+    return [p for path in paths for p in path_violations(path)]
+
+
 def _public_state(public: Iterable[EventKind]) -> CS_pxa:
     """The public state once *public* have occurred; ``X`` brings ``P``."""
     seen = set(public)
@@ -285,12 +309,8 @@ class CaseRecord:
         for sequence in sequences:
             participant = sequence.participant
             self._vendors[participant] = _vendor_positions(history, sequence)
-            vf, d, _ = cs_dimensions(replay_cs_history(sequence.kinds))
-            self._paths[participant] = VendorPath(
-                _vendor_rm(history, participant),
-                vf,
-                d,
-                accepted=history.report_accepted(participant),
+            self._paths[participant] = recorded_vendor_path(
+                history, sequence, _vendor_rm(history, participant)
             )
         self._pxa = _public_state(self._case)
         self._em, self._end = case.em, case.end
@@ -334,7 +354,7 @@ class CaseRecord:
             NotAJointStateError: the joint model has no such state.
         """
         problems = list(self._problems)
-        problems += [p for path in paths for p in path_violations(path)]
+        problems += joint_state_problems(paths)
         if problems:
             raise NotAJointStateError(problems)
         return JointState(paths, self._pxa, self._em, self._end)
