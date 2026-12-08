@@ -219,7 +219,8 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
 
     Reads ``case_id`` from the blackboard (written by ResolveCaseIdSelector).
     Seats the record and publishes the owner as the one subject of
-    :func:`owner_registration`'s RM.RECEIVED writer; publishes ``[]``
+    :func:`owner_registration`'s RM.RECEIVED writer (with VF ``Vf`` when the
+    roles include VENDOR, VP-03-002); publishes ``[]``
     whenever it adds no participant, so no status is written.
     Adds nothing when *owner_uri* is not the case's ``attributed_to``: a
     redelivered proposal resolves to the case its stored ``Accept`` names
@@ -450,7 +451,8 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
 
         self.datalayer.save(updated_case)
 
-        # RM.RECEIVED is written by the step's writer (owner_registration).
+        # RM.RECEIVED (and VF Vf for a VENDOR owner) is written by the
+        # step's writer (owner_registration).
         self._set_output(STATUS_SUBJECTS_PORT, [self._owner_uri])
         self.logger.debug(
             "%s: Adding report receiver '%s' with roles %s at RM.RECEIVED"

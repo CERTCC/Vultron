@@ -329,6 +329,22 @@ class TestSeedVendorParticipantRMState:
             "from validate-report through the protocol (issue #2273)."
         )
 
+    def test_vendor_owner_seeded_vendor_aware(self) -> None:
+        """The seeded Vendor Case Owner is Vendor Aware in its first status.
+
+        The protocol seats a Case Owner whose proposal states VENDOR at RM
+        Received and VF ``Vf`` (VP-03-002), so the seed does the same.
+        """
+        from vultron.core.states.cs import CS_vf
+
+        dl = self._call_seed_vendor()
+        created_participant = dl.create.call_args.args[0]
+        statuses = getattr(created_participant, "participant_statuses", [])
+
+        assert [ps.vf.state if ps.vf else None for ps in statuses] == [
+            CS_vf.Vf
+        ]
+
     def test_vendor_seeded_without_rm_valid(self) -> None:
         """RM.VALID must not be pre-seeded; it must come from validate-report."""
         from vultron.core.states.rm import RM
