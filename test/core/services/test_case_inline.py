@@ -47,7 +47,9 @@ def test_a_stored_id_is_carried_as_its_object(dl: SqliteDataLayer) -> None:
 
 @pytest.mark.spec("AKM-02-004")
 def test_an_inline_object_is_kept_as_it_is(dl: SqliteDataLayer) -> None:
-    ref = make(CaseReference, url={"href": "https://example.org/a"})
+    ref = make(
+        CaseReference, url={"href": "https://example.org/a"}, public=True
+    )
 
     assert inline_owned(dl, _CASE_ID, [ref], CaseReference) == [ref]
 

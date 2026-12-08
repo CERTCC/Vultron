@@ -451,7 +451,9 @@ def test_a_loose_form_loosens_a_field_its_class_narrows() -> None:
     """``CaseReference.url`` holds a Link, not the base's string, so its
     loose form holds a loose Link and a whole reference survives it."""
     reference = make(
-        CaseReference, url=CaseReferenceLink(href="https://example.org/x")
+        CaseReference,
+        url=CaseReferenceLink(href="https://example.org/x"),
+        public=True,
     )
 
     shown = to_loose(reference)

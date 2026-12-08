@@ -1116,7 +1116,9 @@ class TestAnnounceVulnerabilityCaseEmbedsEveryReport:
         item = make(
             VulnerabilityItem, ids=[VulnerabilityItemId.cve("CVE-2026-0001")]
         )
-        ref = make(CaseReference, url={"href": "https://example.org/a"})
+        ref = make(
+            CaseReference, url={"href": "https://example.org/a"}, public=True
+        )
         dl.create(item)
         dl.create(ref)
         case = self._case_naming(dl, [])

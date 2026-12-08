@@ -21,6 +21,12 @@ admitted and ledgered (CM-34).  Its ``url`` holds an ``as:Link``
 and its ``rel`` values say what kind of resource it is.  Those values are the
 CVE JSON schema reference tags written as RFC 8288 link relation types
 (``notes/as2-vocabulary-alignment.md`` § "CaseReference Holds a Link").
+
+The reference also states whether its resource is public (``public``) and
+whether it discloses the vul (``discloses_vul``), as the participant that
+offers it judges them (ADR-0228, CM-05-022, CM-05-024).  A Link may name a
+case Note by its id, so a mitigation or detection written as a Note becomes a
+tagged, not-public reference (CM-05-027).
 """
 
 from datetime import datetime
@@ -39,7 +45,9 @@ from pydantic.alias_generators import to_camel
 from vultron.core.models.base import (
     CoreObject,
     NonEmptyString,
+    PropertyValueKind,
     ValidatedAssignmentMixin,
+    vultron_property,
 )
 
 #: Where Vultron's extension link relation types live.  RFC 8288 § 2.1.2
@@ -227,7 +235,16 @@ class CaseReference(CoreObject):
 
     Fields:
         url: Required ``as:Link`` to the referenced resource (CM-05-005).
+            Its ``href`` may be the id of a Note of the same case
+            (CM-05-027).
         name: Optional human-readable title for the reference.
+        public: Required: whether the referenced resource is public
+            (CM-05-022, CM-05-023).
+        discloses_vul: Whether the resource discloses the vul, that is,
+            would let an adversary reproduce it in short order; knowing only
+            that a product has a problem does not.  Only a public resource
+            discloses, and an omitted one reads as not disclosing (CM-05-024
+            to CM-05-026).
     """
 
     # Every author states it (ADR-0176), and a receiver refuses a received
@@ -249,6 +266,37 @@ class CaseReference(CoreObject):
         default=None,
         description="Human-readable title for the reference",
     )
+    # The offerer states it, and nothing reads a default into an unstated
+    # one (CM-05-023).
+    public: bool = Field(
+        json_schema_extra=vultron_property(
+            "Whether the resource a case reference points at is public",
+            PropertyValueKind.PLAIN,
+        ),
+    )
+    discloses_vul: bool = Field(
+        default=False,
+        json_schema_extra=vultron_property(
+            (
+                "Whether the public resource a case reference points at "
+                "would let an adversary reproduce the vulnerability in short "
+                "order"
+            ),
+            PropertyValueKind.PLAIN,
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _discloses_only_when_public(self) -> CaseReference:
+        """Refuse a reference that claims a resource it calls not public
+        discloses the vul: only a published resource discloses (CM-05-026).
+        """
+        if self.discloses_vul and not self.public:
+            raise ValueError(
+                "a case reference whose resource is not public cannot"
+                " disclose the vulnerability (CM-05-026)"
+            )
+        return self
 
 
 __all__ = [

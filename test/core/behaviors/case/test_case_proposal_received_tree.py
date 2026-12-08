@@ -444,7 +444,9 @@ class TestEmitCreateVulnerabilityCaseNode:
         item = make(
             VulnerabilityItem, ids=[VulnerabilityItemId.cve("CVE-2026-0001")]
         )
-        ref = make(CaseReference, url={"href": "https://example.org/a"})
+        ref = make(
+            CaseReference, url={"href": "https://example.org/a"}, public=True
+        )
         dl.save(item)
         dl.save(ref)
         dl.save(

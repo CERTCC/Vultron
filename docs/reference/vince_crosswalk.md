@@ -65,7 +65,7 @@ No row sets a case-wide RM state.
 | Row | VINCE source | Vultron counterpart | Type | Time |
 |---|---|---|---|---|
 | VINCE-CA-01 | `vuid`, `title`, `summary` | The `VulnerabilityCase`, its name and its summary | Mechanical | `created` |
-| VINCE-CA-02 | The case's VINCE web address (URL) | A [case reference](glossary.md#domain-model-cvd-coordination) whose link relation is `issue-tracking` and whose link is the VINCE case URL | Mechanical | `created` |
+| VINCE-CA-02 | The case's VINCE web address (URL) | A [case reference](glossary.md#domain-model-cvd-coordination) whose link relation is `issue-tracking`, whose link is the VINCE case URL, and which is not public | Mechanical | `created` |
 | VINCE-CA-03 | `status` = `Inactive` | CERT/CC's RM state goes to Closed | Inferred | `modified` |
 
 The caveat for VINCE-CA-03 is: "VINCE marks the case Inactive. The time is the case's last change, which may be later than the closure."

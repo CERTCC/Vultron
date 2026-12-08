@@ -39,6 +39,21 @@ Defined in `vultron/core/models/case/vulnerability_case.py`.
 | `parent_cases`, `child_cases`, `sibling_cases` | URIs of related cases, held as IDs only (ADR-0017); no protocol flow sets them yet. A case split will set `parent_cases` on the child and `child_cases` on the parent, and leaves `sibling_cases` unwritten (ADR-0125) |
 | `active_participants` | Computed, not stored: the ids of the inline participant records that `is_active_participant` finds active, in roster order. Sent on the wire as `activeParticipants` only; the AS2 form leaves it out while any `case_participants` entry is a bare URI, so it is never a partial list. A received value that contradicts the recomputed one is refused (CM-31-003, ARCH-23-005) |
 
+## `CaseReference`
+
+Defined in `vultron/core/models/case_reference.py`.
+A case reference is an object with its own id, which a participant offers and the CASE_MANAGER admits or declines ([CM-34-003](vultron-spec/requirements/case-management.md#cm-34-003)).
+
+| Field | Description |
+|---|---|
+| `url` | Required. An AS2 `Link` whose `href` names the referenced resource, with an optional `name` and `mediaType`, and whose `rel` values are CVE reference tags written as RFC 8288 link relation types ([CM-05-005](vultron-spec/requirements/case-management.md#cm-05-005), [CM-05-012](vultron-spec/requirements/case-management.md#cm-05-012)). The `href` may be the id of a Note of the same case: a mitigation or detection written as Note text is a reference tagged `mitigation` or `signature`, not public, whose Link names the Note ([CM-05-027](vultron-spec/requirements/case-management.md#cm-05-027)) |
+| `name` | Optional human-readable title for the reference |
+| `public` | Required boolean, wire `public`: whether the referenced resource is public. A reference without it is refused ([CM-05-022](vultron-spec/requirements/case-management.md#cm-05-022), [CM-05-023](vultron-spec/requirements/case-management.md#cm-05-023)) |
+| `discloses_vul` | Boolean, wire `disclosesVul`: whether the resource discloses the vul, that is, would let an adversary reproduce the vul in short order. Knowing only that a product has a problem does not, by itself, disclose it. An omitted one reads as not disclosing, and a reference that is not public and claims disclosure is refused ([CM-05-024](vultron-spec/requirements/case-management.md#cm-05-024) to [CM-05-026](vultron-spec/requirements/case-management.md#cm-05-026)) |
+
+The participant that offers a reference states both markers, and the CASE_MANAGER records them as offered ([CM-05-028](vultron-spec/requirements/case-management.md#cm-05-028)).
+A reference built from a report's or a case proposal's links is not public, because the report states no marker.
+
 ## `CasePreview`
 
 Defined in `vultron/core/models/case_preview.py`.

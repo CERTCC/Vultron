@@ -164,6 +164,7 @@ def projected_case(**fields: Any) -> VulnerabilityCase:
                 CaseReference,
                 context=CASE_ID,
                 name="The vendor's bulletin",
+                public=True,
                 url=CaseReferenceLink(
                     href="https://vendor.example.org/bulletins/17"
                 ),

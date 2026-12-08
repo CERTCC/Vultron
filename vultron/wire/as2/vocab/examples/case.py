@@ -322,6 +322,8 @@ def add_case_reference_to_case() -> as_Add:
             href="https://example.org/advisories/widget-overflow"
         ),
         name="Vendor advisory",
+        public=True,
+        discloses_vul=True,
         context=_case.id_,
         **_example_stamp(),
     )

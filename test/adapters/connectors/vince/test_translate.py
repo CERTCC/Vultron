@@ -537,6 +537,8 @@ def test_each_case_carries_one_issue_tracking_reference_to_its_vince_url(
     assert reference["url"]["rel"] == [ISSUE_TRACKING_REL]
     assert reference["url"]["href"] == vince_case_url(COMM_URL, case)
     assert reference["url"]["href"] == (f"{COMM_URL}/case/{case.pk}/")
+    # A VINCE Comm case page is open to the case's participants only.
+    assert (reference["public"], reference["disclosesVul"]) == (False, False)
 
 
 # -- citations --------------------------------------------------------------

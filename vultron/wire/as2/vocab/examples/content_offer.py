@@ -82,7 +82,9 @@ def offer_case_reference_to_case() -> as_Offer:
     """A participant offers the CASE_MANAGER a new case reference (CM-34-003).
 
     The ``Add`` carries the reference object, its id and its ``url`` Link,
-    not the bare Link.
+    not the bare Link.  The patch is public, and it does not disclose the
+    vul: no adversary could reproduce the vul from it in short order
+    (CM-05-022, CM-05-024).
     """
     _case = case()
     reference = as_CaseReference(
@@ -92,6 +94,8 @@ def offer_case_reference_to_case() -> as_Offer:
             rel=[CVE_REFERENCE_TAG_RELS["patch"]],
         ),
         name="Vendor patch",
+        public=True,
+        discloses_vul=False,
         context=_case.id_,
         **_example_stamp(),
     )

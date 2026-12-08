@@ -90,17 +90,26 @@ class OfferCaseReferenceToCaseRequest(CaseTriggerRequest):
     """Request body for the offer-case-reference-to-case trigger.
 
     The reference the participant proposes: its ``url`` Link (``href``, and
-    optionally ``name``, ``mediaType`` and ``rel``) and an optional ``name``
-    (CM-05-005, CM-34-003).
+    optionally ``name``, ``mediaType`` and ``rel``), an optional ``name``,
+    whether the resource is ``public`` and, for a public one, whether it
+    ``discloses_vul`` (CM-05-005, CM-05-022, CM-05-024, CM-34-003).  The
+    ``href`` may be the id of a Note of the case (CM-05-027).
     """
 
     url: CaseReferenceLink
     name: NonEmptyString | None = None
+    public: bool
+    discloses_vul: bool = False
 
     @property
     def offered_fields(self) -> dict[str, object]:
         """The reference's content, by field name, for the tree that builds it."""
-        return {"url": self.url, "name": self.name}
+        return {
+            "url": self.url,
+            "name": self.name,
+            "public": self.public,
+            "discloses_vul": self.discloses_vul,
+        }
 
 
 class OfferVulnerabilityItemUpdateRequest(CaseTriggerRequest):

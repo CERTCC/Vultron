@@ -724,7 +724,8 @@ resource, not a resource with its own id and lifecycle.
 types are URIs. CORE §4.2: Link properties are hints about the referenced resource.
 
 **Today.** Built. `vultron/core/models/case_reference.py` holds `CaseReference`
-(`url`, `name`) and the `CaseReferenceLink` in its `url` (`href`, `name`,
+(`url`, `name`, `public`, `discloses_vul`; CM-05-022 to CM-05-026, ADR-0228) and
+the `CaseReferenceLink` in its `url` (`href`, `name`,
 `mediaType`, `rel`); `CVE_REFERENCE_TAG_RELS` maps each CVE tag to its relation
 type, and only `related` is IANA-registered, so it stays a bare name. The wire
 `as_Link.rel` takes one value or a list, because `rel` is not functional.

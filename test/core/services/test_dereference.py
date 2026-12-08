@@ -527,7 +527,11 @@ class TestCaseObjectForParticipant:
         item = make(
             VulnerabilityItem, ids=[VulnerabilityItemId.cve("CVE-2024-0001")]
         )
-        ref = make(CaseReference, url={"href": "https://example.org/advisory"})
+        ref = make(
+            CaseReference,
+            url={"href": "https://example.org/advisory"},
+            public=True,
+        )
         dl.save(item)
         dl.save(ref)
         case.vulnerability_items.append(item.id_)

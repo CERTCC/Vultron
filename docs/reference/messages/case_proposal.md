@@ -44,6 +44,7 @@ That is how a Reporter's proposed embargo terms reach the case-actor (EP-04-004)
   Its fields are `name`, `summary`, `exploitPublic` (X), `attacksObserved` (A), `proposedItems`, `referenceLinks` and `disclosureDate`.
   Each entry in `proposedItems` is a vulnerability item with no `id` of its own: its `ids`, `name`, `vulNotes` and `referenceLinks`.
   Each entry in `referenceLinks` is an AS2 `Link` to the referenced resource, and the Link's `name` becomes the case reference's name.
+  The case reference is not public, because the proposal states no marker for it.
   `disclosureDate` is the earliest CSAF `vulnerabilities[].disclosure_date`, as the document states it.
   No field states whether the vulnerability is public (CP-01-023, CP-01-027).
   In this implementation, a report receiver whose report carries a CSAF document of category `csaf_vulnerability_report` always sends `caseInputs`, converted from the first such document (CP-01-026).

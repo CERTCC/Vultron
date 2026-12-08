@@ -1158,6 +1158,130 @@ groups:
     stories:
     - story_2022_030
     - story_2022_069
+  - id: CM-05-022
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A `CaseReference` MUST carry a boolean `public` that states whether the resource
+      it points at is public.
+    rationale: >-
+      A link alone cannot tell a workaround the participants hold during an embargo
+      from a published one. The participant that offers the reference knows which it
+      is, so it states it, and a measure reads it as a value (ADR-0228).
+    verification: >-
+      Tests marked `CM-05-022` build a reference with `public` true and false, and
+      assert each survives a wire round trip as `public`.
+    adr:
+    - ADR-0228
+    stories:
+    - story_2022_069
+  - id: CM-05-023
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A receiver MUST refuse a `CaseReference` that does not state `public`.
+    rationale: >-
+      No default can stand in for the offerer's statement: reading an unstated one as
+      public makes a private workaround a publication, and reading it as not public
+      hides a published fix (ADR-0228).
+    verification: >-
+      Tests marked `CM-05-023` assert a reference without `public` is refused at
+      construction and at the parse edge.
+    adr:
+    - ADR-0228
+    stories:
+    - story_2022_069
+  - id: CM-05-024
+    priority: MAY
+    kind: protocol
+    statement: >-
+      A `CaseReference` MAY carry a boolean `disclosesVul` that states whether the
+      resource discloses the vul. A resource discloses the vul when it would let an
+      adversary reproduce the vul in short order; knowing only that a product has a
+      problem does not, by itself, disclose it.
+    rationale: >-
+      A hardening advisory that does not say why, a silent patch or a detection
+      signature for attack behavior can be public while no adversary could reproduce
+      the vul from it. Ending an embargo on such a publication, or on a rumor, is a
+      cost of its own, so a disclosure is stated, not inferred from publication
+      (ADR-0228).
+    verification: >-
+      Tests marked `CM-05-024` build a public reference that discloses the vul and
+      assert `disclosesVul` survives a wire round trip.
+    adr:
+    - ADR-0228
+    stories:
+    - story_2022_069
+  - id: CM-05-025
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A receiver MUST read a `CaseReference` that does not state `disclosesVul` as not
+      disclosing the vul.
+    rationale: >-
+      A disclosure ends an embargo only when someone says it happened. A public
+      reference that says nothing about disclosure is a publication of something else
+      (ADR-0228).
+    verification: >-
+      Tests marked `CM-05-025` parse a public reference without `disclosesVul` and
+      assert it reads as not disclosing.
+    adr:
+    - ADR-0228
+    stories:
+    - story_2022_069
+  - id: CM-05-026
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A receiver MUST refuse a `CaseReference` whose `public` is false and whose
+      `disclosesVul` is true.
+    rationale: >-
+      Only a published resource can let an adversary reproduce the vul. A reference
+      that claims both cannot be read, and the receiver does not guess which half is
+      true (ADR-0228).
+    verification: >-
+      Tests marked `CM-05-026` assert such a reference is refused at construction, at
+      the parse edge and by the reference offer trigger.
+    adr:
+    - ADR-0228
+    stories:
+    - story_2022_069
+  - id: CM-05-027
+    priority: MAY
+    kind: protocol
+    statement: >-
+      The `href` of a `CaseReference`'s `url` Link MAY be the id of a Note of the same
+      case. A mitigation or detection written as Note text is a reference tagged
+      `mitigation` or `signature`, with `public` false, whose Link names the Note.
+    rationale: >-
+      A mitigation often exists first as text in a case Note, with no external link.
+      The reference is the one structured claim and the Note holds the content, so one
+      fact has one source (ADR-0228).
+    verification: >-
+      A test marked `CM-05-027` offers a `mitigation`-tagged, not-public reference whose
+      Link names a Note the case holds, and asserts the CASE_MANAGER admits it.
+    adr:
+    - ADR-0228
+    stories:
+    - story_2022_069
+  - id: CM-05-028
+    priority: MUST
+    kind: protocol
+    statement: >-
+      The CASE_MANAGER MUST record an admitted `CaseReference`'s `public` and
+      `disclosesVul` as the offer states them.
+    rationale: >-
+      Whether a publication discloses the vul is the offerer's judgment, and two
+      participants can judge one resource differently. The case keeps each claim as its
+      author made it, so a reader can see whose judgment it is (ADR-0228).
+    verification: >-
+      Tests marked `CM-05-028` run the reference offer trigger and the received offer
+      path, admit the offer, and assert the CASE_MANAGER's ledger entry and the stored
+      reference carry both markers as offered.
+    adr:
+    - ADR-0228
+    stories:
+    - story_2022_069
 - id: CM-06
   title: Case Update Broadcast
   specs:

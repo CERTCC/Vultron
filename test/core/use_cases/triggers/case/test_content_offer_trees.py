@@ -119,6 +119,7 @@ def _requests(actor_id: str, case_id: str) -> dict[str, tuple[type, Any]]:
                 actor_id=actor_id,
                 case_id=case_id,
                 url=CaseReferenceLink(href="https://example.org/patches/w"),
+                public=True,
             ),
         ),
         "offer-item-update": (

@@ -107,7 +107,9 @@ def test_render_case_participant(adapter: As2WireRenderAdapter) -> None:
 
 
 def test_render_case_reference(adapter: As2WireRenderAdapter) -> None:
-    obj = make(CaseReference, url={"href": "https://example.org/ref"})
+    obj = make(
+        CaseReference, url={"href": "https://example.org/ref"}, public=True
+    )
     result = adapter.render(obj)
     _assert_wire_dict(result, "CaseReference")
 

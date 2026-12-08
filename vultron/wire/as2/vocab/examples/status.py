@@ -85,6 +85,8 @@ def _evidence(number: int, href: str, tag: str) -> as_CaseReference:
     return as_CaseReference(
         id_=f"https://vultron.example/cases/1/evidence/{number}",
         url=CaseReferenceLink(href=href, rel=[CVE_REFERENCE_TAG_RELS[tag]]),
+        # Evidence that information is public points at a public resource.
+        public=True,
         **_example_stamp(),
     )
 

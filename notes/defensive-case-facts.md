@@ -1,6 +1,6 @@
 ---
 title: "Defensive Case Facts: Mitigations, Detections and Published Fixes"
-status: draft
+status: active
 kind: plan
 tracks:
   - "#6905"   # A ≺ B reads ¬(B ≺ A); a group on the left orders its first member
@@ -10,7 +10,7 @@ tracks:
   - "#6909"   # the defensive desiderata and their optional events
   - "#6910"   # case advice and the defensive action rules
   - "#6932"   # a public-state claim comes with evidence; unsupported may be declined
-  - "#6968"   # epic: desiderata grade a fix above a mitigation above no defense
+  - "#6969"   # epic: the measures grade a fix above a mitigation above no defense
 description: >
   The plan for ADR-0227 and ADR-0228: every desideratum A ≺ B reads as "B does
   not come before A"; a case reference states whether its resource is public;
@@ -41,8 +41,9 @@ relevant_packages:
 # Defensive Case Facts: Mitigations, Detections and Published Fixes
 
 The measures order defensive facts beside the original six events (ADR-0228),
-under one reading of every ordering desideratum (ADR-0227). None of this is built
-yet.
+under one reading of every ordering desideratum (ADR-0227). A case reference's
+public and disclosure markers and its link to a case Note are built
+(CM-05-022 to CM-05-028); the rest is not.
 
 ## Rulings and Their Reasons
 

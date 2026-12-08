@@ -132,6 +132,7 @@ def _reference() -> CaseReference:
         id_=f"{CASE_ID}/references/offered",
         url=CaseReferenceLink(href="https://example.org/patches/widget"),
         name="Vendor patch",
+        public=True,
         context=CASE_ID,
     )
 
@@ -462,6 +463,7 @@ def run_offer_trigger(
                 case_id=CASE_ID,
                 url=CaseReferenceLink(href="https://example.org/patches/w"),
                 name="Vendor patch",
+                public=True,
             ),
             **ports(dl),
             clock=SystemClock(),

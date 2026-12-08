@@ -302,12 +302,18 @@ def case_reference_from_link(
     The reference's ``url`` is the Link without its ``name``, which becomes
     the reference's own ``name``.  *published* is the instant of the act
     that creates it (ADR-0176).
+
+    The reference is not public (CM-05-022): a report or proposal states a
+    Link, not whether its resource is published, and the CASE_MANAGER does
+    not judge that for the reporter.  A participant that knows the resource
+    is public offers a reference that says so (CM-34-003).
     """
     return CaseReference(
         url=CaseReferenceLink(
             href=link.href, media_type=link.media_type, rel=list(link.rel)
         ),
         name=link.name,
+        public=False,
         published=published,
         updated=published,
     )

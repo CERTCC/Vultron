@@ -447,6 +447,7 @@ def _make_wire_case_reference() -> CaseReference:
 
     return make(
         as_CaseReference,
+        public=True,
         url={"href": "https://example.org/cases/ext-case-2401"},
     )
 

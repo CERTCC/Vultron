@@ -57,7 +57,9 @@ def _instances() -> dict[str, CoreObject]:
             VulnerabilityItem, ids=[VulnerabilityItemId.cve("CVE-2401-0001")]
         ),
         "CaseReference": make(
-            CaseReference, url={"href": "https://example.org/advisory"}
+            CaseReference,
+            url={"href": "https://example.org/advisory"},
+            public=True,
         ),
         "case actor (VultronService)": make(
             VultronService,

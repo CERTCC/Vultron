@@ -127,11 +127,16 @@ ENTRIES: list[SemanticEntry] = [
                 heading="Offer case reference to case",
                 description=(
                     "Offers the act itself: an `Add` carrying the reference "
-                    "object, with its id and its `url` Link, and the case as "
-                    "the `Add`'s target."
+                    "object, with its id, its `url` Link, whether its "
+                    "resource is `public` and, for a public one, whether it "
+                    "`disclosesVul`, and the case as the `Add`'s target."
                 ),
                 example="offer_case_reference_to_case",
-                notes=HELD_OFFER_NOTES,
+                notes=(
+                    HELD_OFFER_NOTES
+                    + " An admitted reference keeps both markers as offered."
+                    " Its Link may name a Note of the case."
+                ),
             ),
         ),
         page=MessagePage.CASE_MANAGEMENT,

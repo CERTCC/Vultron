@@ -198,7 +198,7 @@ A participant that knows of a change to an item the case holds does not make it 
 It sends the CASE_MANAGER an `Offer` of the act:
 
 - `Offer(Add(VulnerabilityItem)[target=VulnerabilityCase])` proposes a new vulnerability item, carried in full.
-- `Offer(Add(CaseReference)[target=VulnerabilityCase])` proposes a new case reference, carried with its id and its `url` Link.
+- `Offer(Add(CaseReference)[target=VulnerabilityCase])` proposes a new case reference, carried with its id, its `url` Link, whether its resource is `public` and whether it discloses the vul (`disclosesVul`).
 - `Offer(Update(VulnerabilityItem))[target=VulnerabilityCase]` proposes a change to an item the case holds, such as a newly assigned CVE ID: the `Update` carries the item's id and only the fields it changes.
 
 The CASE_MANAGER records the offer and decides it once, answering either way.

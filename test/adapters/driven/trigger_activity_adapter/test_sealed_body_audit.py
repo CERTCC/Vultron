@@ -588,7 +588,9 @@ RECIPES: dict[str, Recipe] = {
     "record_case_reference_added": lambda w: w.adapter_as(
         _CASE_ACTOR
     ).record_case_reference_added(
-        reference=make(CaseReference, url={"href": "https://example.org/a"}),
+        reference=make(
+            CaseReference, url={"href": "https://example.org/a"}, public=True
+        ),
         case_id=w.case_id,
         actor=_CASE_ACTOR,
         in_reply_to=None,
@@ -857,6 +859,7 @@ RECIPES: dict[str, Recipe] = {
     ).offer_case_reference_to_case(
         reference=make(
             CaseReference,
+            public=True,
             url=CaseReferenceLink(href="https://example.org/advisories/a1"),
         ),
         case_id=w.case_id,

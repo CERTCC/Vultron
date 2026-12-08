@@ -159,6 +159,7 @@ def _reference() -> CaseReference:
         CaseReference,
         id_=f"{CASE_ID}/references/slot-reference",
         url=CaseReferenceLink(href="https://example.org/patches/slot"),
+        public=True,
         context=CASE_ID,
     )
 

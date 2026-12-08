@@ -54,6 +54,7 @@ PARTICIPANT_ID = f"{CASE}/participants/vendor"
 def _evidence() -> CaseReference:
     return make(
         CaseReference,
+        public=True,
         url=CaseReferenceLink(
             href="https://example.org/blog/leak",
             rel=[CVE_REFERENCE_TAG_RELS["media-coverage"]],

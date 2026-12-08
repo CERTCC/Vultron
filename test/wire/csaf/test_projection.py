@@ -693,6 +693,7 @@ def test_a_case_reference_renders_as_an_external_reference() -> None:
 def test_a_reference_with_no_name_is_summarized_by_its_url() -> None:
     reference = make(
         CaseReference,
+        public=True,
         context=CASE_ID,
         url=CaseReferenceLink(href="https://example.org/advisory"),
     )
@@ -713,6 +714,7 @@ def test_a_reference_with_no_name_is_summarized_by_its_url() -> None:
 def test_a_vul_items_own_references_render_on_its_vulnerability() -> None:
     reference = make(
         CaseReference,
+        public=True,
         context=CASE_ID,
         name="The item's write-up",
         url=CaseReferenceLink(href="https://example.org/items/1"),

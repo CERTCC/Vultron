@@ -462,7 +462,11 @@ def _report_carrier() -> as_Activity:
 
 def _reference_carrier() -> as_Activity:
     return factories.offer_case_reference_to_case_activity(
-        make(CaseReference, url={"href": "https://author.example/advisory"}),
+        make(
+            CaseReference,
+            url={"href": "https://author.example/advisory"},
+            public=True,
+        ),
         target=CASE_ID,
         actor=AUTHOR,
         to=[REPLIER],

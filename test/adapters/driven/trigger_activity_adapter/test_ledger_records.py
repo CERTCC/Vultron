@@ -301,6 +301,7 @@ def recipes(
         "record_case_reference_added": lambda a: a.record_case_reference_added(
             reference=make(
                 CaseReference,
+                public=True,
                 id_=f"{CASE_ID}/references/1",
                 url={"href": "https://example.org/a"},
             ),
