@@ -1,12 +1,14 @@
 ---
 status: accepted
 status_override: >-
-  Decided by the maintainer in the planning interview for #6336 on 2026-11-12.
+  Decided by the maintainer in the planning interview for #6336 on 2026-11-12;
+  rule 5 amended by the maintainer in the case advice interview of 2026-12-08
+  (ADR-0235).
 date: 2026-11-12
 created: 2026-11-12
-updated: 2026-11-16
-revision: 5
-amended: "2026-11-16"
+updated: 2026-12-08
+revision: 6
+amended: "2026-12-08"
 deciders: Allen D. Householder
 consulted: Vultron maintainers
 informed: Vultron implementers
@@ -45,7 +47,7 @@ Chosen option: "A standalone tool that reads, translates and analyses one case o
 2. **Pull, and follow.** An analyst names one case. The shadow reads it, translates it, analyses it and shows the result. For a live Vultron case, the shadow can follow the case's ledger as it grows and show the analysis again after each new entry.
 3. **Ephemeral.** The shadow holds a case and its translation in memory only. It writes neither to persistent storage, and it leaves none of either on the host after its process exits. Transient working files are allowed only if they are gone when the process exits. A later need for the case is met by reading it again.
 4. **Standalone.** The shadow uses the Vultron core as a library. It hosts no actor and has no inbox, outbox or activity delivery, so "delivers nothing" holds because no delivery path exists, not because a setting turns one off.
-5. **One standing, with moves in bands.** The shadow reads the translated case as it stands: each participant's states, the desiderata met or broken, and the moves open to each participant, each move named by its use case or action rule, never by its wire activity type, and labelled with who can make it. Each move gets an outcome shift for each vendor: the change in expected outcome from the chance value, solved over the same chance model as the desiderata baselines. The page does not pick one best move. It shows the harm-free moves first, then the trade-off moves, and collapses the unhelpful moves. In the harm-free and trade-off bands, it shades each move by its layer in the dominance order and marks the top moves. It marks each coordinator move that is leading among the coordinator's own moves. How a move gets its band is [ADR-0200](0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md). Scoring a move's setting, such as an embargo's duration, is a later decision.
+5. **One standing, with options judged goal by goal.** The shadow reads the translated case as it stands: each participant's states, the desiderata met or broken, and the options open to each participant, each option named by its use case or action rule, never by its wire activity type, and labelled with who can take it. For each option, each desideratum is met, broken, no longer applies, or in play with a likelihood zone and a move mark, from the same chance model as the desiderata baselines. The page does not pick one best option. It shows first the options that no open option beats, the no-harm options before the trade-offs, and says for each option what it gives up and what has to go right. How the options are judged and compared is [ADR-0235](0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md). Scoring an option's setting, such as an embargo's duration, is a later decision.
 6. **Measure before building on it.** Translating real-shaped cases, timing it, and sorting each mapping into translation or interpretation comes before the analysis is built on top.
 7. **This is the first version.** Every "does not" above describes the shadow this record decides. A later version that writes to an outside system, acts in a case, or sends to participants is a later decision, and that record supersedes the parts of this one it changes.
 
@@ -109,7 +111,7 @@ The maintainer asked for the advice of a card player's coach: the best move for 
 
 Rule 5 was replaced.
 It read: "**One standing, scored.** The shadow reads the translated case as it stands: each participant's states, the desiderata met or broken, and the moves open to each participant, each move named by its use case or action rule, never by its wire activity type, and labelled with who can make it. Each move is scored by how far it changes the case's expected outcome from here, solved over the same chance model as the desiderata baselines. The page leads with the case's best move, then the moves the coordinator can make now. Which single number stands for a multi-vendor case's outcome is a later decision, made after a comparison of candidate aggregates against cases that would make the advice work against the collective good. Scoring a move's setting, such as an embargo's duration, is a later decision too."
-It now reads: "**One standing, with moves in bands.** The shadow reads the translated case as it stands: each participant's states, the desiderata met or broken, and the moves open to each participant, each move named by its use case or action rule, never by its wire activity type, and labelled with who can make it. Each move gets an outcome shift for each vendor: the change in expected outcome from the chance value, solved over the same chance model as the desiderata baselines. The page does not pick one best move. It shows the harm-free moves first, then the trade-off moves, and collapses the unhelpful moves. In the harm-free and trade-off bands, it shades each move by its layer in the dominance order and marks the top moves. It marks each coordinator move that is leading among the coordinator's own moves. How a move gets its band is [ADR-0200](0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md). Scoring a move's setting, such as an embargo's duration, is a later decision."
+It now reads: "**One standing, with moves in bands.** The shadow reads the translated case as it stands: each participant's states, the desiderata met or broken, and the moves open to each participant, each move named by its use case or action rule, never by its wire activity type, and labelled with who can make it. Each move gets an outcome shift for each vendor: the change in expected outcome from the chance value, solved over the same chance model as the desiderata baselines. The page does not pick one best move. It shows the harm-free moves first, then the trade-off moves, and collapses the unhelpful moves. In the harm-free and trade-off bands, it shades each move by its layer in the dominance order and marks the top moves. It marks each coordinator move that is leading among the coordinator's own moves. How a move gets its band is [ADR-0200](archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md). Scoring a move's setting, such as an embargo's duration, is a later decision."
 
 The maintainer asked for options, not one answer.
 Many moves are good at a given point in a case, and some are clearly better than others.
@@ -133,6 +135,18 @@ Holding a case in memory while the process runs does not leave one, so the rule 
 The rule applies to every case the shadow reads, an outside-system case included.
 
 - Source: #6370
+
+## Amendment — 2026-12-08 (revision 6)
+
+Rule 5 was replaced.
+It read: "**One standing, with moves in bands.** The shadow reads the translated case as it stands: each participant's states, the desiderata met or broken, and the moves open to each participant, each move named by its use case or action rule, never by its wire activity type, and labelled with who can make it. Each move gets an outcome shift for each vendor: the change in expected outcome from the chance value, solved over the same chance model as the desiderata baselines. The page does not pick one best move. It shows the harm-free moves first, then the trade-off moves, and collapses the unhelpful moves. In the harm-free and trade-off bands, it shades each move by its layer in the dominance order and marks the top moves. It marks each coordinator move that is leading among the coordinator's own moves. How a move gets its band is [ADR-0200](archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md). Scoring a move's setting, such as an embargo's duration, is a later decision."
+It now reads: "**One standing, with options judged goal by goal.** The shadow reads the translated case as it stands: each participant's states, the desiderata met or broken, and the options open to each participant, each option named by its use case or action rule, never by its wire activity type, and labelled with who can take it. For each option, each desideratum is met, broken, no longer applies, or in play with a likelihood zone and a move mark, from the same chance model as the desiderata baselines. The page does not pick one best option. It shows first the options that no open option beats, the no-harm options before the trade-offs, and says for each option what it gives up and what has to go right. How the options are judged and compared is [ADR-0235](0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md). Scoring an option's setting, such as an embargo's duration, is a later decision."
+
+The maintainer set the goal of case advice as the best outcome still possible from where the case stands, not only an outcome better than chance.
+A band summed each vendor's desiderata into one shift, so it hid a trade-off inside one vendor and could not show how much has to go right.
+ADR-0235 judges each option desideratum by desideratum and supersedes ADR-0200.
+
+- Source: the case advice interview of 2026-12-08, Epic #7114
 
 ## More Information
 
