@@ -988,10 +988,9 @@ groups:
     adr:
     - ADR-0226
     statement: >-
-      A case-level public awareness, public exploit or observed attacks event
-      MUST carry every public-state basis that the case status raising it states
-      for its flag, as stated and in order, and MUST record that the status stated
-      none when it states none.
+      A case-level P, X or A event MUST carry the public-state bases that the case
+      status raising it states for its flag. They are carried as stated and in order. An
+      empty list records that the status stated none.
     rationale: >-
       The basis records what the status said made the information public, kept as
       one perspective among others (ADR-0226), and the event is where a measure
@@ -1018,12 +1017,11 @@ groups:
     adr:
     - ADR-0226
     statement: >-
-      The layer MUST keep, as an observation beside the events, every public-state
-      basis a status states, and every P, X or A flag a status raises, that its
-      author's earlier statuses had not, with no basis stated for it, once per
-      author, signal and basis. Each observation MUST carry its status's author,
-      its entry's log index and clocks, and the embargo in force before that
-      entry.
+      The layer MUST keep every public-state observation beside the events. An
+      observation is a basis a status states, or a flag a status raises with no basis
+      that its author had not raised before. Each is kept once per author, signal and
+      basis. It carries its author, its entry's log index and clocks, and the embargo in
+      force before that entry.
     rationale: >-
       A participant's status is ledgered on receipt, before any adoption, and a
       basis is its sender's observation, kept beside the others (RSH-09-016,
@@ -1053,8 +1051,8 @@ groups:
     adr:
     - ADR-0226
     statement: >-
-      The layer MUST report a public-state basis it cannot read as an unreadable
-      entry, and MUST keep the case status's other bases.
+      The layer MUST report a public-state basis it cannot read as an unreadable entry.
+      The case status's other bases are kept.
     rationale: >-
       A receiver refuses such a basis (RSH-09-014), so a ledger holding one is
       not this codebase's; dropping it silently would hide that (EH-07-001).
@@ -1828,9 +1826,8 @@ groups:
     adr:
     - ADR-0226
     statement: >-
-      The path preferences MUST record one embargo breach for each embargo that was
-      in force when the case first observed public awareness or a public exploit.
-      A revision continues the embargo it replaces.
+      The path preferences MUST record one breach for each embargo in force when the
+      case first observed P or X. A revision continues the embargo it replaces.
     rationale: >-
       A breach is a fact about the case's embargo, not about a participant: "it's
       just one breach with different perspectives on the story of what happened"
@@ -1860,10 +1857,9 @@ groups:
     adr:
     - ADR-0226
     statement: >-
-      An embargo breach MUST hold its signals, its first report's log index and
-      commit stamp, every observation of P or X received while the embargo was in
-      force with its author and its basis as stated, and the evidence those bases
-      carry.
+      An embargo breach MUST hold every observation of P or X received while its embargo
+      was in force. Each keeps its author and its basis as stated. The breach also holds
+      its signals, its first report, and the evidence those bases carry.
     rationale: >-
       "I posted to reddit" and "I saw this on reddit" are both true, and either
       shows the information is public (maintainer, PR #7082). The breach keeps
