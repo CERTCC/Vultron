@@ -91,6 +91,10 @@ this note holds the code-level rules they do not carry.
 
 ## The CSAF Projection
 
+These are the product-side rules. How the projection port stays
+format-neutral, and where a format's own choices live, is in
+`notes/csaf-projection.md`; a rule stated there is not repeated here.
+
 - **Whose statements a cut shows is a profile attribute.**
   `ProjectionProfile.statement_authors` says it, so a new profile states it, as
   it states its TLP label; the cut takes the projecting actor's id

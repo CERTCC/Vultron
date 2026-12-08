@@ -6,7 +6,7 @@ Agent guidance for implementing and reviewing BT nodes and subtrees in this pack
 
 ## No God Nodes (BT-22-003)
 
-A BT leaf node's `update()` method MUST NOT exceed ~20–30 lines. If it does,
+A BT leaf node's `update()` method SHOULD NOT exceed ~30 lines. If it does,
 it is doing too much.
 
 **What belongs in the tree structure, not in a node:**

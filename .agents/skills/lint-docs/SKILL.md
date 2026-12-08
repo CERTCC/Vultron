@@ -66,7 +66,10 @@ fragments, which are prose and are **in** scope (DF-09-007), and it also holds
 `developer/**` and `agents/*.md`, which the style guide's scope table puts
 explicitly in scope. Pointing lint scope at `not_in_nav` is what left the
 35 fragments of the Protocol Specification unlinted (ADR-0092). Do not
-reintroduce it: name the content class you mean.
+reintroduce it: name the content class you mean. Nor is content shape a
+class: "skip fragments with no prose" exempts the wrong files, because pure
+admonitions and table-looking fragments often carry substantive prose, and
+classifying by shape means reading every file, which is what linting is.
 
 **An empty target set is a failure, not a clean result** (DF-09-009). If the
 list is empty after exemptions, stop and report

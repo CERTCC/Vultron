@@ -72,6 +72,8 @@ related_notes:
   - notes/triggers-test-coverage.md
   - notes/demo-ci-invariants.md
   - notes/demo-scenario-tree.md
+  - notes/demo-scenario-tree-plan.md
+  - notes/call-out-configuration.md
   - notes/wire-artifact-immutability.md
   - notes/spec-authoring-rules.md
   - notes/architecture-ratchet-corpus.md

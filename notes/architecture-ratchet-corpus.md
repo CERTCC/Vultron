@@ -9,8 +9,8 @@ description: >
   tiers, for stating whether each loose reading can miss a violation or
   invent one (and trading an inventing reading for a missing one), for the
   two meta-ratchets that police the gates themselves — one corpus, and every
-  `xfail` strict — for baselines: where the owner-marker check looks, the
-  owner report and the closing-PR guard (the ratchet-versus-pinned split is
+  `xfail` strict — for baselines: where the owner-marker check looks, which
+  issue may own one, the owner report and the closing-PR guard (the ratchet-versus-pinned split is
   ARCH-18-005) — for keeping no parsed tree
   past its call, for reading text on first demand, and for the fact record
   built once per run at collection and asked before any parse.
@@ -306,6 +306,10 @@ The check finds baselines only by name: module-level constants matching `KNOWN_*
 a baseline (a search depth, a fixture host list) is renamed out of the pattern
 rather than given an invented marker; a real baseline named otherwise (a
 `*_BACKLOG`) is renamed into it.
+
+An owner is an open Task, never an Idea: `plan-issue` closes an Idea when it
+is planned, long before the baseline drains, so an Idea owner reads as
+closed while the debt is still live (ARCH-18-003, ADR-0194).
 
 Whether a cited owner is still open is checked by `ratchet-owners`
 (`vultron/metadata/ratchet_owners.py`), run daily and on demand by

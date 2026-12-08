@@ -32,7 +32,8 @@ related_notes:
 
 ## Overview
 
-- Signing is built (ADR-0164, `specs/signing.yaml`); its conventions are in `notes/signing.md`.
+- Signing is built (ADR-0164, `specs/signing.yaml`); its build and test
+  conventions are in `notes/signing.md`.
 - Encryption is not designed yet (#1164, under epic #5418).
 - Both use keys an actor publishes in its actor profile, so neither needs a
   separate key-exchange channel.
@@ -62,10 +63,6 @@ handling (#1184).
 
 Do not derive anything per-case from a CASE_MANAGER's identity: no container
 registers a per-case identity (ADR-0088).
-
-## Signing
-
-Signing is built; its build and test conventions are in `notes/signing.md`.
 
 ## Encryption principles
 

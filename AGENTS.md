@@ -328,10 +328,10 @@ budgets are full, so trim as you add**.
   (PD-03-002/004, [notes/history-management.md](notes/history-management.md));
   partition large migrations by node shape, then domain, within the 200-turn fork
   cap ([notes/agentic-workflow.md](notes/agentic-workflow.md)).
-- **MkDocs scope**: `not_in_nav` ≠ `exclude_docs` ≠ lint scope; a zero-target gate
-  fails; withholding a page does not unlink it — `docs-links` checks every built
-  `site/` file (DF-09-007/009, ADR-0092, DOCBW-03-007):
-  [notes/documentation-strategy.md](notes/documentation-strategy.md).
+- **MkDocs scope** ([documentation-strategy](notes/documentation-strategy.md)):
+  `not_in_nav` ≠ `exclude_docs` ≠ lint scope; withholding a page does not unlink it
+  — `docs-links` checks every built `site/` file (DF-09-007, ADR-0092,
+  DOCBW-03-007); a zero-target gate fails (DF-09-009).
 
 ---
 

@@ -7,7 +7,8 @@ type: note
 
 **Archived:** 2026-12-08
 **Reason:** delivered — outlive goal #6899 closed
-**Superseded by:** CEH-04-019, CEH-08-001, CEH-08-003; notes/case-event-intervals.md
+**Superseded by:** CEH-04-019, CEH-08-001, CEH-08-003; the case-event-intervals note, itself archived as
+`NOTES-case-event-intervals--whole-note.md`
 
 ---
 

@@ -102,7 +102,7 @@ An inbound message passes through the wire layer before it reaches the core:
 The semantic extractor is the only place where AS2 vocabulary is mapped to domain concepts.
 
 An outbound activity leaves through a driven port.
-The port's adapter builds the activity with a factory from `vultron/wire/as2/factories/` (ARCH-04-003), and the outbox delivers it by HTTP POST to the recipient's inbox (OX-12-001).
+The port's adapter builds the activity with a factory from `vultron/wire/as2/factories/` (AF-01-001), and the outbox delivers it by HTTP POST to the recipient's inbox (OX-12-001).
 
 | Package | What it holds |
 |---|---|
