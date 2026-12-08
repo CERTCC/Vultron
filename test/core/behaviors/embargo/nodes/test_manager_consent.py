@@ -43,7 +43,6 @@ from vultron.core.behaviors.call_out.bundles.embargo import (
 from vultron.core.behaviors.embargo.nodes.manager_consent import (
     record_manager_embargo_consent_tree,
 )
-from vultron.core.behaviors.sync import commit_tree
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_consent_semantic_types import (
@@ -203,7 +202,7 @@ class TestManagerConsentAtCommit:
     ) -> None:
         """No row moves without its entry (CLP-07-013)."""
         _seed(bt_scenario, [CVDRole.CASE_MANAGER, CVDRole.VENDOR])
-        fail_commits(monkeypatch, commit_tree)
+        fail_commits(monkeypatch)
 
         result = _run(bt_scenario)
 

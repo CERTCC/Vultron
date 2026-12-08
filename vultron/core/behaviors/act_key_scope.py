@@ -40,22 +40,19 @@ The seeder is interim: each family's factory Task removes its calls, and the
 close-out Task (#6593) deletes this module.
 """
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Mapping
 from types import MappingProxyType
+from typing import Any
 
 import py_trees
-from py_trees.common import Status
 
 from vultron.core.behaviors.act_keys import ActKey, require_act_key
-from vultron.core.behaviors.blackboard_scope import (
-    restore_keys,
-    snapshot_keys,
-)
+from vultron.core.behaviors.blackboard_scope import SeededKeysDecorator
 
 __all__ = ["ActKeyScope", "seeded_value", "unscoped", "with_act_keys"]
 
 
-class ActKeyScope(py_trees.decorators.Decorator):
+class ActKeyScope(SeededKeysDecorator):
     """Decorator: tick *child* with each key of *seeds* set to its value.
 
     Each key's previous state (absent, ``None`` or another value) is restored
@@ -109,19 +106,12 @@ class ActKeyScope(py_trees.decorators.Decorator):
         """Each key this scope seeds, with its value (read-only)."""
         return self._seeds
 
-    def tick(self) -> Iterator[py_trees.behaviour.Behaviour]:
-        storage = py_trees.blackboard.Blackboard.storage
-        saved = snapshot_keys(storage, [key.name for key in self._seeds])
+    def _seeded_keys(self) -> Iterable[str]:
+        return [key.name for key in self._seeds]
+
+    def _seed(self, storage: dict[str, Any]) -> None:
         for key, value in self._seeds.items():
             storage[key.path] = value
-        try:
-            yield from super().tick()
-        finally:
-            restore_keys(storage, saved)
-
-    def update(self) -> Status:
-        self.feedback_message = self.decorated.feedback_message
-        return self.decorated.status
 
     def published_act_keys(self) -> frozenset[ActKey]:
         """The keys this scope writes for its child's tick (BT-25-011)."""

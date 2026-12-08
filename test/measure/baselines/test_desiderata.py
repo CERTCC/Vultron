@@ -23,14 +23,15 @@ import vultron.measure.baselines as baselines_package
 import vultron.measure.baselines.desiderata as desiderata_module
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines import (
+    CONTESTED,
     EXTENDED,
     NEAR_EQUAL_RATIO,
     ONE_VENDOR_MODEL,
     ORIGINAL,
     Desideratum,
-    Group,
     ModelName,
     baseline,
+    desideratum_by_notation,
     frequency,
     implications,
     implies,
@@ -121,6 +122,94 @@ def test_the_pages_implications_are_found(stronger: str, weaker: str) -> None:
     assert (stronger, weaker) in _pairs()
 
 
+#: Each pair whose stronger side takes its chance from the six-event model,
+#: with both frequencies in the one-vendor model.  The twelve are either side
+#: of a pair like any other desideratum (#6990): "there's nothing magic about
+#: the first twelve that makes them somehow different than the rest".
+_SIX_EVENT_STRONGER: dict[tuple[str, str], tuple[Fraction, Fraction]] = {
+    (r"$\evD \prec \evP$", r"$\evVa_i \prec \evP$"): (
+        Fraction(1, 108),
+        Fraction(1, 6),
+    ),
+    (r"$\evD \prec \evP$", r"$\evF_i \prec \evP$"): (
+        Fraction(1, 72),
+        Fraction(1, 24),
+    ),
+    (r"$\evD \prec \evP$", r"$\evD \prec \evX$"): (
+        Fraction(1, 72),
+        Fraction(5, 54),
+    ),
+    (r"$\evD \prec \evP$", r"$\evF \prec \evX$"): (
+        Fraction(1, 72),
+        Fraction(5, 27),
+    ),
+    (r"$\evD \prec \evP$", r"$\evV \prec \evP$"): (
+        Fraction(1, 72),
+        Fraction(1, 3),
+    ),
+    (r"$\evD \prec \evP$", r"$\evV \prec \evX$"): (
+        Fraction(1, 72),
+        Fraction(2, 3),
+    ),
+    (r"$\evD \prec \evX$", r"$\evF \prec \evX$"): (
+        Fraction(5, 54),
+        Fraction(5, 27),
+    ),
+    (r"$\evD \prec \evX$", r"$\evV \prec \evX$"): (
+        Fraction(5, 54),
+        Fraction(2, 3),
+    ),
+    (r"$\evD \prec \evA$", r"$\evF \prec \evA$"): (
+        Fraction(5, 48),
+        Fraction(5, 24),
+    ),
+    (r"$\evD \prec \evA$", r"$\evV \prec \evA$"): (
+        Fraction(5, 48),
+        Fraction(3, 4),
+    ),
+    (r"$\evF \prec \evX$", r"$\evV \prec \evX$"): (
+        Fraction(5, 27),
+        Fraction(2, 3),
+    ),
+    (r"$\evV \prec \evP$", r"$\evV \prec \evX$"): (
+        Fraction(1, 3),
+        Fraction(2, 3),
+    ),
+    (r"$\evF \prec \evA$", r"$\evV \prec \evA$"): (
+        Fraction(5, 24),
+        Fraction(3, 4),
+    ),
+    (r"$\evP \prec \evX$", r"$\evV \prec \evX$"): (
+        Fraction(1, 2),
+        Fraction(2, 3),
+    ),
+    (r"$\evX \prec \evA$", r"$\evP \prec \evA$"): (
+        Fraction(1, 2),
+        Fraction(2, 3),
+    ),
+    (r"$\evX \prec \evA$", r"$\evV \prec \evA$"): (
+        Fraction(1, 2),
+        Fraction(3, 4),
+    ),
+    (r"$\evP \prec \evA$", r"$\evV \prec \evA$"): (
+        Fraction(2, 3),
+        Fraction(3, 4),
+    ),
+}
+
+
+def test_a_six_event_desideratum_is_the_stronger_side_like_any_other() -> None:
+    found = {
+        (i.stronger.notation, i.weaker.notation): (
+            i.stronger_frequency,
+            i.weaker_frequency,
+        )
+        for i in implications()
+        if i.stronger.model is ModelName.CASE_STATE
+    }
+    assert found == _SIX_EVENT_STRONGER
+
+
 def test_each_listed_implication_holds_by_its_frequencies() -> None:
     queries = dict((d.notation, q) for d, q in _candidates())
     assert implications()
@@ -164,7 +253,8 @@ def test_only_the_equivalent_pairs_count_twice() -> None:
     flagged = [i for i in implications() if i.counts_twice]
     assert flagged
     assert all(i.equivalent and i.share == 1 for i in flagged)
-    # The largest share of a strict implication is well under the threshold.
+    # Every strict implication stays under the threshold; the closest is
+    # P ≺ A implying V ≺ A, at 8/9.
     strict = [i.share for i in implications() if not i.equivalent]
     assert max(strict) < NEAR_EQUAL_RATIO
 
@@ -186,18 +276,39 @@ def test_counting_once_keeps_the_first_of_each_equivalent_group() -> None:
     assert r"$\evE \prec \evA$" in [d.notation for d in later_first]
 
 
-def test_a_vendors_scope_is_the_catalog_less_the_multi_party_and_repeats() -> (
+def test_a_vendors_scope_is_the_catalog_less_the_contested_and_repeats() -> (
     None
 ):
     """The one list case advice, the case scores and the case shadow tool
     read (#6669): the twelve, then the extended desiderata in page order,
-    with no multi-party one and each equivalent group under its first."""
+    with no contested one and each equivalent group under its first."""
     scope = scope_desiderata()
     assert scope[: len(ORIGINAL)] == ORIGINAL
     assert scope == count_once(
-        d for d in (*ORIGINAL, *EXTENDED) if d.group is not Group.MULTI_PARTY
+        d for d in (*ORIGINAL, *EXTENDED) if d not in CONTESTED
     )
-    assert not [d for d in scope if d.group is Group.MULTI_PARTY]
+    assert not CONTESTED & set(scope)
+    # The same scope the multi-party group's removal gave (#6990 AC-2).
+    assert [d.notation for d in scope[len(ORIGINAL) :]] == [
+        r"$\evE \prec \evP$",
+        r"$\evExOwn \prec \evP$",
+        r"$\evF_i \prec \evExOwn$",
+        r"$\evAc_i \prec \evP$",
+        r"$\evAc_i \prec \evX$",
+        r"$\evAc_i \prec \evA$",
+        r"$\evVa_i \prec \evP$",
+        r"$\evAc_i \prec \evF_i$",
+    ]
+
+
+def test_counting_once_takes_one_query_asked_twice_as_one() -> None:
+    """``F ≺ P`` and ``F_i ≺ P`` ask the same query, so the first stands for
+    both."""
+    f_p = desideratum_by_notation(r"$\evF \prec \evP$")
+    f_i_p = desideratum_by_notation(r"$\evF_i \prec \evP$")
+    assert f_p.query == f_i_p.query
+    assert count_once((f_p, f_i_p)) == (f_p,)
+    assert count_once((f_i_p, f_p)) == (f_i_p,)
 
 
 def test_a_stronger_frequency_never_exceeds_the_weaker() -> None:
@@ -247,9 +358,16 @@ def test_a_pair_whose_weaker_never_holds_in_scope_is_left_out(
 
 
 def test_an_equivalent_pair_is_listed_once() -> None:
+    """The candidate listed first is the stronger side of an equivalent pair."""
     pairs = _pairs()
     assert (r"$\evE \prec \evP$", r"$\evE \prec \evX$") in pairs
     assert (r"$\evE \prec \evX$", r"$\evE \prec \evP$") not in pairs
+    equivalent = [i for i in implications() if i.equivalent]
+    listed = [frozenset((i.stronger, i.weaker)) for i in equivalent]
+    assert len(listed) == len(set(listed))
+    order = [d for d, _ in _candidates()]
+    for i in equivalent:
+        assert order.index(i.stronger) < order.index(i.weaker)
 
 
 def test_a_pair_whose_weaker_always_holds_in_scope_is_left_out() -> None:
@@ -270,12 +388,11 @@ def test_the_tables_print_every_desideratum() -> None:
     assert implication_table().count("\n") == len(implications()) + 2
 
 
-def test_the_groups_are_the_pages_groups() -> None:
-    assert {d.group for d in EXTENDED} == {
-        Group.EMBARGO,
-        Group.REPORT_HANDLING,
-        Group.MULTI_PARTY,
-    }
+def test_the_extended_table_prints_each_theme() -> None:
+    table = extended_baseline_table()
+    assert table.startswith("| Theme |")
+    for d in EXTENDED:
+        assert f"| {d.theme.value} | {d.notation} |" in table
 
 
 @pytest.mark.parametrize(

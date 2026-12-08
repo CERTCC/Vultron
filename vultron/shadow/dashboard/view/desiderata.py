@@ -82,8 +82,8 @@ DESIDERATUM_BADGES: Mapping[DesideratumStatus, str] = {
 
 
 #: Why the Desiderata table has no row for ``V_i ≺ F_j``, which the
-#: desiderata page lists.  The page's other multi-party desideratum,
-#: ``F_i ≺ P``, is each vendor's ``F ≺ P`` row, so it needs no note.
+#: desiderata page lists.  ``F_i ≺ P``, also outside the scope, is each
+#: vendor's ``F ≺ P`` row, so it needs no note.
 DESIDERATA_NOTE = (
     "The table leaves out V_i ≺ F_j (every vendor aware before any fix is"
     " ready): case advice does not use it (ADR-0200)."

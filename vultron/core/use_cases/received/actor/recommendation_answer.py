@@ -81,9 +81,10 @@ class _RecommendationAnswerReceivedUseCase:
         self,
         dl: CasePersistence,
         request: RecommendationAnswerEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         # The tree's answer to the sender's stamped ledger position may
@@ -141,14 +142,19 @@ class AcceptActorRecommendationReceivedUseCase(
         self,
         dl: CasePersistence,
         request: AcceptActorRecommendationReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         # Restated so ``request`` names the event this handler's row routes
         # (HP-02-002); the base class does the work.
         super().__init__(
-            dl, request, sync_port, wire_render_port, trigger_activity
+            dl,
+            request,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+            trigger_activity=trigger_activity,
         )
 
 
@@ -164,12 +170,17 @@ class RejectActorRecommendationReceivedUseCase(
         self,
         dl: CasePersistence,
         request: RejectActorRecommendationReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         # Restated so ``request`` names the event this handler's row routes
         # (HP-02-002); the base class does the work.
         super().__init__(
-            dl, request, sync_port, wire_render_port, trigger_activity
+            dl,
+            request,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+            trigger_activity=trigger_activity,
         )

@@ -58,9 +58,10 @@ class InviteActorToFullCaseReceivedUseCase:
         self,
         dl: CaseOutboxPersistence,
         request: InviteActorToFullCaseReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._wire_render_port = wire_render_port
@@ -112,9 +113,10 @@ class _FullCaseInviteReplyReceivedUseCase:
             | TentativeRejectInviteActorToFullCaseReceivedEvent
             | RejectInviteActorToFullCaseReceivedEvent
         ),
-        sync_port: SyncActivityPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._wire_render_port = wire_render_port
@@ -170,12 +172,17 @@ class AcceptInviteActorToFullCaseReceivedUseCase(
         self,
         dl: CaseOutboxPersistence,
         request: AcceptInviteActorToFullCaseReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         super().__init__(
-            dl, request, sync_port, trigger_activity, wire_render_port
+            dl,
+            request,
+            sync_port=sync_port,
+            trigger_activity=trigger_activity,
+            wire_render_port=wire_render_port,
         )
 
 
@@ -191,12 +198,17 @@ class TentativeRejectInviteActorToFullCaseReceivedUseCase(
         self,
         dl: CaseOutboxPersistence,
         request: TentativeRejectInviteActorToFullCaseReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         super().__init__(
-            dl, request, sync_port, trigger_activity, wire_render_port
+            dl,
+            request,
+            sync_port=sync_port,
+            trigger_activity=trigger_activity,
+            wire_render_port=wire_render_port,
         )
 
 
@@ -212,10 +224,15 @@ class RejectInviteActorToFullCaseReceivedUseCase(
         self,
         dl: CaseOutboxPersistence,
         request: RejectInviteActorToFullCaseReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         super().__init__(
-            dl, request, sync_port, trigger_activity, wire_render_port
+            dl,
+            request,
+            sync_port=sync_port,
+            trigger_activity=trigger_activity,
+            wire_render_port=wire_render_port,
         )

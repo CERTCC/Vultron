@@ -40,7 +40,6 @@ from unittest.mock import patch
 
 import py_trees
 import pytest
-from py_trees.behaviour import Behaviour
 
 from test.support.act_runner import run_in_act, run_tree
 from test.support.case_owner import CASE_OWNER_ID
@@ -63,7 +62,7 @@ from vultron.core.behaviors.act_keys import (
     CASE_ID as CASE_KEY,
     SENDER_ID as SENDER_KEY,
 )
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes import (
     EmitCreateVulnerabilityCaseNode,
     embargo_revision_relay,
@@ -1006,7 +1005,7 @@ def _owner_roles(dl: SqliteDataLayer) -> list:
 class TestADR0041OwnerParticipant:
     """ADR-0041 AC-1: report receiver added as CASE_OWNER at RM.RECEIVED.
 
-    Also the live home of CM-14-009 (case initialization step 2 creates the
+    Also the live home of CM-14-009 (case initialization creates the
     case-owner ``CaseParticipant`` with ``RM.RECEIVED`` and
     ``CVDRole.CASE_OWNER``) after #4353 deleted the orphaned
     ``CreateCaseOwnerParticipant`` composite that formerly carried the marker.
@@ -2791,8 +2790,32 @@ class TestADR0041GenesisCommitFailure:
         assert dl.list_objects("CaseLedgerEntry") == []
         return case
 
+    @staticmethod
+    def _run_commit_node(
+        dl: SqliteDataLayer, case_id: str, **context: Any
+    ) -> BTExecutionResult:
+        """Run the creation commit node alone, in a tree, on *case_id*."""
+        from vultron.core.behaviors.case.nodes import (
+            CommitNativeLedgerEntriesNode,
+        )
+
+        return run_tree(
+            BTBridge(
+                datalayer=dl, trigger_activity=TriggerActivityAdapter(dl)
+            ),
+            tree=CommitNativeLedgerEntriesNode(report_id=_REPORT_URI),
+            actor_id=_CASE_ACTOR_URI,
+            case_id=case_id,
+            sync_port=SyncActivityAdapter(dl),
+            **context,
+        )
+
+    @pytest.mark.spec("SL-03-003")
     def test_genesis_create_case_failure_aborts(
-        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+        self,
+        make_payload: Callable[..., Any],
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         """A failed genesis create_case commit returns FAILURE (not SUCCESS).
 
@@ -2802,33 +2825,40 @@ class TestADR0041GenesisCommitFailure:
         """
         from py_trees.common import Status
 
-        from vultron.core.behaviors.case.nodes import (
-            CommitNativeLedgerEntriesNode,
-            proposal_ledger,
-        )
-
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
             actor_id=_CASE_ACTOR_URI,
         )
         _seed_report(dl)
         case = self._case_with_no_entries(make_payload, dl, monkeypatch)
-        fail_commits(monkeypatch, proposal_ledger)
+        attempted = fail_commits(monkeypatch)
+        caplog.set_level(logging.DEBUG)
 
-        node = CommitNativeLedgerEntriesNode(report_id=_REPORT_URI)
-        node.datalayer = dl
-        node.actor_id = _CASE_ACTOR_URI
-        node.trigger_activity_factory = TriggerActivityAdapter(dl)
-        node._case_id_bb = case.id_
-        node._create_activity_id_bb = _CREATE_ID
+        result = self._run_commit_node(
+            dl, case.id_, create_case_activity_id=_CREATE_ID
+        )
 
-        assert node.update() == Status.FAILURE, (
+        assert result.status == Status.FAILURE, (
             "genesis create_case commit failure must propagate as FAILURE,"
             " not be masked as best-effort SUCCESS"
         )
+        assert result.internal_error is False
         assert "genesis create_case ledger commit failed" in (
-            node.feedback_message
+            result.feedback_message or ""
         )
+        assert attempted == [case.id_], "nothing is tried after genesis"
+        assert dl.list_objects("CaseLedgerEntry") == []
+        # The reason is one DEBUG fact; the runner logs the refusal (SL-03-003).
+        own = [
+            r
+            for r in caplog.records
+            if "genesis create_case ledger commit failed" in r.message
+            and r.name.endswith(
+                "proposal_ledger.CommitNativeLedgerEntriesNode"
+            )
+        ]
+        assert own, "the node records its reason"
+        assert {r.levelno for r in own} == {logging.DEBUG}, own
 
     @pytest.mark.spec("CLP-07-011")
     @pytest.mark.parametrize(
@@ -2850,6 +2880,7 @@ class TestADR0041GenesisCommitFailure:
         self,
         make_payload: Callable[..., Any],
         monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
         create_id: str | None,
         reason: str,
     ) -> None:
@@ -2861,27 +2892,34 @@ class TestADR0041GenesisCommitFailure:
         """
         from py_trees.common import Status
 
-        from vultron.core.behaviors.case.nodes import (
-            CommitNativeLedgerEntriesNode,
-        )
-
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
         _seed_report(dl)
         case = self._case_with_no_entries(make_payload, dl, monkeypatch)
-
-        node = CommitNativeLedgerEntriesNode(report_id=_REPORT_URI)
-        node.datalayer = dl
-        node.actor_id = _CASE_ACTOR_URI
-        node.trigger_activity_factory = TriggerActivityAdapter(dl)
-        node._case_id_bb = case.id_
-        node._create_activity_id_bb = create_id
-
-        assert node.update() == Status.FAILURE
-        assert "genesis create_case ledger commit failed" in (
-            node.feedback_message
+        context = (
+            {} if create_id is None else {"create_case_activity_id": create_id}
         )
-        assert reason in node.feedback_message
+
+        caplog.set_level(logging.DEBUG)
+
+        result = self._run_commit_node(dl, case.id_, **context)
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is False
+        message = result.feedback_message or ""
+        assert "genesis create_case ledger commit failed" in message
+        assert reason in message
         assert dl.list_objects("CaseLedgerEntry") == []
+        # Our own records' fault, never hidden at DEBUG (SL-03-001).
+        own = [
+            r
+            for r in caplog.records
+            if "genesis create_case ledger commit failed" in r.message
+            and r.name.endswith(
+                "proposal_ledger.CommitNativeLedgerEntriesNode"
+            )
+        ]
+        assert own
+        assert {r.levelno for r in own} == {logging.WARNING}, own
 
     @pytest.mark.spec("CLP-07-013")
     def test_a_failed_later_entry_fails_and_stops_the_sequence(
@@ -2896,14 +2934,13 @@ class TestADR0041GenesisCommitFailure:
         from vultron.adapters.driven.sync_activity_adapter import (
             SyncActivityAdapter,
         )
-        from vultron.core.behaviors.case.nodes import proposal_ledger
         from vultron.core.use_cases.received.case_proposal import (
             CreateCaseProposalReceivedUseCase,
         )
 
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
         _seed_report(dl)
-        attempted = fail_commits(monkeypatch, proposal_ledger, allowed=1)
+        attempted = fail_commits(monkeypatch, allowed=1)
 
         result = run_in_act(
             CreateCaseProposalReceivedUseCase(
@@ -2935,7 +2972,6 @@ class TestADR0041GenesisCommitFailure:
         committed before the failed one.
         """
         from test.support.ledger import creation_entry_sequence
-        from vultron.core.behaviors.case.nodes import proposal_ledger
 
         reference = SqliteDataLayer(
             "sqlite:///:memory:", actor_id=_CASE_ACTOR_URI
@@ -2956,7 +2992,7 @@ class TestADR0041GenesisCommitFailure:
             )
             _seed_report(dl)
             with monkeypatch.context() as patch:
-                fail_commits(patch, proposal_ledger, allowed=allowed)
+                fail_commits(patch, allowed=allowed)
                 result = _run_full_bt(make_payload, dl)
             assert result.disposition is not HandlerDisposition.APPLIED, (
                 semantic_type
@@ -2978,12 +3014,11 @@ class TestADR0041GenesisCommitFailure:
             creation_entry_sequence,
             ledger_entries,
         )
-        from vultron.core.behaviors.case.nodes import proposal_ledger
 
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
         _seed_report(dl)
         with monkeypatch.context() as patch:
-            fail_commits(patch, proposal_ledger, allowed=1)
+            fail_commits(patch, allowed=1)
             first = _run_full_bt(make_payload, dl)
         assert first.disposition is not HandlerDisposition.APPLIED
         _assert_nothing_of_the_case_is_left(dl)
@@ -3002,50 +3037,71 @@ class TestADR0041GenesisCommitFailure:
         ] == expected
 
     @pytest.mark.spec("CLP-07-013")
+    @pytest.mark.spec("SL-03-001")
     def test_a_seated_record_missing_from_the_store_stops_the_sequence(
-        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+        self,
+        make_payload: Callable[..., Any],
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         """A record the case seats but the store lacks has no entry to carry it.
 
         No replica could learn of it, so the creation entries stop there and
-        the node fails, rather than skipping the record (CLP-07-013).
+        the node fails, rather than skipping the record (CLP-07-013).  The
+        node builds every entry before the first commits, so the missing
+        record is found before any commit is tried.
         """
         from py_trees.common import Status
-
-        from vultron.core.behaviors.case.nodes import (
-            CommitNativeLedgerEntriesNode,
-            proposal_ledger,
-        )
 
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
         _seed_report(dl)
         case = self._case_with_no_entries(make_payload, dl, monkeypatch)
         missing = str(_as_id(case.case_participants[0]))
         dl.delete("CaseParticipant", missing)
+        # Counts every commit and lets each through.
+        attempted = fail_commits(monkeypatch, allowed=10**6)
+        caplog.set_level(logging.DEBUG)
 
-        # Every commit the node attempts succeeds without writing, so the
-        # only thing that can stop it is the missing record.
-        attempted: list[str] = []
-
-        def _accept(*_args: object, **kwargs: Any) -> Behaviour:
-            attempted.append(kwargs["semantic_type"])
-            return py_trees.behaviours.Success(name="AcceptedCommit")
-
-        monkeypatch.setattr(
-            proposal_ledger, "create_commit_log_entry_tree", _accept
+        result = self._run_commit_node(
+            dl, case.id_, create_case_activity_id=_CREATE_ID
         )
-        node = CommitNativeLedgerEntriesNode(report_id=_REPORT_URI)
-        node.datalayer = dl
-        node.actor_id = _CASE_ACTOR_URI
-        node.trigger_activity_factory = TriggerActivityAdapter(dl)
-        node._case_id_bb = case.id_
-        node._create_activity_id_bb = _CREATE_ID
-        # Updated by hand, outside a tree run: the act's instant is stated here.
-        node._require_act_instant = authored_at
 
-        assert node.update() == Status.FAILURE
-        assert missing in node.feedback_message
-        assert "add_case_participant_to_case" not in attempted
+        message = result.feedback_message or ""
+        assert result.status == Status.FAILURE
+        assert result.internal_error is False
+        assert missing in message
+        assert "creation entries stop there" in message
+        assert attempted == [], "no entry is committed out of order"
+        assert dl.list_objects("CaseLedgerEntry") == []
+        # Our own store's fault, never hidden at DEBUG (SL-03-001).
+        own = [
+            r
+            for r in caplog.records
+            if missing in r.message
+            and r.name.endswith(
+                "proposal_ledger.CommitNativeLedgerEntriesNode"
+            )
+        ]
+        assert own
+        assert {r.levelno for r in own} == {logging.WARNING}, own
+
+    def test_a_refusal_the_loop_names_no_entry_for_is_a_wiring_fault(
+        self,
+    ) -> None:
+        """The refusal names the refused entry; with none, it is our fault.
+
+        Defensive: the commit loop always stops at an entry this node
+        published, so only a direct call reaches the branch.
+        """
+        from vultron.core.behaviors.case.nodes import (
+            CommitNativeLedgerEntriesNode,
+        )
+        from vultron.errors import VultronWiringError
+
+        node = CommitNativeLedgerEntriesNode(report_id=_REPORT_URI)
+
+        with pytest.raises(VultronWiringError, match="stopped at no entry"):
+            node._on_commit_refused("refused")
 
     def test_case_not_found_is_best_effort_success(
         self, make_payload: Callable[..., Any]
@@ -4610,7 +4666,6 @@ def test_a_genesis_commit_failure_queues_neither_accept_nor_create(
     from vultron.adapters.driven.sync_activity_adapter import (
         SyncActivityAdapter,
     )
-    from vultron.core.behaviors.case.nodes import proposal_ledger
     from vultron.core.use_cases.received.case_proposal import (
         CreateCaseProposalReceivedUseCase,
     )
@@ -4633,7 +4688,7 @@ def test_a_genesis_commit_failure_queues_neither_accept_nor_create(
         )
 
     with pytest.MonkeyPatch.context() as patch_ctx:
-        fail_commits(patch_ctx, proposal_ledger)
+        fail_commits(patch_ctx)
         result = _execute()
 
     assert result.disposition is not HandlerDisposition.APPLIED, (

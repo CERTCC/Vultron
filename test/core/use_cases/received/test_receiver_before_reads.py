@@ -34,6 +34,7 @@ import pytest
 
 from test.support.act_runner import run_in_act
 from test.support.objects import make
+from test.support.use_case_ports import use_case_ports
 from vultron.core.models.note import VultronNote
 from vultron.core.use_cases.received.case.lifecycle import (
     AddReportToCaseReceivedUseCase,
@@ -142,5 +143,6 @@ _CASES = [
 def test_no_resolvable_receiver_raises_before_any_store_read(
     use_case: Callable[..., Any], request_: SimpleNamespace
 ) -> None:
+    store = _UnreadableOwnerlessStore()
     with pytest.raises(VultronValidationError, match="receiving actor"):
-        run_in_act(use_case(_UnreadableOwnerlessStore(), request_))
+        run_in_act(use_case(store, request_, **use_case_ports(store)))  # type: ignore[arg-type]

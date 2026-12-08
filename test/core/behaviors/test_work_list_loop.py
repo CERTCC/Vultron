@@ -101,6 +101,7 @@ def test_the_child_is_ticked_once_per_item_with_that_item() -> None:
 
     assert loop.status == Status.SUCCESS
     assert child.seen == ["a", "b", "c"]
+    assert loop.stopped_at is None
 
 
 @pytest.mark.spec("BT-25-002")
@@ -114,6 +115,8 @@ def test_the_loop_stops_at_the_first_failed_item() -> None:
     assert child.seen == ["a", "b"]
     assert child.status == Status.FAILURE
     assert loop.feedback_message == "item 2 of 3: refused b"
+    # The node holding the loop names the failed item by its index.
+    assert loop.stopped_at == 1
     # The run's reason is the failed item's, as the bridge reads it.
     assert BTBridge.get_failure_reason(loop) == "refused b"
 

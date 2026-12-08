@@ -24,10 +24,11 @@ from vultron.measure.baselines import (
     Desideratum,
     Event,
     EventKind as JointKind,
-    Group,
     ModelName,
     Ordering,
     OrderingQuery,
+    Origin,
+    Theme,
     desideratum_by_notation,
     scope_desiderata,
 )
@@ -244,7 +245,8 @@ def test_every_desideratum_of_a_vendors_scope_has_a_margin() -> None:
 def test_a_desideratum_over_an_unrecorded_kind_has_no_margin() -> None:
     proposal = Desideratum(
         notation="Ep before P",
-        group=Group.EMBARGO,
+        theme=Theme.EMBARGO,
+        origin=Origin.PROCESS_MODELS,
         model=ModelName.ONE_VENDOR,
         query=OrderingQuery(
             (Ordering(Event(JointKind.EMBARGO_PROPOSED), Event(JointKind.P)),),
@@ -304,7 +306,8 @@ def test_a_margin_reads_only_recorded_events() -> None:
 def test_two_exit_ends_are_refused() -> None:
     exits = Desideratum(
         notation="Ex before ExOwn",
-        group=Group.EMBARGO,
+        theme=Theme.EMBARGO,
+        origin=Origin.PROCESS_MODELS,
         model=ModelName.ONE_VENDOR,
         query=OrderingQuery(
             (

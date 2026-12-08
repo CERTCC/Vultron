@@ -35,6 +35,7 @@ from test.support.act_runner import run_in_act, run_tree
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
 from test.support.received import with_evidence
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.act_inputs import (
     KeySource,
@@ -369,7 +370,9 @@ def test_a_report_with_no_case_is_refused_with_todays_reason(
 ) -> None:
     use_case, kind, semantic, type_, reason = _NO_CASE_VERDICTS[label]
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=ACTOR_ID)
-    result = run_in_act(use_case(dl, _event(kind, semantic, type_)))
+    result = run_in_act(
+        use_case(dl, _event(kind, semantic, type_), **use_case_ports(dl))
+    )
     assert result.disposition is HandlerDisposition.REFUSED
     assert reason in (result.reason or "")
 
@@ -383,7 +386,9 @@ def test_a_close_with_no_case_is_refused_by_a_guard() -> None:
     event = _event(
         CloseReportReceivedEvent, MessageSemantics.CLOSE_REPORT, "Reject"
     )
-    result = run_in_act(CloseReportReceivedUseCase(dl, event))
+    result = run_in_act(
+        CloseReportReceivedUseCase(dl, event, **use_case_ports(dl))
+    )
     assert result.disposition is HandlerDisposition.REFUSED
     # The sender guard's reason, not the miss guard's: a door that refuses
     # first ends the delivery with its own reason (BT-25-010).

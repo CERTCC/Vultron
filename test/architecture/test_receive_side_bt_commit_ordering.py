@@ -336,9 +336,12 @@ def _commit_node_types() -> tuple[type, ...]:
     """Every node class that commits a ledger entry.
 
     ``CreateLogEntryNode`` mints in-tree; ``CommitCaseLedgerEntryNode`` is the
-    received activity's commit.  The others commit a CASE_MANAGER-authored
-    activity they build themselves in a nested tree only they can see, so
-    they are named here to be checked: ``CommitAndApplyInviteExpiryNode``
+    received activity's commit.  ``ComposesLedgerCommit`` is every node
+    that holds the commit subtree as its child (BT-25-001), the received
+    commit, ``EmitCaseStatusUpdateNode`` and the CASE_MANAGER's notes among
+    them.  The others commit a CASE_MANAGER-authored activity they build
+    themselves in a nested tree only they can see (#6552), so they are named
+    here to be checked: ``CommitAndApplyInviteExpiryNode``
     (the invitation expiry and its ``TIMED_OUT`` row, decided first so the
     row is written only once both commit, ADR-0124),
     ``RelayEmbargoInviteToEachNode`` (each relayed Invite and its
@@ -346,7 +349,7 @@ def _commit_node_types() -> tuple[type, ...]:
     diversion's commit, CLP-10-026, ADR-0152), ``ExpireInvitationsNode`` (the overdue-invitation
     sweep and the owner-close settle step, each running that expiry per row
     in a nested tree, CM-28-015, CM-23-014),
-    ``_CommitCaseManagerActivityBase`` (the termination ``Remove``,
+    ``_CaseManagerActivityBase`` (the termination ``Remove``,
     ``CommitAndApplyEmbargoTerminationNode``),
     ``EmitCaseStatusUpdateNode`` (the ``Add(CaseStatus)`` that follows an EM
     change) and ``ReissueStubInvitesNode`` (each re-issued stub ``Invite``).
@@ -358,7 +361,7 @@ def _commit_node_types() -> tuple[type, ...]:
         ReissueStubInvitesNode,
     )
     from vultron.core.behaviors.case_manager_commit import (
-        _CommitCaseManagerActivityBase,
+        _CaseManagerActivityBase,
     )
     from vultron.core.behaviors.case_status_snapshot import (
         EmitCaseStatusUpdateNode,
@@ -372,15 +375,17 @@ def _commit_node_types() -> tuple[type, ...]:
     from vultron.core.behaviors.embargo.nodes.relay import (
         RelayEmbargoInviteToEachNode,
     )
+    from vultron.core.behaviors.sync.commit_tree import ComposesLedgerCommit
     from vultron.core.behaviors.sync.nodes import CreateLogEntryNode
 
     return (
+        ComposesLedgerCommit,
         RelayEmbargoInviteToEachNode,
         CommitAndApplyInviteExpiryNode,
         ExpireInvitationsNode,
         CommitCaseLedgerEntryNode,
         CreateLogEntryNode,
-        _CommitCaseManagerActivityBase,
+        _CaseManagerActivityBase,
         EmitCaseStatusUpdateNode,
         ReissueStubInvitesNode,
     )
@@ -490,6 +495,9 @@ def _early_commits(root: py_trees.behaviour.Behaviour) -> list[str]:
         refusal_note = in_refusal and isinstance(
             node, _CommitCaseManagerNoteBase
         )
+        if refusal_note:
+            # Its children are the note's own commit (ComposesLedgerCommit).
+            return
         if (
             isinstance(node, commits)
             and not refusal_note
@@ -497,6 +505,9 @@ def _early_commits(root: py_trees.behaviour.Behaviour) -> list[str]:
         ):
             where = "in an own-entry stage" if in_stage else "outside"
             found.append(f"{type(node).__name__} ({where})")
+            # The node's children are its own commit (ComposesLedgerCommit),
+            # already reported with it.
+            return
         for child in node.children:
             walk(child, in_stage, in_refusal)
 
@@ -613,16 +624,12 @@ class TestEarlyCommitDetector:
             create_commit_log_entry_tree,
         )
 
-        return create_commit_log_entry_tree(
-            case_id="https://example.org/cases/c",
-            object_id="https://example.org/objects/o",
-            semantic_type="expired",
-        )
+        return create_commit_log_entry_tree()
 
     def test_a_commit_among_the_guards_is_flagged(self) -> None:
         tree = self._tree(self._decision_commit())
 
-        assert _early_commits(tree) == ["CreateLogEntryNode (outside)"]
+        assert _early_commits(tree) == ["CreateEntryLogEntryNode (outside)"]
 
     def test_the_decisions_own_commit_inside_the_stage_is_allowed(
         self,
@@ -749,7 +756,7 @@ class TestEarlyCommitDetector:
             stage,
         )
 
-        assert _early_commits(tree) == ["CreateLogEntryNode (outside)"]
+        assert _early_commits(tree) == ["CreateEntryLogEntryNode (outside)"]
 
     def test_a_commit_after_the_guarded_commit_is_not_early(self) -> None:
         tree = self._tree()

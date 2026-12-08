@@ -32,7 +32,6 @@ follow it in :class:`ApplyInviteRejectToParticipantNode`.
 
 import logging
 from datetime import datetime
-from typing import cast
 
 from py_trees.common import Status
 
@@ -43,62 +42,24 @@ from vultron.core.behaviors.act_key_ports import (
 )
 from vultron.core.behaviors.act_keys import CASE_ID, INVITEE_ID
 from vultron.core.behaviors.case.participant_ledger import (
-    commit_participant_status_added,
+    FailsOnRefusedCommit,
+    participant_status_added_entry,
 )
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
 )
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
+from vultron.core.behaviors.sync.commit_tree import ComposesLedgerCommit
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.participants.stub_reply import (
     apply_stub_reject,
     reply_published,
 )
-from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.enums.roles import CVDRole
-from vultron.errors import (
-    VultronLedgerCommitRefusedError,
-    VultronValidationError,
-)
+from vultron.errors import VultronValidationError
 
 logger = logging.getLogger(__name__)
-
-
-def _commit_latest_status(
-    node: DataLayerActionWithPorts,
-    participant: CaseParticipant,
-    *,
-    case_id: str,
-    actor_id: str | None,
-    in_reply_to: str,
-    at: datetime,
-) -> Status | None:
-    """Commit the participant's newest status as its own entry; None on success.
-
-    Every state change the CASE_MANAGER makes emits an entry (ADR-0114), so the
-    status the writer just appended is ledgered from the very object it stored.
-    It names *in_reply_to*, the received Reject that caused it (ADR-0204,
-    CM-24-023).
-    """
-    assert node.datalayer is not None
-    assert actor_id is not None
-    try:
-        commit_participant_status_added(
-            datalayer=cast(CaseOutboxPersistence, node.datalayer),
-            actor_id=actor_id,
-            case_id=case_id,
-            participant=participant,
-            status=participant.participant_statuses[-1],
-            trigger_activity=node._require_trigger_activity_port(),
-            in_reply_to=in_reply_to,
-            at=at,
-        )
-    except VultronLedgerCommitRefusedError as exc:
-        node.feedback_message = f"{node.name}: {exc}"
-        node.logger.exception("%s", node.feedback_message)
-        return Status.FAILURE
-    return None
 
 
 class _InviteRejectReader(DataLayerActionWithPorts):
@@ -179,15 +140,19 @@ class InviteeIsVendorNode(_InviteRejectReader):
 
 
 class ApplyInviteRejectToParticipantNode(
-    DataLayerActionWithPorts, StateWriteCapable
+    FailsOnRefusedCommit, ComposesLedgerCommit, StateWriteCapable
 ):
     """Record the invitee's closing status and decline its consent on Reject.
 
     Runs after ``close_rejecting_invitee`` has moved the inert record to
     RM ``CLOSED`` (and VF ``Vf`` for a VENDOR, CM-11-007, CM-11-009), and
     leaves the record in place as history.  It commits that closing status
-    as its own entry (ADR-0114) and applies PEC ``DECLINED`` when the case
-    has an active embargo.
+    as its own entry (ADR-0114), the commit being its child
+    (:class:`ComposesLedgerCommit`, BT-25-001), and once the entry has
+    committed applies PEC ``DECLINED`` when the case has an active embargo.
+    A refused commit is the node's ``FAILURE``; an internal error in it is
+    the act's.  The entry names the received Reject that caused it in
+    ``inReplyTo`` (ADR-0204, CM-24-023).
     """
 
     def __init__(
@@ -196,6 +161,8 @@ class ApplyInviteRejectToParticipantNode(
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
         self.invitee_id = invitee_id
+        # The closed record and the Reject's time, for _after_commit.
+        self._closed: tuple[CaseParticipant, datetime] | None = None
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
@@ -238,22 +205,31 @@ class ApplyInviteRejectToParticipantNode(
             return Status.FAILURE
 
         # The closing status (RM CLOSED, a vendor's Vf) is a state change, so
-        # it has its own entry.
-        if (
-            failure := _commit_latest_status(
-                self,
-                participant,
-                case_id=self.case_id,
+        # it has its own entry, built from the very object the writer stored.
+        self._publish_entry(
+            participant_status_added_entry(
                 actor_id=self.actor_id,
+                case_id=self.case_id,
+                participant=participant,
+                status=participant.participant_statuses[-1],
+                trigger_activity=self._require_trigger_activity_port(),
                 in_reply_to=self.activity.activity_id,
                 at=self._require_act_instant(),
             )
-        ) is not None:
-            return failure
+        )
+        self._closed = (participant, published)
+        return Status.SUCCESS
 
-        # The consent write is the Reject's own effect: the same function a
-        # replica runs from the Reject's entry, with the Reject's ``published``
-        # as the record's time (ADR-0114).
+    def _after_commit(self) -> Status:
+        """Decline the invitee's consent, once its closing status is ledgered.
+
+        The consent write is the Reject's own effect: the same function a
+        replica runs from the Reject's entry, with the Reject's
+        ``published`` as the record's time (ADR-0114).
+        """
+        assert self.datalayer is not None
+        assert self._closed is not None
+        participant, published = self._closed
         case = self.datalayer.read_case(self.case_id)
         declined = (
             apply_stub_reject(case, participant, published)

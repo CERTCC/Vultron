@@ -295,7 +295,7 @@ KNOWN_ALLOWLIST: frozenset[tuple[str, str]] = frozenset(
         # is wrong disposition here (ADR-0114, CM-11-007).
         (
             f"{_NODES}/invite_reject_participant.py",
-            "ApplyInviteRejectToParticipantNode.update",
+            "ApplyInviteRejectToParticipantNode._after_commit",
         ),
     }
 )

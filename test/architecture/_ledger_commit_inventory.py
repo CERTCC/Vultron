@@ -271,6 +271,12 @@ _MODULE_PASS_THROUGH_SEMANTIC_TYPES: dict[str, frozenset[str]] = {
     "vultron.core.behaviors.case.nodes.content_offer": frozenset(
         {"self._semantic_type()", "offer.kind.change.value"}
     ),
+    # The relays' nested ``commit_and_apply_decision`` commits the consent-row
+    # entries ``consent_row_entry`` builds, whose two constants the scan finds
+    # in ``copy_commit``; it goes with the relays' conversion (#6552).
+    "vultron.core.behaviors.embargo.decided_entries": frozenset(
+        {"entry.semantic_type"}
+    ),
 }
 
 
@@ -495,7 +501,7 @@ def _semantic_type_positional_values(
     """Each ``*SEMANTIC_TYPE`` constant passed as a positional call argument.
 
     A commit helper that takes the semantic type positionally
-    (``_commit_one(case_id, object_id, CREATE_CASE_SEMANTIC_TYPE, ...)``) is found
+    (``_queue(case_id, object_id, CREATE_CASE_SEMANTIC_TYPE, ...)``) is found
     here.  A constant only *compared* against an entry's ``semantic_type`` — a
     replay slot's condition — is never a call argument, so it is not counted.
     """

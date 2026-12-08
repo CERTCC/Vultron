@@ -24,6 +24,7 @@ import pytest
 from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.events import MessageSemantics
@@ -105,7 +106,7 @@ def dl() -> Iterator[SqliteDataLayer]:
 def _call_use_case(
     activity: as_Activity,
     use_case_class: Callable[..., Any],
-    dl: SqliteDataLayer | None = None,
+    dl: SqliteDataLayer,
     expected: HandlerDisposition = HandlerDisposition.APPLIED,
 ) -> None:
     from test.support.received import received_event
@@ -116,7 +117,7 @@ def _call_use_case(
     assert event.semantic_type in MessageSemantics
 
     try:
-        result = run_in_act(use_case_class(dl, event))
+        result = run_in_act(use_case_class(dl, event, **use_case_ports(dl)))
     except Exception as e:  # noqa: BLE001  # ruff-baseline #3989
         pytest.fail(f"Use case raised an exception: {e}")
     # A handler reports what it did with the message (HP-01-003, #2255).

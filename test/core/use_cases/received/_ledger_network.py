@@ -25,7 +25,7 @@ import json
 from collections.abc import Sequence
 from typing import Any, cast
 
-from test.support.act_runner import in_act
+from test.support.embargo_entry_commits import commit_embargo_entries
 from test.support.embargo_register import (
     activate,
     propose,
@@ -53,7 +53,6 @@ from vultron.adapters.driven.ledger_position_stamp import (
     with_sender_ledger_position,
 )
 from vultron.adapters.driven.sender_sequence_stamp import with_sender_sequence
-from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
@@ -66,7 +65,6 @@ from vultron.adapters.outbox_sealed_body import (
 )
 from vultron.core.behaviors.embargo.copy_commit import (
     PlannedEmbargoEntry,
-    commit_and_apply_embargo_entries,
     consent_row_entry,
 )
 from vultron.core.models._helpers import _as_id
@@ -146,13 +144,9 @@ def commit_entries_in_act(
     case_id: str,
     entries: Sequence[PlannedEmbargoEntry],
 ) -> EmbargoCaseFile:
-    """Commit *entries* as one act, as the node that plans them would.
-
-    The ledger commit reads the act's instant (ADR-0176), so a test that
-    commits planned entries outside a tree run opens the act itself.
-    """
-    with in_act():
-        return commit_and_apply_embargo_entries(datalayer, case_id, entries)
+    """Commit *entries* as the CASE_MANAGER's one act, as the node planning
+    them would: a trial, a work-list loop of commits, then a save."""
+    return commit_embargo_entries(datalayer, MANAGER, case_id, entries)
 
 
 class LedgerNetwork:
@@ -679,13 +673,11 @@ class LedgerNetwork:
         """The CASE_MANAGER's planned entry for *change*, caused by *cause_id*."""
         dl = self.stores[MANAGER]
         return consent_row_entry(
-            datalayer=dl,
             trigger_activity=TriggerActivityAdapter(dl),
             actor_id=MANAGER,
             case_id=self.case_id,
             change=change,
             cause_id=cause_id,
-            sync_port=SyncActivityAdapter(dl),
             in_reply_to=None,
             at=authored_at(),
         )

@@ -22,7 +22,6 @@ registry's label for that payload (ADR-0140); the caller names only its
 ``log_object_id``.
 """
 
-from collections.abc import Callable
 from typing import cast
 
 from py_trees.ports import PortInformation
@@ -34,7 +33,7 @@ from vultron.core.behaviors.act_key_ports import (
 )
 from vultron.core.behaviors.act_keys import OBJECT_ID
 from vultron.core.behaviors.case_manager_commit import (
-    _CommitCaseManagerActivityBase,
+    _ComposedCaseManagerActivityBase,
 )
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.events.base import MessageSemantics
@@ -47,7 +46,7 @@ DEMO_LOG_ENTRY_SEMANTIC_TYPE = (
 )
 
 
-class CommitDemoLogEntryNode(_CommitCaseManagerActivityBase):
+class CommitDemoLogEntryNode(_ComposedCaseManagerActivityBase):
     """Commit the CASE_MANAGER's ``Announce(VulnerabilityCase)`` for the demo verb.
 
     Addressed to nobody: the commit tree's fan-out announces the entry to the
@@ -65,7 +64,7 @@ class CommitDemoLogEntryNode(_CommitCaseManagerActivityBase):
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
-        **_CommitCaseManagerActivityBase.INPUT_PORTS,
+        **_ComposedCaseManagerActivityBase.INPUT_PORTS,
         **act_key_ports(OBJECT_ID),
     }
 
@@ -84,10 +83,7 @@ class CommitDemoLogEntryNode(_CommitCaseManagerActivityBase):
         #: The entry this node's commit recorded; ``None`` until it lands.
         self.committed_entry: CaseLedgerEntry | None = None
 
-    def _record(
-        self, activity_id: str, send_and_commit: Callable[[], None]
-    ) -> None:
-        send_and_commit()
+    def _recorded(self, activity_id: str) -> None:
         object_id = act_value(self, OBJECT_ID, str)
         self.committed_entry = next(
             (

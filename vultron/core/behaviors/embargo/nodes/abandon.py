@@ -57,15 +57,13 @@ BT-17-001):
   place.
 """
 
-from functools import partial
+import json
+from collections.abc import Callable
 from typing import cast
 
 from py_trees.common import Status
 
-from vultron.core.behaviors.embargo.copy_commit import (
-    PlannedEmbargoEntry,
-    commit_and_apply_embargo_entries,
-)
+from vultron.core.behaviors.embargo.copy_commit import PlannedEmbargoEntry
 from vultron.core.behaviors.embargo.nodes.abandon_effect import (
     ApplyEmbargoAbandonmentFromLedgerNode,
 )
@@ -77,7 +75,8 @@ from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
 )
-from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
+from vultron.core.behaviors.sync.commit_entries import PlannedLedgerEntry
+from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.behaviors.sync.nodes._helpers import _extract_id_from_field
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.embargo_apply import (
@@ -321,32 +320,46 @@ class AbandonEmbargoProposalsLifecycleNode(_EmbargoLifecycleNode):
         dl = cast(CaseOutboxPersistence, self.datalayer)
         em_before = self._em_state()
         entries = recorded_entries_for_case(case_id=self._case_id_value, dl=dl)
-        committed = 0
-        # One act: every activity is built (which stores it), committed and
-        # applied in one transaction, so a failure on any proposal abandons
-        # none of them (ADR-0146).
-        with dl.transaction():
-            for embargo_id, invite_id in self._proposals.items():
-                planned = self._planned_entries(
-                    dl, actor_id, entries, embargo_id, invite_id
-                )
-                commit_and_apply_embargo_entries(
-                    dl, self._case_id_value, planned
-                )
-                committed += len(planned)
-        self.feedback_message = (
+        # One act: the trial runs over every proposal's entries before the
+        # first commit, and the loop after this step builds (which stores),
+        # commits and applies them in one transaction, so a failure on any
+        # proposal abandons none of them (ADR-0146, BT-25-002).
+        planned = [
+            entry
+            for embargo_id, invite_id in self._proposals.items()
+            for entry in self._planned_entries(
+                dl, actor_id, entries, embargo_id, invite_id
+            )
+        ]
+        applied = self._plan_embargo_entries(self._case_id_value, planned)
+        self._report_once_committed(
             f"CASE_MANAGER abandoned {len(self._proposals)} open proposal(s)"
-            f" on case '{self._case_id_value}' with {committed} committed"
+            f" on case '{self._case_id_value}' with {len(planned)} committed"
             " entr(y/ies)"
         )
-        self.logger.info("%s: %s", self.name, self.feedback_message)
         return EmbargoLifecycleResult(
             em_before=em_before,
-            em_after=self._em_state(),
+            em_after=applied.case.em_state,
             case_changed=bool(self._proposals),
             case_embargo_changed=False,
             participant_changes=[],
         )
+
+    def _sent(
+        self, semantic_type: str, build: Callable[[], tuple[str, str]]
+    ) -> PlannedLedgerEntry:
+        """The entry of an activity *build* builds when its turn comes."""
+
+        def _build() -> LedgerEntryToCommit:
+            activity_id, blob = build()
+            return LedgerEntryToCommit(
+                case_id=self._case_id_value,
+                object_id=activity_id,
+                semantic_type=semantic_type,
+                payload_snapshot=json.loads(blob),
+            )
+
+        return PlannedLedgerEntry(build=_build)
 
     def _planned_entries(
         self,
@@ -358,49 +371,40 @@ class AbandonEmbargoProposalsLifecycleNode(_EmbargoLifecycleNode):
     ) -> list[PlannedEmbargoEntry]:
         """The entries that abandon one proposal: its cancel, then each ``Undo``.
 
-        Builds each activity now, inside the act's transaction.
+        Each activity is built when the work-list loop reaches its entry,
+        inside the act's transaction.
         """
         assert self.trigger_activity_factory is not None
         factory = self.trigger_activity_factory
-        commit = partial(
-            commit_emitted_activity,
-            datalayer=dl,
-            actor_id=actor_id,
-            case_id=self._case_id_value,
-        )
+        at = self._require_act_instant()
+
+        def _undo(invite: str) -> tuple[str, str]:
+            return factory.undo_embargo_invite(
+                invite_id=invite,
+                case_id=self._case_id_value,
+                actor=actor_id,
+                to=None,
+                at=at,
+            )
+
         if holds_received_activity(dl, invite_id):
             # Declining the proposal it received (ADR-0152).  The abandon
             # rejects the one Invite it received, not a changed answer, so
             # the id is derived (ID-04-004).
-            cancel_id, cancel_blob = factory.reject_embargo(
-                proposal_id=invite_id,
-                case_id=self._case_id_value,
-                actor=actor_id,
-                to=None,
-                derived_id=True,
-                at=self._require_act_instant(),
-            )
-            cancel = partial(
-                commit,
-                activity_id=cancel_id,
-                activity_blob=cancel_blob,
-                semantic_type=_REJECT_SEMANTIC_TYPE,
+            cancel = self._sent(
+                _REJECT_SEMANTIC_TYPE,
+                lambda: factory.reject_embargo(
+                    proposal_id=invite_id,
+                    case_id=self._case_id_value,
+                    actor=actor_id,
+                    to=None,
+                    derived_id=True,
+                    at=at,
+                ),
             )
         else:
             # Withdrawing the proposal it sent itself (ADR-0152).
-            cancel_id, cancel_blob = factory.undo_embargo_invite(
-                invite_id=invite_id,
-                case_id=self._case_id_value,
-                actor=actor_id,
-                to=None,
-                at=self._require_act_instant(),
-            )
-            cancel = partial(
-                commit,
-                activity_id=cancel_id,
-                activity_blob=cancel_blob,
-                semantic_type=_UNDO_SEMANTIC_TYPE,
-            )
+            cancel = self._sent(_UNDO_SEMANTIC_TYPE, lambda: _undo(invite_id))
         planned = [
             # The cancel is the CANCEL step (ADR-0122): committed, then
             # copied through the one apply function (ADR-0124).
@@ -411,27 +415,18 @@ class AbandonEmbargoProposalsLifecycleNode(_EmbargoLifecycleNode):
                 commit=cancel,
             )
         ]
-        for relayed_id in relayed_invite_ids(
-            entries, actor_id, embargo_id, invite_id
-        ):
-            undo_id, undo_blob = factory.undo_embargo_invite(
-                invite_id=relayed_id,
-                case_id=self._case_id_value,
-                actor=actor_id,
-                to=None,
-                at=self._require_act_instant(),
+        planned.extend(
+            PlannedEmbargoEntry(
+                change=None,
+                commit=self._sent(
+                    _UNDO_SEMANTIC_TYPE,
+                    lambda relayed=relayed_id: _undo(relayed),
+                ),
             )
-            planned.append(
-                PlannedEmbargoEntry(
-                    change=None,
-                    commit=partial(
-                        commit,
-                        activity_id=undo_id,
-                        activity_blob=undo_blob,
-                        semantic_type=_UNDO_SEMANTIC_TYPE,
-                    ),
-                )
+            for relayed_id in relayed_invite_ids(
+                entries, actor_id, embargo_id, invite_id
             )
+        )
         return planned
 
     def _em_state(self) -> EM:

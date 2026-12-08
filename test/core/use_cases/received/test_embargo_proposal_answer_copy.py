@@ -23,6 +23,7 @@ the CASE_MANAGER's (CM-23-016).  Each test runs one store per actor
 """
 
 import json
+import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any, cast
@@ -48,7 +49,6 @@ from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID as CASE_KEY
-from vultron.core.behaviors.sync import commit_tree
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_consent import EmbargoConsent
@@ -347,8 +347,10 @@ def test_a_forced_commit_failure_leaves_no_write_behind(
     before_embargoes = _embargo_records(net)
 
     with pytest.MonkeyPatch.context() as patch:
-        fail_commits(patch, commit_tree)
-        with pytest.raises(VultronBTInternalError, match="commit failed"):
+        fail_commits(patch)
+        with pytest.raises(
+            VultronBTInternalError, match="VultronLedgerCommitRefusedError"
+        ):
             act(net)
 
     assert _case_file(net, MANAGER) == before_file
@@ -396,12 +398,13 @@ def test_a_row_commit_that_fails_leaves_no_write_behind() -> None:
     with pytest.MonkeyPatch.context() as patch:
         failed = fail_commits(
             patch,
-            commit_tree,
             when=lambda kw: (
                 kw["semantic_type"] == CREATE_EMBARGO_CONSENT_SEMANTIC_TYPE
             ),
         )
-        with pytest.raises(VultronBTInternalError, match="commit failed"):
+        with pytest.raises(
+            VultronBTInternalError, match="VultronLedgerCommitRefusedError"
+        ):
             _propose(net)
 
     assert failed, "the act's own entry committed before the row's failed"
@@ -902,8 +905,10 @@ def test_an_accept_whose_re_issued_row_did_not_commit_is_not_kept() -> None:
     row_before = _invitee_row(net, MANAGER, revision_id)
     at = _later()
     with pytest.MonkeyPatch.context() as patch:
-        failed = fail_commits(patch, commit_tree, when=_is_invitee_row_update)
-        with pytest.raises(VultronBTInternalError, match="commit failed"):
+        failed = fail_commits(patch, when=_is_invitee_row_update)
+        with pytest.raises(
+            VultronBTInternalError, match="VultronLedgerCommitRefusedError"
+        ):
             _accept(net, at=at)
     assert len(failed) == 1
 
@@ -1076,8 +1081,10 @@ def test_a_received_withdrawal_whose_row_commit_fails_writes_no_row() -> None:
     net, revision_id = _bystander_agreed_to_a_revision("withdraw-row-fails")
 
     with pytest.MonkeyPatch.context() as patch:
-        fail_commits(patch, commit_tree)
-        with pytest.raises(VultronBTInternalError, match="commit failed"):
+        fail_commits(patch)
+        with pytest.raises(
+            VultronBTInternalError, match="VultronLedgerCommitRefusedError"
+        ):
             _bystander_leaves(net)
 
     assert _row(net, MANAGER, BYSTANDER, net.initial_embargo_id) is (_S.AGREED)
@@ -1085,6 +1092,34 @@ def test_a_received_withdrawal_whose_row_commit_fails_writes_no_row() -> None:
     assert _LEAVE not in committed_semantic_types(
         net.stores[MANAGER], net.case_id
     )
+
+
+@pytest.mark.parametrize("commits", [True, False], ids=["kept", "refused"])
+def test_the_withdrawal_is_reported_only_once_its_entries_commit(
+    caplog: pytest.LogCaptureFixture, commits: bool
+) -> None:
+    """The node's "Recorded withdrawal" INFO follows the commits, so a run
+    the ledger refuses never reports a change it did not keep."""
+    net, _revision_id = _bystander_agreed_to_a_revision(
+        f"withdraw-log-{commits}"
+    )
+
+    with pytest.MonkeyPatch.context() as patch, caplog.at_level(logging.INFO):
+        if commits:
+            _bystander_leaves(net)
+        else:
+            fail_commits(patch)
+            with pytest.raises(VultronBTInternalError):
+                _bystander_leaves(net)
+
+    reported = [
+        r
+        for r in caplog.records
+        if r.levelno == logging.INFO
+        and r.name.endswith("RecordParticipantWithdrawalNode")
+        and "Recorded withdrawal of" in r.getMessage()
+    ]
+    assert len(reported) == (1 if commits else 0)
 
 
 @pytest.mark.spec("CLP-07-015")
@@ -1101,8 +1136,10 @@ def test_a_received_act_whose_consequence_fails_keeps_no_entry_for_it() -> (
     outbox_before = list(dl.outbox_list())
 
     with pytest.MonkeyPatch.context() as patch:
-        failed = fail_commits(patch, commit_tree)
-        with pytest.raises(VultronBTInternalError, match="commit failed"):
+        failed = fail_commits(patch)
+        with pytest.raises(
+            VultronBTInternalError, match="VultronLedgerCommitRefusedError"
+        ):
             _bystander_leaves(net)
     assert failed, "the fault came after the Leave's own commit"
 

@@ -648,7 +648,6 @@ def test_a_termination_whose_stub_re_issue_fails_is_not_kept(
     from vultron.core.behaviors.case.stub_invite_lifetime import (
         outstanding_stale_stubs,
     )
-    from vultron.core.behaviors.sync import commit_tree
     from vultron.core.models._helpers import now_utc
     from vultron.core.models.case_ledger_entry import CaseLedgerEntry
     from vultron.errors import VultronBTInternalError
@@ -666,7 +665,6 @@ def test_a_termination_whose_stub_re_issue_fails_is_not_kept(
     with pytest.MonkeyPatch.context() as mp:
         failed = fail_commits(
             mp,
-            commit_tree,
             when=lambda kw: kw["semantic_type"] == "invite_actor_to_case",
         )
         with pytest.raises(VultronBTInternalError, match="commit failed"):
@@ -918,7 +916,6 @@ def test_a_failed_replacement_waits_while_a_later_revision_is_open(
     commits, queues and stores nothing.
     """
     from test.support.ledger import fail_commits
-    from vultron.core.behaviors.sync import commit_tree
     from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 
     owner, invitee, dl, case, revision_id, invite = (
@@ -929,7 +926,6 @@ def test_a_failed_replacement_waits_while_a_later_revision_is_open(
     with pytest.MonkeyPatch.context() as mp:
         failed = fail_commits(
             mp,
-            commit_tree,
             when=lambda kw: kw["semantic_type"] == "invite_actor_to_case",
         )
         result = _run_reissue(dl, case.id_, owner.id_)

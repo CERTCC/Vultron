@@ -37,6 +37,7 @@ relevant_packages:
   - transitions
   - vultron/bt/embargo_management
   - vultron/core/behaviors/embargo
+  - vultron/core/behaviors/embargo_entry_commits.py
   - vultron/core/models/case_participant/
   - vultron/core/models/embargo_apply/
   - vultron/core/behaviors/sync/nodes
@@ -302,13 +303,13 @@ raises `VultronEntryRefusedError` otherwise. It never runs `apply_pec_transition
   (`EmbargoConsent.build_id(embargo_id, actor_id)`) and `attributedTo`, the
   participant's actor. A participant record stamps its actor on every row it
   holds, so compare rows with `attributed_to` set, or compare states.
-- **The CASE_MANAGER side** is `commit_and_apply_embargo_entries()`
-  (`vultron/core/behaviors/embargo/copy_commit.py`): in one `transaction()` it
-  trial-applies every planned entry, commits them in order, then saves the
-  result; a refused trial or a failed commit writes nothing. In a received
-  tree the act's own entry commits in the same transaction, so it is not kept
-  either (ADR-0146, ADR-0214). `consent_row_entry()` builds the planned entry
-  for one row.
+- **The CASE_MANAGER side** is a `ComposesEmbargoEntryCommits` node
+  (`vultron/core/behaviors/embargo_entry_commits.py`): in one `transaction()` it
+  trial-applies every planned entry, commits them in order through its
+  work-list loop, then saves the result; a refused trial or a failed commit
+  writes nothing. In a received tree the act's own entry commits in the same
+  transaction, so it is not kept either (ADR-0146, ADR-0214).
+  `consent_row_entry()` builds the planned entry for one row.
 - **The replica side** subclasses `ApplyEmbargoChangeFromLedgerNode`
   (`sync/nodes/embargo_copy_effect.py`) and names its entry's change in
   `_change()`; a refused entry's received Add is held (SYNC-14-001) and the

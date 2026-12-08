@@ -29,14 +29,13 @@ from test.support.case_creation import (
     MANAGER,
     PROPOSAL,
     CaseCreation,
-    CreationOrderStore,
+    CreationStore,
     accept_case_proposal,
 )
 from test.support.ledger import fail_commits
 from vultron.core.behaviors.call_out.bundles.case_proposal import (
     CaseProposalCallOutBundle,
 )
-from vultron.core.behaviors.case.nodes import proposal_ledger
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_proposal_admission import (
     CaseProposalAdmissionRecord,
@@ -47,7 +46,7 @@ from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 
 
-def _rm_states(dl: CreationOrderStore, record: CaseParticipant) -> list[RM]:
+def _rm_states(dl: CreationStore, record: CaseParticipant) -> list[RM]:
     """*record*'s RM states, in the order it holds them."""
     states: list[RM] = []
     for status in record.participant_statuses:
@@ -58,7 +57,7 @@ def _rm_states(dl: CreationOrderStore, record: CaseParticipant) -> list[RM]:
     return states
 
 
-def _manager_rm_states(dl: CreationOrderStore) -> list[RM]:
+def _manager_rm_states(dl: CreationStore) -> list[RM]:
     """Every RM state any stored record of the CASE_MANAGER holds."""
     return [
         state
@@ -136,9 +135,9 @@ def test_a_failed_creation_never_reaches_accepted(
     ``RM.ACCEPTED``.  The same store then creates the case once the commit
     succeeds, and only then holds it.
     """
-    dl = CreationOrderStore()
+    dl = CreationStore()
     with monkeypatch.context() as patch:
-        fail_commits(patch, proposal_ledger)
+        fail_commits(patch)
         failed = accept_case_proposal(dl=dl)
 
     assert failed.result.disposition is not HandlerDisposition.APPLIED
