@@ -31,6 +31,7 @@ from pydantic import ValidationError
 from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
@@ -115,7 +116,12 @@ class TestSvcSetStubSummaryUseCase:
             stub_summary="This is the summary",
         )
         run_in_act(
-            SvcSetStubSummaryUseCase(self.dl, request, clock=SystemClock())
+            SvcSetStubSummaryUseCase(
+                self.dl,
+                request,
+                clock=SystemClock(),
+                **use_case_ports(self.dl),
+            )
         )
 
         updated = self.dl.read_case(self.case.id_)
@@ -131,7 +137,12 @@ class TestSvcSetStubSummaryUseCase:
             stub_summary="Some summary",
         )
         run_in_act(
-            SvcSetStubSummaryUseCase(self.dl, request, clock=SystemClock())
+            SvcSetStubSummaryUseCase(
+                self.dl,
+                request,
+                clock=SystemClock(),
+                **use_case_ports(self.dl),
+            )
         )
 
         after = set(self.dl.outbox_list())
@@ -148,7 +159,12 @@ class TestSvcSetStubSummaryUseCase:
         )
         with pytest.raises(VultronNotFoundError):
             run_in_act(
-                SvcSetStubSummaryUseCase(self.dl, request, clock=SystemClock())
+                SvcSetStubSummaryUseCase(
+                    self.dl,
+                    request,
+                    clock=SystemClock(),
+                    **use_case_ports(self.dl),
+                )
             )
 
     def test_unknown_case_raises_not_found(self) -> None:
@@ -160,7 +176,12 @@ class TestSvcSetStubSummaryUseCase:
         )
         with pytest.raises(VultronNotFoundError):
             run_in_act(
-                SvcSetStubSummaryUseCase(self.dl, request, clock=SystemClock())
+                SvcSetStubSummaryUseCase(
+                    self.dl,
+                    request,
+                    clock=SystemClock(),
+                    **use_case_ports(self.dl),
+                )
             )
 
     def test_execute_overwrites_existing_stub_summary(self) -> None:
@@ -172,7 +193,12 @@ class TestSvcSetStubSummaryUseCase:
                 stub_summary=summary,
             )
             run_in_act(
-                SvcSetStubSummaryUseCase(self.dl, request, clock=SystemClock())
+                SvcSetStubSummaryUseCase(
+                    self.dl,
+                    request,
+                    clock=SystemClock(),
+                    **use_case_ports(self.dl),
+                )
             )
 
         updated = self.dl.read_case(self.case.id_)

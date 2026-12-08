@@ -33,8 +33,7 @@ from py_trees.common import Status
 from vultron.core.behaviors.case.nodes.suggest_actor.recorded_offer import (
     RecordedOfferAnswerInputMixin,
 )
-from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
-from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
+from vultron.core.behaviors.sync.commit_tree import EmitsWithComposedCommit
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
@@ -50,7 +49,7 @@ class RecommendationAnswerSubject(NamedTuple):
     recommended_id: str
 
 
-class _AnswerRecommenderNode(_EmitSingleActivityBase):
+class _AnswerRecommenderNode(EmitsWithComposedCommit):
     """Queue the CASE_MANAGER's answer to a recommender, then commit it.
 
     The answer is sent before it is recorded: a ledger entry records a
@@ -64,7 +63,7 @@ class _AnswerRecommenderNode(_EmitSingleActivityBase):
     """
 
     #: Ledger ``semantic_type`` of the answer, and the kind label of its id.
-    _SEMANTIC_TYPE: ClassVar[str]
+    _SENT_SEMANTIC_TYPE: ClassVar[str]
     #: Activity name for the log line.
     _LABEL: ClassVar[str]
     #: Whether the answer accepts (``True``) or rejects the recommendation.
@@ -81,7 +80,7 @@ class _AnswerRecommenderNode(_EmitSingleActivityBase):
     def _answer_id(self) -> str:
         assert self.actor_id is not None
         return derived_activity_id(
-            self._SEMANTIC_TYPE,
+            self._SENT_SEMANTIC_TYPE,
             self.actor_id,
             self.case_id,
             self._subject().recommendation_id,
@@ -105,18 +104,6 @@ class _AnswerRecommenderNode(_EmitSingleActivityBase):
             at=self._require_act_instant(),
             actor=self.actor_id,
             id_=self._answer_id(),
-        )
-
-    def _record_sent(self, activity_id: str, activity_blob: str) -> None:
-        # Exact blob as snapshot (VM-08-003): the factory sets context.
-        assert self.actor_id is not None
-        commit_emitted_activity(
-            datalayer=cast(CaseOutboxPersistence, self.datalayer),
-            actor_id=self.actor_id,
-            case_id=self.case_id,
-            activity_id=activity_id,
-            activity_blob=activity_blob,
-            semantic_type=self._SEMANTIC_TYPE,
         )
 
     def _on_success(self, activity_id: str, activity_blob: str) -> None:
@@ -166,7 +153,7 @@ class EmitAcceptActorRecommendationNode(_AnswerRecommenderNode):
     so the recommender can correlate the response.
     """
 
-    _SEMANTIC_TYPE = MessageSemantics.ACCEPT_ACTOR_RECOMMENDATION.value
+    _SENT_SEMANTIC_TYPE = MessageSemantics.ACCEPT_ACTOR_RECOMMENDATION.value
     _LABEL = "AcceptActorRecommendation"
     _ACCEPTS = True
 
@@ -221,7 +208,7 @@ class EmitAcceptRecordedRecommendationNode(_AnswerOnRecordNode):
     ID, carried as the recorded Offer's ``in_reply_to``.
     """
 
-    _SEMANTIC_TYPE = EmitAcceptActorRecommendationNode._SEMANTIC_TYPE
+    _SENT_SEMANTIC_TYPE = EmitAcceptActorRecommendationNode._SENT_SEMANTIC_TYPE
     _LABEL = EmitAcceptActorRecommendationNode._LABEL
     _ACCEPTS = True
 
@@ -233,7 +220,7 @@ class EmitRejectActorRecommendationNode(_AnswerOnRecordNode):
     recorded Offer's.
     """
 
-    _SEMANTIC_TYPE = MessageSemantics.REJECT_ACTOR_RECOMMENDATION.value
+    _SENT_SEMANTIC_TYPE = MessageSemantics.REJECT_ACTOR_RECOMMENDATION.value
     _LABEL = "RejectActorRecommendation"
     _ACCEPTS = False
 

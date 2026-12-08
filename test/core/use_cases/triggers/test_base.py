@@ -8,6 +8,7 @@ import pytest
 from test.support.act_clock import ACT_AT, CountingClock
 from test.support.act_runner import run_in_act
 from test.support.objects import make
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models._helpers import now_utc
@@ -40,7 +41,13 @@ class _MinimalTrigger(SvcActivityTriggerBase):
         *,
         clock: ClockPort,
     ) -> None:
-        super().__init__(dl, request, trigger_activity, clock=clock)
+        super().__init__(
+            dl,
+            request,
+            trigger_activity,
+            clock=clock,
+            **use_case_ports(dl),
+        )
         self.prepare_called = False
         self.build_tree_called = False
         self.handle_result_called = False
@@ -73,7 +80,13 @@ class _EmbargoTrigger(SvcEmbargoTriggerBase):
         *,
         clock: ClockPort,
     ) -> None:
-        super().__init__(dl, request, trigger_activity, clock=clock)
+        super().__init__(
+            dl,
+            request,
+            trigger_activity,
+            clock=clock,
+            **use_case_ports(dl),
+        )
         self.log_called = False
         self.tree_built = False
         self._subject: str | None = subject
@@ -276,11 +289,13 @@ def test_execute_returns_the_subtype_a_generic_subclass_binds() -> None:
         def _build_result(self) -> OfferResult:
             return OfferResult(offer=self._captured.get("offer"))
 
+    dl = MagicMock()
     uc = _OfferTrigger(
-        dl=MagicMock(),
+        dl=dl,
         request=object(),
         trigger_activity=MagicMock(),
         clock=SystemClock(),
+        **use_case_ports(dl),
     )
     result = run_in_act(uc)
     assert result == OfferResult(offer={"type": "Offer"})
@@ -472,6 +487,7 @@ def test_wire_render_port_is_published_to_the_tree() -> None:
             request=object(),
             trigger_activity=MagicMock(),
             wire_render_port=port,  # type: ignore[arg-type]
+            sync_port=MagicMock(),
             clock=SystemClock(),
         )
     )
@@ -621,8 +637,12 @@ def test_terminate_embargo_takes_the_sweep_alone() -> None:
         SvcTerminateEmbargoUseCase,
     )
 
+    dl = _store_with_case()
     uc = SvcTerminateEmbargoUseCase(
-        dl=_store_with_case(), request=object(), clock=SystemClock()
+        dl=dl,
+        request=object(),
+        clock=SystemClock(),
+        **use_case_ports(dl),
     )
     uc._at = now_utc()  # execute() reads the act's instant; called alone here
     decisions = uc._clock_decisions(_CASE_ID)

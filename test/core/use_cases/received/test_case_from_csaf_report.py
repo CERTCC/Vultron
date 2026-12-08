@@ -53,6 +53,7 @@ from test.support.objects import make
 from test.support.received import received_event
 from test.support.report_proposal import proposal_nodes
 from test.support.signing import resigned
+from test.support.use_case_ports import use_case_ports
 from test.wire.csaf._documents import section, vulnerability_report_document
 from vultron.adapters.driven.datalayer_sqlite import fresh_memory_url
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -822,6 +823,7 @@ def test_the_owner_replica_holds_the_items_and_references_it_was_sent() -> (
                 receipt.dl,
                 event,
                 trigger_activity=TriggerActivityAdapter(receipt.dl),
+                **use_case_ports(receipt.dl),
             ),
             at=RECEIVED_AT,
         )

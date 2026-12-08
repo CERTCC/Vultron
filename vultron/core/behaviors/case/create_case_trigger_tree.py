@@ -36,10 +36,6 @@ from vultron.core.behaviors.helpers import (
     UpdateActorOutbox,
 )
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.behaviors.sync.nodes.port_guard import (
-    RequireSyncPortNode,
-    RequireWireRenderPortNode,
-)
 from vultron.core.models._helpers import authored_times
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
@@ -242,8 +238,8 @@ def create_case_trigger_bt(
     no record is kept without its entry (CLP-07-013, #4442).  The outbox
     monitor is told of the ``Create`` only once the block commits
     (DL-02-004), so delivery never takes a ``Create`` whose case is then
-    rolled back.  The ports those commits need are checked first, so a
-    composition fault refuses before the case is written.
+    rolled back.  The ports those commits need come with the trigger, which
+    is built with them (HP-01-046).
     """
     act: list[py_trees.behaviour.Behaviour] = [
         _CreateCaseRecordNode(
@@ -265,8 +261,6 @@ def create_case_trigger_bt(
         name="CreateCaseTriggerBT",
         memory=False,
         children=[
-            RequireWireRenderPortNode(),
-            RequireSyncPortNode(),
             ActTransaction(name="CreateCaseAct", children=act),
         ],
     )

@@ -32,6 +32,7 @@ from test.support.received import (
     with_evidence,
 )
 from test.support.sender_guard import guard_tree, staged_sender_guard
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.act_key_scope import unscoped
 from vultron.core.behaviors.bridge import BTExecutionResult
@@ -909,12 +910,14 @@ def _probe_tree(probe: _Records) -> py_trees.behaviour.Behaviour:
 @pytest.mark.spec("CLP-10-005")
 def test_the_runner_runs_the_tree_once_as_the_receiver() -> None:
     probe = _Records()
+    receiver_dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER)
     verdict = run_received_tree(
         _probe_tree(probe),
-        dl=SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER),
+        dl=receiver_dl,
         request=_event(_RECEIVER),
         label="ProbeBT",
         case_id=_CASE_ID,
+        **use_case_ports(receiver_dl),
     )
     assert verdict == HandlerResult.applied()
     assert probe.ticks == 1
@@ -925,11 +928,13 @@ def test_the_runner_runs_the_tree_once_as_the_receiver() -> None:
 def test_the_runner_falls_back_to_the_stores_owner() -> None:
     """No ``receiving_actor_id`` stamp: the store's owner, never the sender."""
     probe = _Records()
+    receiver_dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER)
     run_received_tree(
         _probe_tree(probe),
-        dl=SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER),
+        dl=receiver_dl,
         request=_event(None),
         label="ProbeBT",
+        **use_case_ports(receiver_dl),
     )
     assert probe.seen["actor_id"] == _RECEIVER
 
@@ -945,12 +950,14 @@ class _NoOwnerStore:
 def test_the_runner_raises_when_no_receiver_can_be_resolved() -> None:
     """No stamp and no store owner: a wiring fault, never a refusal."""
     probe = _Records()
+    receiver_dl = _NoOwnerStore()
     with pytest.raises(VultronValidationError):
         run_received_tree(
             _probe_tree(probe),
-            dl=_NoOwnerStore(),  # type: ignore[arg-type]
+            dl=receiver_dl,  # type: ignore[arg-type]
             request=_event(None),
             label="ProbeBT",
+            **use_case_ports(receiver_dl),  # type: ignore[arg-type]
         )
     assert probe.ticks == 0
 
@@ -971,11 +978,13 @@ def _run_logged(
 ) -> HandlerResult:
     """Run *tree* through the runner with every record captured, DEBUG up."""
     with caplog.at_level(logging.DEBUG):
+        receiver_dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER)
         return run_received_tree(
             tree,
-            dl=SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER),
+            dl=receiver_dl,
             request=_event(_RECEIVER),
             label="ProbeBT",
+            **use_case_ports(receiver_dl),
         )
 
 
@@ -1087,12 +1096,14 @@ def test_the_runner_hands_its_reader_only_the_finished_run() -> None:
         return None
 
     tree = _probe_tree(_Records())
+    receiver_dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER)
     run_received_tree(
         tree,
-        dl=SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER),
+        dl=receiver_dl,
         request=_event(_RECEIVER),
         label="ProbeBT",
         reader=reader,
+        **use_case_ports(receiver_dl),
     )
     (outcome,) = seen
     assert outcome.tree is tree
@@ -1117,11 +1128,13 @@ def test_the_runner_builds_a_receiver_named_tree_for_the_actor_it_resolved(
         built_for.append(receiving_actor_id)
         return _probe_tree(probe)
 
+    receiver_dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER)
     verdict = run_received_tree(
         build,
-        dl=SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER),
+        dl=receiver_dl,
         request=_event(stamp),
         label="ProbeBT",
+        **use_case_ports(receiver_dl),
     )
     assert verdict == HandlerResult.applied()
     assert built_for == [_RECEIVER]
@@ -1147,13 +1160,15 @@ def test_the_runner_asks_a_lazy_judges_once_the_tree_is_built(
         assert built, "asked before the tree was built"
         return judges
 
+    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER)
     run = functools.partial(
         run_received_tree,
         build,
-        dl=SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER),
+        dl=dl,
         request=_event(_RECEIVER),
         label="ProbeBT",
         judges=judges_of_built,
+        **use_case_ports(dl),
     )
     if raises:
         with pytest.raises(VultronBTInternalError):
@@ -1170,11 +1185,13 @@ def test_the_runner_raises_before_building_when_no_receiver_resolves() -> None:
         built.append(receiving_actor_id)
         return _probe_tree(_Records())
 
+    receiver_dl = _NoOwnerStore()
     with pytest.raises(VultronValidationError):
         run_received_tree(
             build,
-            dl=_NoOwnerStore(),  # type: ignore[arg-type]
+            dl=receiver_dl,  # type: ignore[arg-type]
             request=_event(None),
             label="ProbeBT",
+            **use_case_ports(receiver_dl),  # type: ignore[arg-type]
         )
     assert built == []

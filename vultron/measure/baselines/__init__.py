@@ -30,9 +30,9 @@ the protocol, and writes nothing (CEH-01-001, CEH-01-002).
   joint models, built from the RM, CS and EM tables and the composite
   invariants.
 * :mod:`~vultron.measure.baselines.desiderata` — every desideratum with its
-  model, its baseline, and the implication pairs; and the desiderata of a
-  vendor's scope (:func:`scope_desiderata`), the one list case advice, the
-  case scores and the case shadow tool all read.
+  theme, its model, its baseline, and the implication pairs; and the
+  desiderata of a vendor's scope (:func:`scope_desiderata`), the one list
+  case advice, the case scores and the case shadow tool all read.
 * :mod:`~vultron.measure.baselines.values` — each vendor's desiderata
   values from any point of a joint walk (:func:`desiderata_values`), and a
   step's expected change (:func:`expected_change`); the chance each scope is
@@ -73,14 +73,15 @@ from vultron.measure.baselines.consent import (
     path_counts,
 )
 from vultron.measure.baselines.desiderata import (
+    CONTESTED,
     EXTENDED,
     NEAR_EQUAL_RATIO,
     ORIGINAL,
-    SCOPE_GROUPS,
     Desideratum,
-    Group,
     Implication,
     ModelName,
+    Origin,
+    Theme,
     baseline,
     case_state_query,
     desideratum_by_notation,
@@ -136,13 +137,13 @@ from vultron.measure.baselines.walk import (
 
 __all__ = [
     "CASE_STATE_MODEL",
+    "CONTESTED",
     "EXTENDED",
     "NEAR_EQUAL_RATIO",
     "ONE_VENDOR_MODEL",
     "ORIGINAL",
     "REVISION_MODEL",
     "RM_EVENTS",
-    "SCOPE_GROUPS",
     "SEATED_INVITEE_MODEL",
     "STUB_INVITEE_MODEL",
     "TWO_VENDOR_MODEL",
@@ -160,7 +161,6 @@ __all__ = [
     "Event",
     "EventKind",
     "ExpectedCounts",
-    "Group",
     "Implication",
     "Invitee",
     "Join",
@@ -170,11 +170,13 @@ __all__ = [
     "ModelSize",
     "Ordering",
     "OrderingQuery",
+    "Origin",
     "PathCounts",
     "RevisionOutcome",
     "Row",
     "Step",
     "StepRef",
+    "Theme",
     "VendorDesideratum",
     "VendorPath",
     "WalkEvent",

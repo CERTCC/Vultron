@@ -23,7 +23,7 @@ own not-found or refused result.
 
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any, NoReturn
+from typing import Any, NoReturn, cast
 
 import py_trees
 import pytest
@@ -37,6 +37,7 @@ from test.support.content_offer import (
 )
 from test.support.objects import make
 from test.support.products import PRODUCT_ID, VENDOR_RECORD
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -68,6 +69,7 @@ from vultron.core.behaviors.trigger_lookups import (
 )
 from vultron.core.models.actor import VultronOrganization
 from vultron.core.models.case_reference import CaseReferenceLink
+from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
 from vultron.core.use_cases.triggers.case import (
     SvcAcceptCaseContentOfferUseCase,
@@ -241,7 +243,11 @@ def _use_case(
         else object()
     )
     return use_case_class(
-        dl, request, trigger_activity=trigger_port, clock=SystemClock()
+        dl,
+        request,
+        trigger_activity=trigger_port,
+        clock=SystemClock(),
+        **use_case_ports(cast(CaseOutboxPersistence, dl)),
     )
 
 

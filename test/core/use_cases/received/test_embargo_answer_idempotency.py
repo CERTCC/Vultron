@@ -35,6 +35,7 @@ from test.support.objects import authored_at
 from test.support.owner_decision import owner_decision_body
 from test.support.received import extract_stamped, received_activity
 from test.support.signing import signed_body
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.behaviors.act_key_scope import unscoped
 from vultron.core.behaviors.bridge import BTBridge
@@ -535,7 +536,10 @@ def test_the_accept_trees_own_repeat_guard_stops_a_repeat() -> None:
     ).model_copy(update={"receiving_actor_id": MANAGER})
 
     result = run_tree(
-        BTBridge(datalayer=net.stores[MANAGER]),
+        BTBridge(
+            datalayer=net.stores[MANAGER],
+            **use_case_ports(net.stores[MANAGER]),
+        ),
         tree=tree,
         actor_id=MANAGER,
         activity=event,

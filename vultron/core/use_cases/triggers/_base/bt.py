@@ -144,9 +144,9 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
         dl: CaseOutboxPersistence,
         request: object,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
-        sync_port: SyncActivityPort | None = None,
         *,
+        wire_render_port: WireRenderPort,
+        sync_port: SyncActivityPort,
         clock: ClockPort,
     ) -> None:
         self._dl = dl

@@ -146,7 +146,7 @@ def _participant_offer() -> _Setup:
 
 
 SENDERS: dict[str, Callable[[], _Setup]] = {
-    "stub Invite (_EmitSingleActivityBase._record_sent)": _stub_invite,
+    "stub Invite (EmitsWithComposedCommit child)": _stub_invite,
     "Offer(CaseParticipant) to the Case Owner": _participant_offer,
 }
 

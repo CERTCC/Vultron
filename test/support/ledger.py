@@ -324,6 +324,7 @@ def fail_commits(
     *,
     allowed: int = 0,
     when: Callable[[dict[str, Any]], bool] = lambda _entry: True,
+    raises: Exception | None = None,
 ) -> list[str]:
     """Make the actor's own ledger commits fail, after *allowed* succeed.
 
@@ -336,7 +337,8 @@ def fail_commits(
     as normal.  A received act's own entry
     (:class:`~vultron.core.behaviors.case.nodes.lifecycle.CommitCaseLedgerEntryNode`)
     is never counted: the helper fails the entries an act commits of its
-    own.
+    own.  With *raises*, a counted commit past *allowed* raises it instead,
+    as a store fault inside the commit does.
 
     Returns:
         The ``object_id`` of every counted commit, in order, as it is made.
@@ -359,6 +361,8 @@ def fail_commits(
             seen.append(entry.object_id)
             if len(seen) > allowed:
                 ledger_entry_input.consume_ledger_entry()
+                if raises is not None:
+                    raise raises
                 self.stop(py_trees.common.Status.FAILURE)
                 self.feedback_message = "ForcedCommitFailure"
                 yield self

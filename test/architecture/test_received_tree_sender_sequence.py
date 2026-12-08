@@ -66,6 +66,7 @@ from test.core.use_cases.received.conftest import (
 from test.support.act_runner import run_in_act
 from test.support.objects import make
 from test.support.received import received_event, stamped
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge.bt_bridge import BTBridge
 from vultron.core.behaviors.case.receive_activity_tree import (
@@ -324,7 +325,7 @@ def _tree_at_the_case_manager(
     assert entry.use_case_class is not None
     with patch.object(BTBridge, "execute_with_setup", _capture):
         try:
-            run_in_act(entry.use_case_class(dl, event))
+            run_in_act(entry.use_case_class(dl, event, **use_case_ports(dl)))
         except _TreeCaptured as captured:
             return captured.tree
         finally:

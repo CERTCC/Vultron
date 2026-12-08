@@ -18,8 +18,7 @@
 
 Commits the genesis ``create_case`` entry plus the embargo, report,
 participant-record and case-status entries the CASE_MANAGER authors during
-initialization
-(ADR-0041 AC-4, CLP-07-013).  It is the one creation commit: composed by
+initialization (ADR-0041 AC-4, CLP-07-013).  It is the one creation commit: composed by
 ``create_case_proposal_received_tree`` and by the create-case trigger's
 ``create_case_trigger_bt``, so a case created either way commits the same
 entry sequence (BTND-07-003).
@@ -32,9 +31,9 @@ from typing import cast
 from py_trees.common import Status
 from py_trees.ports import NoDataAvailable, PortInformation
 
-from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.nodes.creation_records import (
     CREATE_CASE_SEMANTIC_TYPE,
+    _CreationRefusals,
     _EntryNotCommitted,
     creation_contents,
     creation_embargoes,
@@ -42,11 +41,10 @@ from vultron.core.behaviors.case.nodes.creation_records import (
 )
 from vultron.core.behaviors.case.offer_provenance import offer_for_report_or
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
+from vultron.core.behaviors.node_logger import fail_with_fault
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.run_cause import declare_cause
-from vultron.core.behaviors.sync.commit_tree import (
-    create_commit_log_entry_tree,
-)
+from vultron.core.behaviors.sync.commit_entries import ComposesLedgerCommits
 from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
@@ -62,12 +60,13 @@ from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.sync_helpers.recorded_entries import (
     _find_equivalent_recorded_entry,
 )
+from vultron.errors import VultronWiringError
 
 logger = logging.getLogger(__name__)
 
 
 class CommitNativeLedgerEntriesNode(
-    ReceivedRequestInputMixin, DataLayerActionWithPorts
+    _CreationRefusals, ReceivedRequestInputMixin, ComposesLedgerCommits
 ):
     """Commit canonical ledger entries natively for a new case's initialization.
 
@@ -91,14 +90,17 @@ class CommitNativeLedgerEntriesNode(
          set the genesis case status, so the status's ``attributed_to``
          names it; the activity's ``actor`` is its signer, SIG-05-005)
 
-    Every entry is required (CLP-07-013): the first entry that fails to
-    commit stops the sequence, so no later entry is committed out of order,
-    and the node returns FAILURE.  The records those entries carry were
-    written before this node ran.  Both creation trees run them, the queued
-    ``Accept``/``Create`` and this node in one ``ActTransaction`` (ADR-0146),
-    so the failure rolls back the case, its records, the queued activities
-    and every entry committed before it: no record is kept without its
-    entry (#4442).
+    The node builds every entry first and hands them over as its work list;
+    the commit subtree then runs once per entry, in that order, in the act's
+    own tree (:class:`ComposesLedgerCommits`, BT-25-001), so an internal
+    error on any entry is the act's.  Every entry is required (CLP-07-013):
+    the first entry that fails to commit stops the sequence, so no later
+    entry is committed out of order, and the node returns FAILURE.  The
+    records those entries carry were written before this node ran.  Both
+    creation trees run them, the queued ``Accept``/``Create`` and this node
+    in one ``ActTransaction`` (ADR-0146), so the failure rolls back the
+    case, its records, the queued activities and every entry committed
+    before it: no record is kept without its entry (#4442).
 
     On both paths it runs *after* the ``Create(VulnerabilityCase)`` is
     queued, which is also the genesis entry: the proposer must hold the case
@@ -145,6 +147,8 @@ class CommitNativeLedgerEntriesNode(
     def initialise(self) -> None:
         super().initialise()
         self._genesis_id: str | None = None  # the Create the records name
+        self._entries: list[LedgerEntryToCommit] = []
+        self._genesis_count = 0  # how many of _entries are the genesis
         self._case_id_bb = None
         self._create_activity_id_bb = None
         try:
@@ -158,8 +162,8 @@ class CommitNativeLedgerEntriesNode(
         except NoDataAvailable, NotImplementedError:
             pass
 
-    def _commit_genesis(self, case_id: str) -> None:
-        """Commit the built ``Create(VulnerabilityCase)`` as the genesis entry.
+    def _queue_genesis(self, case_id: str) -> None:
+        """Queue the built ``Create(VulnerabilityCase)`` as the genesis entry.
 
         See :func:`~.creation_records.genesis_record`; nothing is committed
         for a case that already has its genesis entry.
@@ -172,14 +176,12 @@ class CommitNativeLedgerEntriesNode(
             self._create_activity_id_bb,
         )
         if activity is not None:
-            self._commit_one(
-                case_id, case_id, CREATE_CASE_SEMANTIC_TYPE, activity
-            )
+            self._queue(case_id, case_id, CREATE_CASE_SEMANTIC_TYPE, activity)
 
-    def _commit_creation_embargoes(
+    def _queue_creation_embargoes(
         self, case: VulnerabilityCase, case_id: str
     ) -> None:
-        """Commit each embargo the creation wrote, in full (CLP-07-021).
+        """Queue each embargo the creation wrote, in full (CLP-07-021).
 
         One ``create_embargo_event`` entry per embargo the register names,
         in register order (:func:`~.creation_records.creation_embargoes`).
@@ -188,7 +190,7 @@ class CommitNativeLedgerEntriesNode(
         assert self.actor_id is not None
         port = self._require_trigger_activity_port()
         for embargo in creation_embargoes(case):
-            self._commit_one(
+            self._queue(
                 case_id,
                 embargo.id_,
                 MessageSemantics.CREATE_EMBARGO_EVENT.value,
@@ -201,27 +203,20 @@ class CommitNativeLedgerEntriesNode(
                 ),
             )
 
-    def _commit_one(
+    def _queue(
         self,
         case_id: str,
         object_id: str,
         semantic_type: str,
         activity: tuple[str, str],
     ) -> None:
-        """Commit one canonical ledger entry for a factory-built *activity*.
+        """Queue the entry for *activity*, a port's ``(id, sealed_blob)``.
 
-        *activity* is the ``(activity_id, sealed_blob)`` pair a
-        :class:`~vultron.core.ports.trigger_activity.TriggerActivityPort`
-        ``record_*`` method returned; the blob is the snapshot, verbatim
-        (VM-08-003).
-
-        Raises:
-            _EntryNotCommitted: The commit tree did not succeed.  Every
-                creation entry is required (CLP-07-013), so :meth:`update`
-                stops the sequence there.
+        The blob is the snapshot, verbatim (VM-08-003).  An entry an earlier
+        delivery committed is skipped: the commit would reuse it and announce
+        nothing again, so skipping saves only the rebuild (CP-05-008).
         """
         assert self.datalayer is not None
-        assert self.actor_id is not None
         entry = LedgerEntryToCommit(
             case_id=case_id,
             object_id=object_id,
@@ -229,35 +224,11 @@ class CommitNativeLedgerEntriesNode(
             payload_snapshot=json.loads(activity[1]),
         )
         dl = cast(CaseOutboxPersistence, self.datalayer)
-        held = _find_equivalent_recorded_entry(
-            **entry.model_dump(exclude={"check_freshness"}), dl=dl
-        )
-        if held is not None:
-            # Already committed and fanned out by an earlier delivery.  The
-            # commit tree would reuse the entry and announce nothing again
-            # (FanOutLogEntryNode), so skipping saves only the rebuild
-            # (CP-05-008).
-            logger.debug(
-                "%s: '%s' entry for '%s' already committed — skipping",
-                self.name,
-                semantic_type,
-                object_id,
-            )
-            return
-        result = BTBridge(datalayer=dl).execute_with_setup(
-            tree=create_commit_log_entry_tree(),
-            actor_id=self.actor_id,
-            ledger_entry_to_commit=entry,
-        )
-        result.raise_if_internal(f"{self.name}: {semantic_type} commit")
-        if result.status != Status.SUCCESS:
-            raise _EntryNotCommitted(
-                f"could not commit the '{semantic_type}' entry for"
-                f" '{object_id}' on case '{case_id}':"
-                f" {result.feedback_message}"
-            )
+        fields = entry.model_dump(exclude={"check_freshness"})
+        if _find_equivalent_recorded_entry(**fields, dl=dl) is None:
+            self._entries.append(entry)
 
-    def _commit_add_reports(
+    def _queue_add_reports(
         self, case: VulnerabilityCase, case_id: str
     ) -> None:
         assert self.datalayer is not None
@@ -290,17 +261,17 @@ class CommitNativeLedgerEntriesNode(
                 in_reply_to=offer_id,
                 at=self._require_act_instant(),
             )
-            self._commit_one(
+            self._queue(
                 case_id,
                 report_id,
                 MessageSemantics.ADD_REPORT_TO_CASE.value,
                 activity,
             )
 
-    def _commit_participant_records(
+    def _queue_participant_records(
         self, case: VulnerabilityCase, case_id: str
     ) -> None:
-        """Commit each seated record as it came into existence, then its moves.
+        """Queue each seated record as it came into existence, then its moves.
 
         Per record, ``Add(CaseParticipant, target=<case>)`` carries the record in full
         as it was created: its roles, its consent rows and its first status
@@ -337,7 +308,7 @@ class CommitNativeLedgerEntriesNode(
             created = participant.model_copy(
                 update={"participant_statuses": statuses[:1]}
             )
-            self._commit_one(
+            self._queue(
                 case_id,
                 participant_id,
                 ADD_CASE_PARTICIPANT_TO_CASE_SEMANTIC_TYPE,
@@ -350,7 +321,7 @@ class CommitNativeLedgerEntriesNode(
                 ),
             )
             for status in statuses[1:]:
-                self._commit_one(
+                self._queue(
                     case_id,
                     status.id_,
                     MessageSemantics.ADD_PARTICIPANT_STATUS_TO_PARTICIPANT.value,
@@ -364,7 +335,7 @@ class CommitNativeLedgerEntriesNode(
                     ),
                 )
 
-    def _commit_case_statuses(
+    def _queue_case_statuses(
         self, case: VulnerabilityCase, case_id: str
     ) -> None:
         assert self.datalayer is not None
@@ -391,7 +362,7 @@ class CommitNativeLedgerEntriesNode(
                 in_reply_to=self._genesis_id,
                 at=self._require_act_instant(),
             )
-            self._commit_one(
+            self._queue(
                 case_id,
                 status_id,
                 MessageSemantics.ADD_CASE_STATUS_TO_CASE.value,
@@ -409,14 +380,11 @@ class CommitNativeLedgerEntriesNode(
             self.feedback_message = "case_id not found in blackboard"
             return Status.FAILURE
 
-        # Audit-best-effort skip (ADR-0087; NOT Regime 1). A missing case
-        # skips as SUCCESS: the node runs last, after the node that wrote the
-        # case (and, on the accept flow, EmitCreateVulnerabilityCaseNode, which
-        # hard-fails on an absent case via _require_case), so the coordination
-        # decision belongs to those nodes. The distinct hard-fail here is a failed
-        # *genesis commit* (case present, write fails) — see _commit_one and the
-        # paired tests test_genesis_create_case_failure_aborts /
-        # test_case_not_found_is_best_effort_success. Conformance allowlist.
+        # Audit-best-effort skip (ADR-0087; NOT Regime 1): the node runs last,
+        # after the nodes that wrote the case and hard-fail on its absence, so
+        # a missing case skips as SUCCESS; the hard-fail here is a failed
+        # genesis commit (test_genesis_create_case_failure_aborts /
+        # test_case_not_found_is_best_effort_success). Conformance allowlist.
         raw_case = self.datalayer.read_case(case_id)
         if raw_case is None:
             logger.warning(
@@ -436,23 +404,22 @@ class CommitNativeLedgerEntriesNode(
         # root of the hash chain.  A failure rolls the Create and Accept back
         # with the case before delivery is told of them (ADR-0146, DL-02-004);
         # pinned by test_a_genesis_commit_failure_queues_neither_accept_nor_create.
+        self._entries = []
         try:
-            self._commit_genesis(case_id)
+            self._queue_genesis(case_id)
         except _EntryNotCommitted as exc:
-            return self._genesis_failed(case, str(exc))
+            return self._genesis_failed(str(exc), fail=fail_with_fault)
+        self._genesis_count = len(self._entries)
         self._genesis_id = (
             self._create_activity_id_bb or self._followed_act_id()
         )
-        if self._genesis_id is not None:
-            declare_cause(self.actor_id, self._genesis_id)
 
-        failed: str | None = None
         try:
             # 2. create_embargo_event, one per embargo the creation wrote
             #    (actor = CaseActor)
-            self._commit_creation_embargoes(case, case_id)
+            self._queue_creation_embargoes(case, case_id)
             # 3. add_report_to_case  (actor = CaseActor)
-            self._commit_add_reports(case, case_id)
+            self._queue_add_reports(case, case_id)
             # 3b. one Add per item and reference, in full (CLP-07-021)
             for object_id, semantic_type, activity in creation_contents(
                 self.datalayer,
@@ -462,37 +429,41 @@ class CommitNativeLedgerEntriesNode(
                 self._require_act_instant(),
                 in_reply_to=self._genesis_id,
             ):
-                self._commit_one(case_id, object_id, semantic_type, activity)
+                self._queue(case_id, object_id, semantic_type, activity)
             # 4. per record: add_case_participant_to_case, then its later
             #    statuses  (actor = CaseActor)
-            self._commit_participant_records(case, case_id)
+            self._queue_participant_records(case, case_id)
             # 5. add_case_status  (actor = CaseActor, its signer; the
             #    status's attributed_to names the owner, SIG-05-005)
-            self._commit_case_statuses(case, case_id)
+            self._queue_case_statuses(case, case_id)
         except _EntryNotCommitted as exc:
-            failed = str(exc)
-        if failed is not None:
-            # Every creation entry is required (CLP-07-013): stop here, so no
-            # later entry is committed out of order, and fail.
-            self.feedback_message = (
-                f"{failed} — the case's creation entries stop there"
-                " (CLP-07-013)"
-            )
-            logger.error("%s: %s", self.name, self.feedback_message)
-            return Status.FAILURE
+            return self._sequence_stopped(str(exc), fail=fail_with_fault)
+        self._publish_entries(self._entries)
+        return Status.SUCCESS
 
+    def _after_commit(self) -> Status:
+        assert self.actor_id is not None
+        if self._genesis_id is not None:
+            declare_cause(self.actor_id, self._genesis_id)
         logger.info(
             "%s: native ledger entries committed for case '%s' (ADR-0041 AC-4)",
             self.name,
-            case_id,
+            self._case_id_bb,
         )
         return Status.SUCCESS
 
-    def _genesis_failed(self, case: VulnerabilityCase, reason: str) -> Status:
-        """Report a failed genesis entry as FAILURE."""
-        self.feedback_message = (
-            f"genesis create_case ledger commit failed for case"
-            f" '{case.id_}' ({reason}) — the CASE_MANAGER ledger has no root"
+    def _on_commit_refused(self, reason: str) -> Status:
+        """FAILURE naming the refused entry; raises when the loop names none."""
+        index, refused = self._refused_index(), self._refused_entry()
+        if index is None or refused is None:
+            raise VultronWiringError(
+                f"{self.name}: a refused commit stopped at no entry of case"
+                f" '{self._case_id_bb}': {reason}"
+            )
+        failed = (
+            f"could not commit the '{refused.semantic_type}' entry for"
+            f" '{refused.object_id}' on case '{refused.case_id}': {reason}"
         )
-        logger.error("%s: %s", self.name, self.feedback_message)
-        return Status.FAILURE
+        if index < self._genesis_count:
+            return self._genesis_failed(failed)
+        return self._sequence_stopped(failed)

@@ -113,9 +113,9 @@ class _SvcBtStubUseCase(SvcBTTriggerBase[StatusResult]):
         dl: CaseOutboxPersistence,
         request: object,
         trigger_activity: TriggerActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
-        sync_port: SyncActivityPort | None = None,
         *,
+        wire_render_port: WireRenderPort,
+        sync_port: SyncActivityPort,
         clock: ClockPort,
     ) -> None:
         super().__init__(

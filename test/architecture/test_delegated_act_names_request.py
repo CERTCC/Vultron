@@ -525,8 +525,8 @@ def test_the_scan_finds_the_known_commit_caused_emits() -> None:
         "record_embargo_consent_created",
         "record_embargo_consent_updated",
         "announce_vulnerability_case",
-        "commit_case_participant_added",
-        "commit_participant_status_added",
+        "case_participant_added_entry",
+        "participant_status_added_entry",
         "consent_row_entry",
         "commit_and_apply_decision",
         "decide_commit_and_apply",
@@ -548,7 +548,7 @@ def test_the_scan_finds_the_known_commit_caused_emits() -> None:
         f"{core}/embargo/nodes/relay.py"
         "::RelayEmbargoInviteToEachNode._invite_where_legal",
         f"{core}/case/nodes/proposal_ledger.py"
-        "::CommitNativeLedgerEntriesNode._commit_participant_records",
+        "::CommitNativeLedgerEntriesNode._queue_participant_records",
     } <= sites, sorted(sites)
 
 

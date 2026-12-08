@@ -197,8 +197,8 @@ class CaseParticipant(CoreObject, EmbargoConsentRowsMixin):
             PropertyValueKind.SET,
         ),
     )
-    # The participant has joined the case: it was seated by the case
-    # initialization sequence (CM-14-001) or it accepted its stub Invite
+    # The participant has joined the case: it was seated by case
+    # initialization (CM-14-001) or it accepted its stub Invite
     # (CM-10-004, ADR-0114).  One input to the case-level active check
     # (``VulnerabilityCase.is_active_participant``), never the answer itself.
     # Replicated with the record so every replica derives the same answer.

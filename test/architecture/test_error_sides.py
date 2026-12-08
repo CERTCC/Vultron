@@ -320,7 +320,7 @@ _SIDES: dict[str, tuple[Side, str]] = {
     # --- core behaviors and services ----------------------------------------
     "_EntryNotCommitted": (
         "internal",
-        "this actor's own creation entry did not commit",
+        "this actor's own creation entry cannot be built from its records",
     ),
     "UnrecordedOfferAnswerError": (
         "refusal",

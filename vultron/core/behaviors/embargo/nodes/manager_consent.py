@@ -34,8 +34,6 @@ nothing.  A row that has already left ``UNINVITED`` (a redelivered proposal) is
 left alone.
 """
 
-from typing import cast
-
 import py_trees
 from py_trees.common import Status
 
@@ -51,7 +49,8 @@ from vultron.core.behaviors.call_out.bundles.embargo import (
     EmbargoCallOutBundle,
 )
 from vultron.core.behaviors.embargo.decided_entries import (
-    decide_commit_and_apply,
+    ComposesEmbargoDecisionCommits,
+    decide_embargo_act,
 )
 from vultron.core.behaviors.embargo.nodes.proposer_port import (
     EMBARGO_PROPOSER_INPUT,
@@ -67,7 +66,6 @@ from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.sender_entitlement import is_case_owner
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -167,7 +165,9 @@ class ManagerHoldsUndecidedEmbargoStakeNode(DataLayerConditionWithPorts):
 
 
 class RecordManagerEmbargoConsentNode(
-    ReceivedRequestInputMixin, DataLayerActionWithPorts, StateWriteCapable
+    ReceivedRequestInputMixin,
+    ComposesEmbargoDecisionCommits,
+    StateWriteCapable,
 ):
     """Commit and write the executing CASE_MANAGER's own consent row.
 
@@ -218,11 +218,12 @@ class RecordManagerEmbargoConsentNode(
         # Catches nothing: a failed decision, commit or write is an internal
         # fault in the manager's own store, not a DECLINE.  Returning FAILURE
         # would let the policy Selector fall through to the decline arm and
-        # record a refusal nobody made.
-        decide_commit_and_apply(
-            datalayer=cast(CaseOutboxPersistence, self.datalayer),
-            case_id=self._case_id,
-            decide=lambda dl: EmbargoLifecycle(
+        # record a refusal nobody made; a refused commit raises too
+        # (ComposesLedgerCommit._on_commit_refused).
+        decision = decide_embargo_act(
+            self.datalayer,
+            self._case_id,
+            lambda dl: EmbargoLifecycle(
                 persistence=dl
             ).record_participant_consent(
                 case_id=self._case_id,
@@ -230,18 +231,18 @@ class RecordManagerEmbargoConsentNode(
                 embargo_id=self._embargo_id,
                 pec_trigger=trigger,
             ),
-            trigger_activity=self._require_trigger_activity_port(),
-            actor_id=actor_id,
+        )
+        # The row commits after this step, in the node's loop.
+        self._plan_decision(
+            decision,
             cause_id=self._cause_id,
             # Consenting answers the proposal: the row names it (RF-08-005).
             in_reply_to=self._cause_id,
-            at=self._require_act_instant(),
         )
-        self.feedback_message = (
+        self._report_once_committed(
             f"Recorded the manager's own {trigger.name} of embargo"
             f" '{self._embargo_id}' on case '{self._case_id}' (EP-09-002)"
         )
-        self.logger.info("%s: %s", self.name, self.feedback_message)
         return Status.SUCCESS
 
 

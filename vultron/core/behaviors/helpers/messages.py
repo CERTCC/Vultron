@@ -21,10 +21,6 @@ A received handler raises on these rather than refusing the sender (#2255).
 DATALAYER_UNAVAILABLE = "DataLayer not available"
 DATALAYER_OR_ACTOR_UNAVAILABLE = "DataLayer or actor_id not available"
 TRIGGER_FACTORY_UNAVAILABLE = "trigger_activity_factory not available"
-WIRE_RENDER_PORT_UNAVAILABLE = (
-    "wire_render_port not available; core cannot render the AS2 shape itself"
-    " (ARCH-20-001)"
-)
 # The received event was not placed on the blackboard (``activity=`` omitted
 # from ``execute_with_setup``): the intake node cannot record what arrived.
 ACTIVITY_UNAVAILABLE = "received activity not available"
@@ -33,7 +29,6 @@ WIRING_UNAVAILABLE_MESSAGES = frozenset(
         DATALAYER_UNAVAILABLE,
         DATALAYER_OR_ACTOR_UNAVAILABLE,
         TRIGGER_FACTORY_UNAVAILABLE,
-        WIRE_RENDER_PORT_UNAVAILABLE,
         ACTIVITY_UNAVAILABLE,
     }
 )
