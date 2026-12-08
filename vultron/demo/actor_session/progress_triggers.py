@@ -13,11 +13,15 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+import re
 from datetime import datetime
 from typing import Any, cast
 
 from vultron.core.models._helpers import authored_times
-from vultron.core.models.case_reference import CaseReferenceLink
+from vultron.core.models.case_reference import (
+    CVE_REFERENCE_TAG_RELS,
+    CaseReferenceLink,
+)
 from vultron.core.models.embargo_termination import ThreatSignal
 from vultron.core.models.public_state_basis import (
     MadePublicBy,
@@ -40,20 +44,23 @@ def own_publication_basis(
     """The basis of a demo actor's own publication of *case_id*'s vul.
 
     The actor made it public itself (SDO-03-012), and links its advisory as
-    the evidence (RSH-07-008).  The advisory sits under the actor's own id,
-    one per case, so a second notice from the actor links the same one.
-    *at* is the act's instant (ADR-0176).
+    the evidence (RSH-07-008), tagged ``related``: the demo does not know
+    which kind of advisory its actor writes (ADR-0228).  The advisory sits
+    under the actor's own id, named for the last segment of *case_id* (an
+    ``https`` path or a ``urn:uuid``), so a second notice from the actor
+    links the same one.  *at* is the act's instant (ADR-0176).
     """
-    advisory = (
-        f"{actor_id.rstrip('/')}/advisories/{case_id.rsplit('/', 1)[-1]}"
-    )
+    case_tail = re.split(r"[/:]", case_id.rstrip("/"))[-1]
     return PublicStateBasis(
         signal=ThreatSignal.P,
         made_public_by=MadePublicBy.SENDER,
         summary="We published an advisory for the vulnerability.",
         evidence=[
             as_CaseReference(
-                url=CaseReferenceLink(href=advisory),
+                url=CaseReferenceLink(
+                    href=f"{actor_id.rstrip('/')}/advisories/{case_tail}",
+                    rel=[CVE_REFERENCE_TAG_RELS["related"]],
+                ),
                 name="Public advisory",
                 **authored_times(at),
             )

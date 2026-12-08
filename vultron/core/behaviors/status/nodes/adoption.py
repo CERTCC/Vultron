@@ -71,6 +71,8 @@ class PublicStateClaimsSupportedNode(DataLayerConditionWithPorts):
         VultronOwnRecordMissingError: the case or the received status is not
             stored; the act already read the case and the append step
             stored the status, so the store is broken (#6922).
+        ValueError: the case has no case status, which a stored case always
+            has, so the store is broken.
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {

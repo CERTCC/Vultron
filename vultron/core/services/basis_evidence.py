@@ -221,18 +221,18 @@ def received_unsupported_signals(
 
     The :func:`unsupported_signals` of the case status the received status
     embeds, against the case's current status.  A status that embeds none
-    claims nothing, and neither does one received before the case has a
-    status of its own: there is nothing to adopt it into yet.
+    claims nothing.
 
     Raises:
         VultronOwnRecordMissingError: the case or the status is not stored
             (:func:`_received_status`).
+        ValueError: the case has no case status; every case is created with
+            one, so the store is broken.
     """
     case, status = _received_status(dl, case_id, status_id)
-    current = case.current_status_or_none
-    if status.case_status is None or current is None:
+    if status.case_status is None:
         return []
-    return unsupported_signals(current, status.case_status)
+    return unsupported_signals(case.current_status, status.case_status)
 
 
 __all__ = [

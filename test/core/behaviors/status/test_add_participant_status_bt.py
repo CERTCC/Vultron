@@ -3153,10 +3153,14 @@ class TestPublicStateClaimSupport:
     def test_a_flag_the_case_holds_needs_no_evidence(
         self, make_payload: Callable[..., Any]
     ) -> None:
-        """The case already holds P, so a P report claims nothing new."""
+        """The case already holds P, so a PA report with evidence for A only
+        claims one new flag, and it is supported: the A is adopted."""
+        from test.support.public_state_evidence import evidence_for
         from vultron.core.behaviors.call_out.bundles.status_authorization import (
             STATUS_AUTHORIZATION_PERMISSIVE,
         )
+        from vultron.core.models.embargo_termination import ThreatSignal
+        from vultron.core.models.public_state_basis import PublicStateBasis
 
         dl = _cm_store_with_embargo(EM.NONE, with_reporter=True)
         _seed_case_pxa(dl, CS_pxa.Pxa)
@@ -3164,17 +3168,62 @@ class TestPublicStateClaimSupport:
             dl,
             make_payload(
                 _pxa_report(
-                    CS_pxa.Pxa,
+                    CS_pxa.PxA,
                     sender=REPORTER_ID,
                     participant_id=REPORTER_PARTICIPANT_ID,
-                    supported=False,
+                    bases=[
+                        PublicStateBasis(
+                            signal=ThreatSignal.A,
+                            evidence=[evidence_for(ThreatSignal.A)],
+                        )
+                    ],
                 )
             ),
             call_out=STATUS_AUTHORIZATION_PERMISSIVE,
         )
 
         assert result.status == Status.SUCCESS, result.feedback_message
-        assert _case_pxa(dl) == CS_pxa.Pxa
+        assert _case_pxa(dl) == CS_pxa.PxA
+
+    @pytest.mark.spec("RSH-01-002")
+    @pytest.mark.spec("RSH-07-010")
+    def test_the_evidence_rule_runs_before_the_call_out(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
+        """The gate's second child asks the evidence rule first, so no
+        backend the call-out is configured with can skip it."""
+        from vultron.core.behaviors.status.nodes.adoption import (
+            PublicStateClaimsSupportedNode,
+        )
+
+        tree = add_participant_status_tree(
+            request=make_payload(
+                _pxa_report(
+                    CS_pxa.Pxa,
+                    sender=REPORTER_ID,
+                    participant_id=REPORTER_PARTICIPANT_ID,
+                )
+            ),
+            case_id=CASE_ID,
+            sender_rule=_STATUS_RULE,
+        )
+        gate = next(
+            n for n in tree.iterate() if n.name == "StatusAdoptionGate"
+        )
+        assert isinstance(gate, py_trees.composites.Selector)
+        owner, authorization = gate.children
+        assert owner.name == "SenderIsCaseOwner"
+        assert isinstance(authorization, py_trees.composites.Sequence)
+        assert authorization.name == "CaseOwnerAuthorization"
+        order = [n.name for n in authorization.iterate()]
+        rule = next(
+            n
+            for n in authorization.iterate()
+            if isinstance(n, PublicStateClaimsSupportedNode)
+        )
+        assert order.index(rule.name) < order.index(
+            "CaseOwnerApprovesStatusUpdate"
+        )
 
     @pytest.mark.spec("RSH-07-006")
     @pytest.mark.spec("RSH-07-010")

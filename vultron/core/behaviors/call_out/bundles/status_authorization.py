@@ -34,7 +34,9 @@ CaseStatus canonicalization model (ADR-0046, ADR-0166):
   ``CaseOwnerApprovesStatusUpdate`` Evaluator call-out inside the
   ``StatusAdoptionGate`` Fallback in ``add_participant_status_tree``.  Decides
   whether a non-owner participant's reported CaseStatus is adopted as
-  canonical (RSH-01).  Adopting a P, X or A value also authorizes the embargo
+  canonical (RSH-01).  It is asked only for a claim that links its
+  evidence: the gate declines one with none first, under every bundle
+  (RSH-07-010).  Adopting a P, X or A value also authorizes the embargo
   teardown that value calls for, so no second gate asks again (ADR-0166).
 
 Security-significant gate exception (ADR-0076): the gate controls unilateral
@@ -81,7 +83,8 @@ class StatusAuthorizationCallOutBundle(CallOutBundle):
     value calls for; the bundle has no teardown gate (ADR-0166).
 
     It defaults to ``RequireCaseOwnerApprovalNode`` (conservative: blocks
-    until Case Owner approves).  Use :data:`STATUS_AUTHORIZATION_PERMISSIVE`
+    until Case Owner approves).  No bundle reaches a claim that links no
+    evidence: the gate declines it before the call-out (RSH-07-010).  Use :data:`STATUS_AUTHORIZATION_PERMISSIVE`
     for demos and trusted-participant deployments (RSH-07-003, ADR-0076).
     """
 
@@ -97,7 +100,10 @@ RequireCaseOwnerApprovalNode (ADR-0076, RSH-07-001)."""
 STATUS_AUTHORIZATION_PERMISSIVE = StatusAuthorizationCallOutBundle(
     status_adoption_gate_factory=AlwaysSucceed,
 )
-"""Permissive bundle: the adoption gate uses AlwaysSucceed.
+"""Permissive bundle: the adoption gate's call-out uses AlwaysSucceed.
+
+A non-owner's claim with no supporting evidence is still declined, ahead of
+the call-out (RSH-07-010).
 
 MUST be explicitly configured — never the default (RSH-07-003, ADR-0076).
 Suitable for demos and trusted-participant deployments only.
