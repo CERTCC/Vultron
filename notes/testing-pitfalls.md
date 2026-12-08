@@ -79,6 +79,7 @@ related_notes:
   - notes/sync-ledger-replication.md
   - notes/devcontainer-tooling.md
   - notes/ci-workflow-authoring.md
+  - notes/codebase-structure.md
 relevant_packages:
   - pytest
   - pytest-xdist
@@ -412,14 +413,6 @@ Two properties of the guard's design are worth keeping if it moves:
 
 The inbound status under judgement is deliberately *not* checked: several
 received-side tests exist to show an impossible one refused.
-
-### Delete `devlogs/` Before Running the Invariant Harness Locally
-
-`test/demo/test_rv_demo.py` runs the demo in-process and writes real ledger files
-into the gitignored repo-root `devlogs/`. `test/ci/invariants/` then reads them
-instead of skipping, and a second run accumulates two chains whose `prevLogHash`
-values mismatch. `rm -rf devlogs/` after the integration suite and before the
-invariant harness (#2274).
 
 ### `InProcessRouter` WARNING for Unregistered Hosts Is a Bug Signal
 
@@ -830,18 +823,18 @@ so it cannot drift out of the branch. See
 - **Why.** In-process topologies share what Docker keeps apart. They seed the case,
   its participants and its embargo into every node's store before one protocol
   step runs, so a receiver never depends on what the wire carried. A node built
-  without its own config (`create_app(config=None)`, still every demo node)
-  reads the process-global `get_config()`, so a CaseActor that reads its own
-  configuration for another actor's facts gets the right answer; give the node
-  its own config to close that gap (ADR-0206). Only the Docker demos bootstrap
-  from delivered activities, with one configuration per container.
+  without its own config (`create_app(config=None)`) reads the process-global
+  `get_config()`, so a CaseActor that reads its own configuration for another
+  actor's facts gets the right answer; the demo fixtures give each node its own
+  config (`node_app_config`, ADR-0206), and a new topology must do the same. Only
+  the Docker demos bootstrap from delivered activities, with one configuration
+  per container.
 - **Symptom.** The suite is green, and the Docker demo fails with a "missing
   object" error on the receiving side (`no VulnerabilityCase for report`, `Invalid
   RM transition START → …`, `no routable recipients`) or a role error from a
   configuration read (`CVDRole.VENDOR required for VF state`). The sealed-body ratchet
   (`test_sealed_body_audit.py`) covers the trigger port only, not the receive-side
-  projections. Witnesses: PR #3923 (payloads), #1876 / PR #4539 (configuration);
-  the per-node configuration fix is tracked in #4541.
+  projections. Witnesses: PR #3923 (payloads), #1876 / PR #4539 (configuration).
 
 ## Test Layout and Markers
 
@@ -943,9 +936,9 @@ format. Read a class's own annotations with `own_annotations`, not
 
 ### Module-Split Test Layout Rules (NODES-SPLIT-883)
 
-When splitting `nodes.py` → `nodes/` subpackage:
+When splitting `nodes.py` → `nodes/` subpackage (what the split re-exports:
+[codebase-structure.md](codebase-structure.md) § "Module Splits"):
 
-- Re-export all public names from `nodes/__init__.py`.
 - Mirror in tests: move to `test/.../nodes/` with per-submodule files; keep
   tree-composition tests in parent.
 - Parent `conftest.py` fixtures are auto-available; only copy vocabulary

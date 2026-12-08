@@ -9,7 +9,10 @@ description: >
   bundles for production-only domains, why a data-producing capability's
   default must write its declared outputs, the yes/no/error answer the seam
   turns into tree behaviour (ADR-0183), the time budget it holds a backend
-  to (BT-18-027), and the one-target, safe-to-repeat Actuator call.
+  to (BT-18-027), and the one-target, safe-to-repeat Actuator call. Also the
+  capability roster rules, how to classify a fuzzer node, the per-shape rules
+  the docs page does not state, execution authority, and the
+  participant-suggestion port's developer rules.
 related_specs:
   - specs/behavior-tree-integration.yaml
   - specs/behavior-tree-node-design.yaml
@@ -18,6 +21,7 @@ related_specs:
   - specs/case-proposal.yaml
   - specs/case-management.yaml
   - specs/prototype-shortcuts.yaml
+  - specs/case-ledger-processing.yaml
 related_notes:
   - notes/as2-vocabulary-alignment.md
   - notes/bt-pitfalls.md
@@ -28,6 +32,7 @@ related_notes:
   - notes/configuration.md
   - notes/received-status-authorization.md
   - notes/embargo-lifecycle.md
+  - notes/testing-pitfalls.md
   - notes/protocol-asks.md
   - notes/cvd-recipe-injects.md
   - notes/case-proposal.md
@@ -112,11 +117,9 @@ trusted-deployment posture is visible in code (RSH-07-003).
 
 **Posture vs. mechanism.** The table fixes the *posture* (the gate defaults
 to the floor). The *mechanism*, `RequireCaseOwnerApprovalNode`, is an interim
-stub that returns `FAILURE` unconditionally; RSH-07-004 (ADR-0080) replaces it
-with a conversation-state routing subtree and forbids an unconditional-`FAILURE`
-default. When that lands, keep the row and rewrite
-`test_status_adoption_gate_conservative_default_blocks` to assert the security property
-rather than the `FAILURE` tick.
+stub that returns `FAILURE` unconditionally. RSH-07-004 (ADR-0080) requires a
+conversation-state routing subtree in its place and forbids an
+unconditional-`FAILURE` default (#2885).
 
 ### Look-alike gates that do NOT qualify (default stays permissive)
 
@@ -209,19 +212,132 @@ not. Domains with named simulator nodes wire those classes directly.
 
 ---
 
-## Two Integration Surfaces: Call-In and Call-Out
+## Capability Declarations Are the Roster
 
-External capabilities meet the protocol on one of two surfaces; know which one
-you are designing for before choosing a shape.
+Every named capability is declared once, in core, under
+`vultron/core/behaviors/call_out/capabilities/`, as a subclass of a shape base in
+`vultron/core/behaviors/call_out/capability.py` whose typed ports are its contract
+(BT-18-012, BT-18-020, BT-18-021).
 
-- **Call-in**: trigger endpoints (`vultron/core/use_cases/triggers/`). The
-  external party has already decided; the use case executes the decision.
-- **Call-out**: call-out points inside BT nodes. The protocol needs a decision,
-  a fact, or content, and asks a capability for it.
+- Derive any per-capability list from `capability_declarations()`, never a hand-kept
+  list: a bundle field's DETERMINISTIC default binds to its capability's
+  declaration (`always_succeed_as` / `always_fail_as`) and writes its
+  `OUTPUT_PORTS`, and the docs catalog renders from the same roster
+  (`vultron/metadata/docs/capability_catalog.py`). Reason: a second list drifts,
+  which is what ADR-0097#core-declared-typed-port-contract removed.
+- A field answers what its simulation node binds, so a new capability's field binds
+  both sides (`test/core/behaviors/call_out/test_defaults_write_declared_outputs.py`).
+- A declaration in a new module needs a domain section on
+  `docs/topics/capability_model/index.md` that names the module in a
+  `render_capability_table` block; `test/metadata/docs/test_capability_catalog.py`
+  fails until it does, because the page's headings and prose are hand-written.
+- A new capability adds a declaration there, then a fuzzer node that
+  subclasses it; the roster tests then require the docstring contract to match the
+  ports and the node to write every output on *yes*
+  (`test/core/behaviors/call_out/test_capability_declarations.py`).
+- A port names a concrete `data_type`, never `object`: a mismatch on read or write
+  fails the whole tree run (BTND-03-021), and `object` would let every value
+  through.
 
-All four capability shapes sit on the call-out surface. The Sentinel pattern is
-call-in only (it watches, then calls a trigger), so it has no BT node: a
-synchronous external query reached by the tick is a Retriever (BT-18-013).
+Why a contract declared outside core fails: § "A Data-Producing Capability's
+Default Must Write Its Outputs" below.
+
+## Fuzzer Nodes Are Call-Out Point Candidates
+
+Each fuzzer node in `vultron/demo/fuzzer/` stands in for logic not yet identified.
+For each, ask what actually drives the choice:
+
+1. Deterministic from data the case already holds → ProtocolInternal, no
+   capability.
+2. External data, including a binary query → **Retriever**.
+3. Judgment → **Evaluator**.
+4. A side effect in an external system → **Actuator**.
+5. Drafted content → **Composer**.
+6. A decision from another case actor → a **protocol ask** (ADR-0080).
+7. A condition watched over time that should trigger an action → the **Sentinel
+   pattern** on the call-in surface.
+
+The docstring's `Input category` and `Automation potential` give a first guess:
+`High` + `Environmental check` needs no capability; `Low` + `Human decision` is an
+Evaluator (or human). Say **call-out point**, never "touchpoint" (ADR-0025).
+
+## Per-Shape Integration
+
+All four shapes share one convention: synchronous, in-process,
+`name: str → Behaviour`; `SynchronousCallOut` raises `CallOutContractError` on a
+`RUNNING` return (BT-18-011). Nothing suspends. What each shape receives and
+returns is described for readers in `docs/topics/capability_model/index.md`
+§ "The four shapes"; the rules below are the ones that page does not state.
+
+- **Evaluator** — SSVC decision points (decision point + enumerated answers) are
+  a natural input/output schema.
+- **Retriever** — the call-out seam provides no cache: where it lives, how long
+  an entry stays fresh and what clears it are the implementation's choice
+  (BT-18-029). A stale answer is the implementation's wrong answer, like any
+  other. Caching is also how a slow lookup meets the BT-18-015 budget.
+- **Composer** — auto-send versus human review is deployment policy. A tree that
+  carries content its caller supplied consults no Composer: the note trees under
+  `vultron/core/behaviors/note/` take `note_content` from the trigger. A
+  Composer sits only at a step where the tree itself produces the artifact, such
+  as `DraftAdvisoryArtifact`, `ReviseAdvisoryDraft`, `CreateFix` and `AssignId`
+  (BT-18-030). A composite with a Retriever exists only when the protocol needs
+  the parts as separate answers.
+- **Actuator** — its credentials and the systems it may reach are a deployment
+  matter; a hook that cannot confirm promptly is an ask or a call-in monitor. The
+  one-target, safe-to-repeat rule is § "An Actuator Acts on One Target and Is
+  Safe to Repeat" below.
+
+## Trust / Execution Authority
+
+Auto-execute versus advisory (human confirms) is orthogonal to shape: one
+Evaluator can run in either mode by deployment configuration, so a call-out point
+must handle both. Recording each recommendation with its outcome (accepted as-is
+or overridden) is what lets an Evaluator earn promotion to auto-execute.
+
+A capability's output never enters the case ledger as itself. The ledger holds
+acts and case-file changes, not an actor's own observability content or a
+decision that changes nothing (CLP-07-001, CLP-07-004, CLP-07-013), so a verdict
+reaches it only through the act or change it leads to. The recommendation
+records above, and the rationale behind a verdict, stay in the actor's own
+store; otherwise one actor's private triage would replicate to every
+participant. An actor that wants others to see its reasoning sends it, for
+example as a Note.
+
+## Participant Suggestion: One Port, Two Callers
+
+The port is `vultron/core/ports/participant_suggestion.py`; the service every
+caller goes through is `suggest_case_participants` in
+`vultron/core/services/participant_suggestion.py`; the context and suggestion
+models are in `vultron/core/models/participant_suggestion.py`. What the port
+takes and returns is described for readers in
+`docs/topics/capability_model/index.md` § "Participant suggestion" (BT-24,
+ADR-0186).
+
+- **An adapter that wants more input changes the core context type.** Which
+  embargoed information leaves the actor is a disclosure decision made once, in
+  core (BT-24-003).
+- **The context is a case profile, not a subclass of the case.** Its fields are
+  a ratchet-checked subset of the case's, nested objects included, and it builds
+  itself with `from_case`. A subclass would inherit every future case field and
+  fail open (BT-24-009).
+- **Name it a suggestion, not a discovery.** The answer is not definitive, and
+  "actor resolution" is the URI-to-profile seam (ActorResolution).
+- **A CSAF suggester is an adapter, not a port type.** It turns the suggestion
+  context into CSAF for an outside service; core never depends on CSAF.
+- **The demo answers from a declared table** (BT-24-007): no directory or
+  recommender service is built. Retriever-plus-Evaluator search and affinity
+  memory are implementation choices behind the port, not part of its contract.
+  Affinity memory is the adapter's own store, under the same rule as a
+  Retriever cache (BT-18-029), and never enters the case ledger.
+- **The demo's adapter runs in the demo runner, not in an actor container.**
+  `ask_who_else_belongs` (`vultron/demo/helpers/participant_suggestion.py`)
+  copies the asker's replica into a private store, asks the core service with
+  `StaticParticipantSuggester`, then fires the asker's `suggest-actor-to-case`
+  trigger, as an operator-side Sentinel would. Reason: a table configured per
+  container is per-actor config, which runs green in-process and red under
+  Docker (`notes/testing-pitfalls.md`); in the runner both harnesses ask the
+  same adapter (#6152). A scenario names its rows by cast member, one row per
+  role, since actor ids are known only once the cast is seated.
 
 ## Capabilities Grounded in External Versioned Standards Are One Call-Out Unit
 
@@ -306,8 +422,10 @@ hands out, times each backend on the `StopwatchPort` and, past
 `ActorConfig.call_out_time_budget`, discards the answer and raises
 `CallOutBudgetExceededError`, a `CallOutBackendError` (BT-18-027). Reason: an
 answer that arrives too late is, like *error*, not one the tree may use, so the
-message stays in holding. The seam detects the overrun only after the backend
-returns and never interrupts it. A test that needs an exact overrun injects a fake
+message stays in holding. Work that cannot answer within one tick (BT-18-011) and
+within the budget (BT-18-015) is an ask or a call-in monitor, not a capability.
+The seam detects the overrun only after the backend returns and never
+interrupts it. A test that needs an exact overrun injects a fake
 stopwatch the backend advances (`test_time_budget.py`).
 
 ## An Actuator Acts on One Target and Is Safe to Repeat

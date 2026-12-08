@@ -32,17 +32,13 @@ Update this index in the same change that adds, archives, or re-scopes a note
 
 These describe unbuilt work. Each one ends when the issues it tracks close.
 
-- **`act-instant.md`** · `plan`
-  One clock read per act: tree-run instant, no clock in core, recordings via the port (ADR-0176).
-  **Load when**: adding or changing code that reads the clock or stamps a time.
 - **`affected-products.md`** · `plan`
-  A vendor's products and authored product statuses, in CSAF's record format, on
-  its participant record; fix readiness stays binary (ADR-0220).
-  **Load when**: building products, product statuses, the fix-readiness check, or
-  the CSAF projection's product tree.
+  Fix readiness comes to agree with a vendor's own product statuses: the VF check
+  at both ends and the deployer gate's product-level fix (ADR-0220, #6782).
+  **Load when**: building the fix-readiness check or a decision point that reads it.
 - **`as2-vocabulary-alignment.md`** · `plan`
-  Wire changes from the AS2 vocabulary review: Move/Add in splits, Invite slots,
-  ledger as a collection, Refuse, embargo end as Update, JSON-LD terms.
+  Unbuilt wire changes from the AS2 vocabulary review: splits, merge, consent as an
+  agreed end date, descriptive properties, Update versus a new object, approvals.
   **Load when**: changing a wire shape, a message pattern, or a factory.
 - **`call-out-simulation-plan.md`** · `plan`
   Personality bundles, a config surface for backends, and fuzzed multi-actor runs.
@@ -55,15 +51,11 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   after a close as a fact, and the "breaks no goal" rule claim (ADR-0229).
   **Load when**: building the completion goal, the close rules or the hindsight
   indicators of attacks after a close.
-- **`case-event-intervals.md`** · `plan`
-  The time between two case events on demand: done, open, cut off by a close, unknown.
-  **Load when**: building case timing measures, their display or a service-level
-  expectation.
 - **`case-ledger-genesis-hardening.md`** · `plan`
   Closing the targeted-DoS gap of a computable genesis hash: nonce or manager key.
   **Load when**: changing how the per-case genesis hash is computed or verified.
 - **`coordination-agents.md`** · `plan`
-  Unbuilt capability-shape work: typed ports, latency budget, composites, Sentinel.
+  The unbuilt Sentinel call-in pattern: why it is not a fifth shape, its forms.
   **Load when**: designing a capability or call-out point, or routing a question to
   a capability, an ask, or a call-in monitor.
 - **`csaf-case-inputs-on-proposal.md`** · `plan`
@@ -86,6 +78,9 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
 - **`demo-future-ideas.md`** · `plan`
   The planned-scenario register (DEMOCI-11-010) and unspecified scenario ideas.
   **Load when**: adding or retiring a planned demo scenario, or designing a new one.
+- **`demo-scenario-tree-plan.md`** · `plan`
+  The scenario tree's unbuilt work: test starting points and branches to design.
+  **Load when**: building tree-point integration tests or designing a new branch.
 - **`demo-interactive-ui.md`** · `plan`
   The React dashboard that watches live case ledgers over a prototype SSE stream.
   **Load when**: working on `ui/`, the ledger stream endpoint, or presentation demos.
@@ -101,9 +96,14 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   participant's consent answer.
   **Load when**: building the terms check, the proposal events it reads, or the
   Case Owner's reject rules' reason.
+- **`consent-in-participant-status.md`** · `plan`
+  ADR-0215's build: consent moves into each participant status, status claims
+  carry only changes, and replicas copy only the CASE_MANAGER's entries.
+  **Load when**: building #6615's implementation issues, or changing consent
+  or status-claim handling.
 - **`encryption.md`** · `plan`
-  How to build actor signing (ADR-0164), plus open options for message encryption.
-  **Load when**: building signing or verification (#1156), or designing encryption.
+  Open options for message encryption with keys from actor profiles.
+  **Load when**: designing encryption or per-case key separation.
 - **`protocol-asks.md`** · `plan`
   The ask primitive: ask and terminate, conversation-state routing, ask registers.
   **Load when**: building a gate that needs another actor's answer, or an ask/reply
@@ -122,11 +122,6 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   reuse the preview-only `Redacted` marker and the field-by-field profile (ADR-0217).
   **Load when**: scoping privacy, redaction, by-reference payloads, or a new kind of
   preview.
-- **`vulnerability-items.md`** · `plan`
-  A case's CSAF-shaped vulnerability items and references, and the offers that
-  change them (ADR-0187).
-  **Load when**: building the item, the case's item or reference lists, or the
-  item and reference offers.
 
 ---
 
@@ -135,8 +130,9 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
 ### Architecture and layer boundaries
 
 - **`architecture-hexagonal.md`** · `guidance`
-  The core / wire / adapter layer model, its rules, and the review checklist.
-  **Load when**: orienting to layer boundaries or reviewing a layering violation.
+  Adapter categories and the architecture review checklist; the layer model is in
+  `docs/reference/code/hexagonal_architecture.md`, the rules are ARCH-01 to ARCH-08.
+  **Load when**: classifying an adapter or reviewing a layering violation.
 - **`architecture-adapters.md`** · `guidance`
   Driven-port activity construction, stub rules, store scope, uniform HTTP delivery.
   **Load when**: implementing an adapter or auditing the adapter/core boundary.
@@ -221,9 +217,10 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
 - **`bt-canonical-reference.md`** · `guidance`
   Using the canonical CVD protocol tree: subtree map, legend, anti-patterns.
   **Load when**: locating where a new behavior fits in the canonical tree.
-- **`bt-composability.md`** · `guidance`
-  Define a subtree once and reuse it; BT idioms over procedural code.
-  **Load when**: designing a subtree or refactoring near-duplicate nodes.
+- **`act-instant.md`** · `guidance`
+  One clock read per act: tree-run instant, no clock in core, recordings via the
+  port (ADR-0176).
+  **Load when**: adding or changing code that reads the clock or stamps a time.
 - **`bt-design-patterns.md`** · `guidance`
   Idiomatic BT construction patterns from Colledanchise and Ögren.
   **Load when**: writing new nodes or subtrees, or reviewing them for idiom.
@@ -240,12 +237,11 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
 - **`triggers-test-coverage.md`** · `guidance`
   Test coverage and PR scope for trigger use cases.
   **Load when**: adding a trigger use case or scoping a PR across trigger modules.
-- **`protocol-event-cascades.md`** · `guidance`
-  Only primary events are triggered; every consequence is a subtree.
-  **Load when**: deciding which downstream effects a handler must cause.
 - **`event-driven-control-flow.md`** · `guidance`
-  Gate on cause, not order; external decisions ask and terminate.
-  **Load when**: a demo or use case seems to need a manual intermediate step.
+  Gate on cause, not order; external decisions ask and terminate; a missing
+  cascade versus a harness race.
+  **Load when**: a demo or use case seems to need a manual intermediate step, or a
+  downstream effect did not happen.
 - **`call-out-configuration.md`** · `guidance`
   Selecting call-out backends: the three modes, bundles, and gate defaults.
   **Load when**: wiring call-out backends in a tree builder, demo, or test.
@@ -298,6 +294,11 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
 - **`received-status-authorization.md`** · `guidance`
   How a CASE_MANAGER turns an inbound status claim into case state: one gate.
   **Load when**: changing received-side status handling or its gate.
+- **`case-products.md`** · `guidance`
+  A vendor's products and product statuses: the one read of each, offered kinds,
+  report statements, and what the CSAF projection takes (ADR-0220).
+  **Load when**: changing products, product statuses, report statements, or the
+  projection's product tree.
 - **`ownership-transfer.md`** · `guidance`
   Transfer Offer and Accept route through the CASE_MANAGER and the ledger (ADR-0053).
   **Load when**: changing ownership-transfer routing or its demo.
@@ -313,11 +314,6 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
 - **`participant-embargo-consent.md`** · `guidance`
   Per-embargo consent rows: which writes move them and what is derived.
   **Load when**: writing any consent change, or reading signatory or lapsed state.
-- **`consent-in-participant-status.md`** · `plan`
-  ADR-0215's build: consent moves into each participant status, status claims
-  carry only changes, and replicas copy only the CASE_MANAGER's entries.
-  **Load when**: building #6615's implementation issues, or changing consent
-  or status-claim handling.
 
 ### Inbox, outbox, and delivery
 
@@ -332,6 +328,10 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
 - **`outbox.md`** · `guidance`
   Outbox addressing enforcement, `handle_outbox_item`, and required test coverage.
   **Load when**: changing outbox delivery or adding an outbound activity type.
+- **`signing.md`** · `guidance`
+  Building and testing object-level proofs: signed at the outbox seal, verified at
+  ingress, seeded prototype keys (ADR-0164, SIG-01 to SIG-05).
+  **Load when**: changing signing, verification, or a test that signs a message.
 - **`outbox-delivery-reliability.md`** · `guidance`
   Per-pass caps, per-recipient lanes, finite retry budgets, and dead-lettering.
   **Load when**: changing delivery retries, locks, or dead-letter handling (OX-13).
@@ -346,11 +346,10 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   and path declarations, generate-versus-check.
   **Load when**: adding a scenario, declaring its path, or editing a scenario table
   or its generator.
-- **`demo-scenario-tree.md`** · `plan`
-  The rest of the scenario tree: names, tree index, prefix check, composition,
-  test starting points.
-  **Load when**: renaming a scenario, building the tree index, the prefix check, or
-  writing a scenario as composition.
+- **`demo-scenario-tree.md`** · `guidance`
+  The built scenario tree: names, tree index, shared-prefix check, composition.
+  **Load when**: renaming a scenario, changing the tree index or the prefix check,
+  or writing a scenario as composition.
 - **`demo-ci-invariants.md`** · `guidance`
   The demo CI case-ledger invariant harness and its expected semantic types.
   **Load when**: changing the demo CI workflow or a scenario's expected events.
@@ -461,8 +460,8 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   **Load when**: changing `docs/` structure, nav, page frontmatter, landing pages,
   or threads.
 - **`nav-usability-test.md`** · `guidance`
-  How to run the agent usability test that gates a nav change, the rerun policy,
-  and the current verdict; its personas and tasks are in `nav-usability/`.
+  How to run the agent usability test that gates a nav change and the rerun
+  policy; its personas and tasks are in `nav-usability/`.
   **Load when**: changing the nav's tabs or second-level groups, or rerunning the
   test.
 

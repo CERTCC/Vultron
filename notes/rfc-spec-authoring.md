@@ -54,12 +54,16 @@ on.
 The table lists each page of `docs/reference/vultron-spec/`, its nav title, and
 the fragments it includes, in include order. Fragments that other fragments pull
 in (the `_oq-*.md` open questions and the `includes/` tables) are not listed; they
-arrive with their host fragment.
+arrive with their host fragment. Every body and catalog page also opens with
+`docs/includes/normative.md`, which is not listed either. `_status.md`,
+`_known-gaps.md` and the `_drafts/` tables are generated whole by
+`uv run docs-site --write` (`vultron/metadata/docs/site_sync.py`); edit their
+sources, never the fragments.
 
 | Page | Nav title | Covers | Fragments included |
 |---|---|---|---|
-| `index.md` | Protocol Specification | Landing page | `_full-page-tip.md` |
-| `introduction.md` | Introduction and Overview | Abstract, §1–§3 | `_full-page-tip.md`, `_abstract.md`, `_introduction.md`, `_terminology.md`, `_protocol-overview.md` |
+| `index.md` | Protocol Specification | Landing page, status box, Abstract | `_full-page-tip.md`, `_status.md`, `_abstract.md` |
+| `introduction.md` | Introduction and Overview | §1–§3 | `_full-page-tip.md`, `_introduction.md`, `_terminology.md`, `_protocol-overview.md` |
 | `layers.md` | Messages and Encoding | §4–§5 | `_full-page-tip.md`, `_messages.md`, `_encoding-transport.md` |
 | `tracking-models.md` | Case Tracking Models | §6–§9 | `_full-page-tip.md`, `_rm-state-machine.md`, `_em-state-machine.md`, `_cs-dimensions.md`, `_pec-state-machine.md` |
 | `interactions.md` | Coordination, Interactions, and Lifecycle | §10–§12 | `_full-page-tip.md`, `_case-coordination.md`, `_model-interactions.md`, `_participant-lifecycle.md` |
@@ -82,12 +86,15 @@ arrive with their host fragment.
 | `annex-f-behavior-trees.md` | Annex F Behavior Trees as an Implementation Pattern | Annex F | `_full-page-tip.md`, `_annex-f.md` |
 | `annex-g-capability-shapes.md` | Annex G Capability Shapes | Annex G | `_full-page-tip.md`, `_conformance/_capability-shapes.md` |
 | `open-questions.md` | Open Questions | Open Questions | `_full-page-tip.md`, `_open-questions.md` |
-| `full.md` | — (not in nav) | The whole document | Every fragment above except `_full-page-tip.md`, in document order, plus `_annexes-intro.md` immediately before `_annex-a.md` |
+| `known-gaps.md` | Known Gaps | Requirements the tests do not show `main` meets | `_known-gaps.md` |
+| `revision-log.md` | Revision Log | Each draft and what changed in it | `_drafts/draft-<N>.md`, newest first |
+| `full.md` | — (not in nav) | The whole document | Every fragment above except `_full-page-tip.md`, `_known-gaps.md` and the `_drafts/` tables, in document order, plus `_annexes-intro.md` immediately before `_annex-a.md` |
 
 ### The landing page
 
 `index.md` is a routing page (`contents: routing`, DF-11-028): its framing
-links every body page, every annex page, `open-questions.md` and `full.md`, and
+links every body page, every annex page, `open-questions.md`, `known-gaps.md`,
+`revision-log.md` and `full.md`, and
 `docs-site --check` holds it to linking each member.
 
 ### The Requirements Catalog pages
@@ -134,18 +141,21 @@ edited (#4092).
 ### The shared tip fragment
 
 `_full-page-tip.md` is one inline admonition that links `full.md`. The landing
-page and every content page include it; `full.md` does not. It is a fragment
+page and every section page include it; `full.md`, `known-gaps.md` and
+`revision-log.md` do not. It is a fragment
 like any other, so its wording is changed in one place.
 
 ### Nav
 
-In the Reference nav the Protocol Specification comes first after the Reference
-landing page, followed by Protocol Quick Reference, then Conformance Matrix. The
-section opens on `index.md`, then lists the body pages by name, with a
-**Requirements Catalog** nav group after Conformance that opens on its own
-landing page, then an **Annexes** nav group with one entry per annex page and
-no index page of its own, then **Open Questions** last. Nav titles carry no
-`[N]`/`[I]` tag; the headings inside the fragments keep theirs.
+The Protocol Specification is the first group of the **Implement the Protocol**
+tab, after its Start Here page, and Protocol Requirements, Messages, Protocol
+Quick Reference and Conformance Matrix follow it. The group opens on `index.md`,
+then lists the body pages by name, with a **Requirements Catalog** nav group
+after Conformance that opens on its own landing page, then Considerations and
+References, then an **Annexes** nav group with one entry per annex page and no
+index page of its own, then **Open Questions**, **Known Gaps** and **Revision
+Log**. Nav titles carry no `[N]`/`[I]` tag; the headings inside the fragments
+keep theirs.
 
 ---
 

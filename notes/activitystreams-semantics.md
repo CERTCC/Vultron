@@ -4,8 +4,8 @@ status: active
 kind: guidance
 tags: [as2, activitystreams, wire, semantics, extractor, rehydration, accept-reject]
 description: >
-  Activities as state-change statements, not commands; inbound/outbound
-  semantics, Accept/Reject object rules, rehydration, and how a bare
+  Inbound/outbound semantics (context and inReplyTo, responses, inboxes),
+  Accept/Reject object rules, rehydration, and how a bare
   reference matches a pattern (`object_` strict, `target_` lenient); and the
   rules for choosing an AS2 verb or property before inventing a Vultron one.
 related_specs:
@@ -29,7 +29,7 @@ related_notes:
   - notes/case-proposal.md
   - notes/case-state-model.md
   - notes/datalayer-design.md
-  - notes/protocol-event-cascades.md
+  - notes/event-driven-control-flow.md
   - notes/vocabulary-registry.md
 relevant_packages:
   - pydantic
@@ -39,17 +39,10 @@ relevant_packages:
 
 # ActivityStreams Semantics in Vultron
 
-See also [activitystreams-state-update.md](activitystreams-state-update.md).
-
-## Activities Are State-Change Notifications, Not Commands
-
-An Activity states that the sender **already** made a protocol-relevant
-transition (RM, EM, or CS); it is not a remote procedure call. The receiver
-treats it as an assertion about the sender's state, updates its own model of the
-case (reports, participants, embargo, CS events), and then its own behavior logic
-decides what to do next. Work outside the protocol (reproduction, fix
-development, human negotiation) causes the Activity; the Activity never causes
-the work.
+See also [activitystreams-state-update.md](activitystreams-state-update.md). That an
+activity states a change already made, not a command, is explained for readers in
+`docs/topics/message_semantics.md`; the embargo Invite/Accept flow and re-engagement
+are in `docs/howto/activitypub/activities/`.
 
 ## `context` Is the Case; `inReplyTo` Is the Cause
 
@@ -154,7 +147,11 @@ anywhere else, call `rehydrate()` before `find_matching_semantics()`.
   rehydration names an object the receiver lacks, so it matches no object type
   and the activity is `UNKNOWN_UNRESOLVABLE_OBJECT`, which the inbox fetches for
   (SE-01-006, AKM-05-007). Otherwise the first pattern of the verb wins: a bare
-  `Announce` of an embargo read as `Announce(VulnerabilityCase)` (#5243).
+  `Announce` of an embargo read as `Announce(VulnerabilityCase)` (#5243). It is a
+  data gap, not the code gap `UNKNOWN` means: one still unresolvable after the
+  fetch reaches `UnresolvableObjectUseCase`
+  (`vultron/core/use_cases/received/unknown.py`), which logs it at WARNING and
+  dead-letters it.
 - **No pattern opts out.** `ActivityPattern` forbids unknown fields, so no
   `accepts_bare_object` can be declared; the ledger position statement names the
   case's ledger, not an entry by id (ADR-0204).
@@ -176,30 +173,6 @@ anywhere else, call `rehydrate()` before `find_matching_semantics()`.
   `object_form=ObjectForm.PREVIEWED_REFERENCE`; a pattern with no form never
   matches it, and `WHOLE_OBJECT` refuses every reference form, an actor or
   collection given only its identity included (SE-01-009).
-
-## Accepting an Embargo Accepts the Invite
-
-Embargo negotiation works like a calendar invitation: the proposer sends
-`Invite(EmbargoEvent)[target=Actor, context=VulnerabilityCase]`, invitees answer
-`Accept(Invite)` or
-`Reject(Invite)`, and a counter-proposal is a new `Invite` with `inReplyTo` the
-original. The `object` of the Accept is the proposal `Invite`, not the
-`EmbargoEvent`. Background: `docs/topics/process_models/em/`.
-
-## There Is No Multi-Candidate Embargo Poll
-
-`ChoosePreferredEmbargo` is retired, not deferred (ADR-0100). Several open
-proposals resolve sequentially, earliest expiration first (EP-08). A related
-trap the retired class exposed: **a subclass field whose alias collides with an
-inherited one is write-only**, because serialization and validation resolve the
-collision in opposite directions.
-
-## Re-Engagement Reuses `RmEngageCase`
-
-Re-engaging a deferred case emits another `RmEngageCase` (`as:Join`), not a
-separate activity or `Undo(Ignore)`. `Undo` means retracting a prior action's
-effects, whereas `DEFERRED → ACCEPTED` is a forward RM transition. See
-`docs/howto/activitypub/activities/manage_case.md`.
 
 ## A Reply to a Case Invite Reads the Case From `inner_object`
 

@@ -9,7 +9,6 @@ related_specs:
   - specs/behavior-tree-integration.yaml
   - specs/behavior-tree-node-design.yaml
 related_notes:
-  - notes/bt-composability.md
   - notes/bt-integration.md
   - notes/bt-pitfalls.md
   - notes/bt-canonical-reference.md
@@ -37,8 +36,9 @@ Efficiency, Safety, and Robustness".
 **Formal requirements**: BTND-06 (one per pattern below), BT-06-003, BT-06-004.
 
 **See also**: `notes/bt-integration.md` (Vultron-specific architecture
-decisions); `notes/bt-composability.md` (fractal composability, reusability
-anti-patterns, node design checklist).
+decisions); `specs/bt-composability.yaml` (BTC-01 to BTC-04) and
+`vultron/core/behaviors/AGENTS.md` § "Compose and Reuse at Every Depth" (the node
+design checklist).
 
 ---
 

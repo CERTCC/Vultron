@@ -1,4 +1,17 @@
 ---
+source: NOTES-case-event-intervals--whole-note
+timestamp: '2026-12-08T19:04:00.232777+00:00'
+title: Case Event Intervals (whole note)
+type: note
+---
+
+**Archived:** 2026-12-08
+**Reason:** delivered — the plan reports its own work built; #6717, #6887, #6966, #6891 and #6899 closed; every ruling is now spec text. #6967 and #6892 are separate Ideas the plan deferred.
+**Superseded by:** CEH-07-001 to CEH-07-018 (specs/case-event-history.yaml); SHD-07-001 to SHD-07-010 (specs/case-shadow.yaml); vultron/measure/history/intervals.py; vultron/measure/standing/margins.py; docs/topics/measuring_cvd/margins_and_intervals.md
+
+---
+
+---
 title: "Case Event Intervals: The Time Between Two Events, Computed on Demand"
 status: draft
 kind: plan

@@ -4,9 +4,10 @@ status: active
 kind: plan
 tracks:
   - "#1646"   # personality/bias bundles
-  - "#1147"   # Capability Shapes (parent of #1646; also owns the config surface)
   - "#1732"   # FUZZ-08e in-process fuzz simulation scenario
-  - "#1161"   # Background Behaviors and External Event Simulation (parent of #1732)
+  - "#1161"   # background behaviors epic (parent of #1646 and #1732)
+  - "#1673"   # production policy configuration for call-out points
+  - "#1184"   # epic: one organization runs a node in production
 description: >
   Designs not yet built on top of the call-out bundle model: personality/bias
   bundles, a YAML/CLI configuration surface for backends, and the fully-fuzzed
@@ -45,12 +46,11 @@ This enables scenarios such as a "recalcitrant embargo negotiator" paired with
 a "cooperative embargo negotiator". The existing bundle dataclasses support
 personality variants without modification; no new mechanism is needed.
 
-## YAML/CLI Configuration Surface (#1147)
+## YAML/CLI Configuration Surface (#1673)
 
 A production configuration surface maps domain names plus mode strings to
 bundle singletons or factory class paths. The bundle dataclass structure is the
-natural target for that mapping. No issue scopes it yet beyond the Capability
-Shapes epic.
+natural target for that mapping.
 
 ## Multi-Actor In-Process Simulation (#1732, DEMOMA-18)
 

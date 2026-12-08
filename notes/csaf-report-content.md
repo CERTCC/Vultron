@@ -17,6 +17,7 @@ related_specs:
   - specs/vocabulary-model.yaml
 related_notes:
   - notes/csaf-case-inputs-on-proposal.md
+  - notes/case-products.md
   - notes/bt-pitfalls.md
   - notes/wire-core-boundary.md
   - notes/ci-workflow-authoring.md

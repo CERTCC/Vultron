@@ -8,7 +8,8 @@ description: >
   the BTBridge exception-handler contract, idempotency patterns,
   memory=False partial-write behavior and the ActTransaction remedy, key
   namespacing, refusal-arm
-  fail-closed rules, and the received-tree CASE_MANAGER gate.
+  fail-closed rules, the received-tree CASE_MANAGER gate, and the pitfalls of
+  asks, faults and delivery.
 related_specs:
   - specs/architecture.yaml
   - specs/behavior-tree-integration.yaml
@@ -19,6 +20,8 @@ related_specs:
   - specs/code-style.yaml
   - specs/received-status-handling.yaml
   - specs/participant-case-replica.yaml
+  - specs/protocol-asks.yaml
+  - specs/outbox.yaml
 related_notes:
   - notes/bt-integration.md
   - notes/structured-logging.md
@@ -552,11 +555,9 @@ argument (BTND-01-006, BTND-01-007): a constructor value with a port fallback is
 the dual channel that let a stale `/case_id` decide a later delivery above.
 Ratchet: `test/architecture/test_act_key_one_channel.py`. A per-act value is
 never a constructor argument, even one every tree knows at build time
-(BTND-01-008, BTND-01-009): the migration to named keys is planned in
-[bt-integration](bt-integration.md) § "One Fixed-Shape Tree per Act", and the
-interim seeder below is what it removes. Ratchet:
-`test/architecture/test_per_act_parameter_ratchet.py`, whose known sites are
-each tagged with the Task that removes them.
+(BTND-01-008, BTND-01-009; [bt-integration](bt-integration.md) § "One Fixed-Shape
+Tree per Act"). Ratchet: `test/architecture/test_per_act_parameter_ratchet.py`,
+whose known sites are each tagged with the Task that removes them.
 
 A tree that knows a value at build time seeds the port, two ways:
 
@@ -591,9 +592,9 @@ with `seeded_value(node, KEY)` or `seeded_case_id(node)`; never re-add a
 `CreateParticipantStatusNode` is the worked case: `case_id` comes only through
 `CaseIdInputPortMixin`, and the subject actor is today an explicit constructor
 argument, never a fallback to the blackboard `actor_id`, which is the executing
-actor (BTND-10-005, ADR-0089). The constructor argument is interim: under
-BTND-01-009 the subject actor moves to its own key, never `/actor_id`. Both
-rules are enforced by `test/architecture/test_participant_status_validation.py`.
+actor (BTND-10-005, ADR-0089); the per-act ratchet lists it, since BTND-01-009
+gives the subject actor its own key, never `/actor_id`. Both rules are enforced
+by `test/architecture/test_participant_status_validation.py`.
 
 ## `_mermaid_prefix_map` Is Scoped to the Rendering Node, Not the Named Node
 
@@ -760,3 +761,51 @@ never calls `create_case_manager_gated_tree` itself.
   `manager_effects` only after its replay slot exists (RSH-08-004).
 - **Ratchets**: `test/architecture/test_received_tree_case_manager_gate.py`
   (ARCH-18-001, ARCH-18-005).
+
+## Asks, Faults and Delivery
+
+**Every BT node outbox write goes through one seam:**
+`_EmitSingleActivityBase._emit_through_seam()`
+(`vultron/core/behaviors/helpers/emit.py`); subclasses override `_call_factory()` /
+`_on_success()`. The ASK-04-008 correlation hook and the OX-14-001 dead-letter link
+belong there.
+`test/architecture/test_no_direct_outbox_append_in_bt_node_update.py` forbids a
+direct `outbox_append` in a node's `update()`. The `Create(ProcessingFault)` NACK
+(`_FaultMixin.emit_processing_fault()`) uses a separate outbox path.
+
+**Delivery receipt is not agreement.** "Your message arrived" and "I agree to
+what your message said" are different layers and must not be conflated. The
+ledger keeps recording what an actor decided and observed at the time it
+happened (OX-14-002): gating a commit on delivery would make an actor's own
+history hostage to the network, invert CLP-10-006's ordering, and raise an
+unanswerable partial-delivery question. A dead-lettered activity links to the
+entry that claims its event happened instead (OX-14-001).
+
+**`Question` is not the verb for an ask.** `as_Question` is an
+`IntransitiveActivity` with no `object`, so the thing asked about has nowhere to
+live and `find_protocol_pair`, which keys on an object ID, cannot pair it. Use
+`Offer` for "may I". Do not use `Question` to make a choice either: competing
+embargo terms resolve as sequential `Invite`s in earliest-expiration order (EP-08,
+ADR-0100). Vultron sends no `Question` (ADR-0163). Design a request/response
+exchange as a protocol ask.
+
+**Do not relax a gate to make a blocked path proceed** (RSH-07-005).
+`STATUS_AUTHORIZATION_PERMISSIVE` is for trusted-participant and demo
+deployments; using it to route around an unreachable gate turns a protocol
+guarantee into a configuration posture.
+
+**A refusal, a `Reject` and a fault are different answers.** Four situations
+look alike:
+
+| Situation | Where it lands |
+|---|---|
+| I read your assertion, understood it, refuse it | refusal notice (`Refuse`) to you alone, not recorded (CLP-05-001, CLP-04-007) |
+| I read your ask, my answer is no | `Reject` reply, ordinary recorded entry |
+| I could not read what you sent | a fault; the unreadable message is **not** recorded (ASK-07-009) |
+| I read what you sent, but processing it failed | an internal-error fault, once, after the rollback (ASK-07-010, ASK-07-015) |
+
+Do not answer an unreadable message with the refusal notice: that answers an
+assertion that was *understood and refused*. The inbox's
+`answers_with_internal_error_fault()` exempts a received fault (ASK-07-019); a new
+rule that answers some received activity with a fault excludes a fault, as
+VP-03-010 does.
