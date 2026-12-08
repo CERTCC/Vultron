@@ -201,10 +201,8 @@ def entry_conflicts_with_case_position(
     case = dl.read_case(entry.context)
     if case is None:
         return False
-    position = case.ledger_position
-    return (
-        entry.log_index == position.log_index
-        and entry.entry_hash != position.entry_hash
+    return case.ledger_position.names_another_entry_at(
+        entry.log_index, entry.entry_hash
     )
 
 

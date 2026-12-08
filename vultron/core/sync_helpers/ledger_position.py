@@ -83,10 +83,7 @@ def store_ledger_entry(
             raise VultronNotFoundError("VulnerabilityCase", entry.context)
         if case is not None:
             held = case.ledger_position
-            if (
-                entry.log_index == held.log_index
-                and entry.entry_hash != held.entry_hash
-            ):
+            if held.names_another_entry_at(entry.log_index, entry.entry_hash):
                 raise VultronEntryRefusedError(
                     f"ledger entry '{entry.id_}' is at index {entry.log_index}"
                     f" with hash {entry.entry_hash:.16}…, but case"

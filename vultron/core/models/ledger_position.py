@@ -90,6 +90,15 @@ class LedgerPosition(ValidatedAssignmentMixin, BaseModel):
     )
     entry_hash: NonEmptyString = Field(json_schema_extra=ENTRY_HASH_PROPERTY)
 
+    def names_another_entry_at(self, log_index: int, entry_hash: str) -> bool:
+        """Whether this position names another entry at *log_index*.
+
+        True when it sits at *log_index* with a hash other than
+        *entry_hash*: an entry there with that hash is from a different
+        chain (SYNC-16-021, SYNC-16-025).
+        """
+        return self.log_index == log_index and self.entry_hash != entry_hash
+
 
 def accepted_entry_hash(position: LedgerPosition | None) -> str:
     """The ``entry_hash`` of the last entry *position* says was accepted.

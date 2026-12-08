@@ -182,10 +182,8 @@ def copy_conflicts(held: HeldCaseCopy | None, entry: CaseLedgerEntry) -> bool:
     hash is from a different chain and is refused (SYNC-16-025): storing it
     would leave the chain naming one entry where the copy names another.
     """
-    return (
-        held is not None
-        and entry.log_index == held.log_index
-        and entry.entry_hash != held.entry_hash
+    return held is not None and held.position.names_another_entry_at(
+        entry.log_index, entry.entry_hash
     )
 
 
