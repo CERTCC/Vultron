@@ -91,6 +91,7 @@ from test.architecture.test_bridge_managed_keys_cover_setup_writes import (
 from vultron.core.behaviors.act_inputs import PublishesActKeys
 from vultron.core.behaviors.act_key_scope import ActKeyScope
 from vultron.core.behaviors.act_keys import SENDER_ID
+from vultron.core.behaviors.blackboard_scope import SeededKeysDecorator
 from vultron.core.behaviors.call_out.answer import (
     CallOutAnswer,
     CallOutContract,
@@ -247,9 +248,10 @@ def _tree_publications(
     keys a :class:`PublishesActKeys` node names come from
     ``published_act_keys()``; and every key a node registers to write on
     its own blackboard client is read from the client.  A site is
-    self-restoring when the node is an :class:`ActKeyScope`, which puts
-    back every key it seeds, or when its client key is one the runner
-    restores for every call-out seam of the tree (``call_out_written_keys``).
+    self-restoring when the node is a :class:`SeededKeysDecorator` (an
+    :class:`ActKeyScope` among them), which puts back every key it seeds,
+    or when its client key is one the runner restores for every call-out
+    seam of the tree (``call_out_written_keys``).
     """
     roots = list(roots)
     found: dict[str, list[_Site]] = {
@@ -261,7 +263,7 @@ def _tree_publications(
         for node in root.iterate():
             where = f"{type(node).__qualname__} in {root.name}"
             if isinstance(node, PublishesActKeys):
-                restores = isinstance(node, ActKeyScope)
+                restores = isinstance(node, SeededKeysDecorator)
                 for key in node.published_act_keys():
                     found.setdefault(key.path, []).append((where, restores))
             for path in _client_writes(node):

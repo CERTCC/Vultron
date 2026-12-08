@@ -35,14 +35,13 @@ from vultron.core.behaviors.delegated_authorship import (
     delegated_authorship,
 )
 from vultron.core.behaviors.embargo.rsvp_stamp import (
+    InviteRsvpStamp,
     stamp_rsvp_deadline,
 )
 from vultron.core.behaviors.helpers import reject_blank_id, require_latched
-from vultron.core.behaviors.sync.commit_tree import (
-    EmitsWithComposedCommit,
-    commit_emitted_activity,
-)
+from vultron.core.behaviors.sync.commit_tree import EmitsWithComposedCommit
 from vultron.core.models.activity_ids import derived_activity_id
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.trigger_activity import TriggerActivityPort
@@ -56,6 +55,23 @@ INVITE_ID_KIND = "invite-actor-to-case"
 
 #: Ledger ``semantic_type`` of a stub Invite's entry.
 INVITE_SEMANTIC_TYPE = MessageSemantics.INVITE_ACTOR_TO_CASE.value
+
+
+def stub_invite_rsvp_stamp(
+    case: VulnerabilityCase,
+    at: datetime,
+    actor_config: ActorConfig | None = None,
+) -> InviteRsvpStamp:
+    """The reply deadline a stub Invite on *case* sent at *at* carries.
+
+    Capped at the end of the embargo the stub carries, when it carries one
+    (CM-11-014, CM-28-012).  :func:`build_stub_invite` stamps the Invite
+    with it; the re-issue decides the invitee's row with it before the
+    Invite is built.
+    """
+    return stamp_rsvp_deadline(
+        current_preview_embargo_end(case), at, actor_config
+    )
 
 
 def build_stub_invite(
@@ -79,7 +95,7 @@ def build_stub_invite(
     carries the terms of the embargo active now (CM-17-002).  The caller
     queues it and then commits it (CM-17-006, ADR-0119): an emit node
     through its commit child (:class:`_StubInviteEmitBase`), the reissue
-    through :func:`commit_stub_invite`.  *at* is the sending act's instant
+    through its work-list loop (``stub_reissue.py``).  *at* is the sending act's instant
     (ADR-0176): the Invite's ``published``, which its deadline is measured
     from.
     *authorship*, from :func:`delegated_authorship`, names who asked for the
@@ -108,9 +124,7 @@ def build_stub_invite(
     # The CASE_MANAGER states the reply deadline once, the way it does on an
     # embargo Invite (CM-11-014, CM-28-012, ASK-03-004); the cap is the end of
     # the embargo the stub carries, when it carries one.
-    stamp = stamp_rsvp_deadline(
-        current_preview_embargo_end(case), at, actor_config
-    )
+    stamp = stub_invite_rsvp_stamp(case, at, actor_config)
     # ``None`` is the manager's own invitation; otherwise the participant who
     # asked for it is the attributed author (PCR-08-007, CM-24-005), and a
     # first Invite names the request it carries out (CM-24-020).
@@ -129,33 +143,6 @@ def build_stub_invite(
         at=at,
     )
     return activity_id, activity_blob
-
-
-def commit_stub_invite(
-    *,
-    datalayer: CaseOutboxPersistence,
-    actor_id: str,
-    case_id: str,
-    activity_id: str,
-    activity_blob: str,
-) -> None:
-    """Commit the stub Invite just queued as its one canonical entry.
-
-    The recorded snapshot is the exact blob the port returned: the factory
-    owns its completeness (``context``, inline objects), and this same text
-    is what the outbox delivers (VM-08-003).  Raises
-    ``VultronLedgerCommitRefusedError`` when the ledger refuses the commit.
-    The commit runs as a nested tree: only the stub reissue still calls
-    this, until it composes the commit as a child (BT-25-001).
-    """
-    commit_emitted_activity(
-        datalayer=datalayer,
-        actor_id=actor_id,
-        case_id=case_id,
-        activity_id=activity_id,
-        activity_blob=activity_blob,
-        semantic_type=INVITE_SEMANTIC_TYPE,
-    )
 
 
 class _StubInviteEmitBase(EmitsWithComposedCommit):
@@ -321,5 +308,5 @@ class _StubInviteEmitBase(EmitsWithComposedCommit):
 __all__ = [
     "INVITE_SEMANTIC_TYPE",
     "build_stub_invite",
-    "commit_stub_invite",
+    "stub_invite_rsvp_stamp",
 ]

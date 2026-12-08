@@ -123,9 +123,11 @@ entry). A genuine absence stays `None` in the type, and the reader handles the
 
 When a node learns an id only when it ticks, type the constructor parameter
 `str | None`: `None` means "read it at tick time", and a blank raises
-`VultronWiringError` at construction (`reject_blank_id`). Keep the latched value
-as `str | None` and read it through a property that calls `require_latched`,
-which raises `VultronWiringError` while it is still `None`. If a subclass passes
+`VultronWiringError` at construction (`reject_blank_id`). Declare the id as a
+`LatchedId` attribute with its annotation (`case_id: LatchedId = LatchedId()`):
+it holds `None` until latched, refuses a blank, and raises `VultronWiringError`
+on a read while it is still `None`. Without the annotation, pyright widens the
+attribute to what `__init__` assigns (#7118). If a subclass passes
 `""` as a placeholder instead, nothing catches it: an unlatched read looks up a
 blank id, and a lookup that finds nothing reaches the sender as a refusal of its
 message (ARCH-15-002, `CreateParticipantStatusNode`).

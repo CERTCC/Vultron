@@ -452,6 +452,12 @@ _DECLARED_DOMAIN_CATCHES: dict[str, tuple[int, str]] = {
         "an Announce the build refuses is an optional send: skipped, and"
         " the backfill still runs",
     ),
+    "vultron/core/behaviors/embargo/nodes/invitation_expiry.py": (
+        1,
+        "a refusal one expiry raises fails that expiry only: the CASE_MANAGER"
+        " expiring its own invitations refuses no sender, and the sweep is"
+        " best-effort (CM-28-015)",
+    ),
     "vultron/core/behaviors/case/nodes/ownership_transfer_apply.py": (
         1,
         "an entry the transfer cannot build or commit refuses the transfer"

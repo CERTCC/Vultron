@@ -26,6 +26,13 @@ from collections.abc import Callable
 
 import pytest
 
+from test.support.act_key_inputs import (
+    NodeBuild,
+    assert_blank_key_raises,
+    restored_act_keys,
+)
+from vultron.core.behaviors import act_keys
+from vultron.core.behaviors.act_keys import ActKey
 from vultron.core.behaviors.case.nodes.content_offer_guards import (
     OfferIsNotARepeatNode,
 )
@@ -59,7 +66,16 @@ from vultron.core.behaviors.embargo.nodes.reinvite import (
 from vultron.core.behaviors.embargo.nodes.relay import (
     RelayEmbargoInviteToEachNode,
 )
-from vultron.core.behaviors.helpers import reject_blank_id, require_latched
+from vultron.core.behaviors.helpers import (
+    FindParticipantByActorIdNode,
+    reject_blank_id,
+    require_latched,
+)
+from vultron.core.behaviors.sender_entitlement.membership import (
+    SenderClosureNotRecordedNode,
+    SenderIsActiveParticipantNode,
+    SenderIsParticipantNode,
+)
 from vultron.core.behaviors.status.nodes.status_subject import (
     CheckOnBehalfRecordTargetIsParticipantNode,
     CheckOnBehalfStatusShapeNode,
@@ -123,6 +139,12 @@ _BLANK_BUILDS: dict[str, Callable[[str], object]] = {
     ),
     "reference-edit-case": lambda b: CaseReferenceEditPendingNode(
         ref_id=STATUS_ID, case_id=b, field="notes", attach=True
+    ),
+    "participant-lookup-case": lambda b: FindParticipantByActorIdNode(
+        case_id=b, target_actor_id=ACTOR_ID
+    ),
+    "participant-lookup-target": lambda b: FindParticipantByActorIdNode(
+        case_id=CASE_ID, target_actor_id=b
     ),
     "on-behalf-target": lambda b: CheckOnBehalfTargetIsParticipantNode(
         case_id=CASE_ID,
@@ -195,6 +217,20 @@ _UNLATCHED_READS: dict[str, Callable[[], object]] = {
     "content-offer-repeat-case": lambda: (
         OfferIsNotARepeatNode(CASE_REFERENCE_OFFER).case_id
     ),
+    "sender-participant-case": lambda: SenderIsParticipantNode().case_id,
+    "sender-participant-target": lambda: (
+        SenderIsParticipantNode().target_actor_id
+    ),
+    "sender-participant-sender": lambda: (
+        SenderIsParticipantNode().sender_actor_id
+    ),
+    "sender-active-participant-sender": lambda: (
+        SenderIsActiveParticipantNode().sender_actor_id
+    ),
+    "sender-closure-case": lambda: SenderClosureNotRecordedNode().case_id,
+    "sender-closure-sender": lambda: (
+        SenderClosureNotRecordedNode().sender_actor_id
+    ),
     "on-behalf-record-target": lambda: (
         CheckOnBehalfRecordTargetIsParticipantNode(
             case_id=CASE_ID,
@@ -249,6 +285,14 @@ def test_the_invite_bases_given_a_real_case_keep_it() -> None:
     assert _SeatInertInviteeBase(case_id=CASE_ID).case_id == CASE_ID
 
 
+def test_the_participant_lookup_given_real_ids_keeps_them() -> None:
+    node = FindParticipantByActorIdNode(
+        case_id=CASE_ID, target_actor_id=ACTOR_ID
+    )
+
+    assert (node.case_id, node.target_actor_id) == (CASE_ID, ACTOR_ID)
+
+
 def test_the_on_behalf_guard_given_a_real_target_keeps_it() -> None:
     node = CheckOnBehalfTargetIsParticipantNode(
         case_id=CASE_ID,
@@ -275,3 +319,73 @@ def test_latching_a_blank_id_raises() -> None:
 
     with pytest.raises(VultronWiringError, match="never blank"):
         node._invitee_id = ""
+
+
+_LATCHES: dict[str, tuple[Callable[[], object], str]] = {
+    "participant-case": (SenderIsParticipantNode, "case_id"),
+    "participant-target": (SenderIsParticipantNode, "target_actor_id"),
+    "participant-sender": (
+        SenderIsParticipantNode,
+        "sender_actor_id",
+    ),
+    "active-participant-sender": (
+        SenderIsActiveParticipantNode,
+        "sender_actor_id",
+    ),
+    "closure-case": (SenderClosureNotRecordedNode, "case_id"),
+    "closure-sender": (
+        SenderClosureNotRecordedNode,
+        "sender_actor_id",
+    ),
+}
+
+
+@BLANKS
+@pytest.mark.parametrize(("build", "attr"), _LATCHES.values(), ids=_LATCHES)
+def test_latching_a_blank_latched_id_raises(
+    build: Callable[[], object], attr: str, blank: str
+) -> None:
+    node = build()
+
+    with pytest.raises(VultronWiringError, match="never blank"):
+        setattr(node, attr, blank)
+
+
+@pytest.mark.parametrize(("build", "attr"), _LATCHES.values(), ids=_LATCHES)
+def test_a_latched_id_is_read_back_by_attribute(
+    build: Callable[[], object], attr: str
+) -> None:
+    node = build()
+
+    setattr(node, attr, SENDER_ID)
+
+    assert getattr(node, attr) == SENDER_ID
+
+
+#: Each membership guard and the act keys it latches as ids when it ticks.
+_LATCHED_KEYS: list[tuple[NodeBuild, ActKey, tuple[ActKey, ...]]] = [
+    (build, key, keys)
+    for build, keys in (
+        (SenderIsParticipantNode, (act_keys.SENDER_ID, act_keys.CASE_ID)),
+        (SenderIsActiveParticipantNode, (act_keys.SENDER_ID,)),
+        (
+            SenderClosureNotRecordedNode,
+            (act_keys.CASE_ID, act_keys.SENDER_ID),
+        ),
+    )
+    for key in keys
+]
+
+
+@pytest.mark.spec("BTND-09-004")
+@pytest.mark.parametrize(
+    ("build", "key", "keys"),
+    _LATCHED_KEYS,
+    ids=[f"{type(b()).__name__}-{k.name}" for b, k, _ in _LATCHED_KEYS],
+)
+def test_a_blank_key_seeded_for_a_latched_id_raises_at_tick(
+    build: NodeBuild, key: ActKey, keys: tuple[ActKey, ...]
+) -> None:
+    """A whitespace port is a wiring fault, never an id the guard refuses."""
+    with restored_act_keys():
+        assert_blank_key_raises(build, key, keys, "   ")

@@ -271,6 +271,7 @@ A measure of the time from an offer to its expiry must get the expiry time from 
 
 A participant can learn of public awareness, a public exploit, or attacks.
 The participant then reports this information in its own status update.
+The status update can also say who made the information public and link evidence for it, in its public-state basis ([Public-state basis](../../reference/messages/cs.md#public-state-basis)).
 The CASE_MANAGER ledgers the status update with the claimed time of the participant.
 
 The PXA state of the case changes only when the CASE_MANAGER adopts the report.

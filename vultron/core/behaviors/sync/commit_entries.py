@@ -57,7 +57,7 @@ from vultron.core.behaviors.sync.ledger_entry_input import (
     LedgerEntryToCommit,
 )
 from vultron.core.behaviors.work_list_loop import WorkListLoop
-from vultron.errors import VultronWiringError
+from vultron.errors import VultronBTInternalError, VultronWiringError
 
 #: The work list of entries a :class:`ComposesLedgerCommits` node commits.
 LEDGER_ENTRIES_TO_COMMIT_KEY = "ledger_entries_to_commit"
@@ -188,12 +188,13 @@ class ComposesLedgerCommits(ComposesLedgerCommit):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        loop = create_commit_log_entries_loop()
-        loop.parent = self
-        self.children = [loop]
         self._published: tuple[
             LedgerEntryToCommit | PlannedLedgerEntry, ...
         ] = ()
+
+    def _build_commit_child(self) -> py_trees.behaviour.Behaviour:
+        """The loop over the commit subtree, the node's one child."""
+        return create_commit_log_entries_loop()
 
     def _publish_entries(
         self, entries: Sequence[LedgerEntryToCommit | PlannedLedgerEntry]
@@ -220,6 +221,36 @@ class ComposesLedgerCommits(ComposesLedgerCommit):
     def _publish_entry(self, entry: LedgerEntryToCommit) -> None:
         """Hand one entry to the loop, as a work list of one."""
         self._publish_entries([entry])
+
+    @staticmethod
+    def _sent_at_its_turn(
+        activity_id: str, send: Callable[[], LedgerEntryToCommit]
+    ) -> PlannedLedgerEntry:
+        """The entry recording activity *activity_id*, sent at its turn.
+
+        *send* builds the activity under *activity_id*, queues it and
+        returns the entry recording it.  The loop calls it when it reaches
+        the entry: after every earlier entry committed and right before this
+        one does (ADR-0119), in the node's transaction, so the activity
+        states the ledger tail its sender holds then (SYNC-18-002), and a
+        refused commit takes the stored and queued activity back with it
+        (OX-03-002, ADR-0146).
+
+        Raises (from the loop):
+            VultronBTInternalError: *send* built the activity under another
+                id; the entries planned to follow it name *activity_id*.
+        """
+
+        def _build() -> LedgerEntryToCommit:
+            entry = send()
+            if entry.object_id != activity_id:
+                raise VultronBTInternalError(
+                    f"the activity planned as '{activity_id}' was built as"
+                    f" '{entry.object_id}'"
+                )
+            return entry
+
+        return PlannedLedgerEntry(build=_build)
 
     def _refused_index(self) -> int | None:
         """The index of the entry the loop stopped at, ``None`` if none.

@@ -23,6 +23,28 @@
     "published": "2026-06-01T19:13:00.000000+00:00",
     "emState": "NONE",
     "pxaState": "Pxa",
+    "publicStateBasis": [
+      {
+        "signal": "P",
+        "madePublicBy": "OUTSIDE",
+        "summary": "A news site wrote about the vulnerability.",
+        "evidence": [
+          {
+            "id": "https://vultron.example/cases/1/evidence/1",
+            "type": "CaseReference",
+            "url": {
+              "type": "Link",
+              "href": "https://news.example.org/widget-flaw",
+              "rel": [
+                "https://certcc.github.io/Vultron/ns/rel/media-coverage"
+              ]
+            },
+            "published": "2026-06-01T19:12:00.000000+00:00",
+            "updated": "2026-06-01T19:12:00.000000+00:00"
+          }
+        ]
+      }
+    ],
     "@context": [
       "https://w3id.org/security/data-integrity/v2"
     ],
@@ -35,7 +57,7 @@
       "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
       "proofPurpose": "assertionMethod",
       "created": "2026-06-01T19:12:00.000000+00:00",
-      "proofValue": "z43KNEYsMJcinwLfdbAGMm5NdzXKvtEdBfjekyKgZXAio6d5TEtbvHVmQ9666s8YKBAiAwjHXREqhvLLa8u1z9UJE"
+      "proofValue": "zsuSuFJ7VmRA8NRGePp5dxEinLRYUKbzEzefbfB3c8zD5H5ieJ3TVEU4FnKYWUe7eEwLjFEVVHkYyWDEbg9Z8SCo"
     }
   },
   "proof": {
@@ -49,6 +71,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z24iw4E9ibuwxsVK4wxECrqhNoHQBVXhCuvX7MNEP3LoaXfoQpjrePsuu7aRjTSYDhkhDUuaNQ43BwdfQF9aV2oEF"
+    "proofValue": "z2gn5EWRzppwUTurH8NoqvwAh4HNhxAUWvp7xKzwRvrAXNw1y5KTLZsyGZohnuNBu34GsoL2ZJ4ynHWghyqhyLdit"
   }
 }

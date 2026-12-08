@@ -11,6 +11,7 @@ from py_trees.common import Status
 
 from vultron.core.behaviors.act_transaction import ActTransaction
 from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.held_children import HoldsChildren
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.sync.ledger_entry_input import (
@@ -105,7 +106,7 @@ class _StepFailed(Exception):
     """Raised inside the act's transaction to roll back a failed step."""
 
 
-class ComposesLedgerCommit(DataLayerActionWithPorts):
+class ComposesLedgerCommit(HoldsChildren, DataLayerActionWithPorts):
     """A node whose act ends in a commit of the entry it authors (BT-25-001).
 
     The node holds the commit subtree (:func:`create_commit_log_entry_tree`)
@@ -142,10 +143,19 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
         # Cooperative: a node mixes this in ahead of its own base, whose
         # constructor takes the arguments.
         super().__init__(*args, **kwargs)
-        commit = create_commit_log_entry_tree()
+        commit = self._build_commit_child()
         commit.parent = self
         self.children = [commit]
         self._entry_published = False
+
+    def _build_commit_child(self) -> py_trees.behaviour.Behaviour:
+        """The node's one child, built once at construction: the commit subtree.
+
+        :class:`~vultron.core.behaviors.sync.commit_entries.ComposesLedgerCommits`
+        overrides it with the work-list loop over that subtree, so no node
+        builds a child it then discards.
+        """
+        return create_commit_log_entry_tree()
 
     def _publish_entry(self, entry: LedgerEntryToCommit) -> None:
         """Hand *entry* to the commit subtree that follows this step.
@@ -173,19 +183,37 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
         semantic_type: str,
         check_freshness: bool = True,
     ) -> None:
-        """Publish the entry recording an activity this node built and sealed.
+        """Publish the entry recording an activity this node built and sealed."""
+        self._publish_entry(
+            self._sent_activity_entry(
+                case_id=case_id,
+                activity_id=activity_id,
+                activity_blob=activity_blob,
+                semantic_type=semantic_type,
+                check_freshness=check_freshness,
+            )
+        )
+
+    @staticmethod
+    def _sent_activity_entry(
+        *,
+        case_id: str,
+        activity_id: str,
+        activity_blob: str,
+        semantic_type: str,
+        check_freshness: bool = True,
+    ) -> LedgerEntryToCommit:
+        """The entry recording an activity this node built and sealed.
 
         The sealed *activity_blob* the factory returned is the snapshot,
         verbatim: the same text the outbox delivers (VM-08-003).
         """
-        self._publish_entry(
-            LedgerEntryToCommit(
-                case_id=case_id,
-                object_id=activity_id,
-                semantic_type=semantic_type,
-                payload_snapshot=json.loads(activity_blob),
-                check_freshness=check_freshness,
-            )
+        return LedgerEntryToCommit(
+            case_id=case_id,
+            object_id=activity_id,
+            semantic_type=semantic_type,
+            payload_snapshot=json.loads(activity_blob),
+            check_freshness=check_freshness,
         )
 
     def _after_commit(self) -> Status:
@@ -289,13 +317,6 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
             self.feedback_message = reason
         for commit in self.children:
             commit.stop(Status.INVALID)
-
-    def stop(self, new_status: Status) -> None:
-        if new_status == Status.INVALID:
-            for commit in self.children:
-                if commit.status != Status.INVALID:
-                    commit.stop(Status.INVALID)
-        super().stop(new_status)
 
 
 class EmitsWithComposedCommit(ComposesLedgerCommit, _EmitSingleActivityBase):
