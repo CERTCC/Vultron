@@ -85,7 +85,7 @@ The timing measures of this theme are of two families: how a case closes, and ho
 | Ownership transfer latency | An offer to transfer case ownership to its acceptance, rejection, withdrawal, or expiry |
 
 A case is fully closed when the Case Owner leaves the case and the CASE_MANAGER closes its own report (CM-23-002).
-The Embargo theme's Invite ratio counts only the Invites that the close timed out before their deadline, and leaves them out of the ratio ([Invites answered before their deadline](embargo_desiderata.md#invites-answered-before-their-deadline)).
+The Embargo theme's Invite ratio leaves out only the Invites that the close timed out before their deadline ([Invites answered before their deadline](embargo_desiderata.md#invites-answered-before-their-deadline)).
 An ownership-transfer expiry has no ledger entry, so its time comes from the end time on the offer ([What a Case Records](what_a_case_records.md#an-ownership-transfer-expiry-is-not-ledgered)).
 
 ### Process health
