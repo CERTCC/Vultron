@@ -21,6 +21,7 @@ from pydantic import ValidationError
 
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.datalayer_sqlite.engine import fresh_memory_url
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.participants._lookup import iter_case_participants
@@ -314,7 +315,9 @@ def _store_with_unreadable_owner(
     participant's.  With *inline_owner* the case carries the record inline,
     as a bootstrap copy does before its records are stored.
     """
-    store = SqliteDataLayer("sqlite:///:memory:", actor_id=store_actor_id)
+    store = SqliteDataLayer(
+        fresh_memory_url("unreadable-owner"), actor_id=store_actor_id
+    )
     manager = _participant("manager", MANAGER_ID, CVDRole.CASE_MANAGER)
     vendor = _participant("vendor", VENDOR_ID, CVDRole.VENDOR)
     owner = _participant("owner", OWNER_ID, CVDRole.CASE_OWNER)
@@ -384,3 +387,35 @@ def test_an_inline_bootstrap_copy_fills_the_gap_at_the_case_manager() -> None:
     store = _store_with_unreadable_owner(MANAGER_ID, inline_owner=True)
 
     assert has_role(OWNER_ID, CASE_ID, CVDRole.CASE_OWNER, store) is True
+
+
+@pytest.mark.spec("CM-02-011")
+def test_the_managers_own_unreadable_record_reads_as_not_the_manager() -> None:
+    """The store's own missing record passes: it cannot tell it is the manager.
+
+    The manager's role lives in that missing record, so the store cannot
+    tell its copy from a participant's that has not caught up.  Raising
+    would also re-enter ``has_role``.  So the answer stays "not the
+    manager", as before #7090.
+    """
+    store = SqliteDataLayer(
+        fresh_memory_url("unreadable-manager"), actor_id=MANAGER_ID
+    )
+    vendor = _participant("vendor", VENDOR_ID, CVDRole.VENDOR)
+    store.create(vendor)
+    store.create(
+        make(
+            VulnerabilityCase,
+            id_=CASE_ID,
+            name="ROLE-PREDICATE",
+            attributed_to=OWNER_ID,
+            case_participants=[f"{CASE_ID}/participants/manager", vendor.id_],
+            actor_participant_index={
+                MANAGER_ID: f"{CASE_ID}/participants/manager",
+                VENDOR_ID: vendor.id_,
+            },
+        )
+    )
+
+    assert has_role(MANAGER_ID, CASE_ID, CVDRole.CASE_MANAGER, store) is False
+    assert has_role(VENDOR_ID, CASE_ID, CVDRole.VENDOR, store) is True

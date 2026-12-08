@@ -160,10 +160,15 @@ def test_a_participants_copy_with_the_gap_keeps_its_answer(guard: str) -> None:
 
 @pytest.mark.spec("HP-01-006")
 @pytest.mark.parametrize("guard", ["participant", "case_owner"])
-def test_an_inline_bootstrap_copy_admits_the_sender_at_the_case_manager(
+def test_an_inline_bootstrap_copy_raises_nothing_at_the_case_manager(
     guard: str,
 ) -> None:
-    """Before the record is stored, the case's inline copy answers for it."""
+    """Before the record is stored, the case's inline copy fills the gap.
+
+    The participant guard reads the inline copy and admits the Owner.  The
+    Case Owner guard reads only the stored record, as before #7090, so its
+    answer is not checked here: only that the gap does not raise.
+    """
     result = _run(guard, _copy(MANAGER_ID, inline_owner=True))
 
     assert result.internal_error is False

@@ -222,7 +222,9 @@ def require_indexed_record_readable_at_case_manager(
     lookup and one read.  When the missing record is *dl*'s own actor's,
     that question cannot be answered from the roster, so the gap passes as
     on a participant's copy; the check also stops there, so the
-    :func:`has_role` call below never re-enters it.
+    :func:`has_role` call below never re-enters it.  That call reads the
+    case from *dl* again, so pass the stored copy of the case: an unsaved,
+    changed *case* could disagree with the copy the role is read from.
 
     Raises:
         VultronOwnRecordMissingError: *dl* is the CASE_MANAGER's store and

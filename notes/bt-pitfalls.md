@@ -621,19 +621,21 @@ Rules for the arm:
   guard that cannot answer has no safe status — FAILURE and SUCCESS both admit —
   so it must raise; `BTBridge` turns that into whole-tree FAILURE. This inverts
   BT-HELPER-01 for these nodes.
-- **On the CASE_MANAGER's copy, read a participant record only through
-  `has_role` or a sender guard, or call
-  `require_indexed_record_readable_at_case_manager` first.** Both raise
-  `VultronOwnRecordMissingError` when the case's index names a record for the
-  actor that neither the store nor an inline copy supplies. A new check that
-  reads the record directly and answers "no role" or "not a participant"
-  refuses the sender for the manager's own broken state (BTND-09-004, #7090).
-  Do not widen that check to a participant's copy: its gap can be a copy that
-  has not caught up yet (#7110).
-- **Call `require_indexed_record_readable` before you act on `has_role`'s
-  `False` on any copy.** Do this in every guard or condition that can run on a
-  participant's copy where "holds no role" passes the act or picks a branch,
-  such as the owner vs. non-owner Leave arm. Give it the same actor and case as
+- **When a check on the CASE_MANAGER's copy reads a participant record to
+  answer "holds this role" or "is a participant", ask `has_role` or a sender
+  guard, or call `require_indexed_record_readable_at_case_manager` first.**
+  These raise `VultronOwnRecordMissingError` when the case's index names a
+  record for the actor that neither the store nor an inline copy supplies. A
+  check that reads the record directly answers "no role" instead, and refuses
+  the sender for the manager's own broken state (BTND-09-004). Do not raise on
+  a participant's copy: there the gap can be a copy that has not yet caught up
+  with the manager. A missing record for the store's own actor also passes,
+  because without it the store cannot tell from the roster that it is the
+  manager.
+- **When a guard or condition that can run on a participant's copy acts on
+  `has_role`'s `False`, call `require_indexed_record_readable` first.** This
+  applies where "holds no role" passes the act or picks a branch, such as the
+  owner vs. non-owner Leave arm. Give it the same actor and case as
   `has_role`. If you omit it, a record that the index names but the store
   cannot supply reads as "holds no role" there, and the tree runs the wrong
   branch, for example it closes the Owner as an ordinary leaver (#4097).
