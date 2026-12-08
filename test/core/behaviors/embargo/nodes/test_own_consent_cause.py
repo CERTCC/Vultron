@@ -18,10 +18,9 @@ The act's own row names the proposal it consents to; each row the consent
 changes after it is caused by that row, so names it.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from typing import Any
 
 import pytest
 from py_trees.common import Status
@@ -35,6 +34,8 @@ from vultron.core.behaviors.embargo.nodes import manager_commit
 from vultron.core.behaviors.embargo.nodes.manager_commit import (
     CommitOwnConsentDecisionNode,
 )
+from vultron.core.behaviors.sync.commit_entries import PlannedLedgerEntry
+from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 
 _MANAGER = "https://example.org/actors/manager"
 _EMBARGO = "urn:embargo"
@@ -48,31 +49,32 @@ def test_the_own_row_names_the_proposal_and_later_rows_name_it(
     named: list[tuple[object, str | None]] = []
 
     def _entry(
-        *,
-        change: object,
-        in_reply_to: str | None,
-        on_commit: Callable[[dict[str, Any]], None],
-        **_: object,
+        *, change: object, in_reply_to: str | None, **_: object
     ) -> PlannedEmbargoEntry:
-        def _commit() -> dict[str, Any]:
+        def _build() -> LedgerEntryToCommit:
             named.append((change, in_reply_to))
-            snapshot = {"id": f"urn:row:{change}"}
-            on_commit(snapshot)
-            return snapshot
+            row_id = f"urn:row:{change}"
+            return LedgerEntryToCommit(
+                case_id="urn:case",
+                object_id=row_id,
+                semantic_type="update_embargo_consent",
+                payload_snapshot={"id": row_id},
+            )
 
-        return PlannedEmbargoEntry(change=None, commit=_commit)
+        return PlannedEmbargoEntry(
+            change=None, commit=PlannedLedgerEntry(build=_build)
+        )
 
-    def _commit_all(
-        _dl: object, _case_id: str, entries: Sequence[PlannedEmbargoEntry]
-    ) -> None:
-        for entry in entries:
-            assert entry.commit is not None
-            entry.commit()
+    def _loop(_case_id: str, entries: Sequence[PlannedEmbargoEntry]) -> None:
+        # What the work-list loop does: build each entry when its turn
+        # comes, after the one before it has committed.
+        for planned in entries:
+            assert planned.commit is not None
+            entry = planned.commit.build()
+            if planned.commit.on_commit is not None:
+                planned.commit.on_commit(entry)
 
     monkeypatch.setattr(manager_commit, "consent_row_entry", _entry)
-    monkeypatch.setattr(
-        manager_commit, "commit_and_apply_embargo_entries", _commit_all
-    )
     decision_from: dict[str, object] = {
         EMBARGO_DECISION_KEY: EmbargoDecision(
             case_id="urn:case",
@@ -95,6 +97,7 @@ def test_the_own_row_names_the_proposal_and_later_rows_name_it(
     monkeypatch.setattr(
         node, "_require_act_instant", lambda: datetime(2026, 1, 1, tzinfo=UTC)
     )
+    monkeypatch.setattr(node, "_plan_embargo_entries", _loop)
 
     assert node.update() == Status.SUCCESS
     assert named == [("own", _PROPOSAL), ("other", "urn:row:own")]

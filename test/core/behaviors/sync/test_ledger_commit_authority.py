@@ -38,6 +38,7 @@ from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_in_act, run_tree
 from test.support.inbox_replay import ledger_announce_event
 from test.support.ledger import ledger_entries
+from test.support.ledger_commit import seeded_commit_tree
 from test.support.objects import authored_at, make
 from test.support.received import received_event
 from test.support.signatures import signature_of
@@ -140,7 +141,7 @@ def _run_commit(
     bridge: BTBridge | None = None,
 ) -> BTExecutionResult:
     """Run the CASE_MANAGER's commit of *snapshot* in *dl*."""
-    tree = create_commit_log_entry_tree(
+    tree = seeded_commit_tree(
         case_id=CASE_ID,
         object_id=snapshot["id"],
         semantic_type="add_note_to_case",

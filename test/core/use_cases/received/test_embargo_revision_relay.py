@@ -1449,7 +1449,6 @@ def test_a_received_proposal_whose_relay_commit_fails_keeps_no_consequence(
     first Invite's commit fails, the act keeps nothing: that Invite is not
     stored, queued or recorded, and no row is written (ADR-0146)."""
     from test.support.ledger import fail_commits
-    from vultron.core.behaviors.sync import commit_tree
 
     case_id = "https://example.org/cases/relay-commit-fails"
     dl, revision = _active_case_with_revision(
@@ -1466,7 +1465,6 @@ def test_a_received_proposal_whose_relay_commit_fails_keeps_no_consequence(
     with pytest.MonkeyPatch.context() as mp:
         failed = fail_commits(
             mp,
-            commit_tree,
             when=lambda kw: kw["semantic_type"] == "invite_to_embargo_on_case",
         )
         with pytest.raises(VultronBTInternalError):

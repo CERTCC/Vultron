@@ -109,10 +109,12 @@ def test_applying_after_a_case_that_changed_fails_without_a_write(
     embargo_id = "https://example.org/cases/case_copy-moved/embargo_events/e1"
     before = committed_semantic_types(bt_scenario.dl, case_id)
 
-    def _refuse(**_kwargs: object) -> None:
+    def _refuse(*_args: object, **_kwargs: object) -> None:
         raise VultronEntryRefusedError("the case moved")
 
-    monkeypatch.setattr(lifecycle, "commit_and_apply_decision", _refuse)
+    monkeypatch.setattr(
+        lifecycle._EmbargoLifecycleNode, "_plan_decision", _refuse
+    )
     result_out: dict[str, object] = {}
     result = bt_scenario.run(
         with_act_keys(

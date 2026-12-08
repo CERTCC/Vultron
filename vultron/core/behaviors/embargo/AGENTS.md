@@ -119,81 +119,82 @@ passes `otherwise_suffix` and is not named `...AskCaseManager`.
 
 ## Converting an Arm to the Copy Model (ADR-0124, #4713)
 
-The propose and answer arms (`_propose_arms`, `_answer_arms`), the received
-proposal, relay and answer effects, the manager's policy consent and the stub
-re-issue (#4715), termination (#4714), the received withdrawal (#4717),
-activation on the received path and expiry (#4716), and the owner's-rejection
-replica slot (#4784) are converted. A
-converted CASE_MANAGER arm decides first (guards, `EmbargoLifecycle` checks,
-policy), then hands the result to `commit_and_apply_embargo_entries()`
-(`copy_commit.py`) as `PlannedEmbargoEntry` values in commit order:
+The propose and answer arms (`_propose_arms`, `_answer_arms`), the received proposal,
+relay and answer effects, the manager's policy consent and the stub re-issue
+(#4715), termination (#4714), the received withdrawal (#4717), activation on the
+received path and expiry (#4716), and the owner's-rejection replica slot (#4784)
+are converted. A converted CASE_MANAGER arm decides first (guards,
+`EmbargoLifecycle` checks, policy), then hands the result to
+`_plan_embargo_entries()` of `ComposesEmbargoEntryCommits`
+(`core/behaviors/embargo_entry_commits.py`) as `PlannedEmbargoEntry` values in
+commit order:
 
-1. The act's own entry, whose `change` is the `RegisterStep` the activity
-   carries (`ACTIVATE` includes the supersede, `TERMINATE` the cancels), or,
-   for a participant's `Accept`/`Reject(Invite(EmbargoEvent))`, the row the
-   answer states (`ConsentRowChange.answer()`: that entry is the row's entry,
-   and no second one records it, ADR-0212), and
-   whose `commit` queues and commits the act; `commit=None` when the guarded
-   commit already committed it (a received act, same transaction).
+1. The act's own entry, whose `change` is the `RegisterStep` the activity carries
+   (`ACTIVATE` includes the supersede, `TERMINATE` the cancels), or, for a
+   participant's `Accept`/`Reject(Invite(EmbargoEvent))`, the row the answer states
+   (`ConsentRowChange.answer()`: that entry is the row's entry, and no second one
+   records it, ADR-0212), and whose `commit` is the `PlannedLedgerEntry` that
+   builds its entry, or `None` when a received act's guarded commit made it.
 2. One `consent_row_entry()` per consent row the act changes.
 
-For a received act, also run `trial_apply()` among the tree's guards, before
-the guarded commit, so a refused step refuses the act. The helper
-trial-applies every planned entry through `apply_embargo_change()` before
-committing any, so a refused trial (`VultronEntryRefusedError`) commits
-nothing. The trial, every commit and the case-file save run in one
-`CasePersistence.transaction()`, so a failed commit writes nothing either
-(CLP-07-015, ADR-0146); do not add a repair pass for a half-done act. Several
-acts that must land together go through one call, as one entry list. A later
-node that commits a consequence of the act (`ReissueStubInvitesNode`, a
-`RelayEmbargoInviteToEachNode`) must run with the act's commit node in one
-`ActTransaction` (`core/behaviors/act_transaction.py`): a trigger arm passes
-`as_one_act=True` to `create_case_manager_gated_tree`; every received tree that
-commits to a case gets one by default, holding its own commit too (ADR-0214),
-and only a registered `OneActExemption` opts it out.
-Call it from a node's `update()`, never from `execute()`. The replica slot
-for the same entry subclasses `ApplyEmbargoChangeFromLedgerNode`
-(`sync/nodes/embargo_copy_effect.py`) and only names the change (`_change()`).
-Never call `EmbargoLifecycle`, `apply_pec_transition` or `write_uninvited_rows`
-from a replica slot.
+The node runs no commit tree of its own (BT-25-001): its child is a `WorkListLoop` over
+the fixed commit subtree (`sync/commit_entries.py`), which builds and commits each
+planned entry after the step, in order, in the act's one tree; an entry is built only
+when the loop reaches it, so a later one can name an earlier one's id. For a received
+act, also run `trial_apply()` among the tree's guards, before the guarded commit, so a
+refused step refuses the act. The node trial-applies every entry through
+`apply_embargo_change()` in its step, before committing any, so a refused trial
+(`VultronEntryRefusedError`) commits nothing. The trial, every commit and the case-file
+save share the node's one `CasePersistence.transaction()`, so a failed commit writes
+nothing either (CLP-07-015, ADR-0146); add no repair pass, and plan acts that must land
+together as one entry list. A later node that commits a consequence of the act
+(`ReissueStubInvitesNode`, a `RelayEmbargoInviteToEachNode`) must run with the act's
+commit node in one `ActTransaction` (`core/behaviors/act_transaction.py`): a trigger arm
+passes `as_one_act=True` to `create_case_manager_gated_tree`; every received tree that
+commits to a case gets one by default, holding its own commit too (ADR-0214), and only a
+registered `OneActExemption` opts it out. Plan entries from a node's `update()`, never
+from `execute()`. The replica slot for the same entry subclasses
+`ApplyEmbargoChangeFromLedgerNode` (`sync/nodes/embargo_copy_effect.py`) and only names
+the change (`_change()`). Never call `EmbargoLifecycle`, `apply_pec_transition` or
+`write_uninvited_rows` from a replica slot.
 
-Where the decision is an existing `EmbargoLifecycle` operation, do not
-re-derive its row changes by hand: run it on a staged store and let
-`decided_entries.py` turn what it would have written into the entries. A
-lifecycle node takes `.deciding()` (the arm's `CommitEmbargoDecisionNode`,
-given `decision_from=result_out`, commits the act first) or
-`.applying_after()` (a received act's guarded commit, named on `/cause_id`, ran first);
-other nodes call `decide_commit_and_apply()`. A received answer's entry is
-committed before its effects, so its tree runs the same decision among its
-guards (`EmbargoAnswerAppliesNode`, `nodes/answer_record.py`) and refuses an
-answer that would record nothing the case can take. A received withdrawal
-does the same (`EmbargoWithdrawalAppliesNode`); both guards subclass
-`EmbargoDecisionAppliesNode` and carry no gate: a caller runs them bare only where
-its tree declares the CASE_MANAGER path alone, else wraps them in `OnPaths`
-(HP-01-038); both effects subclass `_RecordReceivedConsentNode` (`nodes/proposal.py`),
-which commits each further row with the received act as its cause. A new
-received consent act reuses those two frames. An act whose entry carries no
-change of its own (the `Leave`) has a replica slot that stores the embargo
-and writes nothing, as the Invite and re-invite slots do; its rows are
-copied by the consent slot. The decision check raises `VultronBTInternalError`
-when the operation wrote anything its entries do not carry. A consent-row
-`Update`'s id derives from its cause and the row, so the cause must be the act
-itself (the relayed Invite, the re-issued stub), never an id two acts share.
+Where the decision is an existing `EmbargoLifecycle` operation, do not re-derive its
+row changes by hand: run it on a staged store and let `decided_entries.py` turn what
+it would have written into the entries. A lifecycle node takes `.deciding()` (the
+arm's `CommitEmbargoDecisionNode`, given `decision_from=result_out`, commits the act
+first) or `.applying_after()` (a received act's guarded commit, named on `/cause_id`,
+ran first); other nodes subclass `ComposesEmbargoDecisionCommits`
+(`decided_entries.py`), run `decide_embargo_act()` and plan with `_plan_decision()`;
+the nested `decide_commit_and_apply()` and `commit_and_apply_decision()` stay only for
+the relays until they compose the loop (#6552). A received answer's entry commits
+before its effects, so its tree runs the same decision among its guards
+(`EmbargoAnswerAppliesNode`, `nodes/answer_record.py`) and refuses an answer that
+would record nothing the case can take. A received withdrawal does the same
+(`EmbargoWithdrawalAppliesNode`); both guards subclass `EmbargoDecisionAppliesNode`
+and carry no gate: a caller runs them bare only where its tree declares the
+CASE_MANAGER path alone, else wraps them in `OnPaths` (HP-01-038); both effects
+subclass `_RecordReceivedConsentNode` (`nodes/proposal.py`), which commits each
+further row with the received act as its cause. A new received consent act reuses
+those two frames. An act whose entry carries no change of its own (the `Leave`) has a
+replica slot that stores the embargo and writes nothing, as the Invite and re-invite
+slots do; its rows are copied by the consent slot. The decision check raises
+`VultronBTInternalError` when the operation wrote anything its entries do not carry. A
+consent-row `Update`'s id derives from its cause and the row, so the cause must be the
+act itself (the relayed Invite, the re-issued stub), never an id two acts share.
 
-A CASE_MANAGER decision about one row (an RSVP time-out, its own consent,
-never a `Reject` since from it that is the abandonment, MSM-07-017) is one
-act, its factory-built `Update(EmbargoConsent)` carrying the row, committed
-before the row is written (`expiry_commit.py`, `CommitOwnConsentDecisionNode`,
-ADR-0140, ADR-0152); the consent slot copies it. An honoured late Accept is
-the Accept's own entry. A row the actor's own activity states (the owner's
-agreement at activation, a joiner's at its stub Accept) is applied from that
-activity's entry on both sides, decided by the same function
-(`models/embargo_consent_move.py`: `owner_agreement`, `joiner_agreement`).
+A CASE_MANAGER decision about one row (an RSVP time-out, its own consent, never a
+`Reject` since from it that is the abandonment, MSM-07-017) is one act, its
+factory-built `Update(EmbargoConsent)` carrying the row, committed before the row is
+written (`expiry_commit.py`, `CommitOwnConsentDecisionNode`, ADR-0140, ADR-0152); the
+consent slot copies it. An honoured late Accept is the Accept's own entry. A row the
+actor's own activity states (the owner's agreement at activation, a joiner's at its
+stub Accept) is applied from that activity's entry on both sides, decided by the same
+function (`models/embargo_consent_move.py`: `owner_agreement`, `joiner_agreement`).
 
-`terminate_embargo_bt` is the worked example (#4714):
-`decide_termination()` (`services/embargo_lifecycle/activation.py`) names
-the `TERMINATE` step, `CommitAndApplyEmbargoTerminationNode`
-(`nodes/termination_commit.py`) commits the termination `Update` that carries
-it, then applies it. The `Update` entry is the whole step, cancels included, and
-writes no consent row. The replica slot is `ApplyEmbargoTeardownNode`
-(`nodes/teardown.py`), which ends the embargo the `Update` carries.
+`terminate_embargo_bt` is the worked example (#4714): `decide_termination()`
+(`services/embargo_lifecycle/activation.py`) names the `TERMINATE` step,
+`CommitAndApplyEmbargoTerminationNode` (`nodes/termination_commit.py`) commits the
+termination `Update` that carries it, then applies it. The `Update` entry is the whole
+step, cancels included, and writes no consent row. The replica slot is
+`ApplyEmbargoTeardownNode` (`nodes/teardown.py`), which ends the embargo the `Update`
+carries.

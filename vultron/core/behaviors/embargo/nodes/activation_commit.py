@@ -23,10 +23,11 @@ follows the copy model (ADR-0124, #4294):
    :meth:`~vultron.core.services.embargo_lifecycle.EmbargoLifecycle.decide_activation`
    checks the proposal is open and P/X/A is clear (EMB-02-002), decides the
    EP-05-001 / EP-05-003 arm and names every change; nothing is written.
-2. **Trial, commit, apply** —
-   :func:`~vultron.core.behaviors.embargo.copy_commit.commit_and_apply_embargo_entries`
-   trial-applies every change through the one apply function, commits the
-   entries in order and only then saves the result:
+2. **Trial, commit, apply** — the node trial-applies every change through
+   the one apply function, its child (the work-list loop over the commit
+   subtree, BT-25-002) commits the entries in order, and only then is the
+   result saved
+   (:class:`~vultron.core.behaviors.embargo_entry_commits.ComposesEmbargoEntryCommits`):
 
    - the activation, which is the whole ``ACTIVATE`` register step, the
      ``SUPERSEDE`` of the embargo in force included, and states the owner's
@@ -37,12 +38,11 @@ follows the copy model (ADR-0124, #4294):
    - one CASE_MANAGER ``Update(EmbargoConsent)`` per ``CARRY_OVER`` row
      (EP-05-003), after the activation.
 
-A commit that fails leaves every change whose entry did not commit unwritten
-(CLP-07-013): with the activation unrecorded, the register, EM and the consent
-rows are as they were.
+A commit that fails leaves every change unwritten (CLP-07-013, ADR-0146):
+with the activation unrecorded, the register, EM and the consent rows are as
+they were.
 """
 
-from functools import partial
 from typing import cast
 
 from py_trees.common import Status
@@ -58,7 +58,6 @@ from vultron.core.behaviors.case_manager_commit import (
 )
 from vultron.core.behaviors.embargo.copy_commit import (
     PlannedEmbargoEntry,
-    commit_and_apply_embargo_entries,
     consent_row_entry,
     read_embargo_case_file,
     trial_apply,
@@ -76,7 +75,12 @@ from vultron.core.behaviors.helpers import (
 from vultron.core.behaviors.narrative_log import log_em_transition
 from vultron.core.behaviors.node_logger import fail_with_error
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.models.embargo_apply import ConsentRowChange
+from vultron.core.behaviors.sync.commit_entries import PlannedLedgerEntry
+from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
+from vultron.core.models.embargo_apply import (
+    ConsentRowChange,
+    EmbargoCaseFile,
+)
 from vultron.core.models.events.base import VultronEvent
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.services.embargo_lifecycle import (
@@ -87,7 +91,6 @@ from vultron.core.services.embargo_lifecycle import (
 )
 from vultron.errors import (
     VultronError,
-    VultronOwnStateError,
     VultronRefusalError,
     VultronWiringError,
 )
@@ -106,12 +109,14 @@ class CommitAndApplyEmbargoActivationNode(
     activity on ``/activity`` names the cause of the carry-over entries.
 
     FAILURE, with the error in ``result_out["error"]`` and nothing committed
-    or written, when the decision or the trial apply refuses the activation,
-    or the activation's commit frame fails because the case vanished after the
-    decision.  A commit that fails raises, as every CASE_MANAGER commit does
-    (BT-14-001), and so does a miswired tree (no factory, or no received
-    activity to name as the carry-overs' cause).  Either way only the
-    changes whose entries committed are written.  On SUCCESS ``result_out``
+    or written, when the decision or the trial apply refuses the activation.
+    A commit that fails raises, as every CASE_MANAGER commit does
+    (BT-14-001), and so do an activation that cannot be built because the
+    case vanished after the decision (``VultronOwnStateError``) and a
+    miswired tree (no factory, or no received activity to name as the
+    carry-overs' cause).  Either way nothing the act wrote is kept: the
+    entries commit through the node's work-list loop, in its one
+    transaction (ADR-0146).  On SUCCESS ``result_out``
     holds ``em_before``, ``em_after`` and the ``lifecycle_result`` the
     trigger use case reports.  The case is read from ``/case_id`` and the
     embargo from ``/embargo_id`` (BTND-01-008).
@@ -145,6 +150,7 @@ class CommitAndApplyEmbargoActivationNode(
         self._builder = builder
         self._event: object | None = None
         self._accept_id: str | None = None
+        self._decided: tuple[EmbargoCaseFile, ActivationDecision] | None = None
 
     def initialise(self) -> None:
         super().initialise()
@@ -157,20 +163,6 @@ class CommitAndApplyEmbargoActivationNode(
         activity_id, blob = self._builder(to)
         self._accept_id = activity_id
         return activity_id, blob
-
-    def _commit_accept(self) -> None:
-        """Queue and commit the activation: the base frame's ``update()``.
-
-        Raises:
-            VultronOwnStateError: the frame returned FAILURE (the case
-                vanished after the decision), so the entry did not commit.
-        """
-        if super().update() != Status.SUCCESS:
-            raise VultronOwnStateError(
-                f"{self.name}: the activation of embargo '{self._embargo_id}' on"
-                f" case '{self._act_case_id()}' did not commit:"
-                f" {self.feedback_message}"
-            )
 
     def _cause_id(self) -> str:
         """The activation the carry-over entries follow."""
@@ -185,26 +177,31 @@ class CommitAndApplyEmbargoActivationNode(
             )
         return event.activity_id
 
-    def _commit_row(self, change: ConsentRowChange) -> None:
-        commit = consent_row_entry(
-            datalayer=cast(CaseOutboxPersistence, self.datalayer),
-            trigger_activity=self._require_trigger_activity_port(),
-            actor_id=cast(str, self.actor_id),
-            case_id=self._act_case_id(),
-            change=change,
-            cause_id=self._cause_id(),
-            # The activation they follow, received or the trigger's own: a later
-            # step names the act it follows (RF-08-005, ADR-0204).
-            in_reply_to=self._cause_id(),
-            at=self._require_act_instant(),
-        ).commit
-        assert commit is not None  # a consent-row entry always commits
-        commit()
+    def _row_commit(self, change: ConsentRowChange) -> PlannedLedgerEntry:
+        """A carry-over row's entry, built once the activation committed."""
+
+        def _build() -> LedgerEntryToCommit:
+            commit = consent_row_entry(
+                trigger_activity=self._require_trigger_activity_port(),
+                actor_id=cast(str, self.actor_id),
+                case_id=self._act_case_id(),
+                change=change,
+                cause_id=self._cause_id(),
+                # The activation they follow, received or the trigger's own:
+                # a later step names the act it follows (RF-08-005,
+                # ADR-0204).
+                in_reply_to=self._cause_id(),
+                at=self._require_act_instant(),
+            ).commit
+            assert commit is not None  # a consent-row entry always commits
+            return commit.build()
+
+        return PlannedLedgerEntry(build=_build)
 
     def _planned(
         self, decision: ActivationDecision
     ) -> list[PlannedEmbargoEntry]:
-        accept = self._commit_accept if self._builder is not None else None
+        accept = self._built_act_entry() if self._builder is not None else None
         return [
             PlannedEmbargoEntry(change=decision.step, commit=accept),
             *(
@@ -213,9 +210,7 @@ class CommitAndApplyEmbargoActivationNode(
                 else []
             ),
             *(
-                PlannedEmbargoEntry(
-                    change=row, commit=partial(self._commit_row, row)
-                )
+                PlannedEmbargoEntry(change=row, commit=self._row_commit(row))
                 for row in decision.carry_overs
             ),
         ]
@@ -228,20 +223,27 @@ class CommitAndApplyEmbargoActivationNode(
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
         dl = cast(CaseOutboxPersistence, self.datalayer)
+        self._decided = None
         try:
             before = read_embargo_case_file(dl, self._act_case_id())
             decision = EmbargoLifecycle(persistence=dl).decide_activation(
                 before, self._embargo_id
             )
-            # The helper trial-applies every entry before the first commit,
-            # so a refused step commits nothing.  A commit that fails raises
-            # past this: it is not a refusal (BT-14-001).
-            commit_and_apply_embargo_entries(
-                dl, self._act_case_id(), self._planned(decision)
+            # The trial applies every entry before the first commit, so a
+            # refused step commits nothing.  A commit that fails raises past
+            # this: it is not a refusal (BT-14-001).
+            self._plan_embargo_entries(
+                self._act_case_id(), self._planned(decision)
             )
         except VultronRefusalError as exc:
             return self._refuse(exc)
+        self._decided = (before, decision)
+        return Status.SUCCESS
 
+    def _after_embargo_entries(self) -> Status:
+        status = super()._after_embargo_entries()
+        assert self._decided is not None  # planned by update()
+        before, decision = self._decided
         participant_ids = {
             actor_id: record.id_
             for actor_id, record in before.participants.items()
@@ -279,7 +281,7 @@ class CommitAndApplyEmbargoActivationNode(
             decision.em_before,
             decision.em_after,
         )
-        return Status.SUCCESS
+        return status
 
 
 class ActivationAppliesNode(DataLayerConditionWithPorts):

@@ -29,6 +29,7 @@ import pytest
 
 from test.core.use_cases.triggers.conftest import ActorStore
 from test.support.act_runner import run_in_act
+from test.support.addressing import addressees
 from test.support.objects import make
 from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
@@ -54,8 +55,6 @@ from vultron.wire.as2.vocab.objects.case_participant import (
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
-
-_ADDRESS_FIELDS = ("to", "cc", "bto", "bcc")
 
 
 @dataclass
@@ -151,16 +150,6 @@ def _add_status(roster: _Roster) -> None:
     )
 
 
-def _addresses(value: object) -> list[str]:
-    """The actor ids one addressing field names."""
-    items = value if isinstance(value, list) else [value]
-    return [
-        item if isinstance(item, str) else str(getattr(item, "id_", item))
-        for item in items
-        if item is not None
-    ]
-
-
 @pytest.mark.spec("VP-18-002")
 @pytest.mark.parametrize(
     "send",
@@ -188,12 +177,6 @@ def test_a_participants_case_message_reaches_no_other_participant(
     ]
     assert queued, "the trigger queued nothing to check"
     for activity in queued:
-        assert _addresses(getattr(activity, "to", None)) == [
-            roster.case_manager_id
-        ]
-        named = {
-            address
-            for field in _ADDRESS_FIELDS
-            for address in _addresses(getattr(activity, field, None))
-        }
+        assert addressees(activity, ("to",)) == [roster.case_manager_id]
+        named = set(addressees(activity))
         assert named.isdisjoint(roster.peer_ids), named

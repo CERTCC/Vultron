@@ -71,7 +71,7 @@ from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.embargo.expiry_tree import (
     create_commit_and_record_expiry_tree,
 )
-from vultron.core.behaviors.sync import commit_tree
+from vultron.core.behaviors.sync import commit_entries
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
@@ -2190,7 +2190,6 @@ class TestAssessAndRecordInviteExpiry:
         )
         fail_commits(
             monkeypatch,
-            commit_tree,
             when=lambda kw: (
                 kw["semantic_type"] == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
             ),
@@ -2221,10 +2220,11 @@ class TestAssessAndRecordInviteExpiry:
     def test_a_crash_in_the_commit_ends_the_decision_as_an_internal_error(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A nested commit's internal error is never absorbed as a refusal.
+        """A commit's internal error is never absorbed as a refusal.
 
-        The commit runs through a nested bridge; its ``internal_error`` must
-        cross the hop so the clock-decision stage ends the tree (ADR-0095).
+        The commit runs in the node's work-list loop, in the act's own tree,
+        so its raise is the act's internal error and the clock-decision stage
+        ends the tree (ADR-0095).
         """
         from vultron.core.behaviors.embargo import expiry_tree as _et_module
 
@@ -2242,8 +2242,9 @@ class TestAssessAndRecordInviteExpiry:
             invitee_consent=EmbargoConsentState.INVITED,
             invitee_deadline=_PAST,
         )
+        # The loop takes the subtree from ``commit_entries``'s own import.
         monkeypatch.setattr(
-            commit_tree,
+            commit_entries,
             "create_commit_log_entry_tree",
             lambda *a, **kw: _Crash(name="CrashingCommit"),
         )

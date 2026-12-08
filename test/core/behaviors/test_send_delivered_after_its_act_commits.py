@@ -53,7 +53,6 @@ from vultron.core.behaviors.case.nodes.owner_invite import (
 from vultron.core.behaviors.case.nodes.suggest_actor.emit import (
     EmitOfferCaseParticipantToOwnerNode,
 )
-from vultron.core.behaviors.sync import commit_tree
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
@@ -147,7 +146,7 @@ def _participant_offer() -> _Setup:
 
 
 SENDERS: dict[str, Callable[[], _Setup]] = {
-    "stub Invite (_EmitSingleActivityBase._record_sent)": _stub_invite,
+    "stub Invite (EmitsWithComposedCommit child)": _stub_invite,
     "Offer(CaseParticipant) to the Case Owner": _participant_offer,
 }
 
@@ -213,7 +212,6 @@ def test_a_send_whose_commit_fails_is_never_delivered(
     """The act's commit fails after its outbox write: nothing is delivered."""
     failed = fail_commits(
         monkeypatch,
-        commit_tree,
         when=lambda kw: kw["semantic_type"] == setup.semantic_type,
     )
 

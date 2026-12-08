@@ -28,6 +28,7 @@ page the same way, and the menu stays, so the analyst can pick another.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from pathlib import Path
 
 import streamlit as st
@@ -37,6 +38,7 @@ from vultron.config import get_config
 from vultron.config.shadow import ShadowConfig
 from vultron.core.ports.case_reader import CaseReader
 from vultron.errors import VultronConfigError
+from vultron.measure.preferences import EMBARGO_OUTLIVE_ALLOWANCE
 from vultron.shadow.dashboard.page import TITLE, render
 from vultron.shadow.dashboard.source_menu import ChosenSource, choose_source
 from vultron.shadow.readers import CaseSource, configured_case_reader
@@ -58,6 +60,14 @@ def ledger_suggestions(config: ShadowConfig) -> list[str]:
     return sorted(
         path.relative_to(root).as_posix() for path in root.rglob("*.jsonl")
     )
+
+
+def outlive_allowance(config: ShadowConfig) -> timedelta:
+    """The allowance the page judges the outlive goal against: the
+    configured one, or the protocol default when none is set (CEH-08-006)."""
+    if config.outlive_allowance is None:
+        return EMBARGO_OUTLIVE_ALLOWANCE
+    return config.outlive_allowance
 
 
 # A typed node is a new cache entry; the bound keeps a session that tries
@@ -106,7 +116,11 @@ def main() -> None:
         if chosen.source == CaseSource.RECORDINGS
         else []
     )
-    render(reader, suggestions)
+    render(
+        reader,
+        suggestions,
+        outlive_allowance=outlive_allowance(config.shadow),
+    )
 
 
 #: The file ``streamlit run`` runs.

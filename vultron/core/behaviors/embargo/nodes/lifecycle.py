@@ -16,7 +16,7 @@
 """Embargo state machine and lifecycle transition nodes."""
 
 from enum import Enum, auto
-from typing import Self, cast
+from typing import Self
 
 from py_trees.common import Status
 
@@ -34,7 +34,7 @@ from vultron.core.behaviors.act_keys import (
 )
 from vultron.core.behaviors.embargo.decided_entries import (
     EMBARGO_DECISION_KEY,
-    commit_and_apply_decision,
+    ComposesEmbargoDecisionCommits,
     decide_on_stage,
 )
 from vultron.core.behaviors.embargo.nodes.em_state import read_case_em_state
@@ -57,7 +57,6 @@ from vultron.core.models.embargo_apply import (
     RegisterStepKind,
 )
 from vultron.core.models.embargo_event import EmbargoEvent
-from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.services.embargo_lifecycle import (
     EmbargoLifecycle,
     EmbargoLifecycleResult,
@@ -85,7 +84,7 @@ class _CopyMode(Enum):
     APPLY = auto()
 
 
-class _EmbargoLifecycleNode(DataLayerActionWithPorts, StateWriteCapable):
+class _EmbargoLifecycleNode(ComposesEmbargoDecisionCommits, StateWriteCapable):
     """Base node for EmbargoLifecycle strict-mode transitions.
 
     1. ``ReadEmStateNode`` reads ``em_state`` → ``result_out["em_before"]``.
@@ -98,7 +97,8 @@ class _EmbargoLifecycleNode(DataLayerActionWithPorts, StateWriteCapable):
     :meth:`deciding` hands it to ``CommitEmbargoDecisionNode`` in
     ``result_out[EMBARGO_DECISION_KEY]``; :meth:`applying_after` commits the
     rows and applies here, for a received act whose guarded commit already
-    committed its entry.  That act is read from ``/cause_id`` (BTND-01-008).
+    committed its entry, through the work-list loop that is the node's
+    child (BT-25-002).  That act is read from ``/cause_id`` (BTND-01-008).
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
@@ -229,16 +229,13 @@ class _EmbargoLifecycleNode(DataLayerActionWithPorts, StateWriteCapable):
             return Status.SUCCESS
         assert self._cause_id is not None
         try:
-            commit_and_apply_decision(
-                datalayer=cast(CaseOutboxPersistence, self.datalayer),
-                decision=decision,
-                trigger_activity=self._require_trigger_activity_port(),
-                actor_id=self.actor_id,
+            # The rows commit after this step, in the node's loop.
+            self._plan_decision(
+                decision,
                 cause_id=self._cause_id,
                 # Applying after is for a received act: each row names it
                 # (ADR-0204, CM-24-023).
                 in_reply_to=self._cause_id,
-                at=self._require_act_instant(),
             )
         except VultronEntryRefusedError as exc:
             self._result_out["error"] = exc

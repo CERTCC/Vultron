@@ -138,6 +138,9 @@ services:
       # start with, passed through by name the same way.
       - VULTRON_SHADOW__NODE_URL
       - VULTRON_SHADOW__NODE_ACTOR_ID
+      # The outlive allowance, an ISO 8601 duration such as PT48H; unset
+      # means the 24-hour protocol default (CEH-08-006).
+      - VULTRON_SHADOW__OUTLIVE_ALLOWANCE
     # The demo stack's network, so the tool reaches a node by its service
     # name. Both Compose files share one project name (docker/.env), so
     # this is the network the demo nodes are on.

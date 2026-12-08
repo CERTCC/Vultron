@@ -46,7 +46,6 @@ from test.core.behaviors.case.nodes.revision_relay_fixtures import (
 )
 from test.support.ledger import fail_commits
 from vultron.core.behaviors.case.nodes import embargo_revision_relay
-from vultron.core.behaviors.sync import commit_tree
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_consent_semantic_types import (
@@ -236,7 +235,6 @@ def test_a_failed_consent_commit_in_the_act_keeps_nothing(
     with pytest.MonkeyPatch.context() as patch:
         fail_commits(
             patch,
-            commit_tree,
             when=lambda kw: (
                 kw["semantic_type"] == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
             ),

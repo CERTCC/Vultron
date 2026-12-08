@@ -42,15 +42,13 @@ from test.support.broken_ledger_entry import (
     broken_entries,
     tampered,
 )
+from test.support.ledger_commit import seeded_commit_tree
 from vultron.adapters.driven.datalayer_sqlite.datalayer import SqliteDataLayer
 from vultron.core.behaviors import act_keys
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.invite_ledger_backfill import (
     BackfillCanonicalLedgerToInviteeNode,
-)
-from vultron.core.behaviors.sync.commit_tree import (
-    create_commit_log_entry_tree,
 )
 from vultron.core.behaviors.sync.nodes.embargo_backfill import (
     BackfillAdmittedParticipantsNode,
@@ -360,7 +358,7 @@ def test_a_commit_stands_when_a_peers_catch_up_is_held_back(
     entries = _paused_from_one_then_admitted(datalayer)
     _break_stored(datalayer, entries, 2, tampered)
     sync_port = MagicMock(spec=SyncActivityPort)
-    tree = create_commit_log_entry_tree(
+    tree = seeded_commit_tree(
         case_id=CASE_ID,
         object_id="https://example.org/activities/after-the-break",
         semantic_type="add_note_to_case",

@@ -171,6 +171,30 @@ def _names(tree: py_trees.behaviour.Behaviour) -> list[str]:
     return [stage.name for stage in received_stages(tree)]
 
 
+def _opens_an_act(tree: py_trees.behaviour.Behaviour) -> bool:
+    """Whether *tree* opens an act of its own.
+
+    The ledger commit's own savepoint (``MintAndFanOutLogEntry``) does not
+    count: it is part of whatever act the commit runs in.
+    """
+    from vultron.core.behaviors.sync.ledger_entry_input import (
+        LedgerEntryScope,
+    )
+
+    def _in_commit(node: py_trees.behaviour.Behaviour) -> bool:
+        parent = node.parent
+        while parent is not None:
+            if isinstance(parent, LedgerEntryScope):
+                return True
+            parent = parent.parent
+        return False
+
+    return any(
+        isinstance(n, ActTransaction) and not _in_commit(n)
+        for n in tree.iterate()
+    )
+
+
 class TestStageOrder:
     def test_manager_effects_are_gated_after_the_commit_and_replica_effects(
         self,
@@ -273,7 +297,7 @@ class TestStageOrder:
             manager_case_id=CASE_ID,
         )
 
-        assert not any(isinstance(n, ActTransaction) for n in tree.iterate())
+        assert not _opens_an_act(tree)
 
     @pytest.mark.spec("CLP-07-015")
     def test_a_registered_one_act_exemption_runs_the_commit_outside_one(
@@ -295,7 +319,7 @@ class TestStageOrder:
             one_act_exemption=exemption,
         )
 
-        assert not any(isinstance(n, ActTransaction) for n in tree.iterate())
+        assert not _opens_an_act(tree)
         assert _names(tree)[-2:] == [COMMIT, "ReplicaEffect"]
 
     @pytest.mark.spec("CLP-07-015")

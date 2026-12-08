@@ -15,8 +15,7 @@
 
 """Read what a store's canonical case ledger holds, for test assertions."""
 
-from collections.abc import Callable
-from types import ModuleType
+from collections.abc import Callable, Iterator
 from typing import Any, cast
 
 import py_trees
@@ -322,34 +321,55 @@ def creation_entry_sequence(
 
 def fail_commits(
     monkeypatch: pytest.MonkeyPatch,
-    module: ModuleType,
     *,
     allowed: int = 0,
-    when: Callable[[dict[str, Any]], bool] = lambda _kwargs: True,
+    when: Callable[[dict[str, Any]], bool] = lambda _entry: True,
+    raises: Exception | None = None,
 ) -> list[str]:
-    """Make *module*'s ledger commits fail, after *allowed* of them succeed.
+    """Make the actor's own ledger commits fail, after *allowed* succeed.
 
-    Replaces ``create_commit_log_entry_tree`` as *module* names it with a
-    tree that fails, so the code under test sees a refused commit exactly as
-    it would see a real one.  Only commits whose keyword arguments satisfy
-    *when* are counted and failed; any other commit runs as normal.
+    Every commit runs the one commit subtree, so its
+    :class:`~vultron.core.behaviors.sync.ledger_entry_input.LedgerEntryScope`
+    is replaced with one that fails, as a refused commit fails, without
+    recording the entry.  Only entries whose fields
+    (:class:`~vultron.core.behaviors.sync.ledger_entry_input.LedgerEntryToCommit`,
+    as a dict) satisfy *when* are counted and failed; any other commit runs
+    as normal.  A received act's own entry
+    (:class:`~vultron.core.behaviors.case.nodes.lifecycle.CommitCaseLedgerEntryNode`)
+    is never counted: the helper fails the entries an act commits of its
+    own.  With *raises*, a counted commit past *allowed* raises it instead,
+    as a store fault inside the commit does.
 
     Returns:
         The ``object_id`` of every counted commit, in order, as it is made.
     """
-    original: Callable[..., py_trees.behaviour.Behaviour] = (
-        module.create_commit_log_entry_tree
+    from vultron.core.behaviors.case.nodes.lifecycle import (
+        CommitCaseLedgerEntryNode,
     )
+    from vultron.core.behaviors.sync import ledger_entry_input
+
+    scope = ledger_entry_input.LedgerEntryScope
+    original = scope.tick
     seen: list[str] = []
 
-    def _tree(*args: Any, **kwargs: Any) -> py_trees.behaviour.Behaviour:
-        if when(kwargs):
-            seen.append(kwargs["object_id"])
+    def _tick(
+        self: ledger_entry_input.LedgerEntryScope,
+    ) -> Iterator[py_trees.behaviour.Behaviour]:
+        entry = ledger_entry_input.held_ledger_entry()
+        received = isinstance(self.parent, CommitCaseLedgerEntryNode)
+        if entry is not None and not received and when(entry.model_dump()):
+            seen.append(entry.object_id)
             if len(seen) > allowed:
-                return py_trees.behaviours.Failure(name="ForcedCommitFailure")
-        return original(*args, **kwargs)
+                ledger_entry_input.consume_ledger_entry()
+                if raises is not None:
+                    raise raises
+                self.stop(py_trees.common.Status.FAILURE)
+                self.feedback_message = "ForcedCommitFailure"
+                yield self
+                return
+        yield from original(self)
 
-    monkeypatch.setattr(module, "create_commit_log_entry_tree", _tree)
+    monkeypatch.setattr(scope, "tick", _tick)
     return seen
 
 
