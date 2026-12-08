@@ -10,7 +10,8 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""Where each part of a case's state lives (CM-03), and what a case needs (CM-05).
+"""Where each part of a case's state lives (CM-03), and whether a case needs a
+report (CM-05-002).
 
 The case state model splits a case's state three ways (CM-03-001): Report
 Management (RM) and the vendor fix and deployment (VFD) dimensions belong to

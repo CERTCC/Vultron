@@ -899,22 +899,24 @@ groups:
     priority: MAY
     kind: protocol
     statement: >-
-      A `VulnerabilityCase` MAY exist without a reference to any `VulnerabilityReport`,
-      as a placeholder case that gathers its reports later.
+      A `VulnerabilityCase` MAY exist without a reference to any `VulnerabilityReport`.
     rationale: >-
-      A case gives its participants an id to share before any report reaches it. The
-      maintainer, ruling on #6979 in the epic-run session of 2026-12-08: "i think we
-      can have placeholder cases without reports...they're not super useful but it
-      can happen (someone creates a case on rumor of a report so they have an id to
-      share to then solicits reports from a community for example)". A report reaches
-      such a case later through `Add(VulnerabilityReport)[target=VulnerabilityCase]`
-      (CM-30-002).
+      A placeholder case gives its Case Owner an id to share before any report
+      reaches it. The maintainer, ruling on #6979 (2026-12-08): "i think we can have
+      placeholder cases without reports...they're not super useful but it can happen
+      (someone creates a case on rumor of a report so they have an id to share to
+      then solicits reports from a community for example)". Reports reach it later
+      through `Add(VulnerabilityReport)` (CM-30-002).
     verification: >-
       `test_a_case_with_no_report_is_stored_and_gathers_a_report_later` in
       `test/core/models/test_cm_case_state_model.py` builds and stores a case that
-      names no report, reads it back unchanged, then adds a report and reads the case
-      back naming it; `test_a_case_that_names_a_report_is_built` in the same file
-      builds a case that names one report.
+      names no report, reads it back naming no report, then adds a report and reads
+      the case back naming it; `test_a_case_that_names_a_report_is_built` in the same
+      file builds a case that names one report; and
+      `test_create_case_happy_path_without_report` in
+      `test/core/use_cases/triggers/case/test_create.py` opens a case through the
+      create-case trigger with no `report_id` and asserts it is stored naming no
+      report.
     stories:
     - story_2022_102
   - id: CM-05-003
