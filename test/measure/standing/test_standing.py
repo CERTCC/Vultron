@@ -69,7 +69,9 @@ from vultron.measure.ledger import (
     read_case_ledgers,
 )
 from vultron.measure.preferences import (
+    AttacksAfterDeployment,
     CasePathCounts,
+    DeploymentUndefined,
     DurationUndefined,
     EmbargoDuration,
     PathPreferences,
@@ -609,7 +611,10 @@ def test_a_record_holds_a_reading_or_its_gap() -> None:
     counts = PathPreferences(
         case_id="c",
         case=CasePathCounts(
-            duration=EmbargoDuration(undefined=DurationUndefined.NO_EMBARGO)
+            duration=EmbargoDuration(undefined=DurationUndefined.NO_EMBARGO),
+            attacks_after_deployment=AttacksAfterDeployment(
+                undefined=DeploymentUndefined.NO_DEPLOYER
+            ),
         ),
     )
     with pytest.raises(ValidationError, match="holds no reading"):
@@ -703,10 +708,7 @@ def test_a_record_shows_the_path_preferences_of_every_participant() -> None:
     participant the record holds, a reporter included."""
     ledger = _ledger(recording_path("rcv-embargo"))
     record = case_standing(ledger)
-    (history,) = read_case_event_histories(
-        [recording_path("rcv-embargo")]
-    ).histories.values()
-    assert record.path_preferences == path_preferences(history)
+    assert record.path_preferences == path_preferences(*derive_case(ledger))
     assert record.path_preferences is not None
     counted = {p.participant for p in record.path_preferences.participants}
     assert {p.participant for p in record.participants} == counted

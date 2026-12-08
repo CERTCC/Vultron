@@ -38,8 +38,8 @@ relevant_packages:
 
 # Case Completion: When a Close Is Good
 
-The measures judge a close by what comes after it (ADR-0229). None of this is
-built yet.
+The measures judge a close by what comes after it (ADR-0229). The two hindsight
+indicators are built (CEH-08-010 to CEH-08-012); the rest is not.
 
 ## Rulings and Their Reasons
 
@@ -117,8 +117,6 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
    reading (#6905).
 2. The publication events (#6918) follow it and the defensive facts (#6908).
 3. The close rules and the "breaks no goal" claim (#6919) follow step 1.
-4. The two hindsight indicators (#6920) need only the event history and can
-   land at any time.
 
 ## Requirement Text the Work Adds
 
@@ -137,9 +135,6 @@ IDs are proposals; each Task takes the next free ID in the named group.
 - For the vendor, the goal MUST be a desideratum in the case-advice list, scored
   over the one-vendor chance model, in the end part; for every other closer but
   the Case Owner it MUST be a path preference that records which events broke it.
-- The path preferences MUST record, for each closer, whether attacks were
-  observed after its close; and for the case, whether attacks were observed after
-  every deployer of the case had deployed.
 
 ### The action rules (case-shadow, SHD-05)
 

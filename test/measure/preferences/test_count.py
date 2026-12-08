@@ -46,6 +46,7 @@ from vultron.measure.history import (
     CaseEvent,
     CaseEventHistory,
     EventKind,
+    ReachedState,
     read_case_event_histories,
 )
 from vultron.measure.ledger import LedgerSource
@@ -65,7 +66,7 @@ _LATER = stamp(3000)
 
 
 def _counts(ledger: Ledger) -> PathPreferences:
-    return path_preferences(ledger.history())
+    return path_preferences(*ledger.derived())
 
 
 def _of(counts: PathPreferences, participant: str) -> ParticipantPathCounts:
@@ -435,7 +436,7 @@ def test_a_recorded_revision_replaces_the_default_and_is_answered() -> None:
     (history,) = read_case_event_histories(
         [recording_path("rcv-embargo")]
     ).histories.values()
-    counts = path_preferences(history)
+    counts = path_preferences(history, ReachedState())
     assert (counts.case.default_replaced, counts.case.revisions) == (True, 0)
     vendor = _of(counts, "http://actor1:7999/api/v2/actors/actor1")
     assert (vendor.answered, vendor.timed_out) == (1, 0)
@@ -496,7 +497,7 @@ def test_a_timeout_before_the_close_is_never_the_closes() -> None:
         ),
         _event(EventKind.CASE_CLOSED, 3),
     )
-    vendor = _of(path_preferences(history), VENDOR)
+    vendor = _of(path_preferences(history, ReachedState()), VENDOR)
     assert (vendor.timed_out, vendor.timed_out_by_close) == (1, 0)
 
 
@@ -518,7 +519,7 @@ def test_a_timeout_after_the_close_with_no_deadline_is_the_closes() -> None:
             embargo_id=EMBARGO_2,
         ),
     )
-    vendor = _of(path_preferences(history), VENDOR)
+    vendor = _of(path_preferences(history, ReachedState()), VENDOR)
     assert (vendor.timed_out, vendor.timed_out_by_close) == (0, 1)
 
 
@@ -532,6 +533,6 @@ def test_an_exit_before_the_first_start_is_not_its_end() -> None:
         ),
         _event(EventKind.EMBARGO_START, 2, embargo_id=EMBARGO_2),
     )
-    duration = path_preferences(history).case.duration
+    duration = path_preferences(history, ReachedState()).case.duration
     assert duration.undefined is DurationUndefined.NOT_ENDED
     assert duration.start == _at(2)

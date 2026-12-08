@@ -299,6 +299,6 @@ def case_standing(
         vendors=list(numbers),
         options=scored,
         path_preferences=path_preferences(
-            history, outlive_allowance=outlive_allowance
+            history, reached, outlive_allowance=outlive_allowance
         ),
     )

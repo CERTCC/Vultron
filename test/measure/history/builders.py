@@ -24,7 +24,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from vultron.measure.history import CaseEventHistory, case_event_history
+from vultron.measure.history import (
+    CaseEventHistory,
+    ReachedState,
+    case_event_history,
+    derive_case,
+)
 from vultron.measure.ledger import (
     CaseLedger,
     LedgerFile,
@@ -378,6 +383,10 @@ class Ledger:
     def history(self) -> CaseEventHistory:
         """The event history of the entries so far."""
         return case_event_history(self.case_ledger())
+
+    def derived(self) -> tuple[CaseEventHistory, ReachedState]:
+        """The event history of the entries so far, and the states reached."""
+        return derive_case(self.case_ledger())
 
     def case_ledger(self) -> CaseLedger:
         """The entries so far, as the case ledger a measure reads."""

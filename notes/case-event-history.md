@@ -274,7 +274,9 @@ which states only the boundary that nothing in the protocol path imports the lay
   a sibling of `ledger/`, never part of it. The per-vendor case-state sequences are
   `vultron/measure/sequences/` (`case_state_sequences`), reading only the history.
   The path-preference counts (`vultron/measure/preferences/`,
-  `path_preferences`) read only the history, never the ledger (ADR-0182).
+  `path_preferences`) read the history, never the ledger (ADR-0182), and the
+  reached states of the same walk for the case's deployers, since the history
+  records no roles (CEH-08-012).
   The chance baselines (`vultron/measure/baselines/`) read only
   `vultron/core/states/`, never a ledger.
 - `vultron/measure/ledger/` is the reader every measure shares: `fields.py` (the

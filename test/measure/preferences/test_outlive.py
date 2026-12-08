@@ -48,6 +48,7 @@ from vultron.measure.history import (
     EventKind,
     GapLabel,
     IntervalForm,
+    ReachedState,
     SignalReport,
     read_case_event_histories,
 )
@@ -100,7 +101,7 @@ def _case_with_vendor() -> Ledger:
 
 
 def _readings(ledger: Ledger, **kwargs: timedelta) -> list[EmbargoOutlive]:
-    return path_preferences(ledger.history(), **kwargs).case.outlive
+    return path_preferences(*ledger.derived(), **kwargs).case.outlive
 
 
 def _only(ledger: Ledger, **kwargs: timedelta) -> EmbargoOutlive:
@@ -140,7 +141,7 @@ def test_a_recorded_cascade_meets_the_goal_with_no_delta() -> None:
     (history,) = read_case_event_histories(
         [recording_path("rv")]
     ).histories.values()
-    (reading,) = path_preferences(history).case.outlive
+    (reading,) = path_preferences(history, ReachedState()).case.outlive
     assert (reading.signal, reading.form) == (CSEvent.P, IntervalForm.DONE)
     assert reading.delta == timedelta(0)
     assert reading.met is True
@@ -298,7 +299,7 @@ def test_a_signal_with_no_embargo_in_force_has_no_reading() -> None:
     (report,) = history.signal_reports
     assert report.embargo_id is None
     assert history.of_kind(EventKind.EMBARGO_START)[-1].embargo_id == EMBARGO_2
-    assert path_preferences(history).case.outlive == []
+    assert path_preferences(*ledger.derived()).case.outlive == []
 
 
 @pytest.mark.spec("CEH-08-001")
@@ -522,10 +523,12 @@ def test_a_signal_report_names_only_a_public_state_signal() -> None:
 def test_the_readings_are_one_per_signal_in_order() -> None:
     ledger = _case_with_vendor()
     _report(ledger, "PXa")
-    case = path_preferences(ledger.history()).case
+    case = path_preferences(*ledger.derived()).case
     with pytest.raises(ValidationError, match="one per signal"):
         CasePathCounts(
-            duration=case.duration, outlive=list(reversed(case.outlive))
+            duration=case.duration,
+            outlive=list(reversed(case.outlive)),
+            attacks_after_deployment=case.attacks_after_deployment,
         )
 
 

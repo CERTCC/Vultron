@@ -17,6 +17,8 @@
 invitations, answers and timeouts are its consent events, the revisions its
 embargo starts, and the case's close its ``CASE_CLOSED`` event.  The
 embargo breaches are read from its public-state observations (ADR-0226).
+Only the case's deployers come from elsewhere, the states the same walk
+reached, since the history records no roles (:func:`case_deployers`).
 ``docs/topics/measuring_cvd/embargo_desiderata.md`` defines the measures.  Two
 it describes are not computed here, because the history records no
 proposal event: the count of revision proposals the Case Owner did not
@@ -29,6 +31,7 @@ import logging
 from datetime import datetime, timedelta
 
 from vultron.core.states.cs_invariants import CSEvent
+from vultron.enums.roles import CVDRole
 from vultron.measure.history import (
     CaseEvent,
     CaseEventHistory,
@@ -36,12 +39,17 @@ from vultron.measure.history import (
     GapLabel,
     IntervalForm,
     PublicStateObservation,
+    ReachedState,
     SignalReport,
 )
 from vultron.measure.preferences.breach import BREACH_SIGNALS, EmbargoBreach
 from vultron.measure.preferences.model import (
     EMBARGO_OUTLIVE_ALLOWANCE,
+    AttacksAfterClose,
+    AttacksAfterDeployment,
+    AttackTiming,
     CasePathCounts,
+    DeploymentUndefined,
     DurationUndefined,
     EmbargoDuration,
     EmbargoOutlive,
@@ -75,8 +83,9 @@ def _closed_out(timeout: CaseEvent, close: CaseEvent | None) -> bool:
 
 def _invitations(
     history: CaseEventHistory, participant: str, close: CaseEvent | None
-) -> ParticipantPathCounts:
-    """Count *participant*'s embargo Invites by how each first ended.
+) -> tuple[int, int, int]:
+    """Count *participant*'s embargo Invites by how each first ended:
+    answered, timed out at the deadline, and timed out by the close.
 
     An Invite is open from its row's ``CONSENT_INVITED`` event until the
     row's next answer or timeout, which ends it.  A row invited again after
@@ -109,11 +118,33 @@ def _invitations(
         else:
             timed_out += 1
         open_rows.discard(row)
+    return answered, timed_out, closed_out
+
+
+def _participant(
+    history: CaseEventHistory,
+    participant: str,
+    close: CaseEvent | None,
+    report_closed: CaseEvent | None,
+    attack: int | None,
+) -> ParticipantPathCounts:
+    """*participant*'s counts: its Invites, and whether attacks, first
+    observed at log index *attack*, came after its report closure
+    *report_closed*."""
+    answered, timed_out, closed_out = _invitations(history, participant, close)
     return ParticipantPathCounts(
         participant=participant,
         answered=answered,
         timed_out=timed_out,
         timed_out_by_close=closed_out,
+        attacks_after_close=(
+            None
+            if report_closed is None
+            else AttacksAfterClose(
+                close=report_closed,
+                attack=_attack_timing(attack, report_closed),
+            )
+        ),
     )
 
 
@@ -136,15 +167,105 @@ def _revisions(starts: list[CaseEvent]) -> tuple[bool, int]:
     return default_replaced, sum(1 for r in replaced if r != default)
 
 
+def _first_events(
+    history: CaseEventHistory, kind: CSEvent | EventKind
+) -> dict[str, CaseEvent]:
+    """Each participant's first event of *kind*, in the order the history
+    first names each."""
+    firsts: dict[str, CaseEvent] = {}
+    for event in history.of_kind(kind):
+        if event.participant is not None:
+            firsts.setdefault(event.participant, event)
+    return firsts
+
+
 def _first_times(
     history: CaseEventHistory, kind: CSEvent | EventKind
 ) -> dict[str, datetime]:
     """Each participant's first event of *kind*, by its commit stamp."""
-    times: dict[str, datetime] = {}
-    for event in history.of_kind(kind):
-        if event.participant is not None:
-            times.setdefault(event.participant, event.committed_at)
-    return times
+    return {
+        participant: event.committed_at
+        for participant, event in _first_events(history, kind).items()
+    }
+
+
+def _first_attack(history: CaseEventHistory) -> int | None:
+    """The log index of the entry that first observed attacks, or ``None``
+    when none did.
+
+    The earlier of the first status reporting ``A`` and the case's ``A``
+    event: the event is stamped when the CASE_MANAGER adopts it, which can
+    follow a participant's report (CEH-03-012).
+    """
+    seen = [e.log_index for e in history.of_kind(CSEvent.A)]
+    seen.extend(
+        r.log_index for r in history.signal_reports if r.signal is CSEvent.A
+    )
+    return min(seen, default=None)
+
+
+def _attack_timing(attack: int | None, point: CaseEvent) -> AttackTiming:
+    """Where the first observed attacks, at log index *attack*, fall against
+    *point*.  Attacks in *point*'s own entry are not after it: the entry
+    does not order them."""
+    if attack is None:
+        return AttackTiming.NO_ATTACK
+    if attack > point.log_index:
+        return AttackTiming.AFTER
+    return AttackTiming.BEFORE
+
+
+def _deployers(
+    reached: ReachedState, deployed: dict[str, CaseEvent]
+) -> list[str]:
+    """The deployers, given each participant's first fix-deployed event."""
+    holders = [
+        p.participant
+        for p in reached.participants
+        if p.participant in deployed
+        or (p.joined and CVDRole.DEPLOYER.name in p.roles)
+    ]
+    # A participant that deployed is a deployer even when *reached* does not
+    # list it; it follows those that *reached* orders, in history order.
+    return holders + [d for d in deployed if d not in holders]
+
+
+def case_deployers(
+    history: CaseEventHistory, reached: ReachedState
+) -> list[str]:
+    """Every deployer of the case, in the order the ledger first records each.
+
+    A deployer is a participant that has joined and holds the Deployer role,
+    or that has a fix-deployed event: the history emits that event only for
+    a deployer, or for a participant whose records name no role
+    (CEH-04-004).  An invitee that has not joined is outside the case.
+    """
+    return _deployers(reached, _first_events(history, CSEvent.D))
+
+
+def _attacks_after_deployment(
+    history: CaseEventHistory, reached: ReachedState, attack: int | None
+) -> AttacksAfterDeployment:
+    """Whether attacks were observed after every deployer had deployed."""
+    deployed = _first_events(history, CSEvent.D)
+    deployers = tuple(_deployers(reached, deployed))
+    if not deployers:
+        return AttacksAfterDeployment(
+            undefined=DeploymentUndefined.NO_DEPLOYER
+        )
+    not_deployed = tuple(d for d in deployers if d not in deployed)
+    if not_deployed:
+        return AttacksAfterDeployment(
+            deployers=deployers,
+            not_deployed=not_deployed,
+            undefined=DeploymentUndefined.NOT_ALL_DEPLOYED,
+        )
+    last = max((deployed[d] for d in deployers), key=lambda e: e.log_index)
+    return AttacksAfterDeployment(
+        deployers=deployers,
+        all_deployed=last,
+        attack=_attack_timing(attack, last),
+    )
 
 
 def _end_of(exit_: CaseEvent) -> datetime:
@@ -340,6 +461,7 @@ def _breaches(history: CaseEventHistory) -> list[EmbargoBreach]:
 
 def path_preferences(
     history: CaseEventHistory,
+    reached: ReachedState,
     *,
     outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
 ) -> PathPreferences:
@@ -353,6 +475,10 @@ def path_preferences(
     Args:
         history: One case's event history, as
             :func:`~vultron.measure.history.case_event_history` derives it.
+        reached: The states the same walk reached, as
+            :func:`~vultron.measure.history.derive_case` returns them beside
+            *history*: the history records no roles, and the case's
+            deployers are read from them (:func:`case_deployers`).
         outlive_allowance: The time after the first report of public
             awareness, a public exploit or observed attacks within which an
             embargo in force must end to meet the outlive goal; the protocol default is
@@ -362,6 +488,9 @@ def path_preferences(
     Returns:
         One :class:`ParticipantPathCounts` per participant, in the order the
         history first names each, and the case's :class:`CasePathCounts`.
+        Each participant's counts and the case's say where the first
+        observed attacks fall: after its report closure, and after every
+        deployer of the case had deployed (ADR-0229).
 
     Raises:
         ValueError: *outlive_allowance* is negative.
@@ -374,9 +503,14 @@ def path_preferences(
     close = closes[0] if closes else None
     participants = history.participants()
     default_replaced, revisions = _revisions(history.of_kind(_K.EMBARGO_START))
+    attack = _first_attack(history)
+    report_closes = _first_events(history, _K.REPORT_CLOSED)
     counts = PathPreferences(
         case_id=history.case_id,
-        participants=[_invitations(history, p, close) for p in participants],
+        participants=[
+            _participant(history, p, close, report_closes.get(p), attack)
+            for p in participants
+        ],
         case=CasePathCounts(
             default_replaced=default_replaced,
             revisions=revisions,
@@ -392,6 +526,9 @@ def path_preferences(
                 is not None
             ],
             embargo_breaches=_breaches(history),
+            attacks_after_deployment=_attacks_after_deployment(
+                history, reached, attack
+            ),
         ),
     )
     logger.debug(

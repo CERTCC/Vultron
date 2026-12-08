@@ -22,7 +22,11 @@ for the case, because the embargo belongs to the case
 (:class:`CasePathCounts`).  How long an embargo outlived public awareness, a
 public exploit or observed attacks is read for the case too
 (:class:`EmbargoOutlive`): a path preference, since the chance models hold no
-time, so case advice does not band it (ADR-0226).
+time, so case advice does not band it (ADR-0226).  Whether attacks were
+observed after a participant's report closure is read for that participant
+(:class:`AttacksAfterClose`), and after every deployer had deployed for the
+case (:class:`AttacksAfterDeployment`): hindsight indicators, not desiderata
+(ADR-0229).
 """
 
 from __future__ import annotations
@@ -68,6 +72,151 @@ def _ratio(part: timedelta, whole: timedelta) -> Fraction:
 EMBARGO_OUTLIVE_ALLOWANCE = timedelta(hours=24)
 
 
+class AttackTiming(StrEnum):
+    """Where the first observed attacks fall against one point of a case.
+
+    The history records only the first observation of attacks, the case's
+    ``A``, so an attack observed again later is not seen.
+    """
+
+    #: No attacks were observed.
+    NO_ATTACK = "no_attack"
+    #: Attacks were first observed in an earlier entry or the same one.
+    BEFORE = "before"
+    #: Attacks were first observed in a later entry.
+    AFTER = "after"
+
+
+class AttacksAfterClose(BaseModel):
+    """Whether attacks were observed after one participant's report closure.
+
+    A hindsight indicator, not a desideratum (ADR-0229): an attack succeeds
+    only on a system without the fix, so attacks after the close show that
+    deployment was not complete somewhere then, inside the case or outside
+    it.  They are no fault of the closer.
+
+    Fields:
+        close: The participant's report-closed event.
+        attack: Where the case's first observed attacks fall against it.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    close: CaseEvent
+    attack: AttackTiming
+
+    @model_validator(mode="after")
+    def _a_report_closure(self) -> AttacksAfterClose:
+        if self.close.kind is not EventKind.REPORT_CLOSED:
+            raise ValueError("the close is not a report closure")
+        return self
+
+    @computed_field
+    @property
+    def observed_after(self) -> bool:
+        """Whether attacks were observed after the close."""
+        return self.attack is AttackTiming.AFTER
+
+
+class DeploymentUndefined(StrEnum):
+    """Why a case has no moment at which every deployer had deployed."""
+
+    #: The case has no deployer, so no deployment can be complete.  It is
+    #: not read as every deployer having deployed.
+    NO_DEPLOYER = "no_deployer"
+    #: Some deployer of the case has no fix-deployed event.
+    NOT_ALL_DEPLOYED = "not_all_deployed"
+
+
+class AttacksAfterDeployment(BaseModel):
+    """Whether attacks were observed after every deployer of the case had
+    deployed.
+
+    A hindsight indicator, not a desideratum (ADR-0229): attacks after that
+    point are direct evidence of vulnerable systems outside the case, since
+    the case's own deployers all had the fix.  They can inform which large
+    deployers a case brings in before publication.
+
+    Fields:
+        deployers: Every deployer of the case, in the order the ledger
+            first records each.
+        not_deployed: The deployers with no fix-deployed event.
+        all_deployed: The last deployer's first fix-deployed event: when
+            every deployer had deployed.  Set exactly when :attr:`undefined`
+            is ``None``.
+        attack: Where the case's first observed attacks fall against
+            :attr:`all_deployed`; set exactly when it is.
+        undefined: Why there is no such moment; ``None`` exactly when there
+            is one.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    deployers: tuple[NonEmptyString, ...] = ()
+    not_deployed: tuple[NonEmptyString, ...] = ()
+    all_deployed: CaseEvent | None = None
+    attack: AttackTiming | None = None
+    undefined: DeploymentUndefined | None = None
+
+    @model_validator(mode="after")
+    def _a_moment_or_why_not(self) -> AttacksAfterDeployment:
+        """Each reason, or the moment, holds exactly what it implies."""
+        problems: list[str] = []
+        expected = (
+            DeploymentUndefined.NO_DEPLOYER
+            if not self.deployers
+            else DeploymentUndefined.NOT_ALL_DEPLOYED
+            if self.not_deployed
+            else None
+        )
+        if self.undefined is not expected:
+            problems.append(
+                f"a reading with {len(self.deployers)} deployers, "
+                f"{len(self.not_deployed)} not deployed, is "
+                f"{expected or 'defined'}, not {self.undefined or 'defined'}"
+            )
+        if not set(self.not_deployed) <= set(self.deployers):
+            problems.append("a deployer not deployed is not a deployer")
+        for name, listed in (
+            ("deployer", self.deployers),
+            ("deployer not deployed", self.not_deployed),
+        ):
+            if len(set(listed)) != len(listed):
+                problems.append(f"a {name} is listed twice")
+        if (
+            self.all_deployed is not None
+            and self.all_deployed.participant not in self.deployers
+        ):
+            problems.append("the moment is not a deployer's deployment")
+        defined = self.undefined is None
+        if defined != (self.all_deployed is not None):
+            problems.append(
+                "the moment every deployer had deployed is set exactly"
+                " when the reading is defined"
+            )
+        if defined != (self.attack is not None):
+            problems.append(
+                "the attack timing is set exactly when the reading is defined"
+            )
+        if (
+            self.all_deployed is not None
+            and self.all_deployed.kind is not CSEvent.D
+        ):
+            problems.append("the moment is not a fix-deployed event")
+        if problems:
+            raise ValueError("; ".join(problems))
+        return self
+
+    @computed_field
+    @property
+    def observed_after(self) -> bool | None:
+        """Whether attacks were observed after every deployer had deployed;
+        ``None`` when :attr:`undefined` says why there is no such moment."""
+        if self.attack is None:
+            return None
+        return self.attack is AttackTiming.AFTER
+
+
 class ParticipantPathCounts(BaseModel):
     """One participant's embargo Invites, by how each ended.
 
@@ -89,6 +238,9 @@ class ParticipantPathCounts(BaseModel):
         timed_out_by_close: Invites the Case Owner's close timed out before
             their RSVP deadline (CM-23-014).  The participant still had time
             to answer, so they are reported here and left out of the ratio.
+        attacks_after_close: Whether attacks were observed after the
+            participant's report closure; ``None`` when its report never
+            closed.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -97,6 +249,14 @@ class ParticipantPathCounts(BaseModel):
     answered: int = Field(default=0, ge=0)
     timed_out: int = Field(default=0, ge=0)
     timed_out_by_close: int = Field(default=0, ge=0)
+    attacks_after_close: AttacksAfterClose | None = None
+
+    @model_validator(mode="after")
+    def _its_own_close(self) -> ParticipantPathCounts:
+        close = self.attacks_after_close
+        if close is not None and close.close.participant != self.participant:
+            raise ValueError("the report closure is another participant's")
+        return self
 
     @computed_field
     @property
@@ -384,6 +544,8 @@ class CasePathCounts(BaseModel):
         embargo_breaches: One record for each embargo that public awareness
             or a public exploit reached while it was in force, in the order
             each was first reported (CEH-08-007).
+        attacks_after_deployment: Whether attacks were observed after every
+            deployer of the case had deployed.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -393,6 +555,7 @@ class CasePathCounts(BaseModel):
     duration: EmbargoDuration
     outlive: list[EmbargoOutlive] = Field(default_factory=list)
     embargo_breaches: list[EmbargoBreach] = Field(default_factory=list)
+    attacks_after_deployment: AttacksAfterDeployment
 
     @model_validator(mode="after")
     def _one_reading_per_signal(self) -> CasePathCounts:

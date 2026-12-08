@@ -29,13 +29,23 @@ public exploit or observed attacks ended within the protocol default allowance
 One is a record, not a count: each embargo that public awareness or a public
 exploit reached while it was in force is one :class:`EmbargoBreach` of the
 case, with its evidence and what each status said about it, side by side.
+
+Two are hindsight indicators, not desiderata (ADR-0229): whether attacks were
+observed after each report closure (:class:`AttacksAfterClose`), and after
+every deployer of the case had deployed (:class:`AttacksAfterDeployment`).
+An attack succeeds only on a system without the fix, so either shows a
+vulnerable system somewhere, and neither is a fault of the closer.
 """
 
 from vultron.measure.preferences.breach import BREACH_SIGNALS, EmbargoBreach
-from vultron.measure.preferences.count import path_preferences
+from vultron.measure.preferences.count import case_deployers, path_preferences
 from vultron.measure.preferences.model import (
     EMBARGO_OUTLIVE_ALLOWANCE,
+    AttacksAfterClose,
+    AttacksAfterDeployment,
+    AttackTiming,
     CasePathCounts,
+    DeploymentUndefined,
     DurationUndefined,
     EmbargoDuration,
     EmbargoOutlive,
@@ -46,12 +56,17 @@ from vultron.measure.preferences.model import (
 __all__ = [
     "BREACH_SIGNALS",
     "EMBARGO_OUTLIVE_ALLOWANCE",
+    "AttackTiming",
+    "AttacksAfterClose",
+    "AttacksAfterDeployment",
     "CasePathCounts",
+    "DeploymentUndefined",
     "DurationUndefined",
     "EmbargoBreach",
     "EmbargoDuration",
     "EmbargoOutlive",
     "ParticipantPathCounts",
     "PathPreferences",
+    "case_deployers",
     "path_preferences",
 ]

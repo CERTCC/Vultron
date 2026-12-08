@@ -1908,3 +1908,93 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: CEH-08-007
+  - id: CEH-08-010
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0229
+    statement: >-
+      The path preferences MUST record, for each report closure, whether attacks
+      were first observed in a later entry than the closure, in the same entry or
+      an earlier one, or not at all. Attacks are first observed at the earlier of
+      the first status that reports them and the case's observed-attacks event.
+    rationale: >-
+      An attack succeeds only on a system without the fix, so attacks after a
+      close show that deployment was not complete somewhere then, inside the case
+      or outside it (ADR-0229). The case-level event is stamped when the
+      CASE_MANAGER adopts it (CEH-03-012), which can follow the report, so the
+      report is when attacks were observed. One entry does not order its records,
+      so attacks in the closing entry are not after the close.
+    verification: >-
+      `test/measure/preferences/test_attacks.py::test_attacks_before_a_close_are_not_after_it`,
+      `test/measure/preferences/test_attacks.py::test_attacks_after_a_close_are_recorded_for_the_closer`
+      and
+      `test/measure/preferences/test_attacks.py::test_with_no_attacks_a_close_has_none_after_it`
+      assert the three readings;
+      `test/measure/preferences/test_attacks.py::test_attacks_a_participant_reported_before_the_close_are_not_after`
+      that a report before the close counts though the adoption follows it; and
+      `test/measure/preferences/test_attacks.py::test_attacks_in_the_closing_entry_are_not_after_it`
+      the same-entry case.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-03-012
+  - id: CEH-08-011
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0229
+    statement: >-
+      The path preferences MUST record, for the case, whether attacks were first
+      observed after every deployer of the case had a fix-deployed event. A case
+      with no deployer MUST be recorded as having no deployer, and a case with a
+      deployer that has no fix-deployed event as not all deployed, never as a
+      reading of attacks after deployment. Attacks in the entry of the last
+      deployment are not after it.
+    rationale: >-
+      The case's own deployers all had the fix, so attacks after that point are
+      direct evidence of vulnerable systems outside the case (ADR-0229), which can
+      inform which large deployers a case brings in before publication. With no
+      deployer, "every deployer deployed" would hold vacuously, and a reading of it
+      would report a deployment the case never had.
+    verification: >-
+      `test/measure/preferences/test_attacks.py::test_attacks_after_every_deployer_deployed_are_recorded`
+      asserts a reading after the last deployer's deployment;
+      `test/measure/preferences/test_attacks.py::test_attacks_after_only_some_deployers_deployed_are_not_read`
+      the not-all-deployed reason;
+      `test/measure/preferences/test_attacks.py::test_attacks_before_every_deployer_deployed_are_not_after`
+      and
+      `test/measure/preferences/test_attacks.py::test_with_no_attacks_every_deployer_deployed_has_none_after`
+      the other two timings;
+      `test/measure/preferences/test_attacks.py::test_attacks_in_the_last_deployment_entry_are_not_after_it`
+      the same-entry case; and
+      `test/measure/preferences/test_attacks.py::test_a_case_with_no_deployer_records_no_deployer_not_met`
+      the no-deployer reason.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-04-004
+  - id: CEH-08-012
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0229
+    statement: >-
+      A deployer of the case MUST be a participant that has joined and holds the
+      Deployer role, or that has a fix-deployed event. An invitee that has not
+      joined MUST NOT be a deployer of the case.
+    rationale: >-
+      The history records no roles, so the deployers are read from the states the
+      same walk reached. The walk emits a fix-deployed event only for a Deployer or
+      for a participant naming no role (CEH-04-004), so such an event shows the
+      participant deployed. An invitee that has not joined is outside the case,
+      where the second indicator already looks.
+    verification: >-
+      `test/measure/preferences/test_attacks.py::test_a_vendor_that_also_deploys_is_a_deployer`,
+      `test/measure/preferences/test_attacks.py::test_an_invitee_that_has_not_joined_is_not_a_deployer`
+      and
+      `test/measure/preferences/test_attacks.py::test_a_participant_with_no_role_that_deployed_is_a_deployer`
+      assert each case, and
+      `test/measure/preferences/test_attacks.py::test_a_deployment_the_reached_states_omit_still_counts`
+      that a participant that deployed counts though the reached states omit it.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-08-011

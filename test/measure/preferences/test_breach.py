@@ -77,7 +77,7 @@ def _report(
 
 
 def _breaches(ledger: Ledger) -> list[EmbargoBreach]:
-    return path_preferences(ledger.history()).case.embargo_breaches
+    return path_preferences(*ledger.derived()).case.embargo_breaches
 
 
 def _only(ledger: Ledger) -> EmbargoBreach:
@@ -151,7 +151,7 @@ def test_a_basis_changes_no_count_but_the_breach() -> None:
             else None,
             actor=REPORTER,
         )
-        preferences = path_preferences(ledger.history())
+        preferences = path_preferences(*ledger.derived())
         case = preferences.case.model_dump(exclude={"embargo_breaches"})
         return preferences.participants, case
 

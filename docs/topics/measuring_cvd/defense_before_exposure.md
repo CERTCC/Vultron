@@ -74,11 +74,46 @@ The protocol does not require a case to invite a deployer, and the case does not
 Thus a measure sees only the deployers that join, and a case that invites no deployers cannot fail an order about deployers.
 [ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md) scores a multi-party case per vendor, and leaves a participant with no vendor path, such as a deployer, out of scope until it has measures of its own.
 
+### Attacks after deployment show a vulnerable system somewhere
+
+An attack succeeds only on a system that does not have the fix deployed.
+Thus observed attacks ($\evA$) after any fix deployment ($\evD$) show that some system was still vulnerable, inside the case or outside it.
+Most deployers are not participants, so the case cannot see global deployment, and a close cannot wait for it.
+For this reason, the case's $\evD$ is the deployment by its own deployers, and an $\evA$ that follows it measures no failure of the case.
+
+Two hindsight indicators read the attacks against deployment:
+
+- **Attacks after a close.**
+  For each participant that closes its report, the indicator records whether attacks were first observed after the close.
+  Attacks after the close show that deployment was not complete somewhere at the time of the close.
+- **Attacks after every deployer deployed.**
+  For the case, the indicator records whether attacks were first observed after every deployer of the case had deployed.
+  The case's own deployers all had the fix, so these attacks are direct evidence of vulnerable systems outside the case.
+  This indicator can show which large deployers a case should include before publication.
+
+Neither indicator is a fault of a participant, and neither is a desideratum.
+A participant that closes after its own work is done closes well, and attacks that come later are a fact about deployment outside its control.
+The closer cannot finish the deployment of other organizations.
+
+The ledger records only the first observation of attacks.
+That observation is the first status that reports attacks, or the CASE_MANAGER's adoption of them when no status reported them earlier.
+Attacks in the same ledger entry as the close or the last deployment do not count as after it, because one entry does not order its records.
+
+A deployer of the case is a participant that has joined and holds the Deployer role, or that has a fix-deployed event.
+An invited deployer that has not joined is outside the case.
+A case with no deployer records "no deployer", because no deployment by its deployers can be complete.
+A case in which some deployer has not deployed records "not all deployed", and the indicator does not read its attacks.
+
 ---
 
 ## Path preferences
 
-This theme has no path preference.
+This theme has two path preferences, the hindsight indicators of [Attacks after deployment show a vulnerable system somewhere](#attacks-after-deployment-show-a-vulnerable-system-somewhere).
+
+| Preference | Measure | Scope |
+|---|---|---|
+| Attacks are not observed after a close | Whether attacks were first observed after the participant's report closure | Each participant that closed its report |
+| Attacks are not observed after every deployer deployed | Whether attacks were first observed after every deployer of the case had deployed; "no deployer" or "not all deployed" when no such moment came | The case |
 
 ---
 
@@ -122,6 +157,8 @@ A two-party case has one reporter and one vendor.
 | Notification spread, fix spread | Always zero, because the case has one vendor |
 | Last-fix gap | The interval from the $\evF$ of the one vendor to $\evEx$ |
 | $\evD \prec \evP$, $\evD \prec \evX$, $\evD \prec \evA$, time to deploy, $m(\evD \prec \evP)$ | Not available, unless the vendor also has the Deployer role |
+| Attacks after a close | No change |
+| Attacks after every deployer deployed | Records "no deployer", unless the vendor also has the Deployer role |
 
 The deployment measures need a participant with a deployment state.
 A vendor has a deployment state only when the vendor also has the Deployer role (SDO-03-002).
@@ -139,7 +176,7 @@ A vendor has a deployment state only when the vendor also has the Deployer role 
 | Kind of measure | In this theme |
 |---|---|
 | Ordering desiderata | A deployed fix, a ready fix, and every vendor's ready fix, each before the exposure |
-| Path preferences | None |
+| Path preferences | Attacks after a close, and attacks after every deployer of the case deployed |
 | Timing | Time to fix, time to deploy, notification spread, fix spread, last-fix gap, and the margins of $\evF \prec \evP$ and $\evD \prec \evP$ |
 | Planned | A fix above a mitigation above no defense |
 
