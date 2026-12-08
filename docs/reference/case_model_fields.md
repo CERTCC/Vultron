@@ -52,7 +52,7 @@ A case reference is an object with its own id, which a participant offers and th
 | `discloses_vul` | Boolean, wire `disclosesVul`: whether the resource discloses the vul, that is, would let an adversary reproduce the vul in short order. Knowing only that a product has a problem does not, by itself, disclose it. An omitted one reads as not disclosing, and a reference that is not public and claims disclosure is refused ([CM-05-024](vultron-spec/requirements/case-management.md#cm-05-024) to [CM-05-026](vultron-spec/requirements/case-management.md#cm-05-026)) |
 
 The participant that offers a reference states both markers, and the CASE_MANAGER records them as offered ([CM-05-028](vultron-spec/requirements/case-management.md#cm-05-028)).
-This implementation marks a reference it builds from a report's or a case proposal's links, or from a VINCE case page, as not public, because the link states no marker ([CM-05-029](vultron-spec/requirements/case-management.md#cm-05-029)).
+This implementation marks a reference it builds from a report's or a case proposal's links, or from a VINCE case page, as not public, because the link states no marker ([CM-05-029](specs/project.md#cm-05-029)).
 
 ## `CasePreview`
 
