@@ -141,6 +141,15 @@ constrains them, because the desiderata measure exactly those preferences. Read 
 six-event model only through `vultron.measure.baselines.report_2021`, for the pages
 that show the 2021 report's baselines; no measure takes chance from it (ADR-0234).
 
+Never make an active embargo lower the chance of public awareness in the walk. To
+show what an embargo protects, read the same walk among the walks that keep it
+(`given` the own-terms exit), label it with that condition, and show it beside the
+bands; never add it into an option's shift from chance. Reason: a slowdown is a
+number the state model does not give, and it raises the baseline of `Ex_own ≺ P`,
+so chance takes over the adherence that desideratum measures; the kept reading
+assumes that adherence (#6492,
+`docs/topics/measuring_cvd/embargo_protection_chance.md`).
+
 Take a path preference's chance value from `vultron.measure.baselines.consent`
 (`path_counts`, an expected count solved by `ExpectedCounts`), never from a second
 walk or a hand-copied number. Reason: its models are the one-vendor model with

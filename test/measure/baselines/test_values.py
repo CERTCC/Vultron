@@ -17,7 +17,7 @@ from fractions import Fraction
 
 import pytest
 
-from vultron.core.states.em import EM
+from test.measure.baselines.walk_steps import active_start
 from vultron.errors import VultronInvalidStateTransitionError
 from vultron.measure.baselines import (
     EXTENDED,
@@ -57,18 +57,6 @@ _V_BEFORE_P = desideratum_by_notation(r"$\evV \prec \evP$")
 _E_BEFORE_P = desideratum_by_notation(r"$\evE \prec \evP$")
 
 
-def _active_start(
-    model: JointModel, state: JointState
-) -> Step[JointState, Event]:
-    """Accepting the pending proposal, the embargo starting as ``ACTIVE``."""
-    (step,) = [
-        s
-        for s in model.steps(state)
-        if s.event == Event(_K.EMBARGO_START) and s.state.em is EM.ACTIVE
-    ]
-    return step
-
-
 def _walk(
     model: JointModel, events: list[Event]
 ) -> WalkPrefix[JointState, Event]:
@@ -77,7 +65,7 @@ def _walk(
     for event in events:
         step_ref: Event | Step[JointState, Event] = event
         if event.kind is _K.EMBARGO_START:
-            step_ref = _active_start(model, prefix.state)
+            step_ref = active_start(model, prefix.state)
         prefix = prefix.then(take_step(model, prefix.state, step_ref))
     return prefix
 
@@ -280,7 +268,7 @@ def test_accepting_an_embargo_is_valued_by_the_step_it_takes() -> None:
     proposed = replay(ONE_VENDOR_MODEL, [Event(_K.EMBARGO_PROPOSED)])
     with pytest.raises(VultronInvalidStateTransitionError, match="ambiguous"):
         expected_change(proposed, Event(_K.EMBARGO_START))
-    accept = _active_start(ONE_VENDOR_MODEL, proposed.state)
+    accept = active_start(ONE_VENDOR_MODEL, proposed.state)
     change = expected_change(proposed, accept)
     after = desiderata_values(proposed.then(accept))
     before = desiderata_values(proposed)
