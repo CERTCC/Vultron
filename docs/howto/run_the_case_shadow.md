@@ -131,13 +131,13 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   Below the table, one tab for each participant marks its report state and its vendor fix path on the maps of their state machines.
   Hover over a state or an arrow on a map to read it in words.
   When the source cannot observe an event, such as a fix being ready, the page reads it as unknown (❔) and marks every state the case could be in with a dashed border.
-- **Desiderata** lists in words each desideratum that case advice weighs, with a status column and a margin column for each Vendor.
-  These are the twelve original desiderata, the report-handling desiderata, and the embargo desiderata of [Desiderata from the Process Models](../topics/measuring_cvd/process_model_desiderata.md).
+- **Desiderata** lists in words each [desideratum](../topics/measuring_cvd/what_makes_a_case_go_well.md#a-desideratum) that case advice weighs, with a status column and a margin column for each Vendor.
+  These are the desiderata of every theme in the catalog of [What Makes a Case Go Well](../topics/measuring_cvd/what_makes_a_case_go_well.md#the-catalog), the twelve of the 2021 report among them.
   Each group of equivalent desiderata shows once, under its first: Embargo Start before Public Awareness also stands for Embargo Start before Exploit Public and before Attacks Observed.
   A desideratum that applies only on some paths shows as met when the case can no longer take such a path, as the case score counts it.
   For example, Report Acceptance before Public Awareness applies only to a report that reaches Valid, so it shows as met for a report that the Vendor closes before it reaches Valid.
-  Of the multi-party desiderata, every Vendor's fix before public awareness is each Vendor's Fix Ready before Public Awareness row.
-  The table leaves out the other one, that every Vendor is aware before any fix is ready, because case advice does not use it.
+  Every Vendor's fix before public awareness is each Vendor's Fix Ready before Public Awareness row.
+  The table leaves out the contested desideratum that every Vendor is aware before any fix is ready, because case advice does not use it.
   The margin column shows how long from the desideratum's first event to its second, by each ledger entry's commit stamp, as [Timing Metrics Within a Case](../topics/measuring_cvd/timing_metrics.md) defines the margin.
   The margin is positive when the first event came first and negative when the second did.
   When only one event is seen, the column shows a bound instead: at least (≥) the time since the first event, or at most (≤) minus the time since the second.

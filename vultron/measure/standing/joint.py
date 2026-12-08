@@ -84,7 +84,7 @@ _CASE_WIDE: frozenset[CSEvent] = frozenset(CS_EVENT_TO_PXA_TRIGGER)
 
 #: What a recorded termination cause means for the joint model's exit:
 #: fixes ready or deployed end the embargo on its own terms, a threat signal
-#: ends it for that signal (``process_model_desiderata.md`` § "Splitting
+#: ends it for that signal (``what_a_case_records.md`` § "Splitting
 #: embargo exit by cause").  Any other cause is ``OTHER``.
 _END_OF_CAUSE: dict[TerminationCauseKind, EmbargoEnd] = {
     TerminationCauseKind.FIX_READY: EmbargoEnd.OWN_TERMS,
@@ -311,7 +311,7 @@ def joint_step(
     """The joint step *option* names from *prefix*'s state.
 
     An embargo end is the joint model's own-terms exit when every vendor has
-    its fix ready (``process_model_desiderata.md`` § "Splitting embargo exit
+    its fix ready (``what_a_case_records.md`` § "Splitting embargo exit
     by cause": fixes ready end an embargo on its own terms), and its other
     exit before that.
 

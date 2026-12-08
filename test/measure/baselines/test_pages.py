@@ -133,3 +133,27 @@ def test_no_fragment_is_built_as_a_page_of_its_own() -> None:
     excluded = excluded_docs_spec(mkdocs_config(ROOT))
     for path in built_fragments():
         assert excluded.match_file(path.relative_to("docs").as_posix()), path
+
+
+def _includers(fragment: Path) -> list[str]:
+    """The pages beside *fragment* that ``include-markdown`` it."""
+    directive = f'{{% include-markdown "./{fragment.name}" %}}'
+    return sorted(
+        page.name
+        for page in (ROOT / fragment.parent).glob("*.md")
+        if not page.name.startswith("_")
+        and directive in page.read_text(encoding="utf-8")
+    )
+
+
+def test_the_catalog_reaches_a_reader_through_its_page() -> None:
+    """The catalog is excluded as a page, so a page must include it."""
+    assert _includers(CATALOG) == ["what_makes_a_case_go_well.md"]
+
+
+@pytest.mark.parametrize("theme", list(Theme))
+def test_each_theme_fragment_reaches_a_reader_through_one_page(
+    theme: Theme,
+) -> None:
+    """Each theme's slice is included by exactly one page, its theme page."""
+    assert len(_includers(THEME_FRAGMENTS[theme])) == 1

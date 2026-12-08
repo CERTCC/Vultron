@@ -16,7 +16,7 @@
 example ``\\evF``), which renders the event's bold letter with a ``\\texttip``.
 Each tip reads "<short name>: <meaning>". The event legend
 (``_case_events.md``) owns both halves for its events; the split table on the
-desiderata page owns the short names of the split events and must agree with the
+record page owns the short names of the split events and must agree with the
 legend wherever the two overlap. These tests keep them in step, fail on a macro a
 page uses but nothing defines, and keep the pages that adopted the macros from
 falling back to bare ``\\mathbf`` event letters.
@@ -34,13 +34,19 @@ from vultron.metadata.base import repo_root
 DOCS = repo_root() / "docs"
 MATHJAX = DOCS / "javascripts" / "mathjax.js"
 LEGEND = DOCS / "topics" / "measuring_cvd" / "_case_events.md"
-SPLITS = DOCS / "topics" / "measuring_cvd" / "process_model_desiderata.md"
+SPLITS = DOCS / "topics" / "measuring_cvd" / "what_a_case_records.md"
 
 #: Pages and fragments that write case events with the macros.
 ADOPTED = [
     DOCS / "topics" / "measuring_cvd" / "_case_events.md",
     DOCS / "topics" / "measuring_cvd" / "what_a_case_records.md",
-    DOCS / "topics" / "measuring_cvd" / "process_model_desiderata.md",
+    DOCS / "topics" / "measuring_cvd" / "what_makes_a_case_go_well.md",
+    DOCS / "topics" / "measuring_cvd" / "judging_against_chance.md",
+    DOCS / "topics" / "measuring_cvd" / "defense_before_exposure.md",
+    DOCS / "topics" / "measuring_cvd" / "awareness_before_exposure.md",
+    DOCS / "topics" / "measuring_cvd" / "warning_before_harm.md",
+    DOCS / "topics" / "measuring_cvd" / "embargo_desiderata.md",
+    DOCS / "topics" / "measuring_cvd" / "handling_and_completion.md",
     DOCS / "topics" / "measuring_cvd" / "timing_metrics.md",
     DOCS / "topics" / "measuring_cvd" / "open_questions.md",
     DOCS / "howto" / "measure_your_cvd_program.md",

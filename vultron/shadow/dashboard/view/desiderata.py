@@ -48,7 +48,7 @@ from vultron.shadow.dashboard.view.labels import (
 
 #: Each event a desideratum can order, by name: the six case-state events
 #: as :data:`EVENT_LABELS` spells them, the report and embargo events as
-#: ``_case_events.md`` and ``process_model_desiderata.md`` name them where
+#: ``_case_events.md`` and ``what_a_case_records.md`` name them where
 #: they do, and the rest as :class:`~vultron.measure.baselines.EventKind`
 #: describes them.  Every kind has a name, so a desideratum added to the
 #: catalog reads in words with no change here.
