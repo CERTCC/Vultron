@@ -9,6 +9,7 @@ from collections.abc import Iterator, Sequence
 
 import pytest
 
+from test.support.act_clock import ACT_AT
 from test.support.embargo_register import stand_in
 from test.support.objects import make
 from vultron.core.models.case import VulnerabilityCase
@@ -103,7 +104,7 @@ def _steps(register: Register) -> Iterator[Step]:
     for embargo_id in _ids(register, S.PROPOSED):
         yield (
             EM_Trigger.ACCEPT,
-            activation_changes(register, embargo_id),
+            activation_changes(register, embargo_id, start_time=ACT_AT),
             False,
         )
         yield EM_Trigger.REJECT, rejection_changes(embargo_id), False
@@ -171,7 +172,9 @@ def _register_after(*steps: str) -> list[EmbargoEvent]:
         if verb == "propose":
             changes = proposal_changes(stand_in(embargo_id))
         elif verb == "accept":
-            changes = activation_changes(register, embargo_id)
+            changes = activation_changes(
+                register, embargo_id, start_time=ACT_AT
+            )
         else:
             changes = rejection_changes(embargo_id)
         register = apply_register_step(register, changes)
@@ -215,7 +218,9 @@ def test_accepting_one_of_two_open_revisions_stays_in_revise_on_its_terms() -> (
     two_open = _register_after(
         "propose:a", "accept:a", "propose:b", "propose:c"
     )
-    after = apply_register_step(two_open, activation_changes(two_open, "b"))
+    after = apply_register_step(
+        two_open, activation_changes(two_open, "b", start_time=ACT_AT)
+    )
     assert _em(after) is EM.REVISE
     assert _ids(tuple(after), S.ACTIVE) == ["b"]
     assert _ids(tuple(after), S.PROPOSED) == ["c"]
@@ -274,7 +279,9 @@ def test_is_em_transition_answers_from_the_table(
         (
             [
                 RegisterChange(
-                    embargo_id="b", trigger=RegisterTrigger.ACTIVATE
+                    embargo_id="b",
+                    trigger=RegisterTrigger.ACTIVATE,
+                    start_time=ACT_AT,
                 ),
                 RegisterChange(
                     embargo_id="a", trigger=RegisterTrigger.SUPERSEDE
@@ -322,7 +329,9 @@ def test_each_register_step_names_its_em_trigger(
             ("a", "b"),
             [
                 RegisterChange(
-                    embargo_id="a", trigger=RegisterTrigger.ACTIVATE
+                    embargo_id="a",
+                    trigger=RegisterTrigger.ACTIVATE,
+                    start_time=ACT_AT,
                 ),
                 RegisterChange(embargo_id="b", trigger=RegisterTrigger.CANCEL),
             ],
@@ -382,7 +391,9 @@ def test_a_refused_em_move_leaves_the_case_unchanged(
         match="EM PROPOSED → ACTIVE is not an EM transition for 'accept'",
     ):
         case.apply_embargo_register_step(
-            activation_changes(case.embargo_register, "urn:em:a")
+            activation_changes(
+                case.embargo_register, "urn:em:a", start_time=ACT_AT
+            )
         )
     assert case.model_dump() == before
     assert case.em_state is EM.PROPOSED

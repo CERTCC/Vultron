@@ -213,9 +213,12 @@ def opening(t: CaseTranslation) -> None:
     )
     if t.case.due_date is None:
         return
+    # The embargo starts at the activation below, the moment it was
+    # accepted (VP-05-003), so every later Update carrying it, the end
+    # included, states that start.
     t.embargo = EmbargoEvent(
         id_=t.ids.minted("embargo"),
-        start_time=None,
+        start_time=at,
         end_time=t.case.due_date,
         context=t.case_id,
         attributed_to=t.ids.coordinator,
@@ -230,9 +233,9 @@ def opening(t: CaseTranslation) -> None:
             # (ADR-0199); the case is the entry's context.
             activity_type="Update",
             actor=t.ids.coordinator,
-            # Validated as the embargo it activates, its status set.  Not
-            # with_register_state(EmbargoRegisterStatus.ACTIVE): a connector
-            # may not import vultron.core.states (ARCH-05-002).
+            # Validated as the embargo it activates, its status set (VAM-05-008).
+            # Not with_register_state(EmbargoRegisterStatus.ACTIVE): a
+            # connector may not import vultron.core.states (ARCH-05-002).
             object_=EmbargoEvent.model_validate(
                 {**t.embargo.model_dump(), "status": "ACTIVE"}
             ),

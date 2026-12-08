@@ -55,7 +55,6 @@ from vultron.measure.history.intervals import (
 from vultron.measure.history.model import (
     CASE_KINDS,
     RM_EVENT_KINDS,
-    THREAT_SIGNALS,
     CaseEvent,
     CaseEventHistories,
     CaseEventHistory,
@@ -64,7 +63,6 @@ from vultron.measure.history.model import (
     EventScope,
     ExcludedState,
     GapLabel,
-    SignalReport,
     UnreadableEntry,
     scope_of,
 )
@@ -74,6 +72,11 @@ from vultron.measure.history.narrative import (
     StateChange,
     StateMachine,
     case_narrative,
+)
+from vultron.measure.history.public_state import (
+    THREAT_SIGNALS,
+    PublicStateObservation,
+    SignalReport,
 )
 from vultron.measure.history.reached import (
     BY_NAME,
@@ -111,6 +114,7 @@ __all__ = [
     "ReachedParticipant",
     "ReachedState",
     "StateChange",
+    "PublicStateObservation",
     "SignalReport",
     "StateMachine",
     "UnknownReason",

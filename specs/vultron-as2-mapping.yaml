@@ -1268,16 +1268,17 @@ groups:
     statement: >-
       `ACTIVATE_EMBARGO_ON_CASE` MUST be represented as
       `Update(EmbargoEvent{status: ACTIVE})[context=VulnerabilityCase]`. Its object is the
-      proposed `EmbargoEvent` with its `status` set to `ACTIVE`. Its `inReplyTo` names
-      the proposer's own `Invite(EmbargoEvent)`, not an Invite the CASE_MANAGER relayed
-      from it (ADR-0199).
+      accepted `EmbargoEvent`, with its `status` set to `ACTIVE`. A start it states is
+      the acceptance, and a receiver takes the `Update`'s `published` as the start of one
+      that states none. Its `inReplyTo` names the proposer's own
+      `Invite(EmbargoEvent)`, not an Invite the CASE_MANAGER relayed from it (ADR-0199).
     rationale: >-
       The Case Owner decides whether a proposed embargo goes into force, so it sends the
-      act (ADR-0199). The proposal already put the embargo on the case's register
-      (ADR-0202), so its activation is a change of its status, which AS2 sends as an
-      `Update`. An `Accept` of the `Invite` is each sender's own consent (VAM-05-006), so
-      the two differ by verb. `inReplyTo` links the decision to the proposal it decides
-      (RF-08-001).
+      act (ADR-0199). The proposal already put the embargo on the register
+      (ADR-0202), so its activation changes its register state, sent as an `Update`,
+      and sets its start: an embargo begins when it is accepted (VP-05-003). An
+      `Accept` of the `Invite` is each sender's own consent (VAM-05-006), so the two
+      differ by verb. `inReplyTo` links the decision to the proposal (RF-08-001).
     verification: >-
       A unit test in `test/test_semantic_activity_patterns.py` confirms that
       `Update(EmbargoEvent{status: ACTIVE})` maps to `ACTIVATE_EMBARGO_ON_CASE` and no

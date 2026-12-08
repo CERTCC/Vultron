@@ -35,6 +35,7 @@ the activation commits, in order, and what each changes.  It writes nothing.
 """
 
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from vultron.core.models.embargo_apply import (
     ConsentRowChange,
@@ -156,9 +157,17 @@ class _ActivationDecisionMixin(_ActivationArmMixin):
     """The CASE_MANAGER's decision of an owner's activation, writing nothing."""
 
     def decide_activation(
-        self, case_file: EmbargoCaseFile, embargo_id: str
+        self,
+        case_file: EmbargoCaseFile,
+        embargo_id: str,
+        *,
+        accepted_at: datetime,
     ) -> ActivationDecision:
         """Decide the owner's activation of *embargo_id* on *case_file*.
+
+        *accepted_at* is the moment the owner accepted the embargo: the
+        instant of the act that activates it, which the activated entry
+        stores as its start (VP-05-003).
 
         Raises:
             VultronInvalidStateTransitionError: *embargo_id* is not an open
@@ -192,7 +201,11 @@ class _ActivationDecisionMixin(_ActivationArmMixin):
             previous_embargo_id=previous_embargo_id,
             activated_embargo_id=embargo_id,
         )
-        step = RegisterStep(kind=RegisterStepKind.ACTIVATE, embargo=embargo_id)
+        step = RegisterStep(
+            kind=RegisterStepKind.ACTIVATE,
+            embargo=embargo_id,
+            start_time=accepted_at,
+        )
         activated = apply_embargo_change(case_file, step)
         agreement, carry_overs = activation_consent_changes(
             activated,

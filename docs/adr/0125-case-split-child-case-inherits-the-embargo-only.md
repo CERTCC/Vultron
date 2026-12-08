@@ -34,7 +34,7 @@ The question this record settles is: how does a Case Owner split a child Case of
 
 - A Participant invited to the child must learn nothing of the parent beyond the fact that its embargo came from one; the split exists to keep the two groups apart.
 - Each Case has its own hash-chained ledger and genesis hash anchored to its Owner (CLP-08, ADR-0117); a split must not rewrite or share a ledger.
-- Every Case has at least one report (CM-05-002), a CASE_MANAGER from creation (CM-24-006), and an Owner recorded in `attributed_to` (CM-02-008).
+- Every Case has a CASE_MANAGER from creation (CM-24-006) and an Owner recorded in `attributed_to` (CM-02-008).
 - Existing flows should be reused: case creation by `CaseProposal` (ADR-0023, ADR-0041), joining by stub Invite (ADR-0114), and embargo negotiation relayed through the CASE_MANAGER (ADR-0113).
 - Participants address case messages only to the CASE_MANAGER (PCR-08-001), so a requirement that Participants of one Case tell Participants of another (VP-10-003) needs a defined route.
 - The merge decision (ADR-0105) left the choice among `parent_cases`, `child_cases`, and `sibling_cases` to its spec; a split must not foreclose it.
@@ -76,7 +76,7 @@ The decision has these parts.
    No report, note, ledger entry, Participant, case status, vulnerability record, or case reference is copied.
 5. **The child's description is new, written by the splitter.**
    The proposal carries a new `VulnerabilityReport` attributed to the splitter, describing what the child is for.
-   It satisfies CM-05-002 without handing the child any of the parent's reports.
+   It gives the child a description of its own without handing the child any of the parent's reports.
    Writing it does not make the splitter the child's Finder or Reporter: the child is seated with its CASE_MANAGER and its Owner only.
    The proposal also carries the stub summary the child's stub Invites carry (CM-17-010), because the splitter decides how much an invitee not yet bound by the embargo may learn.
 6. **A Participant joins the child by invitation and never touches the parent.**
@@ -130,6 +130,12 @@ Review confirms that the child is created with nothing from the parent but the e
 - Good, because it needs no new message type for creation.
 - Bad, because the link becomes an edit to two existing Cases with no single moment at which the split happened, and the inherited embargo must be set up by hand.
 - Bad, because the CASE_MANAGER cannot tell a child from any other Case when routing VP-10 notices until the link arrives.
+
+## Amendment — 2026-12-08
+
+The decision stands.
+A Case may now exist with no report, as a placeholder that gathers its reports later (CM-05-002, ruled on #6979).
+The child's new report is still required (CM-32-010): it is the child's own description, not a rule that every Case has a report.
 
 ## More Information
 

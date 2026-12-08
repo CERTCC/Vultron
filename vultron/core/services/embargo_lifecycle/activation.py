@@ -37,6 +37,7 @@ from vultron.core.models.embargo_termination import (
     end_time_violations,
     has_reached_end_time,
 )
+from vultron.core.services.carried_embargo import start_held_embargo
 from vultron.core.services.embargo_lifecycle.pec_activation import (
     _PecActivationMixin,
 )
@@ -137,6 +138,7 @@ class _ActivationOperationsMixin(_PecActivationMixin):
         *,
         case_id: str,
         embargo_id: str,
+        accepted_at: datetime,
         actor_id: str | None = None,
         transition_mode: TransitionMode = TransitionMode.STRICT,
     ) -> EmbargoLifecycleResult:
@@ -169,6 +171,9 @@ class _ActivationOperationsMixin(_PecActivationMixin):
         Args:
             case_id: ID of the ``VulnerabilityCase`` to update.
             embargo_id: ID of the ``EmbargoEvent`` to set as active.
+            accepted_at: The moment the owner accepted it, which the
+                activated entry and the held record store as its start
+                (VP-05-003).
             actor_id: Optional ID of the activating actor (logging only).
             transition_mode: ``STRICT`` (default) or ``OBSERVED``.
 
@@ -204,22 +209,31 @@ class _ActivationOperationsMixin(_PecActivationMixin):
             )
             assert_owner_has_not_declined(self._case_file(case), embargo_id)
 
-        if not self._activate_entry(
-            case,
-            embargo_id,
-            transition_mode=transition_mode,
-            actor_id=actor_id,
-        ):
-            return self._unchanged_result(em_before)
-        self._persistence.save(case)
-        em_after = case.em_state
+        # The register entry, the held record's start and the consent rows
+        # commit together or not at all: a write failing part-way must not
+        # leave the entry started and the record at the proposal's start,
+        # which a redelivery, finding the entry in place, would never repair
+        # (CLP-07-015, ADR-0146).  Inside an act's own transaction this is a
+        # savepoint of it.
+        with self._persistence.transaction():
+            if not self._activate_entry(
+                case,
+                embargo_id,
+                accepted_at=accepted_at,
+                transition_mode=transition_mode,
+                actor_id=actor_id,
+            ):
+                return self._unchanged_result(em_before)
+            self._persistence.save(case)
+            start_held_embargo(self._persistence, embargo_id, accepted_at)
+            em_after = case.em_state
 
-        participant_changes = self._consent_at_activation(
-            case,
-            embargo_id=embargo_id,
-            previous_embargo_id=previous_embargo_id,
-            ends_no_later=ends_no_later,
-        )
+            participant_changes = self._consent_at_activation(
+                case,
+                embargo_id=embargo_id,
+                previous_embargo_id=previous_embargo_id,
+                ends_no_later=ends_no_later,
+            )
 
         logger.info(
             "Actor '%s' activated embargo '%s' on case '%s' (EM %s → %s)",

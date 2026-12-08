@@ -6,7 +6,8 @@ description: >
   Rules for changing the read-only layer that turns a case ledger into CVD event
   histories and per-vendor scores (`vultron/measure/`): what the derivation reads,
   which entry points a measure scores through, how desiderata are grouped, how
-  action rules are compared with case advice and their docs rebuilt, the ledger
+  action rules are compared with case advice and their docs rebuilt, why case
+  advice reads one likelihood per desideratum, the ledger
   shapes the recorded test corpus does not cover, and where the shared JSONL
   walker lives.
 related_specs:
@@ -58,11 +59,24 @@ These rules live in `vultron/measure/history/` (`derive.py`, `snapshot.py`).
 - **Identify a status by its `id`.** A carried participant or case repeats its whole
   status list, so a status seen before is a restatement, never a regression; only an
   unseen status is compared with the state reached (CEH-04-013, CEH-04-015).
+- **Only the Invite that opens a register entry is a proposal.** The CASE_MANAGER
+  ledgers relayed copies and re-invites a late accepter to registered terms
+  (EMB-17-003), so the proposal event comes from the first `Invite(EmbargoEvent)`
+  of an embargo; its proposer is `attributedTo`, else `actor` (CM-24-021,
+  CEH-04-024). An opening Invite naming no proposer still opens the entry, since
+  the reached EM state reads the register; a later Invite naming the proposer
+  while the entry is still proposed records the event.
 - **Skip everything under an `Offer`.** A recommendation and an ownership offer both
   carry copies that are not the record's own state (CEH-04-014).
 - **Read the case's public state from case statuses only.** A case status nested in
   a participant status is that participant's report; adoption is the event
   (CEH-03-012).
+- **Read public-state bases from every status, as observations.** The P, X or A
+  event carries only its adopting case status's bases (CEH-04-021), but a
+  participant's report is ledgered first, so the history keeps every stated basis,
+  and each flag an author first raises with none, as an observation beside the
+  events (CEH-04-022). A breach is one per embargo, read from those observations,
+  and never counted against a participant (CEH-08-007, CEH-08-009).
 - **Activation is the owner's consent.** The Case Owner's activating
   `Update(EmbargoEvent)` makes its own row `AGREED`, and a revision ending no
   later carries every signatory over, so derive both from the activation entry
@@ -180,6 +194,17 @@ gets it. Reason: counting the closed scope as met would credit the option for le
 it, so closing a report from RM Received came out harm-free and top (user decision
 on #6369; ADR-0200). Case scoring of a history is unchanged: a scope never entered
 still counts as met there.
+
+Read an in-play desideratum's likelihood from the chance walk alone, and do not add a
+second likelihood that assumes every participant does its part. Show how much a
+desideratum depends on others through its in-play state, the order that ranks it below
+met, and the list of events still needed, by who controls them (ADR-0235 items 1, 4
+and 6). Reason: those already say whether a good outcome is still possible and who
+must act, and a cooperative likelihood needs one plan for the case, which a joint model
+cannot hold past two or three vendors: its states grow about fifteenfold with each
+vendor (maintainer and measurements, #7126). To ask whether one future can still meet
+every in-play desideratum together, search each vendor's one-vendor model with the set
+of broken orderings in each node: a vendor's whole scope fits in a few thousand nodes.
 
 Let a vendor's fix into the walk only once its report has passed through Accepted,
 and carry that as a fact of the vendor's path (`VendorPath.accepted`), never as a
