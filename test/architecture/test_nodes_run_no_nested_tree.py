@@ -25,15 +25,15 @@ writes a run the walk did not reach is a site too, unless it is a runner of
 the act's own tree, named in the pinned exemption set
 :data:`TREE_RUNNER_EXEMPTIONS`.
 
-The ratchet asserts the walk finds NO nested run sites. Epic #6644 removed
-the last ones (#7124), and this test ensures no new ones are added. Compose
-subtrees as children of the act's one tree, or use WorkListLoop for run-time
-counts (BT-25-001, BT-25-002, ADR-0207).
+The walk finds no site, and the test fails on the first one: a node that
+needs a subtree composes it as a child of the act's one tree, and a step
+whose count is known only at run time is one subtree under a
+``WorkListLoop`` (BT-25-001, BT-25-002, ADR-0207).
 """
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from types import MappingProxyType
 
 import pytest
 
@@ -44,10 +44,6 @@ from test.architecture._nested_tree_runs import (
     build_nested_run_corpus,
     synthetic_corpus,
 )
-
-# Empty since #7124 (Epic #6644 final part). Kept as documentation that the
-# list existed and is now retired. The ratchet asserts it stays empty.
-KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType({})
 
 # A pinned exemption set, not a ratchet: the functions that run the act's one
 # tree (the bridge's entry point and its setup and execute steps, the
@@ -97,27 +93,22 @@ def walk() -> _Walk:
     return _Walk(reached, entered, corpus.run_writers(CORE_ROOT))
 
 
+def refusal(found: Sites) -> str:
+    """The failure for *found*: each site, what it reaches, and the fix."""
+    lines = [
+        "A BT node reaches a tree run of its own, which BT-25-001 forbids"
+        " (ADR-0207).  Compose the subtree as a child of the act's one tree,"
+        " or, for a count known only at run time, make it one subtree under"
+        " a WorkListLoop (BT-25-002).  Sites:",
+    ]
+    lines += [f"  {s}  ({'; '.join(sorted(found[s]))})" for s in sorted(found)]
+    return "\n".join(lines)
+
+
 @pytest.mark.spec("BT-25-001")
 def test_no_node_runs_a_nested_tree(walk: _Walk) -> None:
-    """A BT node runs no tree of its own (BT-25-001, ADR-0207).
-
-    Epic #6644 removed the last nested run sites (#7124). This test asserts
-    the walk finds NONE. Compose subtrees as children of the act's one tree,
-    or use WorkListLoop for run-time counts (BT-25-002).
-    """
     found = walk.found
-    if found:
-        lines = [
-            "Nested tree runs found — compose the subtree as a child of the",
-            "act's one tree, or use WorkListLoop for a run-time count",
-            "(BT-25-001, BT-25-002, ADR-0207):",
-            "",
-        ]
-        for site in sorted(found.keys()):
-            reasons = "; ".join(sorted(found[site]))
-            lines.append(f"  {site}")
-            lines.append(f"    reached from: {reasons}")
-        pytest.fail("\n".join(lines))
+    assert not found, refusal(found)
 
 
 def test_every_runner_exemption_still_runs_a_tree_unreached(
@@ -155,6 +146,37 @@ def _sites(source: str, others: Mapping[str, str] | None = None) -> Sites:
         {_NODES: source, **(others or {})}
     ).nested_run_sites(BEHAVIORS_ROOT)
     return sites
+
+
+def test_a_synthetic_nested_run_is_refused_by_site() -> None:
+    """The ratchet's own check refuses a node's run and an unreached writer.
+
+    Runs :class:`_Walk` and :func:`refusal` over a synthetic corpus, so the
+    empty real walk is not the only input the failure path has ever seen.
+    """
+    corpus = synthetic_corpus(
+        {
+            _NODES: (
+                "class Nested(Behaviour):\n"
+                "    def update(self):\n"
+                "        return self._b.execute_with_setup(tree=t)\n"
+                "def unreached_runner(b):\n"
+                "    py_trees.trees.BehaviourTree(root=t)\n"
+            )
+        }
+    )
+    reached, entered = corpus.nested_run_sites(BEHAVIORS_ROOT)
+    found = _Walk(reached, entered, corpus.run_writers(CORE_ROOT)).found
+    sites = {f"{_PATH}::Nested.update", f"{_PATH}::unreached_runner"}
+    assert found.keys() == sites
+
+    message = refusal(found)
+    for site in sites:
+        assert site in message
+    for cited in ("BT-25-001", "ADR-0207", "child", "WorkListLoop"):
+        assert cited in message
+    # Nothing invites recording the site instead of removing it.
+    assert not re.search(r"\b(add|list|exempt\w*|allow\w*)\b", message, re.I)
 
 
 @pytest.mark.parametrize(

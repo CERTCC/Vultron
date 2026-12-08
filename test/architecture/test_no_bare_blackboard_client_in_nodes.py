@@ -13,98 +13,323 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""AC-2 ratchet: BT nodes attach clients via attach_blackboard_client, never bare Client().
+"""Node code attaches blackboard clients to its node, never builds a bare one.
 
-AST-scans ``vultron/core/behaviors/`` for ``py_trees.blackboard.Client(``
-constructor calls, excluding the runner sites that #6793 already handles.
+A tree run releases the clients of every node in the tree (BT-25-004,
+``release_tree_clients``), and it finds them through each node's
+``blackboards`` list, which only ``Behaviour.attach_blackboard_client`` fills.
+A bare ``py_trees.blackboard.Client(...)`` built in node code is on no
+node's list, so no run releases it, and py_trees keeps it in its
+process-global registry for the life of the process (#6727).
 
-A bare ``Client(`` in node code means the node will not release its client
-at the end of the tree run, leaking it into the process-global registry.
-Nodes MUST attach clients through ``attach_blackboard_client()`` instead.
+The scan covers every module under ``vultron/``, because nodes live outside
+``core/behaviors/`` too (use-case leaves, the demo fuzzer).  A site is the
+function that builds the client, keyed ``<path>::<qualname>``.  Only the
+runners in :data:`RUNNER_CLIENT_EXEMPTIONS` may build one: each releases its
+own client itself, on every outcome.
 
-Per BT-25-004, #6554 AC-2.
+Spec: BT-25-004.
 """
 
 import ast
+from collections.abc import Iterator, Mapping
+from pathlib import Path
+from types import MappingProxyType
 
 import pytest
 
 from test.architecture import _corpus
 
-# ---------------------------------------------------------------------------
-# Allowed runner sites — #6793 already releases these on every outcome
-# ---------------------------------------------------------------------------
-ALLOWED_RUNNER_SITES: dict[str, str] = {
-    "bridge/tree_setup.py": "BTBridge's own client, released by execute_with_setup",
-    "inbox/_process_payload.py": "InboxOrchestrator's setup and result clients, released by process_payload",
-}
+_VULTRON_ROOT = _corpus.REPO_ROOT / "vultron"
 
-_BEHAVIORS_ROOT = _corpus.REPO_ROOT / "vultron" / "core" / "behaviors"
+# A pinned exemption set, not a ratchet: the tree runners' own clients.  A
+# runner is no node, so no tree run releases its client; each releases the
+# client itself, in a ``finally``.
+# permanent: BT-25-004
+RUNNER_CLIENT_EXEMPTIONS: Mapping[str, str] = MappingProxyType(
+    {
+        "vultron/core/behaviors/bridge/tree_setup.py::_BridgeSetup.setup_tree": (
+            "the bridge writes the run's context (datalayer, actor id) before"
+            " the tree exists, and releases the client once the keys are"
+            " written"
+        ),
+        "vultron/core/behaviors/inbox/_process_payload.py::_write_inbox_inputs": (
+            "the inbox runner writes the pipeline's inputs before the tree"
+            " runs, and releases the client once the keys are written"
+        ),
+        "vultron/core/behaviors/inbox/_process_payload.py::_read_inbox_outcome": (
+            "the inbox runner reads the outcome after the tree has run and"
+            " been released, and releases the client once it has read"
+        ),
+    }
+)
 
 
-def _has_bare_client_call(tree: ast.AST) -> bool:
-    """Whether *tree* contains a ``py_trees.blackboard.Client(`` call.
+def _client_names(tree: ast.AST) -> tuple[frozenset[str], frozenset[str]]:
+    """The names a module binds to ``Client`` and to its module.
 
-    This matcher detects the full-qualified pattern
-    ``py_trees.blackboard.Client(...)`` that the codebase uses consistently.
-    It would not detect alternative import styles such as
-    ``from py_trees.blackboard import Client; c = Client()``, but no such
-    imports exist in ``vultron/core/behaviors/``.
+    Returns ``(client_names, module_names)``: the local names bound by
+    ``from py_trees.blackboard import Client [as X]``, and the dotted names
+    that reach ``py_trees.blackboard`` (``py_trees.blackboard`` itself, and
+    any ``import ... as`` or ``from py_trees import blackboard`` alias).
     """
-    for node in ast.walk(tree):
-        # Match: py_trees.blackboard.Client(...)
-        if (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute)
-            and node.func.attr == "Client"
-            and isinstance(node.func.value, ast.Attribute)
-            and node.func.value.attr == "blackboard"
-            and isinstance(node.func.value.value, ast.Name)
-            and node.func.value.value.id == "py_trees"
-        ):
-            return True
+    clients: set[str] = set()
+    modules: set[str] = {"py_trees.blackboard"}
+    for node in _corpus.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.level == 0:
+            for alias in node.names:
+                local = alias.asname or alias.name
+                if (
+                    node.module == "py_trees.blackboard"
+                    and alias.name == "Client"
+                ):
+                    clients.add(local)
+                elif node.module == "py_trees" and alias.name == "blackboard":
+                    modules.add(local)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "py_trees" and alias.asname:
+                    modules.add(f"{alias.asname}.blackboard")
+                elif alias.name == "py_trees.blackboard" and alias.asname:
+                    modules.add(alias.asname)
+    return frozenset(clients), frozenset(modules)
+
+
+def _dotted(expr: ast.expr) -> str | None:
+    """``a.b.c`` for a chain of attribute reads on a name, else ``None``."""
+    parts: list[str] = []
+    while isinstance(expr, ast.Attribute):
+        parts.append(expr.attr)
+        expr = expr.value
+    if not isinstance(expr, ast.Name):
+        return None
+    parts.append(expr.id)
+    return ".".join(reversed(parts))
+
+
+def _is_bare_client(
+    call: ast.Call, clients: frozenset[str], modules: frozenset[str]
+) -> bool:
+    func = call.func
+    if isinstance(func, ast.Name):
+        return func.id in clients
+    if isinstance(func, ast.Attribute) and func.attr == "Client":
+        owner = _dotted(func.value)
+        return owner is not None and owner in modules
     return False
 
 
-def _collect_bare_client_sites() -> list[str]:
-    """Return sorted list of behavior files with bare Client() calls, excluding allowed runners."""
-    found: list[str] = []
-    for path, tree in _corpus.files_mentioning(
-        "py_trees",
-        "blackboard",
-        "Client",
-        under=_BEHAVIORS_ROOT,
-    ):
-        rel = str(path.relative_to(_BEHAVIORS_ROOT)).replace("\\", "/")
+def _scoped_calls(
+    body: list[ast.stmt], scope: str
+) -> Iterator[tuple[str, ast.Call]]:
+    """Each call under *body* with the qualname of the scope holding it.
 
-        # Skip allowed runner sites
-        if rel in ALLOWED_RUNNER_SITES:
-            continue
-
-        if _has_bare_client_call(tree):
-            found.append(rel)
-    return sorted(found)
-
-
-def test_no_bare_blackboard_client_in_node_code() -> None:
-    """BT nodes MUST attach clients via attach_blackboard_client, never bare Client().
-
-    Runner sites (BTBridge, InboxOrchestrator) are explicitly allowed because
-    #6793 already releases them on every outcome. Node code MUST use
-    attach_blackboard_client() so the tree run can release the client.
+    The scope is the innermost function or class; a call at module level is
+    reported under *scope* itself, which is ``<module>`` at the top.  A
+    decorator belongs to the scope around what it decorates.
     """
-    actual = _collect_bare_client_sites()
-
-    if actual:
-        message = (
-            "Bare py_trees.blackboard.Client() found in node code.\n"
-            "Nodes MUST attach clients via attach_blackboard_client() so the tree\n"
-            "run can release them (BT-25-004). Found in:\n"
-            + "\n".join(f"  - {path}" for path in actual)
-            + "\n\nAllowed runner sites (already handled by #6793):\n"
-            + "\n".join(
-                f"  ✓ {path}: {reason}"
-                for path, reason in ALLOWED_RUNNER_SITES.items()
+    pending: list[tuple[ast.AST, str]] = [(stmt, scope) for stmt in body]
+    while pending:
+        node, where = pending.pop()
+        if isinstance(
+            node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
+        ):
+            inner = (
+                node.name if where == "<module>" else f"{where}.{node.name}"
             )
+            pending += [(stmt, inner) for stmt in node.body]
+            pending += [(d, where) for d in node.decorator_list]
+            if not isinstance(node, ast.ClassDef):
+                defaults = [*node.args.defaults, *node.args.kw_defaults]
+                pending += [(d, where) for d in defaults if d is not None]
+            continue
+        if isinstance(node, ast.Call):
+            yield where, node
+        pending += [(child, where) for child in ast.iter_child_nodes(node)]
+
+
+def bare_client_sites(tree: ast.AST, rel: str) -> frozenset[str]:
+    """Every ``<rel>::<qualname>`` in *tree* that builds a bare ``Client``."""
+    clients, modules = _client_names(tree)
+    assert isinstance(tree, ast.Module)
+    return frozenset(
+        f"{rel}::{where}"
+        for where, call in _scoped_calls(tree.body, "<module>")
+        if _is_bare_client(call, clients, modules)
+    )
+
+
+def _found() -> frozenset[str]:
+    found: set[str] = set()
+    for path, tree in _corpus.files_mentioning("Client", under=_VULTRON_ROOT):
+        rel = Path(path).relative_to(_corpus.REPO_ROOT).as_posix()
+        found |= bare_client_sites(tree, rel)
+    return frozenset(found)
+
+
+@pytest.fixture(scope="module")
+def found() -> frozenset[str]:
+    return _found()
+
+
+def refusal(sites: frozenset[str]) -> str:
+    """The failure for *sites*: each one, and what to write instead."""
+    return "\n".join(
+        [
+            "A bare py_trees.blackboard.Client(...) is built outside the tree"
+            " runners.  No tree run releases it, so it stays in py_trees'"
+            " process-global registry (BT-25-004).  Attach it to its node"
+            " with self.attach_blackboard_client(...) instead:",
+            *(f"  {site}" for site in sorted(sites)),
+        ]
+    )
+
+
+@pytest.mark.spec("BT-25-004")
+def test_no_node_code_builds_a_bare_blackboard_client(
+    found: frozenset[str],
+) -> None:
+    stray = found - RUNNER_CLIENT_EXEMPTIONS.keys()
+    assert not stray, refusal(stray)
+
+
+def test_every_runner_exemption_still_builds_a_client(
+    found: frozenset[str],
+) -> None:
+    """An exemption that no longer builds a client exempts nothing."""
+    stale = RUNNER_CLIENT_EXEMPTIONS.keys() - found
+    assert not stale, sorted(stale)
+
+
+@pytest.mark.parametrize("reason", RUNNER_CLIENT_EXEMPTIONS.values())
+def test_every_runner_exemption_gives_its_reason(reason: str) -> None:
+    assert reason.strip()
+
+
+# ---------------------------------------------------------------------------
+# Detector self-tests on synthetic sources
+# ---------------------------------------------------------------------------
+
+_REL = "vultron/core/behaviors/synthetic.py"
+
+
+def _sites(source: str) -> set[str]:
+    return set(bare_client_sites(_corpus.parse_inline(source), _REL))
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        pytest.param(
+            "import py_trees\n"
+            "class N(Behaviour):\n"
+            "    def setup(self):\n"
+            "        self._bb = py_trees.blackboard.Client(name='n')\n",
+            {"N.setup"},
+            id="fully-qualified",
+        ),
+        pytest.param(
+            "from py_trees.blackboard import Client\n"
+            "class N(Behaviour):\n"
+            "    def __init__(self):\n"
+            "        self._bb = Client(name='n')\n",
+            {"N.__init__"},
+            id="imported-name",
+        ),
+        pytest.param(
+            "from py_trees.blackboard import Client as BB\n"
+            "def helper():\n"
+            "    return BB(name='h')\n",
+            {"helper"},
+            id="aliased-name",
+        ),
+        pytest.param(
+            "from py_trees import blackboard\n"
+            "class N(Behaviour):\n"
+            "    def update(self):\n"
+            "        blackboard.Client(name='n')\n",
+            {"N.update"},
+            id="imported-module",
+        ),
+        pytest.param(
+            "import py_trees as pt\n"
+            "class N(Behaviour):\n"
+            "    def update(self):\n"
+            "        pt.blackboard.Client(name='n')\n",
+            {"N.update"},
+            id="aliased-package",
+        ),
+        pytest.param(
+            "import py_trees.blackboard as bb\n"
+            "class N(Behaviour):\n"
+            "    def update(self):\n"
+            "        def inner():\n"
+            "            return bb.Client(name='n')\n"
+            "        return inner()\n",
+            {"N.update.inner"},
+            id="aliased-module-nested-function",
+        ),
+        pytest.param(
+            "import py_trees\n"
+            "CLIENT = py_trees.blackboard.Client(name='module')\n",
+            {"<module>"},
+            id="module-level",
+        ),
+        pytest.param(
+            "class N(Behaviour):\n"
+            "    def setup(self):\n"
+            "        self._bb = self.attach_blackboard_client(name='n')\n",
+            set(),
+            id="attached-to-its-node",
+        ),
+        pytest.param(
+            "import httpx\ndef fetch():\n    return httpx.Client()\n",
+            set(),
+            id="another-library-client",
+        ),
+        pytest.param(
+            "from httpx import Client\ndef fetch():\n    return Client()\n",
+            set(),
+            id="another-library-client-by-name",
+        ),
+    ],
+)
+def test_the_scan_finds_each_client_shape(
+    source: str, expected: set[str]
+) -> None:
+    assert _sites(source) == {f"{_REL}::{q}" for q in expected}
+
+
+def test_a_bare_client_in_a_node_is_refused() -> None:
+    """A synthetic node's bare client is outside the exemptions and named."""
+    sites = frozenset(
+        _sites(
+            "import py_trees\n"
+            "class LeakyNode(Behaviour):\n"
+            "    def setup(self):\n"
+            "        self._bb = py_trees.blackboard.Client(name='leaky')\n"
         )
-        pytest.fail(message)
+    )
+    stray = sites - RUNNER_CLIENT_EXEMPTIONS.keys()
+    assert stray == {f"{_REL}::LeakyNode.setup"}
+    message = refusal(stray)
+    assert f"{_REL}::LeakyNode.setup" in message
+    assert "attach_blackboard_client" in message
+    assert "BT-25-004" in message
+
+
+def test_a_runner_file_exempts_only_its_runner_functions() -> None:
+    """A node added beside a runner is a site: exemptions name functions."""
+    rel = "vultron/core/behaviors/inbox/_process_payload.py"
+    sites = bare_client_sites(
+        _corpus.parse_inline(
+            "import py_trees\n"
+            "def _read_inbox_outcome():\n"
+            "    py_trees.blackboard.Client(name='result')\n"
+            "class N(Behaviour):\n"
+            "    def update(self):\n"
+            "        py_trees.blackboard.Client(name='n')\n"
+        ),
+        rel,
+    )
+    assert sites - RUNNER_CLIENT_EXEMPTIONS.keys() == {f"{rel}::N.update"}
