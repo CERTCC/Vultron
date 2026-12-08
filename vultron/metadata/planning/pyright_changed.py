@@ -10,23 +10,27 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""Run pyright on the branch's changed Python files only (PAD-18-026).
+"""Run pyright on the branch's changed Python files and their test importers.
 
-The local linter step type-checks what the change touches; CI's
+The local linter step type-checks what the change touches (PAD-18-026); CI's
 ``lint-pyright`` job type-checks the whole project on every push (PAD-18-027,
-ADR-0221). A run over a few files takes seconds, where the whole project
-takes minutes.
+ADR-0221). A run over a slice takes seconds, where the whole project takes
+minutes.
 
 The files are the branch diff against the merge base with ``origin/<base>``,
-committed, uncommitted and untracked, less deleted files. Only a file inside
-pyright's own scope is passed: the ``include`` and ``exclude`` lists of
-``pyrightconfig.json``, so the scope is still declared in one place
-(IMPLTS-07-021). With no such file the command passes without running
-pyright.
+committed, uncommitted and untracked, less deleted files, plus the test
+files that import what the diff changed: the targeted set ``targeted-tests``
+selects (:func:`branch_selection`), so one import index answers both. An
+unchanged test that calls a changed signature wrongly is then a local
+finding, not a CI one (#7036). Only a file inside pyright's own scope is
+passed: the ``include`` and ``exclude`` lists of ``pyrightconfig.json``, so
+the scope is still declared in one place (IMPLTS-07-021). With no such file
+the command passes without running pyright.
 
-The slice misses one failure on purpose: an unchanged file that calls a
-changed signature wrongly. CI's whole-project run reports it, as it reports
-a change to ``pyrightconfig.json`` or to pyright's version.
+The slice still misses an unchanged file under ``vultron/`` that uses a
+changed name, and a test that reaches it only through another ``vultron``
+module. CI's whole-project run reports those, as it reports a change to
+``pyrightconfig.json`` or to pyright's version.
 """
 
 from __future__ import annotations
@@ -39,7 +43,11 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from vultron.metadata.planning.heavy_lock import under_heavy_lock
+from vultron.metadata.planning.targeted_tests import branch_selection
 from vultron.metadata.specs.backstop import (
+    SOURCE_PREFIX,
+    TEST_PREFIX,
     BackstopError,
     changed_paths,
     git_toplevel,
@@ -55,6 +63,12 @@ PYTHON_SUFFIXES = (".py", ".pyi")
 
 #: The command the selected files are appended to.
 PYRIGHT_ARGV = ("uv", "run", "pyright")
+
+#: A slice of more files than this runs pyright in a heavy-check slot
+#: (#5947). A change to a widely imported module selects hundreds of test
+#: files, and pyright over them takes the time and memory of a heavy check;
+#: a smaller slice answers in seconds and waits for no slot.
+HEAVY_SLICE = 100
 
 
 class PyrightScopeError(ValueError):
@@ -127,9 +141,45 @@ def select_files(
     )
 
 
+@dataclass(frozen=True)
+class PyrightSlice:
+    """The files one ``pyright-changed`` run checks, by why each is in it."""
+
+    changed: tuple[str, ...]
+    importing: tuple[str, ...] = ()
+
+    @property
+    def files(self) -> list[str]:
+        """Every file in the slice, sorted, each once."""
+        return sorted({*self.changed, *self.importing})
+
+
+def select_slice(
+    changed: Iterable[str],
+    importing: Iterable[str],
+    scope: PyrightScope,
+    root: Path,
+) -> PyrightSlice:
+    """The slice for a diff: its *changed* paths and the tests *importing* it.
+
+    Both pass the same filter (:func:`select_files`). A test the diff
+    changed is listed as changed, not as importing.
+    """
+    own = select_files(changed, scope, root)
+    others = [p for p in select_files(importing, scope, root) if p not in own]
+    return PyrightSlice(tuple(own), tuple(others))
+
+
 def pyright_argv(files: Sequence[str]) -> list[str]:
-    """The pyright command for *files*."""
-    return [*PYRIGHT_ARGV, *files]
+    """The pyright command for *files*, in a heavy-check slot when large.
+
+    A run already in a slot (the pre-push mirror's) takes no second one:
+    the slot wrapper runs a nested command directly.
+    """
+    command = [*PYRIGHT_ARGV, *files]
+    if len(files) > HEAVY_SLICE:
+        return list(under_heavy_lock(command))
+    return command
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -137,7 +187,8 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="pyright-changed",
         description=(
             "Run pyright on the Python files the branch changed against "
-            "origin/<base>, inside pyright's configured scope."
+            "origin/<base> and the test files importing them, inside "
+            "pyright's configured scope."
         ),
     )
     parser.add_argument("--base", default="main", help="base branch name")
@@ -149,24 +200,43 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _selected(base: str) -> tuple[Path, list[str]]:
-    root = git_toplevel(Path.cwd())
+def _selected(base: str) -> tuple[Path, PyrightSlice]:
+    root = git_toplevel(Path.cwd()).resolve()
+    scope = PyrightScope.load(root)
     git = run_git(root)
+    # One merge base for both reads, so a fetch between them cannot split
+    # the diff across two starting points.
     start = merge_base(git, f"origin/{base}")
-    files = select_files(
-        changed_paths(git, start), PyrightScope.load(root), root
+    changed = changed_paths(git, start)
+    tests = (
+        branch_selection(git, root, start).tests
+        if any(map(_may_have_importers, changed))
+        else []
     )
-    return root, files
+    return root, select_slice(changed, tests, scope, root)
+
+
+def _may_have_importers(path: str) -> bool:
+    """Whether a change to *path* can select a test file.
+
+    The import index parses every test file, which takes seconds, so it is
+    built only when a change can select one. A deleted module counts: the
+    tests importing it break.
+    """
+    return path.endswith(".py") and path.startswith(
+        (SOURCE_PREFIX, TEST_PREFIX)
+    )
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Select the files and run pyright on them; exit with pyright's status."""
     args = _build_parser().parse_args(argv)
     try:
-        root, files = _selected(args.base)
-    except (BackstopError, PyrightScopeError) as exc:
+        root, chosen = _selected(args.base)
+    except (BackstopError, PyrightScopeError, OSError) as exc:
         print(f"pyright-changed: {exc}", file=sys.stderr)
         return 2
+    files = chosen.files
     if args.list:
         print("\n".join(files))
         return 0
@@ -177,7 +247,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return 0
     print(
-        f"pyright-changed: checking {len(files)} changed file(s)", flush=True
+        f"pyright-changed: checking {len(files)} file(s): "
+        f"{len(chosen.changed)} changed, "
+        f"{len(chosen.importing)} test(s) importing a change",
+        flush=True,
     )
     # A fixed argv plus paths git listed, run from the repository root.
     return subprocess.call(pyright_argv(files), cwd=root)  # nosec B603

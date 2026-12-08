@@ -272,11 +272,12 @@ uv run ruff check && "$G" pyright-changed-main vultron/ test/ pyrightconfig.json
 ```
 
 ruff over the whole repository, and pyright on the branch's changed Python
-files (PAD-18-026). The whole-project pyright run is CI's `lint-pyright` job,
-and the required `CI gate` refuses a merge until it is green (PAD-18-027). A
-pyright finding in an unchanged file, such as a caller of a changed signature,
-is therefore invisible here and arrives in CI's first round; that is expected,
-not a gate failure.
+files and the test files importing them (PAD-18-026). The whole-project
+pyright run is CI's `lint-pyright` job, and the required `CI gate` refuses a
+merge until it is green (PAD-18-027). A pyright finding in an unchanged file
+under `vultron/`, such as a caller of a changed signature, is therefore
+invisible here and arrives in CI's first round; that is expected, not a gate
+failure.
 
 Stop on a non-zero `lint exit:` — a lint failure must not be masked by the
 test step's status. Then the targeted set, over the freshened branch's diff

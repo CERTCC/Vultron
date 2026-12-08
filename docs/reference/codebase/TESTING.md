@@ -10,7 +10,7 @@ stakeholder_type: [project-contributor]
 
 - **Primary test framework**: pytest >=9.1.1,<9.2, with pytest-timeout and pytest-xdist
 - **Assertion/mocking tools**: pytest built-in assertions; `unittest.mock` (standard library) and `monkeypatch`; no dedicated mocking library
-- **Type checking in tests**: pyright (`pyrightconfig.json` includes `test`) covers `test/`: changed test files locally through `pyright-changed`, all of `test/` in CI
+- **Type checking in tests**: pyright (`pyrightconfig.json` includes `test`) covers `test/`: changed test files and the test files importing a changed module locally through `pyright-changed`, all of `test/` in CI
 
 ```bash
 # The local gate, in every pipeline phase that has one: the test files
