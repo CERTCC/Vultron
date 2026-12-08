@@ -31,7 +31,7 @@ related_adrs:
   - docs/adr/0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md
   - docs/adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md
   - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
-  - docs/adr/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
+  - docs/adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md
 relevant_packages:
   - vultron.core.models
   - vultron.core.behaviors

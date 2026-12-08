@@ -30,6 +30,7 @@ from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
 )
+from vultron.core.behaviors.helpers.latched_ids import LatchedId
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.use_cases._helpers import add_activity_to_outbox
 from vultron.errors import VultronRefusalError
@@ -42,9 +43,11 @@ class ResolveCaseManagerNode(DataLayerActionWithPorts):
     is published on ``/case_actor_id``, the one key for it (BTND-03-022).
     """
 
+    case_id: LatchedId = LatchedId()
+    """The case, latched from ``/case_id`` in ``initialise()``."""
+
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.case_id = ""
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,

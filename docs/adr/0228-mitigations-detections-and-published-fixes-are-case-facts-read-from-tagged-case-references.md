@@ -17,7 +17,7 @@ stakeholder_type: [project-contributor]
 
 ## Context and Problem Statement
 
-Some authored action rules serve defense: publish a mitigation, publicize it, publish a detection for exploits or attacks ([ADR-0216](0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)).
+Some authored action rules serve defense: publish a mitigation, publicize it, publish a detection for exploits or attacks ([ADR-0216](archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)).
 The case-state model has no mitigation or detection event, so no desideratum can name one and the comparison shows each of these rules as not measured.
 Move advice reads a published mitigation only as a publication: the first one causes public awareness (P), and a later one changes nothing.
 

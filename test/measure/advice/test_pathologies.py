@@ -105,9 +105,6 @@ FAILS: dict[tuple[str, str], frozenset[str]] = {
     ("Nash product", "P3"): _EVERY,
     ("Nash product", "P5"): _EMBARGO,
     ("Nash product", "P6"): frozenset({"unready-unready embargo", _THREE}),
-    ("Nash product", "P7"): frozenset(
-        {"deployed-ready-unready-unaware embargo"}
-    ),
 }
 """The cases each (method, pathology) fails; a pair not listed fails none."""
 

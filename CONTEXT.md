@@ -353,11 +353,66 @@ each group of equivalent desiderata once.
 There is no case-wide scope.
 *Avoid*: dimension, axis
 
+**Met** (desideratum):
+A desideratum whose first event has happened before its second, so nothing later
+can break it. An option that causes that first event locks the desideratum in.
+*Avoid*: secured, banked, kept
+
+**In play** (desideratum):
+A desideratum that is not yet met or broken and can still be met in some future of
+the case from where it stands.
+*Avoid*: open (an open option is a different thing), kept, at stake
+
+**Broken** (desideratum):
+A desideratum that can no longer be met in any future of the case, because its
+second event came first.
+*Avoid*: lost, failed, out of reach
+
+**No longer applies** (desideratum):
+A desideratum that the case's path has left without a case to answer, such as an
+acceptance desideratum after a vendor closes the report as not valid: neither met
+nor broken. Comparing options, it counts as not in play; it is never a loss.
+*Avoid*: moot, irrelevant, out of reach, counts as met
+
+**Likelihood zone**:
+Where an in-play desideratum stands after an option, by its chance of ending up met:
+likely (more than 2/3), toss-up (1/3 to 2/3, both ends included) or unlikely (less
+than 1/3). An ordered label, never averaged or added.
+*Avoid*: probability band, risk level
+
+**Move mark**:
+How an option moved an in-play desideratum against a random next step from where the
+case stands: = for no change, + or − for any other rise or fall, ++ or −− for a jump
+from unlikely to likely or from likely to unlikely.
+*Avoid*: score, delta, gradient
+
+**Beats** (case advice sense):
+Option X beats option Y when X is at least as good as Y on every desideratum in view
+and better on one, in the order met, likely, toss-up, unlikely, then broken and no
+longer applies. Two options that are each better on some desideratum are a trade-off.
+*Avoid*: dominates, outranks
+
+**No-harm option**:
+An open option that meets or raises at least one desideratum in view and breaks or
+lowers none.
+*Avoid*: safe option, harm-free option, best option
+
+**Good practice**:
+An action that changes no state the chance model holds, such as monitoring for
+attacks, with the role that takes it, its reason and the positions where it applies.
+*Avoid*: action rule (an expectation or a good practice now holds what a rule held)
+
+**Expectation** (case advice sense):
+A person's claim, checked as a test, that at the positions a pattern matches an
+option meets or raises the desiderata it names. A failed expectation marks a wrong
+claim or a blind spot of the chance model, and a person says which.
+*Avoid*: authored rule, assertion
+
 **Chance value**:
 The expected desiderata outcome of a scope if the case is left to chance from where
 it stands: for each desideratum, the mean over every allowed next step in its
-smallest model, including events no participant chooses, such as the vul becoming
-public.
+chance model (the one-vendor or two-vendor joint model), including events no
+participant chooses, such as the vul becoming public.
 *Avoid*: baseline, do-nothing value (chance can still pick any participant's option)
 
 **Outcome shift**:
