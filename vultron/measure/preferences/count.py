@@ -15,7 +15,8 @@
 :func:`path_preferences` reads only the
 :class:`~vultron.measure.history.CaseEventHistory`, never the ledger: the
 invitations, answers and timeouts are its consent events, the revisions its
-embargo starts, and the case's close its ``CASE_CLOSED`` event.
+embargo starts, and the case's close its ``CASE_CLOSED`` event.  The
+embargo breaches are read from its public-state observations (ADR-0226).
 ``docs/topics/measuring_cvd/embargo_desiderata.md`` defines the measures.  Two
 it describes are not computed here, because the history records no
 proposal event: the count of revision proposals the Case Owner did not
@@ -34,12 +35,15 @@ from vultron.measure.history import (
     EventKind,
     GapLabel,
     IntervalForm,
+    PublicStateObservation,
     SignalReport,
 )
 from vultron.measure.preferences.model import (
+    BREACH_SIGNALS,
     EMBARGO_OUTLIVE_ALLOWANCE,
     CasePathCounts,
     DurationUndefined,
+    EmbargoBreach,
     EmbargoDuration,
     EmbargoOutlive,
     ParticipantPathCounts,
@@ -265,6 +269,59 @@ def _outlive(
     )
 
 
+def _embargo_roots(history: CaseEventHistory) -> dict[str, str]:
+    """Each started embargo's first embargo, through every revision.
+
+    A revision continues the embargo it replaces, as the outlive and
+    duration readings take it (:func:`_exit_of`), so an embargo revised
+    while P stood is breached once.
+    """
+    roots: dict[str, str] = {}
+    for start in history.of_kind(_K.EMBARGO_START):
+        if start.embargo_id is None:  # CaseEvent refuses this; for typing
+            continue
+        replaced = start.replaces_embargo_id
+        roots[start.embargo_id] = (
+            roots.get(replaced, replaced) if replaced else start.embargo_id
+        )
+    return roots
+
+
+def _breaches(history: CaseEventHistory) -> list[EmbargoBreach]:
+    """Each embargo that P or X reached while in force, once (CEH-08-007).
+
+    Every observation of P or X received while an embargo was in force is
+    a perspective on that embargo's one breach, and none is chosen over
+    another or counted against anyone (CEH-08-008, CEH-08-009): "even if
+    participant A says 'I posted it', that's still just one of the facts of
+    the evidence for 'it's public'" (maintainer, 2026-12-08).
+    """
+    roots = _embargo_roots(history)
+    #: Keyed by the first embargo of each revision chain: the embargo in
+    #: force at the first perspective, and every perspective.
+    seen: dict[str, tuple[str, list[PublicStateObservation]]] = {}
+    for observation in history.observations:
+        embargo = observation.embargo_id
+        if observation.signal not in BREACH_SIGNALS or embargo is None:
+            continue
+        root = roots.get(embargo, embargo)
+        seen.setdefault(root, (embargo, []))[1].append(observation)
+    breaches: list[EmbargoBreach] = []
+    for embargo, perspectives in seen.values():
+        first = perspectives[0]
+        reported = {p.signal for p in perspectives}
+        breaches.append(
+            EmbargoBreach(
+                embargo_id=embargo,
+                signals=[s for s in BREACH_SIGNALS if s in reported],
+                first_reported_at=first.committed_at,
+                first_log_index=first.log_index,
+                perspectives=perspectives,
+            )
+        )
+    return breaches
+
+
 def path_preferences(
     history: CaseEventHistory,
     *,
@@ -318,6 +375,7 @@ def path_preferences(
                 )
                 is not None
             ],
+            embargo_breaches=_breaches(history),
         ),
     )
     logger.debug(

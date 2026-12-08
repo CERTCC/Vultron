@@ -25,13 +25,19 @@ One is judged against a limit: the outlive goal (ADR-0226,
 :class:`EmbargoOutlive`), whether an embargo in force at public awareness, a
 public exploit or observed attacks ended within the protocol default allowance
 (:data:`EMBARGO_OUTLIVE_ALLOWANCE`) after the first status reporting it.
+
+One is a record, not a count: each embargo that public awareness or a public
+exploit reached while it was in force is one :class:`EmbargoBreach` of the
+case, with its evidence and what each status said about it, side by side.
 """
 
 from vultron.measure.preferences.count import path_preferences
 from vultron.measure.preferences.model import (
+    BREACH_SIGNALS,
     EMBARGO_OUTLIVE_ALLOWANCE,
     CasePathCounts,
     DurationUndefined,
+    EmbargoBreach,
     EmbargoDuration,
     EmbargoOutlive,
     ParticipantPathCounts,
@@ -39,9 +45,11 @@ from vultron.measure.preferences.model import (
 )
 
 __all__ = [
+    "BREACH_SIGNALS",
     "EMBARGO_OUTLIVE_ALLOWANCE",
     "CasePathCounts",
     "DurationUndefined",
+    "EmbargoBreach",
     "EmbargoDuration",
     "EmbargoOutlive",
     "ParticipantPathCounts",

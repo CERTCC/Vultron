@@ -173,17 +173,25 @@ Thus $\evExOther$ is never a recorded threat signal.
 
 ### Public awareness is one event
 
-Public awareness ($\evP$) is not split by its source.
-A coordinated publication by a participant and a leak are different causes, but the case cannot tell them apart.
+Public awareness ($\evP$) is one event of the case, whatever made the information public.
+A coordinated publication by a participant and a leak are different causes, but each is one $\evP$.
 
 A participant reports public awareness with a case status update that sets P.
-The status update asserts that information about the vul is public.
-It does not say why the information is public.
-A participant can explain the cause in the free text of the activity, but nothing structured records it.
+The update can state a public-state basis for P: who made the information public, with evidence links in the case's reference format ([ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)).
+The "who" is the sender, another participant that the basis names, someone outside the case, or unknown.
+A status that sets P with no basis reads as unknown.
+
+Each basis is its sender's observation.
+"I posted this" and "I saw this posted" are both true, and either shows that the information is public.
+So the case keeps every basis side by side, and the case-level $\evP$ event carries the bases of the case status that set it (CEH-04-021).
+The history also keeps every basis that any status states, with its author and the embargo then in force (CEH-04-022).
 
 The same is true of a public exploit ($\evX$).
-A status update that sets X does not say who published the exploit.
-Thus a measure cannot tell an exploit that a participant published from any other public exploit.
+A basis for X says who published the exploit, as its sender observed it.
+Observed attacks ($\evA$) are observed, not published, so a basis for A carries evidence and no "who".
+
+The basis does not split $\evP$ or $\evX$ into one event for each cause.
+It records what each participant said about the event, and the Case Manager or Case Owner decides what those observations mean.
 
 ---
 

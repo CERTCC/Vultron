@@ -44,10 +44,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from pydantic import JsonValue
+from pydantic import JsonValue, ValidationError
 
 from vultron.core.models.embargo_termination import TerminationCauseKind
 from vultron.core.models.events.base import MessageSemantics
+from vultron.core.models.public_state_basis import PublicStateBasis
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
@@ -65,6 +66,7 @@ from vultron.measure.history.model import (
     EventKind,
     ExcludedState,
     GapLabel,
+    PublicStateObservation,
     SignalReport,
     UnreadableEntry,
 )
@@ -162,6 +164,7 @@ class _Entry:
         embargo_id: str | None = None,
         replaces_embargo_id: str | None = None,
         exit_cause: dict[str, JsonValue] | None = None,
+        bases: Iterable[PublicStateBasis] = (),
     ) -> CaseEvent:
         """Build the event of *kind* this entry records."""
         labels = set(gaps)
@@ -180,6 +183,7 @@ class _Entry:
             embargo_id=embargo_id,
             replaces_embargo_id=replaces_embargo_id,
             exit_cause=exit_cause,
+            bases=list(bases),
         )
 
 
@@ -239,6 +243,13 @@ class _Deriver:
     pending_reports: dict[CSEvent, str | None] = field(default_factory=dict)
     #: Each embargo register entry's status as the ledger's steps leave it.
     register: RebuiltRegister = field(default_factory=RebuiltRegister)
+    #: Every public-state observation a status made (CEH-04-022).
+    observations: list[PublicStateObservation] = field(default_factory=list)
+    #: The public-state flags each author's statuses have raised so far,
+    #: keyed by the participant, or ``None`` for the case's own statuses.
+    raised_by: dict[str | None, set[CSEvent]] = field(default_factory=dict)
+    #: The embargo in force before the entry being read.
+    in_force_before: str | None = None
 
     # -- one entry -----------------------------------------------------
 
@@ -249,7 +260,7 @@ class _Deriver:
         context = self._context(entry, log_index, creation)
         if context is None:
             return
-        in_force_before = self.active_embargo
+        in_force_before = self.in_force_before = self.active_embargo
         self._acts(context)
         records = snapshot_records(context.payload)
         for _ in range(records.nameless_participants):
@@ -765,7 +776,13 @@ class _Deriver:
         tracker.roles |= roles_of(first_present(status, "cvdRole", "cvd_role"))
         reported = first_present(status, "caseStatus", "case_status")
         if isinstance(reported, Mapping):
-            self._report_signals(context, tracker.actor, reported)
+            raised = self._report_signals(context, tracker.actor, reported)
+            self._observe(
+                context,
+                tracker.actor,
+                self._bases(context, reported),
+                self._newly_raised(tracker.actor, raised),
+            )
         self._rm(context, tracker, status)
         vf = dimension_state([dict(status)], Dimension.VF)
         if vf is not None and (_VENDOR in tracker.roles or not tracker.roles):
@@ -808,12 +825,16 @@ class _Deriver:
         raw: str,
         reached: tuple[bool, ...],
         letters: tuple[tuple[str, CSEvent], ...],
+        *,
+        bases: list[PublicStateBasis] | None = None,
     ) -> tuple[bool, ...]:
         """Compare a flag spelling with *reached*; return the state kept.
 
         Each newly raised flag yields its case-state event, in letter order;
         a lowered flag is a state behind the one reached, so the whole value
-        is excluded and *reached* kept (CEH-04-015).
+        is excluded and *reached* kept (CEH-04-015).  A case-level event
+        carries the *bases* its case status states for its flag
+        (CEH-04-021).
         """
         named = _flags(raw, letters)
         if dimension is Dimension.VF and named == (False, True):
@@ -838,17 +859,93 @@ class _Deriver:
         for (_, event), was, now in zip(letters, reached, named, strict=True):
             if now and not was:
                 if tracker is None:
-                    self.events.append(self._case_event(context, event))
+                    self.events.append(
+                        self._case_event(context, event, bases or [])
+                    )
                 else:
                     self._emit(context, tracker, event)
         return named
 
-    def _case_event(self, context: _Entry, event: CSEvent) -> CaseEvent:
-        """A public-state event: adopted, and out of band for X and A."""
+    def _case_event(
+        self, context: _Entry, event: CSEvent, bases: list[PublicStateBasis]
+    ) -> CaseEvent:
+        """A public-state event: adopted, and out of band for X and A,
+        with the bases its case status states for it (CEH-04-021)."""
         gaps = [GapLabel.STAMPED_AT_ADOPTION]
         if event in (CSEvent.X, CSEvent.A):
             gaps.append(GapLabel.REPORTED_OUT_OF_BAND)
-        return context.event(event, gaps=gaps)
+        return context.event(
+            event,
+            gaps=gaps,
+            bases=[b for b in bases if b.signal.value == event.value],
+        )
+
+    def _bases(
+        self, context: _Entry, case_status: Mapping[str, Any]
+    ) -> list[PublicStateBasis]:
+        """The public-state bases *case_status* states, as stated.
+
+        A basis that cannot be read is reported unreadable and left out,
+        and the others are kept (CEH-04-023): a receiver refuses such a
+        basis (RSH-09-014), so a ledger holding one is not this codebase's.
+        """
+        raw = first_present(
+            case_status, "publicStateBasis", "public_state_basis"
+        )
+        if raw is None:
+            return []
+        if not isinstance(raw, list):
+            self._unreadable(
+                context.log_index,
+                "a case status's public-state basis is not a list",
+            )
+            return []
+        bases: list[PublicStateBasis] = []
+        for item in raw:
+            try:
+                bases.append(PublicStateBasis.model_validate(item))
+            except ValidationError as exc:
+                self._unreadable(
+                    context.log_index,
+                    f"a public-state basis cannot be read: {exc.errors()[0]['msg']}",
+                )
+        return bases
+
+    def _newly_raised(
+        self, author: str | None, raised: list[CSEvent]
+    ) -> list[CSEvent]:
+        """The flags in *raised* that *author*'s statuses had not raised."""
+        seen = self.raised_by.setdefault(author, set())
+        new = [signal for signal in raised if signal not in seen]
+        seen.update(new)
+        return new
+
+    def _observe(
+        self,
+        context: _Entry,
+        reporter: str | None,
+        bases: list[PublicStateBasis],
+        newly_raised: list[CSEvent],
+    ) -> None:
+        """Keep each basis a status states, and each flag it newly raises
+        with none stated, as an observation (CEH-04-022)."""
+        for signal in THREAT_SIGNALS:
+            stated = [b for b in bases if b.signal.value == signal.value]
+            if not stated and signal not in newly_raised:
+                continue
+            for basis in stated or [None]:
+                self.observations.append(
+                    PublicStateObservation(
+                        signal=signal,
+                        reporter=reporter,
+                        basis=basis,
+                        semantic_type=context.semantic_type,
+                        log_index=context.log_index,
+                        committed_at=context.committed_at,
+                        claimed_at=context.claimed_at,
+                        embargo_id=self.in_force_before,
+                    )
+                )
 
     def _case_status(
         self, context: _Entry, case_status: Mapping[str, Any]
@@ -859,20 +956,36 @@ class _Deriver:
             if status_id in self.seen_case_statuses:
                 return
             self.seen_case_statuses.add(status_id)
-        self._report_signals(context, None, case_status)
+        raised = self._report_signals(context, None, case_status)
+        bases = self._bases(context, case_status)
         pxa = dimension_state([dict(case_status)], Dimension.PXA)
         if pxa is not None:
             self.pxa = self._flag_change(
-                context, None, Dimension.PXA, pxa, self.pxa, _PXA_FLAGS
+                context,
+                None,
+                Dimension.PXA,
+                pxa,
+                self.pxa,
+                _PXA_FLAGS,
+                bases=bases,
             )
+        self._observe(
+            context,
+            actor_uri(
+                first_present(case_status, "attributedTo", "attributed_to")
+            ),
+            bases,
+            self._newly_raised(None, raised),
+        )
 
     def _report_signals(
         self,
         context: _Entry,
         participant: str | None,
         case_status: Mapping[str, Any],
-    ) -> None:
-        """Keep the first status reporting each raised public-state flag.
+    ) -> list[CSEvent]:
+        """Keep the first status reporting each raised public-state flag,
+        and return the flags *case_status* raises.
 
         A participant's status reports the signals its case status raises,
         and is ledgered on receipt; a case status reports them too, so a
@@ -884,7 +997,7 @@ class _Deriver:
         """
         raw = dimension_state([dict(case_status)], Dimension.PXA)
         if raw is None:
-            return
+            return []
         named = _flags(raw, _PXA_FLAGS)
         if named is None:
             if participant is not None:
@@ -893,10 +1006,16 @@ class _Deriver:
                     f"a participant status reports an unreadable "
                     f"{Dimension.PXA.value} state {raw!r}",
                 )
-            return
-        for (_, signal), raised in zip(_PXA_FLAGS, named, strict=True):
-            if raised and signal not in self.signal_reports:
+            return []
+        raised_flags = [
+            signal
+            for (_, signal), raised in zip(_PXA_FLAGS, named, strict=True)
+            if raised
+        ]
+        for signal in raised_flags:
+            if signal not in self.signal_reports:
                 self.pending_reports.setdefault(signal, participant)
+        return raised_flags
 
 
 def _pxa_of(flags: tuple[bool, ...]) -> CS_pxa:
@@ -1068,6 +1187,7 @@ def derive_case_steps(
             for signal in THREAT_SIGNALS
             if signal in deriver.signal_reports
         ],
+        observations=deriver.observations,
         last_committed_at=deriver.last_committed_at,
     )
     return history, steps

@@ -40,6 +40,10 @@ from pydantic import (
 from vultron.core.models._helpers import timestamp_serializer
 from vultron.core.models.embargo_termination import TerminationCauseKind
 from vultron.core.models.events.base import MessageSemantics
+from vultron.core.models.public_state_basis import (
+    MadePublicBy,
+    PublicStateBasis,
+)
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.core.states.rm import RM
 from vultron.measure.ledger import Dimension, LedgerSource, UnusableRow
@@ -186,6 +190,11 @@ class CaseEvent(BaseModel):
             embargo reached its end time, and absent or any other kind when
             it ended early (CEH-04-006, :attr:`ended_at_end_time`).  Absent
             on every other kind.
+        bases: For a case-level public awareness, public exploit or
+            observed attacks event, every public-state basis the case status
+            that raised it states for its flag, as stated and in order; empty
+            when that status states none (CEH-04-021).  Empty on every other
+            kind.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -202,6 +211,7 @@ class CaseEvent(BaseModel):
     embargo_id: NonEmptyString | None = None
     replaces_embargo_id: NonEmptyString | None = None
     exit_cause: dict[str, JsonValue] | None = None
+    bases: list[PublicStateBasis] = Field(default_factory=list)
 
     #: Every time serializes in the one fixed form (CS-13-007, ADR-0167).
     _serialize_times = timestamp_serializer(
@@ -230,6 +240,7 @@ class CaseEvent(BaseModel):
         problems = [
             *self._subject_problems(),
             *self._embargo_problems(),
+            *self._basis_problems(),
         ]
         if len(set(self.gaps)) != len(self.gaps):
             problems.append("a gap label is listed twice")
@@ -244,6 +255,16 @@ class CaseEvent(BaseModel):
                 return ["a participant event must name its participant"]
         elif self.participant is not None:
             return ["a case event must not name a participant"]
+        return []
+
+    def _basis_problems(self) -> list[str]:
+        """Only a P, X or A event carries bases, each for its own flag."""
+        if not self.bases:
+            return []
+        if self.kind not in THREAT_SIGNALS:
+            return [f"a {self.kind} event carries no public-state basis"]
+        if any(basis.signal.value != self.kind.value for basis in self.bases):
+            return [f"a {self.kind} event carries a basis for another flag"]
         return []
 
     def _embargo_problems(self) -> list[str]:
@@ -327,6 +348,78 @@ class SignalReport(BaseModel):
         return self
 
 
+class PublicStateObservation(BaseModel):
+    """One status's observation of why P, X or A is public (ADR-0226).
+
+    A basis is its sender's observation of the world, so every one a status
+    states is kept, side by side with any other for the same flag
+    (RSH-09-016, SDO-03-014); what the observations mean is the reader's
+    call, and no rule here attributes the flag to anyone (maintainer,
+    #6898).  A status that newly raises a flag, by its author's earlier
+    statuses, and states no basis for it is kept too, with ``basis``
+    ``None``: a raised flag with no basis reads as made public by an
+    unknown party (RSH-09-015).  It is not an event (CEH-04-022).
+
+    Fields:
+        signal: ``P``, ``X`` or ``A``.
+        reporter: The status's author: the participant whose status it is,
+            or the case status's ``attributedTo``; ``None`` when a case
+            status names none.  "The sender" of a basis is this actor.
+        basis: The basis as stated, or ``None`` when the status raised the
+            flag and stated none for it.
+        log_index: The entry recording the status.
+        semantic_type: That entry's semantic type.
+        committed_at: Its commit stamp (CEH-03-006).
+        claimed_at: The time its activity claims, or ``None``; never a copy
+            of the commit stamp (CEH-03-008).
+        embargo_id: The embargo in force before the entry, or ``None`` when
+            none was: information already public when an embargo starts
+            breaks none.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    signal: CSEvent
+    reporter: NonEmptyString | None = None
+    basis: PublicStateBasis | None = None
+    semantic_type: MessageSemantics
+    log_index: int = Field(ge=0)
+    committed_at: datetime
+    claimed_at: datetime | None = None
+    embargo_id: NonEmptyString | None = None
+
+    _serialize_times = timestamp_serializer("committed_at", "claimed_at")
+
+    @model_validator(mode="after")
+    def _a_signal_and_its_basis(self) -> PublicStateObservation:
+        problems: list[str] = []
+        if self.signal not in THREAT_SIGNALS:
+            problems.append(f"{self.signal} is not a public-state signal")
+        elif (
+            self.basis is not None
+            and self.basis.signal.value != self.signal.value
+        ):
+            problems.append(f"a {self.signal} observation has another basis")
+        if problems:
+            raise ValueError("; ".join(problems))
+        return self
+
+    @computed_field
+    @property
+    def made_public_by(self) -> MadePublicBy | None:
+        """Who the observation says made the information public.
+
+        ``None`` for observed attacks, which are observed, not published
+        (SDO-03-013); ``UNKNOWN`` for P or X with no basis, or a basis that
+        states no "who" (RSH-09-015).
+        """
+        if self.signal is CSEvent.A:
+            return None
+        if self.basis is None or self.basis.made_public_by is None:
+            return MadePublicBy.UNKNOWN
+        return self.basis.made_public_by
+
+
 class ExcludedState(BaseModel):
     """A state an entry named behind the state already reached (CEH-04-016).
 
@@ -394,6 +487,8 @@ class CaseEventHistory(BaseModel):
         signal_reports: The first status reporting each of ``P``, ``X`` and
             ``A``, in that order, for each signal some status reported
             (:class:`SignalReport`).
+        observations: Every public-state observation a status made, in
+            log-index order (:class:`PublicStateObservation`).
         last_committed_at: The commit stamp of the last stamped entry,
             read or reported unreadable, or ``None`` when no entry carried
             one: the ledger's end, which a reading of an embargo still in
@@ -413,6 +508,7 @@ class CaseEventHistory(BaseModel):
     excluded: list[ExcludedState] = Field(default_factory=list)
     unreadable_entries: list[UnreadableEntry] = Field(default_factory=list)
     signal_reports: list[SignalReport] = Field(default_factory=list)
+    observations: list[PublicStateObservation] = Field(default_factory=list)
     last_committed_at: datetime | None = None
 
     _serialize_times = timestamp_serializer("last_committed_at")

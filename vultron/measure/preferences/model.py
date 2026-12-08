@@ -40,6 +40,7 @@ from pydantic import (
 )
 
 from vultron.core.models._helpers import timestamp_serializer
+from vultron.core.models.case_reference import CaseReference
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.history import (
     THREAT_SIGNALS,
@@ -47,6 +48,7 @@ from vultron.measure.history import (
     EventKind,
     GapLabel,
     IntervalForm,
+    PublicStateObservation,
     SignalReport,
 )
 from vultron.primitives import NonEmptyString
@@ -364,8 +366,88 @@ class EmbargoOutlive(BaseModel):
         return _ratio(self.delta, self.time_left)
 
 
+#: The signals that break an embargo: each makes the information public, so
+#: the embargo has nothing left to protect (VP-09-001).  Observed attacks do
+#: not (VP-09-003).
+BREACH_SIGNALS: tuple[CSEvent, ...] = (CSEvent.P, CSEvent.X)
+
+
+class EmbargoBreach(BaseModel):
+    """One embargo that public awareness or a public exploit reached while
+    it was in force (ADR-0226).
+
+    A breach belongs to the case, never to a participant.  "I posted it"
+    and "I saw it posted" are perspectives on one breach, not two
+    breaches, and no participant is counted against (maintainer,
+    2026-12-08, #6898).  So the record holds what happened, the evidence,
+    and what each status said about it, side by side.
+
+    A revision continues the embargo it replaces, so an embargo revised
+    while the signal stood is one breach.
+
+    Fields:
+        embargo_id: The embargo in force at the first perspective.
+        signals: ``P``, ``X`` or both, in that order: the signals the
+            perspectives report.
+        first_reported_at: The commit stamp of the first perspective's
+            entry (CEH-03-006).
+        first_log_index: That entry's log index.
+        perspectives: Every observation of P or X received while the
+            embargo was in force, in log-index order, each with its
+            reporter and its basis as stated, or none (CEH-08-008).
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    embargo_id: NonEmptyString
+    signals: list[CSEvent] = Field(min_length=1)
+    first_reported_at: datetime
+    first_log_index: int = Field(ge=0)
+    perspectives: list[PublicStateObservation] = Field(min_length=1)
+
+    _serialize_times = timestamp_serializer("first_reported_at")
+
+    @model_validator(mode="after")
+    def _signals_match_perspectives(self) -> EmbargoBreach:
+        problems: list[str] = []
+        reported = [p.signal for p in self.perspectives]
+        if self.signals != [s for s in BREACH_SIGNALS if s in reported]:
+            problems.append(
+                "the signals are the perspectives' P and X, in that order"
+            )
+        first = self.perspectives[0]
+        if (first.log_index, first.committed_at) != (
+            self.first_log_index,
+            self.first_reported_at,
+        ):
+            problems.append("the first report is the first perspective")
+        indices = [p.log_index for p in self.perspectives]
+        if indices != sorted(indices):
+            problems.append("the perspectives are in log-index order")
+        if problems:
+            raise ValueError("; ".join(problems))
+        return self
+
+    @computed_field
+    @property
+    def evidence(self) -> list[CaseReference]:
+        """Every evidence reference the perspectives' bases carry, in
+        order, each link once."""
+        seen: set[str] = set()
+        out: list[CaseReference] = []
+        for perspective in self.perspectives:
+            if perspective.basis is None:
+                continue
+            for reference in perspective.basis.evidence:
+                if reference.url.href not in seen:
+                    seen.add(reference.url.href)
+                    out.append(reference)
+        return out
+
+
 class CasePathCounts(BaseModel):
-    """The case's embargo revisions and its embargo duration.
+    """The case's embargo revisions, its embargo duration, how long its
+    embargo outlived each public signal, and its embargo breaches.
 
     Fields:
         default_replaced: Whether a negotiated embargo replaced the default
@@ -379,6 +461,9 @@ class CasePathCounts(BaseModel):
         outlive: For each of public awareness, a public exploit and
             observed attacks whose first report found an embargo in force,
             how long that embargo outlived it, in that order (CEH-08-001).
+        embargo_breaches: One record for each embargo that public awareness
+            or a public exploit reached while it was in force, in the order
+            each was first reported (CEH-08-007).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -387,6 +472,7 @@ class CasePathCounts(BaseModel):
     revisions: int = Field(default=0, ge=0)
     duration: EmbargoDuration
     outlive: list[EmbargoOutlive] = Field(default_factory=list)
+    embargo_breaches: list[EmbargoBreach] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _one_reading_per_signal(self) -> CasePathCounts:

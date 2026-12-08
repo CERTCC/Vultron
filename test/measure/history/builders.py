@@ -121,16 +121,53 @@ def consent(
 
 
 def case_status(
-    status_id: str, pxa: str, em: str = "ACTIVE"
+    status_id: str,
+    pxa: str,
+    em: str = "ACTIVE",
+    *,
+    bases: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """A ``CaseStatus`` with public state *pxa*."""
-    return {
+    """A ``CaseStatus`` with public state *pxa*, stating *bases* when given
+    (SDO-03-011)."""
+    out: dict[str, Any] = {
         "id": status_id,
         "type": "CaseStatus",
         "attributedTo": CM,
         "emState": em,
         "pxaState": pxa,
     }
+    if bases is not None:
+        out["publicStateBasis"] = bases
+    return out
+
+
+def basis(
+    signal: str,
+    made_public_by: str | None = None,
+    *,
+    participant: str | None = None,
+    evidence: tuple[str, ...] = (),
+) -> dict[str, Any]:
+    """A ``publicStateBasis`` item as a ledger carries it: *signal*, its
+    "who", the participant it names, and an evidence reference for each
+    link in *evidence*."""
+    out: dict[str, Any] = {"signal": signal}
+    if made_public_by is not None:
+        out["madePublicBy"] = made_public_by
+    if participant is not None:
+        out["participant"] = participant
+    if evidence:
+        out["evidence"] = [
+            {
+                "id": f"urn:uuid:evidence-{href}",
+                "type": "CaseReference",
+                "url": {"type": "Link", "href": href, "rel": ["related"]},
+                "published": stamp(0),
+                "updated": stamp(0),
+            }
+            for href in evidence
+        ]
+    return out
 
 
 def embargo(
@@ -413,10 +450,15 @@ def two_vendors_ledger() -> Ledger:
     return ledger
 
 
-def publish(ledger: Ledger, pxa: str) -> int:
-    """The CASE_MANAGER adopts public state *pxa*."""
+def publish(
+    ledger: Ledger, pxa: str, *, bases: list[dict[str, Any]] | None = None
+) -> int:
+    """The CASE_MANAGER adopts public state *pxa*, carrying *bases*."""
     return ledger.add(
-        "add_case_status_to_case", "Add", CM, case_status(f"cs-{pxa}", pxa)
+        "add_case_status_to_case",
+        "Add",
+        CM,
+        case_status(f"cs-{pxa}", pxa, bases=bases),
     )
 
 

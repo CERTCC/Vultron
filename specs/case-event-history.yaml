@@ -982,6 +982,84 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: CEH-04-019
+  - id: CEH-04-021
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      A case-level public awareness, public exploit or observed attacks event
+      MUST carry every public-state basis that the case status raising it states
+      for its flag, as stated and in order, and MUST record that the status stated
+      none when it states none.
+    rationale: >-
+      The basis is the fact that tells a participant's publication from a leak
+      (ADR-0226), and the event is where a measure reads the case's public state.
+      Only the adopting case status carries a basis, so the event is read from
+      it, never from the current case status. An empty list is the record of "no
+      basis stated", which reads as unknown (RSH-09-015).
+    verification: >-
+      `test/measure/history/test_public_state_basis.py::test_a_public_state_event_carries_the_bases_its_status_stated`
+      asserts two P bases with different "who" values are both carried, and X
+      carries only its own;
+      `test/measure/history/test_public_state_basis.py::test_a_public_state_event_whose_status_stated_none_records_none`
+      asserts an empty list for a status that states none, and
+      `test/measure/history/test_public_state_basis.py::test_only_a_public_state_event_carries_a_basis_for_its_own_flag`
+      that any other event, or a basis for another flag, is refused.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-03-012
+    - rel_type: depends_on
+      spec_id: SDO-03-011
+  - id: CEH-04-022
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      The layer MUST keep, as an observation beside the events, every public-state
+      basis a status states, and every P, X or A flag a status raises, that its
+      author's earlier statuses had not, with no basis stated for it. Each
+      observation MUST carry its status's author, its entry's log index and clocks,
+      and the embargo in force before that entry.
+    rationale: >-
+      A participant's status is ledgered on receipt, before any adoption, and a
+      basis is its sender's observation of the world, kept side by side with the
+      others (RSH-09-016, SDO-03-014). A breach needs the embargo that was in
+      force when the observation arrived; information already public when an
+      embargo starts breaks none. A flag an author already raised states nothing
+      new when a later status carries it again.
+    verification: >-
+      `test/measure/history/test_public_state_basis.py::test_every_basis_and_every_flag_raised_with_none_is_an_observation`
+      asserts a sender's basis, a status raising P with none, and the adoption's
+      basis are all kept with their authors and embargo;
+      `test/measure/history/test_public_state_basis.py::test_a_flag_already_raised_adds_no_observation_without_a_basis`
+      asserts a repeated flag adds nothing while a basis for an unraised flag is
+      kept;
+      `test/measure/history/test_public_state_basis.py::test_an_observation_names_the_embargo_in_force_before_its_entry`
+      asserts the embargo in force before the entry is recorded.
+    relationships:
+    - rel_type: depends_on
+      spec_id: RSH-09-015
+  - id: CEH-04-023
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      The layer MUST report a public-state basis it cannot read as an unreadable
+      entry, and MUST keep the case status's other bases.
+    rationale: >-
+      A receiver refuses such a basis (RSH-09-014), so a ledger holding one is
+      not this codebase's; dropping it silently would hide that (EH-07-001).
+    verification: >-
+      `test/measure/history/test_public_state_basis.py::test_an_unreadable_basis_is_reported_and_the_others_kept`
+      and
+      `test/measure/history/test_public_state_basis.py::test_a_basis_that_is_not_a_list_is_reported`
+      assert the unreadable entry and the bases kept.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-04-021
 - id: CEH-05
   title: Per-Participant Case-State Sequences
   specs:
@@ -1736,3 +1814,82 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: CEH-08-002
+  - id: CEH-08-007
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      The path preferences MUST record one embargo breach for each embargo that an
+      observation of public awareness or a public exploit reached while it was in
+      force. A revision continues the embargo it replaces.
+    rationale: >-
+      A breach is a fact about the case's embargo, not about a participant: "it's
+      just one breach with different perspectives on the story of what happened"
+      (maintainer, 2026-12-08). Observed attacks do not make the information
+      public, so they break no embargo (VP-09-003). A publication after a normal
+      end follows the exit on the ledger, so it is no breach.
+    verification: >-
+      `test/measure/preferences/test_breach.py::test_a_breach_by_the_senders_own_basis_is_one_case_breach`,
+      `test/measure/preferences/test_breach.py::test_p_and_x_in_one_embargo_are_one_breach`
+      and
+      `test/measure/preferences/test_breach.py::test_a_revision_while_p_stood_is_still_one_breach`
+      assert one breach per embargo;
+      `test/measure/preferences/test_breach.py::test_publication_after_the_embargo_ended_is_no_breach`,
+      `test/measure/preferences/test_breach.py::test_a_case_created_public_breaks_no_embargo`
+      and
+      `test/measure/preferences/test_breach.py::test_observed_attacks_alone_break_no_embargo`
+      assert no breach.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-04-022
+  - id: CEH-08-008
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      An embargo breach MUST hold its signals, its first report's log index and
+      commit stamp, every observation of P or X received while the embargo was in
+      force with its author and its basis as stated, and the evidence those bases
+      carry.
+    rationale: >-
+      "I posted to reddit" and "I saw this on reddit" are both true, and either
+      shows the information is public (maintainer, PR #7082). The breach keeps
+      what each status said about it, so a reader sees the story, and the Case
+      Manager or Case Owner decides what it means (ADR-0226).
+    verification: >-
+      `test/measure/preferences/test_breach.py::test_a_participant_named_by_another_is_a_perspective_not_a_count`,
+      `test/measure/preferences/test_breach.py::test_an_outside_leak_is_a_breach_with_its_evidence`
+      and
+      `test/measure/preferences/test_breach.py::test_a_status_with_no_basis_is_a_breach_of_unknown_cause`
+      assert the perspectives and evidence of a named participant, an outside
+      leak and a status with no basis;
+      `test/measure/preferences/test_breach.py::test_a_breach_refuses_signals_its_perspectives_do_not_report`
+      and
+      `test/measure/preferences/test_breach.py::test_a_breach_refuses_a_first_report_that_is_not_its_first`
+      assert the record refuses fields that disagree.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-08-007
+  - id: CEH-08-009
+    priority: MUST_NOT
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      The path preferences MUST NOT count an embargo breach against a
+      participant, nor choose one observation of a breach over another.
+    rationale: >-
+      "I don't want this to turn into a blame game ... even if participant A says
+      'I posted it', that's still just one of the facts of the evidence for 'it's
+      public'. Those aren't distinct breaches" (maintainer, 2026-12-08).
+    verification: >-
+      `test/measure/preferences/test_breach.py::test_i_posted_it_and_i_saw_it_are_one_breach_side_by_side`
+      asserts a sender's, another participant's and the adoption's perspectives
+      are one breach, in order, and
+      `test/measure/preferences/test_breach.py::test_a_participant_named_by_another_is_a_perspective_not_a_count`
+      asserts a participant's path counts carry no breach.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-08-007
