@@ -4,16 +4,15 @@ status: draft
 kind: plan
 tracks:
   - "#6896"   # evidence becomes case references at the Case Owner's choice
-  - "#6898"   # breach path preferences
   - "#6900"   # demos publish only after a normal end
   - "#6721"   # epic: the measures judge how each embargo ended
   - "#5678"   # epic of #6900
 description: >
-  The rest of the plan for ADR-0226, whose status basis, teardown cause and
-  outlive goal are built: the Case Owner decides whether a basis's evidence
-  becomes case references, the measures record embargo breaches by who made the
-  vul public, and the demos publish only after a normal end. Holds each open
-  ruling with its reason and the requirement text each part adds.
+  The rest of the plan for ADR-0226, whose status basis, teardown cause,
+  outlive goal and breach record are built: the Case Owner decides whether a
+  basis's evidence becomes case references, and the demos publish only after a
+  normal end. Holds each open ruling with its reason and the requirement text
+  each part adds.
 related_specs:
   - specs/status-dimension-objects.yaml
   - specs/received-status-handling.yaml
@@ -49,8 +48,9 @@ active is a bad end, and the status that raised it says why. Built
 already: the status basis (SDO-03-011 to SDO-03-015, RSH-09-014 to RSH-09-018;
 `vultron/core/models/public_state_basis.py`), the teardown's `inReplyTo` to the
 status that started it (EMB-13-018), the outlive goal (CEH-04-019, CEH-04-020,
-CEH-08; `vultron.measure.preferences`) and its action rules (SHD-05-031,
-SHD-05-032). What follows is the rest.
+CEH-08-001 to CEH-08-006; `vultron.measure.preferences`) and its action rules
+(SHD-05-031, SHD-05-032), and the breach record (`EmbargoBreach`, CEH-04-021 to
+CEH-04-023, CEH-08-007 to CEH-08-009). What follows is the rest.
 
 ## Rulings and Their Reasons
 
@@ -72,8 +72,8 @@ SHD-05-032). What follows is the rest.
   Reason: it already matches the needed shape and the case already holds it.
 - **Who made it public:** the sender, another participant it names, someone
   outside the case, or unknown. A carries evidence, because attacks are
-  observed, not published. Reason: the measures split bad endings by who, so a
-  participant's breach is told apart from an outside leak.
+  observed, not published. Reason: a breach's record keeps what each status
+  said made the information public, beside its evidence.
 - **A basis is an observation, recorded as received.** Each basis supports its
   flag on its own; several for one flag, even from one sender, are kept side by
   side, and their "who" values are implications about cause, not a
@@ -81,15 +81,20 @@ SHD-05-032). What follows is the rest.
   RSH-09-017). Reason: "I posted to reddit" and "I saw this on reddit", with
   links, are both true, and either shows the information is public (maintainer,
   PR #7082, 2026-12-08).
-- **The Case Manager or Case Owner decides what the observations mean.**
-  Choosing between "who" values, such as for breach attribution (#6898), is
-  interpretation work and is not done yet. Reason: "it's still up to the Case
-  Manager/Case Owner to decide what to do with those observations" (maintainer,
-  PR #7082, 2026-12-08).
+- **The Case Manager or Case Owner decides what the observations mean.** The
+  measures choose no "who" between observations. Reason: "it's still up to the
+  Case Manager/Case Owner to decide what to do with those observations"
+  (maintainer, PR #7082, 2026-12-08).
+- **A breach is one fact of the case, with perspectives.** An embargo that P
+  or X reached while in force is one breach, holding its evidence and what each
+  status said about it; no breach is counted against a participant (CEH-08-007
+  to CEH-08-009). Reason: "I don't want this to turn into a blame game ...
+  Those aren't distinct breaches, it's just one breach with different
+  perspectives on the story of what happened" (maintainer, 2026-12-08).
 - **A breach is a path preference, not a desideratum.** Reason: case advice
   already penalizes publishing during an embargo through "the embargo ends on its
-  own terms before P", so the new fact adds attribution, which needs no chance
-  model.
+  own terms before P", so the new fact adds the breach's record, which needs no
+  chance model.
 - **Lifting evidence into the case's references is the Case Owner's choice.** It
   may delegate the choice to the CASE_MANAGER and set "add automatically" as a
   default policy; this codebase implements that default as a project choice. The
@@ -125,13 +130,3 @@ IDs are proposals; each Task takes the next free ID in the named group.
   adding them automatically as a default policy.
 - In this codebase the default policy MUST add them automatically, through the
   reference-offer path (CM-34-003, CM-34-005).
-
-### The measures (case-event-history)
-
-- A public awareness, public exploit or observed attacks event MUST carry the
-  bases its status stated, or record that it stated none (beside CEH-04-007).
-  Which "who" a measure counts when bases differ is the deferred
-  interpretation above; settle it before writing the breach requirements.
-- The path preferences MUST count, for each participant, each P or X it made
-  public while an embargo was active, by its own basis or another participant's
-  naming it; and for the case, its breaches, outside leaks and unknown causes.

@@ -11,10 +11,11 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""The extended desiderata, scored for each vendor in two parts (#6457).
+"""Every desideratum of a vendor's scope, scored in two parts (#6457, ADR-0234).
 
 An incomplete case is scored through its completions (ADR-0182), in each
-vendor's scope, with an end part and an embargo part (ADR-0200).
+vendor's scope, with an end part and an embargo part (ADR-0200), on the
+vendor's one-vendor walk, the twelve original desiderata included.
 The hand-checked values use the baselines of ``judging_against_chance.md``
 § "Every baseline".
 """
@@ -41,15 +42,19 @@ from vultron.demo.recordings.layout import RECORDINGS_DIR
 from vultron.measure.baselines import (
     CONTESTED,
     EXTENDED,
+    ONE_VENDOR_MODEL,
+    ORIGINAL,
     EmbargoEnd,
     Event,
     EventKind,
     ModelName,
     Theme,
     WalkPrefix,
+    baseline,
     desideratum_by_notation,
     expected_outcome,
     implications,
+    replay,
 )
 from vultron.measure.baselines.desiderata import joint_values
 from vultron.measure.history import (
@@ -63,8 +68,8 @@ from vultron.measure.ledger import LedgerSource
 from vultron.measure.scoring import (
     CaseRecord,
     CaseScoreSummary,
-    ExtendedScore,
     PartScore,
+    ScopeScore,
     TermScore,
     UnscoredScope,
     WalkScore,
@@ -72,6 +77,7 @@ from vultron.measure.scoring import (
     scope_parts,
     score_case,
     vendor_scope,
+    walk_score,
 )
 from vultron.measure.scoring.model import VendorScore
 from vultron.measure.sequences import case_state_sequences
@@ -149,13 +155,13 @@ def _term(walk: WalkScore, notation_part: str) -> TermScore:
     return found
 
 
-def _extended(vendor: VendorScore) -> ExtendedScore:
-    assert isinstance(vendor.extended, ExtendedScore)
-    return vendor.extended
+def _extended(vendor: VendorScore) -> ScopeScore:
+    assert isinstance(vendor.scope, ScopeScore)
+    return vendor.scope
 
 
 # ---------------------------------------------------------------------------
-# A vendor's scope covers the one-vendor extended desiderata once each
+# A vendor's scope covers the one-vendor desiderata once each
 # ---------------------------------------------------------------------------
 
 
@@ -164,9 +170,10 @@ def _extended(vendor: VendorScore) -> ExtendedScore:
 _LEFT_OUT = CONTESTED | {desideratum_by_notation(r"$\evF_i \prec \evP$")}
 
 
-def test_every_one_vendor_extended_desideratum_is_scored_once() -> None:
+def test_every_one_vendor_desideratum_is_scored_once() -> None:
     """Each lands in one part, unless an equivalent one is listed before
-    it: the embargo part keeps ``E ≺ P`` and ``Ex_own ≺ P``.  The contested
+    it: the embargo part keeps ``E ≺ P`` and ``Ex_own ≺ P``.  The twelve
+    are scored on the same walk as the rest (ADR-0234).  The contested
     ``V_i ≺ F_j`` and ``F_i ≺ P``, the twelve's ``F ≺ P`` for each vendor,
     are in neither part (ADR-0200)."""
     scopes = scope_parts()
@@ -177,7 +184,8 @@ def test_every_one_vendor_extended_desideratum_is_scored_once() -> None:
         for i in implications()
         if i.equivalent
     }
-    for d in EXTENDED:
+    assert [d for d in scopes.end if d in ORIGINAL] == list(ORIGINAL)
+    for d in (*ORIGINAL, *EXTENDED):
         if d in _LEFT_OUT:
             assert d not in listed, d.notation
             continue
@@ -189,7 +197,7 @@ def test_every_one_vendor_extended_desideratum_is_scored_once() -> None:
         r"$\evExOwn \prec \evP$",
         r"$\evF_i \prec \evExOwn$",
     ]
-    assert {d.theme for d in scopes.end} == {Theme.AWARENESS, Theme.HANDLING}
+    assert {d.theme for d in scopes.end} == set(Theme) - {Theme.EMBARGO}
     assert {d.theme for d in scopes.embargo} == {Theme.EMBARGO}
 
 
@@ -199,7 +207,7 @@ def test_a_scope_desideratum_no_one_vendor_walk_holds_is_refused(
     """The parts are read from the shared scope list; one the one-vendor
     walk cannot score would be dropped from the score but shown on the
     page, so it is refused."""
-    from vultron.measure.scoring import extended as module
+    from vultron.measure.scoring import scope as module
 
     (pair,) = [d for d in EXTENDED if d.model is ModelName.TWO_VENDOR]
     misfiled = pair._replace(theme=Theme.AWARENESS)
@@ -213,7 +221,7 @@ def test_a_scope_desideratum_no_one_vendor_walk_holds_is_refused(
 
 
 # ---------------------------------------------------------------------------
-# AC-1: a recorded vendor's score includes its extended desiderata
+# AC-1: a recorded vendor's score includes its report-handling desiderata
 # ---------------------------------------------------------------------------
 
 _RCV_END = (
@@ -221,9 +229,9 @@ _RCV_END = (
     + (1 - Fraction(16, 81))  # Ac_i ≺ X
     + (1 - Fraction(2, 9))  # Ac_i ≺ A
     + (1 - Fraction(1, 6))  # Va_i ≺ P
-    + (1 - Fraction(1, 3))  # Ac_i ≺ F_i
+    + (1 - Fraction(3, 8))  # Ac_i ≺ F_i
 )
-_F_BEFORE_EX_OWN_WEIGHT = 1 - Fraction(11515607, 250253192)
+_F_BEFORE_EX_OWN_WEIGHT = 1 - Fraction(763711169, 92624962689)
 
 
 def test_a_recorded_vendors_score_includes_its_report_handling_desiderata() -> (
@@ -244,8 +252,10 @@ def test_a_recorded_vendors_score_includes_its_report_handling_desiderata() -> (
     fix_first = _term(extended.embargo, r"\evF_i \prec \evExOwn")
     assert fix_first.met == 1
     assert fix_first.weight == _F_BEFORE_EX_OWN_WEIGHT
-    end = extended.end
-    assert end.expected == end.best == end.worst == _RCV_END
+    twelve = {d.notation for d in ORIGINAL}
+    handling = [t for t in extended.end.terms if t.notation not in twelve]
+    assert all(t.met == 1 for t in handling)
+    assert sum((t.weight for t in handling), Fraction(0)) == _RCV_END
 
 
 @pytest.mark.parametrize(
@@ -286,7 +296,7 @@ def test_a_recorded_vendors_score_has_an_end_part_and_an_embargo_part() -> (
     assert vendor.embargo is not None
     assert vendor.embargo.expected == by_hand
     assert vendor.end is not None
-    assert vendor.end.expected == vendor.score.expected + _RCV_END
+    assert vendor.end.expected == _extended(vendor).end.expected
     assert vendor.total is not None
     assert vendor.total.expected == vendor.end.expected + by_hand
 
@@ -331,12 +341,19 @@ def test_a_scope_the_case_may_never_enter_counts_as_met_when_not_entered() -> (
     None
 ):
     """The vendor's report is closed after acceptance under an embargo
-    still in force, so every report-handling desideratum is settled met."""
+    still in force, so every report-handling desideratum is settled met,
+    and so is each of the twelve whose first event has happened while its
+    second has not."""
     (vendor,) = score_case(_vendor_done_embargo_active()).vendors
     end = _extended(vendor).end
-    assert all(t.met == 1 for t in end.terms)
-    total = sum((t.weight for t in end.terms), Fraction(0))
-    assert end.expected == end.best == end.worst == total
+    twelve = {d.notation for d in ORIGINAL}
+    handling = [t for t in end.terms if t.notation not in twelve]
+    assert handling
+    assert all(t.met == 1 for t in handling)
+    settled = {
+        t.notation for t in end.terms if t.notation in twelve and t.met == 1
+    }
+    assert settled == {rf"$\ev{a} \prec \ev{b}$" for a in "VFD" for b in "PXA"}
 
 
 def test_an_open_scope_combines_its_chance_and_its_conditional_value() -> None:
@@ -368,11 +385,22 @@ def test_an_open_scope_combines_its_chance_and_its_conditional_value() -> None:
     assert end.worst < end.expected < end.best
 
 
-def test_a_case_whose_events_have_all_happened_has_one_score() -> None:
+def test_a_part_whose_events_have_all_happened_has_one_score() -> None:
+    """``rcv`` ends at ``VFP``: its embargo part is settled, and its end
+    part is open only in the twelve's orderings of ``D``, ``X`` and ``A``
+    that have not happened."""
     (vendor,) = _recording("rcv").vendors
     extended = _extended(vendor)
-    for walk in (extended.end, extended.embargo):
-        assert walk.best == walk.worst == walk.expected
+    embargo = extended.embargo
+    assert embargo.best == embargo.worst == embargo.expected
+    open_terms = {t.notation for t in extended.end.terms if 0 < t.met < 1}
+    assert open_terms == {
+        r"$\evD \prec \evX$",
+        r"$\evD \prec \evA$",
+        r"$\evX \prec \evA$",
+    }
+    end = extended.end
+    assert end.worst < end.expected < end.best
 
 
 # ---------------------------------------------------------------------------
@@ -459,9 +487,62 @@ def test_a_fix_ready_before_acceptance_is_not_scored() -> None:
     seat_vendor(ledger, VENDOR, "Vf")
     ledger.add_status(VENDOR, status("v-F", VENDOR, "RECEIVED", vf="VF"))
     (vendor,) = score_case(ledger.history()).vendors
-    assert isinstance(vendor.extended, UnscoredScope)
-    assert "no joint-model state" in vendor.extended.reason
+    assert isinstance(vendor.scope, UnscoredScope)
+    assert "no joint-model state" in vendor.scope.reason
     assert (vendor.end, vendor.embargo, vendor.total) == (None, None, None)
+
+
+def _deferred_then_fixed() -> Ledger:
+    """A vendor that validates and defers its report, never accepting it,
+    and then makes its fix ready: the protocol allows that (CSB-18-001)."""
+    ledger = Ledger()
+    ledger.standard_genesis()
+    seat_vendor(ledger, VENDOR, "Vf")
+    for rm in ("VALID", "DEFERRED"):
+        ledger.add_status(VENDOR, status(f"v-{rm}", VENDOR, rm, vf="Vf"))
+    ledger.add_status(VENDOR, status("v-F", VENDOR, "DEFERRED", vf="VF"))
+    return ledger
+
+
+def test_a_fix_after_a_deferral_with_no_acceptance_is_scored() -> None:
+    """The walk's history rule gates only the step to ``F``, so a recorded
+    fix the protocol allowed is walked on, and ``Ac_i ≺ F_i`` counts the
+    acceptance that never came (ADR-0234)."""
+    history = _deferred_then_fixed().history()
+    assert not history.report_accepted(VENDOR)
+    (vendor,) = score_case(history).vendors
+    scope = _extended(vendor)
+    assert _term(scope.end, r"\evAc_i \prec \evF_i").met == 0
+    record = CaseRecord(history, case_state_sequences(history).sequences)
+    assert record.path(VENDOR).accepted
+
+
+def test_an_acceptance_is_kept_through_a_later_deferral_and_close() -> None:
+    """The recorded path keeps a report accepted once it was, before any
+    fix (ADR-0234)."""
+    ledger = Ledger()
+    ledger.standard_genesis()
+    seat_vendor(ledger, VENDOR, "Vf")
+    for rm in ("VALID", "ACCEPTED", "DEFERRED", "CLOSED"):
+        ledger.add_status(VENDOR, status(f"v-{rm}", VENDOR, rm, vf="Vf"))
+    history = ledger.history()
+    assert history.report_accepted(VENDOR)
+    record = CaseRecord(history, case_state_sequences(history).sequences)
+    assert record.path(VENDOR).accepted
+    (vendor,) = score_case(history).vendors
+    assert not isinstance(vendor.scope, UnscoredScope)
+
+
+def test_a_report_never_accepted_and_with_no_fix_is_not_accepted() -> None:
+    ledger = Ledger()
+    ledger.standard_genesis()
+    seat_vendor(ledger, VENDOR, "Vf")
+    for rm in ("VALID", "DEFERRED"):
+        ledger.add_status(VENDOR, status(f"v-{rm}", VENDOR, rm, vf="Vf"))
+    history = ledger.history()
+    assert not history.report_accepted(VENDOR)
+    record = CaseRecord(history, case_state_sequences(history).sequences)
+    assert not record.path(VENDOR).accepted
 
 
 def test_public_awareness_ends_an_embargo_in_force_at_once() -> None:
@@ -532,9 +613,9 @@ def test_an_embargo_that_starts_after_publication_is_not_scored(
         *(_event(4 + i, kind) for i, kind in enumerate(after)),
     )
     (vendor,) = score_case(history).vendors
-    assert isinstance(vendor.extended, UnscoredScope)
-    assert "no joint-model state" in vendor.extended.reason
-    assert "log index 3" in vendor.extended.reason
+    assert isinstance(vendor.scope, UnscoredScope)
+    assert "no joint-model state" in vendor.scope.reason
+    assert "log index 3" in vendor.scope.reason
 
 
 def test_one_vendor_the_model_cannot_walk_leaves_the_others_scored() -> None:
@@ -550,8 +631,8 @@ def test_one_vendor_the_model_cannot_walk_leaves_the_others_scored() -> None:
     )
     summary = score_case(history)
     first, second = summary.vendors
-    assert isinstance(first.extended, ExtendedScore)
-    assert isinstance(second.extended, UnscoredScope)
+    assert isinstance(first.scope, ScopeScore)
+    assert isinstance(second.scope, UnscoredScope)
     assert summary.expected is None
 
 
@@ -617,3 +698,53 @@ def test_a_walk_score_no_end_could_have_is_refused(
 ) -> None:
     with pytest.raises(ValidationError, match=match):
         WalkScore(terms=(_scored(met),), best=best, worst=worst)
+
+
+# ---------------------------------------------------------------------------
+# The worked examples of judging_against_chance.md
+# ---------------------------------------------------------------------------
+
+
+def _vendor(kind: EventKind) -> Event:
+    return Event(kind, 1)
+
+
+_K = EventKind
+#: The vendor is aware, has validated and accepted the report, and has a
+#: fix ready; nothing else has happened.
+_FIX_READY = (_K.V, _K.VALIDATED, _K.ACCEPTED, _K.F)
+
+
+def test_the_docs_complete_history_example_holds() -> None:
+    """A history that meets all twelve scores the sum of their weights."""
+    total = sum((1 - baseline(d) for d in ORIGINAL), Fraction(0))
+    assert total == Fraction(3635, 432)
+    assert round(float(total), 2) == 8.41
+
+
+@pytest.mark.parametrize(
+    ("steps", "worst", "expected", "best"),
+    [
+        (_FIX_READY, 4.14, 6.16, 8.41),
+        ((*_FIX_READY, _K.D), 7.08, 7.80, 8.41),
+    ],
+)
+def test_the_docs_worked_example_holds(
+    steps: tuple[EventKind, ...], worst: float, expected: float, best: float
+) -> None:
+    """Pins the figures of the example "A case in which the vendor has a fix
+    ready", the twelve scored on the one-vendor walk."""
+    prefix = replay(ONE_VENDOR_MODEL, [_vendor(k) for k in steps])
+    result = walk_score(prefix, ORIGINAL, ("VENDOR",))
+    assert all(t.vendors == ("VENDOR",) for t in result.terms)
+    assert round(float(result.worst), 2) == worst
+    assert round(float(result.expected), 2) == expected
+    assert round(float(result.best), 2) == best
+
+
+def test_a_walk_score_of_no_desiderata_is_refused() -> None:
+    """With no desideratum there is no term to score, so the walk score is
+    refused rather than read as zero."""
+    prefix = replay(ONE_VENDOR_MODEL, [_vendor(k) for k in _FIX_READY])
+    with pytest.raises(ValueError, match="at least one desideratum"):
+        walk_score(prefix, (), ("VENDOR",))

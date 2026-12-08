@@ -33,6 +33,7 @@ It is for the people who build against that implementation or work on it.
 | **Multi-Party CVD (MPCVD)** | CVD with more than one Vendor or Coordinator in the case. This documentation uses *CVD* and *MPCVD* interchangeably: the protocol is built for the multi-party case, of which single-Vendor CVD is the special case with one Vendor. See [CVD is MPCVD, and MPCVD is CVD](../topics/background/cvd-coordination-problem.md#cvd-is-mpcvd-and-mpcvd-is-cvd). | Multiparty coordination |
 | **Report** | Defined in [§2.1 Actors, Participants and Cases](vultron-spec/introduction.md#21-actors-participants-and-cases): a document describing a specific vulnerability, submitted to initiate coordination. The unit of work of a Participant's [Report Management (RM) process](../topics/process_models/rm/index.md). | Submission, notice |
 | **Case** | Defined in [§2.1 Actors, Participants and Cases](vultron-spec/introduction.md#21-actors-participants-and-cases): the coordination context around a specific vulnerability, and the unit of Vultron protocol activity. | Issue, coordination event |
+| **Placeholder Case** | A **Case** that names no **Report** yet. An actor opens one to have a case id to share, for example while it asks a community for reports. Reports reach it later through `Add(VulnerabilityReport)` ([CM-05-002](vultron-spec/requirements/case-management.md#cm-05-002)). | Empty case, stub case |
 
 ---
 
@@ -273,7 +274,7 @@ The rows below carry the names and the distinctions, not the obligations.
 | **Process** | In protocol formalism, an independent entity (Participant) maintaining its own state and communicating with other processes via messages | Actor, participant |
 | **Global State** | The complete system state comprising all N participants' composite states plus all messages in flight between them | System state, protocol state |
 | **Message Queue** (or **Channel**) | A FIFO buffer from Participant i to Participant j containing ordered messages. Formal notation denotes it C_ij. [§2.3 Protocol Objects and Messages](vultron-spec/introduction.md#23-protocol-objects-and-messages) defines the channel as the path a message travels: inbox to inbox, routed through the CASE_MANAGER for case-scoped messages | Message buffer, transport channel |
-| **Reachable State** | A state logically possible for a Participant given protocol constraints. [States](formal_protocol/states.md#unreachable-states) removes the impossible combinations, and [About the Size of the Protocol State Space](../topics/measuring_cvd/state_space_size.md) counts what remains for each role | Valid state, achievable state |
+| **Reachable State** | A state logically possible for a Participant given protocol constraints. [States](formal_protocol/states.md#unreachable-states) removes the impossible combinations, and [About the Size of the Protocol State Space](formal_protocol/state_space_size.md) counts what remains for each role | Valid state, achievable state |
 | **Unreachable State** | A state impossible due to protocol constraints (e.g., RM Start/Closed states make EM and CS irrelevant); enumerated in [States](formal_protocol/states.md#unreachable-states) | Invalid state, forbidden state |
 | **Ordering Preference** | A preference that one CVD event happen before another (e.g., D ≺ P: Fix Deployed Before Public Awareness); guides protocol design, and as a measure is a **Desideratum** | Success metric, outcome goal |
 | **Desideratum** | An order of two events (plural *desiderata*) that a case should achieve, usually a protection before an exposure, measured against chance. [What Makes a Case Go Well](../topics/measuring_cvd/what_makes_a_case_go_well.md) defines it and lists every one; the twelve of the 2021 report are rows of that catalog, counted like the rest | Success criterion |
@@ -357,7 +358,7 @@ The rows below carry the names and the distinctions, not the obligations.
 - **Precondition**: Participant must be in RM Accepted (A) to send RS.
 - **Single Embargo**: exactly one **Embargo Active (A)** per case.
 - **Public Embargo Boundary**: no EM negotiation when **Public Awareness (P)** or **Exploit Public (X)** or **Attacks Observed (A)** occur.
-- **Reachable States**: most theoretical **Composite States** are **Unreachable** due to constraints; [About the Size of the Protocol State Space](../topics/measuring_cvd/state_space_size.md) gives the counts.
+- **Reachable States**: most theoretical **Composite States** are **Unreachable** due to constraints; [About the Size of the Protocol State Space](formal_protocol/state_space_size.md) gives the counts.
 
 **Success Metrics:**
 

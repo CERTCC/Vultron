@@ -45,21 +45,10 @@ from vultron.core.models.case_reading import (
     ledger_problems,
 )
 from vultron.measure.ledger import LedgerFile, UnusableRow
+from vultron.primitives import validation_problems
 
 #: The problem reported for a source that holds no row at all.
 NO_ENTRY = "it holds no ledger entry"
-
-
-def _summary(exc: ValidationError) -> str:
-    """*exc*'s errors on one line, each with the field it is about."""
-    return "; ".join(
-        (
-            f"{'.'.join(str(part) for part in error['loc'])}: {error['msg']}"
-            if error["loc"]
-            else error["msg"]
-        )
-        for error in exc.errors()
-    )
 
 
 def ledger_reading(
@@ -91,7 +80,9 @@ def ledger_reading(
             entries.append(CaseLedgerEntry.model_validate(row.data))
         except ValidationError as exc:
             bad_rows.append(
-                row.unusable(f"not a case ledger entry: {_summary(exc)}")
+                row.unusable(
+                    f"not a case ledger entry: {validation_problems(exc, root=None)}"
+                )
             )
     problems = [
         row.describe() for row in sorted(bad_rows, key=attrgetter("line"))

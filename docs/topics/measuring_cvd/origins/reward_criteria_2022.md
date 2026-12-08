@@ -14,8 +14,12 @@ description: >
 This page keeps the criteria for reward functions that the 2022 Vultron technical reports proposed for Coordinated Vulnerability Disclosure (CVD) case histories.
 The criteria were for histories of the Report Management (RM) and Embargo Management (EM) models, written as strings of a grammar of state transitions.
 The same research measured skill over the Case State (CS) model.
-The sections below keep that material as the reports wrote it, and no reward-function implementation exists in the codebase.
+The sections below keep that material as the reports wrote it.
 The page is for people who study the CVD process, and no part of it is normative.
+
+!!! info "Not built"
+
+    No code in the reference implementation computes a reward function.
 
 The criteria became path preferences: counts and ratios over the shape of one case's history, each kept separate rather than combined into one reward function ([ADR-0182](../../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
 [Embargo](../embargo_desiderata.md#path-preferences) defines the path preferences about embargoes, and [Awareness Before Exposure](../awareness_before_exposure.md#path-preferences) defines the path preference for validation accuracy.

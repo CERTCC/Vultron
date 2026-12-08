@@ -17,7 +17,7 @@ The pathologies (:mod:`test.measure.advice.pathologies`) were written before
 any method was scored.  :data:`FAILS` records, for each method and
 pathology, the cases the method fails; the test asserts the recorded set
 exactly, so a change in a method or in the chance model shows here.  The
-research page ``docs/topics/measuring_cvd/option_bands.md`` reads the same
+research page ``docs/research/option_bands.md`` reads the same
 table.
 """
 
@@ -105,9 +105,6 @@ FAILS: dict[tuple[str, str], frozenset[str]] = {
     ("Nash product", "P3"): _EVERY,
     ("Nash product", "P5"): _EMBARGO,
     ("Nash product", "P6"): frozenset({"unready-unready embargo", _THREE}),
-    ("Nash product", "P7"): frozenset(
-        {"deployed-ready-unready-unaware embargo"}
-    ),
 }
 """The cases each (method, pathology) fails; a pair not listed fails none."""
 

@@ -447,9 +447,10 @@ groups:
       the sender, another participant of the case that it names, someone outside the
       case, or unknown.
     rationale: >-
-      The "who" is the observation's implication about cause, which later
-      interpretation (such as breach attribution) reads (ADR-0226). A basis that
-      states none still supports its flag, and reads as unknown (RSH-09-015).
+      The "who" is the observation's implication about cause, which a reader of
+      the case, such as a person reading a breach's record, weighs (ADR-0226). A
+      basis that states none still supports its flag, and reads as unknown
+      (RSH-09-015).
     verification: >-
       `test/core/models/test_public_state_basis.py::test_a_basis_for_p_or_x_that_states_no_who_is_kept`
       shows a basis without one is read, not refused.

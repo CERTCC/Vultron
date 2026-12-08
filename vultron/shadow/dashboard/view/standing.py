@@ -105,16 +105,13 @@ def _not_scored_because(participant: ParticipantStanding) -> str:
     all of it is scored.
 
     A participant with no case-state sequence says why it has none.  A
-    vendor whose walk cannot go on from its case keeps its original
-    desiderata's statuses, so the reason names the part left unscored.
+    vendor whose walk cannot go on from its case has no desideratum scored,
+    so the reason says why the walk cannot go on.
     """
     if participant.unscored is not None:
         return participant.unscored.detail
-    if isinstance(participant.extended, UnscoredScope):
-        return (
-            "report-handling and embargo desiderata:"
-            f" {participant.extended.reason}"
-        )
+    if isinstance(participant.scope, UnscoredScope):
+        return f"every desideratum: {participant.scope.reason}"
     return ""
 
 

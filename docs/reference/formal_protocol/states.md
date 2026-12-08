@@ -240,7 +240,7 @@ The result is shown below.
         \end{cases}$$
 
 The role a participant plays restricts its reachable states further: for example, only Vendors traverse the whole $vfd \xrightarrow{} VFD$ fix path.
-[About the Size of the Protocol State Space](../../topics/measuring_cvd/state_space_size.md) counts the reachable states for each role and estimates the size of a whole case's state space.
+[About the Size of the Protocol State Space](state_space_size.md) counts the reachable states for each role and estimates the size of a whole case's state space.
 
 ## Starting States
 

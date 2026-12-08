@@ -263,7 +263,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0176 An Act Reads the Clock Once, at Its Edge](0176-an-act-reads-the-clock-once-at-its-edge.md) *(revision 4)* *(provisional)* — partially supersedes 0103-object-time-is-carried-never-minted.md
 - [ADR-0177 A Requirement a Statement Cites With No Relationship Is Listed in `see_also`, With a Reason](0177-a-cited-requirement-with-no-relationship-is-listed-in-see-also.md) *(provisional)*
 - [ADR-0181 Wire Artifacts Publish Under the Versioned Namespace, and Type Schemas Are Informative](0181-wire-artifacts-publish-under-the-versioned-namespace-and-type-schemas-are-informative.md) *(provisional)*
-- [ADR-0182 CVD Measures Take Chance From the Smallest Model That Holds Each Desideratum](0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md) *(revision 4)* *(provisional)*
+- [ADR-0182 CVD Measures Take Chance From the Smallest Model That Holds Each Desideratum](0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md) *(revision 4)* *(provisional)* — partially superseded by 0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md
 - [ADR-0183 A Call-Out Backend Answers Yes, No or Error, and the Seam Turns the Answer Into Tree Behaviour](0183-a-call-out-backend-answers-yes-no-or-error-and-the-seam-turns-the-answer-into-tree-behaviour.md) *(provisional)* — partially supersedes 0025-call-out-point-abstraction-layer.md, 0097-capability-layer-four-shapes-and-core-declared-contracts.md
 - [ADR-0184 A CSAF Document Travels as a Report Attachment and Speaks for the Sender Only at the First Report](0184-a-csaf-document-travels-as-a-report-attachment-and-speaks-for-the-sender-only-at-the-first-report.md) *(revision 2)* *(provisional)*
 - [ADR-0185 The One Id Minter Draws From an Id Source, Not a Patched uuid4](0185-the-one-id-minter-draws-from-an-id-source-not-a-patched-uuid4.md) *(provisional)*
@@ -300,7 +300,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0222 An Embedded Act or Object Travels Exactly as Its Author Signed It, or by Its Id](0222-an-embedded-act-travels-exactly-as-its-author-sent-it-or-by-its-id.md) *(revision 3)* *(provisional)*
 - [ADR-0223 A Behavior Tree Node Catches Only the Errors It Expects, and Every Other Error Escapes the Tree](0223-a-behavior-tree-node-catches-only-the-errors-it-expects-and-every-other-error-escapes-the-tree.md) *(provisional)*
 - [ADR-0224 A Received Activity Is Routed and Handled as Its Sender Sent It](0224-a-received-activity-is-routed-and-handled-as-its-sender-sent-it.md) *(revision 3)* *(provisional)*
-- [ADR-0226 How an Embargo Ends Is Judged by What Made It End, and a Public-State Claim States Its Basis](0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md) *(revision 5)* *(provisional)* — partially supersedes 0210-how-the-case-manager-accepts-a-reported-p-x-or-a-value.md
+- [ADR-0226 How an Embargo Ends Is Judged by What Made It End, and a Public-State Claim States Its Basis](0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md) *(revision 6)* *(provisional)* — partially supersedes 0210-how-the-case-manager-accepts-a-reported-p-x-or-a-value.md
 - [ADR-0232 Every Message Is Point to Point](0232-every-message-is-point-to-point.md) *(provisional)*
 
 ## Proposed ADRs
@@ -316,6 +316,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0230 An Embargo Proposal and Its Answer Are Judged by Their Terms](0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md) *(revision 2)*
 - [ADR-0231 Agents Queue Only the Decisions They Filled In](0231-agents-queue-only-the-decisions-they-filled-in.md)
 - [ADR-0233 Each Model Compiles Its Validation Once, and a Field Typed as It Reuses That Code](0233-each-model-compiles-its-validation-once-and-a-field-typed-as-it-reuses-that-code.md)
+- [ADR-0234 Every Desideratum Takes Chance From the Current Model, the 2021 Twelve Included](0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md) — partially supersedes 0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
 - [ADR-0235 Case Advice Judges Each Option Goal by Goal, by What It Meets, Breaks and Leaves in Play](0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md) — supersedes 0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md, 0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
 
 ## Rejected ADRs

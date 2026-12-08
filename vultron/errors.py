@@ -844,9 +844,8 @@ class VultronBTInternalError(VultronError):
 class VultronLedgerCommitRefusedError(VultronError):
     """Raised when the case ledger refuses an entry this actor commits.
 
-    A node that composes the commit subtree (``ComposesLedgerCommit``), and
-    ``commit_emitted_activity`` for its nested commit, raise it when the
-    commit ends in a plain ``FAILURE``: a guard in it refused the entry, for
+    A node that composes the commit subtree (``ComposesLedgerCommit``) raises
+    it when the commit ends in a plain ``FAILURE``: a guard in it refused the entry, for
     example a gapped local prefix (SYNC-10-001), and nothing was committed.
 
     Not a :class:`VultronRefusalError`: the ledger is the committing actor's

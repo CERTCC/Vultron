@@ -40,8 +40,15 @@ from pydantic import (
 from vultron.core.models._helpers import timestamp_serializer
 from vultron.core.models.embargo_termination import TerminationCauseKind
 from vultron.core.models.events.base import MessageSemantics
+from vultron.core.models.public_state_basis import PublicStateBasis
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.core.states.rm import RM
+from vultron.measure.history.public_state import (
+    THREAT_SIGNALS,
+    PublicStateObservation,
+    SignalReport,
+    is_basis_for,
+)
 from vultron.measure.ledger import Dimension, LedgerSource, UnusableRow
 from vultron.primitives import NonEmptyString
 
@@ -186,6 +193,11 @@ class CaseEvent(BaseModel):
             embargo reached its end time, and absent or any other kind when
             it ended early (CEH-04-006, :attr:`ended_at_end_time`).  Absent
             on every other kind.
+        bases: For a case-level public awareness, public exploit or
+            observed attacks event, every public-state basis the case status
+            that raised it states for its flag, as stated and in order; empty
+            when that status states none (CEH-04-021).  Empty on every other
+            kind.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -202,6 +214,7 @@ class CaseEvent(BaseModel):
     embargo_id: NonEmptyString | None = None
     replaces_embargo_id: NonEmptyString | None = None
     exit_cause: dict[str, JsonValue] | None = None
+    bases: list[PublicStateBasis] = Field(default_factory=list)
 
     #: Every time serializes in the one fixed form (CS-13-007, ADR-0167).
     _serialize_times = timestamp_serializer(
@@ -230,6 +243,7 @@ class CaseEvent(BaseModel):
         problems = [
             *self._subject_problems(),
             *self._embargo_problems(),
+            *self._basis_problems(),
         ]
         if len(set(self.gaps)) != len(self.gaps):
             problems.append("a gap label is listed twice")
@@ -244,6 +258,16 @@ class CaseEvent(BaseModel):
                 return ["a participant event must name its participant"]
         elif self.participant is not None:
             return ["a case event must not name a participant"]
+        return []
+
+    def _basis_problems(self) -> list[str]:
+        """Only a P, X or A event carries bases, each for its own flag."""
+        if not self.bases:
+            return []
+        if self.kind not in THREAT_SIGNALS:
+            return [f"a {self.kind} event carries no public-state basis"]
+        if any(not is_basis_for(basis, self.kind) for basis in self.bases):
+            return [f"a {self.kind} event carries a basis for another flag"]
         return []
 
     def _embargo_problems(self) -> list[str]:
@@ -268,63 +292,6 @@ class CaseEvent(BaseModel):
         if not invitation and self.rsvp_deadline is not None:
             problems.append("only an invitation carries an RSVP deadline")
         return problems
-
-
-#: The public-state signals a status can report (ADR-0226).
-THREAT_SIGNALS: tuple[CSEvent, ...] = (CSEvent.P, CSEvent.X, CSEvent.A)
-
-
-class SignalReport(BaseModel):
-    """The first status that reports one public-state signal (ADR-0226).
-
-    It is not an event: the case-level ``P``, ``X`` or ``A`` event is
-    stamped when the CASE_MANAGER adopts it (CEH-03-012), while a
-    participant's status reporting it is ledgered on receipt, possibly
-    earlier.  The embargo-outlive path preference starts its allowance here
-    (CEH-08-001).
-
-    Fields:
-        signal: ``P``, ``X`` or ``A``.
-        participant: The participant whose status reported it; ``None``
-            when the first to report it is a case status, as when the
-            CASE_MANAGER adopts it with no participant status before.
-        semantic_type: The semantic type of the reporting entry.
-        log_index: The reporting entry's log index.
-        committed_at: Its commit stamp (CEH-03-006).
-        claimed_at: The time its activity claims, or ``None``; never a copy
-            of the commit stamp (CEH-03-008).
-        embargo_id: The embargo in force when the entry was read, or
-            ``None`` when none was.
-        embargo_end_time: That embargo's end time as the ledger stated it up
-            to and including the reporting entry, or ``None`` when no
-            embargo was in force or none is stated by then.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    signal: CSEvent
-    participant: NonEmptyString | None = None
-    semantic_type: MessageSemantics
-    log_index: int = Field(ge=0)
-    committed_at: datetime
-    claimed_at: datetime | None = None
-    embargo_id: NonEmptyString | None = None
-    embargo_end_time: datetime | None = None
-
-    _serialize_times = timestamp_serializer(
-        "committed_at", "claimed_at", "embargo_end_time"
-    )
-
-    @model_validator(mode="after")
-    def _a_signal_and_its_embargo(self) -> SignalReport:
-        problems: list[str] = []
-        if self.signal not in THREAT_SIGNALS:
-            problems.append(f"{self.signal} is not a public-state signal")
-        if self.embargo_id is None and self.embargo_end_time is not None:
-            problems.append("an end time needs the embargo it belongs to")
-        if problems:
-            raise ValueError("; ".join(problems))
-        return self
 
 
 class ExcludedState(BaseModel):
@@ -394,6 +361,8 @@ class CaseEventHistory(BaseModel):
         signal_reports: The first status reporting each of ``P``, ``X`` and
             ``A``, in that order, for each signal some status reported
             (:class:`SignalReport`).
+        observations: Every public-state observation a status made, in
+            log-index order (:class:`PublicStateObservation`).
         last_committed_at: The commit stamp of the last stamped entry,
             read or reported unreadable, or ``None`` when no entry carried
             one: the ledger's end, which a reading of an embargo still in
@@ -413,6 +382,7 @@ class CaseEventHistory(BaseModel):
     excluded: list[ExcludedState] = Field(default_factory=list)
     unreadable_entries: list[UnreadableEntry] = Field(default_factory=list)
     signal_reports: list[SignalReport] = Field(default_factory=list)
+    observations: list[PublicStateObservation] = Field(default_factory=list)
     last_committed_at: datetime | None = None
 
     _serialize_times = timestamp_serializer("last_committed_at")
@@ -433,6 +403,13 @@ class CaseEventHistory(BaseModel):
     def for_participant(self, participant: str) -> list[CaseEvent]:
         """The events that belong to *participant*, in history order."""
         return [e for e in self.events if e.participant == participant]
+
+    def report_accepted(self, participant: str) -> bool:
+        """Whether *participant*'s report has passed through RM Accepted."""
+        accepted = RM_EVENT_KINDS[RM.ACCEPTED]
+        return any(
+            e.kind is accepted for e in self.for_participant(participant)
+        )
 
     def participants(self) -> list[str]:
         """Every participant an event names, in the order it first does."""
