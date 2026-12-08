@@ -19,8 +19,8 @@ still accepted when it moves forward: the receiver does not need to have
 seen the states in between.  Each test below takes every forward move that
 skips a state, derived from the transition tables rather than from the
 acceptance rules under test, so the set grows with the state machines
-rather than with a hand-picked list.  The deployment path has two states, so no deployment move
-skips one.
+rather than with a hand-picked list.  The deployment path has two states,
+so no deployment move skips one.
 
 The RM moves are judged with no vendor or deployer path, the fix-readiness
 moves at RM Accepted for a Vendor, and the P/X/A moves at RM Accepted with no
