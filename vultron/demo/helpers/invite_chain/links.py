@@ -25,6 +25,7 @@ from typing import Literal
 
 from vultron.demo.actor_session import ActorSession
 from vultron.demo.helpers.polling import (
+    LATE_JOINER_REPLICA_TIMEOUT,
     assert_received_from,
     find_case_actor_participant_id,
     find_case_invite_for_actor,
@@ -309,17 +310,23 @@ def _await_case_replica(
     """Verify the Accept seeded the invitee's case replica.
 
     The replica arrives via the CaseActor's ``Announce(VulnerabilityCase)``
-    sent in response to the Accept (MV-10-003).
+    sent in response to the Accept (MV-10-003).  The invitee adopts that copy
+    only once its chain has stored every entry up to the copy's position
+    (SYNC-16-007), so the replica appears after the join's whole backfill, a
+    late joiner's catch-up: the wait is never shorter than
+    ``LATE_JOINER_REPLICA_TIMEOUT``.  A 50-entry case's backfill took 18 s
+    under CI load, past a 15 s cross-container budget (PR #7136).
     """
+    timeout = max(
+        replica_timeout if replica_timeout is not None else 0.0,
+        LATE_JOINER_REPLICA_TIMEOUT,
+    )
     with demo_check(f"{invitee_name}'s DataLayer received case replica"):
-        if replica_timeout is None:
-            wait_for_case_on_container(client=invitee_client, case_id=case.id_)
-        else:
-            wait_for_case_on_container(
-                client=invitee_client,
-                case_id=case.id_,
-                timeout_seconds=replica_timeout,
-            )
+        wait_for_case_on_container(
+            client=invitee_client,
+            case_id=case.id_,
+            timeout_seconds=timeout,
+        )
     logger.info("%s received case replica", invitee_name)
 
 

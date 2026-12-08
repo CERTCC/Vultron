@@ -33,6 +33,7 @@ from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
 )
+from vultron.core.behaviors.node_logger import fail_with_reason
 from vultron.core.behaviors.received_request import (
     require_received_activity_id,
 )
@@ -187,9 +188,7 @@ class HoldCaseCopyNode(
         try:
             hold_carried_embargo(announced, self.datalayer)
         except VultronValidationError as exc:
-            self.feedback_message = str(exc)
-            self.logger.warning("%s: %s", self.name, self.feedback_message)
-            return Status.FAILURE
+            return fail_with_reason(self, str(exc))
         hold_case_copy(
             self.datalayer,
             announced,

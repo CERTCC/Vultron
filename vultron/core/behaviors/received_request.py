@@ -38,18 +38,18 @@ from vultron.errors import VultronWiringError
 
 
 def require_received_activity_id(
-    activity: object, node_name: str, what: str
+    received: object, node_name: str, what: str
 ) -> str:
-    """The id of the received *activity* a node holds or answers.
+    """The id of the activity the *received* event carries.
 
     Every received event carries its activity's id, so a missing one is a
     wiring fault, never a sender's doing.  *what* names the activity in the
     message, as in "the Announce of case '<id>'".
 
     Raises:
-        VultronWiringError: *activity* names no activity id.
+        VultronWiringError: *received* names no activity id.
     """
-    activity_id = getattr(activity, "activity_id", None)
+    activity_id = getattr(received, "activity_id", None)
     if not isinstance(activity_id, str) or not activity_id:
         raise VultronWiringError(
             f"{node_name}: {what} names no activity to hold"
