@@ -39,7 +39,7 @@ relevant_packages:
 # Case Completion: When a Close Is Good
 
 The measures judge a close by what comes after it (ADR-0229). The two hindsight
-indicators are built (CEH-08-010 to CEH-08-012); the rest is not.
+indicators are built (CEH-08-012 to CEH-08-014); the rest is not.
 
 ## Rulings and Their Reasons
 

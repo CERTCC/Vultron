@@ -11,8 +11,8 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Attacks observed after a report closure, and after every deployer of the
-case had deployed: two hindsight indicators (ADR-0229, CEH-08-010 to
-CEH-08-012)."""
+case had deployed: two hindsight indicators (ADR-0229, CEH-08-012 to
+CEH-08-014)."""
 
 from __future__ import annotations
 
@@ -47,9 +47,9 @@ from vultron.measure.preferences import (
 )
 
 pytestmark = [
-    pytest.mark.spec("CEH-08-010"),
-    pytest.mark.spec("CEH-08-011"),
     pytest.mark.spec("CEH-08-012"),
+    pytest.mark.spec("CEH-08-013"),
+    pytest.mark.spec("CEH-08-014"),
 ]
 
 DEPLOYER_2 = "https://example.org/actors/deployer-2"
@@ -115,7 +115,7 @@ def _deployment(ledger: Ledger) -> AttacksAfterDeployment:
 
 
 # ---------------------------------------------------------------------------
-# Attacks after each report closure (CEH-08-010)
+# Attacks after each report closure (CEH-08-012)
 # ---------------------------------------------------------------------------
 
 
@@ -255,7 +255,7 @@ def test_attacks_in_the_closing_entry_are_not_after_it() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Attacks after every deployer deployed (CEH-08-011, CEH-08-012)
+# Attacks after every deployer deployed (CEH-08-013, CEH-08-014)
 # ---------------------------------------------------------------------------
 
 
@@ -380,7 +380,7 @@ def test_attacks_in_the_last_deployment_entry_are_not_after_it() -> None:
 
 
 def test_a_deployment_the_reached_states_omit_still_counts() -> None:
-    """A participant with a fix-deployed event is a deployer (CEH-08-012)."""
+    """A participant with a fix-deployed event is a deployer (CEH-08-014)."""
     ledger = _vendor_case()
     _seat_deployer(ledger, DEPLOYER)
     _deploy(ledger, DEPLOYER)

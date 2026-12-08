@@ -163,8 +163,10 @@ class _End(NamedTuple):
 
 #: The recorded event kind each event a desideratum can order reads as.
 #: An exit by cause is an embargo exit whose cause the scoring reads the
-#: same way (:func:`~vultron.measure.scoring.exit_end`).  The embargo
-#: proposal and revision events have no recorded kind of their own.
+#: same way (:func:`~vultron.measure.scoring.exit_end`).  The model's
+#: embargo proposal and revision events are EM steps, which the history's
+#: one proposal event per register entry does not match one to one, so
+#: they have no recorded kind of their own.
 _RECORDED: dict[EventKind, _End] = {
     **{EventKind(e.value): _End(e) for e in CSEvent},
     EventKind.INVALIDATED: _End(RecordKind.REPORT_INVALID),

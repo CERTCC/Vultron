@@ -3,7 +3,6 @@ title: "How an Embargo Ends: Public-State Basis and Embargo-Ending Measures"
 status: draft
 kind: plan
 tracks:
-  - "#6896"   # evidence becomes case references at the Case Owner's choice
   - "#6898"   # breach path preferences
   - "#6899"   # the embargo does not outlive P, X or A (24-hour default)
   - "#6900"   # demos publish only after a normal end
@@ -55,9 +54,10 @@ active is a bad end, and the status that raised it says why. A teardown names
 the status update that started it in its `Update`'s `inReplyTo` (EMB-13-018).
 The status basis is built (SDO-03-011 to SDO-03-015, RSH-09-014 to
 RSH-09-018), and so are the outlive goal (`EmbargoOutlive` in
-`vultron.measure.preferences`, CEH-08-001 to CEH-08-006) and the breach
-record (`EmbargoBreach`, CEH-04-021 to CEH-04-023, CEH-08-007 to CEH-08-009);
-the rest is not.
+`vultron.measure.preferences`, CEH-08-001 to CEH-08-006), the breach record
+(`EmbargoBreach`, CEH-04-021 to CEH-04-023, CEH-08-007 to CEH-08-009) and the
+lift of evidence into the case's references (CM-34-012 to CM-34-014); the rest
+is not.
 
 ## Rulings and Their Reasons
 
@@ -134,7 +134,9 @@ the rest is not.
 - **Lifting evidence into the case's references is the Case Owner's choice.** It
   may delegate the choice to the CASE_MANAGER and set "add automatically" as a
   default policy; this codebase implements that default as a project choice. The
-  protocol says only that the choice is the Case Owner's.
+  protocol says only that the choice is the Case Owner's. The other path is not
+  built: the maintainer on PR #7141, "YAGNI says we already have the default
+  prototype decision that we just automatically lift anything that arrives".
 - **Demos publish only after a normal end.** Reason: a demo that publishes during
   its embargo looks like a rogue publication, which none of them intends.
 
@@ -171,7 +173,7 @@ the rest is not.
 
 - **Basis first** (#6895). The status basis and the teardown's `inReplyTo`
   link to its status update are the facts the measures read; the breach record
-  (#6898), the lifted references (#6896) and the demos wait for the basis.
+  (#6898) and the demos wait for the basis.
 - **The outlive goal needs only the ledger** (#6899). It reads the commit stamps
   of the first status reporting the signal and of the exit, so it can land beside
   the basis; its configurability (#6901) follows it.
@@ -188,11 +190,10 @@ IDs are proposals; each Task takes the next free ID in the named group.
 
 ### Lifting evidence (case-management, beside CM-34)
 
-- Whether a basis's evidence references become case references MUST be the Case
-  Owner's choice. The Case Owner MAY delegate it to the CASE_MANAGER and MAY set
-  adding them automatically as a default policy.
-- In this codebase the default policy MUST add them automatically, through the
-  reference-offer path (CM-34-003, CM-34-005).
+- Landed as CM-34-012 to CM-34-014 in `specs/case-management.yaml`; the spec
+  is the requirement text. The lift reads the received status, so it does not
+  wait on adoption, and a reference counts as held by its id or its link's
+  `href`.
 
 ### The teardown's cause (em-behavior, EMB-13)
 

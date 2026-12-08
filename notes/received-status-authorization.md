@@ -6,8 +6,8 @@ description: >
   How a CASE_MANAGER turns an inbound status claim into case state: the
   one-move-one-mover pipeline (ADR-0108), the adoption gate whose
   authorization also covers the embargo teardown (ADR-0210), whole
-  accept or reject of a received status (ADR-0107), and CaseStatus emission
-  authority.
+  accept or reject of a received status (ADR-0107), CaseStatus emission
+  authority, and the evidence lift that does not wait on adoption.
 related_specs:
   - specs/behavior-tree-node-design.yaml
   - specs/received-status-handling.yaml
@@ -18,6 +18,7 @@ related_specs:
   - specs/em-behavior.yaml
   - specs/sync-ledger-replication.yaml
   - specs/protocol-asks.yaml
+  - specs/case-management.yaml
 related_notes:
   - notes/embargo-lifecycle.md
   - notes/bt-integration.md
@@ -99,6 +100,12 @@ tree, in order, with no inbox round-trip (RSH-01-003, RSH-01-004).
 `add_case_status_tree` runs none of them: it is admitted only at a participant
 replica, from the CASE_MANAGER, and writes nothing on receipt (RSH-04-005,
 RSH-08-003).
+
+**The evidence lift does not wait on adoption (CM-34-013).** After the
+adoption, adopted or withheld, the tree adds each evidence reference of the
+status's bases that the case lacks as a case reference. Reason: a basis is an
+observation recorded as received (RSH-09-016), so the lift sits outside
+`AdoptStatus` (the maintainer on PR #7141, 2026-12-08).
 
 **Assert a P/X/A report against `case.current_status`, not the sender's
 record.** Teardown reads the report itself, so checks on the sender's record

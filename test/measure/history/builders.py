@@ -47,6 +47,7 @@ DEPLOYER = "https://example.org/actors/deployer"
 INVITEE = "https://example.org/actors/invitee"
 EMBARGO = "urn:uuid:embargo-1"
 EMBARGO_2 = "urn:uuid:embargo-2"
+EMBARGO_3 = "urn:uuid:embargo-3"
 
 #: The default embargo's end time on every hand-built ledger.
 EMBARGO_END = "2026-01-04T00:00:00+00:00"
