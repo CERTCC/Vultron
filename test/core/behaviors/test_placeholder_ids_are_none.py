@@ -26,6 +26,13 @@ from collections.abc import Callable
 
 import pytest
 
+from test.support.act_key_inputs import (
+    NodeBuild,
+    assert_blank_key_raises,
+    restored_act_keys,
+)
+from vultron.core.behaviors import act_keys
+from vultron.core.behaviors.act_keys import ActKey
 from vultron.core.behaviors.case.nodes.content_offer_guards import (
     OfferIsNotARepeatNode,
 )
@@ -315,8 +322,8 @@ def test_latching_a_blank_id_raises() -> None:
 
 
 _LATCHES: dict[str, tuple[Callable[[], object], str]] = {
-    "lookup-case": (SenderIsParticipantNode, "case_id"),
-    "lookup-target": (SenderIsParticipantNode, "target_actor_id"),
+    "participant-case": (SenderIsParticipantNode, "case_id"),
+    "participant-target": (SenderIsParticipantNode, "target_actor_id"),
     "participant-sender": (
         SenderIsParticipantNode,
         "sender_actor_id",
@@ -353,3 +360,32 @@ def test_a_latched_id_is_read_back_by_attribute(
     setattr(node, attr, SENDER_ID)
 
     assert getattr(node, attr) == SENDER_ID
+
+
+#: Each membership guard and the act keys it latches as ids when it ticks.
+_LATCHED_KEYS: list[tuple[NodeBuild, ActKey, tuple[ActKey, ...]]] = [
+    (build, key, keys)
+    for build, keys in (
+        (SenderIsParticipantNode, (act_keys.SENDER_ID, act_keys.CASE_ID)),
+        (SenderIsActiveParticipantNode, (act_keys.SENDER_ID,)),
+        (
+            SenderClosureNotRecordedNode,
+            (act_keys.CASE_ID, act_keys.SENDER_ID),
+        ),
+    )
+    for key in keys
+]
+
+
+@pytest.mark.spec("BTND-09-004")
+@pytest.mark.parametrize(
+    ("build", "key", "keys"),
+    _LATCHED_KEYS,
+    ids=[f"{type(b()).__name__}-{k.name}" for b, k, _ in _LATCHED_KEYS],
+)
+def test_a_blank_key_seeded_for_a_latched_id_raises_at_tick(
+    build: NodeBuild, key: ActKey, keys: tuple[ActKey, ...]
+) -> None:
+    """A whitespace port is a wiring fault, never an id the guard refuses."""
+    with restored_act_keys():
+        assert_blank_key_raises(build, key, keys, "   ")

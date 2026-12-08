@@ -47,6 +47,11 @@ class FindParticipantByActorIdNode(DataLayerConditionWithPorts):
     (BT-HELPER-01, ARCH-15-002).
     """
 
+    case_id: LatchedId = LatchedId()
+    """The case to search; raises when read before it is latched."""
+    target_actor_id: LatchedId = LatchedId()
+    """The actor whose record to find; raises when read before it is latched."""
+
     def __init__(
         self,
         case_id: str | None,
@@ -74,11 +79,6 @@ class FindParticipantByActorIdNode(DataLayerConditionWithPorts):
         self.participant_key = participant_key
         self.found_participant: CaseParticipant | None = None
         """The record the last successful run found, else ``None``."""
-
-    case_id: LatchedId = LatchedId()
-    """The case to search; raises when read before it is latched."""
-    target_actor_id: LatchedId = LatchedId()
-    """The actor whose record to find; raises when read before it is latched."""
 
     OUTPUT_PORTS: dict[str, PortInformation] = {
         "participant": PortInformation(data_type=object, required=True),

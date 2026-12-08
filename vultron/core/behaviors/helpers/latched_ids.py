@@ -18,10 +18,12 @@
 A node whose id is known only at tick time is constructed with ``None``,
 never a blank placeholder: a blank id compares equal to another blank and
 fails later on a field that does not name it (BT-HELPER-01, ARCH-15-002).
-The node stores the value as ``str | None`` and reads it through a property
-that calls :func:`require_latched`, so a read before the value is latched
-is the composing code's fault, raised as one.  :class:`LatchedId` is that
-property, declared once per id on the class.
+Declare each such id as a :class:`LatchedId` attribute on the class: it
+holds ``None`` until the node latches a value, refuses a blank, and raises
+on a read before then, so an early read is the composing code's fault,
+raised as one.  Older nodes still write the same check by hand, a property
+over :func:`require_latched` and :func:`reject_blank_id`; new code uses
+:class:`LatchedId`.
 """
 
 from typing import Protocol, Self, overload
