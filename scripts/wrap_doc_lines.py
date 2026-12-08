@@ -20,15 +20,16 @@ script finds the lines over that ceiling with ruff itself, so it reads the
 same files and the same doc lines as ``ruff check``, and splits each one into
 lines of at most :data:`~vultron.metadata.line_length.LINE_LIMIT` characters:
 every line it writes is new, and the added-line guard holds a new line to that
-limit (PD-10-002). Only the reported line is split; the lines around it are
-left as they are.
+limit (PD-10-002). Only the reported line is split, with the lines below it
+that finish its sentence; the rest are left as they are.
 
 A comment keeps its marker (``#``, ``#:``) on each piece. A docstring piece
-keeps the line's indent, and a list item or a Google-style ``name: text``
-entry gets a hanging indent, so the item still reads as one. A line the
-script cannot split without changing what it shows is reported and left
-alone: a code sample in a ``::`` literal block or a directive such as
-``.. code-block::``, a fenced block or a doctest and its output,
+keeps the line's indent, and a list item, a Google-style ``name: text``
+entry, a reST field or a ``.. note::`` directive gets a hanging indent, so
+the item still reads as one. A line the script cannot split without changing
+what it shows is reported and left alone: a code sample in a ``::`` literal
+block, a directive such as ``.. code-block::`` or an ``Example:`` section,
+a fenced block (```` ``` ```` or ``~~~``) or a doctest and its output,
 a table or tree diagram aligned with runs of spaces or box-drawing
 characters, and a comment carrying a pragma (``# noqa``, ``# type:`` …).
 
@@ -76,14 +77,33 @@ _SECTION_RE = re.compile(
 #: An entry of a Google-style section: ``name: text`` or ``name (type): text``.
 _ENTRY_RE = re.compile(r"^\*{0,2}[A-Za-z_][\w.]*(?: \([^)]*\))?: ")
 
-#: The hanging indent of a Google-style section entry's continuation lines.
+#: The hanging indent of a Google-style section entry's or a reST field's
+#: continuation lines.
 _ENTRY_HANG = 4
 
-#: A line that opens or closes a fenced code block.
-_FENCE_RE = re.compile(r"^\s*```[\w+-]*\s*$")
+#: The indent of a reST directive's content under ``.. name::``.
+_DIRECTIVE_HANG = 3
 
-#: A line that opens a literal block: a ``::`` paragraph end or a directive.
-_LITERAL_OPENER_RE = re.compile(r"::\s*$|^\s*\.\. [\w-]+::")
+#: A line that opens or closes a fenced code block, with its fence marker.
+_FENCE_RE = re.compile(r"^\s*(```|~~~)[\w+-]*\s*$")
+
+#: A line that opens a literal block: a ``::`` paragraph end, a directive, or a
+#: Google-style ``Example:`` section, whose body is code without a ``::``.
+_LITERAL_OPENER_RE = re.compile(r"::\s*$|^\s*\.\. [\w-]+::|^\s*Examples?:\s*$")
+
+#: A reST field (``:param x: text``), continued under a hanging indent.
+_FIELD_RE = re.compile(r"^:[^:\s][^:]*: ")
+
+#: A reST directive with text after it (``.. note:: text``), whose content
+#: continues three spaces in.
+_DIRECTIVE_RE = re.compile(r"^\.\. [\w-]+:: ")
+
+#: A line that is block markup, never prose to pull up: a heading underline
+#: or a reST table row or border.
+_BLOCK_MARKUP_RE = re.compile(r"^(?:[=\-~^*+#`'\"]{3,}|[|+])")
+
+#: Comment text that reads as commented-out code, never prose to pull up.
+_CODE_LIKE_RE = re.compile(r"[=(){}\[\]]")
 
 #: A pragma comment inside a comment's text, which must stay last on its line.
 _PRAGMA_RE = re.compile(
@@ -142,14 +162,15 @@ _SENTENCE_END = (".", ":", ";", "!", "?", '"""', "'''")
 
 
 def _comment_tail(
-    lines: Sequence[str], index: int, head: tuple[str, str]
+    lines: Sequence[str], index: int, head: tuple[str, str, str]
 ) -> list[str]:
     """The texts of the comment lines after ``lines[index]`` that end its sentence.
 
     A split leaves the reported line's last words on a short line of their own,
     so the lines that finish the same sentence are pulled up and wrapped with
-    it. They must carry the same indent and marker (*head*) and hold plain
-    prose: not blank, not a list item, a pragma or aligned text.
+    it. They must carry the same indent, marker and spacing after it (*head*)
+    and hold plain prose: not blank, not code, a list item, a pragma or
+    aligned text.
     """
     texts: list[str] = []
     prev = _COMMENT_RE.match(lines[index])
@@ -160,10 +181,11 @@ def _comment_tail(
         match = _COMMENT_RE.match(line)
         if match is None:
             break
-        indent, marker, _space, text = match.groups()
+        indent, marker, space, text = match.groups()
         if (
-            (indent, marker) != head
+            (indent, marker, space) != head
             or not text
+            or _CODE_LIKE_RE.search(text)
             or _BULLET_RE.match(text)
             or _PRAGMA_RE.search(text)
             or _ALIGNED_RE.search(text)
@@ -192,7 +214,7 @@ def wrap_comment(lines: Sequence[str], index: int) -> tuple[list[str], int]:
     if _ALIGNED_RE.search(text):
         raise Unwrappable("aligned text")
     prefix = f"{indent}{marker}{space or ' '}"
-    tail = _comment_tail(lines, index, (indent, marker))
+    tail = _comment_tail(lines, index, (indent, marker, space))
     pieces = _wrap(" ".join([text, *tail]), prefix, prefix + _hang(text))
     return pieces, 1 + len(tail)
 
@@ -234,12 +256,29 @@ def _in_literal_block(doc_lines: list[str], index: int) -> bool:
     return False
 
 
+def _in_fence(doc_lines: list[str], index: int) -> bool:
+    """Whether ``doc_lines[index]`` sits inside a fenced block.
+
+    A fence closes only on its own marker, so a ```` ``` ```` line inside a
+    ``~~~`` block is code, not a fence.
+    """
+    marker: str | None = None
+    for line in doc_lines[:index]:
+        match = _FENCE_RE.match(line)
+        if match is None:
+            continue
+        if marker is None:
+            marker = match.group(1)
+        elif match.group(1) == marker:
+            marker = None
+    return marker is not None
+
+
 def _in_code(doc_lines: list[str], index: int) -> bool:
     """Whether ``doc_lines[index]`` is code: a literal block, fence or doctest."""
-    before = doc_lines[:index]
     return (
         _in_doctest(doc_lines, index)
-        or sum(bool(_FENCE_RE.match(ln)) for ln in before) % 2 == 1
+        or _in_fence(doc_lines, index)
         or _in_literal_block(doc_lines, index)
     )
 
@@ -263,7 +302,7 @@ def _docstring_tail(
 
     As :func:`_comment_tail`: each must sit at *indent*, the indent of the
     split's later pieces, and hold plain prose, not a list item, a field, a
-    directive, a section header or aligned text.
+    directive, a fence, a section header, block markup or aligned text.
     """
     texts: list[str] = []
     last = doc_lines[index].strip()
@@ -275,6 +314,8 @@ def _docstring_tail(
             or _indent(line) != indent
             or text.startswith(('"""', "'''", "..", ">>>", ":"))
             or _BULLET_RE.match(text)
+            or _FENCE_RE.match(line)
+            or _BLOCK_MARKUP_RE.match(text)
             or _ALIGNED_RE.search(text)
             or _SECTION_RE.match(line)
         ):
@@ -308,8 +349,12 @@ def wrap_docstring_line(
     hang = ""
     if not opens:
         hang = _hang(text)
-        if _ENTRY_RE.match(text) and _in_section(doc_lines, index):
+        if _FIELD_RE.match(text) or (
+            _ENTRY_RE.match(text) and _in_section(doc_lines, index)
+        ):
             hang += " " * _ENTRY_HANG
+        elif _DIRECTIVE_RE.match(text):
+            hang += " " * _DIRECTIVE_HANG
     rest = indent + hang
     tail = _docstring_tail(doc_lines, index, len(rest))
     return _wrap(" ".join([text, *tail]), indent, rest), 1 + len(tail)
@@ -332,7 +377,7 @@ def wrap_file(path: Path, rel: str, rows: Sequence[int]) -> list[Report]:
     ``W505`` reads them; anything else is reported. Rows are taken top down,
     and a row already pulled into the split above it is not split again.
     """
-    source = path.read_text(encoding="utf-8")
+    source = path.read_text(encoding="utf-8", newline="")
     lines = source.splitlines(keepends=True)
     reports: list[Report] = []
     offset = 0
@@ -355,7 +400,7 @@ def wrap_file(path: Path, rel: str, rows: Sequence[int]) -> list[Report]:
         offset += len(pieces) - used
     new_source = "".join(lines)
     if new_source != source:
-        path.write_text(new_source, encoding="utf-8")
+        path.write_text(new_source, encoding="utf-8", newline="")
     return reports
 
 

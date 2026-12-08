@@ -129,6 +129,16 @@ class TestComments:
         text, _ = _run(tmp_path, source)
         assert text.splitlines()[-1] == "# - item"
 
+    @pytest.mark.parametrize(
+        "below", ["#     result = compute(a, b)", "#    deeper indent"]
+    )
+    def test_code_or_other_spacing_below_is_not_pulled_up(
+        self, tmp_path: Path, below: str
+    ) -> None:
+        source = f"# {_LONG} and\n{below}\n"
+        text, _ = _run(tmp_path, source)
+        assert text.splitlines()[-1] == below
+
     def test_a_trailing_comment_on_code_is_left_alone(
         self, tmp_path: Path
     ) -> None:
@@ -171,7 +181,18 @@ class TestDocstrings:
         _lines_fit(text)
 
     @pytest.mark.parametrize(
-        "below", ["- item", ".. note::", ":param x: y", "    deeper"]
+        "below",
+        [
+            "- item",
+            ".. note::",
+            ":param x: y",
+            "    deeper",
+            "```python",
+            "~~~",
+            "=====",
+            "| a | b |",
+            "+---+---+",
+        ],
     )
     def test_a_line_that_is_not_plain_prose_is_not_pulled_up(
         self, tmp_path: Path, below: str
@@ -195,6 +216,16 @@ class TestDocstrings:
         source = f'def f(x):\n    """Do.\n\n    Args:\n        x: {_LONG}\n    """\n'
         text, _ = _run(tmp_path, source)
         assert text.splitlines()[5].startswith(" " * 12 + "word")
+
+    @pytest.mark.parametrize(
+        ("head", "hang"), [(":param x: ", 4), (".. note:: ", 3)]
+    )
+    def test_a_field_or_directive_gets_a_hanging_indent(
+        self, tmp_path: Path, head: str, hang: int
+    ) -> None:
+        source = f'"""Summary.\n\n{head}{_LONG}\n"""\n'
+        text, _ = _run(tmp_path, source)
+        assert text.splitlines()[3].startswith(" " * hang + "word")
 
     def test_a_colon_line_outside_a_section_gets_no_extra_indent(
         self, tmp_path: Path
@@ -231,6 +262,23 @@ class TestDocstrings:
     ) -> None:
         source = f'"""Run.\n\n``` `x` ```.\n{_LONG}\n"""\n'
         assert _run(tmp_path, source)[1] == []
+
+    def test_a_tilde_fenced_line_is_reported_and_kept(
+        self, tmp_path: Path
+    ) -> None:
+        source = f'"""Run.\n\n~~~\n```\n{_LONG}\n~~~\n"""\n'
+        text, reports = _run(tmp_path, source)
+        assert text == source
+        assert reports == ["m.py:5: not wrapped (a code sample)"]
+
+    @pytest.mark.parametrize("header", ["Example:", "Examples:"])
+    def test_an_example_section_line_is_reported(
+        self, tmp_path: Path, header: str
+    ) -> None:
+        source = f'"""Run.\n\n{header}\n    {_LONG}\n"""\n'
+        assert _run(tmp_path, source)[1] == [
+            "m.py:4: not wrapped (a code sample)"
+        ]
 
     def test_doctest_output_is_reported(self, tmp_path: Path) -> None:
         source = f'"""Run.\n\n>>> f()\n{_LONG}\n"""\n'
@@ -296,6 +344,10 @@ class TestGuards:
         with pytest.raises(wrap.Unwrappable, match="neither"):
             wrap._wrap_row([f"x = {_LONG!r}\n"], [], 1)
 
+    def test_a_line_without_a_marker_is_refused_as_a_comment(self) -> None:
+        with pytest.raises(wrap.Unwrappable, match="not a comment line"):
+            wrap.wrap_comment([_LONG], 0)
+
     def test_a_reported_row_is_kept_by_wrap_file(self, tmp_path: Path) -> None:
         path = tmp_path / "m.py"
         source = f"x = {_LONG!r}\n"
@@ -314,6 +366,33 @@ class TestTree:
     ) -> None:
         source = f"# {words(DOC_LINE_CEILING - 2)}\n"
         assert _run(tmp_path, source) == (source, [])
+
+    def test_several_rows_in_one_file_are_each_wrapped(
+        self, tmp_path: Path
+    ) -> None:
+        source = f"# {_LONG}.\nx = 1\n# {_LONG}.\ny = 2\n# {_LONG}.\n"
+        text, reports = _run(tmp_path, source)
+        assert reports == []
+        lines = text.splitlines()
+        assert lines.count("x = 1") == 1
+        assert lines.count("y = 2") == 1
+        assert lines.index("y = 2") - lines.index("x = 1") == 3
+        assert sum(ln.endswith(".") for ln in lines if ln.startswith("#")) == 3
+        _lines_fit(text)
+
+    def test_a_row_after_a_wrap_is_reported_at_its_own_row(
+        self, tmp_path: Path
+    ) -> None:
+        source = f"# {_LONG}.\n# {_LONG}.\n# {_LONG}  # type: x\n"
+        _, reports = _run(tmp_path, source)
+        assert reports == ["m.py:3: not wrapped (a pragma)"]
+
+    def test_crlf_line_endings_are_kept(self, tmp_path: Path) -> None:
+        path = tmp_path / "m.py"
+        path.write_bytes(f"x = 1\r\n# {_LONG}.\r\ny = 2\r\n".encode())
+        assert wrap.wrap_tree(tmp_path) == []
+        data = path.read_bytes()
+        assert data.count(b"\r\n") == data.count(b"\n") == 4
 
     def test_a_second_run_changes_nothing(self, tmp_path: Path) -> None:
         source = f'"""{_LONG}\n\n{_LONG}\n"""\n\n# {_LONG}\nx = 1\n'
