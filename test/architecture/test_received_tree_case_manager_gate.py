@@ -209,17 +209,10 @@ LEDGER_REPLICATION_SENDERS: frozenset[tuple[str, str]] = frozenset(
             "vultron.core.behaviors.case.nodes.invite_ledger_backfill",
             "BackfillCanonicalLedgerToInviteeNode",
         ),
-        (
-            "vultron.core.behaviors.case.nodes.participant.status_entries",
-            "CommitParticipantStatusEntriesNode",
-        ),
-        (
-            "vultron.core.behaviors.case.nodes.proposal_ledger",
-            "CommitNativeLedgerEntriesNode",
-        ),
         # Builds the one commit subtree as its node's child (BT-25-001): its
         # only send is the entry's Add(CaseLedgerEntry) fan-out, gated by
-        # ledger authority.  Every committing node mixes it in.
+        # ledger authority.  Every committing node mixes it in, the
+        # multi-entry ComposesLedgerCommits included.
         (
             "vultron.core.behaviors.sync.commit_tree",
             "ComposesLedgerCommit",

@@ -171,10 +171,6 @@ from vultron.core.behaviors.sync.nodes.participant_status_effect import (
     ApplyParticipantStatusFromLedgerNode,
     EmitImpossibleStateFaultNode,
 )
-from vultron.core.behaviors.sync.nodes.port_guard import (
-    RequireSyncPortNode,
-    RequireWireRenderPortNode,
-)
 from vultron.core.behaviors.sync.nodes.position_statement import (
     CheckStatedPositionInLedgerNode,
     StateLedgerPositionsNode,
@@ -289,8 +285,6 @@ __all__ = [
     # ledger authority
     "DeclineForeignLedgerCommitNode",
     # port guard
-    "RequireSyncPortNode",
-    "RequireWireRenderPortNode",
     "UpdateReplicationStateNode",
     "CreateLogEntryNode",
     "PersistLogEntryNode",

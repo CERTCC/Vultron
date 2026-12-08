@@ -37,6 +37,7 @@ from test.support.act_runner import run_in_act, run_tree
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
 from test.support.received import with_evidence
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.received_run import path_refusal
@@ -527,7 +528,9 @@ class TestCreateReportReceivedUseCase:
             actor_id=ACTOR_ID,
         )
         event = _make_create_report_event()
-        run_in_act(CreateReportReceivedUseCase(dl, event))
+        run_in_act(
+            CreateReportReceivedUseCase(dl, event, **use_case_ports(dl))
+        )
 
         assert dl.read(REPORT_ID) is not None
         assert _archived_by_intake(dl, ACTIVITY_ID)
@@ -539,8 +542,12 @@ class TestCreateReportReceivedUseCase:
             actor_id=ACTOR_ID,
         )
         event = _make_create_report_event()
-        run_in_act(CreateReportReceivedUseCase(dl, event))
-        run_in_act(CreateReportReceivedUseCase(dl, event))
+        run_in_act(
+            CreateReportReceivedUseCase(dl, event, **use_case_ports(dl))
+        )
+        run_in_act(
+            CreateReportReceivedUseCase(dl, event, **use_case_ports(dl))
+        )
 
         assert dl.read(REPORT_ID) is not None
         assert _archived_by_intake(dl, ACTIVITY_ID)
@@ -607,7 +614,7 @@ class TestAckReportReceivedUseCase:
         )
         _record_offer_to_sender(dl)
         event = _make_ack_report_event()
-        run_in_act(AckReportReceivedUseCase(dl, event))
+        run_in_act(AckReportReceivedUseCase(dl, event, **use_case_ports(dl)))
 
         assert _archived_by_intake(dl, ACTIVITY_ID)
 
@@ -619,7 +626,7 @@ class TestAckReportReceivedUseCase:
         )
         _record_offer_to_sender(dl)
         event = _make_ack_report_event()
-        run_in_act(AckReportReceivedUseCase(dl, event))
+        run_in_act(AckReportReceivedUseCase(dl, event, **use_case_ports(dl)))
 
         all_statuses = dl.get_all("ParticipantStatus")
         assert all_statuses == []
@@ -631,7 +638,9 @@ class TestAckReportReceivedUseCase:
             actor_id=ACTOR_ID,
         )
         result = run_in_act(
-            AckReportReceivedUseCase(dl, _make_ack_report_event())
+            AckReportReceivedUseCase(
+                dl, _make_ack_report_event(), **use_case_ports(dl)
+            )
         )
 
         assert result.disposition is HandlerDisposition.REFUSED
@@ -662,7 +671,9 @@ class TestCloseReportReceivedUseCase:
         )
         _setup_case_with_participant(dl, REPORT_ID, ACTOR_ID, RM.INVALID)
         event = _make_close_report_event()
-        result = run_in_act(CloseReportReceivedUseCase(dl, event))
+        result = run_in_act(
+            CloseReportReceivedUseCase(dl, event, **use_case_ports(dl))
+        )
 
         assert result.disposition is HandlerDisposition.REFUSED
         # A door refused it before intake, so nothing is recorded; the
@@ -691,7 +702,9 @@ class TestCloseReportReceivedUseCase:
         event = _make_close_report_event()
 
         with caplog.at_level(logging.WARNING):
-            run_in_act(CloseReportReceivedUseCase(dl, event))
+            run_in_act(
+                CloseReportReceivedUseCase(dl, event, **use_case_ports(dl))
+            )
 
         warn_msgs = [
             r.message for r in caplog.records if r.levelno == logging.WARNING
@@ -810,7 +823,9 @@ class TestInvalidateReportReceivedUseCase:
         )
         _setup_case_with_participant(dl, REPORT_ID, ACTOR_ID, RM.RECEIVED)
         event = _make_invalidate_report_event()
-        result = run_in_act(InvalidateReportReceivedUseCase(dl, event))
+        result = run_in_act(
+            InvalidateReportReceivedUseCase(dl, event, **use_case_ports(dl))
+        )
 
         assert result.disposition is HandlerDisposition.REFUSED
         # The fixture's case names no CASE_MANAGER (CM-02-014).
@@ -836,7 +851,11 @@ class TestInvalidateReportReceivedUseCase:
         event = _make_invalidate_report_event()
 
         with caplog.at_level(logging.WARNING):
-            run_in_act(InvalidateReportReceivedUseCase(dl, event))
+            run_in_act(
+                InvalidateReportReceivedUseCase(
+                    dl, event, **use_case_ports(dl)
+                )
+            )
 
         warn_msgs = [
             r.message for r in caplog.records if r.levelno == logging.WARNING

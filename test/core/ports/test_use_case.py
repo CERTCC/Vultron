@@ -20,6 +20,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from test.support.act_runner import run_in_act
+from test.support.use_case_ports import use_case_ports
 from vultron.core.models.events.unknown import UnknownReceivedEvent
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.ports.use_case import UseCase
@@ -50,14 +51,18 @@ class TestUseCaseProtocol:
     def test_unknown_use_case_satisfies_protocol(
         self, mock_dl: MagicMock, unknown_event: UnknownReceivedEvent
     ) -> None:
-        use_case = UnknownUseCase(mock_dl, unknown_event)
+        use_case = UnknownUseCase(
+            mock_dl, unknown_event, **use_case_ports(mock_dl)
+        )
         assert hasattr(use_case, "execute")
         assert callable(use_case.execute)
 
     def test_protocol_structural_check(
         self, mock_dl: MagicMock, unknown_event: UnknownReceivedEvent
     ) -> None:
-        use_case: UseCase = UnknownUseCase(mock_dl, unknown_event)
+        use_case: UseCase = UnknownUseCase(
+            mock_dl, unknown_event, **use_case_ports(mock_dl)
+        )
         assert use_case is not None
 
 
@@ -71,7 +76,9 @@ class TestUnknownUseCase:
     ) -> None:
         import logging
 
-        use_case = UnknownUseCase(mock_dl, unknown_event)
+        use_case = UnknownUseCase(
+            mock_dl, unknown_event, **use_case_ports(mock_dl)
+        )
         with caplog.at_level(logging.WARNING):
             run_in_act(use_case)
         assert any(
@@ -85,7 +92,9 @@ class TestUnknownUseCase:
         self, mock_dl: MagicMock, unknown_event: UnknownReceivedEvent
     ) -> None:
         """An activity with no recognized semantics was not processed (#2255)."""
-        use_case = UnknownUseCase(mock_dl, unknown_event)
+        use_case = UnknownUseCase(
+            mock_dl, unknown_event, **use_case_ports(mock_dl)
+        )
         result = run_in_act(use_case)
         assert result.disposition == HandlerDisposition.REFUSED
         assert result.reason is not None
@@ -94,11 +103,15 @@ class TestUnknownUseCase:
     def test_dl_injected_via_constructor(
         self, mock_dl: MagicMock, unknown_event: UnknownReceivedEvent
     ) -> None:
-        use_case = UnknownUseCase(mock_dl, unknown_event)
+        use_case = UnknownUseCase(
+            mock_dl, unknown_event, **use_case_ports(mock_dl)
+        )
         assert use_case._dl is mock_dl
 
     def test_request_injected_via_constructor(
         self, mock_dl: MagicMock, unknown_event: UnknownReceivedEvent
     ) -> None:
-        use_case = UnknownUseCase(mock_dl, unknown_event)
+        use_case = UnknownUseCase(
+            mock_dl, unknown_event, **use_case_ports(mock_dl)
+        )
         assert use_case._request is unknown_event

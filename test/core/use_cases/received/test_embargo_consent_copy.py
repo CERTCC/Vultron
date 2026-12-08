@@ -14,7 +14,7 @@
 """Consent rows committed by the CASE_MANAGER and copied by a replica (#4713).
 
 The CASE_MANAGER decides, trial-applies, commits, then applies
-(``commit_and_apply_embargo_entries``); each changed consent row is its own
+(``ComposesEmbargoEntryCommits``); each changed consent row is its own
 ``Create``/``Update(EmbargoConsent)`` entry, and a replica copies it through
 the same apply function.  An entry that does not apply to a replica's case
 goes to gap handling and is never patched over (ADR-0124), and the replica
@@ -32,7 +32,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
-from vultron.core.behaviors.embargo import copy_commit
+from vultron.core.behaviors import embargo_entry_commits
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_consent_semantic_types import (
@@ -179,7 +179,7 @@ class TestCaseManagerCommitsThenApplies:
         def _fail(*_args: object) -> None:
             raise OSError("disk full")
 
-        monkeypatch.setattr(copy_commit, "save_case_file", _fail)
+        monkeypatch.setattr(embargo_entry_commits, "save_case_file", _fail)
 
         with pytest.raises(OSError, match="disk full"):
             commit_entries_in_act(

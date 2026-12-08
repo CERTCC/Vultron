@@ -61,7 +61,10 @@ def _exact(value: Fraction) -> str:
     return "—"
 
 
-def _table(header: Iterable[str], rows: Iterable[Iterable[str]]) -> str:
+def markdown_table(
+    header: Iterable[str], rows: Iterable[Iterable[str]]
+) -> str:
+    """A Markdown table of *rows* under *header*, ending in a newline."""
     head = list(header)
     lines = [
         "| " + " | ".join(head) + " |",
@@ -71,19 +74,20 @@ def _table(header: Iterable[str], rows: Iterable[Iterable[str]]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _scope(desideratum: Desideratum) -> str:
+def measured_over(desideratum: Desideratum) -> str:
+    """What *desideratum* is measured over: its scope, or every case."""
     return desideratum.scope or "every case"
 
 
 def extended_baseline_table() -> str:
     """The extended desiderata, each with its model and exact baseline."""
-    return _table(
-        ("Group", "Desideratum", "Measured over", "Model", "$f_d$", "Exact"),
+    return markdown_table(
+        ("Theme", "Desideratum", "Measured over", "Model", "$f_d$", "Exact"),
         (
             (
-                d.group.value,
+                d.theme.value,
                 d.notation,
-                _scope(d),
+                measured_over(d),
                 d.model.value,
                 _decimal(baseline(d)),
                 _exact(baseline(d)),
@@ -95,7 +99,7 @@ def extended_baseline_table() -> str:
 
 def original_baseline_table() -> str:
     """The twelve original desiderata with the exact baselines of the six-event walk."""
-    return _table(
+    return markdown_table(
         ("Desideratum", "$f_d$", "Exact"),
         (
             (d.notation, _decimal(baseline(d)), _exact(baseline(d)))
@@ -107,7 +111,7 @@ def original_baseline_table() -> str:
 def implication_table() -> str:
     """Every implication pair, with both frequencies in one scope and the near-equal flag."""
     flag = f"{float(NEAR_EQUAL_RATIO):.0%}"
-    return _table(
+    return markdown_table(
         (
             "Stronger",
             "Weaker",
@@ -183,7 +187,7 @@ def consent_model_table() -> str:
                 _exact(counts.revisions / _embargo_chance(model)),
             )
         )
-    return _table(
+    return markdown_table(
         (
             "Model",
             "States",

@@ -52,7 +52,6 @@ from vultron.demo.recordings.layout import RECORDINGS_DIR, recording_path
 from vultron.measure.baselines import (
     ORIGINAL,
     EventKind,
-    Group,
     baseline,
     scope_desiderata,
 )
@@ -107,11 +106,15 @@ _CASE = CaseStanding(em=EM.NONE, pxa=CS_pxa.pxa)
 _NOT_WALKED = UnscoredScope(reason="the test walks no joint model")
 
 
+#: The notations of the twelve original desiderata.
+_ORIGINAL_NOTATIONS = frozenset(d.notation for d in ORIGINAL)
+
+
 def _originals(
     standings: tuple[DesideratumStanding, ...],
 ) -> list[DesideratumStanding]:
     """The twelve original desiderata among *standings*, in order."""
-    return [s for s in standings if s.group is Group.ORIGINAL]
+    return [s for s in standings if s.notation in _ORIGINAL_NOTATIONS]
 
 
 def _actor(name: str) -> str:
@@ -315,7 +318,7 @@ def test_each_vendor_stands_on_every_desideratum_its_scope_holds(
             )
         }
         for s in standing.desiderata:
-            if s.group is Group.ORIGINAL:
+            if s.notation in _ORIGINAL_NOTATIONS:
                 continue
             met = terms[s.notation]
             assert s.status is (
@@ -332,7 +335,9 @@ def test_a_finished_case_settles_its_extended_desiderata() -> None:
     has nothing left to decide."""
     record = case_standing(_ledger(recording_path("rv")))
     (vendor,) = [p for p in record.participants if p.score is not None]
-    extended = [s for s in vendor.desiderata if s.group is not Group.ORIGINAL]
+    extended = [
+        s for s in vendor.desiderata if s.notation not in _ORIGINAL_NOTATIONS
+    ]
     assert extended
     assert {s.status for s in extended} <= {
         DesideratumStatus.MET,
@@ -343,7 +348,7 @@ def test_a_finished_case_settles_its_extended_desiderata() -> None:
 def test_an_unwalked_vendor_leaves_its_extended_desiderata_unscored() -> None:
     statuses = desiderata_standing(score_prefix("VFDPXA"), _NOT_WALKED)
     for s in statuses:
-        if s.group is Group.ORIGINAL:
+        if s.notation in _ORIGINAL_NOTATIONS:
             assert s.status is not DesideratumStatus.UNSCORED
         else:
             assert s.status is DesideratumStatus.UNSCORED, s.notation

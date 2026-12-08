@@ -47,7 +47,6 @@ from vultron.core.behaviors.helpers.messages import (
     DATALAYER_OR_ACTOR_UNAVAILABLE,
     DATALAYER_UNAVAILABLE,
     TRIGGER_FACTORY_UNAVAILABLE,
-    WIRE_RENDER_PORT_UNAVAILABLE,
     WIRING_UNAVAILABLE_MESSAGES,
 )
 from vultron.core.behaviors.helpers.object_nodes import (
@@ -59,8 +58,14 @@ from vultron.core.behaviors.helpers.participant_lookup import (
     FindParticipantByActorIdNode,
 )
 from vultron.core.behaviors.helpers.ports_base import (
+    SYNC_PORT_INPUT,
+    SYNC_PORT_REMAPPING,
+    WIRE_RENDER_PORT_INPUT,
+    WIRE_RENDER_PORT_REMAPPING,
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
+    read_sync_port,
+    read_wire_render_port,
 )
 from vultron.core.behaviors.helpers.rm_states import read_rm_states
 
@@ -68,8 +73,11 @@ __all__ = [
     "ACTIVITY_UNAVAILABLE",
     "DATALAYER_OR_ACTOR_UNAVAILABLE",
     "DATALAYER_UNAVAILABLE",
+    "SYNC_PORT_INPUT",
+    "SYNC_PORT_REMAPPING",
     "TRIGGER_FACTORY_UNAVAILABLE",
-    "WIRE_RENDER_PORT_UNAVAILABLE",
+    "WIRE_RENDER_PORT_INPUT",
+    "WIRE_RENDER_PORT_REMAPPING",
     "WIRING_UNAVAILABLE_MESSAGES",
     "CreateObject",
     "DataLayerAction",
@@ -82,6 +90,8 @@ __all__ = [
     "UpdateActorOutbox",
     "UpdateObject",
     "read_rm_states",
+    "read_sync_port",
+    "read_wire_render_port",
     "require_case",
     "resolve_case_replica",
 ]

@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from vultron.metadata.size_budgets import MODULE_LINE_LIMIT, line_count
+
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
@@ -26,7 +28,9 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BEHAVIORS_ROOT = REPO_ROOT / "vultron" / "core" / "behaviors"
 
-_LEAF_LINE_LIMIT = 500
+# Shared with the CS-18 ratchet (test/architecture/test_module_size_ratchet.py),
+# which covers every vultron/ module; this check stays stricter for leaves.
+_LEAF_LINE_LIMIT = MODULE_LINE_LIMIT
 
 # ---------------------------------------------------------------------------
 # BTND-07-004 oversize ratchet — leaf modules allowed over the limit while an
@@ -221,13 +225,13 @@ def test_leaf_module_line_count(area: Path, module: Path) -> None:
     500 lines is a candidate for further decomposition by semantic concern
     (e.g., conditions.py, lifecycle.py, actions.py).
     """
-    line_count = len(module.read_text(encoding="utf-8").splitlines())
+    lines = line_count(module.read_text(encoding="utf-8"))
     rel = module.relative_to(REPO_ROOT)
     rel_str = str(rel).replace("\\", "/")
     if rel_str in _KNOWN_OVERSIZE_LEAVES:
         return  # grandfathered — tracked for decomposition
-    assert line_count <= _LEAF_LINE_LIMIT, (
-        f"{rel}: {line_count} lines exceeds the {_LEAF_LINE_LIMIT}-line "
+    assert lines <= _LEAF_LINE_LIMIT, (
+        f"{rel}: {lines} lines exceeds the {_LEAF_LINE_LIMIT}-line "
         "limit (BTND-07-004). Decompose into smaller submodules grouped "
         "by semantic concern."
     )

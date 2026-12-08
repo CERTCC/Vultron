@@ -40,9 +40,9 @@ from test.support.ledger_rebuild import run_use_case
 from test.support.objects import authored_at, make
 from test.support.received import received_event
 from test.support.signing import signed_body
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
@@ -196,6 +196,7 @@ def test_case_manager_does_not_ledger_a_divergence_fault() -> None:
                 CreateProcessingFaultReceivedEvent,
                 received_event(activity, at=dl),
             ),
+            **use_case_ports(dl),
         )
     )
 
@@ -230,6 +231,7 @@ def test_case_diverged_fault_from_a_non_participant_is_refused() -> None:
                 CreateProcessingFaultReceivedEvent,
                 received_event(activity, at=dl),
             ),
+            **use_case_ports(dl),
         )
     )
 
@@ -347,7 +349,6 @@ def _announce(
     copy: as_VulnerabilityCase,
     dl: SqliteDataLayer,
     *,
-    with_sync_port: bool = True,
     receiver: str = _REPLICA_ID,
     announce_id: str | None = None,
 ) -> HandlerResult:
@@ -366,7 +367,7 @@ def _announce(
                 AnnounceVulnerabilityCaseReceivedEvent,
                 received_event(activity, receiving_actor_id=receiver, at=dl),
             ),
-            sync_port=SyncActivityAdapter(dl) if with_sync_port else None,
+            **use_case_ports(dl),
         )
     )
 
@@ -423,6 +424,7 @@ def test_a_copy_behind_the_replica_chain_is_skipped() -> None:
                 AnnounceVulnerabilityCaseReceivedEvent,
                 received_event(activity, at=dl),
             ),
+            **use_case_ports(dl),
         )
     )
 
@@ -585,23 +587,6 @@ def test_a_copy_ahead_of_the_chain_asks_for_the_rest() -> None:
     assert reject["context"] == _CASE_ID
     # It answers the Announce that carried the copy (RF-08-004).
     assert reject["inReplyTo"] == _COPY_ANNOUNCE_ID
-
-
-@pytest.mark.spec("SYNC-16-007")
-def test_a_backfill_without_a_sync_port_is_a_wiring_fault() -> None:
-    """A Reject that is due but cannot be sent is our fault, not a refusal."""
-    dl = _replica_holding("short replica")
-    _store_chain(dl, 1)
-
-    with pytest.raises(VultronBTInternalError, match="sync_port"):
-        _announce(
-            _at(
-                _owned_case("copy ahead"),
-                LedgerPosition(log_index=5, entry_hash="ef" * 32),
-            ),
-            dl,
-            with_sync_port=False,
-        )
 
 
 @pytest.mark.spec("SYNC-16-027")

@@ -93,9 +93,10 @@ class RefusalNoticeReceivedUseCase:
         self,
         dl: CasePersistence,
         request: RefusalNoticeReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._request = request

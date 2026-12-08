@@ -32,7 +32,6 @@ from vultron.core.behaviors.sync.nodes import (
     DeclineForeignLedgerCommitNode,
     FanOutLogEntryNode,
     PersistLogEntryNode,
-    RequireSyncPortNode,
 )
 from vultron.core.behaviors.sync.nodes.chain import _to_persistable_entry
 from vultron.core.behaviors.work_list_loop import WorkListLoop
@@ -134,21 +133,15 @@ def _make_entry(log_index: int, prev_hash: str) -> CaseLedgerEntry:
 @pytest.mark.spec("CLP-02-001")
 @pytest.mark.spec("BT-05-006")
 def test_create_commit_log_entry_tree_guards_the_mint() -> None:
-    """The commit nodes sit behind the ledger-authority guard (ADR-0073).
-
-    The port guard runs first in the mint, before anything is written
-    (SYNC-02-003, #4113).
-    """
+    """The commit nodes sit behind the ledger-authority guard (ADR-0073)."""
     tree = create_commit_log_entry_tree()
     assert tree.name == "CommitLogEntryBT"
     assert isinstance(tree, LedgerEntryScope)
     guard, mint = tree.decorated.children
     assert isinstance(guard, DeclineForeignLedgerCommitNode)
     assert mint.name == "MintAndFanOutLogEntry"
-    port_guard, freshness_node = mint.children[:2]
-    assert isinstance(port_guard, RequireSyncPortNode)
-    assert isinstance(freshness_node, CheckLedgerFreshnessNode)
-    assert len(mint.children) == 6
+    assert isinstance(mint.children[0], CheckLedgerFreshnessNode)
+    assert len(mint.children) == 5
 
 
 @pytest.mark.spec("SBT-04-004")
@@ -212,12 +205,13 @@ def test_commit_tree_persists_entry_and_fans_out(
 def test_commit_tree_without_sync_port_is_a_wiring_fault(
     bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
 ) -> None:
-    """A commit with no sync port fails loudly, before minting (#4113).
+    """A commit with no sync port fails loudly and keeps no entry (#4113).
 
     An entry persisted but never announced reaches the replicas only through
-    catch-up replay.  That is the silent skip BT-14-001 rules out, and a
-    missing port is a composition fault, so the bridge reports an internal
-    error naming the port rather than SUCCESS, and no entry is written.
+    catch-up replay.  That is the silent skip BT-14-001 rules out.  The port
+    is a required input of the fan-out (HP-01-046, #4187), so a tree run
+    without it is a composition fault: the bridge reports an internal error
+    naming the port, and the mint's transaction takes the entry back.
     """
     tree = seeded_commit_tree(
         case_id=CASE_ID,

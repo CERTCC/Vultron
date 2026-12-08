@@ -143,6 +143,18 @@ class WorkListLoop(py_trees.decorators.Decorator):
         """The bare key the loop writes each item to."""
         return self._item_key
 
+    @property
+    def stopped_at(self) -> int | None:
+        """The index of the item the last tick stopped at, ``None`` if none.
+
+        ``None`` once *child* has succeeded for every item.  After a tick
+        that ended in ``FAILURE``, the index of the item *child* failed on,
+        so the node holding the loop can name that item in its own reason.
+        """
+        if self._index >= len(self._items):
+            return None
+        return self._index
+
     def setup(self, **kwargs: Any) -> None:
         """Declare the work-list read and the item write (BTND-03-001)."""
         super().setup(**kwargs)

@@ -442,7 +442,7 @@ The score handles the dependence of the twelve original desiderata in this way, 
 
 The method is not sufficient when a desideratum and a desideratum that it implies have nearly the same baseline.
 Then the score counts nearly the same skill two times.
-The table below lists each pair in which an extended desideratum implies another desideratum in the one-vendor model.
+The table below lists each pair in which one desideratum implies another desideratum in the one-vendor model, the twelve original desiderata included.
 The walk finds each pair by a search of the model, not by an argument.
 The table leaves out a pair in which the weaker desideratum always holds within the scope of the pair.
 

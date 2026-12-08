@@ -27,6 +27,7 @@ from test.support.act_runner import run_in_act
 from test.support.ledger import ledger_entries
 from test.support.objects import authored_at, make
 from test.support.received import TEST_SENDER_POSITION
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -273,6 +274,7 @@ def _noted(case_id: str) -> tuple[LedgerNetwork, str]:
             ),
             trigger_activity=TriggerActivityAdapter(net.stores[BYSTANDER]),
             clock=SystemClock(),
+            **use_case_ports(net.stores[BYSTANDER]),
         )
     )
     assert result.note is not None

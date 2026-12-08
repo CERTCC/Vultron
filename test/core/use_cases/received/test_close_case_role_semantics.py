@@ -542,6 +542,44 @@ class TestOwnerLeaveReceivePath:
         assert causes
         assert set(causes) == {event.activity_id}
 
+    @pytest.mark.spec("CLP-07-013")
+    @pytest.mark.spec("BT-25-002")
+    def test_a_refused_closure_step_stops_the_leave_there(
+        self, monkeypatch: MonkeyPatch
+    ) -> None:
+        """The first refused status entry stops the closure entries (#6552).
+
+        The node commits its steps through the one commit subtree in the
+        act's tree: no later step is tried, the Leave is not applied, and
+        its reason names the refused step.
+        """
+        dl = _make_full_dl()
+        attempted = fail_commits(
+            monkeypatch,
+            when=lambda entry: (
+                entry["semantic_type"]
+                == "add_participant_status_to_participant"
+            ),
+        )
+
+        result = run_in_act(
+            CloseCaseReceivedUseCase(
+                dl=dl,
+                trigger_activity=TriggerActivityAdapter(dl),
+                request=_make_close_case_event(sender_actor_id=OWNER_ID),
+                sync_port=SyncActivityAdapter(dl),
+                wire_render_port=As2WireRenderAdapter(),
+            )
+        )
+
+        assert len(attempted) == 1, "nothing is tried after the refused step"
+        assert result.disposition is not HandlerDisposition.APPLIED
+        # The owner's closure walk starts at RM.RECEIVED, its first step.
+        assert f"could not commit the RM.RECEIVED entry of '{OWNER_ID}'" in (
+            result.reason or ""
+        )
+        assert RM.CLOSED not in _participant_rm_states(dl, CASE_ACTOR_ID)
+
     @pytest.mark.spec("CM-23-002")
     def test_case_actor_rm_closed_entry_follows_the_owners_closure(
         self,
@@ -1964,11 +2002,7 @@ class TestLeaveCommitsEachClosureStep:
         dl = _make_full_dl()
         _seed_rm(dl, VENDOR_ID, RM.VALID)
         before = _case_file(dl, VENDOR_ID)
-        monkeypatch.setattr(
-            "vultron.core.behaviors.case.nodes.participant.status_entries"
-            ".create_commit_log_entry_tree",
-            lambda *a, **kw: py_trees.behaviours.Failure(name="ForcedFailure"),
-        )
+        fail_commits(monkeypatch)
 
         result = _close(
             dl, VENDOR_ID, "https://example.org/activities/leave-vendor"
@@ -2004,11 +2038,7 @@ class TestLeaveCommitsEachClosureStep:
         """The Leave is not lost: a redelivery walks the closure again."""
         dl = _make_full_dl()
         with monkeypatch.context() as patch:
-            patch.setattr(
-                "vultron.core.behaviors.case.nodes.participant.status_entries"
-                ".create_commit_log_entry_tree",
-                lambda *a, **kw: py_trees.behaviours.Failure(name="Forced"),
-            )
+            fail_commits(patch)
             _close(
                 dl, VENDOR_ID, "https://example.org/activities/leave-vendor"
             )
@@ -2027,24 +2057,18 @@ class TestLeaveCommitsEachClosureStep:
     ) -> None:
         """A refused commit fails the node; a bug in the commit raises.
 
-        A crash inside the nested commit tree is carried across the hop as
-        an internal error, so the received verdict does not log it as a
-        WARNING and report the closure as applied (CONCERN-3019, #4113).
+        The commit runs in the act's own tree, so a crash in it is the
+        act's internal error: the received verdict does not log it as a
+        WARNING and report the closure as applied (CONCERN-3019, #6552).
         """
-
-        class _Crash(py_trees.behaviour.Behaviour):
-            def update(self) -> py_trees.common.Status:
-                raise RuntimeError("simulated crash in the step commit")
-
         dl = _make_full_dl()
-        monkeypatch.setattr(
-            "vultron.core.behaviors.case.nodes.participant.status_entries"
-            ".create_commit_log_entry_tree",
-            lambda *a, **kw: _Crash(name="CrashingCommit"),
+        fail_commits(
+            monkeypatch,
+            raises=RuntimeError("simulated crash in the step commit"),
         )
 
         before = _case_file(dl, VENDOR_ID)
-        with pytest.raises(VultronBTInternalError, match="nested commit"):
+        with pytest.raises(VultronBTInternalError, match="simulated crash"):
             _close(
                 dl, VENDOR_ID, "https://example.org/activities/leave-vendor"
             )

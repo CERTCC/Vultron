@@ -64,15 +64,14 @@ from vultron.core.behaviors.case.nodes.participant.status_subjects import (
     for_each_status_subject,
 )
 from vultron.core.behaviors.case.participant_ledger import (
-    commit_case_participant_added,
+    FailsOnRefusedCommit,
+    case_participant_added_entry,
 )
 from vultron.core.behaviors.case.stub_invite_lifetime import invitee_record
-from vultron.core.behaviors.helpers import (
-    DataLayerActionWithPorts,
-)
 from vultron.core.behaviors.named_subtree import NamedSubtree
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
+from vultron.core.behaviors.sync.commit_tree import ComposesLedgerCommit
 from vultron.core.models._helpers import authored_times
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
@@ -82,15 +81,11 @@ from vultron.core.models.participant_status import (
     carried_tracking_ids,
 )
 from vultron.core.models.report_statements import ReportStatements
-from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.states.cs import CS_vf
 from vultron.core.states.participant_embargo_consent import PEC_Trigger
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole, validate_roles
-from vultron.errors import (
-    VultronLedgerCommitRefusedError,
-    VultronValidationError,
-)
+from vultron.errors import VultronValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +106,10 @@ def validated_invitee_roles(raw: list | tuple | None) -> list[CVDRole]:
 
 
 class _SeatInertInviteeBase(
-    ReceivedRequestInputMixin, DataLayerActionWithPorts, StateWriteCapable
+    FailsOnRefusedCommit,
+    ReceivedRequestInputMixin,
+    ComposesLedgerCommit,
+    StateWriteCapable,
 ):
     """Create the invitee's inert participant record at invite-send time.
 
@@ -137,6 +135,9 @@ class _SeatInertInviteeBase(
     ``inReplyTo`` (RF-08-005, CM-24-023): the received act (the Owner's
     Invite, or the Owner's Accept of a recorded Offer), or on the
     CASE_MANAGER's own direct-invite trigger the act that started the run.
+    The commit is the node's child (:class:`ComposesLedgerCommit`,
+    BT-25-001): a refused commit takes the seated record back and is the
+    node's ``FAILURE``, and an internal error in it is the act's.
     An invitee that already has a record is decided before anything is
     built (:meth:`_existing_record_outcome`): a re-invite keeps the same
     record (CM-11-015), so the node never resets or re-seats it.
@@ -150,6 +151,7 @@ class _SeatInertInviteeBase(
     def __init__(self, case_id: str, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
+        self._seated: CaseParticipant | None = None
 
     def _invitee(self) -> str:
         """The actor whose inert record the node seats."""
@@ -315,9 +317,8 @@ class _SeatInertInviteeBase(
                 f"{self.name}: record '{participant_id}' not stored"
             )
             return Status.FAILURE
-        try:
-            commit_case_participant_added(
-                datalayer=cast(CaseOutboxPersistence, self.datalayer),
+        self._publish_entry(
+            case_participant_added_entry(
                 actor_id=cast(str, self.actor_id),
                 case_id=self.case_id,
                 participant=stored,
@@ -325,21 +326,23 @@ class _SeatInertInviteeBase(
                 in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
-        except VultronLedgerCommitRefusedError as exc:
-            self.feedback_message = f"{self.name}: {exc}"
-            self.logger.exception("%s", self.feedback_message)
-            return Status.FAILURE
+        )
+        self._seated = stored
+        return Status.SUCCESS
 
+    def _after_commit(self) -> Status:
+        seated = self._seated
+        assert seated is not None
         self.logger.info(
             "%s: seated inert participant '%s' for invitee '%s' in case '%s'"
             " (RM.RECEIVED, joined=False, CM-11-026), with %d product(s) and"
             " %d reporter status(es) from the original report (ADR-0220)",
             self.name,
-            participant_id,
-            invitee_id,
+            seated.id_,
+            self._invitee(),
             self.case_id,
-            len(participant.products),
-            len(participant.product_statuses),
+            len(seated.products),
+            len(seated.product_statuses),
         )
         return Status.SUCCESS
 

@@ -5,9 +5,10 @@ kind: guidance
 description: >
   Rules for changing the read-only layer that turns a case ledger into CVD event
   histories and per-vendor scores (`vultron/measure/`): what the derivation reads,
-  which entry points a measure scores through, how action rules are compared with
-  case advice and their docs rebuilt, the ledger shapes the recorded test corpus
-  does not cover, and where the shared JSONL walker lives.
+  which entry points a measure scores through, how desiderata are grouped, how
+  action rules are compared with case advice and their docs rebuilt, the ledger
+  shapes the recorded test corpus does not cover, and where the shared JSONL
+  walker lives.
 related_specs:
   - specs/case-event-history.yaml
   - specs/demo-report.yaml
@@ -104,11 +105,11 @@ vendors share P, X and A, so their scores are not a sample, and the spread reads
 evenness across vendors, not across users (ADR-0182).
 
 Score each one-vendor extended desideratum in every vendor's scope, on that vendor's
-one-vendor walk, in two parts: the end part (the original twelve and report handling)
-and the embargo part (the embargo desiderata, `F_i ≺ Ex_own` included)
+one-vendor walk, in two parts: the end part (every theme but Embargo, the original
+twelve included) and the embargo part (the Embargo theme, `F_i ≺ Ex_own` included)
 (`vultron/measure/scoring/extended.py`). Reason: a scope is one vendor and case
 advice compares the end part first (ADR-0200), and a walk that reads one vendor
-never combines the vendors (CEH-05-006). Leave the multi-party desiderata out:
+never combines the vendors (CEH-05-006). Leave two desiderata out:
 `F_i ≺ P` is the twelve's `F ≺ P`, and `V_i ≺ F_j` is contested (#6502). Read a best
 and worst summed over two walks (the end part, or the total) as a bound, not a
 reachable score: the walks share events.
@@ -193,6 +194,12 @@ Rebuild the action rules' docs fragments with `uv run action-rules-docs --write`
 let the docs build only include them. Reason: building them walks the one-vendor
 model for seconds, and `test_pages.py` fails when a committed fragment is stale
 (SHD-05-008, SHD-05-009).
+
+Group desiderata by `Desideratum.theme`, and tell the twelve original ones apart by
+their model (`ModelName.CASE_STATE`), never by `origin`; rebuild the catalog
+fragments with `uv run desiderata-docs --write` after changing one. Reason: `origin`
+is a record for the docs catalog, and `test_themes.py` fails on any code that
+branches on it; `test_pages.py` fails on a stale fragment (#6990, ADR-0128).
 
 Score a complete history with `vultron.measure.scoring.history_score`, never
 `CVDmodel.score_hist`: it is the same `Σ (1 − f_d)` over the twelve original

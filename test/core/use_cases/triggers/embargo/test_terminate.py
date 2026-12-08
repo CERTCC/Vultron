@@ -323,6 +323,7 @@ def test_non_manager_terminate_asks_the_case_manager(
             trigger_activity=TriggerActivityAdapter(finder_dl),
             wire_render_port=As2WireRenderAdapter(),
             clock=SystemClock(),
+            sync_port=SyncActivityAdapter(finder_dl),
         )
     )
 
@@ -375,6 +376,7 @@ def _terminate(
             trigger_activity=TriggerActivityAdapter(dl),
             wire_render_port=As2WireRenderAdapter(),
             clock=SystemClock(),
+            sync_port=SyncActivityAdapter(dl),
         )
     )
 
@@ -545,6 +547,7 @@ def test_a_participant_ask_carries_the_requested_cause_or_other(
             trigger_activity=TriggerActivityAdapter(finder_dl),
             wire_render_port=As2WireRenderAdapter(),
             clock=SystemClock(),
+            sync_port=SyncActivityAdapter(finder_dl),
         )
     )
 

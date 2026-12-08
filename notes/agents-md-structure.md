@@ -4,8 +4,8 @@ status: active
 kind: guidance
 description: >
   Where new agent guidance goes: root AGENTS.md, a per-directory AGENTS.md, or
-  a notes/ file. Sets the size budgets the ratchet test enforces and the
-  trim-as-you-add rule for the root pitfall index.
+  a notes/ file. Sets the line and byte budgets the ratchet test enforces
+  and the trim-as-you-add rule for the root pitfall index.
 related_notes:
   - notes/agentic-workflow.md
   - notes/parallel-development.md
@@ -50,11 +50,20 @@ predate the ratchet carry a ceiling in its `KNOWN_OVERAGE` map; a ceiling may
 only be lowered. Condense the file with the `condense-agents-md` skill rather
 than raising a ceiling (ISSUE-2954).
 
-**Root runs close to its budget, so assume no headroom.** Adding to the root
-pitfall index means trimming as you add: extend an existing row's cell or fold
-two rows together. A new symptom area that needs its own row pays for it by
-condensing another. Read the current count from the file, not from a note
-(MS-16-001).
+**Lines are not the only budget: bytes are too.** Each file may hold its line
+budget times the 88-character `MD013` width: 35,200 bytes for root, 17,600 for
+a per-directory file. A line count alone let root hold at 399 lines while it
+grew by almost half in bytes, as edits packed text into existing table cells
+(#6730). A file over its byte budget is listed in `KNOWN_BYTE_OVERAGE`, and no
+pull request may grow root or a listed file in bytes since the merge base, so
+they only shrink and no committed count races a concurrent PR. Joining lines or
+widening a cell does not make room.
+
+**Root has no headroom, so trim as you add.** Adding to the root pitfall index
+means removing at least as many bytes: move a write-up into its note and
+shorten the cell that points at it, or fold two rows together. A new symptom
+area that needs its own row pays for it by condensing another. Read the current
+count from the file, not from a note (MS-16-001).
 
 ### Per-directory AGENTS.md — subsystem-specific rules
 

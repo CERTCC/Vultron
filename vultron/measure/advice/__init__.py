@@ -69,7 +69,6 @@ from vultron.measure.advice.shifts import (
     outcome_shift,
     scope_shift,
 )
-from vultron.measure.baselines import SCOPE_GROUPS
 
 __all__ = [
     "BAND_COLOUR_MAPS",
@@ -81,7 +80,6 @@ __all__ = [
     "HARM_NOTE",
     "HELP_TEXT",
     "KEEPS_EVERY_STATE",
-    "SCOPE_GROUPS",
     "AdvisedOption",
     "Band",
     "BandAdvice",

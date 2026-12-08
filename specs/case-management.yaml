@@ -1452,7 +1452,7 @@ groups:
     statement: >-
       The CASE_MANAGER MUST share case content only with active participants, never
       with an inert one. A participant is active when three conditions hold. First,
-      the case initialization sequence seated it (CM-14-001: the Case Owner, the
+      case initialization seated it (CM-14-001: the Case Owner, the
       CASE_MANAGER and the reporter), or it accepted the stub Invite
       (`Accept(Invite(VulnerabilityCase preview)[target=Actor])`). Second, it has not
       been
@@ -2835,13 +2835,17 @@ groups:
   - id: CM-12-002
     priority: MUST
     kind: protocol
-    statement: At case creation, the system MUST create two initial `CaseParticipant` records in the order defined by CM-14-001
+    statement: >-
+      At case creation, the system MUST create two initial `CaseParticipant` records,
+      the Case Owner's and the reporter's, before the case's
+      `Create(VulnerabilityCase)` is emitted (CM-14-001)
     rationale: >-
       At receipt, the case knows two parties: the Case Owner and the reporter. Each
-      party needs its own RM state (CM-01-002). Thus each party needs a record before
-      the case records anything else about it. The CM-14-001 order makes sure that an
-      existing participant creates the embargo, and that the reporter has the case
-      before any entry about the case arrives.
+      party needs its own RM state (CM-01-002), so each party needs a record. What
+      matters is that both records are present before the `Create` goes out, not the
+      order they were added in: the receiver seeds its replica from the records the
+      `Create` carries (CP-09-004), and introduces the CASE_MANAGER to the reporter
+      named in them (CBT-01-001).
     verification: Integration tests in `test/demo/` confirm that case creation produces exactly
       two initial `CaseParticipant` records ordered as defined by CM-14-001.
     relationships:
@@ -2853,14 +2857,16 @@ groups:
   - id: CM-12-004
     priority: MUST
     kind: protocol
-    statement: A default embargo MUST be initialized at case creation (RM.RECEIVED) following the
-      sequence in CM-14-001 whenever the case is embargo-eligible — from the receiver's actor
-      default where one is configured, and otherwise from the protocol default of EP-04-005
+    statement: A default embargo MUST be initialized at case creation (RM.RECEIVED),
+      before the case's `Create(VulnerabilityCase)` is emitted (CM-14-001), whenever the
+      case is embargo-eligible — from the receiver's actor default where one is
+      configured, and otherwise from the protocol default of EP-04-005
     rationale: >-
       If a case has no embargo, the reporter's information has no protection when
-      another party joins. The receiver initializes the default embargo at
-      `RM.RECEIVED`, before it adds any other participant. Thus every later participant
-      joins under the embargo (CM-14-010). The protocol default makes sure that a
+      another party joins. The default embargo is initialized at `RM.RECEIVED`, and
+      the case holds it before its `Create` goes out. Thus the case reaches every
+      participant under the embargo, and every later participant joins under it
+      (CM-14-010). The protocol default makes sure that a
       receiver with no configured policy also gets an embargo with a limit (EP-04-019,
       ADR-0096).
     note: >-
@@ -3011,35 +3017,40 @@ groups:
       `test/core/behaviors/note/nodes/test_storage.py` confirms the attach step tests
       `note.id_` in `VulnerabilityCase.notes`.
 - id: CM-14
-  title: Case Initialization Sequence
+  title: Case Initialization
   description: >-
-    Defines the canonical ordered sequence of initialization steps that MUST occur
-    when a VulnerabilityCase is created at Offer(VulnerabilityReport) receipt
-    (CM-12-001). All steps MUST complete before the case is considered fully
-    initialized.
+    Defines what a VulnerabilityCase created at Offer(VulnerabilityReport) receipt
+    (CM-12-001) MUST hold before its `Create(VulnerabilityCase)` goes out, and what
+    each initialization record contains. The order in which the records are added to
+    the case is not specified.
   specs:
   - id: CM-14-001
     priority: MUST
     kind: protocol
     statement: >-
-      The case initialization sequence MUST execute exactly 6 ordered steps
-      (CM-14-008 through CM-14-013) before the case is considered fully initialized.
-      No step may be omitted or reordered.
+      The case MUST hold its initialization records before its
+      `Create(VulnerabilityCase)` (CM-14-011) is emitted. These are the case object
+      (CM-14-008), the Case Owner's and the reporter's `CaseParticipant` records
+      (CM-14-009, CM-14-012) and, when the case is embargo-eligible, the default
+      embargo with its signatories (CM-14-010).
     rationale: >-
-      Step CM-14-009 precedes CM-14-010 so that the embargo is always created by a
-      participant (the Case Owner). The Create(VulnerabilityCase) notification in
-      CM-14-011 is flushed before the reporter is added in CM-14-012 so each recipient
-      of that `Create` holds the case object before any subsequent
-      Add(CaseLedgerEntry) fan-out that references it.
+      What matters is that the needed information is present before the `Create`
+      goes out, not the order it was added to the case in. The receiver seeds its
+      replica from the records the `Create` carries (CP-09-004) and relays them to the
+      reporter in its introduction (CBT-01-019). The reporter learns of the case only
+      through that introduction, so no write order shortens its hold (CBT-03), and a
+      `Create` sent before the reporter's record leaves the reporter out (CP-09-006).
     verification: Integration tests in `test/demo/` confirm that the case initialization
       sequence completes exactly 6 ordered steps (CM-14-008 through CM-14-013) and that no step
       is skipped or reordered.
     note: >-
-      The CASE_MANAGER runs this sequence when it accepts a `Create(CaseProposal)`
+      The CASE_MANAGER initializes the case when it accepts a `Create(CaseProposal)`
       (CP-09, ADR-0041), so it creates the case even when another actor received the
       report. The report receiver stays the case's `attributed_to` (CM-14-008,
-      CP-09-001), and step 4 addresses the `Create(VulnerabilityCase)` by whether the
-      CASE_MANAGER is that receiver (CM-14-011).
+      CP-09-001), and the `Create(VulnerabilityCase)` is addressed by whether the
+      CASE_MANAGER is that receiver (CM-14-011). Initialization is complete when the
+      act that writes these records, queues the `Create` and commits the ledger
+      entries (CM-14-013) commits; nothing it writes is delivered before then.
     stories:
     - story_2022_012
     - story_2022_046
@@ -3063,9 +3074,9 @@ groups:
   - id: CM-14-003
     priority: MUST
     kind: protocol
-    statement: When the case initialization sequence creates a default embargo, the Case
-      Owner MUST be seeded as a signatory on that embargo immediately after the embargo
-      reaches `EM.ACTIVE` state
+    statement: >-
+      When case initialization creates a default embargo, the Case Owner MUST be seeded
+      as a signatory on that embargo once the embargo reaches `EM.ACTIVE` state
     rationale: The Case Owner initiated the embargo by accepting the default policy on
       behalf of the case. Requiring a separate accept step would leave the Case Owner as
       a non-signatory on their own active embargo.
@@ -3082,29 +3093,6 @@ groups:
     stories:
     - story_2022_023
     - story_2026_080
-  - id: CM-14-004
-    priority: MUST
-    kind: protocol
-    statement: >-
-      The `Create(VulnerabilityCase)` notification MUST be queued and the outbox
-      flushed before the reporter is added as a `CaseParticipant` in step 5 of
-      CM-14-001
-    rationale: >-
-      The reporter's system must receive and store the case object before any
-      Add(CaseLedgerEntry) fan-out that lists them as a participant. Reversing this
-      order causes "case not found" errors on the reporter side when the log entry
-      arrives referencing a case the reporter has not yet seen.
-    verification: Integration tests in `test/demo/` confirm that the
-      `Create(VulnerabilityCase)` outbox flush occurs before the reporter
-      `CaseParticipant` record is created during case initialization.
-    relationships:
-    - rel_type: derives_from
-      spec_id: CM-14-001
-    - rel_type: uses_definition
-      spec_id: CBT-01-001
-    stories:
-    - story_2022_012
-    - story_2022_081
   - id: CM-14-005
     priority: MUST
     kind: protocol
@@ -3128,10 +3116,9 @@ groups:
     kind: protocol
     statement: >-
       An actor MUST NOT invite an additional participant to a case until the case's
-      initialization sequence (CM-14-001), with any applicable conditional steps, is
-      complete.
+      initialization (CM-14-001) is complete.
     rationale: >-
-      The initialization sequence establishes the minimum valid case state: a case
+      Case initialization establishes the minimum valid case state: a case
       object, an owner, an optional embargo and a reporter. An Invite to a third party
       before this baseline is in place causes race conditions and protocol violations.
     verification: >-
@@ -3152,10 +3139,9 @@ groups:
     kind: protocol
     statement: >-
       An actor MUST NOT initiate an embargo modification on a case until the case's
-      initialization sequence (CM-14-001), with any applicable conditional steps, is
-      complete.
+      initialization (CM-14-001) is complete.
     rationale: >-
-      The initialization sequence establishes the embargo that later changes modify. A
+      Case initialization establishes the embargo that later changes modify. A
       modification before this baseline is in place causes race conditions and
       protocol violations.
     verification: >-
@@ -3172,10 +3158,10 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      Step 1 of the case initialization sequence MUST create the `VulnerabilityCase`
-      with the receiving actor set as `attributed_to`.
-    rationale: Creating the case object first establishes the anchor to which all subsequent
-      initialization steps (participants, embargo, ledger) are attached.
+      Case initialization MUST create the `VulnerabilityCase` with the receiving actor
+      set as `attributed_to`.
+    rationale: The case object is the anchor to which the other initialization records
+      (participants, embargo, ledger) are attached.
     verification: Integration tests in `test/demo/` confirm that step 1 of case initialization
       creates the `VulnerabilityCase` with `attributed_to` set to the receiving actor.
     relationships:
@@ -3187,8 +3173,8 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      Step 2 of the case initialization sequence MUST create the Case Owner's
-      `CaseParticipant` with `RM.RECEIVED` and the `CASE_OWNER` role.
+      Case initialization MUST create the Case Owner's `CaseParticipant` with
+      `RM.RECEIVED` and the `CASE_OWNER` role.
     rationale: The Case Owner's participant must exist before the default embargo can be
       initialized, so that the embargo is always associated with an existing participant.
     verification: Integration tests in `test/demo/` confirm that step 2 creates the Case
@@ -3202,13 +3188,14 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      Step 3 of the case initialization sequence MUST initialize the default embargo to
-      `EM.ACTIVE` and seed the Case Owner as a signatory whenever the case is embargo-eligible,
-      using the actor default where one is configured and the EP-04-005 protocol default
+      Case initialization MUST initialize the default embargo to `EM.ACTIVE` and seed
+      the Case Owner as a signatory whenever the case is embargo-eligible, using the
+      actor default where one is configured and the EP-04-005 protocol default
       otherwise.
-    rationale: The embargo must be in place before any participant other than the Case
-      Owner is added, so that all subsequent participants are subject to the embargo
-      from the moment they join.
+    rationale: >-
+      The case holds the embargo before its `Create` goes out (CM-14-001), so the case
+      reaches every participant with the embargo already in force, and every
+      participant added later joins under it.
     note: >-
       Amended by ADR-0096. The step was previously conditional on a configured default embargo
       policy; EP-04-019 now supplies a bounded protocol default when none is
@@ -3231,11 +3218,10 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      Step 4 of the case initialization sequence MUST queue a
-      `Create(VulnerabilityCase)` activity and flush the outbox. When the CASE_MANAGER
-      is the report receiver, the activity goes to the reporter (CBT-01-001).
-      Otherwise it goes to the report receiver, the CASE_OWNER, only (CM-22-006,
-      CBT-01-010).
+      Case initialization MUST queue a `Create(VulnerabilityCase)` activity. When the
+      CASE_MANAGER is the report receiver, the activity goes to the reporter
+      (CBT-01-001). Otherwise it goes to the report receiver, the CASE_OWNER, only
+      (CM-22-006, CBT-01-010).
     rationale: >-
       Each recipient must hold the case object before any
       `Add(CaseLedgerEntry)` fan-out that references it. The reporter trusts
@@ -3270,13 +3256,14 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      Step 5 of the case initialization sequence MUST add the reporter as a
-      `CaseParticipant` with `RM.ACCEPTED` and the `REPORTER` role, and seed them as a
-      signatory on any active embargo.
-    rationale: The reporter is added after the Create(VulnerabilityCase) notification is
-      flushed (CM-14-011) so that the case object is on its way to the reporter,
-      directly or through the report receiver's introduction, before the fan-out of
-      the ledger entry that records their participation.
+      Case initialization MUST add the reporter as a `CaseParticipant` with
+      `RM.ACCEPTED` and the `REPORTER` role, and seed them as a signatory on any active
+      embargo.
+    rationale: >-
+      The reporter submitted the report, so its record starts at `RM.ACCEPTED`
+      (ADR-0041). The record travels in the `Create(VulnerabilityCase)`
+      (CM-14-001), so the report receiver can introduce the CASE_MANAGER to the
+      reporter (CBT-01-001).
     verification: Integration tests in `test/demo/` confirm that step 5 adds the reporter as a
       `CaseParticipant` with `RM.ACCEPTED` and seeds them as a signatory (an `AGREED` row)
       on any active embargo.
@@ -3290,8 +3277,8 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      Step 6 of the case initialization sequence MUST commit a case ledger entry,
-      triggering `Add(CaseLedgerEntry)` fan-out to all participants.
+      Case initialization MUST commit a case ledger entry, triggering
+      `Add(CaseLedgerEntry)` fan-out to all participants.
     rationale: The ledger entry commits the completed initialization as a single
       protocol-significant event and notifies all participants atomically.
     verification: Integration tests in `test/demo/` confirm that step 6 commits a case ledger
@@ -4528,8 +4515,8 @@ groups:
       from an invitee whose participant record is already joined, or removed,
       it MUST treat the Accept as a duplicate: it commits no ledger entry,
       changes no participant record or consent row, and sends no case snapshot,
-      backfill or full-case Invite. A participant is joined when the case
-      initialization sequence seated it or it has already accepted the stub
+      backfill or full-case Invite. A participant is joined when case
+      initialization seated it or it has already accepted the stub
       Invite (CM-10-004). The test is the participant record alone, not any
       replication state the CASE_MANAGER holds for that participant.
     rationale: >-
@@ -4995,7 +4982,7 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      The case-initialization sequence MUST establish the default embargo before seeding each
+      Case initialization MUST establish the default embargo before seeding each
       participant's consent row for it, so that the participant record written at initialization
       carries its true post-initialization rows.
     rationale: >-
@@ -5031,7 +5018,7 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      The case initialization sequence MUST commit exactly one
+      Case initialization MUST commit exactly one
       `add_participant_status_to_participant` ledger entry per participant, never a
       placeholder entry followed by a corrective entry.
     rationale: >-
@@ -11605,11 +11592,11 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      The CASE_MANAGER MUST initialize a child case by the sequence of CM-14-001, with
-      CM-32-007 or CM-32-008 in place of its embargo step (CM-14-010).
+      The CASE_MANAGER MUST initialize a child case as CM-14-001 initializes a case,
+      with CM-32-007 or CM-32-008 in place of its default embargo (CM-14-010).
     rationale: >-
-      A child is a case like any other, so it starts from the same sequence. Its embargo
-      comes from the parent, not from the creation-time default.
+      A child is a case like any other, so it starts from the same initialization. Its
+      embargo comes from the parent, not from the creation-time default.
     verification: >-
       A test marked `CM-32-011` splits a case and asserts the child's initialization
       entries follow CM-14-001, with an embargo only when CM-32-007 applies.
@@ -11628,8 +11615,8 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      The CASE_MANAGER MUST skip the reporter steps of case initialization (CM-14-011,
-      CM-14-012) when it initializes a child case.
+      The CASE_MANAGER MUST skip CM-14-011 and CM-14-012 of case initialization when
+      it initializes a child case.
     rationale: >-
       The child has no outside reporter; the Owner wrote its description.
     verification: >-

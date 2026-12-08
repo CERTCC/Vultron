@@ -4,7 +4,7 @@
 import json
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, nullcontext
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 import py_trees
 from py_trees.common import Status
@@ -29,7 +29,6 @@ from vultron.core.behaviors.sync.nodes import (
     FanOutLogEntryNode,
     PersistLogEntryNode,
     ReconstructChainTailNode,
-    RequireSyncPortNode,
 )
 from vultron.errors import VultronLedgerCommitRefusedError, VultronWiringError
 
@@ -51,14 +50,6 @@ def create_commit_log_entry_tree() -> py_trees.behaviour.Behaviour:
     the executing actor is not one this container hosts: no sanctioned path runs
     a commit there, so it is a fault, never a decline (CLP-10-014, BT-05-005,
     ADR-0109).
-
-    The mint sequence opens with
-    :class:`~vultron.core.behaviors.sync.nodes.port_guard.RequireSyncPortNode`:
-    a store that would mint needs ``/sync_port`` to announce the entry
-    (SYNC-02-003), and refusing before anything is persisted keeps the ledger
-    free of entries no replica receives (#4113).  Composed as a child of the
-    act's own tree (:class:`ComposesLedgerCommit`), the raise is the act's
-    internal error, with no flag carried across a hop (ADR-0095, BT-25-001).
 
     The mint sequence is one
     :class:`~vultron.core.behaviors.act_transaction.ActTransaction`, so the
@@ -90,10 +81,6 @@ def create_commit_log_entry_tree() -> py_trees.behaviour.Behaviour:
                 ActTransaction(
                     name="MintAndFanOutLogEntry",
                     children=[
-                        # Refuse before anything is written: a committed
-                        # entry that cannot be announced is a silent fork
-                        # (#4113).
-                        RequireSyncPortNode(name="RequireSyncPort"),
                         CheckEntryFreshnessNode(name="CheckLedgerFreshness"),
                         ReconstructChainTailNode(name="ReconstructChainTail"),
                         CreateEntryLogEntryNode(name="CreateLogEntry"),
@@ -112,6 +99,10 @@ class _CommitRefused(Exception):
 
 class _AfterCommitFailed(Exception):
     """Raised inside the act's transaction to roll it back after a commit."""
+
+
+class _StepFailed(Exception):
+    """Raised inside the act's transaction to roll back a failed step."""
 
 
 class ComposesLedgerCommit(DataLayerActionWithPorts):
@@ -137,8 +128,15 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
     :class:`~vultron.errors.VultronLedgerCommitRefusedError` by default: a
     node that has sent its activity must not fail into an enclosing
     ``Selector``'s next arm (BT-14-001).  A failed step (1) keeps what it
-    wrote, as a refused build does (CBT-01-001).
+    wrote, as a refused build does (CBT-01-001), unless the node sets
+    :attr:`_KEEPS_FAILED_STEP_WRITES` to ``False``.
     """
+
+    #: Whether a step (1) that returns ``FAILURE`` keeps what it wrote.
+    #: ``False`` rolls the step back with the rest of the act, for a node
+    #: whose step builds and stores activities before a check that can still
+    #: refuse the act.
+    _KEEPS_FAILED_STEP_WRITES: ClassVar[bool] = True
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         # Cooperative: a node mixes this in ahead of its own base, whose
@@ -154,7 +152,9 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
 
         Raises:
             VultronWiringError: the step already published one this tick;
-                the node commits one entry (#6552 commits several).
+                the node commits one entry
+                (:class:`~vultron.core.behaviors.sync.commit_entries.ComposesLedgerCommits`
+                commits several).
         """
         if self._entry_published:
             raise VultronWiringError(
@@ -210,6 +210,15 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
             return nullcontext()
         return cast(CaseOutboxPersistence, self.datalayer).transaction()
 
+    def _roll_back_if_failed(self, status: Status) -> None:
+        """Raise inside the act's transaction to roll back a failed step.
+
+        Only for a node that keeps no failed step's writes
+        (:attr:`_KEEPS_FAILED_STEP_WRITES`).
+        """
+        if status == Status.FAILURE and not self._KEEPS_FAILED_STEP_WRITES:
+            raise _StepFailed
+
     def _commit_then_finish(self) -> Iterator[py_trees.behaviour.Behaviour]:
         """Tick the commit child, then :meth:`_after_commit`.
 
@@ -239,6 +248,13 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
                 status = self.update()
                 if status == Status.SUCCESS and self._entry_published:
                     yield from self._commit_then_finish()
+                else:
+                    self._roll_back_if_failed(status)
+        except _StepFailed:
+            self.logger.debug(
+                "%s: the step failed, so nothing the act wrote is kept",
+                self.name,
+            )
         except _CommitRefused as refused:
             reason = str(refused)
             self.logger.info(
@@ -292,11 +308,30 @@ class EmitsWithComposedCommit(ComposesLedgerCommit, _EmitSingleActivityBase):
     only once the entry has committed, so a node never reports a send whose
     act was then rolled back; a send that publishes no entry reports at
     once, as an emit without a commit does.
+
+    The default :meth:`_record_sent` publishes the sent activity as an entry
+    of the node's ``case_id`` under the class's ``_SENT_SEMANTIC_TYPE``; a
+    node whose type is chosen per act overrides it instead.
     """
+
+    #: The ledger ``semantic_type`` of the activity the node sends.
+    _SENT_SEMANTIC_TYPE: ClassVar[str]
+    #: The case the sent activity's entry is committed to.
+    case_id: str
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._unreported: list[tuple[str, str]] = []
+
+    def _record_sent(self, activity_id: str, activity_blob: str) -> None:
+        # The commit is this node's child, run once the activity is queued;
+        # the sealed blob is the snapshot (VM-08-003).
+        self._publish_sent_activity(
+            case_id=self.case_id,
+            activity_id=activity_id,
+            activity_blob=activity_blob,
+            semantic_type=self._SENT_SEMANTIC_TYPE,
+        )
 
     def initialise(self) -> None:
         super().initialise()

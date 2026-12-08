@@ -62,10 +62,11 @@ class AnnounceVulnerabilityCaseReceivedUseCase:
         self,
         dl: CasePersistence,
         request: AnnounceVulnerabilityCaseReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
         inbox_replay: InboxReplayPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._inbox_replay = inbox_replay

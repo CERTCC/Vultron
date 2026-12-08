@@ -41,6 +41,7 @@ from vultron.errors import (
     VultronBTInternalError,
     VultronNotFoundError,
     VultronValidationError,
+    VultronWiringError,
 )
 
 _CASE = "https://example.org/cases/followed"
@@ -139,3 +140,15 @@ def test_an_id_that_names_no_status_is_a_fault(dl: SqliteDataLayer) -> None:
 
     with pytest.raises(VultronBTInternalError):
         node._written_case_id()
+
+
+def test_a_refusal_naming_no_status_entry_is_a_wiring_fault() -> None:
+    """A refused commit names its RM step; with no entry to name, our fault.
+
+    Defensive: the commit loop always stops at an entry this node published,
+    so only a direct call reaches the branch.
+    """
+    node = CommitParticipantStatusEntriesNode(status_ids=[])
+
+    with pytest.raises(VultronWiringError, match="no status entry"):
+        node._on_commit_refused("refused")

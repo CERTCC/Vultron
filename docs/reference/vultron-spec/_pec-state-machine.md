@@ -365,7 +365,7 @@ from vultron.metadata.specs.docs_render import requirement_callout; print(requir
 
 Before the CASE_MANAGER delivers full case content (`Announce(VulnerabilityCase)` carrying report details, vulnerability description, and sensitive notes), the recipient is an **active participant**:
 
-1. The participant has **joined the case**: the case initialization sequence seated it, or it accepted the stub Invite, and it has not been removed.
+1. The participant has **joined the case**: case initialization seated it, or it accepted the stub Invite, and it has not been removed.
 2. The participant is a **signatory to the active embargo** (its row for the active embargo is `AGREED`), **or** no embargo is in force (EM is not `ACTIVE` or `REVISE`).
 
 Content stops for a participant whose closure the ledger records, after the entries that record its own closure.

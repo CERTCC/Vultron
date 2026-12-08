@@ -25,12 +25,13 @@ from fastapi.testclient import TestClient
 
 from test.demo.conftest import node_config
 from test.support.act_clock import ACT_AT
-from test.support.act_runner import in_act, run_in_act
+from test.support.act_runner import run_in_act
 from test.support.objects import authored_at, make, with_times
 from test.support.received import delivered, peer_position, received_event
 from test.support.signing import signed_body
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
+from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.driving.fastapi.inbox_handler import (
     handle_inbox_item,
 )
@@ -422,6 +423,7 @@ def test_sync_predecessor_mismatch_reject_and_replay(
                 case_actor_dl,
                 reject_for_case_actor,
                 sync_port=SyncActivityAdapter(case_actor_dl),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -725,6 +727,7 @@ def test_a_diverged_replica_converges_after_the_case_managers_reseed(
     copy reflects (SYNC-16-023).  The peer ends with the CASE_MANAGER's case
     file and chain tail, and neither ledger records the fault (SYNC-16-002).
     """
+    from test.support.embargo_entry_commits import commit_embargo_entries
     from test.support.embargo_register import propose, write_consent_rows
     from test.support.future_dates import days_from_now
     from test.support.inbox_replay import held_depth
@@ -733,10 +736,7 @@ def test_a_diverged_replica_converges_after_the_case_managers_reseed(
         TriggerActivityAdapter,
     )
     from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
-    from vultron.core.behaviors.embargo.copy_commit import (
-        commit_and_apply_embargo_entries,
-        consent_row_entry,
-    )
+    from vultron.core.behaviors.embargo.copy_commit import consent_row_entry
     from vultron.core.models.case import VulnerabilityCase
     from vultron.core.models.case_participant import CaseParticipant
     from vultron.core.models.embargo_apply import (
@@ -835,31 +835,31 @@ def test_a_diverged_replica_converges_after_the_case_managers_reseed(
         diverged.embargo_consents = []
         peer_dl.save(diverged)
 
-    with in_act():
-        commit_and_apply_embargo_entries(
-            case_actor_dl,
-            case.id_,
-            [
-                consent_row_entry(
-                    datalayer=case_actor_dl,
-                    trigger_activity=TriggerActivityAdapter(case_actor_dl),
-                    actor_id=case_actor_id,
-                    case_id=case.id_,
-                    change=ConsentRowChange(
-                        verb=ConsentRowVerb.UPDATE,
-                        row=EmbargoConsent(
-                            embargo_id=embargo.id_,
-                            state=EmbargoConsentState.INVITED,
-                            attributed_to=peer_actor_id,
-                        ),
-                    ),
-                    cause_id=f"{case.id_}/activities/invite",
-                    sync_port=SyncActivityAdapter(case_actor_dl),
-                    in_reply_to=None,
-                    at=authored_at(),
-                )
-            ],
-        )
+    row_change = ConsentRowChange(
+        verb=ConsentRowVerb.UPDATE,
+        row=EmbargoConsent(
+            embargo_id=embargo.id_,
+            state=EmbargoConsentState.INVITED,
+            attributed_to=peer_actor_id,
+        ),
+    )
+
+    commit_embargo_entries(
+        case_actor_dl,
+        case_actor_id,
+        case.id_,
+        [
+            consent_row_entry(
+                trigger_activity=TriggerActivityAdapter(case_actor_dl),
+                actor_id=case_actor_id,
+                case_id=case.id_,
+                change=row_change,
+                cause_id=f"{case.id_}/activities/invite",
+                in_reply_to=None,
+                at=authored_at(),
+            )
+        ],
+    )
     manager_ledger = ledger_entries(case_actor_dl, case.id_)
     assert len(manager_ledger) == 1
 

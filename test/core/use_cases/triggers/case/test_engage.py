@@ -8,6 +8,7 @@ import pytest
 from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
@@ -168,6 +169,7 @@ class TestEngageCaseRMTransitionViaBT:
                 request,
                 trigger_activity=TriggerActivityAdapter(self.dl),
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -213,6 +215,7 @@ class TestEngageCaseRMTransitionViaBT:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -264,6 +267,7 @@ class TestEngageCaseRMTransitionViaBT:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -303,6 +307,7 @@ class TestEngageCaseRMTransitionViaBT:
                     ),
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -332,6 +337,7 @@ class TestEngageCaseRMTransitionViaBT:
                     ),
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -357,6 +363,7 @@ class TestEngageCaseRMTransitionViaBT:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -372,6 +379,7 @@ class TestEngageCaseRMTransitionViaBT:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -387,19 +395,22 @@ class TestEngageCaseRMTransitionViaBT:
                     request,
                     trigger_activity=TriggerActivityAdapter(self.dl),
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
 
 def test_a_run_that_recorded_no_rm_before_state_is_a_wiring_fault() -> None:
     """The narrative log never guesses the state engage moved from."""
+    dl = SqliteDataLayer("sqlite:///:memory:", actor_id="urn:test:actor")
     use_case = SvcEngageCaseUseCase(
-        SqliteDataLayer("sqlite:///:memory:", actor_id="urn:test:actor"),
+        dl,
         EngageCaseTriggerRequest(
             actor_id="urn:test:actor", case_id="urn:uuid:case"
         ),
         trigger_activity=None,
         clock=SystemClock(),
+        **use_case_ports(dl),
     )
 
     use_case._result_out = {}  # as a run that never ticked the lookup leaves it

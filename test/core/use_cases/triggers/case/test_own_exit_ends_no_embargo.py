@@ -35,6 +35,7 @@ from test.core.use_cases.triggers.case.test_leave import (
 )
 from test.support.act_runner import run_in_act
 from test.support.objects import make
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
@@ -65,6 +66,7 @@ def _leave(dl: SqliteDataLayer, actor_id: str, case_id: str) -> None:
             LeaveCaseTriggerRequest(actor_id=actor_id, case_id=case_id),
             trigger_activity=TriggerActivityAdapter(dl),
             clock=SystemClock(),
+            **use_case_ports(dl),
         )
     )
 
@@ -76,6 +78,7 @@ def _defer(dl: SqliteDataLayer, actor_id: str, case_id: str) -> None:
             DeferCaseTriggerRequest(actor_id=actor_id, case_id=case_id),
             trigger_activity=TriggerActivityAdapter(dl),
             clock=SystemClock(),
+            **use_case_ports(dl),
         )
     )
 

@@ -37,7 +37,7 @@ from test.support.case_creation import (
     MANAGER,
     OWNER,
     PROPOSAL,
-    CreationOrderStore,
+    CreationStore,
     accept_case_proposal,
     case_proposal_event,
 )
@@ -68,7 +68,7 @@ def _object_id(value: object) -> object:
     return getattr(value, "id_", value)
 
 
-def _answers(dl: CreationOrderStore) -> list[Any]:
+def _answers(dl: CreationStore) -> list[Any]:
     """Every queued Accept or Reject whose object is the proposal."""
     queued = [dl.read(activity_id) for activity_id in dl.outbox_list()]
     return [
@@ -84,9 +84,9 @@ def _answer_of(
     verb: str,
     disposition: HandlerDisposition,
     *,
-    dl: CreationOrderStore | None = None,
+    dl: CreationStore | None = None,
     event: CreateCaseProposalReceivedEvent | None = None,
-) -> tuple[CreationOrderStore, Any]:
+) -> tuple[CreationStore, Any]:
     creation = accept_case_proposal(call_out=call_out, dl=dl, event=event)
     assert creation.result.disposition is disposition
     (answer,) = _answers(creation.dl)
@@ -156,7 +156,7 @@ def test_a_redelivered_proposal_gets_the_same_answer_once(
     assert creation.dl.outbox_list() == queued
 
 
-def _sealed_body(dl: CreationOrderStore, activity_id: str) -> str:
+def _sealed_body(dl: CreationStore, activity_id: str) -> str:
     """The body the outbox delivers for *activity_id* (VM-08-003)."""
     sealed = dl.read(sealed_body_id(activity_id))
     body = getattr(sealed, "body", None)

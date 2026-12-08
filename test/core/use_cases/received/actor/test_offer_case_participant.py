@@ -2335,7 +2335,9 @@ class TestActorSuggestionAnswersAreSentOnceOnRetry:
             )
             # The answer is queued, so the failed commit escapes rather than
             # failing the tree into another arm (BT-14-001).
-            with pytest.raises(VultronBTInternalError, match="commit failed"):
+            with pytest.raises(
+                VultronBTInternalError, match="ForcedCommitFailure"
+            ):
                 self._run(use_case_class, dl, event)
         (answer_id,) = failed
         # The failed act keeps nothing it queued (CLP-07-015).
@@ -2437,7 +2439,9 @@ class TestAFailedAnswerCommitDoesNotFallThrough:
                     kw["semantic_type"] == "accept_actor_recommendation"
                 ),
             )
-            with pytest.raises(VultronBTInternalError, match="commit failed"):
+            with pytest.raises(
+                VultronBTInternalError, match="ForcedCommitFailure"
+            ):
                 run_in_act(
                     OfferActorToCaseReceivedUseCase(
                         dl,

@@ -17,16 +17,18 @@
 from __future__ import annotations
 
 import logging
-from typing import cast
 
 import py_trees
 from py_trees.common import Status
 from py_trees.ports import NoDataAvailable
 
 from vultron.core.behaviors.helpers import (
+    SYNC_PORT_INPUT,
+    SYNC_PORT_REMAPPING,
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
     PortInformation,
+    read_sync_port,
 )
 from vultron.core.behaviors.idempotency import DeclaredRefusalMixin
 from vultron.core.behaviors.log_entry import require_log_entry
@@ -345,15 +347,16 @@ class SendRejectLogEntryNode(DeclaredRefusalMixin, DataLayerActionWithPorts):
     own refusal in :meth:`_refusal_of`.
     """
 
+    _sync_port: SyncActivityPort
+
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._sync_port: SyncActivityPort | None = None
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
         "activity": PortInformation(data_type=object, required=True),
         "tail_hash": PortInformation(data_type=str, required=True),
-        "sync_port": PortInformation(data_type=object, required=False),
+        **SYNC_PORT_INPUT,
     }
 
     @classmethod
@@ -361,19 +364,14 @@ class SendRejectLogEntryNode(DeclaredRefusalMixin, DataLayerActionWithPorts):
         return {
             "activity": "/activity",
             "tail_hash": "/tail_hash",
-            "sync_port": "/sync_port",
+            **SYNC_PORT_REMAPPING,
         }
 
     def initialise(self) -> None:
         super().initialise()
+        self._sync_port = read_sync_port(self)
         self.activity = self.get_input("activity")
         self.tail_hash: str = self.get_input("tail_hash")
-        try:
-            self._sync_port = cast(
-                SyncActivityPort, self.get_input("sync_port")
-            )
-        except NoDataAvailable, NotImplementedError:
-            self._sync_port = None
 
     def update(self) -> Status:
         if self.actor_id is None:
@@ -384,10 +382,6 @@ class SendRejectLogEntryNode(DeclaredRefusalMixin, DataLayerActionWithPorts):
         entry = require_log_entry(self.activity, self.name)
 
         sender_id = getattr(self.activity, "actor_id", None)
-        if self._sync_port is None:
-            raise VultronWiringError(
-                f"{self.name}: sync_port must be injected to send rejection"
-            )
         if not sender_id:
             raise VultronValidationError(
                 f"{self.name}: activity.actor_id missing for rejection target"

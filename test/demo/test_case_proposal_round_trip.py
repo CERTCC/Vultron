@@ -90,6 +90,7 @@ from test.demo.conftest import (
 from test.support.act_runner import run_in_act
 from test.support.objects import authored_at
 from test.support.received import received_event, received_of_type
+from test.support.use_case_ports import use_case_ports
 from vultron.config import app_config_scope
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
@@ -629,7 +630,7 @@ class TestCaseProposalRoundTrip:
             ).model_copy(update={"receiving_actor_id": reporter_actor_id})
             return run_in_act(
                 AnnounceVulnerabilityCaseReceivedUseCase(
-                    reporter_iso.dl, event
+                    reporter_iso.dl, event, **use_case_ports(reporter_iso.dl)
                 )
             )
 

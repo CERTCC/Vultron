@@ -34,6 +34,7 @@ from py_trees.common import Status
 from test.support.act_runner import run_in_act, run_tree
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTExecutionResult
@@ -432,6 +433,7 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
                 request,
                 trigger_activity=self.trigger_activity,
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
         after = set(self.dl.outbox_list())
@@ -484,6 +486,7 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
                 request,
                 trigger_activity=self.trigger_activity,
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
         assert result.status_id is not None
@@ -580,6 +583,7 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
                 request,
                 trigger_activity=self.trigger_activity,
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
         (activity_id,) = set(self.dl.outbox_list()) - before
@@ -673,6 +677,7 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
                 request,
                 trigger_activity=self.trigger_activity,
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -722,6 +727,7 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
                 request,
                 trigger_activity=self.trigger_activity,
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -784,6 +790,7 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
                     request,
                     trigger_activity=self.trigger_activity,
                     clock=SystemClock(),
+                    **use_case_ports(self.dl),
                 )
             )
 
@@ -819,6 +826,7 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
             request,
             trigger_activity=self.trigger_activity,
             clock=SystemClock(),
+            **use_case_ports(self.dl),
         )
         result = run_in_act(use_case)
 
@@ -1851,6 +1859,7 @@ class TestValidateTriggerTransitions:
                 request,
                 trigger_activity=self.trigger_activity,
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -2179,6 +2188,7 @@ class TestSoleObserverVfdGuard:
                 request,
                 trigger_activity=self.trigger_activity,
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 
@@ -2330,9 +2340,10 @@ class TestVendorVfdRoleGuard:
             pxa_state=pxa_state,
         )
         as_coordinator = actor is self.coord_actor
+        dl = self.coord_dl if as_coordinator else self.dl
         return run_in_act(
             SvcAddParticipantStatusUseCase(
-                self.coord_dl if as_coordinator else self.dl,
+                dl,
                 request,
                 trigger_activity=(
                     self.coord_trigger_activity
@@ -2340,6 +2351,7 @@ class TestVendorVfdRoleGuard:
                     else self.trigger_activity
                 ),
                 clock=SystemClock(),
+                **use_case_ports(dl),
             )
         )
 
@@ -2480,6 +2492,7 @@ class TestCrossMachineEntailments:
                 request,
                 trigger_activity=self.trigger_activity,
                 clock=SystemClock(),
+                **use_case_ports(self.dl),
             )
         )
 

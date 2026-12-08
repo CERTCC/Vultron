@@ -149,11 +149,12 @@ class _CaseContentOfferReceivedUseCase:
         dl: CasePersistence,
         request: CaseContentOfferEvent,
         trigger_activity: TriggerActivityPort | None = None,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         call_out: CaseContentOfferCallOutBundle = (
             CASE_CONTENT_OFFER_DETERMINISTIC
         ),
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._request = request
@@ -195,21 +196,22 @@ class OfferVulnerabilityItemToCaseReceivedUseCase(
         dl: CasePersistence,
         request: OfferVulnerabilityItemToCaseReceivedEvent,
         trigger_activity: TriggerActivityPort | None = None,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         call_out: CaseContentOfferCallOutBundle = (
             CASE_CONTENT_OFFER_DETERMINISTIC
         ),
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         # Restated so ``request`` names the event this handler's row routes
         # (HP-02-002); the base class does the work.
         super().__init__(
             dl,
             request,
-            trigger_activity,
-            sync_port,
-            wire_render_port,
-            call_out,
+            trigger_activity=trigger_activity,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+            call_out=call_out,
         )
 
 
@@ -225,21 +227,22 @@ class OfferCaseReferenceToCaseReceivedUseCase(
         dl: CasePersistence,
         request: OfferCaseReferenceToCaseReceivedEvent,
         trigger_activity: TriggerActivityPort | None = None,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         call_out: CaseContentOfferCallOutBundle = (
             CASE_CONTENT_OFFER_DETERMINISTIC
         ),
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         # Restated so ``request`` names the event this handler's row routes
         # (HP-02-002); the base class does the work.
         super().__init__(
             dl,
             request,
-            trigger_activity,
-            sync_port,
-            wire_render_port,
-            call_out,
+            trigger_activity=trigger_activity,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+            call_out=call_out,
         )
 
 
@@ -255,21 +258,22 @@ class OfferVulnerabilityItemUpdateReceivedUseCase(
         dl: CasePersistence,
         request: OfferVulnerabilityItemUpdateReceivedEvent,
         trigger_activity: TriggerActivityPort | None = None,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         call_out: CaseContentOfferCallOutBundle = (
             CASE_CONTENT_OFFER_DETERMINISTIC
         ),
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         # Restated so ``request`` names the event this handler's row routes
         # (HP-02-002); the base class does the work.
         super().__init__(
             dl,
             request,
-            trigger_activity,
-            sync_port,
-            wire_render_port,
-            call_out,
+            trigger_activity=trigger_activity,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+            call_out=call_out,
         )
 
 
@@ -292,9 +296,10 @@ class _CaseContentOfferAnswerReceivedUseCase:
         self,
         dl: CasePersistence,
         request: CaseContentOfferAnswerEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         # The tree's answer to the sender's stamped ledger position may
@@ -347,14 +352,19 @@ class AcceptVulnerabilityItemOfferReceivedUseCase(
         self,
         dl: CasePersistence,
         request: AcceptVulnerabilityItemOfferReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         # Restated so ``request`` names the event this handler's row routes
         # (HP-02-002); the base class does the work.
         super().__init__(
-            dl, request, sync_port, wire_render_port, trigger_activity
+            dl,
+            request,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+            trigger_activity=trigger_activity,
         )
 
 
@@ -369,14 +379,19 @@ class RejectVulnerabilityItemOfferReceivedUseCase(
         self,
         dl: CasePersistence,
         request: RejectVulnerabilityItemOfferReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         # Restated so ``request`` names the event this handler's row routes
         # (HP-02-002); the base class does the work.
         super().__init__(
-            dl, request, sync_port, wire_render_port, trigger_activity
+            dl,
+            request,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+            trigger_activity=trigger_activity,
         )
 
 
@@ -391,14 +406,19 @@ class AcceptCaseReferenceOfferReceivedUseCase(
         self,
         dl: CasePersistence,
         request: AcceptCaseReferenceOfferReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         # Restated so ``request`` names the event this handler's row routes
         # (HP-02-002); the base class does the work.
         super().__init__(
-            dl, request, sync_port, wire_render_port, trigger_activity
+            dl,
+            request,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+            trigger_activity=trigger_activity,
         )
 
 
@@ -413,14 +433,19 @@ class RejectCaseReferenceOfferReceivedUseCase(
         self,
         dl: CasePersistence,
         request: RejectCaseReferenceOfferReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         # Restated so ``request`` names the event this handler's row routes
         # (HP-02-002); the base class does the work.
         super().__init__(
-            dl, request, sync_port, wire_render_port, trigger_activity
+            dl,
+            request,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+            trigger_activity=trigger_activity,
         )
 
 
@@ -435,14 +460,19 @@ class AcceptVulnerabilityItemUpdateOfferReceivedUseCase(
         self,
         dl: CasePersistence,
         request: AcceptVulnerabilityItemUpdateOfferReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         # Restated so ``request`` names the event this handler's row routes
         # (HP-02-002); the base class does the work.
         super().__init__(
-            dl, request, sync_port, wire_render_port, trigger_activity
+            dl,
+            request,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+            trigger_activity=trigger_activity,
         )
 
 
@@ -457,14 +487,19 @@ class RejectVulnerabilityItemUpdateOfferReceivedUseCase(
         self,
         dl: CasePersistence,
         request: RejectVulnerabilityItemUpdateOfferReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         # Restated so ``request`` names the event this handler's row routes
         # (HP-02-002); the base class does the work.
         super().__init__(
-            dl, request, sync_port, wire_render_port, trigger_activity
+            dl,
+            request,
+            sync_port=sync_port,
+            wire_render_port=wire_render_port,
+            trigger_activity=trigger_activity,
         )
 
 
