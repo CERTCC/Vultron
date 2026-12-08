@@ -10,13 +10,7 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""What a case or embargo ``Invite`` in a ledger entry names.
-
-Each reader returns ``None`` when the payload does not name the thing, so the
-derivation reports or skips the entry rather than guessing.
-"""
-
-from __future__ import annotations
+"""What a case or embargo ``Invite`` names, read from its wire shape."""
 
 from collections.abc import Mapping
 
@@ -55,3 +49,14 @@ def invited_embargo(invite: object) -> str | None:
     return (
         actor_uri(invite.get("object")) if isinstance(invite, dict) else None
     )
+
+
+def proposer_of(invite: Mapping[str, object], actor: str | None) -> str | None:
+    """Who proposed the embargo an ``Invite`` sent by *actor* invites to.
+
+    Its ``attributedTo`` when the CASE_MANAGER relayed it for the proposer,
+    else *actor*, the proposer that sent it and so names no ``attributedTo``
+    (CM-24-002, CM-24-021).
+    """
+    attributed = first_present(invite, "attributedTo", "attributed_to")
+    return actor_uri(attributed) or actor

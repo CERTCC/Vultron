@@ -32,6 +32,11 @@ complete histories. Continuing towards our goal of measuring efficacy,
 we return to considering the balance between skill and luck in
 determining our observed outcomes.
 
+!!! info "Not built"
+
+    No code in the reference implementation computes the skill coefficient $\alpha_d$ that this page defines.
+    The measures that the code builds add the weight $1 - f_d$ of each desideratum that a case meets, as [The weight of a desideratum](judging_against_chance.md#the-weight-of-a-desideratum) describes.
+
 ## A Measure of Skill in CVD
 
 We have established a set of desiderata $\mathbb{D}$ that we would like

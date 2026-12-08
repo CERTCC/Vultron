@@ -709,7 +709,7 @@ def _relay(proposer: str) -> dict[str, str]:
     return {"target": VENDOR, "attributedTo": proposer}
 
 
-@pytest.mark.spec("CEH-04-021")
+@pytest.mark.spec("CEH-04-024")
 @pytest.mark.spec("CEH-03-009")
 def test_each_proposed_register_entry_is_one_proposal_event() -> None:
     """A proposal its proposer sent names it as ``actor``; one the
@@ -767,7 +767,7 @@ def test_each_proposed_register_entry_is_one_proposal_event() -> None:
     )
 
 
-@pytest.mark.spec("CEH-04-021")
+@pytest.mark.spec("CEH-04-024")
 def test_a_reinvitation_to_an_activated_proposal_is_no_proposal() -> None:
     """After its activation, an Invite to the embargo is the late
     accepter's fresh Invite, naming the proposer it relays for
@@ -789,7 +789,7 @@ def test_a_reinvitation_to_an_activated_proposal_is_no_proposal() -> None:
     assert (proposal.log_index, proposal.proposer) == (sent, REPORTER)
 
 
-@pytest.mark.spec("CEH-04-021")
+@pytest.mark.spec("CEH-04-024")
 def test_a_proposal_naming_no_embargo_or_proposer_is_reported() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
@@ -822,7 +822,7 @@ def test_a_proposal_naming_no_embargo_or_proposer_is_reported() -> None:
     assert len(history.unreadable_entries) == 2
 
 
-@pytest.mark.spec("CEH-04-021")
+@pytest.mark.spec("CEH-04-024")
 def test_a_repeat_invite_naming_no_proposer_changes_nothing() -> None:
     """A copy of a recorded proposal records nothing, so a copy naming no
     proposer is not reported; nor is a late copy of an unattributed

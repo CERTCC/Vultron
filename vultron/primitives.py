@@ -25,6 +25,9 @@ Note the original reason has expired. They were relocated to avoid creating
 prohibition is repealed by ADR-0099 and wire may now name core model types
 directly. The relocation still stands on the reason above.
 
+:func:`validation_problems` is the one line of text every reader that
+reports an unreadable record gives a Pydantic failure (CS-22-001).
+
 This module MUST NOT import from ``vultron.core``, ``vultron.config``,
 ``vultron.wire``, or ``vultron.adapters``.
 """
@@ -34,7 +37,7 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Annotated, TypeVar
 
-from pydantic import AfterValidator
+from pydantic import AfterValidator, ValidationError
 
 _BLANK_MESSAGE = "must be a non-empty string"
 
@@ -170,3 +173,20 @@ __all__ = [
     "require_non_empty",
     "same_actor_id",
 ]
+
+
+def validation_problems(exc: ValidationError, *, root: str | None) -> str:
+    """*exc*'s errors on one line, each with the field it is about.
+
+    Args:
+        exc: The validation failure.
+        root: The name to give an error about the whole record, which has no
+            field; ``None`` gives such an error its message alone.
+    """
+    problems: list[str] = []
+    for error in exc.errors(include_input=False):
+        where = ".".join(str(part) for part in error["loc"]) or root
+        problems.append(
+            error["msg"] if where is None else f"{where}: {error['msg']}"
+        )
+    return "; ".join(problems)

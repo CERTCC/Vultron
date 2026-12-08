@@ -16,7 +16,8 @@
 :class:`~vultron.measure.history.CaseEventHistory`, never the ledger: the
 invitations, answers and timeouts are its consent events, the revisions its
 embargo starts, their proposers and the proposals never activated its
-embargo proposals, and the case's close its ``CASE_CLOSED`` event.
+embargo proposals, and the case's close its ``CASE_CLOSED`` event.  The
+embargo breaches are read from its public-state observations (ADR-0226).
 ``docs/topics/measuring_cvd/embargo_desiderata.md`` defines the measures.
 """
 
@@ -33,8 +34,10 @@ from vultron.measure.history import (
     EventKind,
     GapLabel,
     IntervalForm,
+    PublicStateObservation,
     SignalReport,
 )
+from vultron.measure.preferences.breach import BREACH_SIGNALS, EmbargoBreach
 from vultron.measure.preferences.model import (
     EMBARGO_OUTLIVE_ALLOWANCE,
     CasePathCounts,
@@ -123,7 +126,7 @@ class _Revisions(NamedTuple):
 
 def _revisions(history: CaseEventHistory) -> _Revisions:
     """Whether the default embargo was replaced, and the other revisions,
-    split by the participant that proposed each (CEH-08-008).
+    split by the participant that proposed each (CEH-08-011).
 
     The default embargo is the one the case's creation seated (EP-04-012);
     a revision is an embargo start that replaced an embargo in force.  Its
@@ -159,7 +162,7 @@ def _revisions(history: CaseEventHistory) -> _Revisions:
 
 
 def _unactivated_proposals(history: CaseEventHistory) -> int:
-    """The revision proposals the Case Owner never activated (CEH-08-007).
+    """The revision proposals the Case Owner never activated (CEH-08-010).
 
     A revision proposal is one made while an embargo was in force; it was
     activated when its embargo started.  One that was rejected, cancelled,
@@ -314,6 +317,76 @@ def _outlive(
     )
 
 
+def _embargo_roots(history: CaseEventHistory) -> dict[str, str]:
+    """Each started embargo's first embargo, through every revision.
+
+    A revision continues the embargo it replaces, as the outlive and
+    duration readings take it (:func:`_exit_of`), so an embargo revised
+    while P stood is breached once.
+    """
+    roots: dict[str, str] = {}
+    for start in history.of_kind(_K.EMBARGO_START):
+        if start.embargo_id is None:  # CaseEvent refuses this; for typing
+            continue
+        replaced = start.replaces_embargo_id
+        roots[start.embargo_id] = (
+            roots.get(replaced, replaced) if replaced else start.embargo_id
+        )
+    return roots
+
+
+def _breaches(history: CaseEventHistory) -> list[EmbargoBreach]:
+    """Each embargo that P or X reached while in force, once (CEH-08-007).
+
+    A signal breaches only the embargo in force when the case first
+    observed it: information already public when a later embargo starts
+    breaks none.  Every observation of P or X received while a breached
+    embargo was in force is a perspective on its one breach, and none is
+    chosen over another or counted against anyone (CEH-08-008,
+    CEH-08-009): "even if participant A says 'I posted it', that's still
+    just one of the facts of the evidence for 'it's public'" (maintainer,
+    2026-12-08).
+    """
+    roots = _embargo_roots(history)
+
+    def chain(embargo: str | None) -> str | None:
+        return None if embargo is None else roots.get(embargo, embargo)
+
+    first_chain: dict[CSEvent, str | None] = {}
+    for observation in history.observations:
+        first_chain.setdefault(
+            observation.signal, chain(observation.embargo_id)
+        )
+    #: Each breached chain's signals: those it was in force for when the
+    #: case first observed them.
+    breaching: dict[str, list[CSEvent]] = {}
+    for signal in BREACH_SIGNALS:
+        root = first_chain.get(signal)
+        if root is not None:
+            breaching.setdefault(root, []).append(signal)
+    perspectives: dict[str, list[PublicStateObservation]] = {}
+    for observation in history.observations:
+        root = chain(observation.embargo_id)
+        if observation.signal in BREACH_SIGNALS and root in breaching:
+            perspectives.setdefault(root, []).append(observation)
+    breaches: list[EmbargoBreach] = []
+    for root, kept in perspectives.items():
+        signals = breaching[root]
+        first = next(p for p in kept if p.signal in signals)
+        if first.embargo_id is None:  # its chain is a root; for typing
+            continue
+        breaches.append(
+            EmbargoBreach(
+                embargo_id=first.embargo_id,
+                signals=signals,
+                first_reported_at=first.committed_at,
+                first_log_index=first.log_index,
+                perspectives=kept,
+            )
+        )
+    return breaches
+
+
 def path_preferences(
     history: CaseEventHistory,
     *,
@@ -369,6 +442,7 @@ def path_preferences(
                 )
                 is not None
             ],
+            embargo_breaches=_breaches(history),
         ),
     )
     logger.debug(

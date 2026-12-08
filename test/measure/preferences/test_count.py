@@ -272,7 +272,7 @@ def _activate(ledger: Ledger, embargo_id: str) -> int:
     )
 
 
-@pytest.mark.spec("CEH-08-007")
+@pytest.mark.spec("CEH-08-010")
 def test_a_rejected_a_cancelled_and_an_open_proposal_are_unactivated() -> None:
     """Three revision proposals the Case Owner never activated, one of
     each; the activated one, which replaces the default, is not among
@@ -299,7 +299,7 @@ def test_a_rejected_a_cancelled_and_an_open_proposal_are_unactivated() -> None:
     assert (case.default_replaced, case.revisions) == (True, 0)
 
 
-@pytest.mark.spec("CEH-08-007")
+@pytest.mark.spec("CEH-08-010")
 def test_a_proposal_against_the_default_embargo_is_a_revision_proposal() -> (
     None
 ):
@@ -319,7 +319,7 @@ def test_a_proposal_against_the_default_embargo_is_a_revision_proposal() -> (
     assert case.default_replaced is False
 
 
-@pytest.mark.spec("CEH-08-007")
+@pytest.mark.spec("CEH-08-010")
 def test_a_proposal_with_no_embargo_in_force_is_no_revision_proposal() -> None:
     """A first proposal revises nothing, so one left open is not counted;
     nor is one made after the embargo in force ended."""
@@ -341,7 +341,7 @@ def test_a_proposal_with_no_embargo_in_force_is_no_revision_proposal() -> None:
     assert _counts(ledger).case.unactivated_proposals == 0
 
 
-@pytest.mark.spec("CEH-08-008")
+@pytest.mark.spec("CEH-08-011")
 def test_the_revisions_are_split_by_their_proposers() -> None:
     """The reporter's replacement of the default is left out; the vendor's
     and the reporter's later revisions count once each, and a revision
@@ -362,7 +362,7 @@ def test_the_revisions_are_split_by_their_proposers() -> None:
     assert case.unactivated_proposals == 0
 
 
-@pytest.mark.spec("CEH-08-008")
+@pytest.mark.spec("CEH-08-011")
 @pytest.mark.parametrize(
     ("fields", "message"),
     [
@@ -553,7 +553,7 @@ def test_a_participant_is_counted_once() -> None:
         )
 
 
-@pytest.mark.spec("CEH-04-021")
+@pytest.mark.spec("CEH-04-024")
 def test_a_recorded_revision_replaces_the_default_and_is_answered() -> None:
     """``rcv-embargo``: the reporter's proposal replaces the default embargo,
     and the vendor accepts its Invite (entries 31 and 32).  The proposal is

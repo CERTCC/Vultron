@@ -72,6 +72,8 @@ def _entry(embargo_id: str, status: S, **kw: Any) -> EmbargoEvent:
 def _change(embargo_id: str, trigger: T, **kw: Any) -> RegisterChange:
     if trigger == T.PROPOSE:
         kw.setdefault("embargo", stand_in(embargo_id))
+    if trigger == T.ACTIVATE:
+        kw.setdefault("start_time", ACT_AT)
     return RegisterChange(embargo_id=embargo_id, trigger=trigger, **kw)
 
 
@@ -108,6 +110,38 @@ def test_activation_supersedes_and_records_what_it_replaced() -> None:
     assert _statuses(after) == {A: S.SUPERSEDED, B: S.ACTIVE}
     assert after[1].replaces == A
     assert after[0].replaces is None
+
+
+@pytest.mark.spec("VP-05-003")
+def test_an_activated_embargo_starts_at_the_steps_instant() -> None:
+    """The entry put in force starts when it was accepted (#6985).
+
+    The embargo it supersedes keeps the start it had, and so does every
+    other step.
+    """
+    before = [_entry(A, S.ACTIVE), _entry(B, S.PROPOSED)]
+    accepted_at = ACT_AT + timedelta(days=1)
+    after = apply_register_step(
+        before,
+        [
+            _change(B, T.ACTIVATE, start_time=accepted_at),
+            _change(A, T.SUPERSEDE),
+        ],
+    )
+    assert after[1].start_time == accepted_at
+    assert after[0].start_time == before[0].start_time
+    later = apply_register_step(after, [_change(C, T.PROPOSE)])
+    assert [e.start_time for e in later[:2]] == [e.start_time for e in after]
+
+
+@pytest.mark.parametrize(
+    "trigger", [T.ACTIVATE, T.SUPERSEDE, T.REJECT, T.CANCEL]
+)
+def test_only_an_activation_carries_a_start(trigger: T) -> None:
+    """A start is required on ACTIVATE and refused on any other trigger."""
+    start = None if trigger == T.ACTIVATE else ACT_AT
+    with pytest.raises(ValidationError, match="start time is required"):
+        RegisterChange(embargo_id=A, trigger=trigger, start_time=start)
 
 
 def test_termination_cancels_every_open_proposal_in_the_same_step() -> None:

@@ -17,6 +17,7 @@
 and the CASE_MANAGER's stub Invite emit."""
 
 from collections.abc import Callable, Iterator
+from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -60,6 +61,7 @@ from vultron.core.models.events import MessageSemantics
 from vultron.core.models.events.actor import (
     AnnounceVulnerabilityCaseReceivedEvent,
 )
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
@@ -1206,6 +1208,60 @@ class TestSeedAnnouncedCaseNode:
             copied: "urn:manager-copied",
             unrecorded: "urn:relayed-unrecorded",
         }
+
+    @pytest.mark.spec("VP-05-003")
+    @pytest.mark.spec("CM-23-016")
+    @pytest.mark.spec("PCR-02-004")
+    @pytest.mark.parametrize(
+        "holds_case", [True, False], ids=["replace", "seed"]
+    )
+    def test_a_copy_restarts_a_held_proposal_record_its_register_activated(
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        holds_case: bool,
+    ) -> None:
+        """The replica held the proposal's record; the copy shows the embargo
+        activated a day later, and the record starts with that entry.
+
+        Both paths restart it: replacing a held case, and seeding one the
+        replica did not hold yet.
+        """
+        proposed_at = authored_at() - timedelta(days=2)
+        accepted_at = proposed_at + timedelta(days=1)
+        proposal = make(
+            EmbargoEvent,
+            id_=f"{CASE_ID2}/embargo_events/activated",
+            context=CASE_ID2,
+            start_time=proposed_at,
+            end_time=days_from_now(45),
+        )
+        dl.create(proposal)
+        if holds_case:
+            dl.create(
+                _owned(case).model_copy(
+                    update={"embargo_register": register(proposed=[proposal])}
+                )
+            )
+
+        self._replace_with(
+            bridge,
+            _owned(case).model_copy(
+                update={
+                    "embargo_register": [
+                        proposal.with_register_state(
+                            EmbargoRegisterStatus.ACTIVE,
+                            start_time=accepted_at,
+                        )
+                    ]
+                }
+            ),
+        )
+
+        held = dl.read(proposal.id_)
+        assert isinstance(held, EmbargoEvent)
+        assert held.start_time == accepted_at
 
     @pytest.mark.spec("EP-08-003")
     @pytest.mark.spec("EP-08-004")

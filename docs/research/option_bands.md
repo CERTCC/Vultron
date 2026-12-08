@@ -4,20 +4,21 @@ level: 500
 page_type: explanation
 subject: neutral
 description: >
-  A spike that tests option bands, and five scalar aggregates, against pathology cases written first.
+  The record of the spike of issue #6450, which tested option bands, and five scalar aggregates, against pathology cases written first.
 ---
 
 # Option Bands Against Pathology Cases
 
-{% include-markdown "../../includes/not_normative.md" %}
+{% include-markdown "../includes/not_normative.md" %}
 
-This page records a spike for people who study the Coordinated Vulnerability Disclosure (CVD) process.
-The spike tests the option bands of [ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md).
-It also tests five scalar aggregates, which give one case score, against the same cases.
-The method is new, so this page gives the method, the results, and the limits.
+This page is the record of a spike, for people who study the Coordinated Vulnerability Disclosure (CVD) process.
+The spike of issue [#6450](https://github.com/CERTCC/Vultron/issues/6450){:target="_blank"} asked if option bands, built from the outcome shift of each option for each vendor, serve a case better than one case score.
+It tested the option bands of [ADR-0200](../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md), and five scalar aggregates that give one case score, against the same cases.
+The page keeps the method, the results, and the limits of that spike as a record.
+It is not the design of case advice: [ADR-0235](../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md) later replaced the option bands.
 
-Read [What Makes a Case Go Well](what_makes_a_case_go_well.md) and [Judging a Case Against Chance](judging_against_chance.md) first.
-The chance model and the desiderata weights come from [ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md).
+Read [What Makes a Case Go Well](../topics/measuring_cvd/what_makes_a_case_go_well.md) and [Judging a Case Against Chance](../topics/measuring_cvd/judging_against_chance.md) first.
+The chance model and the desiderata weights come from [ADR-0182](../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md).
 
 ---
 
@@ -26,7 +27,7 @@ The chance model and the desiderata weights come from [ADR-0182](../../adr/0182-
 ### Scopes and outcome shifts
 
 A **scope** is one vendor in the case, notified or not.
-A vendor's scope holds the desiderata of every theme, for that vendor, as the [catalog](what_makes_a_case_go_well.md#the-catalog) lists them.
+A vendor's scope holds the desiderata of every theme, for that vendor, as the [catalog](../topics/measuring_cvd/what_makes_a_case_go_well.md#the-catalog) lists them.
 It does not hold $\evV_i \prec \evF_j$, which relates two vendors and is contested.
 It does not hold $\evF_i \prec \evP$ either, because $\evF \prec \evP$ already holds it for the vendor.
 Each group of equivalent desiderata counts once.
@@ -169,7 +170,7 @@ The bands fail P2 in one case: unready-unready, with an active embargo.
 There, the embargo extension is unhelpful, not harm-free.
 A proposed revision of the embargo has a shift of zero for every vendor.
 The chance model cannot see that an embargo protects the end desiderata (#6492).
-[Can a Chance Model See an Embargo's Protection?](embargo_protection_chance.md) shows that a chance baseline cannot see it.
+[Can a Chance Model See an Embargo's Protection?](../topics/measuring_cvd/embargo_protection_chance.md) shows that a chance baseline cannot see it.
 Publication now is unhelpful in that case, as P2 requires.
 
 ### What the aggregates fail
@@ -218,7 +219,7 @@ Thus a threshold hides a gain or a harm in each case where it changes a band: th
 The bands keep the strict sign test.
 
 In all nine cases, every aware vendor has accepted its report, so deferring or closing it changes nothing.
-A vendor that closes a report it has only received ends its chance of a fix, because the walk allows a fix only once a report has passed through Accepted ([Where each desideratum's chance comes from](judging_against_chance.md#where-each-desideratums-chance-comes-from)), so that close is unhelpful.
+A vendor that closes a report it has only received ends its chance of a fix, because the walk allows a fix only once a report has passed through Accepted ([Where each desideratum's chance comes from](../topics/measuring_cvd/judging_against_chance.md#where-each-desideratums-chance-comes-from)), so that close is unhelpful.
 
 Publication now helps an unaware vendor when the chance model is the reference.
 Public awareness makes that vendor aware at once, before any exploit or attack.
@@ -265,7 +266,7 @@ The options with a shift of zero share one layer, because they do not dominate e
 
 - The chance model cannot see that an embargo protects the end desiderata (#6492).
   An embargo extension has no effect, and an embargo end changes only the embargo parts.
-  A chance baseline cannot see this protection, and the walk has no clock to give an extension a value ([Can a Chance Model See an Embargo's Protection?](embargo_protection_chance.md)).
+  A chance baseline cannot see this protection, and the walk has no clock to give an extension a value ([Can a Chance Model See an Embargo's Protection?](../topics/measuring_cvd/embargo_protection_chance.md)).
 - The chance model cannot see real pressure to publish, for example after one vendor's fix is ready.
 - The case has no supply-chain order (#6501), so the advice cannot say which vendor's fix the others need.
 - The joint model lets the embargo end on its own terms at any time.

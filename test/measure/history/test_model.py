@@ -163,7 +163,7 @@ def test_only_an_embargo_start_replaces_an_embargo() -> None:
         CaseEvent(**_fields(replaces_embargo_id="urn:uuid:embargo-0"))
 
 
-@pytest.mark.spec("CEH-04-021")
+@pytest.mark.spec("CEH-04-024")
 def test_a_proposal_belongs_to_the_case_and_names_its_proposer() -> None:
     proposed = _fields(
         kind=EventKind.EMBARGO_PROPOSED,

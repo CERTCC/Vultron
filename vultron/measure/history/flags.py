@@ -10,33 +10,28 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The ``vf``, ``d`` and ``pxa`` spellings a ledger's statuses carry, as flags.
-
-Each spelling is one letter per flag, in a fixed order: lower-case when the
-flag is down, upper-case when it is up.  The derivation compares the flags a
-status spells with the flags already reached (CEH-04-001, CEH-04-015).
-"""
-
-from __future__ import annotations
+"""The ``vf``, ``d`` and ``pxa`` spellings a status writes its flags in."""
 
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.cs_invariants import CSEvent
 
-#: One spelling's letters, each with the case-state event raising its flag.
-FlagLetters = tuple[tuple[str, CSEvent], ...]
-
-#: The flags a fix-path, deployment or public-state value spells, with the
-#: case-state event that raises each flag, in the order they are raised.
-VF_FLAGS: FlagLetters = (("v", CSEvent.V), ("f", CSEvent.F))
-D_FLAGS: FlagLetters = (("d", CSEvent.D),)
-PXA_FLAGS: FlagLetters = (
+#: The flags a fix-path or public-state value spells, one letter each, with
+#: the case-state event that raises each flag, in the order they are raised.
+VF_FLAGS: tuple[tuple[str, CSEvent], ...] = (
+    ("v", CSEvent.V),
+    ("f", CSEvent.F),
+)
+D_FLAGS: tuple[tuple[str, CSEvent], ...] = (("d", CSEvent.D),)
+PXA_FLAGS: tuple[tuple[str, CSEvent], ...] = (
     ("p", CSEvent.P),
     ("x", CSEvent.X),
     ("a", CSEvent.A),
 )
 
 
-def read_flags(value: str, letters: FlagLetters) -> tuple[bool, ...] | None:
+def read_flags(
+    value: str, letters: tuple[tuple[str, CSEvent], ...]
+) -> tuple[bool, ...] | None:
     """Read a ``vf``/``d``/``pxa`` spelling as raised flags, or ``None``.
 
     Each letter is lower-case when its flag is down and upper-case when it is
@@ -55,14 +50,16 @@ def read_flags(value: str, letters: FlagLetters) -> tuple[bool, ...] | None:
     return tuple(flags)
 
 
-def spelled(flags: tuple[bool, ...], letters: FlagLetters) -> str:
+def pxa_of(flags: tuple[bool, ...]) -> CS_pxa:
+    """The public state the raised *flags* spell, one per ``p``, ``x``, ``a``."""
+    return CS_pxa[spelled(flags, PXA_FLAGS)]
+
+
+def spelled(
+    flags: tuple[bool, ...], letters: tuple[tuple[str, CSEvent], ...]
+) -> str:
     """The ``vf``/``d``/``pxa`` spelling of *flags*: upper-case when up."""
     return "".join(
         letter.upper() if up else letter
         for (letter, _), up in zip(letters, flags, strict=True)
     )
-
-
-def pxa_of(flags: tuple[bool, ...]) -> CS_pxa:
-    """The public state the raised *flags* spell, one per ``p``, ``x``, ``a``."""
-    return CS_pxa[spelled(flags, PXA_FLAGS)]
