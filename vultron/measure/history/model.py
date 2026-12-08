@@ -263,7 +263,7 @@ class CaseEvent(BaseModel):
             return []
         if self.kind not in THREAT_SIGNALS:
             return [f"a {self.kind} event carries no public-state basis"]
-        if any(basis.signal.value != self.kind.value for basis in self.bases):
+        if any(not is_basis_for(basis, self.kind) for basis in self.bases):
             return [f"a {self.kind} event carries a basis for another flag"]
         return []
 
@@ -293,6 +293,24 @@ class CaseEvent(BaseModel):
 
 #: The public-state signals a status can report (ADR-0226).
 THREAT_SIGNALS: tuple[CSEvent, ...] = (CSEvent.P, CSEvent.X, CSEvent.A)
+
+
+def is_basis_for(basis: PublicStateBasis, signal: CaseEventKind) -> bool:
+    """Whether *basis* explains *signal*: the core names P, X and A as
+    :class:`~vultron.core.models.embargo_termination.ThreatSignal`, the
+    history as :class:`CSEvent`."""
+    return basis.signal.value == signal.value
+
+
+def bases_stated_for(
+    bases: list[PublicStateBasis], signal: CaseEventKind
+) -> list[PublicStateBasis]:
+    """The bases in *bases* that explain *signal*, in order, as stated.
+
+    Unlike core's ``bases_for``, an empty result stays empty: the history
+    records that none was stated (CEH-04-021).
+    """
+    return [basis for basis in bases if is_basis_for(basis, signal)]
 
 
 class SignalReport(BaseModel):
@@ -358,13 +376,18 @@ class PublicStateObservation(BaseModel):
     #6898).  A status that newly raises a flag, by its author's earlier
     statuses, and states no basis for it is kept too, with ``basis``
     ``None``: a raised flag with no basis reads as made public by an
-    unknown party (RSH-09-015).  It is not an event (CEH-04-022).
+    unknown party (RSH-09-015).  The same basis restated by the same
+    reporter is one observation, kept at its first entry.  It is not an
+    event (CEH-04-022).
 
     Fields:
         signal: ``P``, ``X`` or ``A``.
         reporter: The status's author: the participant whose status it is,
             or the case status's ``attributedTo``; ``None`` when a case
-            status names none.  "The sender" of a basis is this actor.
+            status names none.  "The sender" of a basis is this actor.  A
+            case status the CASE_MANAGER adopts relays the reporter's bases,
+            with "the sender" written as the reporter's actor id
+            (RSH-09-018), so its observation is the reporter's, relayed.
         basis: The basis as stated, or ``None`` when the status raised the
             flag and stated none for it.
         log_index: The entry recording the status.
@@ -395,9 +418,8 @@ class PublicStateObservation(BaseModel):
         problems: list[str] = []
         if self.signal not in THREAT_SIGNALS:
             problems.append(f"{self.signal} is not a public-state signal")
-        elif (
-            self.basis is not None
-            and self.basis.signal.value != self.signal.value
+        elif self.basis is not None and not is_basis_for(
+            self.basis, self.signal
         ):
             problems.append(f"a {self.signal} observation has another basis")
         if problems:

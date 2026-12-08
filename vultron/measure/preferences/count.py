@@ -290,13 +290,25 @@ def _embargo_roots(history: CaseEventHistory) -> dict[str, str]:
 def _breaches(history: CaseEventHistory) -> list[EmbargoBreach]:
     """Each embargo that P or X reached while in force, once (CEH-08-007).
 
-    Every observation of P or X received while an embargo was in force is
-    a perspective on that embargo's one breach, and none is chosen over
-    another or counted against anyone (CEH-08-008, CEH-08-009): "even if
-    participant A says 'I posted it', that's still just one of the facts of
-    the evidence for 'it's public'" (maintainer, 2026-12-08).
+    A signal breaches only the embargo in force when the case first
+    observed it: information already public when a later embargo starts
+    breaks none.  Every observation of that signal received while that
+    embargo was in force is a perspective on its one breach, and none is
+    chosen over another or counted against anyone (CEH-08-008,
+    CEH-08-009): "even if participant A says 'I posted it', that's still
+    just one of the facts of the evidence for 'it's public'" (maintainer,
+    2026-12-08).
     """
     roots = _embargo_roots(history)
+
+    def chain(embargo: str | None) -> str | None:
+        return None if embargo is None else roots.get(embargo, embargo)
+
+    first_chain: dict[CSEvent, str | None] = {}
+    for observation in history.observations:
+        first_chain.setdefault(
+            observation.signal, chain(observation.embargo_id)
+        )
     #: Keyed by the first embargo of each revision chain: the embargo in
     #: force at the first perspective, and every perspective.
     seen: dict[str, tuple[str, list[PublicStateObservation]]] = {}
@@ -304,7 +316,9 @@ def _breaches(history: CaseEventHistory) -> list[EmbargoBreach]:
         embargo = observation.embargo_id
         if observation.signal not in BREACH_SIGNALS or embargo is None:
             continue
-        root = roots.get(embargo, embargo)
+        root = chain(embargo)
+        if root is None or root != first_chain[observation.signal]:
+            continue
         seen.setdefault(root, (embargo, []))[1].append(observation)
     breaches: list[EmbargoBreach] = []
     for embargo, perspectives in seen.values():

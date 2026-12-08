@@ -69,6 +69,7 @@ from vultron.measure.history.model import (
     PublicStateObservation,
     SignalReport,
     UnreadableEntry,
+    bases_stated_for,
 )
 from vultron.measure.history.reached import ReachedParticipant, ReachedState
 from vultron.measure.history.register import RebuiltRegister
@@ -152,6 +153,8 @@ class _Entry:
     creation: bool
     actor: str | None
     payload: dict[str, Any]
+    #: The embargo in force before this entry was read.
+    in_force_before: str | None = None
 
     def event(
         self,
@@ -248,8 +251,11 @@ class _Deriver:
     #: The public-state flags each author's statuses have raised so far,
     #: keyed by the participant, or ``None`` for the case's own statuses.
     raised_by: dict[str | None, set[CSEvent]] = field(default_factory=dict)
-    #: The embargo in force before the entry being read.
-    in_force_before: str | None = None
+    #: Each observation kept, by reporter, signal and basis, so a basis
+    #: restated by the same reporter is kept once (CEH-04-022).
+    seen_observations: set[tuple[str | None, CSEvent, str]] = field(
+        default_factory=set
+    )
 
     # -- one entry -----------------------------------------------------
 
@@ -260,7 +266,7 @@ class _Deriver:
         context = self._context(entry, log_index, creation)
         if context is None:
             return
-        in_force_before = self.in_force_before = self.active_embargo
+        context.in_force_before = self.active_embargo
         self._acts(context)
         records = snapshot_records(context.payload)
         for _ in range(records.nameless_participants):
@@ -286,11 +292,9 @@ class _Deriver:
             self._consent_row(context, row, None)
         for register_entry in records.register_entries:
             self._register_entry(context, register_entry)
-        self._keep_reports(context, in_force_before)
+        self._keep_reports(context)
 
-    def _keep_reports(
-        self, context: _Entry, in_force_before: str | None
-    ) -> None:
+    def _keep_reports(self, context: _Entry) -> None:
         """Date the signals the entry reports first (CEH-04-019).
 
         The embargo in force at the report is the one in force before the
@@ -298,7 +302,7 @@ class _Deriver:
         an embargo the same entry starts, as a case created already public
         with its default embargo does.
         """
-        embargo_id = in_force_before or self.active_embargo
+        embargo_id = context.in_force_before or self.active_embargo
         for signal, participant in self.pending_reports.items():
             self.signal_reports[signal] = SignalReport(
                 signal=signal,
@@ -877,7 +881,7 @@ class _Deriver:
         return context.event(
             event,
             gaps=gaps,
-            bases=[b for b in bases if b.signal.value == event.value],
+            bases=bases_stated_for(bases, event),
         )
 
     def _bases(
@@ -901,13 +905,18 @@ class _Deriver:
             )
             return []
         bases: list[PublicStateBasis] = []
-        for item in raw:
+        for position, item in enumerate(raw):
             try:
                 bases.append(PublicStateBasis.model_validate(item))
             except ValidationError as exc:
+                problems = "; ".join(
+                    f"{'.'.join(str(p) for p in error['loc']) or 'basis'}:"
+                    f" {error['msg']}"
+                    for error in exc.errors()
+                )
                 self._unreadable(
                     context.log_index,
-                    f"a public-state basis cannot be read: {exc.errors()[0]['msg']}",
+                    f"public-state basis {position} cannot be read: {problems}",
                 )
         return bases
 
@@ -930,10 +939,18 @@ class _Deriver:
         """Keep each basis a status states, and each flag it newly raises
         with none stated, as an observation (CEH-04-022)."""
         for signal in THREAT_SIGNALS:
-            stated = [b for b in bases if b.signal.value == signal.value]
+            stated = bases_stated_for(bases, signal)
             if not stated and signal not in newly_raised:
                 continue
             for basis in stated or [None]:
+                key = (
+                    reporter,
+                    signal,
+                    "" if basis is None else basis.model_dump_json(),
+                )
+                if key in self.seen_observations:
+                    continue
+                self.seen_observations.add(key)
                 self.observations.append(
                     PublicStateObservation(
                         signal=signal,
@@ -943,7 +960,7 @@ class _Deriver:
                         log_index=context.log_index,
                         committed_at=context.committed_at,
                         claimed_at=context.claimed_at,
-                        embargo_id=self.in_force_before,
+                        embargo_id=context.in_force_before,
                     )
                 )
 

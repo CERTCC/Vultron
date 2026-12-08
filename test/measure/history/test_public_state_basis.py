@@ -267,3 +267,58 @@ def test_a_basis_that_is_not_a_list_is_reported() -> None:
     assert [u.log_index for u in history.unreadable_entries] == [index]
     (p,) = history.of_kind(CSEvent.P)
     assert p.bases == []
+
+
+@pytest.mark.spec("CEH-04-022")
+def test_a_p_basis_that_states_no_who_reads_as_unknown() -> None:
+    """RSH-09-015: a basis for P with no "who" is made public by an
+    unknown party, and keeps its evidence."""
+    ledger = _case_with_vendor()
+    _report(ledger, "Pxa", [basis("P", evidence=("https://e.example",))])
+    (observation,) = ledger.history().observations
+    assert observation.basis is not None
+    assert observation.basis.made_public_by is None
+    assert observation.made_public_by is MadePublicBy.UNKNOWN
+
+
+@pytest.mark.spec("CEH-04-022")
+def test_a_basis_restated_by_its_reporter_is_one_observation() -> None:
+    """Two vendor statuses stating the same basis, and the CASE_MANAGER
+    relaying the same basis on its P then X adoptions, keep one each."""
+    ledger = _case_with_vendor()
+    own = _report(ledger, "Pxa", [basis("P", "SENDER")], number=1)
+    _report(ledger, "Pxa", [basis("P", "SENDER")], number=2)
+    relayed = basis("P", "PARTICIPANT", participant=VENDOR)
+    adoption = publish(ledger, "Pxa", bases=[relayed])
+    ledger.add(
+        "add_case_status_to_case",
+        "Add",
+        CM,
+        case_status("cs-PXa", "PXa", bases=[relayed]),
+    )
+    p_observations = [
+        (o.reporter, o.log_index)
+        for o in ledger.history().observations
+        if o.signal is CSEvent.P
+    ]
+    assert p_observations == [(VENDOR, own), (CM, adoption)]
+
+
+@pytest.mark.spec("CEH-04-023")
+def test_an_unreadable_basis_in_a_participant_status_is_reported() -> None:
+    """Every problem of the basis is named, with its place in the list."""
+    ledger = _case_with_vendor()
+    index = _report(
+        ledger,
+        "Pxa",
+        [basis("P", "OUTSIDE"), {"signal": "Q", "madePublicBy": "NOBODY"}],
+    )
+    history = ledger.history()
+    (unreadable,) = history.unreadable_entries
+    assert unreadable.log_index == index
+    assert "public-state basis 1" in unreadable.reason
+    assert "signal" in unreadable.reason
+    assert "madePublicBy" in unreadable.reason
+    assert [o.made_public_by for o in history.observations] == [
+        MadePublicBy.OUTSIDE
+    ]

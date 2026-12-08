@@ -227,9 +227,38 @@ def test_a_revision_while_p_stood_is_still_one_breach() -> None:
     assert {p.embargo_id for p in breach.perspectives} == {EMBARGO, EMBARGO_2}
 
 
+@pytest.mark.spec("CEH-08-007")
+def test_a_chain_of_revisions_while_p_stood_is_one_breach() -> None:
+    ledger = _case_with_vendor()
+    _report(ledger, "Pxa", [basis("P", "SENDER")])
+    for embargo_id in (EMBARGO_2, "urn:uuid:embargo-3"):
+        ledger.add(
+            "activate_embargo_on_case", "Add", OWNER, embargo(embargo_id)
+        )
+    _report(ledger, "Pxa", [basis("P", "OUTSIDE")], actor=OWNER)
+    breach = _only(ledger)
+    assert breach.embargo_id == EMBARGO
+    assert [p.embargo_id for p in breach.perspectives] == [
+        EMBARGO,
+        "urn:uuid:embargo-3",
+    ]
+
+
 # ---------------------------------------------------------------------------
 # No breach
 # ---------------------------------------------------------------------------
+
+
+@pytest.mark.spec("CEH-08-007")
+def test_an_embargo_started_after_p_was_public_is_not_breached() -> None:
+    """P was public between embargoes, so a later restatement of P breaks
+    the new embargo no more than the case's creation would."""
+    ledger = _case_with_vendor()
+    exit_embargo(ledger, {"kind": "END_TIME_REACHED"})
+    _report(ledger, "Pxa", [basis("P", "SENDER")])
+    ledger.add("activate_embargo_on_case", "Add", OWNER, embargo(EMBARGO_2))
+    _report(ledger, "Pxa", [basis("P", "OUTSIDE")], actor=OWNER)
+    assert _breaches(ledger) == []
 
 
 @pytest.mark.spec("CEH-08-007")
@@ -280,6 +309,25 @@ def test_a_breach_refuses_signals_its_perspectives_do_not_report() -> None:
             first_log_index=first.log_index,
             perspectives=[first, second],
         )
+
+
+@pytest.mark.spec("CEH-08-008")
+def test_a_breach_refuses_an_attacks_or_embargo_free_perspective() -> None:
+    ledger = _case_with_vendor()
+    _report(ledger, "PxA", [basis("P", "SENDER")])
+    exit_embargo(ledger)
+    _report(ledger, "Pxa", [basis("P", "OUTSIDE")], actor=OWNER)
+    p, a, late = ledger.history().observations
+    assert (a.signal, late.embargo_id) == (CSEvent.A, None)
+    for extra, match in ((a, "P or X only"), (late, "embargo then in force")):
+        with pytest.raises(ValidationError, match=match):
+            EmbargoBreach(
+                embargo_id=EMBARGO,
+                signals=[CSEvent.P],
+                first_reported_at=p.committed_at,
+                first_log_index=p.log_index,
+                perspectives=[p, extra],
+            )
 
 
 @pytest.mark.spec("CEH-08-008")

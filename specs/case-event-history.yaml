@@ -993,8 +993,9 @@ groups:
       for its flag, as stated and in order, and MUST record that the status stated
       none when it states none.
     rationale: >-
-      The basis is the fact that tells a participant's publication from a leak
-      (ADR-0226), and the event is where a measure reads the case's public state.
+      The basis records what the status said made the information public, kept as
+      one perspective among others (ADR-0226), and the event is where a measure
+      reads the case's public state.
       Only the adopting case status carries a basis, so the event is read from
       it, never from the current case status. An empty list is the record of "no
       basis stated", which reads as unknown (RSH-09-015).
@@ -1019,16 +1020,17 @@ groups:
     statement: >-
       The layer MUST keep, as an observation beside the events, every public-state
       basis a status states, and every P, X or A flag a status raises, that its
-      author's earlier statuses had not, with no basis stated for it. Each
-      observation MUST carry its status's author, its entry's log index and clocks,
-      and the embargo in force before that entry.
+      author's earlier statuses had not, with no basis stated for it, once per
+      author, signal and basis. Each observation MUST carry its status's author,
+      its entry's log index and clocks, and the embargo in force before that
+      entry.
     rationale: >-
       A participant's status is ledgered on receipt, before any adoption, and a
-      basis is its sender's observation of the world, kept side by side with the
-      others (RSH-09-016, SDO-03-014). A breach needs the embargo that was in
-      force when the observation arrived; information already public when an
-      embargo starts breaks none. A flag an author already raised states nothing
-      new when a later status carries it again.
+      basis is its sender's observation, kept beside the others (RSH-09-016,
+      SDO-03-014). A breach needs the embargo in force when it arrived. A flag
+      an author already raised, or a basis its reporter restates, says nothing
+      new. An adopted case status relays the
+      reporter's basis (RSH-09-018), so its author is the CASE_MANAGER relaying it.
     verification: >-
       `test/measure/history/test_public_state_basis.py::test_every_basis_and_every_flag_raised_with_none_is_an_observation`
       asserts a sender's basis, a status raising P with none, and the adoption's
@@ -1037,7 +1039,11 @@ groups:
       asserts a repeated flag adds nothing while a basis for an unraised flag is
       kept;
       `test/measure/history/test_public_state_basis.py::test_an_observation_names_the_embargo_in_force_before_its_entry`
-      asserts the embargo in force before the entry is recorded.
+      asserts the embargo in force before the entry is recorded;
+      `test/measure/history/test_public_state_basis.py::test_a_basis_restated_by_its_reporter_is_one_observation`
+      asserts a restated basis is kept once; and
+      `test/measure/history/test_public_state_basis.py::test_a_p_basis_that_states_no_who_reads_as_unknown`
+      asserts a P basis with no "who" reads as unknown.
     relationships:
     - rel_type: depends_on
       spec_id: RSH-09-015
@@ -1056,7 +1062,9 @@ groups:
       `test/measure/history/test_public_state_basis.py::test_an_unreadable_basis_is_reported_and_the_others_kept`
       and
       `test/measure/history/test_public_state_basis.py::test_a_basis_that_is_not_a_list_is_reported`
-      assert the unreadable entry and the bases kept.
+      assert the unreadable entry and the bases kept, and
+      `test/measure/history/test_public_state_basis.py::test_an_unreadable_basis_in_a_participant_status_is_reported`
+      that every problem of a participant status's basis is named.
     relationships:
     - rel_type: refines
       spec_id: CEH-04-021
@@ -1820,9 +1828,9 @@ groups:
     adr:
     - ADR-0226
     statement: >-
-      The path preferences MUST record one embargo breach for each embargo that an
-      observation of public awareness or a public exploit reached while it was in
-      force. A revision continues the embargo it replaces.
+      The path preferences MUST record one embargo breach for each embargo that was
+      in force when the case first observed public awareness or a public exploit.
+      A revision continues the embargo it replaces.
     rationale: >-
       A breach is a fact about the case's embargo, not about a participant: "it's
       just one breach with different perspectives on the story of what happened"
@@ -1834,7 +1842,10 @@ groups:
       `test/measure/preferences/test_breach.py::test_p_and_x_in_one_embargo_are_one_breach`
       and
       `test/measure/preferences/test_breach.py::test_a_revision_while_p_stood_is_still_one_breach`
+      and
+      `test/measure/preferences/test_breach.py::test_a_chain_of_revisions_while_p_stood_is_one_breach`
       assert one breach per embargo;
+      `test/measure/preferences/test_breach.py::test_an_embargo_started_after_p_was_public_is_not_breached`,
       `test/measure/preferences/test_breach.py::test_publication_after_the_embargo_ended_is_no_breach`,
       `test/measure/preferences/test_breach.py::test_a_case_created_public_breaks_no_embargo`
       and
@@ -1865,7 +1876,8 @@ groups:
       `test/measure/preferences/test_breach.py::test_a_status_with_no_basis_is_a_breach_of_unknown_cause`
       assert the perspectives and evidence of a named participant, an outside
       leak and a status with no basis;
-      `test/measure/preferences/test_breach.py::test_a_breach_refuses_signals_its_perspectives_do_not_report`
+      `test/measure/preferences/test_breach.py::test_a_breach_refuses_signals_its_perspectives_do_not_report`,
+      `test/measure/preferences/test_breach.py::test_a_breach_refuses_an_attacks_or_embargo_free_perspective`
       and
       `test/measure/preferences/test_breach.py::test_a_breach_refuses_a_first_report_that_is_not_its_first`
       assert the record refuses fields that disagree.

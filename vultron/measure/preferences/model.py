@@ -411,6 +411,10 @@ class EmbargoBreach(BaseModel):
     def _signals_match_perspectives(self) -> EmbargoBreach:
         problems: list[str] = []
         reported = [p.signal for p in self.perspectives]
+        if any(s not in BREACH_SIGNALS for s in reported):
+            problems.append("a perspective is of P or X only")
+        if any(p.embargo_id is None for p in self.perspectives):
+            problems.append("a perspective names the embargo then in force")
         if self.signals != [s for s in BREACH_SIGNALS if s in reported]:
             problems.append(
                 "the signals are the perspectives' P and X, in that order"
