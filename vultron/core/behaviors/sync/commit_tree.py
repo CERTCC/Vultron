@@ -4,7 +4,7 @@
 import json
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, nullcontext
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 import py_trees
 from py_trees.common import Status
@@ -292,11 +292,30 @@ class EmitsWithComposedCommit(ComposesLedgerCommit, _EmitSingleActivityBase):
     only once the entry has committed, so a node never reports a send whose
     act was then rolled back; a send that publishes no entry reports at
     once, as an emit without a commit does.
+
+    The default :meth:`_record_sent` publishes the sent activity as an entry
+    of the node's ``case_id`` under the class's ``_SENT_SEMANTIC_TYPE``; a
+    node whose type is chosen per act overrides it instead.
     """
+
+    #: The ledger ``semantic_type`` of the activity the node sends.
+    _SENT_SEMANTIC_TYPE: ClassVar[str]
+    #: The case the sent activity's entry is committed to.
+    case_id: str
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._unreported: list[tuple[str, str]] = []
+
+    def _record_sent(self, activity_id: str, activity_blob: str) -> None:
+        # The commit is this node's child, run once the activity is queued;
+        # the sealed blob is the snapshot (VM-08-003).
+        self._publish_sent_activity(
+            case_id=self.case_id,
+            activity_id=activity_id,
+            activity_blob=activity_blob,
+            semantic_type=self._SENT_SEMANTIC_TYPE,
+        )
 
     def initialise(self) -> None:
         super().initialise()
