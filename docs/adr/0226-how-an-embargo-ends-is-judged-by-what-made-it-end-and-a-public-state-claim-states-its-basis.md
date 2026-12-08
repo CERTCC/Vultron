@@ -27,7 +27,7 @@ Why an embargo ended matters.
 An embargo that ends because the participants disclose as planned is a good outcome.
 An embargo that ends because the vul leaked, because an exploit was published, or because attacks were seen is not.
 
-The measures already split an embargo's end by its recorded cause ([Splitting embargo exit by cause](../topics/measuring_cvd/process_model_desiderata.md#splitting-embargo-exit-by-cause)), and take each goal's chance value from its smallest model ([ADR-0182](0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
+The measures already split an embargo's end by its recorded cause ([Splitting embargo exit by cause](../topics/measuring_cvd/what_a_case_records.md#splitting-embargo-exit-by-cause)), and take each goal's chance value from its smallest model ([ADR-0182](0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
 An end at the end time, or an early end because fixes are ready or deployed, is an end on the embargo's own terms.
 An end because public awareness, a public exploit or observed attacks arrived while the embargo was active is an end on a threat signal.
 

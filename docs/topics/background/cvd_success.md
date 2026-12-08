@@ -40,8 +40,9 @@ The last three are shared by the whole case.
 
 ## Twelve ordering preferences
 
-The following table presents the 12 preferences in roughly descending order of desirability, according to the partial order the report develops.
-Preferences closer to the top of the list are indicators of CVD skill.
+The following table presents the 12 preferences in the order of the report, from the rarest by chance to the most common.
+A preference closer to the top is harder to meet by chance, so meeting it shows more CVD skill, but the order does not say which preference matters more.
+The twelve are part of one larger set of desiderata, which [What Makes a Case Go Well](../measuring_cvd/what_makes_a_case_go_well.md) lists.
 
 !!! note inline end "Formalism"
 

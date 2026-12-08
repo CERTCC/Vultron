@@ -18,7 +18,7 @@ each a :class:`Completion` with the walk's probability of it from where the
 prefix stands and its desiderata score.  The expected, best and worst scores
 are read from them, never stored beside them, so they cannot disagree.
 
-The extended desiderata of ``process_model_desiderata.md`` are scored in
+The desiderata the one-vendor walk scores are scored in
 each vendor's scope (ADR-0200).  A :class:`TermScore` is one
 desideratum for its vendor, with the chance it is met from where the case
 stands; a :class:`WalkScore` is the terms one walk scores, with the best and
@@ -201,8 +201,8 @@ class TermScore(BaseModel):
     """One extended desideratum for its vendors, scored from where the case stands.
 
     Fields:
-        notation: The desideratum as ``process_model_desiderata.md`` writes
-            it.
+        notation: The desideratum as the catalog of
+            ``what_makes_a_case_go_well.md`` writes it.
         theme: The protection it puts before an exposure.
         vendors: The vendors its vendor numbers stand for, vendor 1 first;
             empty when it names only the case's events.

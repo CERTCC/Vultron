@@ -38,12 +38,14 @@ from pathlib import Path
 from vultron.measure import fragments
 from vultron.measure.baselines.desiderata import (
     CONTESTED,
-    EXTENDED,
-    ORIGINAL,
     Desideratum,
     Theme,
 )
-from vultron.measure.baselines.render import markdown_table, measured_over
+from vultron.measure.baselines.render import (
+    by_theme,
+    markdown_table,
+    measured_over,
+)
 
 WRITE_COMMAND = "uv run desiderata-docs --write"
 """The command that rebuilds every fragment."""
@@ -84,13 +86,6 @@ Do not edit by hand: change the catalog, then re-run the command.
 """
 
 
-def _by_theme() -> list[Desideratum]:
-    """Every desideratum, by theme in :class:`Theme` order, then in
-    catalog order: the twelve original ones, then the extended ones."""
-    catalog = (*ORIGINAL, *EXTENDED)
-    return [d for theme in Theme for d in catalog if d.theme is theme]
-
-
 def _notation(desideratum: Desideratum) -> str:
     """*desideratum*'s notation, marked when it is outside every scope."""
     if desideratum in CONTESTED:
@@ -129,7 +124,7 @@ def theme_markdown(theme: Theme, desiderata: Iterable[Desideratum]) -> str:
 def built_fragments() -> Mapping[Path, str]:
     """Each fragment, by its path from the repository root, as the command
     builds it from the current catalog."""
-    desiderata = _by_theme()
+    desiderata = by_theme()
     built = {CATALOG: catalog_markdown(desiderata)}
     for theme, path in THEME_FRAGMENTS.items():
         built[path] = theme_markdown(theme, desiderata)

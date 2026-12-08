@@ -20,10 +20,8 @@ The page is a draft research proposal for people who study the CVD process.
 No part of the page is normative.
 One query of the case event history computes the interval between any two events, and [Computing an interval](#computing-an-interval) describes it.
 
-A desideratum is an order of two events that a case should achieve.
-For example, the fix should be ready before the vul is public.
-[Desirable Histories](./desirable_histories.md) gives the twelve original desiderata.
-[Desiderata from the Process Models](./process_model_desiderata.md) adds desiderata about report, embargo, and consent events.
+The page measures the time between the events of a desideratum, such as a fix that is ready before the vul is public.
+[What Makes a Case Go Well](./what_makes_a_case_go_well.md) defines a desideratum and lists every one in its catalog.
 
 The page uses the events and symbols of [What a Case Records](./what_a_case_records.md):
 
@@ -405,8 +403,7 @@ These metrics include the process-health metrics, the pocket-veto rate, the laps
 
 ## Further reading
 
-- [Desiderata from the Process Models](./process_model_desiderata.md) — the extended events and orderings whose margins this page measures.
-- [Desirable Histories](./desirable_histories.md) — the original twelve desiderata.
+- [What Makes a Case Go Well](./what_makes_a_case_go_well.md) — the desiderata whose margins this page measures.
 - [What a Case Records](./what_a_case_records.md) — the per-case and per-participant state, the two clocks, and the data gaps.
 - [Open Questions](./open_questions.md) — the difference between order and time, and the first proposal for service level expectations.
 - [The CASE_MANAGER and the Case Ledger](../case_lifecycle/case_manager_and_ledger.md) — the ledger that supplies every timestamp.

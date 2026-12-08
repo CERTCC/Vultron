@@ -13,7 +13,7 @@ description: >
 
 In a Coordinated Vulnerability Disclosure (CVD) case, a path preference is a preference about the shape of the case history, not about the order of two events.
 For example, a participant should answer an embargo invitation, and an embargo should not be revised many times.
-[Desiderata from the Process Models](./process_model_desiderata.md#preferences-about-the-path) lists four path preferences.
+[What Makes a Case Go Well](./what_makes_a_case_go_well.md#path-preferences) lists the path preferences.
 This page defines a measure for each of them.
 
 Each measure is a simple count or ratio that a reader can compute from the event history of one case.
@@ -135,7 +135,7 @@ The denominator uses every vendor with a fix ready, including a vendor that firs
 A ratio near 1 is the preference.
 A ratio above 1 shows an embargo that lasted longer than the last fix needed.
 A ratio below 1 shows an embargo that ended before the last fix was ready.
-When the embargo ended on its own terms ($\evExOwn$), the embargo desideratum $\evF_i \prec \evExOwn$ counts each vendor whose fix was not ready when the embargo ended ([Desiderata from the Process Models](./process_model_desiderata.md#every-vendors-fix-before-the-embargo-ends-on-its-own-terms)).
+When the embargo ended on its own terms ($\evExOwn$), the embargo desideratum $\evF_i \prec \evExOwn$ counts each vendor whose fix was not ready when the embargo ended ([Embargo](./embargo_desiderata.md#every-vendors-fix-before-the-embargo-ends-on-its-own-terms)).
 
 Each time comes from the commit stamp of the ledger entry for the event, with one exception.
 For an embargo that ended because its end time was reached (`END_TIME_REACHED`), the end time on the embargo is the actual end, and the commit stamp is only the latest possible end ([What a Case Records](./what_a_case_records.md#clock-decisions-are-stamped-when-the-case_manager-next-acts)).
