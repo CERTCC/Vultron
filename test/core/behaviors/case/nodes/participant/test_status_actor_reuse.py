@@ -15,11 +15,11 @@
 
 """Regression: a pre-built CreateParticipantStatusNode is actor-scoped per tick.
 
-Issue #3268: a node built once (BTND-10-004) with an empty ``actor_id``
+Issue #3268: a node built once (BTND-10-004) with no ``actor_id`` (``None``)
 records whichever actor is executing, as ``AddCaseActorParticipantNode``'s
 bootstrap writers did when it ran them through
 ``BTBridge.execute_with_setup``.  ``initialise`` latches ``_actor_id`` from the
-port only while it is empty, so before the fix the *first* actor's id stuck and
+port only while it holds none, so before the fix the *first* actor's id stuck and
 a second execution wrote to the first actor's participant.  ``stop`` now restores
 the constructor value after every tick, making ``_actor_id`` execution-scoped.
 """
@@ -52,7 +52,7 @@ def test_prebuilt_node_writes_to_the_executing_actor_each_tick(
     """Re-using one node for two actors advances each actor's own participant.
 
     Both participants start auto-seeded at ``RM.START``.  One shared node
-    (built with ``actor_id=""``, the pattern of the bootstrap containers) is
+    (built with ``actor_id=None``, the pattern of the bootstrap containers) is
     executed once per actor; each must reach ``RM.RECEIVED``.  Before #3268 the
     second execution latched actor A again, leaving actor B at ``RM.START``.
     """
