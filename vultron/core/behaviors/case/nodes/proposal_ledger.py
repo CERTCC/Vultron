@@ -25,7 +25,9 @@ initialization
 entry sequence (BTND-07-003).
 """
 
+import json
 import logging
+from typing import cast
 
 from py_trees.common import Status
 from py_trees.ports import NoDataAvailable, PortInformation
@@ -36,7 +38,6 @@ from vultron.core.behaviors.case.nodes.creation_records import (
     creation_contents,
     creation_embargoes,
     genesis_record,
-    unrecorded_entry,
 )
 from vultron.core.behaviors.case.offer_provenance import offer_for_report_or
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
@@ -54,6 +55,10 @@ from vultron.core.models.participant_semantic_types import (
 )
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.report import VulnerabilityReport
+from vultron.core.ports.case_outbox import CaseOutboxPersistence
+from vultron.core.sync_helpers.recorded_entries import (
+    _find_equivalent_recorded_entry,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -88,12 +93,12 @@ class CommitNativeLedgerEntriesNode(
     own tree (:class:`ComposesLedgerCommits`, BT-25-001), so an internal
     error on any entry is the act's.  Every entry is required (CLP-07-013):
     the first entry that fails to commit stops the sequence, so no later
-    entry is committed out of order, and the node returns FAILURE.  The records those entries carry were
-    written before this node ran.  Both creation trees run them, the queued
-    ``Accept``/``Create`` and this node in one ``ActTransaction`` (ADR-0146),
-    so the failure rolls back the case, its records, the queued activities
-    and every entry committed before it: no record is kept without its
-    entry (#4442).
+    entry is committed out of order, and the node returns FAILURE.  The
+    records those entries carry were written before this node ran.  Both
+    creation trees run them, the queued ``Accept``/``Create`` and this node
+    in one ``ActTransaction`` (ADR-0146), so the failure rolls back the
+    case, its records, the queued activities and every entry committed
+    before it: no record is kept without its entry (#4442).
 
     On both paths it runs *after* the ``Create(VulnerabilityCase)`` is
     queued, which is also the genesis entry: the proposer must hold the case
@@ -203,12 +208,25 @@ class CommitNativeLedgerEntriesNode(
         semantic_type: str,
         activity: tuple[str, str],
     ) -> None:
-        """Queue the entry for *activity* (:func:`~.creation_records.unrecorded_entry`)."""
+        """Queue the entry recording a factory-built *activity*.
+
+        *activity* is the ``(activity_id, sealed_blob)`` pair a
+        :class:`~vultron.core.ports.trigger_activity.TriggerActivityPort`
+        ``record_*`` method returned; the blob is the snapshot, verbatim
+        (VM-08-003).  An entry an earlier delivery committed is not
+        queued: the commit subtree would reuse it and announce nothing again
+        (FanOutLogEntryNode), so skipping saves only the rebuild (CP-05-008).
+        """
         assert self.datalayer is not None
-        entry = unrecorded_entry(
-            self.datalayer, case_id, object_id, semantic_type, activity
+        entry = LedgerEntryToCommit(
+            case_id=case_id,
+            object_id=object_id,
+            semantic_type=semantic_type,
+            payload_snapshot=json.loads(activity[1]),
         )
-        if entry is not None:
+        dl = cast(CaseOutboxPersistence, self.datalayer)
+        fields = entry.model_dump(exclude={"check_freshness"})
+        if _find_equivalent_recorded_entry(**fields, dl=dl) is None:
             self._entries.append(entry)
 
     def _queue_add_reports(
