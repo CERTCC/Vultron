@@ -419,6 +419,10 @@ leaves subtrees no walk can reach.
   A node that commits several entries subclasses `ComposesLedgerCommits`
   (`core/behaviors/sync/commit_entries.py`): it builds every entry, publishes
   them with `_publish_entries`, and its refusal names `_refused_entry()`.
+  A loop that must go on past a refused item puts a `Selector` under the loop
+  whose last arm logs the refusal and succeeds, with each item seeded through a
+  `SeededKeysDecorator` under `LocalActKeys` (`ExpireInvitationsNode`,
+  `embargo/nodes/invitation_expiry.py`): the loop itself stops at a failure.
 - **Build per act, release at the end of the run** (BT-25-004, BT-25-005). A reused
   tree carries node attributes across acts; py_trees releases no blackboard
   client, so the runner unregisters every client the tree registered with
