@@ -35,6 +35,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    PositiveInt,
     computed_field,
     model_validator,
 )
@@ -377,6 +378,13 @@ class CasePathCounts(BaseModel):
             was in force, the replacement of a default embargo left out
             (EP-09-005).  A low count is the preference; a reader weighs it
             with :attr:`duration`, since a trailing vendor can need one.
+        revisions_by_proposer: :attr:`revisions` split by the participant
+            that proposed each, in the order each proposer's first counted
+            revision starts (CEH-08-011).  A revision whose proposal the
+            history lacks is in :attr:`revisions` only.
+        unactivated_proposals: The revision proposals, made while an
+            embargo was in force, that the Case Owner never activated:
+            rejected, cancelled or still open (CEH-08-010).
         duration: The embargo duration against the time until the last fix.
         outlive: For each of public awareness, a public exploit and
             observed attacks whose first report found an embargo in force,
@@ -390,17 +398,24 @@ class CasePathCounts(BaseModel):
 
     default_replaced: bool = False
     revisions: int = Field(default=0, ge=0)
+    revisions_by_proposer: dict[NonEmptyString, PositiveInt] = Field(
+        default_factory=dict
+    )
+    unactivated_proposals: int = Field(default=0, ge=0)
     duration: EmbargoDuration
     outlive: list[EmbargoOutlive] = Field(default_factory=list)
     embargo_breaches: list[EmbargoBreach] = Field(default_factory=list)
 
     @model_validator(mode="after")
-    def _one_reading_per_signal(self) -> CasePathCounts:
+    def _counts_agree(self) -> CasePathCounts:
+        problems: list[str] = []
         signals = [reading.signal for reading in self.outlive]
         if signals != [s for s in THREAT_SIGNALS if s in signals]:
-            raise ValueError(
+            problems.append(
                 "the outlive readings are one per signal, in P, X, A order"
             )
+        if problems:
+            raise ValueError("; ".join(problems))
         return self
 
 

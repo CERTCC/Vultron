@@ -20,6 +20,7 @@ entries and gives each a one-second-apart commit stamp.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -42,6 +43,7 @@ DEPLOYER = "https://example.org/actors/deployer"
 INVITEE = "https://example.org/actors/invitee"
 EMBARGO = "urn:uuid:embargo-1"
 EMBARGO_2 = "urn:uuid:embargo-2"
+EMBARGO_3 = "urn:uuid:embargo-3"
 
 #: The default embargo's end time on every hand-built ledger.
 EMBARGO_END = "2026-01-04T00:00:00+00:00"
@@ -391,6 +393,25 @@ class Ledger:
         )
         read = case_ledgers_from_files([ledger_file])
         return read.cases[CASE]
+
+    def write_reader_file(self, path: Path) -> None:
+        """Write the entries to *path* as a ledger file the Vultron case
+        reader reads.
+
+        The builders leave out what only a case reader checks, so each row
+        gains its log object id and a received time at its commit stamp.
+        """
+        rows = (
+            json.dumps(
+                {
+                    **e,
+                    "logObjectId": e["payloadSnapshot"]["id"],
+                    "receivedAt": e["published"],
+                }
+            )
+            for e in self.entries
+        )
+        path.write_text("\n".join(rows) + "\n")
 
 
 def seat_vendor(

@@ -25,6 +25,11 @@ rather than passing on an empty precondition (a vacuous assertion).  Under
 ``-n`` the module-wide ``xdist_group`` mark keeps every pair on one worker;
 the ``--dist loadgroup`` in ``addopts`` is what makes xdist honor it.
 
+The client registry needs no pair: its test drives the root fixture's own
+generator (``inspect.unwrap``), so it reads the registry on both sides of a
+test boundary inside one test, whatever ran before it and wherever xdist
+puts it.
+
 Regression for #3996: a node that wrote ``/participant`` only when it found a
 participant left the previous test's participant on the process-global
 ``py_trees`` blackboard, and a later use-case test outside
@@ -33,13 +38,14 @@ participant left the previous test's participant on the process-global
 
 from __future__ import annotations
 
+import inspect
 import logging
 
 import py_trees
 import pytest
 from py_trees.common import Status
 
-from test.conftest import TEST_ACTOR_ID
+from test.conftest import TEST_ACTOR_ID, clear_py_trees_blackboard
 from test.support.act_runner import run_tree
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge
@@ -124,3 +130,39 @@ class TestThirdPartyLogSuppressionIsUndoneBetweenTests:
         restore_third_party_log_levels()
 
         assert transitions_logger.level == logging.ERROR
+
+
+def _registry() -> tuple[int, int, int]:
+    """(clients, key registrations, stored values) on the blackboard now."""
+    board = py_trees.blackboard.Blackboard
+    return len(board.clients), len(board.metadata), len(board.storage)
+
+
+def _leave_a_client(name: str) -> py_trees.blackboard.Client:
+    """Register a client and a key, and never release them (as a leak does)."""
+    client = py_trees.blackboard.Client(name=name)
+    client.register_key(key=name, access=py_trees.common.Access.WRITE)
+    client.set(name, "left behind")
+    return client
+
+
+def test_the_root_fixture_empties_the_client_registry_on_both_sides() -> None:
+    """A test starts and ends with no client an earlier one left (TB-06-005).
+
+    The registry is ``clients`` and each key's reader and writer sets in
+    ``metadata``; a test that ticks nodes outside a tree runner, or builds a
+    client of its own, leaves both behind (#6554 AC-4).  Driving the fixture
+    here stands in for the boundary between two tests.
+    """
+    _leave_a_client("left_by_an_earlier_test")
+    assert _registry() == (1, 1, 1)
+
+    boundary = inspect.unwrap(clear_py_trees_blackboard)()
+    next(boundary)  # the next test's setup
+    assert _registry() == (0, 0, 0)
+
+    _leave_a_client("left_by_this_test")
+    assert _registry() == (1, 1, 1)
+    with pytest.raises(StopIteration):
+        next(boundary)  # its teardown
+    assert _registry() == (0, 0, 0)

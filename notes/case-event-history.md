@@ -59,6 +59,13 @@ These rules live in `vultron/measure/history/` (`derive.py`, `snapshot.py`).
 - **Identify a status by its `id`.** A carried participant or case repeats its whole
   status list, so a status seen before is a restatement, never a regression; only an
   unseen status is compared with the state reached (CEH-04-013, CEH-04-015).
+- **Only the Invite that opens a register entry is a proposal.** The CASE_MANAGER
+  ledgers relayed copies and re-invites a late accepter to registered terms
+  (EMB-17-003), so the proposal event comes from the first `Invite(EmbargoEvent)`
+  of an embargo; its proposer is `attributedTo`, else `actor` (CM-24-021,
+  CEH-04-024). An opening Invite naming no proposer still opens the entry, since
+  the reached EM state reads the register; a later Invite naming the proposer
+  while the entry is still proposed records the event.
 - **Skip everything under an `Offer`.** A recommendation and an ownership offer both
   carry copies that are not the record's own state (CEH-04-014).
 - **Read the case's public state from case statuses only.** A case status nested in

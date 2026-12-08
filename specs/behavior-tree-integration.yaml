@@ -3398,9 +3398,8 @@ groups:
       `test/architecture/test_nodes_run_no_nested_tree.py` walks the calls from every
       node's `update()` and `tick()` and finds every `execute_with_setup` call,
       `BehaviourTree` construction, and `tick()` or `tick_once()` call on a behaviour
-      other than the node's own children. It fails on a site not in
-      `KNOWN_NESTED_TREE_RUN_SITES` and on a listed site it no longer finds, so the
-      list only shrinks and ends empty.
+      other than the node's own children. It fails on any site it finds, naming each
+      one, and a self-test feeds it a synthetic node's nested run to show the refusal.
     relationships:
     - rel_type: extends
       spec_id: CLP-10-005
@@ -3458,6 +3457,9 @@ groups:
       A test delivers an activity through the inbox and asserts the client registry
       is the size it was before the delivery, for a run that succeeds, one that fails
       and one that raises.
+      `test/architecture/test_no_bare_blackboard_client_in_nodes.py` refuses a bare
+      `py_trees.blackboard.Client` in any code outside the runners pinned in
+      `RUNNER_CLIENT_EXEMPTIONS`, so every node client is one a run releases.
     relationships:
     - rel_type: depends_on
       spec_id: BT-25-001
