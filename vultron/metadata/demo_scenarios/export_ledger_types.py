@@ -70,17 +70,14 @@ Usage::
 import argparse
 import json
 import re
-import types
 import typing
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
 from enum import Enum
 from pathlib import Path
 from typing import Any, Literal
 
-import annotated_types
-from pydantic import AfterValidator, BaseModel, BeforeValidator
+from pydantic import BaseModel
 from pydantic.fields import FieldInfo
 
 from vultron.core.models._helpers import (
@@ -89,7 +86,6 @@ from vultron.core.models._helpers import (
 )
 from vultron.core.models.base import CoreObject
 from vultron.core.models.base.core_object import UnmodelledObject
-from vultron.core.models.base.language_map import absent_as_empty
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_status import CaseStatus
@@ -105,9 +101,16 @@ from vultron.core.models.participant_status import (
 from vultron.core.models.product import Product
 from vultron.core.models.product_status import ProductStatus
 from vultron.core.models.public_state_basis import PublicStateBasis
+from vultron.metadata.demo_scenarios._annotation_shapes import (
+    constrained,
+    flat_metadata,
+    is_json_object,
+    is_union,
+    scalar_shape,
+    strip_absent_as_empty,
+)
 from vultron.metadata.demo_scenarios.export_states import REPO_ROOT
 from vultron.metadata.generated_files import read_committed, write_generated
-from vultron.primitives import NonEmptyString, NormalisedActorId, UniqueBy
 
 #: Where the artifact lives, beside the other generated ``ui/`` artifacts.
 OUTPUT_PATH = REPO_ROOT / "ui" / "src" / "data" / "ledgerTypes.ts"
@@ -195,13 +198,13 @@ class _Projector:
         self, annotation: object, enum_name: str, probe: Probe
     ) -> tuple[dict[str, Any], bool]:
         """Return the shape of *annotation* and whether it admits ``None``."""
-        annotation, reads_null = _strip_absent_as_empty(annotation)
+        annotation, reads_null = strip_absent_as_empty(annotation)
         if reads_null:
             # The model reads ``null`` as an empty value, so a line may carry
             # one, though the model never writes it.
             return self.field_shape(annotation, enum_name, probe)[0], True
         args = typing.get_args(annotation)
-        if _is_union(annotation):
+        if is_union(annotation):
             rest = [arg for arg in args if arg is not type(None)]
             nullable = len(rest) < len(args)
             if len(rest) == 1:
@@ -221,7 +224,7 @@ class _Projector:
         self, annotation: object, enum_name: str, probe: Probe
     ) -> dict[str, Any]:
         """Return the shape of a non-optional *annotation*."""
-        scalar = _scalar_shape(annotation)
+        scalar = scalar_shape(annotation)
         if scalar is not None:
             return scalar
         if annotation == UnmodelledObject:
@@ -231,10 +234,10 @@ class _Projector:
         args = typing.get_args(annotation)
         if origin is typing.Annotated:
             shape = self.shape(args[0], enum_name, probe)
-            return _constrained(shape, _metadata(args[1:]), annotation)
+            return constrained(shape, flat_metadata(args[1:]), annotation)
         if origin is Literal and len(args) == 1 and isinstance(args[0], str):
             return {"kind": "literal", "value": args[0]}
-        if origin is dict and _is_json_object(args):
+        if origin is dict and is_json_object(args):
             return {"kind": "object"}
         if origin is dict and len(args) == 2:
             return self._map_shape(annotation, args, enum_name, probe)
@@ -244,7 +247,7 @@ class _Projector:
                 "kind": "array",
                 "items": self.shape(args[0], enum_name, item_probe),
             }
-        if _is_union(annotation):
+        if is_union(annotation):
             shape, nullable = self.field_shape(annotation, enum_name, probe)
             if nullable:
                 # Only a field carries `nullable`; a nested `X | None` would
@@ -270,7 +273,7 @@ class _Projector:
         that is not a string fails the export, since the shape could not say
         what the model refuses.
         """
-        keys = _scalar_shape(args[0])
+        keys = scalar_shape(args[0])
         if keys is None or keys["kind"] != "string":
             raise TypeError(
                 f"No ledger shape for mapping {annotation!r} (enum name "
@@ -336,126 +339,6 @@ class _Projector:
                 f"{known.values} and {enum.values}"
             )
         return {"kind": "enum", "type": name}
-
-
-def _strip_absent_as_empty(annotation: object) -> tuple[object, bool]:
-    """Remove a ``null``-as-empty reader from *annotation*'s metadata.
-
-    Returns the annotation without it, and whether it was there
-    (:func:`~vultron.core.models.base.language_map.absent_as_empty`).
-    """
-    if typing.get_origin(annotation) is not typing.Annotated:
-        return annotation, False
-    base, *metadata = typing.get_args(annotation)
-    flat = _metadata(metadata)
-    kept = [
-        item
-        for item in flat
-        if not (
-            isinstance(item, BeforeValidator) and item.func is absent_as_empty
-        )
-    ]
-    if len(kept) == len(flat):
-        return annotation, False
-    if not kept:
-        return base, True
-    return typing.Annotated[(base, *kept)], True
-
-
-def _metadata(items: Sequence[object]) -> list[object]:
-    """Flatten ``Annotated`` metadata; a ``Field(...)`` carries its own list."""
-    flat: list[object] = []
-    for item in items:
-        if isinstance(item, FieldInfo):
-            flat.extend(item.metadata)
-        else:
-            flat.append(item)
-    return flat
-
-
-def _constrained(
-    shape: dict[str, Any], metadata: Sequence[object], annotation: object
-) -> dict[str, Any]:
-    """Add each known constraint in *metadata* to *shape*; refuse the rest.
-
-    A constraint the projection cannot carry would leave the UI accepting a
-    value the model refuses, so it fails the export instead.
-    """
-    shape = dict(shape)
-    for item in metadata:
-        bound = _integer_bound(item) if shape["kind"] == "integer" else None
-        if bound is not None:
-            shape[bound[0]] = bound[1]
-        elif (
-            isinstance(item, annotated_types.MinLen)
-            and shape["kind"] == "array"
-        ):
-            shape["minItems"] = item.min_length
-        elif (
-            isinstance(item, AfterValidator)
-            and isinstance(item.func, UniqueBy)
-            and shape["kind"] == "array"
-        ):
-            # A set keyed on one field of its items (CM-35-003).
-            shape["uniqueBy"] = item.func.key
-        else:
-            raise TypeError(
-                f"No ledger shape for constraint {item!r} on {annotation!r}. "
-                "Teach export_ledger_types.py to carry it rather than "
-                "dropping it."
-            )
-    return shape
-
-
-def _integer_bound(item: object) -> tuple[str, int] | None:
-    """``("minimum" | "maximum", n)`` for an integer bound, else ``None``."""
-    if isinstance(item, annotated_types.Ge) and isinstance(item.ge, int):
-        return "minimum", item.ge
-    if isinstance(item, annotated_types.Gt) and isinstance(item.gt, int):
-        return "minimum", item.gt + 1
-    if isinstance(item, annotated_types.Le) and isinstance(item.le, int):
-        return "maximum", item.le
-    if isinstance(item, annotated_types.Lt) and isinstance(item.lt, int):
-        return "maximum", item.lt - 1
-    return None
-
-
-def _is_json_object(args: tuple[object, ...]) -> bool:
-    """Whether ``dict[*args]`` is an untyped JSON object: string keys, any values.
-
-    A mapping with typed values says more than ``Record<string, unknown>``,
-    so it is not projected as one.
-    """
-    return (
-        len(args) == 2 and args[0] in (str, NonEmptyString) and args[1] is Any
-    )
-
-
-def _is_union(annotation: object) -> bool:
-    origin = typing.get_origin(annotation)
-    return origin is typing.Union or isinstance(annotation, types.UnionType)
-
-
-def _scalar_shape(annotation: object) -> dict[str, Any] | None:
-    """The shape of a JSON scalar annotation, or ``None`` if it is not one."""
-    if annotation == NonEmptyString:
-        return {"kind": "string", "nonEmpty": True}
-    if annotation == NormalisedActorId:
-        # An actor id in its canonical spelling refuses a trailing slash
-        # (OID-01-006), so the UI refuses one too (#5919).
-        return {"kind": "string", "nonEmpty": True, "noTrailingSlash": True}
-    simple: dict[object, dict[str, Any]] = {
-        str: {"kind": "string", "nonEmpty": False},
-        bool: {"kind": "boolean"},
-        int: {"kind": "integer"},
-        datetime: {"kind": "datetime"},
-        timedelta: {"kind": "duration"},
-        Any: {"kind": "any"},
-    }
-    for known, shape in simple.items():
-        if annotation is known:
-            return dict(shape)
-    return None
 
 
 def wire_fields(model: type[BaseModel]) -> Iterator[tuple[str, FieldInfo]]:

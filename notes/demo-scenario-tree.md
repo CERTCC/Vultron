@@ -448,11 +448,12 @@ vendor-first half, whose Reporter tells a Vendor.
   source: a static pass cannot resolve which actor `state.session(owner.name)` is, and
   that subject is what EDF-06-002 constrains.
 - **Compare the verdict, an allow-list of fields, never a cleaned copy.** Each ledger
-  entry is projected onto `VERDICT_FIELDS` in `vultron/demo/recordings/traces.py`:
-  which act, at which position, by whom, to whom, with which result, states, roles
-  and content (DEMOCI-11-058, DEMOCI-11-059). Ids in it are relabelled by first
-  appearance, one mapping across ledger and check labels, and a quoted timestamp
-  reads as a placeholder (DEMOCI-11-070, DEMOCI-11-071). A list of noise fields is
+  entry is projected onto `VERDICT_FIELDS`
+  (`vultron/demo/recordings/verdict_fields.py`): which act, at which position, by
+  whom, to whom, with which result, states, roles and content (DEMOCI-11-058,
+  DEMOCI-11-059). Ids in it are relabelled by first appearance, one mapping across
+  ledger and check labels, and a quoted timestamp reads as a placeholder
+  (DEMOCI-11-070, DEMOCI-11-071). A list of noise fields is
   the wrong shape: it failed on the first PR that drew ids another way, because the
   signatures cover the raw ids and `proofValue` was not on it (#6194). A field joins
   the list only if a change in it is a change in what the scenario did. A test walks
