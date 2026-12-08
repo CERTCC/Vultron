@@ -127,10 +127,12 @@ When a node learns an id only when it ticks, type the constructor parameter
 `LatchedId` attribute with its annotation (`case_id: LatchedId = LatchedId()`):
 it holds `None` until latched, refuses a blank, and raises `VultronWiringError`
 on a read while it is still `None`. Without the annotation, pyright widens the
-attribute to what `__init__` assigns (#7118). Pass a label when the error
-should name the id in words (`LatchedId("the proposer")`). To ask whether the
-id is latched without raising, call `type(self).case_id.is_latched(self)`; do
-not read the `_latched_*` slot, which pyright cannot see (#7119). If a subclass
+attribute to what `__init__` assigns (#7118). When the error should name the
+id in words, pass a label (`LatchedId("the proposer")`); without one, the error
+names the attribute, its leading underscores dropped. To ask whether the id is
+latched without raising, call `type(self).case_id.is_latched(self)`. Do not read
+the `_latched_*` slot: pyright reports it as an unknown attribute, and the slot
+name can change with the descriptor (#7119). If a subclass
 passes `""` as a placeholder instead, nothing catches it: an unlatched read looks
 up a blank id, and a lookup that finds nothing reaches the sender as a refusal of
 its message (ARCH-15-002, `CreateParticipantStatusNode`).
