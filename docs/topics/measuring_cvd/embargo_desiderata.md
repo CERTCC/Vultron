@@ -125,8 +125,9 @@ The measure layer computes each preference of this theme from the case's event h
 | An embargo is as short as the fixes allow | The embargo duration, divided by the time until the last vendor's fix is ready | The case | Embargo start ($\evE$), embargo exit ($\evEx$), and fix readiness ($\evF_i$) of each vendor |
 | The embargo does not outlive public awareness, a public exploit or observed attacks | For each of the three signals whose first report finds an embargo in force: the time from that report to the embargo exit, and that time as a share of the time the embargo had left; and whether the exit came within an allowance of 24 hours | The case | The first status that reports the signal, the embargo exit ($\evEx$), the case-close entry, and the embargo's end time |
 | An embargo is not breached | For each embargo that public awareness or a public exploit reached while it was in force, one breach: its signals, when it was first reported, its evidence, and what each status said about it | The case | Every public-state basis that a status states, every status that sets P or X with no basis, and the embargo start ($\evE$) and exit ($\evEx$) |
+| Each decision on an embargo proposal follows the advice on embargo length | For each embargo proposal, and each Case Owner acceptance or rejection of one, a terms mark: good, bad or no mark | The case | The embargo proposals with their end times and `ledgerPosition`, the Case Owner's rejections, the embargo starts ($\evE$) and exits ($\evEx$), and fix readiness ($\evF_i$) of each vendor |
 
-The first three grow out of the 2022 criteria for reward functions over EM histories ([Reward Criteria (2022)](origins/reward_criteria_2022.md)), and the last two out of [ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md).
+The first three grow out of the 2022 criteria for reward functions over EM histories ([Reward Criteria (2022)](origins/reward_criteria_2022.md)), the outlive and breach preferences out of [ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md), and the terms marks out of [ADR-0230](../../adr/0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md).
 Each count or ratio stays separate, so a reader can see which preference a case met and which it did not ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
 
 ### Invites answered before their deadline
@@ -291,6 +292,48 @@ Observed attacks do not make the information public, so they break no embargo.
 The breach is a path preference, not an ordering desideratum, so the chance models do not change.
 The desideratum $\evExOwn \prec \evP$ already counts a publication during an embargo as a bad outcome.
 The breach adds what is known about it: its evidence, and what each participant said.
+
+### The terms of each embargo decision
+
+The terms check gives each embargo proposal, and each Case Owner acceptance or rejection of one, one mark when it is made: good, bad or no mark.
+The mark follows the EM docs' advice on embargo length, read from the end times that the case's ledger records.
+The check marks decisions that were made, and it recommends nothing ahead of time.
+
+The check does not mark a participant's answer to its own Invite.
+That answer decides only whether the participant is bound, not whether the case has an embargo.
+A cancellation is not a decision either, and neither is the default embargo that the case's creation seats.
+
+Two facts decide most marks.
+The first fact is whether every vendor's fix is ready: every vendor is at `VF` at the decision.
+A vendor that has fixed only some of its products is not at `VF`, so its fix is not ready.
+The second fact is how the terms compare with the embargo in force.
+With no embargo in force, the terms are a first proposal.
+Terms that end later than the embargo in force are an extension, and terms that end earlier are a shortening.
+
+| Decision | Some fix not ready | Every fix ready |
+|---|---|---|
+| Reject the only proposal, no embargo in force | bad | good |
+| Propose or accept a first proposal | good | no mark |
+| Propose or accept an extension | no mark | bad if it adds more than the extension threshold |
+| Reject an extension | no mark | good if it adds more than the extension threshold |
+| Propose or accept a shortening | no mark | good |
+| Reject a shortening | no mark | bad |
+| Propose or accept terms past one year | bad | bad |
+| Reject terms past one year | good | good |
+| Anything not listed | no mark | no mark |
+
+Terms are past one year when they end more than one year after the decision's commit stamp.
+The two rows about terms past one year take precedence over every other row.
+The check reads no justification, so terms past 90 days and within one year are marked by the table alone.
+
+The **extension threshold** is a parameter, 30 days in this codebase.
+A measure run sets another with the `extension_threshold` argument of `path_preferences()` in `vultron.measure.preferences`.
+
+A proposal is judged on what its proposer could see: the embargo in force and each vendor's fix readiness at the ledger entry that its `ledgerPosition` names.
+A proposal with no position, or with a position past the entry that records it, is judged at that entry.
+A Case Owner decision is judged against the embargo in force at the decision.
+With no embargo in force, only the decision on the open proposal that ends earliest is marked, as the first-proposal row or the reject-the-only-proposal row.
+Among the revisions open against one embargo, only the Case Owner's first rejection is marked.
 
 ---
 

@@ -50,8 +50,8 @@ relevant_packages:
 The measures mark each Case Owner decision on an embargo proposal, and each
 proposal, by its terms when it is made (ADR-0230).
 A participant's consent answer is not judged here. The history carries the dates
-and answers the check reads (CEH-04-024 to CEH-04-027); the check is not built
-yet.
+and answers the check reads (CEH-04-024 to CEH-04-027); the check is
+`vultron/measure/preferences/terms.py` (CEH-09).
 
 ## Rulings and Their Reasons
 
@@ -193,7 +193,8 @@ yet.
   VP-05-002 states the limit, so the mark needs no context. The year counts from
   the decision's commit stamp, the time the terms would have been accepted.
   VP-05-002 counts from acceptance, so for a proposal its own stamp stands in on
-  purpose: terms under one year when proposed can be past it when accepted.
+  purpose: a fixed end time comes nearer as time passes, so terms past one year
+  when proposed can be within it when accepted, and the proposal is still bad.
 - **The check does not judge a justification.** VP-05-021 asks an embargo past
   90 days to carry one that all participants agree to, and a proposer can state
   it in the embargo's own `content` or `summary`. Reason: whether a reason
@@ -264,6 +265,8 @@ rule.
 IDs are proposals; each Task takes the next free ID in the named group.
 
 ### The terms check (case-event-history, a new path-preference group)
+
+Added as CEH-09-001 to CEH-09-010.
 
 - The measures MUST give each Case Owner decision on an embargo proposal, and
   each proposal, one terms mark: good, bad or no mark, as § "The Marks for Each
