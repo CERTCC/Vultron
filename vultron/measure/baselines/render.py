@@ -38,6 +38,10 @@ from vultron.measure.baselines.desiderata import (
     implications,
 )
 from vultron.measure.baselines.joint import ONE_VENDOR_MODEL, Event, EventKind
+from vultron.measure.baselines.report_2021 import (
+    baseline_comparisons,
+    report_2021_baselines,
+)
 from vultron.measure.baselines.walk import (
     ChanceModel,
     ChanceValues,
@@ -107,12 +111,39 @@ def baseline_table() -> str:
 
 
 def original_baseline_table() -> str:
-    """The twelve original desiderata with the exact baselines of the six-event walk."""
+    """The twelve original desiderata with the exact baselines of the 2021
+    report's six-event walk."""
     return markdown_table(
         ("Desideratum", "$f_d$", "Exact"),
         (
-            (d.notation, _decimal(baseline(d)), _exact(baseline(d)))
-            for d in ORIGINAL
+            (d.notation, _decimal(f), _exact(f))
+            for d, f in report_2021_baselines().items()
+        ),
+    )
+
+
+def baseline_comparison_table() -> str:
+    """Each of the twelve original desiderata, in the 2021 report's order,
+    with its 2021 baseline beside its current one and their ratio."""
+    return markdown_table(
+        (
+            "Desideratum",
+            "2021 $f_d$",
+            "2021 exact",
+            "Current $f_d$",
+            "Current exact",
+            "Current / 2021",
+        ),
+        (
+            (
+                c.desideratum.notation,
+                _decimal(c.report_2021),
+                _exact(c.report_2021),
+                _decimal(c.current),
+                _exact(c.current),
+                _exact(c.ratio),
+            )
+            for c in baseline_comparisons()
         ),
     )
 

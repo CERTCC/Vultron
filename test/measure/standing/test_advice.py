@@ -89,19 +89,21 @@ def _scored(
 
 
 def test_one_options_change_matches_a_hand_count() -> None:
-    """Publication from Vfdpxa takes ``F ≺ P`` from 1/3 to 0.
+    """Publication from Vfdpxa, the report at RM Received, takes ``F ≺ P``
+    from 5/192 to 0.
 
-    From ``Vfdpxa`` the indifference walk takes F, P, X or A, each 1/4.  F
-    meets ``F ≺ P``; P breaks it; X forces P next and breaks it; A leads to
-    ``VfdpxA``, where F, P and X are each 1/3 and only F meets it.  So the
-    chance is 1/4 + 1/4 · 1/3 = 1/3, and publishing now ends it at 0.
+    ``F ≺ P`` takes its chance from the one-vendor walk (ADR-0234), where a
+    fix waits for the report to pass through Accepted (CSB-18-001's
+    rationale): from Received the report must still be validated and
+    accepted before the fix, so the chance is the walk's 5/192 rather than
+    the 2021 report's 1/3.  Publishing now ends it at 0.
     """
     record = case_standing(_vendor_case().case_ledger())
     publication = _scored(record, VENDOR, "cs.public_becomes_aware")
     assert publication.changes is not None
     (change,) = [c for c in publication.changes if c.notation == _F_BEFORE_P]
     assert (change.vendor, change.other_vendor) == (VENDOR, None)
-    assert change.change == Fraction(-1, 3)
+    assert change.change == Fraction(-5, 192)
 
 
 def test_the_prefix_is_the_standing_in_the_joint_model() -> None:
@@ -114,7 +116,9 @@ def test_the_prefix_is_the_standing_in_the_joint_model() -> None:
         reached.em(),
     )
     assert prefix is not None
-    assert prefix.state.vendors == (VendorPath(RM.RECEIVED, CS_vf.Vf, CS_d.d),)
+    assert prefix.state.vendors == (
+        VendorPath(RM.RECEIVED, CS_vf.Vf, CS_d.d, accepted=False),
+    )
     assert (prefix.state.pxa, prefix.state.em) == (CS_pxa.pxa, EM.ACTIVE)
     assert prefix.history == (
         frozenset({Event(EventKind.EMBARGO_START)}),
@@ -314,14 +318,14 @@ def _terminate() -> EMOption:
 def test_an_owners_early_end_is_own_terms_once_every_fix_is_ready(
     vf: CS_vf, end: EmbargoEnd
 ) -> None:
-    vendor = VendorPath(RM.ACCEPTED, vf, CS_d.d)
+    vendor = VendorPath(RM.ACCEPTED, vf, CS_d.d, accepted=True)
     prefix = WalkPrefix(JointState((vendor,), CS_pxa.pxa, EM.ACTIVE, None))
     step = joint_step(prefix, {VENDOR: 1}, _terminate())
     assert step.state.embargo_end is end
 
 
 def test_an_option_the_joint_model_holds_no_step_for_says_why() -> None:
-    vendor = VendorPath(RM.RECEIVED, CS_vf.Vf, CS_d.d)
+    vendor = VendorPath(RM.RECEIVED, CS_vf.Vf, CS_d.d, accepted=False)
     # pXa is ephemeral: publication must come next, so no RM option may.
     prefix = WalkPrefix(JointState((vendor,), CS_pxa.pXa, EM.NONE, None))
     validate = RMOption(
@@ -433,7 +437,7 @@ def test_a_vendor_not_yet_notified_is_a_vendor_of_the_joint_model() -> None:
     assert record.vendors == [VENDOR, VENDOR_2]
     unnotified = record.for_participant(VENDOR_2)
     assert unnotified is not None
-    assert unnotified.score is None
+    assert unnotified.sequence is None
     notice = _scored(record, VENDOR_2, "rm.receive")
     assert notice.changes is not None
     assert {c.vendor for c in notice.changes} == {VENDOR, VENDOR_2}
@@ -446,7 +450,9 @@ def test_a_vendor_not_yet_notified_is_a_vendor_of_the_joint_model() -> None:
         [VENDOR_2],
     )
     assert prefix is not None
-    assert prefix.state.vendors[1] == VendorPath(RM.START, CS_vf.vf, CS_d.d)
+    assert prefix.state.vendors[1] == VendorPath(
+        RM.START, CS_vf.vf, CS_d.d, accepted=False
+    )
 
 
 def test_a_case_whose_only_vendor_is_not_yet_notified_has_a_prefix() -> None:
@@ -459,7 +465,9 @@ def test_a_case_whose_only_vendor_is_not_yet_notified_has_a_prefix() -> None:
     history, reached = derive_case(ledger.case_ledger())
     prefix = case_prefix(history, [], {}, reached.em(), [VENDOR], reached.pxa)
     assert prefix is not None
-    assert prefix.state.vendors == (VendorPath(RM.START, CS_vf.vf, CS_d.d),)
+    assert prefix.state.vendors == (
+        VendorPath(RM.START, CS_vf.vf, CS_d.d, accepted=False),
+    )
     assert prefix.state.pxa is CS_pxa.Pxa
     assert prefix.history[-1] == frozenset({Event(EventKind.P)})
     record = case_standing(ledger.case_ledger())

@@ -17,12 +17,12 @@ Layout (notes/case-event-history.md § "Reuse the One JSONL Walker"):
   projected from the event history and validated as a history prefix
   (CEH-05).
 * :mod:`vultron.measure.baselines` — the exact chance baselines of the
-  desiderata, from the indifference walk over the smallest model holding each
-  (ADR-0182).  It reads only the state tables, never a ledger.
-* :mod:`vultron.measure.scoring` — the desiderata score of a vendor's
-  sequence, complete or not, through its valid completions; the extended
-  desiderata, scored for each vendor in an end part and an embargo part;
-  and a case's per-vendor scores with their median and spread (ADR-0182).
+  desiderata, from the indifference walk over the current one-vendor or
+  two-vendor model (ADR-0182, ADR-0234).  It reads only the state tables,
+  never a ledger.
+* :mod:`vultron.measure.scoring` — every desideratum of a vendor's scope,
+  scored on its one-vendor walk in an end part and an embargo part; and a
+  case's per-vendor scores with their median and spread (ADR-0182).
 * :mod:`vultron.measure.standing` — where a case stands at its ledger's last
   entry: each participant's states, the desiderata each vendor's case has
   met, broken, left open, cannot know or cannot score, and the options the

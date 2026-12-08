@@ -86,19 +86,19 @@ def test_a_checked_rule_shows_its_deciding_part_and_named_changes(
 def test_a_rule_disagreement_and_a_misplaced_rule_are_flagged(
     standing: StandingRecord,
 ) -> None:
-    # Neither vendor can make its fix ready here: one has, and the other
-    # has not accepted the report.
+    # The first vendor's fix is already ready, so a rule to make it ready
+    # is misplaced at its position; the second vendor may still make its own.
     not_allowed = make_rule(
         action="cs.fix_is_ready", roles=frozenset({CVDRole.VENDOR})
     )
     rows = _rows(standing, _publish(), not_allowed)
     flags = [r["Result"] for r in rows.checked if r["Rule"] != "—"]
     assert flags.count(view.RESULT_FLAGS[ResultKind.RULE_DISAGREEMENT]) == 1
-    assert flags.count(view.RESULT_FLAGS[ResultKind.MISPLACED_RULE]) == 2
-    assert rows.flagged == 3
+    assert flags.count(view.RESULT_FLAGS[ResultKind.MISPLACED_RULE]) == 1
+    assert rows.flagged == 2
     note = view.flagged_note(rows)
     assert note is not None
-    assert note.startswith("3 flagged results")
+    assert note.startswith("2 flagged results")
     assert all(
         str(f).startswith("⚠️")
         for f in flags
