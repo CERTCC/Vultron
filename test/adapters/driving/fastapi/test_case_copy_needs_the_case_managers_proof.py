@@ -45,6 +45,7 @@ from vultron.adapters.outbox_sealed_body import (
 )
 from vultron.adapters.utils import strip_id_prefix
 from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.services.held_case_copies import held_case_copy
 from vultron.core.states.cs import CS_pxa
 
 pytestmark = pytest.mark.integration
@@ -94,15 +95,19 @@ def _case_copy(net: LedgerNetwork) -> dict[str, Any]:
 def test_the_case_managers_signed_copy_replaces_the_replica(
     served_owner: tuple[TestClient, LedgerNetwork],
 ) -> None:
-    """The control: the CASE_MANAGER's own proof admits its copy."""
+    """The control: the CASE_MANAGER's own proof admits its copy.
+
+    The copy is ahead of the Owner's chain, so it is admitted and held until
+    the chain reaches it, not refused (SYNC-16-007).
+    """
     client, net = served_owner
 
     response = client.post(_OWNER_INBOX, json=_case_copy(net))
 
     assert response.status_code == 202, response.text
-    assert net.case(OWNER).ledger_position == (
-        net.case(MANAGER).ledger_position
-    )
+    held = held_case_copy(net.stores[OWNER], net.case_id)
+    assert held is not None
+    assert held.position == net.case(MANAGER).ledger_position
 
 
 @pytest.mark.spec("PCR-03-003")

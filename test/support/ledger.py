@@ -149,9 +149,9 @@ def assert_case_at_chain_tail(dl: CasePersistence, case_id: str) -> None:
 
 
 def checking_each_commit(
-    store: Callable[[CaseLedgerEntry, CasePersistence], VulnerabilityCase],
+    store: Callable[..., VulnerabilityCase | None],
     failures: list[str],
-) -> Callable[[CaseLedgerEntry, CasePersistence], VulnerabilityCase]:
+) -> Callable[..., VulnerabilityCase | None]:
     """*store* (the CASE_MANAGER's commit) checking the case before each entry.
 
     Before each commit the stored case must still name the chain tail the
@@ -161,15 +161,15 @@ def checking_each_commit(
     """
 
     def _checked(
-        entry: CaseLedgerEntry, dl: CasePersistence
-    ) -> VulnerabilityCase:
+        entry: CaseLedgerEntry, dl: CasePersistence, *, replica: bool = True
+    ) -> VulnerabilityCase | None:
         mismatch = case_position_mismatch(dl, entry.context)
         if mismatch is not None:
             failures.append(
                 f"before committing entry {entry.log_index}"
                 f" ({entry.semantic_type}): {mismatch}"
             )
-        return store(entry, dl)
+        return store(entry, dl, replica=replica)
 
     return _checked
 
