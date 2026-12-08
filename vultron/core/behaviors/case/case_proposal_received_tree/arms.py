@@ -196,7 +196,8 @@ def create_case_from_proposal_act(
             ),
             # ADR-0041: register CaseActor as COORDINATOR + CASE_MANAGER
             case_actor_registration(AddCaseActorParticipantNode()),
-            # ADR-0041 AC-1: add the report receiver as CASE_OWNER at RM.RECEIVED
+            # ADR-0041 AC-1: add the report receiver as CASE_OWNER at
+            # RM.RECEIVED (VF Vf for a VENDOR owner, VP-03-002)
             owner_registration(
                 AddOwnerParticipantNode(
                     owner_uri=proposer_uri,
