@@ -27,6 +27,7 @@ import streamlit as st
 
 from vultron.measure.preferences import PathPreferences
 from vultron.shadow.dashboard import view
+from vultron.shadow.dashboard.minimap import markdown_literal
 from vultron.shadow.dashboard.page.common import _table
 
 
@@ -36,7 +37,12 @@ def _show_path_preferences(
     allowance: timedelta,
 ) -> None:
     """*preferences* under their own heading, the outlive goal judged
-    against *allowance*."""
+    against *allowance*.
+
+    Names, evidence titles and links come from the case's source, so every
+    line drawn as Markdown is escaped first: an image in one would have the
+    browser fetch an outside URL.
+    """
     st.subheader("Path preferences")
     st.markdown("**Embargo Invites**")
     _table(view.invite_rows(preferences.participants, names), "None.")
@@ -44,7 +50,7 @@ def _show_path_preferences(
     case = preferences.case
     st.markdown("**Embargo**")
     for line in view.embargo_lines(case, names):
-        st.markdown(f"- {line}")
+        st.markdown(f"- {markdown_literal(line)}")
     st.markdown("**Embargo against public signals**")
     st.caption(view.allowance_line(allowance))
     _table(view.outlive_rows(case.outlive), view.NO_OUTLIVE)
@@ -56,11 +62,11 @@ def _show_path_preferences(
         return
     st.caption(view.BREACHES_NOTE)
     for breach in case.embargo_breaches:
-        st.markdown(view.breach_line(breach))
+        st.markdown(markdown_literal(view.breach_line(breach)))
         _table(view.perspective_rows(breach, names), "None.")
         evidence = view.evidence_lines(breach)
         if evidence:
-            st.caption("Evidence: " + "; ".join(evidence))
+            st.caption(markdown_literal("Evidence: " + "; ".join(evidence)))
 
 
 __all__: list[str] = []

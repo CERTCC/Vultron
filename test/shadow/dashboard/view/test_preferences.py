@@ -16,6 +16,7 @@ model holds it (#7109).
 Spec: SHD-11-001, SHD-11-002, SHD-11-003, SHD-11-004.
 """
 
+import re
 from datetime import UTC, datetime, timedelta
 from fractions import Fraction
 
@@ -107,7 +108,7 @@ def test_each_participant_reads_its_invites_and_answered_ratio() -> None:
             "Answered": 1,
             "Timed out": 2,
             "Timed out by the close": 1,
-            "Answered ratio": "1 of 3 (33%)",
+            "Answered ratio": "33%",
         },
         {
             "Participant": "Finder",
@@ -410,7 +411,8 @@ def test_a_basis_stating_no_who_reads_as_not_known() -> None:
 @pytest.mark.spec("SHD-11-004")
 def test_no_breach_row_or_column_counts_a_participant() -> None:
     """The Invites table holds no breach column, and a breach's rows are
-    its perspectives, one per status, with no count."""
+    its perspectives, one per status, in fixed columns, with no count and
+    no cell that counts breaches."""
     ledger = _case_with_vendor()
     _report(ledger, "Pxa", [basis("P", "SENDER")])
     _report(
@@ -425,12 +427,37 @@ def test_no_breach_row_or_column_counts_a_participant() -> None:
         for row in view.invite_rows(preferences.participants, NAMES)
         for column in row
     }
-    assert not any("breach" in c.lower() for c in invite_columns)
+    assert invite_columns == {
+        "Participant",
+        "Answered",
+        "Timed out",
+        "Timed out by the close",
+        "Answered ratio",
+    }
     (breach,) = preferences.case.embargo_breaches
     rows = view.perspective_rows(breach, NAMES)
     assert len(rows) == len(breach.perspectives)
+    assert all(
+        list(row)
+        == [
+            "#",
+            "Signal",
+            "Reported by",
+            "Made public by, as stated",
+            "Summary",
+            "Evidence",
+            "Committed",
+        ]
+        for row in rows
+    )
     assert all(
         not isinstance(cell, int) or column == "#"
         for row in rows
         for column, cell in row.items()
     )
+    assert not any(
+        re.search(r"\d+\s+breach", str(cell), re.IGNORECASE)
+        for row in rows
+        for cell in row.values()
+    )
+    assert not re.search(r"\d+\s+breach", view.breach_line(breach))

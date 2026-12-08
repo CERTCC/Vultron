@@ -178,7 +178,7 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   [Action Rules Against Case Advice](../topics/measuring_cvd/action_rule_comparison.md) gives the same comparison at every position of one Vendor.
 - **Path preferences** shows how the case reached where it stands, as the measures read it; the page works out none of it.
   **Embargo Invites** lists, for each participant, the embargo invitations it answered, those that timed out at their deadline, and those that the Case Owner's close timed out first.
-  The answered ratio, for example "1 of 3 (33%)", leaves out the invitations that the close timed out, because the participant still had time to answer them.
+  The answered ratio, for example 33% for one answered and two timed out, leaves out the invitations that the close timed out, because the participant still had time to answer them.
   **Embargo** says whether a negotiated embargo replaced the default embargo, how many times the embargo was revised, and the embargo duration over the time to the last fix, or why there is no such ratio.
   **Embargo against public signals** has one row for each of public awareness, a public exploit and observed attacks whose first report found an embargo in force.
   Each row shows the time from that report to the embargo's end, the time the embargo had left at the report, the share of that time used, and whether the goal "the embargo does not outlive the signal" is met.

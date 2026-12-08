@@ -1871,7 +1871,9 @@ groups:
       asserts the scoreboard at a picked line equals that of a reading cut
       after it,
       `test/shadow/dashboard/page/test_points.py::test_the_state_maps_and_band_legends_follow_the_picked_point`
-      asserts the state maps and band legends follow the pick, and
+      asserts the state maps and band legends follow the pick,
+      `test/shadow/dashboard/page/test_preferences.py::test_the_path_preferences_follow_the_picked_point`
+      asserts the path preferences follow it, and
       `test/shadow/test_analysis.py::test_a_point_reads_its_prefix_and_keeps_the_whole_readings_names`
       asserts a point reads its prefix alone.
     stories:
@@ -2002,10 +2004,10 @@ groups:
     - ADR-0182
     statement: >-
       The scoreboard MUST show the case's path preferences as the measures read
-      them: for each participant, its embargo Invites answered, timed out, and
-      timed out by the close, and its answered ratio; for the case, whether a
-      negotiated embargo replaced the default, the number of revisions, and the
-      embargo-duration ratio or the reason it has none.
+      them. For each participant, it shows the embargo Invites answered, timed
+      out, and timed out by the close, and the answered ratio. For the case, it
+      shows whether the default embargo was replaced, the revision count, and
+      the embargo-duration ratio or why it has none.
     rationale: >-
       The path preferences describe how the case reached where it stands. An
       analyst who reads the standing needs them beside it, read from the
@@ -2026,9 +2028,9 @@ groups:
     adr:
     - ADR-0226
     statement: >-
-      For each outlive reading, the scoreboard MUST show the time from the first
-      report to the embargo's end, the time left at the report, the share used,
-      and whether the goal is met, beside the allowance it was judged against.
+      The scoreboard MUST show each outlive verdict beside the allowance it was
+      judged against. Each outlive row also shows the time from the first report
+      to the embargo's end, the time left at the report, and the share used.
     rationale: >-
       The verdict changes with the allowance (CEH-08-006), so a verdict shown
       without its allowance cannot be read.
@@ -2049,10 +2051,10 @@ groups:
     adr:
     - ADR-0226
     statement: >-
-      The scoreboard MUST show each embargo breach once, with its signals and
-      its first report, and every perspective it holds: who reported
-      it, who they say made the information public, and the summary and evidence
-      they stated.
+      The scoreboard MUST show each embargo breach once, with all its
+      perspectives. A breach shows its signals and first report. Each
+      perspective shows who reported it, who they say made the information
+      public, and the summary and evidence they stated.
     rationale: >-
       A breach is one fact about the case, told from several sides: "it's fine
       to say 'public before embargo, here's the evidence, and what who said

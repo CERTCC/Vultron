@@ -70,8 +70,9 @@ OUTLIVE_NOTE = (
     "The goal is met when the embargo ended within the allowance after the"
     " first status reporting the signal, by commit stamps.  An embargo still"
     " in force, or one a case close cut off, does not meet it, however short"
-    " the time.  Share used is the time to the exit over the time the"
-    " embargo had left at the report."
+    " the time.  Share used is the time from the report to the embargo's"
+    " end, the close or the last entry over the time the embargo had left"
+    " at the report."
 )
 
 #: What a breach is, and what the page does not do with it.
@@ -143,17 +144,14 @@ def percent_text(share: Fraction) -> str:
 
 def _answered_cell(counts: ParticipantPathCounts) -> str:
     ratio = counts.answered_ratio
-    if ratio is None:
-        return NO_VALUE
-    counted = counts.answered + counts.timed_out
-    return f"{counts.answered} of {counted} ({percent_text(ratio)})"
+    return NO_VALUE if ratio is None else percent_text(ratio)
 
 
 def invite_rows(
     participants: Sequence[ParticipantPathCounts], names: Mapping[str, str]
 ) -> list[Row]:
     """One row per participant: its embargo Invites by how each ended, and
-    its answered ratio as ``1 of 3 (33%)``."""
+    its answered ratio as a percentage, ``33%``."""
     return [
         {
             "Participant": actor_label(p.participant, names),
@@ -270,7 +268,7 @@ def allowance_line(allowance: timedelta) -> str:
     """The allowance the outlive goal is judged against."""
     return (
         "The outlive goal is judged against an allowance of"
-        f" {duration_text(allowance)}.  VULTRON_SHADOW__OUTLIVE_ALLOWANCE"
+        f" {duration_text(allowance)}.  `VULTRON_SHADOW__OUTLIVE_ALLOWANCE`"
         " sets it; with none set it is the protocol default,"
         f" {duration_text(EMBARGO_OUTLIVE_ALLOWANCE)}."
     )
@@ -304,9 +302,9 @@ def made_public_by_text(
     if basis.made_public_by is MadePublicBy.PARTICIPANT:
         assert basis.participant is not None, "a PARTICIPANT basis names one"
         return actor_label(basis.participant, names)
-    return MADE_PUBLIC_BY_TEXT[
-        observation.made_public_by or MadePublicBy.UNKNOWN
-    ]
+    who = observation.made_public_by
+    assert who is not None, "a breach perspective is of P or X"
+    return MADE_PUBLIC_BY_TEXT[who]
 
 
 def reference_text(reference: CaseReference) -> str:
