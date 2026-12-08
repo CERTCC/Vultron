@@ -187,6 +187,7 @@ Case advice shows both, so that the analyst sees each trade-off.
 When two options are close, prefer the option that keeps more good paths open.
 That option leaves the highest chance to reach the preferred outcomes.
 An option that closes good paths is worse, even when its shift from chance is equal.
+Issue [#7115](https://github.com/CERTCC/Vultron/issues/7115) tracks the design of this display.
 
 1. Keep the indifference walk as the one chance model.
    Do not slow public awareness under an embargo.
