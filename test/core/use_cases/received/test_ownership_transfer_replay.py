@@ -236,6 +236,7 @@ def test_a_refused_case_entry_keeps_neither_participant_entry(
     verdict = net.receive(MANAGER, json.loads(dump_outbound_body(accept)))
 
     assert verdict.disposition is HandlerDisposition.REFUSED, verdict.reason
+    assert "ledger commit failed for update_case_owner/" in str(verdict.reason)
     assert len(committed) == 3, "the case entry was not tried third"
     assert not {e.semantic_type for e in _entries(net, MANAGER)} & (
         consequence_types

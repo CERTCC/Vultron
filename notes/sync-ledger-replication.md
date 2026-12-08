@@ -254,10 +254,8 @@ a hand-written check is a second place to skip the send and report success
 
 A missing port is the fan-out node's `NoDataAvailable`. A node that holds
 the commit as its child (`ComposesLedgerCommit`) lets it reach the outer run as an
-internal error, so the handler raises instead of reporting `REFUSED` (ADR-0095);
-a commit still run as a nested tree must call `raise_if_internal()`. See
-[bt-pitfalls.md](bt-pitfalls.md) § "…And That Idiom Is Why `internal_error`
-Cannot See a Nested Crash".
+internal error, so the handler raises instead of reporting `REFUSED` (ADR-0095).
+No commit runs as a nested tree (BT-25-001).
 
 ## Fan-Out Recipients and the Embargo Gate (CM-10-005, CM-10-006)
 

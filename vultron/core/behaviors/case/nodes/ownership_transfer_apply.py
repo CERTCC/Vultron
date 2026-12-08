@@ -25,7 +25,6 @@ Both move ``CVDRole.CASE_OWNER`` and ``attributed_to`` in one atomic write
 (CLP-07-013, ADR-0124).  Re-exported from ``ownership_transfer``.
 """
 
-import json
 import logging
 from typing import TYPE_CHECKING, Any, cast
 
@@ -54,6 +53,7 @@ from vultron.errors import (
     VultronNotFoundError,
     VultronOwnRecordMissingError,
     VultronRefusalError,
+    VultronWiringError,
     own_record_expected,
 )
 from vultron.primitives import normalise_actor_id
@@ -335,13 +335,25 @@ class _TransferCaseOwnershipNode(
         return Status.SUCCESS
 
     def _on_commit_refused(self, reason: str) -> Status:
-        """``FAILURE``: an entry did not commit, so nothing is changed.
+        """``FAILURE`` naming the refused entry; nothing is changed.
 
         The tick's writes, the entries committed before the refused one
-        included, are already rolled back.
+        included, are already rolled back.  The base class has logged the
+        refusal; only the received runner reports it (SL-03-002).
+
+        Raises:
+            VultronWiringError: the loop stopped at no entry of this node.
         """
-        self.feedback_message = f"{self.name}: {reason}"
-        self.logger.error("%s", self.feedback_message)
+        refused = self._refused_entry()
+        if refused is None:
+            raise VultronWiringError(
+                f"{self.name}: a refused commit stopped at no entry of the"
+                f" transfer of case '{self.case_id}': {reason}"
+            )
+        self.feedback_message = (
+            f"{self.name}: ledger commit failed for"
+            f" {refused.semantic_type}/{refused.object_id}: {reason}"
+        )
         return Status.FAILURE
 
     def _consequence_entries(
@@ -397,16 +409,13 @@ class _TransferCaseOwnershipNode(
     def _entry(
         self, semantic_type: str, built: tuple[str, str]
     ) -> LedgerEntryToCommit:
-        """The entry recording one built ``(activity_id, sealed_blob)``.
-
-        The sealed blob is the snapshot, verbatim (VM-08-003).
-        """
+        """The entry recording one built ``(activity_id, sealed_blob)``."""
         activity_id, blob = built
-        return LedgerEntryToCommit(
+        return self._sent_activity_entry(
             case_id=self.case_id,
-            object_id=activity_id,
+            activity_id=activity_id,
+            activity_blob=blob,
             semantic_type=semantic_type,
-            payload_snapshot=json.loads(blob),
         )
 
 
