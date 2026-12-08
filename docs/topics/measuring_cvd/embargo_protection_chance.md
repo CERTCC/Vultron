@@ -33,6 +33,7 @@ Thus an active embargo does not make public awareness ($\evP$) less likely.
 
 [ADR-0200](../../adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md) puts the options of a case in bands by their outcome shifts.
 This is case advice.
+
 Each option has two parts for each vendor.
 The end part holds the twelve case-state desiderata, such as $\evD \prec \evP$ and $\evP \prec \evX$, and the report-handling desiderata, such as $\evAc_i \prec \evP$.
 The embargo part holds the embargo desiderata, such as $\evE \prec \evP$.
@@ -136,6 +137,7 @@ That behavior is the preference that $\evExOwn \prec \evP$ measures.
 The slowed walk raises the baseline of $\evExOwn \prec \evP$, from 2/115 at $k = 1$ to 8/391 at $k = 4$.
 A higher baseline gives a case that keeps its embargo a lower skill score.
 Thus the slowed walk puts the skill into chance, and the measure can see less of it.
+
 The one-vendor model already follows this principle: no rule that the protocol states only as a SHOULD constrains the walk.
 
 ### The case-state desiderata come from a model with no embargo
