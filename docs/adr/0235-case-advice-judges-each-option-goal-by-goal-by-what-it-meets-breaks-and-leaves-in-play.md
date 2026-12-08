@@ -71,6 +71,12 @@ Chosen option: "Judge each option desideratum by desideratum, with a state and a
    - **No longer applies**: the case's path has left it without a case to answer, such as an acceptance desideratum after a vendor closes the report as not valid.
      It is neither met nor broken, and the advice does not call it a loss.
    - **In play**: not met, not broken, and still possible in some future of the case.
+   - **Unknown**: it orders an event that the case's source cannot observe, so nothing can say whether that event happened.
+   - **Not scored**: the vendor's case stands in no state of the desideratum's chance model.
+
+   These are the states of the desideratum status that the measures give for a case at any point, so a case's standing and case advice use one list.
+   The status of a case's history and the state after an option differ only in where the case stands.
+   How a case score counts a desideratum that no longer applies is a scoring rule of ADR-0182, not a state.
 
    The desiderata are the whole catalog that case advice uses, not only the original twelve: each vendor's desiderata of every theme, each group of equivalent desiderata once.
    `V_i ≺ F_j` stays out (#6502).
@@ -91,6 +97,7 @@ Chosen option: "Judge each option desideratum by desideratum, with a state and a
    Exact likelihoods are available to a reader who asks for them.
 4. **Options are compared desideratum by desideratum.**
    The order of the states is: met, then likely, then toss-up, then unlikely, then broken and no longer applies, which are equal.
+   An unknown or not-scored desideratum is shown with its state and is left out of every comparison, so an option does not look better or worse because of an event that nobody can see.
    Option X **beats** option Y when X is at least as good as Y on every desideratum in view and better on at least one.
    Two options where each is better on some desideratum do not beat each other: they are a trade-off.
    The advice shows first the options that no open option beats.
