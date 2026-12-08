@@ -106,9 +106,229 @@ Thus the rule that the Case Owner does not close the case while an embargo is ac
 
 ---
 
+## Path preferences
+
+A path preference is a count or ratio over the shape of a case's history, not an order of two events ([Path preferences](what_makes_a_case_go_well.md#path-preferences)).
+This theme has four, and the measure layer computes each of them from the case's event history (`vultron/measure/preferences/`), except the two extra revision counts that [Embargo revisions](#embargo-revisions) names.
+[Chance Values for Path Preferences](path_preference_chance.md) gives the value that chance gives each one, where the indifference walk can give one.
+
+| Preference | Measure | For | Events it reads |
+|---|---|---|---|
+| A participant answers an embargo Invite before its RSVP deadline | Invites answered before they time out, out of those Invites and the Invites that time out at their RSVP deadline, not counting the Invites that the case's close times out before their deadline | Each participant | The embargo `Invite(EmbargoEvent)`, the participant's `Accept` or `Reject`, the CASE_MANAGER's `Update(EmbargoConsent)`, and the case-close entry |
+| A case revises its embargo few times | The number of embargo revisions that the Case Owner activates, not counting the replacement of a default embargo | The case | The revision proposal's `Invite(EmbargoEvent)` and the Case Owner's `Update(EmbargoEvent)` that activates it |
+| An embargo is as short as the fixes allow | The embargo duration, divided by the time until the last vendor's fix is ready | The case | Embargo start ($\evE$), embargo exit ($\evEx$), and fix readiness ($\evF_i$) of each vendor |
+| The embargo does not outlive public awareness, a public exploit or observed attacks | For each of the three signals whose first report finds an embargo in force: the time from that report to the embargo exit, and that time as a share of the time the embargo had left; and whether the exit came within an allowance of 24 hours | The case | The first status that reports the signal, the embargo exit ($\evEx$), the case-close entry, and the embargo's end time |
+
+The first three grow out of the 2022 criteria for reward functions over EM histories ([Reward Criteria (2022)](origins/reward_criteria_2022.md)), and the last one out of [ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md).
+Each count or ratio stays separate, so a reader can see which preference a case met and which it did not ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
+
+### Invites answered before their deadline
+
+An embargo Invite asks a participant to agree to an embargo, and carries an [RSVP deadline](what_a_case_records.md#clock-decisions-are-stamped-when-the-case_manager-next-acts).
+A participant that does not answer by the deadline gives a pocket veto: the Invite times out, and the participant is not a signatory.
+
+The Participant Embargo Consent (PEC) model gives each participant one consent row for each embargo in the embargo register.
+An Invite sets the row to `INVITED`.
+An answer, an `Accept` or a `Reject` of the Invite, sets the row to `AGREED` or `DECLINED`.
+An Invite that passes its RSVP deadline without an answer sets the row to `TIMED_OUT`, in an `Update(EmbargoConsent)` entry of the CASE_MANAGER (CM-28-015).
+A row can be invited again after it times out (CM-18-003).
+For example, when a late `Accept` names an embargo that is no longer available, the CASE_MANAGER invites the participant to the case's current terms, and the participant's row for those terms goes from `TIMED_OUT` to `INVITED` (EMB-17-003).
+Thus one row can hold more than one Invite.
+
+The measure counts Invites in the event history, not rows at their last status.
+The last status of a row is not enough, because a late answer still changes the row.
+A late `Accept` sets a `TIMED_OUT` row to `AGREED` when the embargo is still available.
+
+An Invite is answered before its deadline when the participant's answer comes before any timeout of that Invite in the ledger.
+The CASE_MANAGER times out each overdue Invite before it processes any other embargo activity for the case, including the late answer itself (CM-28-015, CM-28-028).
+Thus a late answer always comes after the `Update(EmbargoConsent)` that timed out its Invite.
+A participant can change its answer, and the ledger records each changed answer (CM-18-003).
+A repeat of the same answer adds no ledger entry (CM-13-005).
+The measure counts each Invite once, by its first answer.
+
+For participant $i$, the measure is:
+
+$$
+\frac{\text{Invites to } i \text{ answered before a timeout}}
+     {\text{Invites to } i \text{ answered before a timeout, or timed out at their deadline}}
+$$
+
+The ratio does not count the Invites that the case's close timed out.
+When the Case Owner closes the case, the CASE_MANAGER times out every Invite that still waits for an answer, without waiting for its RSVP deadline (CM-23-014).
+These `Update(EmbargoConsent)` entries come after the case-close entry in the ledger.
+Some of these Invites were already past their RSVP deadline, because the CASE_MANAGER times out an Invite only when it next reads the consent rows (CM-28-007).
+Thus the measure compares the RSVP deadline of each Invite with the commit stamp of the case-close entry.
+An Invite whose deadline is at or before the close counts as a deadline timeout.
+An Invite whose deadline is after the close is not counted, because the participant still had time to answer it.
+
+The ratio also does not count an Invite that stays at `INVITED` because its embargo was rejected, canceled, replaced, or ended before the participant answered.
+That participant had no Invite left to answer.
+
+The ratio does not count the first Stub Invite to the case.
+Its acceptance both joins the case and agrees to an active embargo (CM-11-001), but a case Invite carries no RSVP deadline (CM-23-014).
+Thus the first Stub Invite can never time out at a deadline, and counting it would only raise the ratio.
+A Stub Invite that the CASE_MANAGER sends again after the embargo changes is different (CM-11-016).
+The CASE_MANAGER records the RSVP deadline of that Stub Invite on the consent row for the embargo now in force, so that row can time out at its deadline.
+Thus the ratio counts that Stub Invite.
+
+A participant with no counted Invites has no ratio.
+
+### Embargo revisions
+
+A revision is a proposal to change the embargo in force, for example to change its end time.
+The CASE_MANAGER commits each revision proposal as a ledger entry (EP-09-001).
+The participants answer the revision, but their answers are only their own consent.
+The Case Owner decides the revision: its `Update(EmbargoEvent)` setting `status` to `ACTIVE` activates the revision, and the activated revision replaces the embargo in force (EP-09-005).
+
+For the case, the measure is the number of the Case Owner's activation entries that activate a revision while an embargo is in force.
+The revision proposals that the Case Owner did not activate are a second, separate count, which the measure layer does not compute yet.
+Each activation names the proposal that it activates, and the proposal entry names the participant that proposed it.
+Thus the count can also be split by the proposing participant, and the measure layer does not compute this split yet.
+A relayed copy of a proposal, or a fresh Invite after a late `Accept` (EMB-17-003), is not a new proposal, so the split uses the proposal entry, not every `Invite(EmbargoEvent)`.
+
+A case usually starts with a default embargo ([Default Embargoes](../process_models/em/defaults.md)).
+Then the first negotiated embargo is itself a revision, because it replaces the default embargo.
+That replacement is the normal path, not churn, so the measure reports it separately and counts the revisions after it.
+
+A low count is the preference.
+A count of zero does not mean the case did well, because a case can need a revision to give a vendor whose fix is not ready yet more time (VP-14-009).
+Thus a reader compares the count with the embargo-duration ratio below.
+
+### Embargo duration against the time until the last fix
+
+An embargo exists to give vendors time to make their fixes ready.
+An embargo that lasts much longer than the fixes need delays public awareness for no gain.
+An embargo that ends before every vendor's fix is ready leaves some vendor without a fix.
+
+For the case, the measure is:
+
+$$
+\frac{t(\evEx) - t(\evE)}{\max_i t(\evF_i) - t(\evE)}
+$$
+
+The numerator is the embargo duration: the time from the embargo start to the embargo exit, across every revision.
+The denominator is the time from the embargo start until the last vendor's fix is ready.
+The denominator uses every vendor with a fix ready, including a vendor that first decided the report was Invalid.
+
+A ratio near 1 is the preference.
+A ratio above 1 shows an embargo that lasted longer than the last fix needed.
+A ratio below 1 shows an embargo that ended before the last fix was ready.
+When the embargo ended on its own terms ($\evExOwn$), the desideratum $\evF_i \prec \evExOwn$ counts each vendor whose fix was not ready when the embargo ended ([above](#every-vendors-fix-before-the-embargo-ends-on-its-own-terms)).
+
+Each time comes from the commit stamp of the ledger entry for the event, with one exception.
+For an embargo that ended because its end time was reached (`END_TIME_REACHED`), the end time on the embargo is the actual end, and the commit stamp is only the latest possible end ([What a Case Records](what_a_case_records.md#clock-decisions-are-stamped-when-the-case_manager-next-acts)).
+
+The ratio is not defined in these conditions:
+
+- The case had no embargo.
+- The embargo has not ended yet.
+- Every fix was ready before the embargo started, so the denominator is not above zero.
+- No vendor has a fix ready.
+- The case is still open, and a vendor whose report reaches Valid has no fix ready yet.
+
+After the case closes, a vendor whose report reached Valid and that has no fix is a vendor without a fix.
+The measure reports each such vendor beside the ratio, and computes the ratio over the vendors with a fix.
+
+### The embargo does not outlive public awareness, a public exploit or observed attacks
+
+Public awareness makes an embargo moot, and a public exploit implies public awareness, so the protocol ends the embargo then.
+Observed attacks should end the embargo, but a case may keep it ([ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)).
+The protocol states the rule as instantaneous, but a case lags the world.
+A participant's status that reports the signal is recorded on receipt.
+By default the CASE_MANAGER waits for the Case Owner's authorization before it adopts the signal into the case status, and the adoption starts the teardown.
+
+For each of the three signals, the measure starts at the commit stamp of the entry that records the first status that reports the signal.
+The measure applies only when an embargo was in force at that entry.
+It runs to the commit stamp of the first embargo exit at or after the report.
+A revision continues the embargo, so the exit can end a later revision, but an exit of an embargo that a revision already replaced is not its end.
+An embargo that starts after the first report is not measured.
+With no exit, the measure runs to the case's close, and without a close it runs to the last entry, so the time is a lower bound.
+
+Beside the time, the measure records the time the embargo had left at the report: its end time less the report's commit stamp.
+It also gives the time as a share of the time left.
+A share near 1 shows an embargo that ran on as scheduled, and a share near 0 shows an embargo that the signal cut short.
+
+For each signal, the goal is met when the exit comes within an allowance after the report.
+The allowance is a protocol default of 24 hours, the same for all three signals, and an analyst can set another ([Path preferences](what_makes_a_case_go_well.md#path-preferences)).
+An embargo still in force at the last entry has not met the goal, however short the time.
+
+Observed attacks are judged against the same allowance, though the protocol only says that they should end the embargo.
+For them, the share of the time left also shows whether the discovery of attacks meaningfully shortened the embargo.
+
+The measure reads the ledger as it happened.
+The chance walk instead ends an embargo in force at once when one of the three signals arrives, because this codebase ends the embargo in the act that adopts the signal.
+A log from an implementation that waits would read as an immediate end through that step.
+
+---
+
+## Timing
+
+[Margins and Intervals](margins_and_intervals.md) defines a margin and the other shapes of a timing measure, and says which timing measures are built.
+The timing measures of this theme describe how an embargo is negotiated, how long it lasts, and how it ends.
+EM is per case, and PEC is per participant and per embargo.
+
+!!! note "Embargo terms used in this table"
+
+    | Term | Meaning |
+    |---|---|
+    | Proposal | A participant proposes an embargo, and the Case Owner accepts or rejects the proposal |
+    | Revision, EM Revise | A proposal to change the active embargo; the EM state is Revise while a revision is open |
+    | RSVP deadline | The time by which an invited participant must answer an embargo Invite |
+    | Pocket veto | An embargo Invite that reaches its RSVP deadline without an answer, so the consent row goes to `TIMED_OUT` |
+    | Lapse | A participant lapses when it agreed to an earlier embargo, but has not agreed to the revision that is now active |
+    | Threat signal | Public awareness, a public exploit, or observed attacks; the first two end an active embargo early, and observed attacks should (VP-09-003) |
+
+    The [Glossary](../../reference/glossary.md#embargo-and-timing) defines each term.
+
+| Measure | Definition |
+|---|---|
+| Time to embargo | Case creation to the embargo start ($\evE$), usually zero because a case starts with an active embargo |
+| Decision latency | A proposal to the Case Owner's decision on it |
+| Proposed revisions and time in Revise | How many revisions were proposed, activated or not, and the dwell time in EM Revise; the path preference above counts only the activated ones |
+| Planned and actual length | The embargo's end time minus $t(\evE)$, against the time of the embargo exit ($t(\evEx)$) minus $t(\evE)$ |
+| Time left at exit | The embargo's end time minus $t(\evEx)$; zero when the end time was reached |
+| Exit cause | Whether the end time was reached, or the embargo ended early, and for an early end its recorded cause |
+| Response latency | Each participant's time from an embargo Invite to its answer |
+| Pocket-veto rate | The share of embargo Invites that go to `TIMED_OUT` at their RSVP deadline, not counting Invites that time out because the Case Owner closes the case |
+| Lapse count | How many participants lapsed when a revision with longer terms came into force |
+
+Time left at exit and exit cause together separate the two ways an embargo ends.
+An embargo that ends early because every fix is ready ends on its own terms.
+An embargo that ends early because of a threat signal has a margin of about zero against that threat signal.
+With commit stamps, this margin is slightly negative, because the CASE_MANAGER commits the termination after the status that reported the threat signal.
+The time left at exit of such an embargo is the cost of the threat.
+
+---
+
+## In a two-party case
+
+A two-party case has one reporter and one vendor.
+The desiderata, the path preferences, and the timing measures of this theme do not change, and vendor $i$ is always the one vendor.
+
+---
+
+## Planned
+
+- [#6721](https://github.com/CERTCC/Vultron/issues/6721): the measures judge how each embargo ended, so a case gets no credit for an embargo that a leak or a breach ended.
+- [#6970](https://github.com/CERTCC/Vultron/issues/6970): the measures mark each Case Owner decision on an embargo proposal, and each proposal, by its terms.
+
+---
+
+## Summary
+
+| Kind of measure | In this theme |
+|---|---|
+| Ordering desiderata | An embargo, and its end on its own terms, before the exposure, and every vendor's fix before that end |
+| Path preferences | Invites answered before their deadline, few revisions, an embargo as short as the fixes allow, and an embargo that does not outlive the threat signals |
+| Timing | Time to embargo, decision latency, proposed revisions and time in Revise, planned and actual length, time left at exit, exit cause, response latency, pocket-veto rate, lapse count |
+| Planned | Who broke the embargo, and the terms of each proposal and decision |
+
+---
+
 ## Further reading
 
-- [What Makes a Case Go Well](what_makes_a_case_go_well.md) — the definition of a desideratum, the five themes, the path preferences about embargoes, and the catalog.
+- [What Makes a Case Go Well](what_makes_a_case_go_well.md) — the definition of a desideratum, the five themes, the kinds of measure, and the catalog.
 - [What a Case Records](what_a_case_records.md#splitting-embargo-exit-by-cause) — how the record splits an embargo's end by its cause.
 - [Judging a Case Against Chance](judging_against_chance.md) — the chance baseline and weight of each desideratum on this page, and the equivalent groups.
+- [Margins and Intervals](margins_and_intervals.md) — the margin of each desideratum, the clocks, and which timing measures are built.
 - [EM Principles](../process_models/em/principles.md) — why an embargo exists and what cooperating with one means.

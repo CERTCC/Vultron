@@ -20,7 +20,7 @@ Read these pages first:
 
 - [A Random Walk through CVD States](random_walk.md) gives the indifference walk.
 - [Judging a Case Against Chance](judging_against_chance.md) gives the one-vendor model and its rules.
-- [Reward Functions](reward_functions.md) defines each path preference and its measure.
+- [Embargo](embargo_desiderata.md#path-preferences) defines each path preference about embargoes and its measure.
 - [Option Bands Against Pathology Cases](option_bands.md) defines a scope, a chance value, and an outcome shift.
 
 ---
@@ -282,7 +282,7 @@ The revision count and its chance value do not change.
 
 ## Further reading
 
-- [Reward Functions](reward_functions.md) — the measure of each path preference, as a count or ratio from the event history.
+- [Embargo](embargo_desiderata.md#path-preferences) — the measure of each path preference about embargoes, as a count or ratio from the event history.
 - [Option Bands Against Pathology Cases](option_bands.md) — the spike that tests the option bands of ADR-0200.
 - [Judging a Case Against Chance](judging_against_chance.md) — the one-vendor model and the chance values of the desiderata.
 - [A Random Walk through CVD States](random_walk.md) — the principle of indifference and the walk.

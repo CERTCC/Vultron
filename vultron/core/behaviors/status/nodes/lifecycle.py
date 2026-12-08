@@ -33,6 +33,7 @@ from vultron.core.behaviors.act_keys import CASE_ACTOR_ID
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
+    executing_actor_id,
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.status.nodes.threat_termination import (  # noqa: F401
@@ -113,7 +114,7 @@ class EmitCloseCaseNode(_EmitSingleActivityBase):
         try:
             activity_id, _ = self.trigger_activity_factory.close_case(
                 case_id=self.case_id,
-                actor=self.actor_id or "",
+                actor=executing_actor_id(self),
                 to=[case_manager_id],
                 at=self._require_act_instant(),
             )

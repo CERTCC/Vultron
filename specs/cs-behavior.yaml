@@ -231,9 +231,11 @@ groups:
       update their own CS state. When EM is None or Exited, no embargo teardown
       is needed.
     verification: >-
-      Integration tests in `test/demo/` confirm that receiving CP with EM None or
-      Exited transitions local CS to ···P·· without triggering embargo
-      teardown.
+      An integration test in
+      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
+      Owner's CP to the CASE_MANAGER with EM None or Exited and asserts that the case
+      moves to ···P·· and its EM state is unchanged, so no teardown runs, and that the
+      received CP is committed to the ledger.
     testable: true
     preconditions:
     - cs_pattern: "...p.."
@@ -279,8 +281,10 @@ groups:
       Public awareness terminates a pending embargo proposal per VP-09-001. The
       embargo cannot be negotiated once the information is public (VP-06-001).
     verification: >-
-      Integration tests in `test/demo/` confirm that receiving CP with EM Proposed
-      transitions local CS to ···P·· and sets EM to NONE.
+      An integration test in
+      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
+      Owner's CP to the CASE_MANAGER with EM Proposed and asserts that the case moves to
+      ···P·· and that the received CP is committed to the ledger.
     testable: true
     preconditions:
     - cs_pattern: "...p.."
@@ -324,8 +328,10 @@ groups:
       occurs. The CS transition is recorded before embargo teardown begins
       (CSB-12-004).
     verification: >-
-      Integration tests in `test/demo/` confirm that receiving CP with EM Active or
-      Revise transitions CS to ···P·· and that the CASE_MANAGER emits ET.
+      An integration test in
+      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
+      Owner's CP to the CASE_MANAGER with EM Active or Revise and asserts that the case
+      moves to ···P·· and that the received CP is committed to the ledger.
     testable: true
     preconditions:
     - cs_pattern: "...p.."
@@ -374,8 +380,11 @@ groups:
     rationale: >-
       Duplicate CP does not re-trigger CS or EM transitions.
     verification: >-
-      Integration tests in `test/demo/` confirm that a duplicate CP (CS already
-      ···P··) leaves all CS and EM states unchanged.
+      An integration test in
+      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers a duplicate
+      CP to the CASE_MANAGER on a case already at ···P··, with EM None or Exited, and
+      asserts that the P/X/A and EM states are unchanged, both in the store and in each
+      case status the CASE_MANAGER commits.
     testable: true
     preconditions:
     - cs_pattern: "...P.."
@@ -416,8 +425,10 @@ groups:
       EMB-16-001). A Participant that does not hold the role writes no EM
       state; its replica follows the replayed entries (EMB-16-002, EP-09-008).
     verification: >-
-      Integration tests in `test/demo/` confirm that the CASE_MANAGER receiving
-      CP with EM Proposed and CS ···p·· transitions EM from PROPOSED to NONE.
+      An integration test in
+      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
+      Owner's CP to the CASE_MANAGER with EM Proposed and CS ···p·· and asserts that no
+      proposal is left open and the EM state is None.
     testable: true
 
     stories:
@@ -482,8 +493,10 @@ groups:
       public without prior public awareness is an ephemeral state that
       immediately resolves to both P and X. The CS transition is atomic.
     verification: >-
-      Integration tests in `test/demo/` confirm that receiving CX in CS ···px· with
-      EM None or Exited atomically sets both P and X bits (···PX·).
+      An integration test in
+      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
+      Owner's CX to the CASE_MANAGER on a ···px· case with EM None or Exited and asserts
+      that the case moves to ···PX· and its EM state is unchanged.
     testable: true
     preconditions:
     - cs_pattern: "...px."
@@ -529,8 +542,10 @@ groups:
       Exploit publication terminates a pending embargo proposal per VP-09-001.
       The pX→PX invariant applies (constraint C-15).
     verification: >-
-      Integration tests in `test/demo/` confirm that receiving CX in CS ···px· with
-      EM Proposed transitions CS to ···PX· and sets EM to NONE.
+      An integration test in
+      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
+      Owner's CX to the CASE_MANAGER on a ···px· case with EM Proposed and asserts that
+      the case moves to ···PX·.
     testable: true
     preconditions:
     - cs_pattern: "...px."
@@ -574,9 +589,10 @@ groups:
       occurs. The pX→PX invariant applies. The CS transition is
       recorded before teardown begins (CSB-05-010).
     verification: >-
-      Integration tests in `test/demo/` confirm that receiving CX in CS ···px· with
-      EM Active or Revise transitions CS to ···PX· and that the CASE_MANAGER
-      emits ET, with the CS transition recorded before teardown.
+      An integration test in
+      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
+      Owner's CX to the CASE_MANAGER on a ···px· case with EM Active or Revise and
+      asserts that the case moves to ···PX·.
     testable: true
     preconditions:
     - cs_pattern: "...px."
@@ -628,9 +644,10 @@ groups:
       No new embargo teardown is triggered since the embargo should already have
       been terminated when P was reached.
     verification: >-
-      Integration tests in `test/demo/` confirm that receiving CX in CS ···Px·
-      transitions the exploit bit to X (···PX·) without triggering embargo
-      teardown.
+      An integration test in
+      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
+      Owner's CX to the CASE_MANAGER on a ···Px· case and asserts that only the exploit
+      bit is set (···PX·).
     testable: true
     preconditions:
     - cs_pattern: "...Px."
@@ -673,8 +690,11 @@ groups:
     rationale: >-
       Duplicate CX does not re-trigger CS or EM transitions.
     verification: >-
-      Integration tests in `test/demo/` confirm that receiving CX when CS is already
-      ···PX· leaves all CS and EM states unchanged.
+      An integration test in
+      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers a duplicate
+      CX to the CASE_MANAGER on a case already at ···PX·, with EM None or Exited, and
+      asserts that the P/X/A and EM states are unchanged, both in the store and in each
+      case status the CASE_MANAGER commits.
     testable: true
     preconditions:
     - cs_pattern: "...PX."
@@ -715,8 +735,10 @@ groups:
       EMB-16-001). A Participant that does not hold the role writes no EM
       state; its replica follows the replayed entries (EMB-16-002, EP-09-008).
     verification: >-
-      Integration tests in `test/demo/` confirm that the CASE_MANAGER receiving
-      CX with EM Proposed and CS ···px· transitions EM from PROPOSED to NONE.
+      An integration test in
+      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
+      Owner's CX to the CASE_MANAGER on a ···px· case with EM Proposed and asserts that
+      no proposal is left open and the EM state is None.
     testable: true
 
     stories:
@@ -961,8 +983,10 @@ groups:
       When public awareness already exists, CA transitions only the attacks bit.
       The public bit is already set; no new P transition is needed.
     verification: >-
-      Integration tests in `test/demo/` confirm that receiving CA in CS ···P·a
-      transitions the attacks bit to A (···P·A) without a new P transition.
+      An integration test in
+      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
+      Owner's CA to the CASE_MANAGER on a ···Px· or ···PX· case and asserts that only
+      the attacks bit is set (···PxA or ···PXA).
     testable: true
     preconditions:
     - cs_pattern: "...P.a"
@@ -1051,8 +1075,10 @@ groups:
       Participant that does not hold the role writes no EM state; its replica
       follows the replayed entries (EMB-16-002, EP-09-008).
     verification: >-
-      Integration tests in `test/demo/` confirm that the CASE_MANAGER receiving
-      CA with EM Proposed and CS ···p·a transitions EM from PROPOSED to NONE.
+      An integration test in
+      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
+      Owner's CA to the CASE_MANAGER on a ···p·a case with EM Proposed and asserts that
+      no proposal is left open and the EM state is None.
     testable: true
 
     stories:
@@ -1629,8 +1655,11 @@ groups:
       The precondition uses the post-transition pattern ···pX· (X uppercase,
       P lowercase) since state_entered fires after the X bit is set.
     verification: >-
-      Integration tests in `test/demo/` confirm that entering CS with the X bit newly
-      set while P is unset promotes to ···PX· and emits both CX and CP.
+      An integration test in
+      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers a CX to the
+      CASE_MANAGER on a case whose public bit is unset (···pxa or ···pxA) and asserts
+      that the case moves to ···PX· and that the one case status committed for it
+      already carries P, so no committed status holds ···pX·.
     testable: true
     preconditions:
     - cs_pattern: "...pX."
@@ -1974,12 +2003,18 @@ groups:
   - id: CSB-14-003
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       A Participant entering CS Attacks Observed MUST NOT seek new embargoes
       for this case.
     rationale: >-
       VP-06-001 prohibits seeking new embargoes once attacks have been observed.
+    verification: >-
+      An integration test in
+      `test/core/use_cases/triggers/embargo/test_no_embargo_sought_after_exit_or_attacks.py`
+      has the CASE_MANAGER adopt the Case Owner's A report on a case with no embargo and
+      asserts that entering A stores no `EmbargoEvent` and queues no embargo Invite, and
+      that a later propose-embargo trigger is refused with nothing stored or sent. The
+      participant's side is a strict xfail in the same file, tracked by #6984.
     testable: false
     preconditions:
     - cs_pattern: ".....A"
@@ -3139,7 +3174,6 @@ groups:
   - id: CSB-19-001
     priority: MUST
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       CS ordering invariants (ephemeral-state guard, history-prefix validity,
       CP-before-ET ordering) MUST be evaluated at drain time — that is,
@@ -3154,6 +3188,13 @@ groups:
       so CS guards see the entries in correct causal sequence. Evaluating
       guards at original receipt would produce false violations whenever the
       predecessor CS entry has not yet arrived.
+    verification: >-
+      An integration test,
+      `test/core/use_cases/received/test_sync.py::TestOutOfOrderAnnounceBuffering::test_cascade_replays_in_log_index_order`,
+      holds ledger Announces for indices 4, 2, 3 and 1, in that order, then delivers
+      entry 0, and asserts that the drain replays the held Announces one at a time in
+      `log_index` order. The entries are generic ledger entries, so the test checks the
+      replay order the CS guards rely on, not a CS guard itself.
     adr:
     - ADR-0037
     - ADR-0079
@@ -3167,7 +3208,6 @@ groups:
   - id: CSB-19-002
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       A held out-of-order CS ledger entry MUST NOT trigger an ephemeral-state
       violation or history-prefix validation failure at the time it is held.
@@ -3177,6 +3217,11 @@ groups:
       would only be real if the predecessor never arrives. Flagging it at hold
       time produces a false positive and may cause the entry to be incorrectly
       rejected, breaking convergence.
+    verification: >-
+      An integration test in `test/core/use_cases/received/test_sync.py` delivers an
+      out-of-order case status entry whose payload would fail its apply, the forbidden
+      trigger, and asserts that the receiver holds it with the disposition `DEFERRED`,
+      not `REFUSED`, and one held entry.
     relationships:
     - rel_type: refines
       spec_id: CSB-19-001
@@ -3185,7 +3230,6 @@ groups:
   - id: CSB-19-003
     priority: MUST
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       Under out-of-order ledger delivery, the CP-before-ET constraint of
       CSB-12-004 MUST still hold. It holds because the CASE_MANAGER commits in
@@ -3200,6 +3244,13 @@ groups:
       violated by reordered delivery alone. No receiver-side re-enforcement
       of the temporal constraint is required; the causal order in the ledger
       is sufficient.
+    verification: >-
+      An integration test,
+      `test/core/use_cases/received/test_sync.py::TestOutOfOrderAnnounceBuffering::test_cascade_replays_in_log_index_order`,
+      holds ledger Announces for indices 4, 2, 3 and 1, in that order, then delivers
+      entry 0, and asserts that the drain replays them in `log_index` order. The entries
+      are generic ledger entries, so the test shows the order the drain keeps, not a
+      P-state entry and an ET entry as such.
     relationships:
     - rel_type: refines
       spec_id: CSB-12-004

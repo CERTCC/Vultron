@@ -135,12 +135,10 @@ class OfferIsNotARepeatNode(
         self, kind: CaseContentOfferKind, name: str | None = None
     ) -> None:
         # The case and the record are the act's, read in ``initialise()``
-        # (BTND-01-008).
-        # The case and the record are read in ``initialise()``; presence is
-        # read by ``_present``, on the case's list or, for a product, on its
-        # vendor's participant record (CM-36-001).
+        # (BTND-01-008); presence is read by ``_present``, on the case's list
+        # or, for a product, on its vendor's participant record (CM-36-001).
         super().__init__(
-            ref_id="", case_id="", field=None, attach=True, name=name
+            ref_id=None, case_id=None, field=None, attach=True, name=name
         )
         self.kind = kind
 

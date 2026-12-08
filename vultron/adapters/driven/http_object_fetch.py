@@ -131,9 +131,10 @@ def fetch_url(reference: ObjectReference) -> str:
     host = reference.host_actor_id.rstrip("/")
     if reference.source is ObjectFetchSource.ACTOR_PROFILE:
         return f"{host}/profile"
-    case_key = urllib.parse.quote(
-        strip_id_prefix(reference.case_id or ""), safe=""
-    )
+    # Every other source is a case-host read, which ObjectReference refuses
+    # to build without its case.
+    assert reference.case_id is not None
+    case_key = urllib.parse.quote(strip_id_prefix(reference.case_id), safe="")
     query = urllib.parse.urlencode({"object_id": reference.object_id})
     return f"{host}/cases/{case_key}/objects?{query}"
 

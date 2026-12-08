@@ -47,12 +47,12 @@ The Foundations group comes after the main pages.
 - [What a Case Records](what_a_case_records.md) — The events that a Vultron case records, which events belong to the case or to one participant, the two times on each entry, and the data gaps.
 - [What Makes a Case Go Well](what_makes_a_case_go_well.md) — What a desideratum is, the five themes that sort every desideratum by the protection it puts before an exposure, the other kinds of measure, and the catalog.
 - [Judging a Case Against Chance](judging_against_chance.md) — How a case is compared with chance: the indifference walk, each desideratum's chance baseline and weight, the desiderata that imply each other, and the scores of a case in progress and of many vendors.
+- [Margins and Intervals](margins_and_intervals.md) — How long one case event came before another: margins as signed intervals, which clock to read, the five shapes of a timing measure, intervals to events that have not happened, and where each theme's timing measures are.
 - [Defense Ready Before Exposure](defense_before_exposure.md) — The Defense theme: the desiderata that put a ready or deployed fix before public awareness, a public exploit, or attacks.
 - [Awareness Before Exposure](awareness_before_exposure.md) — The Awareness theme: the desiderata that put a vendor's knowledge of the vul, or its decision on the report, before public awareness, a public exploit, or attacks.
 - [Warning Before Harm](warning_before_harm.md) — The Warning theme: the desiderata that put public awareness before a public exploit and attacks, and a public exploit before attacks.
 - [Embargo](embargo_desiderata.md) — The Embargo theme: the desiderata that put an embargo's start, and its end on its own terms, before public awareness, a public exploit, or attacks, and every fix before that end.
 - [Handling and Completion](handling_and_completion.md) — The Handling theme: the desiderata about how a vendor handles its report, accepting it before its fix is ready, and learning of the vul before another vendor's fix is ready.
-- [Timing Metrics Within a Case](timing_metrics.md) — Intervals, dwell times, margins, and spreads that the case ledger's timestamps make measurable within one case.
 - [Option Bands Against Pathology Cases](option_bands.md) — A spike that tests option bands, and five scalar aggregates, against pathology cases written first.
 - [Chance Values for Path Preferences](path_preference_chance.md) — A spike that adds embargo Invites, their answers, and joining to the indifference walk, and finds which path preferences get a chance value.
 - [Action Rules Against Case Advice](action_rule_comparison.md) — The action rules that case advice gives one vendor, and where the authored action rules agree or disagree with them.

@@ -1173,7 +1173,7 @@ groups:
       The status says whether a desideratum was met or broken; the margin says by
       how long. Commit stamps come from one clock for every entry, while the two
       events of most desiderata are sent by different participants
-      (`timing_metrics.md` § "Which clock to use").
+      (`margins_and_intervals.md` § "Which clock to use").
     relationships:
     - rel_type: depends_on
       spec_id: CEH-03-006

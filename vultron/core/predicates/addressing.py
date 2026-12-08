@@ -37,6 +37,7 @@ from collections.abc import Iterable, Mapping
 # Defined in ``vultron.primitives`` so the wire extractor and the received
 # event model can use them too (ARCH-22-001, OID-01-007); re-exported here,
 # where core's addressing predicates have always been imported from.
+from vultron.errors import VultronOwnStateError
 from vultron.primitives import normalise_actor_id, same_actor_id
 
 __all__ = [
@@ -48,6 +49,7 @@ __all__ = [
     "participant_id_for_actor",
     "same_actor_id",
     "snapshot_actor_id",
+    "snapshot_sender_id",
 ]
 
 
@@ -135,3 +137,26 @@ def snapshot_actor_id(value: object) -> str | None:
     if not isinstance(raw, str) or not raw.strip():
         return None
     return normalise_actor_id(raw) or None
+
+
+def snapshot_sender_id(payload_snapshot: Mapping[str, object]) -> str:
+    """The sender a recorded ledger entry's ``payloadSnapshot`` names.
+
+    Read it through here, not :func:`snapshot_actor_id`, where the snapshot
+    is one this actor's ledger holds: a recorded entry always names its
+    actor (the canonical-entry check refuses one that does not), so a
+    missing one is a fault in this actor's own records, never a blank id to
+    log or compare (BT-HELPER-01, ARCH-15-002).
+
+    Raises:
+        VultronOwnStateError: The snapshot names no actor.  Internal, not a
+            refusal: nothing the sender of the current message sent is at
+            fault (ADR-0223).
+    """
+    actor_id = snapshot_actor_id(payload_snapshot.get("actor"))
+    if actor_id is None:
+        raise VultronOwnStateError(
+            f"recorded activity {payload_snapshot.get('id')!r} names no actor"
+            " in its payloadSnapshot"
+        )
+    return actor_id

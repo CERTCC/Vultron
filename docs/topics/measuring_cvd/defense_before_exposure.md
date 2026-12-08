@@ -76,8 +76,78 @@ Thus a measure sees only the deployers that join, and a case that invites no dep
 
 ---
 
+## Path preferences
+
+This theme has no path preference.
+
+---
+
+## Timing
+
+[Margins and Intervals](margins_and_intervals.md) defines a margin and the other shapes of a timing measure, and says which timing measures are built.
+The timing measures of this theme are the times that a fix takes to become ready and to reach the deployers.
+
+| Measure | Definition |
+|---|---|
+| Time to fix | Awareness of vendor $i$ ($\evV_i$) to its fix readiness ($\evF_i$), per vendor |
+| Time to deploy | Fix readiness of the first vendor ($\evF$) to fix deployment by deployer $k$ ($\evD_k$), per deployer |
+| Notification spread | Awareness of the first vendor ($\evV$) to awareness of the last vendor ($\evV$) |
+| Fix spread | Fix readiness of the first vendor ($\evF$) to fix readiness of the last vendor ($\evF$) |
+| Last-fix gap | Fix readiness of the last vendor ($\evF$) to the embargo exit ($\evEx$); negative when the embargo ended before every fix was ready |
+| $m(\evF \prec \evP)$ | Lead time between a fix being ready and the vul being public |
+| $m(\evD \prec \evP)$ | Lead time between deployment and the vul being public |
+
+Time to deploy starts at the first $\evF$ of any vendor in the case.
+The reason is the protocol rule for deployment (CSB-15-004).
+A deployer that is not also a vendor can reach $\evD$ after any vendor has a fix ready.
+The case does not record which vendor made the fix that a deployer deployed.
+Thus the case cannot give a time to deploy for each vendor.
+
+The spreads are MPCVD measures.
+The 2021 model has one vendor, so it has no spreads.
+[Benchmarking MPCVD](benchmarking_mpcvd.md) combines the outcomes of all vendors into one score, but does not decide how to combine them.
+The fix spread and the last-fix gap show the cost of the slowest vendor directly.
+The fix spread shows how long the slowest vendor holds the case, and the last-fix gap shows whether the embargo waited for the slowest vendor.
+
+---
+
+## In a two-party case
+
+A two-party case has one reporter and one vendor.
+
+| Measure | In a two-party case |
+|---|---|
+| $\evF_i \prec \evP$ | Becomes $\evF \prec \evP$ for the one vendor |
+| Time to fix, $m(\evF \prec \evP)$ | No change |
+| Notification spread, fix spread | Always zero, because the case has one vendor |
+| Last-fix gap | The interval from the $\evF$ of the one vendor to $\evEx$ |
+| $\evD \prec \evP$, $\evD \prec \evX$, $\evD \prec \evA$, time to deploy, $m(\evD \prec \evP)$ | Not available, unless the vendor also has the Deployer role |
+
+The deployment measures need a participant with a deployment state.
+A vendor has a deployment state only when the vendor also has the Deployer role (SDO-03-002).
+
+---
+
+## Planned
+
+- [#6968](https://github.com/CERTCC/Vultron/issues/6968): desiderata that grade a fix above a mitigation above no defense.
+
+---
+
+## Summary
+
+| Kind of measure | In this theme |
+|---|---|
+| Ordering desiderata | A deployed fix, a ready fix, and every vendor's ready fix, each before the exposure |
+| Path preferences | None |
+| Timing | Time to fix, time to deploy, notification spread, fix spread, last-fix gap, and the margins of $\evF \prec \evP$ and $\evD \prec \evP$ |
+| Planned | A fix above a mitigation above no defense |
+
+---
+
 ## Further reading
 
 - [What Makes a Case Go Well](what_makes_a_case_go_well.md) — the definition of a desideratum, the five themes, and the catalog.
 - [Judging a Case Against Chance](judging_against_chance.md) — the chance baseline and weight of each desideratum on this page.
+- [Margins and Intervals](margins_and_intervals.md) — the margin of each desideratum, the clocks, and which timing measures are built.
 - [Warning Before Harm](warning_before_harm.md) — the theme for the case in which public awareness comes before a fix.

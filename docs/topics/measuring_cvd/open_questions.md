@@ -138,7 +138,7 @@ The CASE_MANAGER stamps some events when it next handles the case, not when the 
 The CASE_MANAGER does not record some other events at all ([What a Case Records](what_a_case_records.md#data-gaps)).
 Each timing measure must decide how to treat these gaps.
 
-Settled: a Vultron case stamps every change that it records, so intervals are measurable, and [Timing Metrics Within a Case](timing_metrics.md) proposes interval measures.
+Settled: a Vultron case stamps every change that it records, so intervals are measurable, and [Margins and Intervals](margins_and_intervals.md) describes interval measures.
 
 ---
 
@@ -274,6 +274,6 @@ We hope that the model makes the decisions, communication, and policies that imp
 ## Further reading
 
 - [What a Case Records](what_a_case_records.md) — the events, clocks, and data gaps that current measures use.
-- [Timing Metrics Within a Case](timing_metrics.md) — the intervals that answer part of the timing question.
+- [Margins and Intervals](margins_and_intervals.md) — the intervals that answer part of the timing question.
 - [Benchmarking MPCVD](benchmarking_mpcvd.md) — the multi-party measure that the fairness question examines.
 - [Recommended Action Rules for CVD](../other_uses/action_rules.md) — the action rules, and why they are a source of checklists, not an algorithm.

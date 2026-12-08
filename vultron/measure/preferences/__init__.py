@@ -14,7 +14,7 @@
 
 A path preference is about the shape of a history rather than the order of
 two events, so it is a count or a ratio, never a score against chance
-(``docs/topics/measuring_cvd/reward_functions.md``):
+(``docs/topics/measuring_cvd/embargo_desiderata.md``):
 
 * :mod:`~vultron.measure.preferences.model` — the typed counts: one record
   for each participant and one for the case.
