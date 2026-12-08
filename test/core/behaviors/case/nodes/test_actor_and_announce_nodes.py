@@ -40,7 +40,7 @@ from vultron.core.behaviors.act_keys import (
 )
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.announce import SeedAnnouncedCaseNode
-from vultron.core.behaviors.case.nodes.case_copy import HoldCaseCopyNode
+from vultron.core.behaviors.case.nodes.case_copy_hold import HoldCaseCopyNode
 from vultron.core.behaviors.case.nodes.owner_invite import (
     EmitOwnerDecidedStubInviteNode,
 )

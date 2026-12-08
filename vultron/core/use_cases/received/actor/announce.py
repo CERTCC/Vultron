@@ -5,7 +5,7 @@ from typing import ClassVar
 from vultron.core.behaviors.case.announce_case_received_tree import (
     create_announce_vulnerability_case_received_tree,
 )
-from vultron.core.behaviors.case.nodes.case_copy import HoldCaseCopyNode
+from vultron.core.behaviors.case.nodes.case_copy_hold import HoldCaseCopyNode
 from vultron.core.behaviors.case.received_run import (
     ReceivedOutcome,
     node_succeeded,

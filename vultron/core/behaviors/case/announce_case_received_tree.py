@@ -42,11 +42,13 @@ from vultron.core.behaviors.case.nodes.announce import (
     announced_case_id,
 )
 from vultron.core.behaviors.case.nodes.case_copy import (
-    CaseCopyAtChainTailNode,
     CaseCopyNotStaleNode,
-    HoldCaseCopyNode,
     RequestCaseCopyBackfillNode,
     StateSeededLedgerPositionNode,
+)
+from vultron.core.behaviors.case.nodes.case_copy_hold import (
+    CaseCopyAtChainTailNode,
+    HoldCaseCopyNode,
 )
 from vultron.core.behaviors.case.nodes.received_path import (
     ReceivedPath,
