@@ -20,7 +20,7 @@ admitted and ledgered (CM-34).  Its ``url`` holds an ``as:Link``
 (:class:`CaseReferenceLink`): the Link's ``href`` is the referenced resource,
 and its ``rel`` values say what kind of resource it is.  Those values are the
 CVE JSON schema reference tags written as RFC 8288 link relation types
-(``notes/as2-vocabulary-alignment.md`` § "CaseReference Holds a Link").
+(ADR-0187; ``docs/ns/index.md`` § "Link relation types").
 """
 
 from datetime import datetime
