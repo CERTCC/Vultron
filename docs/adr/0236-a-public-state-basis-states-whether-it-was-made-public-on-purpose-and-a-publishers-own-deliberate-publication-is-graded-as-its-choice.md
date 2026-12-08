@@ -84,7 +84,9 @@ The decision has four parts.
 - Good, because a case whose participants send no "how" grades as it does today.
 - Neutral, because the field is optional and recorded as stated: a participant that breaks an embargo can still state that its publication was unintentional, and its step is then chance. The measures read the case as its participants describe it.
 - Bad, because it adds a field to a status update, which every implementation reads.
-- Bad, because a chance mark for a deliberate publication by a publisher that is not bound widens chance from "no participant chooses it" to "no participant bound by the embargo in force chooses it".
+- Bad, because a chance mark for a deliberate publication by a publisher that is not bound widens what chance means.
+  Chance now reads: "Grades nothing: an event no participant of the case chose under an embargo it agreed to. Either no participant chose it (an exploit made public, attacks observed, a leak), or the participant that published had not agreed to the embargo in force."
+  So one deliberate act is chance during an embargo its publisher refused, and is graded by the case advice with no embargo in force.
 
 ## Validation
 

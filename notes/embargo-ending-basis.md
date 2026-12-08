@@ -244,8 +244,10 @@ below is built yet.
 - **An unbound publisher's deliberate publication is chance.** The line says
   the publisher had not agreed to the embargo in force. Reason: "if they had
   not consented to it it's neutral or chance" (maintainer); neutral would
-  claim the step changed nothing. This widens chance past "no participant
-  chooses it", so it is queued on the docs PR for #6732.
+  claim the step changed nothing. This widens chance to "an event no
+  participant of the case chose under an embargo it agreed to" (maintainer,
+  PR #7168, 2026-12-08: "yes"); every statement of chance's meaning in code,
+  docs and specs takes the widened text.
 - **With no embargo in force, or after an own-terms end, a deliberate
   publication is graded by the case advice** like any other step. Reason: it
   is a participant's choice and no agreement bears on it.
