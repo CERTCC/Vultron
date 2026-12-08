@@ -415,7 +415,7 @@ def path_preferences(
             :data:`~vultron.measure.preferences.EMBARGO_OUTLIVE_ALLOWANCE`
             (CEH-08-002).
         extension_threshold: The terms check's extension threshold
-            (CEH-09-009): once every vendor's fix is ready, an extension
+            (CEH-09-009, CEH-09-016): once every vendor's fix is ready, an extension
             adding more than it is bad to propose or accept.
 
     Returns:

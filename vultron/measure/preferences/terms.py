@@ -336,7 +336,7 @@ def terms_marks(
             extension may add before proposing or accepting it is bad; this
             codebase's value is
             :data:`~vultron.measure.preferences.EMBARGO_EXTENSION_THRESHOLD`
-            (CEH-09-009).
+            (CEH-09-016, CEH-09-017).
 
     Returns:
         One mark per decision, in history order.

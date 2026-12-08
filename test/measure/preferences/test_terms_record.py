@@ -37,7 +37,7 @@ from test.measure.history.builders import (
     embargo,
     seat_vendor,
 )
-from test.measure.preferences._terms_support import Case, day
+from test.measure.preferences._terms_support import TermsHistory, day
 from vultron.measure.history import EventKind
 from vultron.measure.preferences import (
     CasePathCounts,
@@ -110,7 +110,7 @@ def test_a_real_ledger_marks_its_proposals_and_the_owners_rejection() -> None:
     assert [m.decided_by for m in marks] == [REPORTER, OWNER, REPORTER]
 
 
-@pytest.mark.spec("CEH-09-001")
+@pytest.mark.spec("CEH-09-011")
 def test_a_consent_answer_a_cancellation_and_the_seated_default_get_no_mark() -> (
     None
 ):
@@ -128,9 +128,9 @@ def test_a_consent_answer_a_cancellation_and_the_seated_default_get_no_mark() ->
     assert marked.isdisjoint(e.log_index for e in unjudged)
 
 
-@pytest.mark.spec("CEH-09-009")
+@pytest.mark.spec("CEH-09-016")
 def test_path_preferences_passes_the_threshold_on() -> None:
-    case = Case()
+    case = TermsHistory()
     case.aware()
     case.fixed()
     case.propose(E1, day(30))
@@ -150,7 +150,7 @@ def test_path_preferences_passes_the_threshold_on() -> None:
 
 
 def test_terms_mark_of_finds_a_decision_or_none() -> None:
-    case = Case()
+    case = TermsHistory()
     case.propose(E1, day(30))
     counts = path_preferences(case.history()).case
     found = counts.terms_mark_of(P, E1)

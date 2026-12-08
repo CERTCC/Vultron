@@ -67,7 +67,7 @@ def day(n: float) -> datetime:
 
 
 @dataclass
-class Case:
+class TermsHistory:
     """An event history built one event at a time."""
 
     events: list[CaseEvent] = field(default_factory=list)
@@ -194,4 +194,4 @@ class Case:
         return found[0]
 
 
-__all__ = ["T0", "Case", "day"]
+__all__ = ["T0", "TermsHistory", "day"]

@@ -262,41 +262,14 @@ rule.
 
 ## Requirement Text the Work Adds
 
-IDs are proposals; each Task takes the next free ID in the named group.
+IDs are proposals; each Task takes the next free ID in the named group. A statement
+holding two RFC 2119 keywords is split when added, one ID per obligation
+(MS-03-007).
 
 ### The terms check (case-event-history, a new path-preference group)
 
-Added as CEH-09-001 to CEH-09-010.
-
-- The measures MUST give each Case Owner decision on an embargo proposal, and
-  each proposal, one terms mark: good, bad or no mark, as § "The Marks for Each
-  Decision" gives it.
-- The terms check MUST treat a vendor's fix as not ready when the vendor is not
-  at `VF` at the decision's log index. For a proposal, that index is the entry
-  its `ledgerPosition` names.
-- The terms check MUST judge a proposal against the embargo in force at the
-  entry its `ledgerPosition` names, and as a first proposal when none was in
-  force there. It MUST judge a proposal with no position, or a split one
-  (SYNC-18-005), as at the entry that records it.
-- The terms check MUST judge a Case Owner decision against the embargo in force
-  at the decision. With no embargo in force, it MUST judge the decision on the
-  open proposal that ends earliest as a decision on a first proposal, and MUST
-  give no mark to the decision on any other open first proposal (EP-08-001).
-- The terms check MUST treat a proposal as an extension when it ends later than
-  the embargo it is judged against and as a shortening when it ends earlier,
-  and MUST take the time an extension adds as its end time minus that
-  embargo's end time.
-- Among the revisions open against one embargo in force, the terms check MUST
-  mark only the Case Owner's first rejection, and MUST give no mark to any
-  later rejection among them (EP-08-005).
-- The terms check MUST treat terms as past one year when they end more than one
-  year after the decision's commit stamp (VP-05-002).
-- The terms check MUST give terms past one year their table mark, overriding
-  every other row and every no-mark rule above.
-- The terms check MUST read the extension threshold from a parameter, and this
-  codebase MUST set it to 30 days.
-- The terms check MUST mark terms past 90 days and within one year by the table
-  alone, and MUST NOT judge a justification (VP-05-021).
+Added as CEH-09-001 to CEH-09-017, one obligation each; the spec group is
+the text now.
 
 ### The reasonable extension (case-event-history, the terms-check group)
 

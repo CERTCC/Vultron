@@ -22,7 +22,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from test.measure.preferences._terms_support import Case, day
+from test.measure.preferences._terms_support import TermsHistory, day
 from vultron.measure.preferences import (
     TermsDecision,
     TermsMark,
@@ -46,10 +46,12 @@ _ENDS = {
 }
 
 
-def _decide(scenario: str, decision: TermsDecision, *, ready: bool) -> Case:
+def _decide(
+    scenario: str, decision: TermsDecision, *, ready: bool
+) -> TermsHistory:
     """A case whose last event is *decision* on E2, or on E1 for a first
     proposal, with every vendor's fix ready or not."""
-    case = Case()
+    case = TermsHistory()
     case.aware()
     if ready:
         case.fixed()
@@ -113,7 +115,7 @@ def test_each_row_of_the_table_gives_its_mark(
     )
 
 
-@pytest.mark.spec("CEH-09-005")
+@pytest.mark.spec("CEH-09-015")
 def test_an_extension_records_the_time_it_adds() -> None:
     mark = _decide("extension", P, ready=True).mark(P, E2)
     assert mark.relation is TermsRelation.EXTENSION
@@ -125,11 +127,11 @@ def test_an_extension_records_the_time_it_adds() -> None:
     )
 
 
-@pytest.mark.spec("CEH-09-001")
+@pytest.mark.spec("CEH-09-005")
 def test_terms_with_no_end_time_get_no_mark() -> None:
     """Terms stating no end time cannot be compared, so the table names
     no row for them."""
-    case = Case()
+    case = TermsHistory()
     case.aware()
     case.propose(E1, day(30))
     case.start(E1, day(30))
@@ -144,16 +146,16 @@ def test_terms_with_no_end_time_get_no_mark() -> None:
         )
 
 
-@pytest.mark.spec("CEH-09-004")
+@pytest.mark.spec("CEH-09-014")
 def test_unordered_terms_beside_other_open_proposals_get_no_mark() -> None:
     """Terms stating no end time cannot be the earliest-ending of several,
     but the only open proposal is the earliest whatever it states."""
-    several = Case()
+    several = TermsHistory()
     several.aware()
     several.propose(E1, None)
     several.propose(E2, day(30))
     several.reject(E1)
-    alone = Case()
+    alone = TermsHistory()
     alone.aware()
     alone.propose(E1, None)
     alone.reject(E1)
@@ -167,8 +169,8 @@ def test_unordered_terms_beside_other_open_proposals_get_no_mark() -> None:
 # -- several open proposals (EP-08-001, EP-08-005) -------------------------
 
 
-def _three_first_proposals() -> Case:
-    case = Case()
+def _three_first_proposals() -> TermsHistory:
+    case = TermsHistory()
     case.aware()
     case.propose(E1, day(30))
     case.propose(E2, day(60))
@@ -176,7 +178,7 @@ def _three_first_proposals() -> Case:
     return case
 
 
-@pytest.mark.spec("CEH-09-004")
+@pytest.mark.spec("CEH-09-013")
 def test_accepting_the_earliest_ending_first_proposal_is_a_first_proposal() -> (
     None
 ):
@@ -190,7 +192,7 @@ def test_accepting_the_earliest_ending_first_proposal_is_a_first_proposal() -> (
     )
 
 
-@pytest.mark.spec("CEH-09-004")
+@pytest.mark.spec("CEH-09-014")
 def test_accepting_or_rejecting_a_later_ending_first_proposal_gets_no_mark() -> (
     None
 ):
@@ -203,7 +205,7 @@ def test_accepting_or_rejecting_a_later_ending_first_proposal_gets_no_mark() -> 
         assert (mark.rule, mark.mark) == (TermsRule.LATER_FIRST_PROPOSAL, NONE)
 
 
-@pytest.mark.spec("CEH-09-004")
+@pytest.mark.spec("CEH-09-013")
 def test_rejecting_the_earliest_ending_of_several_is_rejecting_the_only_one() -> (
     None
 ):
@@ -224,7 +226,7 @@ def test_a_later_ending_first_proposal_past_one_year_keeps_its_mark() -> None:
     assert rejected.mark(R, E3).rule is TermsRule.REJECT_PAST_ONE_YEAR
 
 
-@pytest.mark.spec("CEH-09-004")
+@pytest.mark.spec("CEH-09-013")
 def test_each_proposal_joining_open_first_proposals_is_still_good() -> None:
     marks = _three_first_proposals().marks()
     assert [(m.embargo_id, m.mark) for m in marks] == [
@@ -234,9 +236,9 @@ def test_each_proposal_joining_open_first_proposals_is_still_good() -> None:
     ]
 
 
-def _two_revisions_open(*, ready: bool = True) -> Case:
+def _two_revisions_open(*, ready: bool = True) -> TermsHistory:
     """E1 in force to day 30; revisions E2 (day 70) and E3 (day 90) open."""
-    case = Case()
+    case = TermsHistory()
     case.aware()
     if ready:
         case.fixed()
@@ -303,11 +305,13 @@ def test_each_acceptance_moves_the_embargo_decisions_are_judged_against() -> (
 # -- what a proposal is judged on (CEH-09-002, CEH-09-003) -----------------
 
 
-def _revised_after(seen_before_revision: bool | None) -> tuple[Case, int]:
+def _revised_after(
+    seen_before_revision: bool | None,
+) -> tuple[TermsHistory, int]:
     """E1 (day 30) is replaced by E2 (day 60); then E3 (day 45) is
     proposed by a proposer that saw only E1, saw E2, or states no
     position."""
-    case = Case()
+    case = TermsHistory()
     case.aware()
     case.propose(E1, day(30))
     seen_e1 = case.start(E1, day(30))
@@ -328,7 +332,7 @@ def test_a_proposal_is_judged_against_the_embargo_at_its_position() -> None:
     assert mark.log_index == index
 
 
-@pytest.mark.spec("CEH-09-003")
+@pytest.mark.spec("CEH-09-012")
 def test_a_proposal_with_no_position_is_judged_at_its_own_entry() -> None:
     for seen in (None, False):
         case, index = _revised_after(seen_before_revision=seen)
@@ -340,9 +344,9 @@ def test_a_proposal_with_no_position_is_judged_at_its_own_entry() -> None:
         assert mark.relation is TermsRelation.SHORTENING
 
 
-@pytest.mark.spec("CEH-09-003")
+@pytest.mark.spec("CEH-09-012")
 def test_a_split_position_past_the_tail_is_judged_at_its_own_entry() -> None:
-    case = Case()
+    case = TermsHistory()
     case.aware()
     case.propose(E1, day(30))
     case.start(E1, day(30))
@@ -353,7 +357,7 @@ def test_a_split_position_past_the_tail_is_judged_at_its_own_entry() -> None:
 
 @pytest.mark.spec("CEH-09-003")
 def test_a_proposer_that_held_no_entry_makes_a_first_proposal() -> None:
-    case = Case()
+    case = TermsHistory()
     case.aware()
     case.propose(E1, day(30))
     case.start(E1, day(30))
@@ -374,7 +378,7 @@ def test_a_vendor_not_at_vf_leaves_the_fix_not_ready() -> None:
     """A partly fixed vendor stays at ``Vf``, so it has no ``F``: one fixed
     vendor beside it does not make every fix ready."""
     other = "https://example.org/actors/vendor-2"
-    case = Case()
+    case = TermsHistory()
     case.aware()
     case.aware(other)
     case.fixed()
@@ -391,7 +395,7 @@ def test_a_vendor_aware_only_after_the_decision_does_not_change_its_mark() -> (
     """Readiness is read as it stands at the decision: a vendor that
     becomes aware later does not reach back."""
     other = "https://example.org/actors/vendor-2"
-    case = Case()
+    case = TermsHistory()
     case.aware()
     case.fixed()
     case.propose(E1, day(30))
@@ -410,7 +414,7 @@ def test_a_vendor_aware_only_after_the_decision_does_not_change_its_mark() -> (
 
 @pytest.mark.spec("CEH-09-002")
 def test_a_vf_after_the_decision_does_not_change_its_mark() -> None:
-    case = Case()
+    case = TermsHistory()
     case.aware()
     case.propose(E1, day(30))
     case.reject(E1)
@@ -422,7 +426,7 @@ def test_a_vf_after_the_decision_does_not_change_its_mark() -> None:
 
 @pytest.mark.spec("CEH-09-002")
 def test_a_proposal_reads_readiness_at_its_position() -> None:
-    case = Case()
+    case = TermsHistory()
     case.aware()
     seen = case.propose(E1, day(30))
     case.start(E1, day(30))
@@ -435,7 +439,7 @@ def test_a_proposal_reads_readiness_at_its_position() -> None:
 
 @pytest.mark.spec("CEH-09-002")
 def test_with_no_vendor_no_fix_is_ready() -> None:
-    case = Case()
+    case = TermsHistory()
     case.propose(E1, day(30))
     assert case.mark(P, E1).fixes_ready is False
 
@@ -443,8 +447,8 @@ def test_with_no_vendor_no_fix_is_ready() -> None:
 # -- the extension threshold (CEH-09-009) ----------------------------------
 
 
-def _extension_by(added: timedelta) -> Case:
-    case = Case()
+def _extension_by(added: timedelta) -> TermsHistory:
+    case = TermsHistory()
     case.aware()
     case.fixed()
     case.propose(E1, day(30))
@@ -453,7 +457,7 @@ def _extension_by(added: timedelta) -> Case:
     return case
 
 
-@pytest.mark.spec("CEH-09-009")
+@pytest.mark.spec("CEH-09-017")
 def test_the_threshold_defaults_to_30_days() -> None:
     from vultron.measure.preferences import EMBARGO_EXTENSION_THRESHOLD
 
@@ -476,7 +480,7 @@ def test_an_extension_is_bad_only_above_the_threshold(
     assert _extension_by(added).mark(P, E2).mark is expected
 
 
-@pytest.mark.spec("CEH-09-009")
+@pytest.mark.spec("CEH-09-016")
 def test_a_caller_passes_another_threshold() -> None:
     case = _extension_by(timedelta(days=10))
     assert case.mark(P, E2).mark is NONE
@@ -491,7 +495,7 @@ def test_a_caller_passes_another_threshold() -> None:
 @pytest.mark.spec("CEH-09-007")
 def test_one_year_counts_from_the_decisions_commit_stamp() -> None:
     """Terms past one year when proposed can be within it when accepted."""
-    case = Case()
+    case = TermsHistory()
     case.aware()
     case.propose(E1, day(370), committed_at=day(0))
     case.start(E1, day(370), committed_at=day(10))
@@ -510,7 +514,7 @@ def test_one_year_is_a_calendar_year() -> None:
     leap = datetime(2028, 2, 29, 12, tzinfo=UTC)
     assert one_year_after(leap) == datetime(2029, 2, 28, 12, tzinfo=UTC)
     assert one_year_after(day(0)) == datetime(2027, 1, 1, tzinfo=UTC)
-    case = Case()
+    case = TermsHistory()
     case.propose(E1, datetime(2027, 1, 1, tzinfo=UTC), committed_at=day(0))
     case.propose(E2, datetime(2027, 1, 1, 1, tzinfo=UTC), committed_at=day(0))
     assert case.mark(P, E1).past_one_year is False
@@ -520,7 +524,7 @@ def test_one_year_is_a_calendar_year() -> None:
 @pytest.mark.spec("CEH-09-010")
 def test_terms_past_90_days_are_marked_by_the_table_alone() -> None:
     """No justification is read: a 200-day first proposal is good."""
-    case = Case()
+    case = TermsHistory()
     case.aware()
     case.propose(E1, day(200))
     assert (case.mark(P, E1).rule, case.mark(P, E1).mark) == (
@@ -535,7 +539,7 @@ def test_terms_past_90_days_are_marked_by_the_table_alone() -> None:
 @pytest.mark.spec("CEH-09-004")
 def test_after_an_exit_a_proposal_is_a_first_proposal_again() -> None:
     """An exit of an embargo no longer in force changes nothing."""
-    case = Case()
+    case = TermsHistory()
     case.aware()
     case.propose(E1, day(30))
     case.start(E1, day(30))
@@ -557,7 +561,7 @@ def test_an_acceptance_whose_proposal_the_history_lacks_is_still_judged() -> (
     None
 ):
     """As a merge missing the proposal leaves it, beside an open one."""
-    case = Case()
+    case = TermsHistory()
     case.aware()
     case.propose(E2, day(60))
     case.start(E1, day(30))

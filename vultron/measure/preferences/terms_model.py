@@ -145,7 +145,7 @@ def added_time(
     in_force_end_time: datetime | None,
 ) -> timedelta | None:
     """The time an extension adds: its end time less that of the embargo in
-    force (CEH-09-005); ``None`` for anything but an extension."""
+    force (CEH-09-015); ``None`` for anything but an extension."""
     if (
         relation is not TermsRelation.EXTENSION
         or end_time is None
