@@ -73,7 +73,11 @@ def _without_actor(
 def _assert_internal(result: BTExecutionResult) -> None:
     assert result.status is Status.FAILURE
     assert result.internal_error is True
-    assert "VultronWiringError" in (result.feedback_message or "")
+    feedback = result.feedback_message or ""
+    assert "VultronWiringError" in feedback
+    # executing_actor_id's own message: the node raises the wiring error for
+    # other causes too, so the type name alone does not name the source.
+    assert "the run carries no executing actor_id" in feedback
 
 
 @pytest.mark.spec("BTND-09-004")

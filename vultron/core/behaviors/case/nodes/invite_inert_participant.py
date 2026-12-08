@@ -68,6 +68,7 @@ from vultron.core.behaviors.case.participant_ledger import (
     case_participant_added_entry,
 )
 from vultron.core.behaviors.case.stub_invite_lifetime import invitee_record
+from vultron.core.behaviors.helpers import reject_blank_id, require_latched
 from vultron.core.behaviors.named_subtree import NamedSubtree
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
@@ -148,10 +149,35 @@ class _SeatInertInviteeBase(
     or those of the recorded Offer the Case Owner accepted.
     """
 
-    def __init__(self, case_id: str, name: str | None = None) -> None:
-        super().__init__(name=name or self.__class__.__name__)
-        self.case_id = case_id
+    def __init__(self, case_id: str | None, name: str | None = None) -> None:
+        """Build the seating node.
+
+        Args:
+            case_id: The case the invitee is seated in.  ``None`` when a
+                subclass reads it from the act in ``initialise()``
+                (BTND-01-008).  Never blank.
+            name: Optional node name.
+
+        Raises:
+            VultronWiringError: *case_id* is blank.
+        """
+        _name = name or self.__class__.__name__
+        super().__init__(name=_name)
+        self._latched_case_id = reject_blank_id(_name, case_id, "case_id")
         self._seated: CaseParticipant | None = None
+
+    @property
+    def case_id(self) -> str:
+        """The case the invitee is seated in.
+
+        Raises:
+            VultronWiringError: Read before the node latched it.
+        """
+        return require_latched(self.name, self._latched_case_id, "case_id")
+
+    @case_id.setter
+    def case_id(self, value: str) -> None:
+        self._latched_case_id = reject_blank_id(self.name, value, "case_id")
 
     def _invitee(self) -> str:
         """The actor whose inert record the node seats."""

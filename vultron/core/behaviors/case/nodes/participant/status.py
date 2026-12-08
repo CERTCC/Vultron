@@ -43,6 +43,8 @@ from vultron.core.behaviors.case.nodes.participant.status_effective import (
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     executing_actor_id,
+    reject_blank_id,
+    require_latched,
 )
 from vultron.core.behaviors.narrative_log import (
     log_cs_transition,
@@ -181,11 +183,7 @@ class CreateParticipantStatusNode(
                 given with an *actor_id* (two channels for one value,
                 BTND-01-007), or is empty or ``/``-prefixed.
         """
-        if actor_id is not None and not actor_id.strip():
-            raise VultronWiringError(
-                f"{name or type(self).__name__}: actor_id names the subject"
-                " or is None, never blank (BT-HELPER-01)"
-            )
+        reject_blank_id(name or type(self).__name__, actor_id, "actor_id")
         if subject_key is not None and (
             actor_id is not None
             or not subject_key.strip()
@@ -249,12 +247,9 @@ class CreateParticipantStatusNode(
         Raises:
             VultronWiringError: Read before ``initialise`` latched one.
         """
-        if self._latched_actor_id is None:
-            raise VultronWiringError(
-                f"{self.name}: the status write's subject is read before the"
-                " node is initialised"
-            )
-        return self._latched_actor_id
+        return require_latched(
+            self.name, self._latched_actor_id, "the status write's subject"
+        )
 
     def stop(self, new_status: Status = Status.INVALID) -> None:
         """Reset the execution-scoped actor id after each tick.

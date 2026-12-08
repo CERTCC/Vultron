@@ -63,7 +63,10 @@ from vultron.core.behaviors.case.nodes.on_behalf_guards import (
 from vultron.core.behaviors.case.nodes.participant.common import (
     resolve_participant_state_from_dl,
 )
-from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
+from vultron.core.behaviors.helpers import (
+    DataLayerConditionWithPorts,
+    require_latched,
+)
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
@@ -246,10 +249,23 @@ class CheckOnBehalfStatusShapeNode(DataLayerConditionWithPorts):
         self._case_id = case_id
         self._participant_id = participant_id
         self._sender_id = sender_id
-        self._target_actor_id = ""
+        # The target is the actor the stored record names, latched in
+        # ``update`` (:func:`on_behalf_target`).
+        self._latched_target_actor_id: str | None = None
         self._status_id = status_id
         self._expected_roles = on_behalf_roles
         self._status_obj_fallback = status_obj_fallback
+
+    @property
+    def _target_actor_id(self) -> str:
+        """The actor the stored target record names.
+
+        Raises:
+            VultronWiringError: Read before ``update`` latched it.
+        """
+        return require_latched(
+            self.name, self._latched_target_actor_id, "target_actor_id"
+        )
 
     def _violations(self, case: VulnerabilityCase) -> list[str]:
         assert self.datalayer is not None
@@ -297,7 +313,7 @@ class CheckOnBehalfStatusShapeNode(DataLayerConditionWithPorts):
         target = on_behalf_target(self, self._participant_id, self._sender_id)
         if target is None:
             return Status.SUCCESS
-        self._target_actor_id = target
+        self._latched_target_actor_id = target
         case, failure = self._require_case(self._case_id)
         if failure is not None:
             return failure  # Regime 1: the index check needs the case
@@ -334,9 +350,10 @@ class CheckOnBehalfRecordTargetIsParticipantNode(
         on_behalf_roles: list[CVDRole],
         name: str | None = None,
     ) -> None:
+        # The target is latched in ``update``, before the base check runs.
         super().__init__(
             case_id=case_id,
-            target_actor_id="",
+            target_actor_id=None,
             on_behalf_roles=on_behalf_roles,
             name=name or self.__class__.__name__,
         )

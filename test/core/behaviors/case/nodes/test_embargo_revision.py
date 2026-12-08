@@ -25,7 +25,7 @@ pin the relay apart from the case-creation tree that places it.
 """
 
 from collections.abc import Callable
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
@@ -37,15 +37,18 @@ from test.core.behaviors.case.nodes.revision_relay_fixtures import (
     MANAGER,
     OWNER,
     REPORTER,
+    candidate,
     index,
     invites,
     no_factory,
     relay,
+    relay_node,
     relayed_invite_id,
     seed,
 )
 from test.support.ledger import fail_commits
 from vultron.core.behaviors.case.nodes import embargo_revision_relay
+from vultron.core.behaviors.case.nodes.embargo_revision import CANDIDATE_KEY
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_consent_semantic_types import (
@@ -136,6 +139,30 @@ def test_a_relay_with_no_registration_in_its_act_relays_nothing(
 
     bt_scenario.assert_success(result)
     assert_nothing_relayed(bt_scenario)
+
+
+@pytest.mark.executes_as(MANAGER)
+@pytest.mark.spec("EP-04-011")
+def test_a_published_revision_without_a_case_id_raises(
+    bt_scenario: BTTestScenario,
+) -> None:
+    """The act that registered the revision seeds ``/case_id``: a candidate
+    without one is the run's own composition fault, an internal error, never
+    a relay on a blank case id (BT-HELPER-01)."""
+    seed(bt_scenario)
+
+    context: dict[str, Any] = {
+        CANDIDATE_KEY: candidate(EmbargoDurationSource.ACTOR_DEFAULT)
+    }
+
+    result = bt_scenario.run(relay_node(), **context)
+
+    bt_scenario.assert_failure(
+        result, reason="no /case_id", allow_internal=True
+    )
+    assert result.internal_error
+    assert invites(bt_scenario) == []
+    assert index(bt_scenario) == {}
 
 
 @pytest.mark.executes_as(MANAGER)

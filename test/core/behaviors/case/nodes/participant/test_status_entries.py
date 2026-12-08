@@ -137,7 +137,7 @@ def test_an_id_that_names_no_status_is_a_fault(dl: SqliteDataLayer) -> None:
     dl.create(record)
     node = CommitParticipantStatusEntriesNode(status_ids=[record.id_])
     node.datalayer = dl
-    node._subject_actor_id = "https://example.org/actors/subject"  # initialise
+    node._latched_subject = "https://example.org/actors/subject"  # initialise
 
     with pytest.raises(VultronBTInternalError):
         node._written_case_id()
@@ -151,8 +151,20 @@ def test_a_refusal_naming_no_status_entry_is_a_wiring_fault() -> None:
     """
     node = CommitParticipantStatusEntriesNode(status_ids=[])
     # As ``initialise`` and ``update`` set them before a commit can refuse.
-    node._subject_actor_id = "https://example.org/actors/subject"
-    node._case_id = _CASE
+    node._latched_subject = "https://example.org/actors/subject"
+    node._latched_case = _CASE
 
     with pytest.raises(VultronWiringError, match="no status entry"):
         node._on_commit_refused("refused")
+
+
+@pytest.mark.spec("ARCH-15-002")
+def test_a_read_before_the_node_ticks_is_a_wiring_fault() -> None:
+    """The subject and the case are latched when the node ticks; a read
+    before then is the composing code's fault, never a blank id."""
+    node = CommitParticipantStatusEntriesNode(status_ids=[])
+
+    with pytest.raises(VultronWiringError, match="the subject"):
+        _ = node._subject_actor_id
+    with pytest.raises(VultronWiringError, match="the case"):
+        _ = node._case_id
