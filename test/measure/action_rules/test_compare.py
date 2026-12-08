@@ -148,6 +148,16 @@ def test_a_misplaced_rule_says_why() -> None:
     assert "CASE_OWNER" in (_only(comparison, _wrong_role()).reason or "")
 
 
+def test_a_fix_before_the_report_is_accepted_is_a_misplaced_rule() -> None:
+    """At RM Received the vendor may not make its fix ready (CSB-18-001),
+    so a rule to do so is misplaced there and placed once accepted."""
+    rule = _not_allowed()
+    received = compare_point(_point(RM.RECEIVED, CS.Vfdpxa, EM.NONE), [rule])
+    accepted = compare_point(_point(RM.ACCEPTED, CS.Vfdpxa, EM.NONE), [rule])
+    assert _only(received, rule).kind is _K.MISPLACED_RULE
+    assert _only(accepted, rule).kind is not _K.MISPLACED_RULE
+
+
 @pytest.mark.parametrize(
     ("roles", "misplaced"),
     [

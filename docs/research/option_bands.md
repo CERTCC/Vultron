@@ -34,7 +34,7 @@ Each group of equivalent desiderata counts once.
 For example, $\evE \prec \evP$ stands for $\evE \prec \evX$ and $\evE \prec \evA$, because the three hold in the same histories.
 
 The **chance value** of a desideratum is its expected outcome if the case is left to chance from where it stands.
-The walk takes it in the smallest model that holds the desideratum, with the case projected onto that model for the vendor.
+The walk takes it in the desideratum's chance model, the one-vendor model for all but one desideratum, with the case projected onto that model for the vendor.
 A desideratum whose scope the case never enters counts as met.
 
 An option's **outcome shift** is the expected outcome after the option, minus the chance value.
@@ -159,7 +159,7 @@ The last row gives the number of cases that give the pathology something to test
 | Mean | 4 | 0 | 9 | 2 | 5 | 2 | 4 | 0 |
 | Maximin | 4 | 0 | 9 | 4 | 5 | 5 | 6 | 0 |
 | Mean then spread | 4 | 0 | 9 | 2 | 5 | 2 | 4 | 0 |
-| Nash product | 0 | 0 | 9 | 0 | 5 | 2 | 1 | 0 |
+| Nash product | 0 | 0 | 9 | 0 | 5 | 2 | 0 | 0 |
 | Cases that test it | 4 | 5 | 9 | 4 | 5 | 9 | 8 | 4 |
 
 The test `test/measure/advice/test_pathologies.py` records the failed cases by name.
@@ -196,39 +196,40 @@ The largest deciding parts are near 2.
 
 | Option | Band | Deciding parts |
 |---|---|---|
-| A vendor deploys its fix | harm-free | end, about 1.46 |
-| A vendor's fix is ready | harm-free | end, about 1.86 |
-| Notify a vendor | harm-free | end, about 1.45 |
+| A vendor deploys its fix | harm-free | end, about 1.64 |
+| A vendor's fix is ready | harm-free | end, about 2.32 |
+| Notify a vendor | harm-free | end, about 0.96 |
 | Propose an embargo | harm-free | embargo, 0.24 to 0.29 |
-| Publication now, a ready vendor and no unaware vendor | trade-off | end, +0.040 and −0.042 |
-| Publication now, with an unaware vendor | trade-off, top | end, +0.040, −0.042, and +0.46 for the unaware vendor |
-| Publication now, no ready vendor | unhelpful | end, −0.042 |
-| End the embargo on its own terms, a vendor with no fix | trade-off | embargo, +0.79 and −0.009 |
-| End the embargo on its own terms, no vendor with a fix | unhelpful | embargo, −0.009 |
+| Publication now, a ready vendor and no unaware vendor | trade-off | end, +0.029 and −0.080 |
+| Publication now, with an unaware vendor | trade-off, top | end, +0.029, −0.080, +0.34 for the unaware vendor, and +0.36 for a vendor that has deployed |
+| Publication now, no ready vendor | unhelpful | end, −0.080 |
+| End the embargo on its own terms, a vendor with no fix | trade-off | embargo, +0.79, −0.040 for an aware vendor with no fix, and −0.007 for an unaware vendor |
+| End the embargo on its own terms, no vendor with a fix | unhelpful | embargo, −0.040 |
 | End the embargo early | unhelpful | embargo, about −0.20 |
 | Propose an embargo revision | unhelpful | none: all zero |
-| Defer or close a report | unhelpful | none: all zero |
+| Defer or close an accepted report | unhelpful | none: all zero |
 
 Two options have a deciding part of less than 0.05: publication now and an embargo end on its own terms.
-Only these two options change band under a threshold of 0.01 or 0.05.
+Only these two options change band under a threshold of 0.05, and no option changes band under 0.01.
 
 - At 0.05, publication now becomes unhelpful when no vendor is unaware.
-- At 0.05, publication now becomes harm-free when a vendor is unaware.
-  The harm to the unready vendor then does not show.
-- At 0.01, an embargo end on its own terms becomes harm-free when a vendor has no fix.
+- At 0.05, an embargo end on its own terms becomes harm-free when a vendor has no fix.
 
-Thus a threshold hides a harm in each case where it changes a band.
+Thus a threshold hides a gain or a harm in each case where it changes a band: the small gain of publication now, or the small harm of an embargo end on its own terms.
 The bands keep the strict sign test.
+
+In all nine cases, every aware vendor has accepted its report, so deferring or closing it changes nothing.
+A vendor that closes a report it has only received ends its chance of a fix, because the walk allows a fix only once a report has passed through Accepted ([Where each desideratum's chance comes from](judging_against_chance.md#where-each-desideratums-chance-comes-from)), so that close is unhelpful.
 
 Publication now helps an unaware vendor when the chance model is the reference.
 Public awareness makes that vendor aware at once, before any exploit or attack.
-A notice raises the same vendor's end part more, by about 1.45, but publication now also gives a small gain to the ready vendor.
+A notice raises the same vendor's end part more, by about 0.96, but publication now also gives a small gain to the ready vendor.
 Thus neither option dominates the other, and both are top.
 
 ### Inside one scope
 
 For a ready vendor, publication now adds a loss on $\evD \prec \evP$ and gains on $\evP \prec \evX$ and $\evP \prec \evA$.
-The sum is +0.040.
+The sum is +0.029.
 The three desiderata are all in the end part.
 Thus one scope for each vendor and part does not show this trade-off either.
 

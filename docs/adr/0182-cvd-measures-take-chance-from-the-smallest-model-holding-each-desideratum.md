@@ -10,6 +10,7 @@ consulted: >-
   docs/topics/measuring_cvd/ (random walk, reasoning over histories, benchmarking
   MPCVD, open questions, process model desiderata, reward functions)
 informed: []
+partially_superseded_by: [0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md]
 stakeholder_type: [project-contributor]
 ---
 

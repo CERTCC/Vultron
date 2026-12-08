@@ -100,14 +100,15 @@ def test_one_end_part_matches_a_hand_sum() -> None:
     """Publication from Vfdpxa: the vendor's end part, by hand.
 
     Each term is the change in one end desideratum's expected outcome times
-    its weight ``1 − f_d`` (ADR-0200).  ``F ≺ P`` falls from 1/3 to
+    its weight ``1 − f_d`` (ADR-0200).  ``F ≺ P`` falls from 5/192 to
     0 (``test/measure/standing/test_advice.py``); the weights are one minus
-    each desideratum's chance frequency on the Measuring CVD pages.  Every
-    other end desideratum of the scope keeps its expected outcome.
+    each desideratum's chance frequency on the Measuring CVD pages, every
+    one in the one-vendor model (ADR-0234).  Every other end desideratum of
+    the scope keeps its expected outcome.
     """
     terms = [
-        (Fraction(-1, 9), Fraction(26, 27)),  # D ≺ P
-        (Fraction(-1, 3), Fraction(8, 9)),  # F ≺ P
+        (Fraction(-5, 576), 1 - Fraction(5, 1728)),  # D ≺ P
+        (Fraction(-5, 192), 1 - Fraction(5, 576)),  # F ≺ P
         (Fraction(1, 2), Fraction(1, 2)),  # P ≺ X
         (Fraction(1, 3), Fraction(1, 3)),  # P ≺ A
         (Fraction(-5, 64), Fraction(91, 96)),  # Ac_i ≺ P
@@ -132,7 +133,7 @@ def test_the_case_has_an_option_in_each_band(two_vendors: CaseAdvice) -> None:
     """Each band is set by the option's own shift (ADR-0200)."""
     fix = _option(two_vendors, VENDOR, "cs.fix_is_deployed")
     publication = _option(two_vendors, VENDOR, "cs.public_becomes_aware")
-    validation = _option(two_vendors, VENDOR_2, "rm.validate")
+    deferral = _option(two_vendors, VENDOR, "rm.defer")
     assert fix.band is Band.HARM_FREE
     assert fix.shift[0].end > 0
     assert fix.shift[1] == VendorShift(
@@ -140,8 +141,8 @@ def test_the_case_has_an_option_in_each_band(two_vendors: CaseAdvice) -> None:
     )
     assert publication.band is Band.TRADE_OFF
     assert publication.shift[0].end > 0 > publication.shift[1].end
-    assert validation.band is Band.UNHELPFUL
-    assert validation.shift[1].end < 0
+    assert deferral.band is Band.UNHELPFUL
+    assert all(s.end <= 0 and s.embargo <= 0 for s in deferral.shift)
     for band in BAND_ORDER:
         assert two_vendors.band(band).options
 
@@ -151,9 +152,9 @@ def _scope_shift(option: AdvisedOption) -> ScopeShift:
 
 
 def test_layers_follow_dominance(two_vendors: CaseAdvice) -> None:
-    """The fix dominates the owner's proposal; the proposal and publication
-    trade off; the fix dominates publication, a trade-off option that is then
-    not top (ADR-0200)."""
+    """The fix dominates the owner's proposal, which is then in layer 2;
+    the proposal and publication trade off; the fix dominates publication,
+    a trade-off option that is then not top (ADR-0200)."""
     fix = _option(two_vendors, VENDOR, "cs.fix_is_deployed")
     proposal = _option(two_vendors, OWNER, "em.propose")
     publication = _option(two_vendors, VENDOR, "cs.public_becomes_aware")
@@ -170,10 +171,15 @@ def test_layers_follow_dominance(two_vendors: CaseAdvice) -> None:
         assert (option.layer, option.top) == (None, False)
 
 
-def test_closing_a_report_gains_nothing_from_the_scopes_it_closes() -> None:
+def test_closing_a_never_accepted_report_is_unhelpful() -> None:
     """Closing from RM Received takes the acceptance-scoped desiderata out
-    of reach, so they add no shift; what is left is ``Ac_i ≺ F_i`` breaking,
-    a harm, so the closure is unhelpful, not top."""
+    of reach, so they add no shift, and breaks ``Ac_i ≺ F_i``.
+
+    The walk allows a fix only once the report has passed through Accepted
+    (CSB-18-001's rationale, ADR-0234), so a report closed from Received
+    never gets one: the twelve's fix orderings lose too, and the closure is
+    unhelpful.
+    """
     record = case_standing(_one_vendor().case_ledger())
     (scored,) = [
         m
@@ -188,6 +194,8 @@ def test_closing_a_report_gains_nothing_from_the_scopes_it_closes() -> None:
         r"$\evAc_i \prec \evA$",
     ):
         assert changes[notation] == 0
+    assert changes[r"$\evAc_i \prec \evF_i$"] == Fraction(-3, 8)
+    assert changes[r"$\evF \prec \evP$"] == Fraction(-5, 192)
     close = _option(case_advice(record), VENDOR, "rm.close")
     assert close.band is Band.UNHELPFUL
     assert not close.top
@@ -211,18 +219,23 @@ def test_a_trade_off_option_a_harm_free_option_dominates_says_so(
 def test_an_undominated_trade_off_option_says_nothing_of_harm_free_options() -> (
     None
 ):
-    """Under an embargo, with the first vendor's fix ready but the report
-    not yet accepted, publication trades off and no harm-free option
-    dominates it."""
+    """Under an embargo, with the first vendor's report accepted and its
+    fix deployed, and the second vendor's report accepted with no fix,
+    publication trades off and no harm-free option dominates it."""
     ledger = Ledger()
     ledger.standard_genesis()
-    seat_vendor(ledger, VENDOR, "VF")
+    seat_vendor(ledger, VENDOR, "VF", deployer=True)
+    for i, rm in enumerate(("VALID", "ACCEPTED")):
+        ledger.add_status(VENDOR, status(f"v-{i}", VENDOR, rm, vf="VF", d="D"))
     seat_vendor(ledger, VENDOR_2, "Vf")
+    for i, rm in enumerate(("VALID", "ACCEPTED")):
+        ledger.add_status(VENDOR_2, status(f"w-{i}", VENDOR_2, rm, vf="Vf"))
     advice = case_advice(case_standing(ledger.case_ledger()))
     (publication,) = [
         m
         for m in advice.band(Band.TRADE_OFF).options
         if m.option.name == "cs.public_becomes_aware"
+        and m.option.participant == VENDOR
     ]
     assert publication.top
     assert publication.dominated_by_harm_free is None

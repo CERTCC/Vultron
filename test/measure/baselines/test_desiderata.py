@@ -83,9 +83,9 @@ def test_only_the_desideratum_relating_two_vendors_uses_two() -> None:
 
 
 def test_the_couplings_move_a_baseline_off_the_six_event_value() -> None:
-    # F ≺ P is 1/9 over six events; a fix needing the report accepted first
-    # makes it rarer by chance.
-    assert baseline(_named(r"$\evF_i \prec \evP$")) == Fraction(1, 24)
+    # F ≺ P is 1/9 over six events; a fix needing a report that has passed
+    # through Accepted makes it rarer by chance.
+    assert baseline(_named(r"$\evF_i \prec \evP$")) == Fraction(5, 576)
 
 
 def test_no_baseline_comes_from_sampling() -> None:
@@ -124,61 +124,105 @@ def test_the_pages_implications_are_found(stronger: str, weaker: str) -> None:
     assert (stronger, weaker) in _pairs()
 
 
-#: Each pair whose stronger side takes its chance from the six-event model,
+#: Each pair whose stronger side is one of the twelve original desiderata,
 #: with both frequencies in the one-vendor model.  The twelve are either side
 #: of a pair like any other desideratum (#6990): "there's nothing magic about
 #: the first twelve that makes them somehow different than the rest".
-_SIX_EVENT_STRONGER: dict[tuple[str, str], tuple[Fraction, Fraction]] = {
+_ORIGINAL_STRONGER: dict[tuple[str, str], tuple[Fraction, Fraction]] = {
+    (r"$\evD \prec \evP$", r"$\evAc_i \prec \evP$"): (
+        Fraction(5, 864),
+        Fraction(5, 96),
+    ),
+    (r"$\evD \prec \evP$", r"$\evAc_i \prec \evX$"): (
+        Fraction(5, 864),
+        Fraction(16, 81),
+    ),
     (r"$\evD \prec \evP$", r"$\evVa_i \prec \evP$"): (
-        Fraction(1, 108),
+        Fraction(5, 864),
         Fraction(1, 6),
     ),
+    (r"$\evD \prec \evP$", r"$\evAc_i \prec \evF_i$"): (
+        Fraction(5, 1728),
+        Fraction(3, 8),
+    ),
     (r"$\evD \prec \evP$", r"$\evF_i \prec \evP$"): (
-        Fraction(1, 72),
-        Fraction(1, 24),
+        Fraction(5, 1728),
+        Fraction(5, 576),
     ),
     (r"$\evD \prec \evP$", r"$\evD \prec \evX$"): (
-        Fraction(1, 72),
-        Fraction(5, 54),
+        Fraction(5, 1728),
+        Fraction(2, 81),
     ),
     (r"$\evD \prec \evP$", r"$\evF \prec \evX$"): (
-        Fraction(1, 72),
-        Fraction(5, 27),
+        Fraction(5, 1728),
+        Fraction(4, 81),
     ),
     (r"$\evD \prec \evP$", r"$\evV \prec \evP$"): (
-        Fraction(1, 72),
+        Fraction(5, 1728),
         Fraction(1, 3),
     ),
     (r"$\evD \prec \evP$", r"$\evV \prec \evX$"): (
-        Fraction(1, 72),
+        Fraction(5, 1728),
         Fraction(2, 3),
+    ),
+    (r"$\evD \prec \evX$", r"$\evAc_i \prec \evX$"): (
+        Fraction(4, 81),
+        Fraction(16, 81),
+    ),
+    (r"$\evD \prec \evX$", r"$\evAc_i \prec \evF_i$"): (
+        Fraction(2, 81),
+        Fraction(3, 8),
     ),
     (r"$\evD \prec \evX$", r"$\evF \prec \evX$"): (
-        Fraction(5, 54),
-        Fraction(5, 27),
+        Fraction(2, 81),
+        Fraction(4, 81),
     ),
     (r"$\evD \prec \evX$", r"$\evV \prec \evX$"): (
-        Fraction(5, 54),
+        Fraction(2, 81),
         Fraction(2, 3),
     ),
+    (r"$\evD \prec \evA$", r"$\evAc_i \prec \evA$"): (
+        Fraction(1, 18),
+        Fraction(2, 9),
+    ),
+    (r"$\evD \prec \evA$", r"$\evAc_i \prec \evF_i$"): (
+        Fraction(1, 36),
+        Fraction(3, 8),
+    ),
     (r"$\evD \prec \evA$", r"$\evF \prec \evA$"): (
-        Fraction(5, 48),
-        Fraction(5, 24),
+        Fraction(1, 36),
+        Fraction(1, 18),
     ),
     (r"$\evD \prec \evA$", r"$\evV \prec \evA$"): (
-        Fraction(5, 48),
+        Fraction(1, 36),
         Fraction(3, 4),
     ),
+    (r"$\evF \prec \evX$", r"$\evAc_i \prec \evX$"): (
+        Fraction(8, 81),
+        Fraction(16, 81),
+    ),
+    (r"$\evF \prec \evX$", r"$\evAc_i \prec \evF_i$"): (
+        Fraction(4, 81),
+        Fraction(3, 8),
+    ),
     (r"$\evF \prec \evX$", r"$\evV \prec \evX$"): (
-        Fraction(5, 27),
+        Fraction(4, 81),
         Fraction(2, 3),
     ),
     (r"$\evV \prec \evP$", r"$\evV \prec \evX$"): (
         Fraction(1, 3),
         Fraction(2, 3),
     ),
+    (r"$\evF \prec \evA$", r"$\evAc_i \prec \evA$"): (
+        Fraction(1, 9),
+        Fraction(2, 9),
+    ),
+    (r"$\evF \prec \evA$", r"$\evAc_i \prec \evF_i$"): (
+        Fraction(1, 18),
+        Fraction(3, 8),
+    ),
     (r"$\evF \prec \evA$", r"$\evV \prec \evA$"): (
-        Fraction(5, 24),
+        Fraction(1, 18),
         Fraction(3, 4),
     ),
     (r"$\evP \prec \evX$", r"$\evV \prec \evX$"): (
@@ -200,16 +244,16 @@ _SIX_EVENT_STRONGER: dict[tuple[str, str], tuple[Fraction, Fraction]] = {
 }
 
 
-def test_a_six_event_desideratum_is_the_stronger_side_like_any_other() -> None:
+def test_an_original_desideratum_is_the_stronger_side_like_any_other() -> None:
     found = {
         (i.stronger.notation, i.weaker.notation): (
             i.stronger_frequency,
             i.weaker_frequency,
         )
         for i in implications()
-        if i.stronger.model is ModelName.CASE_STATE
+        if i.stronger in ORIGINAL
     }
-    assert found == _SIX_EVENT_STRONGER
+    assert found == _ORIGINAL_STRONGER
 
 
 def test_each_listed_implication_holds_by_its_frequencies() -> None:
@@ -329,23 +373,24 @@ def _implication(stronger: str, weaker: str) -> Implication:
 
 def test_the_frequencies_are_taken_in_the_scope_of_both() -> None:
     # Va_i ≺ P is scoped to vendors whose report reaches Valid, so F_i ≺ P is
-    # taken there too, and falls below its own baseline of 1/24.
+    # taken there too.  Only a report that reaches Valid can be accepted, so
+    # there it rises above its own baseline of 5/576.
     item = _implication(r"$\evF_i \prec \evP$", r"$\evVa_i \prec \evP$")
-    assert baseline(item.stronger) == Fraction(1, 24)
+    assert baseline(item.stronger) == Fraction(5, 576)
     assert (item.stronger_frequency, item.weaker_frequency) == (
-        Fraction(1, 36),
+        Fraction(5, 288),
         Fraction(1, 6),
     )
-    assert item.share == Fraction(1, 6)
+    assert item.share == Fraction(5, 48)
 
 
 def test_the_frequencies_are_taken_in_the_one_vendor_model() -> None:
-    # F ≺ X is an original desideratum (1/3 in the six-event model); in the
-    # one-vendor model its frequency is 5/27.
+    # F ≺ X is an original desideratum (1/3 in the 2021 report's six-event
+    # model); in the one-vendor model, its own model now, it is 4/81.
     item = _implication(r"$\evF_i \prec \evP$", r"$\evF \prec \evX$")
-    assert baseline(item.weaker) == Fraction(1, 3)
-    assert item.weaker_frequency == Fraction(5, 27)
-    assert item.share == Fraction(1, 24) / Fraction(5, 27)
+    assert baseline(item.weaker) == Fraction(4, 81)
+    assert item.weaker_frequency == Fraction(4, 81)
+    assert item.share == Fraction(5, 576) / Fraction(4, 81)
 
 
 def test_a_pair_whose_weaker_never_holds_in_scope_is_left_out(
@@ -403,11 +448,15 @@ def test_the_baseline_table_prints_one_list_by_theme() -> None:
     themes = [d.theme for d in by_theme()]
     assert themes == sorted(themes, key=list(Theme).index)
     assert len(by_theme()) == len(ORIGINAL) + len(EXTENDED)
-    # The six-event model's F ≺ P and the one-vendor F_i ≺ P differ: the
-    # table shows each with the model its baseline comes from.
+    # F ≺ P and F_i ≺ P order the same events in the same model, so the
+    # table shows one baseline for both (ADR-0234).
+    table = baseline_table()
     assert (
-        "| Defense | $\\evF \\prec \\evP$ | every case | six-event case state"
-        in baseline_table()
+        "| Defense | $\\evF \\prec \\evP$ | every case | one vendor" in table
+    )
+    assert "six-event" not in table
+    assert baseline(desideratum_by_notation(r"$\evF \prec \evP$")) == baseline(
+        desideratum_by_notation(r"$\evF_i \prec \evP$")
     )
 
 
@@ -417,6 +466,7 @@ def test_the_baseline_table_prints_one_list_by_theme() -> None:
         ("judging_against_chance.md", "baseline_table"),
         ("judging_against_chance.md", "implication_table"),
         ("random_walk.md", "original_baseline_table"),
+        ("judging_against_chance.md", "baseline_comparison_table"),
         ("path_preference_chance.md", "consent_model_table"),
     ],
 )

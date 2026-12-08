@@ -13,12 +13,12 @@
 
 """A case's score for each scope, and how evenly its vendors fall (ADR-0182).
 
-A case is never scored as one sequence: each vendor's sequence is scored
-on its own, and several vendors' sequences are never combined (CEH-05-006).
+A case is never scored as one sequence: each vendor is scored on its own
+walk, and several vendors' sequences are never combined (CEH-05-006).
 :func:`score_case` scores every scope of ADR-0200, and a scope is one
 vendor: there is no case-wide scope.  Each vendor's score has an end part,
 every theme's desiderata but Embargo's, and an embargo part, Embargo's
-(:mod:`~vultron.measure.scoring.extended`).  The case reports every
+(:mod:`~vultron.measure.scoring.scope`).  The case reports every
 vendor's score, and for each of the expected, best and worst totals their
 unweighted median and spread across the vendors (:class:`AcrossVendors`).
 
@@ -33,7 +33,7 @@ across users: weighting by users or risk is an open question (ADR-0182).
 
 A participant with no sequence keeps its reason (CEH-05-007) and gets no
 score.  A two-party case has one vendor, so its summary is that vendor's
-score with zero spread.  A vendor whose extended desiderata have no score
+score with zero spread.  A vendor whose scope has no score
 (:class:`~vultron.measure.scoring.model.UnscoredScope`) has no total, so
 the case has no median and spread for the score it lacks: a median over the
 other vendors would read as one over all of them.
@@ -47,10 +47,9 @@ from fractions import Fraction
 from pydantic import BaseModel, ConfigDict, computed_field, model_validator
 
 from vultron.measure.history import CaseEventHistory
-from vultron.measure.scoring.extended import vendor_scope
 from vultron.measure.scoring.model import PartScore, VendorScore
 from vultron.measure.scoring.record import CaseRecord
-from vultron.measure.scoring.score import score_prefix
+from vultron.measure.scoring.scope import vendor_scope
 from vultron.measure.sequences import (
     UnprojectableParticipant,
     case_state_sequences,
@@ -187,9 +186,8 @@ def score_case(history: CaseEventHistory) -> CaseScoreSummary:
     """Score every scope of the case *history* records (ADR-0200).
 
     The history is projected onto one sequence per vendor (CEH-05).  Every
-    vendor is scored alone: its sequence through its completions
-    (:func:`.score_prefix`), and its extended desiderata, in an end part and
-    an embargo part, on the one-vendor walk from where it stands.  No
+    vendor is scored alone: its scope, in an end part and an embargo part,
+    on the one-vendor walk from where its sequence and the case stand.  No
     case-wide sequence is built (CEH-05-006).  Every unprojectable
     participant is carried over with its reason (CEH-05-007).
     """
@@ -200,8 +198,8 @@ def score_case(history: CaseEventHistory) -> CaseScoreSummary:
         vendors=tuple(
             VendorScore(
                 participant=s.participant,
-                score=score_prefix(s.kinds),
-                extended=vendor_scope(record, s.participant),
+                sequence=s.kinds,
+                scope=vendor_scope(record, s.participant),
             )
             for s in sequences.sequences
         ),

@@ -24,6 +24,7 @@ The layer stops at the validated sequence: it scores nothing (CEH-05-008).
 """
 
 from vultron.measure.sequences.model import (
+    CaseStatePrefix,
     CaseStateSequence,
     CaseStateSequences,
     Placement,
@@ -31,10 +32,12 @@ from vultron.measure.sequences.model import (
     UnprojectableParticipant,
     UnprojectableReason,
     one_answer_problems,
+    prefix_problem,
 )
 from vultron.measure.sequences.project import case_state_sequences
 
 __all__ = [
+    "CaseStatePrefix",
     "CaseStateSequence",
     "CaseStateSequences",
     "Placement",
@@ -43,4 +46,5 @@ __all__ = [
     "UnprojectableReason",
     "case_state_sequences",
     "one_answer_problems",
+    "prefix_problem",
 ]
