@@ -271,12 +271,6 @@ _MODULE_PASS_THROUGH_SEMANTIC_TYPES: dict[str, frozenset[str]] = {
     "vultron.core.behaviors.case.nodes.content_offer": frozenset(
         {"self._semantic_type()", "offer.kind.change.value"}
     ),
-    # The relays' nested ``commit_and_apply_decision`` commits the consent-row
-    # entries ``consent_row_entry`` builds, whose two constants the scan finds
-    # in ``copy_commit``; it goes with the relays' conversion (#6552).
-    "vultron.core.behaviors.embargo.decided_entries": frozenset(
-        {"entry.semantic_type"}
-    ),
 }
 
 

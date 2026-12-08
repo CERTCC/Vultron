@@ -31,6 +31,7 @@ from test.support.ledger import fail_commits
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.sync import commit_entries, commit_tree
 from vultron.core.behaviors.sync.commit_entries import (
     LEDGER_ENTRIES_TO_COMMIT_KEY,
     ComposesLedgerCommits,
@@ -356,3 +357,35 @@ def test_a_refused_commit_stops_the_loop_before_later_builds(
     assert refused is not None
     assert refused.object_id == _entry(16).object_id
     assert _stored(datalayer) == []
+
+
+def test_the_node_builds_no_commit_child_it_then_discards(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every commit subtree built for the node is one its loop holds.
+
+    The parent's single-entry commit child is not built only to be replaced
+    by the loop (``_build_commit_child``), so no discarded subtree names the
+    node as its parent.
+    """
+    built: list[py_trees.behaviour.Behaviour] = []
+    real = commit_tree.create_commit_log_entry_tree
+
+    def _spy() -> py_trees.behaviour.Behaviour:
+        tree = real()
+        built.append(tree)
+        return tree
+
+    monkeypatch.setattr(commit_tree, "create_commit_log_entry_tree", _spy)
+    monkeypatch.setattr(commit_entries, "create_commit_log_entry_tree", _spy)
+
+    node = _AuthorsNode([])
+
+    held = {id(n) for n in node.iterate()}
+    assert len(built) == 1
+    assert all(id(tree) in held for tree in built)
+    assert not [
+        tree
+        for tree in built
+        if tree.parent is node and tree not in node.children
+    ]

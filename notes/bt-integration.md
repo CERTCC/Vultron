@@ -417,8 +417,19 @@ leaves subtrees no walk can reach.
   reads the item from there. The ledger commit is such a subtree. Write `[]`
   for nothing to do: a missing list is a wiring error, not an empty one.
   A node that commits several entries subclasses `ComposesLedgerCommits`
-  (`core/behaviors/sync/commit_entries.py`): it builds every entry, publishes
+  (`core/behaviors/sync/commit_entries.py`): it plans every entry, publishes
   them with `_publish_entries`, and its refusal names `_refused_entry()`.
+  A loop that must go on past a refused item puts a `Selector` under the loop
+  whose last arm logs the refusal and succeeds, with each item seeded through a
+  `SeededKeysDecorator` under `LocalActKeys` (`ExpireInvitationsNode`,
+  `embargo/nodes/invitation_expiry.py`): the loop itself stops at a failure.
+  A raise escapes every arm, so the first arm also turns a refusal an item
+  raises into its `FAILURE`; that item's own transaction has rolled back.
+- **A sent activity is built at its entry's turn, not in the step.** The build
+  stamps the sender's ledger tail (SYNC-18-002), so an activity built before
+  earlier entries commit states an old tail; plan it with
+  `ComposesLedgerCommits._sent_at_its_turn()` and decide its rows from inputs
+  known up front (the relay's RSVP stamp, a derived or minted id).
 - **Build per act, release at the end of the run** (BT-25-004, BT-25-005). A reused
   tree carries node attributes across acts; py_trees releases no blackboard
   client, so the runner unregisters every client the tree registered with

@@ -834,6 +834,89 @@ class TestRelayEmbargoInviteToEachNode:
             )
 
     @pytest.mark.executes_as(MANAGER)
+    @pytest.mark.spec("SYNC-18-002")
+    @pytest.mark.spec("BT-25-002")
+    def test_each_invite_states_the_tail_after_the_previous_recipients_entries(
+        self, bt_scenario: BTTestScenario
+    ) -> None:
+        """Each Invite is built at its turn, so it states the tail then.
+
+        With an empty ledger, three recipients each get an Invite and a row
+        entry: the Invites state indexes -1, 1 and 3, each the entry just
+        before its own (SYNC-18-002), as the nested commits did.
+        """
+        from test.support.ledger import ledger_entries
+
+        other_c = "https://example.org/actors/relay-c"
+        _seed_case(
+            bt_scenario,
+            relayed=True,
+            participants={OTHER_A: None, OTHER_B: None, other_c: None},
+        )
+
+        bt_scenario.assert_success(
+            self._relay(bt_scenario, [OTHER_A, OTHER_B, other_c])
+        )
+
+        invites = [
+            entry
+            for entry in ledger_entries(bt_scenario.dl, CASE_ID)
+            if entry.semantic_type == EMBARGO_INVITE_SEMANTIC_TYPE
+        ]
+        stated = [
+            entry.payload_snapshot["ledgerPosition"]["logIndex"]
+            for entry in invites
+        ]
+        assert stated == [-1, 1, 3]
+        assert stated == [entry.log_index - 1 for entry in invites]
+
+    @pytest.mark.executes_as(MANAGER)
+    @pytest.mark.spec("BT-25-002")
+    @pytest.mark.spec("CLP-07-013")
+    @pytest.mark.spec("EP-09-004")
+    def test_each_invite_is_sent_and_committed_then_its_row_in_turn(
+        self, bt_scenario: BTTestScenario, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """One recipient's Invite and row commit before the next is sent.
+
+        The node's work-list loop keeps the per-recipient order the nested
+        commits had: queue the Invite, commit it, commit the invitee's row,
+        then the next recipient (ADR-0119, CLP-07-013).
+        """
+        from test.support.ledger import record_sends_and_commits
+        from vultron.core.models.embargo_consent_semantic_types import (
+            UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
+        )
+
+        _seed_case(
+            bt_scenario,
+            relayed=True,
+            participants={OTHER_A: None, OTHER_B: None},
+        )
+        events = record_sends_and_commits(monkeypatch, MANAGER)
+
+        bt_scenario.assert_success(
+            self._relay(bt_scenario, [OTHER_A, OTHER_B])
+        )
+
+        first, second = [a.id_ for a in _queued_invites(bt_scenario)]
+        kinds = [
+            kind if kind != "queued" else f"queued {object_id}"
+            for kind, object_id in events
+            if kind != "queued" or object_id in (first, second)
+        ]
+        assert kinds == [
+            f"queued {first}",
+            EMBARGO_INVITE_SEMANTIC_TYPE,
+            UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
+            f"queued {second}",
+            EMBARGO_INVITE_SEMANTIC_TYPE,
+            UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
+        ]
+        committed = [o for k, o in events if k == EMBARGO_INVITE_SEMANTIC_TYPE]
+        assert committed == [first, second]
+
+    @pytest.mark.executes_as(MANAGER)
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("SYNC-09-002")
     @pytest.mark.spec("CLP-07-015")
@@ -1003,6 +1086,95 @@ class TestRelayEmbargoInviteToEachNode:
         assert "factory down" in result.feedback_message
         assert bt_scenario.dl.outbox_list() == []
         assert _consent(bt_scenario, OTHER_A) is EmbargoConsentState.UNINVITED
+
+    @pytest.mark.executes_as(MANAGER)
+    @pytest.mark.spec("BT-14-001")
+    def test_a_record_missing_while_the_entries_commit_is_an_internal_error(
+        self, bt_scenario: BTTestScenario, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A not-found in the loop is the manager's own fault, never REFUSED."""
+        from test.support.ledger import fail_commits
+        from vultron.errors import VultronNotFoundError
+
+        _seed_case(bt_scenario, relayed=True, participants={OTHER_A: None})
+        fail_commits(
+            monkeypatch, raises=VultronNotFoundError("CaseLedgerEntry", "x")
+        )
+
+        result = self._relay(bt_scenario, [OTHER_A])
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is True
+        assert "missing from the CASE_MANAGER's store" in (
+            result.feedback_message
+        )
+        assert bt_scenario.dl.outbox_list() == []
+        assert _consent(bt_scenario, OTHER_A) is EmbargoConsentState.UNINVITED
+
+    @pytest.mark.executes_as(MANAGER)
+    @pytest.mark.spec("OID-01-004")
+    def test_with_nothing_answered_the_minted_invite_id_is_the_rows_cause(
+        self, bt_scenario: BTTestScenario
+    ) -> None:
+        """The id is minted before the build, and the row's entry names it."""
+        from test.support.ledger import ledger_entries
+
+        _seed_case(bt_scenario, relayed=True, participants={OTHER_A: None})
+
+        # The manager's own ask answers nothing (CM-24-021).
+        bt_scenario.assert_success(
+            bt_scenario.run(
+                RelayEmbargoInviteToEachNode(
+                    case_id=CASE_ID, embargo_id=EMBARGO_ID, answers=None
+                ),
+                embargo_invite_recipients=[OTHER_A],
+                embargo_proposer_id=MANAGER,
+            )
+        )
+
+        (invite,) = _queued_invites(bt_scenario)
+        assert invite.id_.startswith("urn:uuid:")
+        (row,) = [
+            entry
+            for entry in ledger_entries(bt_scenario.dl, CASE_ID)
+            if entry.semantic_type != EMBARGO_INVITE_SEMANTIC_TYPE
+        ]
+        assert row.payload_snapshot["inReplyTo"] == invite.id_
+
+    @pytest.mark.executes_as(MANAGER)
+    @pytest.mark.spec("BT-14-001")
+    def test_an_invite_built_under_another_id_is_an_internal_error(
+        self, bt_scenario: BTTestScenario
+    ) -> None:
+        """The row names the planned id, so a build under another is a fault."""
+        from vultron.adapters.driven.trigger_activity_adapter import (
+            TriggerActivityAdapter,
+        )
+
+        _seed_case(bt_scenario, relayed=True, participants={OTHER_A: None})
+        real = TriggerActivityAdapter(bt_scenario.dl)
+        factory = MagicMock(wraps=real)
+        factory.propose_embargo.side_effect = lambda **kw: (
+            real.propose_embargo(
+                **{**kw, "activity_id": f"{CASE_ID}/invites/elsewhere"}
+            )
+        )
+
+        result = bt_scenario.run(
+            RelayEmbargoInviteToEachNode(
+                case_id=CASE_ID,
+                embargo_id=EMBARGO_ID,
+                answers=PROPOSAL_INVITE_ID,
+            ),
+            embargo_invite_recipients=[OTHER_A],
+            embargo_proposer_id=PROPOSER,
+            trigger_activity_factory=factory,
+        )
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is True
+        assert "was built as" in result.feedback_message
+        assert bt_scenario.dl.outbox_list() == []
 
     @pytest.mark.executes_as(MANAGER)
     @pytest.mark.spec("BT-14-001")

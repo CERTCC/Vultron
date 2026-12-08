@@ -269,7 +269,7 @@ def test_a_failed_consent_commit_in_the_act_keeps_nothing(
         result = relay(bt_scenario, in_act=True)
 
     bt_scenario.assert_failure(
-        result, reason="ledger commit failed", allow_internal=True
+        result, reason="VultronLedgerCommitRefusedError", allow_internal=True
     )
     assert_nothing_relayed(bt_scenario)
 
