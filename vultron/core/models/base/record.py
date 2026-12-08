@@ -23,7 +23,7 @@ import types as _types
 import typing as _typing
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field
 
 from vultron.core.models._helpers import new_object_id, own_annotations
 from vultron.core.models.registry import CORE_TYPE_MAP
@@ -75,7 +75,9 @@ class ValidatedAssignmentMixin(BaseModel):
         Pydantic writes the new value before it runs the ``mode="after"``
         validators and keeps it when one raises, so a refused assignment
         would leave the model breaking the rule that refused it
-        (ARCH-21-010).
+        (ARCH-21-010).  The earlier value comes back on any exception, not
+        only a ``ValidationError``: a validator that raises an error Pydantic
+        does not wrap refuses the value just the same.
         """
         if name not in type(self).model_fields:
             super().__setattr__(name, value)
@@ -84,7 +86,7 @@ class ValidatedAssignmentMixin(BaseModel):
         fields_set = set(self.__pydantic_fields_set__)
         try:
             super().__setattr__(name, value)
-        except ValidationError:
+        except Exception:
             # Read again: validation may have replaced ``__dict__``, a plain
             # dict at run time.
             values = _typing.cast(dict[str, Any], self.__dict__)

@@ -755,3 +755,49 @@ def test_canned_dispatcher_conforms_to_the_port(
         outbox_store(store),
     )
     assert result == _CANNED[StatusResult]
+
+
+_REFERENCE_ROW = next(
+    row for row in _rows() if row.verb == "offer-case-reference-to-case"
+)
+
+
+@pytest.mark.spec("CM-05-023")
+@pytest.mark.spec("CM-05-026")
+@pytest.mark.parametrize(
+    "markers",
+    [
+        pytest.param({}, id="no-public"),
+        pytest.param(
+            {"public": False, "discloses_vul": True}, id="not-public-discloses"
+        ),
+        pytest.param(
+            {"public": False, "disclosesVul": True},
+            id="not-public-disclosesVul",
+        ),
+        pytest.param(
+            {"public": True, "discloses_vul": False, "disclosesVul": True},
+            id="two-disclosure-claims",
+        ),
+    ],
+)
+def test_the_reference_route_refuses_a_body_its_markers_break(
+    client: TestClient,
+    route_paths: dict[tuple[Any, str], str],
+    dispatcher: _CannedDispatcher,
+    markers: dict[str, bool],
+) -> None:
+    """A reference body without ``public``, one that is not public and
+    claims disclosure in either spelling, or one with two disclosure claims
+    is refused with 422 before any trigger runs."""
+    path = route_paths[(_REFERENCE_ROW.exposure, _REFERENCE_ROW.verb)].replace(
+        "{actor_id}", _ACTOR
+    )
+    body = {
+        key: value
+        for key, value in _BODIES[_REFERENCE_ROW.verb].items()
+        if key != "public"
+    }
+    resp = client.post(path, json={**body, **markers})
+    assert resp.status_code == 422, resp.text
+    assert dispatcher.calls == []

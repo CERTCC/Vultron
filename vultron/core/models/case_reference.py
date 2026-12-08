@@ -292,12 +292,27 @@ class CaseReference(CoreObject):
         """Refuse a reference that claims a resource it calls not public
         discloses the vul: only a published resource discloses (CM-05-026).
         """
-        if self.discloses_vul and not self.public:
-            raise ValueError(
-                "a case reference whose resource is not public cannot"
-                " disclose the vulnerability (CM-05-026)"
-            )
+        require_disclosure_only_when_public(self.public, self.discloses_vul)
         return self
+
+
+def require_disclosure_only_when_public(
+    public: bool, discloses_vul: bool
+) -> None:
+    """Refuse a disclosure claim on a resource said not to be public.
+
+    Only a published resource can let an adversary reproduce the vul, so a
+    reference, or a request that builds one, stating both is refused
+    (CM-05-026).
+
+    Raises:
+        ValueError: *discloses_vul* is true and *public* is false.
+    """
+    if discloses_vul and not public:
+        raise ValueError(
+            "a case reference whose resource is not public cannot"
+            " disclose the vulnerability (CM-05-026)"
+        )
 
 
 __all__ = [
@@ -307,4 +322,5 @@ __all__ = [
     "CVE_REFERENCE_TAG_RELS",
     "CaseReference",
     "CaseReferenceLink",
+    "require_disclosure_only_when_public",
 ]

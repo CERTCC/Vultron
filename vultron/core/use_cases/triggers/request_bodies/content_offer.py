@@ -24,7 +24,10 @@ from typing import Self
 from pydantic import AliasChoices, Field, model_validator
 
 from vultron.core.models.base import NonEmptyString
-from vultron.core.models.case_reference import CaseReferenceLink
+from vultron.core.models.case_reference import (
+    CaseReferenceLink,
+    require_disclosure_only_when_public,
+)
 from vultron.core.models.product import (
     ProductBranch,
     ProductHelper,
@@ -106,6 +109,33 @@ class OfferCaseReferenceToCaseRequest(CaseTriggerRequest):
         default=False,
         validation_alias=AliasChoices("discloses_vul", "disclosesVul"),
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _one_disclosure_claim(cls, data: object) -> object:
+        """Refuse a body that spells the disclosure marker both ways with two
+        values: the alias would keep one and drop the other unread
+        (CM-05-026).
+        """
+        if (
+            isinstance(data, dict)
+            and "discloses_vul" in data
+            and "disclosesVul" in data
+            and data["discloses_vul"] != data["disclosesVul"]
+        ):
+            raise ValueError(
+                "the body states discloses_vul and disclosesVul with"
+                " different values; state the disclosure marker once"
+            )
+        return data
+
+    @model_validator(mode="after")
+    def _discloses_only_when_public(self) -> Self:
+        """Refuse a reference that is not public and claims to disclose the
+        vul, at the request edge, before anything is built (CM-05-026).
+        """
+        require_disclosure_only_when_public(self.public, self.discloses_vul)
+        return self
 
     @property
     def offered_fields(self) -> dict[str, object]:

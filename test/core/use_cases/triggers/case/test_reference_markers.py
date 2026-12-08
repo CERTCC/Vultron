@@ -49,7 +49,6 @@ from vultron.core.models.note import VultronNote
 from vultron.core.use_cases.triggers.requests import (
     OfferCaseReferenceToCaseTriggerRequest,
 )
-from vultron.errors import VultronValidationError
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 
@@ -157,16 +156,48 @@ def test_the_trigger_request_requires_the_public_marker() -> None:
 def test_the_trigger_refuses_a_not_public_reference_that_discloses(
     spelling: str,
 ) -> None:
-    """Refused before anything is built or queued (RSH-09), in either
-    spelling of the disclosure marker."""
+    """Refused at the request edge, before anything is built or queued
+    (RSH-09), in either spelling of the disclosure marker."""
     offerer = store(OFFERER_ID)
 
-    with pytest.raises(VultronValidationError, match="CM-05-026"):
+    with pytest.raises(ValidationError, match="CM-05-026"):
         run_offer_trigger(
             offerer, REFERENCE, OFFERER_ID, public=False, **{spelling: True}
         )
 
     assert offerer.outbox_list() == []
+
+
+@pytest.mark.spec("CM-05-026")
+def test_the_trigger_refuses_two_different_disclosure_claims() -> None:
+    """A body that spells the marker both ways with two values is refused,
+    so neither claim is dropped unread."""
+    with pytest.raises(ValidationError, match="different values"):
+        OfferCaseReferenceToCaseTriggerRequest.model_validate(
+            {
+                "actor_id": OFFERER_ID,
+                "case_id": CASE_ID,
+                "url": {"href": "https://example.org/patches/w"},
+                "public": True,
+                "discloses_vul": False,
+                "disclosesVul": True,
+            }
+        )
+
+
+@pytest.mark.spec("CM-05-024")
+def test_the_trigger_accepts_both_spellings_when_they_agree() -> None:
+    request = OfferCaseReferenceToCaseTriggerRequest.model_validate(
+        {
+            "actor_id": OFFERER_ID,
+            "case_id": CASE_ID,
+            "url": {"href": "https://example.org/patches/w"},
+            "public": True,
+            "discloses_vul": True,
+            "disclosesVul": True,
+        }
+    )
+    assert request.discloses_vul is True
 
 
 @pytest.mark.spec("CM-05-028")
@@ -190,7 +221,7 @@ def test_a_not_public_mitigation_reference_to_a_case_note_is_admitted() -> (
     None
 ):
     """A workaround written as a case Note becomes a tagged, not-public
-    reference whose Link names the Note (ADR-0228 part 2)."""
+    reference whose Link names the Note (CM-05-027)."""
     manager = store(CASE_MANAGER_ID)
     note = make(
         VultronNote,
