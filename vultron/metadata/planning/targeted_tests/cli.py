@@ -6,22 +6,19 @@ import argparse
 import json
 import shlex
 import sys
-from collections.abc import Callable
 from pathlib import Path
 
-from vultron.metadata.git_runner import GitRunner
 from vultron.metadata.planning.targeted_tests.index import build_index
 from vultron.metadata.planning.targeted_tests.selection import (
     Selection,
     branch_overlap,
+    branch_selection,
     gate_argv,
     select_tests,
 )
 from vultron.metadata.specs.backstop import (
     BackstopError,
-    changed_paths,
     changes_from_paths,
-    collect_git_changes,
     git_toplevel,
     merge_base,
     run_git,
@@ -105,29 +102,9 @@ def _render_selection(selection: Selection, args: argparse.Namespace) -> str:
     return "\n".join(selection.tests)
 
 
-def _source_at(git: GitRunner, commit: str) -> Callable[[str], str | None]:
-    """A reader of a file's source at *commit*; ``None`` when it is absent."""
-
-    def read(path: str) -> str | None:
-        if not git(["ls-tree", "--name-only", commit, "--", path]).strip():
-            return None
-        return git(["show", f"{commit}:{path}"])
-
-    return read
-
-
 def _run_selection(args: argparse.Namespace, root: Path) -> int:
     git = run_git(root)
-    # One merge base for both reads, so a fetch between them cannot split
-    # the diff across two starting points.
-    start = merge_base(git, args.base)
-    selection = select_tests(
-        changed_paths(git, start),
-        collect_git_changes(git, root, start),
-        build_index(root),
-        lambda p: (root / p).is_file(),
-        _source_at(git, start),
-    )
+    selection = branch_selection(git, root, merge_base(git, args.base))
     return _report_selection(selection, args)
 
 

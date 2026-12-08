@@ -581,7 +581,7 @@ groups:
       A unit test in `test/core/behaviors/case/test_vendor_aware_on_report_receipt.py`
       runs the CASE_MANAGER's `Create(CaseProposal)` received tree for a Vendor that
       received a new report and asserts that the Vendor's statuses in the new case
-      record VF `Vf` (Vendor Aware). The test is a strict xfail tracked by #6986.
+      record VF `Vf` (Vendor Aware).
     stories:
     - story_2022_002
     - story_2022_038

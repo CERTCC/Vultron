@@ -139,11 +139,13 @@ from vultron.metadata.planning.targeted_tests.selection import (
     GATE_MARKERS,
     NO_TEST_GATE,
     branch_overlap,
+    branch_selection,
     gate_argv,
     overlap,
     pytest_argv,
     select_tests,
     shared_infrastructure,
+    source_at,
 )
 
 __all__ = [
@@ -151,6 +153,7 @@ __all__ = [
     "GATE_MARKERS",
     "NO_TEST_GATE",
     "branch_overlap",
+    "branch_selection",
     "build_index",
     "follow_reexports",
     "gate_argv",
@@ -159,5 +162,6 @@ __all__ = [
     "pytest_argv",
     "select_tests",
     "shared_infrastructure",
+    "source_at",
     "widen_index",
 ]

@@ -222,7 +222,7 @@ uv run pyright-changed
 ```
 
 If any checks fail, fix them and reformat.
-`pyright-changed` type-checks the files you changed; CI's `Lint (pyright)` job checks the whole project (PAD-18-027).
+`pyright-changed` type-checks the files you changed and the test files that import them; CI's `Lint (pyright)` job checks the whole project (PAD-18-027).
 
 ### 3. Run the test gate
 
