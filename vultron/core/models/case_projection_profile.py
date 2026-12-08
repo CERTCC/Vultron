@@ -68,10 +68,12 @@ from vultron.core.models.case_preview_profile import (
     held_current_status,
     preview_type,
 )
-from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.case_projection_public_references import (
+    public_items,
+    public_references,
+)
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.preview_object import PreviewObject, to_loose
-from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.models.wire_keys import wire_key
 from vultron.enums.roles import CVDRole
 from vultron.primitives import same_actor_id
@@ -348,48 +350,6 @@ def product_records(case: VulnerabilityCase) -> object:
         and record.products
     ]
     return records or None
-
-
-def _public_only(
-    references: Sequence[str | CaseReference],
-) -> list[CaseReference]:
-    """The held references in *references* whose resource is public.
-
-    A reference held by id alone states no marker the profile can read, so
-    it is left out with the not-public ones (CM-05-022).
-    """
-    return [
-        reference
-        for reference in references
-        if isinstance(reference, CaseReference) and reference.public
-    ]
-
-
-def public_references(case: VulnerabilityCase) -> object:
-    """The case's references whose resource is public (CM-05-022).
-
-    A public advisory shows what is published, not a workaround the
-    participants hold, a participant-only page or a case Note.
-    """
-    return [to_loose(ref) for ref in _public_only(case.case_references)]
-
-
-def public_items(case: VulnerabilityCase) -> object:
-    """The case's items, each with only its public references (CM-05-022).
-
-    An item held by id alone holds no references to cut, so it shows as
-    held.
-    """
-    return [
-        to_loose(
-            item.model_copy(
-                update={"references": _public_only(item.references)}
-            )
-        )
-        if isinstance(item, VulnerabilityItem)
-        else item
-        for item in case.vulnerability_items
-    ]
 
 
 def _substitute(substitution: Substitution) -> PreviewFieldRule:

@@ -55,10 +55,7 @@ from vultron.core.models.case_proposal import (
     ProposedProductStatus,
     ProposedVulnerabilityItem,
 )
-from vultron.core.models.case_reference import (
-    CaseReference,
-    CaseReferenceLink,
-)
+from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
 from vultron.core.models.report_claims import (
     CandidatePartiesSignal,
     CaseSplitDifference,
@@ -301,12 +298,8 @@ def case_reference_from_link(
 
     The reference's ``url`` is the Link without its ``name``, which becomes
     the reference's own ``name``.  *published* is the instant of the act
-    that creates it (ADR-0176).
-
-    The reference is marked not public (CM-05-029): a report or proposal
-    states a Link, not whether its resource is published, so the reference
-    claims no publication.  A participant that knows the resource is public
-    offers a reference that says so (CM-34-003).
+    that creates it (ADR-0176).  It is not public: the Link states no
+    marker, so the reference claims no publication (CM-05-029).
     """
     return CaseReference(
         url=CaseReferenceLink(

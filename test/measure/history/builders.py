@@ -163,6 +163,7 @@ def basis(
                 "id": f"urn:uuid:evidence-{href}",
                 "type": "CaseReference",
                 "url": {"type": "Link", "href": href, "rel": ["related"]},
+                "public": True,
                 "published": stamp(0),
                 "updated": stamp(0),
             }
