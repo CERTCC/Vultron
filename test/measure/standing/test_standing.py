@@ -136,8 +136,8 @@ def _walked(history: str) -> ScopeScore:
     prefix = replay(ONE_VENDOR_MODEL, steps)
     parts = scope_parts()
     return ScopeScore(
-        end=walk_score(prefix, parts.end),
-        embargo=walk_score(prefix, parts.embargo),
+        end=walk_score(prefix, parts.end, (VENDOR,)),
+        embargo=walk_score(prefix, parts.embargo, (VENDOR,)),
     )
 
 
@@ -592,6 +592,25 @@ def test_a_record_holds_a_reading_or_its_gap() -> None:
 def test_a_participant_is_scored_or_says_why_not() -> None:
     with pytest.raises(ValidationError, match="either a sequence"):
         ParticipantStanding(participant=VENDOR, rm=RM.START, case=_CASE)
+
+
+@pytest.mark.spec("CSB-17-005")
+@pytest.mark.parametrize("history", ["FV", "VV", "VD"])
+def test_a_standing_refuses_a_sequence_that_is_not_a_prefix(
+    history: str,
+) -> None:
+    """The sequence is checked when the standing is built, not when its
+    case state is first read."""
+    with pytest.raises(
+        ValidationError, match="not a valid case-state history"
+    ):
+        ParticipantStanding(
+            participant=VENDOR,
+            rm=RM.RECEIVED,
+            case=_CASE,
+            sequence=tuple(CSEvent(e) for e in history),
+            scope=_NOT_WALKED,
+        )
 
 
 def test_a_scored_vendor_has_its_scope_score_and_no_one_else_does() -> None:

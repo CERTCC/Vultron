@@ -147,7 +147,7 @@ def _joined(desiderata: Sequence[Desideratum]) -> OrderingQuery[Event]:
 def walk_score(
     prefix: CasePrefix,
     desiderata: Sequence[Desideratum],
-    vendors: tuple[str, ...] = (),
+    vendors: tuple[str, ...],
 ) -> WalkScore:
     """Score *desiderata* on the one-vendor walk from *prefix*.
 
@@ -159,6 +159,8 @@ def walk_score(
     Raises:
         ValueError: *desiderata* is empty, so there is no term to score.
     """
+    if not desiderata:
+        raise ValueError("a walk score needs at least one desideratum")
     joined = _joined(desiderata)
     scored: list[TermScore] = []
     spans: list[tuple[Fraction, frozenset[Event], range]] = []

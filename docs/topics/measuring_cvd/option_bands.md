@@ -205,7 +205,7 @@ The largest deciding parts are near 2.
 | End the embargo on its own terms, no vendor with a fix | unhelpful | embargo, −0.009 |
 | End the embargo early | unhelpful | embargo, about −0.20 |
 | Propose an embargo revision | unhelpful | none: all zero |
-| Defer or close a report | unhelpful | none: all zero |
+| Defer or close an accepted report | unhelpful | none: all zero |
 
 Two options have a deciding part of less than 0.05: publication now and an embargo end on its own terms.
 Only these two options change band under a threshold of 0.01 or 0.05.
@@ -213,8 +213,11 @@ Only these two options change band under a threshold of 0.01 or 0.05.
 - At 0.05, publication now becomes unhelpful when no vendor is unaware.
 - At 0.01, an embargo end on its own terms becomes harm-free when a vendor has no fix.
 
-Thus a threshold hides a harm in each case where it changes a band.
+Thus a threshold hides a gain or a harm in each case where it changes a band: the small gain of publication now, or the small harm of an embargo end on its own terms.
 The bands keep the strict sign test.
+
+In all nine cases, every aware vendor has accepted its report, so deferring or closing it changes nothing.
+A vendor that closes a report it has only received is another matter: [How far indifference is justified](judging_against_chance.md#how-far-indifference-is-justified) shows that the walk can rate that close harm-free.
 
 Publication now helps an unaware vendor when the chance model is the reference.
 Public awareness makes that vendor aware at once, before any exploit or attack.

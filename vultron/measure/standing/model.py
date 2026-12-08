@@ -15,9 +15,9 @@
 A :class:`StandingRecord` holds, for the case, its EM state and public state
 (:class:`CaseStanding`), and for each participant its report-management
 state and, for a vendor with a case-state sequence, that sequence, its
-compound case state and its scope's score (:class:`ParticipantStanding`).  EM is one state
-for the case, derived from its embargo register (ADR-0122); each
-participant stands in it.
+compound case state and its scope's score (:class:`ParticipantStanding`).
+EM is one state for the case, derived from its embargo register (ADR-0122);
+each participant stands in it.
 
 Everything that follows from the states is read from them, never stored
 beside them, so it cannot disagree: each desideratum's status is read from
@@ -64,7 +64,10 @@ from vultron.measure.history import (
 from vultron.measure.ledger import UnusableRow
 from vultron.measure.preferences import PathPreferences
 from vultron.measure.scoring import ScopeScore, UnscoredScope
-from vultron.measure.sequences import UnprojectableParticipant
+from vultron.measure.sequences import (
+    CaseStatePrefix,
+    UnprojectableParticipant,
+)
 from vultron.measure.standing.desiderata import (
     DesideratumStanding,
     desiderata_standing,
@@ -128,7 +131,7 @@ class ParticipantStanding(BaseModel):
     joined: bool = True
     rm: RM
     case: CaseStanding
-    sequence: tuple[CSEvent, ...] | None = None
+    sequence: CaseStatePrefix | None = None
     scope: ScopeScore | UnscoredScope | None = None
     unscored: UnprojectableParticipant | None = None
 
@@ -212,7 +215,7 @@ class ParticipantStanding(BaseModel):
 
     @property
     def case_state_prefix(self) -> tuple[CSEvent, ...]:
-        """The case-state history scored, which a :class:`CSOption` extends;
+        """Its case-state history so far, which a :class:`CSOption` extends;
         empty without a sequence."""
         return () if self.sequence is None else self.sequence
 

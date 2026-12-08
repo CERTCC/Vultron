@@ -16,8 +16,8 @@
 Each desideratum takes its chance frequency ``f_d`` from the indifference walk
 over the current model: the one-vendor joint model, or the two-vendor one
 for the desideratum that relates two vendors (ADR-0182, ADR-0234), solved
-exactly with no sampling.  The package reads :mod:`vultron.core.states` and nothing else of
-the protocol, and writes nothing (CEH-01-001, CEH-01-002).
+exactly with no sampling.  The package reads :mod:`vultron.core.states` and
+nothing else of the protocol, and writes nothing (CEH-01-001, CEH-01-002).
 
 * :mod:`~vultron.measure.baselines.walk` — the walk as an absorbing Markov
   chain: :func:`frequency` for one query, :func:`implies` for whether one

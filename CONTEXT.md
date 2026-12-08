@@ -356,8 +356,8 @@ There is no case-wide scope.
 **Chance value**:
 The expected desiderata outcome of a scope if the case is left to chance from where
 it stands: for each desideratum, the mean over every allowed next step in its
-smallest model, including events no participant chooses, such as the vul becoming
-public.
+chance model (the one-vendor or two-vendor joint model), including events no
+participant chooses, such as the vul becoming public.
 *Avoid*: baseline, do-nothing value (chance can still pick any participant's option)
 
 **Outcome shift**:

@@ -39,7 +39,7 @@ from enum import StrEnum
 from fractions import Fraction
 from functools import cache
 from types import MappingProxyType
-from typing import NamedTuple
+from typing import NamedTuple, assert_never
 
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines.joint import (
@@ -304,16 +304,20 @@ def ordered_cs_events(desideratum: Desideratum) -> frozenset[CSEvent]:
 
 def _joint_model(model: ModelName) -> JointModel:
     """The joint model *model* names."""
-    if model is ModelName.ONE_VENDOR:
-        return ONE_VENDOR_MODEL
-    return TWO_VENDOR_MODEL
+    match model:
+        case ModelName.ONE_VENDOR:
+            return ONE_VENDOR_MODEL
+        case ModelName.TWO_VENDOR:
+            return TWO_VENDOR_MODEL
+        case _:
+            assert_never(model)
 
 
 @cache
 def joint_values(
     model: ModelName, query: Query
 ) -> ChanceValues[JointState, Event]:
-    """The solved table of *query* over the joint model *model* names, shared process-wide."""
+    """The solved table of *query* over the model *model* names, shared."""
     return ChanceValues(_joint_model(model), query)
 
 

@@ -42,6 +42,7 @@ from vultron.demo.recordings.layout import RECORDINGS_DIR
 from vultron.measure.baselines import (
     CONTESTED,
     EXTENDED,
+    ONE_VENDOR_MODEL,
     ORIGINAL,
     EmbargoEnd,
     Event,
@@ -49,9 +50,11 @@ from vultron.measure.baselines import (
     ModelName,
     Theme,
     WalkPrefix,
+    baseline,
     desideratum_by_notation,
     expected_outcome,
     implications,
+    replay,
 )
 from vultron.measure.baselines.desiderata import joint_values
 from vultron.measure.history import (
@@ -74,6 +77,7 @@ from vultron.measure.scoring import (
     scope_parts,
     score_case,
     vendor_scope,
+    walk_score,
 )
 from vultron.measure.scoring.model import VendorScore
 from vultron.measure.sequences import case_state_sequences
@@ -641,3 +645,53 @@ def test_a_walk_score_no_end_could_have_is_refused(
 ) -> None:
     with pytest.raises(ValidationError, match=match):
         WalkScore(terms=(_scored(met),), best=best, worst=worst)
+
+
+# ---------------------------------------------------------------------------
+# The worked examples of judging_against_chance.md
+# ---------------------------------------------------------------------------
+
+
+def _vendor(kind: EventKind) -> Event:
+    return Event(kind, 1)
+
+
+_K = EventKind
+#: The vendor is aware, has validated and accepted the report, and has a
+#: fix ready; nothing else has happened.
+_FIX_READY = (_K.V, _K.VALIDATED, _K.ACCEPTED, _K.F)
+
+
+def test_the_docs_complete_history_example_holds() -> None:
+    """A history that meets all twelve scores the sum of their weights."""
+    total = sum((1 - baseline(d) for d in ORIGINAL), Fraction(0))
+    assert total == Fraction(127, 16)
+    assert round(float(total), 2) == 7.94
+
+
+@pytest.mark.parametrize(
+    ("steps", "worst", "expected", "best"),
+    [
+        (_FIX_READY, 3.81, 5.77, 7.94),
+        ((*_FIX_READY, _K.D), 6.60, 7.33, 7.94),
+    ],
+)
+def test_the_docs_worked_example_holds(
+    steps: tuple[EventKind, ...], worst: float, expected: float, best: float
+) -> None:
+    """Pins the figures of the example "A case in which the vendor has a fix
+    ready", the twelve scored on the one-vendor walk."""
+    prefix = replay(ONE_VENDOR_MODEL, [_vendor(k) for k in steps])
+    result = walk_score(prefix, ORIGINAL, ("VENDOR",))
+    assert all(t.vendors == ("VENDOR",) for t in result.terms)
+    assert round(float(result.worst), 2) == worst
+    assert round(float(result.expected), 2) == expected
+    assert round(float(result.best), 2) == best
+
+
+def test_a_walk_score_of_no_desiderata_is_refused() -> None:
+    """With no desideratum there is no term to score, so the walk score is
+    refused rather than read as zero."""
+    prefix = replay(ONE_VENDOR_MODEL, [_vendor(k) for k in _FIX_READY])
+    with pytest.raises(ValueError, match="at least one desideratum"):
+        walk_score(prefix, (), ("VENDOR",))

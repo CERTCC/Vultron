@@ -40,12 +40,8 @@ from pydantic import (
     model_validator,
 )
 
-from vultron.core.states.cs_invariants import CSEvent, replay_cs_history
-from vultron.errors import (
-    VultronInvalidStateTransitionError,
-    VultronValidationError,
-)
 from vultron.measure.baselines import Theme
+from vultron.measure.sequences import CaseStatePrefix
 from vultron.primitives import NonEmptyString
 
 
@@ -239,22 +235,8 @@ class VendorScore(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     participant: NonEmptyString
-    sequence: tuple[CSEvent, ...]
+    sequence: CaseStatePrefix
     scope: ScopeScore | UnscoredScope
-
-    @model_validator(mode="after")
-    def _sequence_is_a_prefix(self) -> VendorScore:
-        try:
-            replay_cs_history(self.sequence)
-        except (
-            VultronValidationError,
-            VultronInvalidStateTransitionError,
-        ) as exc:
-            raise ValueError(
-                f"{''.join(self.sequence)} is not a valid case-state history"
-                f" prefix: {exc}"
-            ) from exc
-        return self
 
     @computed_field
     @property

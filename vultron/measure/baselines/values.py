@@ -29,8 +29,9 @@ for the vendor.
 * the two-vendor desideratum ``V_i ≺ F_j`` sees vendor ``i`` as vendor 1 and
   each other vendor ``j`` as vendor 2, once for each ``j``.
 
-So a step by one vendor leaves another vendor's one-vendor values unchanged, and a step on the case's shared events (public awareness, an
-exploit, attacks, the embargo) moves every vendor's values.  A projected step
+So a step by one vendor leaves another vendor's one-vendor values unchanged,
+and a step on the case's shared events (public awareness, an exploit, attacks,
+the embargo) moves every vendor's values.  A projected step
 that emits none of the projection's events is no step there, so it is left out
 of the projected history.
 

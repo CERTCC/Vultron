@@ -11,9 +11,8 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Scoring a vendor's case on the one-vendor walk (#6068, ADR-0182, ADR-0234)."""
+"""A vendor's score and its case-state sequence (#6068, ADR-0182, ADR-0234)."""
 
-from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -24,14 +23,6 @@ from test.support.fresh_imports import loaded_under
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.demo.recordings.layout import RECORDINGS_DIR
 from vultron.measure import scoring
-from vultron.measure.baselines import (
-    ONE_VENDOR_MODEL,
-    ORIGINAL,
-    Event,
-    EventKind,
-    baseline,
-    replay,
-)
 from vultron.measure.history import read_case_event_histories
 from vultron.measure.scoring import (
     UnscoredScope,
@@ -39,7 +30,6 @@ from vultron.measure.scoring import (
     model,
     scope,
     score_case,
-    walk_score,
 )
 from vultron.measure.sequences import Placement, case_state_sequences
 
@@ -137,44 +127,3 @@ def test_the_scorer_loads_no_legacy_case_state_module() -> None:
     """
     modules = [m.__name__ for m in (scoring, model, scope)]
     assert loaded_under(modules, ["vultron.core.case_states"]) == []
-
-
-# ---------------------------------------------------------------------------
-# The worked examples of judging_against_chance.md
-# ---------------------------------------------------------------------------
-
-
-def _vendor(kind: EventKind) -> Event:
-    return Event(kind, 1)
-
-
-_K = EventKind
-#: The vendor is aware, has validated and accepted the report, and has a
-#: fix ready; nothing else has happened.
-_FIX_READY = (_K.V, _K.VALIDATED, _K.ACCEPTED, _K.F)
-
-
-def test_the_docs_complete_history_example_holds() -> None:
-    """A history that meets all twelve scores the sum of their weights."""
-    total = sum((1 - baseline(d) for d in ORIGINAL), Fraction(0))
-    assert total == Fraction(127, 16)
-    assert round(float(total), 2) == 7.94
-
-
-@pytest.mark.parametrize(
-    ("steps", "worst", "expected", "best"),
-    [
-        (_FIX_READY, 3.81, 5.77, 7.94),
-        ((*_FIX_READY, _K.D), 6.60, 7.33, 7.94),
-    ],
-)
-def test_the_docs_worked_example_holds(
-    steps: tuple[EventKind, ...], worst: float, expected: float, best: float
-) -> None:
-    """Pins the figures of the example "A case in which the vendor has a fix
-    ready", the twelve scored on the one-vendor walk."""
-    prefix = replay(ONE_VENDOR_MODEL, [_vendor(k) for k in steps])
-    result = walk_score(prefix, ORIGINAL)
-    assert round(float(result.worst), 2) == worst
-    assert round(float(result.expected), 2) == expected
-    assert round(float(result.best), 2) == best
