@@ -184,9 +184,7 @@ def create_announce_vulnerability_case_received_tree(
                         name="AdoptCaseCopy",
                         memory=False,
                         children=[
-                            CaseCopyAtChainTailNode(
-                                case_id=case_id, case_obj=case_obj
-                            ),
+                            CaseCopyAtChainTailNode(),
                             SeedAnnouncedCaseNode(
                                 case_id=case_id,
                                 case_obj=case_obj,
@@ -220,16 +218,10 @@ def create_announce_vulnerability_case_received_tree(
                             py_trees.decorators.Inverter(
                                 name="CaseCopyAheadOfChain",
                                 child=CaseCopyAtChainTailNode(
-                                    case_id=case_id,
-                                    case_obj=case_obj,
                                     name="CheckCaseCopyAtChainTail",
                                 ),
                             ),
-                            HoldCaseCopyNode(
-                                case_id=case_id,
-                                case_obj=case_obj,
-                                request=request,
-                            ),
+                            HoldCaseCopyNode(),
                             RequestCaseCopyBackfillNode(
                                 case_id=case_id,
                                 case_obj=case_obj,

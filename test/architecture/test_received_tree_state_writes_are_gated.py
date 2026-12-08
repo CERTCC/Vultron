@@ -220,6 +220,14 @@ REPLICA_STATE_WRITES: dict[_Write, str] = {
         "create_announce_vulnerability_case_received_tree",
         "SeedAnnouncedCaseNode",
     ): _CASE_COPY,
+    # A copy ahead of the chain is held, not adopted; the hold stores the
+    # embargo the copy names first, as the adoption does (EMB-18-003,
+    # SYNC-16-007).
+    (
+        f"{_C}/announce_case_received_tree.py",
+        "create_announce_vulnerability_case_received_tree",
+        "HoldCaseCopyNode",
+    ): _CASE_COPY,
     **{
         (
             f"{_C}/create_case_received_tree.py",
@@ -419,6 +427,10 @@ WRITES_NO_CASE_STATE: dict[tuple[str, str], str] = {
     (f"{_B}.sync.nodes.fanout", "SendLogEntryToEachNode"): _REPLICATION,
     (f"{_B}.sync.nodes.receive", "BufferOutOfOrderEntryNode"): _HELD_ANNOUNCE,
     (f"{_B}.sync.nodes.receive", "BufferPreGenesisEntryNode"): _HELD_ANNOUNCE,
+    (
+        f"{_B}.sync.nodes.held_copy",
+        "HoldEntryAheadOfHeldCaseCopyNode",
+    ): _HELD_ANNOUNCE,
     (f"{_B}.sync.nodes.receive", "PersistReceivedLogEntryNode"): _LEDGER,
     (
         f"{_B}.sync.nodes.genesis_reject",

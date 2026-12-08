@@ -1243,7 +1243,7 @@ class TestSeedAnnouncedCaseNode:
             ),
         )
         event = _announce_event_for(case)
-        tree = HoldCaseCopyNode(case_id=CASE_ID2, case_obj=case, request=event)
+        tree = HoldCaseCopyNode()
         result = run_tree(bridge, tree=tree, actor_id=ACTOR_ID, activity=event)
         assert result.status == Status.FAILURE
         assert "EMB-18-003" in result.feedback_message

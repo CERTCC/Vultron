@@ -39,6 +39,7 @@ from vultron.core.behaviors.helpers import (
     read_sync_port,
 )
 from vultron.core.behaviors.idempotency import FlaggedRepeatGuardMixin
+from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.behaviors.sync.nodes.position_statement import (
     position_statement_recipient,
     stated_replica_position,
@@ -182,19 +183,53 @@ class CaseCopyNotStaleNode(
         return Status.SUCCESS
 
 
+class _ReadsAnnouncedCopy:
+    """Mixin: read the case copy from the received ``Announce`` at ``/activity``."""
+
+    activity: object | None
+    name: str
+
+    def _announced_copy(self) -> VulnerabilityCase:
+        """The case copy the received ``Announce`` carries.
+
+        The tree is built only for an Announce whose object is a
+        ``VulnerabilityCase`` with an id (``announced_case_id``), so anything
+        else here is a wiring fault.
+
+        Raises:
+            VultronWiringError: ``/activity`` carries no case copy.
+        """
+        copy = getattr(
+            getattr(self.activity, "activity", None), "object_", None
+        )
+        if not isinstance(copy, VulnerabilityCase):
+            raise VultronWiringError(
+                f"{self.name}: /activity carries no announced case copy"
+            )
+        return copy
+
+
+#: The received ``Announce``, which carries the copy, read from ``/activity``.
+_ANNOUNCE_PORT: dict[str, PortInformation] = {
+    "activity": PortInformation(data_type=object, required=True),
+}
+
+
 def _chain_tail_position(
-    judgement: CaseCopyJudgement, case_obj: VulnerabilityCase
+    judgement: CaseCopyJudgement, announced: VulnerabilityCase
 ) -> LedgerPosition:
     """The position of the chain's tail, the empty chain's as the copy names it."""
     tail = judgement.chain_tail
     if tail is None:
         return LedgerPosition(
-            log_index=EMPTY_LEDGER_LOG_INDEX, entry_hash=case_obj.genesis_hash
+            log_index=EMPTY_LEDGER_LOG_INDEX, entry_hash=announced.genesis_hash
         )
     return LedgerPosition(log_index=tail.log_index, entry_hash=tail.entry_hash)
 
 
-class CaseCopyAtChainTailNode(DataLayerConditionWithPorts):
+class CaseCopyAtChainTailNode(
+    _ReadsAnnouncedCopy, DataLayerConditionWithPorts
+):
     """Gate: the copy is at this replica's chain tail, so it is adopted now.
 
     The case is the projection of its ledger, so a replica adopts a copy only
@@ -202,31 +237,42 @@ class CaseCopyAtChainTailNode(DataLayerConditionWithPorts):
     entry it stores, or the empty chain's position for a copy at index -1
     (SYNC-16-005).  ``SUCCESS`` then; ``FAILURE`` for a copy ahead of the
     chain, which is held until the chain reaches it (SYNC-16-007).  The guard
-    before this node has judged the copy current, so it is never behind.
+    before this node has judged the copy current, so it is never behind.  The
+    copy is the object of the received ``Announce`` at ``/activity``.
     """
 
-    def __init__(
-        self,
-        case_id: str,
-        case_obj: VulnerabilityCase,
-        name: str | None = None,
-    ) -> None:
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerConditionWithPorts.INPUT_PORTS,
+        **_ANNOUNCE_PORT,
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {"activity": "/activity"}
+
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.case_id = case_id
-        self.case_obj = case_obj
+        self.activity: object | None = None
+
+    def initialise(self) -> None:
+        super().initialise()
+        self.activity = self.get_input("activity")
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
             return f
         assert self.datalayer is not None
-        position = self.case_obj.ledger_position
-        judgement = judge_case_copy(self.case_id, position, self.datalayer)
-        if _chain_tail_position(judgement, self.case_obj) == position:
+        announced = self._announced_copy()
+        position = announced.ledger_position
+        judgement = judge_case_copy(announced.id_, position, self.datalayer)
+        if _chain_tail_position(judgement, announced) == position:
             return Status.SUCCESS
         return Status.FAILURE
 
 
-class HoldCaseCopyNode(DataLayerActionWithPorts):
+class HoldCaseCopyNode(
+    _ReadsAnnouncedCopy, DataLayerActionWithPorts, StateWriteCapable
+):
     """Hold a copy ahead of the chain until the chain reaches it (SYNC-16-007).
 
     The case is the projection of its ledger, so a copy ahead of the chain is
@@ -241,42 +287,46 @@ class HoldCaseCopyNode(DataLayerActionWithPorts):
 
     The ``EmbargoEvent`` the copy names is held first, as at adoption, so a
     copy naming one this store cannot read is refused when it arrives, with
-    ``FAILURE`` and nothing held (EMB-18-003).
+    ``FAILURE`` and nothing held (EMB-18-003).  That store is a case-state
+    write, so the node carries the marker.  The copy and its ``Announce`` are
+    read from ``/activity``.
     """
 
-    def __init__(
-        self,
-        case_id: str,
-        case_obj: VulnerabilityCase,
-        request: AnnounceVulnerabilityCaseReceivedEvent,
-        name: str | None = None,
-    ) -> None:
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        **_ANNOUNCE_PORT,
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {"activity": "/activity"}
+
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.case_id = case_id
-        self.case_obj = case_obj
-        self._request = request
+        self.activity: object | None = None
+
+    def initialise(self) -> None:
+        super().initialise()
+        self.activity = self.get_input("activity")
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
             return f
         assert self.datalayer is not None
-        refusal = carried_embargo_refusal(
-            self.case_obj, self.datalayer, self.case_id
-        )
+        announced = self._announced_copy()
+        refusal = carried_embargo_refusal(announced, self.datalayer)
         if refusal is not None:
             self.feedback_message = refusal
             self.logger.warning("%s: %s", self.name, refusal)
             return Status.FAILURE
-        if not self._request.activity_id:
+        activity_id = getattr(self.activity, "activity_id", None)
+        if not isinstance(activity_id, str) or not activity_id:
             raise VultronWiringError(
-                f"{self.name}: the Announce of case '{self.case_id}' names no"
-                " activity to hold"
+                f"{self.name}: the Announce of case '{announced.id_}' names"
+                " no activity to hold"
             )
         hold_case_copy(
-            self.datalayer,
-            self.case_obj,
-            self._request.activity_id,
-            actor_id=self.actor_id,
+            self.datalayer, announced, activity_id, actor_id=self.actor_id
         )
         return Status.SUCCESS
 
@@ -407,7 +457,8 @@ class StateSeededLedgerPositionNode(DataLayerActionWithPorts):
     adopted (ADR-0163).
 
     It sends nothing for a copy that replaced a held case: the participant
-    already held the case, and its activities state its position.  It sends nothing either for a case
+    already held the case, and its activities state its position.  It sends
+    nothing either for a case
     :func:`~vultron.core.behaviors.sync.nodes.position_statement.position_statement_recipient`
     names no CASE_MANAGER for, such as a copy of a case this actor manages.
     A copy at the empty ledger's position is stated there, at index -1
