@@ -73,6 +73,13 @@ _SAMPLES: dict[str, dict[str, Any]] = {
         "case_id": f"{_URI}/case",
         "last_sent_at": "2026-10-29T00:00:00Z",
     },
+    "HeldCaseCopy": {
+        "case_id": f"{_URI}/case",
+        "activity_id": f"{_URI}/announce",
+        "log_index": 2,
+        "entry_hash": "1" * 64,
+        "genesis_hash": "0" * 64,
+    },
     "HeldLedgerAnnounce": {
         "case_id": f"{_URI}/case",
         "prev_log_hash": "0" * 64,

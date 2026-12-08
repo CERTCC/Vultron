@@ -212,7 +212,7 @@ Message ingress MUST NOT use the canonical ledger store as a scratch or lookup c
 
 A receiver MUST reject a replication message whose predecessor hash
 (`prev_log_hash`) does not match the receiver's current log tail hash.
-The receiver sends `Reject(CaseLedgerEntry)` stating its ledger tail, the last entry it accepted, as its `ledgerPosition`; that position is the recovery signal. (SYNC-03-001, SYNC-08-005, SYNC-08-007, SYNC-18-001)
+The receiver sends `Reject(CaseLedgerEntry)` stating its ledger position, the last entry its case has incorporated, as its `ledgerPosition`; that position is the recovery signal. (SYNC-03-001, SYNC-08-005, SYNC-08-007, SYNC-18-001)
 The `Reject` names in `inReplyTo` the inbound activity that prompted it: the `Add(CaseLedgerEntry)` it could not apply, or the `Announce(VulnerabilityCase)` whose copy is ahead of its chain. (RF-08-004)
 
 Before that check, a receiver MUST recompute the entry's hash from its content and compare it with the stated `entry_hash`. (SYNC-03-006)
@@ -270,25 +270,28 @@ No replay fills that gap: the participant's case has diverged from the CASE_MANA
 
 Each case stores its **ledger position**: the index and hash of the last entry its case file reflects, or index -1 and the genesis hash before any. (SYNC-16-005)
 Committing or storing an entry moves the position to that entry in the same transaction, and a case copy carries its position on the wire. (SYNC-16-015, SYNC-16-016, SYNC-16-018)
-A participant that already holds the case compares the copy's position with its own chain. (SYNC-16-006, SYNC-16-020, SYNC-16-021, SYNC-16-022)
+The case is a projection of the ledger, so a participant's case never reflects an entry its chain does not store.
+A participant compares a copy's position with its own chain, and with any copy it already holds. (SYNC-16-006, SYNC-16-020, SYNC-16-021, SYNC-16-022)
 
-- If its chain is already past the position, the copy is stale and the participant leaves its case unchanged.
-- If it holds a different entry at the position's index, the chains conflict and the participant leaves its case unchanged.
-- Otherwise it replaces its case with the copy.
-  If its chain falls short of the copy's position, it sends `Reject(CaseLedgerEntry)` with its own tail, and stores each entry at or before that position, replayed or drained from its holding area, as a no-op. (SYNC-16-007, SYNC-16-023)
+- If its chain is already past the position, or it already holds a copy at or past it, the copy is stale and the participant leaves its case unchanged.
+- If it holds a different entry at the position's index, or holds a copy that names another, the chains conflict and the participant leaves its case unchanged.
+- If its chain is at the copy's position, it adopts the copy as its case.
+- Otherwise the copy is ahead of its chain.
+  The participant holds it, as the `Announce(VulnerabilityCase)` that carried it, until its chain reaches the copy's position, and sends `Reject(CaseLedgerEntry)` with its own position to ask for the entries between them. (SYNC-16-007)
+  It stores each entry at or before the copy's position, replayed or drained from its holding area, without applying it, and the entry that brings the chain to the copy's position adopts the copy. (SYNC-16-023)
 
-Committing or storing an entry at or before the case's position leaves the position where it is, so a case a copy put ahead of its chain never moves back while the chain catches up.
-A participant refuses an entry at the position's index whose hash differs from the one the position names, and logs the conflict as an error, because that entry belongs to a different chain from the copy. (SYNC-16-025, SYNC-16-026)
-A participant first seeded from a copy stores the entries up to the copy's position the same way, as no-ops. (SYNC-16-023)
+Storing an entry the held copy reflects leaves the case's position where it is, because the case has not incorporated it; adopting the copy sets the position to the copy's. (SYNC-16-024)
+A participant refuses an entry at the held copy's position whose hash differs from the one that position names, and logs the conflict as an error, because that entry belongs to a different chain from the copy. (SYNC-16-025, SYNC-16-026)
+A participant first seeded from a copy does the same: it holds the copy, anchors its chain on the copy's genesis hash, and adopts the copy once its chain reaches it. (PCR-02-003, SYNC-16-023)
 
 [I] In this implementation, the position travels as the `ledgerPosition` property of the case object, with `logIndex` and `entryHash` members.
 A received case with no owner or no `ledgerPosition` is refused when it is parsed, so every copy a replica judges names a position.
 The copy carries each participant and report as the CASE_MANAGER's store holds it when it sends the copy, because a replica that takes the copy replaces its own with them.
 The CASE_MANAGER receives its own announcement as a participant and skips it, because its case is the copy's source.
 A replica already past the position that holds a different entry at the position's index reports the conflict, not a stale copy, because the chains disagree.
-The replica's own position is the later of its chain's tail and its case's position, so a copy older than the one that last replaced its case is stale too.
+The replica's own position is its chain's tail, and it holds one copy per case, the newer, so a copy older than the one it holds is stale too.
 A re-delivery of the same announcement is judged the same way: current while the replica is still at the copy's position, stale once its chain is past it.
-A replica stores an entry the copy reflects without applying it, but still stores each record the entry carries that the copy names by id only, such as a note, a case status or a proposed embargo.
+A replica stores an entry the held copy reflects without applying it, but still stores each record the entry carries that the copy names by id only, such as a note, a case status or a proposed embargo.
 The `Reject(CaseLedgerEntry)` names the last entry the replica's chain stores.
 A replica whose chain stores no entry has none to name, so it states its position instead, with `Read(<case>/ledger)` at `logIndex` -1 (§5.6); the CASE_MANAGER answers it by replaying every entry. (SYNC-16-027, SYNC-16-029)
 A `Reject` that names no object is refused when it arrives. (SYNC-16-028)

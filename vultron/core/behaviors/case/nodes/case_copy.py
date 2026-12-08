@@ -309,7 +309,7 @@ class RequestCaseCopyBackfillNode(DataLayerActionWithPorts):
     cause, and the replay it asks for is the same.
 
     Raises:
-        VultronWiringError: No ``sync_port`` was injected.
+        NoDataAvailable: The run carries no ``sync_port`` (HP-01-046).
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {

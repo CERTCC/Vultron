@@ -325,7 +325,7 @@ If it does not, the participant drops the held message ([CBT-03-003](../../refer
 
 The reference implementation logs a warning when it drops one ([CBT-03-006](../../reference/specs/project.md#cbt-03-006)).
 The participant does not ask for the dropped message again.
-Once a case copy seeds its replica, it states its ledger position to the CASE_MANAGER ([SYNC-17-008](../../reference/vultron-spec/requirements/ledger-replication.md#sync-17-008)).
+Once a case copy seeds its replica, which it adopts when its chain has the entries the copy reflects, it states its ledger position to the CASE_MANAGER ([SYNC-17-008](../../reference/vultron-spec/requirements/ledger-replication.md#sync-17-008)).
 That tells the CASE_MANAGER the replica is ready, and the CASE_MANAGER resends any Invite the participant has not answered ([ADR-0163](../../adr/0163-the-case-manager-resends-an-unanswered-invite-when-its-addressee-states-a-ledger-position.md)).
 The reference implementation holds a message for 300 seconds by default ([CBT-03-005](../../reference/specs/project.md#cbt-03-005)).
 
