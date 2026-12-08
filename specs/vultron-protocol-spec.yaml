@@ -53,15 +53,24 @@ groups:
   - id: VP-01-003
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
-      Correct operation of the protocol MUST NOT depend on perfect information across all
-      Participants
+      A receiver MUST NOT refuse a Participant's reported forward state change only because
+      the receiver did not see the states in between.
     rationale: >-
-      Participants in a distributed CVD case never all see the same state at the same
-      moment: messages are delayed, lost, or withheld by embargo scope. A protocol that
-      needed perfect shared information would stall or misbehave in every real case, so
-      each step must be safe on the partial view a participant actually holds.
+      Participants never all see the same state at once: messages are delayed, lost or
+      withheld. A receiver that refused a report for the steps it missed would stall the
+      case. The protocol's design asks that it not depend on perfect information across
+      all Participants. That guidance is too broad to test on its own, and this rule is
+      its checkable core. RSH-06-001, RSH-09-003 and RSH-09-005 apply it to RM,
+      fix-readiness, deployment and P/X/A states.
+    verification: >-
+      Unit tests in `test/core/behaviors/status/test_partial_view_receipt.py` take every
+      forward RM, fix-readiness and P/X/A move that skips a state, derived from the
+      transition tables; a deployment move has no state to skip. They check that the
+      CASE_MANAGER's acceptance rules for a received `ParticipantStatus` refuse none of
+      them, that the received-side RM rule classes each RM skip as an accepted gap, and
+      that a participant's acceptance rules for a received `CaseStatus` refuse no P/X/A
+      skip.
     stories:
     - story_2022_106
 - id: VP-02
@@ -91,14 +100,16 @@ groups:
     - story_2022_076
   - id: VP-02-002
     priority: MUST
-    kind: protocol
+    kind: architecture
     statement: >-
       Participants MUST assign Valid cases a higher processing priority than
       Received (untriaged) cases and Closed cases in their case-management workflow.
     rationale: >-
       Valid reports are the ones known to need work, so effort spent on them is what
       reduces harm. Received reports are not yet judged and Closed reports need nothing
-      more; letting either crowd out Valid work delays fixes for confirmed vuls.
+      more; letting either crowd out Valid work delays fixes for confirmed vuls. The rule
+      orders a participant's own work, and no message carries that order. Another
+      participant cannot see whether it is kept, so it is not a protocol rule.
     testable: false
     note: >-
       Not machine-testable. Processing priority is an ordering of a participant's own
@@ -2670,12 +2681,46 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      Participants MUST treat attacks as an event that could occur at any time and adapt their
-      process as needed in light of available information
+      A Participant MUST be able to record observed attacks (A) in every RM state but
+      CLOSED and from every non-ephemeral CS state without them.
     rationale: >-
-      Attacks can start before, during or after an embargo, without warning. A process
-      that assumes they will not leaves users unprotected when they do.
-    verification_debt: '#3612'
+      Attacks can start before, during or after an embargo, without warning, so
+      Participants treat them as an event that could occur at any time. A process that
+      assumes they will not leaves users unprotected when they do. A CLOSED Participant
+      has ended its work on the case, and no status it sends is recorded. An ephemeral
+      CS state lasts only until its one permitted event, and an attack observed there is
+      recorded as soon as that event occurs.
+    verification: >-
+      Unit tests in `test/core/states/test_attacks_at_any_time.py` check that A is a legal
+      CS transition from every non-ephemeral CS state without attacks. They also check that
+      recording A breaks no participant transition rule in any RM state but CLOSED, for a
+      participant with no vendor path and for a Vendor, and that the RM rule alone refuses
+      it at CLOSED.
+    stories:
+    - story_2022_019
+    - story_2022_086
+  - id: VP-14-017
+    priority: MUST
+    kind: architecture
+    statement: >-
+      Participants MUST adapt their process as needed in light of available information
+      about attacks.
+    rationale: >-
+      Attacks can start at any time (VP-14-004). A participant that learns of attacks and
+      keeps its plans unchanged leaves users exposed for longer than needed. How to adapt
+      is the participant's own judgment, and no message carries it. Another participant
+      cannot check it, so it is not a protocol rule.
+    testable: false
+    note: >-
+      Not machine-testable. Adapting a process is a decision of the participant's own
+      people and tooling, made outside the protocol, and no protocol trace shows whether
+      it was made well.
+    verification: >-
+      Inspection: a reviewer reads the participant's documented CVD procedure and
+      confirms that it states how the participant revises its plans when it learns of
+      attacks.
+    lint_suppress:
+    - testable_without_steps
     stories:
     - story_2022_019
     - story_2022_086

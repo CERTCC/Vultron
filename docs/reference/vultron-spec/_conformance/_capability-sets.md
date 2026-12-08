@@ -43,6 +43,7 @@ from vultron.metadata.specs.docs_render import requirement_callout; print(requir
 
 It also tracks the states of the other participants in the case, to inform its own decisions.
 That is a recommendation rather than a requirement, because the protocol does not depend on any participant holding perfect information about the others.
+A receiver that missed some of a participant's state changes still accepts the participant's later forward report.
 
 ```python exec="true" idprefix=""
 from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("VP-01-001", "VP-01-002", "VP-01-003"))

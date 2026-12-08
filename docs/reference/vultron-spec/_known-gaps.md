@@ -395,8 +395,6 @@ from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
     "VP-01-001",
     "VP-01-002",
-    "VP-01-003",
-    "VP-02-002",
     "VP-02-005",
     "VP-02-006",
     "VP-02-007",
@@ -531,7 +529,6 @@ print(requirement_callout(
     "VP-13-015",
     "VP-13-016",
     "VP-13-018",
-    "VP-14-004",
     "VP-14-005",
     "VP-14-006",
     "VP-14-007",
