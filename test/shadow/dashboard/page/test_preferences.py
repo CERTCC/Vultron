@@ -39,7 +39,7 @@ from test.shadow.dashboard.page._support import (
 )
 from vultron.config import config_override
 from vultron.measure.preferences import PathPreferences
-from vultron.shadow.analysis import CaseAnalysis
+from vultron.shadow.analysis import CaseAnalysis, point_analysis
 from vultron.shadow.dashboard import view
 from vultron.shadow.dashboard.minimap import markdown_literal
 
@@ -132,12 +132,27 @@ def test_the_page_shows_one_breach_per_embargo_and_no_breach_count(
 def test_the_path_preferences_follow_the_picked_point(
     recordings_app: AppTest,
 ) -> None:
-    """Before anyone reports P, the case has no breach and no outlive
-    reading."""
+    """At a picked point the section shows that point's own path
+    preferences: before anyone reports P, the case has no breach and no
+    outlive reading."""
+    log_index = 3
     at = recordings_app.run()
     at.selectbox[0].select(_RCVV).run()
-    point_picker(at).select(3).run()
+    point_picker(at).select(log_index).run()
     assert not at.exception
+    point = point_analysis(recording_analysis(), log_index)
+    preferences = _preferences(point)
+    names = point.actor_names
+    assert _table_rows(at, "Embargo Invites") == view.invite_rows(
+        preferences.participants, names
+    )
+    markdown = texts(at.markdown)
+    for line in view.embargo_lines(preferences.case, names):
+        assert f"- {markdown_literal(line)}" in markdown
+    whole = _preferences(recording_analysis()).case
+    assert view.embargo_lines(preferences.case, names) != view.embargo_lines(
+        whole, names
+    )
     captions = texts(at.caption)
     assert view.NO_BREACH in captions
     assert _frames(at, "Breach perspectives") == 0

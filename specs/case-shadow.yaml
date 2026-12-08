@@ -2061,7 +2061,9 @@ groups:
       about it'" (maintainer, 2026-12-08, #7109).
     verification: >-
       `test/shadow/dashboard/page/test_preferences.py::test_a_recorded_case_shows_every_path_preference`
-      asserts the page shows a recorded breach and its perspectives, and
+      asserts the page shows a recorded breach and its perspectives,
+      `test/shadow/dashboard/page/test_preferences.py::test_a_breach_shows_its_evidence_beside_who_said_what`
+      asserts the page shows a breach's stated evidence beside who said it, and
       `test/shadow/dashboard/view/test_preferences.py::test_each_perspective_reads_side_by_side_as_stated`
       asserts a sender's, another participant's and an outside account, with
       their evidence, are rows of one breach.
