@@ -2811,6 +2811,22 @@ groups:
     stories:
     - story_2022_080
     - story_2022_105
+  - id: VP-14-016
+    priority: SHOULD
+    kind: protocol
+    statement: >-
+      While some Vendor's fix is not ready, Participants SHOULD treat an extension that
+      a quorum of Participants agreed to as reasonable (VP-14-009). This protocol does
+      not set the quorum's size.
+    rationale: >-
+      The case does not record why an extension was asked for, but the Participants'
+      answers show whether they find it worth the wait. The right share depends on the
+      community, so the protocol names the quorum and leaves its size to policy.
+    stories:
+    - story_2022_104
+    relationships:
+    - rel_type: refines
+      spec_id: VP-14-009
 - id: VP-15
   title: Implementation Guidance
   specs:
