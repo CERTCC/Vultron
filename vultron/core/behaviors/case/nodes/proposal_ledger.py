@@ -18,8 +18,7 @@
 
 Commits the genesis ``create_case`` entry plus the embargo, report,
 participant-record and case-status entries the CASE_MANAGER authors during
-initialization
-(ADR-0041 AC-4, CLP-07-013).  It is the one creation commit: composed by
+initialization (ADR-0041 AC-4, CLP-07-013).  It is the one creation commit: composed by
 ``create_case_proposal_received_tree`` and by the create-case trigger's
 ``create_case_trigger_bt``, so a case created either way commits the same
 entry sequence (BTND-07-003).
@@ -41,6 +40,7 @@ from vultron.core.behaviors.case.nodes.creation_records import (
 )
 from vultron.core.behaviors.case.offer_provenance import offer_for_report_or
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
+from vultron.core.behaviors.node_logger import fail_with_reason
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.run_cause import declare_cause
 from vultron.core.behaviors.sync.commit_entries import ComposesLedgerCommits
@@ -59,6 +59,7 @@ from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.sync_helpers.recorded_entries import (
     _find_equivalent_recorded_entry,
 )
+from vultron.errors import VultronWiringError
 
 logger = logging.getLogger(__name__)
 
@@ -208,14 +209,11 @@ class CommitNativeLedgerEntriesNode(
         semantic_type: str,
         activity: tuple[str, str],
     ) -> None:
-        """Queue the entry recording a factory-built *activity*.
+        """Queue the entry for *activity*, a port's ``(id, sealed_blob)``.
 
-        *activity* is the ``(activity_id, sealed_blob)`` pair a
-        :class:`~vultron.core.ports.trigger_activity.TriggerActivityPort`
-        ``record_*`` method returned; the blob is the snapshot, verbatim
-        (VM-08-003).  An entry an earlier delivery committed is not
-        queued: the commit subtree would reuse it and announce nothing again
-        (FanOutLogEntryNode), so skipping saves only the rebuild (CP-05-008).
+        The blob is the snapshot, verbatim (VM-08-003).  An entry an earlier
+        delivery committed is skipped: the commit would reuse it and announce
+        nothing again, so skipping saves only the rebuild (CP-05-008).
         """
         assert self.datalayer is not None
         entry = LedgerEntryToCommit(
@@ -457,10 +455,13 @@ class CommitNativeLedgerEntriesNode(
         return Status.SUCCESS
 
     def _on_commit_refused(self, reason: str) -> Status:
-        """FAILURE naming the entry the ledger refused; none after it ran."""
+        """FAILURE naming the refused entry; raises when the loop names none."""
         index, refused = self._refused_index(), self._refused_entry()
         if index is None or refused is None:
-            return self._genesis_failed(reason)
+            raise VultronWiringError(
+                f"{self.name}: a refused commit stopped at no entry of case"
+                f" '{self._case_id_bb}': {reason}"
+            )
         failed = (
             f"could not commit the '{refused.semantic_type}' entry for"
             f" '{refused.object_id}' on case '{refused.case_id}': {reason}"
@@ -471,18 +472,17 @@ class CommitNativeLedgerEntriesNode(
 
     def _sequence_stopped(self, failed: str) -> Status:
         """Every creation entry is required (CLP-07-013): stop and fail."""
-        self.feedback_message = (
-            f"{failed} — the case's creation entries stop there (CLP-07-013)"
+        # A reason the handler may report as a refusal: DEBUG (SL-03-003).
+        return fail_with_reason(
+            self,
+            f"{failed} — the case's creation entries stop there (CLP-07-013)",
         )
-        logger.error("%s: %s", self.name, self.feedback_message)
-        return Status.FAILURE
 
     def _genesis_failed(self, reason: str) -> Status:
         """Report a failed genesis entry as FAILURE."""
-        self.feedback_message = (
+        return fail_with_reason(
+            self,
             f"genesis create_case ledger commit failed for case"
             f" '{self._case_id_bb}' ({reason}) — the CASE_MANAGER ledger has"
-            " no root"
+            " no root",
         )
-        logger.error("%s: %s", self.name, self.feedback_message)
-        return Status.FAILURE

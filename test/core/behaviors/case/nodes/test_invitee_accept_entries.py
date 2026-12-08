@@ -26,6 +26,7 @@ entry carries one for any other role (CM-11-006, CM-11-009, CM-31-041).
 """
 
 import json
+import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -42,6 +43,7 @@ from test.support.objects import make
 from vultron.adapters.outbox_sealed_body import read_sealed_body
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import INVITEE_ID as INVITEE_ID_KEY
+from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.behaviors.case.nodes.invite_embargo_consent import (
     _SignEmbargoConsentLeafNode,
 )
@@ -133,6 +135,12 @@ def _entries(s: BTTestScenario) -> list[CaseLedgerEntry]:
 
 
 def _accept(s: BTTestScenario, embargo: bool = True) -> Status:
+    return _accept_result(s, embargo).status
+
+
+def _accept_result(
+    s: BTTestScenario, embargo: bool = True
+) -> BTExecutionResult:
     record = _record(s)
     sign = (
         [_SignEmbargoConsentLeafNode(invitee_id=INVITEE_ID)] if embargo else []
@@ -159,7 +167,7 @@ def _accept(s: BTTestScenario, embargo: bool = True) -> Status:
         new_invite_participant=record,
         invitee_case=s.dl.read(CASE_ID),
         activity=ACCEPT,
-    ).status
+    )
 
 
 @pytest.mark.spec("CM-11-024")
@@ -354,14 +362,22 @@ def test_a_vf_write_that_reports_no_status_id_fails_the_advance(
     s.assert_failure(result, reason="reported no status id")
 
 
+def _refusal_logged_at_debug(caplog: pytest.LogCaptureFixture) -> None:
+    """The refused commit's reason is one DEBUG fact, never ERROR (SL-03-003)."""
+    lines = [r for r in caplog.records if "ForcedCommitFailure" in r.message]
+    assert any(r.levelno == logging.DEBUG for r in lines), lines
+    assert not [r for r in lines if r.levelno >= logging.ERROR], lines
+
+
 def _is_entry_of(semantic_type: str) -> Callable[[dict[str, Any]], bool]:
     return lambda entry: entry["semantic_type"] == semantic_type
 
 
 @pytest.mark.spec("BT-25-001")
 @pytest.mark.spec("CLP-07-013")
+@pytest.mark.spec("SL-03-003")
 def test_a_refused_seating_entry_keeps_no_record(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """The seating commits in the act's tree: a refusal takes the record back.
 
@@ -379,6 +395,7 @@ def test_a_refused_seating_entry_keeps_no_record(
         monkeypatch, when=_is_entry_of("add_case_participant_to_case")
     )
 
+    caplog.set_level(logging.DEBUG)
     result = s.run(
         with_act_keys(
             SeatOwnerInvitedInviteeNode(offered_roles=[CVDRole.VENDOR.value]),
@@ -395,21 +412,39 @@ def test_a_refused_seating_entry_keeps_no_record(
     assert isinstance(stored, VulnerabilityCase)
     assert INVITEE_ID not in stored.actor_participant_index
     assert s.dl.list_objects("CaseParticipant") == []
+    assert "ForcedCommitFailure" in (result.feedback_message or "")
+    _refusal_logged_at_debug(caplog)
 
 
 @pytest.mark.spec("BT-25-001")
+@pytest.mark.spec("SL-03-003")
 def test_a_refused_vf_status_entry_fails_the_accept(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """The VF status commits in the act's tree; its refusal is the Accept's."""
+    """The VF status commits in the act's tree; its refusal is the Accept's.
+
+    The node's own writes are taken back with the refused entry; the earlier
+    nodes of this bare test tree run in no act transaction, so they keep
+    theirs (the received tree's act takes those back too).
+    """
     s = _scenario([CVDRole.VENDOR], embargo=False)
     before = len(_entries(s))
     attempted = fail_commits(
         monkeypatch,
         when=_is_entry_of("add_participant_status_to_participant"),
     )
+    caplog.set_level(logging.DEBUG)
 
-    assert _accept(s, embargo=False) == Status.FAILURE
+    result = _accept_result(s, embargo=False)
 
+    assert result.status == Status.FAILURE
+    assert result.internal_error is False
     assert len(attempted) == 1
-    assert len(_entries(s)) == before
+    assert len(_entries(s)) == before, "no entry of the refused act is kept"
+    _refusal_logged_at_debug(caplog)
+    # The node's reason names it (the bare Sequence root carries none).
+    assert any(
+        "CommitInviteeAcceptEntriesNode: " in r.message
+        and "ForcedCommitFailure" in r.message
+        for r in caplog.records
+    )

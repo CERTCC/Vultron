@@ -13,6 +13,7 @@
 """Tests for actor invitation received use cases."""
 
 import json
+import logging
 from collections.abc import Callable
 from typing import Any, cast
 from unittest.mock import MagicMock, patch
@@ -2700,11 +2701,19 @@ class TestInviteDispositions:
         assert [c["inReplyTo"] for c in closing] == [event.activity_id]
 
     @pytest.mark.spec("BTND-09-004")
+    @pytest.mark.spec("SL-03-003")
     def test_a_ledger_that_refuses_the_closing_status_refuses_the_reject(
-        self, make_payload: Callable[..., Any]
+        self,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
-        """The ledger refusing the closing status's entry is a refusal."""
+        """The ledger refusing the closing status's entry is a refusal.
+
+        The node records the reason as one DEBUG fact, never at ERROR
+        (SL-03-003); the received runner logs the refusal.
+        """
         dl, _event, use_case = self._reject_with_inert_record(make_payload)
+        caplog.set_level(logging.DEBUG)
 
         with pytest.MonkeyPatch.context() as mp:
             attempted = fail_commits(mp, when=_is_status_entry)
@@ -2717,6 +2726,13 @@ class TestInviteDispositions:
         )
         assert isinstance(record, CaseParticipant)
         assert record.rm_closed is False, "the refused act keeps no closure"
+        own = [r for r in caplog.records if "ForcedCommitFailure" in r.message]
+        assert any(
+            r.levelno == logging.DEBUG
+            and r.message.startswith("ApplyInviteRejectToParticipantNode: ")
+            for r in own
+        ), own
+        assert not [r for r in own if r.levelno >= logging.ERROR], own
 
     @pytest.mark.spec("BTND-09-004")
     @pytest.mark.spec("HP-01-003")

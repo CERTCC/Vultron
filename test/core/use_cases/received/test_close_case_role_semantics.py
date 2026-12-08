@@ -574,7 +574,10 @@ class TestOwnerLeaveReceivePath:
 
         assert len(attempted) == 1, "nothing is tried after the refused step"
         assert result.disposition is not HandlerDisposition.APPLIED
-        assert "could not commit the RM." in (result.reason or "")
+        # The owner's closure walk starts at RM.RECEIVED, its first step.
+        assert f"could not commit the RM.RECEIVED entry of '{OWNER_ID}'" in (
+            result.reason or ""
+        )
         assert RM.CLOSED not in _participant_rm_states(dl, CASE_ACTOR_ID)
 
     @pytest.mark.spec("CM-23-002")
