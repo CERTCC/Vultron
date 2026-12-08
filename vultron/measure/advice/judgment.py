@@ -39,6 +39,7 @@ the outcome shifts.  It writes nothing (CEH-01-002).
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import NamedTuple
 
@@ -78,11 +79,30 @@ class ControllerKind(StrEnum):
     NOBODY = "nobody"
 
 
-class Controller(NamedTuple):
-    """Who controls an event: one vendor, the coordinator, or nobody."""
+@dataclass(frozen=True)
+class Controller:
+    """Who controls an event: one vendor, the coordinator, or nobody.
+
+    *vendor* is set exactly for a vendor, numbered as in
+    :attr:`.JointState.vendors`.
+    """
 
     kind: ControllerKind
     vendor: int | None = None
+
+    def __post_init__(self) -> None:
+        """Refuse a vendor number on any controller but a vendor
+        (ARCH-10-001).
+
+        Raises:
+            ValueError: a vendor has no number of 1 up, or another
+                controller has one.
+        """
+        if self.kind is ControllerKind.VENDOR:
+            if self.vendor is None or self.vendor < 1:
+                raise ValueError("a vendor controller names its vendor from 1")
+        elif self.vendor is not None:
+            raise ValueError(f"the {self.kind} names no vendor")
 
     @property
     def is_participant(self) -> bool:

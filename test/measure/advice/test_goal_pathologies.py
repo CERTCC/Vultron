@@ -17,11 +17,15 @@
 (:mod:`test.measure.advice.goal_pathologies`), the cases the comparison
 fails and the requirement each failure challenges; the test asserts the
 recorded set exactly, so a change in the comparison or in the chance model
-shows here.  The page ``docs/research/goal_by_goal_pathologies.md`` reads the
-same table.
+shows here.  :data:`BUILT_FAILS` records the same for a pathology that no case
+of the corpus tests, from a case built for it.  The results table of
+``docs/research/goal_by_goal_pathologies.md`` must show these counts, and
+:func:`test_the_results_page_shows_the_recorded_counts` holds it to them.
 """
 
+import re
 from fractions import Fraction
+from pathlib import Path
 
 import pytest
 
@@ -54,13 +58,18 @@ FAILS: dict[str, tuple[frozenset[str], str]] = {
 """The cases each pathology fails, and the requirement the failure challenges;
 a pathology not listed fails none."""
 
-NO_WITNESS: dict[str, str] = {
-    "P4": (
-        "no option of the cases beats a no-harm option;"
-        " test_p4_fails_in_a_case_built_for_it holds its result"
-    ),
+BUILT_FAILS: dict[str, tuple[str, str]] = {
+    # The comparison reads zones (SHD-03-010) and the no-harm test reads
+    # marks, so an option that meets one desideratum and lowers another inside
+    # its zone beats a no-harm option and is shown above it.
+    "P4": ("test_p4_fails_in_a_case_built_for_it", "SHD-03-011"),
 }
-"""The pathologies no case of the corpus tests, and why."""
+"""The pathologies no case of the corpus tests: each is held by a case built
+for it, which fails, with the test that builds it and the requirement the
+failure challenges."""
+
+_PAGE = Path(__file__).parents[3] / "docs/research/goal_by_goal_pathologies.md"
+_ROW = re.compile(r"^\| (P\d) \| (\d+) \| (\d+) \| (yes|no) \|$", re.M)
 
 
 @pytest.mark.parametrize("pathology", GOAL_PATHOLOGIES, ids=lambda p: p.name)
@@ -68,7 +77,7 @@ def test_each_restated_pathology_has_a_case_that_tests_it_or_says_why_not(
     pathology: GoalPathology,
 ) -> None:
     tested = any(pathology.witness(c) for c in ALL_CASES)
-    assert tested is (pathology.name not in NO_WITNESS)
+    assert tested is (pathology.name not in BUILT_FAILS)
 
 
 @pytest.mark.spec("SHD-03-013")
@@ -86,7 +95,23 @@ def test_the_comparison_fails_only_its_recorded_cases(
 
 
 def test_each_recorded_failure_cites_an_advice_requirement() -> None:
-    assert all(spec.startswith("SHD-03-") for _, spec in FAILS.values())
+    cited = [spec for _, spec in (*FAILS.values(), *BUILT_FAILS.values())]
+    assert all(spec.startswith("SHD-03-") for spec in cited)
+    assert all(name in globals() for name, _ in BUILT_FAILS.values())
+
+
+@pytest.mark.spec("SHD-03-013")
+def test_the_results_page_shows_the_recorded_counts() -> None:
+    rows = {m[1]: m.groups()[1:] for m in _ROW.finditer(_PAGE.read_text())}
+    expected = {
+        p.name: (
+            str(len(FAILS.get(p.name, (frozenset(), ""))[0])),
+            str(sum(p.witness(c) for c in ALL_CASES)),
+            "yes" if p.name in BUILT_FAILS else "no",
+        )
+        for p in GOAL_PATHOLOGIES
+    }
+    assert rows == expected
 
 
 def _key(index: int) -> VendorDesideratum:

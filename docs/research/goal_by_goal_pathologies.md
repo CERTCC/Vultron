@@ -69,18 +69,19 @@ An *end* desideratum is one whose theme is not Embargo, as in the bands.
 ## Results
 
 The cases are the nine cases of the spike.
-Each cell gives the number of cases that fail, and the number of cases that give the pathology something to test.
+Each row gives the number of cases that fail, and the number of cases that give the pathology something to test.
+The last column says whether a case built for the pathology fails, for a pathology that no case of the nine tests.
 
-| Pathology | Cases that fail | Cases that test it |
-|---|---|---|
-| P1 | 0 | 4 |
-| P2 | 2 | 5 |
-| P3 | 0 | 9 |
-| P4 | 0 | 0 |
-| P5 | 0 | 5 |
-| P6 | 0 | 9 |
-| P7 | 0 | 8 |
-| P8 | 0 | 8 |
+| Pathology | Cases that fail | Cases that test it | A built case fails |
+|---|---|---|---|
+| P1 | 0 | 4 | no |
+| P2 | 2 | 5 | no |
+| P3 | 0 | 9 | no |
+| P4 | 0 | 0 | yes |
+| P5 | 0 | 5 | no |
+| P6 | 0 | 9 | no |
+| P7 | 0 | 8 | no |
+| P8 | 0 | 8 | no |
 
 The test `test/measure/advice/test_goal_pathologies.py` records the failed cases by name, with the requirement that each failure challenges.
 
@@ -111,8 +112,8 @@ Thus the option that lowers a desideratum is a trade-off that no option beats, a
   In the case with three coordinator options, publication now and the extension are trade-offs, and the early end of the embargo is beaten.
 - **P7.** Each fix, deployment and notice is a no-harm option.
   An embargo proposal and an end of the embargo on its own terms are trade-offs, and an early end of the embargo is beaten.
-
-P3 and P8 hold by the way the advice is built: what an option gives up is its losses, and a beaten option names what beats it.
+- **P3.** What each option gives up is exactly what the readings show it breaks, or lowers below its chance value.
+- **P8.** Each option that a no-harm option beats comes after every option that no option beats, and names each option that beats it.
 
 ---
 

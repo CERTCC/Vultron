@@ -47,6 +47,7 @@ def _reading(
     return ChanceReading(value, entered, expected_outcome(entered, value))
 
 
+@pytest.mark.spec("SHD-03-008")
 @pytest.mark.parametrize(
     ("likelihood", "expected"),
     [
@@ -73,6 +74,7 @@ def test_a_zone_refuses_a_likelihood_outside_zero_to_one(
         zone(likelihood)
 
 
+@pytest.mark.spec("SHD-03-009")
 @pytest.mark.parametrize(
     ("likelihood", "chance", "expected"),
     [
@@ -143,8 +145,8 @@ def test_an_option_is_read_at_both_points_or_neither() -> None:
         judge_goal(_KEY, _reading(Fraction(1, 2)), None)
 
 
-@pytest.mark.spec("SHD-03-008")
-@pytest.mark.spec("SHD-03-009")
+@pytest.mark.spec("SHD-03-015")
+@pytest.mark.spec("SHD-03-016")
 def test_an_option_that_only_lowers_the_chance_of_entering_the_scope_marks_equal() -> (
     None
 ):
@@ -246,3 +248,22 @@ def test_an_in_play_state_with_no_future_in_scope_is_refused(
     gone = _reading(None, Fraction(0))
     with pytest.raises(ValueError, match="no future that enters its scope"):
         judge_goal(_KEY, gone, gone)
+
+
+@pytest.mark.parametrize(
+    ("state", "likelihood", "chance"),
+    [
+        (_S.IN_PLAY, None, Fraction(1, 2)),
+        (_S.IN_PLAY, Fraction(1, 2), None),
+        (_S.IN_PLAY, Fraction(3, 2), Fraction(1, 2)),
+        (_S.MET, Fraction(1), Fraction(1, 2)),
+        (_S.BROKEN, None, Fraction(1, 2)),
+    ],
+)
+def test_a_likelihood_is_held_exactly_by_an_in_play_desideratum(
+    state: DesideratumStatus,
+    likelihood: Fraction | None,
+    chance: Fraction | None,
+) -> None:
+    with pytest.raises(ValueError, match="likelihood"):
+        GoalJudgment(_KEY, state, _S.IN_PLAY, likelihood, chance)

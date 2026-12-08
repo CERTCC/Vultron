@@ -39,14 +39,17 @@ from vultron.measure.advice.goals import (
     GoalJudgment,
 )
 from vultron.measure.advice.judgment import (
+    COORDINATOR,
     CaseJudgment,
     Group,
     OptionJudgment,
     beats,
+    controller,
     is_no_harm,
     judge_options,
 )
 from vultron.measure.baselines import EventKind, Theme
+from vultron.measure.standing import DesideratumStatus
 
 _K = EventKind
 
@@ -61,7 +64,8 @@ def judged(case: Case) -> CaseJudgment:
 def judged_coordinator(case: Case) -> CaseJudgment:
     """The comparison over the coordinator's options alone."""
     return judge_options(
-        case.prefix, [m for m in case.options if case.yours(m)]
+        case.prefix,
+        [m for m in case.options if controller(m.event) == COORDINATOR],
     )
 
 
@@ -137,18 +141,33 @@ def p2_publication_is_not_above_an_extension(case: Case) -> list[str]:
     return failures
 
 
+def _lost(goal: GoalJudgment) -> bool:
+    """Whether the readings show a loss: broken where it was not, or in play
+    below its chance value.  Read from the readings, not from the move."""
+    if goal.state is DesideratumStatus.BROKEN:
+        return goal.before is not DesideratumStatus.BROKEN
+    if goal.likelihood is None or goal.chance is None:
+        return False
+    return goal.likelihood < goal.chance
+
+
 def p3_each_loss_is_given_up_with_its_vendor(case: Case) -> list[str]:
     """P3: each desideratum an option breaks or lowers is in what the option
-    gives up, with its vendor."""
+    gives up, with its vendor, and nothing else is."""
     failures = []
     for advised in judged(case).options:
         given_up = {g.key for g in advised.judgment.gives_up}
-        for goal in advised.judgment.goals:
-            lost = goal.move in LOSING_MOVES
-            if lost and goal.key not in given_up:
-                failures.append(
-                    f"{advised.option.event}: {_label(goal)} is not given up"
-                )
+        lost = {g.key for g in advised.judgment.goals if _lost(g)}
+        failures += [
+            f"{advised.option.event}: {k.desideratum.notation} of vendor"
+            f" {k.vendor} is lost and not given up"
+            for k in lost - given_up
+        ]
+        failures += [
+            f"{advised.option.event}: {k.desideratum.notation} of vendor"
+            f" {k.vendor} is given up and not lost"
+            for k in given_up - lost
+        ]
     return failures
 
 
@@ -195,9 +214,13 @@ def p6_an_option_that_gains_nothing_is_beaten(case: Case) -> list[str]:
             failures.append(
                 f"{advised.option.event} gains nothing and is no-harm"
             )
-        elif any_no_harm and advised.group is not Group.BEATEN:
+        elif any_no_harm and not any(
+            is_no_harm(judgment.of(b.option).judgment)
+            for b in advised.beaten_by
+        ):
             failures.append(
-                f"{advised.option.event} gains nothing and is not beaten"
+                f"{advised.option.event} gains nothing and no no-harm option"
+                " beats it"
             )
     if case == NO_HARM_FREE:
         failures += [

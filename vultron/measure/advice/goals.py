@@ -33,9 +33,9 @@ desideratum (SHD-03-010).
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import IntEnum, StrEnum
 from fractions import Fraction
-from typing import NamedTuple
 
 from vultron.measure.baselines import ChanceReading, VendorDesideratum
 from vultron.measure.standing import DesideratumStatus, desideratum_status
@@ -155,7 +155,8 @@ LOSING_MOVES: frozenset[Move] = frozenset({Move.BREAKS, Move.LOWERS})
 neither."""
 
 
-class GoalJudgment(NamedTuple):
+@dataclass(frozen=True)
+class GoalJudgment:
     """One desideratum, for one vendor, after one option.
 
     Fields:
@@ -174,6 +175,27 @@ class GoalJudgment(NamedTuple):
     before: DesideratumStatus
     likelihood: Fraction | None = None
     chance: Fraction | None = None
+
+    def __post_init__(self) -> None:
+        """Refuse a likelihood or chance value that its state does not
+        have (ARCH-10-001).
+
+        Raises:
+            ValueError: an in-play desideratum lacks either number, or
+                another state holds one; or a number is not in [0, 1].
+        """
+        if self.state is not DesideratumStatus.IN_PLAY:
+            if self.likelihood is not None or self.chance is not None:
+                raise ValueError(
+                    f"a desideratum that is {self.state} has no likelihood"
+                )
+            return
+        if self.likelihood is None or self.chance is None:
+            raise ValueError(
+                "an in-play desideratum has a likelihood and a chance value"
+            )
+        zone(self.likelihood)
+        zone(self.chance)
 
     @property
     def zone(self) -> Zone | None:

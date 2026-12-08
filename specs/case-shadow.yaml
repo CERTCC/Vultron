@@ -304,25 +304,44 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      Case advice MUST give each open option, for each desideratum in view,
-      the desideratum's state after the option. The state MUST be the one the
-      classifier of a case's standing gives at where the case stands extended
-      by the option.
+      Case advice MUST give each open option, for each desideratum in
+      view, the desideratum's state after the option.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-005
     rationale: >-
-      The state after an option and the status of a case's history are one
-      classification at two points, so one classifier gives both and the two
-      pages cannot disagree. An unknown desideratum stays unknown after every
-      option, and a desideratum with no reading is not scored.
+      An analyst sees, desideratum by desideratum, what each option
+      secures, breaks and leaves at risk. An unknown desideratum stays
+      unknown after every option, and a desideratum with no reading is not
+      scored.
     verification: >-
-      `test/measure/advice/test_goals.py::test_a_scored_desideratum_takes_the_classifiers_state_after_the_option`
-      asserts each scored state, the unknown and not-scored tests of the same
-      file assert the other two, and
       `test/measure/advice/test_judgment.py::test_each_option_gives_each_desideratum_in_view_one_of_the_six_states`
-      asserts every option of every case gives one state per desideratum in
-      view, with a zone and a mark exactly when it is in play.
+      asserts one state per option and desideratum in view, with a zone
+      and a mark exactly when it is in play, and
+      `test/measure/advice/test_goals.py::test_a_desideratum_with_no_reading_is_not_scored_and_has_no_rank`
+      asserts the not-scored state.
+    stories:
+    - story_2026_103
+  - id: SHD-03-014
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      The state after an option MUST be the state that the classifier of a
+      case's standing gives after the option.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-007
+    rationale: >-
+      The state after an option and the status of a case's history are one
+      classification at two points, so one classifier gives both and the
+      two pages cannot disagree.
+    verification: >-
+      `test/measure/advice/test_judgment.py::test_the_states_after_options_hold_met_broken_in_play_and_no_longer_applies`
+      asserts the states read after real options of one case, and
+      `test/measure/advice/test_goals.py::test_a_scored_desideratum_takes_the_classifiers_state_after_the_option`
+      asserts each scored state from the readings at both points.
     stories:
     - story_2026_103
   - id: SHD-03-008
@@ -331,24 +350,39 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      Case advice MUST give each desideratum an option leaves in play a
-      likelihood zone. The likelihood MUST be the exact chance that the
-      desideratum ends up met among the futures that enter its scope. The zone
-      is unlikely below 1/3, likely above 2/3, and a toss-up from 1/3 to 2/3
-      with both ends included.
+      Case advice MUST give each desideratum that an option leaves in play
+      a likelihood zone. The zone is unlikely below 1/3, likely above 2/3,
+      and a toss-up from 1/3 to 2/3 with both ends included.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-007
     rationale: >-
-      A desideratum whose scope a future never enters is not a loss in that
-      future, so the likelihood leaves those futures out. Coarse zones keep
-      the advice from resting on fine differences in a provisional chance
-      model. Exact fractions keep 1/3 and 2/3 in the toss-up.
+      Coarse zones keep the advice from resting on fine differences in a
+      provisional chance model. Exact fractions keep 1/3 and 2/3 in the
+      toss-up.
     verification: >-
       `test/measure/advice/test_goals.py::test_a_zone_holds_one_third_and_two_thirds_in_the_toss_up`
-      asserts each boundary at its exact value and 1/1000 either side, and
+      asserts each boundary at its exact value and 1/1000 either side.
+    stories:
+    - story_2026_103
+  - id: SHD-03-015
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      An in-play desideratum's likelihood MUST be the exact chance that it
+      ends up met among the futures that enter its scope.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-008
+    rationale: >-
+      A desideratum whose scope a future never enters is not a loss in
+      that future, so the likelihood leaves those futures out.
+    verification: >-
       `test/measure/advice/test_goals.py::test_an_option_that_only_lowers_the_chance_of_entering_the_scope_marks_equal`
-      asserts the likelihood is read among the futures that enter the scope.
+      asserts the likelihood is read among the futures that enter the
+      scope.
     stories:
     - story_2026_103
   - id: SHD-03-009
@@ -357,27 +391,42 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      Case advice MUST give each desideratum an option leaves in play a move
-      mark against its chance value, the likelihood if the next step is left
-      to chance from where the case stands, read among the same futures. The
-      mark MUST be "=" only when the two are exactly equal, "++" only for a
-      move from unlikely to likely, "−−" only for a move from likely to
-      unlikely, and "+" or "−" for every other rise or fall.
+      Case advice MUST give each desideratum that an option leaves in play
+      a move mark against its chance value. The mark is "=" only when the
+      two are exactly equal. It is "++" only for a move from unlikely to
+      likely, and "−−" only for a move from likely to unlikely. Every
+      other rise or fall is "+" or "−".
     relationships:
     - rel_type: refines
       spec_id: SHD-03-008
     rationale: >-
-      Two likelihoods in one zone compare as equal, so the mark is what shows
-      a small move. Any change that is not zero is at least a "+" or a "−".
-      An option that only changes the chance of entering the scope is not
-      marked for it.
+      Two likelihoods in one zone compare as equal, so the mark is what
+      shows a small move. Any change that is not zero is at least a "+" or
+      a "−".
     verification: >-
       `test/measure/advice/test_goals.py::test_a_mark_is_equal_only_for_no_change_and_jumps_only_across_the_toss_up`
-      asserts each mark, a change of 1/1000 marking "+" and "−" among them,
-      and
+      asserts each mark, a change of 1/1000 marking "+" and "−" among
+      them.
+    stories:
+    - story_2026_103
+  - id: SHD-03-016
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      A desideratum's chance value MUST be its likelihood if chance takes
+      the next step, read among the futures that enter its scope.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-009
+    rationale: >-
+      The mark compares like with like: an option that only changes the
+      chance of entering the scope is not marked for it.
+    verification: >-
       `test/measure/advice/test_goals.py::test_an_option_that_only_lowers_the_chance_of_entering_the_scope_marks_equal`
-      asserts an option that only lowers the chance of entering the scope is
-      marked "=".
+      asserts an option that only lowers the chance of entering the scope
+      is marked "=".
     stories:
     - story_2026_103
   - id: SHD-03-010
@@ -387,23 +436,42 @@ groups:
     - ADR-0235
     statement: >-
       Case advice MUST compare options desideratum by desideratum, in the
-      order met, likely, toss-up, unlikely, then broken and no longer applies
-      ranked equal. Option X beats option Y when X ranks at least as high as Y
-      on every desideratum in view and higher on one. An unknown or not-scored
-      desideratum MUST change no comparison.
+      order met, likely, toss-up, unlikely, then broken and no longer
+      applies ranked equal. Option X beats option Y when X ranks at least
+      as high as Y on every desideratum in view and higher on one.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-007
     rationale: >-
-      The comparison uses no weights between desiderata or between vendors.
-      Two options that are each higher on some desideratum do not beat each
-      other: they are a trade-off, shown with what each gives up. An option
-      does not look better or worse because of an event nobody can see.
+      The comparison uses no weights between desiderata or between
+      vendors. Two options that are each higher on some desideratum do not
+      beat each other: they are a trade-off, shown with what each gives
+      up.
     verification: >-
       `test/measure/advice/test_goals.py::test_the_ranks_put_met_first_and_broken_level_with_no_longer_applies`
-      asserts the order, and the `beats` tests of
-      `test/measure/advice/test_judgment.py` assert the relation, a trade-off, one zone comparing equal, and
-      that unknown and not-scored desiderata change no comparison.
+      asserts the order, and
+      `test/measure/advice/test_judgment.py::test_an_option_beats_one_it_ranks_at_least_as_high_as_and_higher_once`
+      and the trade-off and one-zone tests of the same file assert the
+      relation.
+    stories:
+    - story_2026_103
+  - id: SHD-03-017
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      An unknown or not-scored desideratum MUST change no comparison
+      between options.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-010
+    rationale: >-
+      An option does not look better or worse because of an event that
+      nobody can see, or a vendor that the chance model cannot read.
+    verification: >-
+      `test/measure/advice/test_judgment.py::test_unknown_and_not_scored_desiderata_change_no_comparison`
+      asserts both leave the relation unchanged.
     stories:
     - story_2026_103
   - id: SHD-03-011
@@ -412,23 +480,24 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      Case advice MUST show first the options that no shown option beats, the
-      no-harm options before the trade-offs, and then each beaten option with
-      every option that beats it and the desiderata on which that option does
-      better. A no-harm option meets or raises at least one desideratum in
-      view and breaks or lowers none.
+      Case advice MUST show the options that no shown option beats first,
+      with the no-harm options before the trade-offs. Each beaten option
+      follows, with every option that beats it and the desiderata on which
+      that option does better. A no-harm option meets or raises a
+      desideratum in view and breaks or lowers none.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-010
     rationale: >-
       The advice informs the decider: an option that takes nothing away
       comes first, a real trade-off is shown with what it gives up, and a
-      beaten option says what beats it. A desideratum that no longer applies
-      is not a loss.
+      beaten option says what beats it. A desideratum that no longer
+      applies is not a loss.
     verification: >-
       `test/measure/advice/test_judgment.py::test_the_advice_puts_no_harm_options_first_then_trade_offs_then_beaten_ones`
-      asserts the order and what each beaten option names, and the
-      `is_no_harm` tests of the same file assert the no-harm test.
+      asserts the order and what each beaten option names, and
+      `test/measure/advice/test_judgment.py::test_a_no_harm_option_meets_or_raises_one_and_breaks_or_lowers_none`
+      asserts the no-harm test.
     stories:
     - story_2026_103
   - id: SHD-03-012
@@ -437,24 +506,40 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      For each desideratum an option leaves in play, case advice MUST list
-      the events still needed, each with who controls it: the participant in
-      view, another participant, or nobody. Each event another participant
-      controls MUST give an "ask that participant to take that action" entry
-      that carries the desiderata the action would meet or raise, for whom,
-      and no score.
+      Case advice MUST list the events that each in-play desideratum still
+      needs after an option. Each event names who controls it: the
+      participant in view, another participant, or nobody.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-007
     rationale: >-
       An option that only works when much has to go right shows it, and
-      names who must act. The ask is a suggestion with its stakes; a score
-      would rank it against the options, which the ask is not.
+      names who must act.
     verification: >-
-      `test/measure/advice/test_judgment.py::test_each_option_lists_what_has_to_go_right_by_controller` asserts
-      the needed events and their controllers, and
+      `test/measure/advice/test_judgment.py::test_each_option_lists_what_has_to_go_right_by_controller`
+      asserts the needed events and their controllers.
+    stories:
+    - story_2026_103
+  - id: SHD-03-018
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      Each needed event that another participant controls MUST give an
+      "ask that participant to take that action" entry. The entry carries
+      the desiderata that the action would meet or raise, for whom, and no
+      score.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-012
+    rationale: >-
+      The ask is a suggestion with its stakes; a score would rank it
+      against the options, which the ask is not.
+    verification: >-
       `test/measure/advice/test_judgment.py::test_an_ask_names_the_other_participant_and_its_stakes_and_no_score`
-      asserts the asks in a one-vendor view and none in that vendor's own.
+      asserts the asks in a one-vendor view, none in that vendor's own
+      view, and none in the whole case's.
     stories:
     - story_2026_103
   - id: SHD-03-013
@@ -463,9 +548,8 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      Each pathology case P1 to P8 MUST state the result the goal-by-goal
-      comparison must give, and the test suite MUST record each case in which
-      the comparison does not give it, with the requirement the failure
+      The test suite MUST record each pathology case that the goal-by-goal
+      comparison fails. Each record names the requirement that the failure
       challenges.
     rationale: >-
       The bands stay until the new comparison is checked against the same
@@ -473,8 +557,10 @@ groups:
       challenges a rule, so a change that moves a result shows in its own
       pull request.
     verification: >-
-      `test/measure/advice/test_goal_pathologies.py::test_the_comparison_fails_only_its_recorded_cases` asserts the
-      recorded failures exactly.
+      `test/measure/advice/test_goal_pathologies.py::test_the_comparison_fails_only_its_recorded_cases`
+      asserts the recorded failures exactly, and
+      `test/measure/advice/test_goal_pathologies.py::test_the_results_page_shows_the_recorded_counts`
+      asserts the results page agrees.
     stories:
     - story_2026_103
 - id: SHD-04

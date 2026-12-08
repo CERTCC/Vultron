@@ -29,6 +29,8 @@ from vultron.measure.advice.judgment import (
     NOBODY,
     Ask,
     Concern,
+    Controller,
+    ControllerKind,
     Group,
     NeededEvent,
     Option,
@@ -117,6 +119,7 @@ def test_each_option_gives_each_desideratum_in_view_one_of_the_six_states(
             assert (goal.mark is not None) == in_play
 
 
+@pytest.mark.spec("SHD-03-014")
 def test_the_states_after_options_hold_met_broken_in_play_and_no_longer_applies() -> (
     None
 ):
@@ -192,7 +195,7 @@ def test_broken_and_no_longer_applies_compare_equal() -> None:
     )
 
 
-@pytest.mark.spec("SHD-03-010")
+@pytest.mark.spec("SHD-03-017")
 @pytest.mark.parametrize("hidden", [_S.UNKNOWN, _S.UNSCORED])
 def test_unknown_and_not_scored_desiderata_change_no_comparison(
     hidden: DesideratumStatus,
@@ -322,7 +325,7 @@ def test_each_option_lists_what_has_to_go_right_by_controller() -> None:
     assert all(n.controller == NOBODY for n in nobody)
 
 
-@pytest.mark.spec("SHD-03-012")
+@pytest.mark.spec("SHD-03-018")
 def test_an_ask_names_the_other_participant_and_its_stakes_and_no_score() -> (
     None
 ):
@@ -376,3 +379,25 @@ def test_a_controller_names_its_kind_and_its_vendor() -> None:
     assert str(vendor_controller(2)) == "vendor 2"
     assert str(COORDINATOR) == "coordinator"
     assert str(NOBODY) == "nobody"
+
+
+def test_an_option_judged_for_a_vendor_the_case_lacks_is_refused() -> None:
+    (key,) = view_desiderata(3, [3])[:1]
+    with pytest.raises(ValueError, match="vendor 3 is not a vendor"):
+        judge_option(_CASE.prefix, _CASE.options[0], [key])
+
+
+@pytest.mark.parametrize(
+    ("kind", "number"),
+    [
+        (ControllerKind.VENDOR, None),
+        (ControllerKind.VENDOR, 0),
+        (ControllerKind.COORDINATOR, 1),
+        (ControllerKind.NOBODY, 2),
+    ],
+)
+def test_only_a_vendor_controller_names_a_vendor(
+    kind: ControllerKind, number: int | None
+) -> None:
+    with pytest.raises(ValueError, match="vendor"):
+        Controller(kind, number)
