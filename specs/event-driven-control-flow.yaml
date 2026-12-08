@@ -176,8 +176,16 @@ groups:
       consequences, every implementation that receives the same event does the same
       work. The only exception is a point where the actor must wait for a decision
       (EDF-04).
-    verification: Integration tests in `test/demo/` confirm that injecting a primary event causes all expected cascade
-      consequences (state changes, outbox activities) without any manual intermediate trigger steps.
+    verification: >-
+      `test/core/use_cases/received/test_edf03_cascade_from_one_delivery.py` makes no
+      call but one delivery. In `test_a_public_report_cascades_from_its_delivery_alone`
+      the Case Owner reports to the CASE_MANAGER that the vul is public while an embargo
+      is active. The test asserts that this delivery alone sets the case status to P,
+      ends the embargo (EM `EXITED`), commits the expected ledger entries, and queues
+      each entry and the embargo-ending notice for every participant.
+      `test_a_replica_completes_the_cascade_from_the_broadcast_alone` asserts that a
+      replica reaches the same EM and CS state from the CASE_MANAGER's broadcast alone.
+      The tests cover this one cascade; they do not check the EDF-04 decision points.
     stories:
     - story_2026_060
     - story_2022_106

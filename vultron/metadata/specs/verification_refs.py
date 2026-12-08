@@ -26,9 +26,13 @@ can be read off the tree:
   ``protocol`` or ``foundation`` requirement names test files, at least one of
   them carries ``@pytest.mark.spec("<ID>")``. A clause naming no test file is
   left to the SR-05-005 marker guard.
+- **An implementer-kind clause names a test file, not only a directory**
+  (MS-10-009). A ``protocol`` or ``foundation`` clause such as "integration
+  tests in ``test/demo/`` confirm ..." names no check a reader can find, and
+  it slips past the marker check above, which reads only files.
 
-``spec-lint`` reports the first check corpus-wide as a hard error. The second
-has a backlog, so it is held back two ways instead: ``spec-lint
+``spec-lint`` reports the first and third checks corpus-wide as hard errors.
+The second has a backlog, so it is held back two ways instead: ``spec-lint
 --changed-since REF`` fails each requirement the branch changed (see
 :func:`changed_requirement_ids`), and a growth guard under
 ``test/architecture/`` fails each requirement a PR adds to the set.
@@ -50,6 +54,7 @@ from vultron.metadata.specs.registry import SpecRegistry, load_registry
 from vultron.metadata.specs.schema import (
     IMPLEMENTER_KINDS,
     BehavioralSpec,
+    SpecKind,
     StatementSpec,
 )
 
@@ -303,6 +308,45 @@ def check_test_refs(
     return errors
 
 
+#: The kinds whose ``verification:`` clause may not name a test directory
+#: without a test file (MS-10-009): those the MS-10-011 marker check holds.
+DIRECTORY_ONLY_KINDS: frozenset[SpecKind] = IMPLEMENTER_KINDS
+
+
+def directory_only_problem(
+    spec_id: str, spec: Spec, index: SuiteIndex
+) -> str | None:
+    """The error for a clause that names a test directory and no test file.
+
+    Only :data:`DIRECTORY_ONLY_KINDS` are held to this. A clause that names
+    a test file, or no test directory, passes; whether a named file exists is
+    MS-15-001's finding, and whether it carries the marker is MS-10-011's.
+    """
+    if spec.kind not in DIRECTORY_ONLY_KINDS or not spec.verification:
+        return None
+    refs = clause_refs(spec.verification, index)
+    if not refs.dirs or refs.files:
+        return None
+    return (
+        f"{spec_id}: kind={spec.kind.value} verification names no test "
+        f"file, only {', '.join(f'`{d}`' for d in refs.dirs)} (MS-10-009). "
+        f"Name the test file that carries "
+        f'@pytest.mark.spec("{spec_id}") and say what it asserts.'
+    )
+
+
+def check_directory_only_clauses(
+    registry: SpecRegistry, index: SuiteIndex
+) -> list[str]:
+    """Hard errors for every :func:`directory_only_problem` in the corpus."""
+    return [
+        problem
+        for spec_id, spec in sorted(registry.all_specs.items())
+        if (problem := directory_only_problem(spec_id, spec, index))
+        is not None
+    ]
+
+
 def named_tests_lack_marker(
     spec_id: str, spec: Spec, index: SuiteIndex
 ) -> bool:
@@ -375,13 +419,16 @@ def changed_requirement_ids(
 
 
 __all__ = [
+    "DIRECTORY_ONLY_KINDS",
     "TEST_ROOTS",
     "ClauseRefs",
     "SuiteIndex",
     "IndexedTestFile",
     "changed_requirement_ids",
+    "check_directory_only_clauses",
     "check_test_refs",
     "clause_refs",
+    "directory_only_problem",
     "index_module",
     "marker_problem",
     "named_tests_lack_marker",

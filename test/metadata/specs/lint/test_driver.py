@@ -21,6 +21,7 @@ from test.metadata.specs.lint._helpers import (
 )
 from vultron.metadata.specs.lint import lint
 from vultron.metadata.specs.schema import SpecKind
+from vultron.metadata.specs.verification import VERIFICATION_DEBT_OWNERS
 
 # ---------------------------------------------------------------------------
 # Clean cases
@@ -243,6 +244,93 @@ def test_lint_verified_must_tier_passes_without_owner_entry(
     assert result == 0
     assert "[ERROR]" not in captured.err
     assert _summary_lines(captured.out) == []
+
+
+# The live owner table: the protocol backlog is finished (#3612), so the
+# default ``lint()`` call refuses every unverified protocol MUST or MUST_NOT.
+
+
+@pytest.mark.spec("MS-10-007")
+def test_live_owner_table_has_no_protocol_entry() -> None:
+    assert SpecKind.PROTOCOL not in VERIFICATION_DEBT_OWNERS
+
+
+@pytest.mark.spec("MS-10-003")
+@pytest.mark.parametrize("priority", ["MUST", "MUST_NOT"])
+def test_live_table_unverified_protocol_must_tier_is_hard_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], priority: str
+) -> None:
+    write_yaml(
+        tmp_path,
+        _verification_corpus([("TST-01-001", priority, "protocol", {})]),
+    )
+    result = lint(tmp_path)
+    captured = capsys.readouterr()
+    assert result == 1
+    assert "TST-01-001: priority" in captured.err
+    assert "MS-10-003" in captured.err
+
+
+@pytest.mark.spec("MS-10-026")
+@pytest.mark.parametrize("priority", ["MUST", "MUST_NOT"])
+def test_live_table_protocol_marker_is_hard_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], priority: str
+) -> None:
+    """The marker the protocol backlog used no longer admits debt."""
+    write_yaml(
+        tmp_path,
+        _verification_corpus(
+            [
+                (
+                    "TST-01-001",
+                    priority,
+                    "protocol",
+                    {"verification_debt": "#3612"},
+                )
+            ]
+        ),
+    )
+    result = lint(tmp_path)
+    captured = capsys.readouterr()
+    assert result == 1
+    assert "TST-01-001: kind=protocol" in captured.err
+    assert "MS-10-026" in captured.err
+
+
+@pytest.mark.spec("MS-10-005")
+@pytest.mark.parametrize(
+    "kind",
+    [k for k in SpecKind if k in VERIFICATION_DEBT_OWNERS],
+)
+def test_live_table_marked_non_protocol_item_is_only_counted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], kind: SpecKind
+) -> None:
+    """A kind that still owns a backlog counts its marker and does not fail."""
+    owner = min(VERIFICATION_DEBT_OWNERS[kind])
+    write_yaml(
+        tmp_path,
+        _verification_corpus(
+            [
+                (
+                    "TST-01-001",
+                    "MUST_NOT",
+                    kind.value,
+                    {"verification_debt": owner},
+                )
+            ]
+        ),
+    )
+    result = lint(tmp_path)
+    captured = capsys.readouterr()
+    assert result == 0
+    assert "[ERROR]" not in captured.err
+    line = next(
+        ln
+        for ln in _summary_lines(captured.out)
+        if f"kind={kind.value}:" in ln
+    )
+    assert "1 MUST-tier requirement(s)" in line
+    assert f"{owner}: 1" in line
 
 
 def test_lint_retired_must_without_verification_suppression_fails_to_load(

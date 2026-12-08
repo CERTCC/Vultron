@@ -1255,8 +1255,14 @@ groups:
       Vendor is aware. Constraint C-32: EM SHOULD begin promptly on Vfdpxa entry
       when no embargo exists.
     verification: >-
-      Integration tests in `test/demo/` confirm that a vendor participant entering CS
-      Vfdpxa with EM None is prompted to initiate embargo negotiations.
+      No test checks this SHOULD yet (`testable: false`).
+      `test_a_vendor_entering_vendor_aware_with_no_embargo_proposes_one` in
+      `test/core/use_cases/triggers/case/test_add_participant_status.py` is a strict
+      xfail tracked by #7179: it has a Vendor report Vendor Aware on a case at EM None
+      and asserts that an embargo proposal goes out with the status. The nearest built
+      mechanism is case creation: `InitializeDefaultEmbargoNode` in
+      `vultron/core/behaviors/case/embargo_tree.py` gives a new case an active default
+      embargo unless P, X or A is set (EP-04-012).
     testable: false
     preconditions:
     - cs_pattern: "Vfd..."
@@ -1287,8 +1293,14 @@ groups:
       other Participants that a Vendor is now aware, enabling them to coordinate
       embargo and fix timing accordingly.
     verification: >-
-      Integration tests in `test/demo/` confirm that a participant entering CS Vendor
-      Aware emits CV to case participants.
+      An integration test, `test_the_accept_commits_only_a_vendors_status_entry` in
+      `test/core/behaviors/case/nodes/test_invitee_accept_entries.py`, has the
+      CASE_MANAGER process an invitee's `Accept` of a case invitation, for each mix of
+      roles. For a Vendor, it asserts that the record's VF states go from `vf` to `Vf`
+      and that the CASE_MANAGER commits one new `add_participant_status_to_participant`
+      entry, which is the CV the case fan-out carries. For other roles, it asserts that
+      no status entry is committed. The test checks the commit, not the fan-out, and
+      only the join path covers the Vendor Aware entry.
     testable: true
     preconditions:
     - cs_pattern: "Vfd..."
@@ -1357,8 +1369,12 @@ groups:
       other Participants that a fix is available, enabling them to coordinate
       embargo extension or termination decisions.
     verification: >-
-      Integration tests in `test/demo/` confirm that a participant entering CS Fix
-      Ready emits CF to case participants.
+      A unit test, `test_each_stored_step_is_sent_to_the_case_manager_in_order` in
+      `test/core/behaviors/report/test_develop_fix_tree.py`, moves a Vendor to Fix Ready
+      with `TransitionCStoFixReady` and then runs `EmitCFActivity`. It asserts that the
+      node queues one `Add(ParticipantStatus)` for each status step the transition
+      stored, in order, each one addressed only to the CASE_MANAGER, which relays it to
+      the other participants (PCR-08). The test does not check the relay.
     testable: true
     preconditions:
     - cs_pattern: "VFd..."
@@ -1394,9 +1410,14 @@ groups:
       its CS change and does not emit ET itself (EMB-03-003, ADR-0118,
       EP-09-008). The Case Owner can hold the CASE_MANAGER role itself.
     verification: >-
-      Integration tests in `test/demo/` confirm that after a Participant enters
-      CS Fix Deployed with an active embargo, the Case Owner or the CASE_MANAGER
-      emits ET and EM reaches EXITED.
+      A unit test, `test_the_chosen_reason_is_recorded_as_the_cause` in
+      `test/core/behaviors/embargo/test_terminate_active_embargo_tree.py`, runs the
+      terminate-active-embargo tree as a Case Owner that holds the CASE_MANAGER role,
+      with an active embargo. With the fix-deployed reason call-out set to succeed, it
+      asserts that the register holds the embargo TERMINATED with a fix-deployed cause
+      and that the committed termination `Update` (ET) carries that termination. The
+      call-out stands in for the fix-deployed decision: no test drives a Participant's
+      entry to CS Fix Deployed into the termination.
     testable: true
     preconditions:
     - cs_pattern: "VFD..."
@@ -1431,8 +1452,12 @@ groups:
       other Participants that the fix is deployed, allowing them to coordinate
       publication and embargo termination decisions.
     verification: >-
-      Integration tests in `test/demo/` confirm that a participant entering CS Fix
-      Deployed emits CD to case participants.
+      An integration test, `test_full_deploy_arm_completes_and_emits_cd` in
+      `test/core/behaviors/report/test_deploy_fix_tree.py`, runs a deployer's deploy-fix
+      tree with the deploy call-out set to succeed. It asserts that the tree stores a
+      new `ParticipantStatus` at D and queues one `Add` of that status, addressed to the
+      CASE_MANAGER, which relays it to the other participants (PCR-08). The test does
+      not check the relay.
     testable: true
     preconditions:
     - cs_pattern: "VFD..."
@@ -1588,8 +1613,15 @@ groups:
       VP-06-001 prohibits seeking new embargoes once public awareness has
       occurred. This applies to all future EP messages for this case.
     verification: >-
-      Integration tests in `test/demo/` confirm that a participant with CS ···P··
-      rejects new embargo proposals and does not seek new embargoes for the case.
+      Unit tests drive both parts of the prohibition for every P, X and A combination
+      other than `pxa`, which includes each state with P set.
+      `test_propose_embargo_strict_raises_when_pxa_set` in
+      `test/core/services/embargo_lifecycle/test_base.py` asks the embargo lifecycle to
+      propose an embargo and asserts that it raises. `test_pxa_set_blocks_ep_processing`
+      in `test/core/use_cases/received/test_embargo_propose_accept_reject.py` delivers
+      an embargo proposal and asserts that the use case refuses it, citing EMB-01-002,
+      and that EM stays NONE. The tests do not drive a participant's own `Accept` of a
+      proposal made before P was set.
     testable: false
     preconditions:
     - cs_pattern: "...P.."
@@ -1618,8 +1650,13 @@ groups:
       when the P transition is triggered by a local event (e.g., own publication)
       rather than by receiving CP from another Participant.
     verification: >-
-      Integration tests in `test/demo/` confirm that a participant entering CS Public
-      Aware via a local or non-CP trigger emits CP to case participants.
+      A unit test, `test_notify_published_status_is_its_declared_occasion` in
+      `test/core/use_cases/triggers/case/test_add_participant_status.py`, runs the
+      add-participant-status trigger with P set, which is the request the
+      notify-published demo step builds. P is thus entered by a local trigger, not by a
+      received CP. The test asserts that the trigger queues exactly one activity, whose
+      `ParticipantStatus` carries the public-awareness occasion's mark and no VF or D
+      dimension. The test does not check the activity's recipients.
     testable: true
     preconditions:
     - cs_pattern: "...P.."
@@ -1853,8 +1890,15 @@ groups:
       VP-06-001 prohibits seeking new embargoes once exploit publication has
       occurred.
     verification: >-
-      Integration tests in `test/demo/` confirm that a participant with CS ···PX·
-      rejects new embargo proposals and does not initiate new embargo negotiations.
+      Unit tests drive both parts of the prohibition for every P, X and A combination
+      other than `pxa`, which includes each state with X set.
+      `test_propose_embargo_strict_raises_when_pxa_set` in
+      `test/core/services/embargo_lifecycle/test_base.py` asks the embargo lifecycle to
+      propose an embargo and asserts that it raises. `test_pxa_set_blocks_ep_processing`
+      in `test/core/use_cases/received/test_embargo_propose_accept_reject.py` delivers
+      an embargo proposal and asserts that the use case refuses it, citing EMB-01-002,
+      and that EM stays NONE. The tests do not drive a participant's own `Accept` of a
+      proposal made before X was set.
     testable: false
     preconditions:
     - cs_pattern: "....X."

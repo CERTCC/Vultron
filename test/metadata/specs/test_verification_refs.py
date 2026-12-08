@@ -10,7 +10,7 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""Tests for :mod:`vultron.metadata.specs.verification_refs` (MS-10-010/011).
+"""Tests for :mod:`vultron.metadata.specs.verification_refs` (MS-10-009..011).
 
 Synthetic spec IDs (``TST-``) are allowed here: SR-04-008 exempts
 ``test/metadata/specs/``.
@@ -30,8 +30,10 @@ from vultron.metadata.specs.schema import BehavioralSpec, StatementSpec
 from vultron.metadata.specs.verification_refs import (
     SuiteIndex,
     changed_requirement_ids,
+    check_directory_only_clauses,
     check_test_refs,
     clause_refs,
+    directory_only_problem,
     index_module,
     named_tests_lack_marker,
     requirement_fingerprints,
@@ -290,6 +292,92 @@ class TestNamedTestsLackMarker:
         _tree(tmp_path)
         _spec(tmp_path, "`test/other/test_b.py` checks it.", "protocol")
         assert unmarked_named_test_ids(tmp_path) == {"TST-01-001"}
+
+
+@pytest.mark.spec("MS-10-009")
+class TestDirectoryOnlyClauses:
+    """An implementer-kind clause names a test file, not only a directory."""
+
+    @pytest.mark.parametrize(
+        "verification",
+        [
+            "Integration tests in `test/demo/` confirm it.",
+            "Tests under `test/pkg/` and `test/other/` check it.",
+            "`test_alpha` in `test/pkg/` checks it.",
+        ],
+    )
+    @pytest.mark.parametrize("kind", ["protocol", "foundation"])
+    def test_an_implementer_clause_naming_only_a_directory_fails(
+        self, tmp_path: Path, verification: str, kind: str
+    ) -> None:
+        index = _tree(tmp_path)
+        spec = _spec(tmp_path, verification, kind)
+        problem = directory_only_problem("TST-01-001", spec, index)
+        assert problem is not None
+        assert problem.startswith(f"TST-01-001: kind={kind}")
+        assert "MS-10-009" in problem
+
+    def test_the_error_names_every_directory(self, tmp_path: Path) -> None:
+        index = _tree(tmp_path)
+        spec = _spec(
+            tmp_path, "Tests in `test/pkg/` and `test/other/`.", "protocol"
+        )
+        problem = directory_only_problem("TST-01-001", spec, index)
+        assert problem is not None
+        assert "`test/pkg/`, `test/other/`" in problem
+
+    @pytest.mark.parametrize(
+        "verification",
+        [
+            "`test/pkg/test_a.py` checks it.",
+            "Tests in `test/pkg/`, chiefly `test/pkg/test_a.py`, check it.",
+            "`test/pkg/test_a.py::TestGroup::test_beta` checks it.",
+            "Inspection of `vultron/x.py` confirms it.",
+            "`test_alpha` checks it.",
+        ],
+    )
+    def test_a_protocol_clause_naming_a_file_or_no_directory_passes(
+        self, tmp_path: Path, verification: str
+    ) -> None:
+        index = _tree(tmp_path)
+        spec = _spec(tmp_path, verification, "protocol")
+        assert directory_only_problem("TST-01-001", spec, index) is None
+
+    @pytest.mark.parametrize("kind", ["architecture", "process", "project"])
+    def test_other_kinds_are_not_held(self, tmp_path: Path, kind: str) -> None:
+        index = _tree(tmp_path)
+        spec = _spec(tmp_path, "Tests in `test/demo/` confirm it.", kind)
+        assert directory_only_problem("TST-01-001", spec, index) is None
+
+    @staticmethod
+    def _lint(root: Path, verification: str) -> int:
+        """Lint one protocol MUST that only its ``verification:`` can fail."""
+        extra = {
+            "verification": verification,
+            "tags": ["testing"],
+            "stories": ["story_2022_001"],
+        }
+        specs = root / "specs"
+        specs.mkdir(exist_ok=True)
+        write_yaml(
+            specs, spec_file_data([("TST-01-001", "MUST", "protocol", extra)])
+        )
+        return lint(specs, adr_dir=root / "no-adrs")
+
+    def test_the_corpus_check_fails_lint(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        index = _tree(tmp_path)
+        assert self._lint(tmp_path, "Tests in `test/pkg/` confirm it.") == 1
+        registry = load_registry(tmp_path / "specs")
+        assert check_directory_only_clauses(registry, index) == [
+            "TST-01-001: kind=protocol verification names no test file, only "
+            "`test/pkg/` (MS-10-009). Name the test file that carries "
+            '@pytest.mark.spec("TST-01-001") and say what it asserts.'
+        ]
+        assert "MS-10-009" in capsys.readouterr().err
+        assert self._lint(tmp_path, "`test/pkg/test_a.py` checks it.") == 0
+        assert "[ERROR]" not in capsys.readouterr().err
 
 
 class TestChangedRequirementIds:

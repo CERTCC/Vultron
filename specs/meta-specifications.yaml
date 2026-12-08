@@ -942,7 +942,6 @@ groups:
       `test_pr_closing_an_idle_owner_must_also_remove_it_from_the_table` in
       `test/metadata/specs/test_verification.py` checks that a pull request closing
       an owner no marker names fails while the table still lists it.
-    tracking_issue: '#3612'
     relationships:
     - rel_type: uses_definition
       spec_id: MS-10-006

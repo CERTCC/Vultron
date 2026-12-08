@@ -326,8 +326,12 @@ groups:
     rationale: >-
       ActivityPub delivers every activity to the inboxes of its addressees; a response
       is no exception. Which actor a response goes to is Vultron's rule (RF-06-002).
-    verification: Integration tests in `test/demo/` confirm that response activities (Accept, Reject, etc.) appear in the
-      intended recipients' inboxes after processing the original inbound activity.
+    verification: >-
+      `test_the_answer_is_delivered_to_the_proposers_inbox` in
+      `test/adapters/driving/fastapi/test_proposal_answer_delivery.py` runs the outbox
+      with the real HTTP delivery adapter for each answer to a `Create(CaseProposal)`
+      and asserts one POST to the proposer's inbox URL carrying the answer's `id` and
+      `type`. It checks the case-proposal answers, not every response type.
     stories:
     - story_2022_039
     - story_2022_040

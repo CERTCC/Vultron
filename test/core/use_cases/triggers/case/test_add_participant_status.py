@@ -547,6 +547,7 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
     @pytest.mark.spec("CSB-15-003")
     @pytest.mark.spec("RSH-04-007")
     @pytest.mark.spec("CSB-15-011")
+    @pytest.mark.spec("CSB-12-003")
     def test_notify_published_status_is_its_declared_occasion(self) -> None:
         """The status the notify-published trigger sends (CSB-15-003)
         carries the public-awareness occasion's distinguisher (#4569), and
@@ -596,6 +597,71 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         assert distinguisher.read(status) is distinguisher.value
         assert status.vf is None
         assert status.d is None
+
+    @pytest.mark.spec("CSB-09-001")
+    @pytest.mark.xfail(
+        strict=True,
+        raises=AssertionError,
+        reason=(
+            "CSB-09-001: a Vendor entering Vendor Aware with EM None does not "
+            "yet begin embargo negotiation. Tracked by #7179."
+        ),
+    )
+    def test_a_vendor_entering_vendor_aware_with_no_embargo_proposes_one(
+        self,
+    ) -> None:
+        """A Vendor that reports Vendor Aware while the case has no embargo
+        sends an embargo proposal as well as its status (CSB-09-001).
+
+        Today only the status goes out, so the proposal assertion fails.
+        """
+        from vultron.core.models.case import VulnerabilityCase
+        from vultron.core.use_cases.triggers.requests import (
+            AddParticipantStatusTriggerRequest,
+        )
+        from vultron.enums.roles import CVDRole
+        from vultron.wire.as2.vocab.objects.embargo_event import (
+            as_EmbargoEvent,
+        )
+
+        self.dl.save(
+            self.actor_participant.model_copy(
+                update={"case_roles": [CVDRole.VENDOR]}
+            )
+        )
+        case = cast(VulnerabilityCase, self.dl.read(self.case.id_))
+        assert case.em_state == EM.NONE
+
+        request = AddParticipantStatusTriggerRequest(
+            actor_id=self.actor.id_,
+            case_id=self.case.id_,
+            vf_state=CS_vf.Vf,
+        )
+        before = set(self.dl.outbox_list())
+        run_in_act(
+            SvcAddParticipantStatusUseCase(
+                self.dl,
+                request,
+                trigger_activity=self.trigger_activity,
+                clock=SystemClock(),
+                **use_case_ports(self.dl),
+            )
+        )
+
+        sent = [self.dl.read(i) for i in set(self.dl.outbox_list()) - before]
+        assert sent, "the Vendor Aware status itself is queued"
+        objects = [getattr(activity, "object_", None) for activity in sent]
+        proposals = [
+            obj
+            for obj in (
+                self.dl.read(o) if isinstance(o, str) else o for o in objects
+            )
+            if isinstance(obj, as_EmbargoEvent)
+        ]
+        assert proposals, (
+            "CSB-09-001: a Vendor entering Vendor Aware with EM None begins "
+            "embargo negotiation"
+        )
 
     @pytest.mark.spec("PCR-08-001")
     @pytest.mark.parametrize(

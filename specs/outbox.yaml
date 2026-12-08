@@ -179,8 +179,14 @@ groups:
     rationale: >-
       ActivityPub's delivery rule: a server posts each activity in an actor's outbox
       to the inbox of every addressee. Vultron inherits it.
-    verification: Integration tests in `test/demo/` confirm that activities queued in an actor's outbox are delivered
-      via HTTP POST to each recipient's inbox endpoint.
+    verification: >-
+      Unit tests in `test/adapters/driving/fastapi/test_outbox_handler.py` check that
+      `outbox_handler` hands every queued activity to delivery, in FIFO order, and
+      drains the queue (`test_outbox_handler_processes_all_items`,
+      `test_outbox_handler_preserves_fifo_order`).
+      `test_handle_outbox_item_delivers_the_sealed_body_verbatim` in
+      `test/adapters/driving/fastapi/test_outbox_handle_item_delivery.py` asserts the
+      emitter receives the sealed body and the activity's recipients.
     stories:
     - story_2022_041
     - story_2022_042

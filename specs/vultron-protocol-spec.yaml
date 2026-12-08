@@ -2079,9 +2079,12 @@ groups:
       child can change what the others may safely disclose and when, so their
       participants must learn of it.
     verification: >-
-      Integration tests in `test/demo/` confirm that embargo revision
-      activities on a child case are forwarded to all sibling child-case
-      participants.
+      No split-family embargo notice exists yet.
+      `test_an_agreed_embargo_change_is_announced_to_the_family` in
+      `test/architecture/test_case_split_planned.py` is a strict `xfail` placeholder: it
+      asserts that a split-family `MessageSemantics` member exists, so it fails the
+      build when the notice lands. The builder then replaces it with a test that a
+      change agreed in one child case reaches the participants of the other child cases.
     stories:
     - story_2022_104
     - story_2022_041
