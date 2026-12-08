@@ -30,7 +30,7 @@ from vultron.measure.baselines import (
     scope_desiderata,
 )
 from vultron.measure.history import CaseEvent, CaseEventKind, EventKind
-from vultron.measure.scoring import UnscoredScope, score_prefix
+from vultron.measure.scoring import UnscoredScope
 from vultron.measure.standing import (
     CaseStanding,
     DesideratumMargin,
@@ -147,8 +147,8 @@ def test_an_unwalked_vendor_reads_not_scored_and_its_tally_counts_them() -> (
         participant=VENDOR,
         rm=RM.RECEIVED,
         case=CaseStanding(em=EM.NONE, pxa=CS_pxa.pxa),
-        score=score_prefix("V"),
-        extended=UnscoredScope(reason="the case stands in no joint state"),
+        sequence=(CSEvent.V,),
+        scope=UnscoredScope(reason="the case stands in no joint state"),
     )
     rows = view.desiderata_rows(
         [unwalked],
@@ -160,13 +160,15 @@ def test_an_unwalked_vendor_reads_not_scored_and_its_tally_counts_them() -> (
         by_code["Ac ≺ P"]
         == view.DESIDERATUM_BADGES[DesideratumStatus.UNSCORED]
     )
-    assert by_code["V ≺ P"] == view.DESIDERATUM_BADGES[DesideratumStatus.MET]
+    # The twelve take chance from the walk too (ADR-0234), so none keeps
+    # a status the walk did not read.
+    assert (
+        by_code["V ≺ P"] == view.DESIDERATUM_BADGES[DesideratumStatus.UNSCORED]
+    )
     (row,) = view.participant_rows([unwalked], NAMES)
-    unscored = len(scope_desiderata()) - len(ORIGINAL)
-    assert f"▫️ {unscored}" in str(row["Desiderata"])
+    assert f"▫️ {len(scope_desiderata())}" in str(row["Desiderata"])
     assert row["Not scored because"] == (
-        "report-handling and embargo desiderata:"
-        " the case stands in no joint state"
+        "every desideratum: the case stands in no joint state"
     )
 
 

@@ -430,6 +430,8 @@ plugins:
         adr/0116-removing-a-participant-withdraws-entitlement-not-membership.md: adr/archived/0116-removing-a-participant-withdraws-entitlement-not-membership.md
         adr/0172-an-active-participant-is-not-closed.md: adr/archived/0172-an-active-participant-is-not-closed.md
         adr/0209-which-checks-run-locally-which-run-only-in-ci-and-when-to-merge-the-base-branch.md: adr/archived/0209-which-checks-run-locally-which-run-only-in-ci-and-when-to-merge-the-base-branch.md
+        adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md: adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md
+        adr/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md: adr/archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
         # ADR-0146 was renamed when it widened from embargo acts to every
         # CASE_MANAGER act (#4983).
         adr/0146-one-atomic-commit-per-embargo-act.md: adr/0146-one-atomic-commit-per-case-manager-act.md

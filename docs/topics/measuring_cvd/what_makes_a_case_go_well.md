@@ -90,7 +90,7 @@ The 2021 report gave the first of them: a fix is deployed only after it is ready
 | Event | Requires | Rule |
 |---|---|---|
 | Fix deployed ($\evD_k$) | A fix ready from some vendor ($\evF_i$) | The vendor fix path; CSB-15-004 for a deployer that is not a vendor |
-| Fix ready ($\evF_i$) | Vendor awareness ($\evV_i$), and the report Accepted, Deferred, or Closed | The vendor fix path; CSB-18-001 |
+| Fix ready ($\evF_i$) | Vendor awareness ($\evV_i$), and the report Accepted, Deferred, or Closed; in the chance model, a report that has passed through Accepted | The vendor fix path; CSB-18-001 and its rationale |
 | Report acceptance ($\evAc_i$) | Report receipt ($\evR_i$), which is vendor awareness for a vendor | The RM model; [Vendor Notification](../process_models/model_interactions/rm_em_cs.md#vendor-notification) |
 | Embargo start ($\evE$) | No public awareness, public exploit, or observed attacks yet | CSB-18-002, CSB-18-003, CSB-18-004 |
 
@@ -186,7 +186,7 @@ The case does not record which vendors the vul affects.
 A vendor that the vul does not affect decides that the report is invalid, and a measure cannot tell this decision from a wrong decision about a real vul.
 Thus a desideratum scoped to valid reports measures the timing of the decisions, and the path preference for correct validation measures whether they were right.
 
-A scope for scoring is one vendor ([ADR-0200](../../adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
+A scope for scoring is one vendor ([ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
 A vendor's scope holds every desideratum of every theme, with each group of equivalent desiderata counted once.
 It leaves out $\evV_i \prec \evF_j$, which is contested ([Handling and Completion](handling_and_completion.md)).
 A participant with no vendor path, such as a deployer that is not also a vendor, has no scope of its own yet.
@@ -203,7 +203,8 @@ The column "Origin" names the report that first listed the desideratum.
 {% include-markdown "./_desiderata_catalog.md" %}
 
 The catalog has no order of desirability.
-The twelve desiderata of the 2021 report are in the order that report printed them, which runs from the rarest by chance to the most common.
+The twelve desiderata of the 2021 report are in the order that report printed them, which runs from the rarest by chance to the most common in that report's model.
+The current model keeps the two rarest first but changes the order below them ([The twelve in 2021 and now](judging_against_chance.md#the-twelve-in-2021-and-now)).
 Rarity by chance tells how much skill a met desideratum shows, not how much the desideratum matters ([The chance baseline of a desideratum](judging_against_chance.md#the-chance-baseline-of-a-desideratum)).
 
 ---

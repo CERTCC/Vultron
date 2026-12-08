@@ -208,15 +208,12 @@ def test_no_embargo_step_changes_d_before_p_for_two_vendors() -> None:
     assert set(changes) == {0}
 
 
-def test_d_before_p_takes_its_chance_from_a_model_with_no_embargo() -> None:
-    """``D ≺ P`` takes its chance from the six-event model, which has no embargo.
-
-    The other desiderata of the end part take theirs from the one-vendor
-    model, which has the embargo.
-    """
+def test_d_before_p_takes_its_chance_from_the_model_with_the_embargo() -> None:
+    """``D ≺ P`` takes its chance from the one-vendor model, which has the
+    embargo, like the other desiderata of the end part (ADR-0234)."""
     assert (
         desideratum_by_notation(r"$\evD \prec \evP$").model
-        is ModelName.CASE_STATE
+        is ModelName.ONE_VENDOR
     )
     assert (
         desideratum_by_notation(r"$\evAc_i \prec \evP$").model

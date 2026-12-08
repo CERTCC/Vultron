@@ -5,10 +5,10 @@ Do not edit by hand: change the catalog, then re-run the command.
 
 | Desideratum | Measured over | Model | Origin |
 |---|---|---|---|
-| $\evD \prec \evP$ | every case | six-event case state | 2021 report |
-| $\evF \prec \evP$ | every case | six-event case state | 2021 report |
-| $\evD \prec \evX$ | every case | six-event case state | 2021 report |
-| $\evD \prec \evA$ | every case | six-event case state | 2021 report |
-| $\evF \prec \evX$ | every case | six-event case state | 2021 report |
-| $\evF \prec \evA$ | every case | six-event case state | 2021 report |
+| $\evD \prec \evP$ | every case | one vendor | 2021 report |
+| $\evF \prec \evP$ | every case | one vendor | 2021 report |
+| $\evD \prec \evX$ | every case | one vendor | 2021 report |
+| $\evD \prec \evA$ | every case | one vendor | 2021 report |
+| $\evF \prec \evX$ | every case | one vendor | 2021 report |
+| $\evF \prec \evA$ | every case | one vendor | 2021 report |
 | $\evF_i \prec \evP$ | every vendor, each scored alone | one vendor | process models |

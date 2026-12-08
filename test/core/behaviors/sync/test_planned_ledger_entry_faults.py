@@ -40,6 +40,7 @@ from vultron.core.behaviors.sync.commit_entries import PlannedLedgerEntry
 from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.ports.sync_activity import SyncActivityPort
+from vultron.errors import VultronValidationError
 
 __all__ = ["bridge", "case_obj", "datalayer"]  # the shared fixtures
 
@@ -87,4 +88,45 @@ def test_an_on_commit_that_raises_is_the_act_s_internal_error(
 
     assert internal is True
     assert "on_commit fault" in message
+    assert _stored(datalayer) == []
+
+
+@pytest.mark.parametrize(
+    "fails",
+    [True, False],
+    ids=[
+        "refused-build-fails-at-its-entry",
+        "refused-build-escapes-by-default",
+    ],
+)
+@pytest.mark.spec("BTND-09-004", "CLP-07-013")
+def test_a_refused_build_fails_only_when_its_plan_says_so(
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_obj: VulnerabilityCase,
+    fails: bool,
+) -> None:
+    """``refused_build_fails`` makes a refused build stop the loop there.
+
+    The node's refusal hook gets the build's reason and the item's index,
+    with no entry to name.  Without it the refusal escapes the tree, past
+    the hook.  Either way the tick keeps nothing.
+    """
+
+    def _refused() -> LedgerEntryToCommit:
+        raise VultronValidationError("the build was refused")
+
+    node = _PlannedAuthorsNode(
+        [
+            _entry(22),
+            PlannedLedgerEntry(build=_refused, refused_build_fails=fails),
+        ]
+    )
+
+    was_internal, message = _run(bridge, node)
+
+    assert was_internal is False
+    assert "the build was refused" in message
+    assert message.startswith("authors declined: ") is fails
+    assert node.refused == ((1, None) if fails else (None, None))
     assert _stored(datalayer) == []

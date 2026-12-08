@@ -65,7 +65,7 @@ from vultron.core.behaviors.case.nodes.participant.common import (
 )
 from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
-    require_latched,
+    LatchedId,
 )
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
@@ -235,6 +235,10 @@ class CheckOnBehalfStatusShapeNode(DataLayerConditionWithPorts):
     RSH-08-007).
     """
 
+    _target_actor_id: LatchedId = LatchedId()
+    """The actor the stored target record names, latched in ``update``;
+    raises when read before."""
+
     def __init__(
         self,
         case_id: str,
@@ -251,21 +255,10 @@ class CheckOnBehalfStatusShapeNode(DataLayerConditionWithPorts):
         self._sender_id = sender_id
         # The target is the actor the stored record names, latched in
         # ``update`` (:func:`on_behalf_target`).
-        self._latched_target_actor_id: str | None = None
+        self._target_actor_id = None
         self._status_id = status_id
         self._expected_roles = on_behalf_roles
         self._status_obj_fallback = status_obj_fallback
-
-    @property
-    def _target_actor_id(self) -> str:
-        """The actor the stored target record names.
-
-        Raises:
-            VultronWiringError: Read before ``update`` latched it.
-        """
-        return require_latched(
-            self.name, self._latched_target_actor_id, "target_actor_id"
-        )
 
     def _violations(self, case: VulnerabilityCase) -> list[str]:
         assert self.datalayer is not None
@@ -313,7 +306,7 @@ class CheckOnBehalfStatusShapeNode(DataLayerConditionWithPorts):
         target = on_behalf_target(self, self._participant_id, self._sender_id)
         if target is None:
             return Status.SUCCESS
-        self._latched_target_actor_id = target
+        self._target_actor_id = target
         case, failure = self._require_case(self._case_id)
         if failure is not None:
             return failure  # Regime 1: the index check needs the case
