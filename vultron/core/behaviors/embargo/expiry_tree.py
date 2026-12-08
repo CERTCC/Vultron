@@ -52,7 +52,6 @@ import py_trees
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import (
     CASE_ID,
-    CAUSE_ID,
     EMBARGO_ID,
     INVITEE_ID,
 )
@@ -64,6 +63,7 @@ from vultron.core.behaviors.embargo.nodes.expiry import (
 )
 from vultron.core.behaviors.embargo.nodes.expiry_commit import (
     CommitAndApplyInviteExpiryNode,
+    InvitationToExpire,
 )
 
 # Keep the old alias so existing imports of CONSENT_CHANGED_KEY from this
@@ -101,12 +101,12 @@ def create_commit_and_record_expiry_tree(
     """
     return with_act_keys(
         CommitAndApplyInviteExpiryNode(name="CommitAndApplyExpiry"),
-        {
-            CASE_ID: case_id,
-            INVITEE_ID: invitee_id,
-            EMBARGO_ID: embargo_id,
-            CAUSE_ID: invite_id or case_id,
-        },
+        InvitationToExpire(
+            case_id=case_id,
+            invitee_id=invitee_id,
+            invite_id=invite_id,
+            embargo_id=embargo_id,
+        ).act_keys(),
     )
 
 

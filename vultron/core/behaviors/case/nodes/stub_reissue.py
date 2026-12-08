@@ -229,22 +229,16 @@ class ReissueStubInvitesNode(
             invite_rsvp_deadline(json.loads(activity_blob)),
         )
         self._reissued.append((stale, activity_id))
-        return self._decision_entries(
+        # The row follows the replacement Invite (RF-08-005).
+        return self._sent_then_rows(
             decision,
-            cause_id=activity_id,
-            # The row follows the replacement Invite (RF-08-005).
-            in_reply_to=activity_id,
-            act_commit=self._sent_just_before(
-                self._sent_activity_entry(
-                    case_id=self.case_id,
-                    activity_id=activity_id,
-                    activity_blob=activity_blob,
-                    semantic_type=INVITE_SEMANTIC_TYPE,
-                ),
-                send=lambda: self._emit_through_seam(
-                    activity_id, activity_blob
-                ),
+            self._sent_activity_entry(
+                case_id=self.case_id,
+                activity_id=activity_id,
+                activity_blob=activity_blob,
+                semantic_type=INVITE_SEMANTIC_TYPE,
             ),
+            send=lambda: self._emit_through_seam(activity_id, activity_blob),
         )
 
     def _invitee_row_decision(

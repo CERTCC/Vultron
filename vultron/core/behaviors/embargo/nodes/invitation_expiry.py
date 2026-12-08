@@ -36,7 +36,6 @@ that entry, as they copy every consent-row change (CM-23-016).
 
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
 from typing import Any, ClassVar
 
 import py_trees
@@ -62,7 +61,9 @@ from vultron.core.behaviors.blackboard_scope import (
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.embargo.nodes.expiry_commit import (
     CommitAndApplyInviteExpiryNode,
+    InvitationToExpire,
 )
+from vultron.core.behaviors.held_children import HoldsChildren
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
@@ -134,20 +135,6 @@ INVITATIONS_TO_EXPIRE_KEY = "invitations_to_expire"
 INVITATION_TO_EXPIRE_KEY = "invitation_to_expire"
 
 
-@dataclass(frozen=True)
-class InvitationToExpire:
-    """One invitation an :class:`ExpireInvitationsNode` expires.
-
-    *invite_id* is the Invite the ledger last recorded for the invitee and
-    embargo, ``None`` when it records none.
-    """
-
-    case_id: str
-    invitee_id: str
-    invite_id: str | None
-    embargo_id: str
-
-
 class _SeedInvitationKeys(SeededKeysDecorator):
     """Seed the expiry step's act keys from the loop's current invitation.
 
@@ -171,12 +158,7 @@ class _SeedInvitationKeys(SeededKeysDecorator):
                 f"{self.name}: work-list item is a {type(item).__name__},"
                 " not an InvitationToExpire"
             )
-        for key, value in (
-            (CASE_ID, item.case_id),
-            (INVITEE_ID, item.invitee_id),
-            (EMBARGO_ID, item.embargo_id),
-            (CAUSE_ID, item.invite_id or item.case_id),
-        ):
+        for key, value in item.act_keys().items():
             storage[key.path] = value
 
 
@@ -193,12 +175,16 @@ class _ExpiryNotCommittedNode(py_trees.behaviour.Behaviour):
         self._expiry = expiry
 
     def update(self) -> Status:
-        reason = BTBridge.get_failure_reason(self._expiry)
-        self._owner._note_not_expired(reason or "the expiry did not commit")
+        # A refused expiry always names why (its ``_fail``).
+        self._owner._note_not_expired(
+            BTBridge.get_failure_reason(self._expiry)
+        )
         return Status.SUCCESS
 
 
-class ExpireInvitationsNode(DataLayerActionWithPorts, StateWriteCapable, ABC):
+class ExpireInvitationsNode(
+    HoldsChildren, DataLayerActionWithPorts, StateWriteCapable, ABC
+):
     """Expire every embargo invitation a subclass selects, one row at a time.
 
     For each ``(participant, embargo_id)`` pair :meth:`_invitations` returns,
@@ -333,7 +319,7 @@ class ExpireInvitationsNode(DataLayerActionWithPorts, StateWriteCapable, ABC):
         )
         self.logger.info("%s: %s", self.name, self.feedback_message)
 
-    def _note_not_expired(self, reason: str) -> None:
+    def _note_not_expired(self, reason: str | None) -> None:
         """Count and log an expiry the ledger did not commit (best-effort)."""
         self._not_expired += 1
         item = py_trees.blackboard.Blackboard.storage.get(
@@ -387,13 +373,6 @@ class ExpireInvitationsNode(DataLayerActionWithPorts, StateWriteCapable, ABC):
             invite_id=invite_id,
             embargo_id=embargo_id,
         )
-
-    def stop(self, new_status: Status) -> None:
-        if new_status == Status.INVALID:
-            for loop in self.children:
-                if loop.status != Status.INVALID:
-                    loop.stop(Status.INVALID)
-        super().stop(new_status)
 
 
 class ExpireOverdueInvitesNode(ExpireInvitationsNode):

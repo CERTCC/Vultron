@@ -454,7 +454,7 @@ class TestSweepScope:
             ),
         )
 
-        with caplog.at_level("WARNING"):
+        with caplog.at_level("INFO"):
             status = _sweep(dl)
 
         assert status is py_trees.common.Status.SUCCESS
@@ -465,6 +465,9 @@ class TestSweepScope:
         assert any(
             "could not expire the Invite" in r.getMessage()
             for r in caplog.records
+        )
+        assert any(
+            "expired 1 of 2 overdue" in r.getMessage() for r in caplog.records
         )
 
     @pytest.mark.spec("CLP-10-025")
@@ -755,3 +758,48 @@ def test_an_expiry_item_of_the_wrong_type_is_a_wiring_fault() -> None:
             list(scope.tick())
     finally:
         storage.pop(f"/{INVITATION_TO_EXPIRE_KEY}", None)
+
+
+@pytest.mark.spec("CM-28-015")
+@pytest.mark.parametrize(
+    ("planned", "tried", "not_expired", "expected"),
+    [
+        pytest.param(2, 2, 0, "expired 2 of 2", id="all"),
+        pytest.param(2, 2, 1, "expired 1 of 2", id="one-refused"),
+        pytest.param(3, 2, 0, "expired 2 of 3", id="one-skipped"),
+        pytest.param(3, 2, 1, "expired 1 of 3", id="skipped-and-refused"),
+    ],
+)
+def test_the_sweep_reports_the_expiries_it_kept(
+    planned: int, tried: int, not_expired: int, expected: str
+) -> None:
+    """A skipped participant (no actor) is selected but never tried; a
+    refused expiry is tried but not kept; neither counts as expired."""
+    from vultron.core.behaviors.embargo.nodes.invitation_expiry import (
+        ExpireOverdueInvitesNode,
+    )
+
+    node = ExpireOverdueInvitesNode()
+    node._case_id = _CASE_ID
+    node._planned = planned
+    node._not_expired = not_expired
+
+    node._report(tried)
+
+    assert node.feedback_message.startswith(expected)
+    assert f"on case '{_CASE_ID}' (CM-28-015)" in node.feedback_message
+
+
+def test_a_sweep_with_nothing_selected_reports_none() -> None:
+    from vultron.core.behaviors.embargo.nodes.invitation_expiry import (
+        ExpireOverdueInvitesNode,
+    )
+
+    node = ExpireOverdueInvitesNode()
+    node._case_id = _CASE_ID
+
+    node._report(0)
+
+    assert node.feedback_message == (
+        f"no overdue embargo Invite on case '{_CASE_ID}'"
+    )

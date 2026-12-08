@@ -201,10 +201,10 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
 
     def _after_embargo_entries(self) -> Status:
         # Indexed once the Invite has committed and been sent: the index
-        # follows the entry that records it (CLP-07-013).
-        if (status := super()._after_embargo_entries()) is Status.SUCCESS:
-            self._index_relayed()
-        return status
+        # follows the entry that records it (CLP-07-013).  Indexed before
+        # the base logs the relay, so a failed index logs no relay.
+        self._index_relayed()
+        return super()._after_embargo_entries()
 
     @staticmethod
     def _open_revision(

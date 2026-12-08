@@ -543,8 +543,8 @@ def test_the_scan_finds_the_known_commit_caused_emits() -> None:
         f"{core}/case/nodes/invite_ledger_backfill.py"
         "::EmitAnnounceCaseToInviteeNode.update",
         f"{core}/case/nodes/update.py::BroadcastCaseUpdateNode._build_to",
-        f"{core}/embargo/nodes/relay.py"
-        "::RelayEmbargoInviteToEachNode._relay_to",
+        f"{core}/embargo/decided_entries.py"
+        "::ComposesEmbargoDecisionCommits._sent_then_rows",
         f"{core}/case/nodes/proposal_ledger.py"
         "::CommitNativeLedgerEntriesNode._queue_participant_records",
     } <= sites, sorted(sites)

@@ -1016,10 +1016,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         #   request_id, a tick-time value helper with no key to read
         "vultron/core/behaviors/embargo/copy_commit.py::consent_row_entry::in_reply_to": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::_answer_out_of::case_id": 6588,
-        # #6726: the act's immediate cause (RF-08-005); as #6464's
-        #   request_id, a tick-time value helper with no key to read
-        # #6726: the act's immediate cause (RF-08-005); as #6464's
-        #   request_id, a tick-time value helper with no key to read
         "vultron/core/behaviors/embargo/decided_entries.py::decide_embargo_act::case_id": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::decide_on_stage::case_id": 6588,
         "vultron/core/behaviors/embargo/embargo_clock_decisions.py::embargo_clock_decisions::case_id": 6588,

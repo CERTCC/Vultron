@@ -11,6 +11,7 @@ from py_trees.common import Status
 
 from vultron.core.behaviors.act_transaction import ActTransaction
 from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.held_children import HoldsChildren
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.sync.ledger_entry_input import (
@@ -118,7 +119,7 @@ class _StepFailed(Exception):
     """Raised inside the act's transaction to roll back a failed step."""
 
 
-class ComposesLedgerCommit(DataLayerActionWithPorts):
+class ComposesLedgerCommit(HoldsChildren, DataLayerActionWithPorts):
     """A node whose act ends in a commit of the entry it authors (BT-25-001).
 
     The node holds the commit subtree (:func:`create_commit_log_entry_tree`)
@@ -329,13 +330,6 @@ class ComposesLedgerCommit(DataLayerActionWithPorts):
             self.feedback_message = reason
         for commit in self.children:
             commit.stop(Status.INVALID)
-
-    def stop(self, new_status: Status) -> None:
-        if new_status == Status.INVALID:
-            for commit in self.children:
-                if commit.status != Status.INVALID:
-                    commit.stop(Status.INVALID)
-        super().stop(new_status)
 
 
 class EmitsWithComposedCommit(ComposesLedgerCommit, _EmitSingleActivityBase):

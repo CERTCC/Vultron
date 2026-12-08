@@ -70,6 +70,7 @@ from vultron.core.behaviors.embargo_entry_commits import (
     ComposesEmbargoEntryCommits,
 )
 from vultron.core.behaviors.sync.commit_entries import PlannedLedgerEntry
+from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.models.embargo_apply import (
     ConsentRowChange,
     ConsentRowVerb,
@@ -375,6 +376,27 @@ class ComposesEmbargoDecisionCommits(ComposesEmbargoEntryCommits):
                 at=at,
             ),
             act_commit,
+        )
+
+    def _sent_then_rows(
+        self,
+        decision: EmbargoDecision,
+        sent: LedgerEntryToCommit,
+        send: Callable[[], object],
+    ) -> list[PlannedEmbargoEntry]:
+        """The entries of an activity this node sends, then of its rows.
+
+        *sent* records the activity, which *send* queues just before *sent*
+        commits (ADR-0119,
+        :meth:`~vultron.core.behaviors.sync.commit_entries.ComposesLedgerCommits._sent_just_before`);
+        each consent row *decision* changes follows, naming the activity,
+        its immediate cause, in its thread (RF-08-005).
+        """
+        return self._decision_entries(
+            decision,
+            cause_id=sent.object_id,
+            in_reply_to=sent.object_id,
+            act_commit=self._sent_just_before(sent, send),
         )
 
     def _plan_decision(

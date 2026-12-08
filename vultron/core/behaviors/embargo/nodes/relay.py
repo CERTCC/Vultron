@@ -376,21 +376,16 @@ class RelayEmbargoInviteToEachNode(
             (self._embargo_id, recipient_id, self._attributed_to())
         )
         # Sent, then recorded: the entry records a completed act (ADR-0119);
-        # the row's Update follows and names the Invite, its immediate
-        # cause (RF-08-005), then the row is copied in (ADR-0124).
-        return self._decision_entries(
+        # the row's Update follows, then the row is copied in (ADR-0124).
+        return self._sent_then_rows(
             decision,
-            cause_id=activity_id,
-            in_reply_to=activity_id,
-            act_commit=self._sent_just_before(
-                self._sent_activity_entry(
-                    case_id=self._case_id,
-                    activity_id=activity_id,
-                    activity_blob=blob,
-                    semantic_type=self._SEMANTIC_TYPE,
-                ),
-                send=lambda: self._queue(activity_id),
+            self._sent_activity_entry(
+                case_id=self._case_id,
+                activity_id=activity_id,
+                activity_blob=blob,
+                semantic_type=self._SEMANTIC_TYPE,
             ),
+            send=lambda: self._queue(activity_id),
         )
 
     def _decide_invite(
