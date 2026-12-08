@@ -704,11 +704,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/nodes/invite_actor_emit.py::commit_stub_invite::activity_id": 6585,
         "vultron/core/behaviors/case/nodes/invite_actor_emit.py::commit_stub_invite::actor_id": 6585,
         "vultron/core/behaviors/case/nodes/invite_actor_emit.py::commit_stub_invite::case_id": 6585,
-        "vultron/core/behaviors/case/nodes/invite_reject_participant.py::_commit_latest_status::actor_id": 6585,
-        "vultron/core/behaviors/case/nodes/invite_reject_participant.py::_commit_latest_status::case_id": 6585,
-        # #6726: the act's immediate cause (RF-08-005); as #6464's
-        #   request_id, a tick-time value helper with no key to read
-        "vultron/core/behaviors/case/nodes/invite_reject_participant.py::_commit_latest_status::in_reply_to": 6585,
         "vultron/core/behaviors/case/nodes/ledger_payload.py::_extract_payload_snapshot::activity": 6585,
         "vultron/core/behaviors/case/nodes/ledger_payload.py::carries_no_received_body::activity": 6585,
         "vultron/core/behaviors/case/nodes/ledger_payload.py::unrecordable_resend_reason::activity_id": 6585,
@@ -889,14 +884,14 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/ownership_transfer_tree/replies.py::create_undo_ownership_transfer_tree::offer_id": 6586,
         "vultron/core/behaviors/case/ownership_transfer_tree/replies.py::create_undo_ownership_transfer_tree::sender_id": 6586,
         "vultron/core/behaviors/case/ownership_transfer_tree/replies.py::create_undo_ownership_transfer_tree::undo_id": 6586,
-        "vultron/core/behaviors/case/participant_ledger.py::commit_case_participant_added::actor_id": 6586,
-        "vultron/core/behaviors/case/participant_ledger.py::commit_case_participant_added::case_id": 6586,
-        "vultron/core/behaviors/case/participant_ledger.py::commit_participant_status_added::actor_id": 6586,
-        "vultron/core/behaviors/case/participant_ledger.py::commit_participant_status_added::case_id": 6586,
+        "vultron/core/behaviors/case/participant_ledger.py::case_participant_added_entry::actor_id": 6586,
+        "vultron/core/behaviors/case/participant_ledger.py::case_participant_added_entry::case_id": 6586,
+        "vultron/core/behaviors/case/participant_ledger.py::participant_status_added_entry::actor_id": 6586,
+        "vultron/core/behaviors/case/participant_ledger.py::participant_status_added_entry::case_id": 6586,
         # #6726: the act's immediate cause (RF-08-005); as #6464's
         #   request_id, a tick-time value helper with no key to read
-        "vultron/core/behaviors/case/participant_ledger.py::commit_case_participant_added::in_reply_to": 6586,
-        "vultron/core/behaviors/case/participant_ledger.py::commit_participant_status_added::in_reply_to": 6586,
+        "vultron/core/behaviors/case/participant_ledger.py::case_participant_added_entry::in_reply_to": 6586,
+        "vultron/core/behaviors/case/participant_ledger.py::participant_status_added_entry::in_reply_to": 6586,
         "vultron/core/behaviors/case/refusal_notice_received_tree.py::refusal_notice_received_tree::case_id": 6586,
         "vultron/core/behaviors/case/refusal_notice_received_tree.py::refusal_notice_received_tree::expected_sender_sequence": 6586,
         "vultron/core/behaviors/case/refusal_notice_received_tree.py::refusal_notice_received_tree::refusal_reason": 6586,
