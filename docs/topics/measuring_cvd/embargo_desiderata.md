@@ -182,7 +182,7 @@ The Case Owner decides the revision: its `Update(EmbargoEvent)` setting `status`
 
 For the case, the measure is the number of the Case Owner's activation entries that activate a revision while an embargo is in force.
 The revision proposals that the Case Owner did not activate are a second, separate count.
-A revision proposal is a proposal made while an embargo is in force.
+A revision proposal is a proposal made while an embargo is in force, a default embargo included.
 The count includes each such proposal that the Case Owner rejected, that the CASE_MANAGER canceled, or that is still open.
 Each activation names the proposal that it activates, and the proposal entry names the participant that proposed it.
 Thus the count of revisions is also split by the proposing participant.

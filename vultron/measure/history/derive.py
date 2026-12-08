@@ -371,8 +371,6 @@ class _Deriver:
                 context.log_index, "an embargo proposal names no embargo"
             )
             return
-        if not self.register.propose(embargo_id):
-            return
         proposer = (
             actor_uri(
                 first_present(context.payload, "attributedTo", "attributed_to")
@@ -380,9 +378,13 @@ class _Deriver:
             or context.actor
         )
         if proposer is None:
+            # Left unopened, so a later Invite naming its proposer, such as
+            # a relayed copy, still records the proposal.
             self._unreadable(
                 context.log_index, "an embargo proposal names no proposer"
             )
+            return
+        if not self.register.propose(embargo_id):
             return
         self.events.append(
             context.event(

@@ -35,6 +35,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    PositiveInt,
     computed_field,
     model_validator,
 )
@@ -394,7 +395,7 @@ class CasePathCounts(BaseModel):
 
     default_replaced: bool = False
     revisions: int = Field(default=0, ge=0)
-    revisions_by_proposer: dict[NonEmptyString, int] = Field(
+    revisions_by_proposer: dict[NonEmptyString, PositiveInt] = Field(
         default_factory=dict
     )
     revisions_without_proposal: int = Field(default=0, ge=0)
@@ -410,8 +411,6 @@ class CasePathCounts(BaseModel):
             problems.append(
                 "the outlive readings are one per signal, in P, X, A order"
             )
-        if any(count < 1 for count in self.revisions_by_proposer.values()):
-            problems.append("a proposer is listed with no revision")
         split = sum(self.revisions_by_proposer.values())
         if split + self.revisions_without_proposal != self.revisions:
             problems.append(

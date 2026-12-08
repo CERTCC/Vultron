@@ -801,6 +801,17 @@ def test_a_proposal_naming_no_embargo_or_proposer_is_reported() -> None:
         (no_embargo, "an embargo proposal names no embargo"),
         (no_proposer, "an embargo proposal names no proposer"),
     ]
+    # The unreadable Invite opened no entry, so a relayed copy naming the
+    # proposer still records the proposal.
+    relayed = ledger.add(
+        "invite_to_embargo_on_case",
+        "Invite",
+        CM,
+        embargo(EMBARGO_2),
+        **_relay(REPORTER),
+    )
+    (proposal,) = ledger.history().of_kind(EventKind.EMBARGO_PROPOSED)
+    assert (proposal.log_index, proposal.proposer) == (relayed, REPORTER)
 
 
 @pytest.mark.spec("CEH-04-005")

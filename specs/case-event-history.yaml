@@ -1771,14 +1771,17 @@ groups:
     rationale: >-
       The Case Owner decides each revision (EP-09-005), and a proposal it did not
       activate is churn the activation count does not show. A proposal made with no
-      embargo in force revises nothing, so it is not counted. The count reads the
-      proposal and start events only, and does not split by how a proposal stopped.
+      embargo in force revises nothing, so it is not counted, while a default embargo
+      is in force, so a proposal against it is. The count reads the proposal and
+      start events only, and does not split by how a proposal stopped.
     verification: >-
       `test/measure/preferences/test_count.py::test_a_rejected_a_cancelled_and_an_open_proposal_are_unactivated`
       asserts a rejected, a cancelled and an open revision proposal count three, and
       the activated one none;
       `test/measure/preferences/test_count.py::test_a_proposal_with_no_embargo_in_force_is_no_revision_proposal`
-      asserts a proposal with no embargo in force is not counted.
+      asserts a proposal with no embargo in force is not counted, and
+      `test/measure/preferences/test_count.py::test_a_proposal_against_the_default_embargo_is_a_revision_proposal`
+      that a rejected proposal against the default embargo is.
     relationships:
     - rel_type: depends_on
       spec_id: CEH-04-021

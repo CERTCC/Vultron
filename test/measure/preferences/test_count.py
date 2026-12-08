@@ -300,6 +300,26 @@ def test_a_rejected_a_cancelled_and_an_open_proposal_are_unactivated() -> None:
 
 
 @pytest.mark.spec("CEH-08-007")
+def test_a_proposal_against_the_default_embargo_is_a_revision_proposal() -> (
+    None
+):
+    """The default embargo is in force, so a rejected proposal to replace
+    it is counted; only an activated replacement is left out."""
+    ledger = Ledger()
+    ledger.standard_genesis()
+    _propose(ledger, REPORTER, EMBARGO_2)
+    ledger.add(
+        "reject_embargo_proposal_on_case",
+        "Update",
+        OWNER,
+        {**embargo(EMBARGO_2), "status": "REJECTED"},
+    )
+    case = _counts(ledger).case
+    assert (case.unactivated_proposals, case.revisions) == (1, 0)
+    assert case.default_replaced is False
+
+
+@pytest.mark.spec("CEH-08-007")
 def test_a_proposal_with_no_embargo_in_force_is_no_revision_proposal() -> None:
     """A first proposal revises nothing, so one left open is not counted;
     nor is one made after the embargo in force ended."""
@@ -343,14 +363,15 @@ def test_the_revisions_are_split_by_their_proposers() -> None:
     assert case.unactivated_proposals == 0
 
 
+@pytest.mark.spec("CEH-08-008")
 @pytest.mark.parametrize(
     ("fields", "message"),
     [
         ({"revisions": 1}, "do not sum"),
         ({"revisions_by_proposer": {VENDOR: 1}}, "do not sum"),
         (
-            {"revisions": 1, "revisions_by_proposer": {VENDOR: 0}},
-            "with no revision",
+            {"revisions": 0, "revisions_by_proposer": {VENDOR: 0}},
+            "greater than 0",
         ),
     ],
 )
