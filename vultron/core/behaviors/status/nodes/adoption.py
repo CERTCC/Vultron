@@ -107,11 +107,11 @@ class PublicStateClaimsSupportedNode(DataLayerConditionWithPorts):
             " evidence (RSH-07-010)"
         )
         self.logger.info(
-            "%s: case '%s' does not adopt %s: %s",
+            "%s: case '%s' does not adopt: %s (actor_id=%s)",
             self.name,
             case_id,
-            signals,
             self.feedback_message,
+            self.actor_id,
         )
         return Status.FAILURE
 

@@ -135,7 +135,7 @@ It chooses whether to adopt the reported `pxaState` for the case.
 It adopts the Case Owner's own report without asking for approval (RSH-07-006).
 The protocol's default is that it adopts any other participant's report only with the Case Owner's authorization (RSH-07-001).
 The reference implementation does not yet send that request.
-Its server is configured with the permissive policy instead, so it adopts the report without asking.
+Its server is configured with the permissive policy instead, so it adopts a report that links its evidence without asking (RSH-07-010).
 If it adopts the change, the CASE_MANAGER commits it as an `Add(CaseStatus)` entry to the case ledger.
 That case status carries your bases, with `SENDER` written as `PARTICIPANT` and your actor id (RSH-09-018).
 While an embargo is active or proposed, it then ends or abandons the embargo (RSH-03-001, RSH-03-007).

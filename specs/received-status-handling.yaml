@@ -974,7 +974,8 @@ groups:
       that choice.
     rationale: >
       A permissive backend lets any admitted participant change canonical case
-      state with no Case Owner confirmation. Making it explicit and documented
+      state with no Case Owner confirmation, for a claim that links its
+      evidence (RSH-07-010). Making it explicit and documented
       keeps that a visible operator decision, never a silent default
       (ADR-0076). Split from RSH-07-003, which states the permission.
     verification: >-
