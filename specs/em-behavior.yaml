@@ -4070,8 +4070,10 @@ groups:
       (EP-09-004). Other terms under a held id are a second embargo, so a proposal
       of them would leave the register and the held record disagreeing. The
       Invite routes as sent (ADR-0224), so the guard reads the held record by id
-      (HP-08-006). Only the terms are compared: the status, the replaced embargo
-      and the termination change by register steps, not by the sender.
+      (HP-08-006). Only the terms are compared: the status, the replaced embargo,
+      the termination and the start change by register steps, not by the sender.
+      The start is set when the embargo is accepted (VP-05-003), so an Invite
+      that reuses a held id and differs only in its start is not refused.
     verification: >-
       `test_an_inline_embargo_reusing_a_held_id_with_other_terms_is_refused` in
       `test/core/behaviors/embargo/nodes/test_relay.py` asserts that the guard
