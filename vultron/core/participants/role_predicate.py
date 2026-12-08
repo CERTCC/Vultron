@@ -49,7 +49,11 @@ from vultron.enums.roles import CVDRole
 from vultron.errors import VultronOwnRecordMissingError
 from vultron.primitives import same_actor_id
 
-__all__ = ["has_role", "require_indexed_record_readable"]
+__all__ = [
+    "has_role",
+    "require_indexed_record_readable",
+    "require_indexed_record_readable_at_case_manager",
+]
 
 
 def has_role(
@@ -73,11 +77,16 @@ def has_role(
     is a union over the actor's participant records (CM-26-001), so any
     record of *actor_id* that holds *role* answers ``True``.
 
-    A record the case's index names but the store cannot supply is skipped,
-    so a broken store also answers ``False``.  Where that ``False`` admits an
-    act or picks a branch, call :func:`require_indexed_record_readable`
-    first; otherwise the fault runs the act on the wrong branch (#4097).
-    Whether this function should raise on the fault itself is #7090.
+    On the CASE_MANAGER's own copy of the case, a record the case's index
+    names for *actor_id* that the store cannot supply raises
+    :class:`~vultron.errors.VultronOwnRecordMissingError`
+    (:func:`require_indexed_record_readable_at_case_manager`): the manager
+    wrote that index entry itself, so the gap is its own fault, never "holds
+    no role" (BTND-09-004, #7090).  On a participant's copy the record is
+    skipped and the answer is ``False``: that copy may not have caught up
+    with the manager yet (#7110).  Where a ``False`` on a participant's copy
+    admits an act or picks a branch, call
+    :func:`require_indexed_record_readable` first (#4097).
 
     Ids are compared with
     :func:`~vultron.primitives.same_actor_id`, which absorbs a trailing
@@ -118,6 +127,7 @@ def has_role(
     case = dl.read_case(case_id)
     if case is None:
         return False
+    require_indexed_record_readable_at_case_manager(actor_id, case, dl)
     if role is CVDRole.CASE_MANAGER:
         manager_id = resolve_case_manager_id(case, dl)
         return manager_id is not None and same_actor_id(manager_id, actor_id)
@@ -130,16 +140,45 @@ def has_role(
     return False
 
 
+def _unreadable_indexed_record_id(
+    actor_id: str, case: VulnerabilityCase, dl: CasePersistence
+) -> str | None:
+    """The id *case*'s index names for *actor_id* when nothing supplies it.
+
+    ``None`` when the index names no record for *actor_id*, when the store
+    holds the record, or when an inline ``CaseParticipant`` in
+    ``case_participants`` carries it, as
+    :func:`~vultron.core.participants._lookup.iter_case_participants` reads
+    it in place of the stored record during bootstrap.
+    """
+    participant_id = participant_id_for_actor(
+        case.actor_participant_index, actor_id
+    )
+    if participant_id is None:
+        return None
+    if isinstance(dl.read(participant_id), CaseParticipant):
+        return None
+    if any(
+        isinstance(ref, CaseParticipant) and ref.id_ == participant_id
+        for ref in case.case_participants
+    ):
+        return None
+    return participant_id
+
+
 def require_indexed_record_readable(
     actor_id: str, case: VulnerabilityCase, dl: CasePersistence
 ) -> None:
     """Raise when *case*'s index names a record for *actor_id* that is gone.
 
     Call it before :func:`has_role` where a ``False`` answer admits the act
-    or picks a branch, such as "the sender is not the Case Owner".
-    :func:`has_role` skips a record the store cannot supply, so without this
-    check a broken store reads as "holds no role", and the act runs on the
-    wrong branch (#4097, AGENTS.md: refusal arms fail toward admit).
+    or picks a branch, such as "the sender is not the Case Owner", on any
+    copy of the case.  On a participant's copy :func:`has_role` skips a
+    record the store cannot supply, so without this check a broken store
+    reads as "holds no role", and the act runs on the wrong branch (#4097,
+    AGENTS.md: refusal arms fail toward admit).  On the CASE_MANAGER's copy
+    :func:`has_role` raises by itself
+    (:func:`require_indexed_record_readable_at_case_manager`).
 
     An actor the index does not name passes: "not a participant" is the
     sender guard's question, not this one.  An inline ``CaseParticipant`` in
@@ -153,16 +192,48 @@ def require_indexed_record_readable(
             The id comes from this actor's own case, so the fault is internal,
             never the sender's (BTND-09-004, #6922).
     """
-    participant_id = participant_id_for_actor(
-        case.actor_participant_index, actor_id
-    )
+    participant_id = _unreadable_indexed_record_id(actor_id, case, dl)
+    if participant_id is not None:
+        raise VultronOwnRecordMissingError("CaseParticipant", participant_id)
+
+
+def require_indexed_record_readable_at_case_manager(
+    actor_id: str, case: VulnerabilityCase, dl: CasePersistence
+) -> None:
+    """Raise on an unreadable indexed record, on the CASE_MANAGER's copy only.
+
+    Call it wherever a participant record is read to answer "does *actor_id*
+    hold this role" or "is *actor_id* a participant" (:func:`has_role`, the
+    sender-entitlement guards).  The CASE_MANAGER writes every entry of its
+    case's ``actor_participant_index`` together with the record it names, so
+    on its copy a record the index names that neither the store nor an
+    inline copy supplies is its own broken state: answering "no role" or
+    "not a participant" would refuse the sender for the manager's fault
+    (BTND-09-004, ADR-0223, #7090).
+
+    On a participant's copy the same gap passes: that copy may not yet hold
+    every record the manager's index names, so the caller keeps its tolerant
+    answer.  A "sync in progress" signal for that window is #7110; until it
+    exists, do not widen this check to participant copies.
+
+    The copy is the CASE_MANAGER's when *dl*'s own actor holds the case's
+    CASE_MANAGER role, asked of :func:`has_role` (ARCH-24-008).  The role is
+    read only when a record is missing, so a sound store pays one index
+    lookup and one read.  When the missing record is *dl*'s own actor's,
+    that question cannot be answered from the roster, so the gap passes as
+    on a participant's copy; the check also stops there, so the
+    :func:`has_role` call below never re-enters it.
+
+    Raises:
+        VultronOwnRecordMissingError: *dl* is the CASE_MANAGER's store and
+            the index names a record for *actor_id* that nothing supplies.
+    """
+    participant_id = _unreadable_indexed_record_id(actor_id, case, dl)
     if participant_id is None:
         return
-    if isinstance(dl.read(participant_id), CaseParticipant):
+    store_actor_id = dl.actor_id
+    if same_actor_id(actor_id, store_actor_id):
         return
-    if any(
-        isinstance(ref, CaseParticipant) and ref.id_ == participant_id
-        for ref in case.case_participants
-    ):
+    if not has_role(store_actor_id, case.id_, CVDRole.CASE_MANAGER, dl):
         return
     raise VultronOwnRecordMissingError("CaseParticipant", participant_id)

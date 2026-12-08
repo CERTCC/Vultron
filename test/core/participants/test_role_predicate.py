@@ -27,6 +27,7 @@ from vultron.core.participants._lookup import iter_case_participants
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.participants.role_predicate import has_role
 from vultron.enums.roles import CVDRole
+from vultron.errors import VultronOwnRecordMissingError
 
 CASE_ID = "https://example.org/cases/role-predicate"
 MANAGER_ID = "https://example.org/actors/coordinator"
@@ -295,3 +296,91 @@ def test_authority_agrees_with_the_single_resolver(
 
     # Every other role is still answered from the roster, by union.
     assert has_role(VENDOR_ID, CASE_ID, CVDRole.VENDOR, seeded) is True
+
+
+# ---------------------------------------------------------------------------
+# An index entry whose record the store cannot supply (#7090)
+# ---------------------------------------------------------------------------
+
+OWNER_RECORD_ID = f"{CASE_ID}/participants/owner"
+
+
+def _store_with_unreadable_owner(
+    store_actor_id: str, *, inline_owner: bool = False
+) -> SqliteDataLayer:
+    """A copy of the case whose index names an Owner record it does not store.
+
+    *store_actor_id* names whose copy it is: the CASE_MANAGER's or a
+    participant's.  With *inline_owner* the case carries the record inline,
+    as a bootstrap copy does before its records are stored.
+    """
+    store = SqliteDataLayer("sqlite:///:memory:", actor_id=store_actor_id)
+    manager = _participant("manager", MANAGER_ID, CVDRole.CASE_MANAGER)
+    vendor = _participant("vendor", VENDOR_ID, CVDRole.VENDOR)
+    owner = _participant("owner", OWNER_ID, CVDRole.CASE_OWNER)
+    store.create(manager)
+    store.create(vendor)
+    store.create(
+        make(
+            VulnerabilityCase,
+            id_=CASE_ID,
+            name="ROLE-PREDICATE",
+            attributed_to=OWNER_ID,
+            case_participants=[
+                manager.id_,
+                vendor.id_,
+                owner if inline_owner else OWNER_RECORD_ID,
+            ],
+            actor_participant_index={
+                MANAGER_ID: manager.id_,
+                VENDOR_ID: vendor.id_,
+                OWNER_ID: OWNER_RECORD_ID,
+            },
+        )
+    )
+    return store
+
+
+@pytest.mark.spec("BTND-09-004")
+@pytest.mark.parametrize(
+    "role", [CVDRole.CASE_OWNER, CVDRole.VENDOR, CVDRole.CASE_MANAGER]
+)
+def test_the_case_managers_unreadable_record_is_an_internal_error(
+    role: CVDRole,
+) -> None:
+    """On the manager's own copy the gap raises, never "holds no role"."""
+    store = _store_with_unreadable_owner(MANAGER_ID)
+
+    with pytest.raises(VultronOwnRecordMissingError) as raised:
+        has_role(OWNER_ID, CASE_ID, role, store)
+
+    assert raised.value.resource_id == OWNER_RECORD_ID
+
+
+@pytest.mark.spec("BTND-09-004")
+def test_the_gap_on_the_case_managers_copy_spares_other_actors() -> None:
+    """Only the actor whose record is missing is a fault; others answer."""
+    store = _store_with_unreadable_owner(MANAGER_ID)
+
+    assert has_role(VENDOR_ID, CASE_ID, CVDRole.VENDOR, store) is True
+    assert has_role(STRANGER_ID, CASE_ID, CVDRole.VENDOR, store) is False
+
+
+@pytest.mark.spec("CM-02-011")
+def test_a_participants_copy_with_the_gap_answers_false() -> None:
+    """A participant's copy may not have caught up yet, so it stays tolerant.
+
+    The manager's index can name a record the participant's copy does not
+    hold yet (#7110), so the answer stays today's ``False``.
+    """
+    store = _store_with_unreadable_owner(VENDOR_ID)
+
+    assert has_role(OWNER_ID, CASE_ID, CVDRole.CASE_OWNER, store) is False
+
+
+@pytest.mark.spec("CM-02-011")
+def test_an_inline_bootstrap_copy_fills_the_gap_at_the_case_manager() -> None:
+    """Before the record is stored, the case's inline copy answers for it."""
+    store = _store_with_unreadable_owner(MANAGER_ID, inline_owner=True)
+
+    assert has_role(OWNER_ID, CASE_ID, CVDRole.CASE_OWNER, store) is True
