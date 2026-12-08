@@ -25,21 +25,15 @@ writes a run the walk did not reach is a site too, unless it is a runner of
 the act's own tree, named in the pinned exemption set
 :data:`TREE_RUNNER_EXEMPTIONS`.
 
-:data:`KNOWN_NESTED_TREE_RUN_SITES` lists the sites still to convert, each
-tagged with the Task of Epic #6644 that converts it.  The list is exact: a
-site it does not hold fails, and so does an entry the walk no longer finds.
-A Task deletes its entries in the commit that converts them and never adds
-one; an entry reached through more than one Task's sites carries the Task
-expected to land last, and whichever PR stops it reaching a run deletes it.
-#6554 empties the list.
-
-Editing the list: one entry per line, grouped by Task, sorted by path inside
-each group, a blank line between groups, so parallel PRs edit separate lines.
+The walk finds no site, and the test fails on the first one: a node that
+needs a subtree composes it as a child of the act's one tree, and a step
+whose count is known only at run time is one subtree under a
+``WorkListLoop`` (BT-25-001, BT-25-002, ADR-0207).
 """
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from types import MappingProxyType
 
 import pytest
 
@@ -50,14 +44,6 @@ from test.architecture._nested_tree_runs import (
     build_nested_run_corpus,
     synthetic_corpus,
 )
-
-#: The Tasks of Epic #6644 that convert the remaining sites.
-_OWNERS: frozenset[int] = frozenset()
-
-# Keyed ``<path>::<qualname>``.  Delete an entry in the commit that converts
-# it; never add one.
-# owner: #6554
-KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType({})
 
 # A pinned exemption set, not a ratchet: the functions that run the act's one
 # tree (the bridge's entry point and its setup and execute steps, the
@@ -107,43 +93,22 @@ def walk() -> _Walk:
     return _Walk(reached, entered, corpus.run_writers(CORE_ROOT))
 
 
-def _diff(found: Sites, known: Mapping[str, int]) -> str:
-    lines: list[str] = []
-    new = sorted(found.keys() - known.keys())
-    gone = sorted(known.keys() - found.keys())
-    if new:
-        lines.append(
-            "NEW nested tree runs reached from a BT node — compose the"
-            " subtree as a child, or a run-time count as a WorkListLoop"
-            " (BT-25-001, BT-25-002); never add an entry:"
-        )
-        lines += [f"  + {s}  ({'; '.join(sorted(found[s]))})" for s in new]
-    if gone:
-        lines.append(
-            "CONVERTED sites (delete these entries from"
-            " KNOWN_NESTED_TREE_RUN_SITES):"
-        )
-        lines += [f"  - {s}  (#{known[s]})" for s in gone]
+def refusal(found: Sites) -> str:
+    """The failure for *found*: each site, what it reaches, and the fix."""
+    lines = [
+        "A BT node reaches a tree run of its own, which BT-25-001 forbids"
+        " (ADR-0207).  Compose the subtree as a child of the act's one tree,"
+        " or, for a count known only at run time, make it one subtree under"
+        " a WorkListLoop (BT-25-002).  Sites:",
+    ]
+    lines += [f"  {s}  ({'; '.join(sorted(found[s]))})" for s in sorted(found)]
     return "\n".join(lines)
 
 
 @pytest.mark.spec("BT-25-001")
-def test_no_node_reaches_a_nested_tree_run_outside_the_known_sites(
-    walk: _Walk,
-) -> None:
+def test_no_node_runs_a_nested_tree(walk: _Walk) -> None:
     found = walk.found
-    assert found.keys() == KNOWN_NESTED_TREE_RUN_SITES.keys(), "\n" + _diff(
-        found, KNOWN_NESTED_TREE_RUN_SITES
-    )
-
-
-def test_every_known_site_names_a_converting_task() -> None:
-    stray = {
-        site: owner
-        for site, owner in KNOWN_NESTED_TREE_RUN_SITES.items()
-        if owner not in _OWNERS
-    }
-    assert not stray, stray
+    assert not found, refusal(found)
 
 
 def test_every_runner_exemption_still_runs_a_tree_unreached(
@@ -181,6 +146,37 @@ def _sites(source: str, others: Mapping[str, str] | None = None) -> Sites:
         {_NODES: source, **(others or {})}
     ).nested_run_sites(BEHAVIORS_ROOT)
     return sites
+
+
+def test_a_synthetic_nested_run_is_refused_by_site() -> None:
+    """The ratchet's own check refuses a node's run and an unreached writer.
+
+    Runs :class:`_Walk` and :func:`refusal` over a synthetic corpus, so the
+    empty real walk is not the only input the failure path has ever seen.
+    """
+    corpus = synthetic_corpus(
+        {
+            _NODES: (
+                "class Nested(Behaviour):\n"
+                "    def update(self):\n"
+                "        return self._b.execute_with_setup(tree=t)\n"
+                "def unreached_runner(b):\n"
+                "    py_trees.trees.BehaviourTree(root=t)\n"
+            )
+        }
+    )
+    reached, entered = corpus.nested_run_sites(BEHAVIORS_ROOT)
+    found = _Walk(reached, entered, corpus.run_writers(CORE_ROOT)).found
+    sites = {f"{_PATH}::Nested.update", f"{_PATH}::unreached_runner"}
+    assert found.keys() == sites
+
+    message = refusal(found)
+    for site in sites:
+        assert site in message
+    for cited in ("BT-25-001", "ADR-0207", "child", "WorkListLoop"):
+        assert cited in message
+    # Nothing invites recording the site instead of removing it.
+    assert not re.search(r"\b(add|list|exempt\w*|allow\w*)\b", message, re.I)
 
 
 @pytest.mark.parametrize(
