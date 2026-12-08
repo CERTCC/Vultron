@@ -14,8 +14,8 @@
 second, by the CASE_MANAGER's commit stamps.
 
 A desideratum ``σ₁ ≺ σ₂`` has the margin ``t(σ₂) − t(σ₁)``: positive when it
-was met, negative when it was broken (``timing_metrics.md`` § "Ordering is
-the sign of an interval").  :func:`desideratum_margin` reads it from the
+was met, negative when it was broken (``margins_and_intervals.md`` § "A
+margin is a signed interval").  :func:`desideratum_margin` reads it from the
 interval query (:func:`~vultron.measure.history.case_event_interval`,
 CEH-07) and only signs it: the query finds the events, measures the time and
 names the close that cut an interval off.  A margin says how long, never

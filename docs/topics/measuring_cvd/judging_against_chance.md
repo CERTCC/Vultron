@@ -280,7 +280,7 @@ The summary lists every participant that has nothing to score, with the reason: 
     It gives each participant's report-management state, and each vendor's case state and score.
     It gives the case's embargo-management state, which it derives from the embargo register that the ledger's steps rebuild, and the case's public state.
     For each vendor, it gives the status of each desideratum of the vendor's scope, the same list that case advice weighs.
-    The record also gives the path-preference counts of [Reward Functions](reward_functions.md#the-path-preferences) (`vultron/measure/preferences/`).
+    The record also gives the path-preference counts of the [Embargo](embargo_desiderata.md#path-preferences) theme (`vultron/measure/preferences/`).
     For each participant, the counts give the embargo Invites answered before their RSVP deadline, the Invites that timed out at the deadline, and the Invites that the case's close timed out before the deadline.
     For the case, the counts give the embargo revisions, and whether a negotiated embargo replaced the default embargo.
     They also give the embargo duration against the time until the last fix, or the reason that this ratio is not defined.
