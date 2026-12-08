@@ -26,8 +26,10 @@ class ReportPriority(enum.Enum):
     OUT_OF_CYCLE: Report should be processed out of cycle, but not necessarily immediately
     IMMEDIATE: Report should be processed immediately (stay late, work on the weekend, etc.)
 
-    Note that these states reflect those used in the Stakeholder Specific Vulnerability Categorization (SSVC) model.
-    For convenience, we have mapped the CVSS v3.1 severity levels to the corresponding SSVC priority states.
+    Note that these states reflect those used in the Stakeholder Specific Vulnerability
+    Categorization (SSVC) model.
+    For convenience, we have mapped the CVSS v3.1 severity levels to the corresponding
+    SSVC priority states.
     """
 
     # SSVC 2.0 Priority States

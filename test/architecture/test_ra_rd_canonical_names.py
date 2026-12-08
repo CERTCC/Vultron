@@ -1,4 +1,5 @@
-"""Regression: RA and RD must use 'Report/Case Accepted' / 'Report/Case Deferred' in key reference docs.
+"""Regression: RA and RD must use 'Report/Case Accepted' / 'Report/Case Deferred' in key
+reference docs.
 
 The spec entries MSM-01-004 and MSM-01-005 use the case-qualified names because
 engaging/deferring is a case-participation decision (`Join`/`Ignore` VulnerabilityCase),

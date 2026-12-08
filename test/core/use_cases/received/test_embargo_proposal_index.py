@@ -750,7 +750,8 @@ class TestReceivedRejectPrunesOpenProposals:
 
 
 class TestRejectEventCarriesCaseAndEmbargoIds:
-    """RejectInviteToEmbargoOnCaseReceivedEvent must carry case_id and embargo_id from inner_context/object."""
+    """RejectInviteToEmbargoOnCaseReceivedEvent must carry case_id and embargo_id from
+    inner_context/object."""
 
     def test_reject_event_case_id_from_inner_context(self) -> None:
         """RejectInviteToEmbargoOnCaseReceivedEvent.case_id equals inner_context_id."""
@@ -792,7 +793,8 @@ class TestRejectEventCarriesCaseAndEmbargoIds:
     def test_reject_use_case_uses_event_case_id_not_dl_read(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """RejectInviteToEmbargoOnCaseReceivedUseCase uses case_id from event, not dl.read(invite_id)."""
+        """RejectInviteToEmbargoOnCaseReceivedUseCase uses case_id from event, not
+        dl.read(invite_id)."""
         from unittest.mock import patch
 
         from vultron.wire.as2.factories import em_reject_embargo_activity

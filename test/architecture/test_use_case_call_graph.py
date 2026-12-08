@@ -43,7 +43,8 @@ def _synthetic_violations(
 
     *files* maps a path relative to the package root (``received/x.py``,
     ``_helpers.py``, ``../services/x.py`` for an indexed core-services module,
-    ``../behaviors/node.py`` for an unindexed one) to its source.  Returns the violation set relative to *tmp_path*.
+    ``../behaviors/node.py`` for an unindexed one) to its source.  Returns the violation
+    set relative to *tmp_path*.
     """
     tmp_root = tmp_path.resolve()
     root = tmp_root / USE_CASES_ROOT.relative_to(_corpus.REPO_ROOT)

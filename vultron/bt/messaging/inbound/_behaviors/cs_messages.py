@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 """
-This module contains the behaviors that are used by the inbound message handler to process CS messages.
+This module contains the behaviors that are used by the inbound message handler to
+process CS messages.
 """
 
 #  Copyright (c) 2023 Carnegie Mellon University and Contributors.

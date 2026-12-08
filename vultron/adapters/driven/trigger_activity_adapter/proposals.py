@@ -236,6 +236,7 @@ class _ProposalsMixin:
         to: list[str] | None = None,
         summary: str | None = None,
         *,
+        in_reply_to: str,
         at: datetime,
     ) -> tuple[str, str]:
         """Create and persist a ``Reject(CaseProposal)`` activity.
@@ -252,6 +253,9 @@ class _ProposalsMixin:
         the AKM-03-003 failure that #2482 found on the Create side.  Storing an
         activity payload is not case state; declining still creates no case,
         participant, or ledger entry.
+
+        *in_reply_to* names the ``Create(CaseProposal)`` the Reject answers
+        (RF-08-001).
 
         Per CP-05-002, CP-05-004.
         """
@@ -284,6 +288,7 @@ class _ProposalsMixin:
             actor_id=actor,
             proposal=wire_proposal,
             to=recipients,
+            in_reply_to=in_reply_to,
             **extra,
             at=at,
         )
@@ -296,6 +301,7 @@ class _ProposalsMixin:
         to: list[str],
         result: str | None = None,
         *,
+        in_reply_to: str,
         at: datetime,
     ) -> tuple[str, str]:
         """Create and persist an ``Accept(CaseProposal)`` activity.
@@ -305,11 +311,14 @@ class _ProposalsMixin:
         proposal is embedded inline exactly as the report receiver sent it (AKM-03-003),
         and *result* carries the URI of the case the Accept ties to — the
         existing case for a duplicate proposal (CP-05-006), the new one
-        otherwise.
+        otherwise.  *in_reply_to* names the ``Create(CaseProposal)`` the
+        Accept answers (RF-08-001).
 
         The Accept's id is derived from the proposal, so a duplicate proposal
         is answered with the stored Accept under its original id and sealed
-        body, never a second Accept (CP-05-006, ID-04-004).
+        body, never a second Accept (CP-05-006, ID-04-004).  That body names
+        the ``Create`` the first delivery carried, even when the duplicate
+        came in another ``Create``.
         """
         wire_proposal = _proposal_as_received(proposal, "accept_case_proposal")
         # Persisted alongside the activity for the reason ``reject_case_proposal``
@@ -334,6 +343,7 @@ class _ProposalsMixin:
             id_=derived_activity_id(
                 "accept-case-proposal", actor, wire_proposal.id_
             ),
+            in_reply_to=in_reply_to,
             **extra,
             at=at,
         )

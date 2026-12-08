@@ -270,7 +270,8 @@ def create_publication_tree(
     Args:
         case_id: ID of the VulnerabilityCase to publish for.
         call_out: Bundle of call-out backend factories for this domain.
-            Defaults to :data:`~vultron.core.behaviors.call_out.bundles.publication.PUBLICATION_DETERMINISTIC`
+            Defaults to
+            :data:`~vultron.core.behaviors.call_out.bundles.publication.PUBLICATION_DETERMINISTIC`
             (BT-23-003, BT-23-005).
 
     Returns:

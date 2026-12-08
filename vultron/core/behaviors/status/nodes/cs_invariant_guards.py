@@ -129,7 +129,8 @@ class CheckCsEphemeralStateNode(_CsStatusGuardBase):
 
 
 class CheckCsHistoryPrefixNode(_CsStatusGuardBase):
-    """Guard: proposed single-event PXA transition must yield a valid CS history prefix (CSB-17-005).
+    """Guard: proposed single-event PXA transition must yield a valid CS history prefix
+    (CSB-17-005).
 
     Derives the single CS event implied by the current-to-asserted PXA state
     change via :func:`~vultron.core.states.cs_invariants.cs_transition_event`

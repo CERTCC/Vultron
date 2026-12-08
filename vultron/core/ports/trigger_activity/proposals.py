@@ -70,6 +70,7 @@ class TriggerProposalsPort(Protocol):
         to: list[str] | None = None,
         summary: str | None = None,
         *,
+        in_reply_to: str,
         at: datetime,
     ) -> tuple[str, str]:
         """Create and persist a ``Reject(CaseProposal)`` activity.
@@ -85,6 +86,9 @@ class TriggerProposalsPort(Protocol):
         which is what the proposer surfaces (CP-06-004).  It is optional: a
         decline is never blocked on having an explanation.
 
+        *in_reply_to* is the id of the ``Create(CaseProposal)`` the Reject
+        answers, the received activity (RF-08-001, RF-08-005).
+
         Per ``specs/case-proposal.yaml`` CP-05-002, CP-05-004.
         Returns ``(activity_id, activity_dict)``.
         """
@@ -97,6 +101,7 @@ class TriggerProposalsPort(Protocol):
         to: list[str],
         result: str | None = None,
         *,
+        in_reply_to: str,
         at: datetime,
     ) -> tuple[str, str]:
         """Create and persist an ``Accept(CaseProposal)`` activity.
@@ -106,7 +111,9 @@ class TriggerProposalsPort(Protocol):
         ``CaseProposal`` JSON the inbound ``Create`` carried, as received,
         embedded inline exactly as given (AKM-03-003, SIG-01-004); *result*
         is the URI of the case the
-        Accept ties to (CP-05-006).
+        Accept ties to (CP-05-006).  *in_reply_to* is the id of the
+        ``Create(CaseProposal)`` the Accept answers, the received activity
+        (RF-08-001, RF-08-005).
 
         Returns ``(activity_id, activity_blob)``.
         """
