@@ -17,7 +17,7 @@ The pathologies (:mod:`test.measure.advice.pathologies`) were written before
 any method was scored.  :data:`FAILS` records, for each method and
 pathology, the cases the method fails; the test asserts the recorded set
 exactly, so a change in a method or in the chance model shows here.  The
-research page ``docs/topics/measuring_cvd/option_bands.md`` reads the same
+research page ``docs/research/option_bands.md`` reads the same
 table.
 """
 

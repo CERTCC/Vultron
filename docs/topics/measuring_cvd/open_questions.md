@@ -12,38 +12,26 @@ description: >
 {% include-markdown "../../includes/not_normative.md" %}
 
 This page lists the open questions about measuring Coordinated Vulnerability Disclosure (CVD).
-The original research named these questions as limitations of its model.
+The 2021 report named most of these questions as limitations of its model, and later work on the measures added others.
 Since then, the record that a Vultron case keeps has partly answered some of these questions.
 For each partly answered question, the page gives the open part first, and then the settled part with a link.
 The page is for people who study the CVD process and want to know where the research can go next.
 
-The questions use the six Case State (CS) events of the [Foundations](foundations/index.md):
+The page uses the events and symbols of [What a Case Records](what_a_case_records.md).
+The table below repeats these events:
 
-| Event | Meaning |
-|---|---|
-| $\evV$ | The vendor is aware of the vul |
-| $\evF$ | The fix is ready |
-| $\evD$ | The fix is deployed |
-| $\evP$ | The public is aware of the vul |
-| $\evX$ | An exploit is public |
-| $\evA$ | Attacks are observed |
+{% include-markdown "./_case_events.md" %}
 
-[What a Case Records](what_a_case_records.md) describes how a Vultron case records each of these six events.
-
-The questions also use these terms from the Foundations:
-
-| Term | Meaning |
-|---|---|
-| History | The order in which the six events occur in one case |
-| Desideratum | An order of two events that a case should achieve, for example a fix that is ready before the vul is public; $a \prec b$ means that event $a$ occurs before event $b$ |
-| Baseline | How often a desideratum holds by chance |
-| Skill coefficient | A score that compares how often a desideratum holds in observed cases with its baseline |
+A history is the order in which the events of one case occur.
+A [desideratum](what_makes_a_case_go_well.md#a-desideratum) is an order of two events that a case should achieve, and the [catalog](what_makes_a_case_go_well.md#the-catalog) lists every one.
+The [chance baseline](judging_against_chance.md#the-chance-baseline-of-a-desideratum) of a desideratum is how often it holds by chance.
+Many questions start from the six-event model of the [2021 report](origins/index.md), which gives each of $\evV$, $\evF$, $\evD$, $\evP$, $\evX$, and $\evA$ one occurrence in each case.
 
 ---
 
 ## When is a fix deployed?
 
-The Foundations model treats each event as one point in time.
+The 2021 model treats each event as one point in time.
 Fix deployment ($\evD$) is not one point in time.
 Each vulnerable system has its own deployment state, and the fix reaches the systems over a period of time.
 Thus a deployer needs a threshold at which it counts $\evD$ as complete.
@@ -53,7 +41,7 @@ Many organizations use a fixed percentage as a Service Level Expectation (SLE).
 For example, an SLE can require a fix on 80% of known vulnerable systems within a set time.
 Other organizations set a threshold for each risk group, such as end-user systems, servers, and network infrastructure.
 These organizations then mark $\evD$ when each risk group reaches its threshold.
-The Foundations model permits each of these thresholds, and does not choose one.
+The 2021 model permits each of these thresholds, and does not choose one.
 
 Settled: in a Vultron case, each deployer has its own $\evD$, so the case records the deployment of each deployer separately ([What a Case Records](what_a_case_records.md#per-case-and-per-participant-state)).
 
@@ -62,13 +50,16 @@ Settled: in a Vultron case, each deployer has its own $\evD$, so the case record
 ## How likely is each transition?
 
 A transition is the occurrence of the next event in a history.
-The Foundations get their baseline from a [random walk](random_walk.md), which gives the same probability to each permitted transition.
+The chance baselines come from a random walk that gives the same probability to each permitted transition, by the principle of indifference.
+The 2021 report used the same walk over its six events ([A Random Walk through CVD States](random_walk.md)).
+Equal chances are a reasonable starting place for a process that no one directs, and the measures claim no more for them than that ([How far indifference is justified](judging_against_chance.md#how-far-indifference-is-justified)).
 A reasonable objection is that the probability of a transition can depend on the events that occurred before it.
+This page is the one place where that objection stays open.
 
 For example, many people think that a public exploit makes attacks more likely.
-The Foundations model lets you test this belief.
+The 2021 model lets you test this belief.
 The test asks whether attacks are more probable in cases where an exploit is public than in cases where no exploit is public.
-In the notation of the Foundations, $\mathcal{Q}_X$ is the set of case states with a public exploit, and $\mathcal{Q}_x$ is the set without one.
+In the notation of the 2021 model, $\mathcal{Q}_X$ is the set of case states with a public exploit, and $\mathcal{Q}_x$ is the set without one.
 The test is whether $p(\evA \mid q \in \mathcal{Q}_X) > p(\evA \mid q \in \mathcal{Q}_x)$ is true over a set of cases.
 
 Other beliefs have the same form.
@@ -82,7 +73,7 @@ Another belief is that vendor notification before public awareness makes deploym
 
 $$p(\evD \prec \evA \mid \evV \prec \evP) > p(\evD \prec \evA \mid \evP \prec \evV)$$
 
-Researchers could ask these questions before the Foundations model existed.
+Researchers could ask these questions before the 2021 model existed.
 The model adds a short statement of each question in terms of the six events.
 Each statement shows which data a CVD practice must collect to answer the question.
 
@@ -95,11 +86,14 @@ The same question applies to every desideratum of the [catalog](what_makes_a_cas
 
 ## Which desiderata matter more?
 
-[Reasoning Over Histories](reasoning_over_histories.md) does not decide some preferences between desiderata.
-Until someone decides these preferences, the desiderata give only a partial order over histories, not a total order.
+Every desideratum counts in the same way, whichever report first listed it ([What Makes a Case Go Well](what_makes_a_case_go_well.md#a-desideratum)).
+A met desideratum adds its [weight](judging_against_chance.md#the-weight-of-a-desideratum) $1 - f_d$ to a score, and that weight says how rare the desideratum is by chance, not how much it matters.
+No one has yet decided which desiderata matter more than others.
+Until someone decides, the desiderata give only a partial order over histories, not a total order.
 A total order ranks every history above or below every other history.
 A partial order leaves some pairs of histories without a rank.
-The open preferences are these three pairs:
+
+The 2021 report ordered its twelve desiderata by rarity, and [Reasoning Over Histories](reasoning_over_histories.md) left three pairs of them without a preference:
 
 | Is it better that… | …or that… |
 |---|---|
@@ -107,7 +101,21 @@ The open preferences are these three pairs:
 | The public is aware before an exploit is public ($\evP \prec \evX$) | An exploit is public before attacks are observed ($\evX \prec \evA$) |
 | The public is aware before attacks are observed ($\evP \prec \evA$) | The vendor is aware before an exploit is public ($\evV \prec \evX$) |
 
+The same question applies to every pair of desiderata in the catalog, not only to these three.
 We look forward to the "would you rather" discussions that these pairs start.
+
+---
+
+## When does a desideratum hold?
+
+A desideratum $a \prec b$ prefers $a$ before $b$.
+The measures today count it as met only when $a$ occurs in a step before the step in which $b$ occurs.
+Under that reading, a history in which $a$ and $b$ occur in one step fails the desideratum, and so does a history in which neither event occurs.
+
+The six events of the 2021 model all occur in a complete history, so this reading has rarely mattered.
+It matters for an event that a case may never need, such as a mitigation: a fix that comes first can remove the need for a mitigation.
+[ADR-0227](../../adr/0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md), which is proposed, reads $a \prec b$ as met unless $b$ comes first.
+Until the measures use that reading, how a desideratum reads a tie or a missing event stays open.
 
 ---
 
@@ -145,11 +153,11 @@ Settled: a Vultron case stamps every change that it records, so intervals are me
 
 ## Are attacks random?
 
-The Foundations model treats attacks as random events.
+The 2021 model treats attacks as random events.
 Attacks are not random.
 Each attacker is an intelligent adversary with its own objectives.
 
-A model of each attacker is outside the scope of the Foundations model.
+A model of each attacker is outside the scope of the 2021 model.
 We keep the random treatment of attacks as a modeling choice.
 For a vendor or a deployer, a random treatment is a reasonable view of adversaries.
 If attacks were easy to predict, the problem would be very different.
@@ -159,9 +167,9 @@ If attacks were easy to predict, the problem would be very different.
 ## How do participants' strategies interact?
 
 An agent-based model could show how the strategies of participants interact in Multi-Party CVD (MPCVD).
-The Foundations model does not show the causes of its events.
+The 2021 model does not show the causes of its events.
 Many of these causes are also difficult to observe.
-The Foundations model gives up causal detail to get a general model: it measures outcomes, not the causes of the outcomes.
+The 2021 model gives up causal detail to get a general model: it measures outcomes, not the causes of the outcomes.
 An agent-based model of MPCVD would be better for the study of causes, but no such model exists yet.
 
 Settled: in Vultron, each participant is an actor with its own store, and actors coordinate only through protocol messages.
@@ -182,7 +190,7 @@ It is an open question whether to compare a team against chance or against other
 
 To answer these questions, researchers need event times from many cases, many kinds of participants, and many vuls.
 This collection of data does not exist.
-The Foundations model does not need the assumption that all transitions are equally likely.
+The 2021 model does not need the assumption that all transitions are equally likely.
 The model measures the difference from a stated baseline, and that baseline can be chance or past observations.
 
 The open part is the collection of event records from the cases of many organizations.
@@ -213,7 +221,7 @@ Consider an MPCVD case with 15 vendors:
 - 5 vendors have 95% of the users, and these 5 vendors get good outcomes.
 - 10 vendors have the other 5% of the users, and these 10 vendors get bad outcomes.
 
-The proposed criterion is a high median skill coefficient across the vendors, with a low variance.
+The proposed criterion is a high median [skill coefficient](discriminating_skill_and_luck.md) across the vendors, with a low variance.
 This case probably fails that criterion, but the case protected most users.
 Vultron reports the unweighted median and spread of the vendors' scores, as [Many vendors](judging_against_chance.md#many-vendors) describes, and that summary has the same problem.
 
@@ -264,7 +272,7 @@ These questions change:
 ## MPCVD is still hard
 
 [CVD is a wicked problem](https://certcc.github.io/CERT-Guide-to-CVD/topics/principles/wicked_problem){:target="_blank"}, and MPCVD is more difficult than CVD.
-The Foundations model gives structure to a problem that had almost no structure before.
+The 2021 model gives structure to a problem that had almost no structure before.
 
 But a model does not make coordination much easier.
 Coordination of many organizations is difficult, especially when many of them are competitors.

@@ -16,6 +16,11 @@ As a proof of concept, we apply the model to two data sets:
 1. Microsoft's security updates from 2017 through early 2020
 2. Commodity public exploits from 2015-2019
 
+!!! info "Not built"
+
+    No code in the reference implementation estimates the skill coefficient from observed data, as this page does.
+    The page keeps the analysis and the results of the 2021 report.
+
 ## Microsoft 2017-2020
 
 We are now ready to proceed with our data analysis. First, we examine

@@ -1,6 +1,6 @@
 ---
 description: >
-  The first-principles model of the original research: six events, the histories they allow, and a skill measure against chance.
+  The 2021 model as its report wrote it: six events, the histories they allow, and a skill measure against chance, with the 2022 reward criteria.
 stakeholder_type: [process-researcher]
 level: 500
 page_type: routing
@@ -8,16 +8,16 @@ subject: neutral
 contents: generated
 ---
 
-# Foundations
+# Origins: the 2021 Model
 
 {% include-markdown "../../../includes/not_normative.md" %}
 
-The pages in this group build a measure of Coordinated Vulnerability Disclosure (CVD) skill from first principles.
-The pages come from the report [A State-Based Model for Multi-Party Coordinated Vulnerability Disclosure (MPCVD)](https://doi.org/10.1184/R1/16416771){:target="_blank"} by Allen Householder and Jonathan Spring.
-The pages describe the model of that report as the report wrote it.
-The pages are for readers who want to see how the measure is built, not only how to use it.
+The pages in this group keep the model of the report [A State-Based Model for Multi-Party Coordinated Vulnerability Disclosure (MPCVD)](https://doi.org/10.1184/R1/16416771){:target="_blank"} by Allen Householder and Jonathan Spring, as the report wrote it.
+The last page keeps the reward criteria of the 2022 Vultron reports in the same way.
+The pages are history: they show where the measures of this section came from, not how the measures work today.
+They are for readers who want to see how the 2021 measure was built.
 
-The model in these pages is much simpler than what Vultron does today.
+The 2021 model is much simpler than what Vultron records today.
 The model treats a case as six events, gives each event one occurrence, and asks only in which order the six events occur.
 A Vultron case records much more:
 
@@ -27,17 +27,15 @@ A Vultron case records much more:
 
 [What a Case Records](../what_a_case_records.md) describes the record of a Vultron case.
 
-We keep the simpler model because it shows a method to reason about the process models.
-A history is the order in which the six events occur in one case.
-The method has three steps: count the possible histories, rank the histories, and compare the observed histories against chance.
-The same method works on the larger record of a Vultron case.
-The main pages of [Measuring CVD](../index.md) use the method on that larger record.
+The pages keep the numbers that the report gave, as the report gave them.
+The main pages of [Measuring CVD](../index.md) define each desideratum once and judge every desideratum against chance in the same way, the twelve of the 2021 report included.
+Where a measure that these pages describe has no code, its page says so once, in a "Not built" box.
 
 ## Pages in this group
 
 The first four pages build the model.
 The next two pages measure against the model.
-The remaining pages use the measure or extend the model.
+The benchmark pages use the measure, and the last page keeps the 2022 reward criteria.
 
 <!-- BEGIN GENERATED SECTION CONTENTS — do not edit; change the mkdocs.yml nav or a listed page's description: frontmatter, then run `uv run docs-site --write` -->
 
@@ -49,14 +47,13 @@ The remaining pages use the measure or extend the model.
 - [Observing Skill](../observing_skill.md) — The skill coefficient applied to Microsoft security updates and to commodity exploit data.
 - [Benchmarking CVD](../benchmarking.md) — What a reasonable benchmark for the skill coefficient is, and why the naive benchmark of zero is a low bar.
 - [Benchmarking MPCVD](../benchmarking_mpcvd.md) — Extending the measure to a case in which every affected vendor and product has its own history.
-- [State Space Size](../state_space_size.md) — How large the Vultron protocol state space is for each participant role and for a whole case, and why coordination keeps it tractable.
-- [Reward Criteria (2022)](../origins/reward_criteria_2022.md) — The 2022 Vultron reports' criteria for reward functions over RM and EM histories, as the reports wrote them, and the simulation work they would enable.
+- [Reward Criteria (2022)](reward_criteria_2022.md) — The 2022 Vultron reports' criteria for reward functions over RM and EM histories, as the reports wrote them, and the simulation work they would enable.
 
 <!-- END GENERATED SECTION CONTENTS -->
 
 !!! info "In the reference implementation"
 
-    `vultron/core/case_states/hypercube/` reproduces the tables in these pages.
+    `vultron/core/case_states/hypercube/` reproduces the tables of the first four pages.
     The module builds the graph of case states and lists the possible histories.
     It calculates the probability of each history under the random walk, and the frequency of each desideratum.
     Its [Application Programming Interface (API) reference](../../../reference/code/case_states.md) documents each function.
