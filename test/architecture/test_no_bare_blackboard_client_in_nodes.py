@@ -43,7 +43,14 @@ _BEHAVIORS_ROOT = _corpus.REPO_ROOT / "vultron" / "core" / "behaviors"
 
 
 def _has_bare_client_call(tree: ast.AST) -> bool:
-    """Whether *tree* contains a ``py_trees.blackboard.Client(`` call."""
+    """Whether *tree* contains a ``py_trees.blackboard.Client(`` call.
+
+    This matcher detects the full-qualified pattern
+    ``py_trees.blackboard.Client(...)`` that the codebase uses consistently.
+    It would not detect alternative import styles such as
+    ``from py_trees.blackboard import Client; c = Client()``, but no such
+    imports exist in ``vultron/core/behaviors/``.
+    """
     for node in ast.walk(tree):
         # Match: py_trees.blackboard.Client(...)
         if (

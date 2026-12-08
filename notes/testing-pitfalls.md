@@ -556,14 +556,16 @@ Database".
 
 ### `py_trees` Blackboard Is Process-Global — Cleared Once, at the Test Root
 
-`py_trees.blackboard.Blackboard.storage` is a module-level singleton; a fresh tree
-per test does not clear it, and `BTBridge.execute_with_setup` restores only its
-`managed_keys`. The autouse `clear_py_trees_blackboard` fixture in root
-`test/conftest.py` clears it before and after every test (TB-06-005). Do not add a
-per-directory copy: the gap between copies is where order-dependent failures live
-(#3996). The same root conftest resets the other process-global registries (the
-pending-assertion and actor stores); a new registry gets its reset there too,
-with an ordered pair in
+`py_trees.blackboard.Blackboard` holds two module-level singletons: `storage`
+(the key-value map) and `clients` (the client registry). A fresh tree per test
+does not clear either, and `BTBridge.execute_with_setup` restores only its
+`managed_keys` while each tree run releases its own clients (BT-25-004). The
+autouse `clear_py_trees_blackboard` fixture in root `test/conftest.py` clears
+both storage and the client registry before and after every test (TB-06-005).
+Do not add a per-directory copy: the gap between copies is where
+order-dependent failures live (#3996). The same root conftest resets the other
+process-global registries (the pending-assertion and actor stores); a new
+registry gets its reset there too, with an ordered pair in
 `test/test_process_global_isolation.py`.
 
 ### Run Each Use Case and Tree Through the Test Act Runner
