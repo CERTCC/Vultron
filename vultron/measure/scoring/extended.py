@@ -18,17 +18,17 @@ desideratum of the scope that takes its chance from the one-vendor model is
 scored for every vendor, on that vendor's one-vendor walk, in one of two
 parts (ADR-0200).  The desiderata the six-event model scores are scored on
 the vendor's case-state sequence instead
-(:func:`~vultron.measure.scoring.score_prefix`), a difference of chance
-model only, and join the end part in
+(:func:`~vultron.measure.scoring.score_prefix`), because they take their
+chance from that model, and join the end part in
 :class:`~vultron.measure.scoring.model.VendorScore`:
 
 * **The end part**: the desiderata of every theme but Embargo.
 * **The embargo part**: the desiderata of the Embargo theme, ``E`` and
   ``Ex_own`` before ``P``, ``X`` and ``A``, and ``F_i ≺ Ex_own``.
 
-Two are left out.  ``F_i ≺ P`` asks the same query as ``F ≺ P``, which the
-vendor's sequence score already counts, and ``V_i ≺ F_j`` is contested
-(ADR-0200, #6502).
+Two extended desiderata are in neither part.  ``F_i ≺ P`` asks the same
+query as ``F ≺ P``, which the vendor's sequence score already counts, and
+``V_i ≺ F_j`` is contested (ADR-0200, #6502).
 
 A part counts each group of equivalent desiderata once
 (:func:`scope_parts`, through

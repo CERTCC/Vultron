@@ -210,21 +210,6 @@ def test_a_six_event_desideratum_is_the_stronger_side_like_any_other() -> None:
     assert found == _SIX_EVENT_STRONGER
 
 
-def test_an_equivalent_pair_is_listed_once_whatever_its_model() -> None:
-    """One rule lists an equivalent pair: the candidate listed first is the
-    stronger, whichever model either side takes its chance from."""
-    listed = [
-        frozenset((i.stronger, i.weaker))
-        for i in implications()
-        if i.equivalent
-    ]
-    assert len(listed) == len(set(listed))
-    order = [d for d, _ in _candidates()]
-    for i in implications():
-        if i.equivalent:
-            assert order.index(i.stronger) < order.index(i.weaker)
-
-
 def test_each_listed_implication_holds_by_its_frequencies() -> None:
     queries = dict((d.notation, q) for d, q in _candidates())
     assert implications()
@@ -268,7 +253,8 @@ def test_only_the_equivalent_pairs_count_twice() -> None:
     flagged = [i for i in implications() if i.counts_twice]
     assert flagged
     assert all(i.equivalent and i.share == 1 for i in flagged)
-    # The largest share of a strict implication is well under the threshold.
+    # Every strict implication stays under the threshold; the closest is
+    # P ≺ A implying V ≺ A, at 8/9.
     strict = [i.share for i in implications() if not i.equivalent]
     assert max(strict) < NEAR_EQUAL_RATIO
 
@@ -372,9 +358,16 @@ def test_a_pair_whose_weaker_never_holds_in_scope_is_left_out(
 
 
 def test_an_equivalent_pair_is_listed_once() -> None:
+    """The candidate listed first is the stronger side of an equivalent pair."""
     pairs = _pairs()
     assert (r"$\evE \prec \evP$", r"$\evE \prec \evX$") in pairs
     assert (r"$\evE \prec \evX$", r"$\evE \prec \evP$") not in pairs
+    equivalent = [i for i in implications() if i.equivalent]
+    listed = [frozenset((i.stronger, i.weaker)) for i in equivalent]
+    assert len(listed) == len(set(listed))
+    order = [d for d, _ in _candidates()]
+    for i in equivalent:
+        assert order.index(i.stronger) < order.index(i.weaker)
 
 
 def test_a_pair_whose_weaker_always_holds_in_scope_is_left_out() -> None:

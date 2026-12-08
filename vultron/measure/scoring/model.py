@@ -406,7 +406,7 @@ class VendorScore(BaseModel):
     @computed_field
     @property
     def embargo(self) -> PartScore | None:
-        """The embargo part; ``None`` with the extended desiderata
+        """The embargo part; ``None`` with the one-vendor walk's desiderata
         unscored."""
         if isinstance(self.extended, UnscoredScope):
             return None
@@ -415,8 +415,8 @@ class VendorScore(BaseModel):
     @computed_field
     @property
     def total(self) -> PartScore | None:
-        """Both parts added up; ``None`` with the extended desiderata
-        unscored."""
+        """Both parts added up; ``None`` with the one-vendor walk's
+        desiderata unscored."""
         if self.end is None or self.embargo is None:
             return None
         return PartScore.of((self.end, self.embargo))

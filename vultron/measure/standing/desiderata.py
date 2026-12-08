@@ -17,8 +17,9 @@
 sums too: a desideratum the six-event model scores from the case-state
 sequence's completions, one the one-vendor walk scores from its term in the
 vendor's case score (:mod:`~vultron.measure.scoring.extended`).  The two
-differ only in the chance model each desideratum takes.  Each status agrees with the
-score it is read from, so the page and the score cannot disagree.
+take their chance from different models, and so are read in different ways.
+Each status agrees with the score it is read from, so the page and the score
+cannot disagree.
 """
 
 from __future__ import annotations
@@ -50,10 +51,10 @@ from vultron.primitives import NonEmptyString
 class DesideratumStatus(StrEnum):
     """Whether a vendor's case has met a desideratum (ADR-0190)."""
 
-    #: Nothing left can break it: every valid completion of the sequence
-    #: meets a desideratum the six-event model scores, or every end the
-    #: vendor's walk can reach meets one the walk scores or never enters its
-    #: scope.
+    #: Nothing left can break it.  For a desideratum the six-event model
+    #: scores, every valid completion of the sequence meets it; for one the
+    #: walk scores, every end the vendor's walk can reach meets it or never
+    #: enters its scope.
     MET = "met"
     #: Nothing left can meet it: no valid completion, or no reachable end,
     #: meets it.
