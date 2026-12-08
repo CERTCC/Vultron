@@ -19,7 +19,7 @@ agree on its log index, times, semantic type and creation label.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -29,7 +29,11 @@ from pydantic import JsonValue
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.public_state_basis import PublicStateBasis
-from vultron.measure.history.model import CaseEvent, CaseEventKind, GapLabel
+from vultron.core.states.cs_invariants import CSEvent
+from vultron.measure.history.kinds import CaseEventKind
+from vultron.measure.history.model import CaseEvent, GapLabel
+from vultron.measure.history.public_state import bases_stated_for
+from vultron.measure.ledger import actor_uri, log_index_of, payload_of
 
 
 @dataclass
@@ -86,3 +90,36 @@ class LedgerEntryContext:
             exit_cause=exit_cause,
             bases=list(bases),
         )
+
+    def public_state_event(
+        self, event: CSEvent, bases: Sequence[PublicStateBasis]
+    ) -> CaseEvent:
+        """A public-state event: adopted, and out of band for X and A,
+        with the bases its case status states for it (CEH-04-021)."""
+        gaps = [GapLabel.STAMPED_AT_ADOPTION]
+        if event in (CSEvent.X, CSEvent.A):
+            gaps.append(GapLabel.REPORTED_OUT_OF_BAND)
+        return self.event(
+            event, gaps=gaps, bases=bases_stated_for(bases, event)
+        )
+
+
+def creation_end_of(
+    entries: list[dict[str, Any]], case_managers: set[str]
+) -> int:
+    """The log index of the first entry after the creation sequence.
+
+    The creation sequence is the genesis entry and the CASE_MANAGER's own
+    entries that follow it without a break: the entries of case initialization
+    (CM-14-001) commit before any other actor's activity is ledgered.
+    """
+    end = 1
+    for entry in entries:
+        index = log_index_of(entry)
+        if index is None or index < end:
+            continue
+        actor = actor_uri(payload_of(entry).get("actor"))
+        if index != end or actor not in case_managers:
+            break
+        end += 1
+    return end

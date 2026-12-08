@@ -49,25 +49,24 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from pydantic import ValidationError
-
 from vultron.core.models.embargo_termination import TerminationCauseKind
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.public_state_basis import PublicStateBasis
-from vultron.core.states.cs import CS_d, CS_vf
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.core.states.rm import RM, RMDeclaration, classify_rm_declaration
-from vultron.measure.history.entry import LedgerEntryContext as _Entry
+from vultron.measure.history.entry import (
+    LedgerEntryContext as _Entry,
+    creation_end_of,
+)
 from vultron.measure.history.flags import (
     D_FLAGS,
     PXA_FLAGS,
     VF_FLAGS,
-    pxa_of,
     read_flags,
     spelled,
 )
@@ -75,29 +74,27 @@ from vultron.measure.history.invites import (
     case_invitee,
     in_force_embargo_of,
     invited_embargo,
+    proposal_position,
     requester_of,
 )
-from vultron.measure.history.model import (
+from vultron.measure.history.kinds import (
+    CLOSED_PROPOSAL_KINDS,
+    CONSENT_EVENT_KINDS,
     RM_EVENT_KINDS,
+    CaseEventKind,
+    EventKind,
+)
+from vultron.measure.history.model import (
     CaseEvent,
     CaseEventHistories,
     CaseEventHistory,
-    CaseEventKind,
-    EventKind,
     ExcludedState,
     GapLabel,
     UnreadableEntry,
 )
-from vultron.measure.history.observing import (
-    ObservationKeeper,
-    read_bases,
-)
-from vultron.measure.history.public_state import (
-    THREAT_SIGNALS,
-    SignalReport,
-    bases_stated_for,
-)
-from vultron.measure.history.reached import ReachedParticipant, ReachedState
+from vultron.measure.history.observing import ObservationKeeper, read_bases
+from vultron.measure.history.public_state import THREAT_SIGNALS, SignalReport
+from vultron.measure.history.reached import ReachedState
 from vultron.measure.history.register import RebuiltRegister
 from vultron.measure.history.snapshot import (
     ParticipantRecord,
@@ -107,6 +104,7 @@ from vultron.measure.history.snapshot import (
     roles_of,
     snapshot_records,
 )
+from vultron.measure.history.tracker import ParticipantTracker, reached_state
 from vultron.measure.ledger import (
     CaseLedger,
     Dimension,
@@ -114,48 +112,15 @@ from vultron.measure.ledger import (
     case_manager_ids,
     dimension_state,
     first_present,
-    log_index_of,
     payload_of,
     read_case_ledgers,
 )
 
 logger = logging.getLogger(__name__)
 
-#: The consent answer each answered row state records (CEH-04-008).
-_CONSENT_EVENT_KINDS: dict[EmbargoConsentState, EventKind] = {
-    EmbargoConsentState.INVITED: EventKind.CONSENT_INVITED,
-    EmbargoConsentState.AGREED: EventKind.CONSENT_AGREED,
-    EmbargoConsentState.DECLINED: EventKind.CONSENT_DECLINED,
-    EmbargoConsentState.TIMED_OUT: EventKind.CONSENT_TIMED_OUT,
-}
-
 _VENDOR = "VENDOR"
 _DEPLOYER = "DEPLOYER"
 _CASE_OWNER = "CASE_OWNER"
-
-
-@dataclass
-class _Participant:
-    """What the history has reached for one participant."""
-
-    actor: str
-    rm: RM = RM.START
-    vf: tuple[bool, ...] = (False, False)
-    d: tuple[bool, ...] = (False,)
-    roles: set[str] = field(default_factory=set)
-    #: The case roles the latest record stating them names; ``None`` until
-    #: one does.  Unlike *roles* it drops a role the participant gave up,
-    #: as the Case Owner role is on an ownership transfer.
-    case_roles: set[str] | None = None
-    joined: bool = True
-    #: Events recorded while inert, emitted when the participant joins.
-    held: list[CaseEventKind] = field(default_factory=list)
-
-    @property
-    def current_roles(self) -> set[str]:
-        """Its case roles as the latest record stating them names, or every
-        role its records name when none does."""
-        return self.roles if self.case_roles is None else self.case_roles
 
 
 @dataclass
@@ -166,7 +131,7 @@ class _Deriver:
     events: list[CaseEvent] = field(default_factory=list)
     excluded: list[ExcludedState] = field(default_factory=list)
     unreadable: list[UnreadableEntry] = field(default_factory=list)
-    participants: dict[str, _Participant] = field(default_factory=dict)
+    participants: dict[str, ParticipantTracker] = field(default_factory=dict)
     seen_statuses: set[str] = field(default_factory=set)
     seen_case_statuses: set[str] = field(default_factory=set)
     pxa: tuple[bool, ...] = (False, False, False)
@@ -258,14 +223,13 @@ class _Deriver:
         for embargo_id, status in self.register.statuses.items():
             if before.get(embargo_id) is not EmbargoRegisterStatus.PROPOSED:
                 continue
-            kind = _CLOSED_PROPOSAL_KINDS.get(status)
+            kind = CLOSED_PROPOSAL_KINDS.get(status)
             if kind is None:
                 continue
             closed_by = requester_of(context.payload, context.actor)
             if closed_by is None:
                 self._unreadable(
-                    context.log_index,
-                    f"an {kind} names no actor",
+                    context.log_index, f"an {kind} names no actor"
                 )
                 continue
             self.events.append(
@@ -395,18 +359,11 @@ class _Deriver:
         )
 
     def _ledger_position(self, context: _Entry) -> LedgerPosition | None:
-        """The ``ledgerPosition`` the entry's activity carries, if any.
-
-        One that does not parse is reported unreadable and read as none.
-        """
-        raw = first_present(
-            context.payload, "ledgerPosition", "ledger_position"
-        )
-        if raw is None:
-            return None
+        """The entry's ``ledgerPosition``; one that does not parse is
+        reported unreadable and read as none."""
         try:
-            return LedgerPosition.model_validate(raw)
-        except ValidationError:
+            return proposal_position(context.payload)
+        except ValueError:
             self._unreadable(
                 context.log_index,
                 "an embargo proposal's ledger position does not parse",
@@ -536,7 +493,7 @@ class _Deriver:
         if embargo_id is not None:
             self._agree_unless_declined(context, invitee, embargo_id)
 
-    def _release(self, context: _Entry, tracker: _Participant) -> None:
+    def _release(self, context: _Entry, tracker: ParticipantTracker) -> None:
         """Mark *tracker* joined and emit its held events at *context*."""
         tracker.joined = True
         held, tracker.held = tracker.held, []
@@ -738,7 +695,7 @@ class _Deriver:
         key = (participant, embargo_id)
         previous = self.consent.get(key)
         self.consent[key] = state
-        kind = _CONSENT_EVENT_KINDS.get(state)
+        kind = CONSENT_EVENT_KINDS.get(state)
         if kind is None or previous is state:
             return
         timed_out = state is EmbargoConsentState.TIMED_OUT
@@ -762,10 +719,12 @@ class _Deriver:
 
     # -- state comparison (CEH-04-001 to CEH-04-004) -------------------
 
-    def _tracker(self, actor: str) -> _Participant:
+    def _tracker(self, actor: str) -> ParticipantTracker:
         tracker = self.participants.get(actor)
         if tracker is None:
-            tracker = self.participants[actor] = _Participant(actor=actor)
+            tracker = self.participants[actor] = ParticipantTracker(
+                actor=actor
+            )
         return tracker
 
     def _participant_record(
@@ -791,7 +750,7 @@ class _Deriver:
     def _emit(
         self,
         context: _Entry,
-        tracker: _Participant,
+        tracker: ParticipantTracker,
         kind: CaseEventKind,
     ) -> None:
         if tracker.joined:
@@ -829,7 +788,7 @@ class _Deriver:
     def _status(
         self,
         context: _Entry,
-        tracker: _Participant,
+        tracker: ParticipantTracker,
         status: Mapping[str, Any],
     ) -> None:
         """One participant status the history may not have seen."""
@@ -863,7 +822,7 @@ class _Deriver:
     def _rm(
         self,
         context: _Entry,
-        tracker: _Participant,
+        tracker: ParticipantTracker,
         status: Mapping[str, Any],
     ) -> None:
         raw = dimension_state([dict(status)], Dimension.RM)
@@ -888,7 +847,7 @@ class _Deriver:
     def _flag_change(
         self,
         context: _Entry,
-        tracker: _Participant | None,
+        tracker: ParticipantTracker | None,
         dimension: Dimension,
         raw: str,
         reached: tuple[bool, ...],
@@ -927,27 +886,12 @@ class _Deriver:
         for (_, event), was, now in zip(letters, reached, named, strict=True):
             if now and not was:
                 if tracker is None:
-                    self.events.append(self._case_event(context, event, bases))
+                    self.events.append(
+                        context.public_state_event(event, bases)
+                    )
                 else:
                     self._emit(context, tracker, event)
         return named
-
-    def _case_event(
-        self,
-        context: _Entry,
-        event: CSEvent,
-        bases: Sequence[PublicStateBasis],
-    ) -> CaseEvent:
-        """A public-state event: adopted, and out of band for X and A,
-        with the bases its case status states for it (CEH-04-021)."""
-        gaps = [GapLabel.STAMPED_AT_ADOPTION]
-        if event in (CSEvent.X, CSEvent.A):
-            gaps.append(GapLabel.REPORTED_OUT_OF_BAND)
-        return context.event(
-            event,
-            gaps=gaps,
-            bases=bases_stated_for(bases, event),
-        )
 
     def _bases(
         self, context: _Entry, case_status: Mapping[str, Any]
@@ -1030,33 +974,7 @@ class _Deriver:
         return raised_flags
 
 
-def _reached(deriver: _Deriver) -> ReachedState:
-    """What *deriver* has reached at the entries it has read so far."""
-    return ReachedState(
-        participants=[
-            ReachedParticipant(
-                participant=tracker.actor,
-                rm=tracker.rm,
-                vf=CS_vf(spelled(tracker.vf, VF_FLAGS)),
-                d=CS_d(spelled(tracker.d, D_FLAGS)),
-                roles=tuple(sorted(tracker.current_roles)),
-                joined=tracker.joined,
-            )
-            for tracker in deriver.participants.values()
-        ],
-        pxa=pxa_of(deriver.pxa),
-        embargo_register=dict(deriver.register.statuses),
-    )
-
-
 _Handler = Callable[[_Deriver, _Entry, object], None]
-
-#: The event of a proposal each closing register status records
-#: (CEH-04-025).
-_CLOSED_PROPOSAL_KINDS: dict[EmbargoRegisterStatus, EventKind] = {
-    EmbargoRegisterStatus.REJECTED: EventKind.EMBARGO_REJECTED,
-    EmbargoRegisterStatus.CANCELLED: EventKind.EMBARGO_CANCELLED,
-}
 
 #: The acts each semantic type names (CEH-04-005, CEH-04-010).
 _ACT_HANDLERS: dict[MessageSemantics, _Handler] = {
@@ -1072,27 +990,6 @@ _ACT_HANDLERS: dict[MessageSemantics, _Handler] = {
     MessageSemantics.REJECT_INVITE_TO_EMBARGO_ON_CASE: _Deriver._on_embargo_reply,
     MessageSemantics.CLOSE_CASE: _Deriver._on_close,
 }
-
-
-def _creation_end(
-    entries: list[dict[str, Any]], case_managers: set[str]
-) -> int:
-    """The log index of the first entry after the creation sequence.
-
-    The creation sequence is the genesis entry and the CASE_MANAGER's own
-    entries that follow it without a break: the entries of case initialization
-    (CM-14-001) commit before any other actor's activity is ledgered.
-    """
-    end = 1
-    for entry in entries:
-        index = log_index_of(entry)
-        if index is None or index < end:
-            continue
-        actor = actor_uri(payload_of(entry).get("actor"))
-        if index != end or actor not in case_managers:
-            break
-        end += 1
-    return end
 
 
 def case_event_history(ledger: CaseLedger) -> CaseEventHistory:
@@ -1133,7 +1030,7 @@ def derive_case_steps(
     """
     entries = ledger.entries
     managers = case_manager_ids(entries)
-    creation_end = _creation_end(entries, managers)
+    creation_end = creation_end_of(entries, managers)
     deriver = _Deriver(case_managers=managers)
     steps: list[ReachedState] = []
     for placed in ledger.rows:
@@ -1142,7 +1039,11 @@ def derive_case_steps(
             placed.log_index,
             creation=placed.log_index < creation_end,
         )
-        steps.append(_reached(deriver))
+        steps.append(
+            reached_state(
+                deriver.participants.values(), deriver.pxa, deriver.register
+            )
+        )
     history = CaseEventHistory(
         case_id=ledger.case_id,
         source=ledger.source,
