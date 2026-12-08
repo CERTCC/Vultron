@@ -59,7 +59,8 @@ same option reads as a gain. Decided by the maintainer on 2026-12-08 (#7115).
 
 The walk gives `Fraction` values. Zones and marks are computed from those values,
 never from floats, so that 1/3 and 2/3 fall in toss-up and `=` means exactly
-equal, as ADR-0235 decides for zones and marks. Tests hold each boundary at its exact value.
+equal, as ADR-0235 decides for zones and marks. Tests hold each boundary at
+its exact value.
 
 ### The state classifier is one function
 
