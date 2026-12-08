@@ -229,9 +229,9 @@ _RCV_END = (
     + (1 - Fraction(16, 81))  # Ac_i ≺ X
     + (1 - Fraction(2, 9))  # Ac_i ≺ A
     + (1 - Fraction(1, 6))  # Va_i ≺ P
-    + (1 - Fraction(1, 3))  # Ac_i ≺ F_i
+    + (1 - Fraction(3, 8))  # Ac_i ≺ F_i
 )
-_F_BEFORE_EX_OWN_WEIGHT = 1 - Fraction(11515607, 250253192)
+_F_BEFORE_EX_OWN_WEIGHT = 1 - Fraction(763711169, 92624962689)
 
 
 def test_a_recorded_vendors_score_includes_its_report_handling_desiderata() -> (
@@ -665,15 +665,15 @@ _FIX_READY = (_K.V, _K.VALIDATED, _K.ACCEPTED, _K.F)
 def test_the_docs_complete_history_example_holds() -> None:
     """A history that meets all twelve scores the sum of their weights."""
     total = sum((1 - baseline(d) for d in ORIGINAL), Fraction(0))
-    assert total == Fraction(127, 16)
-    assert round(float(total), 2) == 7.94
+    assert total == Fraction(3635, 432)
+    assert round(float(total), 2) == 8.41
 
 
 @pytest.mark.parametrize(
     ("steps", "worst", "expected", "best"),
     [
-        (_FIX_READY, 3.81, 5.77, 7.94),
-        ((*_FIX_READY, _K.D), 6.60, 7.33, 7.94),
+        (_FIX_READY, 4.14, 6.16, 8.41),
+        ((*_FIX_READY, _K.D), 7.08, 7.80, 8.41),
     ],
 )
 def test_the_docs_worked_example_holds(

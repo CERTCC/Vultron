@@ -390,7 +390,7 @@ def seat_unnotified_vendor(ledger: Ledger, actor: str) -> int:
 
 def two_vendors_ledger() -> Ledger:
     """No embargo; a vendor with its fix ready and the report accepted, and
-    a second vendor aware at RM Received with no fix.
+    a second vendor that has accepted its report and has no fix.
 
     Its open options fall in every advice band: the fix is harm-free, the
     publication a trade-off a harm-free option dominates, and the first
@@ -410,6 +410,10 @@ def two_vendors_ledger() -> Ledger:
     seat_vendor(ledger, VENDOR, "VF")
     ledger.add_status(VENDOR, status("vendor-a", VENDOR, "ACCEPTED", vf="VF"))
     seat_vendor(ledger, VENDOR_2, "Vf")
+    for rm in ("VALID", "ACCEPTED"):
+        ledger.add_status(
+            VENDOR_2, status(f"vendor-2-{rm.lower()}", VENDOR_2, rm, vf="Vf")
+        )
     return ledger
 
 

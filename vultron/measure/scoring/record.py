@@ -53,7 +53,6 @@ from typing import NamedTuple
 
 from vultron.core.models.embargo_termination import TerminationCauseKind
 from vultron.core.states.composite_state_invariants import (
-    composite_state_violations,
     violation_pxa_em_entailment,
 )
 from vultron.core.states.cs import CS_pxa
@@ -71,6 +70,7 @@ from vultron.measure.baselines import (
     EventKind,
     JointState,
     VendorPath,
+    path_violations,
 )
 from vultron.measure.history import (
     RM_EVENT_KINDS,
@@ -287,7 +287,10 @@ class CaseRecord:
             self._vendors[participant] = _vendor_positions(history, sequence)
             vf, d, _ = cs_dimensions(replay_cs_history(sequence.kinds))
             self._paths[participant] = VendorPath(
-                _vendor_rm(history, participant), vf, d
+                _vendor_rm(history, participant),
+                vf,
+                d,
+                accepted=history.report_accepted(participant),
             )
         self._pxa = _public_state(self._case)
         self._em, self._end = case.em, case.end
@@ -331,11 +334,7 @@ class CaseRecord:
             NotAJointStateError: the joint model has no such state.
         """
         problems = list(self._problems)
-        problems += [
-            v.message
-            for path in paths
-            for v in composite_state_violations(path.rm, path.vf, path.d)
-        ]
+        problems += [p for path in paths for p in path_violations(path)]
         if problems:
             raise NotAJointStateError(problems)
         return JointState(paths, self._pxa, self._em, self._end)

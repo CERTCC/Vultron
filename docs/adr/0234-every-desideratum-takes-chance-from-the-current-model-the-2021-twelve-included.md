@@ -23,7 +23,7 @@ Under that rule, the twelve desiderata of the 2021 report take chance from the s
 
 So the measures read two chance models side by side.
 A vendor's score adds a sequence score over the six-event model to a walk score over the one-vendor model, the desideratum status reads the twelve from one model and the rest from the other, and case advice weighs the twelve against a model that cannot see report handling or the embargo.
-The same ordering can then have two baselines: $F \prec P$ is 1/9 over the six-event model and 1/24 over the one-vendor model.
+The same ordering can then have two baselines: $F \prec P$ is 1/9 over the six-event model and less than a tenth of that over the one-vendor model.
 
 The maintainer has ruled that the twelve are not special: "There is nothing special about the twelve compared to the others. We should just have a set of desiderata, and they should be counted the same." ([#6990](https://github.com/CERTCC/Vultron/issues/6990#issuecomment-7519608179))
 
@@ -59,19 +59,24 @@ Chosen option: "Take chance from the current model for every desideratum, the tw
 4. **Indifference is a starting place, not a result.**
    The walk gives each allowed next event the same chance because that is a reasonable starting place for a process that no one directs.
    The pages say so, and claim no further justification for it.
+5. **The walk follows the report's history.**
+   A vendor's fix is allowed only once its report has passed through RM Accepted, and each vendor's model state records whether it has.
+   CSB-18-001's state check is sound but not complete: a report Deferred or Closed passes it whether or not it was ever Accepted, while its rationale is that a fix needs an accepted report.
+   The chance model follows that rationale ([#7113](https://github.com/CERTCC/Vultron/issues/7113#issuecomment-7526044848)); the protocol's runtime check is unchanged.
 
 ### Consequences
 
 - Good, because every desideratum is counted the same, and an ordering has one baseline.
 - Good, because a vendor's end part is one walk, so its best and worst are exact, not a bound added up from two models.
-- Good, because the twelve now see report handling and the embargo: a fix waits for the report to be accepted, deferred or closed, so each of the twelve that orders a fix or a deployment is rarer by chance.
+- Good, because the twelve now see report handling and the embargo: a fix waits for the report to pass through Accepted, so each of the twelve that orders a fix or a deployment is rarer by chance.
+- Good, because a report closed without ever being accepted allows no fix, so case advice does not favor closing a report that was never validated.
 - Bad, because the twelve's baselines change from those the 2021 report published, so a reader must look to the comparison table to relate the two.
-- Bad, because report-management options now move the twelve's expected outcomes, and indifference treats a fix after a closed report as likely as one after an accepted report, so case advice can favor closing a report that was never validated.
+- Bad, because a model state holds one more fact for each vendor, whether its report has passed through Accepted, so the joint models have more states.
 - Neutral, because $D \prec P$ and $F \prec P$ stay the two rarest of the twelve in both models, though the order below them changes.
 
 ## Validation
 
-The decision is confirmed when every desideratum's model is a joint model, the case score and the desideratum status read every desideratum from one walk, and the page "Judging a Case Against Chance" shows each of the twelve's 2021 baseline beside its current one from computed values.
+The decision is confirmed when every desideratum's model is a joint model, no walk reaches a fix whose report never passed through Accepted, the case score and the desideratum status read every desideratum from one walk, and the page "Judging a Case Against Chance" shows each of the twelve's 2021 baseline beside its current one from computed values.
 
 ## Pros and Cons of the Options
 

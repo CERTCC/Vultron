@@ -101,6 +101,7 @@ from vultron.measure.baselines.joint import (
     JointModel,
     JointState,
     VendorPath,
+    path_violations,
 )
 from vultron.measure.baselines.report_2021 import (
     BaselineComparison,
@@ -210,6 +211,7 @@ __all__ = [
     "ordered_cs_events",
     "ordering",
     "outcome_change",
+    "path_violations",
     "path_count_values",
     "path_counts",
     "prefix_probability",

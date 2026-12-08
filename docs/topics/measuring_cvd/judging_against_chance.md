@@ -68,7 +68,7 @@ The one-vendor and two-vendor walks obey these rules:
 
 - The RM, Case State (CS), and Embargo Management (EM) transition tables.
 - Vendor awareness and report receipt are one event ([Vendor Notification](../process_models/model_interactions/rm_em_cs.md#vendor-notification)).
-- A fix is ready only after the vendor's report is Accepted, Deferred, or Closed (CSB-18-001).
+- A fix is ready only after the vendor's report has passed through Accepted: a report Deferred or Closed allows a fix only if it was Accepted first (CSB-18-001 and its rationale).
 - No embargo is active beside public awareness or a public exploit (CSB-18-002, CSB-18-003), nor, by this codebase's stricter rule, beside observed attacks (CSB-18-004).
   Thus each of these events ends an active embargo in the same step, as $\evExThreat$.
 - Each of these events also cancels a pending embargo proposal (EMB-16-001), and after any of them no new embargo is proposed.
@@ -93,8 +93,9 @@ from vultron.measure.baselines.render import baseline_comparison_table
 print(baseline_comparison_table())
 ```
 
-In the current model, a fix is ready only after the vendor's report is Accepted, Deferred, or Closed.
-So each of the twelve that orders $\evF$ or $\evD$ is rarer by chance than in 2021, by a fixed factor: 3/8 when it ends at $\evP$, and 5/9 when it ends at $\evX$ or $\evA$.
+In the current model, a fix is ready only after the vendor's report has passed through Accepted.
+A report that is Deferred or Closed allows a fix only if it was Accepted before, so the walk follows the report's history, not only its present state (CSB-18-001).
+So each of the twelve that orders $\evF$ or $\evD$ is rarer by chance than in 2021, by a fixed factor: 5/64 when it ends at $\evP$, and 4/27 when it ends at $\evX$ or $\evA$.
 The other six keep their 2021 baselines.
 $\evD \prec \evP$ and $\evF \prec \evP$ are the two rarest of the twelve in both models.
 Below those two, the order changes: for example, $\evF \prec \evA$ is now rarer than $\evV \prec \evP$.
@@ -114,9 +115,6 @@ Weighting events by frequency needs a corpus of cases that the project does not 
 Thus every baseline on this page is provisional, not settled.
 
 The current model reflects the project's current understanding of the process, so the measures use it for every desideratum ([ADR-0234](../../adr/0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md)).
-Equal chances also have a known blind spot in it.
-The walk treats a fix after a Closed report as being as likely as a fix after an Accepted report.
-So closing a report can bring a fix nearer by chance, and case advice can then favor the closure.
 
 ### Every baseline
 
@@ -144,7 +142,7 @@ The weight is at most 1, so a desideratum that is very rare by chance still adds
 
 A history's score is the sum of the weights of the desiderata that it meets.
 Take the twelve desiderata of the 2021 report, with their current baselines.
-The history $(\evV, \evF, \evD, \evP, \evX, \evA)$ meets all twelve and scores about 7.94, and a history that meets none scores 0.
+The history $(\evV, \evF, \evD, \evP, \evX, \evA)$ meets all twelve and scores about 8.41, and a history that meets none scores 0.
 The 2021 report ranked its histories by another sum, of $-\log(f_d)$, which [Reasoning over Possible Histories](reasoning_over_histories.md) gives as the report wrote it.
 That term grows without bound as $f_d$ nears 0, while $1 - f_d$ never passes 1.
 No measure on these pages scores with that sum.
@@ -215,8 +213,8 @@ The measures score such a case through the histories it can still become ([ADR-0
 !!! example "A case in which the vendor has a fix ready"
 
     The vendor is aware, has validated and accepted the report, and has a fix ready, but nothing else has happened: the case so far is $(\evV, \evF)$.
-    Over the twelve desiderata of the 2021 report, scored on the one-vendor walk, its worst score is about 3.81, its best about 7.94, and its expected score about 5.77.
-    Once the fix is also deployed, the case so far is $(\evV, \evF, \evD)$, and the range narrows to 6.60 through 7.94, with an expected score of 7.33.
+    Over the twelve desiderata of the 2021 report, scored on the one-vendor walk, its worst score is about 4.14, its best about 8.41, and its expected score about 6.16.
+    Once the fix is also deployed, the case so far is $(\evV, \evF, \evD)$, and the range narrows to 7.08 through 8.41, with an expected score of 7.80.
 
 The range between the worst and the best score shows how much the outcome of the case is still open.
 It shrinks as events happen, and it closes when the history is complete.

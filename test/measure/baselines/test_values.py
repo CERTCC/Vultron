@@ -143,8 +143,9 @@ def test_notifying_a_vendor_raises_its_own_awareness_value() -> None:
     assert notify[VendorDesideratum(_V_BEFORE_P, 1)] == 0
 
 
-# The vendor invalidates and closes the report, everything goes public, and
-# only then is the fix ready and deployed: no step is left.
+# The vendor invalidates and closes the report and everything goes public.
+# The report never passed through Accepted, so no fix can follow: no step is
+# left.
 _UNVALIDATED_TO_THE_END = [
     Event(_K.V, 1),
     Event(_K.INVALIDATED, 1),
@@ -152,8 +153,6 @@ _UNVALIDATED_TO_THE_END = [
     Event(_K.P),
     Event(_K.X),
     Event(_K.A),
-    Event(_K.F, 1),
-    Event(_K.D, 1),
 ]
 
 
@@ -171,7 +170,7 @@ def test_an_ended_case_has_its_own_outcomes() -> None:
 
 def test_a_change_is_none_where_the_scope_can_no_longer_be_met() -> None:
     prefix = _walk(ONE_VENDOR_MODEL, _UNVALIDATED_TO_THE_END[:-1])
-    change = expected_change(prefix, Event(_K.D, 1))
+    change = expected_change(prefix, Event(_K.A))
     accepted_first = desideratum_by_notation(r"$\evAc_i \prec \evP$")
     assert change[VendorDesideratum(accepted_first, 1)] is None
 
@@ -248,12 +247,12 @@ def test_a_pair_value_seats_the_vendor_first_and_the_other_second() -> None:
     after_v1 = desiderata_values(replay(TWO_VENDOR_MODEL, [Event(_K.V, 1)]))
     after_v2 = desiderata_values(replay(TWO_VENDOR_MODEL, [Event(_K.V, 2)]))
     open_pair = after_v1[VendorDesideratum(_V_BEFORE_F_J, 2, 1)]
-    assert open_pair == Fraction(93, 100)
+    assert open_pair == Fraction(247, 250)
     assert open_pair == after_v2[VendorDesideratum(_V_BEFORE_F_J, 1, 2)]
     three = desiderata_values(replay(JointModel(3), [Event(_K.V, 1)]))
     assert three[VendorDesideratum(_V_BEFORE_F_J, 2, 1)] == open_pair
     assert three[VendorDesideratum(_V_BEFORE_F_J, 3, 1)] == open_pair
-    assert three[VendorDesideratum(_V_BEFORE_F_J, 2, 3)] == Fraction(393, 400)
+    assert three[VendorDesideratum(_V_BEFORE_F_J, 2, 3)] == Fraction(997, 1000)
 
 
 def test_values_and_changes_need_a_vendor() -> None:

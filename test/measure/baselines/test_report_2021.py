@@ -117,7 +117,7 @@ def test_a_fix_event_makes_a_desideratum_rarer_by_a_fixed_factor(
     desideratum: Desideratum,
 ) -> None:
     """Of the twelve, those that order F or D are rarer in the one-vendor
-    model, by 3/8 when they end at P and by 5/9 when they end at X or A;
+    model, by 5/64 when they end at P and by 4/27 when they end at X or A;
     the rest keep their 2021 baseline."""
     key = _key(desideratum)
     report = report_2021_baselines()[desideratum]
@@ -125,9 +125,9 @@ def test_a_fix_event_makes_a_desideratum_rarer_by_a_fixed_factor(
     if key[0] not in "FD":
         assert ratio == 1
     elif key[1] == "P":
-        assert ratio == Fraction(3, 8)
+        assert ratio == Fraction(5, 64)
     else:
-        assert ratio == Fraction(5, 9)
+        assert ratio == Fraction(4, 27)
 
 
 def test_the_comparison_table_lists_the_twelve_in_the_reports_order() -> None:
@@ -136,5 +136,6 @@ def test_the_comparison_table_lists_the_twelve_in_the_reports_order() -> None:
         d.notation for d in ORIGINAL
     ]
     assert (
-        "| $\\evD \\prec \\evP$ | 0.037 | 1/27 | 0.014 | 1/72 | 3/8 |" in lines
+        "| $\\evD \\prec \\evP$ | 0.037 | 1/27 | 0.003 | 5/1728 | 5/64 |"
+        in lines
     )

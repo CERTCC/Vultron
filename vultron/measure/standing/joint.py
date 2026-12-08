@@ -221,6 +221,7 @@ def _recorded_case_wide(
 
 
 def _vendor_paths(
+    history: CaseEventHistory,
     vendors: Sequence[CaseStateSequence],
     rm_of: dict[str, RM],
     unaware: Sequence[str],
@@ -232,11 +233,21 @@ def _vendor_paths(
     public = pxa
     for sequence in vendors:
         vf, d, sequence_pxa = cs_dimensions(replay_cs_history(sequence.kinds))
-        paths.append(VendorPath(rm_of[sequence.participant], vf, d))
+        participant = sequence.participant
+        paths.append(
+            VendorPath(
+                rm_of[participant],
+                vf,
+                d,
+                accepted=history.report_accepted(participant),
+            )
+        )
         # Every vendor's sequence holds the case's P, X and A alike, so each
         # reaches the same public state, and it places the case's.
         public = sequence_pxa
-    paths.extend(VendorPath(RM.START, CS_vf.vf, CS_d.d) for _ in unaware)
+    paths.extend(
+        VendorPath(RM.START, CS_vf.vf, CS_d.d, accepted=False) for _ in unaware
+    )
     if public is None:
         raise ValueError(
             "a case whose vendors are all unnotified needs its public state"
@@ -296,7 +307,7 @@ def case_prefix(
             position = history.events.index(exit_)
             key = (exit_.log_index, position, 0)
             keyed[key] = keyed.get(key, set()) | _exit_events(end)
-    paths, public = _vendor_paths(vendors, rm_of, unaware, pxa)
+    paths, public = _vendor_paths(history, vendors, rm_of, unaware, pxa)
     state = JointState(paths, public, em, end)
     return WalkPrefix(
         state, tuple(frozenset(keyed[key]) for key in sorted(keyed))

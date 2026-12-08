@@ -182,10 +182,12 @@ it, so closing a report from RM Received came out harm-free and top (user decisi
 on #6369; ADR-0200). Case scoring of a history is unchanged: a scope never entered
 still counts as met there.
 
-Do not read a harm-free closure from RM Received as this rule failing. Reason: the
-twelve take chance from the one-vendor walk (ADR-0234), where a fix may follow a
-Closed report as readily as an Accepted one (CSB-18-001), so the closure raises their
-fix orderings; that blind spot of indifference is queued with the maintainer on #7113.
+Let a vendor's fix into the walk only once its report has passed through Accepted,
+and carry that as a fact of the vendor's path (`VendorPath.accepted`), never as a
+special case in case advice. Reason: CSB-18-001's state check is sound but not
+complete, since a Deferred or Closed report passes it either way; without the history
+rule a closure from RM Received raised the twelve's fix orderings and came out
+harm-free (maintainer, #7113).
 
 Read a generated action rule's verdict from case advice's own shift, as the option's
 band for one vendor: harm-free when that vendor's deciding part (its end part, or its
