@@ -3,16 +3,13 @@ title: "How an Embargo Ends: Public-State Basis and Embargo-Ending Measures"
 status: draft
 kind: plan
 tracks:
-  - "#6896"   # evidence becomes case references at the Case Owner's choice
   - "#6900"   # demos publish only after a normal end
   - "#6721"   # epic: the measures judge how each embargo ended
   - "#5678"   # epic of #6900
 description: >
   The rest of the plan for ADR-0226, whose status basis, teardown cause,
-  outlive goal and breach record are built: the Case Owner decides whether a
-  basis's evidence becomes case references, and the demos publish only after a
-  normal end. Holds each open ruling with its reason and the requirement text
-  each part adds.
+  outlive goal, breach record and evidence lift are built: the demos publish
+  only after a normal end. Holds each ruling with its reason.
 related_specs:
   - specs/status-dimension-objects.yaml
   - specs/received-status-handling.yaml
@@ -49,8 +46,9 @@ already: the status basis (SDO-03-011 to SDO-03-015, RSH-09-014 to RSH-09-018;
 `vultron/core/models/public_state_basis.py`), the teardown's `inReplyTo` to the
 status that started it (EMB-13-018), the outlive goal (CEH-04-019, CEH-04-020,
 CEH-08-001 to CEH-08-006; `vultron.measure.preferences`) and its action rules
-(SHD-05-031, SHD-05-032), and the breach record (`EmbargoBreach`, CEH-04-021 to
-CEH-04-023, CEH-08-007 to CEH-08-009). What follows is the rest.
+(SHD-05-031, SHD-05-032), the breach record (`EmbargoBreach`, CEH-04-021 to
+CEH-04-023, CEH-08-007 to CEH-08-009) and the lift of evidence into the case's
+references (CM-34-012 to CM-34-014). What follows is the rest.
 
 ## Rulings and Their Reasons
 
@@ -98,7 +96,9 @@ CEH-04-023, CEH-08-007 to CEH-08-009). What follows is the rest.
 - **Lifting evidence into the case's references is the Case Owner's choice.** It
   may delegate the choice to the CASE_MANAGER and set "add automatically" as a
   default policy; this codebase implements that default as a project choice. The
-  protocol says only that the choice is the Case Owner's.
+  protocol says only that the choice is the Case Owner's. The other path is not
+  built: the maintainer on PR #7141, "YAGNI says we already have the default
+  prototype decision that we just automatically lift anything that arrives".
 - **Demos publish only after a normal end.** Reason: a demo that publishes during
   its embargo looks like a rogue publication, which none of them intends.
 
@@ -118,15 +118,3 @@ CEH-04-023, CEH-08-007 to CEH-08-009). What follows is the rest.
   (RSH-09-010). On the case status it adopts from it, "the sender" becomes the
   sender's actor id, so the case status does not read as the CASE_MANAGER's own
   publication.
-
-## Requirement Text the Work Adds
-
-IDs are proposals; each Task takes the next free ID in the named group.
-
-### Lifting evidence (case-management, beside CM-34)
-
-- Whether a basis's evidence references become case references MUST be the Case
-  Owner's choice. The Case Owner MAY delegate it to the CASE_MANAGER and MAY set
-  adding them automatically as a default policy.
-- In this codebase the default policy MUST add them automatically, through the
-  reference-offer path (CM-34-003, CM-34-005).
