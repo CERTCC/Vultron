@@ -354,8 +354,9 @@ There is no case-wide scope.
 *Avoid*: dimension, axis
 
 **Met** (desideratum):
-A desideratum whose first event has happened before its second, so nothing later
-can break it. An option that causes that first event locks the desideratum in.
+A desideratum that every future of the case meets, each one entering its scope, so
+nothing later can break it. An option that causes its first event, with its scope
+entered, locks the desideratum in.
 *Avoid*: secured, banked, kept
 
 **In play** (desideratum):

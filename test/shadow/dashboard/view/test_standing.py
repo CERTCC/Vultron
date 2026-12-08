@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from test.adapters.connectors.vince._support import ACTIVE, translate
+from test.measure.scoring._support import scope_after
 from test.shadow.dashboard._support import recording_analysis
 from test.shadow.dashboard.view._support import NAMES, VENDOR
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
@@ -20,16 +21,9 @@ from vultron.core.states.embargo_register import (
 )
 from vultron.core.states.rm import RM
 from vultron.errors import VultronInvalidStateTransitionError
-from vultron.measure.baselines import (
-    ONE_VENDOR_MODEL,
-    Event,
-    EventKind,
-    replay,
-    scope_desiderata,
-)
+from vultron.measure.baselines import Event, EventKind, scope_desiderata
 from vultron.measure.history import UnreadableEntry
 from vultron.measure.ledger import UNNAMED_ACTOR, UnusableRow
-from vultron.measure.scoring import ScopeScore, scope_parts, walk_score
 from vultron.measure.sequences import (
     UnprojectableParticipant,
     UnprojectableReason,
@@ -130,17 +124,12 @@ def test_a_tally_with_no_unknown_desideratum_shows_no_unknown_count() -> None:
 
 def _vendor_after(*steps: Event) -> ParticipantStanding:
     """A vendor whose scope is scored on its one-vendor walk after *steps*."""
-    prefix = replay(ONE_VENDOR_MODEL, steps)
-    parts = scope_parts()
     return ParticipantStanding(
         participant=VENDOR,
         rm=RM.CLOSED,
         case=CaseStanding(em=EM.NONE, pxa=CS_pxa.pxa),
         sequence=(CSEvent.V,),
-        scope=ScopeScore(
-            end=walk_score(prefix, parts.end, (VENDOR,)),
-            embargo=walk_score(prefix, parts.embargo, (VENDOR,)),
-        ),
+        scope=scope_after(steps, VENDOR),
     )
 
 

@@ -40,7 +40,7 @@ from pydantic import (
     model_validator,
 )
 
-from vultron.measure.baselines import ChanceReading, Theme
+from vultron.measure.baselines import ChanceReading, Theme, conditional_value
 from vultron.measure.sequences import CaseStatePrefix
 from vultron.primitives import NonEmptyString
 
@@ -102,13 +102,13 @@ class TermScore(BaseModel):
 
         Its conditional value is the chance the desideratum is met among
         the ends that enter its scope, ``None`` when none does: the expected
-        outcome :attr:`met` with the never-entered share taken out.
+        outcome :attr:`met` with the never-entered share taken out
+        (:func:`~vultron.measure.baselines.conditional_value`).
         """
-        value = (
-            None if self.entered == 0 else 1 - (1 - self.met) / self.entered
-        )
         return ChanceReading(
-            value=value, entered=self.entered, outcome=self.met
+            value=conditional_value(self.entered, self.met),
+            entered=self.entered,
+            outcome=self.met,
         )
 
     @computed_field

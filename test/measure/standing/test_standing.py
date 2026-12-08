@@ -39,6 +39,7 @@ from test.measure.history.builders import (
     status,
     two_vendors_ledger,
 )
+from test.measure.scoring._support import scope_after
 from vultron.core.states.cs import CS, CS_pxa
 from vultron.core.states.cs_invariants import (
     CSEvent,
@@ -51,13 +52,11 @@ from vultron.core.states.em import EM, EM_Trigger
 from vultron.core.states.rm import RM, is_valid_rm_transition
 from vultron.demo.recordings.layout import RECORDINGS_DIR, recording_path
 from vultron.measure.baselines import (
-    ONE_VENDOR_MODEL,
     ORIGINAL,
     ChanceReading,
     Event,
     EventKind,
     expected_outcome,
-    replay,
     scope_desiderata,
 )
 from vultron.measure.history import derive_case, read_case_event_histories
@@ -81,9 +80,7 @@ from vultron.measure.scoring import (
     ScopeScore,
     TermScore,
     UnscoredScope,
-    scope_parts,
     score_case,
-    walk_score,
 )
 from vultron.measure.sequences import (
     UnprojectableParticipant,
@@ -151,13 +148,8 @@ def _status_from_score(term: TermScore) -> DesideratumStatus:
 
 
 def _scored(steps: list[Event]) -> ScopeScore:
-    """A vendor's scope scored on its one-vendor walk after *steps*."""
-    prefix = replay(ONE_VENDOR_MODEL, steps)
-    parts = scope_parts()
-    return ScopeScore(
-        end=walk_score(prefix, parts.end, (VENDOR,)),
-        embargo=walk_score(prefix, parts.embargo, (VENDOR,)),
-    )
+    """The vendor's scope scored on its one-vendor walk after *steps*."""
+    return scope_after(steps, VENDOR)
 
 
 def _walked(history: str) -> ScopeScore:

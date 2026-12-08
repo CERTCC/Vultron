@@ -112,11 +112,14 @@ def desideratum_status(reading: ChanceReading) -> DesideratumStatus:
     score counts a scope never entered (ADR-0182) is a scoring rule, and
     does not change the state.
     """
-    if reading.entered == 0 or reading.value is None:
+    value = reading.value
+    if value is None:
+        # The table gives no value exactly when no walk enters the scope,
+        # so ``entered`` is 0 here (:class:`.ChanceReading`).
         return DesideratumStatus.NO_LONGER_APPLIES
-    if reading.value == 0:
+    if value == 0:
         return DesideratumStatus.BROKEN
-    if reading.value == 1 and reading.entered == 1:
+    if value == 1 and reading.entered == 1:
         return DesideratumStatus.MET
     return DesideratumStatus.IN_PLAY
 

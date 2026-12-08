@@ -113,7 +113,7 @@ The test `test/measure/baselines/test_embargo_protection.py` checks each number 
 The embargo does not change which vendor steps or public steps the rules allow.
 Public awareness ends an active embargo, but public awareness stays allowed.
 Thus each embargo step has a change of zero for each of the twelve desiderata of the 2021 report.
-The test checks this claim for every embargo step of the one-vendor model, from each state where the desideratum is in play.
+The test checks this claim for every embargo step of the one-vendor model, from each state where neither of the desideratum's events has happened.
 It also checks $\evD \prec \evP$ for every embargo step of the two-vendor model.
 
 ### Public awareness must stay allowed
