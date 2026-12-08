@@ -25,15 +25,19 @@ Both move ``CVDRole.CASE_OWNER`` and ``attributed_to`` in one atomic write
 (CLP-07-013, ADR-0124).  Re-exported from ``ownership_transfer``.
 """
 
+import json
 import logging
 from typing import TYPE_CHECKING, Any, cast
 
 from py_trees.common import Status
 
-from vultron.core.behaviors.helpers import DataLayerActionWithPorts
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
+from vultron.core.behaviors.sync.commit_entries import (
+    ComposesLedgerCommits,
+    PlannedLedgerEntry,
+)
+from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.participant_semantic_types import (
@@ -47,7 +51,6 @@ from vultron.core.sync_helpers import at_stored_position
 from vultron.enums.roles import CVDRole
 from vultron.errors import (
     VultronBTInternalError,
-    VultronLedgerCommitRefusedError,
     VultronNotFoundError,
     VultronOwnRecordMissingError,
     VultronRefusalError,
@@ -62,7 +65,7 @@ logger = logging.getLogger(__name__)
 
 
 class _TransferCaseOwnershipNode(
-    ReceivedRequestInputMixin, DataLayerActionWithPorts, StateWriteCapable
+    ReceivedRequestInputMixin, ComposesLedgerCommits, StateWriteCapable
 ):
     """Apply an ownership-transfer acceptance to the case record.
 
@@ -76,17 +79,21 @@ class _TransferCaseOwnershipNode(
        ADR-0124): the previous owner's participant record, the new owner's,
        then the case.  Each entry is an ``Update`` carrying the object in
        full, so a replica copies it and derives nothing (CM-23-016).  The
-       entries commit before the change is saved, so a change is never made
-       without its entry: when the first entry cannot be built or committed,
-       nothing changes.
-    4. Saving every mutated object in a single ``save_many`` call so no
-       partial state is ever visible to other readers (CM-21-004).
+       entries are handed, in that order, to the commit loop this node holds
+       as its child (:class:`~vultron.core.behaviors.sync.commit_entries.ComposesLedgerCommits`,
+       BT-25-001); the case entry is built only once the participant entries
+       have committed, as it carries the case at the position they moved it
+       to (SYNC-16-005).
+    4. Saving every mutated object in a single ``save_many`` call, once
+       every entry has committed, so no partial state is ever visible to
+       other readers (CM-21-004).
 
-    The entries' ids derive from the act they follow, so a run that commits
-    an entry its earlier run committed records nothing new (ID-04-004).
-    Entries that commit while a later one fails stay recorded with the change
-    unsaved; making the act and all its consequences commit as one is the
-    trial-apply step of ADR-0124 (#4532).
+    The entries, the save and the step run in the node's one DataLayer
+    transaction (ADR-0146), so a change is never made without its entry:
+    when any entry is refused, the entries committed before it roll back
+    with the rest and nothing changes.  The entries' ids derive from the act
+    they follow, so a run that commits an entry its earlier run committed
+    records nothing new (ID-04-004).
 
     Specifically:
 
@@ -114,8 +121,9 @@ class _TransferCaseOwnershipNode(
     ``SUCCESS`` without mutation.
 
     Returns ``FAILURE`` when the DataLayer is unavailable or the case is not
-    found, when the new owner cannot be named, or when an entry cannot be
-    built or does not commit; ``SUCCESS`` otherwise.  A missing
+    found, when the new owner cannot be named, when a participant entry's
+    build is refused, or when the ledger refuses an entry; ``SUCCESS``
+    otherwise.  A missing
     trigger-activity port raises before this node changes anything: without
     it no entry can be built (ARCH-15-001).  So does a new owner with no
     participant record (``VultronBTInternalError``, above).  The node is an effect of the
@@ -130,6 +138,8 @@ class _TransferCaseOwnershipNode(
     def __init__(self, case_id: str, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
+        self._to_save: list[Any] = []
+        self._transfer_ids: tuple[str | None, str] = (None, "")
 
     def _new_owner_id(self) -> str:
         """The actor that becomes the Case Owner.
@@ -208,6 +218,7 @@ class _TransferCaseOwnershipNode(
         return participant
 
     def update(self) -> Status:
+        self._to_save = []
         if (f := self._require_datalayer()) is not None:
             self.logger.error("%s: DataLayer not available", self.name)
             return f
@@ -280,33 +291,38 @@ class _TransferCaseOwnershipNode(
             self.case_id,
         )
 
-        # --- Record phase: one entry per changed object, before the change
-        # is saved (CLP-07-013) ---------------------------------------------
+        # --- Record phase: one entry per changed object, committed by the
+        # loop after this step and before the change is saved (CLP-07-013)
         try:
-            self._record_consequences(
+            entries = self._consequence_entries(
                 trigger_activity,
                 [p for p in (old_participant, new_participant) if p],
                 case,
             )
-        except (VultronLedgerCommitRefusedError, VultronRefusalError) as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = f"{self.name}: {exc}"
             self.logger.exception("%s", self.feedback_message)
             return Status.FAILURE
+        self._to_save = to_save
+        self._transfer_ids = (current_owner_id, new_owner_id)
+        self._publish_entries(entries)
+        return Status.SUCCESS
 
-        # --- Save phase: single atomic transaction (CM-21-004) ---------------
-        # Saved at the position the commits above moved it to (SYNC-16-005).
-        self.datalayer.save_many(  # type: ignore[union-attr]
+    def _after_commit(self) -> Status:
+        """Save every changed object in one ``save_many`` (CM-21-004)."""
+        # Saved at the position the commits moved it to (SYNC-16-005).
+        datalayer = cast(CaseOutboxPersistence, self.datalayer)
+        datalayer.save_many(
             [
                 (
-                    at_stored_position(
-                        obj, cast(CaseOutboxPersistence, self.datalayer)
-                    )
+                    at_stored_position(obj, datalayer)
                     if isinstance(obj, VulnerabilityCase)
                     else obj
                 )
-                for obj in to_save
+                for obj in self._to_save
             ]
         )
+        current_owner_id, new_owner_id = self._transfer_ids
         self.logger.info(
             "%s: atomically transferred ownership of case '%s' from '%s'"
             " to '%s' (%d object(s) saved) — CM-21-004",
@@ -314,28 +330,40 @@ class _TransferCaseOwnershipNode(
             self.case_id,
             current_owner_id,
             new_owner_id,
-            len(to_save),
+            len(self._to_save),
         )
         return Status.SUCCESS
 
-    def _record_consequences(
+    def _on_commit_refused(self, reason: str) -> Status:
+        """``FAILURE``: an entry did not commit, so nothing is changed.
+
+        The tick's writes, the entries committed before the refused one
+        included, are already rolled back.
+        """
+        self.feedback_message = f"{self.name}: {reason}"
+        self.logger.error("%s", self.feedback_message)
+        return Status.FAILURE
+
+    def _consequence_entries(
         self,
         trigger_activity: TriggerActivityPort,
         participants: list[CaseParticipant],
         case: VulnerabilityCase,
-    ) -> None:
-        """Commit each changed participant record, then the changed *case*.
+    ) -> list[LedgerEntryToCommit | PlannedLedgerEntry]:
+        """Each changed participant record's entry, then the changed *case*'s.
+
+        The participant entries are built now; the case entry is built only
+        once they have committed, because it carries the case at the ledger
+        position they moved it to (SYNC-16-005).
 
         Raises:
-            VultronLedgerCommitRefusedError: an entry did not commit (see
-                :func:`~vultron.core.behaviors.sync.commit_tree.commit_emitted_activity`).
-            VultronError: an entry could not be built.
+            VultronError: a participant entry could not be built.
         """
         actor_id = cast(str, self.actor_id)
         cause_id = self._cause_id()
         in_reply_to = self._followed_act_id()
-        for participant in participants:
-            self._commit(
+        entries: list[LedgerEntryToCommit | PlannedLedgerEntry] = [
+            self._entry(
                 UPDATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
                 trigger_activity.record_case_participant_updated(
                     participant=participant,
@@ -346,31 +374,39 @@ class _TransferCaseOwnershipNode(
                     at=self._require_act_instant(),
                 ),
             )
-        # The participant entries moved the case's position; the case entry
-        # carries the case at the position before it (SYNC-16-005).
-        self._commit(
-            UPDATE_CASE_OWNER_SEMANTIC_TYPE,
-            trigger_activity.record_case_owner_updated(
-                case=at_stored_position(
-                    case, cast(CaseOutboxPersistence, self.datalayer)
-                ),
-                actor=actor_id,
-                cause_id=cause_id,
-                in_reply_to=in_reply_to,
-                at=self._require_act_instant(),
-            ),
-        )
+            for participant in participants
+        ]
 
-    def _commit(self, semantic_type: str, built: tuple[str, str]) -> None:
-        """Commit one built ``(activity_id, sealed_blob)`` as *semantic_type*."""
+        def _build_case_entry() -> LedgerEntryToCommit:
+            return self._entry(
+                UPDATE_CASE_OWNER_SEMANTIC_TYPE,
+                trigger_activity.record_case_owner_updated(
+                    case=at_stored_position(
+                        case, cast(CaseOutboxPersistence, self.datalayer)
+                    ),
+                    actor=actor_id,
+                    cause_id=cause_id,
+                    in_reply_to=in_reply_to,
+                    at=self._require_act_instant(),
+                ),
+            )
+
+        entries.append(PlannedLedgerEntry(build=_build_case_entry))
+        return entries
+
+    def _entry(
+        self, semantic_type: str, built: tuple[str, str]
+    ) -> LedgerEntryToCommit:
+        """The entry recording one built ``(activity_id, sealed_blob)``.
+
+        The sealed blob is the snapshot, verbatim (VM-08-003).
+        """
         activity_id, blob = built
-        commit_emitted_activity(
-            datalayer=cast(CaseOutboxPersistence, self.datalayer),
-            actor_id=cast(str, self.actor_id),
+        return LedgerEntryToCommit(
             case_id=self.case_id,
-            activity_id=activity_id,
-            activity_blob=blob,
+            object_id=activity_id,
             semantic_type=semantic_type,
+            payload_snapshot=json.loads(blob),
         )
 
 

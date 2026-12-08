@@ -20,12 +20,15 @@ object in full (CLP-07-021, ADR-0124), and a replica copies what each entry
 carries (CM-23-016), so its roles and owner equal the CASE_MANAGER's.
 """
 
+import json
 from typing import Any, cast
 
 import pytest
 
 from test.support.case_owner import CASE_OWNER_ID
+from test.support.ledger import fail_commits
 from test.support.objects import authored_at, make
+from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.events.base import MessageSemantics
@@ -33,12 +36,14 @@ from vultron.core.models.participant_semantic_types import (
     UPDATE_CASE_OWNER_SEMANTIC_TYPE,
     UPDATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
 )
+from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.participants.ownership_offer import ownership_offer_id
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import (
     accept_case_ownership_transfer_activity,
     offer_case_ownership_transfer_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -52,6 +57,14 @@ _ACCEPT = MessageSemantics.ACCEPT_CASE_OWNERSHIP_TRANSFER.value
 def _transferred(case_id: str) -> LedgerNetwork:
     """OWNER proposes the case to BYSTANDER; the CASE_MANAGER makes the
     Offer, and BYSTANDER accepts it (ADR-0148)."""
+    net, accept = _offered(case_id)
+    net.send(accept)
+    return net
+
+
+def _offered(case_id: str) -> tuple[LedgerNetwork, as_Activity]:
+    """The network once the CASE_MANAGER made the Offer, and BYSTANDER's
+    Accept of it, not yet sent."""
     net = LedgerNetwork(case_id)
     case = make(
         as_VulnerabilityCase,
@@ -72,12 +85,9 @@ def _transferred(case_id: str) -> LedgerNetwork:
         ownership_offer_id(MANAGER, case_id, proposal.id_, OWNER)
     )
     assert offer is not None
-    net.send(
-        accept_case_ownership_transfer_activity(
-            cast(Any, offer), actor=BYSTANDER, to=[MANAGER], at=authored_at()
-        ),
+    return net, accept_case_ownership_transfer_activity(
+        cast(Any, offer), actor=BYSTANDER, to=[MANAGER], at=authored_at()
     )
-    return net
 
 
 def _entries(net: LedgerNetwork, actor_id: str) -> list[CaseLedgerEntry]:
@@ -197,3 +207,38 @@ def test_a_replica_copies_each_participant_record_it_is_sent(
         assert _participant(net, replica, member).model_dump() == (
             _participant(net, MANAGER, member).model_dump()
         ), member
+
+
+@pytest.mark.spec("CLP-07-013")
+@pytest.mark.spec("CM-21-004")
+def test_a_refused_case_entry_keeps_neither_participant_entry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The three consequences commit as one (ADR-0146).
+
+    The case entry is built and committed after both participant entries;
+    when the ledger refuses it, the participant entries roll back with it
+    and no role or owner changes.
+    """
+    consequence_types = {
+        UPDATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
+        UPDATE_CASE_OWNER_SEMANTIC_TYPE,
+    }
+    committed = fail_commits(
+        monkeypatch,
+        allowed=2,
+        when=lambda entry: entry["semantic_type"] in consequence_types,
+    )
+
+    net, accept = _offered("https://example.org/cases/ot-refused-case-entry")
+    owner_before = net.case(MANAGER).attributed_to
+
+    verdict = net.receive(MANAGER, json.loads(dump_outbound_body(accept)))
+
+    assert verdict.disposition is HandlerDisposition.REFUSED, verdict.reason
+    assert len(committed) == 3, "the case entry was not tried third"
+    assert not {e.semantic_type for e in _entries(net, MANAGER)} & (
+        consequence_types
+    )
+    assert net.case(MANAGER).attributed_to == owner_before
+    assert _owners(net, MANAGER)[BYSTANDER] is False
