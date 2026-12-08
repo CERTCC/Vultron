@@ -1216,13 +1216,12 @@ groups:
     statement: >-
       The layer MUST NOT score a projected sequence.
     rationale: >-
-      The existing desiderata scorer admits only a complete six-event history and
-      raises on anything shorter, while CEH-05-005 makes an incomplete sequence the
-      normal result, so there is no score this layer could compute for a typical case.
-      An incomplete sequence is scored through its valid completions by a separate
-      measure that reads the sequence (ADR-0182), and the measures computed from a
-      history are out of this topic's scope in any case. The layer's deliverable is the
-      validated sequence.
+      CEH-05-005 makes an incomplete sequence the normal result, and a sequence is
+      not scored on its own: it is the input of the one-vendor walk, which scores the
+      vendor from where the case stands, through its completions, in a separate
+      measure (ADR-0182, ADR-0234). The measures computed from a history are out of
+      this topic's scope in any case. The layer's deliverable is the validated
+      sequence.
     verification: >-
       `test/measure/sequences/test_project.py::test_the_layer_imports_no_scoring_entry_point`,
       `test/measure/sequences/test_project.py::test_importing_the_layer_loads_no_scoring_entry_point`

@@ -108,9 +108,9 @@ class _RegisterCreatorParticipantNode(
     def initialise(self) -> None:
         super().initialise()
         try:
-            self._case_id_bb: str = self.get_input("case_id")
+            self._case_id_bb: str | None = self.get_input("case_id")
         except NoDataAvailable, NotImplementedError:
-            self._case_id_bb = ""
+            self._case_id_bb = None
 
     def update(self) -> Status:
         case_id = self._case_id_bb
@@ -180,9 +180,9 @@ class _BuildCreateCaseActivityNode(DataLayerActionWithPorts):
     def initialise(self) -> None:
         super().initialise()
         try:
-            self._case_id_bb: str = self.get_input("case_id")
+            self._case_id_bb: str | None = self.get_input("case_id")
         except NoDataAvailable, NotImplementedError:
-            self._case_id_bb = ""
+            self._case_id_bb = None
 
     def update(self) -> Status:
         case_id = self._case_id_bb

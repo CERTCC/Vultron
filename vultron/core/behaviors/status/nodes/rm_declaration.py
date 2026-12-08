@@ -51,6 +51,7 @@ from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
     PortInformation,
 )
+from vultron.core.behaviors.helpers.latched_ids import LatchedId
 from vultron.core.behaviors.status.nodes.rm_rule import (
     BB_RM_ANOMALY,
     rm_anomaly,
@@ -84,6 +85,9 @@ class AdjudicateRMDeclarationNode(DataLayerConditionWithPorts):
         case or the sender's participant cannot be found.
     """
 
+    sender_actor_id: LatchedId = LatchedId()
+    """The sender, latched from ``/sender_id`` in ``initialise()``."""
+
     def __init__(
         self,
         declared_rm: RM,
@@ -91,7 +95,6 @@ class AdjudicateRMDeclarationNode(DataLayerConditionWithPorts):
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.declared_rm = declared_rm
-        self.sender_actor_id = ""
         self.case_id: str | None = None
         self.verdict: RMDeclaration | None = None
 

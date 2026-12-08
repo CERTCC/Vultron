@@ -149,12 +149,13 @@ _show_action_rules(
 
 @pytest.mark.spec("SHD-06-003")
 def test_a_misplaced_rule_is_flagged_on_the_page() -> None:
-    """A rule naming an option neither vendor may make here is flagged."""
+    """A rule naming an option its vendor may not make here is flagged: the
+    first vendor's fix is already ready."""
     at = AppTest.from_string(_MISPLACED_PAGE, default_timeout=TIMEOUT).run()
     assert not at.exception
     results = [r["Result"] for r in _rule_tables(at)["checked"]]
-    assert results.count(_MISPLACED) == 2
-    assert any("2 flagged results" in str(w.value) for w in at.warning)
+    assert results.count(_MISPLACED) == 1
+    assert any("1 flagged result:" in str(w.value) for w in at.warning)
 
 
 _NO_VENDOR_PAGE = """

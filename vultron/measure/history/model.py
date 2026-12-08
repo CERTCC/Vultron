@@ -404,6 +404,13 @@ class CaseEventHistory(BaseModel):
         """The events that belong to *participant*, in history order."""
         return [e for e in self.events if e.participant == participant]
 
+    def report_accepted(self, participant: str) -> bool:
+        """Whether *participant*'s report has passed through RM Accepted."""
+        accepted = RM_EVENT_KINDS[RM.ACCEPTED]
+        return any(
+            e.kind is accepted for e in self.for_participant(participant)
+        )
+
     def participants(self) -> list[str]:
         """Every participant an event names, in the order it first does."""
         return list(

@@ -11,24 +11,19 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""What scoring a case-state sequence yields (ADR-0182).
+"""What scoring a vendor's scope yields (ADR-0182, ADR-0200, ADR-0234).
 
-A :class:`SequenceScore` holds a prefix and every valid completion of it,
-each a :class:`Completion` with the walk's probability of it from where the
-prefix stands and its desiderata score.  The expected, best and worst scores
-are read from them, never stored beside them, so they cannot disagree.
+Every desideratum of a vendor's scope, the twelve original ones included,
+is scored on the vendor's one-vendor walk from where the case stands.  A
+:class:`TermScore` is one desideratum for its vendor, with the chance it is
+met from where the case stands; a :class:`WalkScore` is the terms one walk
+scores, with the best and worst they can still reach together; a
+:class:`ScopeScore` is a vendor's two walks, its end part and its embargo
+part (ADR-0200).  A vendor the joint model cannot walk from is an
+:class:`UnscoredScope`, with its reason.
 
-The desiderata the one-vendor walk scores are scored in
-each vendor's scope (ADR-0200).  A :class:`TermScore` is one
-desideratum for its vendor, with the chance it is met from where the case
-stands; a :class:`WalkScore` is the terms one walk scores, with the best and
-worst they can still reach together; an :class:`ExtendedScore` is a
-vendor's two walks, its end part and its embargo part (ADR-0200).
-A vendor the joint model cannot walk from is an :class:`UnscoredScope`,
-with its reason.
-
-A :class:`VendorScore` is one vendor's :class:`SequenceScore` and its
-extended desiderata, the unit a case-level summary reads (#6069): its end
+A :class:`VendorScore` is one vendor's case-state sequence and its
+:class:`ScopeScore`, the unit a case-level summary reads (#6069): its end
 part and its embargo part, each a :class:`PartScore`, and their total.
 """
 
@@ -45,160 +40,13 @@ from pydantic import (
     model_validator,
 )
 
-from vultron.core.states.cs_invariants import (
-    CS_EVENTS,
-    CSEvent,
-    ensure_valid_cs_history,
-)
-from vultron.errors import (
-    VultronInvalidStateTransitionError,
-    VultronValidationError,
-)
-from vultron.measure.baselines import Theme, completion_probabilities
-from vultron.measure.scoring.complete import history_score
+from vultron.measure.baselines import Theme
+from vultron.measure.sequences import CaseStatePrefix
 from vultron.primitives import NonEmptyString
 
 
-class Completion(BaseModel):
-    """One valid complete history a prefix can still become.
-
-    Fields:
-        history: The whole history, prefix included; one of the 70 valid
-            complete histories (CSB-17-004).
-        probability: The indifference walk's probability of this history
-            given the prefix, in ``(0, 1]``.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    history: tuple[CSEvent, ...]
-    probability: Fraction
-
-    @model_validator(mode="after")
-    def _is_a_valid_weighted_history(self) -> Completion:
-        problems: list[str] = []
-        try:
-            ensure_valid_cs_history(self.history)
-        except (
-            VultronValidationError,
-            VultronInvalidStateTransitionError,
-        ) as exc:
-            problems.append(
-                f"{''.join(self.history)} is not a valid complete history:"
-                f" {exc}"
-            )
-        if not 0 < self.probability <= 1:
-            problems.append(f"probability {self.probability} is not in (0, 1]")
-        if problems:
-            raise ValueError("; ".join(problems))
-        return self
-
-    @computed_field
-    @property
-    def score(self) -> Fraction:
-        """The history's desiderata score (:func:`.history_score`)."""
-        return history_score(self.history)
-
-
-class SequenceScore(BaseModel):
-    """A case-state prefix scored through its valid completions (ADR-0182).
-
-    Fields:
-        prefix: The accepted prefix scored; complete when it holds all six
-            events.
-        completions: Every valid completion of *prefix*, each once, ordered
-            by history, each with the walk's probability of it from *prefix*;
-            their probabilities sum to 1.  A complete prefix has
-            itself as its only completion.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    prefix: tuple[CSEvent, ...]
-    completions: tuple[Completion, ...] = Field(min_length=1)
-
-    @model_validator(mode="after")
-    def _completions_partition_the_prefix(self) -> SequenceScore:
-        """Refuse completions that do not partition the walk from the prefix.
-
-        A completion that does not extend the prefix, a repeat, weights that
-        do not sum to 1, and a disagreement with the walk are each named
-        (EH-07-001).
-        """
-        size = len(self.prefix)
-        prefix = "".join(self.prefix)
-        problems: list[str] = [
-            f"{''.join(completion.history)} does not extend {prefix}"
-            for completion in self.completions
-            if completion.history[:size] != self.prefix
-        ]
-        histories = [c.history for c in self.completions]
-        if len(set(histories)) != len(histories):
-            problems.append("a completion is listed more than once")
-        if histories != sorted(histories):
-            problems.append("the completions are not ordered by history")
-        total = sum((c.probability for c in self.completions), Fraction(0))
-        if total != 1:
-            problems.append(f"the completion probabilities sum to {total}")
-        problems.extend(self._walk_problems())
-        if problems:
-            raise ValueError("; ".join(problems))
-        return self
-
-    def _walk_problems(self) -> list[str]:
-        """Where the completions differ from the walk's from *prefix*.
-
-        Every valid completion must be listed, each with the probability the
-        walk gives it from the prefix (ADR-0182).
-        """
-        try:
-            walk = completion_probabilities(self.prefix)
-        except (
-            VultronValidationError,
-            VultronInvalidStateTransitionError,
-        ) as exc:
-            return [f"{''.join(self.prefix)} is not a valid prefix: {exc}"]
-        listed = {c.history: c.probability for c in self.completions}
-        problems = [
-            f"the valid completion {''.join(h)} is missing"
-            for h in sorted(walk)
-            if h not in listed
-        ]
-        problems.extend(
-            f"{''.join(h)} has probability {p}, but the walk gives {walk[h]}"
-            for h, p in listed.items()
-            if h in walk and walk[h] != p
-        )
-        return problems
-
-    @property
-    def is_complete(self) -> bool:
-        """Whether the prefix already holds all six case-state events."""
-        return len(self.prefix) == len(CS_EVENTS)
-
-    @computed_field
-    @property
-    def expected(self) -> Fraction:
-        """The score expected if the case went on by chance from here."""
-        return sum(
-            (c.probability * c.score for c in self.completions), Fraction(0)
-        )
-
-    @computed_field
-    @property
-    def best(self) -> Fraction:
-        """The highest score the case can still reach."""
-        return max(c.score for c in self.completions)
-
-    @computed_field
-    @property
-    def worst(self) -> Fraction:
-        """The lowest score the case can still reach."""
-        return min(c.score for c in self.completions)
-
-
 class TermScore(BaseModel):
-    """One extended desideratum for its vendors, scored from where the case stands.
+    """One desideratum for its vendors, scored from where the case stands.
 
     Fields:
         notation: The desideratum as the catalog of
@@ -297,8 +145,8 @@ class WalkScore(BaseModel):
         return _sum(t.expected for t in self.terms)
 
 
-class ExtendedScore(BaseModel):
-    """A vendor's extended desiderata, in its two parts (ADR-0200).
+class ScopeScore(BaseModel):
+    """A vendor's scope, in its two parts (ADR-0200).
 
     Each part is one walk of the one-vendor model from where the vendor
     stands, so each part's best and worst are exact.
@@ -354,9 +202,7 @@ class PartScore(BaseModel):
         return self
 
     @classmethod
-    def of(
-        cls, parts: Iterable[SequenceScore | WalkScore | PartScore]
-    ) -> PartScore:
+    def of(cls, parts: Iterable[WalkScore | PartScore]) -> PartScore:
         """*parts*' expected, best and worst scores, each added up."""
         listed = list(parts)
         return cls(
@@ -370,53 +216,49 @@ class VendorScore(BaseModel):
     """One vendor, scored on every desideratum in its scope (ADR-0200).
 
     Its score has two parts (ADR-0200).  The end part adds up every
-    desideratum of every theme but Embargo: those the six-event model
-    scores, on its case-state sequence, and those the one-vendor walk
-    scores; the embargo part is the Embargo theme's desiderata,
-    ``F_i ≺ Ex_own`` included.  The two sets take chance from different
-    models, each the smallest that holds its desiderata (ADR-0182), so the
-    end part's best and worst add up each one's: a bound on what the vendor
-    can still reach, not a score it can reach, because the walks share the
-    vendor's events and the case's.  The total adds up both parts, and is
-    a bound the same way.
+    desideratum of every theme but Embargo, the twelve original ones
+    included; the embargo part is the Embargo theme's desiderata,
+    ``F_i ≺ Ex_own`` included.  Every desideratum takes chance from the
+    one-vendor model (ADR-0234), and each part is one walk of it, so each
+    part's best and worst are exact.  The total adds up both parts: its best
+    and worst bound what the vendor can still reach, because the two walks
+    share the vendor's events and the case's.
 
     Fields:
         participant: The vendor the sequence belongs to.
-        score: Its sequence scored through its completions, on the
-            desiderata the six-event model scores.
-        extended: The desiderata its one-vendor walk scores, or why they
-            have no score.
+        sequence: Its case-state sequence so far, a valid case-state history
+            prefix (CSB-17-005); the walk's state is read from it.
+        scope: Its scope scored on its one-vendor walk, or why the walk
+            cannot go on from the case.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     participant: NonEmptyString
-    score: SequenceScore
-    extended: ExtendedScore | UnscoredScope
+    sequence: CaseStatePrefix
+    scope: ScopeScore | UnscoredScope
 
     @computed_field
     @property
     def end(self) -> PartScore | None:
-        """The end part: every theme but Embargo, on both models; ``None``
-        with the one-vendor walk's desiderata unscored."""
-        if isinstance(self.extended, UnscoredScope):
+        """The end part: every theme but Embargo; ``None`` with the scope
+        unscored."""
+        if isinstance(self.scope, UnscoredScope):
             return None
-        return PartScore.of((self.score, self.extended.end))
+        return PartScore.of((self.scope.end,))
 
     @computed_field
     @property
     def embargo(self) -> PartScore | None:
-        """The embargo part; ``None`` with the one-vendor walk's desiderata
-        unscored."""
-        if isinstance(self.extended, UnscoredScope):
+        """The embargo part; ``None`` with the scope unscored."""
+        if isinstance(self.scope, UnscoredScope):
             return None
-        return PartScore.of((self.extended.embargo,))
+        return PartScore.of((self.scope.embargo,))
 
     @computed_field
     @property
     def total(self) -> PartScore | None:
-        """Both parts added up; ``None`` with the one-vendor walk's
-        desiderata unscored."""
+        """Both parts added up; ``None`` with the scope unscored."""
         if self.end is None or self.embargo is None:
             return None
         return PartScore.of((self.end, self.embargo))

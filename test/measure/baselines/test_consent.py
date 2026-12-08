@@ -59,7 +59,7 @@ from vultron.measure.baselines.walk import (
 )
 
 K = EventKind
-_DONE = VendorPath(RM.CLOSED, CS_vf.VF, CS_d.D)
+_DONE = VendorPath(RM.CLOSED, CS_vf.VF, CS_d.D, accepted=True)
 """A vendor with nothing left to do: its steps leave the embargo alone."""
 
 

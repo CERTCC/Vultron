@@ -61,7 +61,7 @@ The teardown starts when the CASE_MANAGER adopts the value.
 So for a time the vul is public while the embargo is active, in the world and possibly in the case.
 The measures fold the signal and the teardown into one step, because the reference implementation ends the embargo in the same act.
 A log with that lag would be misread as an immediate end, so nothing measures how long the embargo outlived the signal.
-So the authored action rules that end the embargo once P, X or A is seen ([ADR-0216](0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)) serve no measured goal.
+So the authored action rules that end the embargo once P, X or A is seen ([ADR-0216](archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)) serve no measured goal.
 
 How do the measures tell a planned disclosure from a breach, record what is known about each breach, and tell a prompt teardown from an embargo that outlives the signal?
 

@@ -104,10 +104,9 @@ def test_the_twelve_come_from_2021_and_the_rest_from_the_process_models() -> (
 ):
     assert {d.origin for d in ORIGINAL} == {Origin.REPORT_2021}
     assert {d.origin for d in EXTENDED} == {Origin.PROCESS_MODELS}
-    # A measure that tells the twelve apart reads their model instead.
-    assert [
-        d for d in (*ORIGINAL, *EXTENDED) if d.model is ModelName.CASE_STATE
-    ] == list(ORIGINAL)
+    # No measure tells the twelve apart: they take chance from the same
+    # model as the rest (ADR-0234).
+    assert {d.model for d in ORIGINAL} == {ModelName.ONE_VENDOR}
 
 
 def test_the_contested_desideratum_is_v_i_before_f_j() -> None:

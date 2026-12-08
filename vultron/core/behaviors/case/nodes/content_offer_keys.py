@@ -29,6 +29,7 @@ from vultron.core.behaviors.act_key_ports import (
     optional_act_value,
 )
 from vultron.core.behaviors.act_keys import CASE_ID, OFFER_ID
+from vultron.core.behaviors.helpers.latched_ids import LatchedId
 from vultron.core.services.case_content_offer import (
     RecordedContentOffer,
     own_recorded_content_offer,
@@ -54,9 +55,11 @@ class _OfferKeysMixin:
 
     # Annotation only, as in ``ReceivedRequestInputMixin``.
     INPUT_PORTS: dict[str, Any]
-    #: The case and the offer, read in ``initialise()``.
-    case_id: str = ""
-    offer_id: str = ""
+    name: str
+    #: The case and the offer, latched in ``initialise()``; each raises
+    #: when read before then.
+    case_id: LatchedId = LatchedId()
+    offer_id: LatchedId = LatchedId()
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         cls.INPUT_PORTS = {**cls.INPUT_PORTS, **act_key_ports(*_OFFER_KEYS)}

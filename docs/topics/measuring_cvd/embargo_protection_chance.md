@@ -31,7 +31,7 @@ Read these pages first:
 At each step of the walk, each step that the rules allow is equally likely.
 Thus an active embargo does not make public awareness ($\evP$) less likely.
 
-[ADR-0200](../../adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md) puts the options of a case in bands by their outcome shifts.
+[ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md) puts the options of a case in bands by their outcome shifts.
 This is case advice.
 
 Each option has two parts for each vendor.
@@ -140,16 +140,13 @@ Thus the slowed walk puts the skill into chance, and the measure can see less of
 
 The one-vendor model already follows this principle: no rule that the protocol states only as a SHOULD constrains the walk.
 
-### The twelve desiderata of the 2021 report come from a model with no embargo
+### Every desideratum of the end part takes chance from a model with the embargo
 
-Rule 2 of ADR-0182 takes each desideratum's chance from the smallest model that holds its events.
-$\evD \prec \evP$ is one of the twelve desiderata of the 2021 report, so its model is the six-event model.
-The six-event model has no embargo.
-Thus no change to the embargo in the one-vendor model changes the outcome shifts that case advice reads for the twelve desiderata of the 2021 report.
-
-The other desiderata of the end part are different.
-They take their chance from the one-vendor model, which has the embargo.
-Thus a slowdown would change their shifts too, and the reasons above apply to them.
+Every desideratum takes its chance from the one-vendor model or the two-vendor model, and both models have the embargo ([ADR-0234](../../adr/0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md)).
+$\evD \prec \evP$ is one of the twelve desiderata of the 2021 report, and it takes its chance from the one-vendor model, like the other desiderata of the end part.
+Under the indifference walk, an embargo step does not change the twelve, as the section above shows.
+But a slowdown would change the shifts of the twelve and of every other desideratum of the end part.
+Thus the reasons above apply to each of them.
 
 ### The walk has no clock
 

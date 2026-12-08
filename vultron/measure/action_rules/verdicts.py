@@ -317,9 +317,9 @@ def open_desiderata(prefix: CasePrefix) -> tuple[str, ...]:
 
     A desideratum ``a ≺ b`` is open while neither ``a`` nor ``b`` has
     occurred; once either has, it is met or broken and stays so, so no option
-    changes it.  Both models' orderings name the walk's own events (a
-    six-event one names vendor 1's), so each is read against the walk's
-    history.  In catalog order.
+    changes it.  Every ordering names the walk's own events, vendor 1's and
+    the case's, so each is read against the walk's history.  In catalog
+    order.
     """
     had = _had(prefix)
     found = []

@@ -243,6 +243,8 @@ adr/0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md
 adr/0231-agents-queue-only-the-decisions-they-filled-in.md
 adr/0232-every-message-is-point-to-point.md
 adr/0233-each-model-compiles-its-validation-once-and-a-field-typed-as-it-reuses-that-code.md
+adr/0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md
+adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md
 adr/_adr-template.md
 adr/archived/0015-create-case-at-report-receipt.md
 adr/archived/0017-domain-wire-object-separation.md
@@ -271,9 +273,11 @@ adr/archived/0172-an-active-participant-is-not-closed.md
 adr/archived/0173-a-push-is-gated-by-cis-non-suite-checks-and-a-scratch-merge-of-the-overlap.md
 adr/archived/0179-a-local-check-runs-only-when-it-answers-before-a-required-ci-gate.md
 adr/archived/0180-the-case-owner-adds-an-embargo-to-the-case-and-answers-a-proposal-by-pointing-at-it.md
+adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md
 adr/archived/0202-an-embargo-stores-its-own-status-and-the-register-is-the-cases-ordered-list-of-embargoes.md
 adr/archived/0203-an-embargos-end-is-an-update-of-the-embargo-announced-to-every-signatory.md
 adr/archived/0209-which-checks-run-locally-which-run-only-in-ci-and-when-to-merge-the-base-branch.md
+adr/archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
 adr/archived/README.md
 adr/index.md
 agents/domain.md
