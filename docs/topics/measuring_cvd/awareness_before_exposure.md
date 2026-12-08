@@ -118,6 +118,7 @@ The reason is that acceptance of the Stub Invite puts the Invitee at RM Received
 For an Invitee, then, time to validate is time to judge plus the wait between joining and receiving the Full-Case Invite.
 
 The Case Owner's $\evR$ and the reporter's $\evAc$ are set when the case is created ([Statuses seated at case creation](what_a_case_records.md#statuses-seated-at-case-creation)).
+A Case Owner with the Vendor role also has its $\evV$ set then.
 The validation and acceptance by the Case Owner come later, each in its own ledger entry.
 Thus time to validate is measurable for the Case Owner from case creation, and time to accept is measurable from the validation.
 The reporter's $\evAc$ is not a decision, so the reporter has no time to accept.
