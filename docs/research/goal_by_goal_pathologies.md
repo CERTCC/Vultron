@@ -95,6 +95,7 @@ The failure challenges SHD-03-011, the rule that each beaten option comes after 
 The bands failed P2 for the same blind spot of the chance model, in another case.
 
 **P4** has no case in the corpus: no option of the nine cases beats a no-harm option.
+A search of every point of a one-vendor case up to nine steps from its start found none either.
 A case built for it fails.
 An option that meets one desideratum and lowers another inside its zone beats a no-harm option that raises the first desideratum inside its zone.
 The comparison reads zones (SHD-03-010), but the no-harm test reads marks (SHD-03-011).
