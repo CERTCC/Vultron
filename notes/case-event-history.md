@@ -6,7 +6,8 @@ description: >
   Rules for changing the read-only layer that turns a case ledger into CVD event
   histories and per-vendor scores (`vultron/measure/`): what the derivation reads,
   which entry points a measure scores through, how desiderata are grouped, how
-  action rules are compared with case advice and their docs rebuilt, the ledger
+  action rules are compared with case advice and their docs rebuilt, why case
+  advice reads one likelihood per desideratum, the ledger
   shapes the recorded test corpus does not cover, and where the shared JSONL
   walker lives.
 related_specs:
@@ -180,6 +181,17 @@ gets it. Reason: counting the closed scope as met would credit the option for le
 it, so closing a report from RM Received came out harm-free and top (user decision
 on #6369; ADR-0200). Case scoring of a history is unchanged: a scope never entered
 still counts as met there.
+
+Read an in-play desideratum's likelihood from the chance walk alone, and do not add a
+second likelihood that assumes every participant does its part. Show how much a
+desideratum depends on others through its in-play state, the order that ranks it below
+met, and the list of events still needed, by who controls them (ADR-0235 items 1, 4
+and 6). Reason: those already say whether a good outcome is still possible and who
+must act, and a cooperative likelihood needs one plan for the case, which a joint model
+cannot hold past two or three vendors: 510 states for one vendor, 7,650 for two and
+114,750 for three (maintainer, #7126). To ask whether one future can still meet every
+in-play desideratum together, search each vendor's one-vendor model with the set of
+broken orderings in each node: all 20 of a vendor's scope fit in 6,697 nodes.
 
 Let a vendor's fix into the walk only once its report has passed through Accepted,
 and carry that as a fact of the vendor's path (`VendorPath.accepted`), never as a
