@@ -17,8 +17,9 @@ A receiver that missed some of a participant's messages holds a state
 several steps behind the one the participant now reports.  The report is
 still accepted when it moves forward: the receiver does not need to have
 seen the states in between.  Each test below takes every forward move that
-skips a state, so the set grows with the state machines rather than with a
-hand-picked list.  The deployment path has two states, so no deployment move
+skips a state, derived from the transition tables rather than from the
+acceptance rules under test, so the set grows with the state machines
+rather than with a hand-picked list.  The deployment path has two states, so no deployment move
 skips one.
 
 The RM moves are judged with no vendor or deployer path, the fix-readiness
@@ -31,51 +32,67 @@ received-path suites run end to end; the sets here are derived, so they hold
 every skip.
 """
 
+from collections.abc import Callable, Sequence
+
 import pytest
 
+from test.support.objects import make
 from test.support.rm_declaration import current_status
+from vultron.core.behaviors.status.nodes.case_status_acceptance import (
+    case_status_refusals,
+)
 from vultron.core.behaviors.status.nodes.participant_status_acceptance import (
     participant_status_refusals,
 )
+from vultron.core.models.case_status import CaseStatus
+from vultron.core.models.dimensions import EmDimension, PxaDimension
 from vultron.core.states.cs import (
     CS_pxa,
     CS_vf,
-    is_monotonic_pxa_forward,
-    is_monotonic_vf_forward,
-    is_pxa_assertion_acceptable,
     is_valid_pxa_transition,
     is_valid_vf_transition,
 )
+from vultron.core.states.em import EM
 from vultron.core.states.rm import (
     RM,
     RMDeclaration,
     classify_rm_declaration,
-    is_monotonic_rm_forward,
     is_valid_rm_transition,
 )
 from vultron.enums.roles import CVDRole
 
-_RM_SKIPS = [
-    (held, reported)
-    for held in RM
-    for reported in RM
-    if is_monotonic_rm_forward(held, reported)
-    and not is_valid_rm_transition(held, reported)
-]
-_VF_SKIPS = [
-    (held, reported)
-    for held in CS_vf
-    for reported in CS_vf
-    if is_monotonic_vf_forward(held, reported)
-    and not is_valid_vf_transition(held, reported)
-]
-_PXA_SKIPS = [
-    (held, reported)
-    for held in CS_pxa
-    for reported in CS_pxa
-    if is_monotonic_pxa_forward(held, reported)
-    and not is_valid_pxa_transition(held, reported)
-]
+
+def _skips[S](
+    states: Sequence[S], is_step: Callable[[S, S], bool]
+) -> list[tuple[S, S]]:
+    """Every move a run of legal steps makes that no single step makes.
+
+    The set comes from the transition table alone, not from the acceptance
+    rules under test, so narrowing those rules cannot shrink it.
+    """
+    skips: list[tuple[S, S]] = []
+    for held in states:
+        reached = {held}
+        frontier = [held]
+        while frontier:
+            here = frontier.pop()
+            for there in states:
+                if there not in reached and is_step(here, there):
+                    reached.add(there)
+                    frontier.append(there)
+        skips.extend(
+            (held, reported)
+            for reported in states
+            if reported in reached
+            and reported != held
+            and not is_step(held, reported)
+        )
+    return skips
+
+
+_RM_SKIPS = _skips(list(RM), is_valid_rm_transition)
+_VF_SKIPS = _skips(list(CS_vf), is_valid_vf_transition)
+_PXA_SKIPS = _skips(list(CS_pxa), is_valid_pxa_transition)
 
 
 def _move_id(
@@ -157,7 +174,14 @@ def test_the_case_manager_accepts_a_pxa_skip(
 def test_a_participant_accepts_a_pxa_skip_in_a_case_status(
     move: tuple[CS_pxa, CS_pxa],
 ) -> None:
-    """A participant's check of a received ``CaseStatus`` accepts the skip."""
+    """A participant's check of a received ``CaseStatus`` refuses nothing."""
     held, reported = move
+    asserted = make(
+        CaseStatus,
+        id_="https://example.org/cases/case-2235/statuses/reported",
+        context="https://example.org/cases/case-2235",
+        em=EmDimension(state=EM.NONE),
+        pxa=PxaDimension(state=reported),
+    )
 
-    assert is_pxa_assertion_acceptable(held, reported)
+    assert case_status_refusals(EM.NONE, held, asserted) == []

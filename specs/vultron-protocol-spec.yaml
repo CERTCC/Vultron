@@ -65,11 +65,12 @@ groups:
       fix-readiness, deployment and P/X/A states.
     verification: >-
       Unit tests in `test/core/behaviors/status/test_partial_view_receipt.py` take every
-      forward RM, fix-readiness and P/X/A move that skips a state; a deployment move has
-      no state to skip. They check that the CASE_MANAGER's acceptance rules for a
-      received `ParticipantStatus` refuse none of them, that the received-side RM rule
-      classes each RM skip as an accepted gap, and that a participant accepts each P/X/A
-      skip in a `CaseStatus`.
+      forward RM, fix-readiness and P/X/A move that skips a state, derived from the
+      transition tables; a deployment move has no state to skip. They check that the
+      CASE_MANAGER's acceptance rules for a received `ParticipantStatus` refuse none of
+      them, that the received-side RM rule classes each RM skip as an accepted gap, and
+      that a participant's acceptance rules for a received `CaseStatus` refuse no P/X/A
+      skip.
     stories:
     - story_2022_106
 - id: VP-02
@@ -2686,13 +2687,15 @@ groups:
       Attacks can start before, during or after an embargo, without warning, so
       Participants treat them as an event that could occur at any time. A process that
       assumes they will not leaves users unprotected when they do. A CLOSED Participant
-      has ended its work on the case and sends no further status. An ephemeral CS state
-      lasts only until its one permitted event, and an attack observed there is recorded
-      as soon as that event occurs.
+      has ended its work on the case, and no status it sends is recorded. An ephemeral
+      CS state lasts only until its one permitted event, and an attack observed there is
+      recorded as soon as that event occurs.
     verification: >-
       Unit tests in `test/core/states/test_attacks_at_any_time.py` check that A is a legal
       CS transition from every non-ephemeral CS state without attacks. They also check that
-      recording A breaks no participant transition rule in any RM state but CLOSED.
+      recording A breaks no participant transition rule in any RM state but CLOSED, for a
+      participant with no vendor path and for a Vendor, and that the RM rule alone refuses
+      it at CLOSED.
     stories:
     - story_2022_019
     - story_2022_086
