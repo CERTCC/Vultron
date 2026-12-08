@@ -1,0 +1,105 @@
+---
+title: "Goal-by-Goal Case Advice: Implementation Plan"
+status: draft
+kind: plan
+tracks:
+  - "#7115"   # idea: case advice judges each option goal by goal
+  - "#7131"   # the shared desideratum states
+  - "#7125"   # remove the bands once the new comparison is checked
+  - "#7114"   # epic: options beside the good outcomes they leave in reach
+description: >
+  How this codebase builds the case advice of ADR-0235: the rulings that the
+  record leaves to the implementation (the likelihood of a desideratum whose
+  scope some futures never enter, exact zone and mark arithmetic, how a failed
+  expectation reaches CI), the order the Tasks land in, and where each Task
+  writes its requirements.
+related_specs:
+  - specs/case-shadow.yaml
+related_notes:
+  - notes/case-event-history.md
+  - notes/case-completion.md
+related_adrs:
+  - docs/adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md
+  - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
+  - docs/adr/0190-shadow-mode-is-a-standalone-read-only-advisor-that-translates-a-case-on-request.md
+---
+
+# Goal-by-Goal Case Advice: Implementation Plan
+
+ADR-0235 decides what case advice shows. This note holds the rulings it leaves
+to the implementation, and the order the work lands in.
+
+## Rulings
+
+### The likelihood is taken over the futures where the desideratum applies
+
+An in-play desideratum's likelihood is the chance it ends up met **among the
+futures that enter its scope**: the `desiderata_values` reading of
+`vultron/measure/baselines/values.py`, not `expected_outcomes`. Its chance
+value, which the move mark compares against, is read the same way.
+
+Reason: ADR-0235 says a desideratum that no longer applies is not a loss. An
+option that only makes "closed as invalid" more likely therefore gets no mark.
+The `expected_outcomes` reading counts a never-entered scope as met, so the
+same option reads as a gain. Decided by the maintainer on 2026-12-08 (#7115).
+
+- A desideratum is **no longer applies** only when no reachable future enters
+  its scope (`desiderata_values` gives `None`). A partial change in the chance
+  of entering it moves neither the zone nor the mark.
+- A case score still counts a never-entered scope as met (ADR-0182). The two
+  readings answer different questions, so neither is changed to match the
+  other.
+
+### Zones and marks use exact fractions
+
+The walk gives `Fraction` values. Zones and marks are computed from those values,
+never from floats, so that 1/3 and 2/3 fall in toss-up and `=` means exactly
+equal (ADR-0235 rules 2 and 3). Tests hold each boundary at its exact value.
+
+### The state classifier is one function
+
+The state after an option and the status of a case's history are the same
+classification at different points (ADR-0235 rule 1). Case advice calls the
+`DesideratumStatus` classifier that #7131 reshapes, at the prefix extended by
+the option. It does not write a second one.
+
+### A failed expectation fails CI unless it cites a blind spot
+
+An expectation that fails at a position its pattern matches fails the test
+suite, unless the expectation cites an open issue for the chance model's blind
+spot there, such as #6492 for an embargo's protection. Every result, cited or
+not, is listed on the generated page, and that page keeps the currency check
+that SHD-05-009 gives the comparison page today.
+
+Reason: ADR-0235 reports a failed expectation to a person. A test that fails
+on an uncited failure makes a change that breaks a sound expectation visible
+in its own PR, and the cited blind spots stay visible without turning CI red.
+
+## Order of Work
+
+1. #7131 gives the desideratum status its six states. The judgement uses that
+   classifier, so it lands first.
+2. The judgement: each option's per-desideratum state, zone, mark, the
+   *beats* relation, the no-harm options and what has to go right, in
+   `vultron/measure/advice/`. The same Task restates the pathology cases P1 to
+   P8 (`test/measure/advice/pathologies.py`) for the new comparison and records
+   their results on a page beside the spike record,
+   `docs/topics/measuring_cvd/option_bands.md` (ADR-0235 § Validation).
+3. The shadow page, the hindsight marks, and the one list of options, good
+   practices and expectations. These read the judgement and do not depend on
+   one another.
+4. #7125 removes the bands, layers and generated action rules, and repoints
+   the specs, notes, pages and glossary. #7132 writes the reader pages.
+
+The band code stays in place and keeps passing its tests until step 4
+(ADR-0235 rule 11). A Task in steps 2 and 3 adds the new advice beside the
+bands and does not edit them.
+
+## Requirements
+
+Each Task adds the `specs/case-shadow.yaml` items for the rules it builds in
+the same PR as the code. Each item has `adr: [ADR-0235]` and a `verification:`
+that names the test it adds. Spec items written ahead of the code would need
+`verification_debt` markers, and the growth guard refuses new ones
+(MS-10-016). The SHD-03, SHD-05 and SHD-06 items that describe bands stay
+until #7125 retires them.
