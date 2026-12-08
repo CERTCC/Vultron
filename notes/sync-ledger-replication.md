@@ -243,13 +243,6 @@ commit; the type makes pyright refuse a construction that leaves it out.
 a hand-written check is a second place to skip the send and report success
 (BT-14-001).
 
-**Rule**: when a node only hands the port on to a nested commit's `BTBridge`
-(the embargo relays, `commit_emitted_activity`, `copy_commit`), declare the input
-optional and pass the value on unchanged. Do not branch on it. The fan-out node
-inside the nested commit requires the port, so a commit that sends still fails
-fast. A required read here fails a tree that sends nothing for want of a port it
-never uses (a reinvite with no trigger port, #4187).
-
 - The inbox dispatcher gives every semantic the port via
   `with_received_baseline_ports()` (`inbox_port_factories.py`).
 - Every received use case passes it to the `BTBridge` constructor through

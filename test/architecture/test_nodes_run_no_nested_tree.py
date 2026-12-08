@@ -52,18 +52,12 @@ from test.architecture._nested_tree_runs import (
 )
 
 #: The Tasks of Epic #6644 that convert the remaining sites.
-_OWNERS = frozenset({6700})
+_OWNERS: frozenset[int] = frozenset()
 
 # Keyed ``<path>::<qualname>``.  Delete an entry in the commit that converts
 # it; never add one.
 # owner: #6554
-KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType(
-    {
-        # #6700: ownership transfer, actor suggestion, the stub Invite, and
-        # commit_emitted_activity() itself.
-        "vultron/core/behaviors/sync/commit_tree.py::commit_emitted_activity": 6700,
-    }
-)
+KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType({})
 
 # A pinned exemption set, not a ratchet: the functions that run the act's one
 # tree (the bridge's entry point and its setup and execute steps, the
