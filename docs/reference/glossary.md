@@ -33,6 +33,7 @@ It is for the people who build against that implementation or work on it.
 | **Multi-Party CVD (MPCVD)** | CVD with more than one Vendor or Coordinator in the case. This documentation uses *CVD* and *MPCVD* interchangeably: the protocol is built for the multi-party case, of which single-Vendor CVD is the special case with one Vendor. See [CVD is MPCVD, and MPCVD is CVD](../topics/background/cvd-coordination-problem.md#cvd-is-mpcvd-and-mpcvd-is-cvd). | Multiparty coordination |
 | **Report** | Defined in [§2.1 Actors, Participants and Cases](vultron-spec/introduction.md#21-actors-participants-and-cases): a document describing a specific vulnerability, submitted to initiate coordination. The unit of work of a Participant's [Report Management (RM) process](../topics/process_models/rm/index.md). | Submission, notice |
 | **Case** | Defined in [§2.1 Actors, Participants and Cases](vultron-spec/introduction.md#21-actors-participants-and-cases): the coordination context around a specific vulnerability, and the unit of Vultron protocol activity. | Issue, coordination event |
+| **Placeholder Case** | A **Case** that names no **Report** yet. An actor opens one to have a case id to share, for example while it asks a community for reports. Reports reach it later through `Add(VulnerabilityReport)` ([CM-05-002](vultron-spec/requirements/case-management.md#cm-05-002)). | Empty case, stub case |
 
 ---
 

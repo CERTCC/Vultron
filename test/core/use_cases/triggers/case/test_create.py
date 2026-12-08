@@ -220,8 +220,10 @@ class TestSvcCreateCaseUseCase:
         assert case.attributed_to == canonical
         assert list(case.actor_participant_index) == [canonical]
 
+    @pytest.mark.spec("CM-05-002")
     def test_create_case_happy_path_without_report(self) -> None:
-        """SvcCreateCaseUseCase creates a case and queues CreateCaseActivity."""
+        """SvcCreateCaseUseCase opens a placeholder case naming no report and
+        queues CreateCaseActivity (CM-05-002)."""
         request = CreateCaseTriggerRequest(
             actor_id=self.actor.id_,
             name="Test Vulnerability Case",
@@ -247,6 +249,8 @@ class TestSvcCreateCaseUseCase:
             getattr(case, "content", "") == "A test case for a vulnerability"
         )
         assert getattr(case, "attributed_to", "") == self.actor.id_
+        assert isinstance(case, VulnerabilityCase)
+        assert case.vulnerability_reports == []
 
         # Verify activity was queued in outbox
         assert _activity_in_outbox(self.actor, self.dl), (

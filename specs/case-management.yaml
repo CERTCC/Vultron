@@ -896,23 +896,27 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-05-013
   - id: CM-05-002
-    priority: MUST_NOT
+    priority: MAY
     kind: protocol
     statement: >-
-      A `VulnerabilityCase` MUST NOT exist without a reference to at least one
-      `VulnerabilityReport`.
+      A `VulnerabilityCase` MAY exist without a reference to any `VulnerabilityReport`.
     rationale: >-
-      A case exists to coordinate the response to a reported vulnerability. A case with
-      no report has nothing to coordinate and gives participants nothing to act on.
-      Also, a participant that joins later reads the report to learn what the case is
-      about.
+      A placeholder case gives its Case Owner an id to share before any report
+      reaches it. The maintainer, ruling on #6979 (2026-12-08): "i think we can have
+      placeholder cases without reports...they're not super useful but it can happen
+      (someone creates a case on rumor of a report so they have an id to share to
+      then solicits reports from a community for example)". Reports reach it later
+      through `Add(VulnerabilityReport)` (CM-30-002).
     verification: >-
-      Unit tests in `test/core/models/test_cm_case_state_model.py` build a
-      `VulnerabilityCase` with one report reference and assert it is valid, and try to
-      build one with no report reference and assert construction raises
-      `ValidationError`. The second test is a strict `xfail` tracked by #6979: the
-      prohibition is not enforced today, and the test fails once the report reference is
-      required.
+      `test_a_case_with_no_report_is_stored_and_gathers_a_report_later` in
+      `test/core/models/test_cm_case_state_model.py` builds and stores a case that
+      names no report, reads it back naming no report, then adds a report and reads
+      the case back naming it; `test_a_case_that_names_a_report_is_built` in the same
+      file builds a case that names one report; and
+      `test_create_case_happy_path_without_report` in
+      `test/core/use_cases/triggers/case/test_create.py` opens a case through the
+      create-case trigger with no `report_id` and asserts it is stored naming no
+      report.
     stories:
     - story_2022_102
   - id: CM-05-003
@@ -11613,9 +11617,10 @@ groups:
       attributed to itself, and the stub summary for the child's stub Invites
       (CM-17-010).
     rationale: >-
-      Every case has a report (CM-05-002). A report the splitter writes for the child is the
-      child's fresh description. The splitter, not the CASE_MANAGER, decides how much an
-      invitee not yet bound by the embargo may learn from the stub (CM-17-010).
+      A report the splitter writes for the child is the child's fresh description, so
+      the child starts with a report of its own and none of the parent's. The
+      splitter, not the CASE_MANAGER, decides how much an invitee not yet bound by the
+      embargo may learn from the stub (CM-17-010).
     verification: >-
       A test marked `CM-32-010` sends a split proposal carrying a new report and a stub
       summary and asserts a child case is created.
