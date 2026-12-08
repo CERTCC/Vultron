@@ -13,11 +13,11 @@
 
 """The desiderata, each with the smallest model that holds it, and their baselines.
 
-Every ordering desideratum of ``docs/topics/measuring_cvd/process_model_desiderata.md``
-is one :class:`Desideratum`: the ordering, the :class:`Theme` it serves, the
-events that scope it, the model it takes chance from (ADR-0182, on the
-smallest model that holds it), and the :class:`Origin` that first listed it.
-The models:
+Each ordering desideratum of the catalog on
+``docs/topics/measuring_cvd/what_makes_a_case_go_well.md`` is one
+:class:`Desideratum`: its ordering, :class:`Theme`, scoping events, the model
+it takes chance from (ADR-0182: the smallest model that holds it) and the
+:class:`Origin` that first listed it.  The models:
 
 * the twelve original desiderata use the six-event case-state model;
 * a desideratum about one vendor, the case's shared events or the embargo
@@ -62,7 +62,7 @@ NEAR_EQUAL_RATIO = Fraction(9, 10)
 
 When one desideratum implies another, the ratio of their baselines is the
 chance that a history meeting the weaker also meets the stronger.  At or above
-this share, the skill score's ``-log(f_d)`` terms count nearly the same
+this share, the score's ``1 - f_d`` weights count nearly the same
 histories, and so nearly the same skill, twice.
 """
 
@@ -282,7 +282,7 @@ EXTENDED: tuple[Desideratum, ...] = (
         r"$\evF_i \prec \evP$", Theme.DEFENSE, _one(_F, _P), _EVERY_VENDOR
     ),
 )
-"""The extended desiderata of ``process_model_desiderata.md``, in page order."""
+"""The desiderata the process models added, in catalog order."""
 
 
 _CS_KINDS: Mapping[EventKind, CSEvent] = MappingProxyType(
@@ -528,8 +528,8 @@ def count_once(desiderata: Iterable[Desideratum]) -> tuple[Desideratum, ...]:
     (:func:`implications`): an embargo starts, and ends on its own terms,
     only before all of ``P``, ``X`` and ``A``, so ``E ≺ P``, ``E ≺ X`` and
     ``E ≺ A`` are one desideratum, and so are the three ``Ex_own`` ones
-    (``process_model_desiderata.md`` § "The desiderata are not
-    independent").  A sum that adds each of them adds the same skill three
+    (``judging_against_chance.md`` § "Equivalence and
+    implication").  A sum that adds each of them adds the same skill three
     times.  Two desiderata that ask the same query are equivalent too: the
     twelve's ``F ≺ P`` and ``F_i ≺ P`` order the same two events, the one
     for vendor 1 in the six-event model and the other for each vendor in

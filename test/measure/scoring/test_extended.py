@@ -15,8 +15,8 @@
 
 An incomplete case is scored through its completions (ADR-0182), in each
 vendor's scope, with an end part and an embargo part (ADR-0200).
-The hand-checked values use the baselines of ``process_model_desiderata.md``
-§ "The baselines".
+The hand-checked values use the baselines of ``judging_against_chance.md``
+§ "Every baseline".
 """
 
 from datetime import UTC, datetime, timedelta

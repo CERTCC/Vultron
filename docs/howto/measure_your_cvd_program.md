@@ -193,9 +193,9 @@ A high median with a wide spread means a few Vendors are being left behind, whic
 !!! tip "Going further"
 
     The score in this guide uses the six events and twelve preferences of the original research.
-    [Desiderata from the Process Models](../topics/measuring_cvd/process_model_desiderata.md) proposes more preferences, about report handling, embargoes, and multi-party cases.
+    [What Makes a Case Go Well](../topics/measuring_cvd/what_makes_a_case_go_well.md) lists every desideratum, these twelve among them, with the others about report handling, embargoes, and multi-party cases.
     [Timing Metrics Within a Case](../topics/measuring_cvd/timing_metrics.md) proposes measures of the intervals between events.
-    Both pages are draft research.
-    The desiderata page gives a chance baseline for each new preference, and the timing page has no baseline yet.
+    These pages are draft research.
+    [Judging a Case Against Chance](../topics/measuring_cvd/judging_against_chance.md) gives the chance baseline of every desideratum, and the timing page has no baseline yet.
 
 {% include-markdown "../start/_paths/coordinate-cases/howto__measure_your_cvd_program.md" %}

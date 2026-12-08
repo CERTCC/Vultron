@@ -29,8 +29,8 @@ never from a second walk, and validates through
 * :mod:`~vultron.measure.scoring.record` — the case event history read as
   the joint models' events: when each first occurred, and the joint state
   the case stands in.
-* :mod:`~vultron.measure.scoring.extended` — the extended desiderata of
-  ``process_model_desiderata.md``, scored in each vendor's scope, in an end
+* :mod:`~vultron.measure.scoring.extended` — the desiderata the one-vendor walk
+  scores, scored in each vendor's scope, in an end
   part and an embargo part (ADR-0200).
 * :mod:`~vultron.measure.scoring.case` — :func:`score_case`, every scope of
   a case, with the vendors' unweighted median and spread.
