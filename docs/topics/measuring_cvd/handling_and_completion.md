@@ -41,6 +41,10 @@ The protocol enforces it only in part.
 A vendor can report fix readiness only when its Report Management (RM) state is Accepted, Deferred, or Closed (CSB-18-001).
 But the RM state can go from Valid to Deferred, or from Received to Closed, without Accepted.
 A vendor that defers a report and then releases a fix follows the protocol, but fails the desideratum, and the measure counts this failure.
+The chance model is stricter: in it, a fix is ready only after the report has passed through Accepted.
+A history in which the vendor never accepts its report and never makes a fix ready meets the desideratum, because $\evF_i$ does not come first ([How a history meets a desideratum](what_makes_a_case_go_well.md#how-a-history-meets-a-desideratum)).
+So chance always meets $\evAc_i \prec \evF_i$: its baseline is 1, and its weight is 0.
+Only a recorded case can fail it, so a score still shows the failure as a term that is not met, but the failure costs the score nothing.
 
 ### Every vendor aware before any fix is ready is contested
 

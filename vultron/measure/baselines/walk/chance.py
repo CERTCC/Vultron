@@ -23,7 +23,11 @@ from vultron.measure.baselines.walk.model import (
     WalkPrefix,
     take_step,
 )
-from vultron.measure.baselines.walk.query import Ordering, OrderingQuery
+from vultron.measure.baselines.walk.query import (
+    FirstOf,
+    Ordering,
+    OrderingQuery,
+)
 from vultron.measure.baselines.walk.solver import (
     _Absorption,
     _AugmentedWalk,
@@ -175,9 +179,9 @@ def frequency[S: Hashable, E: Hashable](
 
 
 def ordering[E: Hashable](
-    before: E, after: E, given: Iterable[E] = ()
+    before: E | FirstOf[E], after: E, given: Iterable[E] = ()
 ) -> OrderingQuery[E]:
-    """The query for the single ordering ``before ≺ after``."""
+    """The query for the single ordering ``before ≺ after`` (ADR-0227)."""
     return OrderingQuery((Ordering(before, after),), frozenset(given))
 
 
@@ -200,7 +204,7 @@ def reachable_ends[S: Hashable, E: Hashable](
     walk = _AugmentedWalk(model, query)
     start = walk.start if prefix is None else walk.node(prefix)
     return frozenset(
-        (node.seen, node.met)
+        (node.seen, walk.met(node))
         for node in _reachable(start, walk.successors)
         if not walk.successors(node)
     )

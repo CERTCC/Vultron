@@ -38,7 +38,13 @@ from vultron.measure.baselines.desiderata import (
     Query,
     baseline,
 )
-from vultron.measure.baselines.walk import Ordering, OrderingQuery, frequency
+from vultron.measure.baselines.joint import Event
+from vultron.measure.baselines.walk import (
+    FirstOf,
+    Ordering,
+    OrderingQuery,
+    frequency,
+)
 
 
 def case_state_query(query: Query) -> OrderingQuery[CSEvent]:
@@ -53,11 +59,20 @@ def case_state_query(query: Query) -> OrderingQuery[CSEvent]:
     """
     return OrderingQuery(
         tuple(
-            Ordering(JOINT_TO_CS[o.before], JOINT_TO_CS[o.after])
+            Ordering(_case_state_side(o.before), JOINT_TO_CS[o.after])
             for o in query.orderings
         ),
         frozenset(JOINT_TO_CS[e] for e in query.given),
     )
+
+
+def _case_state_side(
+    side: Event | FirstOf[Event],
+) -> CSEvent | FirstOf[CSEvent]:
+    """An ordering's left side, one event or a group, over the six-event model."""
+    if isinstance(side, FirstOf):
+        return FirstOf(frozenset(JOINT_TO_CS[e] for e in side.members))
+    return JOINT_TO_CS[side]
 
 
 @cache

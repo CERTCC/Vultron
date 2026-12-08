@@ -22,7 +22,7 @@ no enumeration of histories is possible in general.
 
 :func:`frequency` therefore never samples and never enumerates.  It augments
 each state with what an :class:`OrderingQuery` needs to remember (which
-watched events have occurred, and which orderings have been met), splits the
+watched events have occurred, and which orderings have been broken), splits the
 augmented graph into strongly connected components, and solves them sink
 first: an acyclic component is one average of already-solved values, and a
 cycle is a small linear system solved with :class:`fractions.Fraction`.  The
@@ -40,10 +40,12 @@ expected total of counts that the walk adds up step by step, such as embargo
 Invites answered.  That is the chance value of a path preference, which is a
 count, not an ordering (``vultron.measure.baselines.consent``).
 
-An ordering ``a ≺ b`` holds when ``a`` occurs at a step strictly before the
-step at which ``b`` first occurs, or ``a`` occurs and ``b`` never does.  Two
+An ordering ``a ≺ b`` reads as ``¬(b ≺ a)`` (ADR-0227): it is broken only
+when ``b`` first occurs at a step at which ``a`` has not yet occurred, and is
+met otherwise, so a tie, ``a`` without ``b``, and neither all meet it.  Two
 events emitted by the same step (public awareness and the embargo exit it
-forces) are simultaneous, so neither precedes the other.  An event counts at
+forces) are simultaneous, so a tie breaks neither order.  A left side may be
+a :class:`FirstOf` group, which orders its first member.  An event counts at
 its first occurrence; a later recurrence (a report accepted again after a
 deferral) changes nothing.
 
@@ -76,7 +78,11 @@ from vultron.measure.baselines.walk.model import (
     replay,
     take_step,
 )
-from vultron.measure.baselines.walk.query import Ordering, OrderingQuery
+from vultron.measure.baselines.walk.query import (
+    FirstOf,
+    Ordering,
+    OrderingQuery,
+)
 from vultron.measure.baselines.walk.size import (
     ModelSize,
     model_size,
@@ -89,6 +95,7 @@ __all__ = [
     "ChanceReading",
     "ChanceValues",
     "ExpectedCounts",
+    "FirstOf",
     "ModelSize",
     "Ordering",
     "OrderingQuery",

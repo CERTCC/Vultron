@@ -501,15 +501,18 @@ def test_a_hand_built_case_stands_as_its_entries_state() -> None:
     ]
     # The vendor is aware before anything public: V before P, X and A is
     # met.  The embargo is active before anything public, so E ≺ P is too.
+    # The walk makes a fix ready only after acceptance, so no completion
+    # puts F before Ac: Ac ≺ F reads as met (ADR-0227).
     assert {
         s.before + s.after
         for s in vendor.desiderata
         if s.status is DesideratumStatus.MET
-    } == {"VP", "VX", "VA", "EP"}
+    } == {"VP", "VX", "VA", "EP", "AcF"}
     assert {
         s.status
         for s in vendor.desiderata
         if s.before not in (EventKind.V, EventKind.EMBARGO_START)
+        and s.before + s.after != "AcF"
     } == {DesideratumStatus.OPEN}
 
 

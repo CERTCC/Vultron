@@ -31,14 +31,43 @@ It is written $a \prec b$, which reads "$a$ before $b$".
 For example, $\evF \prec \evP$ is the desideratum that a fix is ready before the vul is public.
 The plural is *desiderata*.
 
-A history meets a desideratum $a \prec b$ when $a$ occurs before $b$, and fails it when $b$ occurs first.
-[ADR-0227](../../adr/0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md), which is proposed, states how a history that holds $a$ and $b$ in one step, or that never holds one of them, reads.
-
 The set of desiderata is one set.
 The [2021 report](https://doi.org/10.1184/R1/16416771){:target="_blank"} by Householder and Spring listed twelve desiderata over six events.
 The protocol's process models, such as Report Management (RM) and Embargo Management (EM), add more.
 Every desideratum counts in the same way, whichever report first listed it.
 The catalog records that first listing as an origin tag on each row, and no measure reads the tag.
+
+### How a history meets a desideratum
+
+A desideratum $a \prec b$ reads as $\neg(b \prec a)$: "$b$ does not come before $a$" ([ADR-0227](../../adr/0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md)).
+A history fails it only when $b$ occurs while $a$ has not yet occurred.
+Every other history meets it, so the desideratum is met in four kinds of history:
+
+- $a$ occurs before $b$.
+- $a$ and $b$ occur together.
+- $a$ occurs and $b$ never does.
+- Neither $a$ nor $b$ occurs.
+
+An event that never occurs counts as later than every event that does.
+This reading gives an optional event, such as a mitigation that a case may never need, the meaning that its author intends.
+
+In a recorded case, two events occur together only when one ledger entry records both, or when a rule of the chance model puts one at the other's entry.
+For example, public awareness ends an active embargo at once, so the embargo's exit counts as part of the entry that records public awareness.
+The ledger orders the events of separate entries by their log index, however close their times are.
+How soon one event follows another is a separate measure, a path preference with an allowance, such as the embargo-outlive goal below.
+
+The left side of a desideratum can be a group, such as $(\evF \lor M) \prec \evP$, "a fix or a mitigation before public awareness".
+Here $M$ stands for a mitigation, an event that the catalog does not have yet ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)).
+A group orders its first member.
+So the desideratum is met unless $\evP$ occurs while no member of the group has occurred yet.
+A history that has only the mitigation still meets it.
+The group is not the same as "each member before $\evP$", which a mitigation that follows public awareness would fail even when a fix came first.
+
+The measures use this one reading for every desideratum, the twelve of the 2021 report included.
+The chance walk used to read $a \prec b$ as "$a$ strictly before $b$", which a tie or a history with neither event fails.
+For each of the twelve, the two readings give the same baseline, in both the 2021 report's model and the current model.
+The twelve's current baselines differ from the 2021 report's only because the current model is different ([The twelve in 2021 and now](judging_against_chance.md#the-twelve-in-2021-and-now)).
+One desideratum that the process models added does change: $\evAc_i \prec \evF_i$ now has a baseline of 1 ([Acceptance before a fix](handling_and_completion.md#acceptance-before-a-fix)).
 
 ### A desideratum is one that a case can fail
 

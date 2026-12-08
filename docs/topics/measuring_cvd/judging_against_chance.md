@@ -96,7 +96,8 @@ print(baseline_comparison_table())
 In the current model, a fix is ready only after the vendor's report has passed through Accepted.
 A report that is Deferred or Closed allows a fix only if it was Accepted before, so the walk follows the report's history, not only its present state (CSB-18-001).
 The rule limits only the walk's step to $\evF$.
-A case whose vendor made its fix ready after a deferral, with no acceptance, is still scored from where it stands, and $\evAc_i \prec \evF_i$ counts that failure ([Acceptance before a fix](handling_and_completion.md#acceptance-before-a-fix)).
+A case whose vendor made its fix ready after a deferral, with no acceptance, is still scored from where it stands, and $\evAc_i \prec \evF_i$ shows that failure ([Acceptance before a fix](handling_and_completion.md#acceptance-before-a-fix)).
+The walk itself never breaks $\evAc_i \prec \evF_i$, so its baseline is 1 and the failure costs the score nothing.
 So each of the twelve that orders $\evF$ or $\evD$ is rarer by chance than in 2021, by a fixed factor: 5/64 when it ends at $\evP$, and 4/27 when it ends at $\evX$ or $\evA$.
 The other six keep their 2021 baselines.
 $\evD \prec \evP$ and $\evF \prec \evP$ are the two rarest of the twelve in both models.

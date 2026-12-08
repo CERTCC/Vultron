@@ -41,8 +41,12 @@ relevant_packages:
 # Defensive Case Facts: Mitigations, Detections and Published Fixes
 
 The measures order defensive facts beside the original six events (ADR-0228),
-under one reading of every ordering desideratum (ADR-0227). None of this is built
-yet.
+under one reading of every ordering desideratum (ADR-0227). The reading is built
+(#6905, CEH-09): `Ordering` takes a `FirstOf` group on its left, and the walk
+breaks an ordering only when its right side comes first. A consumer that reads
+one event on each side, such as a margin or a standing, reads
+`Ordering.single`, which refuses a group, so #6909's group desiderata must teach
+those consumers a group before they enter a scope. The rest is not built yet.
 
 ## Rulings and Their Reasons
 

@@ -109,11 +109,12 @@ def _standing(
     desideratum: Desideratum, status: DesideratumStatus
 ) -> DesideratumStanding:
     (ordering,) = desideratum.query.orderings
+    before, after = ordering.single
     return DesideratumStanding(
         notation=desideratum.notation,
         theme=desideratum.theme,
-        before=ordering.before.kind,
-        after=ordering.after.kind,
+        before=before.kind,
+        after=after.kind,
         status=status,
     )
 
@@ -135,7 +136,8 @@ def desiderata_standing(
 
     Raises:
         ValueError: *scope* holds no term for a desideratum of the scope, so
-            it was not scored from the same list.
+            it was not scored from the same list, or a desideratum's left
+            side is a group, which a standing's one ``before`` cannot name.
     """
     terms = _terms(scope)
     standings = []
