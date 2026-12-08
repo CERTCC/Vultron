@@ -3958,7 +3958,7 @@ class TestEP04SenderProposalAtCaseCreation:
 
         The embargo in force begins at the creation act that accepted them,
         not when the Reporter wrote them (#6985).  The stored record keeps
-        the terms as the Reporter sent them.
+        the Reporter's terms and starts with its register entry.
         """
         from vultron.core.behaviors.bridge.act_instant import (
             inherited_act_instant,
@@ -3993,7 +3993,8 @@ class TestEP04SenderProposalAtCaseCreation:
         assert active.start_time == created_at
         held = dl.read(terms.id_)
         assert isinstance(held, EmbargoEvent)
-        assert held.start_time == written_at
+        assert held.start_time == created_at
+        assert held.end_time == terms.end_time
 
     @pytest.mark.spec("EP-04-003")
     @pytest.mark.spec("EP-04-016")

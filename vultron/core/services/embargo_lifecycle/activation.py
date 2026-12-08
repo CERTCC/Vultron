@@ -37,6 +37,7 @@ from vultron.core.models.embargo_termination import (
     end_time_violations,
     has_reached_end_time,
 )
+from vultron.core.services.carried_embargo import start_held_embargo
 from vultron.core.services.embargo_lifecycle.pec_activation import (
     _PecActivationMixin,
 )
@@ -171,7 +172,8 @@ class _ActivationOperationsMixin(_PecActivationMixin):
             case_id: ID of the ``VulnerabilityCase`` to update.
             embargo_id: ID of the ``EmbargoEvent`` to set as active.
             accepted_at: The moment the owner accepted it, which the
-                activated entry stores as its start (VP-05-003).
+                activated entry and the held record store as its start
+                (VP-05-003).
             actor_id: Optional ID of the activating actor (logging only).
             transition_mode: ``STRICT`` (default) or ``OBSERVED``.
 
@@ -216,6 +218,7 @@ class _ActivationOperationsMixin(_PecActivationMixin):
         ):
             return self._unchanged_result(em_before)
         self._persistence.save(case)
+        start_held_embargo(self._persistence, embargo_id, accepted_at)
         em_after = case.em_state
 
         participant_changes = self._consent_at_activation(

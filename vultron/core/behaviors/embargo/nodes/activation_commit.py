@@ -81,6 +81,7 @@ from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models.embargo_apply import ConsentRowChange
 from vultron.core.models.events.base import VultronEvent
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
+from vultron.core.services.carried_embargo import start_held_embargo
 from vultron.core.services.embargo_lifecycle import (
     ActivationDecision,
     EmbargoLifecycle,
@@ -136,8 +137,9 @@ class CommitAndApplyEmbargoActivationNode(
     activity to name as the carry-overs' cause).  Either way only the
     changes whose entries committed are written.  On SUCCESS ``result_out``
     holds ``em_before``, ``em_after`` and the ``lifecycle_result`` the
-    trigger use case reports.  The case is read from ``/case_id`` and the
-    embargo from ``/embargo_id`` (BTND-01-008).
+    trigger use case reports.  The activated entry and the held record
+    start at the moment the owner accepted (VP-05-003).  The case is read
+    from ``/case_id`` and the embargo from ``/embargo_id`` (BTND-01-008).
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
@@ -275,6 +277,10 @@ class CommitAndApplyEmbargoActivationNode(
             )
         except VultronRefusalError as exc:
             return self._refuse(exc)
+        # The held record starts as its register entry now does (VP-05-003),
+        # as every replica's will from the same entry.
+        assert decision.step.start_time is not None  # required on ACTIVATE
+        start_held_embargo(dl, self._embargo_id, decision.step.start_time)
 
         participant_ids = {
             actor_id: record.id_

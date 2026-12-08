@@ -143,10 +143,11 @@ def test_none_to_active_in_one_commit(
     )
 
     # EM.PROPOSED is never handed to the store (EP-04-002), and the owner's
-    # consent goes in the same commit as the case (#4142).
+    # consent goes in the same commit as the case (#4142), as does the held
+    # embargo, which starts at the creation act (VP-05-003).
     assert saved_states == [EM.ACTIVE]
     assert [sorted(commit) for commit in commits] == [
-        sorted([case.id_, owner_p.id_])
+        sorted([case.id_, owner_p.id_, embargo.id_])
     ]
     assert (result.em_before, result.em_after) == (EM.NONE, EM.ACTIVE)
     stored = _stored_case(dl, case.id_)
@@ -525,7 +526,7 @@ def test_a_revision_is_stored_and_proposed_in_the_same_commit(
     )
 
     assert [{obj.id_ for obj in batch} for batch in batches] == [
-        {case.id_, owner_p.id_, revision.id_}
+        {case.id_, owner_p.id_, embargo.id_, revision.id_}
     ]
     assert (result.em_before, result.em_after) == (EM.NONE, EM.REVISE)
     stored = _stored_case(dl, case.id_)

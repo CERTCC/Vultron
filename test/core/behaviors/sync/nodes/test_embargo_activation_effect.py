@@ -214,6 +214,10 @@ def test_the_replica_starts_the_embargo_when_the_owner_accepted_it(
     active = _case(datalayer).active_embargo
     assert active is not None
     assert active.start_time == DECIDED_AT
+    # The held record starts with it, as the CASE_MANAGER's does.
+    held = datalayer.read(EMBARGO_ID)
+    assert isinstance(held, EmbargoEvent)
+    assert held.start_time == DECIDED_AT
 
 
 def test_an_activation_with_no_published_fails(

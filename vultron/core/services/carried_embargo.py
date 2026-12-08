@@ -34,6 +34,8 @@ alike (:func:`hold_embargo_for_case` for a case, EMB-18-004): its ``context``
 must be the case or one of the case's reports (EP-04-009, EP-04-021).
 """
 
+from datetime import datetime
+
 from pydantic import ValidationError
 
 from vultron.core.models._helpers import project_wire_snapshot_to_core
@@ -71,6 +73,26 @@ def store_carried_embargo(
     """
     if (named := _named_embargo(case_obj)) is not None:
         hold_embargo_for_case(store, case_obj, named)
+
+
+def start_held_embargo(
+    store: CasePersistence | DataLayer, embargo_id: str, accepted_at: datetime
+) -> None:
+    """Store the held embargo *embargo_id* starting at *accepted_at*.
+
+    An activation sets the embargo's start to the moment it was accepted
+    (VP-05-003).  The held record follows its register entry, on the
+    CASE_MANAGER and on every replica, so every node holds the same record
+    and a later ``Update`` carrying it states that start.  Writes nothing
+    when the record already starts then.
+
+    Raises:
+        VultronNotFoundError: *store* holds no record under *embargo_id*.
+        VultronNotAnEmbargoError: the record is not an ``EmbargoEvent``.
+    """
+    held = read_embargo_event(store, embargo_id)
+    if held.start_time != accepted_at:
+        store.save(held.with_register_state(start_time=accepted_at))
 
 
 def _named_embargo(case_obj: object) -> EmbargoEvent | None:
@@ -328,5 +350,6 @@ __all__ = [
     "embargo_for_case",
     "entry_embargo",
     "hold_embargo_for_case",
+    "start_held_embargo",
     "store_carried_embargo",
 ]

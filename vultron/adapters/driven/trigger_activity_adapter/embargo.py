@@ -38,9 +38,6 @@ from vultron.wire.as2.factories import (
     withdraw_from_embargo_activity,
 )
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
-from vultron.wire.as2.vocab.objects.vulnerability_case import (
-    as_VulnerabilityCase,
-)
 
 from ._base import (
     _create_and_seal,
@@ -254,28 +251,6 @@ class _EmbargoMixin:
         )
         return _create_and_seal(self._dl, activity, "undo_embargo_invite")
 
-    def _with_registered_start(
-        self, case_id: str, embargo_id: str
-    ) -> as_EmbargoEvent:
-        """The stored *embargo_id*, starting as *case_id*'s register says.
-
-        The stored record keeps the terms as proposed; the register's entry
-        starts at the moment the embargo was accepted (VP-05-003), so an
-        ``Update`` carrying the embargo after its activation states that
-        start.
-
-        Raises:
-            VultronOwnRecordMissingError: this actor holds no such embargo
-                or case, or the case's register holds no such embargo
-                (#6922).
-        """
-        stored = _to_wire(self._dl.read(embargo_id), as_EmbargoEvent)
-        case = _to_wire(self._dl.read(case_id), as_VulnerabilityCase)
-        registered = _to_wire(
-            case.registered_embargo(embargo_id), as_EmbargoEvent
-        )
-        return stored.with_register_state(start_time=registered.start_time)
-
     def _proposers_invite_id(self, proposal_id: str) -> str:
         """The proposer's own Invite behind the Invite *proposal_id* (#6626).
 
@@ -437,12 +412,9 @@ class _EmbargoMixin:
         """Create and persist an ``Update(EmbargoEvent{status: TERMINATED})`` ET activity.
 
         ``context`` names the case, so the snapshot the CASE_MANAGER commits
-        carries the case URI there (VM-08-003, #4085).  The embargo is
-        carried with its terms as stored and the start its register entry
-        holds, the moment it was accepted (VP-05-003), so a paused replica
-        that adopts it from this ``Update`` stores that start (CM-31-042).
+        carries the case URI there (VM-08-003, #4085).
         """
-        embargo = self._with_registered_start(case_id, embargo_id)
+        embargo = _to_wire(self._dl.read(embargo_id), as_EmbargoEvent)
         activity = terminate_embargo_activity(
             embargo=embargo,
             termination=termination,

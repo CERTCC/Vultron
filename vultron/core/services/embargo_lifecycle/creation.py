@@ -38,7 +38,10 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_register import proposal_changes
 from vultron.core.ports.case_persistence import CasePersistence
-from vultron.core.services.carried_embargo import create_held_embargo
+from vultron.core.services.carried_embargo import (
+    create_held_embargo,
+    start_held_embargo,
+)
 from vultron.core.services.embargo_lifecycle.pec import (
     owner_declined_embargo,
 )
@@ -180,8 +183,8 @@ class _CreationOperationsMixin(_ProposalOperationsMixin):
             embargo: The ``EmbargoEvent`` to store and activate, about
                 *case_id* (EP-04-009).
             accepted_at: The instant of the act that creates the case and so
-                accepts *embargo*; its register entry starts then
-                (VP-05-003), whenever the terms were written.
+                accepts *embargo*; its register entry and stored record start
+                then (VP-05-003), whenever the terms were written.
             actor_id: Optional ID of the proposing actor, for logging and the
                 proposer's consent record.
             revision: The losing creation-time proposal and its proposer, to
@@ -251,6 +254,7 @@ class _CreationOperationsMixin(_ProposalOperationsMixin):
             transition_mode=TransitionMode.STRICT,
             actor_id=actor_id,
         )
+        start_held_embargo(staged, embargo_id, accepted_at)
         staged.save(case)
         em_after = case.em_state
         participant_changes: list[ParticipantConsentChange] = (

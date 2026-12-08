@@ -40,7 +40,6 @@ from typing import Any
 
 import pytest
 
-from test.support.embargo_register import activate
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.received import archive_delivered, delivered_body
@@ -176,18 +175,6 @@ class _World:
             at=authored_at(),
         )
         self.note_id = note_id
-
-    def embargo_in_force(self) -> str:
-        """The embargo's id, once this actor's case holds it in force.
-
-        Only the embargo in force ends, and its ``Update`` carries the start
-        the case's register holds (VP-05-003).
-        """
-        case = self.dl.read(self.case_id, raise_on_missing=True)
-        assert isinstance(case, as_VulnerabilityCase)
-        activate(case, self.embargo)
-        self.dl.save(case)
-        return str(self.embargo.id_)
 
     def store(self, actor_id: str) -> SqliteDataLayer:
         """*actor_id*'s own store, seeded on first use."""
@@ -710,7 +697,7 @@ RECIPES: dict[str, Recipe] = {
         at=authored_at(),
     ),
     "terminate_embargo": lambda w: w.adapter.terminate_embargo(
-        embargo_id=w.embargo_in_force(),
+        embargo_id=str(w.embargo.id_),
         case_id=w.case_id,
         actor=_ACTOR,
         termination=EmbargoTermination.other(),

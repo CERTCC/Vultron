@@ -580,6 +580,9 @@ class TestCommitAndApplyEmbargoActivationNode:
         active = decided.active_embargo
         assert active is not None
         assert active.start_time == ACCEPTED_AT
+        held = dl.read(revision_id)
+        assert isinstance(held, as_EmbargoEvent)
+        assert held.start_time == ACCEPTED_AT
 
     def test_an_embargo_already_in_force_fails_strict(
         self, dl: SqliteDataLayer

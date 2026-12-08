@@ -685,15 +685,20 @@ def test_owner_decision_object_is_the_embargo_with_its_status_set(
 ) -> None:
     """The object is the EmbargoEvent, its terms kept and its status set.
 
-    Never the Invite that proposed it (ADR-0199).
+    Never the Invite that proposed it (ADR-0199).  An activation also starts
+    the embargo at its own instant, the moment it was accepted (VP-05-003).
     """
+    decided_at = authored_at()
     result = factory(
         embargo=sample_embargo,
         in_reply_to=_PROPOSAL_URI,
         actor=_ACTOR_URI,
-        at=authored_at(),
+        at=decided_at,
     )
-    assert result.object_ == sample_embargo.with_register_state(status)
+    start = decided_at if status is EmbargoRegisterStatus.ACTIVE else None
+    assert result.object_ == sample_embargo.with_register_state(
+        status, start_time=start
+    )
     assert result.object_.status is status
     assert not result.object_.changed_terms(sample_embargo)
     assert not isinstance(result.object_, as_Invite)
