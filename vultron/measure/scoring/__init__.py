@@ -11,27 +11,22 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Desiderata scores of case-state sequences, complete or not (ADR-0182).
+"""Desiderata scores of each vendor's scope, complete or not (ADR-0182).
 
 The first measure that reads the per-vendor sequences
 (:mod:`vultron.measure.sequences`), which score nothing themselves
 (CEH-05-008).  It takes chance only from :mod:`vultron.measure.baselines`,
-never from a second walk, and validates through
-:mod:`vultron.core.states.cs_invariants`, never the legacy
-``vultron.core.case_states`` package.
+never from a second walk, and every desideratum from the one-vendor model
+(ADR-0234).  It validates through :mod:`vultron.core.states.cs_invariants`,
+never the legacy ``vultron.core.case_states`` package.
 
-* :mod:`~vultron.measure.scoring.complete` — the desiderata score of a
-  complete history, :func:`history_score`.
-* :mod:`~vultron.measure.scoring.model` — the scored prefix with its weighted
-  completions and its expected, best and worst scores, and one vendor's.
-* :mod:`~vultron.measure.scoring.score` — :func:`score_prefix`, and the
-  refusal of a sequence that is not a prefix.
+* :mod:`~vultron.measure.scoring.model` — the scored terms and walks, with
+  their expected, best and worst scores, and one vendor's.
 * :mod:`~vultron.measure.scoring.record` — the case event history read as
   the joint models' events: when each first occurred, and the joint state
   the case stands in.
-* :mod:`~vultron.measure.scoring.extended` — the desiderata the one-vendor walk
-  scores, scored in each vendor's scope, in an end
-  part and an embargo part (ADR-0200).
+* :mod:`~vultron.measure.scoring.scope` — each vendor's scope, scored on its
+  one-vendor walk, in an end part and an embargo part (ADR-0200).
 * :mod:`~vultron.measure.scoring.case` — :func:`score_case`, every scope of
   a case, with the vendors' unweighted median and spread.
 """
@@ -41,17 +36,9 @@ from vultron.measure.scoring.case import (
     CaseScoreSummary,
     score_case,
 )
-from vultron.measure.scoring.complete import history_score, met_desiderata
-from vultron.measure.scoring.extended import (
-    ScopeDesiderata,
-    scope_parts,
-    vendor_scope,
-)
 from vultron.measure.scoring.model import (
-    Completion,
-    ExtendedScore,
     PartScore,
-    SequenceScore,
+    ScopeScore,
     TermScore,
     UnscoredScope,
     VendorScore,
@@ -62,31 +49,28 @@ from vultron.measure.scoring.record import (
     NotAJointStateError,
     exit_end,
 )
-from vultron.measure.scoring.score import (
-    NotAHistoryPrefixError,
-    score_prefix,
+from vultron.measure.scoring.scope import (
+    ScopeDesiderata,
+    scope_parts,
+    vendor_scope,
+    walk_score,
 )
 
 __all__ = [
     "AcrossVendors",
     "CaseRecord",
     "CaseScoreSummary",
-    "Completion",
-    "ExtendedScore",
-    "NotAHistoryPrefixError",
     "NotAJointStateError",
     "PartScore",
     "ScopeDesiderata",
-    "SequenceScore",
+    "ScopeScore",
     "TermScore",
     "UnscoredScope",
     "VendorScore",
     "WalkScore",
     "exit_end",
-    "history_score",
-    "met_desiderata",
     "score_case",
-    "score_prefix",
     "scope_parts",
     "vendor_scope",
+    "walk_score",
 ]

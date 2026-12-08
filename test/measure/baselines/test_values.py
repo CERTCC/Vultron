@@ -44,7 +44,6 @@ from vultron.measure.baselines import (
 from vultron.measure.baselines.desiderata import (
     JOINT_TO_CS,
     ModelName,
-    joint_values,
 )
 from vultron.measure.baselines.joint import JointState
 from vultron.measure.baselines.walk import difference
@@ -238,11 +237,6 @@ def test_a_three_vendor_case_takes_each_value_from_its_own_model() -> None:
         VendorDesideratum(_V_BEFORE_P, 2),
     ):
         assert notify[untouched] == 0, untouched
-
-
-def test_the_six_event_model_has_no_joint_table() -> None:
-    with pytest.raises(ValueError, match="not a joint model"):
-        joint_values(ModelName.CASE_STATE, _V_BEFORE_P.query)
 
 
 def test_a_baseline_no_walk_can_scope_is_refused() -> None:

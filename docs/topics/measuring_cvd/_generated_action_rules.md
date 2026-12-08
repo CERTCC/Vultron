@@ -17,12 +17,15 @@ Do not edit by hand: change the case advice, then re-run the command.
 | `em.propose` | any | harm-free |  | `...pxa` · EM NONE |
 | `em.propose` | any | unhelpful |  | `......` · EM ACTIVE |
 | `rm.invalidate` | VENDOR | unhelpful |  | `....x.` · RM RECEIVED<br/>`...P..` · RM RECEIVED |
-| `rm.validate` | VENDOR | unhelpful |  | `....x.` · RM RECEIVED, INVALID<br/>`...P..` · RM RECEIVED, INVALID |
-| `rm.close` | VENDOR | unhelpful |  | `....x.` · RM RECEIVED, INVALID, DEFERRED, ACCEPTED<br/>`...P..` · RM RECEIVED, INVALID, DEFERRED, ACCEPTED |
+| `rm.validate` | VENDOR | harm-free |  | `...pxa` · RM RECEIVED, INVALID |
+| `rm.validate` | VENDOR | unhelpful |  | `...P..` · RM RECEIVED, INVALID<br/>`....xA` · RM RECEIVED, INVALID |
+| `rm.close` | VENDOR | harm-free |  | `....x.` · RM RECEIVED, INVALID<br/>`...P.a` · RM RECEIVED, INVALID |
+| `rm.close` | VENDOR | unhelpful |  | `....x.` · RM DEFERRED, ACCEPTED<br/>`...PXA` · RM RECEIVED, INVALID, DEFERRED, ACCEPTED<br/>`...P..` · RM DEFERRED, ACCEPTED |
 | `em.reject` | CASE_OWNER | unhelpful |  | `......` · EM PROPOSED, REVISE |
 | `em.accept` | CASE_OWNER | harm-free |  | `......` · EM PROPOSED |
 | `em.accept` | CASE_OWNER | unhelpful |  | `......` · EM REVISE |
-| `rm.defer` | VENDOR | unhelpful |  | `....x.` · RM VALID, ACCEPTED<br/>`...P..` · RM VALID, ACCEPTED |
+| `rm.defer` | VENDOR | harm-free |  | `....xa` · RM VALID<br/>`...px.` · RM VALID |
+| `rm.defer` | VENDOR | unhelpful |  | `....x.` · RM ACCEPTED<br/>`...P.A` · RM VALID, ACCEPTED<br/>`...PX.` · RM VALID, ACCEPTED |
 | `rm.accept` | VENDOR | harm-free |  | `....x.` · RM VALID<br/>`...P..` · RM VALID |
 | `rm.accept` | VENDOR | unhelpful |  | `.F.PXA` · RM DEFERRED |
 | `cs.fix_is_ready` | VENDOR | harm-free |  | `.f..x.` · RM DEFERRED, ACCEPTED, CLOSED<br/>`.f.P.a` · RM DEFERRED, ACCEPTED, CLOSED |

@@ -13,7 +13,7 @@
 
 """A case event history read in the joint models' events (ADR-0182).
 
-The extended desiderata name events the six-event sequence does not hold:
+Many desiderata name events a vendor's case-state sequence does not hold:
 report validation and acceptance, the embargo's start and its exit by cause.
 :class:`CaseRecord` reads them from the case event history, for the case and
 for each vendor, as the events of

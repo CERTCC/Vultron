@@ -30,7 +30,8 @@ No one can observe such a case, so the 2021 report took the model from the princ
 
 The model is a random walk over the states of a case.
 At each state, each event that the model permits next has the same probability.
-The measures apply the same walk to the larger models of the process, where whether the principle is justified is still open ([How far indifference is justified](#how-far-indifference-is-justified)).
+The measures apply the same walk to the current models of the process, which hold report management and the embargo as well as the six events.
+Equal chances are a reasonable starting place for a process that no one directs, and the measures claim no more for them than that ([How far indifference is justified](#how-far-indifference-is-justified)).
 The walk obeys every rule that the protocol enforces, so it never reaches a state that a conforming case cannot reach.
 A preference that the protocol states only as a SHOULD does not constrain the walk, because the desiderata measure exactly those preferences.
 [A Random Walk through CVD States](random_walk.md) gives the walk of the 2021 report over the six-event model, as the report wrote it.
@@ -53,16 +54,14 @@ The report left three pairs of its twelve without a preference, and [Which desid
 
 ## Where each desideratum's chance comes from
 
-Each desideratum takes its baseline from the smallest model that holds its events ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
-A walk over a whole case with all of its participants would grow combinatorially with the number of participants, and its baselines would change with that number.
-A smaller model gives one table that serves every case.
-
-Today the code takes the baselines from three models:
+One model scores every desideratum: the current model of the process ([ADR-0234](../../adr/0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md)).
+The twelve desiderata of the 2021 report take their baselines from it like every other desideratum.
+A walk over a whole case with all of its participants would grow combinatorially with the number of participants, and its baselines would change with that number ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
+So the model holds one vendor, or two vendors for the one desideratum that relates two vendors, and one table serves every case.
 
 | Model | Holds | Desiderata |
 |---|---|---|
-| Six-event case state | The six events of the 2021 report, one of each | The twelve desiderata of the 2021 report |
-| One vendor | One vendor's Report Management (RM) state and fix path, the case's public awareness, exploit and attack events, and the embargo | Every other desideratum that names at most one vendor |
+| One vendor | One vendor's Report Management (RM) state and fix path, the case's public awareness, exploit and attack events, and the embargo | Every desideratum that names at most one vendor, the twelve of the 2021 report included |
 | Two vendors | Two vendors, with the same shared events and embargo | $\evV_i \prec \evF_j$ |
 
 The one-vendor and two-vendor walks obey these rules:
@@ -78,40 +77,48 @@ The one-vendor and two-vendor walks obey these rules:
 The models do not hold embargo consent or joining, because no desideratum names those events.
 [Chance Values for Path Preferences](path_preference_chance.md) adds them for the path preferences, and the extension changes no baseline on this page.
 
-The twelve desiderata of the 2021 report are scored on a vendor's case-state sequence, through the histories that the sequence can still become.
-Every other desideratum is scored on the vendor's one-vendor walk.
-So the completions that a desideratum is judged over ([Scoring a case in progress](#scoring-a-case-in-progress)) come from its model too: for the twelve, the histories that the vendor's case-state sequence can still become, and for every other desideratum, the ends that the vendor's one-vendor walk can still reach.
-The two models can give the same ordering different baselines, as the rows of $\evF \prec \evP$ and $\evF_i \prec \evP$ in [Every baseline](#every-baseline) show.
-A vendor's score counts that ordering once, as $\evF \prec \evP$ with the six-event baseline.
+Every desideratum is scored on the vendor's one-vendor walk, so the completions that a desideratum is judged over ([Scoring a case in progress](#scoring-a-case-in-progress)) are the ends that the walk can still reach.
+$\evF \prec \evP$ and $\evF_i \prec \evP$ order the same two events in the same model, so they have one baseline, and a vendor's score counts that ordering once, as $\evF \prec \evP$.
+
+### The twelve in 2021 and now
+
+The 2021 report took the baselines of its twelve desiderata from a walk over its six-event model, and [A Random Walk through CVD States](random_walk.md) gives them as the report wrote them.
+The table below gives each of the twelve's 2021 baseline beside its current baseline, in the report's order.
+The column "Current / 2021" gives the ratio of the two.
+
+```python exec="true" idprefix=""
+from vultron.measure.baselines.render import baseline_comparison_table
+
+print(baseline_comparison_table())
+```
+
+In the current model, a fix is ready only after the vendor's report is Accepted, Deferred, or Closed.
+So each of the twelve that orders $\evF$ or $\evD$ is rarer by chance than in 2021, by a fixed factor: 3/8 when it ends at $\evP$, and 5/9 when it ends at $\evX$ or $\evA$.
+The other six keep their 2021 baselines.
+$\evD \prec \evP$ and $\evF \prec \evP$ are the two rarest of the twelve in both models.
+Below those two, the order changes: for example, $\evF \prec \evA$ is now rarer than $\evV \prec \evP$.
 
 ### How far indifference is justified
 
-The 2021 model was built on a simplified set of assumptions about the process.
-At that level, the principle of indifference suits it: with six events, treating each allowed next event as equally likely is a fair picture of a case that no one coordinates.
-
-The one-vendor and two-vendor walks apply the same indifference to many more options at each step.
-They already obey every rule that the protocol enforces, so an order that the protocol forbids gets chance zero.
+The walk gives each event that the model permits next the same chance.
+That is a reasonable starting place for a process that no one directs, and the measures do not claim any justification for it beyond that.
+The walk already obeys every rule that the protocol enforces, so an order that the protocol forbids gets chance zero.
 What is open is whether every allowed next event is equally likely.
 Causes can change how likely an allowed event is without ruling it out, so fewer events may happen at random than a walk of equal chances assumes.
+[How likely is each transition?](open_questions.md#how-likely-is-each-transition) states the objection, for every desideratum.
 
 [ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md) weighed other chance models and chose equal chances among allowed events.
 It chose them because their baselines are exact, fixed and independent of how many participants a case has.
-The alternatives would have broken comparability with the twelve, and weighting events by frequency needs a corpus of cases that the project does not have.
-Whether equal chances are realistic for a model with this many options is unsettled, and no one has yet shown that they are justified there.
-[How likely is each transition?](open_questions.md#how-likely-is-each-transition) states the objection, for the twelve and for every other desideratum.
-Thus the baselines from the larger models are provisional, not settled.
+Weighting events by frequency needs a corpus of cases that the project does not have.
+Thus every baseline on this page is provisional, not settled.
 
-The twelve desiderata of the 2021 report stay on the 2021 model until that reasoning is done.
-That is a property of the models' assumptions, not a class apart for the twelve: each of the twelve is a row of the one catalog and counts like every other desideratum.
-
-The larger model grew out of the 2021 model, so we expect it to agree with the 2021 model in the large and to refine its details.
-On that expectation, $\evD \prec \evP$ stays among the hardest desiderata to meet.
-It is an expectation, not a result.
-[Equivalence and implication](#equivalence-and-implication) gives the frequency of $\evD \prec \evP$ in the one-vendor model beside the desiderata it implies, but those frequencies come from the provisional walk.
+The current model reflects the project's current understanding of the process, so the measures use it for every desideratum ([ADR-0234](../../adr/0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md)).
+Equal chances also have a known blind spot in it.
+The walk treats a fix after a Closed report as being as likely as a fix after an Accepted report, so closing a report can bring a fix nearer by chance, and case advice can then favor the closure.
 
 ### Every baseline
 
-The table below gives every desideratum's baseline in its own model, by theme.
+The table below gives every desideratum's baseline in its model, by theme.
 The column "Exact" gives the baseline as a fraction when the fraction is short.
 
 ```python exec="true" idprefix=""
@@ -134,7 +141,7 @@ A desideratum that chance always meets would add 0.
 The weight is at most 1, so a desideratum that is very rare by chance still adds a bounded amount.
 
 A history's score is the sum of the weights of the desiderata that it meets.
-Over the twelve desiderata of the 2021 report, the history $(\evV, \evF, \evD, \evP, \evX, \evA)$ meets all twelve and scores about 7.37, and a history that meets none scores 0.
+Over the twelve desiderata of the 2021 report, with their current baselines, the history $(\evV, \evF, \evD, \evP, \evX, \evA)$ meets all twelve and scores about 7.94, and a history that meets none scores 0.
 The 2021 report ranked its histories by another sum, of $-\log(f_d)$, which [Reasoning over Possible Histories](reasoning_over_histories.md) gives as the report wrote it.
 That term grows without bound as $f_d$ nears 0, while $1 - f_d$ never passes 1.
 No measure on these pages scores with that sum.
@@ -153,12 +160,12 @@ Thus a score that adds both gives the stronger one more credit, which is the int
 But when the two have nearly the same baseline, the score counts nearly the same skill two times.
 
 The table below lists each pair in which one desideratum implies another in the one-vendor model.
-Any desideratum that the one-vendor model can state may be either side of a pair, whichever model its own baseline comes from.
+Any desideratum that the one-vendor model can state may be either side of a pair.
 The walk finds each pair by a search of the model, not by an argument.
 The table leaves out a pair in which the weaker desideratum always holds, or never holds, within the scope of the pair.
 
 The table gives the frequency of each desideratum of the pair in the one-vendor model, among histories in the scope of both desiderata.
-Thus these frequencies can differ from the baselines above, when the two desiderata have different scopes or different models.
+Thus these frequencies can differ from the baselines above, when the two desiderata have different scopes.
 The column "Share" is the ratio of the two frequencies.
 It gives the chance that a history that meets the weaker desideratum also meets the stronger desideratum.
 The table flags a pair whose share is 90% or more as counting the same skill twice.
@@ -204,10 +211,9 @@ The measures score such a case through the histories it can still become ([ADR-0
 
 !!! example "A case in which the vendor has a fix ready"
 
-    The vendor is aware and a fix is ready, but nothing else has happened: the case so far is $(\evV, \evF)$.
-    Over the twelve desiderata of the 2021 report, it has 18 completions.
-    Its worst score is about 3.43, its best about 7.37, and its expected score about 5.30.
-    Once the fix is also deployed, $(\evV, \evF, \evD)$ has 5 completions, and the range narrows to 6.04 through 7.37, with an expected score of 6.76.
+    The vendor is aware, has validated and accepted the report, and has a fix ready, but nothing else has happened: the case so far is $(\evV, \evF)$.
+    Over the twelve desiderata of the 2021 report, scored on the one-vendor walk, its worst score is about 3.81, its best about 7.94, and its expected score about 5.77.
+    Once the fix is also deployed, the case so far is $(\evV, \evF, \evD)$, and the range narrows to 6.60 through 7.94, with an expected score of 7.33.
 
 The range between the worst and the best score shows how much the outcome of the case is still open.
 It shrinks as events happen, and it closes when the history is complete.
@@ -230,16 +236,16 @@ For each vendor, the measures mark each desideratum of the vendor's scope with a
 | Broken | No completion that the case can still reach meets it |
 | Open | Some completions meet it and some do not |
 | Unknown | It orders an event that the case's source cannot observe, so the record cannot say whether that event happened |
-| Not scored | The vendor's case stands in no state of the desideratum's chance model |
+| Not scored | The vendor's case stands in no state of the one-vendor model |
 
-The completions are those of the desideratum's own chance model ([Where each desideratum's chance comes from](#where-each-desideratums-chance-comes-from)).
+The completions are the ends that the vendor's one-vendor walk can still reach ([Where each desideratum's chance comes from](#where-each-desideratums-chance-comes-from)).
 
 ### The end part and the embargo part
 
 A vendor's score has two parts.
 The **end part** holds the desiderata of every theme but Embargo.
 The **embargo part** holds the desiderata of the Embargo theme.
-Each part has an expected, a best, and a worst score, and the vendor's total adds up the two parts.
+Each part is one walk of the vendor's one-vendor model, with an expected, a best, and a worst score, and the vendor's total adds up the two parts.
 
 Two desiderata are in neither part.
 $\evF_i \prec \evP$ asks the same order as $\evF \prec \evP$, which the end part already counts.
@@ -275,7 +281,7 @@ The summary lists every participant that has nothing to score, with the reason: 
 
 !!! info "In the reference implementation"
 
-    The measure layer scores each vendor's case-state sequence through its completions (`vultron/measure/scoring/`), and its one-vendor walk from where the case stands.
+    The measure layer scores each vendor's scope on its one-vendor walk from where the case stands (`vultron/measure/scoring/`).
     The standing record puts these results together for one case at its last entry (`vultron/measure/standing/`).
     It gives each participant's report-management state, and each vendor's case state and score.
     It gives the case's embargo-management state, which it derives from the embargo register that the ledger's steps rebuild, and the case's public state.

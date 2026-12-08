@@ -31,17 +31,17 @@ from test.measure.history.builders import (
     seat_vendor,
     status,
 )
+from vultron.core.states.cs_invariants import CSEvent
 from vultron.demo.recordings.layout import RECORDINGS_DIR
 from vultron.measure.history import read_case_event_histories
 from vultron.measure.scoring import (
     AcrossVendors,
     CaseScoreSummary,
-    ExtendedScore,
     PartScore,
+    ScopeScore,
     UnscoredScope,
     VendorScore,
     score_case,
-    score_prefix,
 )
 from vultron.measure.sequences import (
     UnprojectableParticipant,
@@ -103,12 +103,12 @@ def _two_party_ledger() -> Ledger:
 
 
 def _vendor(
-    participant: str, prefix: str, extended: ExtendedScore | UnscoredScope
+    participant: str, prefix: str, scope: ScopeScore | UnscoredScope
 ) -> VendorScore:
     return VendorScore(
         participant=participant,
-        score=score_prefix(prefix),
-        extended=extended,
+        sequence=tuple(CSEvent(e) for e in prefix),
+        scope=scope,
     )
 
 
@@ -127,16 +127,16 @@ def _summary(*vendors: VendorScore, **fields: Any) -> CaseScoreSummary:
 
 @pytest.mark.spec("CEH-05-001")
 @pytest.mark.spec("CEH-05-006")
-def test_each_vendor_is_scored_alone_by_the_sequence_scorer() -> None:
+def test_each_vendor_is_scored_alone_on_its_own_sequence() -> None:
     history = _multi_party_ledger().history()
     sequences = case_state_sequences(history)
     summary = score_case(history)
     assert summary.case_id == sequences.case_id
-    assert [v.score for v in summary.vendors] == [
-        score_prefix(s.kinds) for s in sequences.sequences
+    assert [v.sequence for v in summary.vendors] == [
+        s.kinds for s in sequences.sequences
     ]
     assert [v.participant for v in summary.vendors] == [VENDOR, VENDOR_2]
-    assert ["".join(v.score.prefix) for v in summary.vendors] == [
+    assert ["".join(v.sequence) for v in summary.vendors] == [
         "VFDP",
         "VP",
     ]
@@ -156,14 +156,15 @@ def test_the_summary_reports_each_scores_median_and_spread(which: str) -> None:
 
 
 def test_a_vendors_score_has_an_end_part_and_an_embargo_part() -> None:
-    """The end part adds the original twelve to report handling; the
-    total adds the end part to the embargo part (ADR-0200)."""
+    """The end part is one walk over every theme but Embargo, the original
+    twelve included; the total adds the end part to the embargo part
+    (ADR-0200, ADR-0234)."""
     for vendor in score_case(_multi_party_ledger().history()).vendors:
-        extended = vendor.extended
-        assert isinstance(extended, ExtendedScore)
+        scope = vendor.scope
+        assert isinstance(scope, ScopeScore)
         end, embargo = vendor.end, vendor.embargo
-        assert end == PartScore.of((vendor.score, extended.end))
-        assert embargo == PartScore.of((extended.embargo,))
+        assert end == PartScore.of((scope.end,))
+        assert embargo == PartScore.of((scope.embargo,))
         assert end is not None
         assert embargo is not None
         assert vendor.total == PartScore.of((end, embargo))
@@ -207,7 +208,7 @@ def test_a_two_party_case_is_its_one_vendors_score_with_zero_spread(
     summary = score_case(history)
     (only,) = case_state_sequences(history).sequences
     (vendor,) = summary.vendors
-    assert vendor.score == score_prefix(only.kinds)
+    assert vendor.sequence == only.kinds
     assert vendor.total is not None
     value = getattr(vendor.total, which)
     across = getattr(summary, which)

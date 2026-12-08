@@ -11,10 +11,11 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""The extended desiderata, scored for each vendor in two parts (#6457).
+"""Every desideratum of a vendor's scope, scored in two parts (#6457, ADR-0234).
 
 An incomplete case is scored through its completions (ADR-0182), in each
-vendor's scope, with an end part and an embargo part (ADR-0200).
+vendor's scope, with an end part and an embargo part (ADR-0200), on the
+vendor's one-vendor walk, the twelve original desiderata included.
 The hand-checked values use the baselines of ``judging_against_chance.md``
 § "Every baseline".
 """
@@ -41,6 +42,7 @@ from vultron.demo.recordings.layout import RECORDINGS_DIR
 from vultron.measure.baselines import (
     CONTESTED,
     EXTENDED,
+    ORIGINAL,
     EmbargoEnd,
     Event,
     EventKind,
@@ -63,8 +65,8 @@ from vultron.measure.ledger import LedgerSource
 from vultron.measure.scoring import (
     CaseRecord,
     CaseScoreSummary,
-    ExtendedScore,
     PartScore,
+    ScopeScore,
     TermScore,
     UnscoredScope,
     WalkScore,
@@ -149,13 +151,13 @@ def _term(walk: WalkScore, notation_part: str) -> TermScore:
     return found
 
 
-def _extended(vendor: VendorScore) -> ExtendedScore:
-    assert isinstance(vendor.extended, ExtendedScore)
-    return vendor.extended
+def _extended(vendor: VendorScore) -> ScopeScore:
+    assert isinstance(vendor.scope, ScopeScore)
+    return vendor.scope
 
 
 # ---------------------------------------------------------------------------
-# A vendor's scope covers the one-vendor extended desiderata once each
+# A vendor's scope covers the one-vendor desiderata once each
 # ---------------------------------------------------------------------------
 
 
@@ -164,9 +166,10 @@ def _extended(vendor: VendorScore) -> ExtendedScore:
 _LEFT_OUT = CONTESTED | {desideratum_by_notation(r"$\evF_i \prec \evP$")}
 
 
-def test_every_one_vendor_extended_desideratum_is_scored_once() -> None:
+def test_every_one_vendor_desideratum_is_scored_once() -> None:
     """Each lands in one part, unless an equivalent one is listed before
-    it: the embargo part keeps ``E ≺ P`` and ``Ex_own ≺ P``.  The contested
+    it: the embargo part keeps ``E ≺ P`` and ``Ex_own ≺ P``.  The twelve
+    are scored on the same walk as the rest (ADR-0234).  The contested
     ``V_i ≺ F_j`` and ``F_i ≺ P``, the twelve's ``F ≺ P`` for each vendor,
     are in neither part (ADR-0200)."""
     scopes = scope_parts()
@@ -177,7 +180,8 @@ def test_every_one_vendor_extended_desideratum_is_scored_once() -> None:
         for i in implications()
         if i.equivalent
     }
-    for d in EXTENDED:
+    assert [d for d in scopes.end if d in ORIGINAL] == list(ORIGINAL)
+    for d in (*ORIGINAL, *EXTENDED):
         if d in _LEFT_OUT:
             assert d not in listed, d.notation
             continue
@@ -189,7 +193,7 @@ def test_every_one_vendor_extended_desideratum_is_scored_once() -> None:
         r"$\evExOwn \prec \evP$",
         r"$\evF_i \prec \evExOwn$",
     ]
-    assert {d.theme for d in scopes.end} == {Theme.AWARENESS, Theme.HANDLING}
+    assert {d.theme for d in scopes.end} == set(Theme) - {Theme.EMBARGO}
     assert {d.theme for d in scopes.embargo} == {Theme.EMBARGO}
 
 
@@ -199,7 +203,7 @@ def test_a_scope_desideratum_no_one_vendor_walk_holds_is_refused(
     """The parts are read from the shared scope list; one the one-vendor
     walk cannot score would be dropped from the score but shown on the
     page, so it is refused."""
-    from vultron.measure.scoring import extended as module
+    from vultron.measure.scoring import scope as module
 
     (pair,) = [d for d in EXTENDED if d.model is ModelName.TWO_VENDOR]
     misfiled = pair._replace(theme=Theme.AWARENESS)
@@ -213,7 +217,7 @@ def test_a_scope_desideratum_no_one_vendor_walk_holds_is_refused(
 
 
 # ---------------------------------------------------------------------------
-# AC-1: a recorded vendor's score includes its extended desiderata
+# AC-1: a recorded vendor's score includes its report-handling desiderata
 # ---------------------------------------------------------------------------
 
 _RCV_END = (
@@ -244,8 +248,10 @@ def test_a_recorded_vendors_score_includes_its_report_handling_desiderata() -> (
     fix_first = _term(extended.embargo, r"\evF_i \prec \evExOwn")
     assert fix_first.met == 1
     assert fix_first.weight == _F_BEFORE_EX_OWN_WEIGHT
-    end = extended.end
-    assert end.expected == end.best == end.worst == _RCV_END
+    twelve = {d.notation for d in ORIGINAL}
+    handling = [t for t in extended.end.terms if t.notation not in twelve]
+    assert all(t.met == 1 for t in handling)
+    assert sum((t.weight for t in handling), Fraction(0)) == _RCV_END
 
 
 @pytest.mark.parametrize(
@@ -286,7 +292,7 @@ def test_a_recorded_vendors_score_has_an_end_part_and_an_embargo_part() -> (
     assert vendor.embargo is not None
     assert vendor.embargo.expected == by_hand
     assert vendor.end is not None
-    assert vendor.end.expected == vendor.score.expected + _RCV_END
+    assert vendor.end.expected == _extended(vendor).end.expected
     assert vendor.total is not None
     assert vendor.total.expected == vendor.end.expected + by_hand
 
@@ -331,12 +337,19 @@ def test_a_scope_the_case_may_never_enter_counts_as_met_when_not_entered() -> (
     None
 ):
     """The vendor's report is closed after acceptance under an embargo
-    still in force, so every report-handling desideratum is settled met."""
+    still in force, so every report-handling desideratum is settled met,
+    and so is each of the twelve whose first event has happened while its
+    second has not."""
     (vendor,) = score_case(_vendor_done_embargo_active()).vendors
     end = _extended(vendor).end
-    assert all(t.met == 1 for t in end.terms)
-    total = sum((t.weight for t in end.terms), Fraction(0))
-    assert end.expected == end.best == end.worst == total
+    twelve = {d.notation for d in ORIGINAL}
+    handling = [t for t in end.terms if t.notation not in twelve]
+    assert handling
+    assert all(t.met == 1 for t in handling)
+    settled = {
+        t.notation for t in end.terms if t.notation in twelve and t.met == 1
+    }
+    assert settled == {rf"$\ev{a} \prec \ev{b}$" for a in "VFD" for b in "PXA"}
 
 
 def test_an_open_scope_combines_its_chance_and_its_conditional_value() -> None:
@@ -368,11 +381,22 @@ def test_an_open_scope_combines_its_chance_and_its_conditional_value() -> None:
     assert end.worst < end.expected < end.best
 
 
-def test_a_case_whose_events_have_all_happened_has_one_score() -> None:
+def test_a_part_whose_events_have_all_happened_has_one_score() -> None:
+    """``rcv`` ends at ``VFP``: its embargo part is settled, and its end
+    part is open only in the twelve's orderings of ``D``, ``X`` and ``A``
+    that have not happened."""
     (vendor,) = _recording("rcv").vendors
     extended = _extended(vendor)
-    for walk in (extended.end, extended.embargo):
-        assert walk.best == walk.worst == walk.expected
+    embargo = extended.embargo
+    assert embargo.best == embargo.worst == embargo.expected
+    open_terms = {t.notation for t in extended.end.terms if 0 < t.met < 1}
+    assert open_terms == {
+        r"$\evD \prec \evX$",
+        r"$\evD \prec \evA$",
+        r"$\evX \prec \evA$",
+    }
+    end = extended.end
+    assert end.worst < end.expected < end.best
 
 
 # ---------------------------------------------------------------------------
@@ -459,8 +483,8 @@ def test_a_fix_ready_before_acceptance_is_not_scored() -> None:
     seat_vendor(ledger, VENDOR, "Vf")
     ledger.add_status(VENDOR, status("v-F", VENDOR, "RECEIVED", vf="VF"))
     (vendor,) = score_case(ledger.history()).vendors
-    assert isinstance(vendor.extended, UnscoredScope)
-    assert "no joint-model state" in vendor.extended.reason
+    assert isinstance(vendor.scope, UnscoredScope)
+    assert "no joint-model state" in vendor.scope.reason
     assert (vendor.end, vendor.embargo, vendor.total) == (None, None, None)
 
 
@@ -532,9 +556,9 @@ def test_an_embargo_that_starts_after_publication_is_not_scored(
         *(_event(4 + i, kind) for i, kind in enumerate(after)),
     )
     (vendor,) = score_case(history).vendors
-    assert isinstance(vendor.extended, UnscoredScope)
-    assert "no joint-model state" in vendor.extended.reason
-    assert "log index 3" in vendor.extended.reason
+    assert isinstance(vendor.scope, UnscoredScope)
+    assert "no joint-model state" in vendor.scope.reason
+    assert "log index 3" in vendor.scope.reason
 
 
 def test_one_vendor_the_model_cannot_walk_leaves_the_others_scored() -> None:
@@ -550,8 +574,8 @@ def test_one_vendor_the_model_cannot_walk_leaves_the_others_scored() -> None:
     )
     summary = score_case(history)
     first, second = summary.vendors
-    assert isinstance(first.extended, ExtendedScore)
-    assert isinstance(second.extended, UnscoredScope)
+    assert isinstance(first.scope, ScopeScore)
+    assert isinstance(second.scope, UnscoredScope)
     assert summary.expected is None
 
 

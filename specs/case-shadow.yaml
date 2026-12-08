@@ -170,7 +170,7 @@ groups:
     statement: >-
       The case shadow tool's case advice MUST give each open option one outcome shift
       for each vendor of the case, notified or not, each read from that vendor's
-      own projection of the case onto each desideratum's smallest model, so that
+      own projection of the case onto each desideratum's chance model, so that
       the advice never joins several vendors' sequences into one (CEH-05-006).
     rationale: >-
       A vendor's scope is the unit of case advice. Each vendor's values come from

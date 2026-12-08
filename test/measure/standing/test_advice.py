@@ -89,19 +89,20 @@ def _scored(
 
 
 def test_one_options_change_matches_a_hand_count() -> None:
-    """Publication from Vfdpxa takes ``F ≺ P`` from 1/3 to 0.
+    """Publication from Vfdpxa, the report at RM Received, takes ``F ≺ P``
+    from 1/8 to 0.
 
-    From ``Vfdpxa`` the indifference walk takes F, P, X or A, each 1/4.  F
-    meets ``F ≺ P``; P breaks it; X forces P next and breaks it; A leads to
-    ``VfdpxA``, where F, P and X are each 1/3 and only F meets it.  So the
-    chance is 1/4 + 1/4 · 1/3 = 1/3, and publishing now ends it at 0.
+    ``F ≺ P`` takes its chance from the one-vendor walk (ADR-0234), where a
+    fix waits for the report to be Accepted, Deferred or Closed
+    (CSB-18-001), so the chance is the walk's 1/8 rather than the 2021
+    report's 1/3.  Publishing now ends it at 0.
     """
     record = case_standing(_vendor_case().case_ledger())
     publication = _scored(record, VENDOR, "cs.public_becomes_aware")
     assert publication.changes is not None
     (change,) = [c for c in publication.changes if c.notation == _F_BEFORE_P]
     assert (change.vendor, change.other_vendor) == (VENDOR, None)
-    assert change.change == Fraction(-1, 3)
+    assert change.change == Fraction(-1, 8)
 
 
 def test_the_prefix_is_the_standing_in_the_joint_model() -> None:
@@ -433,7 +434,7 @@ def test_a_vendor_not_yet_notified_is_a_vendor_of_the_joint_model() -> None:
     assert record.vendors == [VENDOR, VENDOR_2]
     unnotified = record.for_participant(VENDOR_2)
     assert unnotified is not None
-    assert unnotified.score is None
+    assert unnotified.sequence is None
     notice = _scored(record, VENDOR_2, "rm.receive")
     assert notice.changes is not None
     assert {c.vendor for c in notice.changes} == {VENDOR, VENDOR_2}

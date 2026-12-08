@@ -203,7 +203,8 @@ The column "Origin" names the report that first listed the desideratum.
 {% include-markdown "./_desiderata_catalog.md" %}
 
 The catalog has no order of desirability.
-The twelve desiderata of the 2021 report are in the order that report printed them, which runs from the rarest by chance to the most common.
+The twelve desiderata of the 2021 report are in the order that report printed them, which runs from the rarest by chance to the most common in that report's model.
+The current model keeps the two rarest first but changes the order below them ([The twelve in 2021 and now](judging_against_chance.md#the-twelve-in-2021-and-now)).
 Rarity by chance tells how much skill a met desideratum shows, not how much the desideratum matters ([The chance baseline of a desideratum](judging_against_chance.md#the-chance-baseline-of-a-desideratum)).
 
 ---

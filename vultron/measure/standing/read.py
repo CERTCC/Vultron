@@ -111,8 +111,8 @@ def _participant(
         joined=reached.joined,
         rm=reached.rm,
         case=case,
-        score=None if vendor is None else vendor.score,
-        extended=None if vendor is None else vendor.extended,
+        sequence=None if vendor is None else vendor.sequence,
+        scope=None if vendor is None else vendor.scope,
         unscored=None
         if vendor is not None
         else _unscored(reached.participant, scores),
@@ -211,7 +211,7 @@ def _unaware_vendors(participants: list[ParticipantStanding]) -> list[str]:
         for p in participants
         if CVDRole.VENDOR in p.cvd_roles
         and p.rm is RM.START
-        and p.score is None
+        and p.sequence is None
     ]
 
 

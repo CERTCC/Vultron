@@ -11,11 +11,12 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""The six-event walk reproduces the published baselines (#6067 AC-3).
+"""The six-event walk reproduces the 2021 report's baselines (#6067 AC-3).
 
-It also gives the per-history and from-a-prefix probabilities that scoring an
-incomplete sequence weights completions by (ADR-0182, on scoring an
-incomplete sequence through its completions).
+No measure takes chance from it (ADR-0234): it keeps the report's numbers,
+and its per-history and prefix probabilities, for the pages that show the
+report as written, and the comparison of each of the twelve's 2021 baseline
+with its current one (#7113).
 """
 
 from fractions import Fraction
@@ -31,15 +32,18 @@ from vultron.measure.baselines import (
     CASE_STATE_MODEL,
     ORIGINAL,
     Desideratum,
+    ModelName,
     baseline,
-    completion_probabilities,
+    baseline_comparisons,
     frequency,
     history_probability,
     ordering,
     prefix_probability,
+    report_2021_baselines,
     step_probability,
 )
 from vultron.measure.baselines.case_state import START
+from vultron.measure.baselines.render import baseline_comparison_table
 
 # docs/includes/tab_exp_freq.md, upper right: the published f_d to 3 places.
 PUBLISHED = {
@@ -86,7 +90,7 @@ def test_the_catalog_holds_the_twelve_published_desiderata() -> None:
 def test_the_walk_reproduces_each_published_baseline(
     desideratum: Desideratum,
 ) -> None:
-    exact = baseline(desideratum)
+    exact = report_2021_baselines()[desideratum]
     assert exact == EXACT[_key(desideratum)]
     # The published table rounds (0.1875 is printed 0.187), so it is matched
     # to within half a unit of its last place.
@@ -94,9 +98,7 @@ def test_the_walk_reproduces_each_published_baseline(
 
 
 def test_the_walk_has_exactly_the_seventy_valid_histories() -> None:
-    completions = completion_probabilities()
-    assert set(completions) == set(valid_cs_histories())
-    assert sum(completions.values()) == 1
+    assert sum(history_probability(h) for h in valid_cs_histories()) == 1
 
 
 def test_a_history_probability_is_the_product_of_its_steps() -> None:
@@ -105,38 +107,81 @@ def test_a_history_probability_is_the_product_of_its_steps() -> None:
     assert history_probability("VFDPXA") == Fraction(1, 4 * 4 * 4 * 3 * 2)
 
 
-def test_completion_probabilities_are_conditional_on_the_prefix() -> None:
+def test_a_prefix_probability_sums_its_completions() -> None:
     prefix = (CSEvent.V, CSEvent.P)
-    completions = completion_probabilities(prefix)
-    assert sum(completions.values()) == 1
-    for history, probability in completions.items():
-        assert history[:2] == prefix
-        assert probability == history_probability(
-            history
-        ) / prefix_probability(prefix)
-
-
-def test_an_ephemeral_prefix_has_one_forced_next_event() -> None:
-    # X forces P next, and P with the vendor unaware forces V next.
-    completions = completion_probabilities("X")
-    assert completions
-    assert all(h[:3] == ("X", "P", "V") for h in completions)
-
-
-def test_a_complete_prefix_is_its_own_only_completion() -> None:
-    assert completion_probabilities("VFDPXA") == {
-        tuple(CSEvent(e) for e in "VFDPXA"): Fraction(1)
-    }
+    assert prefix_probability(prefix) == sum(
+        history_probability(h) for h in valid_cs_histories() if h[:2] == prefix
+    )
 
 
 def test_the_frequency_equals_the_sum_over_histories() -> None:
     by_histories = sum(
-        p
-        for h, p in completion_probabilities().items()
+        history_probability(h)
+        for h in valid_cs_histories()
         if h.index(CSEvent.F) < h.index(CSEvent.P)
     )
     assert by_histories == frequency(
         CASE_STATE_MODEL, ordering(CSEvent.F, CSEvent.P)
+    )
+
+
+# ---------------------------------------------------------------------------
+# #7113: the twelve take chance from the current model, beside their 2021 one
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("desideratum", ORIGINAL, ids=_key)
+def test_each_of_the_twelve_takes_chance_from_the_one_vendor_model(
+    desideratum: Desideratum,
+) -> None:
+    """AC-1: no desideratum's baseline comes from the six-event model."""
+    assert desideratum.model is ModelName.ONE_VENDOR
+    assert frozenset(ModelName) == {ModelName.ONE_VENDOR, ModelName.TWO_VENDOR}
+
+
+def _two_rarest(baselines: dict[str, Fraction]) -> set[str]:
+    ordered = sorted(baselines.values())
+    third = ordered[2]
+    rarest = {k for k, f in baselines.items() if f < third}
+    assert len(rarest) == 2
+    return rarest
+
+
+def test_d_before_p_and_f_before_p_are_the_two_rarest_in_both_models() -> None:
+    """AC-4: the comparison page's claim, pinned in each model; the rest of
+    the order is not pinned, because it changes between them."""
+    comparisons = baseline_comparisons()
+    report = {_key(c.desideratum): c.report_2021 for c in comparisons}
+    current = {_key(c.desideratum): c.current for c in comparisons}
+    assert _two_rarest(report) == {"DP", "FP"}
+    assert _two_rarest(current) == {"DP", "FP"}
+
+
+@pytest.mark.parametrize("desideratum", ORIGINAL, ids=_key)
+def test_a_fix_event_makes_a_desideratum_rarer_by_a_fixed_factor(
+    desideratum: Desideratum,
+) -> None:
+    """Of the twelve, those that order F or D are rarer in the one-vendor
+    model, by 3/8 when they end at P and by 5/9 when they end at X or A;
+    the rest keep their 2021 baseline."""
+    key = _key(desideratum)
+    report = report_2021_baselines()[desideratum]
+    ratio = baseline(desideratum) / report
+    if key[0] not in "FD":
+        assert ratio == 1
+    elif key[1] == "P":
+        assert ratio == Fraction(3, 8)
+    else:
+        assert ratio == Fraction(5, 9)
+
+
+def test_the_comparison_table_lists_the_twelve_in_the_reports_order() -> None:
+    lines = baseline_comparison_table().splitlines()
+    assert [line.split(" | ")[0].removeprefix("| ") for line in lines[2:]] == [
+        d.notation for d in ORIGINAL
+    ]
+    assert (
+        "| $\\evD \\prec \\evP$ | 0.037 | 1/27 | 0.014 | 1/72 | 3/8 |" in lines
     )
 
 
@@ -145,7 +190,7 @@ def test_an_invalid_prefix_is_refused(bad: str) -> None:
     with pytest.raises(
         (VultronValidationError, VultronInvalidStateTransitionError)
     ):
-        completion_probabilities(bad)
+        prefix_probability(bad)
 
 
 def test_an_incomplete_history_has_no_history_probability() -> None:

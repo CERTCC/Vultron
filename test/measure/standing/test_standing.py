@@ -45,14 +45,17 @@ from vultron.core.states.cs_invariants import (
     cs_dimensions,
     cs_transition_event,
     next_cs_states,
+    replay_cs_history,
 )
 from vultron.core.states.em import EM, EM_Trigger
 from vultron.core.states.rm import RM, is_valid_rm_transition
 from vultron.demo.recordings.layout import RECORDINGS_DIR, recording_path
 from vultron.measure.baselines import (
+    ONE_VENDOR_MODEL,
     ORIGINAL,
+    Event,
     EventKind,
-    baseline,
+    replay,
     scope_desiderata,
 )
 from vultron.measure.history import derive_case, read_case_event_histories
@@ -73,11 +76,11 @@ from vultron.measure.preferences import (
     path_preferences,
 )
 from vultron.measure.scoring import (
-    ExtendedScore,
+    ScopeScore,
     UnscoredScope,
-    met_desiderata,
+    scope_parts,
     score_case,
-    score_prefix,
+    walk_score,
 )
 from vultron.measure.sequences import (
     UnprojectableParticipant,
@@ -115,6 +118,31 @@ def _originals(
 ) -> list[DesideratumStanding]:
     """The twelve original desiderata among *standings*, in order."""
     return [s for s in standings if s.notation in _ORIGINAL_NOTATIONS]
+
+
+def _walked(history: str) -> ScopeScore:
+    """A vendor's scope scored on its one-vendor walk after the case-state
+    *history*, the vendor validating and accepting its report as soon as it
+    is aware, so that its fix can be ready."""
+    steps: list[Event] = []
+    for kind in history:
+        event = EventKind(kind)
+        steps.append(Event(event, 1) if kind in "VFD" else Event(event))
+        if kind == "V":
+            steps += [
+                Event(EventKind.VALIDATED, 1),
+                Event(EventKind.ACCEPTED, 1),
+            ]
+    prefix = replay(ONE_VENDOR_MODEL, steps)
+    parts = scope_parts()
+    return ScopeScore(
+        end=walk_score(prefix, parts.end),
+        embargo=walk_score(prefix, parts.embargo),
+    )
+
+
+def _sequence(history: str) -> tuple[CSEvent, ...]:
+    return tuple(CSEvent(e) for e in history)
 
 
 def _actor(name: str) -> str:
@@ -202,7 +230,7 @@ def test_a_refused_invitee_stands_closed_though_it_never_joined() -> None:
     assert invitee is not None
     assert (invitee.rm, invitee.joined) == (RM.CLOSED, False)
     assert invitee.rm_options == ()
-    assert invitee.score is None
+    assert invitee.sequence is None
     assert invitee.unscored is not None
     assert invitee.unscored.reason is UnprojectableReason.NO_CASE_STATE_EVENTS
 
@@ -217,7 +245,7 @@ def test_every_vendor_is_scored_as_vultron_measure_scores_it(
         [recording_path(scenario)]
     ).histories.values()
     summary = score_case(history)
-    scored = [p for p in record.participants if p.score is not None]
+    scored = [p for p in record.participants if p.sequence is not None]
     assert sorted(p.participant for p in scored) == sorted(
         v.participant for v in summary.vendors
     )
@@ -226,46 +254,45 @@ def test_every_vendor_is_scored_as_vultron_measure_scores_it(
     for standing in scored:
         expected = summary.for_participant(standing.participant)
         assert expected is not None
-        assert standing.score == expected.score
+        assert standing.sequence == expected.sequence
+        assert standing.scope == expected.scope
+        if not isinstance(standing.scope, ScopeScore):
+            continue
+        end = standing.scope.end
+        statuses = {s.notation: s.status for s in standing.desiderata}
         met = sum(
             (
-                1 - baseline(d)
-                for d, s in zip(
-                    ORIGINAL, _originals(standing.desiderata), strict=True
-                )
-                if s.status is DesideratumStatus.MET
+                t.weight
+                for t in end.terms
+                if statuses[t.notation] is DesideratumStatus.MET
             ),
             Fraction(0),
         )
         reachable = sum(
             (
-                1 - baseline(d)
-                for d, s in zip(
-                    ORIGINAL, _originals(standing.desiderata), strict=True
-                )
-                if s.status is not DesideratumStatus.BROKEN
+                t.weight
+                for t in end.terms
+                if statuses[t.notation] is not DesideratumStatus.BROKEN
             ),
             Fraction(0),
         )
-        assert standing.score is not None
-        assert met <= standing.score.worst
-        assert standing.score.best <= reachable
+        assert met <= end.worst
+        assert end.best <= reachable
 
 
 def test_a_complete_history_meets_or_breaks_every_desideratum() -> None:
-    history = "VFDPXA"
-    statuses = _originals(
-        desiderata_standing(score_prefix(history), _NOT_WALKED)
-    )
-    met = set(met_desiderata(history))
-    assert [s.status for s in statuses] == [
-        DesideratumStatus.MET if d in met else DesideratumStatus.BROKEN
-        for d in ORIGINAL
-    ]
+    """``VFDPXA`` meets all twelve, and the report-handling desiderata of a
+    vendor that accepts its report at once."""
+    statuses = desiderata_standing(_walked("VFDPXA"))
+    assert {s.status for s in _originals(statuses)} == {DesideratumStatus.MET}
+    assert {s.status for s in statuses} <= {
+        DesideratumStatus.MET,
+        DesideratumStatus.BROKEN,
+    }
 
 
 def test_an_empty_history_leaves_every_desideratum_open() -> None:
-    statuses = _originals(desiderata_standing(score_prefix(""), _NOT_WALKED))
+    statuses = _originals(desiderata_standing(_walked("")))
     assert {s.status for s in statuses} == {DesideratumStatus.OPEN}
     assert [(s.before, s.after) for s in statuses][:2] == [
         (EventKind.D, EventKind.P),
@@ -277,9 +304,9 @@ def test_an_empty_history_leaves_every_desideratum_open() -> None:
 def test_a_desideratum_over_an_unobservable_event_is_unknown() -> None:
     """``VFDPXA`` meets or breaks every desideratum; with D unobservable,
     each that orders D is unknown and the rest keep their status."""
-    score = score_prefix("VFDPXA")
-    seen = desiderata_standing(score, _NOT_WALKED)
-    unseen = desiderata_standing(score, _NOT_WALKED, frozenset({CSEvent.D}))
+    scope = _walked("VFDPXA")
+    seen = desiderata_standing(scope)
+    unseen = desiderata_standing(scope, frozenset({CSEvent.D}))
     for before, after in zip(seen, unseen, strict=True):
         if EventKind.D in (after.before, after.after):
             assert after.status is DesideratumStatus.UNKNOWN
@@ -290,10 +317,10 @@ def test_a_desideratum_over_an_unobservable_event_is_unknown() -> None:
 def test_no_unobservable_event_leaves_every_status_as_the_score_reads() -> (
     None
 ):
-    score = score_prefix("VP")
-    assert desiderata_standing(
-        score, _NOT_WALKED, frozenset()
-    ) == desiderata_standing(score, _NOT_WALKED)
+    scope = _walked("VP")
+    assert desiderata_standing(scope, frozenset()) == desiderata_standing(
+        scope
+    )
 
 
 @pytest.mark.parametrize("scenario", _SCENARIOS)
@@ -301,24 +328,24 @@ def test_each_vendor_stands_on_every_desideratum_its_scope_holds(
     scenario: str,
 ) -> None:
     """#6669 AC-1: a vendor's desiderata are its scope's, in catalog order,
-    and each extended one reads as its case-score term does."""
+    and each reads as its case-score term does, the twelve included."""
     record = case_standing(_ledger(recording_path(scenario)))
     for standing in record.participants:
-        if standing.score is None:
+        if standing.sequence is None:
             continue
         assert [s.notation for s in standing.desiderata] == [
             d.notation for d in scope_desiderata()
         ]
-        assert isinstance(standing.extended, ExtendedScore)
+        assert isinstance(standing.scope, ScopeScore)
         terms = {
             t.notation: t.met
             for t in (
-                *standing.extended.end.terms,
-                *standing.extended.embargo.terms,
+                *standing.scope.end.terms,
+                *standing.scope.embargo.terms,
             )
         }
         for s in standing.desiderata:
-            if s.notation in _ORIGINAL_NOTATIONS:
+            if s.status is DesideratumStatus.UNKNOWN:
                 continue
             met = terms[s.notation]
             assert s.status is (
@@ -330,11 +357,11 @@ def test_each_vendor_stands_on_every_desideratum_its_scope_holds(
             ), s.notation
 
 
-def test_a_finished_case_settles_its_extended_desiderata() -> None:
+def test_a_finished_case_settles_its_report_handling_desiderata() -> None:
     """rv ends with the vendor's fix ready and the vul public, so the walk
-    has nothing left to decide."""
+    has nothing left to decide about the report."""
     record = case_standing(_ledger(recording_path("rv")))
-    (vendor,) = [p for p in record.participants if p.score is not None]
+    (vendor,) = [p for p in record.participants if p.sequence is not None]
     extended = [
         s for s in vendor.desiderata if s.notation not in _ORIGINAL_NOTATIONS
     ]
@@ -345,13 +372,11 @@ def test_a_finished_case_settles_its_extended_desiderata() -> None:
     }
 
 
-def test_an_unwalked_vendor_leaves_its_extended_desiderata_unscored() -> None:
-    statuses = desiderata_standing(score_prefix("VFDPXA"), _NOT_WALKED)
-    for s in statuses:
-        if s.notation in _ORIGINAL_NOTATIONS:
-            assert s.status is not DesideratumStatus.UNSCORED
-        else:
-            assert s.status is DesideratumStatus.UNSCORED, s.notation
+def test_an_unwalked_vendor_leaves_every_desideratum_unscored() -> None:
+    """The twelve take chance from the walk too (ADR-0234), so no
+    desideratum keeps a status the walk did not read."""
+    statuses = desiderata_standing(_NOT_WALKED)
+    assert {s.status for s in statuses} == {DesideratumStatus.UNSCORED}
 
 
 @pytest.mark.spec("CRD-02-005")
@@ -361,14 +386,11 @@ def test_an_extended_desideratum_over_an_unobservable_event_is_unknown() -> (
     """``F_i ≺ Ex_own`` and ``Ac_i ≺ F_i`` order Fix Ready, so with it
     unobservable neither has a status; ``Va_i ≺ P`` orders P alone."""
     record = case_standing(_ledger(recording_path("rv")))
-    (vendor,) = [p for p in record.participants if p.score is not None]
-    assert vendor.score is not None
-    assert isinstance(vendor.extended, ExtendedScore)
+    (vendor,) = [p for p in record.participants if p.sequence is not None]
+    assert isinstance(vendor.scope, ScopeScore)
     statuses = {
         s.notation: s.status
-        for s in desiderata_standing(
-            vendor.score, vendor.extended, frozenset({CSEvent.F})
-        )
+        for s in desiderata_standing(vendor.scope, frozenset({CSEvent.F}))
     }
     assert statuses[r"$\evF_i \prec \evExOwn$"] is DesideratumStatus.UNKNOWN
     assert statuses[r"$\evAc_i \prec \evF_i$"] is DesideratumStatus.UNKNOWN
@@ -381,9 +403,7 @@ def test_an_unobservable_event_reads_unknown_even_with_no_walk() -> None:
     a walk reads the vendor, so it wins over unscored."""
     statuses = {
         s.notation: s.status
-        for s in desiderata_standing(
-            score_prefix("VFDPXA"), _NOT_WALKED, frozenset({CSEvent.F})
-        )
+        for s in desiderata_standing(_NOT_WALKED, frozenset({CSEvent.F}))
     }
     assert statuses[r"$\evF_i \prec \evExOwn$"] is DesideratumStatus.UNKNOWN
     assert statuses[r"$\evAc_i \prec \evF_i$"] is DesideratumStatus.UNKNOWN
@@ -394,20 +414,19 @@ def test_a_score_with_a_part_missing_is_refused() -> None:
     """A vendor score with no report-handling terms was not scored from the
     scope's list, so its standing cannot be read from it."""
     record = case_standing(_ledger(recording_path("rv")))
-    (vendor,) = [p for p in record.participants if p.score is not None]
-    assert vendor.score is not None
-    assert isinstance(vendor.extended, ExtendedScore)
-    partial = ExtendedScore(
-        end=vendor.extended.embargo, embargo=vendor.extended.embargo
+    (vendor,) = [p for p in record.participants if p.sequence is not None]
+    assert isinstance(vendor.scope, ScopeScore)
+    partial = ScopeScore(
+        end=vendor.scope.embargo, embargo=vendor.scope.embargo
     )
     with pytest.raises(ValueError, match="has no term for"):
-        desiderata_standing(vendor.score, partial)
+        desiderata_standing(partial)
 
 
 def test_publication_before_the_fix_breaks_what_it_precedes() -> None:
     by_order = {
         (s.before + s.after): s.status
-        for s in desiderata_standing(score_prefix("VP"), _NOT_WALKED)
+        for s in desiderata_standing(_walked("VP"))
     }
     assert by_order["VP"] is DesideratumStatus.MET
     assert by_order["FP"] is DesideratumStatus.BROKEN
@@ -437,7 +456,7 @@ def test_a_vendors_options_are_the_state_machines_from_its_states(
     ]
     assert vendor.case_state_prefix == (CSEvent.V,)
     for option in vendor.cs_options:
-        assert score_prefix(option.extend(vendor.case_state_prefix))
+        assert replay_cs_history(option.extend(vendor.case_state_prefix))
 
 
 def test_a_case_cut_mid_revision_stands_in_revise(tmp_path: Path) -> None:
@@ -571,37 +590,37 @@ def test_a_record_holds_a_reading_or_its_gap() -> None:
 
 
 def test_a_participant_is_scored_or_says_why_not() -> None:
-    with pytest.raises(ValidationError, match="either a score"):
+    with pytest.raises(ValidationError, match="either a sequence"):
         ParticipantStanding(participant=VENDOR, rm=RM.START, case=_CASE)
 
 
-def test_a_scored_vendor_has_its_extended_score_and_no_one_else_does() -> None:
+def test_a_scored_vendor_has_its_scope_score_and_no_one_else_does() -> None:
     reason = UnprojectableParticipant(
         participant=VENDOR,
         reason=UnprojectableReason.NO_CASE_STATE_EVENTS,
         detail="none",
     )
-    with pytest.raises(ValidationError, match="extended desiderata"):
+    with pytest.raises(ValidationError, match="scope is scored with"):
         ParticipantStanding(
             participant=VENDOR,
             rm=RM.RECEIVED,
             case=_CASE,
-            score=score_prefix("V"),
+            sequence=_sequence("V"),
         )
-    with pytest.raises(ValidationError, match="extended desiderata"):
+    with pytest.raises(ValidationError, match="scope is scored with"):
         ParticipantStanding(
             participant=VENDOR,
             rm=RM.START,
             case=_CASE,
             unscored=reason,
-            extended=_NOT_WALKED,
+            scope=_NOT_WALKED,
         )
     unwalked = ParticipantStanding(
         participant=VENDOR,
         rm=RM.RECEIVED,
         case=_CASE,
-        score=score_prefix("V"),
-        extended=_NOT_WALKED,
+        sequence=_sequence("V"),
+        scope=_NOT_WALKED,
     )
     assert DesideratumStatus.UNSCORED in {
         s.status for s in unwalked.desiderata
