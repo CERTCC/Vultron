@@ -37,6 +37,7 @@ from vultron.core.models.vulnerability_item import (
     VulnerabilityItemId,
     VulnerabilityItemNote,
 )
+from vultron.core.models.wire_keys import input_keys
 from vultron.core.use_cases.triggers.request_bodies._base import (
     CaseTriggerRequest,
 )
@@ -117,12 +118,14 @@ class OfferCaseReferenceToCaseRequest(CaseTriggerRequest):
         values: the alias would keep one and drop the other unread
         (CM-05-026).
         """
-        if (
-            isinstance(data, dict)
-            and "discloses_vul" in data
-            and "disclosesVul" in data
-            and data["discloses_vul"] != data["disclosesVul"]
-        ):
+        if not isinstance(data, dict):
+            return data
+        stated = [
+            data[key]
+            for key in input_keys(cls, "discloses_vul")
+            if key in data
+        ]
+        if any(value != stated[0] for value in stated[1:]):
             raise ValueError(
                 "the body states discloses_vul and disclosesVul with"
                 " different values; state the disclosure marker once"
