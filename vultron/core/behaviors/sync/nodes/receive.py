@@ -32,7 +32,10 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.idempotency import DeclaredRefusalMixin
 from vultron.core.behaviors.log_entry import require_log_entry
-from vultron.core.behaviors.sync.nodes._helpers import hold_received_announce
+from vultron.core.behaviors.sync.nodes._helpers import (
+    HoldReceivedAddNode,
+    hold_received_announce,
+)
 from vultron.core.models.case_ledger import ledger_entry_hash_intact
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.ports.sync_activity import SyncActivityPort
@@ -92,8 +95,9 @@ class PersistReceivedLogEntryNode(DataLayerActionWithPorts):
         try:
             store_ledger_entry(entry, self.datalayer)
         except VultronNotFoundError as exc:
-            # The replica's case anchors its chain (CLP-08-005); without it
-            # the entry is not stored and the position has nothing to move.
+            # The replica's case, or the copy it holds until its chain
+            # reaches it, anchors its chain (CLP-08-005); without either the
+            # entry is not stored and the position has nothing to move.
             self.feedback_message = (
                 f"cannot store received log entry '{entry.id_}' for case"
                 f" '{entry.context}': {exc}"
@@ -267,7 +271,7 @@ class BufferOutOfOrderEntryNode(DataLayerActionWithPorts):
         return Status.FAILURE
 
 
-class BufferPreGenesisEntryNode(DataLayerActionWithPorts):
+class BufferPreGenesisEntryNode(HoldReceivedAddNode):
     """Hold the ``Add`` of an entry that arrived before its case seed.
 
     This is the *pre-genesis* companion to :class:`BufferOutOfOrderEntryNode`.
@@ -298,43 +302,8 @@ class BufferPreGenesisEntryNode(DataLayerActionWithPorts):
     persisting, honouring SYNC-12-001 / SYNC-14-005.
     """
 
-    def __init__(self, name: str | None = None) -> None:
-        super().__init__(name=name or self.__class__.__name__)
-
-    INPUT_PORTS: dict[str, PortInformation] = {
-        **DataLayerActionWithPorts.INPUT_PORTS,
-        "activity": PortInformation(data_type=object, required=True),
-    }
-
-    @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
-        return {"activity": "/activity"}
-
-    def initialise(self) -> None:
-        super().initialise()
-        self.activity = self.get_input("activity")
-
-    def update(self) -> Status:
-        if (f := self._require_datalayer()) is not None:
-            return f
-        assert self.datalayer is not None
-        entry = require_log_entry(self.activity, self.name)
-        if hold_received_announce(
-            self.name, self.datalayer, self.activity, self.actor_id
-        ):
-            self.logger.info(
-                "%s: holding the Add '%s' of pre-genesis entry '%s'"
-                " (index=%d) for case '%s', actor '%s', pending"
-                " VulnerabilityCase seed",
-                self.name,
-                getattr(self.activity, "activity_id", None),
-                entry.id_,
-                entry.log_index,
-                entry.context,
-                self.actor_id,
-            )
-            return Status.SUCCESS
-        return Status.FAILURE
+    def _held_reason(self, entry: CaseLedgerEntry) -> str:
+        return "a pre-genesis entry, pending the VulnerabilityCase seed"
 
 
 class SendRejectLogEntryNode(DeclaredRefusalMixin, DataLayerActionWithPorts):

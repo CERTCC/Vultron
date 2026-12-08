@@ -12,11 +12,12 @@ from vultron.core.models._helpers import (
 )
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_status import CaseStatus
-from vultron.core.models.held_case_copy import HeldCaseCopy
 from vultron.core.models.ledger_position import (
+    EMPTY_LEDGER_LOG_INDEX,
     LedgerPosition,
 )
 from vultron.core.ports.case_persistence import CasePersistence
+from vultron.core.services.held_case_copies import held_case_copy
 from vultron.errors import (
     VultronValidationError,
 )
@@ -93,8 +94,8 @@ def chain_genesis_hash(case_id: str, dl: CasePersistence) -> str:
     genesis = _get_case_genesis_hash(case_id, dl)
     if genesis:
         return genesis
-    held = dl.read(HeldCaseCopy.build_id(case_id))
-    return held.genesis_hash if isinstance(held, HeldCaseCopy) else ""
+    held = held_case_copy(dl, case_id)
+    return held.genesis_hash if held is not None else ""
 
 
 def is_ledger_fresh_for_case(
@@ -307,5 +308,7 @@ def stated_ledger_position(
         return case.ledger_position
     genesis = chain_genesis_hash(case_id, dl)
     if genesis:
-        return LedgerPosition(log_index=-1, entry_hash=genesis)
+        return LedgerPosition(
+            log_index=EMPTY_LEDGER_LOG_INDEX, entry_hash=genesis
+        )
     return ledger_tail_position(case_id, dl)

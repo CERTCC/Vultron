@@ -1031,25 +1031,36 @@ def test_the_case_managers_own_copy_is_skipped() -> None:
 @pytest.mark.spec("SYNC-16-027")
 def test_an_empty_chain_read_for_a_later_copy_is_its_own_activity() -> None:
     """The ``Read`` answering a copy takes its id from the copy's position, so
-    a repeat of the same copy is the same request, queued once, while a
-    request after a later copy is not deduplicated as a repeat of the first
-    (ID-04-004)."""
+    a repeat of the same copy, sent again under another ``Announce``, asks
+    again with the same request, queued once, while a request after a later
+    copy is not deduplicated as a repeat of the first (ID-04-004)."""
     dl = _replica_holding("empty replica")
-    _announce(
+    first = _announce(
         _at(
             _owned_case("first copy"),
             LedgerPosition(log_index=3, entry_hash="ef" * 32),
         ),
         dl,
     )
-    _announce(
+    assert first.disposition is HandlerDisposition.DEFERRED, first.reason
+    first_read = dl.outbox_list()
+    assert len(first_read) == 1
+
+    again = _announce(
         _at(
             _owned_case("first copy again"),
             LedgerPosition(log_index=3, entry_hash="ef" * 32),
         ),
         dl,
     )
-    assert len(dl.outbox_list()) == 1
+
+    # The repeat is current, not stale: it is held in the first one's place
+    # and asks again, under the first request's id.
+    assert again.disposition is HandlerDisposition.DEFERRED, again.reason
+    assert dl.outbox_list() == first_read
+    held = held_case_copy(dl, _CASE_ID)
+    assert held is not None
+    assert held.log_index == 3
 
     _announce(
         _at(
@@ -1385,6 +1396,51 @@ def test_an_entry_conflicting_with_the_held_copy_is_refused_at_error(
     )
     assert not any(
         "without its effects" in r.getMessage() for r in caplog.records
+    )
+
+
+@pytest.mark.spec("SYNC-16-005")
+def test_an_entry_past_what_the_case_incorporated_is_refused_at_error(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """With no copy waiting, an entry that extends a chain the case never
+    incorporated would move the position past effects that never ran, as a
+    held copy whose replay did not adopt it would leave: ``REFUSED`` at
+    ERROR, neither applied nor stored, and the position stays."""
+    dl = _replica_holding("short replica")
+    entries = _chain(
+        dl,
+        [
+            {
+                "type": "Add",
+                "published": "2026-01-01T00:00:00+00:00",
+                "index": i,
+            }
+            for i in range(4)
+        ],
+    )
+    # Stored without moving the case, as no protocol path stores them.
+    for entry in entries[:3]:
+        dl.save(entry)
+    before = _position(dl)
+    assert before is not None
+    assert before.log_index == EMPTY_LEDGER_LOG_INDEX
+
+    with caplog.at_level(logging.INFO):
+        result = run_use_case(
+            dl,
+            ledger_announce_event(
+                entries[3], actor=_CASE_ACTOR_ID, to=_REPLICA_ID
+            ),
+        )
+
+    assert result.disposition is HandlerDisposition.REFUSED, result.reason
+    assert "SYNC-16-005" in (result.reason or "")
+    assert dl.read(entries[3].id_) is None
+    assert _position(dl) == before
+    assert any(
+        r.levelno == logging.ERROR and "has not incorporated" in r.getMessage()
+        for r in caplog.records
     )
 
 

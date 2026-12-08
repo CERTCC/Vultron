@@ -32,8 +32,10 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.idempotency import DeclaredRefusalMixin
 from vultron.core.behaviors.log_entry import require_log_entry
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.services.case_copy import (
     entry_conflicts_with_case_position,
+    entry_skips_case_position,
 )
 from vultron.core.services.held_case_copies import (
     entry_reflected_by_held_copy,
@@ -128,6 +130,10 @@ class CheckEntryAgreesWithCasePositionNode(
     hash differs: the chain and that position disagree, so the entry is
     neither applied nor stored (SYNC-16-025,
     :func:`~vultron.core.services.case_copy.entry_conflicts_with_case_position`).
+    It refuses the same way an entry past the next one the case would apply,
+    with no case copy waiting for the entries between them: applying it
+    would move the position past effects that never ran (SYNC-16-005,
+    :func:`~vultron.core.services.case_copy.entry_skips_case_position`).
     ``SUCCESS`` for any other entry.  The failure is a refusal it declares
     (:class:`~vultron.core.behaviors.idempotency.ReportsRefusal`).
     """
@@ -151,6 +157,8 @@ class CheckEntryAgreesWithCasePositionNode(
         assert self.datalayer is not None
 
         entry = require_log_entry(self.activity, self.name)
+        if entry_skips_case_position(entry, self.datalayer):
+            return self._refuse_skip(entry)
         if not entry_conflicts_with_case_position(entry, self.datalayer):
             return Status.SUCCESS
         self.logger.error(
@@ -170,6 +178,27 @@ class CheckEntryAgreesWithCasePositionNode(
             f" not the entry case '{entry.context}', or the copy of it held"
             " for the chain, names at that ledger position; the chains"
             " conflict, so it is not stored (SYNC-16-025)"
+        )
+
+    def _refuse_skip(self, entry: CaseLedgerEntry) -> Status:
+        """Refuse *entry*: the case lacks the entries before it (SYNC-16-005)."""
+        self.logger.error(
+            "%s: refusing ledger entry '%s' (case '%s', log_index=%d) in"
+            " activity '%s' from actor '%s': the case has not incorporated"
+            " the entries before it and no case copy waits for them, so"
+            " applying it would skip their effects (SYNC-16-005)",
+            self.name,
+            entry.id_,
+            entry.context,
+            entry.log_index,
+            getattr(self.activity, "activity_id", None),
+            getattr(self.activity, "actor_id", None),
+        )
+        return self._refuse(
+            f"ledger entry '{entry.id_}' (log_index={entry.log_index}) does"
+            f" not follow the position case '{entry.context}' has"
+            " incorporated, and no case copy waits for the entries between"
+            " them, so it is not applied (SYNC-16-005)"
         )
 
 

@@ -137,10 +137,10 @@ class SyncActivityPort(Protocol):
     ) -> None:
         """Build and queue the ``Read(<case>/ledger)`` that answers a case copy.
 
-        Called by a replica whose case was replaced by a copy ahead of its
-        chain while its chain stores no entry: it states the empty chain's
-        position, index -1 with the case's genesis hash, which asks the
-        CASE_MANAGER for every entry (SYNC-16-027).  Unlike
+        Called by a replica that holds a copy ahead of its chain while its
+        chain stores no entry, a first seed among them: it states the empty
+        chain's position, index -1 with the case's genesis hash, which asks
+        the CASE_MANAGER for every entry (SYNC-16-007, SYNC-16-027).  Unlike
         :meth:`send_read_ledger`, this ``Read`` answers one inbound
         activity, so its id is derived from what it asks for: a repeat for
         the same copy queues the same activity again, never a new one

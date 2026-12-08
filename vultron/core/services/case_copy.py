@@ -114,9 +114,12 @@ def judge_case_copy(
     holds a different entry at its index disagrees with the copy's chain, not
     only with its age, and that is the fault to report (SYNC-16-006).  A copy
     the replica already holds, waiting for its chain, counts as well: one that
-    names another entry at the same index conflicts with it, and one not past
+    names another entry at the same index conflicts with it, and one behind
     it is stale, since the replica keeps one copy per case and keeps the
-    newer (SYNC-16-007).
+    newer (SYNC-16-007).  A copy at the held copy's own position is current:
+    it replaces the held one and asks for the backfill again, under the same
+    request id, so a lost backfill request is re-sent when the CASE_MANAGER
+    sends its copy again.
 
     Reads only *dl*.
     """
@@ -127,8 +130,9 @@ def judge_case_copy(
     )
     case = dl.read_case(case_id)
     held_at = case.ledger_position if case is not None else None
-    # The case is never ahead of the chain (SYNC-16-005); the later of the
-    # two keeps a store written before that held from moving back.
+    # The case is never ahead of the chain (SYNC-16-005), so the chain's tail
+    # is the replica's own position; reading the case's as well is defence in
+    # depth against a write that broke that, never a second rule.
     own_index = max(
         chain_index,
         held_at.log_index if held_at else EMPTY_LEDGER_LOG_INDEX,
@@ -164,11 +168,11 @@ def judge_case_copy(
             f"the copy reflects entry {position.log_index} and this replica"
             f" is already at {own_index}: the copy is stale (SYNC-16-006)",
         )
-    if waiting is not None and waiting.log_index >= position.log_index:
+    if waiting is not None and waiting.log_index > position.log_index:
         return judged(
             CaseCopyVerdict.STALE,
             f"the copy reflects entry {position.log_index} and this replica"
-            f" already holds a copy at {waiting.log_index} until its chain"
+            f" already holds a newer copy at {waiting.log_index} until its chain"
             " reaches it: the copy is stale (SYNC-16-006, SYNC-16-007)",
         )
     return judged(
@@ -202,6 +206,28 @@ def entry_conflicts_with_case_position(
         entry.log_index == position.log_index
         and entry.entry_hash != position.entry_hash
     )
+
+
+def entry_skips_case_position(
+    entry: CaseLedgerEntry, dl: CasePersistence
+) -> bool:
+    """Whether *entry* would apply to a case that lacks the entries before it.
+
+    The case is the projection of its ledger (SYNC-16-005): with no copy
+    waiting for the chain, the entry the case applies next follows its own
+    position.  An entry further on extends a chain that stores entries the
+    case never incorporated, so applying it would move the position past
+    effects that never ran.  No protocol path leaves a replica there; a held
+    copy whose replay did not adopt it would, so this is defence in depth.
+    ``False`` while a copy waits, which owns the entries the case lacks, and
+    for a replica that holds no case yet.
+    """
+    if held_case_copy(dl, entry.context) is not None:
+        return False
+    case = dl.read_case(entry.context)
+    if case is None:
+        return False
+    return entry.log_index > case.ledger_position.log_index + 1
 
 
 _CASE_TYPE: frozenset[str] = frozenset({"VulnerabilityCase"})
@@ -304,6 +330,7 @@ __all__ = [
     "CaseCopyJudgement",
     "CaseCopyVerdict",
     "entry_conflicts_with_case_position",
+    "entry_skips_case_position",
     "judge_case_copy",
     "records_a_reflected_entry_adds",
 ]

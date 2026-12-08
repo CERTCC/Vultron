@@ -82,23 +82,25 @@ def announced_case_id(
     return case_id
 
 
-def carried_embargo_refusal(
+def hold_carried_embargo(
     announced: VulnerabilityCase, datalayer: CasePersistence
-) -> str | None:
-    """Hold the ``EmbargoEvent`` the *announced* copy names; why not, if it cannot.
+) -> None:
+    """Hold the ``EmbargoEvent`` the *announced* copy names.
 
     The embargo a copy names is held before the copy is held or adopted, and
     a copy naming one this store cannot read is refused (EMB-18-003).
-    Returns ``None`` once it is held, else the refusal's reason.
+
+    Raises:
+        VultronValidationError: The copy names an active embargo this store
+            cannot read; the message is the refusal's reason.
     """
     try:
         store_carried_embargo(announced, datalayer)
     except (VultronNotFoundError, VultronValidationError) as exc:
-        return (
+        raise VultronValidationError(
             f"Refusing announced case '{announced.id_}': it names an active"
             f" embargo this store cannot read (EMB-18-003): {exc}"
-        )
-    return None
+        ) from exc
 
 
 def _store_embedded_reports(
@@ -172,9 +174,10 @@ class SeedAnnouncedCaseNode(DataLayerActionWithPorts, StateWriteCapable):
         assert self.datalayer is not None
         # Hold the embargo the case names before saving it, on either path,
         # and refuse a case naming one this store cannot read (EMB-18-003).
-        refusal = carried_embargo_refusal(self.case_obj, self.datalayer)
-        if refusal is not None:
-            self.feedback_message = refusal
+        try:
+            hold_carried_embargo(self.case_obj, self.datalayer)
+        except VultronValidationError as exc:
+            self.feedback_message = str(exc)
             self.logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE
 

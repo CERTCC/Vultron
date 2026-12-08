@@ -27,11 +27,14 @@ from py_trees.common import Status
 from py_trees.ports import PortInformation
 
 from vultron.core.behaviors.case.nodes.announce import (
-    carried_embargo_refusal,
+    hold_carried_embargo,
 )
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
+)
+from vultron.core.behaviors.received_request import (
+    require_received_activity_id,
 )
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models.case import VulnerabilityCase
@@ -44,7 +47,7 @@ from vultron.core.services.case_copy import (
     judge_case_copy,
 )
 from vultron.core.services.held_case_copies import hold_case_copy
-from vultron.errors import VultronWiringError
+from vultron.errors import VultronValidationError, VultronWiringError
 
 
 class _ReadsAnnouncedCopy:
@@ -178,19 +181,20 @@ class HoldCaseCopyNode(
             return f
         assert self.datalayer is not None
         announced = self._announced_copy()
-        refusal = carried_embargo_refusal(announced, self.datalayer)
-        if refusal is not None:
-            self.feedback_message = refusal
-            self.logger.warning("%s: %s", self.name, refusal)
+        activity_id = require_received_activity_id(
+            self.activity, self.name, f"the Announce of case '{announced.id_}'"
+        )
+        try:
+            hold_carried_embargo(announced, self.datalayer)
+        except VultronValidationError as exc:
+            self.feedback_message = str(exc)
+            self.logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE
-        activity_id = getattr(self.activity, "activity_id", None)
-        if not isinstance(activity_id, str) or not activity_id:
-            raise VultronWiringError(
-                f"{self.name}: the Announce of case '{announced.id_}' names"
-                " no activity to hold"
-            )
         hold_case_copy(
-            self.datalayer, announced, activity_id, actor_id=self.actor_id
+            self.datalayer,
+            announced,
+            activity_id,
+            actor_id=self.actor_id,
         )
         return Status.SUCCESS
 

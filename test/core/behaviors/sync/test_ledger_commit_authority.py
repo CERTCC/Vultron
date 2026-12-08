@@ -432,7 +432,7 @@ def test_an_entry_that_could_not_be_written_is_never_announced(
 
     def _failing_store(
         entry: CaseLedgerEntry, dl: SqliteDataLayer, *, replica: bool = True
-    ) -> VulnerabilityCase:
+    ) -> None:
         attempted.append(entry)
         raise VultronNotFoundError("VulnerabilityCase", entry.context)
 

@@ -16,7 +16,7 @@
 """Read what a store's canonical case ledger holds, for test assertions."""
 
 from collections.abc import Callable, Iterator
-from typing import Any, cast
+from typing import Any, Protocol, cast
 
 import py_trees
 import pytest
@@ -148,10 +148,22 @@ def assert_case_at_chain_tail(dl: CasePersistence, case_id: str) -> None:
     assert mismatch is None, mismatch
 
 
+class LedgerStore(Protocol):
+    """The signature of :func:`~vultron.core.sync_helpers.store_ledger_entry`."""
+
+    def __call__(
+        self,
+        entry: CaseLedgerEntry,
+        dl: CasePersistence,
+        *,
+        replica: bool = True,
+    ) -> None: ...
+
+
 def checking_each_commit(
-    store: Callable[..., VulnerabilityCase | None],
+    store: LedgerStore,
     failures: list[str],
-) -> Callable[..., VulnerabilityCase | None]:
+) -> LedgerStore:
     """*store* (the CASE_MANAGER's commit) checking the case before each entry.
 
     Before each commit the stored case must still name the chain tail the
@@ -162,14 +174,14 @@ def checking_each_commit(
 
     def _checked(
         entry: CaseLedgerEntry, dl: CasePersistence, *, replica: bool = True
-    ) -> VulnerabilityCase | None:
+    ) -> None:
         mismatch = case_position_mismatch(dl, entry.context)
         if mismatch is not None:
             failures.append(
                 f"before committing entry {entry.log_index}"
                 f" ({entry.semantic_type}): {mismatch}"
             )
-        return store(entry, dl, replica=replica)
+        store(entry, dl, replica=replica)
 
     return _checked
 

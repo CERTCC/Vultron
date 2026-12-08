@@ -6,8 +6,8 @@ description: >
   Rules for participant case replicas: one inbox per actor with internal
   routing on `context`, the CASE_MANAGER as sole replica writer, the
   locally-derived trust anchors a seeding Announce needs, a seeding copy
-  waiting for its chain, the late-joiner cascade, report-to-case linking, and actor-scoped deferral of activities
-  with an unknown case context.
+  waiting for its chain, the late-joiner cascade, report-to-case linking, and
+  actor-scoped deferral of activities with an unknown case context.
 related_specs:
   - specs/architecture.yaml
   - specs/participant-case-replica.yaml

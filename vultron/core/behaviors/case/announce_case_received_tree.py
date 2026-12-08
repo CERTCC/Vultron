@@ -57,6 +57,7 @@ from vultron.core.behaviors.case.receive_activity_tree import (
     create_receive_activity_tree,
 )
 from vultron.core.behaviors.case_id_scope import with_case_id
+from vultron.core.behaviors.condition_fork import fork_on
 from vultron.core.behaviors.sender_check_context import SenderCheckContext
 from vultron.core.behaviors.sender_entitlement import SenderRule
 from vultron.core.behaviors.sync.nodes.replay_held import (
@@ -92,14 +93,12 @@ def create_announce_vulnerability_case_received_tree(
         ├── SenderIsCaseManagerNode           # sender guard (anchored)
         ├── IntakeReceivedActivityNode        # intake
         ├── CaseCopyNotStaleNode              # guard (SYNC-16-006)
-        └── AdoptOrHoldCaseCopy (Selector)
-            ├── AdoptCaseCopy (Sequence)
-            │   ├── CaseCopyAtChainTailNode         # the chain is at the copy
+        └── fork_on(CaseCopyAtChainTailNode)  # the chain is at the copy
+            ├── when true (adopt):
             │   ├── SeedAnnouncedCaseNode           # effect (seed or replace)
             │   ├── ReplayHeldSuccessorNode         # effect (SYNC-14-009)
             │   └── StateSeededLedgerPositionNode   # effect (SYNC-17-008)
-            └── HoldCaseCopy (Sequence)
-                ├── Inverter(CaseCopyAtChainTailNode)
+            └── when false (hold):
                 ├── HoldCaseCopyNode                # effect (SYNC-16-007)
                 ├── RequestCaseCopyBackfillNode     # effect (SYNC-16-007)
                 └── ReplayHeldSuccessorNode         # effect (SYNC-14-009)
@@ -178,68 +177,51 @@ def create_announce_vulnerability_case_received_tree(
             ),
         ],
         replica_effects=[
-            py_trees.composites.Selector(
-                name="AdoptOrHoldCaseCopy",
-                memory=False,
-                children=[
-                    py_trees.composites.Sequence(
-                        name="AdoptCaseCopy",
-                        memory=False,
-                        children=[
-                            CaseCopyAtChainTailNode(),
-                            SeedAnnouncedCaseNode(
-                                case_id=case_id,
-                                case_obj=case_obj,
-                                request=request,
-                            ),
-                            # Seeding anchors the genesis hash, and adopting
-                            # a held copy leaves the entries after it able to
-                            # extend the chain, so the Add held for the
-                            # chain's tail may now apply: replay it, as it was
-                            # received, through this actor's inbox as a
-                            # delivery of its own (SYNC-15-005, SYNC-14-009).
-                            with_case_id(
-                                ReplayHeldSuccessorNode(
-                                    name="ReplayHeldSuccessorOfCopy"
-                                ),
-                                case_id,
-                            ),
-                            # Last, so a failed statement leaves every other
-                            # effect done.
-                            StateSeededLedgerPositionNode(case_id=case_id),
-                        ],
+            # A copy at the chain's tail is adopted; one ahead of it is held,
+            # never adopted, since its case would reflect entries the chain
+            # does not store (SYNC-16-005).  Exactly one arm runs, and a
+            # refused adoption fails the fork rather than falling to a hold.
+            fork_on(
+                "CaseCopyAtChainTail",
+                lambda name: CaseCopyAtChainTailNode(name=name),
+                when_true=[
+                    SeedAnnouncedCaseNode(
+                        case_id=case_id,
+                        case_obj=case_obj,
+                        request=request,
                     ),
-                    # A copy ahead of the chain is held, never adopted: its
-                    # case would reflect entries the chain does not store
-                    # (SYNC-16-005).  The adoption arm's guard is repeated,
-                    # so a refused adoption does not fall through to a hold.
-                    py_trees.composites.Sequence(
-                        name="HoldCaseCopy",
-                        memory=False,
-                        children=[
-                            py_trees.decorators.Inverter(
-                                name="CaseCopyAheadOfChain",
-                                child=CaseCopyAtChainTailNode(
-                                    name="CheckCaseCopyAtChainTail",
-                                ),
-                            ),
-                            HoldCaseCopyNode(),
-                            RequestCaseCopyBackfillNode(
-                                case_id=case_id,
-                                case_obj=case_obj,
-                                request=request,
-                            ),
-                            # An Add held for the chain's tail, the
-                            # pre-genesis window's first entry or one a
-                            # diverged case refused, may now be stored for
-                            # the held copy (SYNC-15-005, SYNC-16-023).
-                            with_case_id(
-                                ReplayHeldSuccessorNode(
-                                    name="ReplayHeldSuccessorForCopy"
-                                ),
-                                case_id,
-                            ),
-                        ],
+                    # Seeding anchors the genesis hash, and adopting a held
+                    # copy leaves the entries after it able to extend the
+                    # chain, so the Add held for the chain's tail may now
+                    # apply: replay it, as it was received, through this
+                    # actor's inbox as a delivery of its own (SYNC-15-005,
+                    # SYNC-14-009).
+                    with_case_id(
+                        ReplayHeldSuccessorNode(
+                            name="ReplayHeldSuccessorOfCopy"
+                        ),
+                        case_id,
+                    ),
+                    # Last, so a failed statement leaves every other effect
+                    # done.
+                    StateSeededLedgerPositionNode(case_id=case_id),
+                ],
+                when_false=[
+                    HoldCaseCopyNode(),
+                    RequestCaseCopyBackfillNode(
+                        case_id=case_id,
+                        case_obj=case_obj,
+                        request=request,
+                    ),
+                    # An Add held for the chain's tail, the pre-genesis
+                    # window's first entry or one a diverged case refused,
+                    # may now be stored for the held copy (SYNC-15-005,
+                    # SYNC-16-023).
+                    with_case_id(
+                        ReplayHeldSuccessorNode(
+                            name="ReplayHeldSuccessorForCopy"
+                        ),
+                        case_id,
                     ),
                 ],
             ),

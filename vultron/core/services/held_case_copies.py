@@ -104,25 +104,26 @@ def hold_case_copy(
     """Hold the received ``Announce`` *activity_id* until its chain reaches it.
 
     Marks the body intake recorded as owing a replay (IO-03-009) and indexes
-    it under its case.  A copy already held for the case is dropped, body and
-    all: the caller holds only a copy newer than it (SYNC-16-006), and one
-    case waits on one copy.  Every write commits in one transaction.
-    *actor_id*, the receiving actor, names it in the log line only.
+    it under its case.  A copy already held for the case is dropped, body
+    and all: the caller holds only a copy not behind it (SYNC-16-006), and
+    one case waits on one copy.  Every read
+    and write runs in one transaction.  *actor_id*, the receiving actor,
+    names it in the log line only.
 
     Raises:
         VultronWiringError: When intake recorded no body for *activity_id*
             in holding (CLP-10-017).
     """
-    record = held_received_record(dl, activity_id)
-    if record is None or record.stage not in HOLDING_STAGES:
-        raise VultronWiringError(
-            f"Announce(VulnerabilityCase) '{activity_id}' is not in holding,"
-            " so there is no received body to hold until the chain reaches"
-            " the copy (CLP-10-017, SYNC-16-007)"
-        )
-    replaced = held_case_copy(dl, case_obj.id_)
     position = case_obj.ledger_position
     with dl.transaction():
+        record = held_received_record(dl, activity_id)
+        if record is None or record.stage not in HOLDING_STAGES:
+            raise VultronWiringError(
+                f"Announce(VulnerabilityCase) '{activity_id}' is not in"
+                " holding, so there is no received body to hold until the"
+                " chain reaches the copy (CLP-10-017, SYNC-16-007)"
+            )
+        replaced = held_case_copy(dl, case_obj.id_)
         if replaced is not None and replaced.activity_id != activity_id:
             discard_holding(dl, replaced.activity_id)
         hold_for_replay(

@@ -226,12 +226,11 @@ def test_storing_an_entry_moves_the_case_to_it(dl: SqliteDataLayer) -> None:
     second = _entry(case, 1, first.entry_hash)
 
     store_ledger_entry(first, dl)
-    moved = store_ledger_entry(second, dl)
-    assert moved is not None
+    store_ledger_entry(second, dl)
 
     stored = dl.read_case(CASE_ID)
     assert stored is not None
-    assert stored.ledger_position == _position(second) == moved.ledger_position
+    assert stored.ledger_position == _position(second)
     assert dl.read(second.id_) is not None
 
 

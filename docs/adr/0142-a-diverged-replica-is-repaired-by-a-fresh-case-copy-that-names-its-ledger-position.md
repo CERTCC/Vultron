@@ -131,6 +131,41 @@ A copy taken at a position is the case as applying the ledger to that position l
 - Bad, because a Reject means "received and understood but declined" (MSM-05-001), and the CASE_MANAGER would still not learn why.
 - Bad, because the copy it sends carries no position, so a replica cannot tell it from a stale one without the position rule anyway.
 
+## Amendment — 2026-12-08
+
+A replica no longer replaces its case with a copy ahead of its chain.
+The case is a projection of the ledger, so a replica's case lags its chain only while entries that have arrived are not yet applied, and every position the replica states is the last entry its case has incorporated (#7029).
+
+In "The CASE_MANAGER repairs with a copy that names its position", the reason the position is stored now reads: a replica's chain can be ahead of its case while it stores the entries a held copy reflects, so a value computed from the chain would be wrong there.
+It replaced:
+
+> After a replica replaces its case with a copy that is ahead of its chain, the case reflects the copy's position while the chain is still being backfilled.
+
+These passages of "The replica decides by the position" are replaced:
+
+> Otherwise the replica replaces its case file with the copy, and if its chain falls short of the position it asks for the missing entries with the usual Reject.
+> Each entry at or before the position, whether replayed or the held refused entry drained after the replacement, is already reflected in the copy and is stored as a no-op, so the chain catches up and the refused entry stops being refused.
+
+And, two paragraphs on:
+
+> The replica's own position is the later of its chain's tail and its case's stored position, so a copy behind the one that last replaced the case is stale too.
+> Storing an entry at or before the case's position leaves the position where it is: a case a copy put ahead of its chain is never moved back while the chain catches up.
+> The same holds for a joining replica's first seed: the entries the backfill brings up to the copy's position are stored as no-ops, not applied over the seed.
+
+They now read:
+
+- A copy at the replica's chain tail replaces its case file.
+- A copy ahead of the chain is held, as the announcement that carried it, until the chain reaches the copy's position, and is adopted then.
+  While it waits, the replica asks for the missing entries with the usual Reject, and stores each entry at or before the copy's position without applying it, because the copy already reflects it.
+  A joining replica's first seed is held the same way.
+- The replica's own position is its chain's tail, and it holds one copy per case, the newer, so a copy behind the one it holds is stale too.
+- Storing an entry the held copy reflects leaves the case's position where it is; adopting the copy sets it.
+
+The "no-op" entries of the consequences are these entries stored for a held copy.
+The repair itself, a fresh copy that names its position, is unchanged.
+
+- Source: #7029
+
 ## More Information
 
 Decided in the planning of Concern #4742 on 2026-10-16.

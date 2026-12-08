@@ -34,6 +34,27 @@ from typing import Any
 from py_trees.ports import PortInformation
 
 from vultron.core.behaviors.run_cause import declared_cause
+from vultron.errors import VultronWiringError
+
+
+def require_received_activity_id(
+    activity: object, node_name: str, what: str
+) -> str:
+    """The id of the received *activity* a node holds or answers.
+
+    Every received event carries its activity's id, so a missing one is a
+    wiring fault, never a sender's doing.  *what* names the activity in the
+    message, as in "the Announce of case '<id>'".
+
+    Raises:
+        VultronWiringError: *activity* names no activity id.
+    """
+    activity_id = getattr(activity, "activity_id", None)
+    if not isinstance(activity_id, str) or not activity_id:
+        raise VultronWiringError(
+            f"{node_name}: {what} names no activity to hold"
+        )
+    return activity_id
 
 
 class ReceivedRequestInputMixin:
@@ -104,4 +125,4 @@ class ReceivedRequestInputMixin:
         return value if isinstance(value, str) and value else None
 
 
-__all__ = ["ReceivedRequestInputMixin"]
+__all__ = ["ReceivedRequestInputMixin", "require_received_activity_id"]

@@ -11043,9 +11043,11 @@ groups:
       replays an older entry over the seed (ADR-0124). Moving backwards means clearing
       `joined`, or changing a consent row by a move that CM-18-003 does not allow.
     rationale: >-
-      A replica seeded with the case already holds a later state than an older entry
+      A replica seeded with the case may hold a later state than an older entry
       describes. Replaying that entry must not undo what the seed holds, or the
-      replica would fall behind the CASE_MANAGER.
+      replica would fall behind the CASE_MANAGER. A copy is adopted only once its chain
+      reaches it (SYNC-16-007), so the entries it reflects are stored before the seed
+      and not applied over it; the rule stays as defence in depth.
     verification: >-
       `test_a_stale_accept_replayed_over_a_seed_that_is_ahead_changes_nothing` in
       `test/core/behaviors/sync/test_add_log_entry_tree.py` asserts that a stale Accept

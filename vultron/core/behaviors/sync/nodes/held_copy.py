@@ -38,11 +38,12 @@ from vultron.core.behaviors.helpers import (
     PortInformation,
 )
 from vultron.core.behaviors.log_entry import require_log_entry
-from vultron.core.behaviors.sync.nodes._helpers import hold_received_announce
+from vultron.core.behaviors.sync.nodes._helpers import HoldReceivedAddNode
 from vultron.core.behaviors.sync.nodes.chain import (
     require_case_id_from_activity,
 )
 from vultron.core.behaviors.sync.nodes.replay_held import INBOX_REPLAY_KEY
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.ports.inbox_replay import InboxReplayPort
 from vultron.core.services.held_case_copies import (
     chain_reached_held_copy,
@@ -50,7 +51,7 @@ from vultron.core.services.held_case_copies import (
     held_case_copy,
 )
 from vultron.core.sync_helpers import reconstruct_tail_hash
-from vultron.errors import VultronValidationError, VultronWiringError
+from vultron.errors import VultronWiringError
 
 
 class EntryNotAheadOfHeldCaseCopyNode(DataLayerConditionWithPorts):
@@ -88,7 +89,7 @@ class EntryNotAheadOfHeldCaseCopyNode(DataLayerConditionWithPorts):
         return Status.SUCCESS
 
 
-class HoldEntryAheadOfHeldCaseCopyNode(DataLayerActionWithPorts):
+class HoldEntryAheadOfHeldCaseCopyNode(HoldReceivedAddNode):
     """Hold the ``Add`` of an entry past the copy held for its case.
 
     Runs only for an entry the add-log-entry tree found past that copy's
@@ -104,39 +105,11 @@ class HoldEntryAheadOfHeldCaseCopyNode(DataLayerActionWithPorts):
     dropped it (SYNC-14-013).
     """
 
-    INPUT_PORTS: dict[str, PortInformation] = {
-        **DataLayerActionWithPorts.INPUT_PORTS,
-        "activity": PortInformation(data_type=object, required=True),
-    }
-
-    @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
-        return {"activity": "/activity"}
-
-    def initialise(self) -> None:
-        super().initialise()
-        self.activity = self.get_input("activity")
-
-    def update(self) -> Status:
-        if (f := self._require_datalayer()) is not None:
-            return f
-        assert self.datalayer is not None
-        entry = require_log_entry(self.activity, self.name)
-        if not hold_received_announce(
-            self.name, self.datalayer, self.activity, self.actor_id
-        ):
-            return Status.FAILURE
-        self.logger.info(
-            "%s: holding the Add '%s' of entry '%s' (index=%d) for actor '%s'"
-            " until the case copy its chain has reached is adopted"
-            " (SYNC-16-005)",
-            self.name,
-            getattr(self.activity, "activity_id", None),
-            entry.id_,
-            entry.log_index,
-            self.actor_id,
+    def _held_reason(self, entry: CaseLedgerEntry) -> str:
+        return (
+            "until the case copy its chain has reached is adopted"
+            " (SYNC-16-005)"
         )
-        return Status.SUCCESS
 
 
 class ReplayHeldCaseCopyNode(DataLayerActionWithPorts):
@@ -202,12 +175,8 @@ class ReplayHeldCaseCopyNode(DataLayerActionWithPorts):
         # entries are listed for its tail.
         if held_case_copy(self.datalayer, case_id) is None:
             return Status.SUCCESS
-        try:
-            tail_hash, tail_index = reconstruct_tail_hash(
-                case_id, self.datalayer
-            )
-        except VultronValidationError:
-            return Status.SUCCESS
+        # The held copy names the genesis hash, so the tail always resolves.
+        tail_hash, tail_index = reconstruct_tail_hash(case_id, self.datalayer)
         held = chain_reached_held_copy(
             self.datalayer, case_id, tail_index, tail_hash
         )

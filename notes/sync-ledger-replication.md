@@ -9,7 +9,8 @@ description: >
   that acknowledges the act it commits (ADR-0204), fan-out recipients and the
   embargo pause, ingress never writing the ledger, the held out-of-order `Add`,
   arrival-order independence (SYNC-19), divergence recovery and the case copy held
-  until its chain reaches it, the sender's ledger position on every case activity, replay rate limiting, the resend of unanswered
+  until its chain reaches it, the sender's ledger position on every case activity,
+  replay rate limiting, the resend of unanswered
   Invites on a position statement (SYNC-20), the sender sequence that orders one
   participant's activities (SYNC-21, ADR-0178), what a `Reject(CaseLedgerEntry)`
   names in `inReplyTo` (RF-08-004), and SYNC test patterns.
@@ -530,10 +531,11 @@ same entry forever (ADR-0142).
   already-stored door skips a stored id first. It is defence in depth, so
   the next caller cannot overwrite an entry.
 - **A case copy is judged by the position it names.** Chain already past it, or a
-  held copy at or past it: stale, `SKIPPED`, because an old copy can arrive late.
+  held copy past it: stale, `SKIPPED`, because an old copy can arrive late.
   A different entry at its index, in the chain or the held copy: `REFUSED` at
   ERROR. Otherwise it is adopted at the chain's tail, or held, `DEFERRED`, with a
-  newer copy replacing an older held one (SYNC-16-006). A repeat of an earlier
+  copy not behind it replacing the held one, so a copy at the held one's position
+  asks for its backfill again (SYNC-16-006). A repeat of an earlier
   Add takes the same judgement, so it replaces the case only while it is still
   current (`services/case_copy.py`).
 - **A copy carries each record as the store holds it now.** `_case_for_wire`

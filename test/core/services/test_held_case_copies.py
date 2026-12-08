@@ -245,7 +245,7 @@ def test_a_chain_stored_for_a_held_copy_has_no_case_to_move(
 
     assert chain_genesis_hash(_CASE, dl) == genesis
     for entry in entries:
-        assert store_ledger_entry(entry, dl) is None
+        store_ledger_entry(entry, dl)
 
     assert dl.read_case(_CASE) is None
     assert stated_ledger_position(_CASE, dl) == LedgerPosition(

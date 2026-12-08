@@ -24,7 +24,7 @@ from vultron.errors import (
 
 def store_ledger_entry(
     entry: CaseLedgerEntry, dl: CasePersistence, *, replica: bool = True
-) -> VulnerabilityCase | None:
+) -> None:
     """Store *entry* and move its case's ``ledger_position`` to it, as one write.
 
     The one place a case's position moves (SYNC-16-005): the CASE_MANAGER's
@@ -59,10 +59,6 @@ def store_ledger_entry(
     the refusal today, because a commit takes the tail plus one and a
     replica's already-stored door skips a stored id before this runs.  It is
     defence in depth for the one write every path shares.
-
-    Returns:
-        The case as stored, at its new position, or ``None`` when the entry
-        was stored for a copy the participant holds before it holds the case.
 
     Raises:
         VultronNotFoundError: *dl* holds no case for the entry and no copy
@@ -112,14 +108,13 @@ def store_ledger_entry(
         else:
             dl.save(entry)
         if case is None or reflected:
-            return case
+            return
         if entry.log_index <= case.ledger_position.log_index:
-            return case
+            return
         case.ledger_position = LedgerPosition(
             log_index=entry.log_index, entry_hash=entry.entry_hash
         )
         dl.save(case)
-    return case
 
 
 def at_stored_position(

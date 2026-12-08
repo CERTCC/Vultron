@@ -320,8 +320,9 @@ def test_a_fresh_replica_seeded_by_a_copy_holds_the_notes_it_names() -> None:
 @pytest.mark.spec("SYNC-16-007", "SYNC-16-023")
 @pytest.mark.spec("CM-23-016")
 def test_a_replaced_replica_backfilled_holds_the_notes_it_names() -> None:
-    """A replica replaced by a copy ahead of it, then backfilled, holds the
-    note the copy names by id, as the CASE_MANAGER does (#5052 AC-2, AC-3)."""
+    """A replica that holds a copy ahead of it, then is backfilled and adopts
+    it, holds the note the copy names by id, as the CASE_MANAGER does (#5052
+    AC-2, AC-3)."""
     net, note_id = _noted("https://example.org/cases/copy-replace-note")
 
     replaced = net.receive(OWNER, _case_copy(net, to=OWNER))

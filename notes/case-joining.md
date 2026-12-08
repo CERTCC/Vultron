@@ -289,8 +289,9 @@ Removal withdraws entitlement; it does not delete the record (ADR-0213, CM-31).
   never by a consent transition on the replica's own row (CM-23-016, #4718).
 - Entries are built from the objects the CASE_MANAGER stored, so ids and times match.
 - The Accept's VF status is committed after the announce and backfill, so it reaches
-  the invitee after its case seed (#2898). Replay from genesis may run over a seed that
-  is ahead, so each write moves forward only.
+  the invitee after its case seed (#2898). The seed waits for its chain, so replay from
+  genesis is stored before it (SYNC-16-023); each write still moves forward only
+  (CM-31-038).
 - VF is vendor-only: no other role's record, status or entry carries one.
 - Who recommended whom on the `Offer(Actor)[target=VulnerabilityCase]` path is not on
 the case and
