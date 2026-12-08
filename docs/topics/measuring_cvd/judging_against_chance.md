@@ -26,10 +26,11 @@ The page uses the desiderata and themes of [What Makes a Case Go Well](what_make
 
 A desideratum that a case meets can show skill, or only luck.
 To tell them apart, the measures need a model of a case that no one coordinates.
-No one can observe such a case, so the model comes from the principle of indifference: with no evidence for one event over another, each event that can come next is equally likely.
+No one can observe such a case, so the 2021 report took the model from the principle of indifference: with no evidence for one event over another, each event that can come next is equally likely.
 
 The model is a random walk over the states of a case.
-At each state, each event that the models permit next has the same probability.
+At each state, each event that the model permits next has the same probability.
+The measures apply the same walk to the larger models of the process, where the principle is not yet justified ([How far indifference is justified](#how-far-indifference-is-justified)).
 The walk obeys every rule that the protocol enforces, so it never reaches a state that a conforming case cannot reach.
 A preference that the protocol states only as a SHOULD does not constrain the walk, because the desiderata measure exactly those preferences.
 [A Random Walk through CVD States](random_walk.md) gives the walk of the 2021 report over the six-event model, as the report wrote it.
@@ -77,17 +78,30 @@ The one-vendor and two-vendor walks obey these rules:
 The models do not hold embargo consent or joining, because no desideratum names those events.
 [Chance Values for Path Preferences](path_preference_chance.md) adds them for the path preferences, and the extension changes no baseline on this page.
 
-This split is a limitation of the code, not a property of the 2021 desiderata.
-A desideratum of the 2021 report takes its chance from the six-event model only because the code scores those twelve on a vendor's case-state sequence, through the histories that the sequence can still become.
+The twelve desiderata of the 2021 report are scored on a vendor's case-state sequence, through the histories that the sequence can still become.
 Every other desideratum is scored on the vendor's one-vendor walk.
-The two models give the same ordering different baselines when the rules that connect the models change its chance.
-For example, $\evF \prec \evP$ has the baseline $1/9$ in the six-event model.
-In the one-vendor model, the fix must wait for the vendor to accept the report, so $\evF_i \prec \evP$, the same ordering for each vendor, has the baseline $1/24$.
-A vendor's score counts the ordering once, as $\evF \prec \evP$ with the six-event baseline.
+So the completions that a desideratum is judged over ([Scoring a case in progress](#scoring-a-case-in-progress)) come from its model too: for the twelve, the histories that the vendor's case-state sequence can still become, and for every other desideratum, the ends that the vendor's one-vendor walk can still reach.
+The two models can give the same ordering different baselines, as the rows of $\evF \prec \evP$ and $\evF_i \prec \evP$ in [Every baseline](#every-baseline) show.
+A vendor's score counts that ordering once, as $\evF \prec \evP$ with the six-event baseline.
 
-The same split decides which completions a desideratum is judged over ([Scoring a case in progress](#scoring-a-case-in-progress)).
-For a desideratum of the six-event model, they are the histories that the vendor's case-state sequence can still become.
-For every other desideratum, they are the ends that the vendor's one-vendor walk can still reach.
+### How far indifference is justified
+
+The 2021 model was built on a simplified set of assumptions about the process.
+At that level, the principle of indifference suits it: with six events and few rules between them, treating each next event as equally likely is a fair picture of a case that no one coordinates.
+
+The one-vendor and two-vendor models apply the same indifference to many more options at each step.
+That is not yet justified.
+Many of the added events have causes, as [Events that require other events](what_makes_a_case_go_well.md#events-that-require-other-events) shows, so fewer of them happen at random than a walk of equal chances assumes.
+The reasoning about which events happen at random in the larger model, and with what chance, has not been done.
+Thus the baselines of the desiderata from the larger models are provisional, not settled.
+
+The twelve desiderata of the 2021 report stay on the 2021 model until that reasoning is done.
+That is a property of the models' assumptions, not a class apart for the twelve: each of the twelve is a row of the one catalog and counts like every other desideratum.
+
+The larger model grew out of the 2021 model, so we expect it to agree with the 2021 model in the large and to refine its details.
+On that expectation, $\evD \prec \evP$ stays among the hardest desiderata to meet.
+It is an expectation, not a result.
+[Equivalence and implication](#equivalence-and-implication) gives the frequency of $\evD \prec \evP$ in the one-vendor model beside the desiderata it implies, but those frequencies come from the provisional walk.
 
 ### Every baseline
 

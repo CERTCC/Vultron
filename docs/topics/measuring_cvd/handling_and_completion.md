@@ -56,7 +56,7 @@ The planning interview for issue [#6450](https://github.com/CERTCC/Vultron/issue
   A fix that is ready but not released costs that vendor nothing in itself.
 - It is backwards in supply-chain cases.
   A downstream vendor often cannot fix until the upstream fix exists, and often learns of the vul because of the upstream fix.
-- Its chance baseline is 393/400, so it holds almost always by chance, and its weight tells little.
+- Its chance baseline is near 1 ([Every baseline](judging_against_chance.md#every-baseline)), so it holds almost always by chance, and its weight tells little.
 
 The desideratum remains in the catalog because the research may still use it.
 It is outside every vendor's scope, so no score and no case advice uses it ([ADR-0200](../../adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
