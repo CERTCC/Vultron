@@ -13,9 +13,8 @@
 
 """The desiderata, each with the smallest model that holds it, and their baselines.
 
-Every ordering desideratum of the catalog on
-``docs/topics/measuring_cvd/what_makes_a_case_go_well.md`` is one
-:class:`Desideratum`: the ordering, the :class:`Theme` it serves, the
+Each ordering desideratum of ``measuring_cvd/what_makes_a_case_go_well.md``
+is one :class:`Desideratum`: the ordering, the :class:`Theme` it serves, the
 events that scope it, the model it takes chance from (ADR-0182, on the
 smallest model that holds it), and the :class:`Origin` that first listed it.
 The models:

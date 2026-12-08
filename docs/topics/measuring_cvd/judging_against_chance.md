@@ -95,7 +95,8 @@ What is open is whether every allowed next event is equally likely.
 Causes can change how likely an allowed event is without ruling it out, so fewer events may happen at random than a walk of equal chances assumes.
 
 [ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md) weighed other chance models and chose equal chances among allowed events.
-It chose them to keep the new baselines comparable with the twelve, and because the project has no corpus of cases to weight events by.
+It chose them because their baselines are exact, fixed and independent of how many participants a case has.
+The alternatives would have broken comparability with the twelve, and weighting events by frequency needs a corpus of cases that the project does not have.
 Whether equal chances are realistic for a model with this many options is unsettled, and no one has yet shown that they are justified there.
 [How likely is each transition?](open_questions.md#how-likely-is-each-transition) states the objection, for the twelve and for every other desideratum.
 Thus the baselines from the larger models are provisional, not settled.
