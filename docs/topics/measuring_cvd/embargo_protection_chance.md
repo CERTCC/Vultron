@@ -20,7 +20,7 @@ The page gives the reasons, the numbers, and what the walk can show in place of 
 Read these pages first:
 
 - [A Random Walk through CVD States](random_walk.md) gives the indifference walk.
-- [Desiderata from the Process Models](process_model_desiderata.md) gives the one-vendor model and the embargo desiderata.
+- [Judging a Case Against Chance](judging_against_chance.md) gives the one-vendor model, and [Embargo](embargo_desiderata.md) gives the embargo desiderata.
 - [Option Bands Against Pathology Cases](option_bands.md) defines an outcome shift, and gives the case that this spike studies.
 
 ---
@@ -35,12 +35,12 @@ Thus an active embargo does not make public awareness ($\evP$) less likely.
 This is case advice.
 
 Each option has two parts for each vendor.
-The end part holds the twelve case-state desiderata, such as $\evD \prec \evP$ and $\evP \prec \evX$, and the report-handling desiderata, such as $\evAc_i \prec \evP$.
-The embargo part holds the embargo desiderata, such as $\evE \prec \evP$.
+The end part holds the desiderata of every theme but Embargo: the twelve desiderata of the 2021 report, such as $\evD \prec \evP$ and $\evP \prec \evX$, and the other desiderata of those themes, such as $\evAc_i \prec \evP$.
+The embargo part holds the desiderata of the Embargo theme, such as $\evE \prec \evP$.
 The embargo part sets the band only when each end part is zero.
 
 In the option-bands spike, an embargo proposal gets a positive embargo part, so case advice puts it in the harm-free band.
-But an embargo option does not change the twelve case-state desiderata of the end part.
+But an embargo option does not change the twelve desiderata of the 2021 report of the end part.
 In the same spike, a proposed revision of an active embargo has a shift of zero in both parts, for every vendor.
 Thus the bands mark an embargo extension as unhelpful, when a vendor's fix is not ready.
 An analyst expects the extension to help, because it gives the vendor more time.
@@ -112,7 +112,7 @@ The test `test/measure/baselines/test_embargo_protection.py` checks each number 
 
 The embargo does not change which vendor steps or public steps the rules allow.
 Public awareness ends an active embargo, but public awareness stays allowed.
-Thus each embargo step has a change of zero for each of the twelve case-state desiderata.
+Thus each embargo step has a change of zero for each of the twelve desiderata of the 2021 report.
 The test checks this claim for every embargo step of the one-vendor model, from each state where the desideratum is still open.
 It also checks $\evD \prec \evP$ for every embargo step of the two-vendor model.
 
@@ -140,14 +140,14 @@ Thus the slowed walk puts the skill into chance, and the measure can see less of
 
 The one-vendor model already follows this principle: no rule that the protocol states only as a SHOULD constrains the walk.
 
-### The case-state desiderata come from a model with no embargo
+### The twelve desiderata of the 2021 report come from a model with no embargo
 
 Rule 2 of ADR-0182 takes each desideratum's chance from the smallest model that holds its events.
-$\evD \prec \evP$ is one of the twelve case-state desiderata, so its model is the six-event model.
+$\evD \prec \evP$ is one of the twelve desiderata of the 2021 report, so its model is the six-event model.
 The six-event model has no embargo.
-Thus no change to the embargo in the one-vendor model changes the outcome shifts that case advice reads for the twelve case-state desiderata.
+Thus no change to the embargo in the one-vendor model changes the outcome shifts that case advice reads for the twelve desiderata of the 2021 report.
 
-The report-handling desiderata of the end part are different.
+The other desiderata of the end part are different.
 They take their chance from the one-vendor model, which has the embargo.
 Thus a slowdown would change their shifts too, and the reasons above apply to them.
 
@@ -222,5 +222,6 @@ The disagreement shows this limit of the chance model, as issue [#6492](https://
 
 - [Option Bands Against Pathology Cases](option_bands.md) — the spike that found the extension case.
 - [Chance Values for Path Preferences](path_preference_chance.md) — a spike that adds embargo consent and joining to the walk.
-- [Desiderata from the Process Models](process_model_desiderata.md) — the one-vendor model and the embargo desiderata.
+- [Judging a Case Against Chance](judging_against_chance.md) — the one-vendor model and the chance values of the desiderata.
+- [Embargo](embargo_desiderata.md) — the embargo desiderata.
 - [A Random Walk through CVD States](random_walk.md) — the principle of indifference and the walk.
