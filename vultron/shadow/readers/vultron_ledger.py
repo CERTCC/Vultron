@@ -45,10 +45,7 @@ from pathlib import Path
 from vultron.core.models.case_reading import CaseReading, UnobservableFact
 from vultron.errors import CaseLedgerFileError, LedgerReadError
 from vultron.measure.ledger import read_ledger_file
-from vultron.shadow.readers.ledger_reading import (
-    _summary,  # noqa: F401  # its tests import it from here
-    ledger_reading,
-)
+from vultron.shadow.readers.ledger_reading import ledger_reading
 
 logger = logging.getLogger(__name__)
 

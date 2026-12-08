@@ -11,8 +11,8 @@ status_override: >-
   admits it through the same received tree.
 date: 2026-11-13
 created: 2026-11-13
-updated: 2026-11-20
-revision: 4
+updated: 2026-12-08
+revision: 5
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; ADR-0053, ADR-0109, ADR-0113, ADR-0114, ADR-0116, ADR-0122,
@@ -131,7 +131,7 @@ ADR-0180's consent effects of an activation stand.
 The activation records the Owner's own agreement when the Owner has given no answer, and the CASE_MANAGER refuses an activation from an Owner that declined the proposal until the Owner accepts it.
 A rejection changes no one's consent.
 
-An `Update` of an embargo changes its status, and its termination when it ends.
+An `Update` of an embargo changes its status, its start when it is activated, and its termination when it ends.
 An embargo's terms change only through a revision proposal.
 
 ### An Announce informs and asks nothing

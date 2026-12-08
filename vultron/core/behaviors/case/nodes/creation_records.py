@@ -146,7 +146,7 @@ def genesis_record(
 
 
 def creation_embargoes(case: VulnerabilityCase) -> list[EmbargoEvent]:
-    """Each embargo *case*'s register holds, as its terms, in register order.
+    """Each embargo *case*'s register holds, as its terms and start, in order.
 
     The default embargo, and a contested creation's losing terms
     (EP-04-003, CLP-07-013).  A replica's embargo decisions read the event's

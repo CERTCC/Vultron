@@ -20,19 +20,18 @@ exact chance that the desideratum holds if the case is left to chance from
 there; :func:`expected_change` gives a step's expected change, the values
 after the step minus the values before it, for each vendor.
 
-Each value is taken in the desideratum's own model, the smallest that holds
-its events (ADR-0182), never in a walk over the whole case: the case is
-projected onto that model for the vendor.
+Each value is taken in the desideratum's own model (ADR-0182, ADR-0234),
+never in a walk over the whole case: the case is projected onto that model
+for the vendor.
 
-* a one-vendor desideratum sees the vendor as vendor 1, with the case's
-  public state and embargo;
-* an original desideratum sees the vendor's six-event case state;
+* a one-vendor desideratum, the twelve original ones included, sees the
+  vendor as vendor 1, with the case's public state and embargo;
 * the two-vendor desideratum ``V_i ≺ F_j`` sees vendor ``i`` as vendor 1 and
   each other vendor ``j`` as vendor 2, once for each ``j``.
 
-So a step by one vendor leaves another vendor's one-vendor and original values
-unchanged, and a step on the case's shared events (public awareness, an
-exploit, attacks, the embargo) moves every vendor's values.  A projected step
+So a step by one vendor leaves another vendor's one-vendor values unchanged,
+and a step on the case's shared events (public awareness, an exploit, attacks,
+the embargo) moves every vendor's values.  A projected step
 that emits none of the projection's events is no step there, so it is left out
 of the projected history.
 
@@ -54,16 +53,11 @@ from functools import cache, lru_cache
 from types import MappingProxyType
 from typing import NamedTuple
 
-from vultron.core.states.cs import CS
-from vultron.core.states.cs_invariants import CSEvent, cs_from_dimensions
 from vultron.measure.baselines.desiderata import (
     EXTENDED,
-    JOINT_TO_CS,
     ORIGINAL,
     Desideratum,
     ModelName,
-    Query,
-    case_state_values,
     joint_values,
 )
 from vultron.measure.baselines.joint import (
@@ -163,46 +157,12 @@ def _project_joint(
     return WalkPrefix(projected, tuple(step for step in history if step))
 
 
-def _project_case_state(
-    prefix: CasePrefix, vendor: int
-) -> WalkPrefix[CS, CSEvent]:
-    """*prefix* seen by the six-event model, for *vendor*."""
-    path = prefix.state.vendors[vendor - 1]
-    state = cs_from_dimensions(path.vf, path.d, prefix.state.pxa)
-    history = (
-        frozenset(
-            JOINT_TO_CS[event]
-            for event in _renumber(step, {vendor: 1})
-            if event in JOINT_TO_CS
-        )
-        for step in prefix.history
-    )
-    return WalkPrefix(state, tuple(step for step in history if step))
-
-
 def _reading(key: VendorDesideratum, prefix: CasePrefix) -> ChanceReading:
     desideratum, vendor, other = key
-    if desideratum.model is ModelName.CASE_STATE:
-        return _case_state_reading(
-            desideratum.query, _project_case_state(prefix, vendor)
-        )
     numbering = {vendor: 1} if other is None else {vendor: 1, other: 2}
     return joint_values(desideratum.model, desideratum.query).reading(
         _project_joint(prefix, numbering)
     )
-
-
-@lru_cache(maxsize=8192)
-def _case_state_reading(
-    query: Query, projected: WalkPrefix[CS, CSEvent]
-) -> ChanceReading:
-    """*query*'s reading from the six-event prefix *projected*.
-
-    Kept for the most recent prefixes: many joint prefixes, which differ only
-    in report-management or embargo steps, project onto one six-event
-    prefix.
-    """
-    return case_state_values(query).reading(projected)
 
 
 @lru_cache(maxsize=4096)

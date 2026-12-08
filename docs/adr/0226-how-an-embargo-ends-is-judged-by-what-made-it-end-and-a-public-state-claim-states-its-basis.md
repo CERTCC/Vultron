@@ -7,10 +7,13 @@ status_override: >-
   in place (maintainer, PR #7082, 2026-12-08: "Detail: revise in place"): each
   basis is an observation, recorded as received; "participants are reporting
   their observations of the world. Those observations are valid information."
+  Revision 6 edited in place (maintainer, 2026-12-08, #6898: "revise in
+  place"): a breach is one fact of the case, with each participant's
+  perspective on it.
 date: 2026-12-03
 created: 2026-12-03
 updated: 2026-12-08
-revision: 5
+revision: 6
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the planning interview of Issue #6709; ADR-0122; ADR-0182; ADR-0210;
@@ -60,7 +63,7 @@ The measures fold the signal and the teardown into one step, because the referen
 A log with that lag would be misread as an immediate end, so nothing measures how long the embargo outlived the signal.
 So the authored action rules that end the embargo once P, X or A is seen ([ADR-0216](archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)) serve no measured goal.
 
-How do the measures tell a planned disclosure from a leak, a participant's breach from an outside leak, and a prompt teardown from an embargo that outlives the signal?
+How do the measures tell a planned disclosure from a breach, record what is known about each breach, and tell a prompt teardown from an embargo that outlives the signal?
 
 ## Decision Drivers
 
@@ -81,7 +84,7 @@ How do the measures tell a planned disclosure from a leak, a participant's breac
 
 ## Decision Outcome
 
-Chosen option: "A planned disclosure follows a normal end, and a public-state claim states its basis", because it is the only option that tells all four bad endings apart without rewarding a participant that breaks the embargo, and it lets the measures read a log from any implementation.
+Chosen option: "A planned disclosure follows a normal end, and a public-state claim states its basis", because it is the only option that tells a planned disclosure from a bad ending and records what is known about each bad ending, without rewarding a participant that breaks the embargo, and it lets the measures read a log from any implementation.
 
 The decision has seven parts.
 
@@ -97,7 +100,7 @@ The decision has seven parts.
    A basis is its sender's observation of the world, and each one supports its flag on its own: "I posted this" and "I saw this posted", each with a link, both show the information is public.
    So one update may carry several bases for one flag, and their "who" values, which are implications about cause, are kept side by side rather than treated as a contradiction.
    A receiver refuses only a basis it cannot read, and records every other one as stated.
-   What the observations mean, such as which "who" a breach is attributed to, is the Case Manager's or Case Owner's call, and that interpretation is later work.
+   What the observations mean is the Case Manager's or Case Owner's call.
    A raised flag with no basis reads as unknown, so a peer that sends none is not refused.
    The CASE_MANAGER records the status with its bases as it received them.
    When it adopts the state for the case, the basis it carries names the sender by its actor id, so the case's status does not read as the CASE_MANAGER's own publication.
@@ -111,9 +114,11 @@ The decision has seven parts.
    The protocol says only that the choice is the Case Owner's.
    The reference implementation adds them automatically, as a project choice.
 5. **A breach is recorded, not scored against chance.**
-   A P or X that a participant made public while an embargo was active is an embargo breach.
-   The measures record breaches as a path preference: for each participant, the breaches it made; for the case, its breaches, outside leaks and unknown causes.
-   They are not ordering desiderata, so the chance models do not change.
+   An embargo that public awareness or a public exploit reached while it was active is breached.
+   A breach belongs to the case, not to a participant.
+   The measures record one breach for each such embargo, as a path preference: its signals, when it was first reported, its evidence, and what each status said about it.
+   "I posted it" and "I saw it posted" are perspectives on one breach, kept side by side: neither is a breach of its own, and no participant is counted against.
+   Breaches are not ordering desiderata, so the chance models do not change.
    Case advice already counts a publication during an embargo as a bad option, because it fails the own-terms goal.
 6. **The embargo does not outlive public awareness, a public exploit or observed attacks.**
    This goal is read from the ledger as it happened, not through the folded step, so it measures the lag between the signal and the embargo's end in a log from any implementation.
@@ -132,8 +137,8 @@ The decision has seven parts.
 
 ### Consequences
 
-- Good, because a leak, a participant's breach, a public exploit and observed attacks become distinct outcomes that a measure can count.
-- Good, because a breach is attributed to the participant that made it, from that participant's own report or another participant's.
+- Good, because an embargo that public awareness or a public exploit breached is told apart from an end on its own terms, and observed attacks from both.
+- Good, because a breach is one fact of the case, with each participant's perspective on it kept beside the others, so the record does not turn into blame.
 - Good, because evidence for a public state travels with the claim, in a format the case already holds.
 - Good, because the measures see how long an embargo outlived a public signal, whether adoption and teardown were automatic or waited for the Case Owner.
 - Good, because the authored end-the-embargo rules serve a stated goal that the path preferences measure.
@@ -159,7 +164,7 @@ A demo recording shows each publication after a normal end, with its basis.
 The own-terms goal already sorts a planned disclosure from an end on a threat signal.
 
 - Good, because nothing on the wire changes.
-- Bad, because a participant's breach and an outside leak stay one outcome.
+- Bad, because nothing records what made the information public, or what shows it.
 - Bad, because the case keeps no evidence for its public state.
 
 ### A free-text reason and links that a person reads

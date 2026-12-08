@@ -90,7 +90,7 @@ The 2021 report gave the first of them: a fix is deployed only after it is ready
 | Event | Requires | Rule |
 |---|---|---|
 | Fix deployed ($\evD_k$) | A fix ready from some vendor ($\evF_i$) | The vendor fix path; CSB-15-004 for a deployer that is not a vendor |
-| Fix ready ($\evF_i$) | Vendor awareness ($\evV_i$), and the report Accepted, Deferred, or Closed | The vendor fix path; CSB-18-001 |
+| Fix ready ($\evF_i$) | Vendor awareness ($\evV_i$), and the report Accepted, Deferred, or Closed; in the chance model, a report that has passed through Accepted | The vendor fix path; CSB-18-001 and its rationale |
 | Report acceptance ($\evAc_i$) | Report receipt ($\evR_i$), which is vendor awareness for a vendor | The RM model; [Vendor Notification](../process_models/model_interactions/rm_em_cs.md#vendor-notification) |
 | Embargo start ($\evE$) | No public awareness, public exploit, or observed attacks yet | CSB-18-002, CSB-18-003, CSB-18-004 |
 
@@ -133,10 +133,11 @@ These preferences are about the shape of a history: how many steps it has, or ho
 | An embargo is as short as the fixes allow ([EM Principles](../process_models/em/principles.md)) | For the case, the embargo duration divided by the time from embargo start until the last vendor's fix is ready |
 | A report is judged correctly: a real vul is Valid and a bogus report is Invalid | For each participant, the validation decisions known to be correct out of those whose correctness is known |
 | The embargo does not outlive public awareness, a public exploit or observed attacks ([ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)) | For the case, the time from the first status reporting each signal to the embargo exit, and that time as a share of the time the embargo had left; and whether the exit came within a protocol default allowance of 24 hours |
+| An embargo is not breached ([ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)) | For the case, one breach for each embargo that public awareness or a public exploit reached while it was in force, with its evidence and what each status said about it, never a count against a participant |
 
-[Embargo](embargo_desiderata.md#path-preferences) defines the four measures about embargoes, and [Awareness Before Exposure](awareness_before_exposure.md#path-preferences) defines the measure of correct validation, each with the events that it reads.
+[Embargo](embargo_desiderata.md#path-preferences) defines the measures about embargoes, and [Awareness Before Exposure](awareness_before_exposure.md#path-preferences) defines the measure of correct validation, each with the events that it reads.
 Each measure is a count or ratio from the event history, and no measure combines them into one reward function ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
-Most of the preferences grow out of the criteria for reward functions over RM and EM histories in the 2022 reports ([Reward Criteria (2022)](origins/reward_criteria_2022.md)), and the outlive preference comes from ADR-0226.
+Most of the preferences grow out of the criteria for reward functions over RM and EM histories in the 2022 reports ([Reward Criteria (2022)](origins/reward_criteria_2022.md)), and the outlive and breach preferences come from ADR-0226.
 A path preference is not an order of two events, so it has a count or ratio of its own instead of a chance baseline.
 [Chance Values for Path Preferences](path_preference_chance.md) gives the chance value of each count or ratio that the walk can give.
 
@@ -203,7 +204,8 @@ The column "Origin" names the report that first listed the desideratum.
 {% include-markdown "./_desiderata_catalog.md" %}
 
 The catalog has no order of desirability.
-The twelve desiderata of the 2021 report are in the order that report printed them, which runs from the rarest by chance to the most common.
+The twelve desiderata of the 2021 report are in the order that report printed them, which runs from the rarest by chance to the most common in that report's model.
+The current model keeps the two rarest first but changes the order below them ([The twelve in 2021 and now](judging_against_chance.md#the-twelve-in-2021-and-now)).
 Rarity by chance tells how much skill a met desideratum shows, not how much the desideratum matters ([The chance baseline of a desideratum](judging_against_chance.md#the-chance-baseline-of-a-desideratum)).
 
 ---

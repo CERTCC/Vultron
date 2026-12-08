@@ -80,10 +80,23 @@ def propose(case: VulnerabilityCase, *embargoes: EmbargoRef) -> None:
 
 
 def activate(case: VulnerabilityCase, embargo: EmbargoRef) -> None:
-    """Make *embargo* the embargo in force, proposing it first if needed."""
+    """Make *embargo* the embargo in force, proposing it first if needed.
+
+    It is accepted at the start it was proposed with, else at
+    :data:`STAND_IN_PUBLISHED`, so the entry in force keeps the terms and
+    start the fixture gave it (VP-05-003 sets the start at activation).
+    """
     propose(case, embargo)
+    entry = case.registered_embargo(_id(embargo))
+    accepted_at = (
+        entry.start_time
+        if entry is not None and entry.start_time is not None
+        else STAND_IN_PUBLISHED
+    )
     case.apply_embargo_register_step(
-        activation_changes(case.embargo_register, _id(embargo))
+        activation_changes(
+            case.embargo_register, _id(embargo), start_time=accepted_at
+        )
     )
 
 

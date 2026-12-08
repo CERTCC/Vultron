@@ -19,3 +19,7 @@ Its two groups are:
 
 - [Measuring CVD](../topics/measuring_cvd/index.md)
 - [Other Uses of Vultron](../topics/other_uses/index.md)
+
+The tab also keeps the record of one closed spike:
+
+- [Option Bands Against Pathology Cases](option_bands.md) — the record of the spike that tested option bands against pathology cases.

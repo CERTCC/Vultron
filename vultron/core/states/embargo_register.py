@@ -83,6 +83,12 @@ FINAL_REGISTER_STATUSES: frozenset[EmbargoRegisterStatus] = frozenset(
     {_S.REJECTED, _S.SUPERSEDED, _S.CANCELLED, _S.TERMINATED}
 )
 
+#: Statuses an embargo reaches only by having been activated, so whose entry
+#: has a start, the moment the activation accepted it (VP-05-003).
+ACTIVATED_REGISTER_STATUSES: frozenset[EmbargoRegisterStatus] = frozenset(
+    {_S.ACTIVE, _S.SUPERSEDED, _S.TERMINATED}
+)
+
 #: ``trigger → {source → destination}``; a ``None`` source is "no entry yet".
 _TRANSITIONS: dict[
     RegisterTrigger, dict[EmbargoRegisterStatus | None, EmbargoRegisterStatus]

@@ -243,13 +243,6 @@ commit; the type makes pyright refuse a construction that leaves it out.
 a hand-written check is a second place to skip the send and report success
 (BT-14-001).
 
-**Rule**: when a node only hands the port on to a nested commit's `BTBridge`
-(the embargo relays, `commit_emitted_activity`, `copy_commit`), declare the input
-optional and pass the value on unchanged. Do not branch on it. The fan-out node
-inside the nested commit requires the port, so a commit that sends still fails
-fast. A required read here fails a tree that sends nothing for want of a port it
-never uses (a reinvite with no trigger port, #4187).
-
 - The inbox dispatcher gives every semantic the port via
   `with_received_baseline_ports()` (`inbox_port_factories.py`).
 - Every received use case passes it to the `BTBridge` constructor through
@@ -261,10 +254,8 @@ never uses (a reinvite with no trigger port, #4187).
 
 A missing port is the fan-out node's `NoDataAvailable`. A node that holds
 the commit as its child (`ComposesLedgerCommit`) lets it reach the outer run as an
-internal error, so the handler raises instead of reporting `REFUSED` (ADR-0095);
-a commit still run as a nested tree must call `raise_if_internal()`. See
-[bt-pitfalls.md](bt-pitfalls.md) § "…And That Idiom Is Why `internal_error`
-Cannot See a Nested Crash".
+internal error, so the handler raises instead of reporting `REFUSED` (ADR-0095).
+No commit runs as a nested tree (BT-25-001).
 
 ## Fan-Out Recipients and the Embargo Gate (CM-10-005, CM-10-006)
 

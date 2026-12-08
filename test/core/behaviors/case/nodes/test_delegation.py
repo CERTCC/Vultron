@@ -65,7 +65,7 @@ def dl() -> SqliteDataLayer:
     # own (BT-05-005).  There is no unscoped DataLayer to open (ADR-0073).
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=ACTOR_ID)
     # attributed_to triggers genesis_hash computation so that
-    # commit_emitted_activity can bootstrap the chain (CLP-08-005).
+    # a ledger commit can bootstrap the chain (CLP-08-005).
     case = make(
         as_VulnerabilityCase,
         id_=CASE_ID,

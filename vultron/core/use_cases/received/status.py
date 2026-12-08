@@ -147,6 +147,10 @@ class AddParticipantStatusToParticipantReceivedUseCase:
     4. If all participant RM states are CLOSED and this actor is the
        CASE_MANAGER, emit Leave(VulnerabilityCase) to trigger case closure.
 
+    5. At the CASE_MANAGER, add each evidence reference the status's
+       public-state bases link that the case lacks as a case reference
+       (CM-34-013).
+
     The tree runs with ``actor_id=receiving_actor_id`` so that
     ``CheckIsCaseManagerNode`` (step 4 gate) correctly evaluates the
     executing actor, not the sender.  Sender identity is supplied via

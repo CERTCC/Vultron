@@ -40,7 +40,10 @@ from vultron.core.models.events.actor import (
     AnnounceVulnerabilityCaseReceivedEvent,
 )
 from vultron.core.ports.case_persistence import CasePersistence
-from vultron.core.services.carried_embargo import store_carried_embargo
+from vultron.core.services.carried_embargo import (
+    start_held_embargoes_as_registered,
+    store_carried_embargo,
+)
 from vultron.core.services.case_replica_seeding import (
     link_report_case_links,
     normalize_participant_refs,
@@ -198,6 +201,9 @@ class SeedAnnouncedCaseNode(DataLayerActionWithPorts, StateWriteCapable):
             # inherit its time (SYNC-15-023, ADR-0146).
             with self.datalayer.transaction():
                 self.datalayer.save(_case_to_save)
+                start_held_embargoes_as_registered(
+                    self.datalayer, self.case_obj
+                )
                 forget_genesis_rejects(self.datalayer, self.case_id)
             _store_embedded_reports(self.case_obj, self.datalayer)
             link_report_case_links(self.datalayer, self.case_obj)
@@ -227,10 +233,12 @@ class SeedAnnouncedCaseNode(DataLayerActionWithPorts, StateWriteCapable):
         and the handler reports it as an internal error.
 
         The embargo the copy carries is stored before, outside the
-        transaction, on both paths (:meth:`update`): it is an immutable
-        record copied as received (CM-23-016), so one left stored by a failed
-        replacement is the record a redelivery stores again, not a half
-        replacement.
+        transaction, on both paths (:meth:`update`): a record the store
+        lacks is copied as received (CM-23-016), so one left stored by a
+        failed replacement is the record a redelivery stores again, not a
+        half replacement.  A held record whose embargo the copy's register
+        shows activated is restarted at its entry's start inside the
+        transaction (VP-05-003), with the case that shows it.
 
         The proposal index is replica-local: each entry names the Invite this
         replica answers, which the CASE_MANAGER's copy cannot know.  The held
@@ -279,4 +287,5 @@ class SeedAnnouncedCaseNode(DataLayerActionWithPorts, StateWriteCapable):
                     }
                 )
             )
+            start_held_embargoes_as_registered(self.datalayer, self.case_obj)
             link_report_case_links(self.datalayer, self.case_obj)

@@ -26,6 +26,10 @@ rather than evidence that skill is absent. While we cannot rule
 definitively on luck or low skill, values of $\alpha_d > 0.9$ should
 reliably indicate skillful defenders.
 
+!!! info "Not built"
+
+    No code in the reference implementation computes a benchmark for the skill coefficient.
+
 If, as seems plausible from the evidence, it turns out that further
 observations of $h$ are significantly skewed toward the higher end of
 the poset $(\mathcal{H},\leq_{\mathbb{D}})$, then it may be useful to

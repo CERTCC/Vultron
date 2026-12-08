@@ -5,23 +5,23 @@ Do not edit by hand: change the catalog, then re-run the command.
 
 | Desideratum | Theme | Kind | Model | Origin |
 |---|---|---|---|---|
-| $\evD \prec \evP$ | Defense | ordering desideratum | six-event case state | 2021 report |
-| $\evF \prec \evP$ | Defense | ordering desideratum | six-event case state | 2021 report |
-| $\evD \prec \evX$ | Defense | ordering desideratum | six-event case state | 2021 report |
-| $\evD \prec \evA$ | Defense | ordering desideratum | six-event case state | 2021 report |
-| $\evF \prec \evX$ | Defense | ordering desideratum | six-event case state | 2021 report |
-| $\evF \prec \evA$ | Defense | ordering desideratum | six-event case state | 2021 report |
+| $\evD \prec \evP$ | Defense | ordering desideratum | one vendor | 2021 report |
+| $\evF \prec \evP$ | Defense | ordering desideratum | one vendor | 2021 report |
+| $\evD \prec \evX$ | Defense | ordering desideratum | one vendor | 2021 report |
+| $\evD \prec \evA$ | Defense | ordering desideratum | one vendor | 2021 report |
+| $\evF \prec \evX$ | Defense | ordering desideratum | one vendor | 2021 report |
+| $\evF \prec \evA$ | Defense | ordering desideratum | one vendor | 2021 report |
 | $\evF_i \prec \evP$ | Defense | ordering desideratum | one vendor | process models |
-| $\evV \prec \evP$ | Awareness | ordering desideratum | six-event case state | 2021 report |
-| $\evV \prec \evX$ | Awareness | ordering desideratum | six-event case state | 2021 report |
-| $\evV \prec \evA$ | Awareness | ordering desideratum | six-event case state | 2021 report |
+| $\evV \prec \evP$ | Awareness | ordering desideratum | one vendor | 2021 report |
+| $\evV \prec \evX$ | Awareness | ordering desideratum | one vendor | 2021 report |
+| $\evV \prec \evA$ | Awareness | ordering desideratum | one vendor | 2021 report |
 | $\evAc_i \prec \evP$ | Awareness | ordering desideratum | one vendor | process models |
 | $\evAc_i \prec \evX$ | Awareness | ordering desideratum | one vendor | process models |
 | $\evAc_i \prec \evA$ | Awareness | ordering desideratum | one vendor | process models |
 | $\evVa_i \prec \evP$ | Awareness | ordering desideratum | one vendor | process models |
-| $\evP \prec \evX$ | Warning | ordering desideratum | six-event case state | 2021 report |
-| $\evX \prec \evA$ | Warning | ordering desideratum | six-event case state | 2021 report |
-| $\evP \prec \evA$ | Warning | ordering desideratum | six-event case state | 2021 report |
+| $\evP \prec \evX$ | Warning | ordering desideratum | one vendor | 2021 report |
+| $\evX \prec \evA$ | Warning | ordering desideratum | one vendor | 2021 report |
+| $\evP \prec \evA$ | Warning | ordering desideratum | one vendor | 2021 report |
 | $\evE \prec \evP$ | Embargo | ordering desideratum | one vendor | process models |
 | $\evE \prec \evX$ | Embargo | ordering desideratum | one vendor | process models |
 | $\evE \prec \evA$ | Embargo | ordering desideratum | one vendor | process models |

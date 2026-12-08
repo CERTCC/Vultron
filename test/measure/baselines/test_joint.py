@@ -36,6 +36,7 @@ from vultron.measure.baselines import (
     JointModel,
     JointState,
     VendorPath,
+    path_violations,
 )
 from vultron.measure.baselines.walk import Step
 
@@ -48,8 +49,13 @@ def _state(
     d: CS_d = CS_d.d,
     pxa: CS_pxa = CS_pxa.pxa,
     em: EM = EM.NONE,
+    accepted: bool | None = None,
 ) -> JointState:
-    return JointState((VendorPath(rm, vf, d),), pxa, em)
+    """One vendor's state; its report has passed Accepted when it stands
+    there or has a fix, unless *accepted* says otherwise."""
+    if accepted is None:
+        accepted = rm is RM.ACCEPTED or vf is CS_vf.VF
+    return JointState((VendorPath(rm, vf, d, accepted),), pxa, em)
 
 
 def _reachable(model: JointModel) -> set[JointState]:
@@ -71,13 +77,62 @@ def test_fix_readiness_before_acceptance_is_refused(rm: RM) -> None:
 
 @pytest.mark.parametrize("rm", [RM.ACCEPTED, RM.DEFERRED, RM.CLOSED])
 def test_fix_readiness_after_acceptance_is_allowed(rm: RM) -> None:
-    after = ONE_VENDOR_MODEL.apply(_state(rm, CS_vf.Vf), Event(K.F, 1))
+    after = ONE_VENDOR_MODEL.apply(
+        _state(rm, CS_vf.Vf, accepted=True), Event(K.F, 1)
+    )
     assert after.vendors[0].vf is CS_vf.VF
+
+
+@pytest.mark.parametrize("rm", [RM.DEFERRED, RM.CLOSED])
+def test_a_fix_needs_a_report_that_passed_through_accepted(rm: RM) -> None:
+    """The walk follows the report's history, not only its state
+    (CSB-18-001's rationale): a report Deferred or Closed without ever
+    being Accepted allows no fix."""
+    with pytest.raises(VultronInvalidStateTransitionError):
+        ONE_VENDOR_MODEL.apply(
+            _state(rm, CS_vf.Vf, accepted=False), Event(K.F, 1)
+        )
+
+
+def test_a_report_closed_from_received_never_allows_a_fix() -> None:
+    state = ONE_VENDOR_MODEL.initial
+    for kind in (K.V, K.CLOSED):
+        state = ONE_VENDOR_MODEL.apply(state, Event(kind, 1))
+    assert not state.vendors[0].accepted
+    assert Event(K.F, 1) not in {
+        e for s in ONE_VENDOR_MODEL.steps(state) for e in s.events
+    }
+
+
+def test_acceptance_is_kept_through_a_later_deferral_or_close() -> None:
+    state = ONE_VENDOR_MODEL.initial
+    for kind in (K.V, K.VALIDATED, K.ACCEPTED, K.DEFERRED, K.CLOSED):
+        state = ONE_VENDOR_MODEL.apply(state, Event(kind, 1))
+    assert state.vendors[0].accepted
+    assert (
+        ONE_VENDOR_MODEL.apply(state, Event(K.F, 1)).vendors[0].vf is CS_vf.VF
+    )
+
+
+@pytest.mark.parametrize(
+    ("path", "problem"),
+    [
+        (VendorPath(RM.RECEIVED, CS_vf.Vf, CS_d.d, True), "never passed"),
+        (VendorPath(RM.ACCEPTED, CS_vf.Vf, CS_d.d, False), "marked as never"),
+        (VendorPath(RM.CLOSED, CS_vf.VF, CS_d.d, False), "fix is ready"),
+    ],
+)
+def test_a_path_the_walk_cannot_reach_names_why(
+    path: VendorPath, problem: str
+) -> None:
+    assert any(problem in p for p in path_violations(path))
 
 
 def test_vendor_awareness_is_report_receipt() -> None:
     after = ONE_VENDOR_MODEL.apply(ONE_VENDOR_MODEL.initial, Event(K.V, 1))
-    assert after.vendors[0] == VendorPath(RM.RECEIVED, CS_vf.Vf, CS_d.d)
+    assert after.vendors[0] == VendorPath(
+        RM.RECEIVED, CS_vf.Vf, CS_d.d, accepted=False
+    )
 
 
 def test_a_report_is_never_closed_from_valid() -> None:
@@ -178,8 +233,14 @@ def test_every_walk_ends_with_every_event_done(model: JointModel) -> None:
     for state in ends:
         assert state.pxa is CS_pxa.PXA
         assert state.em in (EM.NONE, EM.EXITED)
+        # A report closed without ever being accepted ends with no fix.
         assert all(
-            v == VendorPath(RM.CLOSED, CS_vf.VF, CS_d.D) for v in state.vendors
+            v
+            in {
+                VendorPath(RM.CLOSED, CS_vf.VF, CS_d.D, accepted=True),
+                VendorPath(RM.CLOSED, CS_vf.Vf, CS_d.d, accepted=False),
+            }
+            for v in state.vendors
         )
 
 
@@ -198,8 +259,8 @@ def test_two_unaware_vendors_learn_of_publication_one_after_the_other() -> (
 def test_one_vendors_fix_does_not_need_the_others_acceptance() -> None:
     state = JointState(
         (
-            VendorPath(RM.ACCEPTED, CS_vf.Vf, CS_d.d),
-            VendorPath(RM.RECEIVED, CS_vf.Vf, CS_d.d),
+            VendorPath(RM.ACCEPTED, CS_vf.Vf, CS_d.d, accepted=True),
+            VendorPath(RM.RECEIVED, CS_vf.Vf, CS_d.d, accepted=False),
         ),
         CS_pxa.pxa,
         EM.NONE,

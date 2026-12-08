@@ -23,7 +23,7 @@ as the ``REJECT`` step (CM-23-016).  Either way the register moves and EM
 derives from it.
 """
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 import pytest
@@ -46,7 +46,10 @@ from vultron.core.behaviors.embargo.nodes import (
     ApplyEmbargoActivationFromLedgerNode,
     ApplyEmbargoProposalRejectionFromLedgerNode,
 )
-from vultron.core.models._helpers import now_utc
+from vultron.core.behaviors.embargo.nodes.activation_effect import (
+    _published_as_sent,
+)
+from vultron.core.models._helpers import format_timestamp, now_utc
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_participant import CaseParticipant
@@ -67,6 +70,7 @@ from vultron.core.states.embargo_register import (
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
+from vultron.errors import VultronValidationError
 
 MANAGER = "https://example.org/actors/case-manager"
 EMBARGO_ID = f"{CASE_ID}/embargo_events/e1"
@@ -121,10 +125,21 @@ def _seed(
     return case
 
 
+#: The ``published`` of the owner's decision: the moment it accepted.
+DECIDED_AT = datetime(2026, 2, 3, 4, 5, 6, tzinfo=UTC)
+
+
 def _apply(
-    bridge: BTBridge, embargo: object, *, accept: bool = True
+    bridge: BTBridge,
+    embargo: object,
+    *,
+    accept: bool = True,
+    published: str | None = DECIDED_AT.isoformat(),
 ) -> BTExecutionResult:
-    """Replay the owner's activating (or rejecting) Update of *embargo*."""
+    """Replay the owner's activating (or rejecting) Update of *embargo*.
+
+    *published* is the ``Update``'s own; ``None`` leaves it out.
+    """
     entry = _to_persistable_entry(
         HashChainLedgerRecord(
             case_id=CASE_ID,
@@ -141,6 +156,7 @@ def _apply(
                 "actor": OWNER_ACTOR_ID,
                 "context": CASE_ID,
                 "object": embargo,
+                **({} if published is None else {"published": published}),
             },
             prev_log_hash="0" * 64,
             received_at=ACT_AT,
@@ -184,6 +200,104 @@ def test_the_entry_activates_the_embargo_on_the_replica(
     held = datalayer.read(EMBARGO_ID)
     assert isinstance(held, EmbargoEvent)
     assert held.status == "PROPOSED"
+
+
+@pytest.mark.spec("VP-05-003")
+def test_the_replica_starts_the_embargo_when_the_owner_accepted_it(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
+    """The register entry starts at the activation's ``published`` (#6985).
+
+    The carried copy states the proposal's start; the replica copies the
+    moment the owner accepted, as the CASE_MANAGER recorded it.
+    """
+    _seed(datalayer, EM.PROPOSED)
+
+    assert _apply(bridge, _embargo_snapshot()).status == Status.SUCCESS
+
+    active = _case(datalayer).active_embargo
+    assert active is not None
+    assert active.start_time == DECIDED_AT
+    # The held record starts with it, as the CASE_MANAGER's does.
+    held = datalayer.read(EMBARGO_ID)
+    assert isinstance(held, EmbargoEvent)
+    assert held.start_time == DECIDED_AT
+
+
+@pytest.mark.spec("CS-13-005")
+def test_the_replica_keeps_the_offset_the_activation_was_sent_with(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
+    """The start is the ``published`` as sent, so every node writes one string.
+
+    The CASE_MANAGER stores the received activation's ``published`` at its
+    own offset (CS-13-005); the replica copying the entry does the same, so
+    the two serialize the start identically (CS-13-007).
+    """
+    _seed(datalayer, EM.PROPOSED)
+    sent = DECIDED_AT.astimezone(timezone(timedelta(hours=2)))
+
+    assert (
+        _apply(bridge, _embargo_snapshot(), published=sent.isoformat()).status
+        == Status.SUCCESS
+    )
+
+    active = _case(datalayer).active_embargo
+    assert active is not None
+    assert active.start_time is not None
+    assert active.start_time.utcoffset() == timedelta(hours=2)
+    held = datalayer.read(EMBARGO_ID)
+    assert isinstance(held, EmbargoEvent)
+    assert format_timestamp(held.start_time or DECIDED_AT) == (
+        format_timestamp(sent)
+    )
+
+
+_PLUS_TWO = timezone(timedelta(hours=2))
+
+
+@pytest.mark.spec("CS-13-005")
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (DECIDED_AT.astimezone(_PLUS_TWO), DECIDED_AT.astimezone(_PLUS_TWO)),
+        (DECIDED_AT.astimezone(_PLUS_TWO).isoformat(), DECIDED_AT),
+        (DECIDED_AT.replace(tzinfo=None).isoformat(), DECIDED_AT),
+        ("2026-02-03T04:05:06Z", DECIDED_AT),
+    ],
+    ids=["aware-datetime", "aware-string", "naive-string", "z-string"],
+)
+def test_the_published_is_read_at_its_own_offset(
+    value: object, expected: datetime
+) -> None:
+    """An aware value keeps its offset; a naive one is read as UTC."""
+    read = _published_as_sent(value)
+
+    assert read == expected
+    if isinstance(value, datetime) or "+02:00" in str(value):
+        assert read.utcoffset() == timedelta(hours=2)
+    else:
+        assert read.utcoffset() == timedelta(0)
+
+
+@pytest.mark.spec("CLP-07-011")
+@pytest.mark.parametrize("value", [None, "", "not a time", 3])
+def test_an_unreadable_published_raises(value: object) -> None:
+    """A helper raises rather than return ``None`` (BT-HELPER-01)."""
+    with pytest.raises(VultronValidationError, match="CLP-07-011"):
+        _published_as_sent(value)
+
+
+def test_an_activation_with_no_published_fails(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
+    """With no instant to start the embargo at, nothing is applied."""
+    _seed(datalayer, EM.PROPOSED)
+
+    result = _apply(bridge, _embargo_snapshot(), published=None)
+
+    assert result.status == Status.FAILURE
+    assert _case(datalayer).em_state is EM.PROPOSED
 
 
 @pytest.mark.spec("SYNC-12-003")
