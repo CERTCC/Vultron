@@ -188,10 +188,10 @@ desideratum depends on others through its in-play state, the order that ranks it
 met, and the list of events still needed, by who controls them (ADR-0235 items 1, 4
 and 6). Reason: those already say whether a good outcome is still possible and who
 must act, and a cooperative likelihood needs one plan for the case, which a joint model
-cannot hold past two or three vendors: 510 states for one vendor, 7,650 for two and
-114,750 for three (maintainer, #7126). To ask whether one future can still meet every
-in-play desideratum together, search each vendor's one-vendor model with the set of
-broken orderings in each node: all 20 of a vendor's scope fit in 6,697 nodes.
+cannot hold past two or three vendors: its states grow about fifteenfold with each
+vendor (maintainer and measurements, #7126). To ask whether one future can still meet
+every in-play desideratum together, search each vendor's one-vendor model with the set
+of broken orderings in each node: a vendor's whole scope fits in a few thousand nodes.
 
 Let a vendor's fix into the walk only once its report has passed through Accepted,
 and carry that as a fact of the vendor's path (`VendorPath.accepted`), never as a
