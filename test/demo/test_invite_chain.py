@@ -21,6 +21,7 @@ from vultron.demo.helpers.invite_chain import (
     links as invite_links,
     run_case_invite_chain,
 )
+from vultron.demo.helpers.polling import LATE_JOINER_REPLICA_TIMEOUT
 from vultron.demo.utils.failures import _demo_failures
 from vultron.enums.roles import CVDRole
 
@@ -389,12 +390,28 @@ def test_timeouts_are_forwarded(chain_mocks: SimpleNamespace) -> None:
     assert chain_mocks.replica.call_args.kwargs["timeout_seconds"] == 42.0
 
 
-def test_replica_timeout_defaults_to_the_polling_default(
+def test_replica_timeout_defaults_to_the_late_joiner_budget(
     chain_mocks: SimpleNamespace,
 ) -> None:
+    """The invitee adopts its first copy only after its whole backfill
+    (SYNC-16-007), so the replica wait is a late joiner's catch-up."""
     _run()
 
-    assert "timeout_seconds" not in chain_mocks.replica.call_args.kwargs
+    assert (
+        chain_mocks.replica.call_args.kwargs["timeout_seconds"]
+        == LATE_JOINER_REPLICA_TIMEOUT
+    )
+
+
+def test_a_shorter_replica_timeout_is_raised_to_the_late_joiner_budget(
+    chain_mocks: SimpleNamespace,
+) -> None:
+    _run(replica_timeout=LATE_JOINER_REPLICA_TIMEOUT / 2)
+
+    assert (
+        chain_mocks.replica.call_args.kwargs["timeout_seconds"]
+        == LATE_JOINER_REPLICA_TIMEOUT
+    )
 
 
 def test_failed_invite_trigger_skips_every_dependent(
