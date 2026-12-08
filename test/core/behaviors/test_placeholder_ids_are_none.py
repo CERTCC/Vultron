@@ -26,6 +26,9 @@ from collections.abc import Callable
 
 import pytest
 
+from vultron.core.behaviors.case.nodes.content_offer_guards import (
+    OfferIsNotARepeatNode,
+)
 from vultron.core.behaviors.case.nodes.embargo_revision_relay import (
     RelayCreationTimeRevisionNode,
 )
@@ -45,6 +48,9 @@ from vultron.core.behaviors.case.nodes.owner_invite_stub import (
     EmitOwnerDecidedStubInviteNode,
     SeatOwnerInvitedInviteeNode,
 )
+from vultron.core.behaviors.case.nodes.reference_list import (
+    CaseReferenceEditPendingNode,
+)
 from vultron.core.behaviors.embargo.nodes.reinvite import (
     InviteReinstatedParticipantToEmbargoNode,
     ReinviteRefusedAccepterNode,
@@ -58,6 +64,7 @@ from vultron.core.behaviors.status.nodes.status_subject import (
     CheckOnBehalfRecordTargetIsParticipantNode,
     CheckOnBehalfStatusShapeNode,
 )
+from vultron.core.models.case_content_offer import CASE_REFERENCE_OFFER
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronWiringError
 
@@ -111,6 +118,12 @@ _BLANK_BUILDS: dict[str, Callable[[str], object]] = {
     ),
     "stub-invite-case": lambda b: _StubInviteEmitBase(case_id=b),
     "seat-invitee-case": lambda b: _SeatInertInviteeBase(case_id=b),
+    "reference-edit-ref": lambda b: CaseReferenceEditPendingNode(
+        ref_id=b, case_id=CASE_ID, field="notes", attach=True
+    ),
+    "reference-edit-case": lambda b: CaseReferenceEditPendingNode(
+        ref_id=STATUS_ID, case_id=b, field="notes", attach=True
+    ),
     "on-behalf-target": lambda b: CheckOnBehalfTargetIsParticipantNode(
         case_id=CASE_ID,
         target_actor_id=b,
@@ -175,6 +188,12 @@ _UNLATCHED_READS: dict[str, Callable[[], object]] = {
     ),
     "owner-seat-case": lambda: (
         SeatOwnerInvitedInviteeNode(offered_roles=["VENDOR"]).case_id
+    ),
+    "content-offer-repeat-ref": lambda: (
+        OfferIsNotARepeatNode(CASE_REFERENCE_OFFER).ref_id
+    ),
+    "content-offer-repeat-case": lambda: (
+        OfferIsNotARepeatNode(CASE_REFERENCE_OFFER).case_id
     ),
     "on-behalf-record-target": lambda: (
         CheckOnBehalfRecordTargetIsParticipantNode(
