@@ -77,9 +77,10 @@ class RelayOpenProposalsToJoinerNode(RelayEmbargoInviteToEachNode):
         *,
         answers: str | None = None,
     ) -> None:
+        # Each open proposal's embargo is latched in ``update``.
         super().__init__(
             case_id=case_id,
-            embargo_id="",
+            embargo_id=None,
             name=name or self.__class__.__name__,
             answers=answers,
         )

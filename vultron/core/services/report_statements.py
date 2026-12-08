@@ -40,7 +40,7 @@ same_party_name`).  Every status built here is authored by the reporter, the
 original report's sender (CM-37-001); none is the vendor's own.
 """
 
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import datetime
 
 from vultron.core.models._helpers import authored_times
@@ -92,7 +92,21 @@ def statements_from_proposed(
     *reporter_id* as its author (CM-37-001).  Both are stamped *at*, the
     instant of the act that builds them (ADR-0176).
     """
-    built = {
+    built = products_from_proposed(products, at=at)
+    made = statuses_from_proposed(
+        built, statuses, reporter_id=reporter_id, case_id=case_id, at=at
+    )
+    return list(built.values()), made
+
+
+def products_from_proposed(
+    products: Sequence[ProposedProduct], *, at: datetime
+) -> dict[str, Product]:
+    """The products the proposed ones become, by product key, ids minted here.
+
+    Each is stamped *at*, the instant of the act that builds it (ADR-0176).
+    """
+    return {
         proposed.product_key: Product(
             name=proposed.name,
             branches=list(proposed.branches),
@@ -101,7 +115,23 @@ def statements_from_proposed(
         )
         for proposed in products
     }
-    made = [
+
+
+def statuses_from_proposed(
+    built: Mapping[str, Product],
+    statuses: Iterable[tuple[str, Sequence[ProposedProductStatus]]],
+    *,
+    reporter_id: str,
+    case_id: str,
+    at: datetime,
+) -> list[ProductStatus]:
+    """The statuses the proposed ones become, about the *built* products.
+
+    A status names its product by the id *built* holds under its key, and
+    one whose key *built* lacks is dropped; see
+    :func:`statements_from_proposed` for the rest.
+    """
+    return [
         ProductStatus(
             attributed_to=reporter_id,
             context=case_id,
@@ -116,7 +146,6 @@ def statements_from_proposed(
         for status in item_statuses
         if status.product_key in built
     ]
-    return list(built.values()), made
 
 
 def _shares_an_id(
@@ -309,6 +338,8 @@ __all__ = [
     "original_reporter_id",
     "report_sender_id",
     "report_statement_refusals",
+    "products_from_proposed",
     "report_statements_role_refusal",
     "statements_from_proposed",
+    "statuses_from_proposed",
 ]

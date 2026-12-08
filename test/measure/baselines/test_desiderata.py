@@ -30,6 +30,7 @@ from vultron.measure.baselines import (
     ORIGINAL,
     Desideratum,
     ModelName,
+    Theme,
     baseline,
     desideratum_by_notation,
     frequency,
@@ -46,7 +47,8 @@ from vultron.measure.baselines.desiderata import (
 )
 from vultron.measure.baselines.render import (
     _exact,
-    extended_baseline_table,
+    baseline_table,
+    by_theme,
     implication_table,
     original_baseline_table,
 )
@@ -110,7 +112,7 @@ def _pairs() -> set[tuple[str, str]]:
 @pytest.mark.parametrize(
     ("stronger", "weaker"),
     [
-        # process_model_desiderata.md § "The desiderata are not independent".
+        # judging_against_chance.md § "Equivalence and implication".
         (r"$\evAc_i \prec \evP$", r"$\evV \prec \evP$"),
         (r"$\evAc_i \prec \evP$", r"$\evVa_i \prec \evP$"),
         # The page's compound: in the model ExOwn ≺ P holds whenever ExOwn
@@ -280,7 +282,7 @@ def test_a_vendors_scope_is_the_catalog_less_the_contested_and_repeats() -> (
     None
 ):
     """The one list case advice, the case scores and the case shadow tool
-    read (#6669): the twelve, then the extended desiderata in page order,
+    read (#6669): the twelve, then the extended desiderata in catalog order,
     with no contested one and each equivalent group under its first."""
     scope = scope_desiderata()
     assert scope[: len(ORIGINAL)] == ORIGINAL
@@ -381,25 +383,39 @@ def test_a_pair_whose_weaker_always_holds_in_scope_is_left_out() -> None:
 
 
 def test_the_tables_print_every_desideratum() -> None:
-    table = extended_baseline_table()
-    for d in EXTENDED:
+    table = baseline_table()
+    for d in (*ORIGINAL, *EXTENDED):
         assert d.notation in table
+    assert table.count("\n") == len(ORIGINAL) + len(EXTENDED) + 2
     assert original_baseline_table().count("\n") == 12 + 2
     assert implication_table().count("\n") == len(implications()) + 2
 
 
-def test_the_extended_table_prints_each_theme() -> None:
-    table = extended_baseline_table()
-    assert table.startswith("| Theme |")
-    for d in EXTENDED:
-        assert f"| {d.theme.value} | {d.notation} |" in table
+def test_the_baseline_table_prints_one_list_by_theme() -> None:
+    """The twelve original desiderata are rows of the one table, in their
+    themes, never a block of their own."""
+    rows = [
+        line for line in baseline_table().splitlines() if line.startswith("| ")
+    ][1:]
+    assert [row.split(" | ")[1] for row in rows] == [
+        d.notation for d in by_theme()
+    ]
+    themes = [d.theme for d in by_theme()]
+    assert themes == sorted(themes, key=list(Theme).index)
+    assert len(by_theme()) == len(ORIGINAL) + len(EXTENDED)
+    # The six-event model's F ≺ P and the one-vendor F_i ≺ P differ: the
+    # table shows each with the model its baseline comes from.
+    assert (
+        "| Defense | $\\evF \\prec \\evP$ | every case | six-event case state"
+        in baseline_table()
+    )
 
 
 @pytest.mark.parametrize(
     ("page", "renderer"),
     [
-        ("process_model_desiderata.md", "extended_baseline_table"),
-        ("process_model_desiderata.md", "implication_table"),
+        ("judging_against_chance.md", "baseline_table"),
+        ("judging_against_chance.md", "implication_table"),
         ("random_walk.md", "original_baseline_table"),
         ("path_preference_chance.md", "consent_model_table"),
     ],

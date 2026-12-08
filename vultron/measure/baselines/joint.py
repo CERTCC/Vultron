@@ -57,7 +57,7 @@ Four couplings join the tables, from
 
 An embargo that ends without a threat signal ends on its own terms
 (:attr:`EmbargoEnd.OWN_TERMS`: its end time, or fixes ready or deployed) or
-otherwise (:attr:`EmbargoEnd.OTHER`), as ``process_model_desiderata.md``
+otherwise (:attr:`EmbargoEnd.OTHER`), as ``what_a_case_records.md``
 § "Splitting embargo exit by cause" splits it.  The two are distinct steps,
 equally likely by indifference.
 
@@ -101,7 +101,7 @@ from vultron.measure.baselines.walk import Step, find_step
 class EmbargoEnd(StrEnum):
     """Why the embargo exited.
 
-    ``process_model_desiderata.md`` § "Splitting embargo exit by cause".
+    ``what_a_case_records.md`` § "Splitting embargo exit by cause".
     """
 
     OWN_TERMS = "OWN_TERMS"

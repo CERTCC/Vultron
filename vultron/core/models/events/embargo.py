@@ -258,9 +258,9 @@ class InviteToEmbargoOnCaseReceivedEvent(LedgerPositionedEvent):
         MessageSemantics.INVITE_TO_EMBARGO_ON_CASE
     )
     activity: VultronActivity  # pyright: ignore[reportGeneralTypeIssues]
-    # The extractor always measures it from the Invite's ``published``
-    # (EP-07-001), so it is required (ARCH-10-001); the handler judges it
-    # against the act's instant (ADR-0176).
+    required_slots: ClassVar[tuple[str, ...]] = ("case_id",)
+    # Measured from the Invite's ``published`` (EP-07-001), so required
+    # (ARCH-10-001); judged against the act's instant (ADR-0176).
     rsvp_deadline: datetime
     _serialize_rsvp_deadline = timestamp_serializer("rsvp_deadline")
 
@@ -279,8 +279,8 @@ class InviteToEmbargoOnCaseReceivedEvent(LedgerPositionedEvent):
         return v.astimezone(UTC)
 
     @property
-    def case_id(self) -> str | None:
-        return self.context_id
+    def case_id(self) -> str:  # every embargo is a case's
+        return self._required("case_id", self.context_id)
 
     @property
     def case(self) -> VulnerabilityCase | None:

@@ -56,6 +56,7 @@ from vultron.core.models.csaf import (
 from vultron.core.models.redacted import Redacted
 from vultron.wire.csaf._shown import (
     csaf_value,
+    shown_entry,
     shown_items,
     shown_text,
 )
@@ -108,8 +109,9 @@ class ProductTree:
     vendors: Sequence[VendorRecord]
 
 
-def _object_id(obj: object) -> str:
-    return shown_text(getattr(obj, "id_", None)) or ""
+def _object_id(obj: object) -> str | None:
+    """*obj*'s id, or ``None`` when the preview withholds or omits it."""
+    return shown_text(getattr(obj, "id_", None))
 
 
 def vendor_records(preview: CasePreview) -> list[VendorRecord]:
@@ -153,7 +155,7 @@ def _tokens(vendors: Iterable[VendorRecord]) -> dict[str, DefinedProduct]:
     for vendor in vendors:
         for product in vendor.products:
             product_id = _object_id(product)
-            if not product_id or product_id in products:
+            if product_id is None or product_id in products:
                 continue
             token = f"{PRODUCT_ID_PREFIX}{len(products) + 1}"
             products[product_id] = DefinedProduct(
@@ -271,9 +273,9 @@ def _product_path(
     """A combined product's CSAF ``product_paths`` entry, its parts by
     their tokens; ``None`` when a part is not defined or a step is
     withheld."""
-    own = defined.get(_object_id(product))
-    beginning = defined.get(
-        shown_text(getattr(product, "beginning_product_reference", None)) or ""
+    own = shown_entry(defined, getattr(product, "id_", None))
+    beginning = shown_entry(
+        defined, getattr(product, "beginning_product_reference", None)
     )
     held = getattr(product, "subpaths", None)
     if own is None or beginning is None or not isinstance(held, list):
@@ -334,7 +336,7 @@ def product_tree(preview: CasePreview) -> ProductTree:
     for vendor in vendors:
         vendor_branches: list[JsonValue] = []
         for product in vendor.products:
-            held = tokens.get(_object_id(product))
+            held = shown_entry(tokens, getattr(product, "id_", None))
             if held is None or held.product_id in by_id:
                 continue  # no id, or a second record holds the same one
             by_id[held.product_id] = product

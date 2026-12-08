@@ -37,6 +37,7 @@ from vultron.core.behaviors.delegated_authorship import (
 from vultron.core.behaviors.embargo.rsvp_stamp import (
     stamp_rsvp_deadline,
 )
+from vultron.core.behaviors.helpers import reject_blank_id, require_latched
 from vultron.core.behaviors.sync.commit_tree import (
     EmitsWithComposedCommit,
     commit_emitted_activity,
@@ -177,7 +178,7 @@ class _StubInviteEmitBase(EmitsWithComposedCommit):
 
     def __init__(
         self,
-        case_id: str,
+        case_id: str | None,
         attributed_to: str | None = None,
         captured: dict | None = None,
         name: str | None = None,
@@ -186,12 +187,43 @@ class _StubInviteEmitBase(EmitsWithComposedCommit):
         replaces_previous_stub: bool = False,
         actor_config: ActorConfig | None = None,
     ) -> None:
+        """Build the emit.
+
+        Args:
+            case_id: The case the stub Invite offers.  ``None`` when a
+                subclass reads it from the act in ``initialise()``
+                (BTND-01-008).  Never blank.
+            attributed_to: Who asked for the Invite; ``None`` is the
+                CASE_MANAGER's own.
+            captured: Optional dict the sent activity is recorded in.
+            name: Optional node name.
+            in_reply_to: The earlier stub Invite this one replaces.
+            replaces_previous_stub: Find and name the invitee's newest
+                earlier stub when *in_reply_to* is not given (CM-11-015).
+            actor_config: Source of the RSVP windows (CM-28-012).
+
+        Raises:
+            VultronWiringError: *case_id* is blank.
+        """
         super().__init__(captured=captured, name=name)
-        self.case_id = case_id
+        self._latched_case_id = reject_blank_id(self.name, case_id, "case_id")
         self.attributed_to = attributed_to
         self._in_reply_to = in_reply_to
         self._replaces_previous_stub = replaces_previous_stub
         self._actor_config = actor_config
+
+    @property
+    def case_id(self) -> str:
+        """The case the stub Invite offers.
+
+        Raises:
+            VultronWiringError: Read before the node latched it.
+        """
+        return require_latched(self.name, self._latched_case_id, "case_id")
+
+    @case_id.setter
+    def case_id(self, value: str) -> None:
+        self._latched_case_id = reject_blank_id(self.name, value, "case_id")
 
     def _invitee(self) -> str:
         """The actor the Invite is addressed to."""

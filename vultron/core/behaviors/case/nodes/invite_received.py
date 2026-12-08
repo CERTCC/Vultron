@@ -34,7 +34,10 @@ import logging
 from py_trees.common import Status
 
 from vultron.core.behaviors.bridge.act_instant import read_act_instant
-from vultron.core.behaviors.helpers import DataLayerAction
+from vultron.core.behaviors.helpers import (
+    DataLayerAction,
+    executing_actor_id,
+)
 from vultron.core.behaviors.narrative_log import log_invite_received
 from vultron.core.behaviors.node_logger import fail_with_reason
 from vultron.core.models.pending_case_inbox import VultronPendingCaseInbox
@@ -128,7 +131,7 @@ class RecordInviteTrustAnchorNode(DataLayerAction):
         assert self.datalayer is not None
 
         # AC-1: The Invite's target must be the receiving actor.
-        if not same_actor_id(self.invitee_id, self.actor_id or ""):
+        if not same_actor_id(self.invitee_id, executing_actor_id(self)):
             return fail_with_reason(
                 self,
                 f"Invite target '{self.invitee_id}' is not the receiving"

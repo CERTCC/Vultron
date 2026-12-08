@@ -10,6 +10,7 @@ description: >
   namespacing, refusal-arm
   fail-closed rules, and the received-tree CASE_MANAGER gate.
 related_specs:
+  - specs/architecture.yaml
   - specs/behavior-tree-integration.yaml
   - specs/behavior-tree-node-design.yaml
   - specs/case-ledger-processing.yaml
@@ -108,6 +109,26 @@ reaches the sender as a refusal, with a refusal notice that blames it, and
 `BTBridge` never reports the bug as internal (BTND-09-004, #6922). When a shared
 lookup serves both kinds of caller, keep it on `VultronNotFoundError`, and wrap
 each call whose id is our own in `own_record_expected()`.
+
+Never turn a missing id into `""` (`x or ""`) to fit a `str` parameter. A blank
+id type-checks, compares equal to another blank, and fails later on a field that
+does not name it. Decide by where the value comes from. A slot the message's
+meaning requires is a required slot of its event (`required_slots`, ARCH-10-001).
+A value from this actor's own records or run is read through a helper that
+raises when it is missing (`executing_actor_id`, `snapshot_sender_id`), or one
+whose type rules the absence out (`reference_id` on a `list[NonEmptyString | X]`
+entry). A genuine absence stays `None` in the type, and the reader handles the
+`None` (CS-08-001, #3889). The one kept blank is a fixed part of a derived id,
+`EmbargoConsent.build_id`'s "not yet seated": an encoding, not an id passed on.
+
+When a node learns an id only when it ticks, type the constructor parameter
+`str | None`: `None` means "read it at tick time", and a blank raises
+`VultronWiringError` at construction (`reject_blank_id`). Keep the latched value
+as `str | None` and read it through a property that calls `require_latched`,
+which raises `VultronWiringError` while it is still `None`. If a subclass passes
+`""` as a placeholder instead, nothing catches it: an unlatched read looks up a
+blank id, and a lookup that finds nothing reaches the sender as a refusal of its
+message (ARCH-15-002, `CreateParticipantStatusNode`).
 
 `update()` catches only the specific error types that say its condition is
 unmet, plus the parser's validation error at a node that validates received data.
