@@ -460,7 +460,7 @@ _DECLARED_DOMAIN_CATCHES: dict[str, tuple[int, str]] = {
     ),
     "vultron/core/behaviors/case/nodes/ownership_transfer_apply.py": (
         1,
-        "an entry the transfer cannot build or commit refuses the transfer"
+        "a participant entry the transfer cannot build refuses the transfer"
         " (CLP-07-013)",
     ),
     "vultron/core/behaviors/case/nodes/proposal.py": (
@@ -580,6 +580,12 @@ _DECLARED_DOMAIN_CATCHES: dict[str, tuple[int, str]] = {
     "vultron/core/behaviors/status/nodes/lifecycle.py": (
         1,
         f"the close build is refused: {_FAIL}",
+    ),
+    "vultron/core/behaviors/sync/commit_entries.py": (
+        1,
+        "a plan that opts in (refused_build_fails) has its refused build"
+        " fail at its entry as a refused commit does; any other plan's"
+        " refusal is re-raised",
     ),
     "vultron/core/behaviors/sync/nodes/embargo_backfill.py": (
         1,
