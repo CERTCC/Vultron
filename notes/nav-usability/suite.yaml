@@ -220,7 +220,7 @@ tasks:
       margin there was between the fix being ready and the vulnerability
       becoming public — so I can evaluate coordination performance.
     destinations:
-      - topics/measuring_cvd/timing_metrics.md
+      - topics/measuring_cvd/margins_and_intervals.md
     source: "story_2022_075"
 
   - id: T11

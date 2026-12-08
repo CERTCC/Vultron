@@ -119,7 +119,7 @@ A desideratum is one of four kinds of measure that this section uses.
 | Conformance ordering | An order that the protocol enforces, so a conforming case always meets it | $\evV_i \prec \evF_i$ |
 
 Every desideratum in the catalog is an ordering desideratum.
-A margin is the time between the two events of an ordering desideratum, so each desideratum has one ([Timing Metrics Within a Case](timing_metrics.md)).
+A margin is the time between the two events of an ordering desideratum, so each desideratum has one ([Margins and Intervals](margins_and_intervals.md)).
 
 ### Path preferences
 
@@ -134,9 +134,9 @@ These preferences are about the shape of a history: how many steps it has, or ho
 | A report is judged correctly: a real vul is Valid and a bogus report is Invalid | For each participant, the validation decisions known to be correct out of those whose correctness is known |
 | The embargo does not outlive public awareness, a public exploit or observed attacks ([ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)) | For the case, the time from the first status reporting each signal to the embargo exit, and that time as a share of the time the embargo had left; for public awareness and a public exploit, whether the exit came within a protocol default allowance of 24 hours |
 
-[Reward Functions](reward_functions.md) defines each measure and the events that it reads.
+[Embargo](embargo_desiderata.md#path-preferences) defines the four measures about embargoes, and [Awareness Before Exposure](awareness_before_exposure.md#path-preferences) defines the measure of correct validation, each with the events that it reads.
 Each measure is a count or ratio from the event history, and no measure combines them into one reward function ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
-The preferences come from the criteria for reward functions over RM and EM histories in the 2021 report.
+The preferences grow out of the criteria for reward functions over RM and EM histories in the 2022 reports ([Reward Criteria (2022)](origins/reward_criteria_2022.md)).
 A path preference is not an order of two events, so it has a count or ratio of its own instead of a chance baseline.
 [Chance Values for Path Preferences](path_preference_chance.md) gives the chance value of each count or ratio that the walk can give.
 
@@ -230,6 +230,6 @@ The case makes the reporter a signatory of any active embargo when the case is c
 
 - [What a Case Records](what_a_case_records.md) — the events that these desiderata order, and the gaps in the record of them.
 - [Judging a Case Against Chance](judging_against_chance.md) — the chance baseline of each desideratum, its weight, and how a case is scored.
-- [Timing Metrics Within a Case](timing_metrics.md) — the margin of each desideratum: how long before its second event its first event came.
+- [Margins and Intervals](margins_and_intervals.md) — the margin of each desideratum: how long before its second event its first event came.
 - [What Does *Success* Mean in CVD?](../background/cvd_success.md) — the twelve desiderata of the 2021 report in plain words.
 - [CVD Case State Interactions with the RM and EM Process Models](../process_models/model_interactions/rm_em_cs.md) — the couplings between the models that these desiderata draw on.

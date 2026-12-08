@@ -175,7 +175,7 @@ A high median with a wide spread means a few Vendors are being left behind, whic
 
 - It measures the order of events, not the time between them.
   A fix ready one day before publication and one year before publication score the same.
-  [Timing Metrics Within a Case](../topics/measuring_cvd/timing_metrics.md) proposes measures of the time between events.
+  [Margins and Intervals](../topics/measuring_cvd/margins_and_intervals.md) describes measures of the time between events.
 - The baseline assumes every allowed transition is equally likely.
   Real-world event probabilities depend on history, so treat $\alpha_d$ as a comparison against a stated baseline and not as a probability.
 - It does not distinguish your program's skill from your Reporters' skill, your Vendors' skill, or an adversary's inattention.
@@ -194,7 +194,7 @@ A high median with a wide spread means a few Vendors are being left behind, whic
 
     The score in this guide uses the six events and twelve preferences of the original research.
     [What Makes a Case Go Well](../topics/measuring_cvd/what_makes_a_case_go_well.md) lists every desideratum, these twelve among them, with the others about report handling, embargoes, and multi-party cases.
-    [Timing Metrics Within a Case](../topics/measuring_cvd/timing_metrics.md) proposes measures of the intervals between events.
+    [Margins and Intervals](../topics/measuring_cvd/margins_and_intervals.md) describes measures of the intervals between events.
     These pages are draft research.
     [Judging a Case Against Chance](../topics/measuring_cvd/judging_against_chance.md) gives the chance baseline of every desideratum, and the timing page has no baseline yet.
 

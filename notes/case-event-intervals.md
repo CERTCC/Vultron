@@ -39,7 +39,7 @@ relevant_packages:
 # Case Event Intervals: The Time Between Two Events, Computed on Demand
 
 The measures keep only the sign of a desideratum's margin
-(`docs/topics/measuring_cvd/timing_metrics.md`); this plan adds its size. The
+(`docs/topics/measuring_cvd/margins_and_intervals.md`); this plan adds its size. The
 query is built (`case_event_interval` in `vultron.measure.history`, CEH-07),
 and so is the display (`desiderata_margins` in `vultron.measure.standing`,
 SHD-07).
@@ -57,7 +57,7 @@ SHD-07).
   recorded, `t(close) − t(A)`, naming that close. Unknown: an end has no time to
   read (see "Means"). Reason: an interval to an event that has not happened is
   censored, not missing, and treating it as missing biases every average toward
-  finished cases (`timing_metrics.md` § "Intervals to events that have not
+  finished cases (`margins_and_intervals.md` § "Intervals to events that have not
   happened").
 - **The close that cuts off is the event owner's.** A participant's own event
   (a participant's F or D, its report events) is cut off by that participant's
@@ -94,7 +94,7 @@ SHD-07).
   tie is one entry (ADR-0227).
 - **An event recorded after the close that cut it off makes the interval
   done.** Another sender can still report for a closed participant, as the
-  Case Owner can report a deployment for a deployer (`timing_metrics.md`
+  Case Owner can report a deployment for a deployer (`margins_and_intervals.md`
   § "Which clock to use"). Reason: cut off means B is not recorded, so a
   recorded B ends it.
 - **The query reads the history the caller passes**, ending at the entry the
@@ -105,7 +105,7 @@ SHD-07).
 - **Commit stamps by default, claimed times on request, never one end on each
   clock.** On claimed times an end with none makes the interval unknown.
   Reason: CEH-03-008 forbids combining the two times, and all commit stamps
-  come from one clock (`timing_metrics.md` § "Which clock to use").
+  come from one clock (`margins_and_intervals.md` § "Which clock to use").
 - **An interval carries the gap labels of both its ends** (CEH-03-010). Reason:
   a metric that uses an event with a data gap has the same gap.
 - **An end the source cannot observe makes the interval unknown**, never a
