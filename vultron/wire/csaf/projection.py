@@ -465,11 +465,10 @@ def _read_act(entry: object) -> _Act | None:
     """The act *entry* records, or ``None`` when it has no CSAF meaning or
     shows too little to be an action: no act id, actor or time."""
     semantic_type = _shown_text(getattr(entry, "semantic_type", None))
-    if semantic_type is None:
-        return None
-    category = ACTION_CATEGORIES.get(semantic_type)
     payload = _shown(getattr(entry, "payload_snapshot", None))
-    if category is None or not isinstance(payload, dict):
+    if semantic_type is None or not isinstance(payload, dict):
+        return None
+    if (category := ACTION_CATEGORIES.get(semantic_type)) is None:
         return None
     act_id = _shown_text(payload.get("id")) or _shown_text(
         getattr(entry, "log_object_id", None)
@@ -479,12 +478,9 @@ def _read_act(entry: object) -> _Act | None:
     date = _act_date(
         payload.get("published"), _shown(getattr(entry, "published", None))
     )
-    if (
-        act_id is None
-        or actor is None
-        or date is None
-        or not isinstance(log_index, int)
-    ):
+    if act_id is None or actor is None or date is None:
+        return None
+    if not isinstance(log_index, int):
         return None
     # CSAF forbids one entity as both actor and recipient (test 6.1.64.4).
     recipients = tuple(

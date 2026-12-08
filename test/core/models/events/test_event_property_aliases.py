@@ -600,12 +600,9 @@ def test_named_aliases_resolve_to_correct_base_fields(
 
 @pytest.mark.parametrize(
     ("cls", "semantic", "alias_names"),
+    # CreateReportReceivedEvent requires report_id (ARCH-10-001, #3889), so
+    # only the event whose report is optional is listed here.
     [
-        (
-            CreateReportReceivedEvent,
-            MessageSemantics.CREATE_REPORT,
-            ["report_id", "report"],
-        ),
         (
             SubmitReportReceivedEvent,
             MessageSemantics.SUBMIT_REPORT,

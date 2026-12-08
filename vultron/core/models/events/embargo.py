@@ -259,9 +259,8 @@ class InviteToEmbargoOnCaseReceivedEvent(LedgerPositionedEvent):
     )
     activity: VultronActivity  # pyright: ignore[reportGeneralTypeIssues]
     required_slots: ClassVar[tuple[str, ...]] = ("case_id",)
-    # The extractor always measures it from the Invite's ``published``
-    # (EP-07-001), so it is required (ARCH-10-001); the handler judges it
-    # against the act's instant (ADR-0176).
+    # Measured from the Invite's ``published`` (EP-07-001), so required
+    # (ARCH-10-001); judged against the act's instant (ADR-0176).
     rsvp_deadline: datetime
     _serialize_rsvp_deadline = timestamp_serializer("rsvp_deadline")
 
@@ -280,8 +279,7 @@ class InviteToEmbargoOnCaseReceivedEvent(LedgerPositionedEvent):
         return v.astimezone(UTC)
 
     @property
-    def case_id(self) -> str:
-        """The case the Invite names in ``context``; every embargo is a case's."""
+    def case_id(self) -> str:  # every embargo is a case's
         return self._required("case_id", self.context_id)
 
     @property

@@ -26,7 +26,8 @@ CM-18-003 allows it (EP-09-004), is committed as the CASE_MANAGER's own
 ``Update(EmbargoConsent)`` entry and written by copying it (ADR-0124).
 
 The precondition guards (``relay_guards.py``, re-exported here) and three
-leaf nodes, in the shape of the ledger fan-out (``sync/nodes/fanout.py``).  The collect node is a read-only routing
+leaf nodes, in the shape of the ledger fan-out (``sync/nodes/fanout.py``).  The collect node
+(``relay_recipients.py``, re-exported here) is a read-only routing
 guard the tree places *before* the EM write (BT-19-001), the relay node after
 it:
 
@@ -71,6 +72,11 @@ from vultron.core.behaviors.embargo.nodes.relay_guards import (
     case_manager_admits_proposal_guard,
     invitee_not_yet_answered_guard,
 )
+from vultron.core.behaviors.embargo.nodes.relay_recipients import (
+    RECIPIENTS_KEY as _RECIPIENTS_KEY,
+    CollectEmbargoInviteRecipientsNode,
+    LatchesProposer,
+)
 from vultron.core.behaviors.embargo.rsvp_stamp import (
     invite_rsvp_deadline,
     stamp_invite_rsvp_deadline,
@@ -87,7 +93,6 @@ from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.events.base import MessageSemantics
-from vultron.core.participants.recipients import invitation_recipients
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
 from vultron.errors import (
@@ -103,106 +108,9 @@ if TYPE_CHECKING:
 #: replica apply node (EP-09-007, #3915) dispatches on one semantic type.
 EMBARGO_INVITE_SEMANTIC_TYPE = MessageSemantics.INVITE_TO_EMBARGO_ON_CASE.value
 
-_RECIPIENTS_KEY = "embargo_invite_recipients"
-
-
-class _LatchesProposer:
-    """The embargo proposer a relay node latches when it ticks.
-
-    ``None`` until then, never a blank placeholder (BT-HELPER-01).
-    """
-
-    name: str
-    _latched_proposer_id: str | None = None
-
-    @property
-    def _proposer_id(self) -> str:
-        """The proposer whose terms the relayed Invites carry.
-
-        Raises:
-            VultronWiringError: Read before the node latched it.
-        """
-        return require_latched(
-            self.name, self._latched_proposer_id, "the proposer"
-        )
-
-    @_proposer_id.setter
-    def _proposer_id(self, value: str | None) -> None:
-        self._latched_proposer_id = reject_blank_id(
-            self.name, value, "the proposer"
-        )
-
-
-class CollectEmbargoInviteRecipientsNode(
-    _LatchesProposer, DataLayerActionWithPorts
-):
-    """Resolve who the CASE_MANAGER relays a proposal to, before anything moves.
-
-    Every participant except the proposer (EP-09-002) and the executing actor
-    itself: proposing terms is consenting to them (ADR-0093), and a container
-    never addresses mail to an actor it hosts (ADR-0109).  Fails when the
-    trigger-activity factory is not injected, so the EM state is not moved
-    for a proposal that could not be relayed (BT-19-001, BT-19-003).  Always
-    writes the recipients key, so a downstream reader never sees a stale
-    value (BT-17-003).
-    """
-
-    def __init__(self, case_id: str, name: str | None = None) -> None:
-        super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
-        # Read in ``update`` from the port an earlier node published.
-        self._latched_proposer_id: str | None = None
-
-    INPUT_PORTS: dict[str, PortInformation] = {
-        **DataLayerActionWithPorts.INPUT_PORTS,
-        **EMBARGO_PROPOSER_INPUT,
-    }
-    OUTPUT_PORTS: dict[str, PortInformation] = {
-        _RECIPIENTS_KEY: PortInformation(data_type=list, required=True),
-    }
-
-    @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
-        return {
-            _RECIPIENTS_KEY: f"/{_RECIPIENTS_KEY}",
-            **EMBARGO_PROPOSER_REMAPPING,
-        }
-
-    def update(self) -> Status:
-        self._set_output(_RECIPIENTS_KEY, [])
-        if (f := self._require_datalayer_and_actor()) is not None:
-            return f
-        # The proposer an earlier node of the run published (CM-24-002).
-        self._proposer_id = read_embargo_proposer(self)
-        assert self.datalayer is not None
-        assert self.actor_id is not None
-        if (f := self._require_factory()) is not None:
-            self.logger.error("%s: %s", self.name, self.feedback_message)
-            return f
-
-        case, failure = self._require_case(self._case_id)
-        if failure is not None:
-            return failure  # Regime 1 (ADR-0087)
-
-        # An Invite asks for consent, so an inert participant — the one that
-        # has not consented — is exactly who it must reach; a participant at
-        # RM.CLOSED gets none (CM-10-007, EP-09-002).
-        recipients = invitation_recipients(
-            case,
-            self.datalayer,
-            excluding={self.actor_id, self._proposer_id},
-        )
-        self._set_output(_RECIPIENTS_KEY, recipients)
-        self.feedback_message = (
-            f"{len(recipients)} participant(s) to invite on case"
-            f" '{self._case_id}' (proposer '{self._proposer_id}' excluded)"
-        )
-        self.logger.debug("%s: %s", self.name, self.feedback_message)
-        return Status.SUCCESS
-
 
 class RelayEmbargoInviteToEachNode(
-    _LatchesProposer,
+    LatchesProposer,
     ReceivedRequestInputMixin,
     DataLayerActionWithPorts,
     EmitCapable,
