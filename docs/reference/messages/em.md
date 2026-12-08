@@ -174,7 +174,7 @@ Its `inReplyTo` names the proposer's own `Invite(EmbargoEvent)`, so a reader lin
 The `inReplyTo` never names an Invite that the CASE_MANAGER relayed from the proposal.
 A participant's consent is an `Accept` of the Invite, so the activation and a consent differ by type.
 
-An `Update` of an embargo changes only its status, and the activation also sets when the embargo starts.
+An `Update` of an embargo changes only its register state: its status, and for an activation its start.
 An embargo begins at the moment it is accepted (VP-05-003), so the activation carries the embargo starting at the `Update`'s own `published` time.
 The terms of an embargo change only through a revision proposal, so the CASE_MANAGER refuses an `Update` that changes an end time or any other term.
 
