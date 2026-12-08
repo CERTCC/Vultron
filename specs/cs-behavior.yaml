@@ -3189,10 +3189,12 @@ groups:
       guards at original receipt would produce false violations whenever the
       predecessor CS entry has not yet arrived.
     verification: >-
-      An integration test in `test/core/use_cases/received/test_sync.py` delivers a run
-      of ledger Announces held in the order 4, 2, 3, 1 and asserts that the drain
-      replays them one at a time in `log_index` order, so the CS guards run on the
-      causal-order replay.
+      An integration test,
+      `test/core/use_cases/received/test_sync.py::TestOutOfOrderAnnounceBuffering::test_cascade_replays_in_log_index_order`,
+      holds ledger Announces for indices 4, 2, 3 and 1, in that order, then delivers
+      entry 0, and asserts that the drain replays the held Announces one at a time in
+      `log_index` order. The entries are generic ledger entries, so the test checks the
+      replay order the CS guards rely on, not a CS guard itself.
     adr:
     - ADR-0037
     - ADR-0079
@@ -3243,10 +3245,12 @@ groups:
       of the temporal constraint is required; the causal order in the ledger
       is sufficient.
     verification: >-
-      An integration test in `test/core/use_cases/received/test_sync.py` holds a run of
-      ledger entries delivered out of order and asserts that the drain replays them in
-      `log_index` order, so an entry with the lower index, such as the P-state entry, is
-      processed before the ET entry after it.
+      An integration test,
+      `test/core/use_cases/received/test_sync.py::TestOutOfOrderAnnounceBuffering::test_cascade_replays_in_log_index_order`,
+      holds ledger Announces for indices 4, 2, 3 and 1, in that order, then delivers
+      entry 0, and asserts that the drain replays them in `log_index` order. The entries
+      are generic ledger entries, so the test shows the order the drain keeps, not a
+      P-state entry and an ET entry as such.
     relationships:
     - rel_type: refines
       spec_id: CSB-12-004

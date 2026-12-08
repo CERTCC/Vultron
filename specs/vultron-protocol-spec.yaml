@@ -1432,10 +1432,11 @@ groups:
       there. The bounded protocol default replaces it; `EM.NONE` survives only behind the
       embargo-eligibility guard.
     verification: >-
-      A unit test in `test/core/behaviors/case/test_case_proposal_received_tree.py`
-      (`TestADR0041EmbargoInit`) creates a case from a proposal with no sender terms and
-      no actor default, under a configured protocol default duration, and asserts that
-      the case's active embargo ends at that duration from creation (EP-04-005).
+      A unit test,
+      `test/core/behaviors/case/test_case_proposal_received_tree.py::TestADR0041EmbargoInit::test_configured_protocol_default_sets_the_embargo_end`,
+      creates a case from a proposal with no sender terms and no actor default, under a
+      configured protocol default duration, and asserts that the case's active embargo
+      ends at that duration from creation (EP-04-005).
     relationships:
     - rel_type: uses_definition
       spec_id: EP-04-005
@@ -1522,11 +1523,11 @@ groups:
       it and the sender asked for at least that much time. Accepting it puts an embargo
       in force at once, and the longer request stays open as a revision.
     verification: >-
-      A unit test in `test/core/behaviors/case/test_case_proposal_received_tree.py`
-      (`TestEP04SenderProposalAtCaseCreation`) creates a case from a proposal whose
-      sender terms end later than the Case Owner's default, and asserts that the default
-      is the active embargo and the sender's terms are the case's one open revision,
-      with EM at `REVISE`.
+      A unit test,
+      `test/core/behaviors/case/test_case_proposal_received_tree.py::TestEP04SenderProposalAtCaseCreation::test_shorter_actor_default_wins_and_the_sender_proposal_is_a_revision`,
+      creates a case from a proposal whose sender terms end later than the Case Owner's
+      default, and asserts that the default is the active embargo and the sender's terms
+      are the case's one open revision, with EM at `REVISE`.
     stories:
     - story_2022_005
     - story_2022_079
@@ -1542,11 +1543,11 @@ groups:
       embargo in force at once, and the receiver's longer default stays open as a
       revision.
     verification: >-
-      A unit test in `test/core/behaviors/case/test_case_proposal_received_tree.py`
-      (`TestEP04SenderProposalAtCaseCreation`) creates a case from a proposal whose
-      sender terms end earlier than the Case Owner's default, and asserts that the
-      sender's terms are the active embargo and the default is the case's one open
-      revision, with EM at `REVISE`.
+      A unit test,
+      `test/core/behaviors/case/test_case_proposal_received_tree.py::TestEP04SenderProposalAtCaseCreation::test_shorter_sender_proposal_wins_and_the_actor_default_is_a_revision`,
+      creates a case from a proposal whose sender terms end earlier than the Case
+      Owner's default, and asserts that the sender's terms are the active embargo and
+      the default is the case's one open revision, with EM at `REVISE`.
     stories:
     - story_2022_005
     - story_2022_079
@@ -1933,10 +1934,11 @@ groups:
       have the information and defenders need it. Holding to the embargo would only stop
       participants from helping users respond.
     verification: >-
-      A unit test in `test/core/behaviors/status/test_add_participant_status_bt.py`
-      (`TestAdoptedThreatTeardown`) has the Case Owner report P or X under an `ACTIVE`
-      or `REVISE` embargo and asserts that the same act sets the bit and ends the
-      embargo: EM is `EXITED`, with no active embargo and no open proposal.
+      A unit test,
+      `test/core/behaviors/status/test_add_participant_status_bt.py::TestAdoptedThreatTeardown::test_an_owners_adopted_threat_ends_the_embargo_in_the_same_act`,
+      has the Case Owner report P or X under an `ACTIVE` or `REVISE` embargo and asserts
+      that the same act sets the bit and ends the embargo: EM is `EXITED`, with no
+      active embargo and no open proposal.
     stories:
     - story_2022_015
     - story_2022_020
@@ -2154,10 +2156,12 @@ groups:
       RSH-03-001, CSB-12-001, CSB-13-002).
     verification: >-
       Unit tests assert that termination authority under a public vul or exploit rests
-      with the Case Owner.
-      `test/core/behaviors/status/test_add_participant_status_bt.py`
-      (`TestAdoptedThreatTeardown`) asserts that the Case Owner's P or X report ends the
-      embargo, and that a non-owner's unauthorized report ends nothing.
+      with the Case Owner. In
+      `test/core/behaviors/status/test_add_participant_status_bt.py`,
+      `TestAdoptedThreatTeardown::test_an_owners_adopted_threat_ends_the_embargo_in_the_same_act`
+      asserts that the Case Owner's P or X report ends the embargo, and
+      `TestAdoptedThreatTeardown::test_a_non_owners_unauthorized_report_ends_nothing`
+      asserts that a non-owner's unauthorized report ends nothing.
       `test/core/use_cases/received/test_sender_entitlement.py` seeds a case at P or X
       under an active embargo and asserts that a non-owner's termination is refused with
       the embargo untouched, while the Case Owner's is applied.

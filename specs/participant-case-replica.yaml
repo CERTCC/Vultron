@@ -67,13 +67,14 @@ groups:
       stores (ADR-0073) prevent direct reads and writes, but not code that expects the
       case to be visible early.
     verification: >-
-      An integration test,
-      `test/core/behaviors/case/test_offer_provenance_on_proposal.py::TestCaseActorCommitsTheProvenance`,
-      runs the CaseActor's received tree on a store of its own that holds none of the
-      report receiver's records, and asserts that the report's Offer provenance still
-      reaches the canonical ledger entry, carried by the `Create(CaseProposal)` alone.
-      The CaseActor thus needs nothing from the receiver's store, which a separate host
-      would not give it.
+      Integration tests in
+      `test/core/behaviors/case/test_offer_provenance_on_proposal.py`,
+      `TestCaseActorCommitsTheProvenance::test_the_snapshot_names_the_offer_the_proposal_carried`
+      and `::test_the_snapshot_names_an_inline_offer_by_its_id`, run the CaseActor's
+      received tree on a store of its own that holds none of the report receiver's
+      records, and assert that the report's Offer provenance still reaches the canonical
+      ledger entry, carried by the `Create(CaseProposal)` alone. The CaseActor thus
+      needs nothing from the receiver's store, which a separate host would not give it.
     adr:
     - ADR-0073
     stories:

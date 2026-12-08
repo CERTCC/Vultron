@@ -4813,13 +4813,16 @@ groups:
       data to override the CASE_MANAGER's own observation — a violation of the single-writer
       authority model.
     verification: >-
-      Unit tests in `test/core/behaviors/sync/nodes/test_canonical_entry.py` and
-      `test/core/behaviors/sync/nodes/test_chain_timestamp_guard.py` give the
-      CASE_MANAGER's commit an entry whose claimed time is earlier than the same
-      participant's previous one, and assert that the entry is committed and the
-      regression is only reported, not refused or reordered.
-      `test/core/models/test_clp_14_15_invariants.py` asserts that entries appended to
-      the `CaseLedger` model are indexed in the order they were appended.
+      Unit tests give the CASE_MANAGER an entry whose claimed time is earlier than the
+      same participant's previous one.
+      `test/core/behaviors/sync/nodes/test_canonical_entry.py::test_clp15_003_reports_timestamp_regression_without_refusing`
+      asserts that the canonical-entry validation accepts it and reports the regression,
+      and
+      `test/core/behaviors/sync/nodes/test_chain_timestamp_guard.py::test_create_log_entry_node_records_same_actor_timestamp_regression`
+      asserts that the commit node succeeds and reports the regression as a warning, so
+      neither refuses it. `test/core/models/test_clp_14_15_invariants.py` asserts that
+      entries appended to the `CaseLedger` model are indexed in the order they were
+      appended.
     adr:
     - ADR-0079
     stories:

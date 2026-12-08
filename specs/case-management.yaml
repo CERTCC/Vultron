@@ -910,9 +910,9 @@ groups:
       Unit tests in `test/core/models/test_cm_case_state_model.py` build a
       `VulnerabilityCase` with one report reference and assert it is valid, and try to
       build one with no report reference and assert construction raises
-      `ValidationError`. The second test is a strict `xfail` until #6979 makes the
-      report reference required, so the prohibition is held by a test that fails loudly
-      once it is enforced.
+      `ValidationError`. The second test is a strict `xfail` tracked by #6979: the
+      prohibition is not enforced today, and the test fails once the report reference is
+      required.
     stories:
     - story_2022_102
   - id: CM-05-003
@@ -4159,9 +4159,10 @@ groups:
       invitee that is in the participant list but inert and assert the Accept guard lets
       its first `Accept` proceed, so presence is not read as acceptance; a joined or
       removed invitee is the duplicate. `test/core/participants/test_recipients.py`
-      (`test_case_content_reaches_only_active_open_participants`) seats an invited
-      signatory and an unjoined invitee beside an active one under an active embargo and
-      asserts that only the active participant receives case content.
+      (`test_case_content_reaches_only_active_open_participants`) seats, under an active
+      embargo, a joined participant whose consent row is only `INVITED`, an unjoined
+      invitee and a closed participant beside an active signatory, and asserts that only
+      the active signatory receives case content.
       `test/wire/as2/factories/test_case_factories.py` builds a stub `Invite` and
       asserts each case-content field the case holds travels only as a `Redacted`
       marker, with the case's text absent from the serialized stub.
