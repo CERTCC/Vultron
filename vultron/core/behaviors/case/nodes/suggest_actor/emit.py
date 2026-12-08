@@ -183,6 +183,8 @@ class EmitOfferCaseParticipantToOwnerNode(EmitsWithComposedCommit):
     Returns SUCCESS on success, FAILURE if any required dependency is missing.
     """
 
+    _SENT_SEMANTIC_TYPE = OFFER_CASE_PARTICIPANT_SEMANTIC_TYPE
+
     def __init__(
         self,
         recommendation_id: str,
@@ -278,21 +280,6 @@ class EmitOfferCaseParticipantToOwnerNode(EmitsWithComposedCommit):
                 self.actor_id, self.case_id, self.recommendation_id
             ),
             at=self._require_act_instant(),
-        )
-
-    def _record_sent(self, activity_id: str, activity_blob: str) -> None:
-        """Record the queued Offer (ADR-0119, CM-16-010), in the same act.
-
-        The exact blob is the snapshot (VM-08-003): the factory sets
-        context.
-        """
-        # The commit is this node's child, run once the activity is queued
-        # (BT-25-001).
-        self._publish_sent_activity(
-            case_id=self.case_id,
-            activity_id=activity_id,
-            activity_blob=activity_blob,
-            semantic_type=OFFER_CASE_PARTICIPANT_SEMANTIC_TYPE,
         )
 
     def _on_success(self, activity_id: str, activity_blob: str) -> None:

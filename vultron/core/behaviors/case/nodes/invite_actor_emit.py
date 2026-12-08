@@ -169,8 +169,11 @@ class _StubInviteEmitBase(EmitsWithComposedCommit):
     (:meth:`_requester`) and the request it carries out
     (:meth:`_carried_out_request`) give its ``attributedTo`` and
     ``inReplyTo`` through the delegated-authorship helper (CM-24-005,
-    CM-24-020).
+    CM-24-020).  The commit is the node's child, run once the Invite is
+    queued (CM-17-006, BT-25-001).
     """
+
+    _SENT_SEMANTIC_TYPE = INVITE_SEMANTIC_TYPE
 
     def __init__(
         self,
@@ -261,16 +264,6 @@ class _StubInviteEmitBase(EmitsWithComposedCommit):
             actor_config=self._actor_config,
             activity_id=self._invite_id(),
             at=self._require_act_instant(),
-        )
-
-    def _record_sent(self, activity_id: str, activity_blob: str) -> None:
-        # The commit is this node's child, run once the Invite is queued
-        # (CM-17-006, BT-25-001).
-        self._publish_sent_activity(
-            case_id=self.case_id,
-            activity_id=activity_id,
-            activity_blob=activity_blob,
-            semantic_type=INVITE_SEMANTIC_TYPE,
         )
 
     def _invite_id(self) -> str | None:

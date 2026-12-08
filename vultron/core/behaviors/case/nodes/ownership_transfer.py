@@ -181,6 +181,8 @@ class MakeOwnershipTransferOfferNode(EmitsWithComposedCommit):
     CASE_MANAGER mints (CS-13-005).
     """
 
+    _SENT_SEMANTIC_TYPE = OFFER_CASE_OWNERSHIP_TRANSFER_SEMANTIC_TYPE
+
     def __init__(
         self,
         case_id: str,
@@ -240,15 +242,6 @@ class MakeOwnershipTransferOfferNode(EmitsWithComposedCommit):
                 self.actor_id, self.case_id, self.proposal_id, self.owner_id
             ),
             at=self._require_act_instant(),
-        )
-
-    def _record_sent(self, activity_id: str, activity_blob: str) -> None:
-        """Publish the queued Offer as its one canonical entry (SYNC-09-002)."""
-        self._publish_sent_activity(
-            case_id=self.case_id,
-            activity_id=activity_id,
-            activity_blob=activity_blob,
-            semantic_type=OFFER_CASE_OWNERSHIP_TRANSFER_SEMANTIC_TYPE,
         )
 
     def _on_success(self, activity_id: str, activity_blob: str) -> None:

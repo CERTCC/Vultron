@@ -224,6 +224,8 @@ class EmitInviteActorToFullCaseNode(
     neither the queued Invite nor the join, so its redelivery runs afresh.
     """
 
+    _SENT_SEMANTIC_TYPE = FULL_CASE_INVITE_SEMANTIC_TYPE
+
     def __init__(
         self,
         case_id: str,
@@ -300,15 +302,6 @@ class EmitInviteActorToFullCaseNode(
             # The invitee's received Accept it follows from (ADR-0204).
             in_reply_to=self._followed_act_id(),
             at=self._require_act_instant(),
-        )
-
-    def _record_sent(self, activity_id: str, activity_blob: str) -> None:
-        # The commit is this node's child, run once the Invite is queued.
-        self._publish_sent_activity(
-            case_id=self.case_id,
-            activity_id=activity_id,
-            activity_blob=activity_blob,
-            semantic_type=FULL_CASE_INVITE_SEMANTIC_TYPE,
         )
 
     def _on_success(self, activity_id: str, activity_blob: str) -> None:
