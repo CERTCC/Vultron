@@ -119,16 +119,14 @@ runs it over the whole project (PAD-18-026, PAD-18-027).
 A command that starts many processes or uses much memory runs through
 `uv run python .agents/skills/shared/run-heavy.py`: `pytest -n auto` and the
 site build. Neither `pyright` nor `merged-tree-tests` is on the list: the local
-step runs pyright on the changed files and their test importers, which takes
-seconds to half a minute on a typical branch, CI's `lint-pyright` job owns the
-whole-project run (PAD-18-026, PAD-18-027), and a base overlap now runs no
-local test (PAD-18-024). A slice of more than `HEAVY_SLICE` files, a change to
-a widely imported module, takes a slot by itself (#7036, `pyright_changed.py`).
-Every slot container on a host shares one Docker VM, and each such command
-sizes itself to its own container without seeing the others, so concurrent
-runs end in memory kills and per-test timeouts (#5947). The 6-CPU slot cap is a
-ceiling, not a reserved share (ADR-0221); the lock adds the missing limit on
-how many heavy checks run at once.
+step runs pyright on the changed files only, which takes seconds, CI's
+`lint-pyright` job owns the whole-project run (PAD-18-026, PAD-18-027), and a
+base overlap now runs no local test (PAD-18-024). Every slot container on a
+host shares one Docker VM, and each such command sizes itself to its own
+container without seeing the others, so concurrent runs end in memory kills
+and per-test timeouts (#5947). The 6-CPU slot cap is a ceiling, not a reserved
+share (ADR-0221); the lock adds the missing limit on how many heavy checks run
+at once.
 
 - **Where it lives.** Slot lock files `heavy-<i>.lock` in
   `/home/vscode/.data/locks/`, inside the `${MAIN_NAME}-data` named volume every

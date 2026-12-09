@@ -3202,23 +3202,24 @@ groups:
         statement: >-
           A local gate's linter step MUST run ruff's linter and formatter over
           the whole repository, and pyright on the branch's changed Python
-          files and the test files that import a changed module, each inside
-          pyright's configured scope.
+          files that lie inside pyright's configured scope.
         rationale: >-
-          Type errors in a Pull Request's own files were the most frequent
-          reason a CI run failed, and pyright on a few files answers in
-          seconds, before CI would. A changed signature also breaks the
-          unchanged tests that call it, and those were most of the pyright
-          failures only CI found (#7036). ruff takes about a second over the
-          whole repository, so it needs no slice. A whole-project type check
-          is left to CI (PAD-18-027).
+          pyright on a few files answers in seconds, before CI would. Of 73
+          failed CI pyright runs (2026-11-12 to 2026-12-09), 67 had errors
+          only in the branch's changed files, 3 only in unchanged tests
+          importing a changed module, and 3 elsewhere (#7207). Adding those
+          tests makes the slice over 500 files, and a wait for a heavy-check
+          slot, on about a quarter of pull requests. ruff takes about a
+          second over the whole repository, so it needs no slice.
+          Whole-project pyright is CI's (PAD-18-027).
         verification: >-
           The `run-linters` skill runs `ruff check`, `ruff format` and
           `pyright-changed`. `test/metadata/test_gate_ceiling.py` checks the
           skill, and `test/metadata/test_pyright_changed.py` checks that
-          `pyright-changed` selects the changed Python files and the unchanged
-          test files importing them inside the `pyrightconfig.json` scope,
-          and passes when none changed.
+          `pyright-changed` selects the changed Python files inside the
+          `pyrightconfig.json` scope and no unchanged test file importing
+          them, runs pyright outside any heavy-check slot, and passes when
+          none changed.
       - id: PAD-18-027
         adr:
         - ADR-0221

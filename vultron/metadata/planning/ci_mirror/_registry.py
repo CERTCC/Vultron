@@ -29,8 +29,7 @@ and the checks that read the built site — are CI's, and each is in
 the mirror's former median 824 seconds on every push, and the required
 ``CI gate`` judges the jobs that run them, so dropping them locally leaves no
 check unenforced (PAD-18-031). pyright is mirrored on the branch's changed
-files and the test files importing them only, and CI's job checks the whole
-project (PAD-18-026, PAD-18-027).
+files only, and CI's job checks the whole project (PAD-18-026, PAD-18-027).
 One cheap step of the site job is mirrored all the same: the recorded-page
 check reads the commit's tree, not ``site/``, answers in about a second, and
 used to cost a CI round on many pull requests that add a page (PAD-18-035).
@@ -171,9 +170,9 @@ MIRROR_CHECKS: tuple[MirrorCheck, ...] = (
             "{base}",
         ),
         note=(
-            "pyright on the branch's changed files and the tests importing "
-            "them in pyright's scope, not the whole project CI checks "
-            "(PAD-18-026, PAD-18-027); " + _MEMOIZED_NOTE
+            "pyright on the branch's changed files in pyright's scope, not "
+            "the whole project CI checks (PAD-18-026, PAD-18-027); "
+            + _MEMOIZED_NOTE
         ),
     ),
     MirrorCheck(

@@ -352,9 +352,8 @@ later) are separate decisions. Apply
    uv run ruff check && "$G" pyright-changed-main vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed
    ```
 
-   ruff over the repository and pyright on the changed files and the test
-   files importing them; the whole-project pyright run is CI's (PAD-18-026,
-   PAD-18-027).
+   ruff over the repository and pyright on the changed files; the
+   whole-project pyright run is CI's (PAD-18-026, PAD-18-027).
 
    Do **not** run `pytest` here. The local gate — the linters plus the
    branch diff's targeted test set — runs once before the first push, in
