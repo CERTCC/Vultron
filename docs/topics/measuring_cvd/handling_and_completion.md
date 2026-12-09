@@ -120,6 +120,8 @@ An embargo ends at its recorded exit, or at the first public awareness, public e
 
 The record of each close names the completion events that came after it, and whose each one was.
 An event in the same ledger entry as the close ties with it and does not break it.
+A fix that is ready implies that its Vendor was aware, whether or not the history records the awareness.
+So a Vendor's fix after a Reporter's close breaks that close as the Vendor's awareness, unless the history records the awareness before the close.
 
 The Case Owner's close is not judged.
 Nothing is recorded after the case is fully closed (CM-23-013), so no completion event can follow the Case Owner's close.

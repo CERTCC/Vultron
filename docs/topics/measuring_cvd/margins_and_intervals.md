@@ -48,6 +48,13 @@ A negative margin means that the desideratum failed, and its size says how badly
 The desideratum keeps only the sign of the margin.
 Thus every desideratum has a margin, and the margin adds detail to the desideratum without replacing it.
 
+Some desiderata order several events before one event.
+For example, the completion goal orders each of the Vendor's completion events before its close ([Handling and Completion](handling_and_completion.md)).
+The margin of such a desideratum is the margin of the ordering that binds it, which is the shortest margin.
+If one ordering's margin is unknown, the margin of the desideratum is unknown.
+The completion goal counts only the completion events that the history contains.
+Thus an ordering whose first event has not come yet gives no bound, and the column shows that the event was not seen.
+
 A margin says how long, not whether that was long enough.
 
 ---
