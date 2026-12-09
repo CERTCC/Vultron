@@ -52,6 +52,7 @@ from vultron.measure.preferences.model import (
 from vultron.measure.preferences.terms import terms_marks
 from vultron.measure.preferences.terms_model import (
     EMBARGO_EXTENSION_THRESHOLD,
+    ExtensionShares,
 )
 
 logger = logging.getLogger(__name__)
@@ -398,6 +399,7 @@ def path_preferences(
     *,
     outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
     extension_threshold: timedelta = EMBARGO_EXTENSION_THRESHOLD,
+    extension_shares: ExtensionShares | None = None,
 ) -> PathPreferences:
     """Count the path preferences of the case *history* records.
 
@@ -417,6 +419,9 @@ def path_preferences(
         extension_threshold: The terms check's extension threshold
             (CEH-09-009, CEH-09-016): once every vendor's fix is ready, an extension
             adding more than it is bad to propose or accept.
+        extension_shares: The terms check's small-extension share and
+            quorum share (CEH-09-022, CEH-09-027, CEH-09-030); ``None``
+            takes this codebase's values, one-quarter and one.
 
     Returns:
         One :class:`ParticipantPathCounts` per participant, in the order the
@@ -455,7 +460,9 @@ def path_preferences(
             ],
             embargo_breaches=_breaches(history),
             terms_marks=terms_marks(
-                history, extension_threshold=extension_threshold
+                history,
+                extension_threshold=extension_threshold,
+                extension_shares=extension_shares,
             ),
         ),
     )

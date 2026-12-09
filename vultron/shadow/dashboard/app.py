@@ -38,7 +38,10 @@ from vultron.config import get_config
 from vultron.config.shadow import ShadowConfig
 from vultron.core.ports.case_reader import CaseReader
 from vultron.errors import VultronConfigError
-from vultron.measure.preferences import EMBARGO_OUTLIVE_ALLOWANCE
+from vultron.measure.preferences import (
+    EMBARGO_OUTLIVE_ALLOWANCE,
+    ExtensionShares,
+)
 from vultron.shadow.dashboard.page import TITLE, render
 from vultron.shadow.dashboard.source_menu import ChosenSource, choose_source
 from vultron.shadow.readers import CaseSource, configured_case_reader
@@ -68,6 +71,18 @@ def outlive_allowance(config: ShadowConfig) -> timedelta:
     if config.outlive_allowance is None:
         return EMBARGO_OUTLIVE_ALLOWANCE
     return config.outlive_allowance
+
+
+def extension_shares(config: ShadowConfig) -> ExtensionShares:
+    """The shares the page judges a reasonable extension by: each one
+    configured, or this codebase's value where none is set (CEH-09-030)."""
+    configured = {
+        "small_extension_share": config.small_extension_share,
+        "quorum_share": config.extension_quorum_share,
+    }
+    return ExtensionShares.model_validate(
+        {name: v for name, v in configured.items() if v is not None}
+    )
 
 
 # A typed node is a new cache entry; the bound keeps a session that tries
@@ -120,6 +135,7 @@ def main() -> None:
         reader,
         suggestions,
         outlive_allowance=outlive_allowance(config.shadow),
+        extension_shares=extension_shares(config.shadow),
     )
 
 

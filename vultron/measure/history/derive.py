@@ -104,7 +104,7 @@ from vultron.measure.history.snapshot import (
     roles_of,
     snapshot_records,
 )
-from vultron.measure.history.tracker import ParticipantTracker, reached_state
+from vultron.measure.history.tracker import ParticipantTracker, StepRecorder
 from vultron.measure.ledger import (
     CaseLedger,
     Dimension,
@@ -1032,18 +1032,14 @@ def derive_case_steps(
     managers = case_manager_ids(entries)
     creation_end = creation_end_of(entries, managers)
     deriver = _Deriver(case_managers=managers)
-    steps: list[ReachedState] = []
+    recorder = StepRecorder()
     for placed in ledger.rows:
         deriver.read(
             placed.data,
             placed.log_index,
             creation=placed.log_index < creation_end,
         )
-        steps.append(
-            reached_state(
-                deriver.participants.values(), deriver.pxa, deriver.register
-            )
-        )
+        recorder.record(placed.log_index, deriver)
     history = CaseEventHistory(
         case_id=ledger.case_id,
         source=ledger.source,
@@ -1060,9 +1056,10 @@ def derive_case_steps(
             if signal in deriver.signal_reports
         ],
         observations=deriver.observed.observations,
+        participant_roles=recorder.roles,
         last_committed_at=deriver.last_committed_at,
     )
-    return history, steps
+    return history, recorder.steps
 
 
 def read_case_event_histories(paths: Iterable[Path]) -> CaseEventHistories:

@@ -37,11 +37,13 @@ from vultron.measure.history import (
     CaseEventKind,
     EventKind,
     GapLabel,
+    ParticipantRoles,
 )
 from vultron.measure.ledger import LedgerSource
 from vultron.measure.preferences import (
     EMBARGO_EXTENSION_THRESHOLD,
     EmbargoTermsMark,
+    ExtensionShares,
     TermsDecision,
     terms_marks,
 )
@@ -71,6 +73,8 @@ class TermsHistory:
     """An event history built one event at a time."""
 
     events: list[CaseEvent] = field(default_factory=list)
+    roles: list[ParticipantRoles] = field(default_factory=list)
+    shares: ExtensionShares = field(default_factory=ExtensionShares)
 
     @property
     def next_index(self) -> int:
@@ -157,6 +161,29 @@ class TermsHistory:
             fields["committed_at"] = committed_at
         return self.add(EventKind.EMBARGO_REJECTED, **fields)
 
+    def seat(self, actor: str, *roles: str, joined: bool = True) -> int:
+        """Record *actor*'s case roles from a new entry on (CEH-04-028)."""
+        index = self.add(EventKind.REPORT_RECEIVED, participant=actor)
+        self.roles.append(
+            ParticipantRoles(
+                participant=actor,
+                log_index=index,
+                roles=tuple(sorted(roles)),
+                joined=joined,
+            )
+        )
+        return index
+
+    def answer(
+        self, actor: str, embargo_id: str, *, agreed: bool = True
+    ) -> int:
+        """*actor*'s consent row for *embargo_id* reads ``AGREED``, or
+        ``DECLINED`` when not *agreed*."""
+        kind = (
+            EventKind.CONSENT_AGREED if agreed else EventKind.CONSENT_DECLINED
+        )
+        return self.add(kind, participant=actor, embargo_id=embargo_id)
+
     def cancel(self, embargo_id: str) -> int:
         return self.add(
             EventKind.EMBARGO_CANCELLED, embargo_id=embargo_id, closed_by=OWNER
@@ -171,12 +198,17 @@ class TermsHistory:
             source=LedgerSource.COMPLETE_COPY,
             end_confirmed=True,
             events=list(self.events),
+            participant_roles=list(self.roles),
         )
 
     def marks(
         self, threshold: timedelta = EMBARGO_EXTENSION_THRESHOLD
     ) -> list[EmbargoTermsMark]:
-        return terms_marks(self.history(), extension_threshold=threshold)
+        return terms_marks(
+            self.history(),
+            extension_threshold=threshold,
+            extension_shares=self.shares,
+        )
 
     def mark(
         self,

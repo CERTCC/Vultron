@@ -314,8 +314,8 @@ Terms that end later than the embargo in force are an extension, and terms that 
 |---|---|---|
 | Reject the only proposal, no embargo in force | bad | good |
 | Propose or accept a first proposal | good | no mark |
-| Propose or accept an extension | no mark | bad if it adds more than the extension threshold |
-| Reject an extension | no mark | good if it adds more than the extension threshold |
+| Propose or accept an extension | good if it is reasonable | bad if it adds more than the extension threshold |
+| Reject an extension | bad if it is reasonable | good if it adds more than the extension threshold |
 | Propose or accept a shortening | no mark | good |
 | Reject a shortening | no mark | bad |
 | Propose or accept terms past one year | bad | bad |
@@ -328,6 +328,20 @@ The check reads no justification, so terms past 90 days and within one year are 
 
 The **extension threshold** is a parameter, 30 days in this codebase.
 A measure run sets another with the `extension_threshold` argument of `path_preferences()` in `vultron.measure.preferences`.
+
+While some vendor's fix is not ready, an extension is **reasonable** when it is small or when a quorum of participants agreed to it.
+Any other extension gets no mark then, because the case does not record why it was asked for.
+An extension is small when its end time is at most a share of the first activated embargo's length past that embargo's end time.
+The length runs from the moment the activation accepted that embargo, and later revisions change neither the length nor the end time.
+So the total time a run of extensions adds is counted, not each step.
+A Case Owner decision on an extension is quorum-agreed when at least a share of the counted participants agreed to the extension at the decision.
+The counted participants are every joined participant except the Case Owner and any participant whose only role is CASE_MANAGER.
+A participant that never answered has not agreed, and with no counted participant there is no quorum.
+A proposal is judged before anyone else has answered it, so only the small rule can make a proposal reasonable.
+
+The **small-extension share** is one-quarter in this codebase, and the **quorum share** is one, so every counted participant must agree.
+Both are choices of this prototype, and their production values are open policy questions.
+A measure run sets them with the `extension_shares` argument of `path_preferences()` or `case_standing()`, an `ExtensionShares` value.
 
 A proposal is judged on what its proposer could see: the embargo in force and each vendor's fix readiness at the ledger entry that its `ledgerPosition` names.
 A proposal with no position, or with a position past the entry that records it, is judged at that entry.

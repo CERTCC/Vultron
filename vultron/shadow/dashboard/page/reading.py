@@ -27,7 +27,10 @@ import streamlit as st
 
 from vultron.core.models.case_reading import CaseReading
 from vultron.logging_correlation import correlation_context
-from vultron.measure.preferences import EMBARGO_OUTLIVE_ALLOWANCE
+from vultron.measure.preferences import (
+    EMBARGO_OUTLIVE_ALLOWANCE,
+    ExtensionShares,
+)
 from vultron.shadow.analysis import analyse, point_analysis
 from vultron.shadow.dashboard import view
 from vultron.shadow.dashboard.page.common import logger
@@ -79,11 +82,17 @@ def _show_reading(
     draw: int = 0,
     *,
     outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
+    extension_shares: ExtensionShares | None = None,
 ) -> None:
     """Show *reading*: the scoreboard at the picked point, the narrative and
     the reader's report.  *draw* numbers the reading's draw in this run; the
-    outlive goal is judged against *outlive_allowance* (CEH-08-006)."""
-    analysis = analyse(reading, outlive_allowance=outlive_allowance)
+    outlive goal is judged against *outlive_allowance* (CEH-08-006), and a
+    reasonable extension by *extension_shares* (CEH-09-030)."""
+    analysis = analyse(
+        reading,
+        outlive_allowance=outlive_allowance,
+        extension_shares=extension_shares,
+    )
     shown, past_point, terms = analysis, False, None
     if analysis.narrative:
         point = _pick_point(case_id, analysis, draw)

@@ -40,6 +40,15 @@ page: the recorded demo cases, an outside system, or a running Vultron node
   deployment sets it as ``VULTRON_SHADOW__OUTLIVE_ALLOWANCE``, an ISO 8601
   duration such as ``PT48H``.  Unset, the tool uses the protocol default of
   24 hours.
+* ``small_extension_share`` and ``extension_quorum_share`` are the shares the
+  terms check judges a reasonable extension by while some vendor's fix is
+  not ready (CEH-09-030): an extension is small when it adds at most the
+  first share of the first activated embargo's length, and quorum-agreed
+  when at least the second share of the counted participants agreed to it.
+  The deployment sets them as ``VULTRON_SHADOW__SMALL_EXTENSION_SHARE`` and
+  ``VULTRON_SHADOW__EXTENSION_QUORUM_SHARE``, each a fraction such as
+  ``1/3`` or ``0.6``.  Unset, the tool uses this codebase's one-quarter and
+  one.
 
 An outside system's endpoint and credential are that connector's own
 settings, such as the ``vince:`` section.  The page never asks for a
@@ -55,7 +64,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from vultron.config.env_names import env_var_name
-from vultron.primitives import NonEmptyString
+from vultron.primitives import NonEmptyString, NonNegativeShare, ShareOfWhole
 
 #: The environment variable that names the node the live reader reads.
 SHADOW_NODE_URL_ENV_VAR = env_var_name(("shadow", "node_url"))
@@ -64,6 +73,14 @@ SHADOW_NODE_ACTOR_ID_ENV_VAR = env_var_name(("shadow", "node_actor_id"))
 #: The environment variable that sets the outlive allowance.
 SHADOW_OUTLIVE_ALLOWANCE_ENV_VAR = env_var_name(
     ("shadow", "outlive_allowance")
+)
+#: The environment variable that sets the small-extension share.
+SHADOW_SMALL_EXTENSION_SHARE_ENV_VAR = env_var_name(
+    ("shadow", "small_extension_share")
+)
+#: The environment variable that sets the extension quorum share.
+SHADOW_EXTENSION_QUORUM_SHARE_ENV_VAR = env_var_name(
+    ("shadow", "extension_quorum_share")
 )
 #: The connector the outside-system source reads through when
 #: ``connector`` is unset: VINCE's, by its entry-point name.
@@ -99,6 +116,15 @@ class ShadowConfig(BaseModel):
             attacks is first reported, for the case to meet the outlive
             goal (CEH-08-006).  Not negative.  When it is ``None`` the
             tool uses the protocol default, 24 hours.  Default ``None``.
+        small_extension_share: How much of the first activated embargo's
+            length an extension may add, in total, and still be small
+            (CEH-09-030).  Not negative.  When it is ``None`` the tool uses
+            one-quarter.  Default ``None``.
+        extension_quorum_share: How much of the counted participants must
+            agree to an extension for a Case Owner decision on it to be
+            quorum-agreed (CEH-09-030).  More than zero and at most one.
+            When it is ``None`` the tool uses one, every counted
+            participant.  Default ``None``.
     """
 
     # A validation error names the field but never quotes its input, so a
@@ -110,6 +136,8 @@ class ShadowConfig(BaseModel):
     node_url: NonEmptyString | None = None
     node_actor_id: NonEmptyString | None = None
     outlive_allowance: timedelta | None = None
+    small_extension_share: NonNegativeShare | None = None
+    extension_quorum_share: ShareOfWhole | None = None
 
     @field_validator("outlive_allowance")
     @classmethod

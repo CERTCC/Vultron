@@ -141,6 +141,10 @@ services:
       # The outlive allowance, an ISO 8601 duration such as PT48H; unset
       # means the 24-hour protocol default (CEH-08-006).
       - VULTRON_SHADOW__OUTLIVE_ALLOWANCE
+      # The terms check's shares for a reasonable extension, each a
+      # fraction such as 1/3; unset means one-quarter and one (CEH-09-030).
+      - VULTRON_SHADOW__SMALL_EXTENSION_SHARE
+      - VULTRON_SHADOW__EXTENSION_QUORUM_SHARE
     # The demo stack's network, so the tool reaches a node by its service
     # name. Both Compose files share one project name (docker/.env), so
     # this is the network the demo nodes are on.

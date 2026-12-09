@@ -37,7 +37,7 @@ from vultron.metadata.docs.config_reference.errors import (
     ConfigReferenceError,
     field_ref,
 )
-from vultron.primitives import NonEmptyString
+from vultron.primitives import NonEmptyString, NonNegativeShare, ShareOfWhole
 
 #: Labels for scalar types, checked in order: ``bool`` before ``int`` because
 #: ``bool`` subclasses ``int``. An ``Enum`` is labeled before these by its values.
@@ -140,6 +140,8 @@ def _member_label(annotation: object) -> str:
     """
     if annotation == NonEmptyString:
         return "non-empty string"
+    if annotation in (NonNegativeShare, ShareOfWhole):
+        return _share_label(annotation)
     if get_origin(annotation) is Literal:
         return _literal_label(annotation)
     if get_origin(annotation) is list:
@@ -171,26 +173,55 @@ def _type_label(annotation: object, bounds: str) -> str:
     return f"{label}, or unset" if nullable else label
 
 
-def _bounds(model: type[BaseModel], name: str, field: FieldInfo) -> str:
-    """Return the field's numeric bounds as Markdown, e.g. ``≥ 1``.
+def _render_bounds(metadata: list[Any], where: str) -> str:
+    """Return the numeric bounds in *metadata* as Markdown, e.g. ``≥ 1``.
 
     Raises:
-        ConfigReferenceError: The field carries a constraint the page cannot
-            render, which would otherwise be dropped from the page silently.
+        ConfigReferenceError: *metadata* carries a constraint the page cannot
+            render, which would otherwise be dropped from the page silently;
+            *where* names its owner.
     """
     parts: list[str] = []
-    for item in field.metadata:
+    for item in metadata:
         for kind, attr, symbol in _BOUND_SYMBOLS:
             if isinstance(item, kind):
                 parts.append(f"{symbol} {getattr(item, attr)}")
                 break
         else:
             raise ConfigReferenceError(
-                f"{field_ref(model, name)} carries constraint {item!r}, which"
+                f"{where} carries constraint {item!r}, which"
                 " the configuration reference page cannot render; add it to"
                 " vultron.metadata.docs.config_reference.settings._BOUND_SYMBOLS."
             )
     return ", ".join(parts)
+
+
+def _bounds(model: type[BaseModel], name: str, field: FieldInfo) -> str:
+    """Return the field's numeric bounds as Markdown, e.g. ``≥ 1``.
+
+    Raises:
+        ConfigReferenceError: The field carries a constraint the page cannot
+            render.
+    """
+    return _render_bounds(field.metadata, field_ref(model, name))
+
+
+def _share_label(annotation: object) -> str:
+    """Return the label of a share type, its bounds read from the type's own
+    ``Field`` so the page cannot drift from the validation.
+
+    Raises:
+        ConfigReferenceError: The type carries a constraint the page cannot
+            render.
+    """
+    constraints = [
+        item
+        for meta in get_args(annotation)[1:]
+        if isinstance(meta, FieldInfo)
+        for item in meta.metadata
+    ]
+    bounds = _render_bounds(constraints, repr(annotation))
+    return f"fraction, such as `1/3` or `0.6` ({bounds})"
 
 
 def _default_value(

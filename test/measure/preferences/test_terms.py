@@ -74,8 +74,8 @@ _ROWS = [
     ("first", R, TermsRule.REJECT_ONLY_PROPOSAL, BAD, GOOD),
     ("first", P, TermsRule.FIRST_PROPOSAL, GOOD, NONE),
     ("first", A, TermsRule.FIRST_PROPOSAL, GOOD, NONE),
-    # Not ready, an extension that is not reasonable gets no mark; the
-    # reasonable extension is #7123.
+    # Not ready, an extension that is neither small nor quorum-agreed gets
+    # no mark (CEH-09-018); test_reasonable_extension.py marks the others.
     ("extension", P, TermsRule.EXTENSION, NONE, BAD),
     ("extension", A, TermsRule.EXTENSION, NONE, BAD),
     ("extension", R, TermsRule.REJECT_EXTENSION, NONE, GOOD),
