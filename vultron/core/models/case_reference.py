@@ -22,7 +22,7 @@ and its ``rel`` values say what kind of resource it is.  Those values are the
 CVE JSON schema reference tags written as RFC 8288 link relation types
 (ADR-0187; ``docs/ns/index.md`` § "Link relation types").
 
-The reference also states, in ``exposure``, whether its resource is private,
+The reference also states, in ``visibility``, whether its resource is private,
 public without disclosing the vul, or public and disclosing it, as the
 participant that offers it judges it (ADR-0228, CM-05-022).  A Link may name a
 case Note by its id, so a mitigation or detection written as a Note becomes a
@@ -223,8 +223,8 @@ class CaseReferenceLink(ValidatedAssignmentMixin, BaseModel):
         return v
 
 
-class CaseReferenceExposure(StrEnum):
-    """How far the resource a :class:`CaseReference` points at is exposed
+class CaseReferenceVisibility(StrEnum):
+    """Who can see the resource a :class:`CaseReference` points at
     (CM-05-022, ADR-0228).
 
     One value states both whether the resource is public and whether it
@@ -247,7 +247,7 @@ class CaseReferenceExposure(StrEnum):
     @property
     def is_public(self) -> bool:
         """Whether the resource is public, disclosing or not."""
-        return self is not CaseReferenceExposure.PRIVATE
+        return self is not CaseReferenceVisibility.PRIVATE
 
 
 class CaseReference(CoreObject):
@@ -267,9 +267,9 @@ class CaseReference(CoreObject):
             Its ``href`` may be the id of a Note of the same case
             (CM-05-027).
         name: Optional human-readable title for the reference.
-        exposure: Required: whether the referenced resource is private,
+        visibility: Required: whether the referenced resource is private,
             public without disclosing the vul, or public and disclosing it
-            (:class:`CaseReferenceExposure`; CM-05-022, CM-05-023).
+            (:class:`CaseReferenceVisibility`; CM-05-022, CM-05-023).
     """
 
     # Every author states it (ADR-0176), and a receiver refuses a received
@@ -293,7 +293,7 @@ class CaseReference(CoreObject):
     )
     # The offerer states it, and nothing reads a default into an unstated
     # one (CM-05-023).
-    exposure: CaseReferenceExposure = Field(
+    visibility: CaseReferenceVisibility = Field(
         json_schema_extra=vultron_property(
             (
                 "Whether the resource a case reference points at is private, "
@@ -313,7 +313,7 @@ def case_reference_from_link(
     The reference's ``url`` is the Link without its ``name``, which becomes
     the reference's own ``name``.  *published* is the instant of the act
     that creates it (ADR-0176).  It is ``private``: the Link states no
-    exposure, so the reference claims no publication (CM-05-029).
+    visibility, so the reference claims no publication (CM-05-029).
 
     It lives beside :class:`CaseReference` so every builder of a reference
     from a stated Link shares one ``private`` default;
@@ -324,7 +324,7 @@ def case_reference_from_link(
             href=link.href, media_type=link.media_type, rel=list(link.rel)
         ),
         name=link.name,
-        exposure=CaseReferenceExposure.PRIVATE,
+        visibility=CaseReferenceVisibility.PRIVATE,
         published=published,
         updated=published,
     )
@@ -336,7 +336,7 @@ __all__ = [
     "CVE_REFERENCE_TAGS",
     "CVE_REFERENCE_TAG_RELS",
     "CaseReference",
-    "CaseReferenceExposure",
+    "CaseReferenceVisibility",
     "CaseReferenceLink",
     "case_reference_from_link",
 ]

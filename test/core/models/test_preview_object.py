@@ -45,8 +45,8 @@ from vultron.core.models.case_preview import (
 from vultron.core.models.case_preview_profile import INVITATION_PROFILE
 from vultron.core.models.case_reference import (
     CaseReference,
-    CaseReferenceExposure,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import EmDimension
@@ -457,7 +457,7 @@ def test_a_loose_form_loosens_a_field_its_class_narrows() -> None:
     reference = make(
         CaseReference,
         url=CaseReferenceLink(href="https://example.org/x"),
-        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
     )
 
     shown = to_loose(reference)

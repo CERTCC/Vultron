@@ -32,7 +32,7 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_reference import (
     CaseReference,
-    CaseReferenceExposure,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.report import VulnerabilityReport
@@ -62,7 +62,7 @@ def _instances() -> dict[str, CoreObject]:
         "CaseReference": make(
             CaseReference,
             url={"href": "https://example.org/advisory"},
-            exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
+            visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         ),
         "case actor (VultronService)": make(
             VultronService,

@@ -14,7 +14,7 @@
 
 An update changes only the fields its sender supplies, so a field the body
 leaves to its default must not reach the trigger request as one it set
-(CM-36-007).  A reference offer passes on its exposure (CM-05-028).
+(CM-36-007).  A reference offer passes on its visibility (CM-05-028).
 """
 
 from typing import cast
@@ -26,7 +26,7 @@ from vultron.adapters.driving.fastapi.routers import trigger_content_offer
 from vultron.adapters.driving.fastapi.routers.trigger_content_offer import (
     _supplied,
 )
-from vultron.core.models.case_reference import CaseReferenceExposure
+from vultron.core.models.case_reference import CaseReferenceVisibility
 from vultron.core.ports.datalayer import DataLayer
 from vultron.core.ports.trigger_dispatcher import TriggerDispatcher
 from vultron.core.use_cases.triggers.request_bodies import (
@@ -72,11 +72,11 @@ def test_an_update_body_passes_on_only_the_fields_it_sets() -> None:
 
 
 @pytest.mark.spec("CM-05-028")
-@pytest.mark.parametrize("exposure", list(CaseReferenceExposure), ids=str)
-def test_the_reference_route_passes_on_the_exposure(
-    monkeypatch: pytest.MonkeyPatch, exposure: CaseReferenceExposure
+@pytest.mark.parametrize("visibility", list(CaseReferenceVisibility), ids=str)
+def test_the_reference_route_passes_on_the_visibility(
+    monkeypatch: pytest.MonkeyPatch, visibility: CaseReferenceVisibility
 ) -> None:
-    """The route hands the trigger the exposure its body states (ADR-0228)."""
+    """The route hands the trigger the visibility its body states (ADR-0228)."""
     captured: list[object] = []
 
     def _run_trigger(request: object, **_: object) -> None:
@@ -87,7 +87,7 @@ def test_the_reference_route_passes_on_the_exposure(
         {
             "case_id": _CASE,
             "url": {"href": "https://example.org/advisories/a1"},
-            "exposure": exposure.value,
+            "visibility": visibility.value,
         }
     )
 
@@ -101,5 +101,5 @@ def test_the_reference_route_passes_on_the_exposure(
 
     (request,) = captured
     assert isinstance(request, OfferCaseReferenceToCaseTriggerRequest)
-    assert request.exposure is exposure
-    assert request.offered_fields["exposure"] is exposure
+    assert request.visibility is visibility
+    assert request.offered_fields["visibility"] is visibility

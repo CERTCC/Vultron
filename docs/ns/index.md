@@ -79,7 +79,6 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `evidence` | set of iri | The evidence for a public-state basis, as case references in the CVE reference format |
 | `expectedSenderSequence` | plain | On a refusal notice for an activity's senderSequence: the positive integer the CASE_MANAGER expects next from that sender, so the sender numbers its next activity for the case no lower |
 | `exploitPublic` | plain | Whether a case proposer states that an exploit is public |
-| `exposure` | plain | Whether the resource a case reference points at is private, public without disclosing the vulnerability, or public and disclosing it |
 | `failureClass` | iri | The URI of the class of failure that stopped a received activity from being processed |
 | `flags` | json | The CSAF flags a product status states for its product, with no product or group ids of their own |
 | `genesisHash` | plain | The hash that starts a case's ledger chain, computed from its owner; the first ledger entry's prevLogHash |
@@ -145,6 +144,7 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `value` | plain | The ID a participant's own system gives a case, such as a ticket number, as opaque text |
 | `vendors` | set of iri | The ids of the vendors whose readiness to fix made the quorum that ended an embargo |
 | `vfState` | plain | A vendor participant's vendor-awareness and fix-readiness (V, F) dimensions of the Case State (CS), as one state name |
+| `visibility` | plain | Whether the resource a case reference points at is private, public without disclosing the vulnerability, or public and disclosing it |
 | `vulNotes` | list | The text notes about a vulnerability, each an object in the note shape of CSAF 2.1, in the order the author gave them |
 | `vulnerabilityItem` | iri | The id of the vulnerability item a product status is about |
 | `vulnerabilityItems` | set of iri | The vulnerabilities a case covers, each a VulnerabilityItem or its id |
@@ -188,9 +188,9 @@ Every other tag is a URI under `https://certcc.github.io/Vultron/ns/rel/`, for e
 
 This table must list exactly the `rel` values a case reference accepts.
 
-## Exposure
+## Visibility
 
-A `CaseReference` states how far the resource it points at is exposed, in the required field `exposure`.
+A `CaseReference` states who can see the resource it points at, and whether it discloses the vul, in the required field `visibility`.
 Its value is one of three:
 
 - `private`: the resource is not public, such as a workaround the participants hold during an embargo or a Note of the case.
@@ -198,9 +198,9 @@ Its value is one of three:
 - `public_disclosing`: the resource is public, and an adversary could reproduce the vul from it in short order.
 
 Knowing only that a product has a problem does not, by itself, disclose it.
-A receiver refuses a case reference without `exposure`, or with any other value.
-The exposure is the offering participant's claim.
-The CASE_MANAGER verifies it through the `AdmitCaseContentOffer` Evaluator call-out ([CM-34-010](../reference/vultron-spec/requirements/case-management.md#cm-34-010)), which judges the whole offered reference, its exposure included, and an admitted reference keeps the exposure as offered.
+A receiver refuses a case reference without `visibility`, or with any other value.
+The visibility is the offering participant's claim.
+The CASE_MANAGER verifies it through the `AdmitCaseContentOffer` Evaluator call-out ([CM-34-010](../reference/vultron-spec/requirements/case-management.md#cm-34-010)), which judges the whole offered reference, its visibility included, and an admitted reference keeps the visibility as offered.
 The prototype stubs that call-out: by default it holds the offer for the CASE_MANAGER to decide, and a deployment may set it to admit every admissible offer, but it remains a decision point.
 
 ```json
@@ -214,12 +214,12 @@ The prototype stubs that call-out: by default it holds the offer for the CASE_MA
     "mediaType": "text/html",
     "rel": ["https://certcc.github.io/Vultron/ns/rel/vendor-advisory"]
   },
-  "exposure": "public_disclosing"
+  "visibility": "public_disclosing"
 }
 ```
 
 A Link's `href` may be the id of a Note of the same case.
-A mitigation or detection written as Note text is a reference tagged `mitigation` or `signature`, with `exposure` `private`, whose Link names the Note.
+A mitigation or detection written as Note text is a reference tagged `mitigation` or `signature`, with `visibility` `private`, whose Link names the Note.
 
 ## Usage in wire messages
 

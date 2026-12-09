@@ -25,8 +25,8 @@ from pydantic import Field, model_validator
 
 from vultron.core.models.base import NonEmptyString
 from vultron.core.models.case_reference import (
-    CaseReferenceExposure,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.product import (
     ProductBranch,
@@ -94,13 +94,13 @@ class OfferCaseReferenceToCaseRequest(CaseTriggerRequest):
 
     The reference the participant proposes: its ``url`` Link (``href``, and
     optionally ``name``, ``mediaType`` and ``rel``), an optional ``name``
-    and the resource's ``exposure`` (CM-05-005, CM-05-022, CM-34-003).  The
+    and the resource's ``visibility`` (CM-05-005, CM-05-022, CM-34-003).  The
     ``href`` may be the id of a Note of the case (CM-05-027).
     """
 
     url: CaseReferenceLink
     name: NonEmptyString | None = None
-    exposure: CaseReferenceExposure
+    visibility: CaseReferenceVisibility
 
     @property
     def offered_fields(self) -> dict[str, object]:
@@ -108,7 +108,7 @@ class OfferCaseReferenceToCaseRequest(CaseTriggerRequest):
         return {
             "url": self.url,
             "name": self.name,
-            "exposure": self.exposure,
+            "visibility": self.visibility,
         }
 
 

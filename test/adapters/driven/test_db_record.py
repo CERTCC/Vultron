@@ -40,7 +40,7 @@ from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_proposal import CaseProposal
 from vultron.core.models.case_reference import (
     CaseReference,
-    CaseReferenceExposure,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.embargo_event import EmbargoEvent
@@ -450,7 +450,7 @@ def _make_wire_case_reference() -> CaseReference:
 
     return make(
         as_CaseReference,
-        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         url={"href": "https://example.org/cases/ext-case-2401"},
     )
 

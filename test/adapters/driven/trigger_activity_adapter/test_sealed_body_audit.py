@@ -63,8 +63,8 @@ from vultron.core.models.case_naming import CASE_NAMING_ACTIVITY_TYPES
 from vultron.core.models.case_proposal import CaseProposal
 from vultron.core.models.case_reference import (
     CaseReference,
-    CaseReferenceExposure,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_termination import EmbargoTermination
@@ -597,7 +597,7 @@ RECIPES: dict[str, Recipe] = {
         reference=make(
             CaseReference,
             url={"href": "https://example.org/a"},
-            exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
+            visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         ),
         case_id=w.case_id,
         actor=_CASE_ACTOR,
@@ -869,7 +869,7 @@ RECIPES: dict[str, Recipe] = {
     ).offer_case_reference_to_case(
         reference=make(
             CaseReference,
-            exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
+            visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
             url=CaseReferenceLink(href="https://example.org/advisories/a1"),
         ),
         case_id=w.case_id,

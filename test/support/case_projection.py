@@ -55,8 +55,8 @@ from vultron.core.models.case_projection import (
 )
 from vultron.core.models.case_reference import (
     CaseReference,
-    CaseReferenceExposure,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.base import MessageSemantics
@@ -168,7 +168,7 @@ def projected_case(**fields: Any) -> VulnerabilityCase:
                 CaseReference,
                 context=CASE_ID,
                 name="The vendor's bulletin",
-                exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
+                visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
                 url=CaseReferenceLink(
                     href="https://vendor.example.org/bulletins/17"
                 ),

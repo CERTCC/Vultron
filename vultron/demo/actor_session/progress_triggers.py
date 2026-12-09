@@ -20,8 +20,8 @@ from typing import Any, cast
 from vultron.core.models._helpers import authored_times
 from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
-    CaseReferenceExposure,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.embargo_termination import ThreatSignal
 from vultron.core.models.public_state_basis import (
@@ -63,7 +63,7 @@ def own_publication_basis(
                     rel=[CVE_REFERENCE_TAG_RELS["related"]],
                 ),
                 name="Public advisory",
-                exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
+                visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
                 **authored_times(at),
             )
         ],

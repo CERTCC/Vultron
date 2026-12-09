@@ -357,7 +357,7 @@ def marked_case_records(
                 "rel": [CVE_REFERENCE_TAG_RELS["issue-tracking"]],
             },
             "name": f"Tracker case {marker}",
-            "exposure": "private",
+            "visibility": "private",
         }
     ]
     vendor = _vendor_participant()

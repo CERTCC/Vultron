@@ -146,7 +146,7 @@ _BODIES: dict[str, dict[str, Any]] = {
     "offer-case-reference-to-case": {
         "case_id": _CASE,
         "url": {"href": "https://example.org/advisories/a1"},
-        "exposure": "public_not_disclosing",
+        "visibility": "public_not_disclosing",
     },
     "offer-vulnerability-item-update": {
         "case_id": _CASE,
@@ -764,22 +764,22 @@ _REFERENCE_ROW = next(
 
 @pytest.mark.spec("CM-05-023")
 @pytest.mark.parametrize(
-    "exposure",
+    "visibility",
     [
-        pytest.param({}, id="no-exposure"),
-        pytest.param({"exposure": "public"}, id="not-one-of-the-three"),
+        pytest.param({}, id="no-visibility"),
+        pytest.param({"visibility": "public"}, id="not-one-of-the-three"),
         pytest.param(
             {"public": True, "disclosesVul": True}, id="the-old-markers"
         ),
     ],
 )
-def test_the_reference_route_refuses_a_body_without_a_valid_exposure(
+def test_the_reference_route_refuses_a_body_without_a_valid_visibility(
     client: TestClient,
     route_paths: dict[tuple[Any, str], str],
     dispatcher: _CannedDispatcher,
-    exposure: dict[str, object],
+    visibility: dict[str, object],
 ) -> None:
-    """A reference body with no ``exposure``, or one outside the three
+    """A reference body with no ``visibility``, or one outside the three
     values, is refused with 422 before any trigger runs."""
     path = route_paths[(_REFERENCE_ROW.exposure, _REFERENCE_ROW.verb)].replace(
         "{actor_id}", _ACTOR
@@ -787,8 +787,8 @@ def test_the_reference_route_refuses_a_body_without_a_valid_exposure(
     body = {
         key: value
         for key, value in _BODIES[_REFERENCE_ROW.verb].items()
-        if key != "exposure"
+        if key != "visibility"
     }
-    resp = client.post(path, json={**body, **exposure})
+    resp = client.post(path, json={**body, **visibility})
     assert resp.status_code == 422, resp.text
     assert dispatcher.calls == []

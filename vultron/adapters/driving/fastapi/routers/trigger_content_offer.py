@@ -282,11 +282,11 @@ def trigger_add_product_status(
     description=(
         "Queues Offer(Add(CaseReference)[target=VulnerabilityCase]), the "
         "proposed reference with its id, its url Link and its resource's "
-        "exposure, addressed to the case's CASE_MANAGER alone (CM-34-003, "
-        "PCR-08-001).  The body states ``exposure``: ``private``, "
+        "visibility, addressed to the case's CASE_MANAGER alone (CM-34-003, "
+        "PCR-08-001).  The body states ``visibility``: ``private``, "
         "``public_not_disclosing`` or ``public_disclosing``.  The CASE_MANAGER"
         " admits or declines it.  Returns 422 and queues nothing when the "
-        "body states no valid ``exposure`` (CM-05-023), or when the actor is "
+        "body states no valid ``visibility`` (CM-05-023), or when the actor is "
         "not an active participant of the case (CM-34-009)."
     ),
     operation_id="actors_trigger_offer_case_reference_to_case",
@@ -311,7 +311,7 @@ def trigger_offer_case_reference_to_case(
             case_id=body.case_id,
             url=body.url,
             name=body.name,
-            exposure=body.exposure,
+            visibility=body.visibility,
         ),
         dispatcher=dispatcher,
         dl=actor_dl,

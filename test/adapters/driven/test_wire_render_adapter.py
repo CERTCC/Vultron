@@ -39,7 +39,7 @@ from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_reference import (
     CaseReference,
-    CaseReferenceExposure,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.embargo_policy import EmbargoPolicy
@@ -113,7 +113,7 @@ def test_render_case_reference(adapter: As2WireRenderAdapter) -> None:
     obj = make(
         CaseReference,
         url={"href": "https://example.org/ref"},
-        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
     )
     result = adapter.render(obj)
     _assert_wire_dict(result, "CaseReference")

@@ -16,7 +16,7 @@
 """The public profile's cut of a case's references (CM-05-022).
 
 A public advisory shows what is published: the profile keeps only the held
-references whose ``exposure`` is ``public_not_disclosing`` or
+references whose ``visibility`` is ``public_not_disclosing`` or
 ``public_disclosing``, on the case and on each vulnerability item
 (:data:`~vultron.core.models.case_projection_profile.PUBLIC_PROFILE`).
 """
@@ -34,14 +34,14 @@ def _public_only(
 ) -> list[CaseReference]:
     """The held references in *references* whose resource is public.
 
-    A reference held by id alone states no exposure the profile can read, so
+    A reference held by id alone states no visibility the profile can read, so
     it is left out with the private ones (CM-05-022).
     """
     return [
         reference
         for reference in references
         if isinstance(reference, CaseReference)
-        and reference.exposure.is_public
+        and reference.visibility.is_public
     ]
 
 

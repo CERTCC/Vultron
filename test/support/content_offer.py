@@ -54,8 +54,8 @@ from vultron.core.models.actor import VultronOrganization, VultronService
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_reference import (
     CaseReference,
-    CaseReferenceExposure,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.use_case_result import ActivityResult, HandlerResult
 from vultron.core.models.vulnerability_item import (
@@ -136,7 +136,7 @@ def _reference() -> CaseReference:
         id_=f"{CASE_ID}/references/offered",
         url=CaseReferenceLink(href="https://example.org/patches/widget"),
         name="Vendor patch",
-        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         context=CASE_ID,
     )
 
@@ -439,7 +439,7 @@ def run_offer_trigger(
     dl: SqliteDataLayer, kind: OfferKind, actor_id: str, **reference: Any
 ) -> ActivityResult:
     """Run *kind*'s offer trigger as *actor_id*; *reference* overrides a
-    reference offer's request fields, such as its exposure."""
+    reference offer's request fields, such as its visibility."""
     if kind is ITEM_UPDATE:
         use_case: SvcActivityTriggerBase = (
             SvcOfferVulnerabilityItemUpdateUseCase(
@@ -477,7 +477,7 @@ def run_offer_trigger(
                         href="https://example.org/patches/w"
                     ),
                     "name": "Vendor patch",
-                    "exposure": "public_not_disclosing",
+                    "visibility": "public_not_disclosing",
                     **reference,
                 }
             ),

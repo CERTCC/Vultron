@@ -23,8 +23,8 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_reference import (
     CaseReference,
-    CaseReferenceExposure,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import PxaDimension
@@ -51,7 +51,7 @@ CASE_ID = "https://example.org/cases/case-01"
 def _reference(name: str, href: str | None = None) -> CaseReference:
     return make(
         CaseReference,
-        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         id_=f"https://example.org/refs/{name}",
         url=CaseReferenceLink(href=href or f"https://news.example/{name}"),
     )
@@ -117,7 +117,7 @@ def test_a_reference_the_case_lists_is_not_new(
     same_link = _reference("same-link", href=held.url.href)
     same_id = make(
         CaseReference,
-        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         id_=held.id_,
         url=CaseReferenceLink(href="https://news.example/moved"),
     )
@@ -152,7 +152,7 @@ def test_a_stored_copy_of_the_same_reference_is_new_not_a_clash(
     dl.create(stored)
     sent = make(
         CaseReference,
-        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         id_=stored.id_,
         name="the sender's own title",
         url=CaseReferenceLink(href=stored.url.href),
@@ -194,7 +194,7 @@ def test_a_later_reference_reusing_an_earlier_id_is_held(
     first = _reference("a")
     same_id = make(
         CaseReference,
-        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         id_=first.id_,
         url=CaseReferenceLink(href="https://news.example/elsewhere"),
     )

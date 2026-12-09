@@ -32,8 +32,8 @@ from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_reference import (
     CaseReference,
-    CaseReferenceExposure,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.events import MessageSemantics
@@ -163,7 +163,7 @@ def _reference() -> CaseReference:
         CaseReference,
         id_=f"{CASE_ID}/references/slot-reference",
         url=CaseReferenceLink(href="https://example.org/patches/slot"),
-        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         context=CASE_ID,
     )
 

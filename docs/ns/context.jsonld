@@ -100,7 +100,6 @@
       },
       "expectedSenderSequence": "vultron:expectedSenderSequence",
       "exploitPublic": "vultron:exploitPublic",
-      "exposure": "vultron:exposure",
       "failureClass": {
         "@id": "vultron:failureClass",
         "@type": "@id"
@@ -275,6 +274,7 @@
         "@container": "@set"
       },
       "vfState": "vultron:vfState",
+      "visibility": "vultron:visibility",
       "vulNotes": {
         "@id": "vultron:vulNotes",
         "@container": "@list"

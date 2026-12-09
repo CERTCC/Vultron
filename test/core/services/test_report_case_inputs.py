@@ -21,8 +21,8 @@ from vultron.core.models.case_proposal import (
     ProposedVulnerabilityItem,
 )
 from vultron.core.models.case_reference import (
-    CaseReferenceExposure,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.report_claims import (
     CaseSplitDifference,
@@ -556,7 +556,7 @@ def test_a_reference_built_from_a_stated_link_is_private() -> None:
         CaseReferenceLink(href="https://example.org/a"), published=_NOW
     )
     for ref in (claimed, stated):
-        assert ref.exposure is CaseReferenceExposure.PRIVATE
+        assert ref.visibility is CaseReferenceVisibility.PRIVATE
 
 
 @pytest.mark.spec("CSAF-03-008")

@@ -10,7 +10,7 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""A case reference's exposure, end to end (ADR-0228).
+"""A case reference's visibility, end to end (ADR-0228).
 
 The offerer states it in its ``offer-case-reference-to-case`` trigger, the
 Offer carries it, and the CASE_MANAGER records it as offered when it admits
@@ -42,8 +42,8 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
     CaseReference,
-    CaseReferenceExposure,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.note import VultronNote
 from vultron.core.use_cases.triggers.requests import (
@@ -57,9 +57,9 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 _MITIGATION = CVE_REFERENCE_TAG_RELS["mitigation"]
 _NOTE_ID = f"{CASE_ID}/notes/workaround"
 
-#: Each exposure a reference may state, named for its test id.
-each_exposure = pytest.mark.parametrize(
-    "exposure", list(CaseReferenceExposure), ids=str
+#: Each visibility a reference may state, named for its test id.
+each_visibility = pytest.mark.parametrize(
+    "visibility", list(CaseReferenceVisibility), ids=str
 )
 
 
@@ -90,37 +90,37 @@ def _admitted(dl: SqliteDataLayer, offer: as_Offer) -> CaseReference:
     return stored
 
 
-def _admitted_exposure(dl: SqliteDataLayer) -> str:
-    """The exposure the CASE_MANAGER's change entry records."""
+def _admitted_visibility(dl: SqliteDataLayer) -> str:
+    """The visibility the CASE_MANAGER's change entry records."""
     change = entries(dl)[-1]
     assert change.semantic_type == REFERENCE.change_type
-    return change.payload_snapshot["object"]["exposure"]
+    return change.payload_snapshot["object"]["visibility"]
 
 
 @pytest.mark.spec("CM-05-022")
 @pytest.mark.spec("CM-05-028")
-@each_exposure
-def test_the_trigger_offers_the_exposure_and_the_case_manager_records_it(
-    exposure: CaseReferenceExposure,
+@each_visibility
+def test_the_trigger_offers_the_visibility_and_the_case_manager_records_it(
+    visibility: CaseReferenceVisibility,
 ) -> None:
     """The trigger's Offer, as sent, reaches the CASE_MANAGER, whose change
-    entry and stored reference keep the exposure as offered."""
+    entry and stored reference keep the visibility as offered."""
     offerer = store(OFFERER_ID)
-    run_offer_trigger(offerer, REFERENCE, OFFERER_ID, exposure=exposure)
+    run_offer_trigger(offerer, REFERENCE, OFFERER_ID, visibility=visibility)
     (sent,) = queued_bodies(offerer)
-    assert _offered_reference(sent)["exposure"] == exposure.value
+    assert _offered_reference(sent)["visibility"] == visibility.value
 
     offer = parse_activity(sent)
     assert isinstance(offer, as_Offer)
     manager = store(CASE_MANAGER_ID)
     stored = _admitted(manager, offer)
 
-    assert stored.exposure is exposure
-    assert _admitted_exposure(manager) == exposure.value
+    assert stored.visibility is visibility
+    assert _admitted_visibility(manager) == visibility.value
 
 
 @pytest.mark.spec("CM-05-023")
-def test_the_trigger_request_requires_the_exposure() -> None:
+def test_the_trigger_request_requires_the_visibility() -> None:
     with pytest.raises(ValidationError) as exc_info:
         OfferCaseReferenceToCaseTriggerRequest.model_validate(
             {
@@ -130,37 +130,37 @@ def test_the_trigger_request_requires_the_exposure() -> None:
             }
         )
     assert [(e["loc"], e["type"]) for e in exc_info.value.errors()] == [
-        (("exposure",), "missing")
+        (("visibility",), "missing")
     ]
 
 
 @pytest.mark.spec("CM-05-023")
-def test_the_trigger_refuses_an_exposure_outside_the_three() -> None:
+def test_the_trigger_refuses_an_visibility_outside_the_three() -> None:
     """Refused at the request edge, before anything is built or queued
     (RSH-09)."""
     offerer = store(OFFERER_ID)
 
     with pytest.raises(ValidationError) as exc_info:
-        run_offer_trigger(offerer, REFERENCE, OFFERER_ID, exposure="public")
+        run_offer_trigger(offerer, REFERENCE, OFFERER_ID, visibility="public")
 
     assert [(e["loc"], e["type"]) for e in exc_info.value.errors()] == [
-        (("exposure",), "enum")
+        (("visibility",), "enum")
     ]
     assert offerer.outbox_list() == []
 
 
 @pytest.mark.spec("CM-05-028")
-@each_exposure
-def test_the_received_offer_path_records_the_exposure_as_offered(
-    exposure: CaseReferenceExposure,
+@each_visibility
+def test_the_received_offer_path_records_the_visibility_as_offered(
+    visibility: CaseReferenceVisibility,
 ) -> None:
-    reference = _reference("marked", exposure=exposure)
+    reference = _reference("marked", visibility=visibility)
     manager = store(CASE_MANAGER_ID)
 
     stored = _admitted(manager, offer_of(REFERENCE, record=reference))
 
-    assert stored.exposure is exposure
-    assert _admitted_exposure(manager) == exposure.value
+    assert stored.visibility is visibility
+    assert _admitted_visibility(manager) == visibility.value
 
 
 @pytest.mark.spec("CM-05-027")
@@ -184,15 +184,15 @@ def test_a_private_mitigation_reference_to_a_case_note_is_admitted() -> None:
         "workaround",
         url=CaseReferenceLink(href=_NOTE_ID, rel=[_MITIGATION]),
         name="Workaround",
-        exposure=CaseReferenceExposure.PRIVATE,
+        visibility=CaseReferenceVisibility.PRIVATE,
     )
 
     stored = _admitted(manager, offer_of(REFERENCE, record=reference))
 
     assert stored.url.href == _NOTE_ID
     assert stored.url.rel == [_MITIGATION]
-    assert stored.exposure is CaseReferenceExposure.PRIVATE
+    assert stored.visibility is CaseReferenceVisibility.PRIVATE
     case = manager.read_case(CASE_ID)
     assert case is not None
     assert _NOTE_ID in case.notes
-    assert _admitted_exposure(manager) == "private"
+    assert _admitted_visibility(manager) == "private"

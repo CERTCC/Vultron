@@ -16,8 +16,8 @@ from datetime import timedelta
 
 from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
-    CaseReferenceExposure,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.dimensions import (
     DDimension,
@@ -86,19 +86,19 @@ def _evidence(
     href: str,
     tag: str,
     *,
-    exposure: CaseReferenceExposure = (
-        CaseReferenceExposure.PUBLIC_NOT_DISCLOSING
+    visibility: CaseReferenceVisibility = (
+        CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING
     ),
 ) -> as_CaseReference:
     """Evidence for a public-state basis, in the case reference format.
 
-    Each example's evidence is a published resource, and *exposure* says
+    Each example's evidence is a published resource, and *visibility* says
     whether it would let an adversary reproduce the vul (CM-05-022).
     """
     return as_CaseReference(
         id_=f"https://vultron.example/cases/1/evidence/{number}",
         url=CaseReferenceLink(href=href, rel=[CVE_REFERENCE_TAG_RELS[tag]]),
-        exposure=exposure,
+        visibility=visibility,
         **_example_stamp(),
     )
 
@@ -142,7 +142,7 @@ def _exploit_public_basis() -> list[PublicStateBasis]:
                     2,
                     "https://finder.example.org/poc/widget",
                     "exploit",
-                    exposure=CaseReferenceExposure.PUBLIC_DISCLOSING,
+                    visibility=CaseReferenceVisibility.PUBLIC_DISCLOSING,
                 )
             ],
         ),

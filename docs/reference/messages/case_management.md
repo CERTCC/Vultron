@@ -430,7 +430,7 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
 {% include-markdown "./_occasions/sections/offer-case-reference-to-case.md" %}
 
 - **Protocol role:** a participant proposes a new case reference the same way, an `Add` carrying the reference object with its id and its `url` Link ([CM-34-003](../vultron-spec/requirements/case-management.md#cm-34-003)).
-  The reference states its resource's `exposure`, and the CASE_MANAGER records it as offered ([CM-05-028](../vultron-spec/requirements/case-management.md#cm-05-028)).
+  The reference states its resource's `visibility`, and the CASE_MANAGER records it as offered ([CM-05-028](../vultron-spec/requirements/case-management.md#cm-05-028)).
 - **On receipt:** as for an item offer.
 - **Triggering transition:** none — a proposal, decided by the CASE_MANAGER.
 

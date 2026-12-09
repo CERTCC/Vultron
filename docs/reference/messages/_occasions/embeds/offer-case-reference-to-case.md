@@ -2,7 +2,7 @@
 
 !!! info "Offer case reference to case"
 
-    Offers the act itself: an `Add` carrying the reference object, with its id, its `url` Link and its resource's `exposure`, and the case as the `Add`'s target.
+    Offers the act itself: an `Add` carrying the reference object, with its id, its `url` Link and its resource's `visibility`, and the case as the `Add`'s target.
 
     - **When…** a Participant proposes a new case reference
     - **Send:** `Offer(Add(CaseReference)[target=VulnerabilityCase])`

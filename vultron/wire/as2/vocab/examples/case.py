@@ -12,8 +12,8 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 from vultron.core.models.case_reference import (
-    CaseReferenceExposure,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import (
@@ -325,7 +325,7 @@ def add_case_reference_to_case() -> as_Add:
             href="https://example.org/advisories/widget-overflow"
         ),
         name="Vendor advisory",
-        exposure=CaseReferenceExposure.PUBLIC_DISCLOSING,
+        visibility=CaseReferenceVisibility.PUBLIC_DISCLOSING,
         context=_case.id_,
         **_example_stamp(),
     )

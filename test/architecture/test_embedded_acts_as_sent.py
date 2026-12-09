@@ -40,7 +40,7 @@ from vultron.adapters.outbox_sealed_body import OUTBOUND_DUMP_KWARGS
 from vultron.core.models.base.core_object import CoreObject
 from vultron.core.models.case_reference import (
     CaseReference,
-    CaseReferenceExposure,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.product import Product
@@ -468,7 +468,7 @@ def _reference_carrier() -> as_Activity:
         make(
             CaseReference,
             url={"href": "https://author.example/advisory"},
-            exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
+            visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         ),
         target=CASE_ID,
         actor=AUTHOR,

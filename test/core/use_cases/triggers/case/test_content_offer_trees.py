@@ -69,8 +69,8 @@ from vultron.core.behaviors.trigger_lookups import (
 )
 from vultron.core.models.actor import VultronOrganization
 from vultron.core.models.case_reference import (
-    CaseReferenceExposure,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
@@ -122,7 +122,7 @@ def _requests(actor_id: str, case_id: str) -> dict[str, tuple[type, Any]]:
                 actor_id=actor_id,
                 case_id=case_id,
                 url=CaseReferenceLink(href="https://example.org/patches/w"),
-                exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
+                visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
             ),
         ),
         "offer-item-update": (

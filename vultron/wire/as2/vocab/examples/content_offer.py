@@ -21,8 +21,8 @@ admitted item update commits (CM-34-005).
 
 from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
-    CaseReferenceExposure,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.vulnerability_item import VulnerabilityItemId
 from vultron.wire.as2.factories import (
@@ -95,7 +95,7 @@ def offer_case_reference_to_case() -> as_Offer:
             rel=[CVE_REFERENCE_TAG_RELS["patch"]],
         ),
         name="Vendor patch",
-        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         context=_case.id_,
         **_example_stamp(),
     )

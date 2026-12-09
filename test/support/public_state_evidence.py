@@ -24,8 +24,8 @@ from test.support.objects import make
 from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
     CaseReference,
-    CaseReferenceExposure,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.embargo_termination import (
     ThreatSignal,
@@ -56,7 +56,7 @@ def evidence_for(
             href=href or f"https://news.example.org/{signal.lower()}",
             rel=[CVE_REFERENCE_TAG_RELS[_TAGS[signal]]],
         ),
-        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
     )
 
 

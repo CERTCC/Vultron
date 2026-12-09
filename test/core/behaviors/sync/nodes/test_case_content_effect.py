@@ -63,7 +63,7 @@ _REFERENCE = {
     **_STAMP,
     "url": {"type": "Link", "href": "https://example.org/a"},
     "name": "Advisory",
-    "exposure": "public_not_disclosing",
+    "visibility": "public_not_disclosing",
 }
 
 _SLOTS = [

@@ -128,12 +128,12 @@ ENTRIES: list[SemanticEntry] = [
                 description=(
                     "Offers the act itself: an `Add` carrying the reference "
                     "object, with its id, its `url` Link and its resource's "
-                    "`exposure`, and the case as the `Add`'s target."
+                    "`visibility`, and the case as the `Add`'s target."
                 ),
                 example="offer_case_reference_to_case",
                 notes=(
                     HELD_OFFER_NOTES
-                    + " An admitted reference keeps its exposure as offered."
+                    + " An admitted reference keeps its visibility as offered."
                     " Its Link may name a Note of the case."
                 ),
             ),
