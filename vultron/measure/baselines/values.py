@@ -40,7 +40,8 @@ ending on its own terms, and is ``None`` once no walk can enter it.
 :func:`scope_chances` gives the chance the scope is entered, and
 :func:`expected_outcomes` combines the two, counting a scope never entered
 as met; :func:`outcome_change` is a step's change in it, ``0`` for a
-desideratum whose scope the step takes out of reach.  Case advice reads that change.
+desideratum whose scope the step takes out of reach.  Case advice reads that
+change.
 
 At the model's start, every value equals the desideratum's :func:`.baseline`.
 The solved tables are kept for the life of the process, so repeated lookups

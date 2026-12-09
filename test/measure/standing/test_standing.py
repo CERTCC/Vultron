@@ -627,32 +627,68 @@ def test_publication_before_validation_breaks_the_acceptance_desiderata() -> (
         assert 0 < terms[notation].met < 1
 
 
+def _assert_report_handling_agrees(
+    scope: ScopeScore, statuses: dict[str, DesideratumStatus]
+) -> set[DesideratumStatus]:
+    """Each report-handling desideratum is held for certain (its scope is
+    entered), and its status reads as its case-score term: met scores in
+    full, broken scores nothing, in play scores in between.  Returns the
+    statuses seen."""
+    terms = {t.notation: t for t in scope.end.terms}
+    seen: set[DesideratumStatus] = set()
+    for notation in _REPORT_HANDLING:
+        term, status = terms[notation], statuses[notation]
+        assert term.entered == 1, notation
+        assert status is _status_from_score(term), notation
+        if status is DesideratumStatus.MET:
+            assert term.met == 1, notation
+        elif status is DesideratumStatus.BROKEN:
+            assert term.met == 0, notation
+        else:
+            assert status is DesideratumStatus.IN_PLAY, notation
+            assert 0 < term.met < 1, notation
+        seen.add(status)
+    return seen
+
+
 @pytest.mark.spec("SHD-03-020")
 @pytest.mark.parametrize("scenario", _SCENARIOS)
 def test_the_report_handling_status_and_score_agree_on_every_recording(
     scenario: str,
 ) -> None:
-    """#7204 AC-4: over each committed recording, every scored vendor is
-    held to each report-handling desideratum (its scope is entered for
-    certain), and the status reads as its case-score term: met scores in
-    full, broken scores nothing, and in play scores in between."""
+    """#7204 AC-4: over each committed recording, the status and the case
+    score agree on every report-handling desideratum of every scored
+    vendor.  rcv-reject's only vendor refuses its invitation, so it scores
+    no vendor; every other recording scores at least one."""
     record = case_standing(_ledger(recording_path(scenario)))
-    for standing in record.participants:
-        if not isinstance(standing.scope, ScopeScore):
-            continue
+    scored = [
+        p for p in record.participants if isinstance(p.scope, ScopeScore)
+    ]
+    assert bool(scored) == (scenario != "rcv-reject")
+    for standing in scored:
+        assert isinstance(standing.scope, ScopeScore)
         statuses = {s.notation: s.status for s in standing.desiderata}
-        terms = {t.notation: t for t in standing.scope.end.terms}
-        for notation in _REPORT_HANDLING:
-            term, status = terms[notation], statuses[notation]
-            assert term.entered == 1, notation
-            assert status is _status_from_score(term), notation
-            if status is DesideratumStatus.MET:
-                assert term.met == 1, notation
-            elif status is DesideratumStatus.BROKEN:
-                assert term.met == 0, notation
-            else:
-                assert status is DesideratumStatus.IN_PLAY, notation
-                assert 0 < term.met < 1, notation
+        _assert_report_handling_agrees(standing.scope, statuses)
+
+
+@pytest.mark.spec("SHD-03-020")
+def test_the_report_handling_status_and_score_agree_off_the_valid_path() -> (
+    None
+):
+    """Every committed recording reaches Valid, so these histories cover the
+    broken and in-play readings the recordings never reach: an invalid
+    close, an invalid close then publication, and publication before
+    validation."""
+    seen: set[DesideratumStatus] = set()
+    for steps in (
+        _INVALID_CLOSED,
+        [*_INVALID_CLOSED, Event(EventKind.P)],
+        [Event(EventKind.V, 1), Event(EventKind.P)],
+    ):
+        scope = _scored(steps)
+        statuses = {s.notation: s.status for s in desiderata_standing(scope)}
+        seen |= _assert_report_handling_agrees(scope, statuses)
+    assert seen == {DesideratumStatus.BROKEN, DesideratumStatus.IN_PLAY}
 
 
 def test_a_vendors_options_are_the_state_machines_from_its_states(

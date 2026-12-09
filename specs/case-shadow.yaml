@@ -311,9 +311,9 @@ groups:
     - ADR-0182
     statement: >-
       The report-handling desiderata `Va_i ≺ P`, `Ac_i ≺ P`, `Ac_i ≺ X` and
-      `Ac_i ≺ A` MUST be measured for every vendor, each scored alone,
-      whether or not its report reaches Valid. Their baselines, their weights,
-      their statuses and the case score MUST all read them with no scope.
+      `Ac_i ≺ A` MUST be measured with no scope, for every vendor, each scored
+      alone, whether or not its report reaches Valid, in their baselines,
+      their weights, their statuses and the case score alike.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-006
@@ -335,7 +335,10 @@ groups:
       invalid close and publication, and
       `test/measure/standing/test_standing.py::test_the_report_handling_status_and_score_agree_on_every_recording`
       asserts that the status and the score agree on all four over each
-      committed recording.
+      committed recording, and
+      `test/measure/standing/test_standing.py::test_the_report_handling_status_and_score_agree_off_the_valid_path`
+      asserts the same over the broken and in-play readings no recording
+      reaches.
     stories:
     - story_2026_103
   - id: SHD-03-007

@@ -382,7 +382,7 @@ def test_the_frequencies_are_taken_in_the_scope_of_both() -> None:
     assert baseline(item.weaker) == Fraction(1, 3)
     assert item.stronger_frequency == baseline(item.stronger)
     assert item.weaker_frequency == Fraction(191, 306)
-    assert item.share == item.stronger_frequency / Fraction(191, 306)
+    assert item.share == Fraction(1527422338, 115629855383)
 
 
 @pytest.mark.spec("SHD-03-020")
