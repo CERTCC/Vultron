@@ -843,6 +843,21 @@ def test_the_skills_state_the_gate_slot_wait_it_has(rel_path: str) -> None:
     assert "run-heavy: gave up after" in text
 
 
+@pytest.mark.spec("PAD-18-036")
+@pytest.mark.parametrize(
+    "rel_path",
+    [
+        ".agents/skills/run-tests/SKILL.md",
+        "docs/developer/how-to/run-tests.md",
+    ],
+)
+def test_the_gave_up_line_shown_carries_the_gate_slot_wait(
+    rel_path: str,
+) -> None:
+    text = (Path(__file__).parents[2] / rel_path).read_text(encoding="utf-8")
+    assert f"run-heavy: gave up after {GATE_SLOT_WAIT}s" in text
+
+
 # ---------------------------------------------------------------------------
 # Conflict-merge gate (PAD-18-015)
 # ---------------------------------------------------------------------------
