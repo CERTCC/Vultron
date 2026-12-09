@@ -60,6 +60,10 @@ from vultron.wire.as2.vocab.base.objects.actors import as_Service
 # ---------------------------------------------------------------------------
 
 
+class _NoEmbargoProposalError(Exception):
+    """The CSB-09-001 xfail's one expected failure: no embargo proposal."""
+
+
 class _FakeParticipantStatus:
     """Minimal stand-in for ParticipantStatus (core shape)."""
 
@@ -547,6 +551,7 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
     @pytest.mark.spec("CSB-15-003")
     @pytest.mark.spec("RSH-04-007")
     @pytest.mark.spec("CSB-15-011")
+    @pytest.mark.spec("CSB-12-003")
     def test_notify_published_status_is_its_declared_occasion(self) -> None:
         """The status the notify-published trigger sends (CSB-15-003)
         carries the public-awareness occasion's distinguisher (#4569), and
@@ -596,6 +601,142 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         assert distinguisher.read(status) is distinguisher.value
         assert status.vf is None
         assert status.d is None
+
+    @pytest.mark.spec("CSB-09-001")
+    @pytest.mark.xfail(
+        strict=True,
+        raises=_NoEmbargoProposalError,
+        reason=(
+            "CSB-09-001: a Vendor entering Vendor Aware with EM None does not "
+            "yet begin embargo negotiation. Tracked by #7179."
+        ),
+    )
+    def test_a_vendor_entering_vendor_aware_with_no_embargo_proposes_one(
+        self,
+    ) -> None:
+        """A Vendor that reports Vendor Aware while the case has no embargo
+        sends an embargo proposal as well as its status (CSB-09-001).
+
+        Today only the status goes out, so the proposal assertion fails.
+        """
+        from vultron.core.models.case import VulnerabilityCase
+        from vultron.core.use_cases.triggers.requests import (
+            AddParticipantStatusTriggerRequest,
+        )
+        from vultron.enums.roles import CVDRole
+        from vultron.wire.as2.vocab.objects.embargo_event import (
+            as_EmbargoEvent,
+        )
+
+        self.dl.save(
+            self.actor_participant.model_copy(
+                update={"case_roles": [CVDRole.VENDOR]}
+            )
+        )
+        case = cast(VulnerabilityCase, self.dl.read(self.case.id_))
+        # Setup checks use pytest.fail, and the missing proposal raises its
+        # own error: the xfail must catch only that, never a broken fixture
+        # or a bare assert inside the code under test.
+        if case.em_state != EM.NONE:
+            pytest.fail(
+                f"setup: the case must start at EM None, not {case.em_state}"
+            )
+
+        request = AddParticipantStatusTriggerRequest(
+            actor_id=self.actor.id_,
+            case_id=self.case.id_,
+            vf_state=CS_vf.Vf,
+        )
+        before = set(self.dl.outbox_list())
+        run_in_act(
+            SvcAddParticipantStatusUseCase(
+                self.dl,
+                request,
+                trigger_activity=self.trigger_activity,
+                clock=SystemClock(),
+                **use_case_ports(self.dl),
+            )
+        )
+
+        sent = [self.dl.read(i) for i in set(self.dl.outbox_list()) - before]
+        if not sent:
+            pytest.fail("setup: the Vendor Aware status itself is not queued")
+        objects = [getattr(activity, "object_", None) for activity in sent]
+        proposals = [
+            obj
+            for obj in (
+                self.dl.read(o) if isinstance(o, str) else o for o in objects
+            )
+            if isinstance(obj, as_EmbargoEvent)
+        ]
+        if not proposals:
+            raise _NoEmbargoProposalError(
+                "CSB-09-001: a Vendor entering Vendor Aware with EM None begins "
+                "embargo negotiation"
+            )
+
+    @pytest.mark.spec("RSH-07-008")
+    def test_notify_published_sends_the_bases_it_states(self) -> None:
+        """The bases a notify-published request states ride, with their
+        evidence, on the sent status's embedded case status (RSH-07-008)."""
+        from test.support.public_state_evidence import supported_bases
+        from vultron.core.models.embargo_termination import ThreatSignal
+        from vultron.core.models.participant_status import ParticipantStatus
+        from vultron.core.use_cases.triggers.requests import (
+            AddParticipantStatusTriggerRequest,
+        )
+        from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+            as_TransitiveActivity,
+        )
+
+        bases = supported_bases(CS_pxa.Pxa)
+        request = AddParticipantStatusTriggerRequest(
+            actor_id=self.actor.id_,
+            case_id=self.case.id_,
+            pxa_state=CS_pxa.Pxa,
+            public_state_basis=bases,
+        )
+        before = set(self.dl.outbox_list())
+        run_in_act(
+            SvcAddParticipantStatusUseCase(
+                self.dl,
+                request,
+                trigger_activity=self.trigger_activity,
+                clock=SystemClock(),
+                **use_case_ports(self.dl),
+            )
+        )
+        (activity_id,) = set(self.dl.outbox_list()) - before
+        activity = self.dl.read(activity_id)
+        assert isinstance(activity, as_TransitiveActivity)
+        status = activity.object_
+        if isinstance(status, str):
+            status = self.dl.read(status)
+        assert isinstance(status, ParticipantStatus)
+        assert status.case_status is not None
+        (basis,) = status.case_status.public_state_basis
+        assert basis.signal is ThreatSignal.P
+        assert [ref.url.href for ref in basis.evidence] == [
+            ref.url.href for ref in bases[0].evidence
+        ]
+
+    def test_a_basis_without_a_public_state_is_refused(self) -> None:
+        """Bases ride on the embedded case status, so a request that states
+        them with no ``pxa_state`` has nowhere to put them."""
+        from pydantic import ValidationError
+
+        from test.support.public_state_evidence import supported_bases
+        from vultron.core.use_cases.triggers.requests import (
+            AddParticipantStatusTriggerRequest,
+        )
+
+        with pytest.raises(ValidationError, match="needs a pxa_state"):
+            AddParticipantStatusTriggerRequest(
+                actor_id=self.actor.id_,
+                case_id=self.case.id_,
+                vf_state=CS_vf.VF,
+                public_state_basis=supported_bases(CS_pxa.Pxa),
+            )
 
     @pytest.mark.spec("PCR-08-001")
     @pytest.mark.parametrize(

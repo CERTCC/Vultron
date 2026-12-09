@@ -40,16 +40,20 @@ groups:
     kind: project
     statement: >
       StatusAdoptionGate MUST be implemented as a Fallback with two children:
-      (1) `CheckIsCaseOwnerNode` as a hard bypass and (2) a
-      `CaseOwnerApprovesStatusUpdate` Evaluator call-out point.
+      (1) `CheckIsCaseOwnerNode` as a hard bypass and (2) a Sequence of the
+      supporting-evidence rule of RSH-07-010 and a `CaseOwnerApprovesStatusUpdate`
+      Evaluator call-out point.
     rationale: >
       CASE_OWNER reports are authoritative by definition (gospel bypass).
       Non-owner reports pass through a configurable approval gate per ADR-0210.
     verification: Inspection of `vultron/core/behaviors/status/` confirms `StatusAdoptionGate` is a Fallback node with
-      `CheckIsCaseOwnerNode` as first child and `CaseOwnerApprovesStatusUpdate` as second child.
+      `CheckIsCaseOwnerNode` as first child and, as second child, a Sequence of
+      `PublicStateClaimsSupportedNode` and `CaseOwnerApprovesStatusUpdate`.
     relationships:
     - rel_type: implements
       spec_id: RSH-07-006
+    - rel_type: implements
+      spec_id: RSH-07-010
     stories:
     - story_2022_046
     - story_2026_041
@@ -816,9 +820,22 @@ groups:
       it never saw the intermediate step (ADR-0108). Adjacency remains the
       emit-side rule (ADR-0086): conservative in what you send, liberal in what
       you accept.
-    verification: Tests under `test/core/behaviors/report/` and `test/core/behaviors/status/` assert, with shared
-      fixtures, that each listed activity accepts a non-adjacent forward RM move, refuses a backward one, and
-      emits the RSH-06-004 note, matching the `Add(ParticipantStatus)` behaviour.
+    verification: >-
+      The tests draw their cases from the shared table in
+      `test/support/rm_declaration.py`. `test_status_path_applies_the_shared_rule` in
+      `test/core/behaviors/status/test_participant_status_acceptance.py` runs the table
+      against `Add(ParticipantStatus)`. `test_records_what_the_rule_accepts` in
+      `test/core/behaviors/report/test_rm_declaration_adjudication.py` runs it against
+      `Accept` and `TentativeReject` of `Offer(VulnerabilityReport)`, `Join` and
+      `Ignore`, and the test of the same name in
+      `test/core/behaviors/case/test_full_case_invite_rm_declaration.py` runs it against
+      the three full-case Invite replies. Each asserts that a forward move, a
+      non-adjacent one included, is recorded and that a backward move is refused with
+      the recorded state kept. `test_flags_and_notes_the_same_anomalies` in the report
+      and Invite-reply files asserts the RSH-06-004 note.
+      `test_closed_invitee_reply_changes_nothing` asserts that a reply from a closed
+      invitee changes nothing. No test here checks the
+      `Reject(Offer(VulnerabilityReport))` refusal of CM-23-019.
     adr:
     - ADR-0108
     - ADR-0121
@@ -847,7 +864,9 @@ groups:
     Adopting a non-owner's reported P, X or A value waits by default for the
     Case Owner's authorization, which also authorizes the embargo teardown the
     adopted value calls for (ADR-0210). A permissive policy is a deployment's
-    explicit choice. Derived from CONCERN-2092 and ADR-0076; the mechanism is amended by
+    explicit choice. A claim links the evidence that supports it, and the
+    authorization may decline one that links none (ADR-0226, ADR-0228).
+    Derived from CONCERN-2092 and ADR-0076; the mechanism is amended by
     ADR-0080 (CONCERN-2812, CONCERN-2809) — see RSH-07-004.
   specs:
   - id: RSH-07-001
@@ -968,7 +987,8 @@ groups:
       that choice.
     rationale: >
       A permissive backend lets any admitted participant change canonical case
-      state with no Case Owner confirmation. Making it explicit and documented
+      state with no Case Owner confirmation, for a claim that links its
+      evidence (RSH-07-010). Making it explicit and documented
       keeps that a visible operator decision, never a silent default
       (ADR-0076). Split from RSH-07-003, which states the permission.
     verification: >-
@@ -983,6 +1003,85 @@ groups:
       spec_id: RSH-07-003
     adr:
     - ADR-0076
+  - id: RSH-07-008
+    priority: SHOULD
+    kind: protocol
+    statement: >-
+      A participant whose status raises P, X or A SHOULD state a public-state basis
+      for each raised flag that links the evidence supporting the claim, as case
+      references.
+    rationale: >-
+      The Case Owner authorizes adopting a non-owner's P, X or A (RSH-07-001), and
+      adopting it ends the embargo. A claim that links its evidence gives the Case
+      Owner, or the CASE_MANAGER it delegates to, something to judge it by
+      (ADR-0226). The evidence uses the case's reference format, whose tags say
+      what each resource is (ADR-0228).
+    verification: >-
+      `TestPublicStateClaimSupport` in
+      `test/core/behaviors/status/test_add_participant_status_bt.py` sends a
+      claim whose basis links evidence and shows it adopted.
+    adr:
+    - ADR-0226
+    - ADR-0228
+    stories:
+    - story_2026_109
+  - id: RSH-07-009
+    priority: MAY
+    kind: protocol
+    statement: >-
+      The Case Owner's authorization of a non-owner's P, X or A claim (RSH-07-001)
+      MAY decline a claim that links no supporting evidence. A declined claim is
+      still recorded as received; only its adoption into the case status is
+      withheld.
+    rationale: >-
+      A claim is its sender's observation of the world, so receipt stays liberal
+      and the CASE_MANAGER records it (RSH-09-017). What the observation means is
+      the Case Owner's call, and an embargo ended on a claim nobody can check
+      cannot be restored (ADR-0226). The tags of the case references say what the
+      evidence is (ADR-0228).
+    verification: >-
+      `TestPublicStateClaimSupport` in
+      `test/core/behaviors/status/test_add_participant_status_bt.py` shows a
+      declined claim recorded on the participant's record and its entry
+      committed, with the case status and the embargo unchanged.
+    adr:
+    - ADR-0226
+    - ADR-0228
+    relationships:
+    - rel_type: refines
+      spec_id: RSH-07-001
+    stories:
+    - story_2026_109
+  - id: RSH-07-010
+    priority: MUST
+    kind: project
+    statement: >-
+      In this codebase, the Case Owner's authorization MUST decline a non-owner's
+      status that raises P, X or A over the case's current status with no
+      supporting evidence, under every status authorization bundle. A raised flag
+      is supported when a basis the status states for it links at least one
+      evidence reference, and evidence for X also supports P.
+    rationale: >-
+      This is the default the prototype builds for RSH-07-009, as a rule in the
+      adoption gate, ahead of the configured call-out, so a server running the
+      permissive bundle (RSH-07-003) still declines it. X implies P, so a public
+      exploit's evidence shows the vul is public too. Neither the basis's "who"
+      nor the evidence's tags are judged: the evidence is there for the Case
+      Owner to read, and a flag the case already holds is no new claim.
+    verification: >-
+      `TestPublicStateClaimSupport` in
+      `test/core/behaviors/status/test_add_participant_status_bt.py` runs the
+      permissive bundle: an unsupported claim is recorded, not adopted, and ends
+      no embargo; a supported one is adopted and ends it; the Case Owner's own
+      claim is adopted with no evidence (RSH-07-006).
+    adr:
+    - ADR-0226
+    - ADR-0228
+    relationships:
+    - rel_type: implements
+      spec_id: RSH-07-009
+    stories:
+    - story_2026_109
 - id: RSH-08
   title: One Move, One Mover — Received-Side Write Subject and Pipeline
   description: >
@@ -1847,9 +1946,10 @@ groups:
     rationale: >-
       A basis is a participant's observation of the world, and any one of them
       supports its flag. What the observations mean, and which "who" to believe, is
-      the Case Manager's or Case Owner's call, and that interpretation is deferred
-      (ADR-0226). A peer that sends no basis is received liberally, as an omitted
-      dimension is (RSH-09-003).
+      the Case Manager's or Case Owner's call (ADR-0226): refusing the status is not
+      how it is made. A claim with no evidence is recorded and only its adoption may
+      be declined (RSH-07-009). A peer that sends no basis is received liberally, as
+      an omitted dimension is (RSH-09-003).
     verification: >-
       `test/core/models/test_public_state_basis.py::test_the_parse_edge_records_every_observation_as_stated`
       admits one `Add(ParticipantStatus)` per form,

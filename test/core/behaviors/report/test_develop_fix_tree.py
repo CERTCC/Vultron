@@ -895,6 +895,7 @@ class TestEmitCFActivity:
         assert result.status == Status.SUCCESS
 
     @pytest.mark.spec("RSH-08-006")
+    @pytest.mark.spec("CSB-10-002")
     def test_each_stored_step_is_sent_to_the_case_manager_in_order(
         self,
         bt_scenario: BTTestScenario,

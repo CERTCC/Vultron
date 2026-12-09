@@ -39,7 +39,6 @@ from vultron.metadata.specs.schema import (
 #: a PR that adds a marker.
 VERIFICATION_DEBT_OWNERS: Mapping[SpecKind, frozenset[str]] = MappingProxyType(
     {
-        SpecKind.PROTOCOL: frozenset({"#3612"}),
         SpecKind.ARCHITECTURE: frozenset({"#2569"}),
         SpecKind.PROCESS: frozenset({"#2571"}),
         SpecKind.PROJECT: frozenset({"#2573", "#2574", "#2575"}),

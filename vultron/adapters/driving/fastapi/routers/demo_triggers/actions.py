@@ -227,6 +227,8 @@ def demo_notify_fix_deployed(
         "Demo-only scaffold. "
         "Self-reports VFD=VFD and PXA=Pxa (public aware) "
         "to the Case Manager via Add(ParticipantStatus, target=<participant>/statuses). "
+        "``public_state_basis`` links the evidence for the claim (RSH-07-008); "
+        "a non-owner's claim with none is recorded but not adopted (RSH-07-010). "
         "Only available in ``RunMode.PROTOTYPE``. "
         "Spec: DEMOMA-07-001."
     ),
@@ -251,6 +253,7 @@ def demo_notify_published(
             case_id=body.case_id,
             pxa_state=CS_pxa.Pxa,
             tracking_ids=body.tracking_ids,
+            public_state_basis=body.public_state_basis,
         ),
         dispatcher=dispatcher,
         dl=actor_dl,

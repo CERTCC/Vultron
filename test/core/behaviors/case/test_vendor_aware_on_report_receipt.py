@@ -109,6 +109,7 @@ def test_a_vendor_recipient_of_a_new_report_is_vendor_aware() -> None:
 
 
 @pytest.mark.spec("RMB-01-002")
+@pytest.mark.spec("CSB-09-002")
 def test_a_vendor_recipient_announces_it_is_vendor_aware() -> None:
     """The committed record the case fans out carries the Vendor's ``Vf``.
 

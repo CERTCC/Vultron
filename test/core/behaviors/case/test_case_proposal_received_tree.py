@@ -2025,6 +2025,7 @@ class TestCM14005ReporterSignatory:
         return participant, case
 
     @pytest.mark.spec("CM-14-012")
+    @pytest.mark.spec("CM-14-005")
     def test_reporter_seeded_as_signatory(
         self, make_payload: Callable[..., Any]
     ) -> None:

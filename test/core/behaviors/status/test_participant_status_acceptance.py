@@ -811,6 +811,7 @@ class TestAcceptanceRules:
         assert _refused(current, asserted, _VENDOR) == []
 
     @pytest.mark.spec("RSH-09-003")
+    @pytest.mark.spec("CM-26-001")
     def test_a_d_value_needs_the_deployer_role(self) -> None:
         current = _with_d(
             _current_status(RM.ACCEPTED, CS_vf.VF, CS_pxa.pxa), CS_d.d

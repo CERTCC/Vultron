@@ -7,7 +7,8 @@ description: >
   one-move-one-mover pipeline (ADR-0108), the adoption gate whose
   authorization also covers the embargo teardown (ADR-0210), whole
   accept or reject of a received status (ADR-0107), CaseStatus emission
-  authority, and the evidence lift that does not wait on adoption.
+  authority, the evidence a non-owner's claim needs to be adopted, and the
+  evidence lift that does not wait on adoption.
 related_specs:
   - specs/behavior-tree-node-design.yaml
   - specs/received-status-handling.yaml
@@ -117,6 +118,14 @@ default** (RSH-07-001, ADR-0076). A permissive backend
 `vultron/core/behaviors/call_out/bundles/status_authorization.py`) MAY be
 configured for trusted or demo deployments, but MUST be explicit (RSH-07-003)
 and MUST NOT be used to route around a gate that is refusing (RSH-07-005).
+
+**An evidence-free claim is declined ahead of the call-out (RSH-07-010).**
+The non-owner child of the gate is a Sequence: `PublicStateClaimsSupported`,
+then the call-out. A status that newly raises P, X or A with no basis linking
+evidence for it is not adopted under any bundle, the permissive one included.
+Do not move the rule into a backend: a deployment that swaps the backend would
+lose it. Reason: the maintainer on #6932, "Build the refusal now", and a
+declined claim is still recorded (RSH-07-009).
 
 **Do not complete `RequireCaseOwnerApprovalNode`.** It is a deny-always stub
 because an Evaluator asked "is this approved?" at the moment approval is first

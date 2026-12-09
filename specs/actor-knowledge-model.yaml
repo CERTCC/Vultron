@@ -280,8 +280,17 @@ groups:
       apply the change. Inline or by reference leaves the form to the implementation
       (AKM-05-003), except where a rule fixes it, as CBT-01-002 does for the
       bootstrap.
-    verification: Integration tests in `test/demo/` confirm that outbound initiating activities carry the domain
-      object they act on in their `object` field.
+    verification: >-
+      `test_the_activity_is_sealed_complete` in
+      `test/adapters/driven/trigger_activity_adapter/test_sealed_body_audit.py` runs one
+      recipe for each trigger-port method that builds an outbound activity, reads the
+      sealed body, and asserts that each activity of an initiating type carries as its
+      `object` an inline object dict with a non-empty `type`, not a bare id string.
+      `test_every_port_activity_method_has_a_recipe` in the same file fails when a port
+      method has no recipe, so a new outbound activity cannot skip the check. The test
+      checks that a typed object is present; it does not check the object's type, so an
+      inline `Link` passes, and it does not check that the object is the one the act is
+      about.
     stories:
     - story_2022_053
   - id: AKM-03-003

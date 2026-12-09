@@ -129,6 +129,7 @@ def _register(net: LedgerNetwork, actor_id: str) -> dict[str, str]:
 
 
 @pytest.mark.spec("CM-04-003")
+@pytest.mark.spec("MSM-07-008")
 def test_the_owners_activation_activates_the_embargo_in_the_register() -> None:
     """The CASE_MANAGER activates it; a ledger-only replica follows.
 

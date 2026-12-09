@@ -1187,6 +1187,7 @@ class TestRejectOfferCaseParticipantReceivedUseCase:
         assert "no local actor" not in messages
         assert "'unknown'" not in messages
 
+    @pytest.mark.spec("CM-16-007")
     def test_recommender_notified_via_core_state(self) -> None:
         """AC-5: recommender notification emitted on reject; recommender from core state.
 
@@ -2204,6 +2205,7 @@ class TestActorSuggestionFlowRecordsEachMessageAfterItIsSent:
         )
 
     @pytest.mark.spec("CM-16-010")
+    @pytest.mark.spec("CM-16-007")
     def test_step_3_the_owners_reject_is_recorded_then_its_answer(
         self,
     ) -> None:

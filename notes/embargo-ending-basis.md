@@ -7,6 +7,7 @@ tracks:
   - "#6899"   # the embargo does not outlive P, X or A (24-hour default)
   - "#6900"   # demos publish only after a normal end
   - "#6901"   # the allowance is configurable
+  - "#6932"   # an unsupported claim is not adopted
   - "#6721"   # epic: the measures judge how each embargo ended
   - "#5562"   # epic: demos show an embargo ending on schedule
 description: >
@@ -137,6 +138,13 @@ is not.
   protocol says only that the choice is the Case Owner's. The other path is not
   built: the maintainer on PR #7141, "YAGNI says we already have the default
   prototype decision that we just automatically lift anything that arrives".
+- **A non-owner's claim with no evidence is recorded, not adopted.** The Case
+  Owner's authorization may decline it (RSH-07-009); this codebase's default
+  declines it in the adoption gate, ahead of any call-out, so the permissive
+  bundle a running server uses declines it too (RSH-07-010). Evidence for X
+  supports P; a flag the case holds needs none. Reason: the maintainer on
+  #6932, "Build the refusal now"; the claim stays an observation the
+  CASE_MANAGER records, so it is not refused (RSH-09-017).
 - **Demos publish only after a normal end.** Reason: a demo that publishes during
   its embargo looks like a rogue publication, which none of them intends.
 

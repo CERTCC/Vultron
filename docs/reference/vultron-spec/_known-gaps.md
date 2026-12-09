@@ -296,6 +296,15 @@ print(requirement_callout(
 ))
 ```
 
+### Tracked by [#7179](https://github.com/CERTCC/Vultron/issues/7179)
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout
+print(requirement_callout(
+    "CSB-09-001",
+))
+```
+
 ## Requirements a test shows `main` meets only in part
 
 Each requirement below has tests that pass and at least one test that is held by a strict expected failure (`xfail`) or a skip.
@@ -542,12 +551,7 @@ from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
     "CSB-07-001",
     "CSB-08-001",
-    "CSB-09-001",
-    "CSB-09-002",
     "CSB-10-001",
-    "CSB-10-002",
-    "CSB-11-001",
-    "CSB-12-003",
     "CSB-14-004",
     "DUR-03-001",
     "DUR-03-002",
