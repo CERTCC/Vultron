@@ -6,10 +6,14 @@ tracks:
   - "#6900"   # demos publish only after a normal end
   - "#6721"   # epic: the measures judge how each embargo ended
   - "#5678"   # epic of #6900
+  - "#6732"   # idea: a deliberate publication told from a leak (ADR-0236)
 description: >
   The rest of the plan for ADR-0226, whose status basis, teardown cause,
   outlive goal, breach record and evidence lift are built: the demos publish
-  only after a normal end. Holds each ruling with its reason.
+  only after a normal end. A basis also states whether the information was
+  made public on purpose, and the hindsight marks grade a publisher's own
+  deliberate publication as its choice (ADR-0236). Holds each ruling with its
+  reason.
 related_specs:
   - specs/status-dimension-objects.yaml
   - specs/received-status-handling.yaml
@@ -29,6 +33,7 @@ related_adrs:
   - docs/adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md
   - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
   - docs/adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md
+  - docs/adr/0236-a-public-state-basis-states-whether-it-was-made-public-on-purpose-and-a-publishers-own-deliberate-publication-is-graded-as-its-choice.md
 relevant_packages:
   - vultron.core.models
   - vultron.core.behaviors
@@ -125,3 +130,75 @@ references (CM-34-012 to CM-34-014). What follows is the rest.
   (RSH-09-010). On the case status it adopts from it, "the sender" becomes the
   sender's actor id, so the case status does not read as the CASE_MANAGER's own
   publication.
+
+## Deliberate Publication and Leaks (ADR-0236)
+
+The hindsight marks grade the step that makes the public aware (P) by a fact
+the basis adds: whether the information was made public on purpose. Nothing
+below is built yet.
+
+### Rulings and Their Reasons
+
+- **"How" is a second field beside "who".** Values: deliberate, unintentional,
+  not known; none stated reads as not known. Reason: whose act it was and
+  whether it meant to publish are independent, and a joined list needs a value
+  for each pair.
+- **Only the publisher's own statement grades its step.** Read it from the
+  status the publisher sent, where its basis still says "the sender". Never
+  read it from the adopted case status, whose author is the CASE_MANAGER and
+  whose basis names the sender as another participant (RSH-09-018). Reason: one
+  participant's account of another must not mark the other's step (maintainer,
+  #6732 planning, 2026-12-08; the no-blame rule of CEH-08-009).
+- **A bound publisher's deliberate publication is bad.** Bound: a signatory of
+  the embargo in force, or lapsed from it after agreeing to an earlier version
+  it revises (CEH-08-007). Reason: "deliberate participant choice to publish
+  while an embargo is in force (and that they were consenting to) is a bad
+  choice" (maintainer, #6732 planning, 2026-12-08).
+- **An unbound publisher's deliberate publication is chance.** The line says
+  the publisher had not agreed to the embargo in force. Reason: "if they had
+  not consented to it it's neutral or chance" (maintainer); neutral would
+  claim the step changed nothing. This widens chance to "an event no
+  participant of the case chose under an embargo it agreed to" (maintainer,
+  PR #7168, 2026-12-08: "yes"); every statement of chance's meaning in code,
+  docs and specs takes the widened text.
+- **With no embargo in force, or after an own-terms end, a deliberate
+  publication is graded by the case advice** like any other step. Reason: it
+  is a participant's choice and no agreement bears on it.
+- **Everything else keeps today's rule.** An unintentional or unknown "how",
+  another participant's or an outsider's "who", or no basis at all leaves the
+  order rule (SHD-09-014, SHD-09-015); a P a public exploit forced stays
+  chance (SHD-09-013). Reason: a case whose participants send no "how" grades
+  as it does today.
+- **A stated "how" is not judged.** A publisher that breaks an embargo and
+  states its publication was unintentional gets chance. Reason: a basis is an
+  observation recorded as stated (RSH-09-016), and what it means is the Case
+  Manager's or Case Owner's call.
+
+### Order
+
+- **The field first.** The model, wire form and receiver carry "how"; the
+  measures read nothing new yet.
+- **The grading second**, after the field: the hindsight marks read the
+  publisher's own status and its consent at that step.
+
+### Requirement Text the Work Adds
+
+IDs are proposals; each Task takes the next free ID in the named group.
+
+- SDO-03: A public-state basis for P or X MAY state how the information was
+  made public: deliberately, unintentionally, or not known. A basis for A
+  SHOULD NOT state how.
+- RSH-09: A receiver MUST read a basis for P or X that states no "how" as made
+  public in a way not known, and MUST NOT refuse a status for the "how" a basis
+  states.
+- SHD-09: The step that makes the public aware MUST be graded as a
+  participant's publication when that participant's own status states that it
+  made the information public, deliberately. SHD-09-013 takes precedence.
+- SHD-09: Such a step MUST be marked bad while an embargo is in force that the
+  publisher is a signatory of, or has lapsed from.
+- SHD-09: Such a step MUST be marked chance while an embargo is in force that
+  the publisher is neither a signatory of nor lapsed from, and its line MUST
+  say that the publisher had not agreed to the embargo in force.
+- SHD-09: With no embargo in force, or at or after an embargo's end on its own
+  terms, such a step MUST be graded by the rules for any other step.
+- SHD-09-014 and SHD-09-015 keep the order rule for every other P.

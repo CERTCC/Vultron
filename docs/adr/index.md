@@ -318,6 +318,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0233 Each Model Compiles Its Validation Once, and a Field Typed as It Reuses That Code](0233-each-model-compiles-its-validation-once-and-a-field-typed-as-it-reuses-that-code.md)
 - [ADR-0234 Every Desideratum Takes Chance From the Current Model, the 2021 Twelve Included](0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md) — partially supersedes 0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
 - [ADR-0235 Case Advice Judges Each Option Goal by Goal, by What It Meets, Breaks and Leaves in Play](0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md) — supersedes 0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md, 0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
+- [ADR-0236 A Public-State Basis States Whether It Was Made Public on Purpose, and a Publisher's Own Deliberate Publication Is Graded as Its Choice](0236-a-public-state-basis-states-whether-it-was-made-public-on-purpose-and-a-publishers-own-deliberate-publication-is-graded-as-its-choice.md)
 
 ## Rejected ADRs
 
