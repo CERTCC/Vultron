@@ -18,12 +18,13 @@ adopt-or-withhold shape and the teardown wrapper (RSH-01, RSH-07, ADR-0166).
 The CASE_MANAGER records every status it receives, and adopts the P, X or A
 it reports into the case status only when the adoption gate passes
 (RSH-01-001, RSH-01-002).  For a non-owner's report the gate is the Case
-Owner's authorization (RSH-07-001), and this codebase's default for it
-declines a claim with no supporting evidence before the authorization is
-asked (RSH-07-009, RSH-07-010):
+Owner's authorization (RSH-07-001), which declines a claim whose evidence
+is absent, or present but not verified to support it, before the
+authorization is asked (RSH-07-009, RSH-07-010):
 
     CaseOwnerAuthorization (Sequence)
     ├─ PublicStateClaimsSupportedNode   # Every new P, X or A has evidence
+    ├─ PublicStateClaimsVerifiedNode    # ... and it is verified (placeholder)
     └─ CaseOwnerApprovesStatusUpdate    # The call-out
 
 A declined claim is not refused: the status is on the participant's record,
@@ -51,28 +52,11 @@ from vultron.core.services.basis_evidence import (
 )
 
 
-class PublicStateClaimsSupportedNode(DataLayerConditionWithPorts):
-    """SUCCESS when every P, X or A the received status newly claims has
-    evidence (RSH-07-009, RSH-07-010).
-
-    A claim is a signal the status's embedded case status sets and the
-    case's current status does not.  It is supported when a basis the
-    status states for it links at least one evidence reference; evidence
-    for X supports P too
-    (:func:`~vultron.core.services.basis_evidence.unsupported_signals`).
-    A status that claims nothing new passes.  ``FAILURE`` withholds the
-    adoption: it is not a refusal of the status, which the act still
-    records (RSH-09-017).
+class _ReceivedClaimConditionNode(DataLayerConditionWithPorts):
+    """A condition on the P, X or A claims of the received status.
 
     Reads the case from ``/case_id`` and the received status, as the append
     step stored it, from ``/object_id`` (BTND-01-008).
-
-    Raises:
-        VultronOwnRecordMissingError: the case or the received status is not
-            stored; the act already read the case and the append step
-            stored the status, so the store is broken (#6922).
-        ValueError: the case has no case status, which a stored case always
-            has, so the store is broken.
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
@@ -90,6 +74,40 @@ class PublicStateClaimsSupportedNode(DataLayerConditionWithPorts):
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
 
+    def _withhold(self, case_id: str, reason: str) -> Status:
+        """Log why the adoption is withheld, and return ``FAILURE``."""
+        self.feedback_message = reason
+        self.logger.info(
+            "%s: case '%s' does not adopt: %s (actor_id=%s)",
+            self.name,
+            case_id,
+            reason,
+            self.actor_id,
+        )
+        return Status.FAILURE
+
+
+class PublicStateClaimsSupportedNode(_ReceivedClaimConditionNode):
+    """SUCCESS when every P, X or A the received status newly claims has
+    evidence (RSH-07-009, RSH-07-010).
+
+    A claim is a signal the status's embedded case status sets and the
+    case's current status does not.  It is supported when a basis the
+    status states for it links at least one evidence reference; evidence
+    for X supports P too
+    (:func:`~vultron.core.services.basis_evidence.unsupported_signals`).
+    A status that claims nothing new passes.  ``FAILURE`` withholds the
+    adoption: it is not a refusal of the status, which the act still
+    records (RSH-09-017).
+
+    Raises:
+        VultronOwnRecordMissingError: the case or the received status is not
+            stored; the act already read the case and the append step
+            stored the status, so the store is broken (#6922).
+        ValueError: the case has no case status, which a stored case always
+            has, so the store is broken.
+    """
+
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
             return f
@@ -102,18 +120,48 @@ class PublicStateClaimsSupportedNode(DataLayerConditionWithPorts):
         if not unsupported:
             return Status.SUCCESS
         signals = "".join(unsupported)
-        self.feedback_message = (
-            f"status '{status_id}' claims {signals} with no supporting"
-            " evidence (RSH-07-010)"
-        )
-        self.logger.info(
-            "%s: case '%s' does not adopt: %s (actor_id=%s)",
-            self.name,
+        return self._withhold(
             case_id,
-            self.feedback_message,
-            self.actor_id,
+            f"status '{status_id}' claims {signals} with no supporting"
+            " evidence (RSH-07-010)",
         )
-        return Status.FAILURE
+
+
+class PublicStateClaimsVerifiedNode(_ReceivedClaimConditionNode):
+    """SUCCESS when the evidence of every P, X or A the received status newly
+    claims is verified to support the claim (RSH-07-009, RSH-07-010).
+
+    It runs after :class:`PublicStateClaimsSupportedNode`, so every new
+    claim it sees links evidence.  Evidence that is present but does not
+    support its claim, such as a link to a search engine's home page for
+    "the vul is public", declines the claim like no evidence does.
+    ``FAILURE`` withholds the adoption, never the record of the status
+    (RSH-09-017).
+
+    The prototype's verification is a placeholder:
+    :meth:`claims_verified` answers verified for every claim, so a claim
+    that links evidence is adopted (RSH-07-010).  It is the seam a real
+    check of the evidence replaces.
+    """
+
+    def claims_verified(self, case_id: str, status_id: str) -> bool:
+        """Whether the evidence of *status_id*'s new claims supports them.
+
+        The placeholder answers ``True``: the prototype does not yet read
+        the evidence (RSH-07-010).
+        """
+        return True
+
+    def update(self) -> Status:
+        case_id = act_value(self, CASE_ID, str)
+        status_id = act_value(self, OBJECT_ID, str)
+        if self.claims_verified(case_id, status_id):
+            return Status.SUCCESS
+        return self._withhold(
+            case_id,
+            f"status '{status_id}' claims P, X or A with evidence that is"
+            " not verified to support it (RSH-07-009)",
+        )
 
 
 class TeardownOrSkip(py_trees.decorators.FailureIsSuccess):
@@ -182,6 +230,7 @@ def adopt_or_withhold(
 
 __all__ = [
     "PublicStateClaimsSupportedNode",
+    "PublicStateClaimsVerifiedNode",
     "TeardownOrSkip",
     "adopt_or_withhold",
 ]

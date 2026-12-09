@@ -98,11 +98,18 @@ For a claim from any participant other than the Case Owner, adoption waits for t
 
 So that the Case Owner can judge the claim, the participant states a basis for each flag it raises, and the basis links the evidence as case references ([RSH-07-008](../../reference/vultron-spec/requirements/message-processing.md#rsh-07-008), [ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)).
 The tags on each reference say what kind of resource it is, such as an exploit or a media report ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)).
-The Case Owner's authorization may decline a claim that links no evidence ([RSH-07-009](../../reference/vultron-spec/requirements/message-processing.md#rsh-07-009)).
+A link alone does not show that a claim is true, so the evidence must also be verified to support the claim.
+The Case Owner's authorization has three outcomes for a claim ([RSH-07-009](../../reference/vultron-spec/requirements/message-processing.md#rsh-07-009)):
+
+- The evidence is present and verified: the claim can be adopted.
+- The evidence is present but not verified: the claim is declined.
+- The evidence is absent: the claim is declined.
+
 A declined claim is not an error and is not refused: the claim stays on the participant's record, and the embargo stays in force.
 
-In this implementation, the CASE_MANAGER declines such a claim before it asks for the authorization, whatever authorization policy the deployment configures.
+In this implementation, the CASE_MANAGER checks the evidence before it asks for the authorization, whatever authorization policy the deployment configures.
 A raised flag counts as supported when a basis for it links at least one evidence reference.
+The check that the evidence supports the claim is a placeholder that answers verified, so a claim with evidence is adopted and a claim without evidence is declined ([RSH-07-010](../../reference/specs/project.md#rsh-07-010)).
 Evidence for X also supports P, because a public exploit makes the vulnerability public.
 A flag that the case already holds is not a new claim, so it needs no evidence.
 The Case Owner's own claim is adopted without evidence, because the Case Owner is the authority that would be asked ([RSH-07-006](../../reference/vultron-spec/requirements/message-processing.md#rsh-07-006)).
