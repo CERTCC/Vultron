@@ -2195,7 +2195,7 @@ Each requirement links the row that defines its anchor: the Requirements Catalog
 
 | Spec file | Citing requirements |
 |---|---|
-| SHD — Case Shadow Tool | [SHD-03-001](../specs/project.md#shd-03-001), [SHD-03-002](../specs/project.md#shd-03-002), [SHD-03-003](../specs/project.md#shd-03-003), [SHD-03-004](../specs/project.md#shd-03-004), [SHD-03-005](../specs/project.md#shd-03-005), [SHD-03-006](../specs/project.md#shd-03-006) |
+| SHD — Case Shadow Tool | [SHD-03-001](../specs/project.md#shd-03-001), [SHD-03-002](../specs/project.md#shd-03-002), [SHD-03-003](../specs/project.md#shd-03-003), [SHD-03-004](../specs/project.md#shd-03-004), [SHD-03-005](../specs/project.md#shd-03-005), [SHD-03-006](../specs/project.md#shd-03-006), [SHD-03-007](../specs/project.md#shd-03-007), [SHD-03-008](../specs/project.md#shd-03-008), [SHD-03-009](../specs/project.md#shd-03-009), [SHD-03-010](../specs/project.md#shd-03-010), [SHD-03-011](../specs/project.md#shd-03-011), [SHD-03-012](../specs/project.md#shd-03-012), [SHD-03-013](../specs/project.md#shd-03-013), [SHD-03-014](../specs/project.md#shd-03-014), [SHD-03-015](../specs/project.md#shd-03-015), [SHD-03-016](../specs/project.md#shd-03-016), [SHD-03-017](../specs/project.md#shd-03-017), [SHD-03-018](../specs/project.md#shd-03-018), [SHD-03-019](../specs/project.md#shd-03-019) |
 
 ## [story_2026_104](story_2026_104.md)
 

@@ -396,9 +396,15 @@ longer applies. Two options that are each better on some desideratum are a trade
 *Avoid*: dominates, outranks
 
 **No-harm option**:
-An open option that meets or raises at least one desideratum in view and breaks or
-lowers none.
+An open option that meets or raises at least one desideratum in view, breaks none,
+and moves none to a lower zone. A fall inside a zone keeps its − mark but is no harm.
 *Avoid*: safe option, harm-free option, best option
+
+**Neutral option**:
+An open option that no option beats and that moves no desideratum to another state or
+zone. It changes nothing the advice judges, though it still changes the case; its
+marks inside a zone still show.
+*Avoid*: no-change option, idle option
 
 **Good practice**:
 An action that changes no state the chance model holds, such as monitoring for
