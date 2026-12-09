@@ -479,6 +479,33 @@ def two_vendors_ledger() -> Ledger:
     return ledger
 
 
+def coordinating_vendor_ledger() -> Ledger:
+    """No embargo; a vendor that owns the case, with its fix ready and the
+    report accepted, and a second vendor at RM Received with no fix."""
+    ledger = Ledger()
+    ledger.genesis(
+        [
+            participant(
+                VENDOR,
+                [
+                    status(
+                        "vendor-r",
+                        VENDOR,
+                        "RECEIVED",
+                        vf="VF",
+                        roles=("VENDOR",),
+                    )
+                ],
+                roles=("VENDOR", "CASE_OWNER"),
+            )
+        ],
+        with_embargo=False,
+    )
+    ledger.add_status(VENDOR, status("vendor-a", VENDOR, "ACCEPTED", vf="VF"))
+    seat_vendor(ledger, VENDOR_2, "Vf")
+    return ledger
+
+
 def publish(
     ledger: Ledger, pxa: str, *, bases: list[dict[str, Any]] | None = None
 ) -> int:
