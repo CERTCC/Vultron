@@ -277,23 +277,27 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      A scored desideratum's state MUST be read from the ends the vendor's walk
-      can still reach. It no longer applies when no end enters its scope. It is
-      broken when some end enters its scope and no end meets it. It is met when
-      every end enters its scope and meets it. Otherwise it is in play.
+      A scored desideratum's state MUST be read from its history first. It is
+      met once its first event has come before its second. It is broken once
+      its second event has come first or with the first. Otherwise the ends
+      the vendor's walk can still reach decide it. It no longer applies when
+      no end enters its scope. It is broken when some end enters its scope and
+      no end meets it. Otherwise it is in play.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-005
     rationale: >-
+      An event cannot be undone, so an ordering the history has settled holds
+      in every future, whatever their scope (maintainer, 2026-12-09, #7131).
       A desideratum whose scope the case can no longer enter is neither met
-      nor broken. A case score still counts such a desideratum as met
-      (ADR-0182); that is a scoring rule, not a state, so the score does not
-      change. Ends that meet it beside ends that never enter its scope leave
-      it in play, because the case can still leave it without a case to answer.
+      nor broken. A case score still counts it as met (ADR-0182), a scoring
+      rule, not a state. Ties are read as the walk reads them, so the status
+      agrees with the score.
     verification: >-
-      `test/measure/standing/test_standing.py::test_a_desideratums_state_is_read_from_the_ends_the_walk_can_reach`
+      `test/measure/standing/test_standing.py::test_a_desideratums_state_is_read_from_its_history_then_its_ends`
       asserts each state, the mixed "meet or never enter" case among them,
-      and
+      `test/measure/standing/test_standing.py::test_a_fix_ready_before_any_embargo_meets_its_exit_desideratum`
+      asserts that a settled ordering is met with its scope still open, and
       `test/measure/standing/test_standing.py::test_a_report_closed_as_invalid_leaves_its_valid_desiderata_behind`
       asserts that a desideratum that no longer applies still scores as met.
     stories:

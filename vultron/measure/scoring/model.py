@@ -64,6 +64,10 @@ class TermScore(BaseModel):
         entered: The chance, from where the case stands, that the walk
             enters its scope: 1 for a desideratum with no scope, 0 once no
             end the walk can reach enters it.
+        settled: What the record has already decided: ``True`` once it
+            meets the desideratum's ordering, ``False`` once it breaks it,
+            ``None`` while it has decided neither
+            (:class:`~vultron.measure.baselines.ChanceReading`).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -74,6 +78,7 @@ class TermScore(BaseModel):
     weight: Fraction
     met: Fraction
     entered: Fraction
+    settled: bool | None
 
     @model_validator(mode="after")
     def _is_a_weighted_chance(self) -> TermScore:
@@ -92,6 +97,15 @@ class TermScore(BaseModel):
                 f" {1 - self.entered} that the scope is never entered,"
                 " which counts as met"
             )
+        if self.settled is True and self.met != 1:
+            problems.append(
+                f"probability {self.met} is not 1, though the record meets it"
+            )
+        if self.settled is False and self.met != 1 - self.entered:
+            problems.append(
+                f"probability {self.met} is not {1 - self.entered}, the chance"
+                " the scope is never entered, though the record breaks it"
+            )
         if problems:
             raise ValueError("; ".join(problems))
         return self
@@ -109,6 +123,7 @@ class TermScore(BaseModel):
             value=conditional_value(self.entered, self.met),
             entered=self.entered,
             outcome=self.met,
+            settled=self.settled,
         )
 
     @computed_field

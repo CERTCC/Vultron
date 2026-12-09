@@ -238,14 +238,15 @@ Case advice uses the same six statuses for the state of a desideratum after an o
 
 | Status | Meaning |
 |---|---|
-| Met | Every completion that the case can still reach enters the scope of the desideratum and meets it |
-| Broken | Some completions enter its scope, and no completion meets it |
-| In play | Some completions meet it, and the others do not meet it or never enter its scope |
-| No longer applies | No completion that the case can still reach enters its scope, so it is neither met nor broken |
+| Met | Its first event has happened before its second, so every completion meets it |
+| Broken | Its second event came first, or in the same step as its first; or neither event has decided it, some completions enter its scope, and no completion meets it |
+| In play | Neither event has decided it, and some completions meet it |
+| No longer applies | Neither event has decided it, and no completion that the case can still reach enters its scope, so it is neither met nor broken |
 | Unknown | It orders an event that the case's source cannot observe, so the record cannot say whether that event happened |
 | Not scored | The vendor's case stands in no state of the one-vendor model |
 
 The completions are the ends that the vendor's one-vendor walk can still reach ([Where each desideratum's chance comes from](#where-each-desideratums-chance-comes-from)).
+An event cannot be undone, so a desideratum that the record has met stays met, even when most completions never enter its scope.
 A desideratum with no scope has every completion in its scope, so it is met, broken or in play.
 
 ### The end part and the embargo part

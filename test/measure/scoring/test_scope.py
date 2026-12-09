@@ -662,6 +662,7 @@ def _scored(met: Fraction = Fraction(1, 2)) -> TermScore:
         weight=Fraction(1, 2),
         met=met,
         entered=Fraction(1),
+        settled=None,
     )
 
 
@@ -682,6 +683,7 @@ def test_a_chance_of_entering_the_scope_outside_zero_and_one_is_refused(
             weight=Fraction(1, 2),
             met=Fraction(1),
             entered=entered,
+            settled=None,
         )
 
 
@@ -697,20 +699,25 @@ def test_an_outcome_below_the_share_never_entering_the_scope_is_refused() -> (
             weight=Fraction(1, 2),
             met=Fraction(1, 4),
             entered=Fraction(1, 2),
+            settled=None,
         )
 
 
 @pytest.mark.parametrize(
-    ("met", "entered", "value"),
+    ("met", "entered", "value", "settled"),
     [
-        (Fraction(3, 4), Fraction(1, 2), Fraction(1, 2)),
-        (Fraction(1, 2), Fraction(1, 2), Fraction(0)),
-        (Fraction(1), Fraction(0), None),
-        (Fraction(1, 3), Fraction(1), Fraction(1, 3)),
+        (Fraction(3, 4), Fraction(1, 2), Fraction(1, 2), None),
+        (Fraction(1, 2), Fraction(1, 2), Fraction(0), False),
+        (Fraction(1), Fraction(0), None, None),
+        (Fraction(1), Fraction(1, 2), Fraction(1), True),
+        (Fraction(1, 3), Fraction(1), Fraction(1, 3), None),
     ],
 )
 def test_a_term_gives_back_the_reading_it_was_scored_from(
-    met: Fraction, entered: Fraction, value: Fraction | None
+    met: Fraction,
+    entered: Fraction,
+    value: Fraction | None,
+    settled: bool | None,
 ) -> None:
     term = TermScore(
         notation=r"$\evE \prec \evP$",
@@ -718,10 +725,33 @@ def test_a_term_gives_back_the_reading_it_was_scored_from(
         weight=Fraction(1, 2),
         met=met,
         entered=entered,
+        settled=settled,
     )
     assert term.reading == ChanceReading(
-        value=value, entered=entered, outcome=met
+        value=value, entered=entered, outcome=met, settled=settled
     )
+
+
+@pytest.mark.parametrize(
+    ("met", "entered", "settled", "match"),
+    [
+        (Fraction(1, 2), Fraction(1), True, "though the record meets it"),
+        (Fraction(3, 4), Fraction(1, 2), False, "though the record breaks it"),
+    ],
+)
+def test_an_outcome_the_record_contradicts_is_refused(
+    met: Fraction, entered: Fraction, settled: bool, match: str
+) -> None:
+    """A met ordering is met at every end, and a broken one at none."""
+    with pytest.raises(ValidationError, match=match):
+        TermScore(
+            notation=r"$\evE \prec \evP$",
+            theme=Theme.EMBARGO,
+            weight=Fraction(1, 2),
+            met=met,
+            entered=entered,
+            settled=settled,
+        )
 
 
 @pytest.mark.parametrize("weight", [Fraction(-1), Fraction(3, 2)])
@@ -733,6 +763,7 @@ def test_a_weight_outside_zero_and_one_is_refused(weight: Fraction) -> None:
             weight=weight,
             met=Fraction(1, 2),
             entered=Fraction(1),
+            settled=None,
         )
 
 

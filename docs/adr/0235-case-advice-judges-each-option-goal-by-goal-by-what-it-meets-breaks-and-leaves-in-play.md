@@ -65,10 +65,11 @@ The question: **how does case advice describe and compare the open options, so t
 Chosen option: "Judge each option desideratum by desideratum, with a state and a likelihood zone for each, and compare options by those states", because it is the only option that shows what each option secures, breaks and leaves at risk without adding desiderata or vendors into one number.
 
 1. **A desideratum has one state after each option.**
-   - **Met**: every future of the case enters its scope and meets it, so nothing later can break it.
-     An option that causes the first event, with its scope entered, locks the desideratum in.
-   - **Broken**: no future of the case can meet it, and some future still enters its scope, such as when its second event came first.
-   - **No longer applies**: the case's path has left it without a case to answer, such as an acceptance desideratum after a vendor closes the report as not valid.
+   - **Met**: its first event has happened before its second, so nothing later can break it.
+     An option that causes the first event locks the desideratum in.
+   - **Broken**: its second event came first, so no future can meet it.
+     A desideratum that neither event has settled is broken too when some future still enters its scope and no future meets it.
+   - **No longer applies**: neither event has settled it, and the case's path has left it without a case to answer, such as an acceptance desideratum after a vendor closes the report as not valid.
      It is neither met nor broken, and the advice does not call it a loss.
    - **In play**: not met, not broken, and still possible in some future of the case.
    - **Unknown**: it orders an event that the case's source cannot observe, so nothing can say whether that event happened.
