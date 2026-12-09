@@ -162,13 +162,21 @@ def add_status(
     )
 
 
-def add_report(dl: SqliteDataLayer, case_id: str) -> SvcAddReportToCaseUseCase:
-    report = make(
-        as_VulnerabilityReport,
-        name="Second report",
-        content="Another path to the same flaw",
-        attributed_to=OWNER,
-    )
+def add_report(
+    dl: SqliteDataLayer,
+    case_id: str,
+    *,
+    report: as_VulnerabilityReport | None = None,
+) -> SvcAddReportToCaseUseCase:
+    """The Owner's add-report trigger for *report*, which it saves first; a
+    second report of the same flaw by default."""
+    if report is None:
+        report = make(
+            as_VulnerabilityReport,
+            name="Second report",
+            content="Another path to the same flaw",
+            attributed_to=OWNER,
+        )
     dl.save(report)
     return SvcAddReportToCaseUseCase(
         dl,
