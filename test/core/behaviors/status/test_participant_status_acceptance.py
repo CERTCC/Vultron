@@ -529,22 +529,27 @@ class TestAcceptedStatusIsRecordedAsSent:
         )
 
 
-def _make_sender_observer(dl: SqliteDataLayer) -> None:
-    """Re-seat the seeded sender as a participant holding OBSERVER only."""
+def _reseat_sender(dl: SqliteDataLayer, roles: list[CVDRole]) -> None:
+    """Re-seat the seeded sender as a participant holding *roles* only."""
     sender = dl.read(PARTICIPANT_ID)
     assert isinstance(sender, CaseParticipant)
-    dl.save(sender.model_copy(update={"case_roles": [CVDRole.OBSERVER]}))
+    dl.save(sender.model_copy(update={"case_roles": roles}))
     case = dl.read(CASE_ID)
     assert isinstance(case, VulnerabilityCase)
     case.case_participants = [
         (
-            p.model_copy(update={"case_roles": [CVDRole.OBSERVER]})
+            p.model_copy(update={"case_roles": roles})
             if isinstance(p, CaseParticipant) and p.id_ == PARTICIPANT_ID
             else p
         )
         for p in case.case_participants
     ]
     dl.save(case)
+
+
+def _make_sender_observer(dl: SqliteDataLayer) -> None:
+    """Re-seat the seeded sender as a participant holding OBSERVER only."""
+    _reseat_sender(dl, [CVDRole.OBSERVER])
 
 
 class TestPxaReportFromAnyRole:
@@ -583,6 +588,90 @@ class TestPxaReportFromAnyRole:
             result.feedback_message
         )
         assert ASSERTED_STATUS_ID not in _status_ids(dl, PARTICIPANT_ID)
+
+
+class TestRoleUnionAtTheCaseManager:
+    """The CASE_MANAGER judges a sender by the union of its roles (CM-26-001).
+
+    An Observer may assert no VF or D value (CM-25-005).  That MUST NOT gives
+    way when the same participant also holds the VENDOR or DEPLOYER role,
+    whose transitions it then asserts.  Each test runs the received tree on
+    the sender's status, once with the Observer's role alone and once with
+    the co-role beside it.
+    """
+
+    @pytest.mark.spec("CM-26-001")
+    @pytest.mark.parametrize(
+        ("roles", "admitted"),
+        [
+            ([CVDRole.OBSERVER], False),
+            ([CVDRole.OBSERVER, CVDRole.VENDOR], True),
+        ],
+        ids=["observer", "observer-vendor"],
+    )
+    def test_a_vendor_co_role_admits_an_observers_fix_readiness(
+        self,
+        store_for: StoreFor,
+        make_payload: Callable[..., Any],
+        roles: list[CVDRole],
+        admitted: bool,
+    ) -> None:
+        dl = store_for(CASE_MANAGER_ID)
+        current = _current_status(RM.ACCEPTED, CS_vf.Vf, CS_pxa.pxa)
+        asserted = _asserted_status(RM.ACCEPTED, CS_vf.VF, CS_pxa.pxa)
+        _seed_case(dl, current, asserted)
+        _reseat_sender(dl, roles)
+
+        result = _run_tree(dl, asserted, CASE_MANAGER_ID, make_payload)
+
+        assert (result.status == Status.SUCCESS) is admitted, (
+            result.feedback_message
+        )
+        assert (ASSERTED_STATUS_ID in _status_ids(dl, PARTICIPANT_ID)) is (
+            admitted
+        )
+        expected_vf = CS_vf.VF if admitted else CS_vf.Vf
+        assert _vf_of(_latest_status(dl, PARTICIPANT_ID)) == expected_vf.name
+
+    @pytest.mark.spec("CM-26-001")
+    @pytest.mark.parametrize(
+        ("roles", "admitted"),
+        [
+            ([CVDRole.OBSERVER], False),
+            ([CVDRole.OBSERVER, CVDRole.DEPLOYER], True),
+        ],
+        ids=["observer", "observer-deployer"],
+    )
+    def test_a_deployer_co_role_admits_an_observers_deployment(
+        self,
+        store_for: StoreFor,
+        make_payload: Callable[..., Any],
+        roles: list[CVDRole],
+        admitted: bool,
+    ) -> None:
+        """The note's example: an Observer that is also a Deployer emits D."""
+        dl = store_for(CASE_MANAGER_ID)
+        current = _with_d(
+            _current_status(RM.ACCEPTED, None, CS_pxa.pxa), CS_d.d
+        )
+        asserted = _asserted_status(
+            RM.ACCEPTED, None, CS_pxa.pxa, d_state=CS_d.D
+        )
+        _seed_case(dl, current, asserted)
+        _reseat_sender(dl, roles)
+
+        result = _run_tree(dl, asserted, CASE_MANAGER_ID, make_payload)
+
+        assert (result.status == Status.SUCCESS) is admitted, (
+            result.feedback_message
+        )
+        assert (ASSERTED_STATUS_ID in _status_ids(dl, PARTICIPANT_ID)) is (
+            admitted
+        )
+        latest = _latest_status(dl, PARTICIPANT_ID)
+        assert _dim_state(latest, "d", "dState") == (
+            CS_d.D.name if admitted else CS_d.d.name
+        )
 
 
 # ---------------------------------------------------------------------------

@@ -49,6 +49,7 @@ from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
 from vultron.core.use_cases.triggers.case import SvcAddParticipantStatusUseCase
+from vultron.enums.roles import CVDRole
 from vultron.errors import VultronValidationError
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_TransitiveActivity,
@@ -2345,6 +2346,65 @@ class TestSoleObserverVfdGuard:
         with pytest.raises(VultronValidationError):
             self._execute(vf_state=CS_vf.Vf)
         assert self._status_snapshot() == before
+
+    def _reseat_actor(self, roles: list[CVDRole]) -> None:
+        """Give the actor's own record *roles*, in its own store."""
+        from vultron.core.models.case_participant import CaseParticipant
+
+        record = self.dl.read(self.actor_participant.id_)
+        assert isinstance(record, CaseParticipant)
+        self.dl.save(record.model_copy(update={"case_roles": roles}))
+
+    @pytest.mark.spec("CM-26-001")
+    def test_observer_vendor_vf_transition_admitted_end_to_end(self) -> None:
+        """CM-26-001: the Observer's MUST NOT gives way to the Vendor's v→V.
+
+        The actor judges its own action in its own store, a participant
+        replica whose case names another actor as CASE_MANAGER.
+        """
+
+        self._reseat_actor([CVDRole.OBSERVER, CVDRole.VENDOR])
+        before = self._status_snapshot()
+        self._execute(vf_state=CS_vf.Vf)
+        assert self._status_snapshot() == _one_more_stored(before)
+
+    @pytest.mark.spec("CM-26-001")
+    def test_observer_deployer_d_transition_admitted_end_to_end(self) -> None:
+        """CM-26-001's example: an Observer that is also a Deployer emits D.
+
+        The sole Observer is refused the same transition (CM-25-005).  A
+        vendor of the case is at VF, so the d→D causal gate is met
+        (CSB-15-004), and the actor is at RM ``ACCEPTED``, which D requires,
+        so only the role decides.
+        """
+        from vultron.core.models.case_participant import CaseParticipant
+        from vultron.errors import VultronValidationError
+
+        vendor_id = "https://example.org/actors/fixed-vendor"
+        vendor = make(
+            CaseParticipant,
+            attributed_to=vendor_id,
+            context=self.case.id_,
+            case_roles=[CVDRole.VENDOR],
+        )
+        self.dl.create(vendor)
+        case = self.dl.read_case(self.case.id_)
+        assert case is not None
+        case.actor_participant_index[vendor_id] = vendor.id_
+        self.dl.save(case)
+        _seed_copied_status(self.dl, vendor.id_, rm=RM.ACCEPTED, vf=CS_vf.VF)
+        _seed_copied_status(
+            self.dl, self.actor_participant.id_, rm=RM.ACCEPTED, d=CS_d.d
+        )
+
+        before = self._status_snapshot()
+        with pytest.raises(VultronValidationError, match="DEPLOYER"):
+            self._execute(d_state=CS_d.D)
+        assert self._status_snapshot() == before
+
+        self._reseat_actor([CVDRole.OBSERVER, CVDRole.DEPLOYER])
+        self._execute(d_state=CS_d.D)
+        assert self._status_snapshot() == _one_more_stored(before)
 
     def test_sole_observer_none_vf_request_succeeds(self) -> None:
         """Sole-OBSERVER actor with no VF override bypasses guard; status stored."""

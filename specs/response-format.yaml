@@ -331,7 +331,16 @@ groups:
       `test/adapters/driving/fastapi/test_proposal_answer_delivery.py` runs the outbox
       with the real HTTP delivery adapter for each answer to a `Create(CaseProposal)`
       and asserts one POST to the proposer's inbox URL carrying the answer's `id` and
-      `type`. It checks the case-proposal answers, not every response type.
+      `type`. `test_the_response_is_delivered_to_the_answered_actors_inbox` in
+      `test/adapters/driving/fastapi/test_response_delivery.py` does the same for each
+      other response the trigger port builds: RV, RI, RC and the acknowledgement of a
+      report Offer, the stub and full-case Invite replies, the embargo Invite answers,
+      the answers to a recommendation, a content offer, a role offer and an ownership
+      offer, and the refusal notice. It asserts that each reaches the inbox of the actor
+      whose act it answers, which is the asserter for a refusal notice.
+      `test_the_processing_fault_is_delivered_to_the_failed_senders_inbox` in the same
+      file builds the processing fault with the inbox's own `emit_processing_fault` and
+      asserts that it reaches the inbox of the failed activity's sender alone.
     stories:
     - story_2022_039
     - story_2022_040
