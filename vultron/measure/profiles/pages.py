@@ -17,7 +17,7 @@ profile, each entry in plain words with its strength, its citation and what a
 case shows of it, for that profile's crosswalk page to ``include-markdown``.
 
 ``--check`` exits 1 when a committed fragment differs from what the command
-builds, or when a ``_*_profile.md`` file it no longer builds is left behind
+builds, or when a profile fragment it no longer builds is left behind
 (:data:`OWNED`; :mod:`vultron.measure.fragments`).  Nobody edits a fragment by
 hand (CEH-10-008).
 """
@@ -49,11 +49,11 @@ ROOT = fragments.ROOT
 """The repository root, which the fragments' paths are relative to."""
 
 FRAGMENTS: Mapping[Path, Profile] = {
-    Path("docs/reference/cra_crosswalk/_cra_profile.md"): CRA,
+    Path("docs/reference/cra_crosswalk/_profile_cra.md"): CRA,
 }
 """Each profile's fragment, by its path from the repository root."""
 
-OWNED = "docs/reference/*/_*_profile.md"
+OWNED = "docs/reference/*/_profile_*.md"
 """The glob of every file the command owns: a match it does not build is a
 leftover, which ``--check`` names."""
 

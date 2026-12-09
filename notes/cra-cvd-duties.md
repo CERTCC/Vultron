@@ -445,7 +445,7 @@ The crosswalk (#7226) has several parts. The findings above feed each one.
   concept mapping.
 - **A CRA profile over Vultron's desiderata and measures**: built as the `CRA` duty
   profile in `vultron/measure/profiles/cra.py` (ADR-0239, CEH-10). The profile page
-  includes its generated table, `docs/reference/cra_crosswalk/_cra_profile.md`
+  includes its generated table, `docs/reference/cra_crosswalk/_profile_cra.md`
   (`uv run profile-docs --write`), rather than restating it. An entry gives one of five
   verdicts (met, missed, open, does not apply, unknown), or none when it needs an event
   the case does not record. Confirm or drop entries by changing the profile, not the

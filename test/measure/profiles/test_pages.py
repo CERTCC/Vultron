@@ -57,7 +57,7 @@ def test_the_check_fails_when_the_fragment_and_the_profile_differ(
     assert main(["--check", "--root", str(tmp_path)]) == 0
     capsys.readouterr()
     (tmp_path / _CRA_FRAGMENT).write_text("edited by hand\n", encoding="utf-8")
-    leftover = _CRA_FRAGMENT.parent / "_old_profile.md"
+    leftover = _CRA_FRAGMENT.parent / "_profile_old.md"
     (tmp_path / leftover).write_text("old\n", encoding="utf-8")
     assert main(["--check", "--root", str(tmp_path)]) == 1
     err = capsys.readouterr().err
