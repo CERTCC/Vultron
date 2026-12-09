@@ -39,7 +39,8 @@ Option X **beats** option Y when X is at least as good as Y on every desideratum
 A **no-harm option** gains on at least one desideratum, breaks none, and moves none to a lower zone.
 A fall inside a zone keeps its `−` mark, but it is no harm.
 The advice shows the options that no option beats first, the no-harm options before the trade-offs.
-A **neutral option** is one that no option beats and that meets, raises, breaks and lowers nothing: it changes nothing the advice judges, though it still changes the case.
+A **neutral option** is one that no option beats and that moves no desideratum to another state or zone: it changes nothing the advice judges, though it still changes the case.
+Its marks inside a zone still show.
 The neutral options follow the trade-offs.
 Then it shows each beaten option, with the options that beat it.
 
@@ -91,7 +92,7 @@ The test `test/measure/advice/test_goal_pathologies.py` records the failed cases
 ### What the comparison fails
 
 **P2** fails in each of the five cases with an active embargo.
-In the chance model, an embargo extension changes no likelihood (#6492), so the extension meets, raises, breaks and lowers nothing.
+In the chance model, an embargo extension changes no likelihood (#6492), so the extension moves no desideratum to another state or zone.
 In the two cases with an unaware vendor, the notice to that vendor gains on its desiderata and loses on none, so it beats the extension.
 In the other three cases, no option beats the extension, so it is a neutral option.
 Publication now is a trade-off that no option beats.

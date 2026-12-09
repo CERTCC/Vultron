@@ -496,7 +496,8 @@ groups:
       follows, with every option that beats it and the desiderata on which
       that option does better. A no-harm option meets or raises a
       desideratum of the case, breaks none and moves none to a lower zone.
-      A neutral option meets, raises, breaks and lowers none.
+      A neutral option moves no desideratum to another state or zone,
+      whatever its marks, and is not a no-harm option.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-010

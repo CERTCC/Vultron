@@ -239,6 +239,20 @@ class GoalJudgment:
         return None
 
     @property
+    def moves(self) -> bool:
+        """Whether the option moves it to another state or zone
+        (SHD-03-011).
+
+        A change inside its zone is marked ``+`` or ``−`` but moves it
+        nowhere.
+        """
+        if self.state is not self.before:
+            return True
+        if self.likelihood is None or self.chance is None:
+            return False
+        return zone(self.likelihood) is not zone(self.chance)
+
+    @property
     def harms(self) -> bool:
         """Whether the option breaks it or moves it to a lower zone than its
         chance value's (SHD-03-011).

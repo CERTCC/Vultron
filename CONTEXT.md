@@ -401,8 +401,9 @@ and moves none to a lower zone. A fall inside a zone keeps its − mark but is n
 *Avoid*: safe option, harm-free option, best option
 
 **Neutral option**:
-An open option that no option beats and that meets, raises, breaks and lowers no
-desideratum. It changes nothing the advice judges, though it still changes the case.
+An open option that no option beats and that moves no desideratum to another state or
+zone. It changes nothing the advice judges, though it still changes the case; its
+marks inside a zone still show.
 *Avoid*: no-change option, idle option
 
 **Good practice**:

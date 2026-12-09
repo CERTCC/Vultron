@@ -23,7 +23,7 @@ import pytest
 
 from test.measure.advice.cases import CASES, Case
 from test.measure.advice.pathologies import ALL_CASES
-from vultron.measure.advice.goals import GoalJudgment
+from vultron.measure.advice.goals import GoalJudgment, Mark
 from vultron.measure.advice.judgment import (
     Group,
     Option,
@@ -275,21 +275,28 @@ def test_the_advice_puts_no_harm_options_first_then_trade_offs_then_beaten_ones(
 def test_an_option_that_nothing_beats_and_that_moves_no_desideratum_is_neutral() -> (
     None
 ):
-    """An option that meets, raises, breaks and lowers nothing, and that
-    nothing beats, is neutral, shown after the trade-offs.  A fall inside a
-    zone is a loss, so an option with only that is a trade-off."""
+    """An option that nothing beats and that moves no desideratum to another
+    state or zone is neutral, shown after the trade-offs.  A change inside a
+    zone, up or down, keeps its mark and moves nothing."""
     still = _option(0, _same(_K1), _same(_K2))
     trade_off = _option(1, _met(_K1), _broken(_K2))
     dips = _option(2, _same(_K1), _in_play(_K2, Fraction(49, 100)))
-    placed = advise_judgments([still, trade_off, dips])
+    lifts = _option(3, _in_play(_K1, Fraction(51, 100)), _same(_K2))
+    drops = _option(
+        0, _same(_K1), _in_play(_K2, Fraction(6, 10), Fraction(7, 10))
+    )
+    placed = advise_judgments([still, trade_off, dips, lifts])
     assert [(a.judgment, a.group) for a in placed] == [
         (trade_off, Group.TRADE_OFF),
-        (dips, Group.TRADE_OFF),
         (still, Group.NEUTRAL),
+        (dips, Group.NEUTRAL),
+        (lifts, Group.NEUTRAL),
     ]
-    assert is_neutral(still)
+    assert dips.goals[1].mark is Mark.DOWN
+    assert lifts.goals[0].mark is Mark.UP
+    assert all(is_neutral(o) for o in (still, dips, lifts))
     assert not is_neutral(trade_off)
-    assert not is_neutral(dips)
+    assert not is_neutral(drops)
 
 
 @pytest.mark.parametrize(

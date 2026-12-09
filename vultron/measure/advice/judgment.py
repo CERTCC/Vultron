@@ -183,12 +183,13 @@ def is_no_harm(judgment: OptionJudgment) -> bool:
 
 
 def is_neutral(judgment: OptionJudgment) -> bool:
-    """Whether the option meets, raises, breaks and lowers no desideratum
-    of the case (SHD-03-011).
+    """Whether the option moves no desideratum of the case to another state
+    or zone (:attr:`.GoalJudgment.moves`, SHD-03-011).
 
-    It changes nothing the advice judges; it may still change the case.
+    It changes nothing the advice judges; it may still change the case, and
+    a ``+`` or ``−`` mark inside a zone still shows.
     """
-    return not judgment.gains and not judgment.gives_up
+    return not any(g.moves for g in judgment.goals)
 
 
 class Group(StrEnum):
@@ -196,9 +197,9 @@ class Group(StrEnum):
 
     NO_HARM = "no harm"
     TRADE_OFF = "trade-off"
-    #: An option that nothing beats and that meets, raises, breaks and
-    #: lowers no desideratum: it changes nothing the advice judges, though
-    #: it still changes the case.
+    #: An option that nothing beats and that moves no desideratum to another
+    #: state or zone: it changes nothing the advice judges, though it still
+    #: changes the case.
     NEUTRAL = "neutral"
     BEATEN = "beaten"
 
@@ -313,10 +314,10 @@ def advise_judgments(
         )
         if winners:
             group = Group.BEATEN
-        elif is_no_harm(judgment):
-            group = Group.NO_HARM
         elif is_neutral(judgment):
             group = Group.NEUTRAL
+        elif is_no_harm(judgment):
+            group = Group.NO_HARM
         else:
             group = Group.TRADE_OFF
         placed.append(AdvisedJudgment(judgment, group, winners))
