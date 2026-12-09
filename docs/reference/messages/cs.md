@@ -49,7 +49,7 @@ Each basis has these fields:
 | `madePublicHow` | How the information was made public: `DELIBERATE`, `UNINTENTIONAL` or `UNKNOWN`. It is independent of `madePublicBy`: "who" says whose act it was, and "how" says whether that act meant to publish ([ADR-0236](../../adr/0236-a-public-state-basis-states-whether-it-was-made-public-on-purpose-and-a-publishers-own-deliberate-publication-is-graded-as-its-choice.md)). A sender may state it for `P` and `X` (SDO-03-016), and a basis for `P` or `X` that states none reads as `UNKNOWN` (RSH-09-019). A sender should not state it for `A` (SDO-03-017). |
 | `participant` | The actor id of the participant that made it public. A `PARTICIPANT` basis has one, and no other basis does (SDO-03-015). |
 | `summary` | Optional. A human account the protocol does not read. |
-| `evidence` | Optional. Evidence links, each a `CaseReference` whose Link carries the CVE reference tags as its `rel`. |
+| `evidence` | Optional. Evidence links, each a `CaseReference` whose Link carries the CVE reference tags as its `rel`, and which states its resource's `visibility`. A sender marks evidence `public_not_disclosing` or `public_disclosing` when its resource is published, and the receiver records it as stated (RSH-09-017). |
 
 The receiver refuses only a basis it cannot read: an unknown `signal`, `madePublicBy` or `madePublicHow` value, or a `participant` named or missing against `madePublicBy` (RSH-09-014).
 It records every other basis as stated, and refuses no status for what its bases observe, its "how" included (RSH-09-017, RSH-09-020).
@@ -81,7 +81,8 @@ The reference implementation adds each one the case does not hold yet, as descri
             "type": "Link",
             "href": "https://finder.example.org/poc/widget",
             "rel": ["https://certcc.github.io/Vultron/ns/rel/exploit"]
-          }
+          },
+          "visibility": "public_disclosing"
         }
       ]
     }

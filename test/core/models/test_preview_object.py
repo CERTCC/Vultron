@@ -43,7 +43,11 @@ from vultron.core.models.case_preview import (
     preview_embargo_id,
 )
 from vultron.core.models.case_preview_profile import INVITATION_PROFILE
-from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
+from vultron.core.models.case_reference import (
+    CaseReference,
+    CaseReferenceLink,
+    CaseReferenceVisibility,
+)
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import EmDimension
 from vultron.core.models.embargo_event import EmbargoEvent
@@ -451,7 +455,9 @@ def test_a_loose_form_loosens_a_field_its_class_narrows() -> None:
     """``CaseReference.url`` holds a Link, not the base's string, so its
     loose form holds a loose Link and a whole reference survives it."""
     reference = make(
-        CaseReference, url=CaseReferenceLink(href="https://example.org/x")
+        CaseReference,
+        url=CaseReferenceLink(href="https://example.org/x"),
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
     )
 
     shown = to_loose(reference)

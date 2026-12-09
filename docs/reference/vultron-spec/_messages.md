@@ -198,10 +198,12 @@ A participant that knows of a change to an item the case holds does not make it 
 It sends the CASE_MANAGER an `Offer` of the act:
 
 - `Offer(Add(VulnerabilityItem)[target=VulnerabilityCase])` proposes a new vulnerability item, carried in full.
-- `Offer(Add(CaseReference)[target=VulnerabilityCase])` proposes a new case reference, carried with its id and its `url` Link.
+- `Offer(Add(CaseReference)[target=VulnerabilityCase])` proposes a new case reference, carried with its id, its `url` Link and its resource's `visibility`.
 - `Offer(Update(VulnerabilityItem))[target=VulnerabilityCase]` proposes a change to an item the case holds, such as a newly assigned CVE ID: the `Update` carries the item's id and only the fields it changes.
 
 The CASE_MANAGER records the offer and decides it once, answering either way.
+For a case reference, that decision is the `AdmitCaseContentOffer` Evaluator call-out, which verifies the offering participant's `visibility` claim along with the rest of the reference.
+The prototype stubs the call-out, holding each offer for the CASE_MANAGER by default, but it remains a decision point.
 An `Accept` admits the offer, and the CASE_MANAGER then records the change as its own ledger entry, so each participant learns of it from the ledger.
 For a new item or reference that entry is its own `Add` of the record; for an update it is its own `Update` carrying the revised item in full.
 An admitted update replaces each single-valued field it supplies and appends each list entry the item lacks, so it never removes an identifier, a note or a reference.
