@@ -363,7 +363,8 @@ when the test moves. Write what the marked tests check — "the marked tests fee
 `lint()` a clause naming only a directory and check that it fails" — and put the
 marker on each test. A marker does not say which part of a requirement a test
 proves, so the clause says it. Find a requirement's tests by its marker:
-`grep -rn 'spec("<ID>")' test/ integration_tests/`.
+`grep -rn '"<ID>"' test/ integration_tests/`, which also finds a marker that
+names several IDs and a module-level `pytestmark`.
 
 When the check is not a test, name it: a `spec-lint` rule, a workflow, a
 script (MS-10-031). When no test can check the property, start the clause with
@@ -417,25 +418,27 @@ requirement is the guard above's to judge. The marker can sit on a strict
 ### Every `MUST` or `SHOULD` Requirement Has a Check
 
 Make it hard to have a requirement that nothing checks (MS-10-034, ADR-0237).
-When you add or edit a `MUST` or `SHOULD` requirement of any kind, give it in
-the same PR one of: a test carrying its `@pytest.mark.spec("<ID>")` marker, a
-`verification:` clause naming a non-test check that inspects the property (a
-`spec-lint` rule, a workflow, a script), or a clause that begins `Untestable:`
-and says why no test can check it. A requirement nobody can find a check for is
-an unbacked claim, and its author has the most context to fix it.
+When you add or edit a `MUST` or `SHOULD` requirement of the `architecture`,
+`project` or `process` kind, give it in the same PR one of: a test carrying its
+`@pytest.mark.spec("<ID>")` marker, a `verification:` clause naming a non-test
+check that inspects the property (a `spec-lint` rule, a workflow, a script), or
+a clause that begins `Untestable:` and says why no test can check it. A
+requirement nobody can find a check for is an unbacked claim, and its author
+has the most context to fix it.
 
 - **`MUST` / `MUST_NOT`:** fix the gap in the PR that makes it. No new
   `verification_debt:` marker is accepted at this tier (MS-10-016).
 - **`SHOULD` / `SHOULD_NOT`:** fix it now by default. It may be deferred, and
   the PR's review is the permission: record it with a `verification_debt:`
-  marker naming its owner where spec-lint accepts one at this tier (MS-10-022),
-  and otherwise name the deferred IDs in the PR body.
+  marker naming its owner once spec-lint accepts one at this tier (MS-10-022,
+  #7224); until then, name the deferred IDs in the PR body.
 - **`Untestable:`** is a claim to argue, not a box to tick. The reason says what
   makes the property unobservable to a test, and the requirement carries no
   marked test (MS-10-033). A reviewer judges the reason; a missing or thin one
   fails review, and "hard to test" is not "untestable".
 
-The kinds `protocol` and `foundation` are also held by the PR guards above.
+The kinds `protocol` and `foundation` are outside this rule: the PR guards
+above hold each such requirement to a marked test (SR-05-005, SR-05-019).
 
 ### Use a Strict `xfail` for Not-Yet-Implemented Specs
 

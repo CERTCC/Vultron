@@ -695,7 +695,8 @@ groups:
       the `MUST` and `SHOULD` tiers. It tallies them by the issue each marker names.
     rationale: >-
       MS-05-008 and MS-10-003 require measurable acceptance criteria for MUST and
-      MUST_NOT requirements. A count for each kind keeps the backlog easy to read and
+      MUST_NOT requirements, and MS-10-034 lets a `SHOULD` gap be deferred with a
+      marker. A count for each kind and tier keeps the backlog easy to read and
       shows the progress of each backfill.
     verification: >-
       `test_lint_one_summary_line_per_kind_computed_from_markers` and
@@ -1047,8 +1048,11 @@ groups:
       which part a test proves. See `notes/spec-authoring-rules.md`.
     verification: >-
       Checked at spec review: for each new or changed `verification:` clause the
-      reviewer asks whether the named check would fail if the requirement were violated,
-      and reports a FAIL when it would not (`.agents/skills/pr-triage`). The existence
+      reviewer reads the requirement's check, its marked tests or the check the
+      clause names, and asks whether the clause states the property that check
+      inspects and whether the check would fail if the requirement were violated.
+      The reviewer reports a FAIL when either answer is no
+      (`.agents/skills/pr-triage`). The existence
       of a named path is enforced by MS-15-001, of a named test by MS-10-010, and of a
       protocol requirement's marker in a named test by MS-10-011. A `protocol` or
       `foundation` clause that names a test directory and no test module is a spec-lint

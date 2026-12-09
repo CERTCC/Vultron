@@ -176,14 +176,15 @@ that bite most often:
   PR-only growth guard fails on each ID the branch adds uncovered or edits
   and leaves untested. If the implementation does not exist yet, use the
   strict-`xfail` pattern.
-- **Every `MUST` or `SHOULD` requirement has a check, of every kind**
-  (MS-10-034, ADR-0237). When you add or edit one, give it in the same PR a
-  test carrying its marker, a `verification:` clause naming a non-test check
-  (a `spec-lint` rule, a workflow, a script), or a clause that begins
-  `Untestable:` and says why no test can check it. A `MUST` gap is fixed in
-  the PR that makes it. A `SHOULD` gap may be deferred: say so in the PR body,
-  and the review decides. A clause names no test path; the marker is the link
-  (MS-10-030). See `notes/spec-authoring-rules.md`.
+- **Every `MUST` or `SHOULD` requirement has a check** (MS-10-034,
+  ADR-0237). When you add or edit one of the `architecture`, `project` or
+  `process` kind, give it in the same PR a test carrying its marker, a
+  `verification:` clause naming a non-test check (a `spec-lint` rule, a
+  workflow, a script), or a clause that begins `Untestable:` and says why no
+  test can check it; `protocol` and `foundation` need a marked test (above).
+  A `MUST` gap is fixed in the PR that makes it. A `SHOULD` gap may be
+  deferred: say so in the PR body, and the review decides. A clause names no
+  test path; the marker is the link (MS-10-030). See `notes/spec-authoring-rules.md`.
 
 After adding any new key to a spec YAML, verify it appears in
 `PYTHONPATH= uv run spec-dump --ids <ID>` output before treating it as persisted.
