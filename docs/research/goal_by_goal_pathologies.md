@@ -36,8 +36,8 @@ A desideratum that no longer applies is neither a gain nor a loss.
 
 Options are compared desideratum by desideratum, in this order: met, likely, toss-up, unlikely, then broken and no longer applies, which are equal.
 Option X **beats** option Y when X is at least as good as Y on every desideratum of the case and better on one.
-A **no-harm option** gains on at least one desideratum, breaks none, and moves none to a lower zone.
-A fall inside a zone keeps its `−` mark, but it is no harm.
+A **no-harm option** meets at least one desideratum or moves one to a higher zone, breaks none, and moves none to a lower zone.
+A move inside a zone keeps its `+` or `−` mark, but it is neither gain nor harm.
 The advice shows the options that no option beats first, the no-harm options before the trade-offs.
 A **neutral option** is one that no option beats and that moves no desideratum to another state or zone: it changes nothing the advice judges, though it still changes the case.
 Its marks inside a zone still show.
@@ -112,7 +112,7 @@ The bands failed P2 for the same blind spot of the chance model, in another case
 - **P4.** No case of the corpus tests P4: no option of the nine cases beats a no-harm option.
   A search of every point of a one-vendor case up to nine steps from its start found none either.
   A case built for it holds.
-  In it, an option meets one desideratum and lowers another inside its zone, and it beats a no-harm option that raises the first desideratum inside its zone.
+  In it, an option meets one desideratum and lowers another inside its zone, and it beats a no-harm option that raises the first desideratum from a toss-up to likely.
   The fall inside a zone is no harm, so the option that beats the no-harm option is no-harm too.
 - **P5.** An early end of the embargo breaks $\evExOwn \prec \evP$ for each vendor.
   It also takes $\evF_i \prec \evExOwn$ out of each vendor's reach, which is not a loss.

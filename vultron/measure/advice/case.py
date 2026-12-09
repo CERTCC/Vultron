@@ -50,13 +50,12 @@ from vultron.measure.advice.bands import (
     harms as harms_of,
 )
 from vultron.measure.advice.shifts import (
-    CHANCE_EVENTS,
     ScopeParts,
     ScopeShift,
+    is_chance_option,
     scope_shift,
 )
 from vultron.measure.baselines import (
-    EventKind,
     VendorDesideratum,
     desideratum_by_notation,
 )
@@ -415,11 +414,7 @@ def unbanded_reason(scored: ScoredOption) -> str | None:
         return KEEPS_EVERY_STATE
     if scored.unscored is not None:
         return scored.unscored
-    option = scored.option
-    if (
-        isinstance(option, CSOption)
-        and EventKind(option.event) in CHANCE_EVENTS
-    ):
+    if is_chance_option(scored.option):
         return CHANCE_EVENT
     return None
 

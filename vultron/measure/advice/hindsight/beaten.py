@@ -23,9 +23,8 @@ beats it is named with the desiderata on which it does better
 what the step did to each desideratum of the case, with the judgment's own
 moves (SHD-09-026):
 
-* **gained**: the desiderata it met or raised to a higher zone: the
-  :attr:`~vultron.measure.advice.OptionJudgment.gains` that move to another
-  state or zone (:attr:`~vultron.measure.advice.goals.GoalJudgment.moves`);
+* **gained**: the desiderata it met or raised to a higher zone
+  (:attr:`~vultron.measure.advice.OptionJudgment.advances`);
 * **lost**: the desiderata it broke or moved to a lower zone
   (:attr:`~vultron.measure.advice.OptionJudgment.harms`).
 
@@ -249,7 +248,7 @@ def step_goals(
     return StepGoals(
         verdict=Verdict.BEATEN if beaten_by else Verdict.NOT_BEATEN,
         beaten_by=beaten_by,
-        gained=changes(g for g in taken.gains if g.moves),
+        gained=changes(taken.advances),
         lost=changes(taken.harms),
     )
 

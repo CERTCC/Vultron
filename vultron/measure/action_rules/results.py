@@ -24,6 +24,7 @@ from types import MappingProxyType
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
+from vultron.measure.action_rules.kinds import FORCED_STEP, NO_STATE_CHANGE
 from vultron.measure.action_rules.model import AuthoredRule, Position
 from vultron.measure.advice.bands import Band, Part
 from vultron.measure.preferences import EmbargoTermsMark, TermsMark
@@ -48,15 +49,6 @@ FLAGGED: frozenset[ResultKind] = frozenset(
 
 #: The results that carry a band, the deciding part and the named changes.
 _BANDED = frozenset({ResultKind.AGREEMENT, ResultKind.RULE_DISAGREEMENT})
-
-NO_STATE_CHANGE = "the action changes no state here"
-"""Why a rule whose action changes no state at a position is unscored."""
-
-FORCED_STEP = "not measured: this step happens anyway"
-"""Why a rule joined to a step the state model forces next is unscored, such
-as notifying a vendor that public awareness forces to become aware, or a
-publication beside a public exploit and an unaware public (#6676, D19;
-SHD-05-030)."""
 
 NOT_MEASURED = "not measured: the rule names no desideratum"
 """Why a rule whose reason is not a desideratum is unscored (SHD-05-028)."""

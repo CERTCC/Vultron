@@ -47,6 +47,9 @@ Each concern has its own module, and every name is imported from here:
   band's legend.
 * :mod:`~vultron.shadow.dashboard.view.action_rules` — the authored action
   rules beside the bands, compared with them (ADR-0216).
+* :mod:`~vultron.shadow.dashboard.view.next_actions` — one list of what a
+  participant could do next: its options and the matching good practices
+  (ADR-0235).
 * :mod:`~vultron.shadow.dashboard.view.preferences` — the case's path
   preferences: embargo Invites, revisions, duration, outlive readings
   against the allowance, and embargo breaches with their perspectives.
@@ -128,6 +131,16 @@ from vultron.shadow.dashboard.view.narrative import (
     cs_spelling,
     narrative_rows,
 )
+from vultron.shadow.dashboard.view.next_actions import (
+    NEXT_ACTIONS_NOTE,
+    NO_NEXT_ACTION,
+    NextAction,
+    next_action_rows,
+    next_actions,
+    next_actions_label,
+    participant_next_actions,
+    practice_entries,
+)
 from vultron.shadow.dashboard.view.points import (
     LATEST_POINT,
     LATEST_POINT_LABEL,
@@ -188,6 +201,14 @@ from vultron.shadow.dashboard.view.standing import (
 )
 
 __all__ = [
+    "NEXT_ACTIONS_NOTE",
+    "NO_NEXT_ACTION",
+    "NextAction",
+    "next_action_rows",
+    "next_actions",
+    "next_actions_label",
+    "participant_next_actions",
+    "practice_entries",
     "ACTION_RULES_NOTE",
     "NO_CHECKED_RULE",
     "NO_UNNUMBERED_RULE",

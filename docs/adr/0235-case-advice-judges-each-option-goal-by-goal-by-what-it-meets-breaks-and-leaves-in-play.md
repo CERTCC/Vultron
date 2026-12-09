@@ -109,8 +109,8 @@ Chosen option: "Judge each option desideratum by desideratum, with a state and a
    The advice shows first the options that no open option beats.
    For each option that another option beats, it names that option and the desiderata on which it does better.
 5. **A no-harm option comes first.**
-   A no-harm option meets or raises at least one desideratum in view, breaks none, and moves none to a lower zone.
-   A fall inside a zone keeps its − mark, but it is no harm, so the no-harm test reads zones, as the comparison does.
+   A no-harm option meets at least one desideratum in view or moves one to a higher zone, breaks none, and moves none to a lower zone.
+   A move inside a zone keeps its + or − mark, but it is neither gain nor harm, so the no-harm test reads zones, as the comparison does.
    Among the options that no option beats, the no-harm options come first, and the trade-offs follow, each with what it gives up.
    The neutral options come last among them: a neutral option moves no desideratum to another state or zone, so it changes nothing the advice judges, though it still changes the case.
    Its marks inside a zone still show, and it is not a no-harm option.

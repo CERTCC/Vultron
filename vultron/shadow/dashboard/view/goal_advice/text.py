@@ -59,8 +59,8 @@ GROUP_TITLES: Mapping[Group, str] = {
 #: What each group means, under its heading.
 GROUP_NOTES: Mapping[Group, str] = {
     Group.NO_HARM: (
-        "Meets or raises a desideratum, breaks none and drops none to a"
-        " lower zone."
+        "Meets a desideratum or raises one to a higher zone, breaks none"
+        " and drops none to a lower zone."
     ),
     Group.TRADE_OFF: "Gains on some desiderata and gives up others.",
     Group.NEUTRAL: (

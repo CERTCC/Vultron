@@ -18,7 +18,7 @@ from test.shadow.wording import ISSUE_NUMBER, MOVE_WORD
 from vultron import shadow
 from vultron.measure import standing
 from vultron.measure.action_rules import authored_rules
-from vultron.measure.action_rules.compare import NO_STATE_CHANGE
+from vultron.measure.action_rules.kinds import NO_STATE_CHANGE
 from vultron.measure.advice import (
     CHANCE_EVENT,
     DOMINATED_BY_HARM_FREE,

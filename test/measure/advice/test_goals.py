@@ -255,6 +255,52 @@ def test_an_option_meets_raises_breaks_or_lowers_against_where_the_case_stood(
     assert goal.move is move
 
 
+@pytest.mark.parametrize(
+    ("goal", "advances"),
+    [
+        (GoalJudgment(_KEY, _S.MET, _S.IN_PLAY), True),
+        (GoalJudgment(_KEY, _S.MET, _S.MET), False),
+        (GoalJudgment(_KEY, _S.BROKEN, _S.IN_PLAY), False),
+        (
+            GoalJudgment(
+                _KEY,
+                _S.IN_PLAY,
+                _S.IN_PLAY,
+                Fraction(1, 2) + _TINY,
+                Fraction(1, 2),
+            ),
+            False,
+        ),
+        (
+            GoalJudgment(
+                _KEY,
+                _S.IN_PLAY,
+                _S.IN_PLAY,
+                Fraction(2, 3) + _TINY,
+                Fraction(2, 3),
+            ),
+            True,
+        ),
+        (
+            GoalJudgment(
+                _KEY,
+                _S.IN_PLAY,
+                _S.IN_PLAY,
+                Fraction(1, 3) - _TINY,
+                Fraction(1, 3),
+            ),
+            False,
+        ),
+    ],
+)
+def test_an_option_advances_a_desideratum_only_by_meeting_it_or_a_higher_zone(
+    goal: GoalJudgment, advances: bool
+) -> None:
+    """A rise inside a zone keeps its ``+`` mark but advances nothing, as a
+    fall inside a zone is no harm."""
+    assert goal.advances is advances
+
+
 def test_an_in_play_state_with_no_future_in_scope_is_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
