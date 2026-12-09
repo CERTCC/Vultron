@@ -558,9 +558,9 @@ the embargo's own terms. The items are grouped by theme.
 - **I-22.** The same point makes publication a duty once the update exists, which bounds
   the margin m(F ≺ P) from above. The desiderata reward any positive margin, so a very
   late P after F counts as a success that the CRA may treat as non-compliance.
-- **I-23.** "Remediate vulnerabilities without delay" (Annex I Part II(2)) is a duty on
-  time to fix (V_i to F_i), the starting-set measure that SLEs most often limit. The CRA
-  sets no number, so the SLE is the CVD program's choice.
+- **I-23.** "Address and remediate vulnerabilities without delay" (Annex I Part II(2))
+  is a duty on time to fix (V_i to F_i), the starting-set measure that SLEs most often
+  limit. The CRA sets no number, so the SLE is the CVD program's choice.
 - **I-24.** Secure and, where applicable, automatic update distribution and
   dissemination "without delay" (Annex I Part II(7), (8)) are duties on time to deploy
   (F to D_k). They serve D ≺ X and D ≺ A, and automatic updates are the only route to D
@@ -570,13 +570,17 @@ the embargo's own terms. The items are grouped by theme.
   available (CRA Art. 14(2)(c)), an SLE on the interval from F to the final report. When
   F ≺ A by more than 14 days, a literal reading puts that deadline before the vendor
   became aware. No source read here addresses that case, so it is an open reading.
-- **I-26.** The CRA counts "corrective or mitigating" measures (Art. 14(2); DR 2026/881
-  Art. 3(a)), but every Defense desideratum and timing measure reads F, a fix. A case
-  with only a mitigation fails F ≺ A even where the CRA treats a measure as available
-  (see I-8).
-- **I-27.** The vendor may meet the remediation duty for the latest version only (CRA
-  Art. 13(10)). F_i is one event per vendor, not per version, so a fix for the latest
-  version only looks like a complete F_i.
+  A public exploit (X) starts no CRA duty: reporting turns on "reliable evidence that a
+  malicious actor has exploited it" (CRA Art. 3(42)), so F ≺ X has no CRA deadline.
+- **I-26.** The CRA counts "corrective or mitigating" measures (Art. 14(2)(b), (c)),
+  and DR 2026/881 Art. 3(a) "an effective risk mitigation measure, such as a security
+  update or user guidance". Every Defense desideratum and timing measure reads F, a
+  fix. A case with only a mitigation fails F ≺ A even where the CRA treats a measure
+  as available (see I-8).
+- **I-27.** For software with later substantially modified versions, the vendor may
+  meet the remediation duty for the latest version only, if users of earlier versions
+  get it free of charge (CRA Art. 13(10)). F_i is one event per vendor, not per
+  version, so a fix for the latest version only looks like a complete F_i.
 - **I-28.** The fix spread and the last-fix gap measure the slowest vendor. CRA Art.
   13(6) has an integrator share its own fix upstream, so an integrator's F can come
   before the component maintainer's. The case does not record which vendor's fix a
@@ -590,9 +594,9 @@ the embargo's own terms. The items are grouped by theme.
   vulnerability from its exploitation, for example from a CSIRT under CRA Art. 15(4),
   and its 24-hour clock starts at about V.
 - **I-30.** The CVD policy and contact address (Annex I Part II(5), (6); Art. 13(8)) are
-  what make V ≺ P, V ≺ X and Va_i ≺ P achievable. The intake measures (time to validate,
-  time to accept, report to case) are the timing of that policy. The CRA sets no intake
-  deadline.
+  what make V ≺ P, V ≺ X and Va_i ≺ P achievable, and with prompt acceptance Ac_i ≺ P
+  and Ac_i ≺ X. The intake measures (time to validate, time to accept, report to case)
+  are the timing of that policy. The CRA sets no intake deadline.
 - **I-31.** The Commission asks for an immediate initial assessment of a suspected
   actively exploited vulnerability, with awareness set at "a reasonable degree of
   certainty" (Guidance ¶213–214). That is a vendor's judgement that A applies to its
@@ -604,8 +608,9 @@ the embargo's own terms. The items are grouped by theme.
   exploitation.
 - **I-33.** A vulnerability is "known" for the rule against placing products on the
   market with known exploitable vulnerabilities once it is in a public database such as
-  the EUVD, or once it reaches the manufacturer through coordinated disclosure (Guidance
-  ¶233–234). V_i is then the earliest time it is known through the case.
+  the EUVD (Guidance ¶233), and it "may also be known" once it reaches the manufacturer
+  through coordinated disclosure (Guidance ¶234). V_i is then the earliest time it can
+  be known through the case.
 - **I-34.** Upstream reporting (CRA Art. 13(6)), and a CSIRT informing the manufacturer
   of a third-party report (CRA Art. 15(4)), move V along the supply chain. Notification
   spread (first V to last V) measures how fast that happens, and V_i ≺ F_j (Handling,
@@ -627,8 +632,9 @@ the embargo's own terms. The items are grouped by theme.
   "Acting on the preferences in a case").
 - **I-38.** The exposure dwell times (public, exploit and unfixed exposure) measure what
   the Commission asks a vendor to weigh when it limits disclosure detail against
-  residual risk (Guidance ¶220–221). The CRA sets no limit on any of them.
-- **I-39.** EUVD publication "once a security update or another form of corrective or
+  residual risk (Guidance ¶220–221). The CRA sets no limit on any of them. X ≺ A has
+  no CRA counterpart either: a public exploit with no attacks starts no duty (I-25).
+- **I-39.** EUVD publication once "a security update or another form of corrective or
   mitigating measure is available" (CRA Art. 17(5)) is a disclosure after F or a
   mitigation. If no P came earlier, it is a P, but the case records only the first P, so
   an EUVD entry after an earlier P is not an event.
@@ -650,8 +656,9 @@ the embargo's own terms. The items are grouped by theme.
   I-12).
 - **I-42.** A mandatory notification goes to the CSIRT and ENISA within 24 hours of
   awareness (CRA Art. 14(1), (2)), and neither is a signatory to the case's embargo.
-  VP-08-006 says participants SHOULD NOT share the report by other routes with a
-  non-signatory, and the case cannot observe such sharing
+  VP-08-006 and EMB-11-001 say a participant SHOULD NOT share the report with a newly
+  invited participant until it accepts the embargo. Neither names a party outside the
+  case, such as a CSIRT, and the case cannot observe sharing by other routes
   (`docs/topics/measuring_cvd/what_makes_a_case_go_well.md` § "Conformance orderings").
   The crosswalk should decide whether a CRA notification during an embargo is a breach,
   an allowed exception, or impossible because A ends the embargo first. A voluntary
@@ -670,7 +677,9 @@ the embargo's own terms. The items are grouped by theme.
   the CVD policy to let the manufacturer "diagnose and remedy" a vulnerability "before
   detailed vulnerability information is disclosed to third parties or to the public".
   That is what an embargo does, so E ≺ P and F_i ≺ ExOwn match an expectation in a
-  recital, not a duty in an article. E ≺ X and E ≺ A have no CRA counterpart.
+  recital, not a duty in an article. ExOwn ≺ P, an embargo that ends on its own terms
+  before the public learns, fits the same recital. E ≺ X, E ≺ A, ExOwn ≺ X and
+  ExOwn ≺ A have no CRA counterpart.
 
 #### Handling: reports are accepted, and vendors learn, before fixes
 
@@ -679,17 +688,18 @@ the embargo's own terms. The items are grouped by theme.
   policies and procedures to "process and remediate" reported vulnerabilities (CRA Art.
   13(8)).
 - **I-47.** After the support period, handling duties end but reporting continues
-  (Guidance ¶210; CRA Art. 69(2) for products placed on the market before 11 December
+  (Guidance ¶210; CRA Art. 69(3) for products placed on the market before 11 December
   2027). A vendor past end of support has no duty to reach F, so the crosswalk should
   decide whether desiderata that need its F still count against it. The SRP's
   end-of-support field (Glossary field 11) records that fact, and no case fact does.
-- **I-48.** CRA duties outlive the case: updates stay available for 10 years or the
-  support period (CRA Art. 13(9)), and reporting continues after closure. Case duration
+- **I-48.** CRA duties outlive the case: updates stay available for at least 10 years
+  or the rest of the support period, whichever is longer (CRA Art. 13(9)), and
+  reporting continues after closure. Case duration
   and time open after disclosure measure nothing the CRA bounds.
 - **I-49.** The process-health measures (gap rate, regression and refusal counts, clock
   skew) have no CRA counterpart, but clock skew tells a reader whether a vendor's
   claimed time on its A report can serve as evidence of when it became aware (see
-  I-{X}).
+  I-51).
 
 #### Timing across themes
 
@@ -705,8 +715,10 @@ the embargo's own terms. The items are grouped by theme.
 - **I-52.** For a severe incident, the final report is due one month after the 72-hour
   notification (CRA Art. 14(4)(c)). Neither end is a case event, and a severe incident
   in the vendor's own systems is not a case event at all.
-- **I-53.** DR 2026/881 Art. 3(a) is a 72-hour SLE on the interval from the notification
-  to a mitigation, and missing it ends the CSIRT's delay. The Commission's review of how
+- **I-53.** DR 2026/881 Art. 3(a) lets the CSIRT delay while the manufacturer expects a
+  mitigation "within 72 hours". Read as an SLE, it runs from the manufacturer informing
+  the CSIRT to the mitigation; the text does not name the start. Missing it ends the
+  delay. The Commission's review of how
   delays affected timely dissemination (CRA Art. 70(2)) measures the CSIRT layer,
   outside any case.
 
