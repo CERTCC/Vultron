@@ -20,7 +20,7 @@ ARCH-25-004 (ADR-0099): the core classes *are* the AS2 objects.
 
 import json
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import (
     Annotated,
     Any,
@@ -51,7 +51,7 @@ from pydantic.functional_validators import ModelWrapValidatorHandler
 
 from vultron.core.models._helpers import (
     INBOUND_CONTEXT_KEY,
-    Duration,
+    AS2DurationRules,
     absent_times_as_none,
     as_utc,
     blank_times_as_none,
@@ -94,7 +94,7 @@ from vultron.primitives import NonEmptyString
 
 
 @as2_base_class
-class CoreObject(CoreRecord):
+class CoreObject(AS2DurationRules, CoreRecord):
     """The one AS2 object root of the Vultron core domain model.
 
     ARCH-25-004 (ADR-0099): under one object model the core classes *are* the AS2
@@ -170,7 +170,7 @@ class CoreObject(CoreRecord):
     context: CoreObjectOrIriValues = None
     tag: CoreObjectOrIriValues = None
     in_reply_to: CoreObjectOrIriValues = None
-    duration: Duration | None = None
+    duration: timedelta | None = None
     start_time: datetime | None = None
     end_time: datetime | None = None
 

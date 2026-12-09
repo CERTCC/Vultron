@@ -15,12 +15,12 @@
 
 """Domain representation of an EmbargoPolicy."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_serializer, field_validator
 
-from vultron.core.models._helpers import Duration
+from vultron.core.models._helpers import format_duration, parse_duration
 from vultron.core.models.base import (
     CoreObject,
     PropertyValueKind,
@@ -81,7 +81,7 @@ class EmbargoPolicy(CoreObject):
         ...,
         description="Full URI of the Actor to which this policy applies",
     )
-    preferred_duration: Duration = Field(
+    preferred_duration: timedelta = Field(
         ...,
         description="Preferred embargo duration",
         json_schema_extra=vultron_property(
@@ -89,7 +89,7 @@ class EmbargoPolicy(CoreObject):
             PropertyValueKind.PLAIN,
         ),
     )
-    minimum_duration: Duration | None = Field(
+    minimum_duration: timedelta | None = Field(
         default=None,
         description="Minimum acceptable embargo duration",
         json_schema_extra=vultron_property(
@@ -100,7 +100,7 @@ class EmbargoPolicy(CoreObject):
             PropertyValueKind.PLAIN,
         ),
     )
-    maximum_duration: Duration | None = Field(
+    maximum_duration: timedelta | None = Field(
         default=None,
         description="Maximum acceptable embargo duration",
         json_schema_extra=vultron_property(
@@ -125,3 +125,29 @@ class EmbargoPolicy(CoreObject):
         fixture) takes a fresh URN.
         """
         return f"{actor_id}/{EMBARGO_POLICY_PATH_SUFFIX}"
+
+    @field_validator(
+        "preferred_duration",
+        "minimum_duration",
+        "maximum_duration",
+        mode="before",
+    )
+    @classmethod
+    def _parse_iso8601_duration(cls, value: object) -> timedelta | None:
+        """Read each duration by the restricted ISO 8601 grammar (DUR-04).
+
+        The one reader every duration field shares, so a policy refuses the
+        strings an object's ``duration`` refuses, for the same reason.
+        """
+        return parse_duration(value)
+
+    @field_serializer(
+        "preferred_duration",
+        "minimum_duration",
+        "maximum_duration",
+        when_used="json",
+    )
+    def _serialize_duration(self, value: timedelta | None) -> str | None:
+        """Write each duration in the grammar every duration field reads
+        (DUR-05-002)."""
+        return format_duration(value)

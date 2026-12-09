@@ -61,21 +61,31 @@ _PARSE: dict[str, Callable[[object], object]] = {
 }
 
 
-def _dump(field: str, value: timedelta) -> str:
-    """The JSON string *field*'s parser writes for *value*."""
+def _dump(
+    field: str, value: timedelta, *, serialize_as_any: bool = False
+) -> str:
+    """The JSON string *field*'s parser writes for *value*.
+
+    *serialize_as_any* is how the store and the wire render dump, and it
+    skips any serializer that is not a field serializer.
+    """
     if field == "policy":
         policy = make(
             EmbargoPolicy, attributed_to=_ACTOR, preferred_duration=value
         )
-        return json.loads(policy.model_dump_json(by_alias=True))[
-            "preferredDuration"
-        ]
+        return json.loads(
+            policy.model_dump_json(
+                by_alias=True, serialize_as_any=serialize_as_any
+            )
+        )["preferredDuration"]
     obj: Any = {
         "core-object": lambda: make(VulnerabilityReport, duration=value),
         "wire-object": lambda: make(as_Object, duration=value),
         "preview": lambda: loose_form(VulnerabilityReport)(duration=value),
     }[field]()
-    return json.loads(obj.model_dump_json(by_alias=True))["duration"]
+    return json.loads(
+        obj.model_dump_json(by_alias=True, serialize_as_any=serialize_as_any)
+    )["duration"]
 
 
 _FIELDS = sorted(_PARSE)
@@ -88,6 +98,7 @@ _GRAMMAR = re.compile(
 
 
 @pytest.mark.spec("DUR-01-001")
+@pytest.mark.parametrize("serialize_as_any", [False, True])
 @pytest.mark.parametrize("field", _FIELDS)
 @pytest.mark.parametrize(
     "value",
@@ -106,11 +117,12 @@ _GRAMMAR = re.compile(
     ids=str,
 )
 def test_a_duration_is_written_in_the_iso_8601_form_and_read_back(
-    field: str, value: timedelta
+    field: str, value: timedelta, serialize_as_any: bool
 ) -> None:
     """Each field writes its duration as a ``P[n]DT[n]H[n]M[n]S`` string,
-    and reading that string back gives the same length."""
-    written = _dump(field, value)
+    and reading that string back gives the same length, on every dump
+    path."""
+    written = _dump(field, value, serialize_as_any=serialize_as_any)
 
     assert isinstance(written, str)
     assert _GRAMMAR.match(written), written
@@ -365,7 +377,10 @@ def test_a_preview_reads_each_policy_duration_as_the_policy_does() -> None:
 
 
 @pytest.mark.spec("DUR-05-002")
-def test_a_preview_writes_each_policy_duration_in_the_grammar() -> None:
+@pytest.mark.parametrize("serialize_as_any", [False, True])
+def test_a_preview_writes_each_policy_duration_in_the_grammar(
+    serialize_as_any: bool,
+) -> None:
     """A preview of a policy writes its durations as the policy does, in
     whole days, and keeps a withheld one as a marker."""
     shown = loose_form(EmbargoPolicy).model_validate(
@@ -375,7 +390,9 @@ def test_a_preview_writes_each_policy_duration_in_the_grammar() -> None:
         }
     )
 
-    written = json.loads(shown.model_dump_json(by_alias=True))
+    written = json.loads(
+        shown.model_dump_json(by_alias=True, serialize_as_any=serialize_as_any)
+    )
 
     assert written["preferredDuration"] == "P400D"
     assert written["minimumDuration"]["type"] == "Redacted"

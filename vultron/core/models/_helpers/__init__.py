@@ -50,7 +50,7 @@ from vultron.core.models._helpers.clock import (
 )
 from vultron.core.models._helpers.dump import is_empty
 from vultron.core.models._helpers.duration import (
-    Duration,
+    AS2DurationRules,
     MalformedDurationError,
     format_duration,
     parse_duration,
@@ -98,8 +98,8 @@ __all__ = [
     "EmbargoAuthoredTimes",
     "authored_times",
     "embargo_authored_times",
+    "AS2DurationRules",
     "DuplicateKeySpellingError",
-    "Duration",
     "INBOUND_CONTEXT_KEY",
     "IdSource",
     "MalformedDurationError",

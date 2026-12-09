@@ -25,11 +25,10 @@ grammar reads.
 
 import re
 from datetime import timedelta
-from typing import Annotated, cast
+from typing import cast
 
 import isodate
-from pydantic import BeforeValidator, PlainSerializer
-from pydantic_core import PydanticSerializationUnexpectedValue
+from pydantic import BaseModel, field_serializer, field_validator
 
 #: ``P[n]DT[n]H[n]M[n]S`` (DUR-01-001): whole days, then a ``T`` and whole
 #: hours, whole minutes and seconds with an optional decimal fraction, each
@@ -149,27 +148,21 @@ def format_duration(value: timedelta | None) -> str | None:
     return cast(str, isodate.duration_isoformat(value))
 
 
-def _write_field(value: object) -> str | None:
-    """:func:`format_duration` for a :data:`Duration` field.
+class AS2DurationRules(BaseModel):
+    """The AS2 ``duration`` field read by :func:`parse_duration` and written
+    by :func:`format_duration`, for a class that declares the field.
 
-    Declines any value that is not a ``timedelta``, so in a union (a
-    preview's ``Redactable[Duration]``) pydantic writes a marker by its own
-    member, not as a duration.
+    A mixin of field rules, not an ``Annotated`` type: pydantic skips an
+    annotated serializer under ``serialize_as_any``, which the store and the
+    wire render dump with, but keeps a field serializer.  So a class that
+    holds a duration writes what it reads, on every path.
     """
-    if value is not None and not isinstance(value, timedelta):
-        raise PydanticSerializationUnexpectedValue(
-            f"not a duration: {type(value).__name__}"
-        )
-    return format_duration(value)
 
+    @field_validator("duration", mode="before", check_fields=False)
+    @classmethod
+    def _parse_duration(cls, value: object) -> timedelta | None:
+        return parse_duration(value)
 
-#: The type of a duration field: read by :func:`parse_duration` and written
-#: by :func:`format_duration`, so every field that declares it reads and
-#: writes the one grammar (DUR-01, DUR-04, DUR-05-002).  A ``type`` alias, not
-#: a bare ``Annotated``, so a field's annotation keeps the name and a preview's
-#: loose form, derived from it, reads and writes as the full class does.
-type Duration = Annotated[
-    timedelta,
-    BeforeValidator(parse_duration),
-    PlainSerializer(_write_field, when_used="json"),
-]
+    @field_serializer("duration", when_used="json", check_fields=False)
+    def _serialize_as2_duration(self, value: timedelta | None) -> str | None:
+        return format_duration(value)
