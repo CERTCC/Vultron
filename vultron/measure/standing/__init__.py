@@ -51,6 +51,7 @@ from vultron.measure.standing.joint import (
     embargo_end,
     joint_step,
     vendor_numbers,
+    vendors_by_number,
 )
 from vultron.measure.standing.margins import (
     DesideratumMargin,
@@ -80,6 +81,8 @@ from vultron.measure.standing.options import (
     rm_options,
 )
 from vultron.measure.standing.read import (
+    CasePoint,
+    case_point,
     case_standing,
     scored_option,
     standing_prefix,
@@ -88,6 +91,7 @@ from vultron.measure.standing.read import (
 __all__ = [
     "ActionAdvice",
     "CSOption",
+    "CasePoint",
     "CaseStanding",
     "DesideratumChange",
     "DesideratumMargin",
@@ -103,6 +107,7 @@ __all__ = [
     "StandingGap",
     "StandingRecord",
     "action_advice",
+    "case_point",
     "case_prefix",
     "embargo_end",
     "case_standing",
@@ -119,4 +124,5 @@ __all__ = [
     "scored_vendors",
     "standing_prefix",
     "vendor_numbers",
+    "vendors_by_number",
 ]

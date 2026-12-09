@@ -46,20 +46,22 @@ def is_shared(desideratum: Desideratum) -> bool:
     """Whether *desideratum* orders and scopes only shared events, such as
     public awareness before an exploit: it concerns every vendor."""
     query = desideratum.query
-    events = [e for o in query.orderings for e in (o.before, o.after)]
+    events = [e for o in query.orderings for e in (*o.firsts, o.after)]
     return all(e.vendor is None for e in (*events, *query.given))
 
 
 def goal_label(desideratum: Desideratum) -> str:
     """*desideratum* in words: ``Fix Ready before Public Awareness``."""
     (ordering,) = desideratum.query.orderings
-    return ordering_label(ordering.before.kind, ordering.after.kind)
+    before, after = ordering.single
+    return ordering_label(before.kind, after.kind)
 
 
 def goal_code(desideratum: Desideratum) -> str:
     """*desideratum* in event letters: ``F ≺ P``."""
     (ordering,) = desideratum.query.orderings
-    return ordering_code(ordering.before.kind, ordering.after.kind)
+    before, after = ordering.single
+    return ordering_code(before.kind, after.kind)
 
 
 class Names(NamedTuple):

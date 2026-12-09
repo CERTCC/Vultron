@@ -314,7 +314,10 @@ version of the advice does not grade, such as a consent answer, or one with no a
 open before it, each with its reason. Every narrative line has a mark. The vul becoming
 public is chance, since the ledger cannot tell a publication from a leak, except after
 an embargo that ended on its own terms, when it is graded as a participant's
-publication.
+publication. Beside the band grade, a step that took an option with a band is also
+**not beaten** when no option open before it **beats** it, or **beaten** when one does,
+naming that option and where it does better, with what the step gained and lost; a
+step that did both is a **trade**, and its mark says what it traded for what (ADR-0235).
 *Avoid*: rating, score, verdict (a mark grades one step, never the case); not a move
 (every line is an activity the ledger records)
 
@@ -346,6 +349,13 @@ open options, each with its outcome shift in every scope, set in option bands. I
 advises and never acts; a hindsight mark grades a step by the case advice open before
 it.
 *Avoid*: move advice, recommendation
+
+**View** (case advice sense):
+Whose options the case advice lists, set by one picker: the whole case, or one
+participant, which lists only the options it controls. Every view judges the options
+on the whole case's desiderata, and shows a shared desideratum in one row for each
+reading among the vendors' copies, naming the vendors that share it.
+*Avoid*: perspective, desiderata picker
 
 **Scope** (case advice sense):
 One vendor in the case, notified or not, holding the desiderata about that vendor,

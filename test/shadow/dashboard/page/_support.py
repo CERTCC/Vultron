@@ -88,6 +88,7 @@ COLUMNS = {
         "Activity",
         "Object",
         "State changes",
+        "Hindsight goals",
         "Hindsight note",
     ],
     "Embargo Invites": [

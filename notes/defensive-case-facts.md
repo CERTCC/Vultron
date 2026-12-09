@@ -40,9 +40,15 @@ relevant_packages:
 # Defensive Case Facts: Mitigations, Detections and Published Fixes
 
 The measures order defensive facts beside the original six events (ADR-0228),
-under one reading of every ordering desideratum (ADR-0227). A case reference's
-three-valued `visibility` and its link to a case Note are built (CM-05-022,
-CM-05-023, CM-05-027, CM-05-028); the rest is not.
+under one reading of every ordering desideratum (ADR-0227). The reading is built
+(#6905, CEH-10): `Ordering` takes a `FirstOf` group on its left, and the walk
+breaks an ordering only when its right side comes first. Case advice asks for any
+one member of a group. A margin or a standing reads one event on each side
+through `Ordering.single`, which refuses a group, so #6909's group desiderata
+must teach those two a group before they enter a scope; a margin then counts
+from the group's first member. A case reference's three-valued `visibility` and
+its link to a case Note are built (CM-05-022, CM-05-023, CM-05-027, CM-05-028).
+The rest is not built yet.
 
 ## Rulings and Their Reasons
 

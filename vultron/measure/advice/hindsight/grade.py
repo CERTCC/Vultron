@@ -27,6 +27,11 @@ from vultron.measure.advice.case import (
     CaseAdvice,
     UnbandedOption,
 )
+from vultron.measure.advice.hindsight.beaten import (
+    JudgedPoint,
+    StepGoals,
+    point_goals,
+)
 from vultron.measure.advice.hindsight.chance import (
     made_chance,
     unchosen_publicity,
@@ -62,15 +67,42 @@ def _best_band(advice: CaseAdvice) -> Band | None:
     return None
 
 
+def _goals(
+    advised: AdvisedOption,
+    advice: CaseAdvice,
+    point_before: Callable[[], JudgedPoint | None] | None,
+) -> StepGoals | None:
+    """*advised* graded goal by goal from the point *point_before* gives;
+    ``None`` with no point reader.
+
+    Raises:
+        ValueError: the reader gives no point, which a banded option, scored
+            from one, always has.
+    """
+    if point_before is None:
+        return None
+    point = point_before()
+    if point is None:
+        raise ValueError("a banded option is scored from a joint point")
+    return point_goals(
+        point, advised.option, (m.option for m in advice.options)
+    )
+
+
 def _graded(
-    log_index: int, advised: AdvisedOption, advice: CaseAdvice
+    log_index: int,
+    advised: AdvisedOption,
+    advice: CaseAdvice,
+    point_before: Callable[[], JudgedPoint | None] | None,
 ) -> NarrativeMark:
+    goals = _goals(advised, advice, point_before)
     if advised.band is Band.UNHELPFUL:
         return NarrativeMark(
             log_index=log_index,
             mark=HindsightMark.BAD if advised.harms else HindsightMark.NEUTRAL,
             option=advised.option,
             band=advised.band,
+            goals=goals,
         )
     if advised.layer == 1 and advised.band is _best_band(advice):
         mark = HindsightMark.BEST
@@ -86,6 +118,7 @@ def _graded(
         layer=advised.layer,
         deepest_layer=deepest_layer(m.layer for m in advice.options),
         note=DID_AS_WELL if advised.dominated_by_harm_free else None,
+        goals=goals,
     )
 
 
@@ -132,6 +165,7 @@ def hindsight_mark(
     *,
     ended_on_own_terms: bool = False,
     changes_consent: bool = False,
+    point_before: Callable[[], JudgedPoint | None] | None = None,
 ) -> NarrativeMark:
     """The hindsight mark of the entry at *log_index* (#6672, #6888).
 
@@ -158,6 +192,17 @@ def hindsight_mark(
             consent (:func:`consent_entries`).  An entry that changes no
             other state is then not graded, since the case advice weighs
             no consent, rather than neutral.
+        point_before: Gives where the case stood just before the entry,
+            the point *advice_before*'s advice was read from, with its open
+            options judged (:func:`~.beaten.judged_point`).  When given, a
+            line whose option has a band is also graded goal by goal:
+            beaten or not beaten by the options open there, with what it
+            gained and lost, and what a trade traded (SHD-09-024 to
+            SHD-09-026).  It is called only for such a line.
+
+    Raises:
+        ValueError: *point_before* gives no joint point for a step whose
+            option has a band, which only an option scored from one has.
     """
 
     def with_no_option(mark: HindsightMark, note: str) -> NarrativeMark:
@@ -189,7 +234,7 @@ def hindsight_mark(
         return with_no_option(HindsightMark.NOT_GRADED, REGISTER_PROBLEM)
     taken = taken_option(advice, before, after, actor)
     if isinstance(taken, AdvisedOption):
-        return _graded(log_index, taken, advice)
+        return _graded(log_index, taken, advice, point_before)
     if isinstance(taken, UnbandedOption):
         return _unbanded(log_index, taken)
     if chance:
