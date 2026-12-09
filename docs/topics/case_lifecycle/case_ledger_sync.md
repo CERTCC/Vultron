@@ -117,6 +117,7 @@ Suppose a receiver gets an entry that does not extend its chain, and whose `log_
 The receiver asks the CASE_MANAGER to replay what it missed, and it may hold the early entry aside until the missing ones arrive ([SYNC-14-001](../../reference/vultron-spec/requirements/ledger-replication.md#sync-14-001), [SYNC-14-002](../../reference/vultron-spec/requirements/ledger-replication.md#sync-14-002)).
 While its ledger has a gap, an actor does not judge the case: the CASE_MANAGER commits no entry of its own, and a participant does not answer a full-case Invite ([SYNC-10-004](../../reference/vultron-spec/requirements/ledger-replication.md#sync-10-004)).
 A participant's other messages, such as a note, go out at once and state the position the participant has reached.
+Closing the case is not held either, so a gap cannot keep a case open.
 Refused assertions do not use up an index, because the ledger records only admitted entries.
 
 The CASE_MANAGER should also refuse an assertion whose own timestamp is far from its clock.

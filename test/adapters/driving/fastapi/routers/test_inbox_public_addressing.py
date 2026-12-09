@@ -20,24 +20,22 @@ in every post below, so the refusal comes from the public collection, not
 from IE-11-001.
 """
 
-from typing import Any, cast
+from typing import Any
 
 import pytest
 from fastapi import status
-from fastapi.encoders import jsonable_encoder
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
-from test.support.objects import make
-from test.support.signing import signed_body
+from test.support.inbox_posts import post_addressed_note, store_snapshot
 from vultron.adapters.driven.datalayer_sqlite import get_datalayer
-from vultron.adapters.utils import strip_id_prefix
-from vultron.wire.as2.reference_uris import AS2_PUBLIC_ADDRESSES
+from vultron.wire.as2.reference_uris import (
+    AS2_AUDIENCE_FIELDS,
+    AS2_PUBLIC_ADDRESSES,
+)
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Create
-from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
-#: Every AS2 audience property the refusal reads.
-_FIELDS = ("to", "cc", "bto", "bcc", "audience")
+_PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 
 
 def _post(
@@ -45,33 +43,20 @@ def _post(
     receiver_id: str,
     sender_id: str,
     public_in: tuple[str, ...] = (),
-    spelling: str = "https://www.w3.org/ns/activitystreams#Public",
+    spelling: str = _PUBLIC,
 ) -> tuple[Response, as_Create]:
     """Post a note addressed to *receiver_id*, plus *spelling* in each of
-    *public_in*; return the response and the activity posted."""
+    *public_in*."""
     addressing: dict[str, list[str]] = {
         field: [spelling] for field in public_in
     }
     addressing["to"] = [receiver_id, *addressing.get("to", [])]
-    activity = make(
-        as_Create,
-        actor=sender_id,
-        object_=make(as_Note, content="addressed to everyone"),
-        **addressing,
-    )
-    payload = signed_body(jsonable_encoder(activity, exclude_none=True))
-    # The body posted carries exactly the addressing under test.
-    for field in _FIELDS:
-        assert payload.get(field) == addressing.get(field), field
-    response = client.post(
-        f"/actors/{strip_id_prefix(receiver_id)}/inbox/", json=payload
-    )
-    return response, activity
+    return post_addressed_note(client, receiver_id, sender_id, **addressing)
 
 
 @pytest.mark.spec("IE-11-005")
 @pytest.mark.parametrize("spelling", sorted(AS2_PUBLIC_ADDRESSES))
-@pytest.mark.parametrize("field", _FIELDS)
+@pytest.mark.parametrize("field", AS2_AUDIENCE_FIELDS)
 def test_an_activity_naming_the_public_collection_is_refused(
     client_actors: TestClient,
     created_actors: list[Any],
@@ -123,21 +108,19 @@ def test_a_public_activity_writes_nothing_to_the_receivers_store(
     """The refusal leaves the receiving actor's store unchanged."""
     receiver, sender = created_actors[0], created_actors[1]
     dl = get_datalayer(receiver.id_, db_url="sqlite:///:memory:")
-
-    def _snapshot() -> tuple[frozenset[str], list[str], list[str]]:
-        records = cast(dict[str, object], dl.all())
-        return frozenset(records), dl.inbox_list(), dl.outbox_list()
-
-    before = _snapshot()
+    before = store_snapshot(dl)
 
     response, activity = _post(
         client_actors, receiver.id_, sender.id_, ("cc",)
     )
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
-    after = _snapshot()
+    after = store_snapshot(dl)
     assert after == before
     assert activity.id_ not in after[0]
+    note_id = getattr(activity.object_, "id_", None)
+    assert note_id is not None
+    assert note_id not in after[0]
 
 
 def test_the_control_without_the_public_collection_is_accepted(

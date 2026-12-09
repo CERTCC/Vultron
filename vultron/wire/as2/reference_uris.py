@@ -68,6 +68,20 @@ AS2_PUBLIC_ADDRESSES: frozenset[str] = frozenset(
     {"https://www.w3.org/ns/activitystreams#Public", "as:Public", "Public"}
 )
 
+#: The AS2 audience properties: who an activity is addressed or shown to.
+#: ``to`` comes first, as the field a Vultron recipient is named in (OX-08-006).
+AS2_AUDIENCE_FIELDS: tuple[str, ...] = ("to", "cc", "bto", "bcc", "audience")
+
+
+def audience_entries(value: object) -> list[object]:
+    """The entries of an audience property: none, one, or each of a list."""
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return value
+    return [value]
+
+
 #: The keys that name the object itself, in each spelling: an object's
 #: ``id``, and a Link's ``href``.
 _IDENTITY_KEYS = frozenset({"id", "id_", "href"})
@@ -207,7 +221,9 @@ def _check_string(
 
 
 __all__ = [
+    "AS2_AUDIENCE_FIELDS",
     "AS2_PUBLIC_ADDRESSES",
+    "audience_entries",
     "non_uri_references",
     "reference_keys",
     "refuse_non_uri_references",

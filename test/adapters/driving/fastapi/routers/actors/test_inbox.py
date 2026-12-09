@@ -425,10 +425,43 @@ class TestNamesAnIndividualActor:
         object.__setattr__(activity, "to", f"{_OTHER_ACTOR_URI}/followers")
         assert _activity_addressed_to(activity, _ACTOR_URI) is True
 
+    @pytest.mark.spec("IE-11-002")
+    def test_an_unresolvable_cc_makes_an_otherwise_refused_activity_acceptable(
+        self,
+    ) -> None:
+        """Refusal requires *provable* exclusion of every address.
+
+        ``to: bob`` alone is refused, but adding a case's participants
+        collection in ``cc`` makes the same Activity acceptable: one
+        unresolvable address is enough uncertainty to accept the whole thing
+        (IE-11-002).  Pinned as a pair so the contrast is the assertion.
+        """
+        aimed_at_bob = make(
+            as_Create,
+            actor=_OTHER_ACTOR_URI,
+            object_=make(as_Note, content="x"),
+        )
+        object.__setattr__(aimed_at_bob, "to", _OTHER_ACTOR_URI)
+        assert _activity_addressed_to(aimed_at_bob, _ACTOR_URI) is False
+
+        also_collection = make(
+            as_Create,
+            actor=_OTHER_ACTOR_URI,
+            object_=make(as_Note, content="x"),
+        )
+        object.__setattr__(also_collection, "to", _OTHER_ACTOR_URI)
+        object.__setattr__(
+            also_collection,
+            "cc",
+            "https://example.org/cases/case-001/participants",
+        )
+        assert _activity_addressed_to(also_collection, _ACTOR_URI) is True
+
     def test_two_named_peers_are_still_refused(self) -> None:
         """Every address resolvable and none of them me → refuse (IE-11-001).
 
-        The guard against reading the rule above as "any extra address accepts".
+        The guard against reading the test above as "any extra address
+        accepts".
         """
         activity = make(
             as_Create,

@@ -1450,8 +1450,9 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      After actor process restart or recovery, an actor with case state in scope MUST re-establish
-      case-ledger freshness with the CASE_MANAGER before taking new protocol-significant case actions
+      After a restart or recovery, an actor holding case state MUST re-establish
+      ledger freshness with the CASE_MANAGER before any action the catch-up gate holds
+      (SYNC-10-004).
     rationale: >-
       After a restart, an actor can have missed entries while it was down. If it acts
       on that old view, it can propose or answer from a case state that the missed
@@ -1462,6 +1463,9 @@ groups:
       confirms that the gate blocks when the committed prefix has a gap (simulating
       post-restart state where the DataLayer has entries 0 and 2 but is missing
       entry 1). The behavior tree returns FAILURE and no new entry is persisted.
+    relationships:
+    - rel_type: uses_definition
+      spec_id: SYNC-10-004
     stories:
     - story_2026_053
     adr:
@@ -1470,9 +1474,9 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      While catch-up freshness is not established, the actor MUST block or defer new
-      protocol-significant case actions and surface an explicit stale-or-catching-up
-      condition
+      While catch-up freshness is not established, the actor MUST block or defer each
+      action the catch-up gate holds (SYNC-10-004) and surface an explicit
+      stale-or-catching-up condition
     rationale: >-
       An action taken from a stale view can conflict with entries the actor has not
       seen, and blocking the action prevents this. A visible stale condition tells an
@@ -1484,6 +1488,9 @@ groups:
       sequence) when the ledger has a gap, and that the WARNING emitted by
       `CheckLedgerFreshnessNode` surfaces the stale-or-catching-up condition
       (SYNC-10-002).
+    relationships:
+    - rel_type: uses_definition
+      spec_id: SYNC-10-004
     stories:
     - story_2026_053
     adr:
@@ -1540,7 +1547,8 @@ groups:
       Invite reply and sends nothing.
       `test_reply_fails_closed_until_the_ledger_reaches_the_floor` in
       `test/core/use_cases/triggers/test_full_case_invite_triggers.py` asserts the same
-      for a ledger short of the Invite's position.
+      for a ledger short of the Invite's position. Back in
+      `test/core/use_cases/received/test_replica_ledger_gaps.py`,
       `test_a_gapped_participant_sends_its_note_at_once` asserts that a participant
       whose stored prefix lacks entry 1 still sends its `Add(Note)`, stating its own
       tail.

@@ -68,7 +68,11 @@ from vultron.wire.as2.errors import (
     VultronUnsignableJsonError,
 )
 from vultron.wire.as2.parser import parse_activity as _parse_activity
-from vultron.wire.as2.reference_uris import AS2_PUBLIC_ADDRESSES
+from vultron.wire.as2.reference_uris import (
+    AS2_AUDIENCE_FIELDS,
+    AS2_PUBLIC_ADDRESSES,
+    audience_entries,
+)
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 
 logger = logging.getLogger("uvicorn.error")
@@ -213,21 +217,18 @@ def parse_activity(body: dict[str, Any]) -> as_Activity:
         )
 
 
-#: The fields IE-11-003 reads for whether the receiving actor is addressed.
-_ADDRESSEE_FIELDS: tuple[str, ...] = ("to", "cc", "bto", "bcc")
-
-#: The fields IE-11-005 reads for the public collection: every AS2 audience
-#: property.  ``audience`` names no addressee (IE-11-003), but the public
-#: collection in it still publishes the activity.
-_PUBLIC_ADDRESSING_FIELDS: tuple[str, ...] = (*_ADDRESSEE_FIELDS, "audience")
+#: The fields IE-11-003 reads for whether the receiving actor is addressed:
+#: every AS2 audience property but ``audience``, which names no addressee.
+#: IE-11-005 reads all of them, because the public collection in any one
+#: publishes the activity.
+_ADDRESSEE_FIELDS: tuple[str, ...] = tuple(
+    field for field in AS2_AUDIENCE_FIELDS if field != "audience"
+)
 
 
 def _field_entries(activity: as_Activity, field_name: str) -> list[Any]:
-    """The entries of one addressing field: none, one, or each of a list."""
-    val = getattr(activity, field_name, None)
-    if val is None:
-        return []
-    return val if isinstance(val, list) else [val]
+    """The entries of one of *activity*'s audience properties."""
+    return audience_entries(getattr(activity, field_name, None))
 
 
 def _collect_addresses(activity: as_Activity) -> list[str]:
@@ -268,7 +269,7 @@ def _public_addressing_fields(activity: as_Activity) -> list[str]:
     """
     return [
         field_name
-        for field_name in _PUBLIC_ADDRESSING_FIELDS
+        for field_name in AS2_AUDIENCE_FIELDS
         if any(
             _names_the_public_collection(entry)
             for entry in _field_entries(activity, field_name)

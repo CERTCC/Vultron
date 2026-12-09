@@ -9183,9 +9183,9 @@ groups:
       authority to advance the VFD dimension on behalf of a product or service.
     note: >-
       This restriction is scoped to sole-OBSERVER participants. When
-      CVDRole.OBSERVER is combined with any role that carries VFD obligations
+      CVDRole.OBSERVER is combined with any role that permits VFD transitions
       (CVDRole.VENDOR, CVDRole.DEPLOYER), the union-of-permissions rule (CM-26-001)
-      applies: the VFD obligations of the co-role supersede this restriction.
+      applies: the co-role's permission supersedes this restriction.
       Code checking this exclusion MUST test `case_roles == [CVDRole.OBSERVER]`
       (or equivalent sole-role check), NOT merely `CVDRole.OBSERVER in case_roles`.
     rationale: >-
@@ -9269,15 +9269,16 @@ groups:
     note: >-
       Example: CVDRole.OBSERVER MUST NOT emit VFD transitions (CM-25-005), but
       CVDRole.DEPLOYER SHOULD emit the D transition when a fix is deployed.
-      Other actors accept VFD/D transitions from a participant holding both roles,
-      because DEPLOYER's SHOULD overrides OBSERVER's MUST NOT.
+      VFD/D transitions from a participant holding both roles are accepted, because
+      DEPLOYER's SHOULD overrides OBSERVER's MUST NOT.
     rationale: >-
       CVD roles are orthogonal functions. A participant that holds several, such as a
       Finder that is also a Deployer, would be wrongly limited if judged by its
       least-capable role, so one role's restriction does not refuse an action a co-role
-      permits. The rule covers only which actions other actors accept: an actor cannot
-      see from outside that a participant failed to do something, so each role's
-      duties are the participant's own.
+      permits. The rule covers only which actions are accepted, by other actors or by
+      the participant's own guard before it sends: an actor cannot see from outside
+      that a participant failed to do something, so each role's duties are the
+      participant's own.
     verification: >-
       `test_role_stacking_is_a_union` in `test/core/participants/test_role_predicate.py`
       gives a participant two roles and asserts that the role predicate reports each of

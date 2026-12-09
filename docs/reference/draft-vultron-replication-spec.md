@@ -381,16 +381,13 @@ Participants MUST NOT regress their acknowledged log position. (SYNC-08-004)
 
 ### 6.6 Catch-Up Freshness Gate
 
-After actor process restart or recovery, an actor with case state in scope
-MUST re-establish case-ledger freshness with the CASE_MANAGER before taking new
-protocol-significant case actions. (SYNC-10-001)
+After a restart or recovery, an actor holding case state MUST re-establish ledger freshness with the CASE_MANAGER before any action the catch-up gate holds. (SYNC-10-001)
 
-While catch-up freshness is not established, the actor MUST block or defer
-new protocol-significant case actions and surface an explicit
-stale-or-catching-up condition. (SYNC-10-002)
+While catch-up freshness is not established, the actor MUST block or defer each action the catch-up gate holds and surface an explicit stale-or-catching-up condition. (SYNC-10-002)
 
 The catch-up gate MUST block two kinds of action while the actor's canonical log prefix, from genesis through its currently acknowledged tip, has any gap: the CASE_MANAGER's own ledger commits, and a participant's Accept, TentativeReject or Reject of a full-case Invite.
 The gate holds no other participant activity. (SYNC-10-004)
+The case-closure commits skip the gate, so that a gap cannot block closing the case.
 
 The catch-up gate MUST NOT require the actor's acknowledged tip to equal the
 CASE_MANAGER's current ledger tip. Lagging behind the leader tip is permitted if
@@ -614,8 +611,8 @@ authoritative source identifiers in `specs/sync-ledger-replication.yaml`.
 | SYNC-09-005 | §7.1 | An uncommitted entry MUST NOT be applied to case state |
 | SYNC-09-002 | §7.2 | A sent message MUST be committed only after its outbox write |
 | SYNC-09-003 | §7.4 | BT execution MUST be gated on replication leadership |
-| SYNC-10-001 | §6.6 | After restart, actor MUST re-establish freshness before new actions |
-| SYNC-10-002 | §6.6 | While catching up, actor MUST block protocol-significant actions |
+| SYNC-10-001 | §6.6 | After restart, actor MUST re-establish freshness before a gated action |
+| SYNC-10-002 | §6.6 | While catching up, actor MUST block the gated actions |
 | SYNC-10-004 | §6.6 | Gap blocks CASE_MANAGER commits and full-case Invite replies |
 | SYNC-10-005 | §6.6 | Catch-up gate MUST NOT require actor tip to equal leader tip |
 | SYNC-11-001 | §11 | Participant SHOULD maintain pending-assertion store |

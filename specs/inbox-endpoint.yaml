@@ -982,6 +982,10 @@ groups:
       in `to`, `cc`, `bto`, `bcc` or `audience`, giving public addressing as the
       reason. ActivityStreams spells the public collection three ways:
       `https://www.w3.org/ns/activitystreams#Public`, `as:Public` and `Public`.
+    note: >-
+      The check reads the received Activity's own audience properties, as IE-11-001
+      does. It does not read those of an object or activity the Activity embeds: the
+      delivery the receiver judges is the outer one.
     rationale: >-
       Case traffic is point to point and is often under embargo, so a case message
       addressed to everyone is a confidentiality failure. Every field counts, because
