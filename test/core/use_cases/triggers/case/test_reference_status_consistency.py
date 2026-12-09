@@ -59,6 +59,7 @@ from vultron.core.models.use_case_result import (
     ActivityResult,
     HandlerDisposition,
 )
+from vultron.core.services.case_content import attach_case_content
 from vultron.core.services.reference_public_state import (
     asserted_public_signals,
     implied_public_signals,
@@ -234,11 +235,52 @@ def test_a_redelivered_conflicting_offer_queues_one_refusal_notice() -> None:
     _, manager = _stores(None)
     offer = offer_of(REFERENCE, record=_reference(_DISCLOSING, []))
 
-    deliver(manager, REFERENCE, offer)
-    deliver(manager, REFERENCE, offer)
+    first = deliver(manager, REFERENCE, offer)
+    second = deliver(manager, REFERENCE, offer)
 
+    assert first.disposition is HandlerDisposition.REFUSED
+    assert second.disposition is not HandlerDisposition.APPLIED
     assert semantic_types(manager) == []
+    assert listed(manager, REFERENCE) == []
     assert len(answers(manager)) == 1
+    assert_refusal_notice(
+        manager,
+        manager=CASE_MANAGER_ID,
+        refused_id=offer.id_,
+        asserter=OFFERER_ID,
+        reason=_MISSING["P"],
+        case_id=CASE_ID,
+    )
+
+
+@pytest.mark.spec("CM-34-017")
+def test_a_conflicting_offer_of_a_listed_reference_is_refused_not_rejected() -> (
+    None
+):
+    """The guard runs before the commit, so an offer the case would decline
+    as already listed (CM-34-004) is refused instead when it contradicts its
+    sender's status: no entry, no ``Reject``, only the refusal notice."""
+    _, manager = _stores(None)
+    reference = _reference(_DISCLOSING, [])
+    case = manager.read_case(CASE_ID)
+    assert case is not None
+    attach_case_content(manager, case, "case_references", reference)
+    offer = offer_of(REFERENCE, record=reference)
+
+    result = deliver(manager, REFERENCE, offer)
+
+    assert result.disposition is HandlerDisposition.REFUSED
+    assert semantic_types(manager) == []
+    (notice,) = answers(manager)
+    assert notice["type"] != "Reject"
+    assert_refusal_notice(
+        manager,
+        manager=CASE_MANAGER_ID,
+        refused_id=offer.id_,
+        asserter=OFFERER_ID,
+        reason=_MISSING["P"],
+        case_id=CASE_ID,
+    )
 
 
 @pytest.mark.spec("CM-34-016")
@@ -290,10 +332,19 @@ def test_admitting_a_disclosing_reference_changes_no_case_state() -> None:
     record_reported_pxa(manager, CS_pxa.PXa)
 
     deliver(manager, REFERENCE, offer)
+    before_admit = semantic_types(manager)
     decide(manager, offer.id_, admit=True)
 
     after = manager.read_case(CASE_ID)
     assert after is not None
+    # The admission commits its own entries and no status or embargo one.
+    admitted = semantic_types(manager)[len(before_admit) :]
+    assert admitted
+    assert not [
+        entry
+        for entry in admitted
+        if "status" in entry.lower() or "embargo" in entry.lower()
+    ], admitted
     assert listed(manager, REFERENCE) == [f"{CASE_ID}/references/offered"]
     assert after.current_status.pxa.state is before.current_status.pxa.state
     assert after.current_status.pxa.state is CS_pxa.pxa
