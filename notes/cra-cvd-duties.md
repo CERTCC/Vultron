@@ -429,22 +429,27 @@ TLP and PAP as the handling restrictions to try before delaying (Art. 3; recital
 
 The crosswalk (#7226) has several parts. The findings above feed each one.
 
-- **Provision table.** Each CVD-related provision in this note (Article 13, Annex
-  I Part II, Annex II point 2, Articles 14 to 17, and the duties of importers,
-  distributors and stewards) gets a row saying how Vultron addresses it and which
-  specification section governs it. This is the layout of
-  `docs/reference/iso_crosswalks/iso_30111_2019.md`. A provision Vultron does not
-  address says so and links its proposal.
+- **How Vultron addresses each provision.** For each CVD-related provision in this
+  note (Article 13, Annex I Part II, Annex II point 2, Articles 14 to 17, and the
+  duties of importers, distributors and stewards), say in plain language what a
+  Vultron participant does about it: which behaviour, use case or message flow, with
+  a link to the explanation page (for example
+  `docs/topics/case_lifecycle/a_case_under_vultron.md`,
+  `docs/topics/behavior_logic/use-cases/`). Write at the level of protocol behaviour,
+  not in the formal clause tables and state notation of
+  `docs/reference/iso_crosswalks/`. A provision Vultron does not address says so and
+  links its proposal.
 - **Concept mapping, coverage, proposals and conclusion**, in the layout of
   `docs/reference/csaf_crosswalk/`. I-1 to I-20 below are the candidates for the
   concept mapping.
-- **A CRA profile over Vultron's desiderata and measures.** Each entry gives its
-  scope (the desideratum or measure, the role, the conditions), its strength (a
-  duty from an article or an expectation from a recital), its time limit, the clock
-  it reads, and a verdict (met, missed, does not apply). I-21 to I-56 below are the
-  candidates. An entry that needs an event the case does not record is a proposal.
-  A verdict means the case evidence is consistent with a duty, not that a maker is
-  compliant.
+- **A CRA profile over Vultron's desiderata and measures**, each named in words ("a fix
+  is ready before the public learns of the vulnerability"). The symbols in I-21 to I-56
+  are shorthand for this note only. Each entry gives its scope (the desideratum or
+  measure, the role, the conditions), its strength (a duty from an article or an
+  expectation from a recital), its time limit, the clock it reads, and a verdict (met,
+  missed, does not apply). I-21 to I-56 below are the candidates. An entry that needs an
+  event the case does not record is a proposal. A verdict means the case evidence is
+  consistent with a duty, not that a maker is compliant.
 
 ## AC-4: Candidate intersections with Vultron
 
