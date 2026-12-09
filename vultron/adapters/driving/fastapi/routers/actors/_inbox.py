@@ -68,6 +68,7 @@ from vultron.wire.as2.errors import (
     VultronUnsignableJsonError,
 )
 from vultron.wire.as2.parser import parse_activity as _parse_activity
+from vultron.wire.as2.reference_uris import AS2_PUBLIC_ADDRESSES
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 
 logger = logging.getLogger("uvicorn.error")
@@ -212,20 +213,67 @@ def parse_activity(body: dict[str, Any]) -> as_Activity:
         )
 
 
+#: The fields IE-11-003 reads for whether the receiving actor is addressed.
+_ADDRESSEE_FIELDS: tuple[str, ...] = ("to", "cc", "bto", "bcc")
+
+#: The fields IE-11-005 reads for the public collection: every AS2 audience
+#: property.  ``audience`` names no addressee (IE-11-003), but the public
+#: collection in it still publishes the activity.
+_PUBLIC_ADDRESSING_FIELDS: tuple[str, ...] = (*_ADDRESSEE_FIELDS, "audience")
+
+
+def _field_entries(activity: as_Activity, field_name: str) -> list[Any]:
+    """The entries of one addressing field: none, one, or each of a list."""
+    val = getattr(activity, field_name, None)
+    if val is None:
+        return []
+    return val if isinstance(val, list) else [val]
+
+
 def _collect_addresses(activity: as_Activity) -> list[str]:
     """Collect all addressee URIs from to/cc/bto/bcc fields."""
     result: list[str] = []
-    for field_name in ("to", "cc", "bto", "bcc"):
-        val = getattr(activity, field_name, None)
-        if val is None:
-            continue
-        items: list[Any] = val if isinstance(val, list) else [val]
-        for item in items:
+    for field_name in _ADDRESSEE_FIELDS:
+        for item in _field_entries(activity, field_name):
             if isinstance(item, str):
                 result.append(item)
             elif hasattr(item, "id_") and item.id_ is not None:
                 result.append(item.id_)
     return result
+
+
+def _names_the_public_collection(entry: object) -> bool:
+    """Whether an addressing *entry* is the AS2 public collection.
+
+    The entry is the collection's IRI in any spelling AS2 allows
+    (:data:`AS2_PUBLIC_ADDRESSES`), as a string, an object's ``id`` or a
+    Link's ``href``.
+    """
+    if isinstance(entry, str):
+        return entry in AS2_PUBLIC_ADDRESSES
+    return any(
+        getattr(entry, key, None) in AS2_PUBLIC_ADDRESSES
+        for key in ("id_", "href")
+    )
+
+
+def _public_addressing_fields(activity: as_Activity) -> list[str]:
+    """The addressing fields of *activity* that name the public collection.
+
+    IE-11-005 refuses a received activity addressed to everyone: case
+    traffic is point to point, so a public case message is a
+    confidentiality failure.  The parse edge reads ``Public`` and
+    ``as:Public`` as URIs (MV-05-001), so the refusal is this one, and its
+    reason names public addressing.
+    """
+    return [
+        field_name
+        for field_name in _PUBLIC_ADDRESSING_FIELDS
+        if any(
+            _names_the_public_collection(entry)
+            for entry in _field_entries(activity, field_name)
+        )
+    ]
 
 
 def _names_an_individual_actor(addr: str) -> bool:
@@ -247,9 +295,10 @@ def _names_an_individual_actor(addr: str) -> bool:
     Recognised as individual: a bare short id (``"bob"``), and an absolute URI
     whose path ends in ``/actors/{slug}`` — the canonical actor URI shape this
     node mints (``canonical_actor_uri``).  Anything else — a collection URI, a
-    sub-collection like ``{actor_id}/followers``, the public addressing
-    constant, or a remote node's unfamiliar layout — is unresolvable and so
-    falls through to Liberal Accept.
+    sub-collection like ``{actor_id}/followers``, or a remote node's
+    unfamiliar layout — is unresolvable and so falls through to Liberal
+    Accept.  The public collection is unresolvable too, but the inbox route
+    refuses it before it asks this (IE-11-005).
     """
     if not addr:
         return False

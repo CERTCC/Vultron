@@ -123,8 +123,8 @@ comment while it is there.
 
 ## Both creation doors claim a position
 
-A participant with no position has no place in the protocol, because every
-permission and obligation attaches to one (CM-26-001). Two doors create a
+A participant with no position has no place in the protocol, because other actors
+accept its actions by what its positions permit (CM-26-001). Two doors create a
 participant that holds only authority today, and both close in the same change
 as the invariant, so the tree is never red in between.
 

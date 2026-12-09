@@ -9262,22 +9262,22 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      Each actor MUST judge a participant's permitted and obligated actions by the
-      **union** of what its case roles permit. A `MUST NOT` attached to one role gives
-      way when another of its `case_roles` carries a `MAY`, `SHOULD` or `MUST` for the
-      same action class.
+      Each actor MUST decide which of a participant's actions it accepts by the
+      **union** of what that participant's case roles permit. A `MUST NOT` attached to
+      one role gives way when another of its `case_roles` carries a `MAY`, `SHOULD` or
+      `MUST` for the same action class.
     note: >-
       Example: CVDRole.OBSERVER MUST NOT emit VFD transitions (CM-25-005), but
       CVDRole.DEPLOYER SHOULD emit the D transition when a fix is deployed.
-      A participant holding both roles SHOULD emit VFD/D transitions, because
-      DEPLOYER's SHOULD overrides OBSERVER's MUST NOT.
+      Other actors accept VFD/D transitions from a participant holding both roles,
+      because DEPLOYER's SHOULD overrides OBSERVER's MUST NOT.
     rationale: >-
-      CVD roles represent orthogonal functions a participant may perform. When a
-      participant holds more than one function (e.g., a security researcher who
-      is also a Deployer for an affected product), restricting them based on their
-      least-capable role would incorrectly limit their protocol participation.
-      The union model prevents role restrictions from blocking obligations that
-      exist under a co-role.
+      CVD roles are orthogonal functions. A participant that holds several, such as a
+      Finder that is also a Deployer, would be wrongly limited if judged by its
+      least-capable role, so one role's restriction does not refuse an action a co-role
+      permits. The rule covers only which actions other actors accept: an actor cannot
+      see from outside that a participant failed to do something, so each role's
+      duties are the participant's own.
     verification: >-
       `test_role_stacking_is_a_union` in `test/core/participants/test_role_predicate.py`
       gives a participant two roles and asserts that the role predicate reports each of
@@ -9299,8 +9299,7 @@ groups:
       Observer's d→D is refused and the same actor's d→D as OBSERVER and DEPLOYER is
       written. `test_not_sole_observer_success_for_observer_plus_vendor` in
       `test/core/behaviors/case/nodes/test_vfd_role_guards.py` asserts that the
-      sole-Observer v→V guard passes for OBSERVER and VENDOR. No test checks that
-      obligated actions are judged by the union of roles; no code judges an obligation.
+      sole-Observer v→V guard passes for OBSERVER and VENDOR.
     adr:
     - ADR-0057
     stories:

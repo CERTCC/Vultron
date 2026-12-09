@@ -389,9 +389,8 @@ While catch-up freshness is not established, the actor MUST block or defer
 new protocol-significant case actions and surface an explicit
 stale-or-catching-up condition. (SYNC-10-002)
 
-The catch-up gate MUST require a contiguous canonical log prefix from genesis
-through the actor's currently acknowledged tip. Any gap in that prefix MUST
-block protocol-significant case actions. (SYNC-10-004)
+The catch-up gate MUST block two kinds of action while the actor's canonical log prefix, from genesis through its currently acknowledged tip, has any gap: the CASE_MANAGER's own ledger commits, and a participant's Accept, TentativeReject or Reject of a full-case Invite.
+The gate holds no other participant activity. (SYNC-10-004)
 
 The catch-up gate MUST NOT require the actor's acknowledged tip to equal the
 CASE_MANAGER's current ledger tip. Lagging behind the leader tip is permitted if
@@ -617,7 +616,7 @@ authoritative source identifiers in `specs/sync-ledger-replication.yaml`.
 | SYNC-09-003 | §7.4 | BT execution MUST be gated on replication leadership |
 | SYNC-10-001 | §6.6 | After restart, actor MUST re-establish freshness before new actions |
 | SYNC-10-002 | §6.6 | While catching up, actor MUST block protocol-significant actions |
-| SYNC-10-004 | §6.6 | Catch-up gate MUST require contiguous prefix from genesis |
+| SYNC-10-004 | §6.6 | Gap blocks CASE_MANAGER commits and full-case Invite replies |
 | SYNC-10-005 | §6.6 | Catch-up gate MUST NOT require actor tip to equal leader tip |
 | SYNC-11-001 | §11 | Participant SHOULD maintain pending-assertion store |
 | SYNC-11-002 | §11 | Participant SHOULD record assertion triple after enqueuing |

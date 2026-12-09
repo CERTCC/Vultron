@@ -73,10 +73,10 @@ drain on the container (IE-06-003). See [bt-integration](bt-integration.md) §
 IO-03-003b forbids inbox policy in the FastAPI path, with one narrow exception
 (IO-03-007): a **synchronous guard that refuses an activity before the 202** may live
 at the route, because the sender needs a 4xx and the check must run before
-`BackgroundTasks` schedules the handler. The addressing check (IE-11-001, ADR-0068)
-is one example; proof verification (SIG-03-003, ADR-0164) is the other, as its own
-dependency stage ahead of the parser (`verified_delivery` in
-`routers/actors/_inbox.py`). A route-level guard:
+`BackgroundTasks` schedules the handler. The addressing checks (IE-11-001,
+IE-11-005; ADR-0068) are one example; proof verification (SIG-03-003, ADR-0164)
+is the other, as its own dependency stage ahead of the parser
+(`verified_delivery` in `routers/actors/_inbox.py`). A route-level guard:
 
 - produces a synchronous HTTP response, not a flag for a downstream node;
 - does not duplicate orchestration logic that belongs in the core BT;

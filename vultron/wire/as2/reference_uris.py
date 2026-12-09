@@ -35,7 +35,8 @@ objects and are not read.
 
 AS2 spells the public collection's IRI three ways, and ``Public`` alone has
 no scheme; it names that IRI all the same, so it is not refused here
-(:data:`AS2_PUBLIC_ADDRESSES`).  The receiver's addressing rules decide it.
+(:data:`AS2_PUBLIC_ADDRESSES`).  The inbox refuses an activity addressed to
+it, with a reason that names public addressing (IE-11-005).
 
 A blank value is left to the models, which report it as an omitted field
 (MV-03-002).  An id is otherwise opaque (MV-05-002): only its form is read.

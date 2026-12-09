@@ -18,7 +18,8 @@ ledger of several entries, and the tests then lose, reorder or remove
 entries on their way to a replica:
 
 * the catch-up gate refuses a gapped prefix and passes a contiguous one
-  that lags the CASE_MANAGER's tip (SYNC-10-004, SYNC-10-005);
+  that lags the CASE_MANAGER's tip, and a gapped participant's note still
+  goes out (SYNC-10-004, SYNC-10-005);
 * a replica's entries come only from ``Add(CaseLedgerEntry)``
   (SYNC-13-006);
 * a held forward gap still sends the Reject that recovers a lost entry
@@ -286,6 +287,28 @@ def test_a_replica_with_a_real_gap_refuses_the_full_case_invite_reply() -> (
         _accept_full_case_invite(dl, BYSTANDER, invite_id)
 
     assert new_bodies(dl, queued_before) == []
+
+
+@pytest.mark.spec("SYNC-10-004")
+def test_a_gapped_participant_sends_its_note_at_once() -> None:
+    """The gate holds a participant's judgment of a full-case Invite, not
+    its other activities.  The Owner holds entries 0 and 2 but not 1, and
+    its ``Add(Note)`` still goes out at once, stating the tail it holds."""
+    net = _network("https://example.org/cases/gapped-participant-note")
+    _deliver_only(net, OWNER, [0, 1, 2])
+    dl = net.stores[OWNER]
+    entries = ledger_entries(dl, net.case_id)
+    dl.delete("CaseLedgerEntry", entries[1].id_)
+    assert _indices(dl, net.case_id) == [0, 2]
+    queued_before = set(dl.outbox_list())
+
+    run_in_act(_note_trigger(dl, OWNER, net.case_id, 99))
+
+    sent = new_bodies(dl, queued_before)
+    assert [body["type"] for body in sent] == ["Add"]
+    assert LedgerPosition.model_validate(
+        sent[0]["ledgerPosition"]
+    ) == LedgerPosition(log_index=2, entry_hash=entries[2].entry_hash)
 
 
 @pytest.mark.spec("SYNC-10-005")

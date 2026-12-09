@@ -44,6 +44,7 @@ from vultron.adapters.driving.fastapi.outbox_handler import outbox_handler
 from vultron.adapters.driving.fastapi.routers.actors._inbox import (
     VerifiedDelivery,
     _activity_addressed_to,
+    _public_addressing_fields,
     decoded_json_body,
     parse_activity,
     verified_delivery,
@@ -131,7 +132,9 @@ def post_actor_inbox(
 
     The ingress stages run in order: the body is decoded and its proofs
     verified (``verified_delivery``, SIG-03-003), then it is parsed
-    (``parse_activity``) and its addressing checked (IE-11-001).  The
+    (``parse_activity``) and its addressing checked: an activity addressed
+    to the public collection is refused (IE-11-005), and so is one not
+    addressed to this actor (IE-11-001).  The
     background task gets the verified body, not the parsed activity, and
     parses it again in its own ingress: an inbox run starts only from a body
     (``FastAPIIngressAdapter.parse``).
@@ -150,10 +153,29 @@ def post_actor_inbox(
         None
     Raises:
         HTTPException: If the Actor is not found, the body is refused by
-            the verification stage, or it does not parse.
+            the verification stage, it does not parse, or its addressing is
+            refused (400).
     """
     canonical_actor_id = delivery.receiver.id_
     activity = parse_activity(delivery.body)
+
+    if public_fields := _public_addressing_fields(activity):
+        logger.warning(
+            "Activity %s to actor %s is addressed to the public collection"
+            " in %s; refusing (IE-11-005).",
+            activity.id_,
+            canonical_actor_id,
+            ", ".join(public_fields),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Activity {activity.id_} is addressed to the public"
+                f" collection in {', '.join(f'`{f}`' for f in public_fields)}."
+                " Case messages are point to point and are not sent to"
+                " everyone (IE-11-005)."
+            ),
+        )
 
     if not _activity_addressed_to(activity, canonical_actor_id):
         logger.warning(

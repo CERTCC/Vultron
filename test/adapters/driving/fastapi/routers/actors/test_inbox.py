@@ -29,8 +29,10 @@ from vultron.adapters.driving.fastapi.routers.actors._inbox import (
     _activity_addressed_to,
     _collect_addresses,
     _names_an_individual_actor,
+    _public_addressing_fields,
     parse_activity,
 )
+from vultron.wire.as2.vocab.base.links import as_Link
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Create
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
@@ -373,12 +375,11 @@ class TestNamesAnIndividualActor:
         )
 
     def test_the_public_addressing_constant_is_not_an_individual(self) -> None:
-        """``as:Public`` is the broadest possible address.
+        """The public collection names a set, not one actor.
 
-        Its path is ``/ns/activitystreams``, so the shape test rejects it — which
-        is the required outcome: an Activity addressed only to Public must reach
-        every receiver, and treating the constant as "some other individual actor"
-        would refuse all of them.
+        Its path is ``/ns/activitystreams``, so the shape test reads it as
+        unresolvable.  The inbox route never asks this about it: it refuses
+        an activity addressed to the public collection first (IE-11-005).
         """
         assert (
             _names_an_individual_actor(
@@ -412,18 +413,6 @@ class TestNamesAnIndividualActor:
             is False
         )
 
-    def test_an_activity_addressed_only_to_public_is_accepted(self) -> None:
-        """The branch that matters at the route level, not just the predicate."""
-        activity = make(
-            as_Create,
-            actor=_OTHER_ACTOR_URI,
-            object_=make(as_Note, content="x"),
-        )
-        object.__setattr__(
-            activity, "to", "https://www.w3.org/ns/activitystreams#Public"
-        )
-        assert _activity_addressed_to(activity, _ACTOR_URI) is True
-
     def test_an_activity_addressed_to_another_actors_followers_is_accepted(
         self,
     ) -> None:
@@ -435,39 +424,6 @@ class TestNamesAnIndividualActor:
         )
         object.__setattr__(activity, "to", f"{_OTHER_ACTOR_URI}/followers")
         assert _activity_addressed_to(activity, _ACTOR_URI) is True
-
-    def test_public_in_the_cc_makes_an_otherwise_refused_activity_acceptable(
-        self,
-    ) -> None:
-        """Refusal requires *provable* exclusion of every address.
-
-        ``to: bob`` alone is refused, but adding ``cc: as:Public`` makes the same
-        Activity acceptable — one unresolvable address is enough uncertainty to
-        accept the whole thing (IE-11-002). That is the right reading rather than
-        a hole: ``as:Public`` means "everyone", so alice genuinely *is* addressed.
-
-        Pinned as a pair so the contrast is the assertion. If a future change
-        makes refusal the rule for any address naming another individual, this
-        test fails and names the policy that changed.
-        """
-        aimed_at_bob = make(
-            as_Create,
-            actor=_OTHER_ACTOR_URI,
-            object_=make(as_Note, content="x"),
-        )
-        object.__setattr__(aimed_at_bob, "to", _OTHER_ACTOR_URI)
-        assert _activity_addressed_to(aimed_at_bob, _ACTOR_URI) is False
-
-        also_public = make(
-            as_Create,
-            actor=_OTHER_ACTOR_URI,
-            object_=make(as_Note, content="x"),
-        )
-        object.__setattr__(also_public, "to", _OTHER_ACTOR_URI)
-        object.__setattr__(
-            also_public, "cc", "https://www.w3.org/ns/activitystreams#Public"
-        )
-        assert _activity_addressed_to(also_public, _ACTOR_URI) is True
 
     def test_two_named_peers_are_still_refused(self) -> None:
         """Every address resolvable and none of them me → refuse (IE-11-001).
@@ -482,6 +438,45 @@ class TestNamesAnIndividualActor:
         object.__setattr__(activity, "to", _OTHER_ACTOR_URI)
         object.__setattr__(activity, "cc", "https://example.org/actors/carol")
         assert _activity_addressed_to(activity, _ACTOR_URI) is False
+
+
+class TestPublicAddressingFields:
+    """Which addressing fields name the public collection (IE-11-005)."""
+
+    _PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
+
+    def _activity(self, **fields: object) -> as_Create:
+        activity = make(
+            as_Create,
+            actor=_OTHER_ACTOR_URI,
+            object_=make(as_Note, content="x"),
+        )
+        for name, value in fields.items():
+            object.__setattr__(activity, name, value)
+        return activity
+
+    @pytest.mark.spec("IE-11-005")
+    def test_an_object_or_link_naming_the_collection_counts(self) -> None:
+        """The collection as an object's id or a Link's href is the same
+        address as its IRI string."""
+        activity = self._activity(
+            to=[_ACTOR_URI],
+            cc=[make(as_Note, id_=self._PUBLIC, content="x")],
+            audience=[make(as_Link, href=self._PUBLIC)],
+        )
+
+        assert _public_addressing_fields(activity) == ["cc", "audience"]
+
+    def test_an_activity_naming_only_actors_names_no_public_field(
+        self,
+    ) -> None:
+        activity = self._activity(
+            to=[_ACTOR_URI],
+            cc=[f"{_OTHER_ACTOR_URI}/followers"],
+            audience=[make(as_Link, href=_OTHER_ACTOR_URI)],
+        )
+
+        assert _public_addressing_fields(activity) == []
 
 
 @pytest.mark.parametrize("bad_type", [0, 123, [], {}, ["Create"]])

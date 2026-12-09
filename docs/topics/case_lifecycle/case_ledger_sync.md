@@ -115,7 +115,8 @@ Doing so would let external data override the one thing the CASE_MANAGER knows f
 Because the index run has no holes, a hole means an entry is missing.
 Suppose a receiver gets an entry that does not extend its chain, and whose `log_index` is greater than its tail index plus one.
 The receiver asks the CASE_MANAGER to replay what it missed, and it may hold the early entry aside until the missing ones arrive ([SYNC-14-001](../../reference/vultron-spec/requirements/ledger-replication.md#sync-14-001), [SYNC-14-002](../../reference/vultron-spec/requirements/ledger-replication.md#sync-14-002)).
-A replica must hold every entry from genesis through the position it has acknowledged before it takes new protocol-significant actions on the case ([SYNC-10-004](../../reference/vultron-spec/requirements/ledger-replication.md#sync-10-004)).
+While its ledger has a gap, an actor does not judge the case: the CASE_MANAGER commits no entry of its own, and a participant does not answer a full-case Invite ([SYNC-10-004](../../reference/vultron-spec/requirements/ledger-replication.md#sync-10-004)).
+A participant's other messages, such as a note, go out at once and state the position the participant has reached.
 Refused assertions do not use up an index, because the ledger records only admitted entries.
 
 The CASE_MANAGER should also refuse an assertion whose own timestamp is far from its clock.
