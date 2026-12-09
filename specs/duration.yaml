@@ -95,8 +95,7 @@ groups:
       `test/wire/as2/vocab/test_dur_duration_grammar.py::test_a_year_month_or_week_unit_is_refused`,
       parses strings with a year, a date-part month or a week unit (`P1Y`, `P2M`, `P2W`
       and mixed forms) through every duration field a message can reach and asserts a
-      validation error for each. The cases a field still accepts are strict xfails
-      tracked by #7048.
+      validation error for each.
     stories:
     - story_2026_012
 - id: DUR-03

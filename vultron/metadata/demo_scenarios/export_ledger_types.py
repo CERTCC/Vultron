@@ -85,7 +85,7 @@ from vultron.core.models._helpers import (
     received_without_published,
 )
 from vultron.core.models.base import CoreObject
-from vultron.core.models.base.core_object import UnmodelledObject
+from vultron.core.models.base.unmodelled import UnmodelledObject
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_status import CaseStatus

@@ -339,20 +339,6 @@ print(requirement_callout(
 ))
 ```
 
-### Tracked by [#7048](https://github.com/CERTCC/Vultron/issues/7048)
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "DUR-02-001",
-    "DUR-02-002",
-    "DUR-04-001",
-    "DUR-04-002",
-    "DUR-04-003",
-    "DUR-04-004",
-))
-```
-
 ## Requirements no test checks
 
 For each requirement below, no test shows `main` does this.
@@ -537,7 +523,6 @@ print(requirement_callout(
     "CSB-14-004",
     "DUR-03-001",
     "DUR-03-002",
-    "DUR-03-003",
     "DUR-07-002",
     "EMB-01-004",
     "EMB-01-005",
