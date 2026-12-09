@@ -19,7 +19,8 @@ stakeholder_type: [project-contributor]
 ## Context and Problem Statement
 
 The repository holds a set of Web Ontology Language (OWL) files under `ontology/`, written in 2023 and 2024 while the formal protocol was translated onto ActivityStreams 2.0 (AS2).
-Nothing reads them, they declare namespaces that do not resolve, and they model one class per formal message, which the implementation no longer does ([ADR-0083](0083-formal-message-set-and-as2-vocabulary-are-different-shapes.md)).
+The same directory holds pinned copies of the W3C ActivityStreams vocabulary, `activitystreams2.owl` and `activitystreams.ttl`, which a test reads to check the wire classes' AS2 hierarchy.
+Nothing reads the Vultron-authored files, they declare namespaces that do not resolve, and they model one class per formal message, which the implementation no longer does ([ADR-0083](0083-formal-message-set-and-as2-vocabulary-are-different-shapes.md)).
 IMPLTS-06-003 removed the RDF libraries because nothing read the files.
 
 Vultron now has to be mapped onto other systems.
@@ -36,7 +37,7 @@ What should the ontology be, what does it cover, and how does it stay in step wi
 - What the code defines is data the code generates, not metadata a person keeps beside the code, even when the metadata lives in the code.
 - Every outside system joins the same way, so one check and one reader cover all of them.
 - The files are compact enough for efficient use by language models and load in the Protégé editor.
-- No RDF library enters the runtime image.
+- No RDF library enters a deployed image.
 - The ontology shows where the implementation goes beyond the formal protocol, so that formality can be added later where the project chooses.
 
 ## Considered Options
@@ -86,9 +87,10 @@ The steps inside a handler's behavior tree are not part of the ontology.
 
 ### Where each part comes from
 
-- Wire terms come from the vocabulary registry, the source `docs/ns/context.jsonld` is generated from.
+- Wire terms come from the declarations `docs/ns/context.jsonld` is generated from: the wire classes' vocabulary namespaces, the core classes' wire type map and the declared Vultron properties (`vultron/metadata/wire_context/sync.py`).
 - States and transitions come from the core transition tables.
 - The transitions a semantic type causes come from the transition each occasion declares (MSM-08-012), checked against the core transition tables, never against a generated statechart.
+  Occasions do not declare their transitions yet: #5260 adds the declarations and checks them against the core transition tables.
 - The messages a handler may send come from its built tree.
   Each emit node is constructed from the semantic type it sends and builds its message from that type, so what the node is said to send and what it sends are one value.
   Because a tree has one fixed shape (BT-25-001, [ADR-0207](0207-a-tree-has-a-fixed-shape-and-every-act-runs-one.md)), a generator can build each handler's tree without running it and collect the semantic types of its emit nodes.
@@ -103,9 +105,10 @@ A generated file has a write command and a check that fails when the committed f
 
 - Vultron terms use the namespace `https://certcc.github.io/Vultron/ns#` that [ADR-0069](0069-vultron-namespace-uri.md) chose, unversioned as [ADR-0106](0106-versioning-machine-facing-interfaces.md) keeps it, with a version only in file paths.
 - The `http://www.cert.org/ns/` namespaces of the 2024 files are retired.
-- Every ontology file is Turtle.
+- Every ontology file the project writes or generates is Turtle; the pinned W3C ActivityStreams files keep their published formats.
 - One entry file, `ontology/vultron.ttl`, imports every layer, and a Protégé catalog file, `ontology/catalog-v001.xml`, resolves each import to its local file, so opening the entry file in Protégé loads the whole ontology.
-- The 2024 files are reference input for the rewrite and are removed once the layers that replace them exist.
+- The Vultron-authored 2024 files are reference input for the rewrite and are removed once the layers that replace them exist.
+  The pinned W3C ActivityStreams files stay.
 
 ### Outside systems
 
@@ -118,7 +121,8 @@ A generated file has a write command and a check that fails when the committed f
 
 ### Tooling
 
-- `rdflib` is a development dependency only: tests and generators use it, and no runtime dependency or runtime module does.
+- `rdflib` is a development dependency only: tests and the generators under `vultron/metadata/ontology/` use it, and no runtime dependency or other module under `vultron/` does.
+- Every deployed image is built with a plain `uv sync`, which installs uv's default dependency groups, so `rdflib` goes in a group that only the test and development environments install by name, not in the default `dev` group.
 - `owlready2` stays out.
 
 ### Where the implementation goes beyond the formal protocol
@@ -137,12 +141,12 @@ The ontology pages under `docs/reference/ontology/` return to the published site
 - Good, because the messages a handler sends become data the code generates, with nothing beside the code to keep in step.
 - Good, because the formal-coverage report shows where formality could be added, without blocking work that goes beyond it.
 - Bad, because building emit nodes from their semantic type is a refactor of every emit node, governed by its own decision record.
-- Bad, because a development dependency returns and the RDF ban narrows to the runtime image.
+- Bad, because a development dependency returns, the RDF ban narrows to the deployed images, and the test and development environments must install its group by name.
 - Neutral, because conditional mapping rules stay in connector code until a second system shows what a rule format needs.
 
 ## Validation
 
-- IMPLTS-06-003 refuses `rdflib` and `owlready2` in runtime dependencies and in runtime modules, and `test/architecture/test_no_rdf_dependencies.py` checks it.
+- IMPLTS-06-003 refuses `rdflib` in runtime dependencies, in default dependency groups and in modules under `vultron/` other than the generators, refuses `owlready2` everywhere, and `test/architecture/test_no_rdf_dependencies.py` checks it.
 - Each generated file's check fails when the committed file differs from a fresh generation.
 - The drift check fails on a Vultron term that a mapping set or hand-written file names and no generated layer declares.
 
@@ -190,7 +194,7 @@ The ontology pages under `docs/reference/ontology/` return to the published site
 ### `rdflib` as a development dependency only
 
 - Good, because tests parse and check every file with a maintained library.
-- Neutral, because the runtime image stays free of RDF libraries.
+- Neutral, because the deployed images stay free of RDF libraries.
 
 ### One format per crosswalk page
 
@@ -205,3 +209,16 @@ The ontology pages under `docs/reference/ontology/` return to the published site
 
 The decision came from the grill-me interview on Epic #6423 of 2026-12-09, which reshaped #6424.
 Task #5260 moved into Epic #6423 and checks occasions' triggers against the core transition tables, so nothing here waits on the statechart format question (#6351).
+
+These issues build the parts this decision describes:
+
+- #6425 generates the wire terms and semantic types.
+- #6426 generates the six state machines from the core transition tables.
+- #7249 generates the core objects and case-state events.
+- #5260 makes each occasion declare the transition it carries.
+- #7250 builds each emit node from the semantic type it sends, under its own decision record.
+- #7251 walks the built trees for the messages each handler may send and the cascades they form.
+- #6427 writes the hand-written relationship layer.
+- #6429 adds the drift check.
+- #7252 generates the formal-coverage report.
+- Epic #7256 plans the outside-system models and mapping sets.

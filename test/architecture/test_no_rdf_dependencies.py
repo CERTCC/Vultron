@@ -17,11 +17,14 @@
 ``rdflib`` and ``owlready2`` were removed in #3570, when nothing read the
 OWL/TTL ontology under ``ontology/``. ADR-0238 makes the ontology a maintained
 product again, generated from the code and checked against it, so tests and the
-ontology generators under ``vultron/metadata/`` may use ``rdflib`` as a
+ontology generators under ``vultron/metadata/ontology/`` may use ``rdflib`` as a
 development dependency. Nothing reads the ontology at runtime, so ``rdflib``
 stays out of ``[project].dependencies``, out of every optional-dependency
-extra, and out of every runtime module. ``owlready2`` has no use and stays out
-everywhere.
+extra, out of every dependency group uv installs by default, and out of every
+other module under ``vultron/``. The default groups are excluded because
+``docker/Dockerfile`` runs a plain ``uv sync`` for every deployed image, which
+installs them; an ``rdflib`` there would reach every container. ``owlready2``
+has no use and stays out everywhere.
 
 Source: ISSUE-3570, ADR-0238.
 """
@@ -31,6 +34,7 @@ from __future__ import annotations
 import re
 import tomllib
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -46,9 +50,12 @@ DEV_ONLY_RDF_LIBRARY = "rdflib"
 RETIRED_RDF_LIBRARY = "owlready2"
 RDF_LIBRARIES = (DEV_ONLY_RDF_LIBRARY, RETIRED_RDF_LIBRARY)
 
-#: The package directory whose modules are development tooling, not runtime
-#: code: the ontology generators live here (ADR-0238).
-_TOOLING_DIRECTORY = _REPO_ROOT / "vultron" / "metadata"
+#: The package whose modules are the ontology generators (ADR-0238), the only
+#: modules under ``vultron/`` that may import rdflib.
+_ONTOLOGY_TOOLING_DIRECTORY = _REPO_ROOT / "vultron" / "metadata" / "ontology"
+
+#: uv's ``default-groups`` when ``[tool.uv]`` does not set it.
+_UV_DEFAULT_GROUPS = ("dev",)
 
 # A PEP 508 name ends at the first extras, version, marker or URL delimiter.
 _REQUIREMENT_NAME_END = re.compile(r"[\s\[<>=!~;@(]")
@@ -85,6 +92,32 @@ def _runtime_dependencies(config: Mapping[str, Any]) -> list[str]:
     return declared
 
 
+def _default_group_names(config: Mapping[str, Any]) -> list[str]:
+    """Return the dependency groups a plain ``uv sync`` installs."""
+    groups = config.get("dependency-groups", {})
+    default = config.get("tool", {}).get("uv", {}).get("default-groups")
+    if default is None:
+        return [name for name in _UV_DEFAULT_GROUPS if name in groups]
+    if default == "all":
+        return list(groups)
+    return list(default)
+
+
+def _shipped_dependencies(config: Mapping[str, Any]) -> list[str]:
+    """Return every dependency a deployed image can carry.
+
+    That is the runtime set plus every group a plain ``uv sync`` installs,
+    which is how ``docker/Dockerfile`` builds every deployed stage.
+    """
+    declared = _runtime_dependencies(config)
+    groups = config.get("dependency-groups", {})
+    for name in _default_group_names(config):
+        declared.extend(
+            entry for entry in groups.get(name, []) if isinstance(entry, str)
+        )
+    return declared
+
+
 def _all_dependencies(config: Mapping[str, Any]) -> list[str]:
     """Return every dependency string, runtime and development alike."""
     declared = _runtime_dependencies(config)
@@ -111,15 +144,16 @@ def test_dependency_discovery_is_not_vacuous() -> None:
     )
 
 
-def test_rdflib_is_not_a_runtime_dependency() -> None:
-    """IMPLTS-06-003: rdflib may be a development dependency only."""
+def test_rdflib_is_not_a_shipped_dependency() -> None:
+    """IMPLTS-06-003: rdflib may be a non-default development group only."""
     offenders = _named(
-        DEV_ONLY_RDF_LIBRARY, _runtime_dependencies(_load_config())
+        DEV_ONLY_RDF_LIBRARY, _shipped_dependencies(_load_config())
     )
     assert not offenders, (
-        f"'rdflib' is a runtime dependency in pyproject.toml as {offenders}. "
-        "Nothing reads the ontology at runtime, so rdflib belongs in the dev "
-        "dependency group only (IMPLTS-06-003, ADR-0238)."
+        f"'rdflib' is a runtime or default-group dependency in pyproject.toml "
+        f"as {offenders}. Every deployed image installs those, and nothing "
+        "reads the ontology at runtime, so rdflib belongs in a dependency "
+        "group uv does not install by default (IMPLTS-06-003, ADR-0238)."
     )
 
 
@@ -146,11 +180,59 @@ def test_runtime_dependencies_exclude_dependency_groups() -> None:
     assert _named("owlready2", _all_dependencies(config)) == ["owlready2"]
 
 
+@pytest.mark.parametrize(
+    ("uv_table", "shipped"),
+    [
+        ({}, ["pydantic>=2", "pytest"]),
+        ({"default-groups": ["ontology"]}, ["pydantic>=2", "rdflib>=7"]),
+        ({"default-groups": "all"}, ["pydantic>=2", "pytest", "rdflib>=7"]),
+        ({"default-groups": []}, ["pydantic>=2"]),
+    ],
+)
+def test_shipped_dependencies_follow_uv_default_groups(
+    uv_table: dict[str, Any], shipped: list[str]
+) -> None:
+    """A plain ``uv sync`` installs ``dev`` unless ``default-groups`` says not."""
+    config = {
+        "project": {"dependencies": ["pydantic>=2"]},
+        "dependency-groups": {"dev": ["pytest"], "ontology": ["rdflib>=7"]},
+        "tool": {"uv": uv_table},
+    }
+    assert _shipped_dependencies(config) == shipped
+
+
+def _is_runtime_import_offender(library: str, path: Path) -> bool:
+    """Return True if *path*, importing *library*, breaks IMPLTS-06-003."""
+    return not (
+        library == DEV_ONLY_RDF_LIBRARY
+        and path.is_relative_to(_ONTOLOGY_TOOLING_DIRECTORY)
+    )
+
+
+@pytest.mark.parametrize(
+    ("library", "relative", "offends"),
+    [
+        ("rdflib", "vultron/metadata/ontology/generate.py", False),
+        ("rdflib", "vultron/metadata/spec_dump.py", True),
+        ("rdflib", "vultron/core/models/case.py", True),
+        ("owlready2", "vultron/metadata/ontology/generate.py", True),
+        ("owlready2", "vultron/core/models/case.py", True),
+    ],
+)
+def test_runtime_import_exemption_covers_rdflib_in_the_generators_only(
+    library: str, relative: str, offends: bool
+) -> None:
+    """The exemption admits rdflib under the generators and nothing else."""
+    assert (
+        _is_runtime_import_offender(library, _REPO_ROOT / relative) is offends
+    )
+
+
 @pytest.mark.parametrize("library", RDF_LIBRARIES)
 def test_rdf_library_is_not_imported_by_runtime_code(library: str) -> None:
-    """No runtime module under vultron/ may import either library.
+    """No module under vultron/ may import either library.
 
-    Modules under ``vultron/metadata/`` are development tooling and may import
+    The ontology generators under ``vultron/metadata/ontology/`` may import
     rdflib; tests may too. Reads the shared corpus rather than walking the
     tree, per TB-13-003 — this file is one of the siblings
     `test_ratchet_hygiene.py` polices.
@@ -163,10 +245,7 @@ def test_rdf_library_is_not_imported_by_runtime_code(library: str) -> None:
             under=_REPO_ROOT / "vultron",
         )
         if _imports(library, source)
-        and not (
-            library == DEV_ONLY_RDF_LIBRARY
-            and path.is_relative_to(_TOOLING_DIRECTORY)
-        )
+        and _is_runtime_import_offender(library, path)
     )
     assert not offenders, (
         f"'{library}' is imported by runtime modules {offenders}. RDF "

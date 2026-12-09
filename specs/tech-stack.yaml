@@ -674,21 +674,24 @@ groups:
     priority: MUST_NOT
     kind: project
     statement: >-
-      The system MUST NOT carry rdflib as a runtime dependency or import it from a
-      runtime module, nor carry owlready2 at all.
+      The system MUST NOT carry rdflib as a runtime dependency, in a dependency
+      group uv installs by default, or as an import in a module under `vultron/`
+      other than the ontology generators, nor carry owlready2 at all.
     rationale: >-
-      The ontology is a maintained product again, generated from the code and checked
-      against it (ADR-0238), so tests need a parser for its Turtle files: rdflib can be
-      a development dependency that tests and the ontology generators under
-      `vultron/metadata/` use. Nothing reads
-      the ontology at runtime, so an RDF library in the runtime image would only add
-      install time, image size and security updates to every deployed container.
-      owlready2 has no use at all.
+      Tests and the ontology generators need a Turtle parser (ADR-0238), but nothing
+      reads the ontology at runtime, so an RDF library in a deployed image only adds
+      size and security updates. Every deployed image runs a plain `uv sync`, which
+      installs the default groups, so rdflib goes in a group installed by name.
+      `vultron/metadata/` backs installed console scripts, so only
+      `vultron/metadata/ontology/` may import rdflib. owlready2 has no use.
+    # The generator package does not exist yet; its first Task creates it.
+    lint_suppress: [phantom_path_ref]
     verification: >-
       `test/architecture/test_no_rdf_dependencies.py` fails if rdflib is declared in
-      `[project].dependencies` or an optional-dependency extra, if owlready2 is declared
-      anywhere, or if a module under `vultron/` outside `vultron/metadata/` imports
-      either library.
+      `[project].dependencies`, an optional-dependency extra or a default dependency
+      group, if owlready2 is declared anywhere, if a module under `vultron/` outside
+      `vultron/metadata/ontology/` imports rdflib, or if any module under `vultron/` or
+      `test/` imports owlready2.
     adr:
     - ADR-0238
   - id: IMPLTS-06-004
