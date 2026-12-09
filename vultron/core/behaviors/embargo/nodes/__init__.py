@@ -105,6 +105,7 @@ from vultron.core.behaviors.embargo.nodes.manager_consent import (
 )
 from vultron.core.behaviors.embargo.nodes.owner_decision import (
     IsOpenEmbargoProposalNode,
+    OwnerDecisionNamesProposalNode,
     OwnerMayActivateEmbargoNode,
     OwnerUpdateKeepsEmbargoTermsNode,
     RejectEmbargoProposalLifecycleNode,
@@ -198,6 +199,7 @@ __all__ = [
     "ActivationAppliesNode",
     "CommitAndApplyEmbargoActivationNode",
     "IsOpenEmbargoProposalNode",
+    "OwnerDecisionNamesProposalNode",
     "OwnerMayActivateEmbargoNode",
     "OwnerUpdateKeepsEmbargoTermsNode",
     "RejectEmbargoProposalLifecycleNode",

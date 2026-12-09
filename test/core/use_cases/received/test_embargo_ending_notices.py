@@ -50,7 +50,10 @@ from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_in_act, run_tree
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make, with_times
-from test.support.owner_decision import SEEDED_PROPOSAL_ID
+from test.support.owner_decision import (
+    SEEDED_PROPOSAL_ID,
+    index_seeded_proposals,
+)
 from test.support.received import received_event
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
@@ -509,6 +512,7 @@ def test_owner_ej_after_disclosure_announces_the_managers_update() -> None:
         at=authored_at(),
     )
     manager.dl.create(invite)
+    index_seeded_proposals(manager.dl, CASE_ID)
 
     # The owner's rejection of the proposal for the case is its own activity
     # (ADR-0122); after disclosure it ends the embargo (EMB-04-002).
@@ -644,6 +648,7 @@ def _activate_by_owner_decision(
         at=authored_at(),
     )
     manager.dl.create(invite)
+    index_seeded_proposals(manager.dl, CASE_ID)
     result = manager.route(
         activate_embargo_activity(
             revision,

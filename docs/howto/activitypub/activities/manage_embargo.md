@@ -101,6 +101,7 @@ An initial proposal, Embargo Proposal (EP), uses the same activity.
 3. When you judge that the revision has carried, send Embargo Revision Acceptance (EC), `Update(EmbargoEvent{status: ACTIVE})`, as Case Owner, with the revised `EmbargoEvent` as its `object`, its `status` set to `ACTIVE`, and the case as its `context`.
    Keep the terms of the revision as proposed, because the CASE_MANAGER refuses an `Update` that changes a term.
    Name the proposer's own `Invite(EmbargoEvent)` for the revision in `inReplyTo`.
+   The CASE_MANAGER refuses an `Update` whose `inReplyTo` is missing or does not name the revision (MSM-07-040).
    The revision replaces the active embargo.
    Your own consent to the revision is recorded too.
    If the revision ends no later than the embargo it replaces, every participant that agreed to the old terms is bound by the new ones too.

@@ -26,6 +26,7 @@ from test.support.embargo_register import (
 )
 from test.support.objects import authored_at, make
 from test.support.owner_decision import (
+    index_seeded_proposals,
     seeded_activation,
     seeded_proposal_rejection,
 )
@@ -100,6 +101,7 @@ class TestEmbargoLogEntryCascade:
         propose(case_read, embargo)
         dl.save(case_read)
         write_consent_rows(dl, case_read)
+        index_seeded_proposals(dl, case_id)
 
         case_ref = make(
             as_VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=case_id
