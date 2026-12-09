@@ -56,7 +56,9 @@ path by which a participant's P, X or A report reaches the case status:
                 │   │       ├─ SenderIsCaseOwner          # Hard bypass: CASE_OWNER gospel
                 │   │       └─ CaseOwnerAuthorization (Sequence)  # Non-owners
                 │   │           ├─ PublicStateClaimsSupported  # Evidence (RSH-07-010)
-                │   │           ├─ VerifyPublicStateEvidence  # Call-out (RSH-07-009)
+                │   │           ├─ PublicStateEvidenceVerified  # RSH-07-009
+                │   │           │   ├─ NoNewPublicStateClaim  # Nothing to verify
+                │   │           │   └─ VerifyPublicStateEvidence  # Call-out
                 │   │           └─ CaseOwnerApprovesStatusUpdate  # Call-out
                 │   └─ AdoptStatus (Sequence)
                 │       ├─ EmitCaseStatusUpdateNode  # Adopted P/X/A (RSH-01-003)
@@ -129,6 +131,7 @@ from vultron.core.behaviors.status.nodes.adoption import (
     PublicStateClaimsSupportedNode,
     TeardownOrSkip,
     adopt_or_withhold,
+    public_state_evidence_verified,
 )
 from vultron.core.behaviors.status.nodes.basis_evidence import (
     lift_basis_evidence,
@@ -202,7 +205,8 @@ def add_participant_status_tree(
       the ``VerifyPublicStateEvidence`` Evaluator call-out backed by
       ``call_out.verify_public_state_evidence_factory``, which declines one
       whose evidence it answers is not verified to support it and whose
-      default answers verified (RSH-07-009, RSH-07-010), and the
+      default answers verified (RSH-07-009, RSH-07-010); it is asked only
+      about a status that newly claims P, X or A, and the
       ``CaseOwnerApprovesStatusUpdate`` call-out backed by
       ``call_out.status_adoption_gate_factory``; default is
       ``RequireCaseOwnerApprovalNode`` (ADR-0076)
@@ -294,8 +298,12 @@ def add_participant_status_tree(
                         {CASE_ID: tree_case_id, OBJECT_ID: status_id},
                     ),
                     with_act_keys(
-                        call_out.verify_public_state_evidence_factory(
-                            "VerifyPublicStateEvidence"
+                        public_state_evidence_verified(
+                            call_out.verify_public_state_evidence_factory(
+                                "VerifyPublicStateEvidence"
+                            ),
+                            tree_case_id,
+                            status_id,
                         ),
                         {CASE_ID: tree_case_id, OBJECT_ID: status_id},
                     ),

@@ -24,11 +24,16 @@ authorization is asked (RSH-07-009, RSH-07-010):
 
     CaseOwnerAuthorization (Sequence)
     ├─ PublicStateClaimsSupportedNode   # Every new P, X or A has evidence
-    ├─ VerifyPublicStateEvidence        # ... verified to support it (call-out)
+    ├─ PublicStateEvidenceVerified      # ... verified to support it
+    │   ├─ NoNewPublicStateClaimNode    # Nothing new: nothing to verify
+    │   └─ VerificationWithholds        # Logs a decline
+    │       └─ VerifyPublicStateEvidence  # The verification call-out
     └─ CaseOwnerApprovesStatusUpdate    # The authorization call-out
 
 The verification is the bundle's ``verify_public_state_evidence_factory``
-Evaluator call-out, whose default answers verified (RSH-07-010).
+Evaluator call-out, whose default answers verified (RSH-07-010); it is
+asked only about a status that newly claims P, X or A
+(:func:`public_state_evidence_verified`).
 
 A declined claim is not refused: the status is on the participant's record,
 its entry is committed, and its evidence is still lifted (CM-34-013).  Only
@@ -51,6 +56,7 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.node_logger import node_logger
 from vultron.core.services.basis_evidence import (
+    received_new_claims,
     received_unsupported_signals,
 )
 
@@ -131,6 +137,95 @@ class PublicStateClaimsSupportedNode(_ReceivedClaimConditionNode):
         )
 
 
+class NoNewPublicStateClaimNode(_ReceivedClaimConditionNode):
+    """SUCCESS when the received status newly claims no P, X or A.
+
+    A claim is a signal the status's embedded case status sets and the
+    case's current status does not
+    (:func:`~vultron.core.services.basis_evidence.new_claims`).  A status
+    with none has no evidence to verify, so the verification call-out is
+    not asked about it.
+
+    Raises:
+        VultronOwnRecordMissingError: as
+            :class:`PublicStateClaimsSupportedNode`.
+        ValueError: as :class:`PublicStateClaimsSupportedNode`.
+    """
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer()) is not None:
+            return f
+        assert self.datalayer is not None
+        claims = received_new_claims(
+            self.datalayer,
+            act_value(self, CASE_ID, str),
+            act_value(self, OBJECT_ID, str),
+        )
+        return Status.FAILURE if claims else Status.SUCCESS
+
+
+class VerificationWithholds(py_trees.decorators.PassThrough):
+    """Pass the verification call-out's answer on, and log a *no*.
+
+    A *no* withholds the adoption, never the record of the status
+    (RSH-07-009, RSH-09-017), so the decline is logged at INFO with the
+    call-out's reason, as the presence rule logs its own.
+    """
+
+    def __init__(
+        self,
+        child: py_trees.behaviour.Behaviour,
+        case_id: str | None,
+        status_id: str,
+        name: str = "VerificationWithholds",
+    ) -> None:
+        super().__init__(name=name, child=child)
+        self._case_id = case_id
+        self._status_id = status_id
+
+    def update(self) -> Status:
+        status = super().update()
+        if status == Status.FAILURE:
+            self.feedback_message = (
+                f"status '{self._status_id}' claims P, X or A with evidence"
+                " that is not verified to support it (RSH-07-009):"
+                f" {self.decorated.feedback_message or 'no reason given'}"
+            )
+            node_logger(self).info(
+                "%s: case '%s' does not adopt: %s",
+                self.name,
+                self._case_id,
+                self.feedback_message,
+            )
+        return status
+
+
+def public_state_evidence_verified(
+    verification: py_trees.behaviour.Behaviour,
+    case_id: str | None,
+    status_id: str,
+) -> py_trees.behaviour.Behaviour:
+    """SUCCESS when the status claims nothing new, or *verification* says
+    its evidence is verified (RSH-07-009, RSH-07-010).
+
+    *verification* is the ``VerifyPublicStateEvidence`` call-out; the
+    caller seeds ``/case_id`` and ``/object_id`` above the result.  A *no*
+    is logged (:class:`VerificationWithholds`)::
+
+        PublicStateEvidenceVerified (Selector)
+        ├── NoNewPublicStateClaimNode
+        └── VerificationWithholds(verification)
+    """
+    return py_trees.composites.Selector(
+        name="PublicStateEvidenceVerified",
+        memory=False,
+        children=[
+            NoNewPublicStateClaimNode(name="NoNewPublicStateClaim"),
+            VerificationWithholds(verification, case_id, status_id),
+        ],
+    )
+
+
 class TeardownOrSkip(py_trees.decorators.FailureIsSuccess):
     """Keep the adopting act when the P, X or A teardown fails, and say so.
 
@@ -196,7 +291,10 @@ def adopt_or_withhold(
 
 
 __all__ = [
+    "NoNewPublicStateClaimNode",
     "PublicStateClaimsSupportedNode",
+    "VerificationWithholds",
     "TeardownOrSkip",
     "adopt_or_withhold",
+    "public_state_evidence_verified",
 ]

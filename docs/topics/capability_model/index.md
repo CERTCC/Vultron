@@ -289,7 +289,7 @@ print(render_capability_table("case_management"))
 *See also: [Case Authority and Trust](../case_lifecycle/case_authority_and_trust.md)*
 
 `VerifyPublicStateEvidence` checks that the evidence a participant links for a claim of P, X or A supports the claim ([RSH-07-009](../../reference/vultron-spec/requirements/message-processing.md#rsh-07-009)).
-The CASE_MANAGER asks it after it has checked that the evidence is present, and before it asks for the Case Owner's authorization.
+The CASE_MANAGER asks it only about a status that newly claims P, X or A, after it has checked that the evidence is present, and before it asks for the Case Owner's authorization.
 Answering *no* declines the claim: the claim stays on the participant's record, but the case status and the embargo do not change.
 The default answers *yes*, so in the prototype a claim that links evidence goes on to the authorization ([RSH-07-010](../../reference/specs/project.md#rsh-07-010)).
 Build this one if you want a claim's evidence read before the claim can end an embargo.

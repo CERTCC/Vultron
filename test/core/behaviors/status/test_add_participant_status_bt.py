@@ -67,7 +67,7 @@ from vultron.core.behaviors.call_out.bundles.status_authorization import (
     STATUS_AUTHORIZATION_DETERMINISTIC,
     StatusAuthorizationCallOutBundle,
 )
-from vultron.core.behaviors.call_out.nodes import AlwaysFail
+from vultron.core.behaviors.call_out.nodes import AlwaysFail, AlwaysSucceed
 from vultron.core.behaviors.case_id_scope import unscoped, with_case_id
 from vultron.core.behaviors.case_status_snapshot import (
     EmitCaseStatusUpdateNode,
@@ -3000,6 +3000,34 @@ def _status_entry_count(dl: SqliteDataLayer) -> int:
     )
 
 
+class _RecordingVerification:
+    """A verification backend factory that records what each call read."""
+
+    def __init__(self) -> None:
+        self.inputs: list[tuple[object, object]] = []
+
+    def factory(self, name: str) -> py_trees.behaviour.Behaviour:
+        from vultron.core.behaviors.call_out.answer import CallOutAnswer
+        from vultron.core.behaviors.call_out.capabilities.status_authorization import (
+            VerifyPublicStateEvidenceCapability,
+        )
+
+        record = self.inputs
+
+        class _Recording(VerifyPublicStateEvidenceCapability):
+            def answer(self) -> CallOutAnswer:
+                record.append(
+                    (self.get_input("case_id"), self.get_input("object_id"))
+                )
+                return CallOutAnswer.yes()
+
+        return _Recording(name)
+
+
+def _recording_verification() -> _RecordingVerification:
+    return _RecordingVerification()
+
+
 class TestPublicStateClaimSupport:
     """A non-owner's P, X or A claim is adopted only when it links supporting
     evidence that is verified to support it, under the permissive bundle a
@@ -3151,6 +3179,55 @@ class TestPublicStateClaimSupport:
         assert not any(
             "no supporting evidence" in r.getMessage() for r in caplog.records
         )
+        assert any(
+            "not verified to support it" in r.getMessage()
+            for r in caplog.records
+        ), [r.getMessage() for r in caplog.records]
+
+    @pytest.mark.spec("RSH-07-009")
+    @pytest.mark.spec("BT-18-001")
+    @pytest.mark.executes_as(CASE_MANAGER_ID)
+    def test_the_verification_reads_the_case_and_the_received_status(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
+        """The call-out's input ports carry the case's id and the received
+        status's id, so a real backend knows which evidence to read."""
+        seen = _recording_verification()
+        dl, result = self._run_reporter_claim(
+            make_payload,
+            CS_pxa.Pxa,
+            supported=True,
+            call_out=StatusAuthorizationCallOutBundle(
+                verify_public_state_evidence_factory=seen.factory,
+                status_adoption_gate_factory=AlwaysSucceed,
+            ),
+        )
+
+        assert result.status == Status.SUCCESS, result.feedback_message
+        assert seen.inputs == [
+            (CASE_ID, f"{REPORTER_PARTICIPANT_ID}/statuses/pxa")
+        ]
+        assert _case_pxa(dl) == CS_pxa.Pxa
+
+    @pytest.mark.spec("RSH-07-009")
+    @pytest.mark.executes_as(CASE_MANAGER_ID)
+    def test_a_status_with_no_new_claim_is_not_verified(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
+        """A status that newly claims no P, X or A has nothing to verify,
+        so the call-out is not asked about it."""
+        seen = _recording_verification()
+        _, result = self._run_reporter_claim(
+            make_payload,
+            CS_pxa.pxa,
+            call_out=StatusAuthorizationCallOutBundle(
+                verify_public_state_evidence_factory=seen.factory,
+                status_adoption_gate_factory=AlwaysSucceed,
+            ),
+        )
+
+        assert result.status == Status.SUCCESS, result.feedback_message
+        assert seen.inputs == []
 
     @pytest.mark.spec("RSH-07-010")
     @pytest.mark.executes_as(CASE_MANAGER_ID)

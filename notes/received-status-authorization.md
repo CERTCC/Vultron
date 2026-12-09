@@ -127,8 +127,9 @@ Sequence: `PublicStateClaimsSupported` (evidence present), the
 basis linking evidence is not adopted under any bundle, the permissive one
 included; do not move the presence rule into a backend, or a deployment that
 swaps the backend would lose it. The verification is the bundle's
-`verify_public_state_evidence_factory`, whose default in every core bundle
-answers verified; a deployment injects its real check there. Reason: the
+`verify_public_state_evidence_factory`, asked only about a status that newly
+raises P, X or A; its default in every core bundle answers verified, and a
+deployment injects its real check there. Reason: the
 maintainer on #6932, "Build the refusal now", on #7195, and on #7212, "make
 sure the verifier is an evaluator callout shape"; a declined claim is still
 recorded (RSH-07-009).

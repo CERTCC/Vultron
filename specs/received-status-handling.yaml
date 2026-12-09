@@ -1084,9 +1084,10 @@ groups:
       is supported when a basis the status states for it links at least one
       evidence reference, and evidence for X also supports P. The verification
       that the evidence supports the claim is the bundle's
-      `VerifyPublicStateEvidence` Evaluator call-out, asked after the presence
-      rule and before `CaseOwnerApprovesStatusUpdate`, and every core bundle's
-      default for it answers verified.
+      `VerifyPublicStateEvidence` Evaluator call-out, asked about a status that
+      newly raises P, X or A, after the presence rule and before
+      `CaseOwnerApprovesStatusUpdate`, and every core bundle's default for it
+      answers verified.
     rationale: >-
       This is the default the prototype builds for RSH-07-009, as rules in the
       adoption gate, ahead of the configured call-out, so a server running the

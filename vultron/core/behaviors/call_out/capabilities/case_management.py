@@ -13,8 +13,10 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Core capability declarations for ``case_management``.
 
-Each class declares one named capability's blackboard contract as typed
-ports (BT-18-012).  Its simulation node, in
+Each class but one declares one named capability's blackboard contract as
+typed ports (BT-18-012).  The exception is :class:`AdmitToCaseCapability`,
+a base that declares no capability: it fixes the shape every admit-to-case
+decision shares.  Its simulation node, in
 ``vultron.demo.fuzzer.case_management``,
 subclasses the declaration rather than restating it (BT-18-021).
 """

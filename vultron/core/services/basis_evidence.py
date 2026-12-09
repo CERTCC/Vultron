@@ -77,6 +77,21 @@ def basis_evidence(
     return [reference for basis in bases for reference in basis.evidence]
 
 
+def new_claims(
+    current: CaseStatus, reported: CaseStatus
+) -> list[ThreatSignal]:
+    """The P, X or A *reported* sets and *current* does not, in that order.
+
+    Each is a new claim; a signal *current* already sets is no claim.
+    """
+    held = set(threat_signals_of(current.pxa.state))
+    return [
+        signal
+        for signal in threat_signals_of(reported.pxa.state)
+        if signal not in held
+    ]
+
+
 def unsupported_signals(
     current: CaseStatus, reported: CaseStatus
 ) -> list[ThreatSignal]:
@@ -94,7 +109,6 @@ def unsupported_signals(
         The unsupported signals, in ``P``, ``X``, ``A`` order; empty when
         every new claim is supported or *reported* raises none.
     """
-    held = set(threat_signals_of(current.pxa.state))
     supported = {
         basis.signal for basis in reported.public_state_basis if basis.evidence
     }
@@ -102,8 +116,8 @@ def unsupported_signals(
         supported.add(ThreatSignal.P)
     return [
         signal
-        for signal in threat_signals_of(reported.pxa.state)
-        if signal not in held and signal not in supported
+        for signal in new_claims(current, reported)
+        if signal not in supported
     ]
 
 
@@ -214,6 +228,25 @@ def received_status_evidence(
     return evidence_lift(dl, case, status.case_status.public_state_basis)
 
 
+def received_new_claims(
+    dl: CasePersistence, case_id: str, status_id: str
+) -> list[ThreatSignal]:
+    """The :func:`new_claims` of the stored status *status_id* for *case_id*.
+
+    A status that embeds no case status claims nothing.
+
+    Raises:
+        VultronOwnRecordMissingError: the case or the status is not stored
+            (:func:`_received_status`).
+        ValueError: the case has no case status; every case is created with
+            one, so the store is broken.
+    """
+    case, status = _received_status(dl, case_id, status_id)
+    if status.case_status is None:
+        return []
+    return new_claims(case.current_status, status.case_status)
+
+
 def received_unsupported_signals(
     dl: CasePersistence, case_id: str, status_id: str
 ) -> list[ThreatSignal]:
@@ -239,6 +272,8 @@ __all__ = [
     "EvidenceLift",
     "basis_evidence",
     "evidence_lift",
+    "new_claims",
+    "received_new_claims",
     "received_status_evidence",
     "received_unsupported_signals",
     "unsupported_signals",

@@ -32,22 +32,19 @@ from vultron.core.behaviors.call_out.capabilities.case_management import (
 class VerifyPublicStateEvidenceCapability(AdmitToCaseCapability):
     """Decide whether a received status's public-state evidence supports it.
 
-    The CASE_MANAGER asks it for a non-owner's status whose every newly
-    claimed P, X or A links at least one evidence reference (RSH-07-010),
-    before the Case Owner's authorization is asked.  *Yes* says the
-    evidence is verified to support each claim; *no* declines the claim,
-    because a link alone does not show it is true (RSH-07-009).  A
-    declined claim is still recorded as received: only its adoption, and
-    so the embargo teardown, is withheld.  It is an admit-to-case decision
-    (:class:`AdmitToCaseCapability`): the claim it admits is what the case
-    status adopts.  It is asked for every status
-    that reaches the Case Owner's authorization, so a status that newly
-    claims no P, X or A has nothing to verify and is answered *yes*.  A
-    backend that cannot read the evidence, for example because the linked
-    site is unreachable, answers *error*, never *no*, so the status stays in
-    holding for a re-run (BT-18-038, BT-18-034).  The
-    prototype's default answers *yes*, a placeholder for a real check of
-    the evidence.
+    The CASE_MANAGER asks it only about a non-owner's status that newly
+    claims P, X or A and links at least one evidence reference for each
+    claim (RSH-07-010), before the Case Owner's authorization is asked.
+    *Yes* says the evidence is verified to support each claim; *no*
+    declines the claim, because a link alone does not show it is true
+    (RSH-07-009).  A declined claim is still recorded as received: only its
+    adoption, and so the embargo teardown, is withheld.  It is an
+    admit-to-case decision (:class:`AdmitToCaseCapability`): the claim it
+    admits is what the case status adopts.  A backend that cannot read the
+    evidence, for example because the linked site is unreachable, answers
+    *error*, never *no*, so the status stays in holding for a re-run
+    (BT-18-038, BT-18-034).  The prototype's default answers *yes*, a
+    placeholder for a real check of the evidence.
 
     Blackboard contract (BT-18-001):
       Input keys:  case_id: str  (the case the claim is about)
