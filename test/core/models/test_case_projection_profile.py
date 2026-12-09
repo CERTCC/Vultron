@@ -41,6 +41,7 @@ from test.support.case_projection import (
     projected_case,
     projected_ledger,
 )
+from test.support.objects import make
 from vultron.core.models.base import CoreObject
 from vultron.core.models.case.vulnerability_case import VulnerabilityCase
 from vultron.core.models.case_participant.participant import CaseParticipant
@@ -70,8 +71,17 @@ from vultron.core.models.case_projection_profile import (
     ProjectionProfile,
     StatementAuthors,
 )
+from vultron.core.models.case_reference import (
+    CaseReference,
+    CaseReferenceLink,
+    CaseReferenceVisibility,
+)
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.redacted import Redacted
+from vultron.core.models.vulnerability_item import (
+    VulnerabilityItem,
+    VulnerabilityItemId,
+)
 
 _OP = PreviewOperation
 
@@ -145,6 +155,9 @@ def test_each_profile_chooses_as_the_table_lists(
     if profile is PUBLIC_PROFILE:
         # The vendor records that hold products, cut to them (ADR-0220).
         expected["case_participants"] = _OP.SUBSTITUTE
+        # Only the references whose resource is public (CM-05-022).
+        expected["case_references"] = _OP.SUBSTITUTE
+        expected["vulnerability_items"] = _OP.SUBSTITUTE
     other = set(CoreObject.model_fields) - set(expected)
 
     assert {name: profile.fields[name].chosen for name in expected} == (
@@ -619,3 +632,97 @@ def test_a_vendor_record_naming_no_actor_shows_only_the_projectors_statuses() ->
         if isinstance(r, CaseParticipant) and r.products
     ]
     assert [s.attributed_to for s in vendor.product_statuses] == [COORDINATOR]
+
+
+# --- Only public references reach the public cut (CM-05-022) ---------------
+
+
+def _marked_reference(
+    name: str, *, visibility: CaseReferenceVisibility
+) -> CaseReference:
+    return make(
+        CaseReference,
+        id_=f"{CASE_ID}/references/{name}",
+        url=CaseReferenceLink(href=f"https://example.org/{name}"),
+        visibility=visibility,
+    )
+
+
+_PRIVATE = CaseReferenceVisibility.PRIVATE
+_NOT_DISCLOSING = CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING
+_DISCLOSING = CaseReferenceVisibility.PUBLIC_DISCLOSING
+
+
+def _case_with_marked_references() -> VulnerabilityCase:
+    case = projected_case()
+    published = _marked_reference("advisory", visibility=_NOT_DISCLOSING)
+    disclosing = _marked_reference("poc", visibility=_DISCLOSING)
+    private = _marked_reference("workaround", visibility=_PRIVATE)
+    item = make(
+        VulnerabilityItem,
+        id_=f"{CASE_ID}/items/marked",
+        ids=[VulnerabilityItemId.cve("CVE-2026-0003")],
+        references=[
+            _marked_reference("item-patch", visibility=_NOT_DISCLOSING),
+            _marked_reference("item-workaround", visibility=_PRIVATE),
+            f"{CASE_ID}/references/by-id",
+        ],
+    )
+    return case.model_copy(
+        update={
+            "case_references": [
+                published,
+                disclosing,
+                private,
+                f"{CASE_ID}/references/by-id",
+            ],
+            "vulnerability_items": [item, f"{CASE_ID}/items/by-id"],
+        }
+    )
+
+
+def _reference_ids(references: list[Any]) -> list[str]:
+    return [ref["id_"] if isinstance(ref, dict) else ref for ref in references]
+
+
+@pytest.mark.spec("CM-05-022")
+def test_the_public_cut_shows_only_public_references() -> None:
+    """Public references, disclosing or not, reach a public advisory; a
+    private workaround, and a reference whose visibility the cut cannot read,
+    stay out."""
+    preview = CasePreview.for_projection(
+        _case_with_marked_references(),
+        [],
+        PUBLIC_PROFILE,
+        projector=COORDINATOR,
+    )
+    dumped = preview.model_dump(mode="json", exclude_none=True)
+
+    assert _reference_ids(dumped["case_references"]) == [
+        f"{CASE_ID}/references/advisory",
+        f"{CASE_ID}/references/poc",
+    ]
+    item, by_id = dumped["vulnerability_items"]
+    assert _reference_ids(item["references"]) == [
+        f"{CASE_ID}/references/item-patch"
+    ]
+    assert by_id == f"{CASE_ID}/items/by-id"
+
+
+def test_the_joined_cut_shows_every_reference() -> None:
+    preview = CasePreview.for_projection(
+        _case_with_marked_references(),
+        [],
+        JOINED_PROFILE,
+        projector=COORDINATOR,
+    )
+    dumped = preview.model_dump(mode="json", exclude_none=True)
+
+    assert _reference_ids(dumped["case_references"]) == [
+        f"{CASE_ID}/references/advisory",
+        f"{CASE_ID}/references/poc",
+        f"{CASE_ID}/references/workaround",
+        f"{CASE_ID}/references/by-id",
+    ]
+    (item, _) = dumped["vulnerability_items"]
+    assert len(item["references"]) == 3

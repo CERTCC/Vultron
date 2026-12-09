@@ -555,6 +555,7 @@ def test_a_naive_time_of_reading_is_refused() -> None:
 
 
 @pytest.mark.spec("CRD-03-002")
+@pytest.mark.spec("CM-05-029")
 @pytest.mark.parametrize("stem", CASES)
 def test_each_case_carries_one_issue_tracking_reference_to_its_vince_url(
     stem: str,
@@ -566,6 +567,8 @@ def test_each_case_carries_one_issue_tracking_reference_to_its_vince_url(
     assert reference["url"]["rel"] == [ISSUE_TRACKING_REL]
     assert reference["url"]["href"] == vince_case_url(COMM_URL, case)
     assert reference["url"]["href"] == (f"{COMM_URL}/case/{case.pk}/")
+    # A VINCE Comm case page is open to the case's participants only.
+    assert reference["visibility"] == "private"
 
 
 # -- citations --------------------------------------------------------------

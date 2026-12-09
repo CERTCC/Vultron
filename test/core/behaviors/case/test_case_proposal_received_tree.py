@@ -78,6 +78,7 @@ from vultron.core.models.actor import CoreActor
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.case_reference import CaseReferenceVisibility
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_register import RegisterChange
 from vultron.core.models.embargo_termination import EmbargoTermination
@@ -445,7 +446,11 @@ class TestEmitCreateVulnerabilityCaseNode:
         item = make(
             VulnerabilityItem, ids=[VulnerabilityItemId.cve("CVE-2026-0001")]
         )
-        ref = make(CaseReference, url={"href": "https://example.org/a"})
+        ref = make(
+            CaseReference,
+            url={"href": "https://example.org/a"},
+            visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
+        )
         dl.save(item)
         dl.save(ref)
         dl.save(

@@ -71,6 +71,7 @@ from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
     CaseReference,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import (
@@ -632,6 +633,7 @@ def test_a_replica_follows_the_basis_of_an_adopted_case_status() -> None:
     )
     evidence = make(
         CaseReference,
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         url=CaseReferenceLink(
             href="https://example.org/advisories/early",
             rel=[CVE_REFERENCE_TAG_RELS["vendor-advisory"]],

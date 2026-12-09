@@ -39,6 +39,22 @@ Defined in `vultron/core/models/case/vulnerability_case.py`.
 | `parent_cases`, `child_cases`, `sibling_cases` | URIs of related cases, held as IDs only (ADR-0017); no protocol flow sets them yet. A case split will set `parent_cases` on the child and `child_cases` on the parent, and leaves `sibling_cases` unwritten (ADR-0125) |
 | `active_participants` | Computed, not stored: the ids of the inline participant records that `is_active_participant` finds active, in roster order. Sent on the wire as `activeParticipants` only; the AS2 form leaves it out while any `case_participants` entry is a bare URI, so it is never a partial list. A received value that contradicts the recomputed one is refused (CM-31-003, ARCH-23-005) |
 
+## `CaseReference`
+
+Defined in `vultron/core/models/case_reference.py`.
+A case reference is an object with its own id, which a participant offers and the CASE_MANAGER admits or declines ([CM-34-003](vultron-spec/requirements/case-management.md#cm-34-003)).
+
+| Field | Description |
+|---|---|
+| `url` | Required. An AS2 `Link` whose `href` names the referenced resource, with an optional `name` and `mediaType`, and whose `rel` values are CVE reference tags written as RFC 8288 link relation types ([CM-05-005](vultron-spec/requirements/case-management.md#cm-05-005), [CM-05-012](vultron-spec/requirements/case-management.md#cm-05-012)). The `href` may be the id of a Note of the same case: a mitigation or detection written as Note text is a reference tagged `mitigation` or `signature`, with `visibility` `private`, whose Link names the Note ([CM-05-027](vultron-spec/requirements/case-management.md#cm-05-027)) |
+| `name` | Optional human-readable title for the reference |
+| `visibility` | Required, wire `visibility`: `private`, `public_not_disclosing` or `public_disclosing`. A resource is `public_disclosing` when it is public and would let an adversary reproduce the vul in short order; knowing only that a product has a problem does not, by itself, disclose it. A reference without it, or with any other value, is refused ([CM-05-022](vultron-spec/requirements/case-management.md#cm-05-022), [CM-05-023](vultron-spec/requirements/case-management.md#cm-05-023)) |
+
+The visibility is the offering participant's claim.
+The CASE_MANAGER verifies it through the `AdmitCaseContentOffer` Evaluator call-out ([CM-34-010](vultron-spec/requirements/case-management.md#cm-34-010)), which judges the whole offered reference, its visibility included, and an admitted reference keeps the visibility as offered ([CM-05-028](vultron-spec/requirements/case-management.md#cm-05-028)).
+The prototype stubs that call-out: by default it holds the offer for the CASE_MANAGER to decide, and a deployment may set it to admit every admissible offer, but it remains a decision point.
+This implementation marks a reference it builds from a report's or a case proposal's links, or from a VINCE case page, as `private`, because the link states no visibility ([CM-05-029](specs/project.md#cm-05-029)).
+
 ## `CasePreview`
 
 Defined in `vultron/core/models/case_preview.py`.
@@ -65,10 +81,11 @@ For each case field the profile names the operations the protocol permits and th
 `CasePreview.for_projection` cuts a preview for a projection by one of the two profiles in `vultron/core/models/case_projection_profile.py`.
 `ProjectionCut.of` in `vultron/core/models/case_projection.py` pairs that preview with the profile, whose name and Traffic Light Protocol (TLP) label the document takes:
 
-| Field | Public profile (`public-v2`, `CLEAR`) | Joined profile (`joined-v3`, `AMBER+STRICT`) |
+| Field | Public profile (`public-v3`, `CLEAR`) | Joined profile (`joined-v3`, `AMBER+STRICT`) |
 |---|---|---|
 | `id_` | The case's identifier | The case's identifier |
-| `name`, `summary`, `published`, `updated`, `vulnerability_items`, `case_references`, `ledger_position` | The case's values | The case's values |
+| `name`, `summary`, `published`, `updated`, `ledger_position` | The case's values | The case's values |
+| `case_references`, and the `references` of each `vulnerability_items` entry | Only the held references whose `visibility` is `public_not_disclosing` or `public_disclosing`; a reference held by id alone is left out | The case's values |
 | `case_statuses` | The current status alone, cut to its PXA state: no EM state and no author | The current status alone, whole |
 | `case_participants` | Only each `VENDOR` record that holds products, cut to its actor, name, products and product statuses | The case's values |
 | Product statuses on a vendor record | Only the vendor's own and the projecting actor's own | Every author's |

@@ -1,9 +1,15 @@
 ---
 status: accepted-provisional
+status_override: >-
+  Revision 2 edited in place in epoch 2 by the maintainer's choice, rather than superseded:
+  asked whether a yes "also approves editing it in place to describe one three-valued field
+  instead of 'two fields', with its revision number bumped", the maintainer answered "yes,
+  but the middle value needs to be public_not_disclosing or something similar to make it
+  clear which is which" (2026-12-09, PR #7172).
 date: 2026-12-03
 created: 2026-12-03
-updated: 2026-12-08
-revision: 1
+updated: 2026-12-09
+revision: 2
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the planning interview of Issue #6714; ADR-0174; ADR-0182;
@@ -47,7 +53,7 @@ How does a case record that a mitigation, a detection or a fix is available to t
 
 ## Considered Options
 
-- Case facts read from tagged case references that state whether their resource is public and whether it discloses the vul
+- Case facts read from tagged case references that state whether their resource is private, public, or public and disclosing the vul
 - Every public defense reference discloses the vul
 - New positions in the case-state model
 - A publication activity of its own
@@ -55,17 +61,17 @@ How does a case record that a mitigation, a detection or a fix is available to t
 
 ## Decision Outcome
 
-Chosen option: "Case facts read from tagged case references that state whether their resource is public and whether it discloses the vul", because it reuses a record the case already ledgers, keeps the case-state machines as they are, separates "available to the participants" from "published", and ends an embargo only on an explicit disclosure that the Case Owner has authorized.
+Chosen option: "Case facts read from tagged case references that state whether their resource is private, public, or public and disclosing the vul", because it reuses a record the case already ledgers, keeps the case-state machines as they are, separates "available to the participants" from "published", and ends an embargo only on an explicit disclosure that the Case Owner has authorized.
 
 The decision has five parts.
 
-1. **A case reference states whether its resource is public, and whether it discloses the vul.**
-   The participant that offers a reference states both, and the CASE_MANAGER records them as offered.
-   A resource discloses the vul when it would let an adversary reproduce the vul in short order; knowing only that a product has a problem does not, by itself, disclose it.
-   A public reference that does not state that it discloses the vul is not disclosing.
+1. **A case reference states its resource's visibility in one three-valued field.**
+   The value is `private`, `public_not_disclosing` or `public_disclosing`, so a reference cannot claim that a private resource discloses the vul.
+   The participant that offers a reference states it, and the CASE_MANAGER records it as offered.
+   A resource is `public_disclosing` when it is public and would let an adversary reproduce the vul in short order; knowing only that a product has a problem does not, by itself, disclose it.
    A private copy that is later published is a second reference to the public copy.
 2. **A reference may point at a case Note.**
-   A mitigation or detection written as text in a case Note is made a fact by a reference tagged `mitigation` or `signature`, not public, whose link is the Note's id.
+   A mitigation or detection written as text in a case Note is made a fact by a reference tagged `mitigation` or `signature`, `private`, whose link is the Note's id.
    The reference is the one structured claim; the Note holds the content.
 3. **The event history derives five case-level facts.**
    Mitigation available and detection available come from the first admitted reference tagged `mitigation` or `signature`.
@@ -74,14 +80,14 @@ The decision has five parts.
    A published fact also makes its available fact true, at the same entry when none came before.
    Public awareness itself comes only from the case status the CASE_MANAGER adopts, never from a reference.
 4. **A reference that implies a public state agrees with its sender's own status.**
-   A public reference that discloses the vul implies public awareness, and a public reference tagged `exploit` implies a public exploit.
+   A `public_disclosing` reference implies public awareness, and a public reference tagged `exploit` implies a public exploit.
    Such a reference is valid only when the offerer's own participant status already asserts that state.
    The offerer's trigger refuses to send one that its status does not support.
    The CASE_MANAGER refuses whole an offer whose reference implies a state that the sender's recorded status does not assert: it records nothing and sends the sender a refusal notice that names the missing state.
    A reference never adopts a state for the case.
    The case becomes public, or its exploit public, only through a participant's status claim and the Case Owner's authorization of it (RSH-07-001), with the publication as the evidence of the claim's basis ([ADR-0226](0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)).
-   A public reference that does not disclose the vul implies no state.
-   A Case Owner that judges an unmarked public reference to disclose the vul may claim public awareness itself.
+   A `public_not_disclosing` reference implies no state.
+   A Case Owner that judges a `public_not_disclosing` reference to disclose the vul may claim public awareness itself.
 5. **The desiderata order the new facts beside the original twelve.**
    The original twelve stay as they are.
    New desiderata give a fallback credit to a mitigation where a fix is missing, reward a published detection before attacks, and reward a fix before a mitigation or a detection, by the reading of [ADR-0227](0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md).
@@ -95,7 +101,7 @@ The decision has five parts.
 - Good, because an embargo ends on a published defense only through a public-state claim the Case Owner authorized, never on a reference alone.
 - Good, because a participant cannot offer a disclosing or exploit reference that contradicts its own status, and the sender and the receiver check the same rule.
 - Neutral, because a case whose participants offer no tagged references measures the same as today, with no defensive fact.
-- Bad, because a case reference gains two fields, which changes the stored model and the wire format.
+- Bad, because a case reference gains a required field, which changes the stored model and the wire format.
 - Bad, because whether a publication would let an adversary reproduce the vul is a judgment the offerer makes, and two participants can judge the same resource differently.
 - Bad, because a participant can tag a reference wrongly, and the protocol cannot check it; the tag is a claim, recorded as its author made it.
 
@@ -106,11 +112,11 @@ A demo recording offers a private mitigation during an embargo and a public patc
 
 ## Pros and Cons of the Options
 
-### Case facts read from tagged case references that state whether their resource is public and whether it discloses the vul
+### Case facts read from tagged case references that state whether their resource is private, public, or public and disclosing the vul
 
 - Good, because the CASE_MANAGER already admits and ledgers references.
 - Good, because the CVE reference tags already name the kinds of resource.
-- Bad, because the public and disclosure markers are new fields.
+- Bad, because the visibility field is new.
 
 ### Every public defense reference discloses the vul
 

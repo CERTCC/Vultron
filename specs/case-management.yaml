@@ -1069,11 +1069,12 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      `CaseReference` objects MUST include at minimum a `url` field, an `as:Link` whose
-      `href` names the referenced resource.
+      `CaseReference` objects MUST include a `url` field, an `as:Link` whose `href`
+      names the referenced resource.
     rationale: >-
-      A reference points a reader to a public resource. Without a `url` and its `href`,
-      it identifies nothing that a consumer can get or examine.
+      A reference points a reader to a resource the reader can locate, outside the case
+      or a Note of it (CM-05-027). Without a `url` and its `href`, it identifies nothing
+      that a consumer can get or examine.
     verification: >-
       A test marked `CM-05-005` builds a `CaseReference` with no `url`, and one whose
       `url` Link has no `href`, and asserts both are refused.
@@ -1266,6 +1267,110 @@ groups:
     stories:
     - story_2022_030
     - story_2022_069
+  - id: CM-05-022
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A `CaseReference` MUST carry a `visibility` that states who can see the resource
+      it points at and whether it discloses the vul, as one of three values:
+      `private`, `public_not_disclosing` or `public_disclosing`. A resource is
+      `public_disclosing` when it is public and an adversary could reproduce the vul
+      from it in short order. Knowing only that a product has a problem does not
+      disclose it.
+    rationale: >-
+      A link cannot tell a private workaround from a published one, and a silent patch
+      can be public while disclosing nothing. One field states both facts and cannot
+      state a private resource that discloses the vul (ADR-0228). It is the offerer's
+      claim, verified by the `AdmitCaseContentOffer` Evaluator call-out (CM-34-010,
+      `CaseContentOfferCallOutBundle.admit_offer_factory`) with the rest of the
+      reference. The prototype stubs that call-out, holding each offer for the
+      CASE_MANAGER unless `CASE_CONTENT_OFFER_AUTO_ADMIT` answers yes, but it stays a
+      decision point.
+    verification: >-
+      Tests marked `CM-05-022` build a reference with each of the three values, and
+      assert each survives a wire round trip as `visibility`.
+    adr:
+    - ADR-0228
+    stories:
+    - story_2022_069
+  - id: CM-05-023
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A receiver MUST refuse a `CaseReference` that does not state `visibility`, or that
+      states a value other than the three of CM-05-022.
+    rationale: >-
+      No default can stand in for a sender's statement: reading an unstated one as
+      public makes a private workaround a publication, and reading it as private hides
+      a published fix (ADR-0228). A reference the CASE_MANAGER builds from a link that
+      states no visibility is CM-05-029's.
+    verification: >-
+      Tests marked `CM-05-023` assert a reference without `visibility`, or with a value
+      outside the three, is refused at construction, at the parse edge and by the
+      reference offer trigger.
+    relationships:
+    - rel_type: uses_definition
+      spec_id: CM-05-022
+    adr:
+    - ADR-0228
+    stories:
+    - story_2022_069
+  - id: CM-05-027
+    priority: MAY
+    kind: protocol
+    statement: >-
+      The `href` of a `CaseReference`'s `url` Link MAY be the id of a Note of the same
+      case. A mitigation or detection written as Note text is a reference tagged
+      `mitigation` or `signature`, with `visibility` `private`, whose Link names the Note.
+    rationale: >-
+      A mitigation often exists first as text in a case Note, with no external link.
+      The reference is the one structured claim and the Note holds the content, so one
+      fact has one source (ADR-0228).
+    verification: >-
+      A test marked `CM-05-027` offers a `mitigation`-tagged, private reference whose
+      Link names a Note the case holds, and asserts the CASE_MANAGER admits it.
+    adr:
+    - ADR-0228
+    stories:
+    - story_2022_069
+  - id: CM-05-028
+    priority: MUST
+    kind: protocol
+    statement: >-
+      The CASE_MANAGER MUST record an admitted `CaseReference`'s `visibility` as the
+      offer states it.
+    rationale: >-
+      Whether a publication discloses the vul is the offerer's judgment, and two
+      participants can judge one resource differently. The `AdmitCaseContentOffer`
+      Evaluator call-out (CM-34-010) judges the claim, and once admitted the case keeps
+      it as its author made it, so a reader can see whose judgment it is (ADR-0228).
+    verification: >-
+      Tests marked `CM-05-028` run the reference offer trigger and the received offer
+      path, admit the offer, and assert the CASE_MANAGER's ledger entry and the stored
+      reference carry the visibility as offered.
+    adr:
+    - ADR-0228
+    stories:
+    - story_2022_069
+  - id: CM-05-029
+    priority: MUST
+    kind: project
+    statement: >-
+      This implementation MUST give `visibility` `private` to each `CaseReference` it
+      builds from a link that states no visibility. Such links include a report's CSAF
+      references, a case proposal's `referenceLinks` and a VINCE case page.
+    rationale: >-
+      A report states a link, not whether its resource is published. This is a default
+      the CASE_MANAGER applies when it builds a reference itself: if it cannot
+      automatically determine that a link refers to something public, it has to default
+      to not public. Reading such a link as `private` claims no publication, so no fact
+      of ADR-0228 follows from it; a participant that knows the resource is public
+      offers a reference that says so (CM-34-003).
+    verification: >-
+      Tests marked `CM-05-029` build a reference from a CSAF claim, from a stated link
+      and from a VINCE case, and assert each is `private`.
+    adr:
+    - ADR-0228
 - id: CM-06
   title: Case Update Broadcast
   specs:
