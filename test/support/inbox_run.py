@@ -49,18 +49,21 @@ class FakeFetcher:
 @contextmanager
 def isolate_inbox_run(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Keep anything queued in the outbox, with no HTTP delivery, and clear
-    the per-actor inbox locks around the test.
+    the per-actor inbox locks, for the length of the ``with`` block.
 
     An ``asyncio.Lock`` binds to its first loop, and a module's tests run
-    several.
+    several.  The outbox patch is undone when the block exits, as the locks
+    are cleared, so a block that wraps part of a test leaves the rest of it
+    with delivery as it was.
     """
 
     async def _no_drain(*_args: object, **_kwargs: object) -> None:
         return None
 
-    monkeypatch.setattr(io, "outbox_handler", _no_drain)
-    io._actor_inbox_locks.clear()
-    try:
-        yield
-    finally:
+    with monkeypatch.context() as patch:
+        patch.setattr(io, "outbox_handler", _no_drain)
         io._actor_inbox_locks.clear()
+        try:
+            yield
+        finally:
+            io._actor_inbox_locks.clear()
