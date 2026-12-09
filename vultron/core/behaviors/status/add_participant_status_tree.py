@@ -56,6 +56,7 @@ path by which a participant's P, X or A report reaches the case status:
                 │   │       ├─ SenderIsCaseOwner          # Hard bypass: CASE_OWNER gospel
                 │   │       └─ CaseOwnerAuthorization (Sequence)  # Non-owners
                 │   │           ├─ PublicStateClaimsSupported  # Evidence (RSH-07-010)
+                │   │           ├─ PublicStateClaimsVerified  # Placeholder (RSH-07-009)
                 │   │           └─ CaseOwnerApprovesStatusUpdate  # Call-out
                 │   └─ AdoptStatus (Sequence)
                 │       ├─ EmitCaseStatusUpdateNode  # Adopted P/X/A (RSH-01-003)
@@ -126,6 +127,7 @@ from vultron.core.behaviors.status.nodes import (
 )
 from vultron.core.behaviors.status.nodes.adoption import (
     PublicStateClaimsSupportedNode,
+    PublicStateClaimsVerifiedNode,
     TeardownOrSkip,
     adopt_or_withhold,
 )
@@ -197,7 +199,10 @@ def add_participant_status_tree(
       CASE_OWNER gospel (RSH-01-002)
     - ``CaseOwnerAuthorization`` — for every other sender, a Sequence of
       ``PublicStateClaimsSupported``, which declines a status that newly
-      raises P, X or A with no supporting evidence (RSH-07-010), and the
+      raises P, X or A with no supporting evidence (RSH-07-010),
+      ``PublicStateClaimsVerified``, which declines one whose evidence is
+      not verified to support it and in the prototype is a placeholder
+      answering verified (RSH-07-009, RSH-07-010), and the
       ``CaseOwnerApprovesStatusUpdate`` call-out backed by
       ``call_out.status_adoption_gate_factory``; default is
       ``RequireCaseOwnerApprovalNode`` (ADR-0076)
@@ -235,8 +240,9 @@ def add_participant_status_tree(
             Defaults to :data:`STATUS_AUTHORIZATION_DETERMINISTIC`, which
             withholds every non-CASE_OWNER update until the Case Owner
             approves (ADR-0076, RSH-07-001).  Under every bundle, a
-            non-owner's claim with no supporting evidence is declined
-            before the call-out is asked (RSH-07-010).
+            non-owner's claim with no supporting evidence, or with
+            evidence not verified to support it, is declined before the
+            call-out is asked (RSH-07-009, RSH-07-010).
         sender_rule: The use case's declared sender rule; the factory
             composes the sender guard from it (HP-01-025).
 
@@ -260,8 +266,8 @@ def add_participant_status_tree(
     tree_case_id: str | None = case_id
 
     # StatusAdoptionGate (RSH-01-002): CASE_OWNER gospel bypass first; all
-    # others need the Case Owner's authorization, whose default declines a
-    # claim with no supporting evidence before the call-out is asked
+    # others need the Case Owner's authorization, which declines a claim
+    # whose evidence is absent or not verified before the call-out is asked
     # (RSH-07-009, RSH-07-010).
     status_adoption_gate = py_trees.composites.Selector(
         name="StatusAdoptionGate",
@@ -282,6 +288,12 @@ def add_participant_status_tree(
                     with_act_keys(
                         PublicStateClaimsSupportedNode(
                             name="PublicStateClaimsSupported"
+                        ),
+                        {CASE_ID: tree_case_id, OBJECT_ID: status_id},
+                    ),
+                    with_act_keys(
+                        PublicStateClaimsVerifiedNode(
+                            name="PublicStateClaimsVerified"
                         ),
                         {CASE_ID: tree_case_id, OBJECT_ID: status_id},
                     ),
