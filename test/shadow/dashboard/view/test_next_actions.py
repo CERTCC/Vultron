@@ -36,7 +36,11 @@ from vultron.measure.action_rules import (
     matching_practices,
 )
 from vultron.measure.advice.case import is_chance_option
-from vultron.measure.standing import StandingRecord, case_standing
+from vultron.measure.standing import (
+    StandingGap,
+    StandingRecord,
+    case_standing,
+)
 from vultron.shadow.dashboard import view
 from vultron.shadow.dashboard.view.next_actions import (
     GOOD_PRACTICE,
@@ -118,6 +122,15 @@ def test_a_participant_the_record_does_not_hold_has_no_list(
     standing: StandingRecord,
 ) -> None:
     assert view.participant_next_actions(standing, "urn:nobody") == ()
+
+
+def test_a_record_with_a_gap_gives_no_participant_a_list() -> None:
+    gapped = StandingRecord(
+        case_id="c",
+        end_confirmed=False,
+        gap=StandingGap(missing_log_indices=[1]),
+    )
+    assert view.participant_next_actions(gapped, BUILT_VENDOR) == ()
 
 
 def test_next_actions_takes_only_good_practice_entries() -> None:

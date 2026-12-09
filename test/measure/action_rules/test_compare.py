@@ -20,7 +20,11 @@ from typing import Any
 
 import pytest
 
-from test.measure.action_rules.builders import ACTION_RULES_GROUP, make_rule
+from test.measure.action_rules.builders import (
+    ACTION_RULES_GROUP,
+    extension_rule,
+    make_rule,
+)
 from test.measure.history.builders import (
     OWNER,
     VENDOR as VENDOR_1,
@@ -274,15 +278,11 @@ def test_a_banded_result_carries_its_deciding_part_and_named_changes(
 
 
 @pytest.mark.spec("SHD-05-014")
-def test_the_extension_disagreement_of_6492_carries_its_issue() -> None:
+def test_the_extension_disagreement_carries_its_blind_spot_issue() -> None:
     """An authored rule that serves ``D ≺ P`` by an embargo extension,
     against the unhelpful band case advice gives it (#6492), carries the
     open issue for that blind spot."""
-    (extension,) = [
-        r
-        for r in authored_rules()
-        if r.action == "em.propose" and r.pattern.em == {EM.ACTIVE}
-    ]
+    extension = extension_rule()
     assert extension.blind_spot == EMBARGO_BLIND_SPOT
     assert "D≺P" in extension.desiderata
     result = _only(

@@ -257,7 +257,7 @@ def verdict(rule: AuthoredRule, goals: Sequence[NamedGoal]) -> Outcome:
     return Outcome.BLIND_SPOT if rule.blind_spot else Outcome.FAILED
 
 
-def _option_step(prefix: CasePrefix, option: str) -> Option:
+def walk_step(prefix: CasePrefix, option: str) -> Option:
     """The joint step of the walk's option named *option* at *prefix*.
 
     Raises:
@@ -307,7 +307,7 @@ def check_expectation(
     if not rule.desiderata:
         return unjudged(Outcome.NOT_CHECKED, NO_DESIDERATUM, option=option)
     try:
-        step = _option_step(prefix, option)
+        step = walk_step(prefix, option)
     except NoJointStep:
         return unjudged(Outcome.NOT_CHECKED, NO_JOINT_STEP, option=option)
     judgment = judge_option(prefix, step, case_desiderata(1))
@@ -370,4 +370,5 @@ __all__ = [
     "named_goal",
     "suite_failures",
     "verdict",
+    "walk_step",
 ]

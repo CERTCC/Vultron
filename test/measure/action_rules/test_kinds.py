@@ -31,6 +31,7 @@ from vultron.core.states.participant_embargo_consent import (
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules import (
+    FORCED_STEP,
     OPEN_BLIND_SPOTS,
     AuthoredRule,
     ConsentReading,
@@ -49,13 +50,9 @@ from vultron.measure.action_rules import (
     resolve_action,
     rule_kind,
 )
-from vultron.measure.action_rules.verdicts import (
-    WALK_NUMBERS,
-    walk_options,
-    walk_position,
-    walk_prefixes,
-)
-from vultron.measure.standing.joint import CasePrefix, NoJointStep, joint_step
+from vultron.measure.action_rules.expectations import walk_step
+from vultron.measure.action_rules.verdicts import walk_position, walk_prefixes
+from vultron.measure.standing.joint import CasePrefix, NoJointStep
 
 pytestmark = ACTION_RULES_GROUP
 
@@ -63,19 +60,14 @@ pytestmark = ACTION_RULES_GROUP
 def _changes_a_held_state(rule: AuthoredRule, prefix: CasePrefix) -> bool:
     """Whether *rule*'s action, at the walk *prefix*, is a step of the chance
     model: an option there that the joint model holds a step for."""
-    position = walk_position(prefix)
-    option, _ = resolve_action(rule, position)
+    option, _ = resolve_action(rule, walk_position(prefix))
     if option is None:
         return False
-    for allowed in walk_options(prefix):
-        if allowed.name != option:
-            continue
-        try:
-            joint_step(prefix, dict(WALK_NUMBERS), allowed)
-        except NoJointStep:
-            continue
-        return True
-    return False
+    try:
+        walk_step(prefix, option)
+    except NoJointStep:
+        return False
+    return True
 
 
 def _matched(rule: AuthoredRule) -> list[CasePrefix]:
@@ -124,7 +116,7 @@ def test_an_expectation_that_a_walk_reaches_changes_a_state_there() -> None:
             continue
         found = [
             _changes_a_held_state(rule, p)
-            or resolve_action(rule, walk_position(p))[0] is None
+            or resolve_action(rule, walk_position(p)) == (None, FORCED_STEP)
             for p in matched
         ]
         assert any(found), f"{rule.pattern.label} {rule.action_label}"

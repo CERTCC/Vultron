@@ -72,3 +72,27 @@ def test_each_participant_shows_its_options_and_good_practices_as_one_list(
             "Why",
         ]
         assert frame.value.to_dict("records") == rows
+
+
+_GAPPED_PAGE = """
+from vultron.measure.standing import StandingGap, StandingRecord
+from vultron.shadow.dashboard.page.next_actions import _show_next_actions
+
+_show_next_actions(
+    StandingRecord(
+        case_id="c",
+        end_confirmed=False,
+        gap=StandingGap(missing_log_indices=[1]),
+    ),
+    {},
+)
+"""
+
+
+@pytest.mark.spec("SHD-06-010")
+def test_a_record_with_no_participants_says_so() -> None:
+    at = AppTest.from_string(_GAPPED_PAGE, default_timeout=TIMEOUT).run()
+    assert not at.exception
+    assert texts(at.subheader) == ["Next actions"]
+    assert view.NO_NEXT_ACTION in texts(at.caption)
+    assert not at.expander

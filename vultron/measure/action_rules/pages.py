@@ -50,16 +50,19 @@ from vultron.measure.action_rules.expectations import (
 from vultron.measure.action_rules.generated import (
     ConditionalVerdict,
     GeneratedRule,
-    PositionKey,
     conditional_verdicts,
     generated_rules,
+)
+from vultron.measure.action_rules.grouping import (
+    PositionKey,
+    distinct_keys,
+    key_of,
     patterns_for,
 )
 from vultron.measure.action_rules.kinds import RuleKind, rule_kind
 from vultron.measure.action_rules.model import (
     ACTION_OPTIONS,
     AuthoredRule,
-    Position,
     RulePattern,
     action_words,
     case_advice_desiderata,
@@ -247,17 +250,9 @@ def comparison_markdown(report: ComparisonReport) -> str:
 _FAILED = frozenset({Outcome.FAILED, Outcome.BLIND_SPOT})
 
 
-def _key(position: Position) -> PositionKey:
-    return PositionKey(position.rm, position.cs, position.em)
-
-
-def _result_key(result: ExpectationResult) -> PositionKey:
-    return _key(result.position)
-
-
 def _walk_keys() -> list[PositionKey]:
     """Each valid position of one vendor once, in walk order."""
-    return list(dict.fromkeys(_key(walk_position(p)) for p in walk_prefixes()))
+    return distinct_keys(walk_position(p) for p in walk_prefixes())
 
 
 def _expectation_spans(
@@ -269,7 +264,7 @@ def _expectation_spans(
     labels: dict[PositionKey, list[str]] = {}
     failed: dict[PositionKey, bool] = {}
     for result in results:
-        key = _result_key(result)
+        key = key_of(result.position)
         found = labels.setdefault(key, [])
         if result.label not in found:
             found.append(result.label)

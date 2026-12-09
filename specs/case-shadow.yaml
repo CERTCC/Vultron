@@ -991,10 +991,10 @@ groups:
       shown, with the issue that tracks the blind spot, so the analyst sees
       that it is known and why.
     verification: >-
-      `test/measure/action_rules/test_compare.py::test_the_extension_disagreement_of_6492_carries_its_issue`
-      pins the embargo-extension disagreement that spike #6492 found: an authored
-      rule that serves `D ≺ P` by an extension, citing the open issue for that
-      blind spot, against the unhelpful band case advice gives it, and asserts the
+      `test/measure/action_rules/test_compare.py::test_the_extension_disagreement_carries_its_blind_spot_issue`
+      pins the embargo-extension disagreement: an authored rule that serves
+      `D ≺ P` by an extension, citing the open issue #7245 for that blind
+      spot, against the unhelpful band case advice gives it, and asserts the
       disagreement carries that issue.
     stories:
     - story_2026_106
@@ -1643,8 +1643,8 @@ groups:
       misplaced rule marks an authoring error. Either one, left unflagged, reads
       as advice that agrees with the bands.
     verification: >-
-      A dashboard test opens a case at the #6492 extension position and asserts
-      the page flags the rule disagreement. A second opens a case at a position
+      A dashboard test opens a case at the embargo-extension position and
+      asserts the page flags the rule disagreement. A second opens a case at a position
       where a known rule names an action whose option the state machines do not allow,
       and asserts the page flags the misplaced rule.
     stories:

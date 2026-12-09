@@ -73,14 +73,38 @@ the option. It does not write a second one.
 
 An expectation that fails at a position its pattern matches fails the test
 suite, unless the expectation cites an open issue for the chance model's blind
-spot there. An embargo's protection of the fix desiderata is one such blind
-spot: spike #6492 found that a chance baseline cannot see it. Every result, cited or
-not, is listed on the generated page, and that page keeps the currency check
-that SHD-05-009 gives the comparison page today.
+spot there (SHD-05-042). A rule cites only an issue in `OPEN_BLIND_SPOTS`
+(`vultron/measure/action_rules/model.py`); closing the issue means removing it
+there, which fails every rule that still cites it. An embargo's protection of
+the fix desiderata is one such blind spot, tracked by #7245. Every result,
+cited or not, is listed on the generated page, and that page keeps the currency
+check that SHD-05-009 gives the comparison page today.
 
 Reason: ADR-0235 reports a failed expectation to a person. A test that fails
 on an uncited failure makes a change that breaks a sound expectation visible
 in its own PR, and the cited blind spots stay visible without turning CI red.
+
+### An expectation checks each named desideratum still in play
+
+An expectation passes at a position when its option meets or raises every
+desideratum it names that is in play before the option (SHD-05-041). A named
+desideratum already met or broken there is shown as settled and not checked;
+where every named one is settled, the result is "not checked".
+
+Reason: an option cannot move a settled desideratum, so requiring it would fail
+the expectation for the history, not for the option.
+
+### A forced step makes a rule an expectation that is not checked there
+
+A rule whose action is the step the state model forces next, such as a public
+exploit making the vul public, changes a state the chance model holds, so the
+rule is an expectation (SHD-05-040). At that position no participant chooses
+the step, so the result is "not checked: forced step". A rule that is an
+option at one position and causes no state change at another names no kind and
+is split by its CS part.
+
+Reason: the kind is a property of the rule, read from the states its pattern
+matches; a forced step is a state change even though no one chose it.
 
 ## Order of Work
 
@@ -96,7 +120,9 @@ in its own PR, and the cited blind spots stay visible without turning CI red.
    options, good practices and expectations (#7157). These read the judgement
    and do not depend on one another.
 4. #7125 removes the bands, layers and generated action rules, and repoints
-   the specs, notes, pages and glossary. #7132 writes the reader pages.
+   the specs, notes, pages and glossary. It keeps
+   `vultron/measure/action_rules/grouping.py`, which the expectations page
+   reads to state its positions as patterns. #7132 writes the reader pages.
 
 ADR-0235 keeps the band code in place, passing its tests, until #7125 removes
 it. A Task in steps 2 and 3 adds the new advice beside the

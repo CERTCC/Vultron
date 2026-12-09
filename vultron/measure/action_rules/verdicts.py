@@ -400,13 +400,12 @@ def walk_options(prefix: CasePrefix) -> tuple[AllowedOption, ...]:
     Raises:
         ValueError: *prefix* holds more than one vendor.
     """
-    state = prefix.state
-    (path,) = state.vendors
-    cs = cs_from_dimensions(path.vf, path.d, state.pxa)
+    position = walk_position(prefix)
+    (path,) = prefix.state.vendors
     return (
-        *rm_options(VENDOR, path.rm, path.vf, path.d),
-        *cs_options(VENDOR, cs, path.rm),
-        *em_options(VENDOR, frozenset(CVDRole), state.em, state.pxa),
+        *rm_options(VENDOR, position.rm, path.vf, path.d),
+        *cs_options(VENDOR, position.cs, position.rm),
+        *em_options(VENDOR, frozenset(CVDRole), position.em, prefix.state.pxa),
     )
 
 

@@ -22,18 +22,27 @@ from collections.abc import Callable
 import pytest
 from pydantic import ValidationError
 
-from test.measure.action_rules.builders import ACTION_RULES_GROUP
+from test.measure.action_rules.builders import (
+    ACTION_RULES_GROUP,
+    extension_rule,
+    make_rule,
+)
 from vultron.core.states.cs import CS
 from vultron.core.states.em import EM
+from vultron.core.states.participant_embargo_consent import (
+    EmbargoConsentState,
+)
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules import (
+    CONSENT_UNDECIDED,
     FORCED_STEP,
     AuthoredRule,
     ExpectationResult,
     MatchStatus,
     NamedGoal,
     Outcome,
+    RulePattern,
     check_expectation,
     check_expectations,
     expectation_results,
@@ -61,12 +70,6 @@ _EXTENSION = (RM.ACCEPTED, CS.VFdpxa, EM.ACTIVE)
 def _expectation(found: Callable[[AuthoredRule], bool]) -> AuthoredRule:
     (rule,) = [r for r in expectations() if found(r)]
     return rule
-
-
-def _extension() -> AuthoredRule:
-    return _expectation(
-        lambda r: r.action == "em.propose" and r.pattern.em == {EM.ACTIVE}
-    )
 
 
 def _prefix_at(rm: RM, cs: CS, em: EM) -> CasePrefix:
@@ -112,7 +115,7 @@ def test_a_failure_that_cites_an_open_issue_passes_and_is_listed() -> None:
     """The extension rule fails where the chance model cannot see the
     embargo's protection: with its cited issue the result is listed and
     does not fail the suite; with none cited, it fails the suite."""
-    rule = _extension()
+    rule = extension_rule()
     cited = check_expectation(rule, _prefix_at(*_EXTENSION))
     assert cited is not None
     assert cited.outcome is Outcome.BLIND_SPOT
@@ -203,7 +206,7 @@ def _goal(move: Move | None, before: DesideratumStatus) -> NamedGoal:
 @pytest.mark.spec("SHD-05-041")
 def test_a_rise_inside_a_zone_raises_and_an_equal_mark_does_not() -> None:
     """The check reads the move: a ``+`` inside a zone is a rise."""
-    rule = _extension()
+    rule = extension_rule()
     in_play = DesideratumStatus.IN_PLAY
     assert verdict(rule, [_goal(Move.RAISES, in_play)]) is Outcome.MET
     assert verdict(rule, [_goal(Move.MEETS, in_play)]) is Outcome.MET
@@ -215,8 +218,30 @@ def test_a_rise_inside_a_zone_raises_and_an_equal_mark_does_not() -> None:
         verdict(rule, [_goal(None, DesideratumStatus.MET)])
 
 
+@pytest.mark.spec("SHD-05-041")
+def test_a_pattern_that_reads_consent_is_undecided_at_a_walk() -> None:
+    """A walk of the chance model holds no consent state, so an expectation
+    whose pattern reads one is undecided there, says why, and fails no
+    suite."""
+    rule = make_rule(
+        pattern=RulePattern(
+            em=frozenset({EM.PROPOSED}),
+            proposal=frozenset({EmbargoConsentState.INVITED}),
+        ),
+        action="em.accept",
+    )
+    (prefix, *_) = [
+        p for p in walk_prefixes() if walk_position(p).em is EM.PROPOSED
+    ]
+    result = check_expectation(rule, prefix)
+    assert result is not None
+    assert result.outcome is Outcome.UNDECIDED
+    assert result.reason == CONSENT_UNDECIDED
+    assert not result.fails_the_suite
+
+
 def test_a_result_says_why_exactly_when_it_was_not_judged() -> None:
-    rule = _extension()
+    rule = extension_rule()
     position = walk_position(_prefix_at(*_EXTENSION))
     with pytest.raises(ValidationError, match="says why"):
         ExpectationResult(

@@ -64,11 +64,9 @@ from vultron.measure.action_rules.generated import (
     ConditionalBranch,
     ConditionalVerdict,
     GeneratedRule,
-    PositionKey,
     conditional_verdicts,
     conditionals_from,
     generated_rules,
-    group_positions,
     option_role,
     rules_from,
 )
@@ -76,6 +74,13 @@ from vultron.measure.action_rules.goals import (
     TERMS_DECISIONS,
     TERMS_GOAL,
     PathPreference,
+)
+from vultron.measure.action_rules.grouping import (
+    PositionKey,
+    distinct_keys,
+    group_positions,
+    key_of,
+    patterns_for,
 )
 from vultron.measure.action_rules.kinds import (
     RuleKind,
@@ -206,7 +211,10 @@ __all__ = [
     "expectations",
     "generated_rules",
     "good_practices",
+    "distinct_keys",
     "group_positions",
+    "key_of",
+    "patterns_for",
     "machine_of",
     "made_from",
     "matching_practices",

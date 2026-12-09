@@ -20,7 +20,11 @@ from functools import cache
 import pytest
 from pydantic import ValidationError
 
-from test.measure.action_rules.builders import ACTION_RULES_GROUP
+from test.measure.action_rules.builders import (
+    ACTION_RULES_GROUP,
+    extension_rule,
+    is_extension,
+)
 from vultron.core.states.cs import CS
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
@@ -34,7 +38,6 @@ from vultron.measure.action_rules import (
     vendor_points,
 )
 from vultron.measure.action_rules.authored import EMBARGO_BLIND_SPOT
-from vultron.measure.action_rules.model import AuthoredRule
 from vultron.measure.action_rules.report import (
     NO_RESULT,
     UNDECIDED,
@@ -55,12 +58,6 @@ _EXTENSION = PositionKey(RM.ACCEPTED, CS.VFdpxa, EM.ACTIVE)
 @cache
 def _report() -> ComparisonReport:
     return comparison_report()
-
-
-def _extends(rule: AuthoredRule) -> bool:
-    """Whether *rule* is the extension rule: a proposal while an embargo is
-    active (#6492)."""
-    return rule.action == "em.propose" and rule.pattern.em == {EM.ACTIVE}
 
 
 def _key(point: VendorPoint) -> PositionKey:
@@ -148,7 +145,7 @@ def test_the_report_states_every_rules_result_at_every_valid_position() -> (
 
 
 def test_the_extension_rule_disagrees_and_cites_its_blind_spot() -> None:
-    (report,) = [r for r in _report().rules if _extends(r.rule)]
+    (report,) = [r for r in _report().rules if is_extension(r.rule)]
     assert report.flagged
     stated = _stated(report, _EXTENSION)
     assert [o.kind for o in stated] == [ResultKind.RULE_DISAGREEMENT]
@@ -256,7 +253,7 @@ def test_a_conditional_outcome_needs_two_branches() -> None:
 def test_the_report_over_given_points_and_rules_reads_only_them() -> None:
     """Given the extension position's points and the #6492 rule alone, the
     report states that rule's disagreement there and nothing else."""
-    (rule,) = [r for r in authored_rules() if _extends(r)]
+    rule = extension_rule()
     points = [p for p in vendor_points() if _key(p) == _EXTENSION]
     report = comparison_report(points, [rule])
     (only,) = report.rules

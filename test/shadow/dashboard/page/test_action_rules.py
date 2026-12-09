@@ -36,6 +36,7 @@ from test.shadow.dashboard._support import RV, TIMEOUT, recording_analysis
 from test.shadow.dashboard.page._support import page_over_file, point_picker
 from vultron.config import config_override
 from vultron.measure.action_rules import ResultKind
+from vultron.measure.action_rules.authored import EMBARGO_BLIND_SPOT
 from vultron.shadow.analysis import point_analysis
 from vultron.shadow.dashboard import view
 
@@ -108,7 +109,7 @@ def test_the_rules_follow_the_picked_point_and_flag_the_extension(
     rv_page: AppTest,
 ) -> None:
     """At the extension position the page shows the matching rules beside
-    the bands and flags the #6492 rule disagreement; where the case stands
+    the bands and flags the extension rule's disagreement; where the case stands
     now it shows that point's rules, and the flag is gone."""
     now = _rule_tables(rv_page)
     assert "Action rules" in [str(h.value) for h in rv_page.subheader]
@@ -123,7 +124,7 @@ def test_the_rules_follow_the_picked_point_and_flag_the_extension(
         for r in at_point["checked"]
         if r["Result"] == _DISAGREEMENT and r["Option"] == "em.propose"
     ]
-    assert "cites blind spot #6492" in str(extension["Note"])
+    assert f"cites blind spot #{EMBARGO_BLIND_SPOT}" in str(extension["Note"])
     assert any(
         str(w.value).startswith(f"{expected.flagged} flagged")
         for w in rv_page.warning

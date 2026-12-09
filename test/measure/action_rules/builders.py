@@ -20,7 +20,13 @@ from typing import Any
 import pytest
 
 from vultron.core.scoring.potential_actions import Actions
-from vultron.measure.action_rules import ANY_ROLE, AuthoredRule, RulePattern
+from vultron.core.states.em import EM
+from vultron.measure.action_rules import (
+    ANY_ROLE,
+    AuthoredRule,
+    RulePattern,
+    authored_rules,
+)
 
 #: One worker runs every action-rule test.  The first test on a worker pays
 #: the cold walks (the scope desiderata, then each one-vendor point) inside
@@ -48,3 +54,15 @@ def rule_fields(**fields: Any) -> dict[str, Any]:
 def make_rule(**fields: Any) -> AuthoredRule:
     """The authored rule of :func:`rule_fields`."""
     return AuthoredRule(**rule_fields(**fields))
+
+
+def is_extension(rule: AuthoredRule) -> bool:
+    """Whether *rule* is the extension rule: a proposal while an embargo is
+    active, which the chance model cannot see protects the fix (#7245)."""
+    return rule.action == "em.propose" and rule.pattern.em == {EM.ACTIVE}
+
+
+def extension_rule() -> AuthoredRule:
+    """The authored table's extension rule (:func:`is_extension`)."""
+    (rule,) = [r for r in authored_rules() if is_extension(r)]
+    return rule
