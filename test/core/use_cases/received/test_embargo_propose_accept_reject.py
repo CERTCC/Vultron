@@ -927,6 +927,7 @@ class TestAcceptInviteToEmbargoReceivedPxaGuard:
     CASE_ID = "https://example.org/cases/c-ea-pxa"
 
     @pytest.mark.parametrize("pxa_state_name", _PXA_INELIGIBLE_STATES)
+    @pytest.mark.spec("CSB-13-003")
     def test_pxa_set_blocks_ea_processing(
         self, make_payload: Callable[..., Any], pxa_state_name: str
     ) -> None:

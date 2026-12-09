@@ -24,9 +24,17 @@ groups:
       refuses the payload, the malformed input does not get to semantic extraction or to
       the handlers. These stages can then rely on the AS2 structure.
     verification: >-
-      Integration tests in `test/demo/` confirm that the inbox handler rejects
-      payloads missing required AS2 fields (e.g., `type`) with an HTTP 4xx response
-      before dispatch.
+      Unit tests in `test/wire/as2/test_parser.py` check that `parse_activity` refuses a
+      body whose `type` is missing, blank or unknown:
+      `test_parse_activity_raises_missing_type_when_type_absent` and
+      `test_parse_activity_reads_blank_type_as_missing_not_unknown` assert a missing or
+      blank `type` raises `VultronParseMissingTypeError`, and
+      `test_parse_activity_raises_unknown_type_for_unrecognized_type` asserts an unknown
+      `type` raises `VultronParseUnknownTypeError`.
+      `test_none_parse_result_returns_rejected` in
+      `test/core/behaviors/inbox/test_process_payload.py` asserts that a body the parser
+      refuses gives a `rejected` inbox outcome with no extracted event. The named tests
+      exercise only the `type` rule; other AS2 structural rules are not exercised.
     note: >-
       Two distinct type lookups act on an inbound activity, and this requirement
       governs the first. Vocabulary-level type resolution (the AS2 `WIRE_TYPE_MAP`,

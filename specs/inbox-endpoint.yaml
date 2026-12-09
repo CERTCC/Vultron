@@ -926,9 +926,14 @@ groups:
       ``{case_id}/participants``) cannot be resolved to individual actors at
       inbox processing time and must therefore be accepted.
     verification: >-
-      Integration tests in `test/demo/` confirm that Activities with absent
-      addressing fields and those referencing unresolvable collection URIs are
-      both accepted with HTTP 202.
+      `test/adapters/driving/fastapi/routers/test_inbox_liberal_accept.py` posts signed
+      activities to the inbox endpoint and asserts HTTP 202 for each:
+      `test_an_activity_with_no_addressing_is_accepted` has no `to`, `cc`, `bto` or
+      `bcc`; `test_an_activity_addressed_only_to_a_collection_is_accepted` names a
+      case's participants collection in one field at a time; and
+      `test_an_activity_naming_the_collection_in_every_field_is_accepted` names it in
+      all four. `test_the_control_naming_only_another_actor_is_refused` asserts HTTP 400
+      for the same post addressed to another actor, so the 202s come from the addresses.
     adr:
     - ADR-0068
     stories:

@@ -21,8 +21,13 @@ groups:
       dereferenceable URI as its identifier, which a relative or bare identifier is
       not. ActivityStreams 2.0 alone only says relative references SHOULD NOT be
       used. Vultron inherits the ActivityPub rule.
-    verification: Integration tests in `test/demo/` confirm that all `as_id` fields on created objects contain full URI
-      strings with a scheme and authority component.
+    verification: >-
+      Unit tests in `test/core/models/test_new_object_id.py` check the shared minter
+      `new_object_id()`: `test_default_is_urn_uuid_with_a_version_4_uuid` asserts that
+      its default is a `urn:uuid:` URI with a version 4 UUID, and
+      `test_default_is_not_a_bare_uuid` asserts that it is not a bare UUID. They call
+      the minter directly; they do not build an object to check that it takes its ID
+      from the minter, and they do not check IDs a sender supplies.
     stories:
     - story_2022_029
     - story_2022_030

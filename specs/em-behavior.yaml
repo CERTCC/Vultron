@@ -181,10 +181,14 @@ groups:
       the counter-proposal: it may answer the Invite with an `Accept` or a `Reject` of it,
       or counter, and the Case Owner decides the proposal for the case with EA or ER.
     verification: >-
-      Integration tests in `test/demo/` confirm that receiving a counter EP while
-      already in EM PROPOSED keeps the state at PROPOSED without triggering an
-      additional N→P transition, and that the CASE_MANAGER's ledger commit and
-      announcement of the counter EP discharge EK with no EK message queued.
+      An integration test,
+      `test_counter_proposal_at_proposed_commits_without_a_transition` in
+      `test/core/use_cases/received/test_embargo_revision_relay.py`, delivers a proposal
+      to the CASE_MANAGER, which moves EM to PROPOSED, and then a counter-proposal from
+      another participant. It asserts that the CASE_MANAGER applies the counter, that EM
+      stays PROPOSED, that both proposals stay open, and that the ledger has more
+      entries than before the counter; it does not check which entry was added. The test
+      does not check that no EK message is queued.
     testable: true
     preconditions:
     - em_state:
@@ -603,9 +607,14 @@ groups:
       answers its Invite with an `Accept` or a `Reject` of it, and the Case Owner decides
       the revision for the case with EC or EJ.
     verification: >-
-      Integration tests in `test/demo/` confirm that receiving a counter EV while
-      already in EM REVISE keeps the state at REVISE without triggering an
-      additional state transition, with no EK message queued.
+      An integration test,
+      `test_counter_revision_at_revise_commits_without_a_transition` in
+      `test/core/use_cases/received/test_embargo_revision_relay.py`, delivers a revision
+      of the active embargo to the CASE_MANAGER, which moves EM to REVISE, and then a
+      counter-revision from another signatory. It asserts that the CASE_MANAGER applies
+      the counter, that EM stays REVISE, that the counter is an open proposal, and that
+      the CASE_MANAGER relays it to the participant that did not propose it. The test
+      does not check the ledger commit or that no EK message is queued.
     testable: true
     preconditions:
     - em_state:
@@ -963,12 +972,15 @@ groups:
     - ADR-0212
     - ADR-0199
     verification: >-
-      Integration tests in `test/demo/` confirm that receiving EC in EM REVISE
-      with CS matching ...pxa and no other open proposal transitions EM back to
-      ACTIVE with revised terms, and that the
-      CASE_MANAGER's commit of the Case Owner's
-      `Update(EmbargoEvent{status: ACTIVE})` and its announcement
-      discharge EK with no EK message queued.
+      An integration test,
+      `test_a_replica_carries_signatories_over_to_a_shorter_activated_revision` in
+      `test/core/use_cases/received/test_ledger_replay_convergence.py`, proposes a
+      revision in every store. The Case Owner then sends the CASE_MANAGER
+      `Update(EmbargoEvent{status: ACTIVE})` for it. The test asserts that the
+      bystander's replica replays an `activate_embargo_on_case` entry. It asserts that,
+      in the CASE_MANAGER's store and in the replica, the revision is the active
+      embargo, EM is ACTIVE, and the bystander's consent row for the revision is AGREED.
+      The test does not check that no EK message is queued.
     testable: true
     preconditions:
     - em_state:
@@ -1186,8 +1198,19 @@ groups:
       that the embargo has ended. ET has immediate effect regardless of other
       pending messages.
     verification: >-
-      Integration tests in `test/demo/` confirm that receiving ET in EM ACTIVE
-      transitions EM to EXITED with no EK message queued.
+      Unit tests check the A to X step at each place it runs. In
+      `test/core/behaviors/embargo/nodes/test_teardown.py`,
+      `test_transitions_em_active_to_exited_and_clears_pointer` runs the teardown node
+      on an ACTIVE case, and `test_transitions_em_active_to_exited` copies a termination
+      ledger entry into a replica at ACTIVE. Both assert that EM is EXITED and no
+      embargo is active. `test_terminates_active_embargo` in
+      `test/core/behaviors/embargo/nodes/test_lifecycle.py` runs the teardown as the
+      CASE_MANAGER and asserts that EM is EXITED and a teardown entry is committed.
+      `test_emits_announce_when_active_embargo_removed` in
+      `test/core/behaviors/embargo/test_announce_teardown_tree.py` runs the
+      CASE_MANAGER's teardown tree on an ET. It asserts that EM is EXITED and that one
+      `Announce` of the received `Update` is queued for the other participants. The
+      tests do not assert that no EK message is queued.
     testable: true
     adr:
     - ADR-0212
@@ -1235,9 +1258,17 @@ groups:
       ET terminates the embargo regardless of whether a revision is pending.
       The revision proposal is abandoned upon termination.
     verification: >-
-      Integration tests in `test/demo/` confirm that receiving ET in EM REVISE
-      transitions EM to EXITED and abandons any pending revision, with no EK
-      message queued.
+      Unit tests check the R to X step. In
+      `test/core/behaviors/embargo/nodes/test_teardown.py`,
+      `test_transitions_em_revise_to_exited` runs the teardown node on a REVISE case and
+      asserts that EM is EXITED.
+      `test_transitions_em_revise_to_exited_cancelling_the_revision` copies a
+      termination ledger entry into a replica at REVISE. It asserts that EM is EXITED,
+      that no proposal stays open, and that the register holds the pending revision
+      CANCELLED. `test_terminates_revise_embargo` in
+      `test/core/behaviors/embargo/nodes/test_lifecycle.py` runs the teardown as the
+      CASE_MANAGER and asserts that EM is EXITED. The tests do not assert that no EK
+      message is queued.
     testable: true
     adr:
     - ADR-0212
@@ -1286,8 +1317,16 @@ groups:
       Exited is already the terminal state, so a duplicate termination message
       needs no additional transition and no acknowledgment of its own.
     verification: >-
-      Integration tests in `test/demo/` confirm that receiving ET while already in
-      EM EXITED leaves EM state unchanged, with no EK message queued.
+      In `test/core/behaviors/embargo/nodes/test_teardown.py`, the two
+      `test_idempotent_when_already_exited` tests run the teardown node and copy a
+      termination entry on an EXITED case. Both assert success; the node test asserts
+      that EM stays EXITED, and the copy test asserts that the embargo register does not
+      change, without reading EM.
+      `test_an_owner_update_after_the_end_time_termination_changes_nothing` in
+      `test/core/use_cases/received/test_termination_reason.py` ends an embargo at its
+      end time and then delivers the Case Owner's ET. It asserts that the CASE_MANAGER
+      admits and ledgers the ET, that EM stays EXITED, and that the recorded termination
+      keeps its end-time cause. The tests do not assert that no EK message is queued.
     testable: true
     adr:
     - ADR-0212
@@ -3176,10 +3215,23 @@ groups:
       a lost participant, which is worse for the case than a late consent.
       See ADR-0065.
     verification: >-
-      Integration tests in `test/demo/` confirm that an `Accept(Invite(EmbargoEvent))`
-      received after the RSVP deadline is not rejected on timeliness grounds and is
-      evaluated against the case's EM state and Active Embargo per EMB-17-002,
-      EMB-17-003, or EMB-17-004.
+      Integration tests in `test/core/use_cases/received/test_embargo_answer_routing.py`
+      drive the CASE_MANAGER's judgment of an `Accept(Invite(EmbargoEvent))`.
+      `test_an_honoured_late_accept_is_committed_and_replayed_by_a_replica` delivers an
+      Accept after the invitee's RSVP deadline for the Active Embargo. It asserts that
+      no refusal notice is sent and that the replica records the invitee as AGREED and
+      as a signatory.
+      `test_an_on_time_accept_of_a_rejected_embargo_is_refused_and_reinvited` asserts
+      that an on-time Accept of a rejected embargo gets the same refusal and
+      re-invitation as a late one, so lateness does not decide the answer.
+      `test_late_accept_is_judged_when_the_expiry_commit_is_refused` in
+      `test/core/use_cases/received/test_embargo_invite_lapse.py` asserts that a late
+      Accept is still judged and applied when the expiry commit fails.
+      `test_an_honored_late_accept_backfills_withheld_entries` in
+      `test/core/use_cases/received/test_embargo_gate_backfill.py` and
+      `test_honouring_a_late_accept_agrees_to_the_active_embargo` in
+      `test/core/services/embargo_lifecycle/test_consent.py` assert that an honoured
+      late Accept makes the invitee a signatory.
     testable: true
     preconditions:
     - description: The referenced invitation's effective RSVP deadline has passed

@@ -605,6 +605,7 @@ def _succeeding(field: str) -> EmbargoCallOutBundle:
 @pytest.mark.spec("EMB-14-001")
 @pytest.mark.spec("EMB-13-004")
 @pytest.mark.spec("VP-14-015")
+@pytest.mark.spec("CSB-11-001")
 @pytest.mark.parametrize(
     ("field", "expected"),
     [

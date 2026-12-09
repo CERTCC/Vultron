@@ -420,6 +420,7 @@ def _seed_case_manager(
 
 @pytest.mark.spec("CLP-01-003")
 @pytest.mark.spec("SYNC-13-006")
+@pytest.mark.spec("CM-06-002")
 def test_case_actor_spoofed_sender_fails(
     bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
 ) -> None:
@@ -451,6 +452,7 @@ def test_case_actor_spoofed_sender_fails(
 
 
 @pytest.mark.spec("CLP-01-003")
+@pytest.mark.spec("CM-06-002")
 def test_case_actor_legit_sender_accepted(
     bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
 ) -> None:

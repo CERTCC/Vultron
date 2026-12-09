@@ -2246,8 +2246,21 @@ groups:
       (SYNC-19-001, #5199); a proposal the register has already decided is not
       answered again.
     verification: >-
-      A unit test in `test/core/services/embargo_lifecycle/` asserts the owner's activation of
-      a revision from `REVISE` activates it with no other participant having answered.
+      `test_owner_may_activate_a_revision_before_anyone_else_answers` in
+      `test/core/services/embargo_lifecycle/test_answers.py` opens a revision that no
+      other participant has answered and asserts that the owner's activation moves EM
+      from `REVISE` to `ACTIVE` with the revision in force. In
+      `test/core/use_cases/received/test_embargo_owner_decision.py`,
+      `test_the_case_manager_applies_and_commits_the_owners_activation` and
+      `test_the_case_manager_applies_and_commits_the_owners_rejection` assert that the
+      CASE_MANAGER applies the owner's `Update`, commits it as one ledger entry, and
+      that after a rejection of a revision EM stays `ACTIVE`; the rejection test does
+      not check which embargo is in force afterwards.
+      `test_owners_accept_of_an_invite_is_its_consent_and_decides_nothing` in
+      `test_answers.py` asserts that the owner's `Accept` of an Invite records only its
+      own consent and leaves the proposal open; it uses a first proposal, not a
+      revision. No test checks that the owner's `Reject` of the Invite is only its own
+      consent.
     adr:
     - ADR-0113
     - ADR-0212
