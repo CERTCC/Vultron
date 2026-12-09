@@ -34,9 +34,10 @@ entries, and :func:`analyse_prefix` analyses that, so the standing at a
 point is the standing of a reading that holds only those entries (#6671).
 :func:`point_analysis` is that analysis as the dashboard shows it at a
 picked entry.  :func:`prefix_advice` is the case advice for a prefix
-(:func:`ledger_advice` of its entries), and :func:`narrative_marks` grades each
-narrative line's step by the advice open before its entry: its hindsight
-mark (#6672).
+(:func:`ledger_advice` of its entries), read with the case's point there by
+:func:`ledger_point_advice`.  Grading each narrative line's step
+by the advice open before its entry, its hindsight mark, is
+:mod:`vultron.shadow.hindsight`'s (#6672).
 
 A reading is already one case's ledger in log-index order, refused whole
 otherwise (CRD-02-001), so the rows it yields are one complete copy.
@@ -46,10 +47,10 @@ Nothing here is written anywhere: the rows live only for the request
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from datetime import datetime, timedelta
-from functools import partial
 from pathlib import Path
+from typing import NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -57,16 +58,9 @@ from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_reading import CaseReading
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.advice import CaseAdvice, case_advice
-from vultron.measure.advice.hindsight import (
-    NarrativeMark,
-    consent_entries,
-    embargo_ended_on_own_terms,
-    hindsight_mark,
-)
 from vultron.measure.history import (
     CaseEventHistory,
     NarrativeLine,
-    ReachedState,
     case_narrative,
     derive_case_steps,
 )
@@ -74,19 +68,19 @@ from vultron.measure.ledger import (
     CaseLedger,
     LedgerFile,
     LedgerRow,
-    actor_uri,
     case_ledgers_from_files,
     collect_actor_names,
-    payload_of,
 )
 from vultron.measure.preferences import (
     EMBARGO_OUTLIVE_ALLOWANCE,
     ExtensionShares,
 )
 from vultron.measure.standing import (
+    CasePoint,
     DesideratumMargin,
     MissingEntry,
     StandingRecord,
+    case_point,
     case_standing,
     desiderata_margins,
     missing_entries,
@@ -353,11 +347,27 @@ def point_analysis(analysis: CaseAnalysis, log_index: int) -> CaseAnalysis:
     return at_point.model_copy(update={"actor_names": analysis.actor_names})
 
 
-def ledger_advice(
+class PointAdvice(NamedTuple):
+    """The case advice open at a point, and the case's point it was read
+    from.
+
+    Fields:
+        advice: The case advice (ADR-0200).
+        point: Where the case stood there
+            (:func:`~vultron.measure.standing.case_point`), which grades a
+            step goal by goal (ADR-0235).
+    """
+
+    advice: CaseAdvice
+    point: CasePoint
+
+
+def ledger_point_advice(
     entries: Sequence[CaseLedgerEntry],
     unobservable: frozenset[CSEvent] = frozenset(),
-) -> CaseAdvice | None:
-    """The case advice open at the last of *entries* (ADR-0200).
+) -> PointAdvice | None:
+    """The case advice open at the last of *entries* (ADR-0200), with the
+    case's point there, both read from one standing.
 
     *entries* are a reading's ledger, or its first entries, and
     *unobservable* the case-state events the reading declares its source
@@ -367,13 +377,29 @@ def ledger_advice(
     with a hole yield only the hole.
 
     Returns:
-        The advice, or ``None`` when there is no entry, which leaves no
-        standing to advise from.
+        The advice and the point, or ``None`` when there is no entry, which
+        leaves no standing to advise from.
     """
     ledger = _ledger_of(entries)
     if ledger is None:
         return None
-    return case_advice(case_standing(ledger, unobservable))
+    point = case_point(ledger, unobservable)
+    return PointAdvice(case_advice(point.record), point)
+
+
+def ledger_advice(
+    entries: Sequence[CaseLedgerEntry],
+    unobservable: frozenset[CSEvent] = frozenset(),
+) -> CaseAdvice | None:
+    """The case advice open at the last of *entries*: the advice of
+    :func:`ledger_point_advice`, which says what it reads.
+
+    Returns:
+        The advice, or ``None`` when there is no entry, which leaves no
+        standing to advise from.
+    """
+    found = ledger_point_advice(entries, unobservable)
+    return None if found is None else found.advice
 
 
 def prefix_advice(reading: CaseReading, count: int) -> CaseAdvice | None:
@@ -395,62 +421,16 @@ def prefix_advice(reading: CaseReading, count: int) -> CaseAdvice | None:
     return ledger_advice(prefix.ledger, prefix.unobservable_events)
 
 
-#: Gives the case advice open at the last of a reading's first entries, as
-#: :func:`ledger_advice` does; a caller may pass one that keeps what it
-#: worked out.
-type AdviceOf = Callable[
-    [tuple[CaseLedgerEntry, ...], frozenset[CSEvent]], CaseAdvice | None
-]
-
-
-def narrative_marks(
-    reading: CaseReading, advice_of: AdviceOf = ledger_advice
-) -> tuple[NarrativeMark, ...]:
-    """The hindsight mark of each line of *reading*'s narrative, in
-    log-index order; empty when the reading holds no entry (#6672).
-
-    Each line's step is graded by the advice for the entries before it,
-    as *advice_of* reads it (:func:`ledger_advice` by default, the advice
-    :func:`prefix_advice` gives), worked out only for an entry that changes
-    a state the advice weighs: most entries, such as notes, invitations and
-    consent rows, change none, and are neutral or not graded whatever the
-    advice (#6888).  A case's first entries are the same in every longer
-    reading of it, so a caller whose *advice_of* keeps its results, as the
-    page's does, works out a followed case's new entries alone.
-    """
-    ledger = reading_ledger(reading)
-    if ledger is None:
-        return ()
-    history, steps = derive_case_steps(ledger)
-    reached = [ReachedState(), *steps]
-    unobservable = reading.unobservable_events
-    consent = consent_entries(history)
-    return tuple(
-        hindsight_mark(
-            row.log_index,
-            reached[count],
-            reached[count + 1],
-            partial(advice_of, reading.ledger[:count], unobservable),
-            actor_uri(payload_of(row.data).get("actor")),
-            ended_on_own_terms=embargo_ended_on_own_terms(
-                history, row.log_index
-            ),
-            changes_consent=row.log_index in consent,
-        )
-        for count, row in enumerate(ledger.rows)
-    )
-
-
 __all__ = [
     "READING_SOURCE",
-    "AdviceOf",
     "CaseAnalysis",
+    "PointAdvice",
     "analyse",
     "analyse_prefix",
     "count_through",
     "margin_as_of",
     "ledger_advice",
-    "narrative_marks",
+    "ledger_point_advice",
     "point_analysis",
     "prefix_advice",
     "reading_ledger",

@@ -26,14 +26,14 @@ import streamlit as st
 
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.measure.advice import CaseAdvice
 from vultron.shadow.analysis import (
     CaseAnalysis,
-    ledger_advice,
-    narrative_marks,
+    PointAdvice,
+    ledger_point_advice,
 )
 from vultron.shadow.dashboard import view
 from vultron.shadow.dashboard.page.common import _styled_table
+from vultron.shadow.hindsight import narrative_marks
 
 #: What the case narrative's table holds.
 NARRATIVE_NOTE = (
@@ -51,7 +51,9 @@ HINDSIGHT_NOTE = (
     " 🎲 chance is an event no participant chooses, and 🔘 not graded a"
     " state change the case advice does not grade; the Hindsight note says"
     " why. A best, good or sub-optimal mark takes its layer's shade on its"
-    " option band's legend."
+    " option band's legend. Hindsight goals says whether an option open before"
+    " the step beat it, desideratum by desideratum, and what the step gained,"
+    " lost and traded."
 )
 
 #: What the page says while it grades the narrative's steps.
@@ -71,9 +73,10 @@ _ADVICE_CACHE_ENTRIES = 1024
 @st.cache_data(max_entries=_ADVICE_CACHE_ENTRIES, show_spinner=False)
 def _advice_of(
     entries: tuple[CaseLedgerEntry, ...], unobservable: frozenset[CSEvent]
-) -> CaseAdvice | None:
-    """The case advice at the last of *entries*, kept for the next draw."""
-    return ledger_advice(entries, unobservable)
+) -> PointAdvice | None:
+    """The case advice at the last of *entries*, with the case's point there,
+    kept for the next draw."""
+    return ledger_point_advice(entries, unobservable)
 
 
 def _show_narrative(analysis: CaseAnalysis) -> None:

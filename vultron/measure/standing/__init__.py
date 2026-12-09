@@ -77,11 +77,17 @@ from vultron.measure.standing.options import (
     em_options,
     rm_options,
 )
-from vultron.measure.standing.read import case_standing, scored_option
+from vultron.measure.standing.read import (
+    CasePoint,
+    case_point,
+    case_standing,
+    scored_option,
+)
 
 __all__ = [
     "ActionAdvice",
     "CSOption",
+    "CasePoint",
     "CaseStanding",
     "DesideratumChange",
     "DesideratumMargin",
@@ -97,6 +103,7 @@ __all__ = [
     "StandingGap",
     "StandingRecord",
     "action_advice",
+    "case_point",
     "case_prefix",
     "embargo_end",
     "case_standing",

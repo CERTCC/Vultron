@@ -1,0 +1,305 @@
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+
+"""A step graded goal by goal: **beaten** or **not beaten** by the options
+open just before it, with what it gained, lost and traded (ADR-0235).
+
+:func:`step_goals` reads the goal-by-goal judgement of the options open just
+before an entry (:func:`~vultron.measure.advice.judge_options`) and finds the
+step the entry took among them.  The step is beaten when an open option beats
+it (:func:`~vultron.measure.advice.beats`, SHD-09-024), and each option that
+beats it is named with the desiderata on which it does better
+(:func:`~vultron.measure.advice.better_on`, SHD-09-025).  Every verdict lists
+what the step did to each desideratum of the case, with the judgement's own
+moves (SHD-09-026):
+
+* **gained**: the desiderata it met or raised to a higher zone: the
+  :attr:`~vultron.measure.advice.OptionJudgment.gains` that move to another
+  state or zone (:attr:`~vultron.measure.advice.goals.GoalJudgment.moves`);
+* **lost**: the desiderata it broke or moved to a lower zone
+  (:attr:`~vultron.measure.advice.OptionJudgment.harms`);
+* **traded**: the desiderata it raised or lowered inside their zone, which
+  keep their ``+`` or ``−`` mark but are neither a gain nor a harm, as for
+  the no-harm test and *beats* (SHD-03-011).
+
+A desideratum the step leaves with no case to answer is none of these: it is
+no loss (SHD-03-011).
+
+These verdicts sit beside the band-based grades of :mod:`.grade`, which stay
+until the new comparison is checked.  Nothing here writes anything
+(CEH-01-002).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict, model_validator
+
+from vultron.measure.advice.case import AllowedOption
+from vultron.measure.advice.goals import GoalJudgment, Mark, Zone, zone
+from vultron.measure.advice.judgment import (
+    CaseJudgment,
+    Option,
+    judge_options,
+)
+from vultron.measure.baselines import EventKind
+from vultron.measure.standing import (
+    CasePoint,
+    DesideratumStatus,
+    NoJointStep,
+    joint_step,
+)
+from vultron.primitives import NonEmptyString
+
+
+class Verdict(StrEnum):
+    """Whether an open option beat the step an entry took (SHD-09-024)."""
+
+    NOT_BEATEN = "not beaten"
+    BEATEN = "beaten"
+
+
+class GoalChange(BaseModel):
+    """What one step did to one desideratum, for one vendor.
+
+    Fields:
+        desideratum: The desideratum's notation.
+        first: The event the desideratum wants first.
+        second: The event it wants after *first*.
+        vendor: The vendor it is judged for, by participant.
+        before: Its state where the case stood, before the step.
+        after: Its state after the step.
+        before_zone: The zone of its chance value, the likelihood had the
+            next step been left to chance; set exactly when *after* is in
+            play.
+        after_zone: The zone of its likelihood after the step; set exactly
+            when *after* is in play.
+        mark: The move mark of the likelihood against the chance value; set
+            exactly when *after* is in play.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    desideratum: NonEmptyString
+    first: EventKind
+    second: EventKind
+    vendor: NonEmptyString
+    before: DesideratumStatus
+    after: DesideratumStatus
+    before_zone: Zone | None = None
+    after_zone: Zone | None = None
+    mark: Mark | None = None
+
+    @model_validator(mode="after")
+    def _zones_only_in_play(self) -> GoalChange:
+        in_play = self.after is DesideratumStatus.IN_PLAY
+        held = (self.before_zone, self.after_zone, self.mark)
+        if in_play and None in held:
+            raise ValueError(
+                "an in-play desideratum has both zones and a mark"
+            )
+        if not in_play and held != (None, None, None):
+            raise ValueError(
+                f"a desideratum that is {self.after} has no zone or mark"
+            )
+        return self
+
+    @classmethod
+    def of(cls, goal: GoalJudgment, vendors: Mapping[int, str]) -> GoalChange:
+        """*goal* with its vendor named by participant.
+
+        Raises:
+            KeyError: *vendors* names no participant for *goal*'s vendor.
+            ValueError: *goal*'s desideratum orders more than one pair of
+                events, which no scope desideratum does.
+        """
+        (ordering,) = goal.key.desideratum.query.orderings
+        return cls(
+            desideratum=goal.key.desideratum.notation,
+            first=ordering.before.kind,
+            second=ordering.after.kind,
+            vendor=vendors[goal.key.vendor],
+            before=goal.before,
+            after=goal.state,
+            before_zone=None if goal.chance is None else zone(goal.chance),
+            after_zone=goal.zone,
+            mark=goal.mark,
+        )
+
+
+class BeatingOption(BaseModel):
+    """One open option that beat the step, and where it did better.
+
+    Fields:
+        event: The option's event in the case's joint model, such as
+            ``F_2``.
+        option: The allowed option of the case advice that makes it, for
+            the page to name; ``None`` when no listed option does.
+        better_on: Its own state change on each desideratum on which it does
+            better than the step, in the order of the case's desiderata.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    event: NonEmptyString
+    option: AllowedOption | None = None
+    better_on: tuple[GoalChange, ...]
+
+    @model_validator(mode="after")
+    def _better_somewhere(self) -> BeatingOption:
+        if not self.better_on:
+            raise ValueError("an option that beats a step does better on one")
+        return self
+
+
+class StepGoals(BaseModel):
+    """A step graded goal by goal against the options open before it.
+
+    Fields:
+        verdict: Beaten or not beaten.
+        beaten_by: Each open option that beat it, in the advice's order;
+            empty exactly when it is not beaten.
+        gained: The desiderata it met or raised to a higher zone.
+        lost: The desiderata it broke or moved to a lower zone.
+        traded: The desiderata it raised or lowered inside their zone.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    verdict: Verdict
+    beaten_by: tuple[BeatingOption, ...] = ()
+    gained: tuple[GoalChange, ...] = ()
+    lost: tuple[GoalChange, ...] = ()
+    traded: tuple[GoalChange, ...] = ()
+
+    @model_validator(mode="after")
+    def _beaten_names_its_options(self) -> StepGoals:
+        if (self.verdict is Verdict.BEATEN) != bool(self.beaten_by):
+            raise ValueError(
+                "a beaten step names the options that beat it, and only it"
+            )
+        return self
+
+
+def step_goals(
+    judgment: CaseJudgment,
+    step: Option,
+    vendors: Mapping[int, str],
+    names: Mapping[Option, AllowedOption] | None = None,
+) -> StepGoals:
+    """*step*, graded against the options *judgment* judged (SHD-09-024 to
+    SHD-09-026).
+
+    Args:
+        judgment: The goal-by-goal judgement of the options open just
+            before the entry, *step* among them.
+        step: The step the entry took.
+        vendors: Each vendor's participant, by its number in the joint
+            model.
+        names: The allowed option that makes each joint step, where the
+            case advice lists one.
+
+    Raises:
+        KeyError: *step* is not one of the judged options, or *vendors*
+            names no participant for a vendor of the case.
+    """
+    found = names or {}
+    advised = judgment.of(step)
+    taken = advised.judgment
+    winners = {a.option: a.judgment for a in judgment.options}
+
+    def changes(goals: Iterable[GoalJudgment]) -> tuple[GoalChange, ...]:
+        return tuple(GoalChange.of(g, vendors) for g in goals)
+
+    beaten_by = tuple(
+        BeatingOption(
+            event=str(b.option.event),
+            option=found.get(b.option),
+            better_on=changes(
+                g for g in winners[b.option].goals if g.key in b.better_on
+            ),
+        )
+        for b in advised.beaten_by
+    )
+    return StepGoals(
+        verdict=Verdict.BEATEN if beaten_by else Verdict.NOT_BEATEN,
+        beaten_by=beaten_by,
+        gained=changes(g for g in taken.gains if g.moves),
+        lost=changes(taken.harms),
+        traded=changes(
+            g for g in taken.goals if g.move is not None and not g.moves
+        ),
+    )
+
+
+def _named_steps(
+    point: CasePoint, options: Iterable[AllowedOption]
+) -> dict[Option, AllowedOption]:
+    """The first of *options* that makes each joint step from *point*."""
+    assert point.prefix is not None
+    named: dict[Option, AllowedOption] = {}
+    for option in options:
+        try:
+            step = joint_step(point.prefix, point.numbers, option)
+        except NoJointStep:
+            continue
+        named.setdefault(step, option)
+    return named
+
+
+def point_goals(
+    point: CasePoint,
+    taken: AllowedOption,
+    listed: Iterable[AllowedOption],
+) -> StepGoals:
+    """The step *taken* names from *point*, graded goal by goal against
+    every option open there (SHD-09-002, SHD-09-024).
+
+    Every desideratum of the case is judged (SHD-03-010), and a desideratum
+    over an event the case's source cannot observe is unknown and left out
+    of every comparison (CRD-02-005).
+
+    Args:
+        point: Where the case stood just before the entry
+            (:func:`~vultron.measure.standing.case_point`).
+        taken: The option of the case advice the entry made.
+        listed: The options of the case advice there, which name the
+            options that beat the step.
+
+    Raises:
+        ValueError: *point* has no joint point to judge from.
+        NoJointStep: *taken* names no step of the case's joint model.
+    """
+    prefix, case = point.prefix, point.record.case
+    if prefix is None or case is None:
+        raise ValueError("a step is judged from the case's joint point")
+    judgment = judge_options(prefix, unobservable=case.unobservable)
+    vendors = {n: participant for participant, n in point.numbers.items()}
+    return step_goals(
+        judgment,
+        joint_step(prefix, point.numbers, taken),
+        vendors,
+        _named_steps(point, listed),
+    )
+
+
+__all__ = [
+    "BeatingOption",
+    "GoalChange",
+    "StepGoals",
+    "Verdict",
+    "point_goals",
+    "step_goals",
+]

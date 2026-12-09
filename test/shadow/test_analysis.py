@@ -38,12 +38,13 @@ from vultron.core.models.case_reading import (
 )
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.demo.recordings.layout import RECORDINGS_DIR
-from vultron.measure.advice import CaseAdvice, HindsightMark, case_advice
+from vultron.measure.advice import HindsightMark, case_advice
 from vultron.measure.advice.hindsight import (
     CONSENT_ONLY,
     NO_ADVICE,
     NO_KNOWN_PUBLISHER,
     NO_STATE_CHANGE,
+    Verdict,
 )
 from vultron.measure.baselines import EventKind
 from vultron.measure.history import CaseEventHistory, case_narrative
@@ -51,16 +52,18 @@ from vultron.measure.history.reached import ReachedState
 from vultron.measure.ledger import CaseLedger, read_case_ledgers
 from vultron.measure.standing import DesideratumStatus, case_standing
 from vultron.shadow.analysis import (
+    PointAdvice,
     analyse,
     analyse_prefix,
     count_through,
     ledger_advice,
-    narrative_marks,
+    ledger_point_advice,
     point_analysis,
     prefix_advice,
     reading_ledger,
     reading_prefix,
 )
+from vultron.shadow.hindsight import narrative_marks
 from vultron.shadow.readers import VultronCaseReader
 
 _RECORDING = RECORDINGS_DIR / "rcvv-embargo" / "case-actor.jsonl"
@@ -388,11 +391,11 @@ def test_each_line_is_graded_by_the_advice_for_the_entries_before_it() -> None:
 
     def advice_of(
         entries: Sequence[CaseLedgerEntry], unobservable: frozenset[CSEvent]
-    ) -> CaseAdvice | None:
+    ) -> PointAdvice | None:
         assert entries == reading.ledger[: len(entries)]
         assert unobservable == reading.unobservable_events
         asked.append(len(entries))
-        return ledger_advice(entries, unobservable)
+        return ledger_point_advice(entries, unobservable)
 
     marks = narrative_marks(reading, advice_of)
     narrative = analyse(reading).narrative
@@ -475,3 +478,19 @@ def test_every_line_of_a_recorded_case_has_a_mark_with_its_reason() -> None:
 def test_a_reading_with_no_entry_has_no_marks() -> None:
     reading = CaseReading(ledger=(), citations=())
     assert narrative_marks(reading) == ()
+
+
+@pytest.mark.spec("SHD-09-026")
+def test_every_line_whose_option_has_a_band_is_graded_goal_by_goal() -> None:
+    """ADR-0235: a line whose step took a banded option is beaten or not
+    beaten by the options open before it; a chance, not-graded or no-change
+    line keeps its mark and note and gets no such grade."""
+    reading = VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
+    marks = narrative_marks(reading)
+    graded = [m for m in marks if m.band is not None]
+    assert graded
+    assert all(m.goals is not None for m in graded)
+    assert all(m.goals is None for m in marks if m.band is None)
+    assert {m.goals.verdict for m in graded if m.goals} == set(Verdict)
+    ungraded = {HindsightMark.CHANCE, HindsightMark.NOT_GRADED}
+    assert all(m.band is None for m in marks if m.mark in ungraded)
