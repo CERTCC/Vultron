@@ -225,16 +225,20 @@ def test_options_judged_on_different_desiderata_do_not_compare() -> None:
         ((_met(_K1), _same(_K2)), True),
         ((_in_play(_K1, Fraction(51, 100)), _same(_K2)), True),
         ((_met(_K1), _gone(_K2)), True),
-        ((_met(_K1), _in_play(_K2, Fraction(49, 100))), False),
+        ((_met(_K1), _in_play(_K2, Fraction(49, 100))), True),
+        ((_met(_K1), _in_play(_K2, Fraction(8, 10), Fraction(9, 10))), True),
+        ((_met(_K1), _in_play(_K2, Fraction(6, 10), Fraction(7, 10))), False),
+        ((_met(_K1), _in_play(_K2, Fraction(3, 10), Fraction(4, 10))), False),
         ((_met(_K1), _broken(_K2)), False),
         ((_same(_K1), _same(_K2)), False),
         ((_same(_K1), _gone(_K2)), False),
     ],
 )
-def test_a_no_harm_option_meets_or_raises_one_and_breaks_or_lowers_none(
+def test_a_no_harm_option_meets_or_raises_one_and_breaks_or_drops_none_a_zone(
     goals: tuple[GoalJudgment, ...], no_harm: bool
 ) -> None:
-    """A desideratum that no longer applies is no loss, and no gain."""
+    """A desideratum that no longer applies is no loss, and no gain.  A fall
+    inside its zone is no harm; a fall to a lower zone is."""
     assert is_no_harm(_option(0, *goals)) is no_harm
 
 

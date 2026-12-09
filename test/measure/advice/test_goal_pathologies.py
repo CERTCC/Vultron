@@ -17,9 +17,10 @@
 (:mod:`test.measure.advice.goal_pathologies`), the cases the comparison
 fails and the requirement each failure challenges; the test asserts the
 recorded set exactly, so a change in the comparison or in the chance model
-shows here.  :data:`BUILT_FAILS` records the same for a pathology that no case
-of the corpus tests, from a case built for it.  The results table of
-``docs/research/goal_by_goal_pathologies.md`` must show these counts, and
+shows here.  :data:`BUILT_CASES` names the case built for a pathology that no
+case of the corpus tests, and :data:`BUILT_FAILS` the built cases that fail.
+The results table of ``docs/research/goal_by_goal_pathologies.md`` must show
+these counts, and
 :func:`test_the_results_page_shows_the_recorded_counts` holds it to them.
 """
 
@@ -41,6 +42,7 @@ from vultron.measure.advice.judgment import (
     OptionJudgment,
     advise_judgments,
     beats,
+    is_no_harm,
 )
 from vultron.measure.baselines import VendorDesideratum, scope_desiderata
 from vultron.measure.standing import DesideratumStatus
@@ -58,18 +60,21 @@ FAILS: dict[str, tuple[frozenset[str], str]] = {
 """The cases each pathology fails, and the requirement the failure challenges;
 a pathology not listed fails none."""
 
-BUILT_FAILS: dict[str, tuple[str, str]] = {
-    # The comparison reads zones (SHD-03-010) and the no-harm test reads
-    # marks, so an option that meets one desideratum and lowers another inside
-    # its zone beats a no-harm option and is shown above it.
-    "P4": ("test_p4_fails_in_a_case_built_for_it", "SHD-03-011"),
+BUILT_CASES: dict[str, str] = {
+    # No option of the corpus beats a no-harm option.
+    "P4": "test_p4_holds_in_a_case_built_for_it",
 }
 """The pathologies no case of the corpus tests: each is held by a case built
-for it, which fails, with the test that builds it and the requirement the
-failure challenges."""
+for it, with the test that builds it."""
+
+BUILT_FAILS: dict[str, str] = {}
+"""The pathologies of :data:`BUILT_CASES` whose built case fails, with the
+requirement the failure challenges; a pathology not listed passes."""
 
 _PAGE = Path(__file__).parents[3] / "docs/research/goal_by_goal_pathologies.md"
-_ROW = re.compile(r"^\| (P\d) \| (\d+) \| (\d+) \| (yes|no) \|$", re.M)
+_ROW = re.compile(
+    r"^\| (P\d) \| (\d+) \| (\d+) \| (holds|fails|none) \|$", re.M
+)
 
 
 @pytest.mark.parametrize("pathology", GOAL_PATHOLOGIES, ids=lambda p: p.name)
@@ -77,7 +82,7 @@ def test_each_restated_pathology_has_a_case_that_tests_it_or_says_why_not(
     pathology: GoalPathology,
 ) -> None:
     tested = any(pathology.witness(c) for c in ALL_CASES)
-    assert tested is (pathology.name not in BUILT_FAILS)
+    assert tested is (pathology.name not in BUILT_CASES)
 
 
 @pytest.mark.spec("SHD-03-013")
@@ -95,9 +100,16 @@ def test_the_comparison_fails_only_its_recorded_cases(
 
 
 def test_each_recorded_failure_cites_an_advice_requirement() -> None:
-    cited = [spec for _, spec in (*FAILS.values(), *BUILT_FAILS.values())]
+    cited = [spec for _, spec in FAILS.values()] + list(BUILT_FAILS.values())
     assert all(spec.startswith("SHD-03-") for spec in cited)
-    assert all(name in globals() for name, _ in BUILT_FAILS.values())
+    assert BUILT_FAILS.keys() <= BUILT_CASES.keys()
+    assert all(name in globals() for name in BUILT_CASES.values())
+
+
+def _built(name: str) -> str:
+    if name not in BUILT_CASES:
+        return "none"
+    return "fails" if name in BUILT_FAILS else "holds"
 
 
 @pytest.mark.spec("SHD-03-013")
@@ -107,7 +119,7 @@ def test_the_results_page_shows_the_recorded_counts() -> None:
         p.name: (
             str(len(FAILS.get(p.name, (frozenset(), ""))[0])),
             str(sum(p.witness(c) for c in ALL_CASES)),
-            "yes" if p.name in BUILT_FAILS else "no",
+            _built(p.name),
         )
         for p in GOAL_PATHOLOGIES
     }
@@ -123,14 +135,14 @@ def _in_play(index: int, likelihood: Fraction) -> GoalJudgment:
     return GoalJudgment(_key(index), _s, _s, likelihood, Fraction(1, 2))
 
 
-@pytest.mark.spec("SHD-03-013")
-def test_p4_fails_in_a_case_built_for_it() -> None:
-    """P4 fails where an option meets one desideratum and lowers another
+@pytest.mark.spec("SHD-03-011")
+def test_p4_holds_in_a_case_built_for_it() -> None:
+    """P4 holds where an option meets one desideratum and lowers another
     inside its zone.
 
-    The comparison reads zones (SHD-03-010) and the no-harm test reads marks
-    (SHD-03-011), so the option beats a no-harm option, is a trade-off
-    itself, and is shown above the no-harm option it beats.
+    The comparison and the no-harm test both read zones (SHD-03-010,
+    SHD-03-011), so the fall inside a zone is no harm: the option is no-harm,
+    and the no-harm option it beats is shown below it.
     """
     met = DesideratumStatus.MET
     options = CASES[0].options
@@ -145,9 +157,12 @@ def test_p4_fails_in_a_case_built_for_it() -> None:
         ),
     )
     assert beats(meets_and_lowers, raises)
+    assert is_no_harm(raises)
+    assert is_no_harm(meets_and_lowers)
+    assert meets_and_lowers.gives_up == (meets_and_lowers.goals[1],)
     placed = {
         a.judgment: a.group
         for a in advise_judgments([raises, meets_and_lowers])
     }
     assert placed[raises] is Group.BEATEN
-    assert placed[meets_and_lowers] is Group.TRADE_OFF
+    assert placed[meets_and_lowers] is Group.NO_HARM

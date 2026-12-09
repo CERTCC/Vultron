@@ -396,8 +396,8 @@ longer applies. Two options that are each better on some desideratum are a trade
 *Avoid*: dominates, outranks
 
 **No-harm option**:
-An open option that meets or raises at least one desideratum in view and breaks or
-lowers none.
+An open option that meets or raises at least one desideratum in view, breaks none,
+and moves none to a lower zone. A fall inside a zone keeps its − mark but is no harm.
 *Avoid*: safe option, harm-free option, best option
 
 **Good practice**:

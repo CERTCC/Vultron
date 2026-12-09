@@ -178,11 +178,13 @@ def p4_beating_a_no_harm_option_is_no_harm(case: Case) -> list[str]:
     judgment = judged(case)
     no_harm = [a for a in judgment.options if is_no_harm(a.judgment)]
     return [
-        f"{x.option.event} beats the no-harm {y.option.event} and"
-        f" gives up {', '.join(_label(g) for g in x.judgment.gives_up)}"
+        f"{x.option.event} beats the no-harm {y.option.event} and is not"
+        " no-harm"
         for x in judgment.options
         for y in no_harm
-        if x is not y and beats(x.judgment, y.judgment) and x.judgment.gives_up
+        if x is not y
+        and beats(x.judgment, y.judgment)
+        and not is_no_harm(x.judgment)
     ]
 
 

@@ -238,6 +238,22 @@ class GoalJudgment:
             return Move.LOWERS
         return None
 
+    @property
+    def harms(self) -> bool:
+        """Whether the option breaks it or moves it to a lower zone than its
+        chance value's (SHD-03-011).
+
+        A fall inside its zone is marked ``−`` and lowers it, but is no
+        harm.
+        """
+        if self.move is Move.BREAKS:
+            return True
+        if self.likelihood is None or self.chance is None:
+            return False
+        return (
+            _ZONE_RANK[zone(self.likelihood)] < _ZONE_RANK[zone(self.chance)]
+        )
+
 
 def judge_goal(
     key: VendorDesideratum,

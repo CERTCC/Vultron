@@ -494,7 +494,7 @@ groups:
       with the no-harm options before the trade-offs. Each beaten option
       follows, with every option that beats it and the desiderata on which
       that option does better. A no-harm option meets or raises a
-      desideratum of the case and breaks or lowers none.
+      desideratum of the case, breaks none and moves none to a lower zone.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-010
@@ -502,11 +502,13 @@ groups:
       The advice informs the decider: an option that takes nothing away
       comes first, a real trade-off is shown with what it gives up, and a
       beaten option says what beats it. A desideratum that no longer
-      applies is not a loss.
+      applies is not a loss. A fall inside a zone keeps its mark but is no
+      harm, so the no-harm test reads zones, as the comparison does
+      (SHD-03-010).
     verification: >-
       `test/measure/advice/test_judgment.py::test_the_advice_puts_no_harm_options_first_then_trade_offs_then_beaten_ones`
       asserts the order and what each beaten option names, and
-      `test/measure/advice/test_judgment.py::test_a_no_harm_option_meets_or_raises_one_and_breaks_or_lowers_none`
+      `test/measure/advice/test_judgment.py::test_a_no_harm_option_meets_or_raises_one_and_breaks_or_drops_none_a_zone`
       asserts the no-harm test.
     stories:
     - story_2026_103

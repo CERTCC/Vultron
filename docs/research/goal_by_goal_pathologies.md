@@ -36,7 +36,8 @@ A desideratum that no longer applies is neither a gain nor a loss.
 
 Options are compared desideratum by desideratum, in this order: met, likely, toss-up, unlikely, then broken and no longer applies, which are equal.
 Option X **beats** option Y when X is at least as good as Y on every desideratum of the case and better on one.
-A **no-harm option** gains on at least one desideratum and loses on none.
+A **no-harm option** gains on at least one desideratum, breaks none, and moves none to a lower zone.
+A fall inside a zone keeps its `−` mark, but it is no harm.
 The advice shows the options that no option beats first, the no-harm options before the trade-offs.
 Then it shows each beaten option, with the options that beat it.
 
@@ -70,18 +71,18 @@ An *end* desideratum is one whose theme is not Embargo, as in the bands.
 
 The cases are the nine cases of the spike.
 Each row gives the number of cases that fail, and the number of cases that give the pathology something to test.
-The last column says whether a case built for the pathology fails, for a pathology that no case of the nine tests.
+The last column says whether a case built for the pathology holds or fails, for a pathology that no case of the nine tests, and says none for the others.
 
-| Pathology | Cases that fail | Cases that test it | A built case fails |
+| Pathology | Cases that fail | Cases that test it | Built case |
 |---|---|---|---|
-| P1 | 0 | 4 | no |
-| P2 | 2 | 5 | no |
-| P3 | 0 | 9 | no |
-| P4 | 0 | 0 | yes |
-| P5 | 0 | 5 | no |
-| P6 | 0 | 9 | no |
-| P7 | 0 | 8 | no |
-| P8 | 0 | 8 | no |
+| P1 | 0 | 4 | none |
+| P2 | 2 | 5 | none |
+| P3 | 0 | 9 | none |
+| P4 | 0 | 0 | holds |
+| P5 | 0 | 5 | none |
+| P6 | 0 | 9 | none |
+| P7 | 0 | 8 | none |
+| P8 | 0 | 8 | none |
 
 The test `test/measure/advice/test_goal_pathologies.py` records the failed cases by name, with the requirement that each failure challenges.
 
@@ -95,15 +96,13 @@ Thus the advice shows publication now above the beaten extension.
 The failure challenges SHD-03-011, the rule that each beaten option comes after every option that no option beats, whatever beats it.
 The bands failed P2 for the same blind spot of the chance model, in another case.
 
-**P4** has no case in the corpus: no option of the nine cases beats a no-harm option.
-A search of every point of a one-vendor case up to nine steps from its start found none either.
-A case built for it fails.
-An option that meets one desideratum and lowers another inside its zone beats a no-harm option that raises the first desideratum inside its zone.
-The comparison reads zones (SHD-03-010), but the no-harm test reads marks (SHD-03-011).
-Thus the option that lowers a desideratum is a trade-off that no option beats, and the no-harm option is beaten and shown below it.
-
 ### What the comparison passes
 
+- **P4.** No case of the corpus tests P4: no option of the nine cases beats a no-harm option.
+  A search of every point of a one-vendor case up to nine steps from its start found none either.
+  A case built for it holds.
+  In it, an option meets one desideratum and lowers another inside its zone, and it beats a no-harm option that raises the first desideratum inside its zone.
+  The fall inside a zone is no harm, so the option that beats the no-harm option is no-harm too.
 - **P1.** A notice meets the notified vendor's $\evV \prec \evP$, which every other option leaves in play or breaks, so no option beats the notice.
 - **P5.** An early end of the embargo breaks $\evExOwn \prec \evP$ for each vendor.
   It also takes $\evF_i \prec \evExOwn$ out of each vendor's reach, which is not a loss.

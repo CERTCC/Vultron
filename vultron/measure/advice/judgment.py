@@ -20,8 +20,9 @@ whole case's desiderata; a view picks only whose options are listed:
 
 * option X **beats** option Y when it ranks at least as high as Y on every
   desideratum of the case and higher on one (:func:`beats`, SHD-03-010);
-* a **no-harm** option meets or raises at least one desideratum of the case
-  and breaks or lowers none (:func:`is_no_harm`, SHD-03-011);
+* a **no-harm** option meets or raises at least one desideratum of the case,
+  breaks none and moves none to a lower zone (:func:`is_no_harm`,
+  SHD-03-011);
 * the advice shows the options that no option beats first, no-harm
   options before trade-offs, and names for each beaten option the options
   that beat it and the desiderata on which they do better
@@ -100,6 +101,12 @@ class OptionJudgment(NamedTuple):
         """The desiderata it breaks or lowers."""
         return tuple(g for g in self.goals if g.move in LOSING_MOVES)
 
+    @property
+    def harms(self) -> tuple[GoalJudgment, ...]:
+        """The desiderata it breaks or moves to a lower zone
+        (:attr:`.GoalJudgment.harms`)."""
+        return tuple(g for g in self.goals if g.harms)
+
     def needed_by(
         self, concern: Concern, viewer: Controller | None
     ) -> tuple[NeededEvent, ...]:
@@ -165,9 +172,13 @@ def beats(x: OptionJudgment, y: OptionJudgment) -> bool:
 
 
 def is_no_harm(judgment: OptionJudgment) -> bool:
-    """Whether the option meets or raises a desideratum of the case and
-    breaks or lowers none (SHD-03-011)."""
-    return bool(judgment.gains) and not judgment.gives_up
+    """Whether the option meets or raises a desideratum of the case, breaks
+    none and moves none to a lower zone (SHD-03-011).
+
+    A fall inside a zone keeps its ``−`` mark but is no harm, so the no-harm
+    test reads zones, as :func:`beats` does.
+    """
+    return bool(judgment.gains) and not judgment.harms
 
 
 class Group(StrEnum):
