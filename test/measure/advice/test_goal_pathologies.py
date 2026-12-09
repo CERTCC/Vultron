@@ -144,12 +144,13 @@ def _in_play(index: int, likelihood: Fraction) -> GoalJudgment:
 
 @pytest.mark.spec("SHD-03-011")
 def test_p4_holds_in_a_case_built_for_it() -> None:
-    """P4 holds where an option meets one desideratum and lowers another
-    inside its zone, and beats an option that raises the first to a higher
-    zone.
+    """P4 holds where an option meets one desideratum and lets another fall
+    inside its zone, and beats an option that improves the odds of the
+    first.
 
     The comparison and the no-harm test both read zones (SHD-03-010,
-    SHD-03-011), so the fall inside a zone is no harm: the option is no-harm,
+    SHD-03-011), so the fall inside a zone shows only as its mark and is not
+    given up: the option is no-harm,
     and the no-harm option it beats is shown below it.  A rise inside a zone
     would be no gain, so the beaten option's rise crosses into likely.
     """
@@ -168,7 +169,7 @@ def test_p4_holds_in_a_case_built_for_it() -> None:
     assert beats(meets_and_lowers, raises)
     assert is_no_harm(raises)
     assert is_no_harm(meets_and_lowers)
-    assert meets_and_lowers.gives_up == (meets_and_lowers.goals[1],)
+    assert meets_and_lowers.gives_up == ()
     placed = {
         a.judgment: a.group
         for a in advise_judgments([raises, meets_and_lowers])

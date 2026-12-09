@@ -216,7 +216,7 @@ def _goal(
         desideratum="D≺P",
         before=before,
         state=in_play,
-        mark=Mark.UP if move is Move.RAISES else Mark.SAME,
+        mark=Mark.SAME if move is None else Mark.UP,
         move=move,
         advances=advances,
     )
@@ -228,15 +228,16 @@ def test_a_rise_inside_a_zone_does_not_pass_and_a_higher_zone_does() -> None:
     zone keeps its mark but does not pass."""
     rule = extension_rule()
     in_play = DesideratumStatus.IN_PLAY
-    zone_rise = _goal(Move.RAISES, in_play, advances=True)
+    zone_rise = _goal(Move.IMPROVES_ODDS, in_play, advances=True)
     assert verdict(rule, [zone_rise]) is Outcome.MET
     assert verdict(rule, [_goal(Move.MEETS, in_play, advances=True)]) is (
         Outcome.MET
     )
-    inside = _goal(Move.RAISES, in_play)
+    inside = _goal(None, in_play)
     assert verdict(rule, [inside]) is Outcome.BLIND_SPOT
-    assert verdict(rule, [_goal(None, in_play)]) is Outcome.BLIND_SPOT
-    assert verdict(rule, [_goal(Move.LOWERS, in_play)]) is Outcome.BLIND_SPOT
+    assert verdict(rule, [_goal(Move.RAISES_RISK, in_play)]) is (
+        Outcome.BLIND_SPOT
+    )
     uncited = rule.model_copy(update={"blind_spot": None})
     assert verdict(uncited, [inside]) is Outcome.FAILED
     with pytest.raises(ValueError, match="no named desideratum"):

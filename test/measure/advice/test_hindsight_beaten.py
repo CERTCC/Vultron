@@ -46,7 +46,7 @@ from vultron.core.states.cs_invariants import CSEvent
 from vultron.demo.recordings.layout import recording_path
 from vultron.measure.advice import case_advice, hindsight_mark
 from vultron.measure.advice.case import AllowedOption
-from vultron.measure.advice.goals import GoalJudgment, Mark, Zone
+from vultron.measure.advice.goals import GoalJudgment, Mark, Move, Zone
 from vultron.measure.advice.hindsight import (
     BeatingOption,
     GoalChange,
@@ -224,6 +224,12 @@ def test_every_verdict_lists_what_the_step_gained_and_lost() -> None:
         Mark.DOWN,
     )
     assert {c.vendor for c in goals.gained} == {_VENDOR}
+    assert [c.move for c in goals.gained + goals.lost] == [
+        Move.MEETS,
+        Move.IMPROVES_ODDS,
+        Move.BREAKS,
+        Move.RAISES_RISK,
+    ]
 
 
 @pytest.mark.spec("SHD-09-026")
@@ -250,15 +256,15 @@ def test_a_step_is_a_trade_only_when_it_both_gained_and_lost() -> None:
 
 @pytest.mark.spec("SHD-09-026")
 def test_a_rise_or_fall_inside_a_zone_is_neither_gained_nor_lost() -> None:
-    """An in-zone ``+`` and an in-zone ``−`` raise and lower their
-    desiderata (the advice's gains and gives-up hold them), but move no
-    zone, so neither is gained or lost, and the step is no trade."""
+    """An in-zone ``+`` and an in-zone ``−`` show only as their marks: they
+    are in neither the advice's gains nor its gives-up, so neither is gained
+    or lost, and the step is no trade."""
     unmoved = tuple(_in_play(k, _HALF, _HALF) for k in _KEYS[:4])
     in_zone = unmoved + _EVERY_MOVE[4:]
     taken = OptionJudgment(_NO_EMBARGO.options[0], in_zone)
     assert [g.mark for g in in_zone[4:6]] == [Mark.UP, Mark.DOWN]
-    assert [g.key for g in taken.gains] == [_KEYS[4]]
-    assert [g.key for g in taken.gives_up] == [_KEYS[5]]
+    assert [g.move for g in in_zone[4:6]] == [None, None]
+    assert (taken.gains, taken.gives_up) == ((), ())
     goals = step_goals(
         _judged(in_zone, in_zone), _NO_EMBARGO.options[0], _VENDORS
     )
@@ -309,6 +315,7 @@ def test_a_goal_change_holds_zones_only_in_play() -> None:
         "second": EventKind.P,
         "vendor": _VENDOR,
         "before": _S.IN_PLAY,
+        "move": None,
     }
     with pytest.raises(ValidationError, match="both zones and a mark"):
         GoalChange(**fields, after=_S.IN_PLAY, after_zone=Zone.LIKELY)
@@ -324,6 +331,7 @@ def test_a_beaten_verdict_names_its_options_and_only_it() -> None:
         vendor=_VENDOR,
         before=_S.IN_PLAY,
         after=_S.MET,
+        move=Move.MEETS,
     )
     beating = BeatingOption(event="D_1", better_on=(change,))
     with pytest.raises(ValidationError, match="does better on one"):

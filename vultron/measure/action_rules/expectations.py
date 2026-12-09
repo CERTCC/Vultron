@@ -14,9 +14,9 @@
 SHD-05-041).
 
 An expectation (:mod:`.kinds`) claims that, at each position its pattern
-matches, its option meets or raises the desiderata it names.  At each valid
-position of one vendor (:func:`~.verdicts.walk_prefixes`) that its pattern
-matches, :func:`check_expectation` judges its option with
+matches, its option meets or improves the odds of the desiderata it names.
+At each valid position of one vendor (:func:`~.verdicts.walk_prefixes`) that
+its pattern matches, :func:`check_expectation` judges its option with
 :func:`~vultron.measure.advice.judge_option` on every desideratum of the
 case, and reads each desideratum the rule names:
 
@@ -132,8 +132,8 @@ class NamedGoal(BaseModel):
         before: Its state where the case stands.
         state: Its state after the option.
         mark: Its move mark; ``None`` unless it is in play after the option.
-        move: Whether the option meets, raises, breaks or lowers it, by its
-            mark.
+        move: Whether the option meets, improves the odds of, raises the
+            risk to or breaks it; ``None`` for a move inside a zone.
         advances: Whether the option meets it or moves it to a higher zone.
     """
 

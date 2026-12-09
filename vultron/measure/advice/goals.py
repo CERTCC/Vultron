@@ -103,13 +103,6 @@ def mark(likelihood: Fraction, chance: Fraction) -> Mark:
     return Mark.JUMP_DOWN if jump else Mark.DOWN
 
 
-RAISING_MARKS: frozenset[Mark] = frozenset({Mark.UP, Mark.JUMP_UP})
-"""The marks that raise a desideratum."""
-
-LOWERING_MARKS: frozenset[Mark] = frozenset({Mark.DOWN, Mark.JUMP_DOWN})
-"""The marks that lower a desideratum."""
-
-
 class GoalRank(IntEnum):
     """The order options are compared by, on one desideratum (SHD-03-010).
 
@@ -139,20 +132,27 @@ _STATE_RANK: dict[DesideratumStatus, GoalRank] = {
 
 
 class Move(StrEnum):
-    """What an option does to one desideratum, against where it stood."""
+    """What an option does to one desideratum, against where it stood.
+
+    **Meets** and **breaks** are for good: a met desideratum stays met and a
+    broken one stays broken.  **Improves odds** and **raises risk** are a
+    move to a higher or a lower likelihood zone, toward met or toward
+    broken, which a later step can undo.  A move inside a zone is none of
+    the four: it shows only as its ``+`` or ``−`` mark.
+    """
 
     MEETS = "meets"
-    RAISES = "raises"
+    IMPROVES_ODDS = "improves odds"
+    RAISES_RISK = "raises risk"
     BREAKS = "breaks"
-    LOWERS = "lowers"
 
 
-GAINING_MOVES: frozenset[Move] = frozenset({Move.MEETS, Move.RAISES})
+GAINING_MOVES: frozenset[Move] = frozenset({Move.MEETS, Move.IMPROVES_ODDS})
 """The moves an option gains by."""
 
-LOSING_MOVES: frozenset[Move] = frozenset({Move.BREAKS, Move.LOWERS})
-"""The moves an option loses by.  A desideratum that no longer applies is
-neither."""
+LOSING_MOVES: frozenset[Move] = frozenset({Move.BREAKS, Move.RAISES_RISK})
+"""The moves an option gives up by.  A desideratum that no longer applies
+is neither."""
 
 
 @dataclass(frozen=True)
@@ -219,23 +219,29 @@ class GoalJudgment:
 
     @property
     def move(self) -> Move | None:
-        """Whether the option meets, raises, breaks or lowers it; ``None``
-        when it does none of these.
+        """Whether the option meets, improves the odds of, raises the risk
+        to or breaks it; ``None`` when it does none of these.
 
         It meets or breaks a desideratum that was not met or broken where
-        the case stood, and raises or lowers an in-play one by its mark.  A
-        desideratum that no longer applies is not a loss.
+        the case stood.  It improves the odds of an in-play one that it moves
+        to a higher zone than its chance value's, and raises the risk to one
+        that it moves to a lower zone.  A rise or fall inside its zone keeps
+        its ``+`` or ``−`` mark and is no move; a desideratum that no longer
+        applies is not a loss.
         """
         if self.state is DesideratumStatus.MET:
             return None if self.before is DesideratumStatus.MET else Move.MEETS
         if self.state is DesideratumStatus.BROKEN:
             broken = self.before is DesideratumStatus.BROKEN
             return None if broken else Move.BREAKS
-        found = self.mark
-        if found in RAISING_MARKS:
-            return Move.RAISES
-        if found in LOWERING_MARKS:
-            return Move.LOWERS
+        if self.likelihood is None or self.chance is None:
+            return None
+        after = _ZONE_RANK[zone(self.likelihood)]
+        before = _ZONE_RANK[zone(self.chance)]
+        if after > before:
+            return Move.IMPROVES_ODDS
+        if after < before:
+            return Move.RAISES_RISK
         return None
 
     @property
@@ -246,43 +252,24 @@ class GoalJudgment:
         A change inside its zone is marked ``+`` or ``−`` but moves it
         nowhere.
         """
-        if self.state is not self.before:
-            return True
-        if self.likelihood is None or self.chance is None:
-            return False
-        return zone(self.likelihood) is not zone(self.chance)
+        return self.state is not self.before or self.move is not None
 
     @property
     def advances(self) -> bool:
-        """Whether the option meets it or moves it to a higher zone than its
-        chance value's.
+        """Whether the option meets it or improves its odds (:attr:`move`).
 
-        A rise inside its zone is marked ``+`` and raises it, but advances
-        it nowhere, as a fall inside its zone is no harm (:attr:`harms`).
+        A rise inside its zone is marked ``+`` but advances it nowhere.
         """
-        if self.move is Move.MEETS:
-            return True
-        if self.likelihood is None or self.chance is None:
-            return False
-        return (
-            _ZONE_RANK[zone(self.likelihood)] > _ZONE_RANK[zone(self.chance)]
-        )
+        return self.move in GAINING_MOVES
 
     @property
     def harms(self) -> bool:
-        """Whether the option breaks it or moves it to a lower zone than its
-        chance value's (SHD-03-011).
+        """Whether the option breaks it or raises the risk to it
+        (:attr:`move`, SHD-03-011).
 
-        A fall inside its zone is marked ``−`` and lowers it, but is no
-        harm.
+        A fall inside its zone is marked ``−`` but is no harm.
         """
-        if self.move is Move.BREAKS:
-            return True
-        if self.likelihood is None or self.chance is None:
-            return False
-        return (
-            _ZONE_RANK[zone(self.likelihood)] < _ZONE_RANK[zone(self.chance)]
-        )
+        return self.move in LOSING_MOVES
 
 
 def judge_goal(

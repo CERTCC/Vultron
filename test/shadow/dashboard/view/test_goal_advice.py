@@ -32,6 +32,7 @@ from vultron.measure.advice import (
     Concern,
     GoalJudgment,
     Group,
+    Move,
     OptionJudgment,
     case_goals,
     vendor_controller,
@@ -397,7 +398,8 @@ def test_each_option_sums_up_what_it_gains_and_gives_up(
     two_vendors: CaseGoals,
 ) -> None:
     """The summary counts a shared desideratum once, and the "gives up"
-    text names each desideratum it breaks or lowers."""
+    text names the desiderata it breaks, then those it raises the risk to,
+    each list led by its move."""
     named = gv.Names(two_vendors, NAMES)
     groups = gv.goal_group_views(two_vendors, None, NAMES)
     view = two_vendors.view()
@@ -411,11 +413,56 @@ def test_each_option_sums_up_what_it_gains_and_gives_up(
             assert option.summary == (
                 f"gains {len(gains)}, gives up {len({named.goals_text((k,)) for k in losses})}"
             )
-            assert option.gives_up == named.goals_text(losses)
-    (publish,) = [
-        o
-        for g in groups
-        for o in g.options
-        if o.label == "Owner: Public Awareness"
-    ]
+            led = [
+                f"{lead} {named.goals_text(keys)}"
+                for move, lead in (
+                    (Move.BREAKS, "breaks"),
+                    (Move.RAISES_RISK, "raises risk to"),
+                )
+                if (
+                    keys := [
+                        g.key for g in judgment.gives_up if g.move is move
+                    ]
+                )
+            ]
+            assert option.gives_up == "; ".join(led)
+    publish = _option(groups, "Owner: Public Awareness")
+    assert publish.gives_up.startswith(
+        "breaks Fix Deployed before Public Awareness (Vendor A); "
+    )
     assert "Fix Ready before Public Awareness (Vendor B)" in publish.gives_up
+    proposal = _option(groups, "Owner: Embargo Proposal")
+    assert proposal.gives_up == (
+        "raises risk to Fix Ready before Embargo Exit on Its Own Terms"
+        " (Vendor B)"
+    )
+
+
+def test_a_row_says_its_move_and_an_in_zone_move_shows_only_its_mark(
+    two_vendors: CaseGoals,
+) -> None:
+    """A row's change says "meets" or "breaks" for good, and "improves
+    odds" or "raises risk" for a move to another zone.  A rise or fall
+    inside a zone shows only as its mark: the row's change is empty, and
+    the option neither gains nor gives it up."""
+    groups = gv.goal_group_views(two_vendors, None, NAMES)
+    changes = {
+        row["Change"] for g in groups for o in g.options for row in o.goals
+    }
+    assert changes == {"", "meets", "breaks", "improves odds", "raises risk"}
+    proposal = _option(groups, "Owner: Embargo Proposal")
+    (inside,) = [
+        row
+        for row in proposal.goals
+        if row["Desideratum"]
+        == "Embargo Exit on Its Own Terms before Public Awareness"
+    ]
+    assert (inside["Zone"], inside["Mark"], inside["Change"]) == (
+        "unlikely",
+        "+",
+        "",
+    )
+    assert proposal.summary == "gains 1, gives up 1"
+    assert "Embargo Exit on Its Own Terms before Public" not in (
+        proposal.gives_up
+    )

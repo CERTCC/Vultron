@@ -538,15 +538,20 @@ groups:
       The advice informs the decider: an option that takes nothing away
       comes first, a real trade-off is shown with what it gives up, and a
       beaten option says what beats it. A desideratum that no longer
-      applies is not a loss. A move inside a zone keeps its mark but is
-      neither gain nor harm, so the no-harm test reads zones, as the
-      comparison does (SHD-03-010). A neutral option changes nothing the advice judges,
-      though it still changes the case.
+      applies is not a loss. A move inside a zone shows only as its mark and
+      is neither gain nor harm, so the no-harm test reads zones, as the
+      comparison does (SHD-03-010). Meeting and breaking are for good;
+      improving the odds and raising the risk move a desideratum to a higher
+      or a lower zone, which a later step can undo, and the no-harm test
+      excludes raised risk as it excludes breaking (#7265). A neutral option
+      changes nothing the advice judges, though it still changes the case.
     verification: >-
       `test/measure/advice/test_judgment.py::test_the_advice_puts_no_harm_options_first_then_trade_offs_then_beaten_ones`
       asserts the order and what each beaten option names, and
       `test/measure/advice/test_judgment.py::test_a_no_harm_option_meets_or_raises_one_and_breaks_or_drops_none_a_zone`
-      asserts the no-harm test, and
+      asserts the no-harm test,
+      `test/measure/advice/test_judgment.py::test_an_option_that_raises_the_risk_to_any_goal_is_not_no_harm`
+      asserts that raised risk keeps an option out of the no-harm group, and
       `test/measure/advice/test_judgment.py::test_an_option_that_nothing_beats_and_that_moves_no_desideratum_is_neutral`
       asserts the neutral group.
     stories:
@@ -579,8 +584,8 @@ groups:
     statement: >-
       Each needed event that another participant controls MUST give an
       "ask that participant to take that action" entry. The entry carries
-      the desiderata that the action would meet or raise, for whom, and no
-      score.
+      the desiderata that the action would meet or improve the odds of, for
+      whom, and no score.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-012
@@ -2738,8 +2743,10 @@ groups:
     statement: >-
       A beaten or not-beaten mark MUST list the desiderata its step gained
       and lost, with their state changes, and name what a trade traded for
-      what. Gained is met or raised to a higher zone, and lost is broken or
-      moved to a lower zone. A trade is a step that gained and lost.
+      what. Gained is met or improved odds, a move to a higher zone, and lost
+      is broken or raised risk, a move to a lower zone. Each listed
+      desideratum MUST name its move: meets, improves odds, raises risk or
+      breaks. A trade is a step that gained and lost.
     relationships:
     - rel_type: uses_definition
       spec_id: SHD-03-011
@@ -2749,7 +2756,9 @@ groups:
       its mark but is neither a gain nor a harm (SHD-03-011), and a
       desideratum that no longer applies is neither. A trade is a step that
       gave up some desiderata to gain others, so its mark says what was
-      traded for what (#7156).
+      traded for what (#7156). Naming the move tells a goal lost for good,
+      broken, from one whose odds only fell, raised risk, which a later step
+      can undo (#7265).
     verification: >-
       `test/measure/advice/test_hindsight_beaten.py::test_every_verdict_lists_what_the_step_gained_and_lost`
       asserts each kind of move and its state change,
@@ -2758,7 +2767,9 @@ groups:
       `test/measure/advice/test_hindsight_beaten.py::test_a_rise_or_fall_inside_a_zone_is_neither_gained_nor_lost`
       asserts an in-zone move is in neither list,
       `test/shadow/dashboard/view/test_marks.py::test_a_not_beaten_line_lists_what_its_step_gained_and_lost`
-      asserts the page lists them, and
+      asserts the page lists them,
+      `test/shadow/dashboard/view/test_marks.py::test_a_goal_change_reads_as_its_desideratum_vendor_and_states`
+      asserts each change names its move, and
       `test/shadow/dashboard/view/test_marks.py::test_a_trade_says_what_it_traded_for_what`
       asserts the page names a trade.
     stories:

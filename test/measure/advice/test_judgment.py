@@ -23,7 +23,7 @@ import pytest
 
 from test.measure.advice.cases import CASES, Case
 from test.measure.advice.pathologies import ALL_CASES
-from vultron.measure.advice.goals import GoalJudgment, Mark
+from vultron.measure.advice.goals import GoalJudgment, Mark, Move
 from vultron.measure.advice.judgment import (
     Group,
     Option,
@@ -245,6 +245,21 @@ def test_a_no_harm_option_meets_or_raises_one_and_breaks_or_drops_none_a_zone(
 
 
 @pytest.mark.spec("SHD-03-011")
+def test_an_option_that_raises_the_risk_to_any_goal_is_not_no_harm() -> None:
+    """Raising the risk to a desideratum, a move to a lower zone, is
+    recoverable, unlike breaking it, but the no-harm group still excludes
+    it: an option that meets one desideratum and raises the risk to another
+    is a trade-off, and gives the second up as raised risk."""
+    risked = _in_play(_K2, Fraction(6, 10), Fraction(7, 10))
+    option = _option(0, _met(_K1), risked)
+    assert risked.move is Move.RAISES_RISK
+    assert option.gives_up == (risked,)
+    assert not is_no_harm(option)
+    (placed,) = advise_judgments([option])
+    assert placed.group is Group.TRADE_OFF
+
+
+@pytest.mark.spec("SHD-03-011")
 def test_an_unbeaten_option_whose_only_gain_is_inside_a_zone_is_not_no_harm() -> (
     None
 ):
@@ -254,8 +269,8 @@ def test_an_unbeaten_option_whose_only_gain_is_inside_a_zone_is_not_no_harm() ->
     lifts = _in_play(_K1, Fraction(51, 100))
     option = _option(0, lifts, _gone(_K2))
     assert lifts.mark is Mark.UP
-    assert option.gains == (lifts,)
-    assert option.advances == ()
+    assert lifts.move is None
+    assert option.gains == ()
     assert not is_neutral(option)
     assert not is_no_harm(option)
     (placed,) = advise_judgments([option])

@@ -75,7 +75,7 @@ The comparison resolves nothing, and it changes neither the authored rules nor t
 ## The expectations
 
 Each authored rule is a good practice or an expectation ([ADR-0235](../../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md)).
-An expectation claims that its option meets or raises each desideratum that the rule names.
+An expectation claims that its option meets, or improves the odds of, each desideratum that the rule names.
 The goal-by-goal advice checks this claim at every position that the expectation's pattern matches, and the bands are not used.
 [Recommended Action Rules for CVD](../other_uses/action_rules.md#good-practices-and-expectations) defines the two kinds.
 
