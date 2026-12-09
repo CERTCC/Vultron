@@ -92,7 +92,8 @@ something the Commission "adopts".
   (Guidance ¶210).
 - A steward's reporting duties (CRA Art. 24(3)) apply from 11 December 2027
   (Commission page; Commission FAQ 5.5; ENISA FAQ 4). This is the Commission's
-  reading of Art. 71(2), which gives only the general date and the Art. 14 date.
+  reading of Art. 71(2), which names dates only for the whole Act, for Article 14, and
+  for Chapter IV (Articles 35–51, from 11 June 2026).
 - No retroactive reporting: a manufacturer that knew of the active exploitation
   before 11 September 2026 does not report it. One that knew of the vulnerability
   but learned of its exploitation later does (Guidance ¶217; Commission FAQ 5.3).
@@ -140,8 +141,8 @@ something the Commission "adopts".
   surveillance authority the information that shows conformity, including of its
   handling processes (CRA Art. 13(22); Art. 53).
 - **Penalties.** Breaching Annex I or Article 13 or 14 can bring fines of up to
-  EUR 15 000 000 or 2.5% of worldwide annual turnover, whichever is higher (CRA
-  Art. 64(2)).
+  EUR 15 000 000 or, for an undertaking, 2.5% of its total worldwide annual turnover
+  for the preceding financial year, whichever is higher (CRA Art. 64(2)).
 
 ### Annex I Part II: the eight handling requirements
 
@@ -205,9 +206,11 @@ Manufacturers shall (CRA Annex I Part II):
   product or in a user's systems (CRA Art. 14(5)). An example is an attacker
   putting malicious code into the release channel for security updates (CRA
   recital 68).
-- **Not** a vulnerability reported in good faith with no evidence of malicious
-  exploitation, for example through a bug bounty or a test lab. Such a
-  vulnerability may be reported voluntarily (CRA recital 68; Commission FAQ 5.2).
+- **Not** a vulnerability found for good-faith testing, investigation, correction
+  or disclosure, with no evidence of malicious exploitation (CRA recital 68). The
+  Commission's examples are a vulnerability disclosed through a bug-bounty programme
+  and one found by a test lab working for the manufacturer. Such a vulnerability
+  may be reported voluntarily (Commission FAQ 5.2).
 - **When "aware" starts the clock (guidance).** The manufacturer assesses a
   suspicious event or a third-party report at once. It is aware when, after that
   initial assessment, it has "a reasonable degree of certainty" that the
@@ -265,8 +268,9 @@ Notifications are meant to be updated as the investigation advances (Guidance
   consulting the manufacturer, inform the public about a severe incident or
   require the manufacturer to do so (CRA Art. 17(2)).
 - **European vulnerability database.** Once a fix or mitigation is available,
-  ENISA adds the notified vulnerability to the EU vulnerability database (EUVD)
-  "in agreement with the manufacturer" (CRA Art. 17(5)).
+  ENISA adds "the publicly known vulnerability" notified under Art. 14(1) or 15(1)
+  to the EU vulnerability database (EUVD), "in agreement with the manufacturer" (CRA
+  Art. 17(5)).
 - **Market surveillance.** The coordinating CSIRTs pass the information that
   market surveillance authorities need on to them (CRA Art. 16(3)).
 - **No added liability.** Notifying does not by itself increase the notifier's
@@ -301,7 +305,7 @@ Notifications are meant to be updated as the investigation advances (Guidance
     as trusted intermediary under NIS2 Art. 12(1). It passes the notification on
     "when a delay is no longer strictly necessary and consent for disclosure by
     the parties involved in the CVD is given".
-- **CVD case (Act).** A CSIRT that learned of an actively exploited vulnerability
+- **CVD case (CRA).** A CSIRT that learned of an actively exploited vulnerability
   through a CVD procedure may delay "until consent for disclosure by the involved
   coordinated vulnerability disclosure parties is given". This does not stop
   manufacturers from notifying it voluntarily (CRA Art. 16(6)).
@@ -449,8 +453,9 @@ its label (I-1 to I-20).
   of exploitation** (Guidance ¶213), not from report receipt. Vultron's Report
   Management (RM) received state and the vendor-aware state (V) are therefore not the
   trigger, but the time A is recorded can be the evidence.
-- **I-8.** The final report's 14-day clock runs from when a fix or mitigation **is
-  available**, which corresponds to the case's **Fix Ready (F)** state.
+- **I-8.** The final report's 14-day clock runs from when a fix or a mitigation **is
+  available**. The nearest case state is **Fix Ready (F)**, but F records a fix, so a
+  mitigation that is not a fix has no case state.
 - **I-9.** A Vultron case could hold the data an SRP notification needs: product and
   version, CVE ID, the time A was recorded, the time F was reached, and mitigations. The
   SRP has no API (ENISA FAQ 15), so Vultron could prepare a notification but not submit
@@ -464,14 +469,16 @@ its label (I-1 to I-20).
 - **I-11.** Annex I Part II(4) (disclose a fixed vulnerability once an update exists,
   optionally delayed until users can patch) agrees with an embargo that ends when the
   fix is ready or deployed.
-- **I-12.** **Possible conflict to test.** Vultron ends an active embargo when attacks
-  are observed and forbids new embargoes after A (VP-11-007, VP-06-001, CSB-14-003,
-  CSB-14-006). The CRA lets the coordinating CSIRT hold an actively exploited
-  vulnerability notification back "until consent for disclosure by the involved
-  coordinated vulnerability disclosure parties is given" (CRA Art. 16(6); DR 2026/881
-  Art. 3(d)), so it assumes CVD consent can still be pending after exploitation. The CRA
-  delay concerns passing the notification to other CSIRTs, not public disclosure, so the
-  two may not conflict. The crosswalk must decide which.
+- **I-12.** **Possible conflict to test.** In Vultron a participant that observes
+  attacks during an embargo starts its termination (VP-11-007) by reporting them to the
+  CASE_MANAGER (CSB-14-006), which then SHOULD end the embargo for the Case Owner
+  (CSB-14-001); after A no new embargo may be sought (VP-06-001, CSB-14-003). The CRA
+  lets the coordinating CSIRT hold an actively exploited vulnerability notification back
+  "until consent for disclosure by the involved coordinated vulnerability disclosure
+  parties is given" (CRA Art. 16(6); DR 2026/881 Art. 3(d)), so it assumes CVD consent
+  can still be pending after exploitation. The CRA delay concerns passing the
+  notification to other CSIRTs, not public disclosure, so the two may not conflict. The
+  crosswalk must decide which.
 - **I-13.** The CRA's information-sensitivity field and the TLP/PAP handling rules (DR
   2026/881 Art. 3) correspond to Vultron's embargo as a sharing restriction, but TLP
   marking has no Vultron counterpart.
@@ -493,5 +500,5 @@ its label (I-1 to I-20).
 - **I-19.** A published CVD policy and single point of contact (CRA Annex I Part II(5),
   (6); Annex II point 2) correspond to a vendor's published disclosure policy, including
   a Vultron default embargo.
-- **I-20.** Records the manufacturer must keep (CRA Art. 13(7), 13(13)) could draw on
-  the case ledger as evidence of how a vulnerability was handled.
+- **I-20.** The vulnerability records the manufacturer must keep (CRA Art. 13(7)) could
+  draw on the case ledger as evidence of how a vulnerability was handled.
