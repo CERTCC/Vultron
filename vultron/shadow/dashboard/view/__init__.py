@@ -50,7 +50,8 @@ Each concern has its own module, and every name is imported from here:
   against the allowance, and embargo breaches with their perspectives.
 * :mod:`~vultron.shadow.dashboard.view.narrative` — the case narrative.
 * :mod:`~vultron.shadow.dashboard.view.marks` — each narrative line's
-  hindsight mark: its icon, note and shade (#6672).
+  hindsight mark: its icon, note and shade (#6672), and its goal-by-goal
+  grade, beaten or not beaten (ADR-0235).
 * :mod:`~vultron.shadow.dashboard.view.points` — the point picker's words.
 * :mod:`~vultron.shadow.dashboard.view.reader_report` — the case reader's
   report: untranslated, inferred and unobservable facts.
@@ -106,13 +107,18 @@ from vultron.shadow.dashboard.view.labels import (
     actor_label,
 )
 from vultron.shadow.dashboard.view.marks import (
+    GOALS_COLUMN,
     HINDSIGHT_COLUMN,
     HINDSIGHT_ICONS,
     HINDSIGHT_NOTE_COLUMN,
+    goal_change_text,
+    goal_text,
+    goals_note,
     mark_label,
     mark_note,
     mark_shades,
     marked_narrative_rows,
+    trade_text,
 )
 from vultron.shadow.dashboard.view.narrative import (
     UNKNOWN_FLAG,
@@ -199,6 +205,7 @@ __all__ = [
     "MISSING_ENTRY_MARK",
     "NOT_SEEN_CELL",
     "UNKNOWN_CELL",
+    "GOALS_COLUMN",
     "HINDSIGHT_COLUMN",
     "HINDSIGHT_ICONS",
     "HINDSIGHT_NOTE_COLUMN",
@@ -258,6 +265,9 @@ __all__ = [
     "reference_text",
     "revisions_line",
     "harm_text",
+    "goal_change_text",
+    "goal_text",
+    "goals_note",
     "mark_label",
     "mark_note",
     "margin_cell",
@@ -267,6 +277,7 @@ __all__ = [
     "option_label",
     "shade",
     "signed_text",
+    "trade_text",
     "unbanded_rows",
     "participant_rows",
     "public_badges",

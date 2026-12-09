@@ -202,6 +202,7 @@ The tool reads each line from the ledger; nobody writes it by hand.
 - **Hindsight** marks every line: it grades the step the entry took against the case advice that was open just before it, as the table after this list shows.
 - **Hindsight note** names the option the mark graded, and says why a line is neutral with no option, chance, or not graded.
   A sub-optimal option that a harm-free option beats says that a harm-free option did as well.
+- **Hindsight goals** judges the step goal by goal, for a line whose option has a band, as the paragraphs after the table describe.
 - **Time** is the time the actor's activity claims, and **Committed** shows the Case Manager's commit stamp only where it differs.
 - **Actor**, **Activity** and **Object** name who acted, the phrase for the entry's semantic type, and what the activity names.
 - **State changes** lists each state the entry changed: a participant's report state (RM) and its fix path and deployment (VFD), and the case's embargo state (EM) and public state (PXA).
@@ -225,6 +226,21 @@ So the entry that makes the case public is 🎲, except after an embargo that en
 That entry is graded as a participant's publication.
 A public exploit always makes the public aware, so the entry where the public becomes aware after a public exploit, or together with one, is 🎲.
 A later publication changes no state, so it is ➖.
+
+**Hindsight goals** compares the step with every option that was open just before the entry, desideratum by desideratum, over every desideratum of the case.
+The step is **not beaten** when no open option beats it, and **beaten** when one does.
+An option beats the step when it is at least as good on every desideratum and better on one.
+A step that is better on one desideratum and worse on another than some option is a trade-off with that option, so it is not beaten.
+A beaten step names each option that beats it, with that option's state change on each desideratum where it does better.
+Every beaten or not-beaten mark then lists what the step gained and lost, with the state change of each desideratum, such as `in play → met` or `in play, unlikely → in play, toss-up`:
+
+- **Gained**: the step met the desideratum, or moved it to a higher likelihood zone.
+- **Lost**: the step broke the desideratum, or moved it to a lower likelihood zone.
+
+A step that gained some desiderata and lost others is a **trade**, and the mark says what the step traded for what, such as `a trade: traded <lost desiderata> for <gained desiderata>`.
+A change inside the same likelihood zone keeps its `+` or `−` mark, but it is not a gain or a loss, so no list holds it.
+A desideratum that no longer applies after the step is not a loss, so no list holds it.
+A 🎲 chance line, a 🔘 not graded line, and a ➖ neutral line whose step took no option with a band, such as a note, keep their marks and reasons and have no **Hindsight goals**.
 
 To see whether a better option was open earlier, pick a narrative line in **Show the case as it stood just after**, above the scoreboard.
 The scoreboard then shows the case as it stood just after that entry: its states and their maps, its participants and their tabs, its desiderata, its option bands with their color legends, its action rules, and its path preferences, worked out from the entries up to that line only.

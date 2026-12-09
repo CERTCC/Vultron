@@ -216,12 +216,18 @@ def margin_cell(margin: DesideratumMargin) -> str:
     return cell
 
 
+def ordering_label(before: EventKind, after: EventKind) -> str:
+    """A desideratum over *before* and *after*, in words: ``Fix Ready
+    before Public Awareness``."""
+    return (
+        f"{DESIDERATUM_EVENT_LABELS[before]} before"
+        f" {DESIDERATUM_EVENT_LABELS[after]}"
+    )
+
+
 def desideratum_label(desideratum: DesideratumStanding) -> str:
     """The desideratum in words: ``Fix Ready before Public Awareness``."""
-    return (
-        f"{DESIDERATUM_EVENT_LABELS[desideratum.before]} before"
-        f" {DESIDERATUM_EVENT_LABELS[desideratum.after]}"
-    )
+    return ordering_label(desideratum.before, desideratum.after)
 
 
 def desideratum_code(desideratum: DesideratumStanding) -> str:
@@ -344,6 +350,7 @@ __all__ = [
     "desiderata_rows",
     "desideratum_code",
     "desideratum_label",
+    "ordering_label",
     "duration_text",
     "margin_cell",
     "missing_entry_text",

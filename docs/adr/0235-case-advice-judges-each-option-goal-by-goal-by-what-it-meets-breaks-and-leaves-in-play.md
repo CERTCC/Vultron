@@ -121,7 +121,7 @@ Chosen option: "Judge each option desideratum by desideratum, with a state and a
    A one-participant view shows every desideratum that concerns that participant, shared ones included, and notes a no-harm option that harms another vendor.
 8. **A hindsight mark grades a step by the options open before it.**
    The step is **not beaten** when no open option beat it, or **beaten** when one did, and the mark names that option and the desiderata on which it would have done better.
-   Every mark says what the step gained, lost and traded.
+   Every mark says what the step gained and lost, and a step that did both is a trade, whose mark says what it traded for what.
    *Chance* (an event that no participant chooses), *not graded* (with a reason), and *no change* stay as they are.
 9. **One list of what a participant could do next.**
    The list holds the open options and the good practices.
