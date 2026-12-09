@@ -232,7 +232,7 @@ The step is **not beaten** when no open option beats it, and **beaten** when one
 An option beats the step when it is at least as good on every desideratum and better on one.
 A step that is better on one desideratum and worse on another than some option is a trade-off with that option, so it is not beaten.
 A beaten step names each option that beats it, with that option's state change on each desideratum where it does better.
-Every beaten or not-beaten mark then lists what the step did, with the state change of each desideratum, such as `in play, toss-up → met`:
+Every beaten or not-beaten mark then lists what the step did, with the state change of each desideratum, such as `in play → met` or `in play, unlikely → in play, toss-up`:
 
 - **Gained**: the step met the desideratum, or moved it to a higher likelihood zone.
 - **Lost**: the step broke the desideratum, or moved it to a lower likelihood zone.

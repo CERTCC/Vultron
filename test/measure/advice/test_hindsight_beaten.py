@@ -15,7 +15,7 @@
 before it, with what it gained, lost and traded (ADR-0235).
 
 The verdicts are read on the synthetic cases of
-:mod:`test.measure.advice.cases`, the state changes on a judgement built by
+:mod:`test.measure.advice.cases`, the state changes on a judgment built by
 hand so that each kind of move is pinned, and the joint point on a recorded
 case's ledger.
 """
@@ -29,28 +29,36 @@ from pydantic import ValidationError
 from test.measure.advice.cases import CASES, Case
 from test.measure.advice.hindsight_cases import (
     _BEFORE,
-    _FIX,
     _FIXED,
     _TOP_HARM_FREE,
     _VENDOR,
     _advice,
 )
+from test.measure.history.builders import (
+    VENDOR,
+    Ledger,
+    seat_vendor,
+    status,
+)
 from vultron.core.states.cs import CS
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.demo.recordings.layout import recording_path
 from vultron.measure.advice import case_advice, hindsight_mark
+from vultron.measure.advice.case import AllowedOption
 from vultron.measure.advice.goals import GoalJudgment, Mark, Zone
 from vultron.measure.advice.hindsight import (
     BeatingOption,
     GoalChange,
     StepGoals,
     Verdict,
+    judged_point,
     point_goals,
     step_goals,
 )
 from vultron.measure.advice.judgment import (
     CaseJudgment,
     Group,
+    Option,
     OptionJudgment,
     advise_judgments,
     better_on,
@@ -67,6 +75,7 @@ from vultron.measure.standing import (
     CSOption,
     DesideratumStatus,
     case_point,
+    case_standing,
     joint_step,
 )
 
@@ -285,27 +294,31 @@ def test_a_step_is_judged_against_every_option_open_at_its_point(
     tmp_path: Path,
 ) -> None:
     """The joint point of a recorded case's standing: each listed option's
-    verdict is the judgement of every open option there, and an option that
+    verdict is the judgment of every open option there, and an option that
     beats it is named by the listed option that makes it."""
     point = case_point(_cut_ledger("rv", 18, tmp_path))
+    judged = judged_point(point)
     assert point.prefix is not None
+    assert judged is not None
     advice = case_advice(point.record)
-    listed = [m.option for m in advice.options]
+    listed = [m.option for m in reversed(advice.options)]
     judgment = judge_options(point.prefix)
-    named = {joint_step(point.prefix, point.numbers, m): m for m in listed}
+    first: dict[Option, AllowedOption] = {}
+    for m in listed:
+        first.setdefault(joint_step(point.prefix, point.numbers, m), m)
     verdicts = set()
     for option in listed:
-        goals = point_goals(point, option, reversed(listed))
+        goals = point_goals(judged, option, listed)
         advised = judgment.of(joint_step(point.prefix, point.numbers, option))
         verdicts.add(goals.verdict)
         assert (goals.verdict is Verdict.BEATEN) == (
             advised.group is Group.BEATEN
         )
-        for beating in goals.beaten_by:
-            assert beating.option is not None
-            step = joint_step(point.prefix, point.numbers, beating.option)
-            assert str(step.event) == beating.event
-            assert step in named
+        for beating, by in zip(
+            goals.beaten_by, advised.beaten_by, strict=True
+        ):
+            assert beating.event == str(by.option.event)
+            assert beating.option == first.get(by.option)
     assert verdicts == set(Verdict)
 
 
@@ -319,8 +332,26 @@ def test_a_point_with_no_joint_point_judges_no_step(tmp_path: Path) -> None:
     (ledger,) = read_case_ledgers([path]).cases.values()
     point = case_point(ledger)
     assert (point.prefix, point.numbers) == (None, {})
-    with pytest.raises(ValueError, match="joint point"):
-        point_goals(point, _FIX, [])
+    assert judged_point(point) is None
+
+
+def test_a_case_the_walk_cannot_place_has_no_joint_point() -> None:
+    """A fix ready at RM Received is no state of the walk: the point keeps
+    its vendors' numbers but has no joint point, so no step is judged goal
+    by goal there, and every option says why it is not scored."""
+    ledger = Ledger()
+    ledger.standard_genesis()
+    seat_vendor(ledger, VENDOR, "Vf")
+    ledger.add_status(VENDOR, status("v-F", VENDOR, "RECEIVED", vf="VF"))
+    point = case_point(ledger.case_ledger())
+    assert point.prefix is None
+    assert point.numbers == {VENDOR: 1}
+    assert judged_point(point) is None
+    assert all(
+        m.changes is None
+        for m in point.record.options
+        if m.option.source != m.option.destination
+    )
 
 
 def test_a_listed_option_with_no_joint_step_names_no_beating_option(
@@ -329,12 +360,13 @@ def test_a_listed_option_with_no_joint_step_names_no_beating_option(
     """An option of no vendor names no joint step, so it names no option
     that beats the step: the beating option keeps its event alone."""
     point = case_point(_cut_ledger("rv", 18, tmp_path))
-    assert point.prefix is not None
+    judged = judged_point(point)
+    assert judged is not None
     advice = case_advice(point.record)
     beaten = next(
         m.option
         for m in advice.options
-        if point_goals(point, m.option, []).beaten_by
+        if point_goals(judged, m.option, []).beaten_by
     )
     stranger = CSOption(
         participant="https://example.org/actors/stranger",
@@ -342,7 +374,7 @@ def test_a_listed_option_with_no_joint_step_names_no_beating_option(
         source=CS.Vfdpxa,
         destination=CS.VFdpxa,
     )
-    goals = point_goals(point, beaten, [stranger])
+    goals = point_goals(judged, beaten, [stranger])
     assert all(b.option is None for b in goals.beaten_by)
 
 
@@ -366,4 +398,5 @@ def test_a_case_point_holds_the_record_its_standing_reads(
     ledger = _cut_ledger("rv", 18, tmp_path)
     point = case_point(ledger)
     assert isinstance(point, CasePoint)
+    assert point.record == case_standing(ledger)
     assert set(point.numbers) == set(point.record.vendors)

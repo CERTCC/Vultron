@@ -14,13 +14,13 @@
 """A step graded goal by goal: **beaten** or **not beaten** by the options
 open just before it, with what it gained, lost and traded (ADR-0235).
 
-:func:`step_goals` reads the goal-by-goal judgement of the options open just
+:func:`step_goals` reads the goal-by-goal judgment of the options open just
 before an entry (:func:`~vultron.measure.advice.judge_options`) and finds the
 step the entry took among them.  The step is beaten when an open option beats
 it (:func:`~vultron.measure.advice.beats`, SHD-09-024), and each option that
 beats it is named with the desiderata on which it does better
 (:func:`~vultron.measure.advice.better_on`, SHD-09-025).  Every verdict lists
-what the step did to each desideratum of the case, with the judgement's own
+what the step did to each desideratum of the case, with the judgment's own
 moves (SHD-09-026):
 
 * **gained**: the desiderata it met or raised to a higher zone: the
@@ -35,6 +35,11 @@ moves (SHD-09-026):
 A desideratum the step leaves with no case to answer is none of these: it is
 no loss (SHD-03-011).
 
+The options compared are every open option of the case's joint model, as
+the case advice judges them (:func:`judged_point`), not only the steps that the
+listed options of the band advice make: a beating option that no listed
+option makes is named by its joint event, such as ``F_2``.
+
 These verdicts sit beside the band-based grades of :mod:`.grade`, which stay
 until the new comparison is checked.  Nothing here writes anything
 (CEH-01-002).
@@ -44,6 +49,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from enum import StrEnum
+from typing import NamedTuple
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -55,11 +61,13 @@ from vultron.measure.advice.judgment import (
     judge_options,
 )
 from vultron.measure.baselines import EventKind
+from vultron.measure.baselines.values import CasePrefix
 from vultron.measure.standing import (
     CasePoint,
     DesideratumStatus,
     NoJointStep,
     joint_step,
+    vendors_by_number,
 )
 from vultron.primitives import NonEmptyString
 
@@ -203,7 +211,7 @@ def step_goals(
     SHD-09-026).
 
     Args:
-        judgment: The goal-by-goal judgement of the options open just
+        judgment: The goal-by-goal judgment of the options open just
             before the entry, *step* among them.
         step: The step the entry took.
         vendors: Each vendor's participant, by its number in the joint
@@ -244,15 +252,51 @@ def step_goals(
     )
 
 
+class JudgedPoint(NamedTuple):
+    """Where the case stood before an entry, and the goal-by-goal judgment
+    of every option open there, worked out once for every step graded from
+    it.
+
+    Fields:
+        prefix: The case's point in its joint model.
+        numbers: Each vendor's number there, by participant.
+        judgment: Every open option there, judged on every desideratum of
+            the case (:func:`~vultron.measure.advice.judge_options`).
+    """
+
+    prefix: CasePrefix
+    numbers: dict[str, int]
+    judgment: CaseJudgment
+
+
+def judged_point(point: CasePoint) -> JudgedPoint | None:
+    """*point*'s open options, judged goal by goal (SHD-09-002, SHD-09-024).
+
+    Every open option of the case's joint model is judged on every
+    desideratum of the case (SHD-03-010), and a desideratum over an event
+    the case's source cannot observe is unknown and left out of every
+    comparison (CRD-02-005).
+
+    Returns:
+        The judged point, or ``None`` when *point* has no joint point: its
+        ledger has a gap, it has no vendor, or a vendor stands where the
+        joint model has no state.
+    """
+    prefix, case = point.prefix, point.record.case
+    if prefix is None or case is None:
+        return None
+    judgment = judge_options(prefix, unobservable=case.unobservable)
+    return JudgedPoint(prefix, point.numbers, judgment)
+
+
 def _named_steps(
-    point: CasePoint, options: Iterable[AllowedOption]
+    judged: JudgedPoint, options: Iterable[AllowedOption]
 ) -> dict[Option, AllowedOption]:
-    """The first of *options* that makes each joint step from *point*."""
-    assert point.prefix is not None
+    """The first of *options* that makes each joint step from *judged*."""
     named: dict[Option, AllowedOption] = {}
     for option in options:
         try:
-            step = joint_step(point.prefix, point.numbers, option)
+            step = joint_step(judged.prefix, judged.numbers, option)
         except NoJointStep:
             continue
         named.setdefault(step, option)
@@ -260,46 +304,39 @@ def _named_steps(
 
 
 def point_goals(
-    point: CasePoint,
+    judged: JudgedPoint,
     taken: AllowedOption,
     listed: Iterable[AllowedOption],
 ) -> StepGoals:
-    """The step *taken* names from *point*, graded goal by goal against
-    every option open there (SHD-09-002, SHD-09-024).
-
-    Every desideratum of the case is judged (SHD-03-010), and a desideratum
-    over an event the case's source cannot observe is unknown and left out
-    of every comparison (CRD-02-005).
+    """The step *taken* names, graded goal by goal against every option
+    open at *judged* (SHD-09-002, SHD-09-024).
 
     Args:
-        point: Where the case stood just before the entry
-            (:func:`~vultron.measure.standing.case_point`).
+        judged: Where the case stood just before the entry, with its open
+            options judged (:func:`judged_point`).
         taken: The option of the case advice the entry made.
         listed: The options of the case advice there, which name the
-            options that beat the step.
+            options that beat the step: the first that makes each joint
+            step names it.
 
     Raises:
-        ValueError: *point* has no joint point to judge from.
         NoJointStep: *taken* names no step of the case's joint model.
     """
-    prefix, case = point.prefix, point.record.case
-    if prefix is None or case is None:
-        raise ValueError("a step is judged from the case's joint point")
-    judgment = judge_options(prefix, unobservable=case.unobservable)
-    vendors = {n: participant for participant, n in point.numbers.items()}
     return step_goals(
-        judgment,
-        joint_step(prefix, point.numbers, taken),
-        vendors,
-        _named_steps(point, listed),
+        judged.judgment,
+        joint_step(judged.prefix, judged.numbers, taken),
+        vendors_by_number(judged.numbers),
+        _named_steps(judged, listed),
     )
 
 
 __all__ = [
     "BeatingOption",
     "GoalChange",
+    "JudgedPoint",
     "StepGoals",
     "Verdict",
+    "judged_point",
     "point_goals",
     "step_goals",
 ]

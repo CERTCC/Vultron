@@ -58,6 +58,7 @@ from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_reading import CaseReading
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.advice import CaseAdvice, case_advice
+from vultron.measure.advice.hindsight import JudgedPoint, judged_point
 from vultron.measure.history import (
     CaseEventHistory,
     NarrativeLine,
@@ -353,13 +354,22 @@ class PointAdvice(NamedTuple):
 
     Fields:
         advice: The case advice (ADR-0200).
-        point: Where the case stood there
-            (:func:`~vultron.measure.standing.case_point`), which grades a
-            step goal by goal (ADR-0235).
+        point: Where the case stood there, with its open options judged
+            goal by goal (ADR-0235,
+            :func:`~vultron.measure.advice.hindsight.judged_point`);
+            ``None`` when the case has no joint point there.
     """
 
     advice: CaseAdvice
-    point: CasePoint
+    point: JudgedPoint | None
+
+
+def _ledger_point(
+    entries: Sequence[CaseLedgerEntry], unobservable: frozenset[CSEvent]
+) -> CasePoint | None:
+    """Where the case stands at the last of *entries*; ``None`` with none."""
+    ledger = _ledger_of(entries)
+    return None if ledger is None else case_point(ledger, unobservable)
 
 
 def ledger_point_advice(
@@ -367,7 +377,8 @@ def ledger_point_advice(
     unobservable: frozenset[CSEvent] = frozenset(),
 ) -> PointAdvice | None:
     """The case advice open at the last of *entries* (ADR-0200), with the
-    case's point there, both read from one standing.
+    case's point there and its options judged goal by goal, all read from
+    one standing, so a caller that keeps the result keeps the judgment.
 
     *entries* are a reading's ledger, or its first entries, and
     *unobservable* the case-state events the reading declares its source
@@ -380,11 +391,10 @@ def ledger_point_advice(
         The advice and the point, or ``None`` when there is no entry, which
         leaves no standing to advise from.
     """
-    ledger = _ledger_of(entries)
-    if ledger is None:
+    point = _ledger_point(entries, unobservable)
+    if point is None:
         return None
-    point = case_point(ledger, unobservable)
-    return PointAdvice(case_advice(point.record), point)
+    return PointAdvice(case_advice(point.record), judged_point(point))
 
 
 def ledger_advice(
@@ -392,14 +402,15 @@ def ledger_advice(
     unobservable: frozenset[CSEvent] = frozenset(),
 ) -> CaseAdvice | None:
     """The case advice open at the last of *entries*: the advice of
-    :func:`ledger_point_advice`, which says what it reads.
+    :func:`ledger_point_advice`, which says what it reads, without judging
+    the options goal by goal.
 
     Returns:
         The advice, or ``None`` when there is no entry, which leaves no
         standing to advise from.
     """
-    found = ledger_point_advice(entries, unobservable)
-    return None if found is None else found.advice
+    point = _ledger_point(entries, unobservable)
+    return None if point is None else case_advice(point.record)
 
 
 def prefix_advice(reading: CaseReading, count: int) -> CaseAdvice | None:

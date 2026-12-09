@@ -170,7 +170,13 @@ def test_a_shaded_mark_takes_its_layers_shade_on_its_bands_legend() -> None:
     )
 
 
-def _change(after: DesideratumStatus, **fields: Any) -> GoalChange:
+def _change(
+    after: DesideratumStatus,
+    *,
+    before_zone: Zone | None = None,
+    after_zone: Zone | None = None,
+    mark: Mark | None = None,
+) -> GoalChange:
     return GoalChange(
         desideratum=r"$\evF \prec \evP$",
         first=EventKind.F,
@@ -178,7 +184,9 @@ def _change(after: DesideratumStatus, **fields: Any) -> GoalChange:
         vendor=VENDOR,
         before=DesideratumStatus.IN_PLAY,
         after=after,
-        **fields,
+        before_zone=before_zone,
+        after_zone=after_zone,
+        mark=mark,
     )
 
 
@@ -202,7 +210,7 @@ def test_a_goal_change_reads_as_its_desideratum_vendor_and_states() -> None:
     )
 
 
-@pytest.mark.spec("SHD-09-024")
+@pytest.mark.spec("SHD-09-026")
 def test_a_not_beaten_line_lists_what_its_step_gained_lost_and_traded() -> (
     None
 ):

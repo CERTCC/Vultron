@@ -33,6 +33,7 @@ from vultron.core.models.case_reading import CaseReading
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.advice import CaseAdvice
 from vultron.measure.advice.hindsight import (
+    JudgedPoint,
     NarrativeMark,
     consent_entries,
     embargo_ended_on_own_terms,
@@ -40,7 +41,6 @@ from vultron.measure.advice.hindsight import (
 )
 from vultron.measure.history import ReachedState, derive_case_steps
 from vultron.measure.ledger import actor_uri, payload_of
-from vultron.measure.standing import CasePoint
 from vultron.shadow.analysis import (
     PointAdvice,
     ledger_point_advice,
@@ -59,7 +59,7 @@ def _readers(
     advice_of: AdviceOf,
     entries: tuple[CaseLedgerEntry, ...],
     unobservable: frozenset[CSEvent],
-) -> tuple[Callable[[], CaseAdvice | None], Callable[[], CasePoint | None]]:
+) -> tuple[Callable[[], CaseAdvice | None], Callable[[], JudgedPoint | None]]:
     """The advice and the point after *entries*, worked out once, and only
     when one of them is asked for."""
     read = cache(partial(advice_of, entries, unobservable))
@@ -68,7 +68,7 @@ def _readers(
         found = read()
         return None if found is None else found.advice
 
-    def point() -> CasePoint | None:
+    def point() -> JudgedPoint | None:
         found = read()
         return None if found is None else found.point
 

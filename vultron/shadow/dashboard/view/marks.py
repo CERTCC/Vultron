@@ -43,7 +43,7 @@ from vultron.measure.advice.hindsight import (
 )
 from vultron.measure.history import NarrativeLine
 from vultron.shadow.dashboard.view.bands import option_label
-from vultron.shadow.dashboard.view.desiderata import DESIDERATUM_EVENT_LABELS
+from vultron.shadow.dashboard.view.desiderata import ordering_label
 from vultron.shadow.dashboard.view.labels import Row, actor_label
 from vultron.shadow.dashboard.view.narrative import narrative_rows
 from vultron.shadow.dashboard.view.shades import Shade, band_legend_shades
@@ -108,7 +108,7 @@ def _state_text(state: str, zone: str | None) -> str:
 
 def goal_change_text(change: GoalChange, names: Mapping[str, str]) -> str:
     """One desideratum's state change, in words: ``Fix Ready before Public
-    Awareness for Vendor (in play, toss-up → met)``.  An in-play desideratum
+    Awareness for Vendor (in play → met)``.  An in-play desideratum
     adds its move mark: ``(in play, toss-up → in play, likely, +)``."""
     moved = (
         f"{_state_text(change.before, change.before_zone)} →"
@@ -117,8 +117,7 @@ def goal_change_text(change: GoalChange, names: Mapping[str, str]) -> str:
     if change.mark is not None:
         moved += f", {change.mark}"
     return (
-        f"{DESIDERATUM_EVENT_LABELS[change.first]} before"
-        f" {DESIDERATUM_EVENT_LABELS[change.second]} for"
+        f"{ordering_label(change.first, change.second)} for"
         f" {actor_label(change.vendor, names)} ({moved})"
     )
 

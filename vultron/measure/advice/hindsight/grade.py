@@ -27,7 +27,11 @@ from vultron.measure.advice.case import (
     CaseAdvice,
     UnbandedOption,
 )
-from vultron.measure.advice.hindsight.beaten import StepGoals, point_goals
+from vultron.measure.advice.hindsight.beaten import (
+    JudgedPoint,
+    StepGoals,
+    point_goals,
+)
 from vultron.measure.advice.hindsight.chance import (
     made_chance,
     unchosen_publicity,
@@ -53,7 +57,6 @@ from vultron.measure.advice.hindsight.taken import (
 )
 from vultron.measure.history import CaseEventHistory, ReachedState
 from vultron.measure.history.kinds import CONSENT_KINDS
-from vultron.measure.standing import CasePoint
 
 
 def _best_band(advice: CaseAdvice) -> Band | None:
@@ -67,7 +70,7 @@ def _best_band(advice: CaseAdvice) -> Band | None:
 def _goals(
     advised: AdvisedOption,
     advice: CaseAdvice,
-    point_before: Callable[[], CasePoint | None] | None,
+    point_before: Callable[[], JudgedPoint | None] | None,
 ) -> StepGoals | None:
     """*advised* graded goal by goal from the point *point_before* gives;
     ``None`` with no point reader.
@@ -90,7 +93,7 @@ def _graded(
     log_index: int,
     advised: AdvisedOption,
     advice: CaseAdvice,
-    point_before: Callable[[], CasePoint | None] | None,
+    point_before: Callable[[], JudgedPoint | None] | None,
 ) -> NarrativeMark:
     goals = _goals(advised, advice, point_before)
     if advised.band is Band.UNHELPFUL:
@@ -162,7 +165,7 @@ def hindsight_mark(
     *,
     ended_on_own_terms: bool = False,
     changes_consent: bool = False,
-    point_before: Callable[[], CasePoint | None] | None = None,
+    point_before: Callable[[], JudgedPoint | None] | None = None,
 ) -> NarrativeMark:
     """The hindsight mark of the entry at *log_index* (#6672, #6888).
 
@@ -189,9 +192,9 @@ def hindsight_mark(
             consent (:func:`consent_entries`).  An entry that changes no
             other state is then not graded, since the case advice weighs
             no consent, rather than neutral.
-        point_before: Gives where the case stood just before the entry, as
-            :func:`~vultron.measure.standing.case_point` reads it, the
-            point *advice_before*'s advice was read from.  When given, a
+        point_before: Gives where the case stood just before the entry,
+            the point *advice_before*'s advice was read from, with its open
+            options judged (:func:`~.beaten.judged_point`).  When given, a
             line whose option has a band is also graded goal by goal:
             beaten or not beaten by the options open there, with what it
             gained, lost and traded (SHD-09-024 to SHD-09-026).  It is

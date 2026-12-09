@@ -480,7 +480,7 @@ def test_a_reading_with_no_entry_has_no_marks() -> None:
     assert narrative_marks(reading) == ()
 
 
-@pytest.mark.spec("SHD-09-026")
+@pytest.mark.spec("SHD-09-024")
 def test_every_line_whose_option_has_a_band_is_graded_goal_by_goal() -> None:
     """ADR-0235: a line whose step took a banded option is beaten or not
     beaten by the options open before it; a chance, not-graded or no-change

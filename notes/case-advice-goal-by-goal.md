@@ -82,6 +82,28 @@ Reason: ADR-0235 reports a failed expectation to a person. A test that fails
 on an uncited failure makes a change that breaks a sound expectation visible
 in its own PR, and the cited blind spots stay visible without turning CI red.
 
+### A hindsight step is compared with every open joint option
+
+A hindsight mark's *beaten* or *not beaten* compares the step with every open
+option of the case's joint model (`judge_options` at the point before the
+entry), not only the steps the band advice's listed options make. A beating
+option is named by the first listed option that makes the same joint step, and
+by its joint event, such as `F_2`, when none does.
+
+Reason: the case advice of ADR-0235 judges the joint model's open options, so
+the mark and the advice page compare the same set (SHD-09-024, #7156).
+
+### Gained, lost and traded split the step's moves by zone
+
+A hindsight mark lists as **gained** the desiderata met or raised to a higher
+zone, as **lost** those broken or moved to a lower zone, and as **traded**
+those raised or lowered inside their zone. A desideratum that no longer
+applies is in none of them.
+
+Reason: a change inside a zone keeps its mark but is neither a gain nor a
+harm, as for the no-harm test (SHD-03-011). The reading of "traded" is built
+while the maintainer's answer on it is pending (SHD-09-026, #7156).
+
 ## Order of Work
 
 1. #7131 gives the desideratum status its six states. The judgement uses that

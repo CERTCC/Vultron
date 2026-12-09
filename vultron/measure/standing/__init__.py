@@ -49,6 +49,7 @@ from vultron.measure.standing.joint import (
     embargo_end,
     joint_step,
     vendor_numbers,
+    vendors_by_number,
 )
 from vultron.measure.standing.margins import (
     DesideratumMargin,
@@ -119,4 +120,5 @@ __all__ = [
     "scored_option",
     "scored_vendors",
     "vendor_numbers",
+    "vendors_by_number",
 ]

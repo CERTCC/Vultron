@@ -63,6 +63,7 @@ from vultron.measure.standing.joint import (
     case_prefix,
     joint_step,
     vendor_numbers,
+    vendors_by_number,
 )
 from vultron.measure.standing.model import (
     CaseStanding,
@@ -210,8 +211,9 @@ def scored_option(
     reason = _unobservable_reason(option, outcomes, unobservable)
     if reason is not None:
         return ScoredOption(option=option, unscored=reason)
-    vendors = {n: participant for participant, n in numbers.items()}
-    return ScoredOption(option=option, changes=_changes(outcomes, vendors))
+    return ScoredOption(
+        option=option, changes=_changes(outcomes, vendors_by_number(numbers))
+    )
 
 
 def _options_of(
