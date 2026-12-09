@@ -32,6 +32,7 @@ from vultron.measure.advice.judgment import (
     beats,
     better_on,
     case_desiderata,
+    is_neutral,
     is_no_harm,
     judge_option,
     judge_options,
@@ -270,17 +271,25 @@ def test_the_advice_puts_no_harm_options_first_then_trade_offs_then_beaten_ones(
     assert by[trade_off] == ()
 
 
-def test_an_option_that_changes_nothing_and_that_nothing_beats_is_a_trade_off() -> (
+@pytest.mark.spec("SHD-03-011")
+def test_an_option_that_nothing_beats_and_that_moves_no_desideratum_is_neutral() -> (
     None
 ):
-    """With no no-harm option open, an option that gains and loses nothing
-    is among the options nothing beats, with nothing to give up."""
+    """An option that meets, raises, breaks and lowers nothing, and that
+    nothing beats, is neutral, shown after the trade-offs.  A fall inside a
+    zone is a loss, so an option with only that is a trade-off."""
     still = _option(0, _same(_K1), _same(_K2))
     trade_off = _option(1, _met(_K1), _broken(_K2))
-    placed = advise_judgments([still, trade_off])
-    assert [a.group for a in placed] == [Group.TRADE_OFF, Group.TRADE_OFF]
-    assert still.gives_up == ()
-    assert still.gains == ()
+    dips = _option(2, _same(_K1), _in_play(_K2, Fraction(49, 100)))
+    placed = advise_judgments([still, trade_off, dips])
+    assert [(a.judgment, a.group) for a in placed] == [
+        (trade_off, Group.TRADE_OFF),
+        (dips, Group.TRADE_OFF),
+        (still, Group.NEUTRAL),
+    ]
+    assert is_neutral(still)
+    assert not is_neutral(trade_off)
+    assert not is_neutral(dips)
 
 
 @pytest.mark.parametrize(

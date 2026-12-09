@@ -47,15 +47,22 @@ from vultron.measure.advice.judgment import (
 from vultron.measure.baselines import VendorDesideratum, scope_desiderata
 from vultron.measure.standing import DesideratumStatus
 
-_WITH_UNAWARE_EMBARGO = frozenset(
-    {"ready-unready-unaware embargo", "deployed-ready-unready-unaware embargo"}
+_WITH_EMBARGO = frozenset(
+    {
+        "ready-unready embargo",
+        "unready-unready embargo",
+        "ready-unready-unaware embargo",
+        "deployed-ready-unready-unaware embargo",
+        "ready-unready embargo, three coordinator options",
+    }
 )
 
 FAILS: dict[str, tuple[frozenset[str], str]] = {
     # The chance model gives an embargo revision no effect (#6492), so the
-    # notice to the unaware vendor beats it, and a beaten option is shown
-    # after publication now, which nothing beats.
-    "P2": (_WITH_UNAWARE_EMBARGO, "SHD-03-011"),
+    # extension moves no desideratum.  With an unaware vendor the notice
+    # beats it; otherwise it is neutral.  Either way it is shown after
+    # publication now, a trade-off that nothing beats.
+    "P2": (_WITH_EMBARGO, "SHD-03-011"),
 }
 """The cases each pathology fails, and the requirement the failure challenges;
 a pathology not listed fails none."""

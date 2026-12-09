@@ -24,7 +24,8 @@ whole case's desiderata; a view picks only whose options are listed:
   breaks none and moves none to a lower zone (:func:`is_no_harm`,
   SHD-03-011);
 * the advice shows the options that no option beats first, no-harm
-  options before trade-offs, and names for each beaten option the options
+  options before trade-offs and trade-offs before neutral options, which
+  change nothing the advice judges, and names for each beaten option the options
   that beat it and the desiderata on which they do better
   (:attr:`CaseJudgment.options`, SHD-03-011).
 
@@ -181,15 +182,33 @@ def is_no_harm(judgment: OptionJudgment) -> bool:
     return bool(judgment.gains) and not judgment.harms
 
 
+def is_neutral(judgment: OptionJudgment) -> bool:
+    """Whether the option meets, raises, breaks and lowers no desideratum
+    of the case (SHD-03-011).
+
+    It changes nothing the advice judges; it may still change the case.
+    """
+    return not judgment.gains and not judgment.gives_up
+
+
 class Group(StrEnum):
     """Where an option comes in the advice, first to last (SHD-03-011)."""
 
     NO_HARM = "no harm"
     TRADE_OFF = "trade-off"
+    #: An option that nothing beats and that meets, raises, breaks and
+    #: lowers no desideratum: it changes nothing the advice judges, though
+    #: it still changes the case.
+    NEUTRAL = "neutral"
     BEATEN = "beaten"
 
 
-GROUP_ORDER: tuple[Group, ...] = (Group.NO_HARM, Group.TRADE_OFF, Group.BEATEN)
+GROUP_ORDER: tuple[Group, ...] = (
+    Group.NO_HARM,
+    Group.TRADE_OFF,
+    Group.NEUTRAL,
+    Group.BEATEN,
+)
 """The order the advice shows the groups in."""
 
 
@@ -205,8 +224,8 @@ class AdvisedJudgment(NamedTuple):
 
     Fields:
         judgment: The option and its judgment on each desideratum.
-        group: No harm or trade-off among the options nothing beats, or
-            beaten.
+        group: No harm, trade-off or neutral among the options nothing
+            beats, or beaten.
         beaten_by: Each option that beats it, with the desiderata it does
             better on; empty unless *group* is beaten.
     """
@@ -230,9 +249,9 @@ class CaseJudgment(NamedTuple):
         viewer: The participant whose view it is: its options are listed,
             the needed events are sorted for it and the asks come from it;
             ``None`` for the whole case.
-        options: Each option's place, no-harm options first, then the other
-            options nothing beats, then the beaten ones; in the order the
-            options were given inside each group.
+        options: Each option's place, no-harm options first, then the
+            trade-offs, then the neutral options, then the beaten ones; in
+            the order the options were given inside each group.
     """
 
     desiderata: tuple[VendorDesideratum, ...]
@@ -296,6 +315,8 @@ def advise_judgments(
             group = Group.BEATEN
         elif is_no_harm(judgment):
             group = Group.NO_HARM
+        elif is_neutral(judgment):
+            group = Group.NEUTRAL
         else:
             group = Group.TRADE_OFF
         placed.append(AdvisedJudgment(judgment, group, winners))

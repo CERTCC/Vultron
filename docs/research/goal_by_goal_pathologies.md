@@ -39,6 +39,8 @@ Option X **beats** option Y when X is at least as good as Y on every desideratum
 A **no-harm option** gains on at least one desideratum, breaks none, and moves none to a lower zone.
 A fall inside a zone keeps its `−` mark, but it is no harm.
 The advice shows the options that no option beats first, the no-harm options before the trade-offs.
+A **neutral option** is one that no option beats and that meets, raises, breaks and lowers nothing: it changes nothing the advice judges, though it still changes the case.
+The neutral options follow the trade-offs.
 Then it shows each beaten option, with the options that beat it.
 
 !!! info "In the reference implementation"
@@ -76,7 +78,7 @@ The last column says whether a case built for the pathology holds or fails, for 
 | Pathology | Cases that fail | Cases that test it | Built case |
 |---|---|---|---|
 | P1 | 0 | 4 | none |
-| P2 | 2 | 5 | none |
+| P2 | 5 | 5 | none |
 | P3 | 0 | 9 | none |
 | P4 | 0 | 0 | holds |
 | P5 | 0 | 5 | none |
@@ -88,12 +90,13 @@ The test `test/measure/advice/test_goal_pathologies.py` records the failed cases
 
 ### What the comparison fails
 
-**P2** fails in the two cases with an unaware vendor and an active embargo: ready-unready-unaware and deployed-ready-unready-unaware.
-In the chance model, an embargo extension changes no likelihood (#6492).
-The notice to the unaware vendor gains on that vendor's desiderata and loses on none, so it beats the extension.
+**P2** fails in each of the five cases with an active embargo.
+In the chance model, an embargo extension changes no likelihood (#6492), so the extension meets, raises, breaks and lowers nothing.
+In the two cases with an unaware vendor, the notice to that vendor gains on its desiderata and loses on none, so it beats the extension.
+In the other three cases, no option beats the extension, so it is a neutral option.
 Publication now is a trade-off that no option beats.
-Thus the advice shows publication now above the beaten extension.
-The failure challenges SHD-03-011, the rule that each beaten option comes after every option that no option beats, whatever beats it.
+Thus the advice shows publication now above the extension: above a beaten option in two cases, and above a neutral option in three.
+The failure challenges SHD-03-011, the rule that puts the trade-offs before the neutral options and each beaten option after every option that no option beats.
 The bands failed P2 for the same blind spot of the chance model, in another case.
 
 ### What the comparison passes
@@ -108,7 +111,7 @@ The bands failed P2 for the same blind spot of the chance model, in another case
   It also takes $\evF_i \prec \evExOwn$ out of each vendor's reach, which is not a loss.
 - **P6.** Deferring or closing an accepted report, and an embargo extension, gain on nothing.
   A fix, a deployment, or a notice beats each of them.
-  In the case with three coordinator options, publication now and the extension are trade-offs, and the early end of the embargo is beaten.
+  In the case with three coordinator options, publication now is a trade-off, the extension is a neutral option, and the early end of the embargo is beaten.
 - **P7.** Each fix, deployment and notice is a no-harm option.
   An embargo proposal and an end of the embargo on its own terms are trade-offs, and an early end of the embargo is beaten.
 - **P3.** What each option gives up is exactly what the readings show it breaks, or lowers below its chance value.

@@ -491,10 +491,12 @@ groups:
     - ADR-0235
     statement: >-
       Case advice MUST show the options that no shown option beats first,
-      with the no-harm options before the trade-offs. Each beaten option
+      with the no-harm options before the trade-offs and the trade-offs
+      before the neutral options. Each beaten option
       follows, with every option that beats it and the desiderata on which
       that option does better. A no-harm option meets or raises a
       desideratum of the case, breaks none and moves none to a lower zone.
+      A neutral option meets, raises, breaks and lowers none.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-010
@@ -504,12 +506,15 @@ groups:
       beaten option says what beats it. A desideratum that no longer
       applies is not a loss. A fall inside a zone keeps its mark but is no
       harm, so the no-harm test reads zones, as the comparison does
-      (SHD-03-010).
+      (SHD-03-010). A neutral option changes nothing the advice judges,
+      though it still changes the case.
     verification: >-
       `test/measure/advice/test_judgment.py::test_the_advice_puts_no_harm_options_first_then_trade_offs_then_beaten_ones`
       asserts the order and what each beaten option names, and
       `test/measure/advice/test_judgment.py::test_a_no_harm_option_meets_or_raises_one_and_breaks_or_drops_none_a_zone`
-      asserts the no-harm test.
+      asserts the no-harm test, and
+      `test/measure/advice/test_judgment.py::test_an_option_that_nothing_beats_and_that_moves_no_desideratum_is_neutral`
+      asserts the neutral group.
     stories:
     - story_2026_103
   - id: SHD-03-012

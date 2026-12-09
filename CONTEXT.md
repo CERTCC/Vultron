@@ -400,6 +400,11 @@ An open option that meets or raises at least one desideratum in view, breaks non
 and moves none to a lower zone. A fall inside a zone keeps its − mark but is no harm.
 *Avoid*: safe option, harm-free option, best option
 
+**Neutral option**:
+An open option that no option beats and that meets, raises, breaks and lowers no
+desideratum. It changes nothing the advice judges, though it still changes the case.
+*Avoid*: no-change option, idle option
+
 **Good practice**:
 An action that changes no state the chance model holds, such as monitoring for
 attacks, with the role that takes it, its reason and the positions where it applies.
