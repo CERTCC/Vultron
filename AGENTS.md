@@ -342,7 +342,7 @@ What you decide and what you queue for the maintainer:
 [`asking-the-user.md`](.agents/skills/shared/asking-the-user.md), in every session and
 when skills compose (`learn` → `grill-me`): one question at a time; problem first,
 with your recommendation; behavior, not wording; plain language, every cited ID
-summarized; and run its pre-ask check first.
+summarized; and ask once, never revise.
 
 ---
 

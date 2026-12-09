@@ -194,7 +194,7 @@ other actors receive beyond what the issue asked. A fix that changes a spec,
 note or ADR also holds its PR in draft (`deciding-and-queuing.md` § 7).
 When the bug is a spec-vs-code conflict, the gap is which behavior is right,
 not which text to change. Raise each one now in plain text, per
-`asking-the-user.md` with its pre-ask check run first
+`asking-the-user.md`, each question written once to its rules
 (`completeness-doctrine.md` § "Ask, Then Finish"), build your recommended
 choice, and list it as queued under "Decisions I made" in the PR body. Stop and
 wait only when a "no" would throw away most of the fix, as when the

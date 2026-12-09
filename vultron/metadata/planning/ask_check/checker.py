@@ -12,10 +12,10 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Run both readers on one item and combine their verdicts (#6832 decision 11).
 
-:func:`check_text` is the one entry point: the CLI, the ``Stop`` hook, the
-``AskUserQuestion`` hook and the review queue's enqueue step (#6838) all call
-it with the exact text the maintainer will see. The two readers run at the
-same time, so the check takes as long as the slower one.
+:func:`check_text` is the one entry point: the CLI, the ``AskUserQuestion``
+hook and the review queue's enqueue step (#6838) all call it with the exact
+text the maintainer will see. The two readers run at the same time, so the
+check takes as long as the slower one.
 """
 
 from __future__ import annotations
