@@ -423,3 +423,10 @@ Either merge the dependent validators into one, or guard the later-running one
 against every form of the value the earlier-running one may set, so it seeds
 only when *no* form is present. Same silent-reset family as
 [Shape Guards](#shape-guards-one-canonical-reader-per-dimension-2232).
+
+## Pitfall: A Subclass Field Whose Alias Collides With an Inherited One Is Write-Only
+
+When a subclass declares a field whose alias matches an inherited field's alias,
+serialization and validation resolve the collision in opposite directions, so the
+value written through one field cannot be read back through the other. Give the
+subclass field its own alias (ADR-0100 retired the class that exposed this).

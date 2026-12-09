@@ -4,16 +4,14 @@ status: draft
 kind: plan
 tracks:
   - "#6725"
-  - "#5130"
   - "#3188"
 description: >
-  Design for moving the CSAF case-input mapping to the report receiver: a core
-  conversion turns the stored claims reading, the report and the Offer into a core
-  CaseProposal whose caseInputs the CASE_MANAGER applies, with the CASE_MANAGER's
-  own reading of the document kept as the fallback; the CASE_MANAGER judges every
-  embargo date when it builds the case, and records a passed one as an embargo
-  that was in force and has ended. Holds the requirement text the implementation
-  adds to specs/embargo-policy.yaml (ADR-0184).
+  The report receiver states a CSAF report's case inputs on its proposal, which
+  is built (CP-01-022 to CP-01-029, ADR-0184). What remains is the plan for a
+  proposed end that has passed when the CASE_MANAGER builds the case: record it
+  as an embargo that was in force and has ended, so the case starts at
+  EM.EXITED. Holds the requirement text that work adds to
+  specs/embargo-policy.yaml.
 related_specs:
   - specs/case-proposal.yaml
   - specs/csaf-report-content.yaml
@@ -37,32 +35,8 @@ The report receiver converts the CSAF report it received into the case inputs of
 its `CaseProposal`, and the CASE_MANAGER applies them (ADR-0184). Both sides are
 built: `case_proposal_from_report` in `vultron/core/services/report_case_proposal.py`
 converts, and the CASE_MANAGER's own reading stays for a proposal with no
-`caseInputs`. A passed end recorded as an ended embargo (#6725) is not built.
-
-## Who Computes What
-
-- **The receiver converts once, and the owner may edit.** One core function takes
-  the stored claims reading, the report and the Offer, and returns a core
-  `CaseProposal` whose `caseInputs` are filled by
-  `proposed_case_inputs_from_claims`, the half of the mapping that judges no date.
-  The receiver may change that proposal before the adapter renders it. Core builds
-  no wire object (ARCH-01-001); `as_CaseProposal` is the core `CaseProposal`
-  (ARCH-25-003), and `caseInputs` is its `ProposedCaseInputs`.
-- **The receiver passes dates along unjudged.** `caseInputs` carries the earliest
-  `vulnerabilities[].disclosure_date` as the document states it, and no P. Whether
-  the date has passed is decided when the case is built, which can be well after
-  the receiver's receipt when delivery retries.
-- **The earliest date is enough.** It is the Reporter's proposed end when the
-  Offer proposes none (CSAF-03-001). If it has passed at creation, the case is
-  also public (CSAF-03-003), and the end is one that has passed (below).
-- **The proposal's `caseInputs` is all or nothing.** Present, it speaks for every
-  input and the CASE_MANAGER reads no document; absent, the CASE_MANAGER maps the
-  Offer's document as before. Per-field fallback would refill a list the owner
-  emptied, and cannot tell an unset X or A from one the owner cleared.
-- **The Reporter's proposal stays the Reporter's.** It is the Offer's
-  `proposedEmbargo`, else the converted disclosure date. The owner's side is its
-  actor default on its profile, unchanged: the shorter one becomes active, the
-  longer becomes a pending revision (EP-04-003, EP-04-016).
+`caseInputs` (CP-01-022 to CP-01-029). A passed end recorded as an ended embargo
+(#6725) is not built; this note is the plan for it.
 
 ## A Proposed End That Has Passed
 

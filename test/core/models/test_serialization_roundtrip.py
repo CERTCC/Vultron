@@ -144,7 +144,8 @@ class TestSubclassTypeAlias:
 
 
 class TestCrossModelRoundTrip:
-    """Simulate the outbox_handler conversion: as_Activity.model_dump → VultronActivity.model_validate."""
+    """Simulate the outbox_handler conversion: as_Activity.model_dump →
+    VultronActivity.model_validate."""
 
     def test_as_create_to_vultron_activity_preserves_id(self) -> None:
         """When outbox_handler converts as_Create → VultronActivity, the id must survive."""

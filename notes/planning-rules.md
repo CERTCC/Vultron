@@ -7,7 +7,7 @@ description: >
   current-quarter milestone, the relevance test that sorts work into an objective
   or Health, the 70/20/10 attention budget, and the staggering rule that picks the
   next Epic for a free Focus slot. The current quarter's objectives live in the
-  matching roadmap plan note.
+  matching roadmap plan note, which ends with its quarter.
 related_notes:
   - notes/parallel-development.md
   - notes/epic-themes.md
@@ -24,6 +24,10 @@ Two Paths".
 
 ## Objectives Are Milestones
 
+- **A roadmap note ends with its quarter**, not when its tracked issues close. It
+  stays the current roadmap until the next quarter's note is written, which takes
+  over the year goal; then it is archived. While stretch milestones are open, it
+  tracks their Epics, so `notes-tracks` does not flag it early.
 - **One milestone per objective per quarter**, titled `YYYYQn · <name>` and due
   on the quarter's last day. A milestone is an objective, not a deliverable: an
   objective with several deliverables has one Epic per deliverable, and a closed

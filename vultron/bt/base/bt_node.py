@@ -132,7 +132,8 @@ class BtNode:
 
     def add_children(self) -> None:
         """
-        Adds children to the node. Loops through the _children list and creates a new instance of each child class.
+        Adds children to the node. Loops through the _children list and creates a new
+        instance of each child class.
         """
         if self._children is None:
             return
@@ -150,7 +151,8 @@ class BtNode:
 
     def _pre_tick(self, depth: int = 0) -> None:
         """Called before the node is ticked.
-         Override this method in your subclass if you need to do something before the node is ticked.
+         Override this method in your subclass if you need to do something before the
+         node is ticked.
          Does nothing by default.
 
         Args:
@@ -295,7 +297,8 @@ class BtNode:
             parts.append(f'  {cname}["{fixname(child.name)}"]')
 
             parts.append(f"  {sname} --> {cname}")
-            # recurse through children and return a string representation of the tree below this node
+            # recurse through children and return a string representation of the tree
+            # below this node
             parts.append(child.to_mermaid(depth + 1))
 
         if depth == 0:
@@ -353,7 +356,8 @@ class LeafNode(BtNode):
 class ActionNode(LeafNode):
     """ActionNode is the base class for all action nodes in the Behavior Tree.
     Action nodes are leaf nodes that perform an action.
-    An action node's func() method returns True for success, False for failure, and None for running.
+    An action node's func() method returns True for success, False for failure, and None
+    for running.
     """
 
     name_pfx = "a"
@@ -391,7 +395,8 @@ STATELOG: list[Any] = []
 
 class SnapshotState(BtNode):
     """
-    SnapshotState is a decorator node that takes a snapshot of the blackboard and appends it to the STATELOG list.
+    SnapshotState is a decorator node that takes a snapshot of the blackboard and
+    appends it to the STATELOG list.
     """
 
     name = "Snapshot_state"

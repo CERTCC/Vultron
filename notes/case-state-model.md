@@ -7,7 +7,7 @@ description: >
   action rules and the authored action rules live and the legacy reference
   model's status, which dimensions are per-participant versus per-case,
   role-gated VF/D writes, the two v→V drive paths, the d→D causal gate,
-  append-only status history, the invite-path RM entry point, the same-write
+  append-only status history, the same-write
   promotion out of an ephemeral state, and why the compound CS enum stays.
 related_specs:
   - specs/architecture.yaml (ARCH-12-002)
@@ -21,7 +21,7 @@ related_specs:
 related_notes:
   - notes/activitystreams-semantics.md
   - notes/message-type-reference.md
-  - notes/protocol-event-cascades.md
+  - notes/event-driven-control-flow.md
   - notes/received-status-authorization.md
   - notes/domain-validation.md
   - notes/case-joining.md
@@ -174,17 +174,6 @@ on-behalf trigger trees. The gate is deliberately case-wide, not per vendor
   `CaseLedgerEntry` commit, not an edit to the object's own timestamp, which
   would break the append-only history (CM-02-009).
 
-## Invite-Path Participants Enter at RM.RECEIVED
-
-An invitee's participant record is created inert at `RM.RECEIVED` when the
-CASE_MANAGER sends the stub Invite (CM-11-006), and the stub `Accept` moves no
-RM state (CM-11-001). Accepting a stub agrees to join and to the embargo; it is
-not a judgement of a case the actor has not seen, so recording `RM.VALID` or
-`RM.ACCEPTED` there is wrong. RM then advances only on the participant's own
-reply to the full-case Invite and its `Join`/`Ignore`. This applies to
-post-initialization invitees, not the participants created during case
-initialization (CM-12, CM-13). Full flow: [case-joining.md](case-joining.md).
-
 ## Case-Level Triggers Aggregate Across Participants
 
 A case-level trigger or behavior-tree node (CASE_MANAGER or case owner
@@ -206,10 +195,3 @@ the ADR-0036 dimension objects already give a structured per-dimension view. A
 second structure would duplicate that surface. Likewise, explicit transition
 constructors stay rejected until the ADR-0033 reopen bar is met (see
 [lifecycle-staged-types.md](lifecycle-staged-types.md)).
-
-## A Replica Applies the Ledger, It Does Not Re-Derive (CM-23-016)
-
-A participant's replica is `case(t0)` plus the ledger entries that followed.
-It applies the transitions the ledger records and never re-derives one by
-walking the RM table: the table governs what the CASE_MANAGER may commit, not
-what a replica may infer.

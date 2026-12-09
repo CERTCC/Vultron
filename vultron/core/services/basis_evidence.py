@@ -29,6 +29,10 @@ links point at the same resource: the same ``url.href``, compared as
 written.  The id rule is the one an offered reference meets (CM-34-011); the
 link rule catches two senders that each wrote their own reference, under
 ids of their own, for the one advisory or post.
+
+The module also answers whether a received claim is supported: whether
+every P, X or A a status newly raises has a basis that links evidence
+(:func:`unsupported_signals`, RSH-07-010).
 """
 
 from collections.abc import Iterable
@@ -36,6 +40,11 @@ from dataclasses import dataclass
 
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.case_status import CaseStatus
+from vultron.core.models.embargo_termination import (
+    ThreatSignal,
+    threat_signals_of,
+)
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.public_state_basis import PublicStateBasis
 from vultron.core.ports.case_persistence import CasePersistence
@@ -66,6 +75,36 @@ def basis_evidence(
 ) -> list[CaseReference]:
     """Every evidence reference *bases* link, in order, repeats included."""
     return [reference for basis in bases for reference in basis.evidence]
+
+
+def unsupported_signals(
+    current: CaseStatus, reported: CaseStatus
+) -> list[ThreatSignal]:
+    """The P, X or A *reported* raises over *current* with no evidence.
+
+    A signal *reported* sets and *current* does not is a new claim; it is
+    supported when a basis *reported* states for it links at least one
+    evidence reference (RSH-07-010).  Evidence for X also supports P,
+    because a public exploit makes the vul public, and adopting X sets P
+    (SM-09-003).  A signal *current* already sets is no new claim, so it
+    needs no evidence.  Neither a basis's "who" nor its references' tags
+    are judged: what the evidence shows is the Case Owner's call.
+
+    Returns:
+        The unsupported signals, in ``P``, ``X``, ``A`` order; empty when
+        every new claim is supported or *reported* raises none.
+    """
+    held = set(threat_signals_of(current.pxa.state))
+    supported = {
+        basis.signal for basis in reported.public_state_basis if basis.evidence
+    }
+    if ThreatSignal.X in supported:
+        supported.add(ThreatSignal.P)
+    return [
+        signal
+        for signal in threat_signals_of(reported.pxa.state)
+        if signal not in held and signal not in supported
+    ]
 
 
 def _same_link(first: CaseReference, second: CaseReference) -> bool:
@@ -137,13 +176,10 @@ def evidence_lift(
     return EvidenceLift(new=tuple(new), clashing=tuple(clashing))
 
 
-def received_status_evidence(
+def _received_status(
     dl: CasePersistence, case_id: str, status_id: str
-) -> EvidenceLift:
-    """The evidence the stored status *status_id* links, against *case_id*.
-
-    Read from the status as the append step stored it, as received
-    (RSH-09-016).  A status that embeds no case status states no basis.
+) -> tuple[VulnerabilityCase, ParticipantStatus]:
+    """The case *case_id* and the stored received status *status_id*.
 
     Raises:
         VultronOwnRecordMissingError: no ``VulnerabilityCase`` is stored at
@@ -157,9 +193,46 @@ def received_status_evidence(
     status = dl.read(status_id)
     if not isinstance(status, ParticipantStatus):
         raise VultronOwnRecordMissingError("ParticipantStatus", status_id)
+    return case, status
+
+
+def received_status_evidence(
+    dl: CasePersistence, case_id: str, status_id: str
+) -> EvidenceLift:
+    """The evidence the stored status *status_id* links, against *case_id*.
+
+    Read from the status as the append step stored it, as received
+    (RSH-09-016).  A status that embeds no case status states no basis.
+
+    Raises:
+        VultronOwnRecordMissingError: the case or the status is not stored
+            (:func:`_received_status`).
+    """
+    case, status = _received_status(dl, case_id, status_id)
     if status.case_status is None:
         return EvidenceLift()
     return evidence_lift(dl, case, status.case_status.public_state_basis)
+
+
+def received_unsupported_signals(
+    dl: CasePersistence, case_id: str, status_id: str
+) -> list[ThreatSignal]:
+    """What the stored status *status_id* claims for *case_id* unsupported.
+
+    The :func:`unsupported_signals` of the case status the received status
+    embeds, against the case's current status.  A status that embeds none
+    claims nothing.
+
+    Raises:
+        VultronOwnRecordMissingError: the case or the status is not stored
+            (:func:`_received_status`).
+        ValueError: the case has no case status; every case is created with
+            one, so the store is broken.
+    """
+    case, status = _received_status(dl, case_id, status_id)
+    if status.case_status is None:
+        return []
+    return unsupported_signals(case.current_status, status.case_status)
 
 
 __all__ = [
@@ -167,4 +240,6 @@ __all__ = [
     "basis_evidence",
     "evidence_lift",
     "received_status_evidence",
+    "received_unsupported_signals",
+    "unsupported_signals",
 ]

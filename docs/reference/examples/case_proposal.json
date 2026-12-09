@@ -3,7 +3,7 @@
     "https://www.w3.org/ns/activitystreams",
     "https://certcc.github.io/Vultron/ns/context.jsonld"
   ],
-  "id": "urn:uuid:27de30c4-15bc-4ec2-aadc-83294c9f5388",
+  "id": "urn:uuid:700b7242-5173-4097-8a52-ecf75811488e",
   "type": "CaseProposal",
   "published": "2026-06-01T19:12:00.000000+00:00",
   "updated": "2026-06-01T19:12:00.000000+00:00",

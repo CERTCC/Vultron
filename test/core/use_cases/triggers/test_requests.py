@@ -293,6 +293,9 @@ def test_every_core_request_adds_actor_id_to_a_body_model(
             "pxa_state",
             # A demo route's second step names its first (RSH-08-006).
             "follows_status_id",
+            # The bases a demo route's P, X or A states, read from its body
+            # (``NotifyPublishedRequest``, RSH-07-008).
+            "public_state_basis",
         },
         # The edge's reading of the body's JSON object, so core judges the
         # CSAF document without importing wire (CSAF-04-009, ARCH-01-001).

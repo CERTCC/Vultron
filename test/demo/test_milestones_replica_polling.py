@@ -354,7 +354,8 @@ class _LateOTOfferClient:
 
 
 class TestFindOwnershipTransferOfferForActor:
-    """find_ownership_transfer_offer_for_actor polls Coordinator for the forwarded Offer (Bug #2178)."""
+    """find_ownership_transfer_offer_for_actor polls Coordinator for the forwarded Offer
+    (Bug #2178)."""
 
     def test_returns_forwarded_offer_id_immediately(self) -> None:
         client = _LateOTOfferClient(delay=0)
@@ -792,7 +793,8 @@ class _LateInitializedCaseClient:
 
 
 class TestWaitForInitializedCase:
-    """wait_for_initialized_case polls the CaseActor's store until participants appear (ISSUE-2359)."""
+    """wait_for_initialized_case polls the CaseActor's store until participants appear
+    (ISSUE-2359)."""
 
     def _run(self, client: _LateInitializedCaseClient) -> as_VulnerabilityCase:
         with patch(

@@ -36,6 +36,9 @@ from vultron.metadata.specs.backstop import (
 )
 from vultron.metadata.specs.schema import RFC2119Priority
 
+#: Index into an empty on-disk cache, never the host's (#7036).
+pytestmark = pytest.mark.usefixtures("empty_text_cache")
+
 # ---------------------------------------------------------------------------
 # Diff parsing (SR-12-001)
 # ---------------------------------------------------------------------------

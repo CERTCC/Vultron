@@ -236,10 +236,18 @@ BUILDERS: dict[str, Callable[[], as_Activity]] = {
         _case(), **_sent()
     ),
     "Accept(CaseProposal)": lambda: F.accept_case_proposal_activity(
-        RECEIVER, _proposal(), [SENDER], at=authored_at()
+        RECEIVER,
+        _proposal(),
+        [SENDER],
+        in_reply_to=f"{SENDER}/creates/proposal",
+        at=authored_at(),
     ),
     "Reject(CaseProposal)": lambda: F.reject_case_proposal_activity(
-        RECEIVER, _proposal(), [SENDER], at=authored_at()
+        RECEIVER,
+        _proposal(),
+        [SENDER],
+        in_reply_to=f"{SENDER}/creates/proposal",
+        at=authored_at(),
     ),
     "Update(EmbargoEvent{status: ACTIVE})": lambda: (
         F.activate_embargo_activity(

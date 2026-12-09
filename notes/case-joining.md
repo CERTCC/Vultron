@@ -34,7 +34,7 @@ related_notes:
   - notes/participant-case-replica.md
   - notes/demo-ci-scenario-coverage.md
   - notes/activitystreams-semantics.md
-  - notes/protocol-event-cascades.md
+  - notes/event-driven-control-flow.md
 relevant_packages:
   - vultron/core/participants/recipients
   - vultron/core/participants/stub_reply.py

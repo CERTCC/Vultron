@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from vultron.metadata.git_runner import GitRunner
 from vultron.metadata.planning.heavy_lock import under_heavy_lock
@@ -12,6 +12,7 @@ from vultron.metadata.planning.targeted_tests.index import (
     _is_test_file,
     _no_history,
     _tests_for,
+    build_index,
 )
 from vultron.metadata.specs.backstop import (
     TEST_PREFIX,
@@ -19,6 +20,7 @@ from vultron.metadata.specs.backstop import (
     TestFile,
     base_changed_paths,
     changed_paths,
+    collect_git_changes,
 )
 
 #: Repository-root files that configure every test run (PAD-18-012).
@@ -175,6 +177,35 @@ def select_tests(
         )
     ]
     return selection
+
+
+def source_at(git: GitRunner, commit: str) -> Callable[[str], str | None]:
+    """A reader of a file's source at *commit*; ``None`` when it is absent."""
+
+    def read(path: str) -> str | None:
+        if not git(["ls-tree", "--name-only", commit, "--", path]).strip():
+            return None
+        return git(["show", f"{commit}:{path}"])
+
+    return read
+
+
+def branch_selection(git: GitRunner, root: Path, start: str) -> Selection:
+    """The targeted set for the branch diff from *start*, its merge base.
+
+    The diff is the merge base against the working tree, so uncommitted and
+    untracked work counts. One *start* serves every read, so a fetch between
+    them cannot split the diff across two starting points. ``targeted-tests``
+    prints this set, and ``pyright-changed`` type-checks the test files in it
+    beside the changed files (PAD-18-026).
+    """
+    return select_tests(
+        changed_paths(git, start),
+        collect_git_changes(git, root, start),
+        build_index(root),
+        lambda p: (root / p).is_file(),
+        source_at(git, start),
+    )
 
 
 def pytest_argv(selection: Selection) -> list[str]:

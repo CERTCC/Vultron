@@ -252,6 +252,60 @@ groups:
       asserts the page shows it and no caption says "darkest".
     stories:
     - story_2026_103
+  - id: SHD-03-005
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      The case shadow tool MUST mark each desideratum of a vendor's scope with
+      one of six states. The states are met, broken, in play, no longer
+      applies, unknown and not scored.
+    rationale: >-
+      A case's standing and case advice use one list of states, so "met"
+      means the same thing on every page (ADR-0235).
+    verification: >-
+      `test/measure/standing/test_standing.py::test_the_status_has_exactly_the_six_states_of_adr_0235`
+      asserts the six states, and
+      `test/shadow/dashboard/view/test_labels.py::test_every_state_and_status_has_a_badge`
+      asserts the shadow shows a badge for each.
+    stories:
+    - story_2026_103
+  - id: SHD-03-006
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      A scored desideratum's state MUST be read from its history first. It is
+      met once its first event has come before its second. It is broken once
+      its second event has come first or with the first. Otherwise the ends
+      the vendor's walk can still reach decide it. It no longer applies when
+      no end enters its scope. It is broken when some end enters its scope and
+      no end meets it. Otherwise it is in play.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-005
+    rationale: >-
+      An event cannot be undone, so an ordering the history has settled holds
+      in every future, whatever their scope (maintainer, 2026-12-09, #7131):
+      once the vul is public, nothing that had to come first can. A
+      desideratum neither event has settled, whose scope the case can no
+      longer enter, is neither met nor broken. A case score still counts it
+      as met (ADR-0182), a scoring rule, not a state. Ties are read as the
+      walk reads them, so the status agrees with the score.
+    verification: >-
+      `test/measure/standing/test_standing.py::test_a_desideratums_state_is_read_from_its_history_then_its_ends`
+      asserts each state, the mixed "meet or never enter" case among them,
+      `test/measure/standing/test_standing.py::test_a_fix_ready_before_any_embargo_meets_its_exit_desideratum`
+      asserts that a settled ordering is met with its scope still open, and
+      `test/measure/standing/test_standing.py::test_a_report_closed_as_invalid_leaves_its_valid_desiderata_behind`
+      asserts that a desideratum that no longer applies still scores as met,
+      and
+      `test/measure/standing/test_standing.py::test_publication_after_an_invalid_close_breaks_what_it_came_before`
+      asserts that a history-broken desideratum outside its scope is broken.
+    stories:
+    - story_2026_103
 - id: SHD-04
   title: Live Vultron Case Reader
   specs:
@@ -1010,6 +1064,128 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: SHD-05-028
+  - id: SHD-05-033
+    priority: MAY
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      An authored action rule MAY name a path preference as its reason, in place of
+      desiderata from the case-advice list.
+    rationale: >-
+      Some goals a rule serves are read from the ledger, not from the chance model:
+      the terms goal judges an embargo decision by its dates (ADR-0230). A rule that
+      names one claims an outcome a measure can check, as ADR-0216 asks.
+    verification: >-
+      `test/measure/action_rules/test_terms_goal.py::test_a_rule_may_name_the_terms_goal_in_place_of_desiderata`
+      builds a rule naming the terms goal, and
+      `test/measure/action_rules/test_terms_goal.py::test_a_terms_goal_rule_names_a_decision_the_check_marks`
+      asserts a rule naming it with desiderata, or with an option the terms check
+      does not mark, is refused.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-004
+  - id: SHD-05-034
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The comparison MUST judge a rule that names the terms goal on the terms mark
+      of each decision the rule names made from the point.
+    rationale: >-
+      The terms check marks a decision when it is made, from the case's own dates.
+      A Case Owner decision is made from the point its entry follows; a proposal
+      from the entry its `ledgerPosition` names. A rule that matches a point claims
+      the decision taken there, so only that decision's mark judges it.
+    verification: >-
+      `test/measure/action_rules/test_terms_goal.py::test_a_rejection_gives_the_result_its_terms_mark_gives`
+      judges a rejection marked bad and one marked good, and
+      `test/measure/action_rules/test_terms_goal.py::test_a_rule_with_no_decision_made_from_the_point_is_unscored`
+      and `test/measure/action_rules/test_terms_goal.py::test_propose_shorter_terms_is_judged_on_each_shorter_proposal`
+      assert which decisions a point judges.
+  - id: SHD-05-035
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The carried-over Case Owner reject rules MUST name the terms goal.
+    rationale: >-
+      Their reason, that rejection is rarely the advised answer, names no
+      case-advice desideratum, so the comparison could not check them (ADR-0216).
+      The terms check marks each rejection of a proposal.
+    verification: >-
+      `test/measure/action_rules/test_terms_goal.py::test_the_case_owner_reject_rules_name_the_terms_goal`
+      asserts each such rule names the terms goal, in its reason too.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-033
+  - id: SHD-05-036
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The carried-over "propose shorter terms" rules MUST name the terms goal.
+    rationale: >-
+      Each is an `em.propose` made while a proposal is open, which the terms check
+      marks; like the reject rules, it named no case-advice desideratum.
+    verification: >-
+      `test/measure/action_rules/test_terms_goal.py::test_the_propose_shorter_rules_name_the_terms_goal`
+      asserts each such rule names the terms goal, in its reason too.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-033
+  - id: SHD-05-037
+    priority: MUST_NOT
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The vendor's `pec.decline` rules MUST NOT give the Case Owner's reject reason.
+    rationale: >-
+      A participant's answer to its own Invite decides only whether that participant
+      is bound, not whether the embargo enters the case. Sharing the reject reason
+      reads as the same decision. It stays unscored until case advice scores consent
+      options (#6677).
+    verification: >-
+      `test/measure/action_rules/test_terms_goal.py::test_the_vendor_decline_rule_has_its_own_unscored_reason`
+      asserts each such rule's reason is not the reject reason.
+  - id: SHD-05-038
+    priority: MUST_NOT
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The vendor's `pec.decline` rules MUST NOT name the terms goal.
+    rationale: >-
+      The terms check never marks a participant's consent answer, so a decline
+      rule naming the goal would claim a mark that does not exist.
+    verification: >-
+      `test/measure/action_rules/test_terms_goal.py::test_the_vendor_decline_rule_has_its_own_unscored_reason`
+      asserts each such rule names no path preference, and its reason not the
+      terms goal.
+  - id: SHD-05-039
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The comparison MUST give a terms-goal rule an agreement on a good mark, a rule
+      disagreement on a bad one, and else an unscored-rule result.
+    rationale: >-
+      A good mark agrees with the rule's claim and a bad one contradicts it. With no
+      mark, or no decision made from the point, nothing checks the claim, so the
+      rule reads as the suggestion it is (SHD-05-028).
+    verification: >-
+      `test/measure/action_rules/test_terms_goal.py::test_a_rejection_gives_the_result_its_terms_mark_gives`
+      asserts an agreement and a rule disagreement, and
+      `test/measure/action_rules/test_terms_goal.py::test_a_decision_with_no_mark_is_unscored_and_says_why`
+      an unscored-rule result that names the rule giving no mark.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-010
 - id: SHD-06
   title: Action Rules on the Page
   specs:
@@ -1159,6 +1335,45 @@ groups:
       parts match.
     stories:
     - story_2026_106
+  - id: SHD-06-008
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The generated page MUST show a rule that names the terms goal as undecided.
+    relationships:
+    - rel_type: depends_on
+      spec_id: SHD-06-004
+    rationale: >-
+      A position of the chance model holds no dates, as it holds no consent state
+      (SHD-06-007), so no terms mark can judge the rule there. Placement is
+      judged first, so a misplaced terms-goal rule stays misplaced.
+    verification: >-
+      `test/measure/action_rules/test_terms_goal.py::test_a_terms_goal_rule_is_undecided_on_the_generated_page`
+      asserts each terms-goal rule is undecided at every point of the one-vendor
+      model, and gives no result there.
+  - id: SHD-06-009
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The case shadow tool MUST show each matching terms-goal rule beside the option
+      bands, with the terms mark that judges it.
+    relationships:
+    - rel_type: depends_on
+      spec_id: SHD-05-034
+    rationale: >-
+      A real case holds the dates the terms check reads, so the analyst can see
+      whether the Case Owner's decision at that point was good by its terms. The
+      mark does not depend on the vendor, but the decision bears on each vendor,
+      as an EM option does, so each vendor's rows show it.
+    verification: >-
+      `test/shadow/dashboard/page/test_action_rules.py::test_rejecting_the_only_proposal_before_a_fix_is_flagged`
+      opens a case where the Case Owner rejects the only proposal while a vendor's
+      fix is not ready, and asserts the page flags the rule disagreement with its
+      mark.
 - id: SHD-07
   title: Desiderata Margins
   specs:
@@ -1871,7 +2086,9 @@ groups:
       asserts the scoreboard at a picked line equals that of a reading cut
       after it,
       `test/shadow/dashboard/page/test_points.py::test_the_state_maps_and_band_legends_follow_the_picked_point`
-      asserts the state maps and band legends follow the pick, and
+      asserts the state maps and band legends follow the pick,
+      `test/shadow/dashboard/page/test_preferences.py::test_the_path_preferences_follow_the_picked_point`
+      asserts the path preferences follow it, and
       `test/shadow/test_analysis.py::test_a_point_reads_its_prefix_and_keeps_the_whole_readings_names`
       asserts a point reads its prefix alone.
     stories:
@@ -1992,3 +2209,100 @@ groups:
       asserts a case with no pick of its own shows that scoreboard.
     stories:
     - story_2026_105
+- id: SHD-11
+  title: Path Preferences on the Page
+  specs:
+  - id: SHD-11-001
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0182
+    statement: >-
+      The scoreboard MUST show the case's path preferences as the measures read
+      them. For each participant, it shows the embargo Invites answered, timed
+      out, and timed out by the close, and the answered ratio. For the case, it
+      shows whether the default embargo was replaced, the revision count, and
+      the embargo-duration ratio or why it has none.
+    rationale: >-
+      The path preferences describe how the case reached where it stands. An
+      analyst who reads the standing needs them beside it, read from the
+      measures and never worked out again by the page.
+    verification: >-
+      `test/shadow/dashboard/page/test_preferences.py::test_a_recorded_case_shows_every_path_preference`
+      asserts the page shows each count of a recorded case as the view reads
+      it, and
+      `test/shadow/dashboard/view/test_preferences.py::test_each_participant_reads_its_invites_and_answered_ratio`,
+      `test/shadow/dashboard/view/test_preferences.py::test_the_default_and_revisions_read_in_words`,
+      `test/shadow/dashboard/view/test_preferences.py::test_a_duration_with_a_ratio_reads_it_with_its_times`
+      and
+      `test/shadow/dashboard/view/test_preferences.py::test_a_duration_with_no_ratio_says_why`
+      assert the words of each.
+  - id: SHD-11-002
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      The scoreboard MUST show each outlive verdict beside the allowance it was
+      judged against. Each outlive row also shows the time from the first report
+      to the embargo's end, the time left at the report, and the share used.
+    rationale: >-
+      The verdict changes with the allowance (CEH-08-006), so a verdict shown
+      without its allowance cannot be read.
+    verification: >-
+      `test/shadow/dashboard/page/test_preferences.py::test_the_default_allowance_reads_not_met_with_it_shown`
+      and
+      `test/shadow/dashboard/page/test_preferences.py::test_the_configured_allowance_reads_met_with_it_shown`
+      assert the page shows not met beside the default allowance and met
+      beside `VULTRON_SHADOW__OUTLIVE_ALLOWANCE`; the view tests of
+      `test/shadow/dashboard/view/test_preferences.py` assert a done, an open
+      and a cut-off reading.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-08-006
+  - id: SHD-11-003
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      The scoreboard MUST show each embargo breach once, with all its
+      perspectives. A breach shows its signals and first report. Each
+      perspective shows who reported it, who they say made the information
+      public, and the summary and evidence they stated.
+    rationale: >-
+      A breach is one fact about the case, told from several sides: "it's fine
+      to say 'public before embargo, here's the evidence, and what who said
+      about it'" (maintainer, 2026-12-08, #7109).
+    verification: >-
+      `test/shadow/dashboard/page/test_preferences.py::test_a_recorded_case_shows_every_path_preference`
+      asserts the page shows a recorded breach and its perspectives,
+      `test/shadow/dashboard/page/test_preferences.py::test_a_breach_shows_its_evidence_beside_who_said_what`
+      asserts the page shows a breach's stated evidence beside who said it, and
+      `test/shadow/dashboard/view/test_preferences.py::test_each_perspective_reads_side_by_side_as_stated`
+      asserts a sender's, another participant's and an outside account, with
+      their evidence, are rows of one breach.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-08-008
+  - id: SHD-11-004
+    priority: MUST_NOT
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      The page MUST NOT show a count of breaches for a participant, nor rank
+      participants or perspectives by breach.
+    rationale: >-
+      "I don't want this to turn into a blame game ... Those aren't distinct
+      breaches, it's just one breach with different perspectives on the story of
+      what happened" (maintainer, 2026-12-08, #7109).
+    verification: >-
+      `test/shadow/dashboard/page/test_preferences.py::test_the_page_shows_one_breach_per_embargo_and_no_breach_count`
+      asserts one breach table and no breach column on the page, and
+      `test/shadow/dashboard/view/test_preferences.py::test_no_breach_row_or_column_counts_a_participant`
+      asserts the Invites table holds no breach column and a breach's rows
+      carry no count.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-08-009

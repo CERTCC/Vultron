@@ -67,11 +67,12 @@ from vultron.wire.as2.errors import (
     VultronParseError,
     VultronParseMissingPublishedError,
 )
-from vultron.wire.as2.parser import refuse_missing_claimed_time
+from vultron.wire.as2.reference_uris import refuse_non_uri_references
 from vultron.wire.as2.unknown_keys import (
     partition_unknown_keys,
     report_set_aside,
 )
+from vultron.wire.as2.validation_faults import refuse_missing_claimed_time
 
 # parse_fetched_object types a body by WIRE_TYPE_MAP, which these packages
 # fill on import.  Without them a fetched ``Person`` is unknown, or parses as
@@ -345,7 +346,8 @@ def parse_fetched_body(
             ``published`` (CLP-15-011).
         VultronValidationError: When the body names no type the vocabulary
             knows, carries a near miss of a declared spelling, does not
-            validate as its type, or is not the object *object_id* names.
+            validate as its type, holds an id or reference that is not a
+            URI (MV-05-001), or is not the object *object_id* names.
     """
     type_name = document.get("type")
     if not type_name:
@@ -377,6 +379,8 @@ def parse_fetched_body(
                 exc, "", f"the fetched body for {object_id!r}: "
             )
             raise
+        # The holder names objects by URI too (MV-05-001).
+        refuse_non_uri_references(declared)
     except VultronParseMissingPublishedError:
         raise
     except (KeyError, ValueError, VultronParseError) as exc:

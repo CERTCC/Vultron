@@ -39,7 +39,7 @@ Tree structure::
             ├── BackfillCanonicalLedgerToInviteeNode — send prior ledger to invitee
             ├── CommitInviteeAcceptEntriesNode       — ledger the vendor's VF status (ADR-0114)
             ├── EmitInviteActorToFullCaseNode        — full-case Invite, ledger tail (CM-11-031)
-            └── RelayOpenProposalsToJoinerNode       — Invite to each open embargo proposal (EP-09-011)
+            └── RelayOpenProposalsToJoinerNode       — relay open proposals (EP-09-011)
 
 Admitting the invitee, announcing the case to it and backfilling the ledger
 are the CASE_MANAGER's (PCR-08-009).  The ledger holds the wire messages
@@ -185,7 +185,7 @@ def create_accept_invite_actor_to_case_tree(
                 ├── BackfillCanonicalLedgerToInviteeNode — send prior ledger to invitee
                 ├── CommitInviteeAcceptEntriesNode       — ledger the vendor's VF status (ADR-0114)
                 ├── EmitInviteActorToFullCaseNode        — full-case Invite (CM-11-031)
-                └── RelayOpenProposalsToJoinerNode       — Invite to each open embargo proposal (EP-09-011)
+                └── RelayOpenProposalsToJoinerNode       — relay proposals (EP-09-011)
 
     The announce, backfill and full-case Invite follow CM-17-004 steps (3)
     and (4): the invitee receives the case snapshot, then the prior ledger in

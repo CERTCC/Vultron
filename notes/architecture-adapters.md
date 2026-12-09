@@ -3,12 +3,13 @@ title: Adapter Patterns and Boundary Invariants
 status: active
 kind: guidance
 description: >
-  Outbound activity construction via driven ports, stub and naming rules,
-  DataLayer scope boundaries, and the uniform-HTTP inter-actor delivery model
-  (ADR-0042). Adapter categories live in notes/architecture-hexagonal.md.
+  Stub-adapter and transport-role naming rules, the boundary ratchet, and how to
+  open and cross actor stores. The pipeline and delivery rules are ARCH-04,
+  ARCH-19 and OX-12; adapter categories live in notes/architecture-hexagonal.md.
 related_specs:
   - specs/outbox.yaml
   - specs/datalayer.yaml
+  - specs/architecture.yaml
 related_notes:
   - notes/architecture-hexagonal.md
   - notes/outbox.md
@@ -26,63 +27,14 @@ relevant_packages:
 
 Adapter categories (driving, driven, connector, wire) and the rule against
 mixing directions in one module: `notes/architecture-hexagonal.md` § "Adapter
-Categories".
+Categories". Outbound construction goes through driven ports, and the adapter
+owns the domain → wire → persist → outbox pipeline (ARCH-04-003, ARCH-20-001).
+The outbound delivery stages are ARCH-19; uniform HTTP delivery is OX-12
+(ADR-0042).
 
 ---
 
-## Outbound Delivery Invariants
-
-1. Core emits domain events, not wire objects.
-2. Event<->activity mapping is deterministic and non-enriching.
-3. Recipients are domain-derived, not infra-injected.
-4. Emission, transport delivery, and recipient acceptance are distinct stages.
-5. Transport validation and semantic validation happen at different boundaries.
-
----
-
-## Delivery Transport: Uniform HTTP (ADR-0042)
-
-All inter-actor activity delivery goes over the REST inbox/outbox HTTP API: an
-HTTP POST to the `inbox` the sender's held profile of the recipient names, or to
-`{actor}/inbox/` only when it holds none (OX-12-009, OX-12-010). **Actors are
-treated as if every recipient were remote** — there is no in-process shortcut for
-co-located actors. This keeps co-located and remote delivery on one code path, so demos
-faithfully model autonomous peers and inter-actor delivery bugs surface
-in-process instead of being masked (ADR-0042, `outbox.yaml` OX-12).
-
-- The production default `ActivityEmitter` is the HTTP delivery adapter.
-- An activity whose recipient is the sender's own inbox (a participant-role
-  activity addressed to a CASE_MANAGER that is the same actor, CLP-10-001) is
-  delivered over **HTTP loopback**, using the same path as any other recipient.
-  The CASE_MANAGER never mails itself a `cc:` copy of its own emission: the
-  emitting tree commits the ledger entry (ADR-0109).
-- **Application code MUST NOT construct `httpx.ASGITransport` directly**
-  (OX-12-003). The only permitted use is FastAPI's `TestClient`, which uses
-  `ASGITransport` internally to drive a single app's own endpoints.
-- Do not reintroduce an in-process delivery shortcut for co-located actors;
-  ADR-0042 removed it.
-
----
-
-## Driven Ports for Outbound Activity Construction
-
-Core must not construct wire-layer types directly. Outbound activity creation is
-owned by driven ports in `core/ports/` and adapter implementations in
-`adapters/driven/`.
-
-### Baton-pass pattern
-
-Core passes domain data at the port boundary. Adapter owns:
-
-1. Domain -> wire conversion,
-2. persistence of activity object,
-3. outbox enqueueing,
-4. returned activity identifiers/response payloads.
-
-### BT-based flows
-
-Received use cases hand events to behavior trees, BT nodes make the branching
-decisions, and BT leaves call driven ports for outbound actions.
+## Adapter Rules
 
 ### Stub adapters raise `NotImplementedError`
 
@@ -112,30 +64,11 @@ boundary with a ratchet (`KNOWN_VIOLATIONS`) so new violations fail immediately.
 
 ## DataLayer Scope Boundaries
 
-### There is no shared DataLayer
-
-Per-actor storage is the layout, not a per-query filter (ADR-0073). Every
-`SqliteDataLayer` belongs to exactly one actor and `actor_id` is a required
-keyword (DL-07-002). One actor's writes cannot change what another reads,
-including writes to the same object ID — two actors may each hold their own
-replica of it (DL-07-001).
-
-Practically: each actor gets its own SQLite file, named by
-`actor_slug(actor_id)`, and its inbox/outbox queues live in that file rather than
-being keyed by an `actor_id` column. There is no unscoped or "admin" mode to fall
-back to, so a node-wide view must fan out over stores explicitly —
-`hosted_actor_ids()` enumerates them. Enumerate from the node's own deployment and
-base URL, never the process-wide store cache: in-process nodes share that cache, so
-reading it lists, and then opens, other nodes' actors (DL-07-011 to DL-07-014).
-
-### Identity contract: canonical URI must match
-
-The actor URI used to open a store must be the canonical URI — `actor.id_` — not
-a short ID or a bare URL path segment (ARCH-13-003). The URI *selects the store*,
-so a short id opens a different and empty one. Where a request carries a path
-segment, resolve it with `canonical_actor_uri()` before opening anything; that is
-what `get_actor_dl` does (and `get_trigger_dl`, the trigger routes' override
-seam, delegates to it).
+Store isolation is DL-07 and ARCH-13 (ADR-0073). Each actor's store is its own
+SQLite file, named by `actor_slug(actor_id)`, and holds that actor's inbox and
+outbox queues too. Open it under `actor.id_`; where a request carries a path
+segment, resolve it with `canonical_actor_uri()` first, as `get_actor_dl` does.
+A node-wide view enumerates `hosted_actor_ids()` from the node's own deployment.
 
 ### Crossing to another actor's store
 

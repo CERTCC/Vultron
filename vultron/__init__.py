@@ -11,7 +11,8 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """
-The `vultron` package is a collection of modules that provide the functionality for the Vultron project.
+The `vultron` package is a collection of modules that provide the functionality for the
+Vultron project.
 """
 
 try:

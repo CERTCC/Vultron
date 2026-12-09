@@ -125,8 +125,8 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
 - The top row shows the case's embargo state and its public state: whether the public is aware, whether an exploit is public, and whether attacks are observed.
   Below it, each of the two states is marked on a small map of its state machine, so you can see where the case could go next.
 - **Participants** lists each participant with its roles and its report state.
-  For a Vendor, it also shows the [Vendor Fix Path](../reference/glossary.md#cs-model-details) (vendor aware, fix ready, fix deployed) and a count of the desiderata met (✅), broken (❌), and still open (⏳).
-  The count also shows the desiderata it cannot know (❔) when the source cannot observe an event, and those it cannot score (▫️) when the Vendor's case stands in no state of the chance model.
+  For a Vendor, it also shows the [Vendor Fix Path](../reference/glossary.md#cs-model-details) (vendor aware, fix ready, fix deployed) and a count of the desiderata met (✅), broken (❌), and in play (⏳).
+  The count also shows the desiderata that no longer apply (➖) when the case's path leaves them without a case to answer, those it cannot know (❔) when the source cannot observe an event, and those it cannot score (▫️) when the Vendor's case stands in no state of the chance model.
   For a Vendor with desiderata it cannot score, **Not scored because** names the rule of the chance model that the Vendor's case breaks.
   Below the table, one tab for each participant marks its report state and its vendor fix path on the maps of their state machines.
   Hover over a state or an arrow on a map to read it in words.
@@ -134,8 +134,9 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
 - **Desiderata** lists in words each [desideratum](../topics/measuring_cvd/what_makes_a_case_go_well.md#a-desideratum) that case advice weighs, with a status column and a margin column for each Vendor.
   These are the desiderata of every theme in the catalog of [What Makes a Case Go Well](../topics/measuring_cvd/what_makes_a_case_go_well.md#the-catalog), the twelve of the 2021 report among them.
   Each group of equivalent desiderata shows once, under its first: Embargo Start before Public Awareness also stands for Embargo Start before Exploit Public and before Attacks Observed.
-  A desideratum that applies only on some paths shows as met when the case can no longer take such a path, as the case score counts it.
-  For example, Report Acceptance before Public Awareness applies only to a report that reaches Valid, so it shows as met for a report that the Vendor closes before it reaches Valid.
+  A desideratum that applies only on some paths shows as no longer applies (➖) when the case can no longer take such a path, unless its events have already met or broken it.
+  The case score counts such a desideratum as met, even once its events have broken it.
+  For example, Report Acceptance before Public Awareness applies only to a report that reaches Valid, so it no longer applies to a report that the Vendor closes before it reaches Valid, until public awareness breaks it.
   Every Vendor's fix before public awareness is each Vendor's Fix Ready before Public Awareness row.
   The table leaves out the contested desideratum that every Vendor is aware before any fix is ready, because case advice does not use it.
   The margin column shows how long from the desideratum's first event to its second, by each ledger entry's commit stamp, as [Margins and Intervals](../topics/measuring_cvd/margins_and_intervals.md) defines the margin.
@@ -171,11 +172,22 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   Each rule is compared with the band its option has for that Vendor, under **Option** and **Who**: an agreement (✅) when the option is harm-free for it, a rule disagreement (⚠️) when the option is unhelpful for it.
   A misplaced rule (⚠️) names an action whose option the state machines do not allow there, or that the rule's roles may not take.
   An unclaimed option (💡) is harm-free for the Vendor, and no matching rule names an action that makes it.
+  A rule that names the terms goal, such as the Case Owner's rule to reject a proposed embargo, is compared with the terms mark of the decision made from the point you look at, read from the case's own dates: an agreement when the mark is good, a rule disagreement when it is bad, and the mark in **Note**.
   A warning above the table counts the flagged rows; neither the rule nor the band is ground truth, so you judge which one is wrong.
-- **Rules with no number**, a closed group below the action rules, lists the rules that no band can check, with the reason: an action that changes no state, a step that happens anyway, or a rule that names no desideratum.
+- **Rules with no number**, a closed group below the action rules, lists the rules that no band can check, with the reason: an action that changes no state, a step that happens anyway, a rule that names no desideratum, or a terms-goal rule whose decision gets no mark or is not made from this point.
   A rule that reads a Vendor's consent to an embargo, which the reading does not hold, shows as undecided (❔).
   A rule never removes an option from the bands.
   [Action Rules Against Case Advice](../topics/measuring_cvd/action_rule_comparison.md) gives the same comparison at every position of one Vendor.
+- **Path preferences** shows how the case reached where it stands, as the measures read it; the page works out none of it.
+  **Embargo Invites** lists, for each participant, the embargo invitations it answered, those that timed out at their deadline, and those that the Case Owner's close timed out first.
+  The answered ratio, for example 33% for one answered and two timed out, leaves out the invitations that the close timed out, because the participant still had time to answer them.
+  **Embargo** says whether a negotiated embargo replaced the default embargo, how many times the embargo was revised, and the embargo duration over the time to the last fix, or why there is no such ratio.
+  **Embargo against public signals** has one row for each of public awareness, a public exploit and observed attacks whose first report found an embargo in force.
+  Each row shows the time from that report to the embargo's end, the time the embargo had left at the report, the share of that time used, and whether the goal "the embargo does not outlive the signal" is met.
+  The **Allowance** column shows the allowance that the goal was judged against, which `VULTRON_SHADOW__OUTLIVE_ALLOWANCE` sets, so a changed setting changes the verdict where you can see why.
+  **Embargo breaches** shows one breach for each embargo that public awareness or a public exploit reached while it was in force.
+  Each breach lists every status's account of it side by side: who reported it, who they say made the information public, and the summary and evidence they gave.
+  A breach belongs to the case, so the page counts no breach against a participant and picks no account over another.
 
 A ledger with a missing entry shows the missing entry instead of a standing, because a measure over a history with a gap is wrong.
 
@@ -211,7 +223,7 @@ A public exploit always makes the public aware, so the entry where the public be
 A later publication changes no state, so it is ➖.
 
 To see whether a better option was open earlier, pick a narrative line in **Show the case as it stood just after**, above the scoreboard.
-The scoreboard then shows the case as it stood just after that entry: its states and their maps, its participants and their tabs, its desiderata, its option bands with their color legends, and its action rules, worked out from the entries up to that line only.
+The scoreboard then shows the case as it stood just after that entry: its states and their maps, its participants and their tabs, its desiderata, its option bands with their color legends, its action rules, and its path preferences, worked out from the entries up to that line only.
 A note above the scoreboard names the entry, and the case narrative still lists every entry.
 A point before a missing entry has a standing, even when the whole ledger shows the missing entry instead.
 Pick **Now** to see where the case stands at its last entry again.

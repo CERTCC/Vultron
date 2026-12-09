@@ -278,7 +278,8 @@ class ProposeEmbargoLifecycleNode(_CaseEmbargoLifecycleNode):
     """Apply STRICT propose/counter-propose transition.
 
     The proposer is read from the ``embargo_proposer_id`` port an earlier
-    node of the run published (:class:`~vultron.core.behaviors.embargo.nodes.proposer_port.PublishEmbargoProposerNode`).
+    node of the run published
+    (:class:`~vultron.core.behaviors.embargo.nodes.proposer_port.PublishEmbargoProposerNode`).
     It names the actor whose terms these are, which is not the executing
     actor when the CASE_MANAGER adjudicates a received proposal: it runs
     this node in its own store (EP-09-001), but the consent

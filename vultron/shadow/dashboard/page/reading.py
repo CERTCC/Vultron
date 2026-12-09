@@ -84,13 +84,18 @@ def _show_reading(
     the reader's report.  *draw* numbers the reading's draw in this run; the
     outlive goal is judged against *outlive_allowance* (CEH-08-006)."""
     analysis = analyse(reading, outlive_allowance=outlive_allowance)
-    shown, past_point = analysis, False
+    shown, past_point, terms = analysis, False, None
     if analysis.narrative:
         point = _pick_point(case_id, analysis, draw)
+        after = analysis.narrative[-1].log_index
         if point != view.LATEST_POINT:
             st.info(view.point_note(point, analysis.narrative))
             shown = point_analysis(analysis, point)
-            past_point = point != analysis.narrative[-1].log_index
-    _show_standing(shown, past_point=past_point)
+            past_point, after = point != after, point
+        if analysis.standing is not None:
+            # The terms-goal rules read decisions made after the point, so
+            # their marks come from the whole case (SHD-06-009).
+            terms = view.terms_at(analysis.standing, after)
+    _show_standing(shown, past_point=past_point, terms=terms)
     _show_narrative(analysis)
     _show_reader_report(reading)

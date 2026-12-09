@@ -22,6 +22,7 @@ CM-14-001 asks what the case holds by then, not the order it was written
 in, so the tests read that state and the ``Create``'s sealed body.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -57,6 +58,7 @@ from vultron.core.models.use_case_result import HandlerResult
 from vultron.core.use_cases.received.case_proposal import (
     CreateCaseProposalReceivedUseCase,
 )
+from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories.case.proposal import (
     create_case_proposal_activity,
 )
@@ -188,12 +190,17 @@ class CaseCreation:
 
 
 def case_proposal_event(
-    *, with_policy: bool = False, exploit_public: bool = False
+    *,
+    with_policy: bool = False,
+    exploit_public: bool = False,
+    proposer_case_roles: Sequence[CVDRole] = (),
 ) -> CreateCaseProposalReceivedEvent:
     """The receiver's ``Create(CaseProposal)`` as the CASE_MANAGER receives it.
 
     *exploit_public* has the proposal state a public exploit, which sets
     X (and so P) at creation: the case is not embargo-eligible (EP-04-008).
+    *proposer_case_roles* are the roles the receiver states it holds in the
+    case, beside CASE_OWNER (CP-09-007); ``VENDOR`` makes it a vendor.
     """
     proposal = make(
         CaseProposal,
@@ -201,6 +208,7 @@ def case_proposal_event(
         attributed_to=OWNER,
         object_=REPORT,
         target=MANAGER,
+        proposer_case_roles=list(proposer_case_roles),
         case_inputs=(
             ProposedCaseInputs(exploit_public=True) if exploit_public else None
         ),

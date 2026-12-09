@@ -695,13 +695,9 @@ def stub_summary_seed() -> Iterator[None]:
     """
     real = invite_links._seed_stub_summary
 
-    def seed(
-        client: DataLayerClient,
-        case: as_VulnerabilityCase,
-        inviter: invite_links.CaseInviter | None = None,
-    ) -> None:
+    def seed(client: DataLayerClient, case: as_VulnerabilityCase) -> None:
         if not isinstance(client, Mock):
-            real(client, case, inviter)
+            real(client, case)
 
     with patch.object(invite_runs, "_seed_stub_summary", seed):
         yield

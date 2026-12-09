@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from test.adapters.connectors.vince._support import ACTIVE, translate
+from test.measure.scoring._support import scope_after
 from test.shadow.dashboard._support import recording_analysis
 from test.shadow.dashboard.view._support import NAMES, VENDOR
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
@@ -20,7 +21,7 @@ from vultron.core.states.embargo_register import (
 )
 from vultron.core.states.rm import RM
 from vultron.errors import VultronInvalidStateTransitionError
-from vultron.measure.baselines import scope_desiderata
+from vultron.measure.baselines import Event, EventKind, scope_desiderata
 from vultron.measure.history import UnreadableEntry
 from vultron.measure.ledger import UNNAMED_ACTOR, UnusableRow
 from vultron.measure.sequences import (
@@ -29,6 +30,7 @@ from vultron.measure.sequences import (
 )
 from vultron.measure.standing import (
     CaseStanding,
+    DesideratumStatus,
     ParticipantStanding,
     StandingGap,
 )
@@ -118,6 +120,38 @@ def test_a_tally_with_no_unknown_desideratum_shows_no_unknown_count() -> None:
     for row in rows:
         assert "❔" not in str(row["Desiderata"])
         assert "▫️" not in str(row["Desiderata"])
+
+
+def _vendor_after(*steps: Event) -> ParticipantStanding:
+    """A vendor whose scope is scored on its one-vendor walk after *steps*."""
+    return ParticipantStanding(
+        participant=VENDOR,
+        rm=RM.CLOSED,
+        case=CaseStanding(em=EM.NONE, pxa=CS_pxa.pxa),
+        sequence=(CSEvent.V,),
+        scope=scope_after(steps, VENDOR),
+    )
+
+
+def test_a_tally_counts_desiderata_that_no_longer_apply_only_when_one_does() -> (
+    None
+):
+    """A report closed as invalid leaves its valid-report desiderata behind,
+    so the tally counts them; a report still to be judged shows no such
+    count."""
+    gone = view.DESIDERATUM_BADGES[DesideratumStatus.NO_LONGER_APPLIES]
+    icon = gone.split()[0]
+    closed = _vendor_after(
+        Event(EventKind.V, 1),
+        Event(EventKind.INVALIDATED, 1),
+        Event(EventKind.CLOSED, 1),
+    )
+    aware = _vendor_after(Event(EventKind.V, 1))
+    (closed_row, aware_row) = view.participant_rows([closed, aware], NAMES)
+    assert f"{icon} 4" in str(closed_row["Desiderata"])
+    assert icon not in str(aware_row["Desiderata"])
+    in_play = view.DESIDERATUM_BADGES[DesideratumStatus.IN_PLAY].split()[0]
+    assert f"{in_play} " in str(aware_row["Desiderata"])
 
 
 def _register_problem() -> str:

@@ -62,6 +62,7 @@ That is how a Reporter's proposed embargo terms reach the case-actor (EP-04-004)
 {% include-markdown "./_occasions/sections/accept-case-proposal.md" %}
 
 - **Triggering transition:** none — response to a proposal, not a state machine event.
+- **Answers:** the `Create(CaseProposal)` that carried the proposal, named in `inReplyTo` (RF-08-001).
 - **What follows:** `Create(VulnerabilityCase)` follows separately (CP-05-003).
   The service, as CASE_MANAGER, is that `Create`'s `actor`.
   The case's `attributedTo` is the proposing actor, who becomes the Case Owner — not the service (CP-09-001).
@@ -71,6 +72,7 @@ That is how a Reporter's proposed embargo terms reach the case-actor (EP-04-004)
 {% include-markdown "./_occasions/sections/reject-case-proposal.md" %}
 
 - **Triggering transition:** none — response to a proposal.
+- **Answers:** the `Create(CaseProposal)` that carried the proposal, named in `inReplyTo` (RF-08-001).
 - **What follows:** the proposing actor may revise and resubmit (CP-05-004).
 - **Spec:** CP-03-003, CP-05-004.
 - **Example artifact:** [reject_case_proposal.json](../examples/reject_case_proposal.json).

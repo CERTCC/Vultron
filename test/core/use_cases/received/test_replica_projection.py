@@ -20,7 +20,6 @@ from a refused assertion, and not from the order, the number of times, or
 the store it replays the entries in.
 """
 
-import json
 from collections.abc import Callable
 from typing import Any, cast
 
@@ -44,7 +43,6 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.outbox_sealed_body import (
-    dump_outbound_body,
     read_sealed_body_dict,
 )
 from vultron.core.models._helpers import _as_id
@@ -60,7 +58,6 @@ from vultron.wire.as2.factories import (
     add_note_to_case_activity,
     rm_engage_case_activity,
 )
-from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
 from ._ledger_network import (
@@ -69,11 +66,8 @@ from ._ledger_network import (
     MANAGER,
     OWNER,
     LedgerNetwork,
+    outbound_body,
 )
-
-
-def _body(activity: as_Activity) -> dict[str, Any]:
-    return cast(dict[str, Any], json.loads(dump_outbound_body(activity)))
 
 
 def _note(net: LedgerNetwork, suffix: str) -> as_Note:
@@ -88,7 +82,7 @@ def _note(net: LedgerNetwork, suffix: str) -> as_Note:
 
 def _add_note(net: LedgerNetwork, note: as_Note, *, to: str) -> dict[str, Any]:
     """The bystander's ``Add(Note)`` to the case, addressed to *to*."""
-    return _body(
+    return outbound_body(
         add_note_to_case_activity(
             note,
             target=net.case_id,
@@ -151,7 +145,7 @@ def test_a_peers_engagement_delivered_to_a_replica_is_not_projected() -> None:
 
     verdict = net.receive(
         OWNER,
-        _body(
+        outbound_body(
             rm_engage_case_activity(
                 net.case(BYSTANDER),
                 actor=BYSTANDER,
@@ -252,7 +246,7 @@ def test_membership_and_case_state_come_only_from_the_ledger() -> None:
         ),
     ):
         # Stamped once, so both receivers get the same bytes.
-        body = net.delivered_body(_body(activity))
+        body = net.delivered_body(outbound_body(activity))
         at_replica = net.receive(BYSTANDER, body)
         assert at_replica.disposition is HandlerDisposition.REFUSED
         at_manager = net.receive(MANAGER, body)

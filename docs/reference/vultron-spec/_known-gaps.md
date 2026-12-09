@@ -258,16 +258,6 @@ print(requirement_callout(
 ))
 ```
 
-### Tracked by [#6986](https://github.com/CERTCC/Vultron/issues/6986)
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "RMB-01-002",
-    "VP-03-002",
-))
-```
-
 ### Tracked by [#6987](https://github.com/CERTCC/Vultron/issues/6987)
 
 ```python exec="true" idprefix=""
@@ -279,30 +269,21 @@ print(requirement_callout(
 ))
 ```
 
-### Tracked by [#7052](https://github.com/CERTCC/Vultron/issues/7052)
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "MV-05-001",
-))
-```
-
-### Tracked by [#7054](https://github.com/CERTCC/Vultron/issues/7054)
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "MV-05-002",
-))
-```
-
 ### Tracked by [#7123](https://github.com/CERTCC/Vultron/issues/7123)
 
 ```python exec="true" idprefix=""
 from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
     "VP-14-016",
+))
+```
+
+### Tracked by [#7179](https://github.com/CERTCC/Vultron/issues/7179)
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout
+print(requirement_callout(
+    "CSB-09-001",
 ))
 ```
 
@@ -355,29 +336,6 @@ print(requirement_callout(
 from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
     "SYNC-08-004",
-))
-```
-
-### Tracked by [#7048](https://github.com/CERTCC/Vultron/issues/7048)
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "DUR-02-001",
-    "DUR-02-002",
-    "DUR-04-001",
-    "DUR-04-002",
-    "DUR-04-003",
-    "DUR-04-004",
-))
-```
-
-### Tracked by [#7055](https://github.com/CERTCC/Vultron/issues/7055)
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "PCR-03-002",
 ))
 ```
 
@@ -561,16 +519,10 @@ from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
     "CSB-07-001",
     "CSB-08-001",
-    "CSB-09-001",
-    "CSB-09-002",
     "CSB-10-001",
-    "CSB-10-002",
-    "CSB-11-001",
-    "CSB-12-003",
     "CSB-14-004",
     "DUR-03-001",
     "DUR-03-002",
-    "DUR-03-003",
     "DUR-07-002",
     "EMB-01-004",
     "EMB-01-005",

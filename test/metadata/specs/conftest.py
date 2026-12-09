@@ -106,3 +106,22 @@ def spec_file_data(
         "scope": ["production"],
         "groups": [{"id": group_id, "title": "Group", "specs": specs}],
     }
+
+
+def lint_clean_spec_file_data(
+    items: Iterable[tuple[str, str, str, Mapping[str, object]]],
+) -> dict[str, Any]:
+    """:func:`spec_file_data` rows with tags and a story added.
+
+    Those two keep the advisory and SR-11 story checks quiet, so only the
+    ``verification:`` rules under test can fail ``lint()``.
+    """
+    return spec_file_data(
+        (
+            spec_id,
+            priority,
+            kind,
+            {"tags": ["testing"], "stories": ["story_2022_001"], **extra},
+        )
+        for spec_id, priority, kind, extra in items
+    )

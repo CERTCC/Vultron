@@ -19,6 +19,9 @@ from vultron.metadata.planning.targeted_tests.index import (
 )
 from vultron.metadata.specs.backstop import FileChange, index_test_file
 
+#: Index into an empty on-disk cache, never the host's (#7036).
+pytestmark = pytest.mark.usefixtures("empty_text_cache")
+
 SOURCE = """\
 def changed_fn():
     return 1

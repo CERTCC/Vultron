@@ -60,14 +60,13 @@ from vultron.core.behaviors.act_inputs import (
 from vultron.core.behaviors.act_keys import (
     ACT_KEYS,
     CASE_ID,
-    RUN_KEYS,
     SENDER_ID,
-    vocabulary_key,
 )
 from vultron.core.behaviors.helpers.ports_base import (
     DataLayerConditionWithPorts,
     PortRemappingHooks,
 )
+from vultron.core.behaviors.run_keys import RUN_KEYS, vocabulary_key
 from vultron.core.models.events.base import VultronEvent
 from vultron.core.use_cases.triggers.requests import (
     CaseTriggerRequest,
@@ -154,7 +153,7 @@ _NOT_PER_ACT: dict[str, str] = {
 }
 
 
-#: Nouns of execution-scoped handoff keys, ``/{noun}_{id_segment}``
+#: Nouns of execution-scoped handoff keys, ``/{noun}_{id_hash}``
 #: (BTND-03-004), whose physical name varies with the run, with the reason.
 _SCOPED_HANDOFF_NOUNS: dict[str, str] = {
     "recorded_offer_answer": (

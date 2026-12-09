@@ -78,8 +78,19 @@ def require_non_empty(value: str, field_name: str) -> str:
 _URI_SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+\-.]*:[^\s]")
 
 
+def is_uri(value: str) -> bool:
+    """True when *value* starts with a URI scheme and is not blank after it.
+
+    The project's one URI-form predicate (MV-05-001, OID-01-001):
+    ``UriString`` and the parse edge's reference check both decide through
+    it, so a value the one takes the other cannot refuse.  It checks the
+    scheme form only; an id is otherwise opaque (MV-05-002).
+    """
+    return _URI_SCHEME_RE.match(value) is not None
+
+
 def _valid_uri(v: str) -> str:
-    if not _URI_SCHEME_RE.match(v):
+    if not is_uri(v):
         raise ValueError("must be a URI (e.g. urn:uuid:... or https://...)")
     return v
 
@@ -169,6 +180,7 @@ __all__ = [
     "UniqueBy",
     "UriString",
     "is_blank_string",
+    "is_uri",
     "normalise_actor_id",
     "require_non_empty",
     "same_actor_id",

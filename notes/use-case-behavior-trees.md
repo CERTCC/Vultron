@@ -13,7 +13,6 @@ related_specs:
   - specs/case-ledger-processing.yaml
 related_notes:
   - notes/bt-integration.md
-  - notes/bt-composability.md
   - notes/bt-canonical-reference.md
   - notes/use-case-protocol.md
   - notes/event-driven-control-flow.md

@@ -13,7 +13,8 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Which evidence of a status's bases is new to a case (CM-34-014)."""
+"""Which evidence of a status's bases is new to a case (CM-34-014), and
+which claims of a status no evidence supports (RSH-07-010)."""
 
 import pytest
 
@@ -21,6 +22,8 @@ from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
+from vultron.core.models.case_status import CaseStatus
+from vultron.core.models.dimensions import PxaDimension
 from vultron.core.models.embargo_termination import ThreatSignal
 from vultron.core.models.note import VultronNote
 from vultron.core.models.public_state_basis import (
@@ -31,7 +34,10 @@ from vultron.core.services.basis_evidence import (
     EvidenceLift,
     basis_evidence,
     evidence_lift,
+    received_unsupported_signals,
+    unsupported_signals,
 )
+from vultron.core.states.cs import CS_pxa
 from vultron.errors import VultronOwnRecordMissingError
 
 ACTOR_ID = "https://example.org/actors/case-actor"
@@ -192,3 +198,137 @@ def test_a_later_reference_reusing_an_earlier_id_is_held(
     lift = evidence_lift(dl, case, [_basis(first), _basis(same_id)])
 
     assert lift == EvidenceLift(new=(first,))
+
+
+def _status(pxa: CS_pxa, *bases: PublicStateBasis) -> CaseStatus:
+    return make(
+        CaseStatus,
+        context=CASE_ID,
+        pxa=PxaDimension(state=pxa),
+        public_state_basis=list(bases),
+    )
+
+
+class TestUnsupportedSignals:
+    """A claim is supported when a basis for it links evidence (RSH-07-010)."""
+
+    @pytest.mark.spec("RSH-07-010")
+    @pytest.mark.parametrize(
+        ("current", "reported", "bases", "expected"),
+        [
+            pytest.param(
+                CS_pxa.pxa, CS_pxa.Pxa, (), [ThreatSignal.P], id="P-none"
+            ),
+            pytest.param(
+                CS_pxa.pxa,
+                CS_pxa.PXA,
+                (),
+                [ThreatSignal.P, ThreatSignal.X, ThreatSignal.A],
+                id="PXA-none",
+            ),
+            pytest.param(
+                CS_pxa.pxa,
+                CS_pxa.Pxa,
+                (PublicStateBasis(signal=ThreatSignal.P),),
+                [ThreatSignal.P],
+                id="basis-without-evidence",
+            ),
+            pytest.param(
+                CS_pxa.pxa,
+                CS_pxa.Pxa,
+                (PublicStateBasis(signal=ThreatSignal.X),),
+                [ThreatSignal.P],
+                id="evidence-free-X-basis-supports-nothing",
+            ),
+            pytest.param(CS_pxa.Pxa, CS_pxa.Pxa, (), [], id="P-held"),
+            pytest.param(CS_pxa.pxa, CS_pxa.pxa, (), [], id="no-claim"),
+            pytest.param(
+                CS_pxa.Pxa, CS_pxa.PxA, (), [ThreatSignal.A], id="A-new"
+            ),
+        ],
+    )
+    def test_unsupported_new_claims(
+        self,
+        current: CS_pxa,
+        reported: CS_pxa,
+        bases: tuple[PublicStateBasis, ...],
+        expected: list[ThreatSignal],
+    ) -> None:
+        assert (
+            unsupported_signals(_status(current), _status(reported, *bases))
+            == expected
+        )
+
+    @pytest.mark.spec("RSH-07-010")
+    def test_evidence_supports_its_own_signal(self) -> None:
+        reported = _status(
+            CS_pxa.PxA,
+            _basis(_reference("p")),
+            _basis(_reference("a"), signal=ThreatSignal.A),
+        )
+        assert unsupported_signals(_status(CS_pxa.pxa), reported) == []
+
+    @pytest.mark.spec("RSH-07-010")
+    def test_evidence_for_x_supports_p(self) -> None:
+        reported = _status(
+            CS_pxa.PXa, _basis(_reference("x"), signal=ThreatSignal.X)
+        )
+        assert unsupported_signals(_status(CS_pxa.pxa), reported) == []
+
+    @pytest.mark.spec("RSH-07-010")
+    def test_evidence_for_p_does_not_support_x(self) -> None:
+        reported = _status(CS_pxa.PXa, _basis(_reference("p")))
+        assert unsupported_signals(_status(CS_pxa.pxa), reported) == [
+            ThreatSignal.X
+        ]
+
+
+class TestReceivedUnsupportedSignals:
+    """The stored received status's claims, against the stored case."""
+
+    def test_a_missing_status_is_a_broken_store(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
+        dl.create(case)
+        with pytest.raises(VultronOwnRecordMissingError):
+            received_unsupported_signals(
+                dl, CASE_ID, "https://example.org/statuses/missing"
+            )
+
+    def test_a_missing_case_is_a_broken_store(
+        self, dl: SqliteDataLayer
+    ) -> None:
+        with pytest.raises(VultronOwnRecordMissingError):
+            received_unsupported_signals(
+                dl, CASE_ID, "https://example.org/statuses/missing"
+            )
+
+    @pytest.mark.spec("RSH-07-010")
+    def test_a_status_embedding_no_case_status_claims_nothing(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
+        from vultron.core.models.participant_status import ParticipantStatus
+
+        status = make(ParticipantStatus, context=CASE_ID)
+        dl.create(case)
+        dl.create(status)
+        assert received_unsupported_signals(dl, CASE_ID, status.id_) == []
+
+    @pytest.mark.spec("RSH-07-010")
+    def test_a_stored_unsupported_claim_is_named(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
+        from test.support.act_clock import ACT_AT
+        from vultron.core.models.participant_status import ParticipantStatus
+
+        case.append_case_status(ACT_AT, pxa=CS_pxa.pxa)
+        status = make(
+            ParticipantStatus,
+            context=CASE_ID,
+            case_status=_status(CS_pxa.Pxa),
+        )
+        dl.create(case)
+        dl.create(status)
+        assert received_unsupported_signals(dl, CASE_ID, status.id_) == [
+            ThreatSignal.P
+        ]

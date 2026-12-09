@@ -2195,7 +2195,7 @@ Each requirement links the row that defines its anchor: the Requirements Catalog
 
 | Spec file | Citing requirements |
 |---|---|
-| SHD — Case Shadow Tool | [SHD-03-001](../specs/project.md#shd-03-001), [SHD-03-002](../specs/project.md#shd-03-002), [SHD-03-003](../specs/project.md#shd-03-003), [SHD-03-004](../specs/project.md#shd-03-004) |
+| SHD — Case Shadow Tool | [SHD-03-001](../specs/project.md#shd-03-001), [SHD-03-002](../specs/project.md#shd-03-002), [SHD-03-003](../specs/project.md#shd-03-003), [SHD-03-004](../specs/project.md#shd-03-004), [SHD-03-005](../specs/project.md#shd-03-005), [SHD-03-006](../specs/project.md#shd-03-006) |
 
 ## [story_2026_104](story_2026_104.md)
 
@@ -2238,3 +2238,11 @@ Each requirement links the row that defines its anchor: the Requirements Catalog
 | Spec file | Citing requirements |
 |---|---|
 | CRD — Outside-System Case Reader | [CRD-01-001](../specs/architecture.md#crd-01-001), [CRD-01-002](../specs/architecture.md#crd-01-002), [CRD-01-003](../specs/architecture.md#crd-01-003) |
+
+## [story_2026_109](story_2026_109.md)
+
+{% include-markdown "./story_2026_109.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %}
+
+| Spec file | Citing requirements |
+|---|---|
+| RSH — Received-Side Status Authorization | [RSH-07-008](../vultron-spec/requirements/message-processing.md#rsh-07-008), [RSH-07-009](../vultron-spec/requirements/message-processing.md#rsh-07-009), [RSH-07-010](../specs/project.md#rsh-07-010) |

@@ -39,6 +39,7 @@ CASE_ID = "https://example.org/cases/cm21-009"
 
 
 @pytest.mark.spec("CM-21-009")
+@pytest.mark.spec("CM-21-003")
 def test_the_previous_owner_remains_a_participant(
     make_payload: Callable[..., Any],
 ) -> None:

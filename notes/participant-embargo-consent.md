@@ -572,7 +572,7 @@ The owner's decision and each participant's consent are different messages
   `EmbargoAnswerNotRecordedNode` reads `consent_for(embargo_id)` ahead of the
   commit and the handler reports `SKIPPED` (CM-13-005, HP-01-014, #4597). A
   change of answer is normal, not a repeat, and is recorded with one ledger
-  entry: withdrawal (a Reject until #4388 adds `Leave`), or an Accept after a
+  entry: withdrawal (`Leave(EmbargoEvent)`, MSM-07-010), or an Accept after a
   Reject, which moves the row straight to `AGREED`.
 - **Full case delivery needs both** `rm.state == ACCEPTED` and signatory status
   (or no active embargo), checked in the `AcceptInviteActorToCase` BT subtree,

@@ -42,6 +42,10 @@ rule by rule, on #6676 (D1 to D17 there):
 * The embargo rules carry the documentation's advice on terms: accept the
   shortest proposal, propose a revision to extend, propose shorter terms,
   and reject rarely (D14, ``docs/topics/process_models/em/defaults.md``).
+  The Case Owner's reject rules and the "propose shorter terms" rules name
+  the terms goal (ADR-0230), so the comparison judges them on the terms
+  check's mark; the vendor's ``pec.decline`` rule has its own reason and
+  stays unscored until case advice scores consent options (#6677).
 
 "Non-vendor" is :data:`NON_VENDOR`.  The table is built on first use
 (:func:`authored_rules`): checking a desideratum against the case-advice list
@@ -59,12 +63,22 @@ from vultron.core.states.participant_embargo_consent import (
 )
 from vultron.core.states.rm import RM, RM_CLOSABLE
 from vultron.enums.roles import CVDRole
+from vultron.measure.action_rules.goals import PathPreference
 from vultron.measure.action_rules.model import (
     ANY_ROLE,
     AuthoredRule,
     Roles,
     RulePattern,
     SourcePair,
+)
+from vultron.measure.action_rules.reasons import (
+    OUTLIVE_GOAL,
+    R16_REASON,
+    REJECT_REASON,
+    TERMS_ADVICE,
+    UNSCORED_ANSWER,
+    decline_reason,
+    shorten_reason,
 )
 
 NON_VENDOR: frozenset[CVDRole] = frozenset(
@@ -94,31 +108,6 @@ _FIX_GATE = frozenset({RM.ACCEPTED, RM.DEFERRED})
 _CLOSABLE = frozenset(RM_CLOSABLE)
 _INVITED = frozenset({EmbargoConsentState.INVITED})
 
-#: The documentation's advice on embargo terms (D14).
-_TERMS_ADVICE = (
-    "the shortest proposed embargo wins: accept the shorter proposal and"
-    " negotiate a longer one by revision"
-    " (docs/topics/process_models/em/defaults.md)"
-)
-#: R16's reason: publishing before any vendor is aware stays unconditional
-#: (D2), and is mostly worth it when the case has no vendor to wait for.
-_R16_REASON = "Defense; mostly relevant when no vendor is in the case"
-
-_REJECT_REASON = (
-    f"Coordination; rejection is rarely the advised answer: {_TERMS_ADVICE}"
-)
-
-#: The goal the end-the-embargo rules serve (ADR-0226, SHD-05-031).  It is a
-#: path preference, not a case-advice desideratum, so the rules name none
-#: and the comparison gives them an unscored-rule result (SHD-05-028).
-OUTLIVE_GOAL = "the goal: the embargo does not outlive P, X or A"
-
-#: What a participant's consent-answer rule adds: case advice weighs no
-#: consent state, so the rule is unscored.
-_UNSCORED_ANSWER = (
-    "unscored, since case advice does not score a consent answer"
-)
-
 
 def _carry(
     source: str,
@@ -128,6 +117,7 @@ def _carry(
     action: Actions | str | None = None,
     roles: Roles = ANY_ROLE,
     desiderata: tuple[str, ...] = (),
+    preference: PathPreference | None = None,
     cs: str | None = None,
     rm: frozenset[RM] | None = None,
     em: frozenset[EM] | None = None,
@@ -145,6 +135,7 @@ def _carry(
         action=source_action if action is None else action,
         reason=reason,
         desiderata=desiderata,
+        preference=preference,
         source=SourcePair(pattern=source, action=source_action),
         blind_spot=blind_spot,
     )
@@ -229,7 +220,7 @@ def _embargo_options(em: EM) -> list[AuthoredRule]:
             action="em.accept",
             roles=_OWNER,
             em=at,
-            reason=f"Coordination: accept the {what}; {_TERMS_ADVICE}",
+            reason=f"Coordination: accept the {what}; {TERMS_ADVICE}",
             desiderata=served,
         ),
         _carry(
@@ -238,17 +229,16 @@ def _embargo_options(em: EM) -> list[AuthoredRule]:
             action="em.reject",
             roles=_OWNER,
             em=at,
-            reason=_REJECT_REASON,
+            reason=REJECT_REASON,
+            preference=PathPreference.TERMS,
         ),
         _carry(
             source,
             negotiate,
             action="em.propose",
             em=at,
-            reason=(
-                f"Coordination: to shorten the {what}, propose shorter"
-                f" terms; {_TERMS_ADVICE}"
-            ),
+            reason=shorten_reason(what),
+            preference=PathPreference.TERMS,
         ),
         _carry(
             source,
@@ -257,7 +247,7 @@ def _embargo_options(em: EM) -> list[AuthoredRule]:
             roles=_VENDOR,
             em=at,
             proposal=_INVITED,
-            reason=f"Coordination: agree to the {what}; {_UNSCORED_ANSWER}",
+            reason=f"Coordination: agree to the {what}; {UNSCORED_ANSWER}",
             desiderata=served,
         ),
         _carry(
@@ -267,7 +257,7 @@ def _embargo_options(em: EM) -> list[AuthoredRule]:
             roles=_VENDOR,
             em=at,
             proposal=_INVITED,
-            reason=f"{_REJECT_REASON}; {_UNSCORED_ANSWER}",
+            reason=decline_reason(what),
         ),
     ]
 
@@ -433,13 +423,13 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
         _carry(
             "vfdp..",
             a.PUBLISH_VULNERABILITY,
-            reason=_R16_REASON,
+            reason=R16_REASON,
             desiderata=("P≺X", "P≺A"),
         ),
         _carry(
             "vfdp..",
             a.PUBLISH_MITIGATION,
-            reason=_R16_REASON,
+            reason=R16_REASON,
             desiderata=("P≺X", "P≺A"),
         ),
         # R17 Vfd...: no F at VfdpX., where pX forces P

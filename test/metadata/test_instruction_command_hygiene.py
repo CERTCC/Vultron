@@ -31,7 +31,8 @@ violations, so the rule lives here as a test.
 The correct form redirects, captures ``$?`` immediately, prints it last, and
 re-raises it::
 
-    uv run pytest --tb=short > /tmp/x.log 2>&1; rc=$?; tail -5 /tmp/x.log; echo "exit: $rc"; (exit $rc)
+    uv run pytest --tb=short > /tmp/x.log 2>&1; rc=$?
+    tail -5 /tmp/x.log; echo "exit: $rc"; (exit $rc)
 
 ``(exit $rc)`` is load-bearing: without it the statement still exits 0, so the
 code is visible to a human reader but invisible to ``&&``, to ``set -e``, to a CI

@@ -171,8 +171,9 @@ class ParticipantStanding(BaseModel):
     @computed_field
     @property
     def desiderata(self) -> tuple[DesideratumStanding, ...]:
-        """Each desideratum of its scope met, broken, open, unknown or
-        unscored; none for a participant with no score."""
+        """Each desideratum of its scope met, broken, in play, no longer
+        applying, unknown or unscored; none for a participant with no
+        score."""
         if self.scope is None:
             return ()
         return desiderata_standing(self.scope, self.case.unobservable)

@@ -479,9 +479,15 @@ groups:
       An acknowledgement says only that the receiver has the report, not that it has
       judged the report. AS2 `Read` states that an actor has seen an object, so the
       Reporter gets a receipt that it cannot confuse with a validation.
-    verification: Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that `AckReportPattern`
-      is registered as `Read(Offer(VulnerabilityReport))`; integration tests in `test/demo/` exercise the
-      full acknowledgement flow.
+    verification: >-
+      Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that
+      `AckReportPattern` is registered as `Read(Offer(VulnerabilityReport))`. In
+      `test/wire/as2/factories/test_report_factories.py`,
+      `test_rm_read_report_returns_read`, `test_rm_read_report_object_is_offer` and
+      `test_rm_read_report_inner_object_is_report` assert that the factory builds a
+      `Read` of the `Offer` of the report, and
+      `test_rm_read_report_dispatches_as_ack_report` asserts that `AckReportPattern`
+      matches it.
     stories:
     - story_2022_016
     - story_2022_002
@@ -497,9 +503,25 @@ groups:
       `Offer`. A participant that joined through an Invite never received the `Offer`,
       so it answers the full-case Invite instead (ADR-0121). The two forms differ in
       their inner object, so a receiver tells them apart by shape.
-    verification: Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that `ValidateReportPattern`
-      is registered as `Accept(Offer(VulnerabilityReport))`; integration tests in `test/demo/` exercise the
-      full report-validation flow.
+    verification: >-
+      Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that
+      `ValidateReportPattern` is registered as `Accept(Offer(VulnerabilityReport))`. In
+      `test/wire/as2/factories/test_report_factories.py`,
+      `test_rm_validate_report_returns_accept` and
+      `test_rm_validate_report_object_is_offer` assert that the factory builds an
+      `Accept` whose object is the `Offer`. In
+      `test/wire/as2/factories/test_report_judgement_semantics.py`,
+      `test_the_built_judgement_matches_its_pattern_alone` asserts that the built
+      activity matches the `VALIDATE_REPORT` pattern and no other registered one, and
+      `test_the_delivered_judgement_extracts_to_its_semantics_alone` asserts the same of
+      the delivered and parsed body, and that it extracts to a `VALIDATE_REPORT` event
+      naming the Offer and its report.
+      `test_the_invite_joined_participant_judges_by_its_invite_reply` in
+      `test/core/use_cases/triggers/test_invite_joined_report_judgement.py` asserts that
+      an Invite-joined participant's validate-report trigger is refused with nothing
+      queued, and that its accept-full-case-invite trigger sends
+      `Accept(Invite(VulnerabilityCase))`, which the receiver reads as
+      `ACCEPT_INVITE_ACTOR_TO_FULL_CASE`.
     adr:
     - ADR-0121
     stories:
@@ -519,9 +541,26 @@ groups:
       `TentativeReject` says that the receiver does not accept the report now but keeps
       it open. That matches RM Invalid, from which a report can still become Valid. A
       `Reject` would read as final and is the form of the close in VAM-02-006.
-    verification: Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that `InvalidateReportPattern`
-      is registered as `TentativeReject(Offer(VulnerabilityReport))`; integration tests in `test/demo/` exercise
-      the full report-invalidation flow.
+    verification: >-
+      Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that
+      `InvalidateReportPattern` is `TentativeReject(Offer(VulnerabilityReport))`, and
+      `vultron/semantic_registry/report.py` registers it for `INVALIDATE_REPORT`. In
+      `test/wire/as2/factories/test_report_factories.py`,
+      `test_rm_invalidate_report_returns_tentative_reject` and
+      `test_rm_invalidate_report_object_is_offer` assert that the factory builds a
+      `TentativeReject` whose object is the `Offer`. In
+      `test/wire/as2/factories/test_report_judgement_semantics.py`,
+      `test_the_built_judgement_matches_its_pattern_alone` asserts that the built
+      activity matches the `INVALIDATE_REPORT` pattern and no other registered one, and
+      `test_the_delivered_judgement_extracts_to_its_semantics_alone` asserts the same of
+      the delivered and parsed body, and that it extracts to an `INVALIDATE_REPORT`
+      event naming the Offer and its report.
+      `test_the_invite_joined_participant_judges_by_its_invite_reply` in
+      `test/core/use_cases/triggers/test_invite_joined_report_judgement.py` asserts that
+      an Invite-joined participant's invalidate-report trigger is refused with nothing
+      queued, and that its tentative-reject-full-case-invite trigger sends
+      `TentativeReject(Invite(VulnerabilityCase))`, which the receiver reads as
+      `TENTATIVE_REJECT_INVITE_ACTOR_TO_FULL_CASE`.
     adr:
     - ADR-0121
     stories:
@@ -578,9 +617,14 @@ groups:
       on a case. AS2 `Join` and `Ignore` (VAM-03-004) state those two answers, and both
       have the case as their object, so a receiver tells them apart by activity type
       alone.
-    verification: Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that `EngageCasePattern`
-      is registered as `Join(VulnerabilityCase)`; integration tests in `test/demo/` exercise the
-      engage-case flow.
+    verification: >-
+      `test/wire/as2/test_case_management_message_forms.py` checks both sides.
+      `test_the_registered_pattern_has_the_form` asserts that the `ENGAGE_CASE` pattern
+      names a `Join` of the case.
+      `test_the_sent_message_has_the_form_and_reads_as_its_semantic` asserts that the
+      sent body has that type and object type and reads back as `ENGAGE_CASE`.
+      `test_the_other_verb_on_the_case_is_the_other_semantic` asserts that the same body
+      with the other verb reads as the other semantic.
     stories:
     - story_2022_006
     - story_2022_013
@@ -592,9 +636,14 @@ groups:
       A defer says that the participant sets the case aside but stays in it. AS2
       `Ignore` states that. It differs from `Leave` (VAM-03-006), which ends the
       participant's part in the case.
-    verification: Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that `DeferCasePattern`
-      is registered as `Ignore(VulnerabilityCase)`; integration tests in `test/demo/` exercise the
-      defer-case flow.
+    verification: >-
+      `test/wire/as2/test_case_management_message_forms.py` checks both sides.
+      `test_the_registered_pattern_has_the_form` asserts that the `DEFER_CASE` pattern
+      names an `Ignore` of the case.
+      `test_the_sent_message_has_the_form_and_reads_as_its_semantic` asserts that the
+      sent body has that type and object type and reads back as `DEFER_CASE`.
+      `test_the_other_verb_on_the_case_is_the_other_semantic` asserts that the same body
+      with the other verb reads as the other semantic.
     stories:
     - story_2022_006
     - story_2022_086
@@ -606,9 +655,18 @@ groups:
       A report is attached to a case that already exists, so the message is an `Add`
       with the case as its `target`. The `target` tells a receiver which case the report
       goes into.
-    verification: Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that `AddReportToCasePattern`
-      uses `TAtype.ADD`, `AOtype.VULNERABILITY_REPORT`, and `target_=VULNERABILITY_CASE`; integration tests
-      in `test/demo/` exercise this flow.
+    verification: >-
+      Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that
+      `AddReportToCaseActivityPattern` uses `TAtype.ADD`, `VOtype.VULNERABILITY_REPORT`
+      and `target_=VOtype.VULNERABILITY_CASE`.
+      `test/wire/as2/test_case_management_message_forms.py` asserts that the
+      `ADD_REPORT_TO_CASE` pattern has that form
+      (`test_the_registered_pattern_has_the_form`), that the sent body is an `Add` of a
+      `VulnerabilityReport` with the case id as `target` and reads back as
+      `ADD_REPORT_TO_CASE`
+      (`test_the_sent_message_has_the_form_and_reads_as_its_semantic`), and that the
+      same `Add` with no case `target` matches no semantic
+      (`test_an_add_of_a_report_with_no_case_target_matches_no_semantic`).
     stories:
     - story_2022_012
     - story_2022_104
@@ -1701,9 +1759,20 @@ groups:
       A note means nothing apart from its case, so it enters the case only by the `Add`
       that attaches it, with the case as `target` (VAM-01-011, ADR-0137). One attaching
       message means that a note has no state in which it exists but is not in a case.
-    verification: Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that `AddNoteToCasePattern`
-      uses `TAtype.ADD`, `AOtype.NOTE`, and `target_=VULNERABILITY_CASE`; integration tests in `test/demo/`
-      exercise the full add-note flow.
+    verification: >-
+      Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that
+      `AddNoteToCaseActivityPattern` uses `TAtype.ADD`, `AOtype.NOTE` and
+      `target_=VOtype.VULNERABILITY_CASE`.
+      `test_carries_the_note_inline_with_the_case_as_target` in
+      `test/adapters/driven/trigger_activity_adapter/test_notes.py` asserts that the
+      sealed body is an `Add` with the case id as `target` and the stored note inline as
+      `object`. `test_one_add_note_queued_in_outbox` in
+      `test/core/use_cases/triggers/test_note_trigger.py` asserts the same of the one
+      activity the add-note trigger queues.
+      `test_add_note_trigger_makes_one_add_note_to_case_entry` in
+      `test/core/use_cases/received/test_ledger_replay_convergence.py` asserts that the
+      CASE_MANAGER commits that `Add` as one `add_note_to_case` entry and that each
+      replica attaches the note.
     adr:
     - ADR-0137
     stories:

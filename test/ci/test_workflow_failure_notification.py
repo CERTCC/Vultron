@@ -612,8 +612,8 @@ def test_invariant_harness_skipped_when_demo_cancelled() -> None:
     cancelled demo runs so it is *skipped* (not failed) in that case, leaving
     the ``notify`` job to correctly defer to the superseding run.
 
-    See DEMOCI-04-007 and ``notes/demo-ci-invariants.md`` § Cancellation
-    Safety.
+    See DEMOCI-04-007 and ``notes/ci-workflow-authoring.md`` § Cancellation
+    Safety (CISEC-05-006).
     """
     data = _load_workflow(DEMO_WORKFLOW)
     job = data.get("jobs", {}).get("invariant-harness")
