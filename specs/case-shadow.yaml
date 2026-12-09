@@ -278,14 +278,17 @@ groups:
     - ADR-0235
     statement: >-
       A scored desideratum's state MUST be read from its history first. It is
-      met once its first event has come before its second. It is broken once
-      its second event has come first or with the first. Otherwise the ends
-      the vendor's walk can still reach decide it. It no longer applies when
-      no end enters its scope. It is broken when some end enters its scope and
-      no end meets it. Otherwise it is in play.
+      met once its first event has come, before its second or with it. It is
+      broken once its second event has come while its first has not
+      (CEH-10-001). Otherwise the ends the vendor's walk can still reach
+      decide it. It no longer applies when no end enters its scope. It is
+      broken when some end enters its scope and no end meets it. Otherwise it
+      is in play.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-005
+    - rel_type: depends_on
+      spec_id: CEH-10-001
     rationale: >-
       An event cannot be undone, so an ordering the history has settled holds
       in every future, whatever their scope (maintainer, 2026-12-09, #7131):
