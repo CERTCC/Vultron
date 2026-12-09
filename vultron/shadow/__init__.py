@@ -34,6 +34,7 @@ Layout:
   reader, is a connector plugin under ``vultron/adapters/connectors/``
   (ARCH-05-004), handed in from there.
 * :mod:`vultron.shadow.analysis` — a case reading's standing record.
+* :mod:`vultron.shadow.hindsight` — its narrative lines' hindsight marks.
 * :mod:`vultron.shadow.dashboard` — the Streamlit page that shows it, and
   ``vultron-shadow``, which starts it.
 """
