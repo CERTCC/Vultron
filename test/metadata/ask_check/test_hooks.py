@@ -1,4 +1,4 @@
-"""The Stop and AskUserQuestion hooks pick the text, check it, and answer Claude Code.
+"""The AskUserQuestion hook picks the text, checks it, and answers Claude Code.
 
 Each test injects the check; none makes a model call.
 """

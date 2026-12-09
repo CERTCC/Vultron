@@ -15,7 +15,7 @@ on:
       - '**/*.py'
       # Named explicitly in case ** does not descend into dot-directories.
       - '.agents/**/*.py'
-      # The ask-check hooks it wires are pinned by test/metadata/ask_check/.
+      # The ask-check hook it wires is pinned by test/metadata/ask_check/.
       - .claude/settings.json
       - pyproject.toml
       # The committed vocab examples are an input to
@@ -94,7 +94,7 @@ on:
       - '**/*.py'
       # Named explicitly in case ** does not descend into dot-directories.
       - '.agents/**/*.py'
-      # The ask-check hooks it wires are pinned by test/metadata/ask_check/.
+      # The ask-check hook it wires is pinned by test/metadata/ask_check/.
       - .claude/settings.json
       - pyproject.toml
       # The committed vocab examples are an input to

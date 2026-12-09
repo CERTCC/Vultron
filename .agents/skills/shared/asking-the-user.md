@@ -158,12 +158,13 @@ sees is a draft.
 - **A flaw found after sending waits for the answer.** Take the user's answer,
   then fix the premise in your next turn ("you picked the first option; one
   thing I missed is…").
-- **The self-test, done before any output.** It is the same list the machine
-  check below applies, so a question that passes it is not sent back:
+- **The self-test, done before any output.** It includes every criterion the
+  machine check below applies, so a question that passes it is not sent back:
   - one question (§1);
   - what is decided, why it matters, each option, your recommendation, and why
-    the user must decide it rather than you (§2);
-  - about behavior, not wording (§3);
+    it cannot be decided one level up, at the level of what the work is for (§2);
+  - about behavior, not wording, and if actors are involved, who sends what to
+    whom (§3);
   - every ID, code name and coined term explained, and every quoted rule given a
     concrete example (§4, §5);
   - every claim about the repository checked against `origin/main`, not a
