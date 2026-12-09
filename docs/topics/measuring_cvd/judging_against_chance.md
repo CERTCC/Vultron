@@ -225,7 +225,7 @@ The expected score is a forecast under the chance baseline, not a prediction of 
 
 A score counts a desideratum as met in every completion that never enters its scope.
 A report that is never validated does not lose the desiderata for valid reports, because not taking a path that needs a desideratum is not failing it.
-This is a scoring rule, not a status: a desideratum whose scope no completion enters is No longer applies, unless the record has already met it ([Desideratum status](#desideratum-status)).
+This is a scoring rule, not a status: a desideratum whose scope no completion enters is No longer applies, unless the record has already met or broken it ([Desideratum status](#desideratum-status)).
 
 A sequence that cannot start a valid history gets no score.
 It is refused, with the reason the check gives, such as a fix ready before the vendor is aware.
@@ -239,14 +239,15 @@ Case advice uses the same six statuses for the state of a desideratum after an o
 | Status | Meaning |
 |---|---|
 | Met | Its first event has happened before its second, so every completion meets it |
-| Broken | Some completions enter its scope, and no completion meets it, such as when its second event came first or in the same step as its first |
-| In play | It is not met, and some completions meet it |
-| No longer applies | It is not met, and no completion that the case can still reach enters its scope, so it is neither met nor broken |
+| Broken | Its second event came first, or in the same step as its first, so no completion meets it, whatever the scope of the completions; or neither event has decided it, some completions enter its scope, and no completion meets it |
+| In play | Neither event has decided it, and some completions meet it |
+| No longer applies | Neither event has decided it, and no completion that the case can still reach enters its scope, so it is neither met nor broken |
 | Unknown | It orders an event that the case's source cannot observe, so the record cannot say whether that event happened |
 | Not scored | The vendor's case stands in no state of the one-vendor model |
 
 The completions are the ends that the vendor's one-vendor walk can still reach ([Where each desideratum's chance comes from](#where-each-desideratums-chance-comes-from)).
-An event cannot be undone, so a desideratum that the record has met stays met, even when most completions never enter its scope.
+An event cannot be undone, so a desideratum that the record has met stays met, and one that it has broken stays broken, even when most completions never enter its scope.
+For example, once the vul is public, Report Validation before Public Awareness is broken, even for a report that the vendor closed as not valid.
 A desideratum with no scope has every completion in its scope, so it is met, broken or in play.
 
 ### The end part and the embargo part

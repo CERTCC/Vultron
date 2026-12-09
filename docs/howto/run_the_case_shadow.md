@@ -134,9 +134,9 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
 - **Desiderata** lists in words each [desideratum](../topics/measuring_cvd/what_makes_a_case_go_well.md#a-desideratum) that case advice weighs, with a status column and a margin column for each Vendor.
   These are the desiderata of every theme in the catalog of [What Makes a Case Go Well](../topics/measuring_cvd/what_makes_a_case_go_well.md#the-catalog), the twelve of the 2021 report among them.
   Each group of equivalent desiderata shows once, under its first: Embargo Start before Public Awareness also stands for Embargo Start before Exploit Public and before Attacks Observed.
-  A desideratum that applies only on some paths shows as no longer applies (➖) when the case can no longer take such a path, unless its first event has already come before its second.
+  A desideratum that applies only on some paths shows as no longer applies (➖) when the case can no longer take such a path, unless its events have already met or broken it.
   The case score still counts it as met.
-  For example, Report Acceptance before Public Awareness applies only to a report that reaches Valid, so it no longer applies to a report that the Vendor closes before it reaches Valid.
+  For example, Report Acceptance before Public Awareness applies only to a report that reaches Valid, so it no longer applies to a report that the Vendor closes before it reaches Valid, until public awareness breaks it.
   Every Vendor's fix before public awareness is each Vendor's Fix Ready before Public Awareness row.
   The table leaves out the contested desideratum that every Vendor is aware before any fix is ready, because case advice does not use it.
   The margin column shows how long from the desideratum's first event to its second, by each ledger entry's commit stamp, as [Margins and Intervals](../topics/measuring_cvd/margins_and_intervals.md) defines the margin.

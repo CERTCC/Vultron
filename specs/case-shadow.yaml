@@ -278,23 +278,22 @@ groups:
     - ADR-0235
     statement: >-
       A scored desideratum's state MUST be read from its history first. It is
-      met once its first event has come before its second. Otherwise the ends
+      met once its first event has come before its second. It is broken once
+      its second event has come first or with the first. Otherwise the ends
       the vendor's walk can still reach decide it. It no longer applies when
       no end enters its scope. It is broken when some end enters its scope and
-      no end meets it, as when its second event has come first or with the
-      first. Otherwise it is in play.
+      no end meets it. Otherwise it is in play.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-005
     rationale: >-
-      An event cannot be undone, so an ordering the history has met holds in
-      every future, whatever their scope (maintainer, 2026-12-09, #7131).
-      A desideratum whose scope the case can no longer enter and that the
-      history has not met is neither met nor broken, even when its second
-      event came first: not taking a path that needs a desideratum is not
-      failing it. A case score still counts it as met (ADR-0182), a scoring
-      rule, not a state. Ties are read as the walk reads them, so the status
-      agrees with the score.
+      An event cannot be undone, so an ordering the history has settled holds
+      in every future, whatever their scope (maintainer, 2026-12-09, #7131):
+      once the vul is public, nothing that had to come first can. A
+      desideratum neither event has settled, whose scope the case can no
+      longer enter, is neither met nor broken. A case score still counts it
+      as met (ADR-0182), a scoring rule, not a state. Ties are read as the
+      walk reads them, so the status agrees with the score.
     verification: >-
       `test/measure/standing/test_standing.py::test_a_desideratums_state_is_read_from_its_history_then_its_ends`
       asserts each state, the mixed "meet or never enter" case among them,
@@ -302,7 +301,9 @@ groups:
       asserts that a settled ordering is met with its scope still open, and
       `test/measure/standing/test_standing.py::test_a_report_closed_as_invalid_leaves_its_valid_desiderata_behind`
       asserts that a desideratum that no longer applies still scores as met,
-      public awareness after the close among its histories.
+      and
+      `test/measure/standing/test_standing.py::test_publication_after_an_invalid_close_breaks_what_it_came_before`
+      asserts that a history-broken desideratum outside its scope is broken.
     stories:
     - story_2026_103
 - id: SHD-04
