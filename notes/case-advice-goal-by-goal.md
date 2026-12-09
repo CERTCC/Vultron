@@ -7,6 +7,7 @@ tracks:
   - "#7154"   # the judgement and the pathology results
   - "#7155"   # the shadow page with the one picker for whose options
   - "#7156"   # hindsight marks: beaten or not beaten
+  - "#7265"   # breaks / raises risk and meets / improves odds wording
   - "#7157"   # one list: options, good practices, expectations
   - "#7131"   # the shared desideratum states
   - "#7132"   # the reader pages
@@ -121,16 +122,20 @@ by its joint event, such as `F_2`, when none does.
 Reason: the case advice of ADR-0235 judges the joint model's open options, so
 the mark and the advice page compare the same set (SHD-09-024, #7156).
 
-### Gained and lost split the step's moves by zone; a trade has both
+### Gained and lost are the step's four moves; a trade has both
 
-A hindsight mark lists as **gained** the desiderata met or raised to a higher
-zone, and as **lost** those broken or moved to a lower zone. A step with both
-is a **trade**, and its mark says what it traded for what. A desideratum that
-no longer applies, or moves inside its zone, is in neither list.
+A hindsight mark lists as **gained** the desiderata the step meets or improves
+the odds of, and as **lost** those it breaks or raises the risk to, each named
+by its move (`GoalJudgment.move`). The advice's `gains` and `gives_up` read the
+same move, so one zone test serves the row, the lists and the no-harm group. A
+step with both is a **trade**, and its mark says what it traded for what. A
+desideratum that no longer applies, or moves inside its zone, is in neither
+list: an in-zone move shows only as its mark.
 
-Reason: a change inside a zone keeps its mark but is neither a gain nor a
-harm, as for the no-harm test (SHD-03-011); the maintainer's ruling on
-"traded" (SHD-09-026, #7156).
+Reason: meets and breaks are for good, while improved odds and raised risk are
+zone moves a later step can undo, and a reader must tell them apart; the
+maintainer's framing of harm as "makes broken" and raised risk as a zone move
+toward broken (SHD-03-011, SHD-09-026, #7265).
 
 ## Order of Work
 

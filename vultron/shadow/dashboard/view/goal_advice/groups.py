@@ -30,6 +30,7 @@ from vultron.measure.advice import (
     CaseJudgment,
     GoalJudgment,
     Group,
+    OptionJudgment,
 )
 from vultron.shadow.dashboard.view.goal_advice.naming import Names
 from vultron.shadow.dashboard.view.goal_advice.rows import (
@@ -38,6 +39,7 @@ from vultron.shadow.dashboard.view.goal_advice.rows import (
     needed_rows,
 )
 from vultron.shadow.dashboard.view.goal_advice.text import (
+    GIVE_UP_LEADS,
     GROUP_EMPTY,
     GROUP_NOTES,
     GROUP_TITLES,
@@ -57,8 +59,9 @@ class GoalOptionView(BaseModel):
             once.
         beaten_by: For a beaten option, each option that beats it and on
             which desiderata.
-        gives_up: The desiderata it breaks or lowers, in words; empty when
-            none.
+        gives_up: The desiderata it breaks, then those it raises the risk
+            to, each list led by its move: ``breaks Fix Ready before Public
+            Awareness (Vendor); raises risk to ...``; empty when none.
         goals: One row per desideratum (:func:`goal_rows`).
         needed: What has to go right (:func:`needed_rows`).
         asks: The ask entries (:func:`ask_lines`).
@@ -99,6 +102,18 @@ def _count(goals: Sequence[GoalJudgment], names: Names) -> int:
     return len({names.goals_text((g.key,)) for g in goals})
 
 
+def _gives_up_text(judgment: OptionJudgment, names: Names) -> str:
+    """What *judgment*'s option gives up, in words: the desiderata it breaks,
+    then those it raises the risk to, each list led by its move; empty when
+    it gives up none.  A fall inside a zone shows only as its mark."""
+    parts: list[str] = []
+    for move, lead in GIVE_UP_LEADS.items():
+        keys = [g.key for g in judgment.gives_up if g.move is move]
+        if keys:
+            parts.append(f"{lead} {names.goals_text(keys)}")
+    return "; ".join(parts)
+
+
 def _option_view(
     advised: AdvisedJudgment,
     viewer: CaseJudgment,
@@ -116,7 +131,7 @@ def _option_view(
             f" {names.goals_text(b.better_on)}."
             for b in advised.beaten_by
         ),
-        gives_up=names.goals_text([g.key for g in judgment.gives_up]),
+        gives_up=_gives_up_text(judgment, names),
         goals=tuple(goal_rows(judgment, names, exact)),
         needed=tuple(needed_rows(judgment, viewer, names)),
         asks=tuple(ask_lines(judgment, viewer, names)),

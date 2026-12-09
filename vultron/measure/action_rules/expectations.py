@@ -14,9 +14,9 @@
 SHD-05-041).
 
 An expectation (:mod:`.kinds`) claims that, at each position its pattern
-matches, its option meets or raises the desiderata it names.  At each valid
-position of one vendor (:func:`~.verdicts.walk_prefixes`) that its pattern
-matches, :func:`check_expectation` judges its option with
+matches, its option meets or improves the odds of the desiderata it names.
+At each valid position of one vendor (:func:`~.verdicts.walk_prefixes`) that
+its pattern matches, :func:`check_expectation` judges its option with
 :func:`~vultron.measure.advice.judge_option` on every desideratum of the
 case, and reads each desideratum the rule names:
 
@@ -66,6 +66,7 @@ from vultron.measure.action_rules.verdicts import (
     walk_prefixes,
 )
 from vultron.measure.advice import (
+    GAINING_MOVES,
     GoalJudgment,
     Mark,
     Move,
@@ -112,7 +113,7 @@ class OptionNotAllowed(LookupError):
 class Outcome(StrEnum):
     """What checking one expectation at one position gives (SHD-05-041)."""
 
-    MET = "met or raised"
+    MET = "met or improved odds"
     FAILED = "failed"
     #: Failed, and the rule cites an open blind-spot issue (SHD-05-042).
     BLIND_SPOT = "failed at a blind spot"
@@ -132,9 +133,8 @@ class NamedGoal(BaseModel):
         before: Its state where the case stands.
         state: Its state after the option.
         mark: Its move mark; ``None`` unless it is in play after the option.
-        move: Whether the option meets, raises, breaks or lowers it, by its
-            mark.
-        advances: Whether the option meets it or moves it to a higher zone.
+        move: Whether the option meets, improves the odds of, raises the
+            risk to or breaks it; ``None`` for a move inside a zone.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -144,7 +144,6 @@ class NamedGoal(BaseModel):
     state: DesideratumStatus
     mark: Mark | None = None
     move: Move | None = None
-    advances: bool = False
 
     @property
     def checked(self) -> bool:
@@ -155,7 +154,7 @@ class NamedGoal(BaseModel):
     def passes(self) -> bool:
         """Whether the option meets it or moves it to a higher zone: a ``+``
         inside a zone does not pass."""
-        return self.advances
+        return self.move in GAINING_MOVES
 
     @property
     def label(self) -> str:
@@ -176,7 +175,6 @@ def named_goal(name: str, goal: GoalJudgment) -> NamedGoal:
         state=goal.state,
         mark=goal.mark,
         move=goal.move,
-        advances=goal.advances,
     )
 
 
@@ -232,7 +230,7 @@ class ExpectationResult(BaseModel):
     def label(self) -> str:
         """The outcome as text, with the issue a blind spot cites and the
         desiderata it fails, or the reason: ``failed at a blind spot
-        (#7245): D≺P not met or raised``."""
+        (#7245): D≺P not met or improved odds``."""
         if self.reason is not None:
             return f"{self.outcome}: {self.reason}"
         text = str(self.outcome)
@@ -240,7 +238,7 @@ class ExpectationResult(BaseModel):
             text = f"{text} (#{self.rule.blind_spot})"
         if self.failing:
             names = ", ".join(g.desideratum for g in self.failing)
-            text = f"{text}: {names} not met or raised"
+            text = f"{text}: {names} not met or improved odds"
         return text
 
 

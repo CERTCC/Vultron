@@ -92,10 +92,10 @@ The case shadow tool shows the good practices that match a vendor's position in 
 
 An **expectation** is a rule whose action changes a state that the chance model holds, at every position that its pattern matches.
 Creating a fix, publishing before the public is aware, and accepting an embargo are expectations.
-An expectation claims that its option meets or raises each desideratum that the rule names.
+An expectation claims that its option meets, or improves the odds of, each desideratum that the rule names.
 A test checks this claim at every position of one vendor that the pattern matches, with the goal-by-goal advice of ADR-0235.
 The test checks only the named desiderata that are in play at that position: a desideratum that is already met or broken cannot change.
-A rise inside a likelihood zone keeps its `+` mark but does not count: the option must meet the desideratum or move it to a higher zone.
+A rise inside a likelihood zone shows only as its `+` mark and does not count: the option must meet the desideratum or move it to a higher zone.
 
 A failed expectation marks a wrong expectation or a blind spot of the chance model, and only a person can say which.
 A failure fails the test suite, unless the rule cites an open issue for the blind spot.

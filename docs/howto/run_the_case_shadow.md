@@ -179,14 +179,18 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   Every view judges the options on the desiderata of the whole case, so the picker changes only the options that the page lists.
   A Vendor is named by its participant, and the coordinator by each participant with the Case Owner or Case Manager role.
 - The options come in four groups.
-  **No harm** holds the options that meet a desideratum or raise one to a higher zone, break none, and drop none to a lower zone.
+  **No harm** holds the options that meet or improve the odds of a desideratum, break none, and raise the risk to none.
   **Trade-offs** holds the options that gain on some desiderata and give up others.
   **Neutral** holds the options that leave every desideratum in its state and zone.
   **Beaten** holds the options that another open option beats, and each one names that option and the desiderata on which it does better.
   An option beats another when it is at least as good on every desideratum and better on one.
 - Open an option to see one row for each desideratum: its state, and its zone (likely, toss-up, or unlikely) and its mark against the chance value (=, +, −, ++, or −−) when it is in play.
   The rows start with the best state: met, then in play, then broken and no longer applies, then unknown and not scored.
-  **Change** says whether the option meets, raises, breaks, or lowers the desideratum.
+  **Change** says whether the option meets, improves the odds of, raises the risk to, or breaks the desideratum.
+  Meets and breaks are for good.
+  Improves odds moves the desideratum to a higher likelihood zone, and raises risk moves it to a lower zone, toward broken; a later step can undo either.
+  A rise or fall inside a zone shows only as its `+` or `−` mark, and **Change** is empty.
+  Above the rows, **Gives up** names what the option breaks, and then what it raises the risk to.
   A desideratum of only shared events, such as Public Awareness before Exploit Public, shows one row for each reading among the Vendors.
   When every Vendor reads it alike, the row is for every Vendor.
   Otherwise each row names the Vendors that share its reading, and **Vendors** says how many they are.
@@ -262,13 +266,13 @@ The step is **not beaten** when no open option beats it, and **beaten** when one
 An option beats the step when it is at least as good on every desideratum and better on one.
 A step that is better on one desideratum and worse on another than some option is a trade-off with that option, so it is not beaten.
 A beaten step names each option that beats it, with that option's state change on each desideratum where it does better.
-Every beaten or not-beaten mark then lists what the step gained and lost, with the state change of each desideratum, such as `in play → met` or `in play, unlikely → in play, toss-up`:
+Every beaten or not-beaten mark then lists what the step gained and lost, with the move and the state change of each desideratum, such as `meets: in play → met` or `improves odds: in play, unlikely → in play, toss-up`:
 
-- **Gained**: the step met the desideratum, or moved it to a higher likelihood zone.
-- **Lost**: the step broke the desideratum, or moved it to a lower likelihood zone.
+- **Gained**: the step met the desideratum (`meets`), or moved it to a higher likelihood zone (`improves odds`).
+- **Lost**: the step broke the desideratum (`breaks`), or moved it to a lower likelihood zone (`raises risk`).
 
 A step that gained some desiderata and lost others is a **trade**, and the mark says what the step traded for what, such as `a trade: traded <lost desiderata> for <gained desiderata>`.
-A change inside the same likelihood zone keeps its `+` or `−` mark, but it is not a gain or a loss, so no list holds it.
+A change inside the same likelihood zone shows only as its `+` or `−` mark: it is not a gain or a loss, so no list holds it.
 A desideratum that no longer applies after the step is not a loss, so no list holds it.
 A 🎲 chance line, a 🔘 not graded line, and a ➖ neutral line whose step took no option with a band, such as a note, keep their marks and reasons and have no **Hindsight goals**.
 

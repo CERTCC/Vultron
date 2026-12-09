@@ -75,13 +75,13 @@ The comparison resolves nothing, and it changes neither the authored rules nor t
 ## The expectations
 
 Each authored rule is a good practice or an expectation ([ADR-0235](../../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md)).
-An expectation claims that its option meets or raises each desideratum that the rule names.
+An expectation claims that its option meets, or improves the odds of, each desideratum that the rule names.
 The goal-by-goal advice checks this claim at every position that the expectation's pattern matches, and the bands are not used.
 [Recommended Action Rules for CVD](../other_uses/action_rules.md#good-practices-and-expectations) defines the two kinds.
 
 At each position, an expectation has one of these results:
 
-- **Met or raised**: the option meets, or moves to a higher likelihood zone, each named desideratum that is in play at the position.
+- **Met or improved odds**: the option meets, or moves to a higher likelihood zone, each named desideratum that is in play at the position.
 - **Failed**: the option does not meet a named desideratum that is in play, or move it to a higher zone.
   A failure fails the test suite.
 - **Failed at a blind spot**: the same, but the rule cites an open issue for a blind spot of the chance model.
