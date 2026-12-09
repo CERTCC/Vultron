@@ -114,11 +114,13 @@ references (CM-34-012 to CM-34-014). What follows is the rest.
   the refusal now", and on #7195, "present + not verified; reject"; the claim
   stays an observation the CASE_MANAGER records, so it is not refused
   (RSH-09-017).
-- **The verification is one placeholder node that answers verified.**
-  `PublicStateClaimsVerifiedNode.claims_verified` is the seam a real check
-  replaces; add no backend, bundle or flag for it. Reason: the maintainer on
-  #7195, "I want our default in the prototype to be 'verified returns true'
-  (it's a placeholder for a callout to verify the claim)".
+- **The verification is an Evaluator call-out whose default answers verified.**
+  `VerifyPublicStateEvidenceCapability` is the seam a real check replaces, as
+  the `verify_public_state_evidence_factory` of the status authorization bundle;
+  every core bundle defaults it to `always_succeed_as` the capability. Reason:
+  the maintainer on #7195, "I want our default in the prototype to be 'verified
+  returns true' (it's a placeholder for a callout to verify the claim)", and on
+  #7212, "make sure the verifier is an evaluator callout shape".
 - **Demos publish only after a normal end.** Reason: a demo that publishes during
   its embargo looks like a rogue publication, which none of them intends.
 

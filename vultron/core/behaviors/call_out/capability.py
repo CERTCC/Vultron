@@ -189,7 +189,9 @@ class Capability(CallOutBackend):
 
     #: The contract class the shape derives ``contract`` as.
     _contract_type: ClassVar[type[CallOutContract]] = CallOutContract
-    #: True only on the four shape bases, which declare no capability.
+    #: True on the four shape bases, and on a base that fixes the shape of
+    #: a family of decisions (``AdmitToCaseCapability``); none declares a
+    #: capability of its own.
     _is_shape_base: ClassVar[bool] = True
 
     def __init_subclass__(cls, **kwargs: object) -> None:

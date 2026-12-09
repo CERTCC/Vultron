@@ -35,7 +35,8 @@ objects and are not read.
 
 AS2 spells the public collection's IRI three ways, and ``Public`` alone has
 no scheme; it names that IRI all the same, so it is not refused here
-(:data:`AS2_PUBLIC_ADDRESSES`).  The receiver's addressing rules decide it.
+(:data:`AS2_PUBLIC_ADDRESSES`).  The inbox refuses an activity addressed to
+it, with a reason that names public addressing (IE-11-005).
 
 A blank value is left to the models, which report it as an omitted field
 (MV-03-002).  An id is otherwise opaque (MV-05-002): only its form is read.
@@ -66,6 +67,20 @@ from vultron.wire.as2.vocab.base.objects.base import as_Object
 AS2_PUBLIC_ADDRESSES: frozenset[str] = frozenset(
     {"https://www.w3.org/ns/activitystreams#Public", "as:Public", "Public"}
 )
+
+#: The AS2 audience properties: who an activity is addressed or shown to.
+#: ``to`` comes first, as the field a Vultron recipient is named in (OX-08-006).
+AS2_AUDIENCE_FIELDS: tuple[str, ...] = ("to", "cc", "bto", "bcc", "audience")
+
+
+def audience_entries(value: object) -> list[object]:
+    """The entries of an audience property: none, one, or each of a list."""
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return value
+    return [value]
+
 
 #: The keys that name the object itself, in each spelling: an object's
 #: ``id``, and a Link's ``href``.
@@ -206,7 +221,9 @@ def _check_string(
 
 
 __all__ = [
+    "AS2_AUDIENCE_FIELDS",
     "AS2_PUBLIC_ADDRESSES",
+    "audience_entries",
     "non_uri_references",
     "reference_keys",
     "refuse_non_uri_references",

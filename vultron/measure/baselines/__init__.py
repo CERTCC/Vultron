@@ -112,6 +112,7 @@ from vultron.measure.baselines.report_2021 import (
 from vultron.measure.baselines.values import (
     VendorDesideratum,
     case_model,
+    desiderata_readings,
     desiderata_values,
     expected_change,
     expected_outcomes,
@@ -198,6 +199,7 @@ __all__ = [
     "case_model",
     "case_state_query",
     "conditional_value",
+    "desiderata_readings",
     "desiderata_values",
     "desideratum_by_notation",
     "expected_change",

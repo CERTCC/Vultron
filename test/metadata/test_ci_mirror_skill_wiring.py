@@ -29,7 +29,7 @@ def test_create_pr_runs_the_mirror_before_its_push() -> None:
     mirror = _section(text, "### 3c — CI mirror", "## Phase 4")
 
     assert "uv run prepush-ci-mirror" in mirror
-    assert 'echo "exit: $rc"' in mirror
+    assert "printf '\\nexit: %s\\n' \"$rc\"" in mirror
     assert text.index("### 3c — CI mirror") < text.index(
         "git push -u origin HEAD"
     )
@@ -44,7 +44,7 @@ def test_pr_execute_runs_the_mirror_before_each_push() -> None:
     )
 
     assert "uv run prepush-ci-mirror --base <base_ref> --pr <number>" in gate
-    assert 'echo "exit: $rc"' in gate
+    assert "printf '\\nexit: %s\\n' \"$rc\"" in gate
 
 
 @pytest.mark.spec("PAD-18-021")

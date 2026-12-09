@@ -42,6 +42,7 @@ related_notes:
   - notes/call-out-configuration.md
 related_specs:
   - specs/multi-actor-demo.yaml
+  - specs/case-management.yaml
 source: IDEA-1223
 ---
 
@@ -242,9 +243,9 @@ proxy. Coordinator forwards the report to Vendor without revealing the
 Reporter's identity.
 
 **Gap**: Pseudonymity (#2562, owned by G13, deferred). Two facts make it a real
-gap rather than an authoring task. No redacted case view is implemented
-(CM-09-001 is a SHOULD that CM-09-004 lets the prototype defer). An invitee
-also receives the full case snapshot on acceptance (CM-17-004), so every
+gap rather than an authoring task. An invitee sees the case preview under the
+real case ID (CM-09-001); hiding the case's identity is an open idea (#6981). An
+invitee also receives the full case snapshot on acceptance (CM-17-004), so every
 participant sees every other participant.
 
 **Rejected approximation**: the Coordinator files the report as Reporter while

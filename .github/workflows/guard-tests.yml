@@ -64,6 +64,16 @@ jobs:
       - uses: ./.github/actions/fetch-merge-base
       - name: Set up Python and uv
         uses: ./.github/actions/setup-python-uv
+      # test_gate_command_copies.py runs the gate command in zsh as well as
+      # bash, because zsh is the agents' Bash-tool shell, and the runner
+      # image ships no zsh, so without this its zsh cases skip (#7247). An
+      # apt update and install is safe to repeat, so retry.sh rides out a
+      # package-mirror blip.
+      - name: Install zsh
+        run: |
+          source .github/scripts/retry.sh
+          retry sudo apt-get update -q
+          retry sudo apt-get install -y -q --no-install-recommends zsh
       - name: Run the guard tests
         # -m "": every tier (unit, integration and ci_only), as the mirror ran
         # the first two and as CI runs the third (TB-14-014).
@@ -84,6 +94,7 @@ jobs:
           test/metadata/test_adr_back_edges.py
           test/metadata/test_gate_ceiling.py
           test/metadata/test_gate_command_copies.py
+          test/metadata/test_instruction_command_hygiene.py
           test/metadata/test_draft_pr_wiring.py
           test/metadata/test_execute_artifact.py
           test/metadata/test_no_decision_record_part_citations.py

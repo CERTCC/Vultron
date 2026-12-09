@@ -31,6 +31,7 @@ from vultron.measure.baselines import (
     VendorDesideratum,
     WalkPrefix,
     baseline,
+    desiderata_readings,
     desiderata_values,
     desideratum_by_notation,
     expected_change,
@@ -298,6 +299,22 @@ def test_an_invalid_reports_scope_is_a_coin_toss_from_there() -> None:
         expected_outcomes(prefix)[unscoped]
         == (desiderata_values(prefix)[unscoped])
     )
+
+
+def test_the_readings_hold_the_value_the_scope_chance_and_the_outcome() -> (
+    None
+):
+    prefix = replay(ONE_VENDOR_MODEL, _INVALID)
+    readings = desiderata_readings(prefix)
+    values, entered = desiderata_values(prefix), scope_chances(prefix)
+    outcomes = expected_outcomes(prefix)
+    assert readings.keys() == values.keys()
+    for key, reading in readings.items():
+        assert (reading.value, reading.entered, reading.outcome) == (
+            values[key],
+            entered[key],
+            outcomes[key],
+        )
 
 
 def test_a_scope_no_walk_can_enter_counts_as_met() -> None:
