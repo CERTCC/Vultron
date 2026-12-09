@@ -73,6 +73,7 @@ from vultron.wire.as2.factories import (
     CarriedObjectFinder,
     embed_carried_objects,
 )
+from vultron.wire.as2.reference_uris import AS2_PUBLIC_ADDRESSES
 
 logger = logging.getLogger(__name__)
 
@@ -244,13 +245,6 @@ def _entries(value: object) -> list[object]:
     if isinstance(value, list):
         return value
     return [value]
-
-
-#: The AS2 public collection, in each spelling AS2 allows: an audience, not
-#: an actor.
-AS2_PUBLIC_ADDRESSES: frozenset[str] = frozenset(
-    {"https://www.w3.org/ns/activitystreams#Public", "as:Public", "Public"}
-)
 
 
 def _address(entry: object) -> str | None:

@@ -1517,7 +1517,7 @@ def test_no_exemption_names_a_jsonld_keyword() -> None:
 
     keywords = {k for k, _ in JSONLD_KEYWORDS}
     exemptions: dict[str, frozenset[str]] = {
-        "_UNEXAMINED_KEYS": unknown_keys._UNEXAMINED_KEYS,
+        "UNEXAMINED_KEYS": unknown_keys.UNEXAMINED_KEYS,
         "OPAQUE_PAYLOAD_KEYS": unknown_keys.OPAQUE_PAYLOAD_KEYS,
     }
     assert {

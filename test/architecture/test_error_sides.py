@@ -245,6 +245,10 @@ _SIDES: dict[str, tuple[Side, str]] = {
         "refusal",
         "the inbound body fails schema validation",
     ),
+    "VultronParseNonUriError": (
+        "refusal",
+        "an inbound id or reference is not a URI (MV-05-001)",
+    ),
     "VultronParseMissingPublishedError": (
         "refusal",
         "the inbound activity carries no published",
