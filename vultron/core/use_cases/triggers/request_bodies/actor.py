@@ -138,11 +138,21 @@ class InviteActorToCaseRequest(CaseTriggerRequest):
     and the reporter's statuses of them, ride on the Invite for the
     invitee's record (ADR-0220).  Empty carries none.  The name is the link:
     no vendor name is matched to the invitee by its spelling.
+
+    ``stub_summary`` is the summary a Case Owner that is not the
+    CASE_MANAGER chooses for the preview its own Invite carries (CM-17-010,
+    CM-17-020).  Its copy of the case is a replica it does not write
+    (PCR-03-002), so the summary rides on the request instead.  When absent,
+    the preview shows the case's own ``stub_summary``.  An Owner that is the
+    CASE_MANAGER sends the stub Invite from its case, so it sets the case's
+    ``stub_summary`` instead: its arm does not read this field, and the
+    preview shows the case's own summary even when the request names one.
     """
 
     invitee_id: UriString
     roles: list[CVDRole] | None = None
     csaf_vendor_names: list[NonEmptyString] = Field(default_factory=list)
+    stub_summary: NonEmptyString | None = None
 
     @field_validator("roles", mode="before")
     @classmethod

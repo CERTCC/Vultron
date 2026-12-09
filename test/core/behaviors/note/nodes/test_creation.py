@@ -19,21 +19,13 @@ import pytest
 from py_trees.common import Status
 
 from test.support.act_runner import run_tree
-from test.support.case_owner import CASE_OWNER_ID
 from test.support.error_sides import NON_REFUSAL_VULTRON_ERRORS
-from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge
-from vultron.core.behaviors.note.nodes.creation import (
-    AttachNoteFromResultNode,
-    CreateNoteNode,
-)
+from vultron.core.behaviors.note.nodes.creation import CreateNoteNode
 from vultron.errors import (
     VultronError,
     VultronValidationError,
-)
-from vultron.wire.as2.vocab.objects.vulnerability_case import (
-    as_VulnerabilityCase,
 )
 
 ACTOR_ID = "https://example.org/actors/finder"
@@ -197,30 +189,3 @@ class TestCreateNoteNode:
         assert result.internal_error is True
         assert "port is not wired" in result.feedback_message
         assert "note_id" not in result_out
-
-
-class TestAttachNoteFromResultNode:
-    @pytest.mark.spec("CM-02-007")
-    def test_attaches_note_id_from_result_out(
-        self, bridge: BTBridge, dl: SqliteDataLayer
-    ) -> None:
-        dl.create(
-            make(
-                as_VulnerabilityCase,
-                attributed_to=CASE_OWNER_ID,
-                id_=CASE_ID,
-                name="Test Case",
-            )
-        )
-        result_out = {"note_id": NOTE_ID}
-        node = AttachNoteFromResultNode(case_id=CASE_ID, result_out=result_out)
-        result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
-        assert result.status == Status.SUCCESS
-        refreshed = dl.read(CASE_ID)
-        assert isinstance(refreshed, as_VulnerabilityCase)
-        assert NOTE_ID in refreshed.notes
-
-    def test_fails_without_note_id(self, bridge: BTBridge) -> None:
-        node = AttachNoteFromResultNode(case_id=CASE_ID, result_out={})
-        result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
-        assert result.status == Status.FAILURE

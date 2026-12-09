@@ -30,10 +30,7 @@ from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.note.add_note_trigger_tree import (
     add_note_to_case_trigger_bt,
 )
-from vultron.core.behaviors.note.nodes import (
-    AttachNoteFromResultNode,
-    CreateNoteNode,
-)
+from vultron.core.behaviors.note.nodes import CreateNoteNode
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.case_participant import (
@@ -147,7 +144,7 @@ class TestAddNoteToCaseTriggerBT:
         )
         assert tree.name == "AddNoteToCaseTriggerBT"
 
-    def test_tree_has_three_children(self) -> None:
+    def test_tree_creates_the_note_then_sends_it(self) -> None:
         result_out: dict = {}
         tree = add_note_to_case_trigger_bt(
             case_id="https://example.org/cases/c1",
@@ -158,14 +155,13 @@ class TestAddNoteToCaseTriggerBT:
         )
         assert isinstance(tree, py_trees.composites.Sequence)
         children = tree.children
-        assert len(children) == 3
+        assert len(children) == 2
         assert isinstance(children[0], CreateNoteNode)
-        assert isinstance(children[1], AttachNoteFromResultNode)
-        assert isinstance(children[2], py_trees.composites.Sequence)
-        assert children[2].name == "SenderSideBT"
+        assert isinstance(children[1], py_trees.composites.Sequence)
+        assert children[1].name == "SenderSideBT"
 
-    @pytest.mark.spec("CM-02-007")
-    def test_success_creates_note_and_attaches_to_case(
+    @pytest.mark.spec("PCR-03-002")
+    def test_success_creates_note_and_leaves_the_case_copy_alone(
         self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
     ) -> None:
         store, actor = dl
@@ -187,9 +183,11 @@ class TestAddNoteToCaseTriggerBT:
         )
         assert result.status == Status.SUCCESS
         assert result_out.get("note_id") == NOTE_ID
+        # The sender's copy gains the note only from the CASE_MANAGER's
+        # ``add_note_to_case`` entry, as every replica does (PCR-03-005).
         refreshed = store.read(case.id_)
         assert isinstance(refreshed, as_VulnerabilityCase)
-        assert NOTE_ID in refreshed.notes
+        assert refreshed.notes == []
 
     @pytest.mark.spec("CM-06-005")
     def test_success_queues_activity_to_outbox(
@@ -266,11 +264,12 @@ class TestAddNoteToCaseTriggerBT:
             trigger_activity_factory=_FakeTriggerFactory(),
         )
         assert result.status == Status.FAILURE
-        # The Sequence runs CreateNoteNode and AttachNoteFromResultNode before
-        # SenderSideBT fails — so the note IS attached locally (partial write).
+        # The Sequence runs CreateNoteNode before SenderSideBT fails, so the
+        # note was minted (partial write), but the case copy is unchanged.
+        assert result_out.get("note_id") == NOTE_ID
         refreshed = store.read(case.id_)
         assert isinstance(refreshed, as_VulnerabilityCase)
-        assert NOTE_ID in refreshed.notes
+        assert refreshed.notes == []
 
     def test_accepts_in_reply_to(
         self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge

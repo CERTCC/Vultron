@@ -400,7 +400,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/helpers/participant_lookup.py::FindParticipantByActorIdNode::case_id": 6580,
         "vultron/core/behaviors/helpers/participant_lookup.py::FindParticipantByActorIdNode::target_actor_id": 6580,
         "vultron/core/behaviors/note/case_manager_note.py::CommitRequestedCaseManagerNoteNode::note": 6580,
-        "vultron/core/behaviors/note/nodes/creation.py::AttachNoteFromResultNode::case_id": 6580,
         "vultron/core/behaviors/note/nodes/creation.py::CreateNoteNode::case_id": 6580,
         "vultron/core/behaviors/note/nodes/creation.py::CreateNoteNode::in_reply_to": 6580,
         "vultron/core/behaviors/note/nodes/creation.py::CreateNoteNode::note_content": 6580,

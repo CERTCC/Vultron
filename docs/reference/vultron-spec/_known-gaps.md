@@ -371,15 +371,6 @@ print(requirement_callout(
 ))
 ```
 
-### Tracked by [#7055](https://github.com/CERTCC/Vultron/issues/7055)
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "PCR-03-002",
-))
-```
-
 ## Requirements no test checks
 
 For each requirement below, no test shows `main` does this.
