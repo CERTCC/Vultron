@@ -2377,10 +2377,10 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      A step that takes an option with a band MUST also be marked not beaten
-      when no option open just before its entry beats it, and beaten when one
-      does. The comparison is the one of SHD-03-010, over every desideratum
-      of the case.
+      A step that takes an option with a band MUST also be marked beaten or
+      not beaten. It is beaten when an option open just before its entry
+      beats it, by the comparison of SHD-03-010 over every desideratum of
+      the case.
     relationships:
     - rel_type: uses_definition
       spec_id: SHD-03-010
@@ -2431,8 +2431,8 @@ groups:
     statement: >-
       A beaten or not-beaten mark MUST list the desiderata its step gained,
       lost and traded, each with its state change. Gained is met or raised
-      to a higher zone; lost is broken or moved to a lower zone; traded is
-      raised or lowered inside its zone.
+      to a higher zone, and lost is broken or moved to a lower zone. Traded
+      is raised or lowered inside its zone.
     relationships:
     - rel_type: uses_definition
       spec_id: SHD-03-011
