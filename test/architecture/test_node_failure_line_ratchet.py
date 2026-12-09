@@ -106,7 +106,6 @@ KNOWN_NODE_FEEDBACK_WARNINGS: frozenset[str] = frozenset(
         "vultron/core/behaviors/embargo/nodes/termination_cause_guard.py::TerminationCauseIsAdmissibleNode.update",
         "vultron/core/behaviors/embargo/nodes/withdrawal.py::RecordParticipantWithdrawalNode.update",
         "vultron/core/behaviors/embargo/nodes/withdrawal.py::_EmbargoRefusalGuardNode.update",
-        "vultron/core/behaviors/note/nodes/creation.py::AttachNoteFromResultNode.update",
         "vultron/core/behaviors/report/nodes/close_conditions.py::CheckReportClosable.update",
         "vultron/core/behaviors/report/nodes/develop_fix.py::_EmitParticipantStatusActivityBase.update",
         "vultron/core/behaviors/status/nodes/append/actions.py::AppendStatusAndSaveParticipantNode.update",

@@ -170,6 +170,26 @@ def test_invite_actor_to_case_returns_the_owners_invite() -> None:
     assert result.activity == owner_invite
     # roles serialize to their string values in the posted body.
     assert post.call_args.kwargs["body"]["roles"] == ["vendor"]
+    # No summary named, none posted: the preview shows the case's own.
+    assert "stub_summary" not in post.call_args.kwargs["body"]
+
+
+@pytest.mark.spec("CM-17-020")
+def test_invite_actor_to_case_posts_the_owners_chosen_summary() -> None:
+    """The Owner names its Invite's summary in the request, since it does
+    not write its own copy of the case (PCR-03-002)."""
+    session = _session().with_case(_case())
+    with patch(
+        "vultron.demo.actor_session.binding.post_to_trigger", return_value={}
+    ) as post:
+        session.quiet().invite_actor_to_case(
+            invitee_id="http://v2:7999/api/v2/actors/v2",
+            roles=[CVDRole.VENDOR],
+            stub_summary="A flaw in a widget",
+        )
+    assert post.call_args.kwargs["body"]["stub_summary"] == (
+        "A flaw in a widget"
+    )
 
 
 def test_sync_log_entry_returns_entry_hash() -> None:

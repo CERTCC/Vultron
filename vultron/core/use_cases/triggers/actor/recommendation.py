@@ -285,11 +285,14 @@ class SvcInviteActorToCaseUseCase(_SvcRecommendActorBase):
         (CM-17-007, CM-17-017, CM-24-021, BT-25-009).
         """
         roles = list(self._suggested_roles or [])
+        request = cast(InviteActorToCaseTriggerRequest, self._request)
 
         def _build_activities(case_manager_id: str) -> list[str]:
             self._asked_case_manager = True
             # The case is read by the port when it builds the preview, at
-            # the act's tick, not before the run (BT-25-009).
+            # the act's tick, not before the run (BT-25-009).  The Owner's
+            # chosen summary rides on the request, not on its case copy,
+            # which it does not write (PCR-03-002, CM-17-020).
             activity_id, activity_blob = self._factory.invite_actor_to_case(
                 invitee_id=self._recommended_id,
                 case_id=self._case_id,
@@ -297,6 +300,7 @@ class SvcInviteActorToCaseUseCase(_SvcRecommendActorBase):
                 to=[case_manager_id],
                 roles=roles,
                 report_statements=self._report_statements(),
+                stub_summary=request.stub_summary,
                 at=self._at,
             )
             self._captured["activity"] = json.loads(activity_blob)

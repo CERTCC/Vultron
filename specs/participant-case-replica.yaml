@@ -344,12 +344,14 @@ groups:
     verification: >-
       An integration test,
       `test/core/use_cases/received/test_replica_writes_through_the_case_manager.py::test_the_owner_asks_the_case_manager_and_leaves_its_own_copy_alone`,
-      runs seven case-changing triggers of a Case Owner that is not the CASE_MANAGER
+      runs six case-changing triggers of a Case Owner that is not the CASE_MANAGER
       (add note, add participant status, add report, remove participant, revise embargo,
-      terminate embargo, set stub summary), one store per actor, and asserts that the
-      Owner's case file is unchanged and that everything the trigger sent is addressed
-      to the CASE_MANAGER alone. The add-note and set-stub-summary triggers still write
-      the Owner's own copy; their cases are strict xfails tracked by #7055.
+      terminate embargo), one store per actor, and asserts that the Owner's case file
+      is unchanged and that everything the trigger sent is addressed to the
+      CASE_MANAGER alone.
+      `test_the_owners_stub_summary_trigger_is_refused_and_writes_nothing` in the same
+      file runs the demo set-stub-summary trigger as that Owner and asserts that it is
+      refused, and that the Owner's case file and outbox are unchanged.
     stories:
     - story_2026_002
     relationships:

@@ -111,6 +111,7 @@ def _routed_request(
     monkeypatch: pytest.MonkeyPatch,
     case_id: str,
     names: list[str],
+    stub_summary: str | None = None,
 ) -> InviteActorToCaseTriggerRequest:
     """The trigger request the route builds for *names*."""
     captured: dict[str, InviteActorToCaseTriggerRequest] = {}
@@ -128,6 +129,7 @@ def _routed_request(
             invitee_id="https://other.example.org/actors/other",
             roles=[CVDRole.VENDOR],
             csaf_vendor_names=names,
+            stub_summary=stub_summary,
         ),
         BackgroundTasks(),
         dispatcher=cast(TriggerDispatcher, None),
@@ -154,3 +156,26 @@ def test_the_route_reads_the_report_only_when_vendor_names_are_given(
     assert named.csaf_vendor_names == ["Example Vendor"]
     assert len(named.claims_readings) == 1
     assert unnamed.claims_readings == []
+
+
+@pytest.mark.spec("CM-17-020")
+def test_the_route_forwards_the_owners_chosen_summary(
+    dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The summary the Owner names for its Invite reaches the trigger
+    request, since the Owner does not write its own case copy (PCR-03-002)."""
+    csaf = make(
+        AttachedDocument,
+        id_=f"{REPORT_ID}/csaf",
+        media_type="application/json",
+        content=json.dumps(vulnerability_report_document()),
+    )
+    case_id = _case(dl, csaf)
+
+    chosen = _routed_request(
+        dl, monkeypatch, case_id, [], stub_summary="A flaw in a widget"
+    )
+    unchosen = _routed_request(dl, monkeypatch, case_id, [])
+
+    assert chosen.stub_summary == "A flaw in a widget"
+    assert unchosen.stub_summary is None

@@ -16,6 +16,7 @@
 import logging
 
 from vultron.demo.actor_session import ActorSession
+from vultron.demo.helpers.invite_chain import DEMO_STUB_SUMMARY
 from vultron.demo.helpers.polling import (
     find_case_invite_for_actor,
     find_ownership_transfer_offer_for_actor,
@@ -132,19 +133,17 @@ def case_manager_invites_actor(
     # has none (CM-17-010, MV-10-001, #4165).
     ActorSession(
         client=client, actor=get_actor_by_id(client, invite_actor_id)
-    ).with_case(case).quiet().set_stub_summary(
-        "Vulnerability report — details shared after acceptance."
-    )
+    ).with_case(case).quiet().set_stub_summary(DEMO_STUB_SUMMARY)
     # The vendor's own Invite carries its preview of the case too, which
-    # needs the same summary (CM-17-007, CM-17-010).
-    vendor_session = (
-        ActorSession(client=client, actor=vendor).with_case(case).quiet()
-    )
-    vendor_session.set_stub_summary(
-        "Vulnerability report — details shared after acceptance."
-    )
-    vendor_session.invite_actor_to_case(
-        invitee_id=str(coordinator.id_), roles=[CVDRole.COORDINATOR]
+    # needs a summary (CM-17-007, CM-17-010).  The vendor does not write its
+    # own copy of the case (PCR-03-002), so it names the summary in the
+    # request (CM-17-020).
+    ActorSession(client=client, actor=vendor).with_case(
+        case
+    ).quiet().invite_actor_to_case(
+        invitee_id=str(coordinator.id_),
+        roles=[CVDRole.COORDINATOR],
+        stub_summary=DEMO_STUB_SUMMARY,
     )
     invite_id = find_case_invite_for_actor(
         client=client.model_copy(update={"actor_id": coordinator.id_}),

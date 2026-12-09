@@ -13,14 +13,18 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Demo-only trigger: seed stub_summary on an actor's DataLayer case copy.
+"""Demo-only trigger: seed stub_summary on the CASE_MANAGER's case.
 
 :class:`SvcSetStubSummaryUseCase` is the use case behind
 ``POST /actors/{actor_id}/demo/set-stub-summary``.
 
-It seeds ``stub_summary`` on the requesting actor's local DataLayer copy of
-the case so that a subsequent ``invite-actor-to-case`` trigger can build the
-stub Invite (CM-17-010, MV-10-001, #4165).
+It seeds ``stub_summary`` on the CASE_MANAGER's copy of the case, which the
+stub Invite is built from (CM-17-010, MV-10-001, #4165).  Any other actor's
+copy is a replica that changes only from the CASE_MANAGER's ledger entries,
+and no message asks the CASE_MANAGER to set the summary, so the trigger
+refuses any other actor before it writes anything (PCR-03-002, PCR-03-005).
+A Case Owner that is not the CASE_MANAGER names the summary its own Invite
+shows in that Invite's request instead (CM-17-020).
 
 No protocol activity is emitted.  The BT has a single leaf that reads the
 case, applies the new value, and saves it back.
@@ -35,11 +39,15 @@ import py_trees.blackboard
 import py_trees.common
 from py_trees.common import Status
 
+from vultron.core.behaviors.trigger_lookups import (
+    RequireExecutingActorRoleNode,
+)
 from vultron.core.models.use_case_result import StatusResult
 from vultron.core.use_cases.triggers._base import SvcBTTriggerBase
 from vultron.core.use_cases.triggers.requests import (
     SetStubSummaryTriggerRequest,
 )
+from vultron.enums.roles import CVDRole
 
 logger = logging.getLogger(__name__)
 
@@ -80,11 +88,13 @@ class _SetStubSummaryLeaf(py_trees.behaviour.Behaviour):
 
 
 class SvcSetStubSummaryUseCase(SvcBTTriggerBase[StatusResult]):
-    """Seed ``stub_summary`` on the actor's local case copy (demo scaffold).
+    """Seed ``stub_summary`` on the CASE_MANAGER's case (demo scaffold).
 
-    Sets ``VulnerabilityCase.stub_summary`` through a BT leaf so a subsequent
-    ``invite-actor-to-case`` trigger can build the stub Invite
-    (CM-17-010, MV-10-001, #4165).  No activity is emitted.
+    Sets ``VulnerabilityCase.stub_summary`` through a BT leaf so the
+    CASE_MANAGER can build the stub Invite (CM-17-010, MV-10-001, #4165).
+    No activity is emitted.  An actor that is not the case's CASE_MANAGER
+    is refused (HTTP 422) before the leaf runs: its copy of the case is a
+    replica, which it does not write (PCR-03-002, PCR-03-005).
     """
 
     #: No outbound activity — this verb only mutates the local DataLayer.
@@ -102,7 +112,18 @@ class SvcSetStubSummaryUseCase(SvcBTTriggerBase[StatusResult]):
         )
 
     def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
-        return self._case_trigger_lookups()
+        return [
+            *self._case_trigger_lookups(),
+            self._seeded_with_case(
+                RequireExecutingActorRoleNode(
+                    CVDRole.CASE_MANAGER,
+                    "only the CASE_MANAGER writes the case, and no message"
+                    " asks it to set the stub summary (PCR-03-002,"
+                    " PCR-03-005)",
+                    self._result_out,
+                )
+            ),
+        ]
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         return _SetStubSummaryLeaf(

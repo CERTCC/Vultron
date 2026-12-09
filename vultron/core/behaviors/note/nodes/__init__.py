@@ -19,10 +19,7 @@ Re-exports node classes from semantic submodules so existing import paths
 (``from vultron.core.behaviors.note.nodes import ...``) continue to work.
 """
 
-from vultron.core.behaviors.note.nodes.creation import (
-    AttachNoteFromResultNode,
-    CreateNoteNode,
-)
+from vultron.core.behaviors.note.nodes.creation import CreateNoteNode
 from vultron.core.behaviors.note.nodes.storage import (
     AttachNoteToCaseNode,
     NoteIdNotTakenNode,
@@ -36,5 +33,4 @@ __all__ = [
     "NoteIdNotTakenNode",
     "StoreNoteIfAbsentNode",
     "CreateNoteNode",
-    "AttachNoteFromResultNode",
 ]

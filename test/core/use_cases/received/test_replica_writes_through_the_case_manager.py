@@ -69,6 +69,7 @@ from vultron.core.use_cases.triggers.requests import (
     SetStubSummaryTriggerRequest,
     TerminateEmbargoTriggerRequest,
 )
+from vultron.errors import VultronValidationError
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
@@ -78,17 +79,6 @@ from ._ledger_network import BYSTANDER, MANAGER, OWNER, LedgerNetwork
 
 #: The trigger an Owner runs against its own store, built from that store.
 type OwnerTrigger = Callable[[SqliteDataLayer, str], SvcBTTriggerBase[Any]]
-
-_NOTE_WRITES_OWN_COPY = (
-    "PCR-03-002: the Case Owner's add-note trigger attaches the note to its"
-    " own copy of the case before the CASE_MANAGER records it. Tracked by"
-    " #7055."
-)
-_STUB_SUMMARY_WRITES_OWN_COPY = (
-    "PCR-03-002: the Case Owner's demo set-stub-summary trigger saves the"
-    " summary on its own copy of the case and sends nothing. Tracked by"
-    " #7055."
-)
 
 
 def _network(case_id: str) -> LedgerNetwork:
@@ -239,24 +229,12 @@ def _new_bodies(dl: SqliteDataLayer, before: set[str]) -> list[dict[str, Any]]:
 @pytest.mark.parametrize(
     "trigger",
     [
-        pytest.param(
-            _add_note,
-            id="note",
-            marks=pytest.mark.xfail(strict=True, reason=_NOTE_WRITES_OWN_COPY),
-        ),
+        pytest.param(_add_note, id="note"),
         pytest.param(_add_status, id="participant-status"),
         pytest.param(_add_report, id="add-report"),
         pytest.param(_remove_participant, id="remove-participant"),
         pytest.param(_revise_embargo, id="revise-embargo"),
         pytest.param(_terminate_embargo, id="terminate-embargo"),
-        pytest.param(
-            _set_stub_summary,
-            id="stub-summary",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason=_STUB_SUMMARY_WRITES_OWN_COPY,
-            ),
-        ),
     ],
 )
 def test_the_owner_asks_the_case_manager_and_leaves_its_own_copy_alone(
@@ -283,6 +261,29 @@ def test_the_owner_asks_the_case_manager_and_leaves_its_own_copy_alone(
     assert all(set(addressees(body)) == {MANAGER} for body in sent), [
         set(addressees(body)) for body in sent
     ]
+
+
+@pytest.mark.spec("PCR-03-002")
+def test_the_owners_stub_summary_trigger_is_refused_and_writes_nothing() -> (
+    None
+):
+    """The demo set-stub-summary verb has no message to ask the CASE_MANAGER
+    with, so it runs only for the CASE_MANAGER: the Owner is refused, and
+    its case file and outbox are unchanged (PCR-03-005).
+
+    The Owner names the summary its own Invite shows in that Invite's
+    request instead (CM-17-020).
+    """
+    net = _network("https://example.org/cases/owner-stub-summary-refused")
+    dl = net.stores[OWNER]
+    before = _case_file(dl, net.case_id)
+    queued_before = set(dl.outbox_list())
+
+    with pytest.raises(VultronValidationError, match="CASE_MANAGER"):
+        run_in_act(_set_stub_summary(dl, net.case_id))
+
+    assert _case_file(dl, net.case_id) == before
+    assert set(dl.outbox_list()) == queued_before
 
 
 def _owner_note_reaches_the_case_manager(net: LedgerNetwork) -> str:
