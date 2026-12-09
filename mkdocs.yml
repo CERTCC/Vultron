@@ -68,6 +68,14 @@ nav:
         - Coverage Differences: 'reference/csaf_crosswalk/coverage.md'
         - Proposals: 'reference/csaf_crosswalk/proposals.md'
         - Conclusions: 'reference/csaf_crosswalk/conclusion.md'
+      - EU Cyber Resilience Act Crosswalk:
+        - EU Cyber Resilience Act and Vultron: 'reference/cra_crosswalk/overview.md'
+        - How Vultron Addresses Each Provision: 'reference/cra_crosswalk/provisions.md'
+        - Concept Mapping: 'reference/cra_crosswalk/concept_mapping.md'
+        - Coverage Differences: 'reference/cra_crosswalk/coverage.md'
+        - CRA Profile: 'reference/cra_crosswalk/profile.md'
+        - Proposals: 'reference/cra_crosswalk/proposals.md'
+        - Conclusions: 'reference/cra_crosswalk/conclusion.md'
   - Implement the Protocol:
     - Start Here: 'start/connect-your-tracker.md'
     - Protocol Specification:

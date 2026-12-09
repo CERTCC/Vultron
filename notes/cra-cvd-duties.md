@@ -6,6 +6,7 @@ tracks:
   - "#7225"   # research the CRA's CVD duties from primary sources
   - "#7226"   # publish the CRA crosswalk pages and file each proposal
   - "#7221"   # epic: makers see which CRA duties Vultron's cases and roles meet
+  - "#7268"   # epic: the crosswalk's proposals, filed as Ideas
 description: >
   What the EU Cyber Resilience Act (Regulation (EU) 2024/2847), its delegated
   regulation on delayed dissemination (Regulation (EU) 2026/881), the
@@ -450,6 +451,33 @@ The crosswalk (#7226) has several parts. The findings above feed each one.
   missed, does not apply). I-21 to I-56 below are the candidates. An entry that needs an
   event the case does not record is a proposal. A verdict means the case evidence is
   consistent with a duty, not that a maker is compliant.
+
+## Rulings the follow-up work rests on
+
+The crosswalk pages (`docs/reference/cra_crosswalk/`) settle these items. The proposals
+they file are Ideas under Epic #7268.
+
+- **I-42: a reporting duty in law leaves the embargo unchanged.** A CRA report to a
+  CSIRT or ENISA is not a breach and does not end the embargo; an authority that joins
+  the case is bound by embargo consent like any participant. Reason (maintainer,
+  2026-12-09): the report "needs to be handled per the requirements in the
+  regulations", so the regulation, not Vultron's embargo, governs it. Vultron supports
+  it by inviting the authority as `OBSERVER` (#7269) or by a call-out that sends a
+  notice built from a CSAF projection (#7270).
+- **I-26: a mitigation is not a new proposal.** ADR-0228 already makes mitigation
+  available a case fact (#6908, #6909); a CRA entry that counts "corrective or
+  mitigating" measures reads the earlier of F and that fact.
+- **I-25: the final report's 14 days start at the later of F and the vendor's
+  awareness of A.** No source addresses F ≺ A by more than 14 days; the profile states
+  this reading so a CVD program can set another.
+- **I-22: an upper limit on F to publication is a profile entry, not a desideratum.**
+  The desiderata keep rewarding any positive margin; the CRA profile adds the limit
+  (#6967, #7248).
+- **I-55: CRA duties sit beside case advice, as a profile.** An action rule names a
+  possibility; the profile (#7248) holds obligations.
+- **Roles: no new role.** A CRA manufacturer is `VENDOR` and a coordinating CSIRT is
+  `COORDINATOR`; a party's CRA status is a fact on its participant record (#7272),
+  because a role is a position in one case.
 
 ## AC-4: Candidate intersections with Vultron
 
