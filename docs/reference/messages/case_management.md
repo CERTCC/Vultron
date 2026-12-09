@@ -191,7 +191,7 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
   An optional `stub_summary` names the summary the Owner's preview shows ([CM-17-020](../vultron-spec/requirements/case-management.md#cm-17-020)).
   An Owner that is not the CASE_MANAGER does not write its own copy of the case, so it names the summary here ([PCR-03-002](../vultron-spec/requirements/ledger-replication.md#pcr-03-002)).
   Without it, the preview shows the case's own summary.
-  An Owner that is the CASE_MANAGER sets the summary on its case instead, and the trigger refuses its request when it names one.
+  An Owner that is the CASE_MANAGER sets the summary on its case instead, and its stub Invite shows the case's summary whatever the request names.
 - **Example artifact:** [owner_invite_actor_to_case.json](../examples/owner_invite_actor_to_case.json).
 
 {% include-markdown "./_occasions/sections/invite-actor-to-case.md" %}

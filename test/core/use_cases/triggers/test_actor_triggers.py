@@ -1272,27 +1272,34 @@ class TestOwnerHoldingTheCaseManagerRoleInvitesDirectly:
         )
         return activity_of(result)
 
-    @pytest.mark.spec("CM-17-020", "CM-17-010")
-    def test_a_summary_named_in_its_request_is_refused(self) -> None:
-        """Its stub Invite shows its own case's summary, which it sets with
-        set-stub-summary: a summary in the request would go unused, so the
-        request is refused before anything is queued or written."""
+    @pytest.mark.spec("CM-17-017", "CM-17-010")
+    def test_its_stub_shows_the_cases_summary_not_the_requests(
+        self,
+    ) -> None:
+        """Its stub Invite is built from its own case, whose summary it sets
+        with set-stub-summary, so its arm does not read a summary the request
+        names: the preview shows the case's, and the case is unchanged."""
         dl, owner, invitee, case_id = self._owner_manager()
         before = dl.read_case(case_id)
-        queued_before = set(dl.outbox_list())
+        assert before is not None
+        assert before.stub_summary is not None
+        assert before.stub_summary != "A flaw in a widget"
 
-        with pytest.raises(VultronValidationError, match="set-stub-summary"):
-            self._run(
-                dl,
-                owner,
-                invitee,
-                case_id,
-                [CVDRole.VENDOR],
-                stub_summary="A flaw in a widget",
-            )
+        activity = self._run(
+            dl,
+            owner,
+            invitee,
+            case_id,
+            [CVDRole.VENDOR],
+            stub_summary="A flaw in a widget",
+        )
 
-        assert dl.read_case(case_id) == before
-        assert set(dl.outbox_list()) == queued_before
+        assert activity["object"]["preview"]["summary"] == (
+            before.stub_summary
+        )
+        after = dl.read_case(case_id)
+        assert after is not None
+        assert after.stub_summary == before.stub_summary
 
     @pytest.mark.spec("CM-11-014", "CM-28-012")
     def test_the_stub_takes_the_owners_configured_rsvp_window(self) -> None:

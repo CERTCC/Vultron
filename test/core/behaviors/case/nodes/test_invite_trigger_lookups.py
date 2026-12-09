@@ -37,7 +37,6 @@ from vultron.core.behaviors.act_keys import (
 from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.behaviors.case.nodes.invite_trigger_lookups import (
     FindInviteeReportStatementsNode,
-    RefuseCaseManagerChosenSummaryNode,
     RefuseOwnerSuggestionNode,
     RequireAskableInviteNode,
 )
@@ -98,8 +97,6 @@ def owned_case(
 def test_the_lookups_declare_their_keys() -> None:
     assert RefuseOwnerSuggestionNode.READS == (CASE_ID,)
     assert RefuseOwnerSuggestionNode.SEEDED == ()
-    assert RefuseCaseManagerChosenSummaryNode.READS == (CASE_ID,)
-    assert RefuseCaseManagerChosenSummaryNode.SEEDED == ()
     assert RequireAskableInviteNode.SEEDED == (INVITEE_ID,)
     assert FindInviteeReportStatementsNode.SEEDED == (
         INVITEE_ID,
@@ -135,42 +132,6 @@ def test_a_participants_suggestion_passes(
     _seat(bt_scenario, case, ACTOR_ID, CVDRole.VENDOR)
     out: dict[str, object] = {}
     result = bt_scenario.run(RefuseOwnerSuggestionNode(out), case_id=case.id_)
-    bt_scenario.assert_success(result)
-    assert "error" not in out
-
-
-# ---------------------------------------------------------------------------
-# RefuseCaseManagerChosenSummaryNode
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.spec("CM-17-020")
-def test_the_case_managers_chosen_summary_is_refused(
-    bt_scenario: BTTestScenario, case: VulnerabilityCase
-) -> None:
-    _seat(bt_scenario, case, ACTOR_ID, CVDRole.CASE_MANAGER)
-    out: dict[str, object] = {}
-    result = bt_scenario.run(
-        RefuseCaseManagerChosenSummaryNode(out), case_id=case.id_
-    )
-    bt_scenario.assert_failure(result)
-    error = out["error"]
-    assert isinstance(error, VultronValidationError)
-    assert str(error) == (
-        f"'{ACTOR_ID}' is the CASE_MANAGER of case '{case.id_}': its stub"
-        " Invite shows the case's own summary, which it sets with"
-        " set-stub-summary, not in the Invite request (CM-17-010, CM-17-020)"
-    )
-
-
-@pytest.mark.spec("CM-17-020")
-def test_an_owners_chosen_summary_passes(
-    bt_scenario: BTTestScenario, owned_case: VulnerabilityCase
-) -> None:
-    out: dict[str, object] = {}
-    result = bt_scenario.run(
-        RefuseCaseManagerChosenSummaryNode(out), case_id=owned_case.id_
-    )
     bt_scenario.assert_success(result)
     assert "error" not in out
 
