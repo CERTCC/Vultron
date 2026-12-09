@@ -425,6 +425,27 @@ TLP and PAP as the handling restrictions to try before delaying (Art. 3; recital
   - No source read here describes a CSIRT's internal procedure for deciding on a
     delay beyond DR 2026/881.
 
+## Shape of the crosswalk deliverable
+
+The crosswalk (#7226) has several parts. The findings above feed each one.
+
+- **Provision table.** Each CVD-related provision in this note (Article 13, Annex
+  I Part II, Annex II point 2, Articles 14 to 17, and the duties of importers,
+  distributors and stewards) gets a row saying how Vultron addresses it and which
+  specification section governs it. This is the layout of
+  `docs/reference/iso_crosswalks/iso_30111_2019.md`. A provision Vultron does not
+  address says so and links its proposal.
+- **Concept mapping, coverage, proposals and conclusion**, in the layout of
+  `docs/reference/csaf_crosswalk/`. I-1 to I-20 below are the candidates for the
+  concept mapping.
+- **A CRA profile over Vultron's desiderata and measures.** Each entry gives its
+  scope (the desideratum or measure, the role, the conditions), its strength (a
+  duty from an article or an expectation from a recital), its time limit, the clock
+  it reads, and a verdict (met, missed, does not apply). I-21 to I-56 below are the
+  candidates. An entry that needs an event the case does not record is a proposal.
+  A verdict means the case evidence is consistent with a duty, not that a maker is
+  compliant.
+
 ## AC-4: Candidate intersections with Vultron
 
 Each item is one claim for the crosswalk Task (#7226) to confirm or drop, cited by
