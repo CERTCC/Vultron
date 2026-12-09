@@ -1184,6 +1184,26 @@ groups:
       spec_id: DUR-07-001
     adr:
     - ADR-0230
+  - id: CEH-04-028
+    priority: MUST
+    kind: project
+    statement: >-
+      The history MUST record each change of a participant's case roles or joined
+      flag, with the entry after which it holds.
+    rationale: >-
+      The terms check counts the participants that may make an extension
+      quorum-agreed by their roles at the decision (CEH-09-025), and an ownership
+      transfer moves the Case Owner role, so the last roles alone would misjudge an
+      earlier decision.
+    verification: >-
+      `test/measure/history/test_reached.py::test_the_history_records_each_change_of_roles_or_joined_flag`
+      derives a ledger that seats three participants, an inert invitee that later
+      joins, and an ownership transfer, and asserts one record per change.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-04-010
+    adr:
+    - ADR-0230
 - id: CEH-05
   title: Per-Participant Case-State Sequences
   specs:
@@ -2438,3 +2458,191 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: CEH-09-016
+  - id: CEH-09-018
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      While some vendor's fix is not ready, the terms check MUST mark proposing or accepting a reasonable extension good (VP-14-009).
+    rationale: >-
+      Participants should accept a reasonable extension so a vendor can finish its fix (VP-14-009), and may propose one (VP-14-014). An extension that is neither small nor quorum-agreed may still meet a real vendor need the case does not record, so it gets no mark.
+    verification: >-
+      `test/measure/preferences/test_reasonable_extension.py::test_a_small_extension_is_good_to_propose_or_accept_and_bad_to_reject` and `test/measure/preferences/test_reasonable_extension.py::test_an_extension_neither_small_nor_agreed_gets_no_mark`.
+    see_also:
+    - spec_id: VP-14-009
+      reason: 'the participant rule the mark follows; the measure judges a decision by it'
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-005
+  - id: CEH-09-019
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      While some vendor's fix is not ready, the terms check MUST mark rejecting a reasonable extension bad (VP-14-016).
+    rationale: >-
+      Rejecting an extension that is small, or that a quorum agreed to, refuses a vendor time that the participants find worth the wait.
+    verification: >-
+      `test/measure/preferences/test_reasonable_extension.py::test_a_small_extension_is_good_to_propose_or_accept_and_bad_to_reject` and `test/measure/preferences/test_reasonable_extension.py::test_a_decision_on_a_quorum_agreed_extension_is_marked`.
+    see_also:
+    - spec_id: VP-14-016
+      reason: 'the quorum rule the mark follows; the measure judges a decision by it'
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-005
+  - id: CEH-09-020
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The terms check MUST count an extension small when it ends within the small-extension share of the first activated embargo's length past that embargo's end.
+    rationale: >-
+      An extra week on a five-month embargo is small, and an extra month on a one-week embargo is large. Counting the total past the first embargo, not each step, keeps a run of small extensions from each being marked good on the way to a long embargo; a later revision changes neither the first embargo's end nor its length.
+    verification: >-
+      `test/measure/preferences/test_reasonable_extension.py::test_an_extension_of_exactly_the_share_is_small_and_no_more` and `test/measure/preferences/test_reasonable_extension.py::test_a_run_of_extensions_is_counted_in_total`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-018
+  - id: CEH-09-021
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The terms check MUST measure the first activated embargo's length from the start its register entry holds to the end time it was accepted with.
+    rationale: >-
+      The start is the moment the activation accepted the embargo, the activating entry's commit stamp, not a start its proposal stated (VP-05-003).
+    verification: >-
+      `test/measure/preferences/test_reasonable_extension.py::test_the_length_runs_from_the_activation_not_the_proposal`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-020
+  - id: CEH-09-022
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The terms check MUST read the small-extension share from a parameter.
+    rationale: >-
+      The protocol's docs give no figure for a reasonable extension, so a caller that judges cases for another community passes its own.
+    verification: >-
+      `test/measure/preferences/test_reasonable_extension.py::test_a_caller_passes_another_small_extension_share`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-020
+  - id: CEH-09-023
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      This codebase MUST set the small-extension share to one-quarter.
+    rationale: >-
+      On a 90-day embargo one-quarter allows about three weeks, and on a 45-day one about eleven days, below the 30-day extension threshold either way. The value is a choice of this prototype, not a protocol rule.
+    verification: >-
+      `test/measure/preferences/test_reasonable_extension.py::test_the_small_extension_share_defaults_to_one_quarter`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-022
+  - id: CEH-09-024
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The terms check MUST count an extension quorum-agreed when, at the Case Owner's decision, at least the quorum share of counted participants agreed to it.
+    rationale: >-
+      A participant agreed when its consent row for the extension reads `AGREED` at the decision's log index. A participant that never answered has not agreed, so silence cannot make a rejection bad, and an answer after the decision does not reach back.
+    verification: >-
+      `test/measure/preferences/test_reasonable_extension.py::test_a_decision_on_a_quorum_agreed_extension_is_marked`, `test/measure/preferences/test_reasonable_extension.py::test_an_unanswered_or_declined_row_has_not_agreed` and `test/measure/preferences/test_reasonable_extension.py::test_an_answer_after_the_decision_does_not_count`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-019
+  - id: CEH-09-025
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The terms check MUST count toward the quorum every joined participant except the Case Owner and any participant whose only role is CASE_MANAGER.
+    rationale: >-
+      The Case Owner makes the decision being judged, and the CASE_MANAGER relays and never answers, so counting either would make a quorum unreachable. An inert invitee has not joined the case yet. Roles are read as the history records them at the decision (CEH-04-028).
+    verification: >-
+      `test/measure/preferences/test_reasonable_extension.py::test_the_owner_and_a_manager_only_participant_are_not_counted`, `test/measure/preferences/test_reasonable_extension.py::test_a_case_manager_with_another_role_is_counted`, `test/measure/preferences/test_reasonable_extension.py::test_an_inert_invitee_and_a_later_participant_are_not_counted` and `test/measure/preferences/test_reasonable_extension.py::test_the_roles_at_the_decision_decide_who_is_counted`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-024
+  - id: CEH-09-026
+    priority: MUST_NOT
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      With no counted participant, the terms check MUST NOT count an extension quorum-agreed.
+    rationale: >-
+      With no one to count, no one agreed, so there is no quorum.
+    verification: >-
+      `test/measure/preferences/test_reasonable_extension.py::test_with_no_counted_participant_there_is_no_quorum`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-024
+  - id: CEH-09-027
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The terms check MUST read the quorum share from a parameter.
+    rationale: >-
+      The protocol leaves the quorum's size to policy (VP-14-016); a community, or a single Case Owner, may set it.
+    verification: >-
+      `test/measure/preferences/test_reasonable_extension.py::test_a_caller_passes_another_quorum_share` and `test/measure/preferences/test_reasonable_extension.py::test_a_share_out_of_range_is_refused`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-024
+  - id: CEH-09-028
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      This codebase MUST set the quorum share to one.
+    rationale: >-
+      Every counted participant agreeing is a fact the consent rows hold exactly, and a smaller share would be a second number with no basis in the docs. The production value is an open policy question.
+    verification: >-
+      `test/measure/preferences/test_reasonable_extension.py::test_the_quorum_share_defaults_to_every_counted_participant`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-027
+  - id: CEH-09-029
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The terms check MUST judge a proposal reasonable only when it is small.
+    rationale: >-
+      A proposal is judged on its proposer's view, before anyone else has answered it, so no quorum can have agreed to it yet.
+    verification: >-
+      `test/measure/preferences/test_reasonable_extension.py::test_a_proposal_is_reasonable_only_when_it_is_small`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-018
+  - id: CEH-09-030
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The measures MUST judge a reasonable extension by the shares a measure run, or the case shadow tool's configuration, sets, and by this codebase's values otherwise.
+    rationale: >-
+      The shares are choices of this prototype, so an analyst may need others for their measurement context; the defaults apply when the caller sets none, as for the outlive allowance (CEH-08-006).
+    verification: >-
+      `test/measure/preferences/test_reasonable_extension.py::test_path_preferences_and_the_standing_pass_the_shares_on`, and `test/measure/preferences/test_shares_configurable.py`, through the shadow tool's `analyse()`, a picked point, its settings and the page run with and without `VULTRON_SHADOW__SMALL_EXTENSION_SHARE`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-022

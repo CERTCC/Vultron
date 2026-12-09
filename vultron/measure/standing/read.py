@@ -43,6 +43,7 @@ from vultron.measure.history import (
 from vultron.measure.ledger import CaseLedger
 from vultron.measure.preferences import (
     EMBARGO_OUTLIVE_ALLOWANCE,
+    ExtensionShares,
     path_preferences,
 )
 from vultron.measure.scoring import (
@@ -236,6 +237,7 @@ def case_standing(
     *,
     derived: tuple[CaseEventHistory, ReachedState] | None = None,
     outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
+    extension_shares: ExtensionShares | None = None,
 ) -> StandingRecord:
     """Where the case *ledger* records stands at its last entry.
 
@@ -253,6 +255,9 @@ def case_standing(
             embargo in force must end to meet the outlive goal; the protocol
             default is :data:`~vultron.measure.preferences.EMBARGO_OUTLIVE_ALLOWANCE`
             (CEH-08-002).
+        extension_shares: The terms check's small-extension share and
+            quorum share; ``None`` takes this codebase's values
+            (CEH-09-030).
 
     Returns:
         Each participant's states, the desiderata each vendor's case has met,
@@ -299,6 +304,8 @@ def case_standing(
         vendors=list(numbers),
         options=scored,
         path_preferences=path_preferences(
-            history, outlive_allowance=outlive_allowance
+            history,
+            outlive_allowance=outlive_allowance,
+            extension_shares=extension_shares,
         ),
     )

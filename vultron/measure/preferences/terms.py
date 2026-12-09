@@ -23,8 +23,9 @@ only whether that participant is bound.  The embargo the case's creation
 seated is no decision on a proposal either.
 
 The marks follow ``notes/embargo-terms.md`` § "The Marks for Each Decision".
-An extension while some vendor's fix is not ready gets no mark here; whether
-it is reasonable is #7123.
+While some vendor's fix is not ready, an extension is marked only when it is
+reasonable, small or quorum-agreed
+(:mod:`~vultron.measure.preferences.reasonable`).
 """
 
 from __future__ import annotations
@@ -42,9 +43,14 @@ from vultron.measure.history import (
     EventKind,
     GapLabel,
 )
+from vultron.measure.preferences.reasonable import (
+    FirstEmbargo,
+    QuorumReader,
+)
 from vultron.measure.preferences.terms_model import (
     EMBARGO_EXTENSION_THRESHOLD,
     EmbargoTermsMark,
+    ExtensionShares,
     TermsDecision,
     TermsMark,
     TermsRelation,
@@ -186,18 +192,27 @@ def _table(
     ready: bool,
     added: timedelta | None,
     threshold: timedelta,
+    reasonable: bool,
 ) -> tuple[TermsRule, TermsMark]:
-    """The marks table's row and mark, terms past one year aside."""
+    """The marks table's row and mark, terms past one year aside.
+
+    *reasonable* is whether an extension is small or quorum-agreed; it
+    decides the extension rows only while some vendor's fix is not ready.
+    """
     reject = decision is _D.REJECT
     if relation is TermsRelation.FIRST:
         if reject:
             return TermsRule.REJECT_ONLY_PROPOSAL, _GOOD if ready else _BAD
         return TermsRule.FIRST_PROPOSAL, _NONE if ready else _GOOD
     if relation is TermsRelation.EXTENSION:
-        large = ready and added is not None and added > threshold
+        if ready:
+            large = added is not None and added > threshold
+            if reject:
+                return TermsRule.REJECT_EXTENSION, _GOOD if large else _NONE
+            return TermsRule.EXTENSION, _BAD if large else _NONE
         if reject:
-            return TermsRule.REJECT_EXTENSION, _GOOD if large else _NONE
-        return TermsRule.EXTENSION, _BAD if large else _NONE
+            return TermsRule.REJECT_EXTENSION, _BAD if reasonable else _NONE
+        return TermsRule.EXTENSION, _GOOD if reasonable else _NONE
     if relation is TermsRelation.SHORTENING:
         if reject:
             return TermsRule.REJECT_SHORTENING, _BAD if ready else _NONE
@@ -242,12 +257,41 @@ def _later(
     return None
 
 
+@dataclass(frozen=True)
+class _Judge:
+    """What the walk judges every decision by: the vendors' fix readiness,
+    the case's first activated embargo, the consent rows and the
+    parameters."""
+
+    readiness: _FixReadiness
+    first: FirstEmbargo | None
+    quorum: QuorumReader
+    threshold: timedelta
+    shares: ExtensionShares
+
+    def small(self, end_time: datetime | None, view: int) -> bool:
+        """Whether terms ending at *end_time* are a small extension at the
+        entry *view* (CEH-09-020)."""
+        share = self.shares.small_extension_share
+        return self.first is not None and self.first.is_small(
+            end_time, view, share
+        )
+
+    def quorum_agreed(self, decision: TermsDecision, event: CaseEvent) -> bool:
+        """Whether a Case Owner decision is on a quorum-agreed embargo
+        (CEH-09-024); a proposal never is (CEH-09-029)."""
+        if decision is _D.PROPOSE or event.embargo_id is None:
+            return False
+        return self.quorum.is_quorum_agreed(
+            event.embargo_id, event.log_index, self.shares.quorum_share
+        )
+
+
 def _mark(
     decision: TermsDecision,
     event: CaseEvent,
     walk: _Walk,
-    readiness: _FixReadiness,
-    threshold: timedelta,
+    judge: _Judge,
 ) -> EmbargoTermsMark:
     """Mark one proposal or Case Owner decision, before *event* is applied
     to *walk*."""
@@ -257,7 +301,7 @@ def _mark(
     )
     end_time = _terms_end(event, walk)
     relation = _relation(end_time, in_force)
-    ready = readiness.at(view)
+    ready = judge.readiness.at(view)
     past = end_time is not None and end_time > one_year_after(
         event.committed_at
     )
@@ -265,6 +309,9 @@ def _mark(
     added = added_time(
         relation, end_time, None if in_force is None else in_force.end_time
     )
+    extension = relation is TermsRelation.EXTENSION
+    small = extension and judge.small(end_time, view)
+    agreed = extension and judge.quorum_agreed(decision, event)
     if past:
         rule, mark = (
             (TermsRule.REJECT_PAST_ONE_YEAR, _GOOD)
@@ -274,7 +321,9 @@ def _mark(
     elif later is not None:
         rule, mark = later, _NONE
     else:
-        rule, mark = _table(decision, relation, ready, added, threshold)
+        rule, mark = _table(
+            decision, relation, ready, added, judge.threshold, small or agreed
+        )
     return EmbargoTermsMark(
         decision=decision,
         embargo_id=event.embargo_id or "",
@@ -288,6 +337,8 @@ def _mark(
         relation=relation,
         fixes_ready=ready,
         past_one_year=past,
+        small=small,
+        quorum_agreed=agreed,
         rule=rule,
         mark=mark,
     )
@@ -323,6 +374,7 @@ def terms_marks(
     history: CaseEventHistory,
     *,
     extension_threshold: timedelta = EMBARGO_EXTENSION_THRESHOLD,
+    extension_shares: ExtensionShares | None = None,
 ) -> list[EmbargoTermsMark]:
     """Mark each embargo proposal, and each Case Owner decision on one, in
     *history* by its terms (CEH-09-001).
@@ -337,6 +389,10 @@ def terms_marks(
             codebase's value is
             :data:`~vultron.measure.preferences.EMBARGO_EXTENSION_THRESHOLD`
             (CEH-09-016, CEH-09-017).
+        extension_shares: While some vendor's fix is not ready, the
+            small-extension share and the quorum share that make an
+            extension reasonable; ``None`` takes this codebase's values,
+            one-quarter and one (CEH-09-022, CEH-09-027).
 
     Returns:
         One mark per decision, in history order.
@@ -348,15 +404,19 @@ def terms_marks(
         raise ValueError(
             f"the extension threshold {extension_threshold} is negative"
         )
-    readiness = _FixReadiness(history)
+    judge = _Judge(
+        readiness=_FixReadiness(history),
+        first=FirstEmbargo.of(history),
+        quorum=QuorumReader(history),
+        threshold=extension_threshold,
+        shares=extension_shares or ExtensionShares(),
+    )
     walk = _Walk()
     marks: list[EmbargoTermsMark] = []
     for event in _embargo_events(history.events):
         decision = _decision_of(event)
         if decision is not None:
-            marks.append(
-                _mark(decision, event, walk, readiness, extension_threshold)
-            )
+            marks.append(_mark(decision, event, walk, judge))
         walk.step(event)
     return marks
 

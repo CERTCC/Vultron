@@ -134,7 +134,8 @@ and answers the check reads (CEH-04-024 to CEH-04-027); the check is
   fact the consent rows hold exactly, and a share would be a second number with
   no basis in the docs. A participant that never answered has not agreed, so
   silence cannot make a rejection bad. The CASE_MANAGER relays and never
-  answers, so counting it would make a quorum unreachable. With no counted
+  answers, so counting it would make a quorum unreachable. An inert invitee
+  has not joined the case, so it is not counted either. With no counted
   participant there is no quorum, because no one agreed. The production value
   (a majority, 60 %, …) is an open policy question; a community, or a single
   Case Owner, may set it. A proposal is judged on its proposer's view, before
@@ -246,6 +247,10 @@ rule.
 
 - **The check reads commit stamps.** The decision's time is its entry's commit
   stamp, on the CASE_MANAGER's clock (CLP-14-003), as the sibling measures do.
+- **The quorum reads roles from the history.** The history records each
+  change of a participant's roles and joined flag (CEH-04-028), so the
+  counted participants are those at the decision, after an ownership
+  transfer too.
 - **Fix readiness is read at the decision's log index.** For a proposal, that
   is the entry its `ledgerPosition` names. A `VF` that comes later does not
   change the mark.
@@ -273,25 +278,8 @@ the text now.
 
 ### The reasonable extension (case-event-history, the terms-check group)
 
-- While some vendor's fix is not ready at the decision, the terms check MUST
-  mark proposing or accepting a reasonable extension good, and rejecting one
-  bad (VP-14-009, VP-14-016).
-- The terms check MUST treat an extension as small when its end time minus the
-  end time of the case's first activated embargo is at most the small-extension
-  share of that embargo's length, from the start its register entry holds to
-  that end time.
-- The terms check MUST read the small-extension share from a parameter, and
-  this codebase MUST set it to one-quarter.
-- The terms check MUST treat a Case Owner decision on an extension as a decision
-  on a quorum-agreed one when, at the decision's log index, at least the quorum
-  share of the counted participants holds an `AGREED` consent row for the
-  extension. The counted participants are every participant except the Case
-  Owner and any participant whose only role is CASE_MANAGER. With no counted
-  participant, no extension is quorum-agreed.
-- The terms check MUST read the quorum share from a parameter, and this
-  codebase MUST set it to one, so every counted participant must agree.
-- The terms check MUST judge a proposal as reasonable only when it is small.
-- The terms check MUST NOT judge a participant's answer to its own Invite.
+Added as CEH-09-018 to CEH-09-030, one obligation each, with CEH-04-028 for
+the participants' roles the quorum reads; the spec group is the text now.
 
 ### The action rules (case-shadow, SHD-05 and SHD-06)
 

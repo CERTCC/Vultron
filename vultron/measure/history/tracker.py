@@ -20,14 +20,19 @@ after each entry.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from typing import Protocol
 
 from vultron.core.states.cs import CS_d, CS_vf
 from vultron.core.states.rm import RM
 from vultron.measure.history.flags import D_FLAGS, VF_FLAGS, pxa_of, spelled
 from vultron.measure.history.kinds import CaseEventKind
-from vultron.measure.history.reached import ReachedParticipant, ReachedState
+from vultron.measure.history.reached import (
+    ParticipantRoles,
+    ReachedParticipant,
+    ReachedState,
+)
 from vultron.measure.history.register import RebuiltRegister
 
 
@@ -77,3 +82,48 @@ def reached_state(
         pxa=pxa_of(pxa),
         embargo_register=dict(register.statuses),
     )
+
+
+class WalkState(Protocol):
+    """What the walk holds after a row: its trackers, flags and register."""
+
+    @property
+    def participants(self) -> Mapping[str, ParticipantTracker]: ...
+
+    @property
+    def pxa(self) -> tuple[bool, ...]: ...
+
+    @property
+    def register(self) -> RebuiltRegister: ...
+
+
+@dataclass
+class StepRecorder:
+    """The states the walk reached after each ledger row, and each change of
+    a participant's roles or joined flag among them (CEH-04-028)."""
+
+    steps: list[ReachedState] = field(default_factory=list)
+    roles: list[ParticipantRoles] = field(default_factory=list)
+    _held: dict[str, tuple[tuple[str, ...], bool]] = field(
+        default_factory=dict
+    )
+
+    def record(self, log_index: int, walk: WalkState) -> None:
+        """Keep what *walk* reached after the row at *log_index*."""
+        state = reached_state(
+            walk.participants.values(), walk.pxa, walk.register
+        )
+        self.steps.append(state)
+        for reached in state.participants:
+            held = (reached.roles, reached.joined)
+            if self._held.get(reached.participant) == held:
+                continue
+            self._held[reached.participant] = held
+            self.roles.append(
+                ParticipantRoles(
+                    participant=reached.participant,
+                    log_index=log_index,
+                    roles=reached.roles,
+                    joined=reached.joined,
+                )
+            )

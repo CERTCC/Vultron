@@ -160,6 +160,10 @@ The terms marks are a path preference too, because the chance models hold no tim
 Each mark judges one decision when it is made, not the whole embargo, and a participant's answer to its own Invite gets none.
 The **extension threshold** is how much time an extension may add, once every vendor's fix is ready, before proposing or accepting it is bad.
 It is 30 days in this codebase, a choice of this prototype that a community may set otherwise; a measure run sets it with the `extension_threshold` argument of `path_preferences()`.
+Before every fix is ready, the check marks an extension only when it is reasonable: small next to the first embargo's length, or agreed to by a quorum of participants.
+The small-extension share is one-quarter and the quorum share is one in this codebase.
+A measure run sets them with the `extension_shares` argument of `path_preferences()` or `case_standing()`.
+The case shadow tool reads them from the `VULTRON_SHADOW__SMALL_EXTENSION_SHARE` and `VULTRON_SHADOW__EXTENSION_QUORUM_SHARE` environment variables, each a fraction such as `1/3` or `0.6`.
 
 ### Conformance orderings
 

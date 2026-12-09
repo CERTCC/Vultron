@@ -29,9 +29,11 @@ from streamlit.web import bootstrap
 
 from test.support.child_env import child_env
 from vultron.config.shadow import (
+    SHADOW_EXTENSION_QUORUM_SHARE_ENV_VAR,
     SHADOW_NODE_ACTOR_ID_ENV_VAR,
     SHADOW_NODE_URL_ENV_VAR,
     SHADOW_OUTLIVE_ALLOWANCE_ENV_VAR,
+    SHADOW_SMALL_EXTENSION_SHARE_ENV_VAR,
 )
 from vultron.config.vince import VINCE_API_TOKEN_ENV_VAR
 from vultron.metadata.base import repo_root
@@ -105,6 +107,17 @@ def test_the_service_passes_the_outlive_allowance_through_by_name() -> None:
         "VULTRON_SHADOW__OUTLIVE_ALLOWANCE"
     )
     assert SHADOW_OUTLIVE_ALLOWANCE_ENV_VAR in environment
+
+
+@pytest.mark.spec("CEH-09-030")
+def test_the_service_passes_the_extension_shares_through_by_name() -> None:
+    """The analyst's shell sets the terms check's shares, by name only."""
+    environment = [str(item) for item in _service()["environment"]]
+    for name in (
+        SHADOW_SMALL_EXTENSION_SHARE_ENV_VAR,
+        SHADOW_EXTENSION_QUORUM_SHARE_ENV_VAR,
+    ):
+        assert name in environment
 
 
 def test_the_service_is_on_the_demo_nodes_network() -> None:

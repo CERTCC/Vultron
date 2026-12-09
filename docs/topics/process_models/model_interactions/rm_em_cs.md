@@ -215,6 +215,8 @@ stateDiagram-v2
 
     - Participants MAY propose an embargo extension to allow Vendors whose fixes are not ready yet to catch up before publication.
     - Participants SHOULD accept reasonable extension proposals for such purposes when possible (e.g., when other constraints could still be met by the extended deadline).
+    - Participants SHOULD treat an extension that a quorum of Participants agreed to as reasonable.
+      The protocol does not set the quorum's size: a community, or a single Case Owner, sets it as policy.
 
 ## Fix Deployed
 

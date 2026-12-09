@@ -33,7 +33,11 @@ from test.shadow.dashboard._support import TIMEOUT, texts
 from vultron.config import clear_config_cache, config_override
 from vultron.config.shadow import ShadowConfig
 from vultron.core.models.case_reading import CaseReading
-from vultron.measure.preferences import EmbargoOutlive
+from vultron.measure.preferences import (
+    EMBARGO_OUTLIVE_ALLOWANCE,
+    EmbargoOutlive,
+    ExtensionShares,
+)
 from vultron.measure.standing import StandingRecord, case_standing
 from vultron.shadow.analysis import CaseAnalysis, analyse, point_analysis
 from vultron.shadow.dashboard.app import APP_PATH, outlive_allowance
@@ -122,8 +126,17 @@ def analyses(monkeypatch: pytest.MonkeyPatch) -> list[CaseAnalysis]:
     """Each analysis the page draws, as it draws it."""
     drawn: list[CaseAnalysis] = []
 
-    def spy(reading: CaseReading, **kwargs: timedelta) -> CaseAnalysis:
-        result = analyse(reading, **kwargs)
+    def spy(
+        reading: CaseReading,
+        *,
+        outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
+        extension_shares: ExtensionShares | None = None,
+    ) -> CaseAnalysis:
+        result = analyse(
+            reading,
+            outlive_allowance=outlive_allowance,
+            extension_shares=extension_shares,
+        )
         drawn.append(result)
         return result
 

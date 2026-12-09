@@ -27,6 +27,7 @@ from datetime import timedelta
 import streamlit as st
 
 from vultron.core.models.case_reading import CaseReading
+from vultron.measure.preferences import ExtensionShares
 from vultron.shadow.dashboard.page.reading import _accept, _show_reading
 from vultron.shadow.log_content import CaseLog
 from vultron.shadow.readers.following import CaseFollower
@@ -65,6 +66,7 @@ def _follow(
     case_id: str,
     case_log: CaseLog,
     outlive_allowance: timedelta,
+    extension_shares: ExtensionShares | None = None,
 ) -> None:
     """Show *case_id*'s standing anew after each reading the follow yields.
 
@@ -74,7 +76,8 @@ def _follow(
     reading is marked as no longer live (SHD-04-005).  A rerun of the page
     for the same case shows the kept reading until the follow's replay
     reaches it, so the standing never steps back.  Each reading's outlive
-    goal is judged against *outlive_allowance* (CEH-08-006).
+    goal is judged against *outlive_allowance* (CEH-08-006), and its
+    reasonable extensions by *extension_shares* (CEH-09-030).
     """
     notice = st.empty()
     problem = st.empty()
@@ -88,7 +91,10 @@ def _follow(
         notice.info(RECONNECTING_NOTE)
         with body.container():
             _show_reading(
-                kept_reading, case_id, outlive_allowance=outlive_allowance
+                kept_reading,
+                case_id,
+                outlive_allowance=outlive_allowance,
+                extension_shares=extension_shares,
             )
     else:
         st.session_state.pop(LAST_READING_KEY, None)
@@ -124,7 +130,11 @@ def _follow(
             refused = False
             with body.container():
                 _show_reading(
-                    item, case_id, draws, outlive_allowance=outlive_allowance
+                    item,
+                    case_id,
+                    draws,
+                    outlive_allowance=outlive_allowance,
+                    extension_shares=extension_shares,
                 )
             draws += 1
         else:
