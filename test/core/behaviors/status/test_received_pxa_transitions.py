@@ -45,11 +45,8 @@ from test.core.behaviors.status.test_add_participant_status_bt import (
 )
 from test.support.embargo_register import terminate
 from test.support.ledger import ledger_entries
-from test.support.objects import authored_at
+from test.support.proposal_invites import index_open_proposal_invites
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.adapters.driven.trigger_activity_adapter import (
-    TriggerActivityAdapter,
-)
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_status import CaseStatus
@@ -76,34 +73,11 @@ def _store_at(em: EM) -> SqliteDataLayer:
         dl.save(case)
     elif em is EM.PROPOSED:
         dl = _cm_store_with_embargo(em)
-        _index_the_proposals_invite(dl)
+        index_open_proposal_invites(dl, CASE_ID, CASE_MANAGER_ID)
     else:
         dl = _cm_store_with_embargo(em)
     assert _case(dl).em_state is em
     return dl
-
-
-def _index_the_proposals_invite(dl: SqliteDataLayer) -> None:
-    """Hold the CASE_MANAGER's own Invite for each open proposal and index
-    it, so the abandonment can withdraw it (MSM-02-006).
-
-    The CASE_MANAGER sent the Invite: an Invite from the vendor would take
-    the vendor's next sender sequence number, and the CASE_MANAGER would
-    then hold the vendor's status report until that number arrived
-    (SYNC-21-010).
-    """
-    case = _case(dl)
-    for embargo_id in case.proposed_embargo_ids:
-        invite_id, _blob = TriggerActivityAdapter(dl).propose_embargo(
-            embargo_id=embargo_id,
-            case_id=CASE_ID,
-            actor=CASE_MANAGER_ID,
-            at=authored_at(),
-            # Ledgered, not sent, so it names the CASE_MANAGER (ADR-0205).
-            invitee=CASE_MANAGER_ID,
-        )
-        case.pending_embargo_proposal_index[embargo_id] = invite_id
-    dl.save(case)
 
 
 def _case(dl: SqliteDataLayer) -> VulnerabilityCase:

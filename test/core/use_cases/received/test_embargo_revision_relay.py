@@ -36,6 +36,7 @@ from py_trees.common import Status
 
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_in_act, run_tree
+from test.support.embargo_ack import assert_ek_discharged_by_commit
 from test.support.embargo_register import (
     activate,
     terminate,
@@ -56,7 +57,6 @@ from vultron.core.behaviors.embargo.nodes.proposer_port import (
 )
 from vultron.core.behaviors.status.nodes import ThreatTerminationBranchNode
 from vultron.core.models.activity import VultronActivity
-from vultron.core.models.base import CoreObject
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
@@ -428,24 +428,7 @@ def _assert_ek_discharged_by_commit(
     proposal and its ``Add(CaseLedgerEntry)`` (EP-09-009). Call it on a
     case whose only other participant is the proposer, so no Invite is relayed.
     """
-    committed = [
-        e
-        for e in _ledger_entries(dl, case_id)
-        if e.log_object_id == proposal_id
-    ]
-    assert len(committed) == 1, "the received proposal is committed once"
-    announced = [
-        a.object_
-        if isinstance(a.object_, str)
-        else cast(CoreObject, a.object_).id_
-        for a in _outbox_of_type(dl, "Add")
-        if a.object_ is not None
-    ]
-    assert committed[0].id_ in announced, "the proposal's entry is announced"
-    queued = {
-        cast(VultronActivity, dl.read(i)).type_ for i in dl.outbox_list()
-    }
-    assert queued == {"Add"}, "no acknowledgement message is queued"
+    assert_ek_discharged_by_commit(dl, case_id, proposal_id)
 
 
 @pytest.mark.spec("EP-09-001")

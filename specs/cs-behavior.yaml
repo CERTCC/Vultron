@@ -231,11 +231,18 @@ groups:
       update their own CS state. When EM is None or Exited, no embargo teardown
       is needed.
     verification: >-
-      An integration test in
-      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
-      Owner's CP to the CASE_MANAGER with EM None or Exited and asserts that the case
-      moves to ···P·· and its EM state is unchanged, so no teardown runs, and that the
-      received CP is committed to the ledger.
+      Two integration tests cover the CASE_MANAGER and a participant that is not it. In
+      `test/core/behaviors/status/test_received_pxa_transitions.py`,
+      `test_cp_with_no_embargo_in_force_sets_p` delivers the Case Owner's CP to the
+      CASE_MANAGER with EM None or Exited and asserts that the case moves to ···P··,
+      that its EM state is unchanged, so no teardown runs, and that the received CP is
+      committed to the ledger. In
+      `test/core/use_cases/received/test_replica_pxa_transitions.py`, which keeps one
+      store per actor, `test_cp_with_no_embargo_in_force_sets_p_at_the_replica` hands a
+      non-manager participant that is not RM Closed only the CASE_MANAGER's
+      `Add(CaseLedgerEntry)` broadcast. It asserts that the broadcast carries the commit
+      of the received report, that the participant's own case moves to ···P·· with EM
+      unchanged, and that the participant queues nothing, so no CK is emitted.
     testable: true
     preconditions:
     - cs_pattern: "...p.."
@@ -281,10 +288,15 @@ groups:
       Public awareness terminates a pending embargo proposal per VP-09-001. The
       embargo cannot be negotiated once the information is public (VP-06-001).
     verification: >-
-      An integration test in
-      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
+      Two integration tests cover the CASE_MANAGER and a participant that is not it. In
+      `test/core/behaviors/status/test_received_pxa_transitions.py`,
+      `test_cp_under_a_proposal_sets_p_and_abandons_the_proposal` delivers the Case
       Owner's CP to the CASE_MANAGER with EM Proposed and asserts that the case moves to
-      ···P·· and that the received CP is committed to the ledger.
+      ···P·· and that the received CP is committed to the ledger. In
+      `test/core/use_cases/received/test_replica_pxa_transitions.py`,
+      `test_cp_under_a_proposal_sets_p_at_the_replica` hands a non-manager participant
+      at EM Proposed only the CASE_MANAGER's ledger broadcast and asserts that the
+      participant's own case moves to ···P··.
     testable: true
     preconditions:
     - cs_pattern: "...p.."
@@ -328,10 +340,15 @@ groups:
       occurs. The CS transition is recorded before embargo teardown begins
       (CSB-12-004).
     verification: >-
-      An integration test in
-      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
-      Owner's CP to the CASE_MANAGER with EM Active or Revise and asserts that the case
-      moves to ···P·· and that the received CP is committed to the ledger.
+      Two integration tests cover the CASE_MANAGER and a participant that is not it. In
+      `test/core/behaviors/status/test_received_pxa_transitions.py`,
+      `test_cp_under_an_embargo_in_force_sets_p` delivers the Case Owner's CP to the
+      CASE_MANAGER with EM Active or Revise and asserts that the case moves to ···P··
+      and that the received CP is committed to the ledger. In
+      `test/core/use_cases/received/test_replica_pxa_transitions.py`,
+      `test_cp_under_an_embargo_in_force_sets_p_at_the_replica` hands a non-manager
+      participant at EM Active or Revise only the CASE_MANAGER's ledger broadcast and
+      asserts that the participant's own case moves to ···P··.
     testable: true
     preconditions:
     - cs_pattern: "...p.."
@@ -380,11 +397,18 @@ groups:
     rationale: >-
       Duplicate CP does not re-trigger CS or EM transitions.
     verification: >-
-      An integration test in
-      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers a duplicate
-      CP to the CASE_MANAGER on a case already at ···P··, with EM None or Exited, and
-      asserts that the P/X/A and EM states are unchanged, both in the store and in each
-      case status the CASE_MANAGER commits.
+      Two integration tests cover the CASE_MANAGER and a participant that is not it,
+      each with EM None or Exited. In
+      `test/core/behaviors/status/test_received_pxa_transitions.py`,
+      `test_a_duplicate_cp_moves_neither_cs_nor_em` delivers a duplicate CP to the
+      CASE_MANAGER on a case already at ···P·· and asserts that the P/X/A and EM states
+      are unchanged, both in the store and in each case status the CASE_MANAGER commits.
+      In `test/core/use_cases/received/test_replica_pxa_transitions.py`,
+      `test_a_duplicate_cp_moves_neither_cs_nor_em_at_the_replica` brings a non-manager
+      participant to ···P·· through the ledger, hands it the duplicate's ledger
+      broadcast, and asserts that its P/X/A and EM states are unchanged, that every case
+      status the duplicate adds restates ···P··, and that it queues nothing, so no CK is
+      emitted.
     testable: true
     preconditions:
     - cs_pattern: "...P.."
@@ -425,10 +449,16 @@ groups:
       EMB-16-001). A Participant that does not hold the role writes no EM
       state; its replica follows the replayed entries (EMB-16-002, EP-09-008).
     verification: >-
-      An integration test in
-      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
-      Owner's CP to the CASE_MANAGER with EM Proposed and CS ···p·· and asserts that no
-      proposal is left open and the EM state is None.
+      Two integration tests drive the threat at EM Proposed. In
+      `test/core/behaviors/status/test_received_pxa_transitions.py`,
+      `test_cp_under_a_proposal_sets_p_and_abandons_the_proposal` delivers the Case
+      Owner's CP to the CASE_MANAGER with one open proposal and CS ···p·· and asserts
+      that no proposal is left open and the EM state is None. In
+      `test/core/use_cases/received/test_replica_pxa_transitions.py`,
+      `test_a_threat_abandons_every_open_proposal` opens a second proposal beside the
+      first, delivers the CP, and asserts that, in the CASE_MANAGER's store and in a
+      participant's replica, neither proposal is still open or PROPOSED in the register
+      and EM is None.
     testable: true
 
     stories:
@@ -493,10 +523,17 @@ groups:
       public without prior public awareness is an ephemeral state that
       immediately resolves to both P and X. The CS transition is atomic.
     verification: >-
-      An integration test in
-      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
-      Owner's CX to the CASE_MANAGER on a ···px· case with EM None or Exited and asserts
-      that the case moves to ···PX· and its EM state is unchanged.
+      Two integration tests cover the CASE_MANAGER and a participant that is not it. In
+      `test/core/behaviors/status/test_received_pxa_transitions.py`,
+      `test_cx_with_no_embargo_in_force_sets_p_and_x` delivers the Case Owner's CX to
+      the CASE_MANAGER on a ···px· case with EM None or Exited and asserts that the case
+      moves to ···PX· and its EM state is unchanged. In
+      `test/core/use_cases/received/test_replica_pxa_transitions.py`, which keeps one
+      store per actor, `test_cx_with_no_embargo_in_force_sets_p_and_x_at_the_replica`
+      hands a non-manager participant that is not RM Closed only the CASE_MANAGER's
+      `Add(CaseLedgerEntry)` broadcast. It asserts that the broadcast carries the commit
+      of the received report, that the participant's own case moves to ···PX· with EM
+      unchanged, and that the participant queues nothing, so no CK is emitted.
     testable: true
     preconditions:
     - cs_pattern: "...px."
@@ -542,10 +579,15 @@ groups:
       Exploit publication terminates a pending embargo proposal per VP-09-001.
       The pX→PX invariant applies (constraint C-15).
     verification: >-
-      An integration test in
-      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
-      Owner's CX to the CASE_MANAGER on a ···px· case with EM Proposed and asserts that
-      the case moves to ···PX·.
+      Two integration tests cover the CASE_MANAGER and a participant that is not it. In
+      `test/core/behaviors/status/test_received_pxa_transitions.py`,
+      `test_cx_under_a_proposal_sets_p_and_x_and_abandons_the_proposal` delivers the
+      Case Owner's CX to the CASE_MANAGER on a ···px· case with EM Proposed and asserts
+      that the case moves to ···PX·. In
+      `test/core/use_cases/received/test_replica_pxa_transitions.py`,
+      `test_cx_under_a_proposal_sets_p_and_x_at_the_replica` hands a non-manager
+      participant at EM Proposed only the CASE_MANAGER's ledger broadcast and asserts
+      that the participant's own case moves to ···PX·.
     testable: true
     preconditions:
     - cs_pattern: "...px."
@@ -589,10 +631,15 @@ groups:
       occurs. The pX→PX invariant applies. The CS transition is
       recorded before teardown begins (CSB-05-010).
     verification: >-
-      An integration test in
-      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
-      Owner's CX to the CASE_MANAGER on a ···px· case with EM Active or Revise and
-      asserts that the case moves to ···PX·.
+      Two integration tests cover the CASE_MANAGER and a participant that is not it. In
+      `test/core/behaviors/status/test_received_pxa_transitions.py`,
+      `test_cx_under_an_embargo_in_force_sets_p_and_x` delivers the Case Owner's CX to
+      the CASE_MANAGER on a ···px· case with EM Active or Revise and asserts that the
+      case moves to ···PX·. In
+      `test/core/use_cases/received/test_replica_pxa_transitions.py`,
+      `test_cx_under_an_embargo_in_force_sets_p_and_x_at_the_replica` hands a
+      non-manager participant at EM Active or Revise only the CASE_MANAGER's ledger
+      broadcast and asserts that the participant's own case moves to ···PX·.
     testable: true
     preconditions:
     - cs_pattern: "...px."
@@ -644,10 +691,14 @@ groups:
       No new embargo teardown is triggered since the embargo should already have
       been terminated when P was reached.
     verification: >-
-      An integration test in
-      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
-      Owner's CX to the CASE_MANAGER on a ···Px· case and asserts that only the exploit
-      bit is set (···PX·).
+      Two integration tests cover the CASE_MANAGER and a participant that is not it. In
+      `test/core/behaviors/status/test_received_pxa_transitions.py`,
+      `test_cx_on_a_public_case_sets_x` delivers the Case Owner's CX to the CASE_MANAGER
+      on a ···Px· case and asserts that only the exploit bit is set (···PX·). In
+      `test/core/use_cases/received/test_replica_pxa_transitions.py`,
+      `test_cx_on_a_public_case_sets_x_at_the_replica` brings a non-manager participant
+      to ···Px· through the ledger, hands it the CX's ledger broadcast, and asserts that
+      its own case moves to ···PX· and that it queues nothing, so no CK is emitted.
     testable: true
     preconditions:
     - cs_pattern: "...Px."
@@ -690,11 +741,18 @@ groups:
     rationale: >-
       Duplicate CX does not re-trigger CS or EM transitions.
     verification: >-
-      An integration test in
-      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers a duplicate
-      CX to the CASE_MANAGER on a case already at ···PX·, with EM None or Exited, and
-      asserts that the P/X/A and EM states are unchanged, both in the store and in each
-      case status the CASE_MANAGER commits.
+      Two integration tests cover the CASE_MANAGER and a participant that is not it,
+      each with EM None or Exited. In
+      `test/core/behaviors/status/test_received_pxa_transitions.py`,
+      `test_a_duplicate_cx_moves_neither_cs_nor_em` delivers a duplicate CX to the
+      CASE_MANAGER on a case already at ···PX· and asserts that the P/X/A and EM states
+      are unchanged, both in the store and in each case status the CASE_MANAGER commits.
+      In `test/core/use_cases/received/test_replica_pxa_transitions.py`,
+      `test_a_duplicate_cx_moves_neither_cs_nor_em_at_the_replica` brings a non-manager
+      participant to ···PX· through the ledger, hands it the duplicate's ledger
+      broadcast, and asserts that its P/X/A and EM states are unchanged, that every case
+      status the duplicate adds restates ···PX·, and that it queues nothing, so no CK is
+      emitted.
     testable: true
     preconditions:
     - cs_pattern: "...PX."
@@ -735,10 +793,16 @@ groups:
       EMB-16-001). A Participant that does not hold the role writes no EM
       state; its replica follows the replayed entries (EMB-16-002, EP-09-008).
     verification: >-
-      An integration test in
-      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
-      Owner's CX to the CASE_MANAGER on a ···px· case with EM Proposed and asserts that
-      no proposal is left open and the EM state is None.
+      Two integration tests drive the threat at EM Proposed. In
+      `test/core/behaviors/status/test_received_pxa_transitions.py`,
+      `test_cx_under_a_proposal_sets_p_and_x_and_abandons_the_proposal` delivers the
+      Case Owner's CX to the CASE_MANAGER on a ···px· case with one open proposal and
+      asserts that no proposal is left open and the EM state is None. In
+      `test/core/use_cases/received/test_replica_pxa_transitions.py`,
+      `test_a_threat_abandons_every_open_proposal` opens a second proposal beside the
+      first, delivers the CX, and asserts that, in the CASE_MANAGER's store and in a
+      participant's replica, neither proposal is still open or PROPOSED in the register
+      and EM is None.
     testable: true
 
     stories:
@@ -983,10 +1047,15 @@ groups:
       When public awareness already exists, CA transitions only the attacks bit.
       The public bit is already set; no new P transition is needed.
     verification: >-
-      An integration test in
-      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
-      Owner's CA to the CASE_MANAGER on a ···Px· or ···PX· case and asserts that only
-      the attacks bit is set (···PxA or ···PXA).
+      Two integration tests cover the CASE_MANAGER and a participant that is not it. In
+      `test/core/behaviors/status/test_received_pxa_transitions.py`,
+      `test_ca_on_a_public_case_sets_a` delivers the Case Owner's CA to the CASE_MANAGER
+      on a ···Px· or ···PX· case and asserts that only the attacks bit is set (···PxA or
+      ···PXA). In `test/core/use_cases/received/test_replica_pxa_transitions.py`,
+      `test_ca_on_a_public_case_sets_a_at_the_replica` brings a non-manager participant
+      to ···Px· or ···PX· through the ledger, hands it the CA's ledger broadcast, and
+      asserts that its own case moves to ···PxA or ···PXA and that it queues nothing, so
+      no CK is emitted.
     testable: true
     preconditions:
     - cs_pattern: "...P.a"
@@ -1075,10 +1144,16 @@ groups:
       Participant that does not hold the role writes no EM state; its replica
       follows the replayed entries (EMB-16-002, EP-09-008).
     verification: >-
-      An integration test in
-      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
-      Owner's CA to the CASE_MANAGER on a ···p·a case with EM Proposed and asserts that
-      no proposal is left open and the EM state is None.
+      Two integration tests drive the threat at EM Proposed. In
+      `test/core/behaviors/status/test_received_pxa_transitions.py`,
+      `test_ca_under_a_proposal_abandons_the_proposal` delivers the Case Owner's CA to
+      the CASE_MANAGER on a ···p·a case with one open proposal and asserts that no
+      proposal is left open and the EM state is None. In
+      `test/core/use_cases/received/test_replica_pxa_transitions.py`,
+      `test_a_threat_abandons_every_open_proposal` opens a second proposal beside the
+      first, delivers the CA, and asserts that, in the CASE_MANAGER's store and in a
+      participant's replica, neither proposal is still open or PROPOSED in the register
+      and EM is None.
     testable: true
 
     stories:
@@ -1293,17 +1368,27 @@ groups:
       other Participants that a Vendor is now aware, enabling them to coordinate
       embargo and fix timing accordingly.
     verification: >-
-      A unit test, `test_the_accept_commits_only_a_vendors_status_entry` in
-      `test/core/behaviors/case/nodes/test_invitee_accept_entries.py`, runs the
-      CASE_MANAGER's invitee-Accept nodes for each mix of roles, with and without an
-      embargo. For a Vendor, it asserts that the record's VF states go from `vf` to `Vf`
-      and that exactly one new entry is committed, of type
-      `add_participant_status_to_participant`; it does not read that entry's payload.
-      For other roles, it asserts that no status entry is committed.
+      Integration and unit tests cover the join path and the trigger path, and the
+      fan-out of each.
+      `test_the_joining_vendors_vendor_aware_status_reaches_the_other_participants` in
+      `test/core/use_cases/received/actor/test_vendor_aware_fan_out.py` routes an
+      invited Vendor's Accept of the stub Invite to the CASE_MANAGER on a case with an
+      active Reporter, and asserts that the CASE_MANAGER fans out exactly one
+      `add_participant_status_to_participant` entry to the Reporter, naming the Vendor
+      at VF `Vf`.
+      `test_a_vendor_entering_vendor_aware_announces_it_to_the_other_participants` in
+      `test/core/use_cases/received/test_cs_transition_relay.py` runs a Vendor's
+      add-participant-status trigger at `Vf` in its own store. It asserts that the
+      trigger queues one `Add(ParticipantStatus)` addressed only to the CASE_MANAGER,
+      that once it is delivered the CASE_MANAGER fans out a `Vf` status entry to every
+      other participant, and that a bystander's replica that applies it holds the Vendor
+      at `Vf`. `test_the_accept_commits_only_a_vendors_status_entry` in
+      `test/core/behaviors/case/nodes/test_invitee_accept_entries.py` asserts that the
+      join path commits that entry only for a Vendor, and
       `test_a_vendor_recipient_announces_it_is_vendor_aware` in
-      `test/core/behaviors/case/test_vendor_aware_on_report_receipt.py` asserts that, on
-      the report-receipt path, the Vendor's committed participant-creation entry carries
-      VF `Vf`. Neither test checks the fan-out to other participants.
+      `test/core/behaviors/case/test_vendor_aware_on_report_receipt.py` that, on the
+      report-receipt path, the Vendor's committed participant-creation entry carries VF
+      `Vf`.
     testable: true
     preconditions:
     - cs_pattern: "Vfd..."
@@ -1372,13 +1457,18 @@ groups:
       other Participants that a fix is available, enabling them to coordinate
       embargo extension or termination decisions.
     verification: >-
-      A unit test, `test_each_stored_step_is_sent_to_the_case_manager_in_order` in
-      `test/core/behaviors/report/test_develop_fix_tree.py`, moves a Vendor to Fix Ready
-      with `TransitionCStoFixReady` and then runs `EmitCFActivity`. It asserts that the
-      node queues one activity for each status step the transition stored, in order,
-      whose object is that step, each one addressed only to the CASE_MANAGER, which
-      relays it to the other participants (PCR-08). The test does not check the
-      activity's type or the relay.
+      An integration test,
+      `test_a_vendor_entering_fix_ready_announces_it_to_the_other_participants` in
+      `test/core/use_cases/received/test_cs_transition_relay.py`, runs a Vendor's
+      add-participant-status trigger for the `Vf` and `VF` steps in its own store. It
+      asserts that each activity queued is an `Add` whose object is a
+      `ParticipantStatus`, addressed only to the CASE_MANAGER, and that the last one is
+      at `VF`. Once they are delivered, the CASE_MANAGER fans out the `Vf` and `VF`
+      status entries, in order, to every other participant, and a bystander's replica
+      that applies them holds the Vendor at `VF`.
+      `test_each_stored_step_is_sent_to_the_case_manager_in_order` in
+      `test/core/behaviors/report/test_develop_fix_tree.py` asserts the same per-step
+      addressing for the develop-fix tree's `EmitCFActivity`.
     testable: true
     preconditions:
     - cs_pattern: "VFd..."
@@ -1456,12 +1546,17 @@ groups:
       other Participants that the fix is deployed, allowing them to coordinate
       publication and embargo termination decisions.
     verification: >-
-      An integration test, `test_full_deploy_arm_completes_and_emits_cd` in
-      `test/core/behaviors/report/test_deploy_fix_tree.py`, runs a deployer's deploy-fix
-      tree with the deploy call-out set to succeed. It asserts that the tree stores a
-      new `ParticipantStatus` at D and queues one `Add` of that status, addressed to the
-      CASE_MANAGER, which relays it to the other participants (PCR-08). The test does
-      not check the relay.
+      An integration test,
+      `test_a_vendor_entering_fix_deployed_announces_it_to_the_other_participants` in
+      `test/core/use_cases/received/test_cs_transition_relay.py`, moves a Vendor and
+      Deployer to `VF` through the CASE_MANAGER, then runs its add-participant-status
+      trigger at `D`. It asserts that the trigger queues one `Add(ParticipantStatus)` at
+      `D`, addressed only to the CASE_MANAGER, that the CASE_MANAGER's last fanned-out
+      status entry to each other participant carries `D`, and that a bystander's replica
+      that applies it holds the Deployer at `D`.
+      `test_full_deploy_arm_completes_and_emits_cd` in
+      `test/core/behaviors/report/test_deploy_fix_tree.py` covers the deploy-fix tree's
+      own `Add`, addressed to the CASE_MANAGER.
     testable: true
     preconditions:
     - cs_pattern: "VFD..."
@@ -1617,15 +1712,23 @@ groups:
       VP-06-001 prohibits seeking new embargoes once public awareness has
       occurred. This applies to all future EP messages for this case.
     verification: >-
-      Unit tests drive both parts of the prohibition for every P, X and A combination
-      other than `pxa`, which includes each state with P set.
+      Unit tests drive both parts of the prohibition.
       `test_propose_embargo_strict_raises_when_pxa_set` in
-      `test/core/services/embargo_lifecycle/test_base.py` asks the embargo lifecycle to
-      propose an embargo and asserts that it raises. `test_pxa_set_blocks_ep_processing`
-      in `test/core/use_cases/received/test_embargo_propose_accept_reject.py` delivers
-      an embargo proposal and asserts that the use case refuses it, citing EMB-01-002,
-      and that EM stays NONE. The tests do not drive a participant's own `Accept` of a
-      proposal made before P was set.
+      `test/core/services/embargo_lifecycle/test_base.py` asserts that the lifecycle
+      refuses to propose at P/X/A. `test_pxa_set_blocks_ep_processing` in
+      `test/core/use_cases/received/test_embargo_propose_accept_reject.py` asserts that
+      a received proposal is refused, citing EMB-01-002, with EM left NONE. In
+      `test/core/use_cases/triggers/embargo/test_negotiation_refused_at_pxa.py`, the P
+      and X cases of four tests carry the marker.
+      `test_the_case_manager_does_not_propose_an_embargo_at_pxa` asserts that the
+      CASE_MANAGER's propose trigger raises, with nothing stored or queued.
+      `test_the_case_owner_does_not_accept_an_embargo_at_pxa` opens a proposal, then
+      sets P or X, and asserts that the owner-manager's Accept trigger raises, EM stays
+      PROPOSED and nothing is queued. A non-manager participant's own propose, and its
+      Accept of a proposal opened before P was set, are strict xfails
+      (`test_a_participant_does_not_propose_an_embargo_at_pxa`,
+      `test_a_participant_does_not_accept_an_embargo_at_pxa`, #6984): its triggers do
+      not refuse yet.
     testable: false
     preconditions:
     - cs_pattern: "...P.."
@@ -1654,13 +1757,18 @@ groups:
       when the P transition is triggered by a local event (e.g., own publication)
       rather than by receiving CP from another Participant.
     verification: >-
-      A unit test, `test_notify_published_status_is_its_declared_occasion` in
-      `test/core/use_cases/triggers/case/test_add_participant_status.py`, runs the
-      add-participant-status trigger with P set, which is the request the
-      notify-published demo step builds. P is thus entered by a local trigger, not by a
-      received CP. The test asserts that the trigger queues exactly one activity, whose
-      `ParticipantStatus` carries the public-awareness occasion's mark and no VF or D
-      dimension. The test does not check the activity's recipients.
+      An integration test,
+      `test_a_locally_entered_public_aware_is_announced_and_a_received_one_is_not` in
+      `test/core/use_cases/received/test_cs_transition_relay.py`, runs a participant's
+      add-participant-status trigger at P in its own store, so P is entered locally. It
+      asserts that the trigger queues one `Add(ParticipantStatus)` addressed only to the
+      CASE_MANAGER, whose case status is at P, and that once it is delivered the
+      CASE_MANAGER fans out an `add_case_status_to_case` entry at P to every other
+      participant. A bystander's replica that enters P by applying that entry queues
+      nothing, so a participant whose triggering event was the CP sends no CP of its
+      own. `test_notify_published_status_is_its_declared_occasion` in
+      `test/core/use_cases/triggers/case/test_add_participant_status.py` asserts that
+      the status carries the public-awareness occasion's mark and no VF or D dimension.
     testable: true
     preconditions:
     - cs_pattern: "...P.."
@@ -1696,11 +1804,16 @@ groups:
       The precondition uses the post-transition pattern ···pX· (X uppercase,
       P lowercase) since state_entered fires after the X bit is set.
     verification: >-
-      An integration test in
-      `test/core/behaviors/status/test_received_pxa_transitions.py` delivers a CX to the
-      CASE_MANAGER on a case whose public bit is unset (···pxa or ···pxA) and asserts
-      that the case moves to ···PX· and that the one case status committed for it
-      already carries P, so no committed status holds ···pX·.
+      Two integration tests cover the CASE_MANAGER and a participant that is not it, on
+      a case whose public bit is unset (···pxa or ···pxA). In
+      `test/core/behaviors/status/test_received_pxa_transitions.py`,
+      `test_x_on_a_non_public_case_is_committed_with_p` delivers a CX to the
+      CASE_MANAGER and asserts that the case moves to ···PX· and that the one case
+      status committed for it already carries P, so no committed status holds ···pX·. In
+      `test/core/use_cases/received/test_replica_pxa_transitions.py`,
+      `test_x_on_a_non_public_case_reaches_the_replica_with_p` hands a non-manager
+      participant the CX's ledger broadcast and asserts that its own case moves to
+      ···PX· and that no case status in its history holds ···pX·.
     testable: true
     preconditions:
     - cs_pattern: "...pX."
@@ -1901,15 +2014,19 @@ groups:
       propose an embargo and asserts that it raises. `test_pxa_set_blocks_ep_processing`
       in `test/core/use_cases/received/test_embargo_propose_accept_reject.py` delivers
       an embargo proposal and asserts that the use case refuses it, citing EMB-01-002,
-      and that EM stays NONE. `test_the_case_owner_does_not_accept_an_embargo_at_pxa` in
-      `test/core/use_cases/triggers/embargo/test_negotiation_refused_at_pxa.py` sets P,
-      X or A on a case with an open proposal and asserts that the owner-manager's Accept
-      trigger raises, EM stays PROPOSED and nothing is queued.
-      `test_pxa_set_blocks_ea_processing` in
+      and that EM stays NONE. In
+      `test/core/use_cases/triggers/embargo/test_negotiation_refused_at_pxa.py`, the X
+      case of four tests carries the marker.
+      `test_the_case_manager_does_not_propose_an_embargo_at_pxa` asserts that the
+      CASE_MANAGER's propose trigger raises, with nothing stored or queued.
+      `test_the_case_owner_does_not_accept_an_embargo_at_pxa` sets X on a case with an
+      open proposal and asserts that the owner-manager's Accept trigger raises, EM stays
+      PROPOSED and nothing is queued. `test_pxa_set_blocks_ea_processing` in
       `test/core/use_cases/received/test_embargo_propose_accept_reject.py` asserts that
       a received Accept at P, X or A is refused and EM stays PROPOSED. A non-manager
-      participant's own Accept at P, X or A is a strict xfail
-      (`test_a_participant_does_not_accept_an_embargo_at_pxa`, #6984): its trigger does
+      participant's own propose and Accept at X are strict xfails
+      (`test_a_participant_does_not_propose_an_embargo_at_pxa`,
+      `test_a_participant_does_not_accept_an_embargo_at_pxa`, #6984): its triggers do
       not refuse yet.
     testable: false
     preconditions:
@@ -3246,11 +3363,18 @@ groups:
       predecessor CS entry has not yet arrived.
     verification: >-
       An integration test,
-      `test/core/use_cases/received/test_sync.py::TestOutOfOrderAnnounceBuffering::test_cascade_replays_in_log_index_order`,
-      holds ledger Announces for indices 4, 2, 3 and 1, in that order, then delivers
-      entry 0, and asserts that the drain replays the held Announces one at a time in
-      `log_index` order. The entries are generic ledger entries, so the test checks the
-      replay order the CS guards rely on, not a CS guard itself.
+      `test_held_threat_and_termination_entries_are_judged_at_drain_time` in
+      `test/core/use_cases/received/test_out_of_order_cs_drain.py`, has the owner report
+      P, or X, on an embargoed case. The CASE_MANAGER adopts it and ends the embargo,
+      committing a status entry, the case status at P (or PX), the ET and the case
+      status after it. The test delivers those real entries to a bystander's replica
+      last first. It asserts that the three early arrivals are each `DEFERRED`, with
+      nothing written and the case's statuses and EM unchanged, so no CS guard judged
+      them at receipt. When entry 0 arrives, the drain stores the entries in `log_index`
+      order 0, 1, 2, 3, and the replica ends at P (or PX) and EM EXITED, with the
+      CASE_MANAGER's exact case-status history and no `pX` status.
+      `test/core/use_cases/received/test_sync.py::TestOutOfOrderAnnounceBuffering::test_cascade_replays_in_log_index_order`
+      asserts the same replay order for generic entries.
     adr:
     - ADR-0037
     - ADR-0079
@@ -3302,11 +3426,16 @@ groups:
       is sufficient.
     verification: >-
       An integration test,
-      `test/core/use_cases/received/test_sync.py::TestOutOfOrderAnnounceBuffering::test_cascade_replays_in_log_index_order`,
-      holds ledger Announces for indices 4, 2, 3 and 1, in that order, then delivers
-      entry 0, and asserts that the drain replays them in `log_index` order. The entries
-      are generic ledger entries, so the test shows the order the drain keeps, not a
-      P-state entry and an ET entry as such.
+      `test_held_threat_and_termination_entries_are_judged_at_drain_time` in
+      `test/core/use_cases/received/test_out_of_order_cs_drain.py`, has the owner report
+      P, or X, on an embargoed case, so the CASE_MANAGER commits the case status at P
+      (or PX) before the ET that ends the embargo. The test delivers those real entries
+      to a bystander's replica last first, and asserts that the held entries apply
+      nothing until entry 0 arrives, that the drain then stores them in `log_index`
+      order, so the P entry is applied before the ET, and that the replica ends at P (or
+      PX) and EM EXITED with the CASE_MANAGER's exact case-status history.
+      `test/core/use_cases/received/test_sync.py::TestOutOfOrderAnnounceBuffering::test_cascade_replays_in_log_index_order`
+      asserts the same replay order for generic entries.
     relationships:
     - rel_type: refines
       spec_id: CSB-12-004

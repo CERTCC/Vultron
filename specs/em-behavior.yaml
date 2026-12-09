@@ -121,6 +121,15 @@ groups:
       P/X/A is refused before any write, and the unit tests in
       `test/core/behaviors/embargo/nodes/test_pxa_refusal.py` assert that any one P, X
       or A bit bars the embargo and that the refusal names the right recipient.
+      `test/core/use_cases/received/test_embargo_terms_fetch_failure.py` runs the
+      production inbox run behind the production dispatcher, with a fake fetcher, on a
+      participant whose case is P/X/A and whose relayed Invite names its terms by URI
+      only. `test_a_bare_uri_invite_at_pxa_whose_terms_fetch_fails_gets_no_reject` fails
+      the fetch and asserts that the fetch was asked for, that nothing is queued, so no
+      `Reject`, and that the Invite ends REFUSED for a reason other than EMB-01-002,
+      with no replay owed and EM and consent unchanged.
+      `test_a_bare_uri_invite_at_pxa_whose_terms_arrive_gets_one_reject` answers the
+      same fetch and asserts one `Reject` naming the Invite.
     adr:
     - ADR-0118
     testable: true
@@ -181,14 +190,16 @@ groups:
       the counter-proposal: it may answer the Invite with an `Accept` or a `Reject` of it,
       or counter, and the Case Owner decides the proposal for the case with EA or ER.
     verification: >-
-      An integration test,
+      Integration tests deliver a counter-proposal to the CASE_MANAGER of a case at EM
+      PROPOSED. `test_a_counter_proposal_in_proposed_is_acknowledged_by_its_commit` in
+      `test/core/use_cases/received/test_embargo_receipt_sends_no_ek.py` asserts that
+      the counter is committed once and its entry announced as `Add(CaseLedgerEntry)`,
+      that the CASE_MANAGER queues nothing else but the relayed Invites, so no EK
+      message, that a bystander replica copies the ledger broadcast and queues nothing,
+      and that EM stays PROPOSED with both proposals open in both stores.
       `test_counter_proposal_at_proposed_commits_without_a_transition` in
-      `test/core/use_cases/received/test_embargo_revision_relay.py`, delivers a proposal
-      to the CASE_MANAGER, which moves EM to PROPOSED, and then a counter-proposal from
-      another participant. It asserts that the CASE_MANAGER applies the counter, that EM
-      stays PROPOSED, that both proposals stay open, and that the ledger has more
-      entries than before the counter; it does not check which entry was added. The test
-      does not check that no EK message is queued.
+      `test/core/use_cases/received/test_embargo_revision_relay.py` asserts the same EM
+      and open proposals in the CASE_MANAGER's store.
     testable: true
     preconditions:
     - em_state:
@@ -607,14 +618,17 @@ groups:
       answers its Invite with an `Accept` or a `Reject` of it, and the Case Owner decides
       the revision for the case with EC or EJ.
     verification: >-
-      An integration test,
+      Integration tests move the case to REVISE with one revision, then have a signatory
+      send the CASE_MANAGER a counter-revision.
+      `test_a_counter_revision_in_revise_is_acknowledged_by_its_commit` in
+      `test/core/use_cases/received/test_embargo_receipt_sends_no_ek.py` asserts that
+      the counter is committed once and announced as `Add(CaseLedgerEntry)`, with only
+      the relayed Invites queued beside it, so no EK message, that a bystander replica
+      queues nothing, and that EM stays REVISE under the active embargo with both
+      revisions open in both stores.
       `test_counter_revision_at_revise_commits_without_a_transition` in
-      `test/core/use_cases/received/test_embargo_revision_relay.py`, delivers a revision
-      of the active embargo to the CASE_MANAGER, which moves EM to REVISE, and then a
-      counter-revision from another signatory. It asserts that the CASE_MANAGER applies
-      the counter, that EM stays REVISE, that the counter is an open proposal, and that
-      the CASE_MANAGER relays it to the participant that did not propose it. The test
-      does not check the ledger commit or that no EK message is queued.
+      `test/core/use_cases/received/test_embargo_revision_relay.py` asserts that the
+      CASE_MANAGER relays the counter to the participant that did not propose it.
     testable: true
     preconditions:
     - em_state:
@@ -972,15 +986,18 @@ groups:
     - ADR-0212
     - ADR-0199
     verification: >-
-      An integration test,
+      Integration tests have the Case Owner send the CASE_MANAGER
+      `Update(EmbargoEvent{status: ACTIVE})` for the last open revision.
+      `test_an_accepted_last_revision_returns_to_active_with_no_ek` in
+      `test/core/use_cases/received/test_embargo_receipt_sends_no_ek.py` asserts that
+      the Update is committed once and announced, with nothing else queued, so no EK
+      message, that a bystander replica queues nothing, and that in both stores EM is
+      ACTIVE with the revision in force and no proposal open.
       `test_a_replica_carries_signatories_over_to_a_shorter_activated_revision` in
-      `test/core/use_cases/received/test_ledger_replay_convergence.py`, proposes a
-      revision in every store. The Case Owner then sends the CASE_MANAGER
-      `Update(EmbargoEvent{status: ACTIVE})` for it. The test asserts that the
-      bystander's replica replays an `activate_embargo_on_case` entry. It asserts that,
-      in the CASE_MANAGER's store and in the replica, the revision is the active
-      embargo, EM is ACTIVE, and the bystander's consent row for the revision is AGREED.
-      The test does not check that no EK message is queued.
+      `test/core/use_cases/received/test_ledger_replay_convergence.py` asserts that the
+      bystander's replica replays an `activate_embargo_on_case` entry, that in both
+      stores the revision is the active embargo and EM is ACTIVE, and that the
+      bystander's consent row for the revision is AGREED.
     testable: true
     preconditions:
     - em_state:
@@ -1209,8 +1226,14 @@ groups:
       `test_emits_announce_when_active_embargo_removed` in
       `test/core/behaviors/embargo/test_announce_teardown_tree.py` runs the
       CASE_MANAGER's teardown tree on an ET. It asserts that EM is EXITED and that one
-      `Announce` of the received `Update` is queued for the other participants. The
-      tests do not assert that no EK message is queued.
+      `Announce` of the received `Update` is queued for the other participants.
+      `test_et_in_active_exits_with_no_ek` in
+      `test/core/use_cases/received/test_embargo_receipt_sends_no_ek.py` delivers the
+      owner's ET to the CASE_MANAGER at ACTIVE. It asserts that the ET is committed once
+      and announced as `Add(CaseLedgerEntry)`, with only the teardown `Announce` queued
+      beside it, so no EK message, that a bystander replica that copies the broadcast
+      queues nothing, and that both stores are at EM EXITED with no active embargo and
+      no open proposal.
     testable: true
     adr:
     - ADR-0212
@@ -1267,8 +1290,12 @@ groups:
       that no proposal stays open, and that the register holds the pending revision
       CANCELLED. `test_terminates_revise_embargo` in
       `test/core/behaviors/embargo/nodes/test_lifecycle.py` runs the teardown as the
-      CASE_MANAGER and asserts that EM is EXITED. The tests do not assert that no EK
-      message is queued.
+      CASE_MANAGER and asserts that EM is EXITED. `test_et_in_revise_exits_with_no_ek`
+      in `test/core/use_cases/received/test_embargo_receipt_sends_no_ek.py` delivers the
+      owner's ET to the CASE_MANAGER at REVISE. It asserts that the ET is committed once
+      and announced, with only the teardown `Announce` beside it, so no EK message, that
+      a bystander replica queues nothing, and that both stores are at EM EXITED with the
+      pending revision CANCELLED in each register.
     testable: true
     adr:
     - ADR-0212
@@ -1326,7 +1353,12 @@ groups:
       `test/core/use_cases/received/test_termination_reason.py` ends an embargo at its
       end time and then delivers the Case Owner's ET. It asserts that the CASE_MANAGER
       admits and ledgers the ET, that EM stays EXITED, and that the recorded termination
-      keeps its end-time cause. The tests do not assert that no EK message is queued.
+      keeps its end-time cause. `test_et_in_exited_stays_exited_with_no_ek` in
+      `test/core/use_cases/received/test_embargo_receipt_sends_no_ek.py` ends the
+      embargo with one ET, then delivers a second. It asserts that the second ET is
+      committed once and announced, with only the `Announce` beside it, so no EK
+      message, that a bystander replica queues nothing, that EM stays EXITED in both
+      stores, and that neither register changes.
     testable: true
     adr:
     - ADR-0212
