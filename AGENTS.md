@@ -26,7 +26,7 @@ documentation structure guidance.
   `use_case_map()`. `DispatchNode` maps the verdict onto `InboxOutcome.status`.
 - ASGI entrypoint: `vultron.adapters.driving.fastapi.main:app`.
 <!-- markdownlint-disable-next-line MD013 -->
-- Tests: one gate, always targeted — `logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"; git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }; gate=$(PYTHONPATH= uv run targeted-tests --base origin/main --pytest); rc=$?; [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)`
+- Tests: one gate, always targeted — `logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"; git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }; gate=$(PYTHONPATH= uv run targeted-tests --base origin/main --pytest); rc=$?; [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; printf '\nexit: %s\n' "$rc"; (exit $rc)`
   — run once; read `exit:` first; never end a gate command with a pipe. It runs
   the change's own tests; CI runs every directory, as GitHub requires (PAD-18-002/008).
 
@@ -132,7 +132,7 @@ and dispatcher routing.
   write each item as rule + reason + one citation, never the backstory; update
   frontmatter when you edit a note (NF-06-001). Read
   `.agents/skills/shared/notes-writing-guide.md` before adding to any note.
-- Use `markdownlint-cli2` for linting; see Miscellaneous tips for commands
+- Lint with `markdownlint-cli2` (see Miscellaneous tips)
 
 ### Logging Requirements
 
