@@ -17,7 +17,8 @@ Do not edit by hand: change the case advice, then re-run the command.
 | `em.propose` | any | harm-free |  | `...pxa` · EM NONE |
 | `em.propose` | any | unhelpful |  | `......` · EM ACTIVE |
 | `rm.invalidate` | VENDOR | unhelpful |  | `....x.` · RM RECEIVED<br/>`...P..` · RM RECEIVED |
-| `rm.validate` | VENDOR | harm-free |  | `....x.` · RM RECEIVED, INVALID<br/>`...P..` · RM RECEIVED, INVALID |
+| `rm.validate` | VENDOR | harm-free |  | `....x.` · RM RECEIVED, INVALID<br/>`...P.a` · RM RECEIVED, INVALID |
+| `rm.validate` | VENDOR | unhelpful |  | `...PXA` · RM RECEIVED, INVALID |
 | `rm.close` | VENDOR | unhelpful |  | `....x.` · RM RECEIVED, INVALID, DEFERRED, ACCEPTED<br/>`...P..` · RM RECEIVED, INVALID, DEFERRED, ACCEPTED |
 | `em.reject` | CASE_OWNER | unhelpful |  | `......` · EM PROPOSED, REVISE |
 | `em.accept` | CASE_OWNER | harm-free |  | `......` · EM PROPOSED |
