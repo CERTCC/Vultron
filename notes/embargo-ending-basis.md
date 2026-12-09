@@ -5,6 +5,7 @@ kind: plan
 tracks:
   - "#6900"   # demos publish only after a normal end
   - "#6721"   # epic: the measures judge how each embargo ended
+  - "#7194"   # epic: a claim is adopted only on verified evidence
   - "#5678"   # epic of #6900
   - "#6732"   # idea: a deliberate publication told from a leak (ADR-0236)
 description: >
@@ -104,13 +105,20 @@ references (CM-34-012 to CM-34-014). What follows is the rest.
   protocol says only that the choice is the Case Owner's. The other path is not
   built: the maintainer on PR #7141, "YAGNI says we already have the default
   prototype decision that we just automatically lift anything that arrives".
-- **A non-owner's claim with no evidence is recorded, not adopted.** The Case
-  Owner's authorization may decline it (RSH-07-009); this codebase's default
-  declines it in the adoption gate, ahead of any call-out, so the permissive
-  bundle a running server uses declines it too (RSH-07-010). Evidence for X
-  supports P; a flag the case holds needs none. Reason: the maintainer on
-  #6932, "Build the refusal now"; the claim stays an observation the
-  CASE_MANAGER records, so it is not refused (RSH-09-017).
+- **A non-owner's claim without verified evidence is recorded, not adopted.**
+  The Case Owner's authorization declines a claim whose evidence is absent, or
+  present but not verified to support it (RSH-07-009). This codebase declines
+  both in the adoption gate, ahead of any call-out, so the permissive bundle a
+  running server uses declines them too (RSH-07-010). Evidence for X supports
+  P; a flag the case holds needs none. Reason: the maintainer on #6932, "Build
+  the refusal now", and on #7195, "present + not verified; reject"; the claim
+  stays an observation the CASE_MANAGER records, so it is not refused
+  (RSH-09-017).
+- **The verification is one placeholder node that answers verified.**
+  `PublicStateClaimsVerifiedNode.claims_verified` is the seam a real check
+  replaces; add no backend, bundle or flag for it. Reason: the maintainer on
+  #7195, "I want our default in the prototype to be 'verified returns true'
+  (it's a placeholder for a callout to verify the claim)".
 - **Demos publish only after a normal end.** Reason: a demo that publishes during
   its embargo looks like a rogue publication, which none of them intends.
 

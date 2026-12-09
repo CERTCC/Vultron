@@ -85,8 +85,8 @@ _PARTICIPANT_PXA_NOTES = (
     "raised flag with no basis reads as made public by an unknown party "
     "(SDO-03-011, SDO-03-014, RSH-09-015). A sender other than the Case "
     "Owner should link evidence for each flag it raises: the Case Owner "
-    "may decline to adopt a claim with none, and this implementation "
-    "does (RSH-07-008 to RSH-07-010)."
+    "declines to adopt a claim with none, or whose evidence is not "
+    "verified to support it (RSH-07-008 to RSH-07-010)."
 )
 
 

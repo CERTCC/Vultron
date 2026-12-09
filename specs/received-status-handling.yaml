@@ -41,17 +41,21 @@ groups:
     statement: >
       StatusAdoptionGate MUST be implemented as a Fallback with two children:
       (1) `CheckIsCaseOwnerNode` as a hard bypass and (2) a Sequence of the
-      supporting-evidence rule of RSH-07-010 and a `CaseOwnerApprovesStatusUpdate`
+      supporting-evidence rule of RSH-07-010, the evidence verification of
+      RSH-07-009 and RSH-07-010, and a `CaseOwnerApprovesStatusUpdate`
       Evaluator call-out point.
     rationale: >
       CASE_OWNER reports are authoritative by definition (gospel bypass).
       Non-owner reports pass through a configurable approval gate per ADR-0210.
     verification: Inspection of `vultron/core/behaviors/status/` confirms `StatusAdoptionGate` is a Fallback node with
       `CheckIsCaseOwnerNode` as first child and, as second child, a Sequence of
-      `PublicStateClaimsSupportedNode` and `CaseOwnerApprovesStatusUpdate`.
+      `PublicStateClaimsSupportedNode`, `PublicStateClaimsVerifiedNode` and
+      `CaseOwnerApprovesStatusUpdate`.
     relationships:
     - rel_type: implements
       spec_id: RSH-07-006
+    - rel_type: implements
+      spec_id: RSH-07-009
     - rel_type: implements
       spec_id: RSH-07-010
     stories:
@@ -875,7 +879,8 @@ groups:
     Case Owner's authorization, which also authorizes the embargo teardown the
     adopted value calls for (ADR-0210). A permissive policy is a deployment's
     explicit choice. A claim links the evidence that supports it, and the
-    authorization may decline one that links none (ADR-0226, ADR-0228).
+    authorization declines one whose evidence is absent or not verified
+    (ADR-0226, ADR-0228).
     Derived from CONCERN-2092 and ADR-0076; the mechanism is amended by
     ADR-0080 (CONCERN-2812, CONCERN-2809) — see RSH-07-004.
   specs:
@@ -1036,24 +1041,29 @@ groups:
     stories:
     - story_2026_109
   - id: RSH-07-009
-    priority: MAY
+    priority: MUST
     kind: protocol
     statement: >-
       The Case Owner's authorization of a non-owner's P, X or A claim (RSH-07-001)
-      MAY decline a claim that links no supporting evidence. A declined claim is
-      still recorded as received; only its adoption into the case status is
-      withheld.
+      MUST decline the claim unless its evidence is present and verified to
+      support it. A claim whose evidence is present but not verified, or that links
+      no evidence, is declined. A declined claim is still recorded as received;
+      only its adoption into the case status is withheld.
     rationale: >-
       A claim is its sender's observation of the world, so receipt stays liberal
       and the CASE_MANAGER records it (RSH-09-017). What the observation means is
       the Case Owner's call, and an embargo ended on a claim nobody can check
-      cannot be restored (ADR-0226). The tags of the case references say what the
-      evidence is (ADR-0228).
+      cannot be restored (ADR-0226). A link alone does not show the claim is
+      true: "the vul is public" with a search engine's home page as its evidence
+      points at nothing (the maintainer on #7195). The tags of the case
+      references say what the evidence is (ADR-0228).
     verification: >-
       `TestPublicStateClaimSupport` in
       `test/core/behaviors/status/test_add_participant_status_bt.py` shows a
-      declined claim recorded on the participant's record and its entry
-      committed, with the case status and the embargo unchanged.
+      claim with no evidence, and one whose evidence a test double answers is
+      not verified, each recorded on the participant's record with its entry
+      committed and the case status and the embargo unchanged, and a claim
+      whose evidence is verified adopted.
     adr:
     - ADR-0226
     - ADR-0228
@@ -1070,20 +1080,27 @@ groups:
       status that raises P, X or A over the case's current status with no
       supporting evidence, under every status authorization bundle. A raised flag
       is supported when a basis the status states for it links at least one
-      evidence reference, and evidence for X also supports P.
+      evidence reference, and evidence for X also supports P. The prototype checks
+      only that the evidence is present: its verification that the evidence
+      supports the claim is a placeholder that answers verified.
     rationale: >-
-      This is the default the prototype builds for RSH-07-009, as a rule in the
+      This is the default the prototype builds for RSH-07-009, as rules in the
       adoption gate, ahead of the configured call-out, so a server running the
       permissive bundle (RSH-07-003) still declines it. X implies P, so a public
       exploit's evidence shows the vul is public too. Neither the basis's "who"
       nor the evidence's tags are judged: the evidence is there for the Case
-      Owner to read, and a flag the case already holds is no new claim.
+      Owner to read, and a flag the case already holds is no new claim. The
+      placeholder is the seam a real check of the evidence replaces, so that
+      today a claim with evidence is adopted and one without is declined (the
+      maintainer on #7195).
     verification: >-
       `TestPublicStateClaimSupport` in
       `test/core/behaviors/status/test_add_participant_status_bt.py` runs the
       permissive bundle: an unsupported claim is recorded, not adopted, and ends
-      no embargo; a supported one is adopted and ends it; the Case Owner's own
-      claim is adopted with no evidence (RSH-07-006).
+      no embargo; a supported one passes the verification placeholder, is
+      adopted and ends it; the presence rule and the placeholder run before the
+      call-out; the Case Owner's own claim is adopted with no evidence
+      (RSH-07-006).
     adr:
     - ADR-0226
     - ADR-0228
@@ -1957,9 +1974,9 @@ groups:
       A basis is a participant's observation of the world, and any one of them
       supports its flag. What the observations mean, and which "who" to believe, is
       the Case Manager's or Case Owner's call (ADR-0226): refusing the status is not
-      how it is made. A claim with no evidence is recorded and only its adoption may
-      be declined (RSH-07-009). A peer that sends no basis is received liberally, as
-      an omitted dimension is (RSH-09-003).
+      how it is made. A claim with no evidence, or with evidence not verified, is
+      recorded and only its adoption is declined (RSH-07-009). A peer that sends no
+      basis is received liberally, as an omitted dimension is (RSH-09-003).
     verification: >-
       `test/core/models/test_public_state_basis.py::test_the_parse_edge_records_every_observation_as_stated`
       admits one `Add(ParticipantStatus)` per form,

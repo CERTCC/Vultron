@@ -17,7 +17,8 @@ docs page states it (SHD-06-004; ADR-0216).
 :func:`~vultron.measure.action_rules.verdicts.vendor_points` and states,
 for each authored rule, each outcome it gets: one of the comparison's
 results, or undecided for a rule with a PEC part, since those points hold
-no consent state (SHD-06-007).  An outcome the rule gets on every history
+no consent state (SHD-06-007), and for a rule that names the terms goal,
+since they hold no dates (SHD-06-008).  An outcome the rule gets on every history
 that reaches a position is written as patterns in the authored rules'
 pattern language, grouped as the generated rules are
 (:func:`~vultron.measure.action_rules.generated.group_positions`).  Where
@@ -40,12 +41,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from vultron.measure.action_rules.authored import authored_rules
-from vultron.measure.action_rules.compare import (
-    FLAGGED,
-    ResultKind,
-    RuleResult,
-    compare_point,
-)
+from vultron.measure.action_rules.compare import compare_point
 from vultron.measure.action_rules.generated import (
     PositionKey,
     history_branches,
@@ -57,8 +53,13 @@ from vultron.measure.action_rules.generated import (
 from vultron.measure.action_rules.model import (
     AuthoredRule,
     OptionName,
-    RuleNumbers,
     RulePattern,
+)
+from vultron.measure.action_rules.numbering import RuleNumbers
+from vultron.measure.action_rules.results import (
+    FLAGGED,
+    ResultKind,
+    RuleResult,
 )
 from vultron.measure.action_rules.verdicts import VendorPoint, vendor_points
 from vultron.primitives import NonEmptyString
