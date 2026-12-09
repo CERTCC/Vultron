@@ -21,9 +21,10 @@ from typing import TypeAlias
 from pydantic import ConfigDict, Field, field_serializer, field_validator
 
 from vultron.core.models._helpers import (
-    AS2DurationRules,
     as_utc,
+    format_duration,
     format_timestamp,
+    parse_duration,
 )
 from vultron.core.models.base import (
     CoreObject,
@@ -40,7 +41,7 @@ from vultron.wire.as2.vocab.base.links import (
 from vultron.wire.as2.vocab.base.utils import is_blank
 
 
-class as_Object(AS2DurationRules, as_Base):
+class as_Object(as_Base):
     """Base class for all ActivityPub objects.
     See definition in ActivityStreams Vocabulary <https://www.w3.org/TR/activitystreams-vocabulary/#object>
     """
@@ -101,6 +102,18 @@ class as_Object(AS2DurationRules, as_Base):
     content_map: LanguageMap = language_map_field()
     name_map: LanguageMap = language_map_field()
     summary_map: LanguageMap = language_map_field()
+
+    @field_serializer("duration", when_used="json")
+    def serialize_duration(self, value: timedelta | None) -> str | None:
+        """Write ``duration`` in the grammar every duration field reads."""
+        return format_duration(value)
+
+    @field_validator("duration", mode="before")
+    @classmethod
+    def validate_duration(cls, value: object) -> timedelta | None:
+        """Read ``duration`` by the restricted ISO 8601 grammar (DUR-04),
+        through the parser every duration field shares."""
+        return parse_duration(value)
 
     @field_serializer(
         "start_time", "end_time", "published", "updated", when_used="json"

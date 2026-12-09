@@ -28,7 +28,6 @@ from datetime import timedelta
 from typing import cast
 
 import isodate
-from pydantic import BaseModel, field_serializer, field_validator
 
 #: ``P[n]DT[n]H[n]M[n]S`` (DUR-01-001): whole days, then a ``T`` and whole
 #: hours, whole minutes and seconds with an optional decimal fraction, each
@@ -146,23 +145,3 @@ def format_duration(value: timedelta | None) -> str | None:
     if value == timedelta(0):
         return "PT0S"
     return cast(str, isodate.duration_isoformat(value))
-
-
-class AS2DurationRules(BaseModel):
-    """The AS2 ``duration`` field read by :func:`parse_duration` and written
-    by :func:`format_duration`, for a class that declares the field.
-
-    A mixin of field rules, not an ``Annotated`` type: pydantic skips an
-    annotated serializer under ``serialize_as_any``, which the store and the
-    wire render dump with, but keeps a field serializer.  So a class that
-    holds a duration writes what it reads, on every path.
-    """
-
-    @field_validator("duration", mode="before", check_fields=False)
-    @classmethod
-    def _parse_duration(cls, value: object) -> timedelta | None:
-        return parse_duration(value)
-
-    @field_serializer("duration", when_used="json", check_fields=False)
-    def _serialize_as2_duration(self, value: timedelta | None) -> str | None:
-        return format_duration(value)
