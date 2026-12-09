@@ -131,13 +131,15 @@ class GoalChange(BaseModel):
         Raises:
             KeyError: *vendors* names no participant for *goal*'s vendor.
             ValueError: *goal*'s desideratum orders more than one pair of
-                events, which no scope desideratum does.
+                events, which no scope desideratum does, or orders the first
+                of a group of events, which names no one event first.
         """
         (ordering,) = goal.key.desideratum.query.orderings
+        before, after = ordering.single
         return cls(
             desideratum=goal.key.desideratum.notation,
-            first=ordering.before.kind,
-            second=ordering.after.kind,
+            first=before.kind,
+            second=after.kind,
             vendor=vendors[goal.key.vendor],
             before=goal.before,
             after=goal.state,

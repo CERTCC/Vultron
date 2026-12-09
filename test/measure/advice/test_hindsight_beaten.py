@@ -66,8 +66,11 @@ from vultron.measure.advice.judgment import (
     judge_options,
 )
 from vultron.measure.baselines import (
+    Event,
     EventKind,
+    FirstOf,
     VendorDesideratum,
+    ordering,
     scope_desiderata,
 )
 from vultron.measure.ledger import CaseLedger, read_case_ledgers
@@ -299,6 +302,19 @@ def test_a_goal_change_holds_zones_only_in_play() -> None:
         GoalChange(**fields, after=_S.IN_PLAY, after_zone=Zone.LIKELY)
     with pytest.raises(ValidationError, match="no zone or mark"):
         GoalChange(**fields, after=_S.MET, mark=Mark.UP)
+
+
+def test_a_goal_change_refuses_a_group_on_the_left() -> None:
+    """``(F ∨ D) ≺ P`` orders no one event first, so a goal change, which
+    names one event on each side, is refused with ``ValueError``
+    (ADR-0227)."""
+    group = FirstOf(frozenset({Event(EventKind.F, 1), Event(EventKind.D, 1)}))
+    either = _KEYS[0].desideratum._replace(
+        query=ordering(group, Event(EventKind.P))
+    )
+    goal = GoalJudgment(VendorDesideratum(either, 1), _S.MET, _S.IN_PLAY)
+    with pytest.raises(ValueError, match="first of a group"):
+        GoalChange.of(goal, _VENDOR_NAMES)
 
 
 def test_a_beaten_verdict_names_its_options_and_only_it() -> None:
