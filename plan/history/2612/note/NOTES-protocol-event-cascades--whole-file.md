@@ -1,4 +1,21 @@
 ---
+source: NOTES-protocol-event-cascades--whole-file
+timestamp: '2026-12-08T18:58:57.163455+00:00'
+title: Protocol Event Cascades (whole file)
+type: note
+---
+
+**Archived:** 2026-12-08
+**Reason:** redundant — "Trigger Only Primary Events" is EDF-05-001/002/005/006, DEMOMA-05-001
+and `docs/topics/protocol_flow.md` § "Primary events and cascades"; "Cascades MUST Be BT
+Subtrees" is BT-06-005/006 (with their rationale) and EDF-04-004. "Missing Cascade vs. Harness
+Race" and the three kinds of gap moved to `notes/event-driven-control-flow.md`
+§ "Missing cascade or harness race".
+**Superseded by:** EDF-05, BT-06-005/006, notes/event-driven-control-flow.md
+
+---
+
+---
 title: Protocol Event Cascades
 status: active
 kind: guidance

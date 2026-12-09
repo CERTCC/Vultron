@@ -15,7 +15,7 @@
 
 A **recording** is the case ledger a scenario writes when it runs.  Log Replay
 in ``ui/`` imports the recordings, so what the audience sees is what Vultron
-did (``notes/demo-interactive-ui.md``, decision 2).
+did (ADR-0104, 2026-10-15 amendment, item 2).
 
 Only the CaseActor's ledger, the canonical one, is committed.  Every replica
 holds byte-identical copies of the canonical entries (CLP-07-013), so storing

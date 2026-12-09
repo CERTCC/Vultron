@@ -4,9 +4,9 @@ Agent guidance for implementing and reviewing BT nodes and subtrees in this pack
 
 ---
 
-## No God Nodes (BT-IDM-03)
+## No God Nodes (BT-22-003)
 
-A BT leaf node's `update()` method MUST NOT exceed ~20–30 lines. If it does,
+A BT leaf node's `update()` method SHOULD NOT exceed ~30 lines. If it does,
 it is doing too much.
 
 **What belongs in the tree structure, not in a node:**
@@ -18,16 +18,18 @@ it is doing too much.
   for existing outbox or state records — not a module-level in-memory set)
 - Multi-step action sequences (compose as a `Sequence` of simple leaf nodes)
 
-**References:**
+Specs: BT-22-003 (smell signals), BTND-02-001 through BTND-02-004.
 
-- `notes/bt-canonical-reference.md` § "BT-IDM-03: God BT nodes"
-- `specs/behavior-tree-node-design.yaml` BTND-02-001 through BTND-02-004
-- `notes/bt-pitfalls.md` — per-pitfall debugging notes
+---
 
-**Violation example** — the `AutoCloseBranchNode` prior to #1677 buried
-`_all_participants_closed()`, `_claim_close()`, `_resolve_case_manager_id()`,
-and `_emit_close_case()` all inside `update()`. Each should be a separate
-leaf node in a `Sequence`. See DEMOMA-07-006.
+## Compose and Reuse at Every Depth (BTC-01 to BTC-04)
+
+Locate the behavior in `notes/vultron-bt.txt` and its `vultron/bt/` class first; its
+children are the structure to replicate (BTC-01). A node or subtree takes roles as
+constructor parameters and per-act values from slash-free blackboard keys
+(BTND-01-001/008/009), imports no `vultron.demo` and reads no environment variable or
+singleton (BTND-04-002, BTND-01-002), is defined once and instantiated per use (BTC-02,
+BTC-04-002/003, BTND-02-001), and runs standalone, as a child, and in isolated tests.
 
 ---
 
@@ -117,11 +119,10 @@ module. An `EmitCapable` node in `replica_effects` outside a `CaseManagerGate`
 raises `VultronWiringError` unless `replica_emit_exemption` names a registered
 `ReplicaEmitExemption` (`replica_emit_exemptions.py`) whose `covers` lists it.
 A new emit node class reaching the outbox mixes in `EmitCapable` (or inherits
-it from its base). The pre-BT-17-008 `effect_nodes` parameter is retired
-(#4307); do not reintroduce it. A tree declaring `paths=` asks the role once in
-the path stage, giving it path-only work as `OnPaths` (HP-01-035..041). Write-ups:
+it from its base). A tree declaring `paths=` asks the role once in the path stage,
+giving it path-only work as `OnPaths` (HP-01-035..041). Write-ups:
 `notes/bt-pitfalls.md` § "A Received Tree Gets Its CASE_MANAGER Gate From the
-Factory" and `notes/bt-integration.md` § "The Received-Side Stages".
+Factory", `notes/bt-integration.md` § "The Received-Side Stages".
 
 ---
 
@@ -187,7 +188,6 @@ contract test MUST find its roster reflectively (`test/core/behaviors/port_contr
 — a hard-coded list cannot police a shared key. Details in `notes/bt-pitfalls.md`
 § "`NoDataAvailable` Surfaces in `initialise()`"; examples in each domain's
 `test_typed_ports.py`, `test_optional_port_read.py`; ADR-0044; BTND-03-009.
-*Source: ISSUE-2907, ISSUE-3011*
 
 ---
 
@@ -195,7 +195,7 @@ contract test MUST find its roster reflectively (`test/core/behaviors/port_contr
 
 - `notes/bt-integration.md` — architecture decisions, actor isolation,
   concurrency model
-- `notes/bt-canonical-reference.md` — subtree map, BT-IDM anti-patterns
+- `notes/bt-canonical-reference.md` — canonical-tree subtree map
 - `notes/bt-pitfalls.md` — blackboard, idempotency, role guards
 - `notes/bt-design-patterns.md` — idiomatic BT construction patterns
 - `specs/behavior-tree-integration.yaml` — BT-06 through BT-22 requirements

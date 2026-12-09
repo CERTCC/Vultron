@@ -5,9 +5,9 @@ kind: guidance
 description: >
   Rules for participant case replicas: one inbox per actor with internal
   routing on `context`, the CASE_MANAGER as sole replica writer, the
-  locally-derived trust anchors a seeding Announce needs, the late-joiner
-  cascade, report-to-case linking, and actor-scoped deferral of activities
-  with an unknown case context.
+  locally-derived trust anchors a seeding Announce needs, and report-to-case
+  linking. The late-joiner cascade is CM-11 (case-joining.md); deferral of an
+  activity with an unknown case context is PCR-06.
 related_specs:
   - specs/architecture.yaml
   - specs/participant-case-replica.yaml
@@ -83,16 +83,6 @@ it, so a fabricated case naming the sender as CASE_MANAGER
 passes (#3274). Do not reintroduce the retired `Service`-hosting scan
 (ARCH-24-004). Whether the named CaseActor is genuine awaits signatures (#2841).
 
-## Late Joiners: Cascade from `Accept(Invite(VulnerabilityCase preview)[target=Actor])`
-
-The invitee's record already exists, inert, from when the stub Invite was sent
-(`_SeatInertInviteeBase`, CM-11-006). On the stub Accept the
-accept-invite tree activates that record (RM stays RECEIVED, CM-11-001), sends
-`Announce(VulnerabilityCase)` and the ledger replay (CM-11-008), then the
-full-case Invite queued after the last replayed entry (CM-11-010). This cascade
-is BT subtree work in `vultron/core/behaviors/case/`, not a procedural call in
-`execute()`. Full flow: [case-joining.md](case-joining.md).
-
 ## Report-to-Case Linking
 
 A reporter records a `VultronReportCaseLink` (`vultron/core/models/`, no wire
@@ -103,11 +93,3 @@ submission. Never move a link already bound to a case: it holds that case's
 trusted CASE_MANAGER, and moving it lets the anchored sender check refuse the new
 case's real CASE_MANAGER (CBT-02-003, PCR-05-002;
 `link_report_case_links` in `vultron/core/services/case_replica_seeding.py`).
-
-## Unknown Case Context: Queue, Never Apply (PCR-06)
-
-An activity whose `context` matches no local replica MUST NOT be discarded and
-MUST NOT update local state; queue it, request a snapshot, and replay it once
-the replica is seeded. The queue MUST be keyed by both receiving actor and case
-ID (`vultron/core/models/pending_case_inbox.py`, PCR-06-004): a global queue
-replays one co-located actor's activities against another's replica.

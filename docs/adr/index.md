@@ -90,7 +90,8 @@ Implementation detail that drifts independently of the decision costs a future r
   Inside either of those, on an `accepted` ADR, the hook above refuses the deletion on its own, so leave it for the next material change or supersession to carry.
 - A count, a metric, or a `file.py:line` citation goes stale on the next unrelated edit.
   State the rule and point at where the live answer lives.
-  MS-16-001 and MS-16-002 in `specs/meta-specifications.yaml` set out the same principle for specs, notes and AGENTS.md; extending it to ADR bodies, with a check behind it, is tracked in #4389.
+  MS-16-001 and MS-16-002 in `specs/meta-specifications.yaml` set out the same principle for specs, notes and AGENTS.md.
+  They do not extend to ADR bodies, so no check enforces this advice there: [ADR-0127](0127-decision-records-leave-routine-agent-context.md) decided that a body is read as history, so a dated figure in one stays correct as of its date.
 - A description of how the code looked when the decision was made is legitimate context, because it is part of why the decision was needed.
   Write it so it reads as of its time, and annotate anything since removed.
   [ADR-0063](0063-wire-rendering-port-for-core-objects.md) is the house style, noting inline that "that mechanism and that module were **deleted** in #2940".

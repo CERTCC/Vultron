@@ -66,9 +66,7 @@ lenient for inbound AS2 data without an override (ARCH-21-002).
 
 Do not make a wire class subclass `CoreRecord` or `CoreObject` to reuse a
 field or hook. Ratchet: `test_wire_vocabulary_inherits_nothing_from_core` in
-`test/architecture/test_hierarchy_invariants.py`. Rationale:
-`notes/core-wire-rendering-port.md` § "The `as_Object.model_config` override is
-gone, and why".
+`test/architecture/test_hierarchy_invariants.py`.
 *Source: ISSUE-2294, ADR-0211*
 
 ## Related Files
