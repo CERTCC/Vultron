@@ -202,6 +202,8 @@ It sends the CASE_MANAGER an `Offer` of the act:
 - `Offer(Update(VulnerabilityItem))[target=VulnerabilityCase]` proposes a change to an item the case holds, such as a newly assigned CVE ID: the `Update` carries the item's id and only the fields it changes.
 
 The CASE_MANAGER records the offer and decides it once, answering either way.
+For a case reference, that decision is the `AdmitCaseContentOffer` Evaluator call-out, which verifies the offering participant's `public` and `disclosesVul` claims along with the rest of the reference.
+The prototype stubs the call-out, holding each offer for the CASE_MANAGER by default, but it remains a decision point.
 An `Accept` admits the offer, and the CASE_MANAGER then records the change as its own ledger entry, so each participant learns of it from the ledger.
 For a new item or reference that entry is its own `Add` of the record; for an update it is its own `Update` carrying the revised item in full.
 An admitted update replaces each single-valued field it supplies and appends each list entry the item lacks, so it never removes an identifier, a note or a reference.

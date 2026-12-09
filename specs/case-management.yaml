@@ -1276,7 +1276,12 @@ groups:
     rationale: >-
       A link alone cannot tell a workaround the participants hold during an embargo
       from a published one. The participant that offers the reference knows which it
-      is, so it states it, and a measure reads it as a value (ADR-0228).
+      is, so it states it, and a measure reads it as a value (ADR-0228). The marker is
+      the offerer's claim, and the CASE_MANAGER verifies it: the `AdmitCaseContentOffer`
+      Evaluator call-out (CM-34-010, `CaseContentOfferCallOutBundle.admit_offer_factory`)
+      judges the whole offered reference, markers included. The prototype stubs that
+      call-out: by default it holds the offer for the CASE_MANAGER, and
+      `CASE_CONTENT_OFFER_AUTO_ADMIT` answers yes. It stays a decision point.
     verification: >-
       Tests marked `CM-05-022` build a reference with `public` true and false, and
       assert each survives a wire round trip as `public`.
@@ -1382,8 +1387,10 @@ groups:
       `disclosesVul` as the offer states them.
     rationale: >-
       Whether a publication discloses the vul is the offerer's judgment, and two
-      participants can judge one resource differently. The case keeps each claim as its
-      author made it, so a reader can see whose judgment it is (ADR-0228).
+      participants can judge one resource differently. The `AdmitCaseContentOffer`
+      Evaluator call-out (CM-34-010) judges the claim, and once admitted the case keeps
+      it as its author
+      made it, so a reader can see whose judgment it is (ADR-0228).
     verification: >-
       Tests marked `CM-05-028` run the reference offer trigger and the received offer
       path, admit the offer, and assert the CASE_MANAGER's ledger entry and the stored
@@ -1400,8 +1407,10 @@ groups:
       link that states no `public` marker. Such links include a report's CSAF
       references, a case proposal's `referenceLinks` and a VINCE case page.
     rationale: >-
-      A report states a link, not whether its resource is published, and the
-      implementation does not guess for the reporter. Reading such a link as not public
+      A report states a link, not whether its resource is published. This is a default
+      the CASE_MANAGER applies when it builds a reference itself: if it cannot
+      automatically determine that a link refers to something public, it has to default
+      to not public. Reading such a link as not public
       claims no publication, so no fact of ADR-0228 follows from it; a participant that
       knows the resource is public offers a reference that says so (CM-34-003).
     verification: >-

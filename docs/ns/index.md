@@ -198,7 +198,9 @@ A resource discloses the vul when it would let an adversary reproduce the vul in
 Knowing only that a product has a problem does not, by itself, disclose it.
 A reference without `disclosesVul` does not disclose the vul.
 A receiver refuses a reference whose `public` is false and whose `disclosesVul` is true.
-The participant that offers a reference states both, and the CASE_MANAGER records them as offered.
+Both markers are the offering participant's claim.
+The CASE_MANAGER verifies them through the `AdmitCaseContentOffer` Evaluator call-out ([CM-34-010](../reference/vultron-spec/requirements/case-management.md#cm-34-010)), which judges the whole offered reference, markers included, and an admitted reference keeps them as offered.
+The prototype stubs that call-out: by default it holds the offer for the CASE_MANAGER to decide, and a deployment may set it to admit every admissible offer, but it remains a decision point.
 
 ```json
 {

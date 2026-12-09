@@ -51,7 +51,9 @@ A case reference is an object with its own id, which a participant offers and th
 | `public` | Required boolean, wire `public`: whether the referenced resource is public. A reference without it is refused ([CM-05-022](vultron-spec/requirements/case-management.md#cm-05-022), [CM-05-023](vultron-spec/requirements/case-management.md#cm-05-023)) |
 | `discloses_vul` | Boolean, wire `disclosesVul`: whether the resource discloses the vul, that is, would let an adversary reproduce the vul in short order. Knowing only that a product has a problem does not, by itself, disclose it. An omitted one reads as not disclosing, and a reference that is not public and claims disclosure is refused ([CM-05-024](vultron-spec/requirements/case-management.md#cm-05-024) to [CM-05-026](vultron-spec/requirements/case-management.md#cm-05-026)) |
 
-The participant that offers a reference states both markers, and the CASE_MANAGER records them as offered ([CM-05-028](vultron-spec/requirements/case-management.md#cm-05-028)).
+Both markers are the offering participant's claim.
+The CASE_MANAGER verifies them through the `AdmitCaseContentOffer` Evaluator call-out ([CM-34-010](vultron-spec/requirements/case-management.md#cm-34-010)), which judges the whole offered reference, markers included, and an admitted reference keeps them as offered ([CM-05-028](vultron-spec/requirements/case-management.md#cm-05-028)).
+The prototype stubs that call-out: by default it holds the offer for the CASE_MANAGER to decide, and a deployment may set it to admit every admissible offer, but it remains a decision point.
 This implementation marks a reference it builds from a report's or a case proposal's links, or from a VINCE case page, as not public, because the link states no marker ([CM-05-029](specs/project.md#cm-05-029)).
 
 ## `CasePreview`
