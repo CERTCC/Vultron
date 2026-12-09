@@ -65,7 +65,7 @@ def _settled_by_history[E: Hashable](
     later, or not yet; ``None`` otherwise.  It reads the orderings as the
     walk does (:func:`.reachable_ends`), so it agrees with the score.
     """
-    if all(index in met for index in range(len(query.orderings))):
+    if met == query.every:
         return True
     if any(
         index not in met and after in seen
@@ -117,7 +117,7 @@ class ChanceValues[S: Hashable, E: Hashable]:
     ) -> None:
         self._model = model
         self._query = query
-        every = frozenset(range(len(query.orderings)))
+        every = query.every
 
         def scores(seen: frozenset[E], met: frozenset[int]) -> tuple[int, int]:
             scoped = query.given <= seen
@@ -264,9 +264,7 @@ def implies[S: Hashable, E: Hashable](
     joined = OrderingQuery(
         stronger.orderings + weaker.orderings, stronger.given | weaker.given
     )
-    needed = frozenset(range(len(stronger.orderings)))
-    every = frozenset(range(len(joined.orderings)))
     return not any(
-        joined.given <= seen and needed <= met and met != every
+        joined.given <= seen and stronger.every <= met and met != joined.every
         for seen, met in reachable_ends(model, joined)
     )

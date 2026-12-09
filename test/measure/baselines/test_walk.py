@@ -367,6 +367,38 @@ def test_a_reading_says_what_the_history_has_already_settled() -> None:
     assert values.reading(replay(_LOOP, ["go", "y"])).settled is False
 
 
+@pytest.mark.parametrize(("before", "after"), [("a", "b"), ("b", "a")])
+def test_a_reading_settles_events_of_one_step_as_broken(
+    before: str, after: str
+) -> None:
+    """Events of one step are simultaneous, so neither came first: the
+    history breaks the ordering, as the walk scores it."""
+    model = _Graph("s", {"s": (("a", "end", frozenset({"b"})),)})
+    values = ChanceValues(model, ordering(before, after))
+    assert values.reading(replay(model, ["a"])).settled is False
+
+
+def test_a_reading_of_several_orderings_is_settled_only_by_all_of_them() -> (
+    None
+):
+    """Met needs every ordering met; one broken ordering breaks them all."""
+    query = OrderingQuery(
+        (Ordering("x", "y"), Ordering("go", "y")), frozenset()
+    )
+    values = ChanceValues(_LOOP, query)
+    # go is met before y; x is still to come, so neither verdict yet.
+    assert values.reading(replay(_LOOP, ["go"])).settled is None
+    # y came before x: x ≺ y is broken, though go ≺ y is met.
+    assert values.reading(replay(_LOOP, ["go", "y"])).settled is False
+    both = OrderingQuery((Ordering("go", "y"), Ordering("go", "x")))
+    assert (
+        ChanceValues(_LOOP, both)
+        .reading(replay(_LOOP, ["go", "back", "x"]))
+        .settled
+        is True
+    )
+
+
 def test_a_scope_the_walk_can_no_longer_enter_counts_as_met() -> None:
     values = ChanceValues(_LOOP, ordering("x", "y", given=["y"]))
     ended = values.reading(replay(_LOOP, ["x"]))

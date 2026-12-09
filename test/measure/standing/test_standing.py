@@ -138,10 +138,8 @@ def _status_from_score(term: TermScore) -> DesideratumStatus:
     A scope never entered counts as met in the outcome, so the outcome is
     ``1 - entered`` exactly when no end that enters the scope meets it.
     """
-    if term.settled is not None:
-        return (
-            DesideratumStatus.MET if term.settled else DesideratumStatus.BROKEN
-        )
+    if term.settled is True:
+        return DesideratumStatus.MET
     if term.entered == 0:
         return DesideratumStatus.NO_LONGER_APPLIES
     if term.met == 1 - term.entered:
@@ -475,7 +473,8 @@ def test_the_status_has_exactly_the_six_states_of_adr_0235() -> None:
         (True, Fraction(1), Fraction(1, 3), DesideratumStatus.MET),
         (True, None, Fraction(0), DesideratumStatus.MET),
         (False, Fraction(0), Fraction(1), DesideratumStatus.BROKEN),
-        (False, None, Fraction(0), DesideratumStatus.BROKEN),
+        (False, Fraction(0), Fraction(1, 3), DesideratumStatus.BROKEN),
+        (False, None, Fraction(0), DesideratumStatus.NO_LONGER_APPLIES),
         (None, Fraction(0), Fraction(1), DesideratumStatus.BROKEN),
         (None, Fraction(0), Fraction(1, 3), DesideratumStatus.BROKEN),
         (None, Fraction(1, 2), Fraction(1), DesideratumStatus.IN_PLAY),
@@ -489,6 +488,7 @@ def test_the_status_has_exactly_the_six_states_of_adr_0235() -> None:
         "history-meets-it-some-ends-never-enter",
         "history-meets-it-no-end-enters",
         "history-breaks-it",
+        "history-breaks-it-some-ends-never-enter",
         "history-breaks-it-no-end-enters",
         "every-end-enters-and-fails",
         "no-end-meets-some-never-enter",
@@ -505,11 +505,12 @@ def test_a_desideratums_state_is_read_from_its_history_then_its_ends(
     entered: Fraction,
     status: DesideratumStatus,
 ) -> None:
-    """SHD-03-006: an ordering the history has decided is met or broken
-    whatever the scope of the futures left, since an event cannot be
-    undone.  Otherwise the reachable ends decide it: none entering the
-    scope is no longer applies, none meeting it is broken, and the rest,
-    the mixed "meet or never enter" case among them, is in play."""
+    """SHD-03-006: an ordering the history has met is met whatever the
+    scope of the futures left, since an event cannot be undone.  Otherwise
+    the reachable ends decide it: none entering the scope is no longer
+    applies, even when the history has broken the ordering; none meeting
+    it is broken; and the rest, the mixed "meet or never enter" case among
+    them, is in play."""
     reading = ChanceReading(
         value=value,
         entered=entered,
@@ -520,18 +521,30 @@ def test_a_desideratums_state_is_read_from_its_history_then_its_ends(
 
 
 @pytest.mark.spec("SHD-03-006")
-def test_a_report_closed_as_invalid_leaves_its_valid_desiderata_behind() -> (
-    None
-):
+@pytest.mark.parametrize(
+    ("later", "exit_status"),
+    [
+        ((), DesideratumStatus.BROKEN),
+        ((Event(EventKind.P),), DesideratumStatus.NO_LONGER_APPLIES),
+    ],
+    ids=["closed", "closed-then-public"],
+)
+def test_a_report_closed_as_invalid_leaves_its_valid_desiderata_behind(
+    later: tuple[Event, ...], exit_status: DesideratumStatus
+) -> None:
     """A report invalidated and closed can no longer reach Valid, so the
     desiderata scoped to valid reports no longer apply, while the score
-    still counts each as met (ADR-0182).  ``F_i ≺ Ex_own`` is broken: an
-    embargo could still exit on its own terms, and no fix will be ready."""
+    still counts each as met (ADR-0182).  Public awareness after the close
+    breaks none of them: not taking the path to Valid is not failing it.
+    ``F_i ≺ Ex_own`` is broken while an embargo could still exit on its
+    own terms with no fix ready, and no longer applies once public
+    awareness leaves no embargo to start."""
     scope = _scored(
         [
             Event(EventKind.V, 1),
             Event(EventKind.INVALIDATED, 1),
             Event(EventKind.CLOSED, 1),
+            *later,
         ]
     )
     statuses = {s.notation: s.status for s in desiderata_standing(scope)}
@@ -544,9 +557,7 @@ def test_a_report_closed_as_invalid_leaves_its_valid_desiderata_behind() -> (
     ):
         assert statuses[notation] is DesideratumStatus.NO_LONGER_APPLIES
         assert terms[notation].met == 1
-    held = terms[r"$\evF_i \prec \evExOwn$"]
-    assert 0 < held.entered < 1
-    assert statuses[r"$\evF_i \prec \evExOwn$"] is DesideratumStatus.BROKEN
+    assert statuses[r"$\evF_i \prec \evExOwn$"] is exit_status
 
 
 @pytest.mark.spec("SHD-03-006")

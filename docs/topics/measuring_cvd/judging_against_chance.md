@@ -225,7 +225,7 @@ The expected score is a forecast under the chance baseline, not a prediction of 
 
 A score counts a desideratum as met in every completion that never enters its scope.
 A report that is never validated does not lose the desiderata for valid reports, because not taking a path that needs a desideratum is not failing it.
-This is a scoring rule, not a status: the status of a desideratum whose scope no completion enters is No longer applies ([Desideratum status](#desideratum-status)).
+This is a scoring rule, not a status: a desideratum whose scope no completion enters is No longer applies, unless the record has already met it ([Desideratum status](#desideratum-status)).
 
 A sequence that cannot start a valid history gets no score.
 It is refused, with the reason the check gives, such as a fix ready before the vendor is aware.
@@ -239,9 +239,9 @@ Case advice uses the same six statuses for the state of a desideratum after an o
 | Status | Meaning |
 |---|---|
 | Met | Its first event has happened before its second, so every completion meets it |
-| Broken | Its second event came first, or in the same step as its first; or neither event has decided it, some completions enter its scope, and no completion meets it |
-| In play | Neither event has decided it, and some completions meet it |
-| No longer applies | Neither event has decided it, and no completion that the case can still reach enters its scope, so it is neither met nor broken |
+| Broken | Some completions enter its scope, and no completion meets it, such as when its second event came first or in the same step as its first |
+| In play | It is not met, and some completions meet it |
+| No longer applies | It is not met, and no completion that the case can still reach enters its scope, so it is neither met nor broken |
 | Unknown | It orders an event that the case's source cannot observe, so the record cannot say whether that event happened |
 | Not scored | The vendor's case stands in no state of the one-vendor model |
 

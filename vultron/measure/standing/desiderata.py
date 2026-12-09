@@ -50,14 +50,15 @@ class DesideratumStatus(StrEnum):
 
     #: Nothing later can break it: its first event came before its second.
     MET = "met"
-    #: Nothing later can meet it: its second event came first, or no
-    #: reachable end meets it and some enter its scope.
+    #: Nothing later can meet it: some reachable ends enter its scope, and
+    #: none meets it, as when its second event came first.
     BROKEN = "broken"
-    #: The options still to come decide it: neither event settles it, and
+    #: The options still to come decide it: it is not met, and
     #: some reachable ends meet it.
     IN_PLAY = "in play"
-    #: The case's path has left it without a case to answer: no reachable
-    #: end enters its scope.  It is neither met nor broken.
+    #: The case's path has left it without a case to answer: it is not
+    #: met, and no reachable end enters its scope.  It is neither met nor
+    #: broken.
     NO_LONGER_APPLIES = "no longer applies"
     #: It orders an event the case's source cannot observe, so the case
     #: cannot say whether it is met (CRD-02-005).
@@ -94,18 +95,17 @@ class DesideratumStanding(BaseModel):
 def desideratum_status(reading: ChanceReading) -> DesideratumStatus:
     """A desideratum's state, from the walk's *reading* of it at one point.
 
-    Events cannot be undone, so what the history has already decided
-    holds in every future, whatever the scope of those futures:
+    Events cannot be undone, so an ordering the history has met holds in
+    every future, whatever the scope of those futures: its first event
+    came before its second, so it is met.  Otherwise the ends the walk can
+    still reach decide it.  Every step the walk can take has a chance
+    above 0, so a chance of 0 says what every reachable end does:
 
-    * its first event came before its second: met;
-    * its second event came first, or with the first: broken.
-
-    Otherwise the ends the walk can still reach decide it.  Every step the
-    walk can take has a chance above 0, so a chance of 0 says what every
-    reachable end does:
-
-    * no reachable end enters its scope: no longer applies;
-    * some enter it and none meets it: broken;
+    * no reachable end enters its scope: no longer applies, even when its
+      second event came first, since not taking a path that needs a
+      desideratum is not failing it;
+    * some ends enter its scope and none meets it, as when its second
+      event came first or with the first: broken;
     * otherwise: in play.
 
     A case's standing calls it at where the case stands; case advice calls
@@ -115,8 +115,6 @@ def desideratum_status(reading: ChanceReading) -> DesideratumStatus:
     """
     if reading.settled is True:
         return DesideratumStatus.MET
-    if reading.settled is False:
-        return DesideratumStatus.BROKEN
     if reading.value is None:
         # The table gives no value exactly when no walk enters the scope,
         # so ``entered`` is 0 here (:class:`.ChanceReading`).
