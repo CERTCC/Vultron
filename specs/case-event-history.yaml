@@ -1985,10 +1985,9 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      The measures MUST read an ordering desideratum A ≺ B as ¬(B ≺ A): met when A
-      occurs before B, when A and B occur in the same step, when A occurs and B never
-      does, and when neither occurs, and broken only when B occurs while A has not
-      yet occurred.
+      The measures MUST read an ordering desideratum A ≺ B as ¬(B ≺ A), broken only
+      when B occurs while A has not yet occurred. So A before B, a tie, A without B,
+      and neither event all meet it.
     rationale: >-
       The goal behind A ≺ B is that B does not come first, so it fails at the moment B
       occurs while A has not. An optional event, such as a mitigation, may never occur
@@ -2004,9 +2003,8 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      The measures MUST read an ordering whose left side is a group, (A₁ ∨ A₂) ≺ B, as
-      the order of the group's first member: met unless B occurs while no member has
-      yet occurred.
+      The measures MUST read a group on the left, (A₁ ∨ A₂) ≺ B, as broken only when
+      B occurs while no member has occurred. The group orders its first member.
     rationale: >-
       A fallback desideratum such as "a fix or a mitigation before public awareness"
       keeps a fallback's credit only under this reading. The conjunction
@@ -2028,10 +2026,9 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      In a recorded history, the measures MUST treat two events as simultaneous only
-      when one ledger entry records both or a rule of the chance model places one at
-      the other's entry, and MUST order the events of separate entries by log index,
-      however close their times.
+      In a recorded history, two events MUST tie only when one ledger entry records
+      both or a chance-model rule places one at the other's entry. Events of separate
+      entries are ordered by log index, however close their times.
     rationale: >-
       The ledger does not group the entries of one act, so a cascade that one message
       starts is several entries. Whether B followed A within a bounded time is a path
@@ -2051,19 +2048,20 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      The chance walk, the implication search, the baselines, the case scores and
-      case advice MUST each use the reading of CEH-09-001 and CEH-09-002 for every
-      desideratum of the catalog, the twelve of the 2021 report included.
+      Every measure that reads a desideratum MUST use the reading of CEH-09-001 and
+      CEH-09-002, for every desideratum of the catalog. These are the chance walk, the
+      implication search, the baselines, the case scores and case advice.
     rationale: >-
       One reading serves every desideratum, so a consumer never asks which reading a
       desideratum takes, and the implication search never compares unlike claims.
-      The twelve change only where two of their events occur in one step, which the
-      baselines show beside the 2021 report's own.
+      The twelve's baselines are unchanged, in the current model and the 2021 report's.
+      One added desideratum does change: Ac_i ≺ F_i has baseline 1, since the walk
+      makes a fix ready only after acceptance.
     verification: >-
       `test/measure/baselines/test_desiderata.py::test_a_tie_in_the_walk_meets_both_orders`
       asserts a one-vendor walk step that emits two ordered events meets each order
       in the solved table every consumer reads;
-      `test/measure/action_rules/test_verdicts.py::test_a_desideratum_whose_earlier_event_came_is_no_longer_open`
+      `test/measure/action_rules/test_generated.py::test_a_desideratum_whose_earlier_event_came_is_no_longer_open`
       asserts case advice reads a desideratum as settled once its earlier event has
       occurred, and a group as open until a member or the later event has.
     relationships:

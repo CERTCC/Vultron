@@ -318,9 +318,9 @@ def open_desiderata(prefix: CasePrefix) -> tuple[str, ...]:
     A desideratum ``a ≺ b`` is open while neither ``a`` nor ``b`` has
     occurred; once ``a`` has, it is met, and once ``b`` has without ``a``, it
     is broken (ADR-0227), and either stays so, so no option changes it.  A
-    group on the left is open while none of its members has occurred.  Every ordering names the walk's own events, vendor 1's and
-    the case's, so each is read against the walk's history.  In catalog
-    order.
+    group on the left is open while none of its members has occurred.
+    Every ordering names the walk's own events, vendor 1's and the case's,
+    so each is read against the walk's history.  In catalog order.
     """
     had = _had(prefix)
     found = []

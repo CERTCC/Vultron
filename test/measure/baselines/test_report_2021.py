@@ -67,7 +67,8 @@ EXACT = {
 
 def _key(desideratum: Desideratum) -> str:
     (o,) = desideratum.query.orderings
-    return f"{o.before.kind.value}{o.after.kind.value}"
+    before, after = o.single
+    return f"{before.kind.value}{after.kind.value}"
 
 
 def test_the_catalog_holds_the_twelve_published_desiderata() -> None:
