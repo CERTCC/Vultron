@@ -12,8 +12,9 @@ description: >
   Commission's guidance and FAQ, and ENISA's Single Reporting Platform material
   require of makers, coordinating CSIRTs and others where coordinated
   vulnerability disclosure is involved. Every claim is cited to its article,
-  paragraph or page. It ends with candidate intersections with Vultron for the
-  crosswalk Task (#7226) to confirm or drop. Source material, not a docs page.
+  paragraph or page. It ends with candidate intersections with Vultron, including
+  its desiderata and measures, for the crosswalk Task (#7226) to confirm or drop.
+  Source material, not a docs page.
 related_specs:
   - specs/cs-behavior.yaml (CSB-14)
   - specs/vultron-protocol-spec.yaml (VP-06, VP-11)
@@ -427,7 +428,7 @@ TLP and PAP as the handling restrictions to try before delaying (Art. 3; recital
 ## AC-4: Candidate intersections with Vultron
 
 Each item is one claim for the crosswalk Task (#7226) to confirm or drop, cited by
-its label (I-1 to I-20).
+its label (I-1 to I-31).
 
 ### Roles
 
@@ -502,3 +503,60 @@ its label (I-1 to I-20).
   a Vultron default embargo.
 - **I-20.** The vulnerability records the manufacturer must keep (CRA Art. 13(7)) could
   draw on the case ledger as evidence of how a vulnerability was handled.
+
+### Desiderata, measures and metrics
+
+The CRA's duties are mostly orderings and deadlines over the same events that
+Vultron's desiderata order and its measures time: Vendor Awareness (V), Fix Ready
+(F), Fix Deployed (D), Public Awareness (P), Exploit Public (X) and Attacks Observed
+(A). Vultron's measures are intervals, signed margins, dwell times, spreads and
+counts, and a Service Level Expectation (SLE) is a limit on an interval (Measuring
+CVD: `docs/topics/measuring_cvd/margins_and_intervals.md`; the desiderata and their
+five themes: `what_makes_a_case_go_well.md`, `docs/topics/background/cvd_success.md`).
+
+- **I-21.** The Article 14(2) deadlines are SLEs on intervals that start at the vendor's
+  awareness of A: 24 hours to the early warning, 72 hours to the notification. Neither
+  end is a case event, since a report to an authority is not ledgered, so the measure
+  needs either a new case event or a record kept outside the case.
+- **I-22.** The final-report deadline is an SLE of 14 days on the interval from F (or a
+  mitigation, see I-8) to the final report (CRA Art. 14(2)(c)). For a severe incident it
+  is one month from the 72-hour notification (CRA Art. 14(4)(c)), which has no case
+  event at either end.
+- **I-23.** "Address and remediate vulnerabilities without delay" (Annex I Part II(2))
+  is a duty on the interval from V to F for each vendor. The CRA sets no number, so any
+  SLE on it is the CVD program's choice, and the measure is the existing time-to-fix
+  interval.
+- **I-24.** Disseminating security updates "without delay" (Annex I Part II(8)) is a
+  duty on the interval from F to the fix reaching deployers. The nearest measures are
+  the F-to-D interval and the spread of D across deployers.
+- **I-25.** Annex I Part II(4) has the vendor disclose a fixed vulnerability once a
+  security update exists, delayed at most until users can patch. That is the Defense
+  desideratum F ≺ P, with D ≺ P as the aim of the allowed delay. It also implies an
+  upper bound on the margin m(F ≺ P), a duty to publish that the desiderata, which only
+  reward a positive margin, do not express.
+- **I-26.** Mandatory reporting starts only at A (CRA Art. 14(1); recital 68), the event
+  at which the desiderata V ≺ A, F ≺ A and D ≺ A are decided. It follows every A,
+  including one after F. When F ≺ A by more than 14 days, a literal reading of Art.
+  14(2)(c) puts the final-report deadline before the vendor became aware. No source read
+  here addresses that case, so the crosswalk should treat it as an open reading.
+- **I-27.** Informing impacted users after A (CRA Art. 14(8)), possibly only those users
+  (Guidance ¶220), is a warning to some deployers short of Public Awareness. The Warning
+  theme has no event for it, because P is one case-wide event (`what_a_case_records.md`
+  § "Public awareness is one event").
+- **I-28.** The CRA clock starts when the vendor is aware with "a reasonable degree of
+  certainty" (Guidance ¶213), which is the claimed time on the vendor's own A report,
+  not the CASE_MANAGER's commit stamp. The SRP also asks when exploitation occurred
+  (Glossary v26a), a third time that the case does not record. A CRA timing measure
+  would name the vendor's claimed time as its clock (`margins_and_intervals.md` § "Which
+  clock to use").
+- **I-29.** Upstream reporting (CRA Art. 13(6)) serves the Awareness and Handling themes
+  for the component's maintainer: V of the upstream vendor before the exposure, and
+  before another vendor's F (`handling_and_completion.md`). The spread of V across
+  vendors measures how fast the report travels down the supply chain.
+- **I-30.** A CSIRT may delay dissemination if the vendor expects a mitigation within 72
+  hours (DR 2026/881 Art. 3(a)). That is an SLE of 72 hours on an interval from the
+  72-hour notification to a mitigation, and missing it ends the delay.
+- **I-31.** After the support period, handling duties end but reporting continues
+  (Guidance ¶210). A vendor past end of support has no duty to reach F, so the crosswalk
+  should decide whether the desiderata that need its F still count against it. The SRP's
+  end-of-support field (Glossary field 11) records that fact, but no case fact does.
