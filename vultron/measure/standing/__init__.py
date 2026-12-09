@@ -33,6 +33,9 @@ ledger through the layers below it and adds no rule of its own.
 * :mod:`~vultron.measure.standing.margins` — each desideratum's margin,
   read from the interval query (CEH-07): how long, never whether that was
   good.
+* :mod:`~vultron.measure.standing.recorded` — the recorded event each
+  desideratum event reads as, its first record and whether a close stops
+  it, for margins and duty profiles.
 * :mod:`~vultron.measure.standing.read` — :func:`case_standing`, each
   allowed option with each vendor's change in expected outcome (#6449).
 """

@@ -25,6 +25,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
+from vultron.core.models._helpers import timestamp_serializer
 from vultron.enums.roles import CVDRole, cvd_roles_named
 from vultron.measure.history import (
     CaseEventHistory,
@@ -102,6 +103,8 @@ class ProfileReading(BaseModel):
     participant: NonEmptyString
     as_of: datetime
     verdicts: tuple[EntryVerdict, ...]
+
+    _serialize_times = timestamp_serializer("as_of")
 
     def verdict(self, key: str) -> EntryVerdict:
         """The verdict of the entry named *key*.
