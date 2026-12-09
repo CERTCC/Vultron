@@ -50,7 +50,7 @@ from vultron.core.behaviors.embargo.nodes.invite_answer import (
 from vultron.core.behaviors.embargo.nodes.lifecycle import (
     _CaseEmbargoLifecycleNode,
 )
-from vultron.core.behaviors.embargo.proposer import embargo_proposal_names
+from vultron.core.behaviors.embargo.proposer import proposal_names_by_embargo
 from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
     PortInformation,
@@ -127,7 +127,7 @@ class OwnerDecisionNamesProposalNode(DataLayerConditionWithPorts):
     open proposal's Invite (``pending_embargo_proposal_index``, DL-06),
     checked first, and every committed Invite carrying the embargo, the
     proposer's own and each copy it sent
-    (:func:`~vultron.core.behaviors.embargo.proposer.embargo_proposal_names`).
+    (:func:`~vultron.core.behaviors.embargo.proposer.proposal_names_by_embargo`).
     For an Invite it sent on a proposer's behalf, the request that Invite
     carries out names the proposal too (CM-24-020).  FAILURE when the
     decision names nothing, or names an id that is none of these, so a
@@ -183,12 +183,11 @@ class OwnerDecisionNamesProposalNode(DataLayerConditionWithPorts):
         indexed = case.pending_embargo_proposal_index.get(self._embargo_id)
         if self._named == indexed:
             return Status.SUCCESS
-        names = embargo_proposal_names(
-            recorded_entries_for_case(
-                case_id=self._case_id, dl=self.datalayer
-            ),
-            self._embargo_id,
-        ) | ({indexed} if indexed is not None else set())
+        names = proposal_names_by_embargo(
+            recorded_entries_for_case(case_id=self._case_id, dl=self.datalayer)
+        ).get(self._embargo_id, frozenset()) | (
+            {indexed} if indexed is not None else set()
+        )
         if self._named in names:
             return Status.SUCCESS
         held = (

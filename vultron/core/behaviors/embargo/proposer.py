@@ -22,7 +22,6 @@ of the embargo, to a joiner (EP-09-011) or to a late accepter (EMB-17-003),
 names the same proposer in ``attributedTo``.
 """
 
-from collections.abc import Iterator
 from typing import NamedTuple
 
 from vultron.core.behaviors.sync.nodes._helpers import _extract_id_from_field
@@ -46,17 +45,18 @@ class EmbargoProposal(NamedTuple):
     request_id: str | None
 
 
-def _embargo_invite_entries(
-    entries: list[CaseLedgerEntry], embargo_id: str
-) -> Iterator[CaseLedgerEntry]:
-    """Each ``invite_to_embargo_on_case`` entry carrying *embargo_id*, in order."""
+def _invite_entries_by_embargo(
+    entries: list[CaseLedgerEntry],
+) -> dict[str, list[CaseLedgerEntry]]:
+    """Each embargo's ``invite_to_embargo_on_case`` entries, in ledger order."""
+    by_embargo: dict[str, list[CaseLedgerEntry]] = {}
     for entry in entries:
         if entry.semantic_type != _INVITE_SEMANTIC_TYPE:
             continue
-        if _extract_id_from_field(entry.payload_snapshot.get("object")) == (
-            embargo_id
-        ):
-            yield entry
+        embargo = _extract_id_from_field(entry.payload_snapshot.get("object"))
+        if embargo is not None:
+            by_embargo.setdefault(embargo, []).append(entry)
+    return by_embargo
 
 
 def embargo_proposal(
@@ -70,9 +70,10 @@ def embargo_proposal(
     Invite carries the embargo: the CASE_MANAGER made it without a proposal,
     as it makes the protocol default at case creation (EP-04-002).
     """
-    entry = next(_embargo_invite_entries(entries, embargo_id), None)
-    if entry is None:
+    invites = _invite_entries_by_embargo(entries).get(embargo_id)
+    if not invites:
         return None
+    entry = invites[0]
     snapshot = entry.payload_snapshot
     attributed = snapshot_actor_id(snapshot.get(wire_key("attributed_to")))
     proposer = attributed or snapshot_actor_id(snapshot.get("actor"))
@@ -86,31 +87,34 @@ def embargo_proposal(
     return EmbargoProposal(proposer, request_id or None)
 
 
-def embargo_proposal_names(
-    entries: list[CaseLedgerEntry], embargo_id: str
-) -> frozenset[str]:
-    """The ids that name *embargo_id*'s proposal, from its Invite entries.
+def proposal_names_by_embargo(
+    entries: list[CaseLedgerEntry],
+) -> dict[str, frozenset[str]]:
+    """The ids that name each embargo's proposal, from its Invite entries.
 
-    *entries* is the case's ledger.  Every committed ``Invite`` carrying the
+    *entries* is the case's ledger.  Every committed ``Invite`` carrying an
     embargo names its proposal: the proposer's own, and each one the
     CASE_MANAGER sent of it, as its relay (EP-09-002), to a joiner
     (EP-09-011) or as a re-invite (EMB-17-003), since the invitee holds that
     one and answers it.  An Invite the CASE_MANAGER sent on a proposer's
     behalf (it names one in ``attributedTo``) names, in ``inReplyTo``, the
     request it carries out (CM-24-020), and that request names the proposal
-    too.  Empty when no committed Invite carries the embargo.
+    too.  An embargo no committed Invite carries has no entry.
     """
-    names: set[str] = set()
-    for entry in _embargo_invite_entries(entries, embargo_id):
-        snapshot = entry.payload_snapshot
-        names.add(entry.log_object_id)
-        if snapshot_actor_id(snapshot.get(wire_key("attributed_to"))):
-            request_id = _extract_id_from_field(
-                snapshot.get(wire_key("in_reply_to"))
-            )
-            if request_id:
-                names.add(request_id)
-    return frozenset(names)
+    names: dict[str, frozenset[str]] = {}
+    for embargo, invites in _invite_entries_by_embargo(entries).items():
+        held: set[str] = set()
+        for entry in invites:
+            snapshot = entry.payload_snapshot
+            held.add(entry.log_object_id)
+            if snapshot_actor_id(snapshot.get(wire_key("attributed_to"))):
+                request_id = _extract_id_from_field(
+                    snapshot.get(wire_key("in_reply_to"))
+                )
+                if request_id:
+                    held.add(request_id)
+        names[embargo] = frozenset(held)
+    return names
 
 
-__all__ = ["EmbargoProposal", "embargo_proposal", "embargo_proposal_names"]
+__all__ = ["EmbargoProposal", "embargo_proposal", "proposal_names_by_embargo"]
