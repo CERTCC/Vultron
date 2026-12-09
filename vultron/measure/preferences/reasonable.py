@@ -49,7 +49,7 @@ from vultron.measure.history.kinds import CONSENT_EVENT_KINDS
 
 #: The roles of a participant whose only role is CASE_MANAGER: it relays
 #: and records, and never answers, so it is not counted.
-_MANAGER_ONLY = (CVDRole.CASE_MANAGER.name,)
+_MANAGER_ONLY = {CVDRole.CASE_MANAGER.name}
 #: The role whose holder decides, so is never counted.
 _CASE_OWNER = CVDRole.CASE_OWNER.name
 
@@ -75,18 +75,15 @@ class FirstEmbargo:
             return cls(event.log_index, event.committed_at, event.end_time)
         return None
 
-    def is_small(
-        self, end_time: datetime | None, view: int, share: Fraction
-    ) -> bool:
-        """Whether terms ending at *end_time*, judged at the entry *view*,
-        add at most *share* of this embargo's length past its end time
-        (CEH-09-020).
+    def is_small(self, end_time: datetime | None, share: Fraction) -> bool:
+        """Whether terms ending at *end_time* add at most *share* of this
+        embargo's length past its end time (CEH-09-020).
 
-        Terms or an embargo stating no end time add no time the check can
-        read, so they are not small; nor is anything judged before this
-        embargo was activated.
+        Terms stating no end time add no time the check can read, so they
+        are not small; nor are any when this embargo stated none, as one a
+        later revision with an end time replaced may have.
         """
-        if end_time is None or self.end_time is None or view < self.log_index:
+        if end_time is None or self.end_time is None:
             return False
         added = end_time - self.end_time
         length = self.end_time - self.start
@@ -119,26 +116,25 @@ class QuorumReader:
         the history first records each."""
         held: dict[str, tuple[tuple[str, ...], bool]] = {}
         for record in self._roles:
-            if record.log_index > log_index:
-                break
-            held[record.participant] = (record.roles, record.joined)
+            if record.log_index <= log_index:
+                held[record.participant] = (record.roles, record.joined)
         return [
             participant
             for participant, (roles, joined) in held.items()
             if joined
             and _CASE_OWNER not in roles
-            and tuple(roles) != _MANAGER_ONLY
+            and set(roles) != _MANAGER_ONLY
         ]
 
     def agreed_at(self, embargo_id: str, log_index: int) -> set[str]:
         """The participants whose row for *embargo_id* reads ``AGREED`` at
         the entry *log_index*."""
-        state: dict[str, EmbargoConsentState] = {}
-        for index, participant, embargo, answer in self._answers:
-            if index > log_index:
-                break
-            if embargo == embargo_id:
-                state[participant] = answer
+        # A later answer replaces an earlier one, as the row does.
+        state = {
+            participant: answer
+            for index, participant, embargo, answer in self._answers
+            if index <= log_index and embargo == embargo_id
+        }
         return {p for p, s in state.items() if s is EmbargoConsentState.AGREED}
 
     def is_quorum_agreed(

@@ -269,13 +269,13 @@ class _Judge:
     threshold: timedelta
     shares: ExtensionShares
 
-    def small(self, end_time: datetime | None, view: int) -> bool:
-        """Whether terms ending at *end_time* are a small extension at the
-        entry *view* (CEH-09-020)."""
+    def small(self, end_time: datetime | None) -> bool:
+        """Whether terms ending at *end_time* are a small extension
+        (CEH-09-020).  An extension is judged against an embargo in force,
+        so the case has a first activated embargo; ``None`` is only a
+        history with no start at all."""
         share = self.shares.small_extension_share
-        return self.first is not None and self.first.is_small(
-            end_time, view, share
-        )
+        return self.first is not None and self.first.is_small(end_time, share)
 
     def quorum_agreed(self, decision: TermsDecision, event: CaseEvent) -> bool:
         """Whether a Case Owner decision is on a quorum-agreed embargo
@@ -310,7 +310,7 @@ def _mark(
         relation, end_time, None if in_force is None else in_force.end_time
     )
     extension = relation is TermsRelation.EXTENSION
-    small = extension and judge.small(end_time, view)
+    small = extension and judge.small(end_time)
     agreed = extension and judge.quorum_agreed(decision, event)
     if past:
         rule, mark = (

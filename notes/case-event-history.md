@@ -7,7 +7,8 @@ description: >
   histories and per-vendor scores (`vultron/measure/`): what the derivation reads,
   which entry points a measure scores through, how desiderata are grouped, how
   action rules are compared with case advice and their docs rebuilt, why case
-  advice reads one likelihood per desideratum, the ledger
+  advice reads one likelihood per desideratum, how participants' roles are
+  recorded over time, the ledger
   shapes the recorded test corpus does not cover, and where the shared JSONL
   walker lives.
 related_specs:
@@ -73,6 +74,12 @@ These rules live in `vultron/measure/history/` (`derive.py`, `snapshot.py`).
   and a relayed copy moves nothing. The CASE_MANAGER's `Reject` of an embargo
   Invite is that cancellation, never a consent answer: it relays and never
   answers, and the payload's `actor` tells it apart, as a replica does.
+- **Roles are recorded per change, from the reached state.** `StepRecorder`
+  (`tracker.py`) keeps one `ParticipantRoles` each time a participant's roles or
+  joined flag change after a row (CEH-04-028). Reason: a measure judging an
+  earlier decision needs the roles at it, and an ownership transfer moves the
+  Case Owner role; the reached state is already the walk's answer, so no second
+  reading of the records is needed.
 - **Skip everything under an `Offer`.** A recommendation and an ownership offer both
   carry copies that are not the record's own state (CEH-04-014).
 - **Read the case's public state from case statuses only.** A case status nested in

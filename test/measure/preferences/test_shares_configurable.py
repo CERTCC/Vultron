@@ -112,6 +112,13 @@ def test_the_shadow_settings_are_the_defaults_when_unset() -> None:
 
 
 @pytest.mark.spec("CEH-09-030")
+def test_a_shadow_share_written_as_a_decimal_is_read_exactly() -> None:
+    """A YAML ``shadow:`` section gives a float; it is read as written."""
+    config = ShadowConfig.model_validate({"extension_quorum_share": 0.1})
+    assert config.extension_quorum_share == Fraction(1, 10)
+
+
+@pytest.mark.spec("CEH-09-030")
 @pytest.mark.parametrize(
     "setting",
     [

@@ -2638,7 +2638,7 @@ groups:
     adr:
     - ADR-0230
     statement: >-
-      The measures MUST judge a reasonable extension by the shares a measure run, or the case shadow tool's configuration, sets, and by this codebase's values otherwise.
+      The measures MUST judge a reasonable extension by the shares a measure run or the case shadow tool's configuration sets, else by this codebase's values.
     rationale: >-
       The shares are choices of this prototype, so an analyst may need others for their measurement context; the defaults apply when the caller sets none, as for the outlive allowance (CEH-08-006).
     verification: >-

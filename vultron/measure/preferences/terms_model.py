@@ -35,7 +35,7 @@ from pydantic import (
 
 from vultron.core.models._helpers import timestamp_serializer
 from vultron.core.models.ledger_position import EMPTY_LEDGER_LOG_INDEX
-from vultron.primitives import NonEmptyString
+from vultron.primitives import NonEmptyString, NonNegativeShare, ShareOfWhole
 
 #: The extension threshold: once every vendor's fix is ready, an extension
 #: that adds more than this is bad to propose or accept and good to reject
@@ -71,10 +71,8 @@ class ExtensionShares(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    small_extension_share: Fraction = Field(
-        default=SMALL_EXTENSION_SHARE, ge=0
-    )
-    quorum_share: Fraction = Field(default=EXTENSION_QUORUM_SHARE, gt=0, le=1)
+    small_extension_share: NonNegativeShare = SMALL_EXTENSION_SHARE
+    quorum_share: ShareOfWhole = EXTENSION_QUORUM_SHARE
 
 
 class TermsDecision(StrEnum):

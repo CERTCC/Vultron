@@ -76,18 +76,12 @@ def outlive_allowance(config: ShadowConfig) -> timedelta:
 def extension_shares(config: ShadowConfig) -> ExtensionShares:
     """The shares the page judges a reasonable extension by: each one
     configured, or this codebase's value where none is set (CEH-09-030)."""
-    defaults = ExtensionShares()
-    return ExtensionShares(
-        small_extension_share=(
-            defaults.small_extension_share
-            if config.small_extension_share is None
-            else config.small_extension_share
-        ),
-        quorum_share=(
-            defaults.quorum_share
-            if config.extension_quorum_share is None
-            else config.extension_quorum_share
-        ),
+    configured = {
+        "small_extension_share": config.small_extension_share,
+        "quorum_share": config.extension_quorum_share,
+    }
+    return ExtensionShares.model_validate(
+        {name: v for name, v in configured.items() if v is not None}
     )
 
 

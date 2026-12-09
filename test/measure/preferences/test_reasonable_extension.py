@@ -198,6 +198,23 @@ def test_a_run_of_extensions_is_counted_in_total() -> None:
     assert (second.small, second.mark) == (False, NONE)
 
 
+@pytest.mark.spec("CEH-09-020")
+def test_after_an_exit_an_extension_is_measured_against_the_first_embargo() -> (
+    None
+):
+    """E1 ends; E3 starts 100 days later; an extension of E3 by one day ends
+    far more than a quarter of E1's length past E1's end, so it is not
+    small."""
+    case, end = _in_force()
+    case.exit(E1)
+    case.propose(E3, end + timedelta(days=130))
+    case.start(E3, end + timedelta(days=130))
+    case.propose(E2, end + timedelta(days=131))
+    mark = case.mark(P, E2)
+    assert (mark.in_force, mark.added) == (E3, timedelta(days=1))
+    assert (mark.small, mark.mark) == (False, NONE)
+
+
 @pytest.mark.spec("CEH-09-021")
 def test_the_length_runs_from_the_activation_not_the_proposal() -> None:
     """E1 is proposed on day 0 and activated on day 10, ending on day 50: its
@@ -212,15 +229,14 @@ def test_the_length_runs_from_the_activation_not_the_proposal() -> None:
 
 @pytest.mark.spec("CEH-09-020")
 def test_terms_the_check_cannot_measure_are_not_small() -> None:
-    """Terms or a first embargo stating no end time, and a view before the
-    first embargo was activated, add no time the check can read."""
+    """Terms or a first embargo stating no end time add no time the check
+    can read."""
     first = FirstEmbargo(log_index=3, start=day(0), end_time=day(40))
     share = Fraction(1, 4)
-    assert first.is_small(day(45), 3, share) is True
-    assert first.is_small(None, 3, share) is False
-    assert first.is_small(day(45), 2, share) is False
+    assert first.is_small(day(45), share) is True
+    assert first.is_small(None, share) is False
     endless = FirstEmbargo(log_index=3, start=day(0), end_time=None)
-    assert endless.is_small(day(45), 3, share) is False
+    assert endless.is_small(day(45), share) is False
     assert FirstEmbargo.of(TermsHistory().history()) is None
 
 
@@ -348,6 +364,23 @@ def test_a_caller_passes_another_quorum_share() -> None:
     case.reject(E2)
     mark = case.mark(R, E2)
     assert (mark.quorum_agreed, mark.mark) == (True, BAD)
+
+
+@pytest.mark.spec("CEH-09-027")
+def test_a_share_written_as_a_decimal_is_read_exactly() -> None:
+    """0.1 is one-tenth, not the binary fraction just over it, so one of
+    ten counted participants agreeing is a quorum."""
+    read = ExtensionShares.model_validate({"quorum_share": 0.1})
+    assert read.quorum_share == Fraction(1, 10)
+    case, end = _in_force()
+    voters = [f"https://example.org/actors/p{n}" for n in range(10)]
+    for voter in voters:
+        case.seat(voter, "VENDOR")
+    case.propose(E2, end + timedelta(days=30))
+    case.answer(voters[0], E2)
+    case.shares = ExtensionShares.model_validate({"quorum_share": 0.1})
+    case.reject(E2)
+    assert case.mark(R, E2).quorum_agreed is True
 
 
 @pytest.mark.spec("VP-14-016")

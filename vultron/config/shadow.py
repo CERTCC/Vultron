@@ -58,14 +58,13 @@ credential (SHD-02-003).
 from __future__ import annotations
 
 from datetime import timedelta
-from fractions import Fraction
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, field_validator
 
 from vultron.config.env_names import env_var_name
-from vultron.primitives import NonEmptyString
+from vultron.primitives import NonEmptyString, NonNegativeShare, ShareOfWhole
 
 #: The environment variable that names the node the live reader reads.
 SHADOW_NODE_URL_ENV_VAR = env_var_name(("shadow", "node_url"))
@@ -137,8 +136,8 @@ class ShadowConfig(BaseModel):
     node_url: NonEmptyString | None = None
     node_actor_id: NonEmptyString | None = None
     outlive_allowance: timedelta | None = None
-    small_extension_share: Fraction | None = Field(default=None, ge=0)
-    extension_quorum_share: Fraction | None = Field(default=None, gt=0, le=1)
+    small_extension_share: NonNegativeShare | None = None
+    extension_quorum_share: ShareOfWhole | None = None
 
     @field_validator("outlive_allowance")
     @classmethod

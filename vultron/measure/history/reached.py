@@ -96,7 +96,7 @@ class ParticipantRoles(BaseModel):
 
     The history keeps one each time either changes (CEH-04-028), so a
     measure can read who held which role at a decision, as the terms check
-    reads who may make an extension quorum-agreed (CEH-09-022).
+    reads who may make an extension quorum-agreed (CEH-09-025).
 
     Fields:
         participant: The participant's actor.
