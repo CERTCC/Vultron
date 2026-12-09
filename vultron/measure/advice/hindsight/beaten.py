@@ -62,7 +62,6 @@ from vultron.measure.advice.goals import (
     Move,
     Zone,
     goal_move,
-    zone,
 )
 from vultron.measure.advice.judgment import (
     CaseJudgment,
@@ -152,7 +151,7 @@ class GoalChange(BaseModel):
             vendor=vendors[goal.key.vendor],
             before=goal.before,
             after=goal.state,
-            before_zone=None if goal.chance is None else zone(goal.chance),
+            before_zone=goal.chance_zone,
             after_zone=goal.zone,
             mark=goal.mark,
         )

@@ -27,6 +27,7 @@ from test.measure.history.builders import (
 from vultron.measure.advice import (
     COORDINATOR,
     GROUP_ORDER,
+    LOSING_MOVES,
     NOBODY,
     CaseGoals,
     Concern,
@@ -48,6 +49,7 @@ from vultron.measure.history import derive_case
 from vultron.measure.standing import DesideratumStatus, case_standing
 from vultron.shadow.dashboard.view import goal_advice as gv
 from vultron.shadow.dashboard.view.desiderata import DESIDERATUM_BADGES
+from vultron.shadow.dashboard.view.goal_advice.text import GIVE_UP_LEADS
 
 NAMES = {OWNER: "Owner", VENDOR: "Vendor A", VENDOR_2: "Vendor B"}
 _S = DesideratumStatus
@@ -392,6 +394,12 @@ def test_a_notice_names_the_vendor_it_reaches() -> None:
 def test_a_view_with_no_option_says_whose() -> None:
     assert gv.no_options_text(None) == gv.NO_CASE_OPTIONS
     assert gv.no_options_text(VENDOR) == gv.NO_OPTIONS
+
+
+def test_the_gives_up_line_has_a_lead_for_every_losing_move() -> None:
+    """Every move an option gives up by leads its part of the "gives up"
+    line, so no desideratum it gives up drops out of the text."""
+    assert set(GIVE_UP_LEADS) == LOSING_MOVES
 
 
 def test_each_option_sums_up_what_it_gains_and_gives_up(

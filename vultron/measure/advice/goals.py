@@ -232,6 +232,12 @@ class GoalJudgment:
         return None if self.likelihood is None else zone(self.likelihood)
 
     @property
+    def chance_zone(self) -> Zone | None:
+        """The chance value's zone; ``None`` unless the desideratum is in
+        play."""
+        return None if self.chance is None else zone(self.chance)
+
+    @property
     def mark(self) -> Mark | None:
         """The move mark; ``None`` unless the desideratum is in play."""
         if self.likelihood is None or self.chance is None:
@@ -251,12 +257,7 @@ class GoalJudgment:
         """Whether the option meets, improves the odds of, raises the risk
         to or breaks it (:func:`goal_move`); ``None`` when it does none of
         these, as for a rise or fall inside its zone."""
-        return goal_move(
-            self.before,
-            self.state,
-            None if self.chance is None else zone(self.chance),
-            self.zone,
-        )
+        return goal_move(self.before, self.state, self.chance_zone, self.zone)
 
     @property
     def moves(self) -> bool:

@@ -156,23 +156,23 @@ def test_p4_holds_in_a_case_built_for_it() -> None:
     """
     met = DesideratumStatus.MET
     options = CASES[0].options
-    raises = OptionJudgment(
+    improves = OptionJudgment(
         options[0], (_in_play(0, Fraction(7, 10)), _in_play(1, Fraction(1, 2)))
     )
-    meets_and_lowers = OptionJudgment(
+    meets_and_falls_in_zone = OptionJudgment(
         options[1],
         (
             GoalJudgment(_key(0), met, DesideratumStatus.IN_PLAY),
             _in_play(1, Fraction(4, 10)),
         ),
     )
-    assert beats(meets_and_lowers, raises)
-    assert is_no_harm(raises)
-    assert is_no_harm(meets_and_lowers)
-    assert meets_and_lowers.gives_up == ()
+    assert beats(meets_and_falls_in_zone, improves)
+    assert is_no_harm(improves)
+    assert is_no_harm(meets_and_falls_in_zone)
+    assert meets_and_falls_in_zone.gives_up == ()
     placed = {
         a.judgment: a.group
-        for a in advise_judgments([raises, meets_and_lowers])
+        for a in advise_judgments([improves, meets_and_falls_in_zone])
     }
-    assert placed[raises] is Group.BEATEN
-    assert placed[meets_and_lowers] is Group.NO_HARM
+    assert placed[improves] is Group.BEATEN
+    assert placed[meets_and_falls_in_zone] is Group.NO_HARM

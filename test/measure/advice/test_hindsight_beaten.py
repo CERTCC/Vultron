@@ -190,10 +190,10 @@ def _judged(*options: tuple[GoalJudgment, ...]) -> CaseJudgment:
 
 @pytest.mark.spec("SHD-09-026")
 def test_every_verdict_lists_what_the_step_gained_and_lost() -> None:
-    """Met and raised to a higher zone are gained; broken and moved to a
-    lower zone are lost; a rise or fall inside a zone, a desideratum left
-    with no case to answer, and one not moved are neither.  A step that
-    gained and lost is a trade."""
+    """Met and improved odds are gained; broken and raised risk are lost;
+    a rise or fall inside a zone, a desideratum left with no case to
+    answer, and one not moved are neither.  A step that gained and lost is
+    a trade."""
     judgment = _judged(_EVERY_MOVE, _EVERY_MOVE)
     goals = step_goals(judgment, _NO_EMBARGO.options[0], _VENDORS)
     assert goals.verdict is Verdict.NOT_BEATEN
@@ -205,20 +205,20 @@ def test_every_verdict_lists_what_the_step_gained_and_lost() -> None:
     assert keyed(goals.gained) == [notation[0], notation[1]]
     assert keyed(goals.lost) == [notation[2], notation[3]]
     assert goals.trade
-    met, raised = goals.gained
+    met, improved = goals.gained
     assert (met.before, met.after, met.after_zone) == (
         _S.IN_PLAY,
         _S.MET,
         None,
     )
-    assert (raised.before_zone, raised.after_zone, raised.mark) == (
+    assert (improved.before_zone, improved.after_zone, improved.mark) == (
         Zone.UNLIKELY,
         Zone.TOSS_UP,
         Mark.UP,
     )
-    broken, dropped = goals.lost
+    broken, risked = goals.lost
     assert (broken.after, broken.mark) == (_S.BROKEN, None)
-    assert (dropped.before_zone, dropped.after_zone, dropped.mark) == (
+    assert (risked.before_zone, risked.after_zone, risked.mark) == (
         Zone.TOSS_UP,
         Zone.UNLIKELY,
         Mark.DOWN,
@@ -230,6 +230,16 @@ def test_every_verdict_lists_what_the_step_gained_and_lost() -> None:
         Move.BREAKS,
         Move.RAISES_RISK,
     ]
+
+
+@pytest.mark.spec("SHD-09-026")
+def test_a_change_names_the_same_move_as_its_judgment() -> None:
+    """A change built from a judgment reads the same move from its own
+    states and zones, for every kind of move: none for a rise or fall inside
+    a zone, a desideratum that no longer applies, or one not moved."""
+    changes = [GoalChange.of(g, _VENDORS) for g in _EVERY_MOVE]
+    assert [c.move for c in changes] == [g.move for g in _EVERY_MOVE]
+    assert None in {g.move for g in _EVERY_MOVE}
 
 
 @pytest.mark.spec("SHD-09-026")

@@ -2741,10 +2741,9 @@ groups:
     statement: >-
       A beaten or not-beaten mark MUST list each desideratum its step gained
       or lost, with its move and state change. For a trade, the mark names
-      what the step traded for what.
-      Gained is meets or improves odds, a move to a
-      higher zone, and lost is breaks or raises risk, a move to a lower zone.
-      A trade is a step that gained and lost.
+      what the step traded for what. Gained is meets or improves odds, a
+      move to a higher zone, and lost is breaks or raises risk, a move to a
+      lower zone. A trade is a step that gained and lost.
     relationships:
     - rel_type: uses_definition
       spec_id: SHD-03-011
