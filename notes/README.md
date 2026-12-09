@@ -63,6 +63,10 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   The unbuilt Sentinel call-in pattern: why it is not a fifth shape, its forms.
   **Load when**: designing a capability or call-out point, or routing a question to
   a capability, an ask, or a call-in monitor.
+- **`cra-cvd-duties.md`** · `plan`
+  What the EU Cyber Resilience Act and its delegated act require of makers and
+  coordinating CSIRTs around CVD, cited, with candidate Vultron intersections (#7226).
+  **Load when**: writing the CRA crosswalk pages or a CRA-driven Vultron proposal.
 - **`csaf-case-inputs-on-proposal.md`** · `plan`
   The receiver converts a CSAF report into its proposal's `caseInputs`; the
   CASE_MANAGER applies them, judges embargo dates at creation (ADR-0184).

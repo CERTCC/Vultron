@@ -1,0 +1,497 @@
+---
+title: "EU Cyber Resilience Act: Duties That Touch CVD (Research Findings)"
+status: draft
+kind: plan
+tracks:
+  - "#7225"   # research the CRA's CVD duties from primary sources
+  - "#7226"   # publish the CRA crosswalk pages and file each proposal
+  - "#7221"   # epic: makers see which CRA duties Vultron's cases and roles meet
+description: >
+  What the EU Cyber Resilience Act (Regulation (EU) 2024/2847), its delegated
+  regulation on delayed dissemination (Regulation (EU) 2026/881), the
+  Commission's guidance and FAQ, and ENISA's Single Reporting Platform material
+  require of makers, coordinating CSIRTs and others where coordinated
+  vulnerability disclosure is involved. Every claim is cited to its article,
+  paragraph or page. It ends with candidate intersections with Vultron for the
+  crosswalk Task (#7226) to confirm or drop. Source material, not a docs page.
+related_specs:
+  - specs/cs-behavior.yaml (CSB-14)
+  - specs/vultron-protocol-spec.yaml (VP-06, VP-11)
+relevant_packages:
+  - vultron/core/states/cs
+  - vultron/enums
+---
+
+# EU Cyber Resilience Act: Duties That Touch CVD
+
+These findings are the source material for the CRA crosswalk pages (#7226). They
+are not a docs page. Each claim cites the provision or page that states it. A
+claim marked **(guidance)** comes from Commission or ENISA material, which does
+not bind; only the two regulations do.
+
+Read on 2026-12-09. Text in quotation marks is copied from the source.
+
+## Sources
+
+| Short name | Source | Status |
+|---|---|---|
+| CRA | Regulation (EU) 2024/2847, OJ L 20.11.2024, <https://eur-lex.europa.eu/eli/reg/2024/2847/oj> | Binding |
+| DR 2026/881 | Commission Delegated Regulation (EU) 2026/881 of 11 December 2025, OJ L 20.4.2026, <https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32026R0881> | Binding |
+| NIS2 | Directive (EU) 2022/2555, <https://eur-lex.europa.eu/eli/dir/2022/2555/oj> | Binding (via national law) |
+| Guidance | Commission guidance on the application of the CRA, C/2026/6013, OJ C 17.11.2026, linked from <https://digital-strategy.ec.europa.eu/en/library/commission-publishes-new-guidance-support-timely-cyber-resilience-act-implementation> | Not binding |
+| Commission FAQ | "FAQs on the Cyber Resilience Act", version 1.4 of 04/09/2026, <https://ec.europa.eu/newsroom/dae/redirection/document/122331> | Not binding; says it is not the Commission's official position |
+| Commission page | "CRA reporting obligations", last updated 23 November 2026, <https://digital-strategy.ec.europa.eu/en/policies/cra-reporting> | Not binding |
+| ENISA SRP pages | <https://www.enisa.europa.eu/topics/product-security/single-reporting-platform-srp>: FAQ, SRP Glossary v1.7 (27 November 2026), PEC guidance (10 September 2026), list of CSIRTs designated as coordinators (10 September 2026) | Not binding |
+
+EUR-Lex refuses scripted requests, so the regulation texts were read from the
+Publications Office copies (`https://publications.europa.eu/resource/celex/<CELEX>`),
+which are the same Official Journal texts.
+
+**Correction to the issue:** #7225 calls CELEX 32026R0881 "the implementing act".
+It is a *delegated* regulation, adopted under CRA Article 14(9). It sets out only
+when a CSIRT may delay passing a notification on. No implementing act under
+Article 14(10) (format and procedures of notifications) is named on the
+Commission page or in the ENISA material. ENISA's FAQ 19 lists such acts only as
+something the Commission "adopts".
+
+## Terms the duties use
+
+- **Manufacturer**: a person who develops or manufactures products with digital
+  elements, or has them made, "and markets them under its name or trademark,
+  whether for payment, monetisation or free of charge" (CRA Art. 3(13)).
+- **Open-source software steward**: a legal person, other than a manufacturer,
+  that supports the development of free and open-source software intended for
+  commercial activities on a sustained basis (CRA Art. 3(14)).
+- **Importer, distributor, authorised representative**: CRA Art. 3(15)–(17).
+- **Vulnerability**: "a weakness, susceptibility or flaw of a product with digital
+  elements that can be exploited by a cyber threat" (CRA Art. 3(40)).
+- **Exploitable vulnerability**: one that "has the potential to be effectively
+  used by an adversary under practical operational conditions" (CRA Art. 3(41)).
+- **Actively exploited vulnerability**: one "for which there is reliable evidence
+  that a malicious actor has exploited it in a system without permission of the
+  system owner" (CRA Art. 3(42)). Vulnerabilities found "with no malicious intent
+  for purposes of good faith testing, investigation, correction or disclosure"
+  should not be subject to mandatory notification (CRA recital 68).
+- **Incident having an impact on the security of the product**: CRA Art. 3(44).
+  When it counts as *severe*: CRA Art. 14(5).
+- **Support period**: the period in which the manufacturer must handle
+  vulnerabilities under Annex I Part II (CRA Art. 3(20)). At least five years,
+  or the expected use time if shorter (CRA Art. 13(8), third subparagraph).
+- **CSIRT designated as coordinator**: the CSIRT each member state designates
+  under NIS2 Art. 12(1) (CRA Art. 3(51)).
+
+## When the duties apply
+
+- The CRA applies from 11 December 2027. Article 14 applies from 11 September
+  2026 (CRA Art. 71(2)).
+- Article 14 applies to every product in scope, including products placed on the
+  market before 11 December 2027 (CRA Art. 69(3)). Annex I Part II handling does
+  not apply to such older products unless they are substantially modified (CRA
+  Art. 69(2); Guidance ¶210).
+- Reporting continues after the support period ends; handling does not
+  (Guidance ¶210).
+- A steward's reporting duties (CRA Art. 24(3)) apply from 11 December 2027
+  (Commission page; Commission FAQ 5.5; ENISA FAQ 4). This is the Commission's
+  reading of Art. 71(2), which gives only the general date and the Art. 14 date.
+- No retroactive reporting: a manufacturer that knew of the active exploitation
+  before 11 September 2026 does not report it. One that knew of the vulnerability
+  but learned of its exploitation later does (Guidance ¶217; Commission FAQ 5.3).
+
+## AC-1: The maker's vulnerability-handling duties
+
+### Article 13: what the manufacturer must do
+
+- **Risk assessment covers handling.** The cybersecurity risk assessment must say
+  how the manufacturer applies the Annex I Part II handling requirements (CRA
+  Art. 13(3)).
+- **Report upstream.** On finding a vulnerability in an integrated component,
+  including an open-source one, the manufacturer reports it to the person or
+  entity that makes or maintains the component. A fix the manufacturer develops
+  is shared with them, "where appropriate in a machine-readable format" (CRA
+  Art. 13(6)).
+  - Report only on the version the manufacturer integrates, and through the
+    maintainer's own CVD process or channel where one exists (Guidance ¶223).
+  - No upstream report is needed when the maintainer is known to be aware, when
+    the flaw comes only from the integration, or when the component has no
+    maintainer (Guidance ¶223–225).
+  - The manufacturer need not ensure its fix is accepted (Guidance ¶228).
+- **Document vulnerabilities.** The manufacturer documents "vulnerabilities of
+  which they become aware and any relevant information provided by third
+  parties" and updates the risk assessment (CRA Art. 13(7)).
+- **Handle for the support period, with a CVD policy.** Vulnerabilities must be
+  handled effectively for the support period (CRA Art. 13(8), first
+  subparagraph). The manufacturer must have "appropriate policies and procedures,
+  including coordinated vulnerability disclosure policies" to process and
+  remediate vulnerabilities "reported from internal or external sources" (CRA
+  Art. 13(8), last subparagraph).
+- **Keep updates available.** Each security update stays available for at least
+  10 years after issue, or for the rest of the support period if longer (CRA
+  Art. 13(9)).
+- **Latest version only.** For substantially modified versions of software, the
+  manufacturer may meet the "remediate without delay" duty for the latest version
+  only, if users of older versions get it free of charge (CRA Art. 13(10)).
+- **Single point of contact.** The manufacturer designates one "to facilitate
+  reporting on vulnerabilities". Users choose their means of communication, and
+  it may not be limited to automated tools (CRA Art. 13(17)).
+- **User information.** The product comes with the single point of contact,
+  where the CVD policy can be found, and the end date of the support period
+  (CRA Annex II, points 2 and 7; Art. 13(18)–(19)).
+- **Market surveillance.** On reasoned request the manufacturer gives the market
+  surveillance authority the information that shows conformity, including of its
+  handling processes (CRA Art. 13(22); Art. 53).
+- **Penalties.** Breaching Annex I or Article 13 or 14 can bring fines of up to
+  EUR 15 000 000 or 2.5% of worldwide annual turnover, whichever is higher (CRA
+  Art. 64(2)).
+
+### Annex I Part II: the eight handling requirements
+
+Manufacturers shall (CRA Annex I Part II):
+
+1. Identify and document vulnerabilities and components, including a software
+   bill of materials (SBOM) "in a commonly used and machine-readable format"
+   covering at least the top-level dependencies. The SBOM need not be public
+   (CRA recital 77).
+2. Address and remediate vulnerabilities "without delay", including by security
+   updates. Where technically feasible, ship security updates separately from
+   functionality updates.
+3. Apply effective and regular security tests and reviews.
+4. "Once a security update has been made available, share and publicly disclose
+   information about fixed vulnerabilities": description, affected product,
+   impact, severity, and remediation help. "In duly justified cases", when the
+   risks of publishing outweigh the benefits, the manufacturer may delay
+   publication "until after users have been given the possibility to apply the
+   relevant patch".
+5. "Put in place and enforce a policy on coordinated vulnerability disclosure."
+   The policy should give a structured process through which reports reach the
+   manufacturer, directly or through a coordinating CSIRT (anonymously where
+   requested), so the manufacturer can diagnose and fix before details reach
+   third parties or the public. Machine-readable security policies and bug
+   bounties are encouraged (CRA recital 76).
+6. Help share information on potential vulnerabilities in the product and in
+   third-party components, "including by providing a contact address for the
+   reporting of the vulnerabilities".
+7. Provide mechanisms to distribute updates securely, automatically where
+   applicable for security updates.
+8. Disseminate available security updates "without delay" and free of charge
+   (unless agreed otherwise for a tailor-made business product), "accompanied by
+   advisory messages providing users with the relevant information".
+
+### Others in the supply chain
+
+- **Importers and distributors** that learn of a vulnerability inform the
+  manufacturer "without undue delay". If the product presents a significant
+  cybersecurity risk, they also inform the market surveillance authorities at
+  once (CRA Art. 19(5) and 20(4), second subparagraphs).
+- **Stewards** keep a documented cybersecurity policy that fosters effective
+  handling of vulnerabilities and voluntary reporting under Article 15, and
+  "promote the sharing of information concerning discovered vulnerabilities
+  within the open-source community" (CRA Art. 24(1)). Art. 14(1) applies to them
+  "to the extent that they are involved in the development" of the product. Art.
+  14(3) and (8) apply when a severe incident affects systems they provide for
+  development (CRA Art. 24(3)).
+- **A substantial modifier** that makes the product available is treated as a
+  manufacturer (CRA Art. 22(1)).
+
+## AC-2: Article 14 reporting, and Article 15 voluntary reporting
+
+### What triggers a mandatory notification
+
+- An **actively exploited vulnerability** in the product that the manufacturer
+  "becomes aware of" (CRA Art. 14(1)).
+- A **severe incident** having an impact on the security of the product (CRA
+  Art. 14(3)). It is severe when it can harm the product's ability to protect
+  the availability, authenticity, integrity or confidentiality of sensitive or
+  important data or functions, or when it can lead to malicious code in the
+  product or in a user's systems (CRA Art. 14(5)). An example is an attacker
+  putting malicious code into the release channel for security updates (CRA
+  recital 68).
+- **Not** a vulnerability reported in good faith with no evidence of malicious
+  exploitation, for example through a bug bounty or a test lab. Such a
+  vulnerability may be reported voluntarily (CRA recital 68; Commission FAQ 5.2).
+- **When "aware" starts the clock (guidance).** The manufacturer assesses a
+  suspicious event or a third-party report at once. It is aware when, after that
+  initial assessment, it has "a reasonable degree of certainty" that the
+  vulnerability is being actively exploited or the severe incident occurred
+  (Guidance ¶213–214). The CRA does not require any particular monitoring to
+  become aware (Commission FAQ 5.1).
+- **Third-party components (guidance).** If an integrated component's
+  vulnerability is actively exploited in the product, the product's manufacturer
+  reports it. If the flaw cannot be or has not been exploited in the product, the
+  manufacturer does not have to report it, but still reports upstream under Art.
+  13(6) and may report it voluntarily (Guidance ¶218; Commission FAQ 5.4).
+  The component's own manufacturer also reports it, if the component was placed
+  on the market (Commission FAQ 5.4).
+
+### Stages, deadlines and contents
+
+| Stage | Actively exploited vulnerability (CRA Art. 14(2)) | Severe incident (CRA Art. 14(4)) |
+|---|---|---|
+| Early warning | Without undue delay, within **24 hours** of becoming aware. States, where applicable, the member states where the product is known to be available. | Within **24 hours**. States at least whether unlawful or malicious acts are suspected, and the member states where the product is available. |
+| Notification | Unless already given, within **72 hours** of becoming aware: general information about the product, the general nature of the exploit and of the vulnerability, corrective or mitigating measures taken and ones users can take, and how sensitive the manufacturer considers the information. | Unless already given, within **72 hours**: nature of the incident, initial assessment, measures taken and ones users can take, sensitivity. |
+| Final report | Unless already given, **no later than 14 days after a corrective or mitigating measure is available**: description with severity and impact; where available, information on any malicious actor exploiting it; details of the security update or other corrective measure. | Unless already given, **within one month after the 72-hour notification**: detailed description with severity and impact; the likely threat type or root cause; applied and ongoing mitigation. |
+| Intermediate report | On request of the coordinating CSIRT that received it, a report on status updates (CRA Art. 14(6)). | Same (CRA Art. 14(6)). |
+
+Notifications are meant to be updated as the investigation advances (Guidance
+¶215).
+
+### Recipient and route
+
+- The manufacturer notifies the coordinating CSIRT and ENISA **simultaneously**,
+  through the Single Reporting Platform (SRP) (CRA Art. 14(1), (3)).
+- It uses the electronic notification end-point of the coordinating CSIRT of
+  the member state of its **main establishment** in the Union: where its
+  cybersecurity decisions are predominantly taken, or else the establishment with
+  the most employees in the Union (CRA Art. 14(7), first and second
+  subparagraphs).
+- With no main establishment in the Union, the fallback order is: the member state
+  of the authorised representative acting for most of its products, then the
+  importer placing most of them, then the distributor making most of them
+  available, then the member state with the most users. Under the last rule, the
+  manufacturer may keep reporting to the CSIRT it first reported to (CRA Art.
+  14(7), third and fourth subparagraphs).
+- Picking the wrong CSIRT may get the notification invalidated, and it then must
+  be resubmitted (ENISA FAQ 18).
+
+### Duties after the notification
+
+- **Inform users.** The manufacturer informs impacted users, and where
+  appropriate all users, of the vulnerability or incident and of mitigations they
+  can apply, "where appropriate in a structured, machine-readable format that is
+  easily automatically processable". If it fails to do so in time, the notified
+  CSIRTs may inform users themselves (CRA Art. 14(8)). This is risk-based: it
+  does not require public disclosure, and detail may be limited to the users
+  concerned until the vulnerability is mitigated (Guidance ¶220–221).
+- **Public awareness of an incident.** The coordinating CSIRT may, after
+  consulting the manufacturer, inform the public about a severe incident or
+  require the manufacturer to do so (CRA Art. 17(2)).
+- **European vulnerability database.** Once a fix or mitigation is available,
+  ENISA adds the notified vulnerability to the EU vulnerability database (EUVD)
+  "in agreement with the manufacturer" (CRA Art. 17(5)).
+- **Market surveillance.** The coordinating CSIRTs pass the information that
+  market surveillance authorities need on to them (CRA Art. 16(3)).
+- **No added liability.** Notifying does not by itself increase the notifier's
+  liability (CRA Art. 17(4)).
+
+### When the CSIRT may delay passing a notification on
+
+- **Default.** The coordinating CSIRT that first receives a notification passes
+  it on "without delay" through the SRP to the coordinating CSIRTs of every member
+  state where the manufacturer says the product is available (CRA Art. 16(2),
+  first subparagraph). It need not pass it on if the product is available only in
+  its own member state (DR 2026/881 recital 7).
+- **Delay on cybersecurity grounds.** "In exceptional circumstances", in
+  particular on the manufacturer's request and in light of the sensitivity it
+  indicated, the CSIRT may delay for "a period of time that is strictly
+  necessary", "including where a vulnerability is subject to a coordinated
+  vulnerability disclosure procedure". It must at once tell ENISA its decision,
+  its reasons, and when it will pass the notification on (CRA Art. 16(2), second
+  subparagraph).
+- **The conditions (DR 2026/881).** A delay because of the information's nature
+  needs the risks of passing it on to outweigh the benefits and to be beyond what
+  handling restrictions such as the Traffic Light Protocol (TLP) or the
+  Permissible Actions Protocol (PAP) can mitigate. At least one of these must
+  also hold (DR 2026/881 Art. 3):
+  - (a) the manufacturer expects an effective mitigation **within 72 hours**. If
+    none comes in that time, the CSIRT passes the notification on;
+  - (b) the information is enough to create an exploitation technique. The CSIRT
+    passes it on once a mitigation is available;
+  - (c) the CSIRT can share enough of it for others to mitigate. It passes the
+    full notification on once a mitigation is available;
+  - (d) the CSIRT learned of the vulnerability as part of a CVD in which it acts
+    as trusted intermediary under NIS2 Art. 12(1). It passes the notification on
+    "when a delay is no longer strictly necessary and consent for disclosure by
+    the parties involved in the CVD is given".
+- **CVD case (Act).** A CSIRT that learned of an actively exploited vulnerability
+  through a CVD procedure may delay "until consent for disclosure by the involved
+  coordinated vulnerability disclosure parties is given". This does not stop
+  manufacturers from notifying it voluntarily (CRA Art. 16(6)).
+- **A distrusted CSIRT or platform.** The first CSIRT may delay passing the
+  notification to one CSIRT hit by an incident, or whose capabilities it has
+  reason to doubt, until the doubt is resolved (DR 2026/881 Art. 4). It may also
+  delay using the SRP while ENISA reports the SRP compromised (DR 2026/881 Art. 5).
+- **Particularly exceptional circumstances (PEC).** In the 72-hour vulnerability
+  notification the manufacturer may state that (a) the vulnerability was exploited
+  only in that member state, (b) passing it on would harm that state's essential
+  interests, or (c) passing it on poses an imminent high risk. ENISA then gets
+  only: that a notification was made, general product information, the general
+  nature of the exploit, and that security grounds were raised. If ENISA sees a
+  systemic risk, it recommends full dissemination (CRA Art. 16(2), third
+  subparagraph). Only these three cases restrict ENISA's access. The DR 2026/881
+  conditions do not (DR 2026/881 recital 2).
+- **On the SRP (guidance).** PEC is a toggle in the 72-hour notification of a
+  vulnerability only, with a delay-reason field and an optional justification.
+  The status becomes "72h Submitted under PEC". The CSIRT then decides on
+  dissemination and shares by hand (ENISA PEC guidance; SRP Glossary v28–v30).
+- **Review.** By 11 September 2028 the Commission reports on the SRP's
+  effectiveness and on how delays affected timely dissemination (CRA Art. 70(2)).
+
+### Article 15: voluntary reporting
+
+- Manufacturers "as well as other natural or legal persons" may voluntarily notify
+  a coordinating CSIRT or ENISA of any vulnerability, cyber threat that could
+  affect a product's risk profile, incident, or near miss (CRA Art. 15(1)–(2)).
+- These notifications follow the Article 16 procedure. The CSIRT may prioritise
+  mandatory notifications over them (CRA Art. 15(3)).
+- When someone other than the manufacturer notifies an actively exploited
+  vulnerability or severe incident, the coordinating CSIRT informs the
+  manufacturer "without undue delay" (CRA Art. 15(4)).
+- The CSIRT and ENISA protect the notifier's information. Voluntary reporting adds
+  no obligations the notifier would not otherwise have (CRA Art. 15(5)).
+- **On the SRP (guidance):** voluntary reporting "will be introduced in a future
+  phase of the platform" (ENISA FAQ 4, 6). As of 2026-12-09 it goes to a CSIRT
+  or ENISA by their own channels.
+
+## AC-3: What the delegated act and ENISA's SRP material add
+
+### The delegated regulation
+
+DR 2026/881 is in the section above: the four content grounds (Art. 3), the
+CSIRT-specific grounds (Art. 4), and the SRP-compromise ground (Art. 5). It names
+TLP and PAP as the handling restrictions to try before delaying (Art. 3; recital
+3).
+
+### The Single Reporting Platform (guidance)
+
+- **Status.** Operational since 11 September 2026; upgraded to version 1.5 on
+  1 December 2026. ENISA notes its documentation is being updated for that
+  version (ENISA SRP page; ENISA FAQ 4).
+- **Access.** <https://portal.cra-srp.enisa.europa.eu/>. Assigned Representatives
+  (ARs) register with an EU Login account that has multi-factor authentication.
+  Each manufacturer has one Primary AR and up to 20 Secondary ARs. The chosen
+  CSIRT validates the AR–manufacturer link. The procedure and time vary by CSIRT.
+  Up to 20 notifications may be sent while validation is pending (ENISA FAQ 9).
+- **No API.** "No Application Programming Interface (API) will be provided at the
+  initial release of the SRP, so notifications must be submitted through the
+  platform interface. API functionality may be considered in a future phase"
+  (ENISA FAQ 15).
+- **Fields.** SRP Glossary v1.7 gives each field, its format, and its status at
+  each stage (24-hour, 72-hour, final). Among them:
+  - Common: notification type, title, summary, member states where the product is
+    available, product name and version (a range allowed), product type (default,
+    important, critical), end-of-support indicator, component name, "mitigating
+    measure expected shortly" (yes, no, already exists), user actions, considered
+    sensitivity, measures taken, and measures users can take (fields 1–18).
+  - Vulnerability only: CVE ID and EUVD ID (optional at early warning), general
+    information (required at 72 hours), date the mitigation became available,
+    severity and impact (required in the final report), the time the manufacturer
+    became aware (mandatory at early warning), the time exploitation occurred,
+    the malicious actor (required in the final report if known), and the PEC
+    fields (v19–v30).
+  - Incident only: suspected unlawful or malicious acts, nature, mitigation,
+    severity, impact, threat type or root cause, awareness time, occurrence time,
+    and initial assessment (i31–i39).
+  - Free-text AR and CSIRT notes (40–41).
+- **Deadline counters.** The SRP counts down the 72-hour and final-report
+  deadlines and sends reminders. They do not replace the manufacturer's own duty
+  to meet the deadlines (ENISA FAQ 26).
+- **Outages.** If the SRP is down, the manufacturer may contact its CSIRT
+  directly. It still submits through the SRP once the platform is back (ENISA
+  FAQ 25).
+- **Help desk.** Coordinating CSIRTs give help-desk support on Article 14
+  duties, particularly to small and medium-sized enterprises (CRA Art. 17(6)).
+
+### How member states designate and run the coordinator role
+
+- NIS2 has each member state designate one of its CSIRTs as coordinator for CVD.
+  It acts as "a trusted intermediary", at the request of either party, between
+  the reporter and the manufacturer or provider. Its tasks: identify and contact
+  the entities concerned, assist reporters, and negotiate disclosure timelines and
+  manage multi-entity vulnerabilities. It must accept anonymous reports and keep
+  reporters anonymous. For impact in several member states, coordinators
+  cooperate in the CSIRTs network (NIS2 Art. 12(1)).
+- ENISA lists a coordinating CSIRT contact for all 27 member states, last
+  updated 10 September 2026 (ENISA list of CSIRTs designated as coordinators).
+- **Where states differ:**
+  - Each CSIRT runs its own AR validation procedure and timing (ENISA FAQ 9).
+  - Member states may integrate the CRA end-point into a national single entry
+    point for several reporting regimes (CRA recital 72).
+  - Penalty rules are set nationally (CRA Art. 64(1)).
+  - Safe-harbour protection for researchers is left to each member state. The
+    CRA only encourages guidelines on not prosecuting researchers (CRA recital
+    75).
+- **Not yet published, or not found:**
+  - No implementing act under CRA Art. 14(10) on notification format and
+    procedures was found (see the correction above).
+  - The SRP does not take voluntary notifications yet (ENISA FAQ 4).
+  - The Commission's guidance page refers to a "Digital Omnibus published in
+    November 2025". These findings do not establish whether that proposal
+    changes Article 14 or the SRP route; the crosswalk must check its status
+    first.
+  - No source read here describes a CSIRT's internal procedure for deciding on a
+    delay beyond DR 2026/881.
+
+## AC-4: Candidate intersections with Vultron
+
+Each item is one claim for the crosswalk Task (#7226) to confirm or drop, cited by
+its label (I-1 to I-20).
+
+### Roles
+
+- **I-1.** A CRA **manufacturer** maps to Vultron's `VENDOR` role (`CVDRole`,
+  `vultron/enums/roles.py`), and so does a **steward** for the duties Art. 24 gives it.
+- **I-2.** A **CSIRT designated as coordinator** acting as trusted intermediary (NIS2
+  Art. 12(1)) maps to Vultron's `COORDINATOR` role. Its NIS2 tasks (find and contact the
+  entities, negotiate timelines) are what a Vultron coordinator does in a case.
+- **I-3.** A **finder or researcher**, and an **importer or distributor** passing a
+  vulnerability on (CRA Art. 19(5), 20(4)), map to `REPORTER`.
+- **I-4.** **Users** that apply updates (CRA Art. 14(8); Annex I Part II(8)) map to
+  `DEPLOYER`.
+- **I-5.** **ENISA, the receiving CSIRTs in other member states, and market surveillance
+  authorities** have no Vultron role. They receive reports outside the case, unless one
+  joins as `OBSERVER`.
+
+### Case states and deadlines
+
+- **I-6.** CRA "actively exploited" (Art. 3(42)) corresponds to the case's **Attacks
+  Observed (A)** state. The move to A is the event that can start a vendor's 24-hour
+  clock.
+- **I-7.** The 24-hour and 72-hour clocks run from when the manufacturer **becomes aware
+  of exploitation** (Guidance ¶213), not from report receipt. Vultron's Report
+  Management (RM) received state and the vendor-aware state (V) are therefore not the
+  trigger, but the time A is recorded can be the evidence.
+- **I-8.** The final report's 14-day clock runs from when a fix or mitigation **is
+  available**, which corresponds to the case's **Fix Ready (F)** state.
+- **I-9.** A Vultron case could hold the data an SRP notification needs: product and
+  version, CVE ID, the time A was recorded, the time F was reached, and mitigations. The
+  SRP has no API (ENISA FAQ 15), so Vultron could prepare a notification but not submit
+  it.
+- **I-10.** No requirement in `specs/` and no code in `vultron/` tracks a deadline for a
+  report to an authority (searched 2026-12-09), so a vendor tracks the 24-hour, 72-hour
+  and 14-day deadlines outside the case.
+
+### Embargo and disclosure
+
+- **I-11.** Annex I Part II(4) (disclose a fixed vulnerability once an update exists,
+  optionally delayed until users can patch) agrees with an embargo that ends when the
+  fix is ready or deployed.
+- **I-12.** **Possible conflict to test.** Vultron ends an active embargo when attacks
+  are observed and forbids new embargoes after A (VP-11-007, VP-06-001, CSB-14-003,
+  CSB-14-006). The CRA lets the coordinating CSIRT hold an actively exploited
+  vulnerability notification back "until consent for disclosure by the involved
+  coordinated vulnerability disclosure parties is given" (CRA Art. 16(6); DR 2026/881
+  Art. 3(d)), so it assumes CVD consent can still be pending after exploitation. The CRA
+  delay concerns passing the notification to other CSIRTs, not public disclosure, so the
+  two may not conflict. The crosswalk must decide which.
+- **I-13.** The CRA's information-sensitivity field and the TLP/PAP handling rules (DR
+  2026/881 Art. 3) correspond to Vultron's embargo as a sharing restriction, but TLP
+  marking has no Vultron counterpart.
+- **I-14.** Art. 14(8) user notification "in a structured, machine-readable format" and
+  Annex I Part II(8) advisories map to Vultron's CSAF projection.
+
+### Reports to authorities and others
+
+- **I-15.** The CSIRT informing the manufacturer of a third-party report (CRA Art.
+  15(4)) corresponds to a Vultron coordinator offering a report to the vendor.
+- **I-16.** Upstream reporting (CRA Art. 13(6)) and the third-party component rules
+  (Guidance ¶218, ¶223) correspond to adding the component's maintainer to the case as a
+  second `VENDOR`, so the case becomes multi-party.
+- **I-17.** Passing a notification to the CSIRTs of each member state where the product
+  is available (CRA Art. 16(2)) happens through the SRP, outside the case. If a CSIRT
+  joins the case, it does so as a `COORDINATOR` or `OBSERVER`.
+- **I-18.** EUVD publication "in agreement with the manufacturer" (CRA Art. 17(5)) is a
+  disclosure step that a case's vendor would approve, like a CVE record.
+- **I-19.** A published CVD policy and single point of contact (CRA Annex I Part II(5),
+  (6); Annex II point 2) correspond to a vendor's published disclosure policy, including
+  a Vultron default embargo.
+- **I-20.** Records the manufacturer must keep (CRA Art. 13(7), 13(13)) could draw on
+  the case ledger as evidence of how a vulnerability was handled.
