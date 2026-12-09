@@ -91,7 +91,6 @@ KNOWN_OVERSIZE_MODULES: frozenset[str] = frozenset(
         "vultron/shadow/readers/vultron_node.py",
         "vultron/wire/as2/embedded_acts.py",
         "vultron/wire/as2/extractor/_instances.py",
-        "vultron/wire/as2/parser.py",
         "vultron/wire/as2/signing.py",
         "vultron/wire/as2/vocab/examples/_base.py",
         "vultron/wire/as2/vocab/examples/vocab_examples.py",
