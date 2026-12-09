@@ -22,9 +22,9 @@ the desiderata it serves (ADR-0216).
   part the reading does not hold is unknown, never false (SHD-05-003).
 * :class:`AuthoredRule` holds one pattern, its roles, one action, its reason,
   and the desiderata from the case-advice list that its reason is, if any
-  (SHD-05-004).  A carried-over rule
-  records the ``CS_ACTION_RULES`` pair it came from and stays inside it
-  (SHD-05-022, SHD-05-023).
+  (SHD-05-004), or the path preference it names in their place
+  (SHD-05-033).  A carried-over rule records the ``CS_ACTION_RULES`` pair it
+  came from and stays inside it (SHD-05-022, SHD-05-023).
 
 An option is named as case advice names it: its machine and its trigger
 (``rm.close``, ``cs.fix_is_ready``, ``em.propose``; SHD-05-005).  PEC options
@@ -38,7 +38,7 @@ publication, is named by its member of
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping
 from enum import StrEnum
 from functools import cache
 from types import MappingProxyType
@@ -70,10 +70,16 @@ from vultron.core.states.rm import (
     rm_transition_trigger,
 )
 from vultron.enums.roles import CVDRole
+from vultron.measure.action_rules.goals import TERMS_DECISIONS, PathPreference
 from vultron.measure.baselines import Desideratum, scope_desiderata
+from vultron.measure.preferences import TermsDecision
 from vultron.measure.standing.model import ActionName
 from vultron.measure.standing.options import CS_TRIGGERS, CSName
 from vultron.primitives import NonEmptyString
+
+#: The EM states with an open proposal, the only ones a terms-goal
+#: ``em.propose`` rule matches: it names shorter terms than that proposal's.
+SHORTENED: frozenset[EM] = frozenset({EM.PROPOSED, EM.REVISE})
 
 ANY_ROLE: Literal["any"] = "any"
 """The roles of a rule that constrains no role, as the ``None`` entry of
@@ -520,6 +526,9 @@ class AuthoredRule(BaseModel):
         desiderata: The desiderata the action serves, by plain name, from
             the case-advice list (:func:`case_advice_desiderata`); empty when
             the reason is not a desideratum.
+        preference: The path preference the reason names in place of
+            desiderata (SHD-05-033); the terms goal suits only an option the
+            terms check marks (:data:`.goals.TERMS_DECISIONS`).
         source: The ``CS_ACTION_RULES`` pair it carries over; ``None`` for a
             new rule.
         blind_spot: The issue that tracks a chance-model blind spot the rule
@@ -534,6 +543,7 @@ class AuthoredRule(BaseModel):
     action: ActionName | OptionName
     reason: NonEmptyString
     desiderata: tuple[NonEmptyString, ...] = ()
+    preference: PathPreference | None = None
     source: SourcePair | None
     blind_spot: int | None = Field(default=None, gt=0)
 
@@ -566,6 +576,19 @@ class AuthoredRule(BaseModel):
     @model_validator(mode="after")
     def _fits_its_source_and_its_option(self) -> AuthoredRule:
         problems = self._outside_source()
+        if self.preference is not None and self.desiderata:
+            problems.append("a rule names a path preference or desiderata")
+        if self.preference is not None and self.pattern.reads_consent:
+            problems.append("a path-preference rule has no PEC part")
+        if self.preference is not None and self.terms_decision is None:
+            problems.append(f"the terms check marks no {self.action}")
+        if self.terms_decision is TermsDecision.PROPOSE and not (
+            self.pattern.em and self.pattern.em <= SHORTENED
+        ):
+            problems.append(
+                "a terms-goal em.propose rule proposes shorter terms than an"
+                " open proposal, so it matches only EM PROPOSED or REVISE"
+            )
         if isinstance(self.action, str):
             problems.extend(self._outside_option(self.action))
         if problems:
@@ -623,6 +646,15 @@ class AuthoredRule(BaseModel):
         return bool(self.desiderata)
 
     @property
+    def terms_decision(self) -> TermsDecision | None:
+        """The decision the terms check marks for a terms-goal rule's
+        option; ``None`` for any other rule, or an option it does not
+        mark."""
+        if self.preference is not PathPreference.TERMS:
+            return None
+        return TERMS_DECISIONS.get(self.option or "")
+
+    @property
     def option(self) -> str | None:
         """The option the rule names, or ``None`` when it names an action of
         ``Actions``."""
@@ -662,53 +694,6 @@ class AuthoredRule(BaseModel):
         """Whether the rule's roles include *role*; ``None`` is any role,
         which every rule's roles include."""
         return role is None or self.roles == ANY_ROLE or role in self.roles
-
-
-def rule_number(rule: AuthoredRule, rules: Sequence[AuthoredRule]) -> int:
-    """*rule*'s place in *rules*, from 1: the number the docs and the page
-    give it.
-
-    Raises:
-        ValueError: *rule* is not one of *rules*.
-    """
-    return list(rules).index(rule) + 1
-
-
-class RuleNumbers:
-    """Each rule's place in one table, from 1, numbered once.
-
-    :func:`rule_number` scans the table and compares whole rules, which a
-    pass over every point repeats thousands of times.  This looks a rule up
-    by identity instead: give it the rule objects the table holds, as a
-    comparison's results do.  Two equal rules in the table keep their own
-    numbers.
-    """
-
-    def __init__(self, rules: Sequence[AuthoredRule]) -> None:
-        # The table is held so that no number's id is reused.
-        self._rules = tuple(rules)
-        self._numbers = {
-            id(rule): number
-            for number, rule in enumerate(self._rules, start=1)
-        }
-
-    def __call__(self, rule: AuthoredRule) -> int:
-        """*rule*'s number.
-
-        Raises:
-            ValueError: *rule* is not one of the table's rule objects.
-        """
-        number = self._numbers.get(id(rule))
-        if number is None:
-            raise ValueError(
-                "the rule is not one of the numbered table's rules"
-            )
-        return number
-
-
-def rule_label(number: int) -> str:
-    """A rule by its number: ``Rule 12``."""
-    return f"Rule {number}"
 
 
 def action_words(action: Actions) -> str:

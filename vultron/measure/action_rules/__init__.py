@@ -20,8 +20,12 @@
 * :mod:`.verdicts` — each option's band for one vendor, read from case advice:
   for a live case's vendors, and for every valid position of one vendor.
 * :mod:`.generated` — those bands grouped into generated rules.
-* :mod:`.compare` — the comparison, position by position, and its five
-  results.
+* :mod:`.goals` — the path preferences a rule may name in place of
+  desiderata: the terms goal.
+* :mod:`.terms` — a live case's terms marks at one point, which a
+  terms-goal rule is judged on.
+* :mod:`.compare` — the comparison, position by position; :mod:`.results`
+  its five results.
 * :mod:`.report` — the comparison over every valid position of one vendor,
   rule by rule, for the generated docs page.
 * :mod:`.pages` — the command that rebuilds the generated docs fragments
@@ -38,18 +42,11 @@ from vultron.measure.action_rules.authored import (
     authored_rules,
 )
 from vultron.measure.action_rules.compare import (
-    FLAGGED,
-    FORCED_STEP,
-    NO_STATE_CHANGE,
-    NOT_MEASURED,
-    DesideratumShift,
-    PointComparison,
-    ResultKind,
-    RuleResult,
     compare_point,
     compare_points,
     resolve_action,
     rule_option,
+    undecided_reason,
 )
 from vultron.measure.action_rules.generated import (
     ConditionalBranch,
@@ -63,6 +60,11 @@ from vultron.measure.action_rules.generated import (
     option_role,
     rules_from,
 )
+from vultron.measure.action_rules.goals import (
+    TERMS_DECISIONS,
+    TERMS_GOAL,
+    PathPreference,
+)
 from vultron.measure.action_rules.model import (
     ACTION_OPTIONS,
     ANY_ROLE,
@@ -75,7 +77,6 @@ from vultron.measure.action_rules.model import (
     PatternMatch,
     Position,
     ProposalConsent,
-    RuleNumbers,
     RulePattern,
     SourcePair,
     case_advice_desiderata,
@@ -83,10 +84,27 @@ from vultron.measure.action_rules.model import (
     desideratum_name,
     machine_of,
     option_names,
-    rule_label,
-    rule_number,
     trigger_of,
 )
+from vultron.measure.action_rules.numbering import (
+    RuleNumbers,
+    rule_label,
+    rule_number,
+)
+from vultron.measure.action_rules.results import (
+    CONSENT_UNDECIDED,
+    FLAGGED,
+    FORCED_STEP,
+    NO_STATE_CHANGE,
+    NO_TERMS_DECISION,
+    NOT_MEASURED,
+    TERMS_UNDECIDED,
+    DesideratumShift,
+    PointComparison,
+    ResultKind,
+    RuleResult,
+)
+from vultron.measure.action_rules.terms import TermsReading, made_from
 from vultron.measure.action_rules.verdicts import (
     VENDOR,
     OptionVerdict,
@@ -105,6 +123,7 @@ __all__ = [
     "ACTION_OPTIONS",
     "ANY_ROLE",
     "AuthoredRule",
+    "CONSENT_UNDECIDED",
     "ConditionalBranch",
     "ConditionalVerdict",
     "ConsentReading",
@@ -119,8 +138,10 @@ __all__ = [
     "NOT_THE_OWNER",
     "NO_STATE_ACTIONS",
     "NO_STATE_CHANGE",
+    "NO_TERMS_DECISION",
     "OUTLIVE_GOAL",
     "OptionVerdict",
+    "PathPreference",
     "PatternMatch",
     "PointComparison",
     "Position",
@@ -132,6 +153,10 @@ __all__ = [
     "RuleResult",
     "SCORED_MACHINES",
     "SourcePair",
+    "TERMS_DECISIONS",
+    "TERMS_GOAL",
+    "TERMS_UNDECIDED",
+    "TermsReading",
     "VENDOR",
     "VendorPoint",
     "VendorScore",
@@ -147,6 +172,7 @@ __all__ = [
     "generated_rules",
     "group_positions",
     "machine_of",
+    "made_from",
     "open_desiderata",
     "option_names",
     "option_role",
@@ -158,6 +184,7 @@ __all__ = [
     "rule_option",
     "rules_from",
     "trigger_of",
+    "undecided_reason",
     "vendor_points",
     "vendor_score",
     "vendor_verdicts",

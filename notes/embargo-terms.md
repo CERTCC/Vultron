@@ -252,6 +252,15 @@ rule.
 - **The generated action-rules page shows a terms-goal rule as undecided.** A
   position holds no dates, as it holds no consent state for a PEC part
   (SHD-06-007). The case shadow tool scores the rule from a real case's dates.
+  Placement is judged first, so a misplaced terms-goal rule stays misplaced:
+  a missing date says nothing about who may make the decision.
+- **A terms-goal rule at a point is judged on the decision made from it.** A
+  Case Owner decision is made from the point its entry follows; a proposal
+  from the entry its `ledgerPosition` names. The marks come from the whole
+  case, since the decision is recorded after the point (SHD-05-034).
+- **The `pec.decline` reason names no issue.** The case shadow tool shows
+  every rule reason, and its words name no issue (#6888), so #6677 is cited
+  in the code and the specs, not in the reason.
 
 ## Order of the Work
 
@@ -295,13 +304,5 @@ the text now.
 
 ### The action rules (case-shadow, SHD-05 and SHD-06)
 
-- An authored action rule MAY name a path preference as its reason, in place of
-  a desideratum from the case-advice list.
-- The comparison MUST judge a rule that names the terms goal on the terms
-  mark of the decision the rule names, read from the case's own dates.
-- The generated page MUST show a rule that names the terms goal as undecided.
-- The carried-over Case Owner reject rules MUST name the terms goal.
-- The carried-over "propose shorter terms" rule MUST name the terms goal.
-- The vendor's `pec.decline` rule MUST NOT reuse the Case Owner's reject reason;
-  it gets its own reason and stays unscored until case advice scores consent
-  options (#6677).
+Added as SHD-05-033 to SHD-05-039, SHD-06-008 and SHD-06-009, one
+obligation each; the spec groups are the text now.
