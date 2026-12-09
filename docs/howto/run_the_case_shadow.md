@@ -172,6 +172,12 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   A trade-off option that a harm-free option beats says so under **Dominated by**.
 - **Options with no band** lists each other step a participant can take, with the reason it has no band.
   The tool never adds the Vendors' values into one score, and never ranks the options by one.
+- **Next actions** has one group for each participant, with its options and then the good practices that apply to it, as one list.
+  A good practice is an authored action rule whose action changes no state that the chance model holds, such as monitoring for attacks, as [Recommended Action Rules for CVD](../topics/other_uses/action_rules.md#good-practices-and-expectations) describes.
+  A good practice applies when its pattern matches a Vendor's position and its roles include one of the participant's roles.
+  A Vendor's list reads its own position; any other participant's list reads every Vendor's position, and the **Vendor** column names the Vendor.
+  The list leaves out the events that no participant chooses, such as an exploit going public, and a good practice that reads an event the source cannot observe.
+  A good practice never removes an option from the list.
 - **Action rules** lists, for each Vendor, the authored action rules that match the Vendor's position, as [Recommended Action Rules for CVD](../topics/other_uses/action_rules.md) numbers them.
   Each rule is compared with the band its option has for that Vendor, under **Option** and **Who**: an agreement (✅) when the option is harm-free for it, a rule disagreement (⚠️) when the option is unhelpful for it.
   A misplaced rule (⚠️) names an action whose option the state machines do not allow there, or that the rule's roles may not take.
