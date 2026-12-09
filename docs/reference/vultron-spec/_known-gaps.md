@@ -357,20 +357,6 @@ print(requirement_callout(
 ))
 ```
 
-### Tracked by [#7048](https://github.com/CERTCC/Vultron/issues/7048)
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "DUR-02-001",
-    "DUR-02-002",
-    "DUR-04-001",
-    "DUR-04-002",
-    "DUR-04-003",
-    "DUR-04-004",
-))
-```
-
 ### Tracked by [#7055](https://github.com/CERTCC/Vultron/issues/7055)
 
 ```python exec="true" idprefix=""

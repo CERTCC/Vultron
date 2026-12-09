@@ -81,6 +81,7 @@ from pydantic._internal._decorators import (
 from pydantic.alias_generators import to_camel
 from pydantic.fields import FieldInfo
 
+from vultron.core.models._helpers.duration import parse_duration
 from vultron.core.models._helpers.generated_csaf import (
     is_generated_csaf_module,
 )
@@ -199,6 +200,19 @@ class PreviewObject(_LooseForm, CoreObject):
         if cls is PreviewObject:
             return data
         return type_from_class_name(cls, data)
+
+    @field_validator("duration", mode="before")
+    @classmethod
+    def _parse_duration(cls, value: object) -> object:
+        """Read a shown ``duration`` as ``CoreObject`` reads it, a marker
+        passed by.
+
+        Replaces ``CoreObject``'s rule by name: a preview reads a value in its
+        full class's spelling (ADR-0217), so a duration it shows refuses what
+        the full object refuses (DUR-04), while a withheld one stays a marker
+        (MV-12-001).
+        """
+        return _around_markers(value, parse_duration)
 
     id_: Redactable[NonEmptyString] | None = Field(
         default=None,

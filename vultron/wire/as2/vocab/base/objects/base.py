@@ -21,7 +21,11 @@ from typing import TypeAlias, cast
 import isodate
 from pydantic import ConfigDict, Field, field_serializer, field_validator
 
-from vultron.core.models._helpers import as_utc, format_timestamp
+from vultron.core.models._helpers import (
+    as_utc,
+    format_timestamp,
+    parse_duration,
+)
 from vultron.core.models.base import (
     CoreObject,
     LanguageMap,
@@ -108,13 +112,9 @@ class as_Object(as_Base):
     @field_validator("duration", mode="before")
     @classmethod
     def validate_duration(cls, value: object) -> timedelta | None:
-        if value is None:
-            return value
-        if isinstance(value, timedelta):
-            return value
-        if isinstance(value, str):
-            return cast(timedelta, isodate.parse_duration(value))
-        raise TypeError(f"Unsupported duration value: {value!r}")
+        """Read ``duration`` by the restricted ISO 8601 grammar (DUR-04),
+        through the parser every duration field shares."""
+        return parse_duration(value)
 
     @field_serializer(
         "start_time", "end_time", "published", "updated", when_used="json"

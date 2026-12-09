@@ -20,6 +20,8 @@ Grouped by concern (CS-18-005):
 - ``clock`` — the one wall-clock read (``clock.datetime`` is the clock seam)
   and the pure ordered-stamp and deadline helpers that take the act's instant
 - ``timestamps`` — the serialized timestamp form and claimed-time reading
+- ``duration`` — the one reader of a duration, the restricted ISO 8601
+  grammar (DUR-01, DUR-02, DUR-04)
 - ``ids`` — the object id minter, its id source and scoped install, and the
   mixed-reference id reader ``_as_id``
 - ``inbound`` — reading inbound and stored data: absent times, key spellings
@@ -47,6 +49,10 @@ from vultron.core.models._helpers.clock import (
     stamp_after,
 )
 from vultron.core.models._helpers.dump import is_empty
+from vultron.core.models._helpers.duration import (
+    MalformedDurationError,
+    parse_duration,
+)
 from vultron.core.models._helpers.ids import (
     URN_UUID_PREFIX,
     IdSource,
@@ -93,6 +99,7 @@ __all__ = [
     "DuplicateKeySpellingError",
     "INBOUND_CONTEXT_KEY",
     "IdSource",
+    "MalformedDurationError",
     "MissingClaimedTimeError",
     "MissingReceivedIdError",
     "STORED_CONTEXT_KEY",
@@ -109,6 +116,7 @@ __all__ = [
     "is_aware",
     "is_empty",
     "own_annotations",
+    "parse_duration",
     "new_object_id",
     "now_utc",
     "reference_id",

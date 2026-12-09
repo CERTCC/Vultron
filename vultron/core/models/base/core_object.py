@@ -56,6 +56,7 @@ from vultron.core.models._helpers import (
     blank_times_as_none,
     format_timestamp,
     own_annotations,
+    parse_duration,
     refuse_absent_id,
     refuse_absent_published,
 )
@@ -380,6 +381,17 @@ class CoreObject(CoreRecord):
         sender's claim is carried as received.
         """
         return as_utc(value)
+
+    @field_validator("duration", mode="before")
+    @classmethod
+    def _parse_duration(cls, value: object) -> timedelta | None:
+        """Read ``duration`` by the restricted ISO 8601 grammar (DUR-04).
+
+        The core twin of ``as_Object.validate_duration``: pydantic's own
+        reader takes ``P1Y`` as 365 days and ``1D`` with no ``P``, lengths no
+        sender stated, so both read through the one shared parser.
+        """
+        return parse_duration(value)
 
     @field_serializer(
         "start_time", "end_time", "published", "updated", when_used="json"
