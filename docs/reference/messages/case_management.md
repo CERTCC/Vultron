@@ -433,7 +433,8 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
   The reference states its resource's `visibility`, and the CASE_MANAGER records it as offered ([CM-05-028](../vultron-spec/requirements/case-management.md#cm-05-028)).
   A reference that implies public awareness or a public exploit must agree with its sender's own status: the sender's trigger refuses one that does not ([CM-34-016](../vultron-spec/requirements/case-management.md#cm-34-016)).
 - **On receipt:** as for an item offer.
-  The CASE_MANAGER also refuses whole a reference that implies a public state its sender's recorded status does not report: it records nothing, sends no answer to the offer, and sends the refusal notice naming each missing state ([CM-34-017](../vultron-spec/requirements/case-management.md#cm-34-017)).
+  The CASE_MANAGER also refuses whole a reference that implies a public state its sender's recorded status does not report ([CM-34-017](../vultron-spec/requirements/case-management.md#cm-34-017)).
+  It records nothing and sends no answer to the offer, only the refusal notice, which names each missing state.
 - **Triggering transition:** none — a proposal, decided by the CASE_MANAGER.
   An admitted reference changes neither the case's public state nor its embargo ([CM-34-018](../vultron-spec/requirements/case-management.md#cm-34-018)).
 
