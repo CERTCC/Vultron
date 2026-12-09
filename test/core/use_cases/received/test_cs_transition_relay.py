@@ -28,6 +28,7 @@ from typing import Any, cast
 import pytest
 
 from test.support.act_runner import run_in_act
+from test.support.embargo_ack import assert_nothing_queued
 from test.support.objects import make
 from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
@@ -145,11 +146,12 @@ def _fanned_out(
 
 
 def _assert_sent_to_the_case_manager_only(
-    sent: list[VultronActivity],
+    sent: list[VultronActivity], *, count: int = 1
 ) -> ParticipantStatus:
-    """Each queued activity is an ``Add(ParticipantStatus)`` to the
-    CASE_MANAGER alone; returns the last one's status."""
-    assert sent, "the trigger queued nothing"
+    """The trigger queued *count* activities, one per status step, each an
+    ``Add(ParticipantStatus)`` to the CASE_MANAGER alone; returns the last
+    one's status."""
+    assert len(sent) == count, [a.type_ for a in sent]
     for activity in sent:
         assert activity.type_ == "Add", activity.type_
         assert isinstance(activity.object_, ParticipantStatus), activity
@@ -198,7 +200,9 @@ def test_a_vendor_entering_fix_ready_announces_it_to_the_other_participants() ->
     every other participant."""
     net = _vendor_network("relay-cf")
 
-    status = _assert_sent_to_the_case_manager_only(_report(net, _VF_STEPS))
+    status = _assert_sent_to_the_case_manager_only(
+        _report(net, _VF_STEPS), count=len(_VF_STEPS)
+    )
     _relay(net)
 
     assert (status.vf.state if status.vf else None) is CS_vf.VF
@@ -268,6 +272,5 @@ def test_a_locally_entered_public_aware_is_announced_and_a_received_one_is_not()
     queued_before = list(bystander.outbox_list())
     net.replay_ledger(BYSTANDER)
     assert net.case(BYSTANDER).current_status.pxa.state is CS_pxa.Pxa
-    assert list(bystander.outbox_list()) == queued_before, (
-        "a replica that entered P from a received CP sent a CP of its own"
-    )
+    # A replica that entered P from a received CP sends no CP of its own.
+    assert_nothing_queued(bystander, queued_before)

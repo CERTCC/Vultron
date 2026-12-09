@@ -31,11 +31,13 @@ import pytest
 from test.support.embargo_ack import (
     assert_ek_discharged_by_commit,
     assert_nothing_queued,
+    queued_since,
 )
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.owner_decision import owner_decision_body
 from vultron.adapters.outbox_sealed_body import dump_outbound_body
+from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.use_case_result import HandlerDisposition
@@ -46,6 +48,9 @@ from vultron.wire.as2.factories import (
     terminate_embargo_activity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Announce,
+)
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 from ._ledger_network import (
@@ -53,14 +58,32 @@ from ._ledger_network import (
     BYSTANDER,
     MANAGER,
     OWNER,
+    PROPOSER,
     LedgerNetwork,
 )
 from .test_embargo_relay_replay import _propose
 
+#: The participants other than the CASE_MANAGER, each of which gets its own
+#: teardown ``Announce`` (EMB-19-003).
+_OTHERS = frozenset({OWNER, PROPOSER, BYSTANDER})
 
-def _outboxes(net: LedgerNetwork) -> dict[str, list[str]]:
-    """Each store's outbox as it stands, to read what a step adds."""
-    return {actor: dl.outbox_list() for actor, dl in net.stores.items()}
+
+def _assert_teardown_announced(
+    net: LedgerNetwork, before: list[str], termination_id: str
+) -> None:
+    """Each ``Announce`` the CASE_MANAGER queued is the teardown of
+    *termination_id*, one per other participant, addressed to it alone
+    (EMB-19-001, EMB-19-003): none is an acknowledgement of the ET."""
+    announces = [
+        a
+        for a in queued_since(net.stores[MANAGER], before)
+        if isinstance(a, as_Announce)
+    ]
+    assert all(_as_id(a.object_) == termination_id for a in announces), [
+        _as_id(a.object_) for a in announces
+    ]
+    recipients = [tuple(a.to or []) for a in announces]
+    assert sorted(recipients) == sorted((r,) for r in _OTHERS), recipients
 
 
 def _received_by_manager(
@@ -85,12 +108,15 @@ def _bystander_copies(net: LedgerNetwork) -> None:
     delivered = net.deliver(MANAGER, to=BYSTANDER, type_=BROADCAST)
     assert delivered, "the CASE_MANAGER broadcast no ledger entry"
     for type_, verdict in delivered:
-        assert verdict.disposition in (
-            HandlerDisposition.APPLIED,
-            # The CASE_MANAGER's Announce of an embargo's end changes
-            # nothing at a replica the ledger reaches (ADR-0203).
-            HandlerDisposition.SKIPPED,
-        ), (type_, verdict.reason)
+        # The CASE_MANAGER's Announce of an embargo's end changes nothing
+        # at a replica the ledger reaches (ADR-0203); every ledger Add is
+        # applied.
+        allowed = (
+            (HandlerDisposition.APPLIED, HandlerDisposition.SKIPPED)
+            if type_ == "Announce"
+            else (HandlerDisposition.APPLIED,)
+        )
+        assert verdict.disposition in allowed, (type_, verdict.reason)
     assert_nothing_queued(net.stores[BYSTANDER], before)
 
 
@@ -166,7 +192,7 @@ def test_a_counter_proposal_in_proposed_is_acknowledged_by_its_commit() -> (
         net.case_id,
         proposal.id_,
         before=before,
-        also_queued={"Invite"},
+        also_queued={"Invite": 2},
     )
     _bystander_copies(net)
     for actor_id in (MANAGER, BYSTANDER):
@@ -203,7 +229,7 @@ def test_a_counter_revision_in_revise_is_acknowledged_by_its_commit() -> None:
         net.case_id,
         proposal.id_,
         before=before,
-        also_queued={"Invite"},
+        also_queued={"Invite": 2},
     )
     _bystander_copies(net)
     for actor_id in (MANAGER, BYSTANDER):
@@ -291,8 +317,9 @@ def test_et_in_active_exits_with_no_ek() -> None:
         net.case_id,
         termination.id_,
         before=before,
-        also_queued={"Announce"},
+        also_queued={"Announce": len(_OTHERS)},
     )
+    _assert_teardown_announced(net, before, termination.id_)
     _bystander_copies(net)
     _assert_terminated_everywhere(net)
 
@@ -317,8 +344,9 @@ def test_et_in_revise_exits_with_no_ek() -> None:
         net.case_id,
         termination.id_,
         before=before,
-        also_queued={"Announce"},
+        also_queued={"Announce": len(_OTHERS)},
     )
+    _assert_teardown_announced(net, before, termination.id_)
     _bystander_copies(net)
     _assert_terminated_everywhere(net)
     for actor_id in (MANAGER, BYSTANDER):
@@ -355,7 +383,6 @@ def test_et_in_exited_stays_exited_with_no_ek() -> None:
         net.case_id,
         again.id_,
         before=before,
-        also_queued={"Announce"},
     )
     _bystander_copies(net)
     _assert_terminated_everywhere(net)

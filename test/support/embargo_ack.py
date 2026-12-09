@@ -21,7 +21,8 @@ the ledger ``Add`` of the received activity's entry, the relays and
 announcements the test names explicitly, and nothing else.
 """
 
-from collections.abc import Collection
+from collections import Counter
+from collections.abc import Collection, Mapping
 
 from test.support.ledger import ledger_entries
 from vultron.core.models._helpers import _as_id
@@ -63,15 +64,17 @@ def assert_ek_discharged_by_commit(
     received_id: str,
     *,
     before: Collection[str] = (),
-    also_queued: Collection[str] = (),
+    also_queued: Mapping[str, int] | None = None,
 ) -> CaseLedgerEntry:
     """*received_id* is committed once and announced; no ack is queued.
 
     *dl* is the CASE_MANAGER's store and *before* its outbox before the
     delivery.  Every activity queued since is an ``Add`` of a ledger entry,
-    or of a type in *also_queued*: the relays and announcements the act
-    sends to the other participants, named by the caller.  Returns the
-    committed entry.
+    or one of *also_queued*: the relays and announcements the act sends to
+    the other participants, named by the caller with how many of each
+    type.  An extra activity of a named type fails the check as surely as
+    one of an unnamed type, so an acknowledgement cannot hide among them.
+    Returns the committed entry.
     """
     committed = [
         entry
@@ -85,9 +88,9 @@ def assert_ek_discharged_by_commit(
     others = [
         (a.type_, a.to) for a in queued if _announced_entry_id(dl, a) is None
     ]
-    assert {type_ for type_, _to in others} <= set(also_queued), (
-        f"no acknowledgement message is queued, but {others} were"
-    )
+    assert Counter(type_ for type_, _to in others) == Counter(
+        also_queued or {}
+    ), f"no acknowledgement message is queued, but {others} were"
     return committed[0]
 
 

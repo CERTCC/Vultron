@@ -23,9 +23,11 @@ what discharges "Emit CK" (MSM-03-008, MSM-05-002).
 Each test uses one store per actor (TB-06-007).  The Case Owner reports P, X
 or A to the CASE_MANAGER.  The bystander, a participant that is neither the
 owner nor the CASE_MANAGER, is handed only the CASE_MANAGER's ledger
-broadcast.  The test then reads the bystander's own copy of the case.  Every
-state a test starts from is reached the same way, through earlier ledger
-entries, so the replica holds nothing the ledger did not give it.
+broadcast.  The test then reads the bystander's own copy of the case.  The
+P/X/A and EM ``EXITED`` states a test starts from are reached through
+earlier ledger entries.  An open revision (EM ``REVISE``) or a second open
+proposal is written into every store directly, as
+``test_ledger_replay_convergence.py`` seeds one.
 """
 
 from typing import cast

@@ -239,7 +239,8 @@ def test_case_manager_moves_canonical_case_to_revise(
 
     case = cast(VulnerabilityCase, dl.read(case_id))
     assert case.current_status.em.state == EM.REVISE
-    _assert_ek_discharged_by_commit(dl, case_id, proposal.id_)
+    # The only other participant is the proposer, so no Invite is relayed.
+    assert_ek_discharged_by_commit(dl, case_id, proposal.id_)
 
 
 @pytest.mark.spec("EP-09-002")
@@ -419,18 +420,6 @@ def _relayed_invites(dl: SqliteDataLayer) -> list[VultronActivity]:
     return _outbox_of_type(dl, "Invite")
 
 
-def _assert_ek_discharged_by_commit(
-    dl: SqliteDataLayer, case_id: str, proposal_id: str
-) -> None:
-    """The proposal is committed and announced, and no ack is queued.
-
-    "Emit EK" is discharged by the CASE_MANAGER's commit of the received
-    proposal and its ``Add(CaseLedgerEntry)`` (EP-09-009). Call it on a
-    case whose only other participant is the proposer, so no Invite is relayed.
-    """
-    assert_ek_discharged_by_commit(dl, case_id, proposal_id)
-
-
 @pytest.mark.spec("EP-09-001")
 @pytest.mark.spec("EMB-01-001")
 def test_case_manager_moves_first_proposal_to_proposed(
@@ -458,7 +447,8 @@ def test_case_manager_moves_first_proposal_to_proposed(
 
     case = cast(VulnerabilityCase, dl.read(case_id))
     assert case.current_status.em.state == EM.PROPOSED
-    _assert_ek_discharged_by_commit(dl, case_id, proposal.id_)
+    # The only other participant is the proposer, so no Invite is relayed.
+    assert_ek_discharged_by_commit(dl, case_id, proposal.id_)
 
 
 @pytest.mark.spec("CM-28-012")

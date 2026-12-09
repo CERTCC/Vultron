@@ -112,6 +112,7 @@ def test_held_threat_and_termination_entries_are_judged_at_drain_time(
     assert [b["object"]["semanticType"] for b in bodies] == _THREAT_ENTRIES
     replica_dl = net.stores[BYSTANDER]
     statuses_before = list(net.case(BYSTANDER).case_statuses)
+    ledger_before = _ledger(net, BYSTANDER)
     applied = _apply_order(replica_dl, monkeypatch)
 
     held = [net.receive(BYSTANDER, b) for b in reversed(bodies[1:])]
@@ -119,6 +120,8 @@ def test_held_threat_and_termination_entries_are_judged_at_drain_time(
     # At receipt: held, not judged, and nothing applied (CSB-19-002).
     assert [v.disposition for v in held] == [HandlerDisposition.DEFERRED] * 3
     assert applied == []
+    # Read back from the store, so a write by another method shows too.
+    assert _ledger(net, BYSTANDER) == ledger_before
     replica = net.case(BYSTANDER)
     assert replica.em_state is EM.ACTIVE
     assert list(replica.case_statuses) == statuses_before

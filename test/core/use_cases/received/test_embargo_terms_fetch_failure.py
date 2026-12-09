@@ -29,13 +29,13 @@ from unittest.mock import AsyncMock
 import pytest
 
 from test.support.act_clock import ACT_AT
+from test.support.inbox_run import FakeFetcher, isolate_inbox_run
 from vultron.adapters.driven.http_object_fetch import ObjectFetchResult
 from vultron.adapters.driving.fastapi.inbox_handler import make_dispatcher
 from vultron.adapters.driving.fastapi.inbox_orchestration import (
     pipeline as io,
 )
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
-from vultron.core.models.object_fetch import ObjectReference
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
     ReceivedStage,
@@ -50,33 +50,20 @@ from .test_embargo_relay_replay import (
 )
 
 
-class _OneAnswerFetcher:
-    """Answers every fetch with one result, recording what it was asked."""
-
-    def __init__(self, result: ObjectFetchResult) -> None:
-        self._result = result
-        self.asked: list[str] = []
-
-    async def fetch(
-        self, reference: ObjectReference, requester_id: str
-    ) -> ObjectFetchResult:
-        assert requester_id == OWNER
-        self.asked.append(reference.object_id)
-        return self._result
-
-
 @pytest.fixture(autouse=True)
-def _inbox_run_state(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Keep what the run queues in the outbox, with no HTTP delivery, and
-    clear the process-global per-actor inbox locks around each test."""
+def _isolated_inbox_run(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    with isolate_inbox_run(monkeypatch):
+        yield
 
-    async def _no_drain(*_args: object, **_kwargs: object) -> None:
-        return None
 
-    monkeypatch.setattr(io, "outbox_handler", _no_drain)
-    io._actor_inbox_locks.clear()
-    yield
-    io._actor_inbox_locks.clear()
+def _fetcher(body: dict[str, Any], result: ObjectFetchResult) -> FakeFetcher:
+    """A fetcher that answers the Invite's terms URI with *result*."""
+    return FakeFetcher({body["object"]: result})
+
+
+def _asked(fetcher: FakeFetcher) -> list[tuple[str, str]]:
+    """Each fetch made, as (object id, requester)."""
+    return [(ref.object_id, requester) for ref, requester in fetcher.asked]
 
 
 def _public_case_with_bare_invite(
@@ -95,7 +82,7 @@ def _public_case_with_bare_invite(
 
 
 def _deliver_to_owner(
-    net: LedgerNetwork, body: dict[str, Any], fetcher: _OneAnswerFetcher
+    net: LedgerNetwork, body: dict[str, Any], fetcher: FakeFetcher
 ) -> None:
     """One inbound POST to OWNER, its fetch and the replay it settles."""
     asyncio.run(
@@ -134,18 +121,20 @@ def test_a_bare_uri_invite_at_pxa_whose_terms_fetch_fails_gets_no_reject() -> (
     net, invite_id, body = _public_case_with_bare_invite("failed")
     em_before = net.case(OWNER).current_status.em.state
     consent_before = _consent_states(net, OWNER)
-    fetcher = _OneAnswerFetcher(
-        ObjectFetchResult(None, "GET … answered HTTP 404", 1)
+    fetcher = _fetcher(
+        body, ObjectFetchResult(None, "GET … answered HTTP 404", 1)
     )
 
     _deliver_to_owner(net, body, fetcher)
 
-    assert fetcher.asked == [body["object"]], "the terms fetch was made"
+    assert _asked(fetcher) == [(body["object"], OWNER)], "the fetch was made"
     assert _rejects_queued(net) == []
     assert net.stores[OWNER].outbox_list() == [], "nothing is sent at all"
     record = _record(net, invite_id)
     assert record.stage is ReceivedStage.REFUSED, record.stage
     assert record.refusal_reason is not None
+    # Refused as the unresolved object it names, as before dereference.
+    assert f"unresolvable object '{body['object']}'" in record.refusal_reason
     assert "EMB-01-002" not in record.refusal_reason, (
         "refused as an unresolved object, not as a declined embargo"
     )
@@ -163,17 +152,18 @@ def test_a_bare_uri_invite_at_pxa_whose_terms_arrive_gets_one_reject() -> None:
     net, invite_id, body = _public_case_with_bare_invite("fetched")
     terms = net.stores[MANAGER].read(body["object"])
     assert terms is not None
-    fetcher = _OneAnswerFetcher(
+    fetcher = _fetcher(
+        body,
         ObjectFetchResult(
             terms.model_dump(mode="json", by_alias=True, exclude_none=True),
             None,
             1,
-        )
+        ),
     )
 
     _deliver_to_owner(net, body, fetcher)
 
-    assert fetcher.asked == [body["object"]]
+    assert _asked(fetcher) == [(body["object"], OWNER)]
     (reject,) = _rejects_queued(net)
     sealed = read_sealed_body_dict(net.stores[OWNER], reject.id_)
     assert sealed is not None
