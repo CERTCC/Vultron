@@ -15,9 +15,9 @@
 
 
 """The scoreboard: the case's standing, each state on a small map of its
-state machine (#6674), its participants, desiderata and case advice, the
-action rules beside the bands (ADR-0216), and its path preferences
-(ADR-0182).
+state machine (#6674), its participants, desiderata and case advice, each
+participant's next actions (ADR-0235), the action rules beside the bands
+(ADR-0216), and its path preferences (ADR-0182).
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ from vultron.shadow.dashboard.page.action_rules import _show_action_rules
 from vultron.shadow.dashboard.page.advice import _show_advice
 from vultron.shadow.dashboard.page.common import _table
 from vultron.shadow.dashboard.page.goal_advice import _show_goal_advice
+from vultron.shadow.dashboard.page.next_actions import _show_next_actions
 from vultron.shadow.dashboard.page.preferences import _show_path_preferences
 
 #: What the scoreboard says when the ledger does not prove its end.
@@ -108,6 +109,7 @@ def _show_standing(
             st.markdown(f"- {view.missing_entry_text(entry)}")
     _show_advice(case_advice(standing), names)
     _show_goal_advice(analysis_goals(analysis), names, draw)
+    _show_next_actions(standing, names)
     _show_action_rules(standing, names, terms=terms)
     assert standing.path_preferences is not None, (
         "a record with no gap has path preferences"
