@@ -194,8 +194,8 @@ entry vs. both.
 
 **Before committing**, run skills in order:
 
-1. `run-linters` — ruff and `pyright-changed` (changed + importing tests)
-   pass; whole-project pyright is CI's (PAD-18-026/027). Supersedes `format-code`.
+1. `run-linters` — ruff and `pyright-changed` (changed files) pass;
+   whole-project pyright is CI's (PAD-18-026/027). Supersedes `format-code`.
 2. `run-tests` — every local gate is linters plus `targeted-tests`, never the
    whole suite: the first push (PAD-18-001/008), a fix commit (PAD-18-002/003),
    a conflict merge (PAD-18-012/015). Read `exit:`. An overlap runs no local test

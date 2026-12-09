@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from enum import StrEnum
+from fractions import Fraction
 
 from pydantic import (
     BaseModel,
@@ -34,13 +35,44 @@ from pydantic import (
 
 from vultron.core.models._helpers import timestamp_serializer
 from vultron.core.models.ledger_position import EMPTY_LEDGER_LOG_INDEX
-from vultron.primitives import NonEmptyString
+from vultron.primitives import NonEmptyString, NonNegativeShare, ShareOfWhole
 
 #: The extension threshold: once every vendor's fix is ready, an extension
 #: that adds more than this is bad to propose or accept and good to reject
 #: (CEH-09-009).  A choice of this prototype, not a protocol rule; a caller
 #: passes another to :func:`~vultron.measure.preferences.path_preferences`.
 EMBARGO_EXTENSION_THRESHOLD = timedelta(days=30)
+
+#: The small-extension share: while some vendor's fix is not ready, an
+#: extension is small when the time it adds past the end time of the case's
+#: first activated embargo is at most this share of that embargo's length
+#: (CEH-09-020, CEH-09-023).  A choice of this prototype, not a protocol rule.
+SMALL_EXTENSION_SHARE = Fraction(1, 4)
+
+#: The quorum share: a Case Owner decision on an extension is quorum-agreed
+#: when at least this share of the counted participants agreed to it
+#: (VP-14-016, CEH-09-024, CEH-09-028).  One means every counted
+#: participant; the production value is an open policy question.
+EXTENSION_QUORUM_SHARE = Fraction(1)
+
+
+class ExtensionShares(BaseModel):
+    """The two shares that make an extension reasonable while some vendor's
+    fix is not ready (VP-14-009, VP-14-016).
+
+    Fields:
+        small_extension_share: How much of the first activated embargo's
+            length an extension may add, in total, and still be small.
+            Not negative.
+        quorum_share: How much of the counted participants must agree to
+            an extension for a Case Owner decision on it to be
+            quorum-agreed.  More than zero and at most one.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    small_extension_share: NonNegativeShare = SMALL_EXTENSION_SHARE
+    quorum_share: ShareOfWhole = EXTENSION_QUORUM_SHARE
 
 
 class TermsDecision(StrEnum):
@@ -179,6 +211,13 @@ class EmbargoTermsMark(BaseModel):
         fixes_ready: Whether every vendor was at ``VF`` at the view.
         past_one_year: Whether the terms end more than one year after
             :attr:`committed_at` (VP-05-002).
+        small: Whether the terms are a small extension: one ending at most
+            the small-extension share of the case's first activated
+            embargo's length past that embargo's end time (CEH-09-020).
+        quorum_agreed: Whether, at a Case Owner decision on an extension,
+            the quorum share of the counted participants held an
+            ``AGREED`` consent row for it (CEH-09-024).  Never for a
+            proposal, judged before anyone else answered.
         rule: The rule that gave the mark.
         mark: Good, bad or no mark.
     """
@@ -197,6 +236,8 @@ class EmbargoTermsMark(BaseModel):
     relation: TermsRelation
     fixes_ready: bool
     past_one_year: bool
+    small: bool = False
+    quorum_agreed: bool = False
     rule: TermsRule
     mark: TermsMark
 
@@ -227,6 +268,7 @@ class EmbargoTermsMark(BaseModel):
             problems.append("no embargo in force has no end time")
         if self.past_one_year and self.end_time is None:
             problems.append("terms past one year state their end time")
+        problems.extend(self._reasonable_problems())
         if self.decision not in DECISIONS_OF[self.rule]:
             problems.append(
                 f"the {self.rule} rule does not judge a {self.decision}"
@@ -242,10 +284,25 @@ class EmbargoTermsMark(BaseModel):
             raise ValueError("; ".join(problems))
         return self
 
+    def _reasonable_problems(self) -> list[str]:
+        """Only an extension is small or quorum-agreed, and only a Case
+        Owner decision on one is quorum-agreed."""
+        problems: list[str] = []
+        if (self.small or self.quorum_agreed) and (
+            self.relation is not TermsRelation.EXTENSION
+        ):
+            problems.append("only an extension is small or quorum-agreed")
+        if self.quorum_agreed and self.decision is TermsDecision.PROPOSE:
+            problems.append("a proposal is never quorum-agreed")
+        return problems
+
 
 __all__ = [
     "EMBARGO_EXTENSION_THRESHOLD",
+    "EXTENSION_QUORUM_SHARE",
+    "SMALL_EXTENSION_SHARE",
     "EmbargoTermsMark",
+    "ExtensionShares",
     "TermsDecision",
     "TermsMark",
     "TermsRelation",

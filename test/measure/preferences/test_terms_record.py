@@ -197,6 +197,16 @@ def test_a_well_formed_record_is_accepted() -> None:
             "gives no mark",
         ),
         ({"past_one_year": True}, "past-one-year rows"),
+        ({"small": True}, "only an extension is small"),
+        (
+            {
+                "quorum_agreed": True,
+                "relation": TermsRelation.EXTENSION,
+                "in_force": E2,
+                "rule": TermsRule.EXTENSION,
+            },
+            "a proposal is never quorum-agreed",
+        ),
     ],
 )
 def test_a_record_refuses_facts_that_disagree(

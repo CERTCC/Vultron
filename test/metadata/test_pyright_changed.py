@@ -10,13 +10,12 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""``pyright-changed`` checks the changed files and their test importers.
+"""``pyright-changed`` checks the branch's changed files in pyright's scope.
 
-The local linter step runs pyright on what the change touches, the changed
-files and the test files importing them, and CI runs it on the whole project
-(PAD-18-026, PAD-18-027). The file selection is the part that can go wrong
-silently: a file left out is a type error first seen in CI, and a file
-outside pyright's configured scope is one CI never checks.
+The local linter step runs pyright on what the change touches, and CI runs it
+on the whole project (PAD-18-026, PAD-18-027). The file selection is the
+part that can go wrong silently: a file left out is a type error first seen
+in CI, and a file outside pyright's configured scope is one CI never checks.
 """
 
 from __future__ import annotations
@@ -29,25 +28,15 @@ import pytest
 
 from test.metadata._git_repo import commit_all, commit_base, git
 from vultron.metadata.planning import pyright_changed
-from vultron.metadata.planning.ci_mirror import DEFAULT_TIMEOUT
-from vultron.metadata.planning.heavy_lock import under_heavy_lock
 from vultron.metadata.planning.pyright_changed import (
-    HEAVY_SLICE,
-    HEAVY_SLICE_WAIT,
     PYRIGHT_ARGV,
     PyrightScope,
     PyrightScopeError,
-    PyrightSlice,
     pyright_argv,
     select_files,
-    select_slice,
 )
 
-#: Index into an empty on-disk cache, never the host's (#7036).
-pytestmark = pytest.mark.usefixtures("empty_text_cache")
-
 _REPO_ROOT = Path(__file__).parents[2]
-
 
 #: The project's scope as `pyrightconfig.json` declares it, in its shapes: a
 #: directory, a `**` glob, a nested directory and a top-level one.
@@ -158,38 +147,6 @@ def test_a_missing_config_is_refused(tmp_path: Path) -> None:
         PyrightScope.load(tmp_path)
 
 
-@pytest.mark.spec("PAD-18-026")
-def test_a_slice_lists_a_changed_test_once_and_as_changed(
-    tmp_path: Path,
-) -> None:
-    changed = ["vultron/a.py", "test/test_a.py"]
-    importing = ["test/test_a.py", "test/test_b.py"]
-    _touch(tmp_path, *changed, *importing)
-
-    chosen = select_slice(changed, importing, _SCOPE, tmp_path)
-
-    assert chosen == PyrightSlice(
-        changed=("test/test_a.py", "vultron/a.py"),
-        importing=("test/test_b.py",),
-    )
-    assert chosen.files == ["test/test_a.py", "test/test_b.py", "vultron/a.py"]
-
-
-@pytest.mark.spec("PAD-18-026")
-def test_an_importing_file_passes_the_same_scope_filter(
-    tmp_path: Path,
-) -> None:
-    """An importer outside pyright's scope is one CI never checks either."""
-    _touch(tmp_path, "vultron/a.py", "docs/test_hook.py")
-    chosen = select_slice(
-        ["vultron/a.py"],
-        ["docs/test_hook.py", "test/test_gone.py"],  # excluded, and deleted
-        _SCOPE,
-        tmp_path,
-    )
-    assert chosen.importing == ()
-
-
 # --- The command, on a real branch ------------------------------------------
 
 
@@ -239,7 +196,7 @@ def test_the_command_checks_committed_uncommitted_and_untracked_files(
     files = ["src/committed.py", "src/stay.py", "src/untracked.py"]
     assert calls == [([*PYRIGHT_ARGV, *files], branch)]
     assert status == 1, "pyright's exit status is the command's"
-    assert "checking 3 file(s): 3 changed" in capsys.readouterr().out
+    assert "checking 3 changed file(s)" in capsys.readouterr().out
 
 
 @pytest.mark.spec("PAD-18-026")
@@ -291,31 +248,23 @@ def test_an_unknown_base_is_reported_not_passed(
     assert "pyright-changed:" in capsys.readouterr().err
 
 
-# --- The test files importing a change (#7036) -------------------------------
-
-
-@pytest.fixture
-def package_branch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A branch of a repository laid out as this one is: ``vultron``, ``test``.
-
-    ``test/test_mod.py`` imports ``vultron.mod``, ``test/test_other.py``
-    imports nothing from it, and ``tools/test_tool.py`` lies outside the scope.
-    """
+@pytest.mark.spec("PAD-18-026")
+def test_an_unchanged_test_importing_a_changed_module_is_not_selected(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The slice is the branch's own files; CI checks their importers (#7207)."""
     (tmp_path / "pyrightconfig.json").write_text(
         json.dumps({"include": ["vultron", "test"]}), encoding="utf-8"
     )
     files = {
         "vultron/__init__.py": "",
         "vultron/mod.py": "def f(x: int) -> int:\n    return x\n",
-        "vultron/other.py": "def g() -> int:\n    return 1\n",
         "test/__init__.py": "",
         "test/test_mod.py": (
             "from vultron.mod import f\n\n\n"
             "def test_f() -> None:\n    assert f(1) == 1\n"
-        ),
-        "test/test_other.py": (
-            "from vultron.other import g\n\n\n"
-            "def test_g() -> None:\n    assert g() == 1\n"
         ),
     }
     for path, text in files.items():
@@ -325,119 +274,30 @@ def package_branch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
     git(tmp_path, "checkout", "-q", "-b", "work")
     monkeypatch.chdir(tmp_path)
-    return tmp_path
+    (tmp_path / "vultron/mod.py").write_text(
+        "def f(x: str) -> str:\n    return x\n", encoding="utf-8"
+    )
+
+    assert pyright_changed.main(["--list"]) == 0
+    assert capsys.readouterr().out.split() == ["vultron/mod.py"]
 
 
 @pytest.mark.spec("PAD-18-026")
-def test_an_unchanged_test_importing_a_changed_module_is_checked(
-    package_branch: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+def test_a_large_slice_runs_pyright_without_a_heavy_check_slot() -> None:
+    """No slice waits in the host's slot queue (#7207)."""
+    files = [f"test/test_{i}.py" for i in range(1000)]
+    assert pyright_argv(files) == [*PYRIGHT_ARGV, *files]
+
+
+@pytest.mark.spec("PAD-18-026")
+def test_the_command_runs_a_large_selection_without_a_slot(
+    branch: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A changed signature breaks its caller in a test the diff never touched."""
-    (package_branch / "vultron/mod.py").write_text(
-        "def f(x: str) -> str:\n    return x\n", encoding="utf-8"
-    )
+    """``main`` itself adds no slot wrapper around a large selection (#7207)."""
+    files = [f"src/m{i:03}.py" for i in range(150)]
+    _touch(branch, *files)
     calls = _record_calls(monkeypatch)
 
     pyright_changed.main([])
 
-    files = ["test/test_mod.py", "vultron/mod.py"]
-    assert calls == [([*PYRIGHT_ARGV, *files], package_branch)]
-    out = capsys.readouterr().out
-    assert "checking 2 file(s): 1 changed, 1 test(s) targeted-tests" in out
-
-
-@pytest.mark.spec("PAD-18-026")
-def test_a_deleted_module_selects_its_importers(
-    package_branch: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A test importing a module that no longer exists is a pyright error."""
-    (package_branch / "vultron/mod.py").unlink()
-
-    assert pyright_changed.main(["--list"]) == 0
-    assert capsys.readouterr().out.split() == ["test/test_mod.py"]
-
-
-@pytest.mark.spec("PAD-18-026")
-def test_a_changed_test_helper_selects_the_tests_importing_it(
-    package_branch: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    helper = package_branch / "test/helper.py"
-    helper.write_text("VALUE = 1\n", encoding="utf-8")
-    (package_branch / "test/test_other.py").write_text(
-        "from test.helper import VALUE\n\n\n"
-        "def test_value() -> None:\n    assert VALUE == 1\n",
-        encoding="utf-8",
-    )
-    commit_all(package_branch)
-    git(package_branch, "update-ref", "refs/remotes/origin/main", "HEAD")
-    helper.write_text("VALUE = 2\n", encoding="utf-8")
-
-    assert pyright_changed.main(["--list"]) == 0
-    assert capsys.readouterr().out.split() == [
-        "test/helper.py",
-        "test/test_other.py",
-    ]
-
-
-@pytest.mark.spec("PAD-18-026")
-def test_a_diff_with_no_package_python_builds_no_index(
-    package_branch: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """The index parses every test file; a docs change has no importer."""
-
-    def refuse(*args: object) -> None:
-        raise AssertionError("the import index was built")
-
-    monkeypatch.setattr(pyright_changed, "branch_selection", refuse)
-    (package_branch / "README.md").write_text("x\n", encoding="utf-8")
-
-    assert pyright_changed.main(["--list"]) == 0
-    assert capsys.readouterr().out.split() == []
-
-
-@pytest.mark.spec("PAD-18-026")
-def test_a_large_slice_runs_pyright_in_a_heavy_check_slot() -> None:
-    """Hundreds of importers cost what a heavy check costs (#5947)."""
-    small = [f"test/test_{i}.py" for i in range(HEAVY_SLICE)]
-    large = [*small, "test/test_one_more.py"]
-
-    assert pyright_argv(small) == [*PYRIGHT_ARGV, *small]
-    assert pyright_argv(large) == list(
-        under_heavy_lock((*PYRIGHT_ARGV, *large), wait=HEAVY_SLICE_WAIT)
-    )
-
-
-def test_the_slot_wait_ends_inside_the_mirror_check_timeout() -> None:
-    """A wait past the mirror's timeout would read as a pyright timeout."""
-    assert HEAVY_SLICE_WAIT < DEFAULT_TIMEOUT
-
-
-@pytest.mark.parametrize(
-    "fault",
-    [
-        OSError("test/test_mod.py: permission denied"),
-        UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"),
-    ],
-)
-def test_a_test_file_the_index_cannot_read_is_reported_not_raised(
-    package_branch: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    fault: Exception,
-) -> None:
-    """An unreadable or non-UTF-8 test file exits 2 with one line."""
-
-    def unreadable(*args: object) -> None:
-        raise fault
-
-    monkeypatch.setattr(pyright_changed, "branch_selection", unreadable)
-    (package_branch / "vultron/mod.py").write_text("y = 1\n", encoding="utf-8")
-    calls = _record_calls(monkeypatch)
-
-    assert pyright_changed.main([]) == 2
-    assert calls == []
-    assert capsys.readouterr().err.startswith("pyright-changed: ")
+    assert calls == [([*PYRIGHT_ARGV, *files], branch)]

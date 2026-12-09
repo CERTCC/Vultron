@@ -79,7 +79,10 @@ from vultron.measure.ledger import (
     collect_actor_names,
     payload_of,
 )
-from vultron.measure.preferences import EMBARGO_OUTLIVE_ALLOWANCE
+from vultron.measure.preferences import (
+    EMBARGO_OUTLIVE_ALLOWANCE,
+    ExtensionShares,
+)
 from vultron.measure.standing import (
     DesideratumMargin,
     MissingEntry,
@@ -144,6 +147,8 @@ class CaseAnalysis(BaseModel):
         outlive_allowance: The allowance the standing's outlive goal was
             judged against (CEH-08-006), so an analysis at an earlier point
             is judged against the same one.
+        extension_shares: The shares the terms check judged a reasonable
+            extension by (CEH-09-030), kept for the same reason.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -157,6 +162,7 @@ class CaseAnalysis(BaseModel):
     )
     missing: tuple[MissingEntry, ...] = ()
     outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE
+    extension_shares: ExtensionShares = Field(default_factory=ExtensionShares)
 
 
 def margin_as_of(narrative: Sequence[NarrativeLine]) -> datetime:
@@ -208,6 +214,7 @@ def analyse(
     reading: CaseReading,
     *,
     outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
+    extension_shares: ExtensionShares | None = None,
 ) -> CaseAnalysis:
     """Read *reading*'s standing record (ADR-0190, level 1).
 
@@ -216,14 +223,18 @@ def analyse(
     one is unknown, its margin too, and an option whose change rests on one
     carries a reason instead of a number.  The outlive goal is judged
     against *outlive_allowance*, as
-    :func:`~vultron.measure.standing.case_standing` takes it (CEH-08-006).
+    :func:`~vultron.measure.standing.case_standing` takes it (CEH-08-006),
+    and a reasonable extension by *extension_shares*, this codebase's when
+    ``None`` (CEH-09-030).
     """
+    shares = extension_shares or ExtensionShares()
     ledger = reading_ledger(reading)
     if ledger is None:
         return CaseAnalysis(
             reading=reading,
             standing=None,
             outlive_allowance=outlive_allowance,
+            extension_shares=shares,
         )
     # One walk of the ledger serves the standing, the narrative and the
     # margins.
@@ -234,6 +245,7 @@ def analyse(
         unobservable,
         derived=(history, steps[-1]),
         outlive_allowance=outlive_allowance,
+        extension_shares=shares,
     )
     narrative = case_narrative(ledger, derived=(history, steps))
     margins, missing = _margins(history, standing, narrative, unobservable)
@@ -245,6 +257,7 @@ def analyse(
         margins=margins,
         missing=missing,
         outlive_allowance=outlive_allowance,
+        extension_shares=shares,
     )
 
 
@@ -294,6 +307,7 @@ def analyse_prefix(
     count: int,
     *,
     outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
+    extension_shares: ExtensionShares | None = None,
 ) -> CaseAnalysis:
     """The analysis of *reading*'s first *count* entries alone.
 
@@ -302,14 +316,17 @@ def analyse_prefix(
     its *count*-th entry, read from those entries only, and a hole after
     them does not reach it.  A *count* of 0 is the reading before its first
     entry, which has no standing.  The outlive goal is judged against
-    *outlive_allowance*, as :func:`analyse` judges it.
+    *outlive_allowance*, and a reasonable extension by *extension_shares*,
+    as :func:`analyse` judges them.
 
     Raises:
         ValueError: When *count* is negative or more than the reading's
             entries.
     """
     return analyse(
-        reading_prefix(reading, count), outlive_allowance=outlive_allowance
+        reading_prefix(reading, count),
+        outlive_allowance=outlive_allowance,
+        extension_shares=extension_shares,
     )
 
 
@@ -320,7 +337,8 @@ def point_analysis(analysis: CaseAnalysis, log_index: int) -> CaseAnalysis:
     entries up to and including that one.  The actors keep the names the
     whole reading gives them, so a participant an earlier entry names only
     by its id reads as the rest of the page names it (DRPT-03-007), and the
-    outlive goal is judged against *analysis*'s allowance (CEH-08-006).
+    outlive goal is judged against *analysis*'s allowance (CEH-08-006),
+    and a reasonable extension by its shares (CEH-09-030).
 
     Raises:
         ValueError: When no entry of the reading has *log_index*.
@@ -330,6 +348,7 @@ def point_analysis(analysis: CaseAnalysis, log_index: int) -> CaseAnalysis:
         reading,
         count_through(reading, log_index),
         outlive_allowance=analysis.outlive_allowance,
+        extension_shares=analysis.extension_shares,
     )
     return at_point.model_copy(update={"actor_names": analysis.actor_names})
 

@@ -82,6 +82,7 @@ from vultron.measure.history.public_state import (
 )
 from vultron.measure.history.reached import (
     BY_NAME,
+    ParticipantRoles,
     PxaName,
     ReachedParticipant,
     ReachedState,
@@ -112,6 +113,7 @@ __all__ = [
     "IntervalForm",
     "IntervalOrder",
     "NarrativeLine",
+    "ParticipantRoles",
     "PxaName",
     "ReachedParticipant",
     "ReachedState",

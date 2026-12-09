@@ -22,11 +22,14 @@ from types import ModuleType
 
 import pytest
 
+from vultron.metadata.planning.ci_mirror._registry import MirrorCheck
+from vultron.metadata.planning.ci_mirror._run import CheckStatus, verdict
 from vultron.metadata.planning.heavy_lock import (
     HEAVY_LOCK,
     HEAVY_LOCK_SCRIPT,
     WAIT_EXPIRED,
 )
+from vultron.metadata.planning.targeted_tests import GATE_SLOT_WAIT
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / HEAVY_LOCK_SCRIPT
@@ -372,6 +375,47 @@ def test_a_check_that_waits_too_long_gives_up_unrun(
     assert waiter.returncode == WAIT_EXPIRED
     assert "gave up after 1s waiting for a heavy-check slot" in waiter.stderr
     assert not marker.exists()
+
+
+@pytest.mark.spec("PAD-18-036")
+def test_the_gave_up_line_reads_as_not_run_wherever_it_is_read(
+    lock_dir: Path, env: dict[str, str], tmp_path: Path
+) -> None:
+    """The wrapper's real line is the one the mirror and the skills read.
+
+    The pipeline skills tell a gate that never started from one that failed
+    by ``exit: 75`` plus this line, and the mirror reads it the same way
+    (``verdict``). Feeding the wrapper's own output to that reader keeps the
+    line and its readers from drifting apart.
+    """
+    (lock_dir / "slots").write_text("1\n")
+    where = lock_dir.parent
+    holder = _start(env, BASH, "-c", _holder(where, "h", 0, where / "go"))
+    _await(where / "h.started")
+
+    try:
+        waiter = _run(env, "true", wait=1)
+    finally:
+        (where / "go").touch()
+        _finish(holder)
+
+    log = tmp_path / "gate.log"
+    log.write_text(waiter.stderr)
+    status, reason = verdict(
+        MirrorCheck("gate", None), waiter.returncode, 60, log
+    )
+
+    assert waiter.returncode == WAIT_EXPIRED
+    assert re.search(r"^run-heavy: gave up after 1s\b", waiter.stderr, re.M)
+    assert status is CheckStatus.NO_VERDICT
+    assert reason.startswith("not run: waited 1s for a heavy-check slot")
+
+
+@pytest.mark.spec("PAD-18-036")
+def test_the_gate_waits_less_than_the_wrapper_default() -> None:
+    # The bound is the point: the wrapper's own hour is what kept agents
+    # waiting on a queue CI would have answered sooner (#7176).
+    assert 0 < GATE_SLOT_WAIT < run_heavy.DEFAULT_WAIT
 
 
 def test_an_uncontested_check_prints_nothing_and_keeps_its_status(

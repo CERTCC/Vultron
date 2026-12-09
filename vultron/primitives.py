@@ -35,9 +35,10 @@ This module MUST NOT import from ``vultron.core``, ``vultron.config``,
 import re
 from collections import Counter
 from dataclasses import dataclass
+from fractions import Fraction
 from typing import Annotated, TypeVar
 
-from pydantic import AfterValidator, ValidationError
+from pydantic import AfterValidator, BeforeValidator, Field, ValidationError
 
 _BLANK_MESSAGE = "must be a non-empty string"
 
@@ -174,8 +175,41 @@ class UniqueBy:
         return items
 
 
+def _exact_share(v: object) -> object:
+    """A float as the decimal it was written as, so ``0.1`` is one-tenth
+    and not the binary fraction nearest it; anything else as given.
+
+    Raises:
+        ValueError: When *v* is a boolean, which a YAML ``true`` gives and
+            which is no share.
+    """
+    if isinstance(v, bool):
+        # pydantic reports a ValueError as a validation error; a TypeError
+        # would escape it.
+        raise ValueError(  # noqa: TRY004 — pydantic validator, see above
+            "a share is a number, not a boolean"
+        )
+    if isinstance(v, float):
+        return Fraction(str(v))
+    return v
+
+
+#: A non-negative share, read exactly: ``"1/3"``, ``0.6`` or a
+#: :class:`~fractions.Fraction` (CEH-09-022).
+NonNegativeShare = Annotated[
+    Fraction, BeforeValidator(_exact_share), Field(ge=0)
+]
+#: A share of a whole, more than zero and at most one, read exactly
+#: (CEH-09-027).
+ShareOfWhole = Annotated[
+    Fraction, BeforeValidator(_exact_share), Field(gt=0, le=1)
+]
+
+
 __all__ = [
     "NonEmptyString",
+    "NonNegativeShare",
+    "ShareOfWhole",
     "NormalisedActorId",
     "UniqueBy",
     "UriString",

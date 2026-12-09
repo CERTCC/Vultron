@@ -40,7 +40,7 @@ uv run pyright-changed
 ```
 
 pyright is the project's only type checker.
-`pyright-changed` runs it on the Python files your branch changed against `origin/main` and on the test files that import them, inside the scope `pyrightconfig.json` declares, and passes when no such file changed (PAD-18-026).
+`pyright-changed` runs it on the Python files your branch changed against `origin/main`, inside the scope `pyrightconfig.json` declares, and passes when no such file changed (PAD-18-026).
 A run over a few files takes seconds.
 Add `--list` to see the selected files, or `--base <branch>` when your branch targets another base.
 

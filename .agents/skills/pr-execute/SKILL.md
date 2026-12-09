@@ -411,9 +411,8 @@ uv run ruff check && uv run ruff format --check \
 ```
 
 ruff over the whole repository, and pyright on the branch's changed Python files
-and the test files importing them (PAD-18-026). The whole-project pyright run is
-CI's `lint-pyright` job, and the required `CI gate` refuses a merge until it is
-green (PAD-18-027).
+(PAD-18-026). The whole-project pyright run is CI's `lint-pyright` job, and the
+required `CI gate` refuses a merge until it is green (PAD-18-027).
 `pyright-changed` runs through `run-if-changed.sh`, so the mirror below reuses
 its pass instead of type-checking the files a second time.
 
@@ -473,6 +472,12 @@ gate=$(PYTHONPATH= uv run targeted-tests <scope> --pytest --add <failing test fi
 
 Read the `exit:` line, not just the tail — see `run-tests/SKILL.md` § Constraints.
 A piped form would report 0 for a killed run and this step would push it.
+
+**`exit: 75` with a `run-heavy: gave up after` line** means the gate never
+started: no heavy-check slot came free within its slot wait (PAD-18-036). It
+is not a failure and does not hold the push. Do not rerun it. Go on to the
+mirror and push, and write in the summary comment that the targeted gate was
+left to CI. It adds nothing to `suite_runs.targeted`.
 
 **If the tail output is insufficient**, grep or read `"$logs-gate.log"`
 — **do not re-run the test suite for more output**.

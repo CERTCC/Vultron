@@ -19,10 +19,11 @@ from _pytest.monkeypatch import MonkeyPatch
 
 from test.support.git_repo import git, init_git_repo
 from vultron.metadata.planning import targeted_tests
-from vultron.metadata.planning.heavy_lock import under_heavy_lock
+from vultron.metadata.planning.heavy_lock import HEAVY_LOCK, under_heavy_lock
 from vultron.metadata.planning.targeted_tests import (
     GATE_CEILING,
     GATE_MARKERS,
+    GATE_SLOT_WAIT,
     NO_TEST_GATE,
     build_index,
     gate_argv,
@@ -47,7 +48,7 @@ from vultron.metadata.specs.backstop._model import TestFile
 #: Index into an empty on-disk cache, never the host's (#7036).
 pytestmark = pytest.mark.usefixtures("empty_text_cache")
 
-_GATE_PREFIX = under_heavy_lock(GATE_CEILING)
+_GATE_PREFIX = under_heavy_lock(GATE_CEILING, wait=GATE_SLOT_WAIT)
 
 SOURCE = """\
 def changed_fn():
@@ -805,6 +806,56 @@ def test_pytest_argv_runs_under_the_wall_clock_ceiling(
     """
     argv = pytest_argv(_select(changed, [_change()]))
     assert argv[: len(_GATE_PREFIX)] == list(_GATE_PREFIX)
+
+
+@pytest.mark.spec("PAD-18-036")
+@pytest.mark.parametrize("changed", [["vultron/a/mod.py"], ["uv.lock"]])
+def test_pytest_argv_bounds_the_slot_wait_and_not_the_run(
+    changed: list[str],
+) -> None:
+    """The gate gives up on a busy host after :data:`GATE_SLOT_WAIT` (#7176).
+
+    The limit is the wrapper's ``--wait``, before the ceiling, so it bounds
+    the wait alone: a run that got its slot is ended only by the ceiling.
+    """
+    argv = pytest_argv(_select(changed, [_change()]))
+    after_lock = argv[len(HEAVY_LOCK) :]
+    assert after_lock[:3] == ["--wait", str(GATE_SLOT_WAIT), "--"]
+    assert after_lock[3 : 3 + len(GATE_CEILING)] == list(GATE_CEILING)
+
+
+#: The skill files that tell an agent what the gate's slot wait is, and what
+#: to do when it runs out.
+_SLOT_WAIT_DOCS = (
+    ".agents/skills/run-tests/SKILL.md",
+    ".agents/skills/create-pr/SKILL.md",
+    ".agents/skills/build/SKILL.md",
+)
+
+
+@pytest.mark.spec("PAD-18-036")
+@pytest.mark.parametrize("rel_path", _SLOT_WAIT_DOCS)
+def test_the_skills_state_the_gate_slot_wait_it_has(rel_path: str) -> None:
+    # The skills write the wait out; a changed GATE_SLOT_WAIT must not leave
+    # them naming the old one.
+    text = (Path(__file__).parents[2] / rel_path).read_text(encoding="utf-8")
+    assert f"{GATE_SLOT_WAIT} s" in text
+    assert "run-heavy: gave up after" in text
+
+
+@pytest.mark.spec("PAD-18-036")
+@pytest.mark.parametrize(
+    "rel_path",
+    [
+        ".agents/skills/run-tests/SKILL.md",
+        "docs/developer/how-to/run-tests.md",
+    ],
+)
+def test_the_gave_up_line_shown_carries_the_gate_slot_wait(
+    rel_path: str,
+) -> None:
+    text = (Path(__file__).parents[2] / rel_path).read_text(encoding="utf-8")
+    assert f"run-heavy: gave up after {GATE_SLOT_WAIT}s" in text
 
 
 # ---------------------------------------------------------------------------

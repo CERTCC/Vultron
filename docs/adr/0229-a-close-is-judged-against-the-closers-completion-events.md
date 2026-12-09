@@ -2,8 +2,8 @@
 status: proposed
 date: 2026-12-03
 created: 2026-12-03
-updated: 2026-12-03
-revision: 1
+updated: 2026-12-09
+revision: 2
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the planning interview of Issue #6716; ADR-0182; ADR-0200;
@@ -70,8 +70,10 @@ The decision has five parts.
 4. **A public exploit, observed attacks and global deployment are not completion events.**
    A close before X or A is good.
    Global deployment is not visible to the case, and the case cannot complete it.
-   An attack after the close shows that deployment was not complete somewhere at that time.
-   The measures record that as a fact about the case, and not as a fault of the closer.
+   An attack after the close shows that deployment was not complete somewhere at that time, and that is not a fault of the closer.
+   The measures do not record attacks after a close, or attacks after every deployer in the case deployed.
+   Attacks after a close would reward a participant that keeps its report open when it has nothing more to do that improves the state of the world, even if others still have work.
+   Attacks after the case's deployers deployed add no information: the case cannot know every deployer, so "every deployer in the case deployed" is already a known fact, and it never shows that every deployer installed the fix.
 5. **An action rule may claim that its action breaks no goal.**
    This extends ADR-0216, whose rules claim only that a move serves the vendor.
    A close once the work is done changes no desideratum.
@@ -116,5 +118,5 @@ A test scores one history of each kind: a close after every completion event (me
 ## More Information
 
 The plan note `notes/case-completion.md` holds the rulings with their reasons, the current completion sets, the order of the work and the requirement text that each Task adds.
-The Tasks that carry this decision are children of Epic #6721.
+The Tasks that carry this decision are children of Epic #6969.
 ADR-0227 (proposed in pull request #6913) reads every desideratum $A \prec B$ as "B does not come before A"; part 1 follows that reading, and adds that only the completion events the history contains count.
