@@ -42,7 +42,8 @@ relevant_packages:
 The measures order defensive facts beside the original six events (ADR-0228),
 under one reading of every ordering desideratum (ADR-0227). A case reference's
 three-valued `visibility` and its link to a case Note are built (CM-05-022,
-CM-05-023, CM-05-027, CM-05-028); the rest is not.
+CM-05-023, CM-05-027, CM-05-028), and so is the check that a reference agrees
+with its sender's status (CM-34-015 to CM-34-018); the rest is not.
 
 ## Rulings and Their Reasons
 

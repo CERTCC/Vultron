@@ -53,6 +53,7 @@ A case reference is an object with its own id, which a participant offers and th
 The visibility is the offering participant's claim.
 The CASE_MANAGER verifies it through the `AdmitCaseContentOffer` Evaluator call-out ([CM-34-010](vultron-spec/requirements/case-management.md#cm-34-010)), which judges the whole offered reference, its visibility included, and an admitted reference keeps the visibility as offered ([CM-05-028](vultron-spec/requirements/case-management.md#cm-05-028)).
 The prototype stubs that call-out: by default it holds the offer for the CASE_MANAGER to decide, and a deployment may set it to admit every admissible offer, but it remains a decision point.
+Before that, a reference that implies a public state its sender's own status does not report is refused whole ([CM-34-017](vultron-spec/requirements/case-management.md#cm-34-017); see [A case reference agrees with its sender's status](../topics/case_lifecycle/case_authority_and_trust.md#a-case-reference-agrees-with-its-senders-status)).
 This implementation marks a reference it builds from a report's or a case proposal's links, or from a VINCE case page, as `private`, because the link states no visibility ([CM-05-029](specs/project.md#cm-05-029)).
 
 ## `CasePreview`

@@ -28,7 +28,8 @@ CASE_MANAGER would decline it (RSH-09):
   :class:`BuildItemUpdateOfferNode` build the offered record from
   ``/offered_fields`` and the case as the store holds it, and publish
   ``/offered_record``; the item update refuses an item the case does not
-  hold (CM-34-008).  A product's are in
+  hold (CM-34-008), and the reference one that implies a public state the
+  offerer's own status does not assert (CM-34-016).  A product's are in
   :mod:`vultron.core.behaviors.case.nodes.product_offer_lookups`.
 
 The CASE_MANAGER's decision is refused before anything is sent when it
@@ -62,13 +63,19 @@ from vultron.core.models.case_content_offer import OfferedContent
 from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.product import Product
 from vultron.core.models.vulnerability_item import VulnerabilityItem
-from vultron.core.participants.recipients import may_act_on_case
+from vultron.core.participants.recipients import (
+    listed_participant_record,
+    may_act_on_case,
+)
 from vultron.core.services.case_content import listed_item
 from vultron.core.services.case_content_offer import (
     RecordedContentOffer,
     recorded_content_offer,
 )
 from vultron.core.services.content_offer_admission import require_admissible
+from vultron.core.services.reference_public_state import (
+    reference_status_conflict,
+)
 from vultron.errors import (
     VultronInvalidStateTransitionError,
     VultronNotFoundError,
@@ -218,7 +225,13 @@ class BuildOfferedItemNode(BuildOfferedRecordNode):
 
 
 class BuildOfferedReferenceNode(BuildOfferedRecordNode):
-    """Build the new case reference a participant offers (CM-34-003)."""
+    """Build the new case reference a participant offers (CM-34-003).
+
+    A reference that implies a public state this actor's own status, as its
+    replica records it, does not assert is refused: the CASE_MANAGER would
+    refuse it whole (CM-34-016, CM-34-017).  The reason names each missing
+    state (:func:`reference_status_conflict`).
+    """
 
     def _build(
         self,
@@ -226,11 +239,21 @@ class BuildOfferedReferenceNode(BuildOfferedRecordNode):
         fields: dict[str, object],
         at: datetime,
     ) -> CaseReference:
-        return validated_offered_record(
+        assert self.datalayer is not None
+        assert self.actor_id is not None
+        reference = validated_offered_record(
             CaseReference,
             "case reference is not valid",
             {**fields, **self._authored(case, at)},
         )
+        conflict = reference_status_conflict(
+            reference,
+            listed_participant_record(case, self.datalayer, self.actor_id),
+            self.actor_id,
+        )
+        if conflict is not None:
+            raise VultronValidationError(conflict)
+        return reference
 
 
 class BuildItemUpdateOfferNode(BuildOfferedRecordNode):

@@ -1,0 +1,151 @@
+#!/usr/bin/env python
+
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+
+"""Whether a case reference agrees with its sender's own status (ADR-0228).
+
+A reference whose resource is public and discloses the vul implies public
+awareness (P), and a public reference tagged ``exploit`` implies a public
+exploit (X) (CM-34-015).  Such a reference is valid only when its sender's
+own participant status already asserts that state; the reference never
+adopts the state for the case, which only the Case Owner's authorization of
+a status claim does (RSH-07-001).
+
+The sender's trigger and the CASE_MANAGER ask the same question,
+:func:`reference_status_conflict`, of the sender's participant record as
+each store holds it (CM-34-016, CM-34-017).
+"""
+
+from collections.abc import Sequence
+
+from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.case_reference import (
+    CVE_REFERENCE_TAG_RELS,
+    CaseReference,
+    CaseReferenceVisibility,
+)
+from vultron.core.models.embargo_termination import (
+    ThreatSignal,
+    threat_signals_of,
+)
+from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.states.cs import CS_pxa
+
+#: The ``rel`` a reference tagged ``exploit`` carries on its Link.
+EXPLOIT_REL = CVE_REFERENCE_TAG_RELS["exploit"]
+
+
+def implied_public_signals(reference: CaseReference) -> list[ThreatSignal]:
+    """The public states *reference* implies, in ``P``, ``X`` order.
+
+    A ``public_disclosing`` reference implies P; a public reference, whether
+    or not it discloses the vul, tagged ``exploit`` implies X.  A private
+    reference implies nothing, and neither does a ``public_not_disclosing``
+    one with no ``exploit`` tag (CM-34-015).
+    """
+    signals: list[ThreatSignal] = []
+    if reference.visibility is CaseReferenceVisibility.PUBLIC_DISCLOSING:
+        signals.append(ThreatSignal.P)
+    if reference.visibility.is_public and EXPLOIT_REL in reference.url.rel:
+        signals.append(ThreatSignal.X)
+    return signals
+
+
+def latest_reported_pxa(
+    statuses: Sequence[ParticipantStatus],
+) -> CS_pxa | None:
+    """The most recent P/X/A value *statuses* report, oldest first.
+
+    A status that omits its case status leaves the value it last reported in
+    place rather than resetting it (RSH-09-003).  ``None`` when no status
+    reports one.
+    """
+    pxa: CS_pxa | None = None
+    for status in statuses:
+        if status.case_status is not None:
+            pxa = status.case_status.pxa.state
+    return pxa
+
+
+def asserted_public_signals(
+    participant: CaseParticipant | None,
+) -> set[ThreatSignal]:
+    """The P, X and A *participant*'s recorded status asserts.
+
+    Read from its most recent reported P/X/A (:func:`latest_reported_pxa`).
+    A status asserting X also asserts P: a public exploit makes the vul
+    public (the pX → PX invariant, SM-09-003).  A participant with no record
+    asserts nothing.
+    """
+    if participant is None:
+        return set()
+    pxa = latest_reported_pxa(participant.participant_statuses)
+    if pxa is None:
+        return set()
+    signals = set(threat_signals_of(pxa))
+    if ThreatSignal.X in signals:
+        signals.add(ThreatSignal.P)
+    return signals
+
+
+def unasserted_public_signals(
+    reference: CaseReference, participant: CaseParticipant | None
+) -> list[ThreatSignal]:
+    """The states *reference* implies that *participant*'s status does not
+    assert, in ``P``, ``X`` order; empty when the two agree."""
+    asserted = asserted_public_signals(participant)
+    return [
+        signal
+        for signal in implied_public_signals(reference)
+        if signal not in asserted
+    ]
+
+
+_SIGNAL_WORDS = {
+    ThreatSignal.P: "public awareness (P)",
+    ThreatSignal.X: "a public exploit (X)",
+}
+
+
+def reference_status_conflict(
+    reference: CaseReference,
+    participant: CaseParticipant | None,
+    sender_id: str,
+) -> str | None:
+    """Why *reference* contradicts its sender's status, or ``None``.
+
+    The reason names every state the reference implies and the status of
+    *sender_id*, read from *participant*, does not assert (EH-07-001), so
+    the sender learns what to claim first (CM-34-016, CM-34-017).
+    """
+    missing = unasserted_public_signals(reference, participant)
+    if not missing:
+        return None
+    states = " and ".join(_SIGNAL_WORDS[signal] for signal in missing)
+    return (
+        f"case reference '{reference.id_}' ({reference.visibility.value})"
+        f" implies {states}, which the status of '{sender_id}' does not"
+        " assert; a reference never makes the case public, so claim the"
+        " state in a status first (CM-34-015, ADR-0228)"
+    )
+
+
+__all__ = [
+    "EXPLOIT_REL",
+    "asserted_public_signals",
+    "implied_public_signals",
+    "latest_reported_pxa",
+    "reference_status_conflict",
+    "unasserted_public_signals",
+]

@@ -1,0 +1,317 @@
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+"""A reference that implies a public state agrees with its sender's status.
+
+A ``public_disclosing`` reference implies public awareness (P), and a public
+reference tagged ``exploit`` implies a public exploit (X) (CM-34-015).  The
+offerer's trigger refuses to send one its own status does not support
+(CM-34-016), and the CASE_MANAGER refuses such an offer whole, recording
+nothing and answering only with the refusal notice that names the missing
+state (CM-34-017).  An admitted reference changes no case state: the case
+becomes public only through an authorized status claim (RSH-07-001,
+ADR-0228).
+"""
+
+import pytest
+
+from test.support.content_offer import (
+    CASE_ID,
+    CASE_MANAGER_ID,
+    KINDS,
+    OFFERER_ID,
+    answers,
+    decide,
+    deliver,
+    listed,
+    offer_of,
+    record_reported_pxa,
+    run_offer_trigger,
+    semantic_types,
+    store,
+)
+from test.support.embargo_register import (
+    activate,
+    agree_to_active_embargo,
+    write_consent_rows,
+)
+from test.support.objects import make
+from test.support.refusal_notice import assert_refusal_notice
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.case_reference import (
+    CVE_REFERENCE_TAG_RELS,
+    CaseReference,
+    CaseReferenceLink,
+    CaseReferenceVisibility,
+)
+from vultron.core.models.embargo_termination import ThreatSignal
+from vultron.core.models.use_case_result import (
+    ActivityResult,
+    HandlerDisposition,
+)
+from vultron.core.services.reference_public_state import (
+    asserted_public_signals,
+    implied_public_signals,
+)
+from vultron.core.states.cs import CS_pxa
+from vultron.core.states.em import EM
+from vultron.errors import VultronValidationError
+
+(REFERENCE,) = [kind for kind in KINDS if kind.name == "reference"]
+
+_EXPLOIT = CVE_REFERENCE_TAG_RELS["exploit"]
+_PATCH = CVE_REFERENCE_TAG_RELS["patch"]
+
+_PRIVATE = CaseReferenceVisibility.PRIVATE
+_NOT_DISCLOSING = CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING
+_DISCLOSING = CaseReferenceVisibility.PUBLIC_DISCLOSING
+
+#: The wording each missing state takes in a refusal's reason.
+_MISSING = {"P": "public awareness (P)", "X": "a public exploit (X)"}
+
+#: (visibility, rel, the offerer's reported P/X/A or None, missing states):
+#: each reference that implies a state its sender's status does not assert.
+_CONFLICTS = [
+    pytest.param(_DISCLOSING, [], None, ["P"], id="disclosing-no-status"),
+    pytest.param(_DISCLOSING, [], CS_pxa.pxa, ["P"], id="disclosing-at-pxa"),
+    pytest.param(_DISCLOSING, [], CS_pxa.pxA, ["P"], id="disclosing-at-pxA"),
+    pytest.param(
+        _NOT_DISCLOSING, [_EXPLOIT], None, ["X"], id="exploit-no-status"
+    ),
+    pytest.param(
+        _NOT_DISCLOSING, [_EXPLOIT], CS_pxa.Pxa, ["X"], id="exploit-at-Pxa"
+    ),
+    pytest.param(
+        _DISCLOSING, [_EXPLOIT], None, ["P", "X"], id="disclosing-exploit"
+    ),
+    pytest.param(
+        _DISCLOSING,
+        [_EXPLOIT],
+        CS_pxa.Pxa,
+        ["X"],
+        id="disclosing-exploit-at-Pxa",
+    ),
+]
+
+#: (visibility, rel, the offerer's reported P/X/A or None): each reference
+#: its sender's status supports, or that implies no state at all.
+_AGREEMENTS = [
+    pytest.param(_DISCLOSING, [], CS_pxa.Pxa, id="disclosing-at-Pxa"),
+    # A status asserting X asserts P too (SM-09-003).
+    pytest.param(_DISCLOSING, [], CS_pxa.pXa, id="disclosing-at-pXa"),
+    pytest.param(_NOT_DISCLOSING, [_EXPLOIT], CS_pxa.PXa, id="exploit-at-PXa"),
+    pytest.param(
+        _DISCLOSING, [_EXPLOIT], CS_pxa.PXA, id="disclosing-exploit-at-PXA"
+    ),
+    # A private exploit is held by the participants, not public.
+    pytest.param(_PRIVATE, [_EXPLOIT], None, id="private-exploit"),
+    pytest.param(_NOT_DISCLOSING, [_PATCH], None, id="silent-patch"),
+]
+
+
+def _stores(pxa: CS_pxa | None) -> tuple[SqliteDataLayer, SqliteDataLayer]:
+    """The offerer's and the CASE_MANAGER's stores, each recording the
+    offerer's reported *pxa* when one is given."""
+    offerer, manager = store(OFFERER_ID), store(CASE_MANAGER_ID)
+    if pxa is not None:
+        for dl in (offerer, manager):
+            record_reported_pxa(dl, pxa)
+    return offerer, manager
+
+
+def _trigger(
+    dl: SqliteDataLayer,
+    visibility: CaseReferenceVisibility,
+    rel: list[str],
+) -> ActivityResult:
+    return run_offer_trigger(
+        dl,
+        REFERENCE,
+        OFFERER_ID,
+        visibility=visibility,
+        url=CaseReferenceLink(href="https://example.org/posts/w", rel=rel),
+    )
+
+
+def _reference(
+    visibility: CaseReferenceVisibility, rel: list[str]
+) -> CaseReference:
+    return make(
+        CaseReference,
+        id_=f"{CASE_ID}/references/offered",
+        url=CaseReferenceLink(href="https://example.org/posts/w", rel=rel),
+        visibility=visibility,
+        context=CASE_ID,
+    )
+
+
+@pytest.mark.spec("CM-34-016")
+@pytest.mark.parametrize(("visibility", "rel", "pxa", "missing"), _CONFLICTS)
+def test_the_trigger_refuses_a_reference_its_senders_status_does_not_support(
+    visibility: CaseReferenceVisibility,
+    rel: list[str],
+    pxa: CS_pxa | None,
+    missing: list[str],
+) -> None:
+    """Refused before anything is built or queued, naming each missing
+    state."""
+    offerer, _ = _stores(pxa)
+
+    with pytest.raises(VultronValidationError) as exc_info:
+        _trigger(offerer, visibility, rel)
+
+    message = str(exc_info.value)
+    for state in ("P", "X"):
+        assert (_MISSING[state] in message) is (state in missing), message
+    assert offerer.outbox_list() == []
+
+
+@pytest.mark.spec("CM-34-016")
+@pytest.mark.parametrize(("visibility", "rel", "pxa"), _AGREEMENTS)
+def test_the_trigger_sends_a_reference_its_senders_status_supports(
+    visibility: CaseReferenceVisibility, rel: list[str], pxa: CS_pxa | None
+) -> None:
+    offerer, _ = _stores(pxa)
+
+    _trigger(offerer, visibility, rel)
+
+    (sent,) = [
+        body
+        for body in answers(offerer)
+        if body["type"] == "Offer"
+        and body["object"]["object"]["type"] == "CaseReference"
+    ]
+    assert sent["object"]["object"]["visibility"] == visibility.value
+
+
+@pytest.mark.spec("CM-34-017")
+@pytest.mark.parametrize(("visibility", "rel", "pxa", "missing"), _CONFLICTS)
+def test_the_case_manager_refuses_whole_an_offer_contradicting_its_sender(
+    visibility: CaseReferenceVisibility,
+    rel: list[str],
+    pxa: CS_pxa | None,
+    missing: list[str],
+) -> None:
+    """No ledger entry, no ``Accept`` or ``Reject``, the case unchanged, and
+    one refusal notice naming each missing state."""
+    _, manager = _stores(pxa)
+    offer = offer_of(REFERENCE, record=_reference(visibility, rel))
+
+    result = deliver(manager, REFERENCE, offer)
+
+    assert result.disposition is HandlerDisposition.REFUSED
+    assert semantic_types(manager) == []
+    assert listed(manager, REFERENCE) == []
+    (notice,) = answers(manager)
+    assert_refusal_notice(
+        manager,
+        manager=CASE_MANAGER_ID,
+        refused_id=offer.id_,
+        asserter=OFFERER_ID,
+        reason=" and ".join(_MISSING[state] for state in missing),
+        case_id=CASE_ID,
+    )
+    for state in {"P", "X"} - set(missing):
+        assert _MISSING[state] not in notice["summary"]
+
+
+@pytest.mark.spec("CM-34-017")
+@pytest.mark.parametrize(("visibility", "rel", "pxa"), _AGREEMENTS)
+def test_the_case_manager_holds_an_offer_its_senders_status_supports(
+    visibility: CaseReferenceVisibility, rel: list[str], pxa: CS_pxa | None
+) -> None:
+    _, manager = _stores(pxa)
+
+    result = deliver(
+        manager,
+        REFERENCE,
+        offer_of(REFERENCE, record=_reference(visibility, rel)),
+    )
+
+    assert result.disposition is HandlerDisposition.APPLIED
+    assert semantic_types(manager) == [REFERENCE.offer_type]
+    assert answers(manager) == []
+
+
+@pytest.mark.spec("CM-34-018")
+def test_admitting_a_disclosing_reference_changes_no_case_state() -> None:
+    """The sender's status asserts P, but the case's public state and its
+    embargo stay as they were: only the Case Owner's authorization of a P
+    claim makes the case public (RSH-07-001)."""
+    _, manager = _stores(CS_pxa.Pxa)
+    case = manager.read_case(CASE_ID)
+    assert case is not None
+    activate(case, f"{CASE_ID}/embargoes/active")
+    manager.save(case)
+    write_consent_rows(manager, case)
+    agree_to_active_embargo(manager, case, OFFERER_ID)
+    before = manager.read_case(CASE_ID)
+    assert before is not None
+    assert before.current_status.em.state is EM.ACTIVE
+    offer = offer_of(
+        REFERENCE, record=_reference(_DISCLOSING, [_EXPLOIT, _PATCH])
+    )
+    record_reported_pxa(manager, CS_pxa.PXa)
+
+    deliver(manager, REFERENCE, offer)
+    decide(manager, offer.id_, admit=True)
+
+    after = manager.read_case(CASE_ID)
+    assert after is not None
+    assert listed(manager, REFERENCE) == [f"{CASE_ID}/references/offered"]
+    assert after.current_status.pxa.state is before.current_status.pxa.state
+    assert after.current_status.pxa.state is CS_pxa.pxa
+    assert after.current_status.em.state is before.current_status.em.state
+    assert after.embargo_register == before.embargo_register
+
+
+@pytest.mark.spec("CM-34-015")
+@pytest.mark.parametrize(
+    ("visibility", "rel", "implied"),
+    [
+        (_PRIVATE, [], []),
+        (_PRIVATE, [_EXPLOIT], []),
+        (_NOT_DISCLOSING, [_PATCH], []),
+        (_NOT_DISCLOSING, [_EXPLOIT], [ThreatSignal.X]),
+        (_DISCLOSING, [], [ThreatSignal.P]),
+        (_DISCLOSING, [_EXPLOIT], [ThreatSignal.P, ThreatSignal.X]),
+    ],
+    ids=str,
+)
+def test_what_a_reference_implies(
+    visibility: CaseReferenceVisibility,
+    rel: list[str],
+    implied: list[ThreatSignal],
+) -> None:
+    assert implied_public_signals(_reference(visibility, rel)) == implied
+
+
+@pytest.mark.spec("CM-34-016")
+def test_a_status_omitting_its_case_status_keeps_the_last_reported_value() -> (
+    None
+):
+    """A later status that reports no P/X/A does not reset the one before
+    (RSH-09-003), so the sender still asserts P."""
+    manager = store(CASE_MANAGER_ID)
+    record_reported_pxa(manager, CS_pxa.Pxa)
+    case = manager.read_case(CASE_ID)
+    assert case is not None
+    record = manager.read(case.actor_participant_index[OFFERER_ID])
+    assert isinstance(record, CaseParticipant)
+    latest = record.participant_statuses[-1].model_copy(
+        update={"id_": f"{record.id_}/statuses/later", "case_status": None}
+    )
+    record.add_participant_status(latest)
+
+    assert asserted_public_signals(record) == {ThreatSignal.P}
+    assert asserted_public_signals(None) == set()

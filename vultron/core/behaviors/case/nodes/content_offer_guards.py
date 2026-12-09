@@ -25,6 +25,9 @@
   with that check's reason (CM-34-004, CM-36-006).
 - :class:`OfferIsAdmissibleNode` — the offer may be admitted, so an
   automatic admission goes ahead rather than failing the run (CM-34-010).
+- :class:`OfferedReferenceAgreesWithOffererStatusNode` — a reference offer
+  implies no public state its sender's recorded status does not assert; one
+  that does is refused whole, before the commit (CM-34-017).
 
 Each reads the case from ``/case_id`` (BTND-01-008); the decision nodes
 they gate are in :mod:`vultron.core.behaviors.case.nodes.content_offer`.
@@ -48,10 +51,16 @@ from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
 )
-from vultron.core.behaviors.idempotency import SilentIdempotencyGuardMixin
+from vultron.core.behaviors.idempotency import (
+    DeclaredRefusalMixin,
+    SilentIdempotencyGuardMixin,
+)
+from vultron.core.behaviors.node_logger import fail_with_reason
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_content_offer import CaseContentOfferKind
+from vultron.core.models.case_reference import CaseReference
+from vultron.core.participants.recipients import listed_participant_record
 from vultron.core.services.case_content import case_lists
 from vultron.core.services.case_content_offer import (
     has_offered_record,
@@ -62,6 +71,9 @@ from vultron.core.services.case_products import held_product
 from vultron.core.services.content_offer_admission import (
     OfferCheck,
     require_admissible,
+)
+from vultron.core.services.reference_public_state import (
+    reference_status_conflict,
 )
 from vultron.errors import (
     VultronInvalidStateTransitionError,
@@ -273,9 +285,76 @@ class OfferIsAdmissibleNode(
         return Status.SUCCESS
 
 
+class OfferedReferenceAgreesWithOffererStatusNode(
+    DeclaredRefusalMixin,
+    _OfferKeysMixin,
+    ReceivedRequestInputMixin,
+    DataLayerActionWithPorts,
+):
+    """Guard: the offered reference agrees with its sender's status (CM-34-017).
+
+    A reference that implies public awareness or a public exploit
+    (CM-34-015) is valid only when its sender's recorded participant status
+    already asserts that state (ADR-0228).  A precondition guard, so a
+    refusal ends the tree before the commit: nothing is recorded, no
+    ``Accept`` or ``Reject`` is sent, and the factory's refusal notice
+    carries this guard's reason, naming each missing state, to the sender
+    (CLP-02-005, CLP-05-001).  The reference never changes the case's state
+    either way: only an authorized status claim does (RSH-07-001).
+
+    Reads the case from ``/case_id``, the reference from the offer as
+    received, through the trigger port (intake has archived it), and the
+    sender from the received offer; the sender's record is the one the
+    case's roster lists for it.  A sender the case does not list was
+    refused by the sender guard before this runs.  It reads only, so it
+    takes the action base for the port it reads through.
+
+    Returns:
+        SUCCESS when the reference implies no state its sender's status
+        does not assert.
+
+        FAILURE, a declared refusal, when it does.
+    """
+
+    def __init__(self, name: str | None = None) -> None:
+        super().__init__(name=name or self.__class__.__name__)
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer()) is not None:
+            return f
+        assert self.datalayer is not None
+        sender_id = self._received_sender_id()
+        if sender_id is None:
+            raise VultronWiringError(
+                f"{self.name}: the run carries no sender to check"
+            )
+        case, failure = self._require_case(self.case_id)
+        if failure is not None:
+            return failure  # Regime 1 (ADR-0087)
+        reference = self._require_trigger_activity_port().held_offered_content(
+            self.offer_id
+        )
+        if not isinstance(reference, CaseReference):
+            raise VultronWiringError(
+                f"{self.name}: offer '{self.offer_id}' carries a"
+                f" {type(reference).__name__}, not a case reference"
+            )
+        conflict = reference_status_conflict(
+            reference,
+            listed_participant_record(case, self.datalayer, sender_id),
+            sender_id,
+        )
+        if conflict is None:
+            return Status.SUCCESS
+        # A fact at DEBUG; the received runner logs the refusal (SL-03-003).
+        fail_with_reason(self, conflict)
+        return self._refuse(conflict)
+
+
 __all__ = [
     "OfferFailsCheckNode",
     "OfferIsAdmissibleNode",
+    "OfferedReferenceAgreesWithOffererStatusNode",
     "OfferIsNotAnsweredNode",
     "OfferIsNotARepeatNode",
 ]
