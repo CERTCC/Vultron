@@ -49,6 +49,7 @@ from vultron.measure.preferences import (
     TermsRule,
     path_preferences,
 )
+from vultron.measure.preferences.reasonable import FirstEmbargo
 from vultron.measure.standing import case_standing
 
 P, A, R = TermsDecision.PROPOSE, TermsDecision.ACCEPT, TermsDecision.REJECT
@@ -207,6 +208,20 @@ def test_the_length_runs_from_the_activation_not_the_proposal() -> None:
     case.start(E1, day(50), committed_at=day(10))
     case.propose(E2, day(61), committed_at=day(11))
     assert case.mark(P, E2).small is False
+
+
+@pytest.mark.spec("CEH-09-020")
+def test_terms_the_check_cannot_measure_are_not_small() -> None:
+    """Terms or a first embargo stating no end time, and a view before the
+    first embargo was activated, add no time the check can read."""
+    first = FirstEmbargo(log_index=3, start=day(0), end_time=day(40))
+    share = Fraction(1, 4)
+    assert first.is_small(day(45), 3, share) is True
+    assert first.is_small(None, 3, share) is False
+    assert first.is_small(day(45), 2, share) is False
+    endless = FirstEmbargo(log_index=3, start=day(0), end_time=None)
+    assert endless.is_small(day(45), 3, share) is False
+    assert FirstEmbargo.of(TermsHistory().history()) is None
 
 
 @pytest.mark.spec("CEH-09-022")

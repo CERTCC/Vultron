@@ -39,6 +39,7 @@ from fractions import Fraction
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
+from vultron.enums.roles import CVDRole
 from vultron.measure.history import (
     CaseEventHistory,
     CaseEventKind,
@@ -46,11 +47,11 @@ from vultron.measure.history import (
 )
 from vultron.measure.history.kinds import CONSENT_EVENT_KINDS
 
-#: The roles that never make a participant counted on their own: the
-#: CASE_MANAGER relays and records, and never answers.
-_MANAGER_ONLY = ("CASE_MANAGER",)
+#: The roles of a participant whose only role is CASE_MANAGER: it relays
+#: and records, and never answers, so it is not counted.
+_MANAGER_ONLY = (CVDRole.CASE_MANAGER.name,)
 #: The role whose holder decides, so is never counted.
-_CASE_OWNER = "CASE_OWNER"
+_CASE_OWNER = CVDRole.CASE_OWNER.name
 
 _STATE_OF: dict[CaseEventKind, EmbargoConsentState] = {
     kind: state for state, kind in CONSENT_EVENT_KINDS.items()
