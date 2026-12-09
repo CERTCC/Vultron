@@ -66,30 +66,35 @@ from vultron.core.services.basis_evidence import (
 _ACTOR_ID = RUN_KEYS["actor_id"]
 
 
-def _withhold_adoption(
-    node: py_trees.behaviour.Behaviour,
-    case_id: str | None,
-    reason: str,
-    actor_id: str | None,
-) -> Status:
-    """Record *reason* on *node*, log the withheld adoption; ``FAILURE``.
+class _WithholdsAdoption(py_trees.behaviour.Behaviour):
+    """A node that can withhold the adoption of a received status's claim.
 
     A withheld adoption is not a refusal: the status is still recorded, so
-    the line is INFO and carries no ``REFUSED`` group (RSH-09-017,
-    SL-03-002).
+    its line is INFO and carries no ``REFUSED`` group (RSH-09-017,
+    SL-03-002).  Each node says where it reads the case and actor ids.
     """
-    node.feedback_message = reason
-    node_logger(node).info(
-        "%s: case '%s' does not adopt: %s (actor_id=%s)",
-        node.name,
-        case_id,
-        reason,
-        actor_id,
-    )
-    return Status.FAILURE
+
+    def _adoption_ids(self) -> tuple[str | None, str | None]:
+        """The case id and the executing actor's id, for the log line."""
+        raise NotImplementedError
+
+    def _withhold(self, reason: str) -> Status:
+        """Record *reason*, log the withheld adoption, and return ``FAILURE``."""
+        case_id, actor_id = self._adoption_ids()
+        self.feedback_message = reason
+        node_logger(self).info(
+            "%s: case '%s' does not adopt: %s (actor_id=%s)",
+            self.name,
+            case_id,
+            reason,
+            actor_id,
+        )
+        return Status.FAILURE
 
 
-class _ReceivedClaimConditionNode(DataLayerConditionWithPorts):
+class _ReceivedClaimConditionNode(
+    DataLayerConditionWithPorts, _WithholdsAdoption
+):
     """A condition on the P, X or A claims of the received status.
 
     Reads the case id from ``/case_id`` and the received status's id from
@@ -116,9 +121,8 @@ class _ReceivedClaimConditionNode(DataLayerConditionWithPorts):
         """The case id and the received status's id the node reads."""
         return act_value(self, CASE_ID, str), act_value(self, OBJECT_ID, str)
 
-    def _withhold(self, case_id: str, reason: str) -> Status:
-        """Log why the adoption is withheld, and return ``FAILURE``."""
-        return _withhold_adoption(self, case_id, reason, self.actor_id)
+    def _adoption_ids(self) -> tuple[str | None, str | None]:
+        return act_value(self, CASE_ID, str), self.actor_id
 
 
 class PublicStateClaimsSupportedNode(_ReceivedClaimConditionNode):
@@ -154,7 +158,6 @@ class PublicStateClaimsSupportedNode(_ReceivedClaimConditionNode):
             return Status.SUCCESS
         signals = "".join(unsupported)
         return self._withhold(
-            case_id,
             f"status '{status_id}' claims {signals} with no supporting"
             " evidence (RSH-07-010)",
         )
@@ -183,7 +186,9 @@ class NoNewPublicStateClaimNode(_ReceivedClaimConditionNode):
         return Status.FAILURE if claims else Status.SUCCESS
 
 
-class VerificationWithholds(py_trees.decorators.PassThrough):
+class VerificationWithholds(
+    _WithholdsAdoption, py_trees.decorators.PassThrough
+):
     """Pass the verification call-out's answer on, and log a *no*.
 
     A *no* withholds the adoption, never the record of the status
@@ -209,12 +214,15 @@ class VerificationWithholds(py_trees.decorators.PassThrough):
         if status != Status.FAILURE:
             return status
         # The call-out seam sets a *no*'s reason, which the answer requires.
-        return _withhold_adoption(
-            self,
-            value_if_set(self._act, CASE_ID.path),
+        return self._withhold(
             f"status '{value_if_set(self._act, OBJECT_ID.path)}' claims"
             " P, X or A with evidence that is not verified to support it"
-            f" (RSH-07-009): {self.decorated.feedback_message}",
+            f" (RSH-07-009): {self.decorated.feedback_message}"
+        )
+
+    def _adoption_ids(self) -> tuple[str | None, str | None]:
+        return (
+            value_if_set(self._act, CASE_ID.path),
             value_if_set(self._act, _ACTOR_ID.path),
         )
 
