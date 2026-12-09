@@ -246,9 +246,9 @@ Run the appropriate suite based on PR type:
 
 ```bash
 # Linters only — no Python changed. Each tool reads its scope from config.
-# ruff over the repository, pyright on the changed files and their test
-# importers: the whole-project pyright run is CI's (PAD-18-026, PAD-18-027).
-# pyright-changed goes through run-if-changed.sh, so Phase 3c reuses the pass.
+# ruff over the repository, pyright on the changed files: the whole-project
+# pyright run is CI's (PAD-18-026, PAD-18-027). pyright-changed goes through
+# run-if-changed.sh, so Phase 3c reuses the pass.
 G=.agents/skills/shared/run-if-changed.sh
 uv run ruff check && uv run ruff format --check
 "$G" pyright-changed-main vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed
@@ -272,12 +272,11 @@ uv run ruff check && "$G" pyright-changed-main vultron/ test/ pyrightconfig.json
 ```
 
 ruff over the whole repository, and pyright on the branch's changed Python
-files and the test files importing them (PAD-18-026). The whole-project
-pyright run is CI's `lint-pyright` job, and the required `CI gate` refuses a
-merge until it is green (PAD-18-027). A pyright finding in an unchanged file
-under `vultron/`, such as a caller of a changed signature, is therefore
-invisible here and arrives in CI's first round; that is expected, not a gate
-failure.
+files (PAD-18-026). The whole-project pyright run is CI's `lint-pyright` job,
+and the required `CI gate` refuses a merge until it is green (PAD-18-027). A
+pyright finding in an unchanged file, such as a caller of a changed signature,
+is therefore invisible here and arrives in CI's first round; that is expected,
+not a gate failure.
 
 Stop on a non-zero `lint exit:` — a lint failure must not be masked by the
 test step's status. Then the targeted set, over the freshened branch's diff
@@ -363,11 +362,11 @@ Run CI's cheap pull-request checks on the whole branch diff, last, right before
 the push (PAD-18-021). The gate above does not cover them. The mirror runs CI's
 generated-file sync, front matter, ADR index, spec-lint, Markdown and workflow
 checks — the ones that answer in a few minutes — on whatever PR type this is,
-and pyright on the branch's changed files and their test importers. It runs
-none of CI's expensive checks: whole-project pyright, the spec-corpus suite,
-the guard tests and the site build are CI's, and the required `CI gate` judges
-the jobs that run them (PAD-18-023, PAD-18-031). The tree must be clean: commit
-every fix from Phases 3 and 3b first.
+and pyright on the branch's changed files. It runs none of CI's expensive
+checks: whole-project pyright, the spec-corpus suite, the guard tests and the
+site build are CI's, and the required `CI gate` judges the jobs that run them
+(PAD-18-023, PAD-18-031). The tree must be clean: commit every fix from Phases
+3 and 3b first.
 
 ```bash
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
