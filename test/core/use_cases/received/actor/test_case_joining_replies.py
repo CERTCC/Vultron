@@ -654,6 +654,7 @@ def _rm_history(joining: _JoiningCase) -> list[RM]:
 
 
 @pytest.mark.spec("CM-11-011")
+@pytest.mark.spec("HP-00-002")
 @pytest.mark.parametrize(
     ("reply", "expected"),
     [

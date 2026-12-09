@@ -95,6 +95,7 @@ def test_an_id_or_reference_field_takes_a_uri(field: str, value: str) -> None:
     parse_activity(body)
 
 
+@pytest.mark.spec("OID-01-001")
 @pytest.mark.spec("MV-05-001")
 @pytest.mark.parametrize("value", _NOT_URIS)
 @pytest.mark.parametrize("field", _URI_FIELDS)
@@ -127,6 +128,7 @@ def _note(**fields: object) -> dict[str, Any]:
     return note
 
 
+@pytest.mark.spec("OID-01-001")
 @pytest.mark.spec("MV-05-001")
 @pytest.mark.parametrize(
     ("note", "where"),

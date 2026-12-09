@@ -25,9 +25,18 @@ groups:
       Unit tests in `test/core/models/test_new_object_id.py` check the shared minter
       `new_object_id()`: `test_default_is_urn_uuid_with_a_version_4_uuid` asserts that
       its default is a `urn:uuid:` URI with a version 4 UUID, and
-      `test_default_is_not_a_bare_uuid` asserts that it is not a bare UUID. They call
-      the minter directly; they do not build an object to check that it takes its ID
-      from the minter, and they do not check IDs a sender supplies.
+      `test_default_is_not_a_bare_uuid` asserts that it is not a bare UUID. In
+      `test/core/models/test_object_ids_are_full_uris.py`,
+      `test_an_object_built_without_an_id_takes_a_full_uri` builds every class in the
+      wire `VOCABULARY` and the core `CORE_VOCABULARY` with no id and asserts that its
+      id is a full URI, and `test_every_id_in_a_sealed_activity_is_a_full_uri` asserts
+      that every `id`, at any depth, of every activity the trigger port seals is a full
+      URI. For the IDs a sender supplies,
+      `test_an_id_or_reference_field_that_is_not_a_uri_is_refused` in
+      `test/wire/as2/test_reference_fields_are_uris.py` asserts that the parser refuses
+      an activity whose `id`, or any reference field, holds a string with no URI scheme,
+      and `test_an_inline_object_s_id_or_reference_is_read_at_its_depth` asserts the
+      same of an inline object's `id` and references.
     stories:
     - story_2022_029
     - story_2022_030

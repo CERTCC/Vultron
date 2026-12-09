@@ -1619,6 +1619,7 @@ class TestParticipantStatusLogEntryCascade:
         assert list(dl.outbox_list()) == outbox_before
 
     @pytest.mark.spec("CM-23-018")
+    @pytest.mark.spec("RSH-06-006")
     def test_status_update_from_a_closed_sender_is_refused(
         self, make_payload: Callable[..., Any]
     ) -> None:
@@ -2138,6 +2139,7 @@ class TestParticipantStatusSubjectIsTheSender:
         ]
 
     @pytest.mark.spec("RSH-08-007")
+    @pytest.mark.spec("PRM-06-001")
     def test_a_participant_writing_onto_another_record_is_refused(
         self,
     ) -> None:
@@ -2167,6 +2169,7 @@ class TestParticipantStatusSubjectIsTheSender:
         self._assert_one_notice_to(dl, _SUBJ_REPORTER)
 
     @pytest.mark.spec("RSH-08-007")
+    @pytest.mark.spec("PRM-06-001")
     def test_a_participant_writing_an_rm_status_onto_another_record_is_refused(
         self,
     ) -> None:
@@ -2185,6 +2188,7 @@ class TestParticipantStatusSubjectIsTheSender:
         self._assert_one_notice_to(dl, _SUBJ_VENDOR)
 
     @pytest.mark.spec("RSH-08-007")
+    @pytest.mark.spec("PRM-06-001")
     def test_a_participant_asserting_its_own_status_is_admitted(self) -> None:
         from vultron.core.models.dimensions import VfDimension
         from vultron.core.states.cs import CS_vf

@@ -1743,6 +1743,13 @@ groups:
       CASE_MANAGER's applying the owner's activation of a revision leaves the revision
       `ACTIVE`, the embargo it replaces `SUPERSEDED` and EM `ACTIVE`, and that a replica
       reaches the same register from the ledger broadcast.
+      `test_the_activation_and_the_supersede_are_one_register_step` in
+      `test/core/use_cases/received/test_msm07_activation_supersedes_in_one_step.py`
+      records every embargo-register step applied while the CASE_MANAGER handles the
+      owner's activation of a revision, and again while a replica copies it from the
+      ledger. It asserts that every step that activates the revision also supersedes the
+      embargo in force, that no step leaves a register with only one of the two moved,
+      and that the decision is committed as a single `activate_embargo_on_case` entry.
     relationships:
     - rel_type: uses_definition
       spec_id: VAM-05-008

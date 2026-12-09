@@ -78,8 +78,15 @@ groups:
       `test_case_actor_spoofed_sender_fails` sends a chain-consistent entry from an
       actor that is not the case's CASE_MANAGER and asserts that the tree fails and
       stores no entry. `test_case_actor_legit_sender_accepted` sends the same entry from
-      the CASE_MANAGER and asserts that the replica stores it. The tests check the
-      replica side: a replica takes entries only from the CASE_MANAGER.
+      the CASE_MANAGER and asserts that the replica stores it. An integration test,
+      `test_no_replica_emits_an_entry_whatever_it_does` in
+      `test/core/use_cases/received/test_only_the_case_manager_writes_the_ledger.py`,
+      runs the replicas' own case-changing triggers, delivers a peer's assertion to a
+      replica directly and sends a replica a request to replay the ledger. It asserts
+      that only the CASE_MANAGER's outbox holds an `Add` of a ledger entry, inline or by
+      reference, and that
+      every entry each replica stores is one the CASE_MANAGER committed, at the same
+      index with the same hash.
     stories:
     - story_2026_023
     - story_2022_106
@@ -123,8 +130,12 @@ groups:
       the mint sits behind the ledger-authority guard.
       `test_create_log_entry_node_writes_log_entry_to_blackboard` in
       `test/core/behaviors/sync/nodes/test_chain.py` asserts that the entry node builds
-      an entry for the act's case. The tests run the commit tree directly, not a
-      received use case from end to end.
+      an entry for the act's case. An integration test,
+      `test_each_admitted_assertion_appends_its_entry` in
+      `test/core/use_cases/received/test_case_manager_ledger_commits.py`, delivers a
+      participant's note, P report and engagement to the CASE_MANAGER through the
+      received use cases. For each admitted assertion it asserts that the ledger gains,
+      after the entries already there, an entry that commits that act.
     stories:
     - story_2026_069
     - story_2022_074
@@ -684,14 +695,23 @@ groups:
       participant may do. If any other source could set them, two replicas at the same
       ledger position could disagree about who is in the case.
     verification: >-
-      An integration test, `test_membership_and_case_state_come_only_from_the_ledger` in
-      `test/core/use_cases/received/test_replica_projection.py`, delivers the Case
+      Integration tests deliver case changes to a replica by routes other than the
+      ledger. `test_membership_and_case_state_come_only_from_the_ledger` in
+      `test/core/use_cases/received/test_replica_projection.py` delivers the Case
       Owner's P report and its engage activity to a replica directly, and also to the
       CASE_MANAGER. It asserts that the replica refuses both and that its roster, case
       statuses, RM state and CS state do not change. After the replica replays the
       CASE_MANAGER's ledger, it asserts that the replica's case file equals the
-      CASE_MANAGER's, with the new RM and P states. The test checks one source other
-      than the ledger: activities delivered to the replica directly.
+      CASE_MANAGER's, with the new RM and P states. In
+      `test/core/use_cases/received/test_only_the_case_manager_writes_the_ledger.py`,
+      `test_a_replicas_own_triggers_change_no_membership_or_state` runs the Owner's own
+      status and remove-participant triggers and asserts that its roster, removals, RM
+      states, case statuses and CS state change only when the CASE_MANAGER's entries are
+      applied. `test_a_replica_equals_its_rebuild_from_the_ledger_alone` sends a replica
+      its peers' P report and engagement directly, asserts that it refuses both and that
+      its roster, removals, RM states, case statuses and CS state are unchanged, and
+      asserts that after the ledger is applied its case file equals one rebuilt from the
+      ledger alone in an empty store.
     stories:
     - story_2026_057
   - id: CLP-04-007
@@ -1726,8 +1746,16 @@ groups:
       builder refuses a `context` that names another case.
       `test_a_context_naming_another_case_inline_is_refused` in
       `test/core/behaviors/sync/nodes/test_canonical_entry.py` asserts that the ledger
-      refuses an entry whose snapshot `context` names another case. The list of builders
-      does not include the `ParticipantStatus` builder.
+      refuses an entry whose snapshot `context` names another case. Integration tests in
+      `test/core/use_cases/received/test_participant_status_context.py` run the two
+      production `ParticipantStatus` builders on a case that holds a report.
+      `test_the_status_entries_of_a_case_made_from_a_report_name_the_case` creates a
+      case from a report and asserts that every `Add(ParticipantStatus)` entry, and the
+      status it carries, names the case.
+      `test_a_participants_status_report_names_the_case_not_its_report` runs a
+      participant's status trigger once the case holds the participant's report and
+      asserts that the `Add(ParticipantStatus)` it sends, its status, and the
+      CASE_MANAGER's ledger entry for it name the case URI, not the report URI.
     stories:
     - story_2026_062
     - story_2022_030
@@ -4493,7 +4521,18 @@ groups:
       meaningless and breaks hash-chain verification (which is scoped per case).
     verification: >-
       A unit test in `test/core/models/test_clp_14_15_invariants.py` appends an entry to
-      a `CaseLedger` and asserts that the entry names the ledger's own case.
+      a `CaseLedger` and asserts that the entry names the ledger's own case. Integration
+      tests in `test/core/use_cases/received/test_case_manager_ledger_commits.py` run a
+      CASE_MANAGER store that manages two cases.
+      `test_two_cases_in_one_store_keep_their_ledgers_apart` delivers assertions for
+      both, interleaved, then reads every entry in the store and splits them by the case
+      each names. It asserts that each case's entries run from index 0 with no gap, each
+      linked to the one before it and the first to that case's own genesis hash, and
+      that each case's chain commits every act sent for that case and none sent for the
+      other.
+      `test_a_commit_of_another_cases_act_into_this_ledger_is_refused` hands the commit
+      tree, for one case, an act whose `context` names the other case, and asserts that
+      the commit fails and that neither ledger gains an entry.
     adr:
     - ADR-0079
     stories:
@@ -4879,7 +4918,12 @@ groups:
       and
       `test/core/behaviors/sync/nodes/test_chain_timestamp_guard.py::test_create_log_entry_node_records_same_actor_timestamp_regression`
       asserts that the commit node succeeds and reports the regression as a warning, so
-      neither refuses it. `test/core/models/test_clp_14_15_invariants.py` asserts that
+      neither refuses it. `test_an_earlier_claimed_time_takes_the_next_index` in
+      `test/core/use_cases/received/test_case_manager_ledger_commits.py` delivers a
+      participant's two notes to the CASE_MANAGER, the second claiming an earlier time
+      than the first. It asserts that the second is committed at the next index after
+      the first, as the ledger's tail, chained to the first: the order of arrival, not
+      of claimed time. `test/core/models/test_clp_14_15_invariants.py` asserts that
       entries appended to the `CaseLedger` model are indexed in the order they were
       appended.
     adr:
