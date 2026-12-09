@@ -52,6 +52,14 @@ as an option).  Only the first
 publication makes the case public; a later one changes no state and grades
 nothing.  Telling a publication from a leak is #6732.
 
+Beside the band-based grade, a step whose option has a band is graded goal
+by goal (ADR-0235): **not beaten** when no option open before the entry beats
+it, or **beaten** when one does, naming each such option and the desiderata on
+which it does better.  Every such grade lists what the step gained and lost,
+each with its state change, and what a trade traded for what
+(:func:`point_goals`).  The chance, not graded and no-change marks keep
+their meaning and get no such grade.
+
 An entry is one step, so it gets one mark.  When it changes several machines,
 the first machine in this order decides: the public state, a fix path, the
 embargo, report management.  A case-state event drives the others, as a
@@ -69,10 +77,22 @@ here:
   an entry took (:func:`taken_option`).
 * :mod:`~vultron.measure.advice.hindsight.chance` — when an entry's change
   is chance.
+* :mod:`~vultron.measure.advice.hindsight.beaten` — the step graded goal
+  by goal: beaten or not beaten (:func:`point_goals`).
 * :mod:`~vultron.measure.advice.hindsight.grade` — the mark itself
   (:func:`hindsight_mark`).
 """
 
+from vultron.measure.advice.hindsight.beaten import (
+    BeatingOption,
+    GoalChange,
+    JudgedPoint,
+    StepGoals,
+    Verdict,
+    judged_point,
+    point_goals,
+    step_goals,
+)
 from vultron.measure.advice.hindsight.chance import (
     embargo_ended_on_own_terms,
 )
@@ -117,14 +137,22 @@ __all__ = [
     "REGISTER_PROBLEM",
     "SHADED",
     "UNLISTED_CHANCE",
+    "BeatingOption",
+    "GoalChange",
     "HindsightMark",
+    "JudgedPoint",
     "NarrativeMark",
+    "StepGoals",
+    "Verdict",
     "advice_gap",
     "consent_entries",
     "embargo_ended_on_own_terms",
+    "judged_point",
     "hindsight_mark",
     "no_band",
     "owns_state",
+    "point_goals",
     "register_trigger",
+    "step_goals",
     "taken_option",
 ]
