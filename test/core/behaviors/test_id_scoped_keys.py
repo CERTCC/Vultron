@@ -14,11 +14,16 @@
 
 import pytest
 
+from vultron.core.behaviors.case.nodes.participant.roles import (
+    suggested_roles_key,
+)
+from vultron.core.behaviors.case.nodes.suggest_actor.recorded_offer import (
+    recorded_offer_answer_key,
+)
 from vultron.core.behaviors.helpers.object_nodes import (
     ReadObject,
     UpdateObject,
 )
-from vultron.core.behaviors.id_keys import id_scoped_key
 
 _SAME_LAST_SEGMENT = (
     "https://a.example/objects/1",
@@ -26,12 +31,16 @@ _SAME_LAST_SEGMENT = (
 )
 
 
+def _read_key(object_id: str) -> str:
+    return ReadObject(table="t", object_id=object_id).blackboard_key
+
+
 @pytest.mark.spec("BTND-03-005")
 @pytest.mark.spec("OID-03-001")
 def test_the_key_has_no_slash_and_is_not_the_raw_uri() -> None:
     object_id = "https://example.org/objects/report-1"
 
-    key = id_scoped_key("object", object_id)
+    key = _read_key(object_id)
 
     assert key.startswith("object_")
     assert "/" not in key
@@ -41,24 +50,28 @@ def test_the_key_has_no_slash_and_is_not_the_raw_uri() -> None:
 def test_the_same_id_always_gives_the_same_key() -> None:
     object_id = "https://example.org/objects/report-1"
 
-    assert id_scoped_key("object", object_id) == id_scoped_key(
-        "object", object_id
-    )
+    assert _read_key(object_id) == _read_key(object_id)
 
 
 @pytest.mark.spec("MV-05-002")
 def test_two_ids_that_end_alike_get_two_keys() -> None:
     first, second = _SAME_LAST_SEGMENT
 
-    assert id_scoped_key("object", first) != id_scoped_key("object", second)
+    assert _read_key(first) != _read_key(second)
 
 
-def test_two_nouns_for_one_id_get_two_keys() -> None:
+def test_every_noun_hashes_the_id_the_same_way() -> None:
+    """One id gives one ``id_hash`` part, whichever noun the key names."""
     object_id = _SAME_LAST_SEGMENT[0]
+    keys = {
+        "object": _read_key(object_id),
+        "suggested_roles": suggested_roles_key(object_id),
+        "recorded_offer_answer": recorded_offer_answer_key(object_id),
+    }
 
-    assert id_scoped_key("object", object_id) != id_scoped_key(
-        "suggested_roles", object_id
-    )
+    hashes = {key.removeprefix(f"{noun}_") for noun, key in keys.items()}
+    assert len(hashes) == 1
+    assert len(set(keys.values())) == len(keys)
 
 
 @pytest.mark.spec("MV-05-002")

@@ -38,7 +38,6 @@ from vultron.core.behaviors.helpers import (
     UpdateObject,
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
-from vultron.core.behaviors.id_keys import id_scoped_key
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.report import VulnerabilityReport
@@ -492,7 +491,9 @@ def test_read_object_stores_in_blackboard(
 ) -> None:
     """Verify ReadObject stores retrieved object in blackboard."""
     # The key is scoped by the whole id (MV-05-002, BTND-03-004).
-    key = id_scoped_key("object", "https://example.org/objects/test-123")
+    key = ReadObject(
+        table="t", object_id="https://example.org/objects/test-123"
+    ).blackboard_key
 
     # Create sequence: Read object, then check blackboard
     class CheckBlackboard(DataLayerCondition):

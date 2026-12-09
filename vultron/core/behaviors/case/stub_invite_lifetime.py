@@ -237,19 +237,6 @@ def invitee_record(
     return record if isinstance(record, CaseParticipant) else None
 
 
-def invitee_record_in_case(
-    dl: CasePersistence, case_id: str, invitee_id: str
-) -> CaseParticipant | None:
-    """The invitee's participant record in the case *case_id*, or ``None``.
-
-    ``None`` too when the store holds no such case.  The record is found
-    through the case's ``actor_participant_index`` (:func:`invitee_record`,
-    CM-19-003), never by building an id from the invitee's (MV-05-002).
-    """
-    case = dl.read_case(case_id)
-    return invitee_record(dl, case, invitee_id) if case is not None else None
-
-
 def awaiting_stub_reply(participant: CaseParticipant | None) -> bool:
     """True when *participant* is an invitee that has neither joined nor closed.
 

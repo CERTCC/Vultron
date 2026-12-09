@@ -35,19 +35,14 @@ from datetime import datetime
 
 from py_trees.common import Status
 
-from vultron.core.behaviors.act_key_ports import (
-    act_key_ports,
-    act_key_remappings,
-    act_value,
+from vultron.core.behaviors.case.nodes.invitee_record_reader import (
+    InviteeRecordReader,
 )
-from vultron.core.behaviors.act_keys import CASE_ID, INVITEE_ID
 from vultron.core.behaviors.case.participant_ledger import (
     FailsOnRefusedCommit,
     participant_status_added_entry,
 )
-from vultron.core.behaviors.case.stub_invite_lifetime import (
-    invitee_record_in_case,
-)
+from vultron.core.behaviors.case.stub_invite_lifetime import invitee_record
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
@@ -65,34 +60,24 @@ from vultron.errors import VultronValidationError
 logger = logging.getLogger(__name__)
 
 
-class _InviteRejectReader(DataLayerActionWithPorts):
+class _InviteRejectReader(InviteeRecordReader):
     """Reads the Reject, its case and its invitee from the tree's keys."""
 
     INPUT_PORTS: dict[str, PortInformation] = {
-        **DataLayerActionWithPorts.INPUT_PORTS,
-        **act_key_ports(CASE_ID, INVITEE_ID),
+        **InviteeRecordReader.INPUT_PORTS,
         "activity": PortInformation(data_type=object, required=True),
     }
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
         return {
-            **act_key_remappings(CASE_ID, INVITEE_ID),
+            **super()._domain_port_remappings(),
             "activity": "/activity",
         }
 
     def initialise(self) -> None:
         super().initialise()
-        self._case_id: str = act_value(self, CASE_ID, str)
-        self._invitee_id: str = act_value(self, INVITEE_ID, str)
         self.activity = self.get_input("activity")
-
-    def _invitee_record(self) -> CaseParticipant | None:
-        """The invitee's record, found through the case's index (CM-19-003)."""
-        assert self.datalayer is not None
-        return invitee_record_in_case(
-            self.datalayer, self._case_id, self._invitee_id
-        )
 
 
 class CheckInviteRejectNode(_InviteRejectReader):
@@ -193,9 +178,10 @@ class ApplyInviteRejectToParticipantNode(
 
         # Re-read the participant the closing write saved, to commit its
         # newest status and apply PEC DECLINED.
-        participant = invitee_record_in_case(
-            self.datalayer, self.case_id, self.invitee_id
-        )
+        case, failure = self._require_case(self.case_id)
+        if failure is not None:
+            return failure
+        participant = invitee_record(self.datalayer, case, self.invitee_id)
         if participant is None:
             self.logger.error(
                 "%s: the record of invitee '%s' in case '%s' vanished after"

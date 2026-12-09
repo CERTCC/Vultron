@@ -31,8 +31,8 @@ from vultron.core.behaviors.helpers.ports_base import (
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
 )
-from vultron.core.behaviors.id_keys import id_scoped_key
 from vultron.core.behaviors.node_logger import port_wiring_logger
+from vultron.core.models.activity_ids import derived_object_id
 from vultron.core.ports.datalayer import DataLayer, StorableRecord
 from vultron.errors import VultronAlreadyExistsError, VultronRefusalError
 
@@ -43,8 +43,8 @@ class ReadObject(DataLayerConditionWithPorts):
 
     Returns SUCCESS if object found and stored, FAILURE if not found.
     Stores retrieved object in blackboard under
-    ``id_scoped_key("object", object_id)``, a key scoped by the whole id
-    (MV-05-002).
+    ``object_{id_hash}``, where ``id_hash`` is the ``derived_object_id`` of
+    the whole id (BTND-03-004, MV-05-002).
     """
 
     def __init__(
@@ -58,7 +58,7 @@ class ReadObject(DataLayerConditionWithPorts):
             object_id: ID of object to retrieve
             name: Optional custom name (defaults to "ReadObject_{table}_{object_id}")
         """
-        self.blackboard_key = id_scoped_key("object", object_id)
+        self.blackboard_key = f"object_{derived_object_id(object_id)}"
         display_name = name or f"ReadObject_{table}_{object_id}"
         super().__init__(name=display_name)
         self.table = table
@@ -130,7 +130,7 @@ class UpdateObject(DataLayerActionWithPorts):
             updates: Dictionary of field updates to apply
             name: Optional custom name (defaults to "UpdateObject_{object_id}")
         """
-        self.blackboard_key = id_scoped_key("object", object_id)
+        self.blackboard_key = f"object_{derived_object_id(object_id)}"
         display_name = name or f"UpdateObject_{object_id}"
         super().__init__(name=display_name)
         self.object_id = object_id

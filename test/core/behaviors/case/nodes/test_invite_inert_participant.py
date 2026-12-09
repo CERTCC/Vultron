@@ -39,6 +39,7 @@ from vultron.core.behaviors.case.nodes import invite_inert_participant
 from vultron.core.behaviors.case.nodes.owner_invite import (
     SeatOwnerInvitedInviteeNode,
 )
+from vultron.core.models.activity_ids import derived_object_id
 from vultron.core.models.actor import VultronService
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
@@ -57,8 +58,8 @@ INVITEE_ID = "https://example.org/actors/invitee"
 CASE_ID = "https://example.org/cases/case-001"
 #: The id the seat gives the invitee's record: derived from the case and the
 #: whole invitee id, never from a part of it (MV-05-002).
-PARTICIPANT_ID = invite_inert_participant.invitee_participant_id(
-    CASE_ID, INVITEE_ID
+PARTICIPANT_ID = derived_object_id(
+    invite_inert_participant.INVITEE_PARTICIPANT_KIND, CASE_ID, INVITEE_ID
 )
 
 

@@ -370,13 +370,12 @@ the phase that failed. Ratchet:
 
 An inter-node handoff key in a tree factory that can run concurrently for several
 messages of one type MUST carry the execution-scoped correlation id:
-`{noun}_{id_hash}`, built by `id_scoped_key(noun, id)` in
-`vultron/core/behaviors/id_keys.py`, as the `object_{id_hash}` keys in
-`helpers/object_nodes.py` are. A flat key is overwritten by the concurrent instance
-before the downstream reader runs (BTND-03-004). The key hashes the whole id, never
-its last segment: ids are opaque, and two senders' ids can end alike (MV-05-002).
-When namespacing, audit every `register_key` in the affected subtree, not only the
-key the issue names.
+`{noun}_{id_hash}`, where `id_hash` is the `derived_object_id` of the id, as the
+`object_{id_hash}` keys in `helpers/object_nodes.py` are. A flat key is overwritten
+by the concurrent instance before the downstream reader runs (BTND-03-004). The key
+hashes the whole id, never its last segment: ids are opaque, and two senders' ids
+can end alike (MV-05-002). When namespacing, audit every `register_key` in the
+affected subtree, not only the key the issue names.
 
 ---
 

@@ -92,20 +92,9 @@ from vultron.errors import VultronValidationError
 logger = logging.getLogger(__name__)
 
 
-#: Kind label of a seated invitee's participant-record id (``derived_object_id``).
-_INVITEE_PARTICIPANT_KIND = "invitee-participant"
-
-
-def invitee_participant_id(case_id: str, invitee_id: str) -> str:
-    """The id of the inert record seated for *invitee_id* in *case_id*.
-
-    Derived from the case and the whole invitee id, which stay opaque
-    (MV-05-002): two invitees whose ids share a last path segment get two
-    records, and a re-run of the seat names the record its first run wrote
-    (ID-04-004).  Readers find the record through
-    ``actor_participant_index``, never by rebuilding this id (CM-19-003).
-    """
-    return derived_object_id(_INVITEE_PARTICIPANT_KIND, case_id, invitee_id)
+#: Kind label of a seated invitee's participant-record id: the record's id is
+#: ``derived_object_id(INVITEE_PARTICIPANT_KIND, case_id, invitee_id)``.
+INVITEE_PARTICIPANT_KIND = "invitee-participant"
 
 
 def validated_invitee_roles(raw: list | tuple | None) -> list[CVDRole]:
@@ -188,6 +177,19 @@ class _SeatInertInviteeBase(
     def _invitee(self) -> str:
         """The actor whose inert record the node seats."""
         raise NotImplementedError
+
+    def _participant_id(self) -> str:
+        """The id of the inert record the node seats for its invitee.
+
+        Derived from the case and the whole invitee id, which stay opaque
+        (MV-05-002): two invitees whose ids share a last path segment get two
+        records, and a re-run of the seat names the record its first run
+        wrote (ID-04-004).  Readers find the record through
+        ``actor_participant_index``, never by rebuilding this id (CM-19-003).
+        """
+        return derived_object_id(
+            INVITEE_PARTICIPANT_KIND, self.case_id, self._invitee()
+        )
 
     def _resolve_roles(self) -> list[CVDRole]:
         """The roles the record is seated with; empty refuses (CM-11-049)."""
@@ -288,7 +290,7 @@ class _SeatInertInviteeBase(
             )
             return Status.FAILURE
         status = self._build_initial_status(roles, self.case_id)
-        participant_id = invitee_participant_id(self.case_id, invitee_id)
+        participant_id = self._participant_id()
         statements = self._report_statements()
         participant = CaseParticipant(
             id_=participant_id,
