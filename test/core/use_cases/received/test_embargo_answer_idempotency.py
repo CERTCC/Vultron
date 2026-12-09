@@ -361,7 +361,8 @@ def test_an_accept_after_a_reject_records_the_new_answer(
     ``DECLINED`` to ``AGREED`` (CM-18-003): there is no re-invite step, real
     or bookkeeping, and no Invite is sent.  On the embargo in force the
     Accept follows a withdrawal
-    (``Leave(EmbargoEvent)``, MSM-07-010), so the Accept is a late answer the CASE_MANAGER honours (EMB-17-002).
+    (``Leave(EmbargoEvent)``, MSM-07-010), so the Accept is a late answer the
+    CASE_MANAGER honours (EMB-17-002).
     """
     net = LedgerNetwork(
         "https://example.org/cases/answer-reject-then-accept"

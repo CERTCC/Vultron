@@ -37,15 +37,25 @@ import pytest
 from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
+from test.core.use_cases.received._ledger_network import (
+    BYSTANDER,
+    MANAGER,
+    OWNER,
+    PROPOSER,
+    LedgerNetwork,
+)
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_tree
 from test.support.clock_decisions import clock_decision_node_ids
+from test.support.ledger import ledger_entries
+from test.support.objects import authored_at
 from test.support.refusal_effects import refusal_effect_node_ids
 from test.support.sender_sequence_stage import sender_sequence_node_ids
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.nodes.actor import (
     EvaluateDefaultRolesNode,
@@ -68,6 +78,9 @@ from vultron.core.behaviors.case.nodes.owner_invite import (
     EmitOwnerDecidedStubInviteNode,
     InviteeAwaitsReplyNode,
     RecommenderIsNotCaseOwnerNode,
+)
+from vultron.core.behaviors.case.nodes.participant.roles import (
+    suggested_roles_key,
 )
 from vultron.core.behaviors.case.nodes.suggest_actor import (
     AcceptedInviteeIsNotRemovedNode,
@@ -110,6 +123,8 @@ from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.protocol_pair import (
     ProtocolPair,
 )
+from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.states.em import EM
 from vultron.core.use_cases.received.actor.offer_case_participant import (
     AcceptOfferCaseParticipantReceivedUseCase,
     OfferCaseParticipantReceivedUseCase,
@@ -120,6 +135,7 @@ from vultron.core.use_cases.received.actor.suggest import (
 )
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronWiringError
+from vultron.wire.as2.factories import recommend_actor_activity
 
 _REC_ID = "https://example.org/recommendations/rec-1"
 _RECOMMENDER = "https://example.org/actors/recommender"
@@ -132,6 +148,7 @@ _RECOMMEND_RULE = OfferActorToCaseReceivedUseCase.sender_entitlement
 _ACCEPT_RULE = AcceptOfferCaseParticipantReceivedUseCase.sender_entitlement
 _REJECT_RULE = RejectOfferCaseParticipantReceivedUseCase.sender_entitlement
 _MANAGER = "https://example.org/actors/case-manager"
+_DUPLICATE_RECOMMENDED = "https://example.org/users/vendor-c"
 
 
 def _invite_id_as_manager(
@@ -192,11 +209,9 @@ class TestEvaluateDefaultRolesNode:
         assert result == Status.SUCCESS
 
     def test_writes_vendor_role_to_namespaced_blackboard_key(self) -> None:
-        """AC-2: writes suggested_roles_{segment} = [CVDRole.VENDOR] to blackboard."""
+        """AC-2: writes [CVDRole.VENDOR] to the recommendation's scoped key."""
         self.node.update()
-        expected_key = (
-            f"/suggested_roles_{_REC_ID.rsplit('/', maxsplit=1)[-1]}"
-        )
+        expected_key = f"/{suggested_roles_key(_REC_ID)}"
         raw = py_trees.blackboard.Blackboard.storage.get(expected_key)
         assert raw == [CVDRole.VENDOR], (
             f"Expected [CVDRole.VENDOR] at '{expected_key}', got {raw!r}"
@@ -234,8 +249,8 @@ class TestEvaluateDefaultRolesNode:
         self.node.update()
         node2.update()
 
-        key1 = f"/suggested_roles_{_REC_ID.rsplit('/', maxsplit=1)[-1]}"
-        key2 = f"/suggested_roles_{rec_id_2.rsplit('/', maxsplit=1)[-1]}"
+        key1 = f"/{suggested_roles_key(_REC_ID)}"
+        key2 = f"/{suggested_roles_key(rec_id_2)}"
 
         assert key1 != key2, (
             "Keys must differ for different recommendation_ids"
@@ -264,7 +279,7 @@ class TestEvaluateDefaultRolesNode:
         node.setup()
         node.initialise()
         node.update()
-        key = f"/suggested_roles_{_REC_ID.rsplit('/', maxsplit=1)[-1]}"
+        key = f"/{suggested_roles_key(_REC_ID)}"
         assert py_trees.blackboard.Blackboard.storage.get(key) == [
             CVDRole.VENDOR
         ]
@@ -296,9 +311,7 @@ class TestEvaluateDefaultRolesNode:
         assert result == Status.FAILURE
         assert node.feedback_message, "feedback_message must be set on FAILURE"
         # blackboard key must not be written
-        expected_key = (
-            f"/suggested_roles_{_REC_ID.rsplit('/', maxsplit=1)[-1]}"
-        )
+        expected_key = f"/{suggested_roles_key(_REC_ID)}"
         raw = py_trees.blackboard.Blackboard.storage.get(expected_key)
         assert raw is None, (
             f"Blackboard key '{expected_key}' must not be written when "
@@ -324,9 +337,7 @@ class TestEvaluateDefaultRolesNode:
         result = node.update()
         assert result == Status.SUCCESS
         # Blackboard key must be written with the VENDOR default
-        expected_key = (
-            f"/suggested_roles_{_REC_ID.rsplit('/', maxsplit=1)[-1]}"
-        )
+        expected_key = f"/{suggested_roles_key(_REC_ID)}"
         raw = py_trees.blackboard.Blackboard.storage.get(expected_key)
         assert raw == [CVDRole.VENDOR], (
             f"Expected VENDOR default at '{expected_key}', got {raw!r}"
@@ -460,9 +471,8 @@ class TestEmitOfferCaseParticipantToOwnerNodeEmptyRoles:
         # Simulate a pathological writer that bypasses EvaluateDefaultRolesNode's
         # non-empty invariant by writing [] to the namespaced blackboard key.
         # Must be written before initialise() so the ports cache sees the value.
-        id_segment = _REC_ID.rsplit("/", maxsplit=1)[-1]
         py_trees.blackboard.Blackboard.storage[
-            f"/suggested_roles_{id_segment}"
+            f"/{suggested_roles_key(_REC_ID)}"
         ] = []
         node.initialise()
         return node, factory
@@ -1122,6 +1132,44 @@ def test_another_pending_offer_is_a_duplicate_beside_this_ones_own() -> None:
     assert _pending_offer_status(dl) == Status.SUCCESS
 
 
+@pytest.mark.spec("CM-16-008")
+def test_a_duplicate_recommendation_is_recorded_in_the_ledger() -> None:
+    """A second ``Offer(Actor)`` for an actor whose ``Offer(CaseParticipant)``
+    to the Case Owner is still pending is committed to the CASE_MANAGER's
+    ledger as its own entry, and is not offered to the Case Owner again
+    (CM-16-008)."""
+    net = LedgerNetwork(
+        "https://example.org/cases/duplicate-recommendation", em_state=EM.NONE
+    )
+    recommendation_ids: list[str] = []
+    for recommender in (PROPOSER, BYSTANDER):
+        recommendation = recommend_actor_activity(
+            _DUPLICATE_RECOMMENDED,
+            target=net.case_id,
+            actor=recommender,
+            to=[MANAGER],
+            at=authored_at(),
+        )
+        verdict = net.receive(
+            MANAGER, json.loads(dump_outbound_body(recommendation))
+        )
+        assert verdict.disposition is HandlerDisposition.APPLIED, (
+            verdict.reason
+        )
+        recommendation_ids.append(recommendation.id_)
+
+    # The second arrived while the first's Offer was pending: a duplicate.
+    assert len(net.queued(MANAGER, to=OWNER, type_="Offer")) == 1
+    recorded = [
+        entry
+        for entry in ledger_entries(net.stores[MANAGER], net.case_id)
+        if entry.log_object_id == recommendation_ids[1]
+    ]
+    assert [entry.semantic_type for entry in recorded] == [
+        "offer_actor_to_case"
+    ], recorded
+
+
 def _pending_offer_status(dl: SqliteDataLayer) -> Status:
     """Run :class:`PendingOfferCaseParticipantNode` once on *dl*."""
     node = _lookup_node(PendingOfferCaseParticipantNode)
@@ -1134,7 +1182,8 @@ def _pending_offer_status(dl: SqliteDataLayer) -> Status:
 
 
 class TestDuplicateDetectionTreeStructure:
-    """Structural tests for duplicate-detection arms in create_recommend_actor_to_case_received_tree.
+    """Structural tests for duplicate-detection arms in
+    create_recommend_actor_to_case_received_tree.
 
     CM-16-008, CM-16-009, ADR-0026 Duplicate Recommendation Handling table.
     """
@@ -1277,7 +1326,8 @@ class TestDuplicateDetectionTreeStructure:
         assert EmitAcceptActorRecommendationNode in child_types
 
     def test_ac6_sequence_structure(self) -> None:
-        """AC-6 arm: Sequence(PendingOfferCaseParticipantNode, EmitNoteDuplicateRecommendationToOwnerNode)."""
+        """AC-6 arm: Sequence(PendingOfferCaseParticipantNode,
+        EmitNoteDuplicateRecommendationToOwnerNode)."""
         ac6 = self._duplicate_selector().children[2]
         assert isinstance(ac6, py_trees.composites.Sequence)
         child_types = [type(unscoped(c)) for c in ac6.children]
@@ -1378,6 +1428,12 @@ class TestEmitNoteDuplicateRecommendationToOwnerNodeContent:
         content = self._content()
         assert self._OWNER_ID in content
         assert _RECOMMENDER in content
+
+    @pytest.mark.spec("MV-05-002")
+    def test_note_names_the_recommended_actor_by_its_whole_id(self) -> None:
+        """The id is opaque, so the note quotes it whole, never a part of it."""
+        content = self._content()
+        assert f"actor '{_RECOMMENDED}'" in content
 
     def test_note_body_excludes_content_when_absent(self) -> None:
         """Note body must not contain 'Recommender note:' when offer_content is None."""

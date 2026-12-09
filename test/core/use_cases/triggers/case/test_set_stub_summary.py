@@ -16,7 +16,9 @@
 """Tests for SvcSetStubSummaryUseCase (demo-only trigger).
 
 Covers:
-- Happy path: stub_summary is persisted to the actor's DataLayer case copy.
+- Happy path: stub_summary is persisted to the CASE_MANAGER's case copy.
+- An actor that is not the CASE_MANAGER is refused and writes nothing
+  (PCR-03-002).
 - Blank summary is refused at request-model construction (NonEmptyString).
 - Missing actor raises VultronNotFoundError.
 - Missing case raises VultronNotFoundError.
@@ -29,7 +31,7 @@ import pytest
 from pydantic import ValidationError
 
 from test.support.act_runner import run_in_act
-from test.support.case_owner import CASE_OWNER_ID
+from test.support.case_manager import make_case_with_case_manager
 from test.support.objects import make
 from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
@@ -41,11 +43,8 @@ from vultron.core.use_cases.triggers.case import (
     SetStubSummaryTriggerRequest,
     SvcSetStubSummaryUseCase,
 )
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronNotFoundError, VultronValidationError
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
-from vultron.wire.as2.vocab.objects.vulnerability_case import (
-    as_VulnerabilityCase,
-)
 
 
 def _make_actor(name: str) -> as_Service:
@@ -99,17 +98,16 @@ class TestSvcSetStubSummaryUseCase:
 
     @pytest.fixture(autouse=True)
     def setup(self) -> Iterator[None]:
-        self.actor, self.dl = _make_actor_dl("Reporter")
-        self.case = make(
-            as_VulnerabilityCase, attributed_to=CASE_OWNER_ID, name="Test Case"
+        self.actor, self.dl = _make_actor_dl("Case Manager")
+        self.case = make_case_with_case_manager(
+            self.dl, case_manager_id=self.actor.id_
         )
-        self.dl.create(self.case)
         yield
         self.dl.clear_all()
         reset_datalayer(self.actor.id_)
 
     def test_execute_persists_stub_summary_to_datalayer(self) -> None:
-        """execute() writes stub_summary to the actor's DataLayer case copy."""
+        """execute() writes stub_summary to the CASE_MANAGER's case copy."""
         request = SetStubSummaryTriggerRequest(
             actor_id=self.actor.id_,
             case_id=self.case.id_,
@@ -149,6 +147,37 @@ class TestSvcSetStubSummaryUseCase:
         assert after == before, (
             "set-stub-summary must not queue any outbox activity"
         )
+
+    @pytest.mark.spec("PCR-03-002")
+    def test_an_actor_that_is_not_the_case_manager_is_refused(self) -> None:
+        """A participant's copy is a replica it does not write: the trigger
+        refuses it, and its case and outbox are unchanged."""
+        participant, dl = _make_actor_dl("Case Owner")
+        case = make_case_with_case_manager(dl, case_manager_id=self.actor.id_)
+        before = dl.read_case(case.id_)
+        queued_before = set(dl.outbox_list())
+        request = SetStubSummaryTriggerRequest(
+            actor_id=participant.id_,
+            case_id=case.id_,
+            stub_summary="A flaw in a widget",
+        )
+
+        try:
+            with pytest.raises(VultronValidationError, match="CASE_MANAGER"):
+                run_in_act(
+                    SvcSetStubSummaryUseCase(
+                        dl,
+                        request,
+                        clock=SystemClock(),
+                        **use_case_ports(dl),
+                    )
+                )
+
+            assert dl.read_case(case.id_) == before
+            assert set(dl.outbox_list()) == queued_before
+        finally:
+            dl.clear_all()
+            reset_datalayer(participant.id_)
 
     def test_unknown_actor_raises_not_found(self) -> None:
         """VultronNotFoundError when the actor is absent from the DataLayer."""

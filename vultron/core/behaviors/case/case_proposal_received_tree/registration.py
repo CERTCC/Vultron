@@ -45,7 +45,9 @@ from vultron.core.behaviors.case.nodes.proposal_reporter import (
     REPORTER_STATUS_SUBJECTS_KEY,
     AddReporterParticipantNode,
 )
+from vultron.core.states.cs import CS_vf
 from vultron.core.states.rm import RM
+from vultron.enums.roles import CVDRole
 
 __all__ = [
     "case_actor_registration",
@@ -87,20 +89,29 @@ def case_actor_registration(
 def owner_registration(
     node: AddOwnerParticipantNode,
 ) -> py_trees.composites.Sequence:
-    """*node*, then the Case Owner's RM.RECEIVED status as its write.
+    """*node*, then the Case Owner's first status, at RM.RECEIVED, as its write.
+
+    A Case Owner seated as a Vendor received the report, which is how it
+    learned of the vul, so the same status records VF ``Vf`` (Vendor Aware,
+    VP-03-002, RMB-01-002); any other owner's VF is left unset, so ``vf``.
+    The record and that status are committed as one entry and fanned out to
+    the case, which announces the transition (CLP-07-013).  The roles are the
+    ones the proposal states (CP-09-007), fixed when the tree is built.
 
     The writer runs in the CaseActor's store.
     """
+    vendor_aware = CVDRole.VENDOR in node.case_roles
     return for_each_status_subject(
         node,
         CreateParticipantStatusNode(
             actor_id=None,
             rm_state=RM.RECEIVED,
-            vf_state=None,
+            vf_state=CS_vf.Vf if vendor_aware else None,
             d_state=None,
             pxa_state=None,
             subject_key=STATUS_SUBJECT_KEY,
-            name=f"{node.name}.CreateParticipantStatus.RECEIVED",
+            name=f"{node.name}.CreateParticipantStatus.RECEIVED"
+            + ("Vf" if vendor_aware else ""),
         ),
         work_list_key=OWNER_STATUS_SUBJECTS_KEY,
         name=f"{node.name}Step",

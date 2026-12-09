@@ -94,11 +94,7 @@ that meets the new ones. Until then, they describe the code as it is.
   and its siblings in `vultron/core/behaviors/embargo/nodes/relay_effect.py`)
   are removed, not left as dead effect slots. The status entry after the
   answer carries the change.
-- **Notes that state today's consent entries.** In
-  `notes/as2-vocabulary-alignment.md`, the **Today.** paragraph after
-  **`Update` is partial** says the CASE_MANAGER sends `Update` for consent
-  rows. An earlier **Today.** paragraph there says that CM-18 and ADR-0212
-  record consent as one row per (participant, register entry).
+- **Notes that state today's consent entries.**
   `notes/participant-embargo-consent.md` and `notes/embargo-lifecycle.md`
   describe the rows and their `Create(EmbargoConsent)` and
   `Update(EmbargoConsent)` entries. #6655 corrects these notes in the same

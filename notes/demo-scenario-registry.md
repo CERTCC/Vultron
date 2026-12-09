@@ -25,6 +25,7 @@ related_specs:
 related_notes:
   - notes/demo-interactive-ui.md
   - notes/demo-scenario-tree.md
+  - notes/demo-scenario-tree-plan.md
   - notes/demo-ci-invariants.md
   - notes/demo-ci-diagnostics.md
   - notes/demo-ci-scenario-coverage.md

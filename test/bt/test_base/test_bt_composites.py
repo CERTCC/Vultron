@@ -38,7 +38,8 @@ class TestComposites(unittest.TestCase):
         klass: type[BtNode],
     ) -> None:
         # Test that the children of the given class match the expected results
-        # for the given expect dictionary of (children, result) pairs where the children are tuples of nodes
+        # for the given expect dictionary of (children, result) pairs where the children
+        # are tuples of nodes
         for children, result in expect.items():
 
             class Cls(klass):

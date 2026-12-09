@@ -19,6 +19,7 @@ it, whether or not the receiver holds the case.  A CASE_MANAGER holding the
 case reads an ``Accept`` of the stub Invite as the stub answer.
 """
 
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -27,12 +28,9 @@ from test.adapters.driving.fastapi.test_inbox_dereference import (
     _POSITION,
     _PUBLISHED,
     _REPLICA,
-    _FakeFetcher,
     _fetches,
     _replica,
     _run,
-    clear_actor_locks,  # noqa: F401  # autouse fixture
-    no_outbox_drain,  # noqa: F401  # autouse fixture
 )
 from test.adapters.driving.fastapi.test_typed_reference_receipt import (
     _recording_dispatcher,
@@ -41,6 +39,7 @@ from test.support.case_manager import (
     CASE_MANAGER_ID,
     make_case_with_case_manager,
 )
+from test.support.inbox_run import FakeFetcher, isolate_inbox_run
 from test.support.signing import signed_body
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.case import VulnerabilityCase
@@ -50,6 +49,13 @@ from vultron.core.models.events import (
     MessageSemantics,
     VultronEvent,
 )
+
+
+@pytest.fixture(autouse=True)
+def _isolated_inbox_run(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    with isolate_inbox_run(monkeypatch):
+        yield
+
 
 _CASE_ID = "https://example.org/cases/previewed-1"
 
@@ -122,7 +128,7 @@ def test_an_invitee_fetches_nothing_and_seeds_no_replica_from_a_preview() -> (
     """The invitee holds no case: the preview is all it reads, so nothing is
     fetched, the activity is not unresolvable, and no case is stored."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_REPLICA)
-    fetcher = _FakeFetcher({})
+    fetcher = FakeFetcher({})
     dispatcher, seen = _recording_dispatcher()
 
     _run(dl, _REPLICA, _stub_invite(_CASE_ID), fetcher, dispatcher)
@@ -156,7 +162,7 @@ def test_a_preview_of_a_held_case_leaves_the_replica_unchanged() -> None:
     the preview is never handed to a handler as the case."""
     dl, case = _replica()
     before = _case_dump(dl, case.id_)
-    fetcher = _FakeFetcher({})
+    fetcher = FakeFetcher({})
     dispatcher, seen = _recording_dispatcher()
 
     _run(dl, _REPLICA, _stub_invite(case.id_), fetcher, dispatcher)
@@ -180,7 +186,7 @@ def test_a_case_manager_holding_the_case_reads_an_accept_of_the_stub_invite_as_t
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=CASE_MANAGER_ID)
     case = make_case_with_case_manager(dl)
     before = _case_dump(dl, case.id_)
-    fetcher = _FakeFetcher({})
+    fetcher = FakeFetcher({})
     dispatcher, seen = _recording_dispatcher()
 
     _run(dl, CASE_MANAGER_ID, _stub_accept(case.id_), fetcher, dispatcher)

@@ -222,7 +222,7 @@ uv run pyright-changed
 ```
 
 If any checks fail, fix them and reformat.
-`pyright-changed` type-checks the files you changed; CI's `Lint (pyright)` job checks the whole project (PAD-18-027).
+`pyright-changed` type-checks the files you changed and the test files that import them; CI's `Lint (pyright)` job checks the whole project (PAD-18-027).
 
 ### 3. Run the test gate
 
@@ -274,7 +274,7 @@ Pass the Markdown files you changed:
 **Likely cause**: Behavior tree blackboard is shared between tests (global state), and a node left a key behind.
 
 **Solution**: Do not add a clearing fixture of your own.
-The root `test/conftest.py` already clears `py_trees.blackboard.Blackboard.storage` before and after every test (`clear_py_trees_blackboard`).
+The root `test/conftest.py` already clears `py_trees.blackboard.Blackboard.storage` and the blackboard's client registry before and after every test (`clear_py_trees_blackboard`).
 If a test still sees a stale key, the leak is inside one test: a node that writes its output key only on some paths breaks BT-17-003, which requires it to write `None` on a no-op path.
 
 ### Data layer test fails with "constraint violation"

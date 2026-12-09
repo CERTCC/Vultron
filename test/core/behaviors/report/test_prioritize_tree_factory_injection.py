@@ -62,7 +62,8 @@ def test_evaluate_priority_factory_replaces_default_node() -> None:
 
 
 def test_evaluate_priority_factory_default_is_always_succeed() -> None:
-    """Default evaluate_priority_factory produces an AlwaysSucceed node named EvaluateCasePriority."""
+    """Default evaluate_priority_factory produces an AlwaysSucceed node named
+    EvaluateCasePriority."""
     from vultron.core.behaviors.call_out.nodes import AlwaysSucceed
 
     tree = create_prioritize_subtree(

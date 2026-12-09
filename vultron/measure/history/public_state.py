@@ -41,7 +41,7 @@ from vultron.core.states.cs_invariants import CSEvent
 from vultron.primitives import NonEmptyString
 
 if TYPE_CHECKING:
-    from vultron.measure.history.model import CaseEventKind
+    from vultron.measure.history.kinds import CaseEventKind
 
 
 #: The public-state signals a status can report (ADR-0226).

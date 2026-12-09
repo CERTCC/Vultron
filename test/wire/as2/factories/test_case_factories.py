@@ -756,6 +756,7 @@ def test_rm_invite_to_case_returns_invite(sample_actor: as_Person) -> None:
     assert isinstance(result, as_Invite)
 
 
+@pytest.mark.spec("CM-17-001")
 def test_rm_invite_to_case_target_is_the_invitee(
     sample_actor: as_Person,
 ) -> None:
@@ -770,6 +771,7 @@ def test_rm_invite_to_case_target_is_the_invitee(
 
 @pytest.mark.spec("CM-11-013")
 @pytest.mark.spec("VAM-04-004")
+@pytest.mark.spec("CM-17-001")
 def test_rm_invite_to_case_object_is_the_previewed_case_reference(
     sample_actor: as_Person,
 ) -> None:

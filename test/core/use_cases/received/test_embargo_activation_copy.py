@@ -411,6 +411,7 @@ class TestReceivedRejection:
     @pytest.mark.integration
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("EP-08-001")
+    @pytest.mark.spec("MSM-07-009")
     def test_with_several_proposals_open(self) -> None:
         """Another revision stays open (EM REVISE) everywhere, and the next
         rejection then returns every node to the prior terms."""

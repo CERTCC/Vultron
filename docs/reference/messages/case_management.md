@@ -188,6 +188,10 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
 - **Case Owner that is the CASE_MANAGER:** it sends the Stub Invite straight to the invitee, with neither `attributedTo` nor `inReplyTo` ([CM-17-017](../specs/project.md#cm-17-017)).
 - **Trigger:** `POST /actors/{actor_id}/trigger/invite-actor-to-case`, whose body names the `invitee_id` and the `roles` ([Trigger API Reference](../trigger-api.md#actor-participation)).
   An optional `csaf_vendor_names` names the invitee's vendor names in the original report; the trigger reads that report again and carries what it states about them ([CSAF-02-008](../vultron-spec/requirements/messages.md#csaf-02-008)).
+  An optional `stub_summary` names the summary the Owner's preview shows ([CM-17-020](../vultron-spec/requirements/case-management.md#cm-17-020)).
+  An Owner that is not the CASE_MANAGER does not write its own copy of the case, so it names the summary here ([PCR-03-002](../vultron-spec/requirements/ledger-replication.md#pcr-03-002)).
+  Without it, the preview shows the case's own summary.
+  An Owner that is the CASE_MANAGER sets the summary on its case instead, and its stub Invite shows the case's summary whatever the request names.
 - **Example artifact:** [owner_invite_actor_to_case.json](../examples/owner_invite_actor_to_case.json).
 
 {% include-markdown "./_occasions/sections/invite-actor-to-case.md" %}

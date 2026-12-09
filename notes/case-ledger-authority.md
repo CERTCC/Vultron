@@ -7,7 +7,7 @@ description: >
   CASE_MANAGER-admitted entries, the three authority/address/store questions,
   what belongs in the ledger, one entry per change and one transaction per
   act, the two timestamps, native
-  case-initialization entries, the genesis hash, and why an unrecorded transition
+  case-initialization entries, and why an unrecorded transition
   is invisible to every replica.
 related_specs:
   - specs/architecture.yaml
@@ -441,22 +441,6 @@ what changed, so a retry hands back the first sealed body (ID-04-004).
   validator checks the signature, not its author, so a single-actor deployment
   (vendor is the CASE_MANAGER) validates too. The report receiver still authors
   no initialization entry (CM-22-003, ADR-0041).
-
-## Per-Case Genesis Hash (CLP-08)
-
-The genesis hash is
-`SHA-256(case_id + "|" + format_timestamp(created_at) + "|" + owner_actor_id)`,
-the time in the fixed six-digit form (CS-13-007), with `owner_actor_id` the case
-owner (`attributed_to` at creation), on every creation
-path (ADR-0117). There is one formula, `compute_genesis_hash`, called by the
-`VulnerabilityCase` validator when no hash is supplied:
-
-- A creator sets `attributed_to` and passes no hash.
-- A replica keeps the `genesisHash` it received. A received case with none
-  derives it from its carried `attributedTo` and `published` (ADR-0103).
-
-A computable hash still leaves a targeted-DoS gap; the planned fix is in
-[case-ledger-genesis-hardening.md](case-ledger-genesis-hardening.md).
 
 ## Snapshots Are the Body Sent
 

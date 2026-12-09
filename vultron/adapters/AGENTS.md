@@ -67,23 +67,23 @@ directly. See
 
 ## Common Pitfalls — adapters layer
 
-See [notes/architecture-adapters.md](../../notes/architecture-adapters.md)
-for:
-
-- Avoid `BaseModel` in Port/Adapter Type Hints
-- `create_app()` MUST NOT Mutate Module-Level Singletons
-- **DataLayer Scope Boundaries** — queue methods (`inbox_list`, `inbox_pop`,
-  `inbox_append`, `outbox_list`, `outbox_pop`, `outbox_append`) take no
-  `actor_id`: they act on the store's own actor. Under ADR-0073 there is no
-  unscoped store to get this wrong with — `actor_id` is required at
-  construction.
+- Avoid `BaseModel` in Port/Adapter Type Hints — see
+  [`vultron/core/ports/AGENTS.md`](../core/ports/AGENTS.md).
+- `create_app()` MUST NOT Mutate Module-Level Singletons (ARCH-16-001).
+- **DataLayer Scope Boundaries** — see
+  [notes/architecture-adapters.md](../../notes/architecture-adapters.md).
+  Queue methods (`inbox_list`, `inbox_pop`, `inbox_append`, `outbox_list`,
+  `outbox_pop`, `outbox_append`) take no `actor_id`: they act on the store's
+  own actor. Under ADR-0073 there is no unscoped store to get this wrong
+  with — `actor_id` is required at construction.
 - **DataLayer Identity Contract: Canonical URI Must Match** — the actor_id
   used to construct a DataLayer for queue reads MUST be the actor's canonical
   URI (`actor.id_`), and MUST exactly match the one the writing store was
   built with. Resolve it through `get_actor_dl()` / `get_trigger_dl()` from
   `deps.py`; do NOT pass the
   raw URL path segment. Violating this reads a *different actor's* store, so
-  outbound activities are silently dropped (BUG-2026040901).
+  outbound activities are silently dropped (BUG-2026040901; ARCH-13-003,
+  ARCH-13-006, DL-07-006).
 
 See [notes/codebase-structure.md](../../notes/codebase-structure.md) for:
 

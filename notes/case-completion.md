@@ -27,7 +27,6 @@ related_specs:
 related_notes:
   - notes/case-event-history.md
   - notes/embargo-ending-basis.md
-  - notes/case-event-intervals.md
 related_adrs:
   - docs/adr/0229-a-close-is-judged-against-the-closers-completion-events.md
   - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md

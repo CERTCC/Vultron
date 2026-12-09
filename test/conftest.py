@@ -36,6 +36,7 @@ from types import ModuleType
 from typing import Protocol
 
 from test.support.objects import make
+from vultron.core.behaviors.bridge.lock import _BT_GLOBAL_LOCK
 from vultron.core.models.case_participant import CaseParticipant
 
 # Set VULTRON_DATABASE__DB_URL BEFORE any vultron module imports so that
@@ -453,13 +454,40 @@ def clear_py_trees_blackboard() -> Iterator[None]:
     ``/participant`` an earlier test's tree had left behind and transitioned
     that participant instead of its own (#3996).
 
-    This clears ``storage`` only, not the blackboard's client registry: each
-    tree run releases its own clients (BT-25-004, #6727), and the demo tests
-    assert that none outlives a test (``no_blackboard_client_outlives_the_test``).
+    It clears the client registry too: ``clients`` and each key's reader and
+    writer sets in ``metadata``.  A tree run releases its own clients
+    (BT-25-004), but a test that ticks nodes outside a runner, or builds a
+    client of its own, would otherwise hand them to the next test.
     """
-    py_trees.blackboard.Blackboard.storage.clear()
+    _clear_blackboard()
     yield
-    py_trees.blackboard.Blackboard.storage.clear()
+    _clear_blackboard()
+
+
+#: How long the fixture waits for a tree run on another thread to finish.
+_BLACKBOARD_LOCK_WAIT_S = 30.0
+
+
+def _clear_blackboard() -> None:
+    """Clear storage and the client registry under the tree lock.
+
+    A run on another thread (a hold timer, a replay) reads the registry as it
+    ticks, and py_trees raises ``KeyError`` on a key whose metadata vanished
+    mid-run, so the clear waits for that run to end.
+    """
+    if not _BT_GLOBAL_LOCK.acquire(timeout=_BLACKBOARD_LOCK_WAIT_S):
+        raise AssertionError(
+            "a tree run on another thread held the tree lock for over "
+            f"{_BLACKBOARD_LOCK_WAIT_S:.0f} s, so the blackboard could not "
+            "be cleared between tests"
+        )
+    try:
+        board = py_trees.blackboard.Blackboard
+        board.storage.clear()
+        board.clients.clear()
+        board.metadata.clear()
+    finally:
+        _BT_GLOBAL_LOCK.release()
 
 
 @pytest.fixture
@@ -513,8 +541,9 @@ def seed_case_owner_participant(
     names (CM-02-008) — and index it on *case*; return the participant.
 
     Embargo initialization seeds that participant as a signatory, with an
-    ``AGREED`` row for the embargo (CM-14-003), and fails when it is missing, because the owner's record is created before the
-    embargo (CM-14-002).  Call this before persisting *case*.
+    ``AGREED`` row for the embargo (CM-14-003), and fails when it is missing, because
+    the owner's record is created before the embargo (CM-14-002).  Call this before
+    persisting *case*.
     """
     from vultron.core.models._helpers import _as_id
     from vultron.core.models.case_participant import CaseParticipant

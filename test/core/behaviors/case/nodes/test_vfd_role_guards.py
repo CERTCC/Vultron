@@ -369,6 +369,7 @@ def test_not_sole_observer_failure_for_sole_observer_actor(
 
 @pytest.mark.spec("CM-25-005")
 @pytest.mark.executes_as(OBSERVER_VENDOR_ACTOR_ID)
+@pytest.mark.spec("CM-26-001")
 def test_not_sole_observer_success_for_observer_plus_vendor(
     bt_scenario: BTTestScenario,
     case_with_observer_actors: VulnerabilityCase,

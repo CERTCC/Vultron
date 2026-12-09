@@ -216,8 +216,7 @@ def test_at_least_one_scenario_is_registered() -> None:
     ``discover_scenarios()`` is what parametrizes it, and an empty registry
     collects no cases: pytest then reports a skip, so this module's only
     ratchet would vanish without a red test anywhere
-    (``notes/documentation-strategy.md`` § "A gate that resolves zero targets
-    must fail").
+    (DF-09-009).
     """
     assert discover_scenarios(), "no scenario is registered"
 

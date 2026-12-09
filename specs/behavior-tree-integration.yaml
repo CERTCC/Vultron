@@ -2893,8 +2893,7 @@ groups:
     statement: BT nodes in `vultron/core/behaviors/` MUST NOT import private helpers or functions from
       `vultron/core/use_cases/`.
     rationale: Importing a use-case helper into a BT node inverts the hexagonal layer boundary and creates circular
-      dependency risk. The import direction is the enforcement mechanism for the layer rule. Identified as BT-IDM-02
-      in notes/bt-canonical-reference.md.
+      dependency risk. The import direction is the enforcement mechanism for the layer rule.
   - id: BT-22-004
     priority: MUST
     kind: architecture
@@ -2923,8 +2922,8 @@ groups:
       optional branches, and internal `if/else` chains that should be separate `Sequence`/`Selector` children.
     rationale: Long `update()` methods defeat the core purpose of behavior trees — simple, auditable, composable leaves
       whose complexity is visible in tree structure rather than in individual nodes. Decomposing a god node into a named
-      subtree factory makes the workflow readable by inspection. Identified as BT-IDM-03 in notes/bt-canonical-reference.md;
-      see also `specs/behavior-tree-node-design.yaml` BTND-02-001.
+      subtree factory makes the workflow readable by inspection. See also
+      `specs/behavior-tree-node-design.yaml` BTND-02-001.
 - id: BT-23
   title: Call-Out Point Backend Selection
   description: >
@@ -3398,9 +3397,8 @@ groups:
       `test/architecture/test_nodes_run_no_nested_tree.py` walks the calls from every
       node's `update()` and `tick()` and finds every `execute_with_setup` call,
       `BehaviourTree` construction, and `tick()` or `tick_once()` call on a behaviour
-      other than the node's own children. It fails on a site not in
-      `KNOWN_NESTED_TREE_RUN_SITES` and on a listed site it no longer finds, so the
-      list only shrinks and ends empty.
+      other than the node's own children. It fails on any site it finds, naming each
+      one, and a self-test feeds it a synthetic node's nested run to show the refusal.
     relationships:
     - rel_type: extends
       spec_id: CLP-10-005
@@ -3458,6 +3456,9 @@ groups:
       A test delivers an activity through the inbox and asserts the client registry
       is the size it was before the delivery, for a run that succeeds, one that fails
       and one that raises.
+      `test/architecture/test_no_bare_blackboard_client_in_nodes.py` refuses a bare
+      `py_trees.blackboard.Client` in any code outside the runners pinned in
+      `RUNNER_CLIENT_EXEMPTIONS`, so every node client is one a run releases.
     relationships:
     - rel_type: depends_on
       spec_id: BT-25-001

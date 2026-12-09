@@ -32,6 +32,7 @@ from vultron.core.behaviors.helpers.ports_base import (
     DataLayerConditionWithPorts,
 )
 from vultron.core.behaviors.node_logger import port_wiring_logger
+from vultron.core.models.activity_ids import derived_object_id
 from vultron.core.ports.datalayer import DataLayer, StorableRecord
 from vultron.errors import VultronAlreadyExistsError, VultronRefusalError
 
@@ -41,7 +42,9 @@ class ReadObject(DataLayerConditionWithPorts):
     Read an object from DataLayer and store in blackboard.
 
     Returns SUCCESS if object found and stored, FAILURE if not found.
-    Stores retrieved object in blackboard with key "object_{last_path_segment}".
+    Stores retrieved object in blackboard under
+    ``object_{id_hash}``, where ``id_hash`` is the ``derived_object_id`` of
+    the whole id (BTND-03-004, MV-05-002).
     """
 
     def __init__(
@@ -53,14 +56,10 @@ class ReadObject(DataLayerConditionWithPorts):
         Args:
             table: DataLayer table name to read from
             object_id: ID of object to retrieve
-            name: Optional custom name (defaults to "ReadObject_{table}_{last_segment}")
+            name: Optional custom name (defaults to "ReadObject_{table}_{object_id}")
         """
-        # Use last part of ID for blackboard key (URL-safe)
-        self.blackboard_key = f"object_{object_id.rsplit('/', maxsplit=1)[-1]}"
-        display_name = (
-            name
-            or f"ReadObject_{table}_{object_id.rsplit('/', maxsplit=1)[-1]}"
-        )
+        self.blackboard_key = f"object_{derived_object_id(object_id)}"
+        display_name = name or f"ReadObject_{table}_{object_id}"
         super().__init__(name=display_name)
         self.table = table
         self.object_id = object_id
@@ -129,13 +128,10 @@ class UpdateObject(DataLayerActionWithPorts):
         Args:
             object_id: ID of object to update
             updates: Dictionary of field updates to apply
-            name: Optional custom name (defaults to "UpdateObject_{last_segment}")
+            name: Optional custom name (defaults to "UpdateObject_{object_id}")
         """
-        # Use last part of ID for blackboard key (URL-safe)
-        self.blackboard_key = f"object_{object_id.rsplit('/', maxsplit=1)[-1]}"
-        display_name = (
-            name or f"UpdateObject_{object_id.rsplit('/', maxsplit=1)[-1]}"
-        )
+        self.blackboard_key = f"object_{derived_object_id(object_id)}"
+        display_name = name or f"UpdateObject_{object_id}"
         super().__init__(name=display_name)
         self.object_id = object_id
         self.updates = updates

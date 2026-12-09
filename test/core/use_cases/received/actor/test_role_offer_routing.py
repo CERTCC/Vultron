@@ -653,6 +653,7 @@ def test_the_case_manager_originated_offer_path_is_omitted() -> None:
 
 
 @pytest.mark.spec("CM-33-002")
+@pytest.mark.spec("CM-02-005")
 def test_offer_from_a_participant_that_is_not_the_owner_is_refused(
     make_payload: Callable[..., Any],
 ) -> None:

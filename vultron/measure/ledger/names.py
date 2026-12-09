@@ -181,7 +181,8 @@ def friendly_actor_name(
 #: Activity-Streams wrapper types whose ``object`` child is the real semantic target.
 WRAPPER_TYPES = frozenset({"Accept", "Reject", "Offer", "Invite"})
 
-#: Wire types that resolve to actor names; use friendly_actor_name on their id instead of a generic noun.
+#: Wire types that resolve to actor names; use friendly_actor_name on their id instead
+#: of a generic noun.
 ACTOR_LIKE_TYPES = frozenset(
     {
         "Organization",

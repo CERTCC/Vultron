@@ -233,21 +233,18 @@ groups:
     verification_debt: '#2574'
     statement: >-
       A BT node that writes an inter-node handoff key MUST namespace it by the
-      execution-scoped correlation ID of its tree instance, as `{noun}_{id_segment}`.
+      execution-scoped correlation ID of its tree instance, as `{noun}_{id_hash}`.
       An inter-node handoff key is a blackboard key that one node writes and a
-      downstream sibling in the same tree reads. For an HTTP URI, `id_segment` is
-      `recommendation_id.split('/')[-1]`. For a URN ID, it is the last colon-delimited
-      segment.
+      downstream sibling in the same tree reads. The `id_hash` part is a hash of the
+      whole correlation ID (its `derived_object_id`), not a part of the ID.
     rationale: >-
-      The py_trees blackboard is global to the process. A tree factory can run
-      concurrently, for example for two `Offer(Actor)[target=VulnerabilityCase]`
-      messages that the actor
-      handles in parallel. Then both tree instances share one blackboard namespace. The
-      first instance can write a flat key such as `suggested_roles`, and the second
-      instance can overwrite it before the first instance reads it. Then the Case Owner
-      gets the wrong role list. A key that contains the execution-scoped ID, such as
-      `suggested_roles_abc123`, gives each execution its own key. See
-      `notes/bt-pitfalls.md` § "Namespaced Inter-Node Handoff Keys".
+      The py_trees blackboard is global to the process, so two concurrent runs of
+      one tree, as for two `Offer(Actor)` messages, share one namespace. One run can
+      overwrite a flat key such as `suggested_roles` before the other reads it, and
+      the Case Owner gets the wrong roles. A key scoped by the run's ID keeps them
+      apart. It hashes the whole ID because an ID is opaque (MV-05-002): two senders'
+      IDs can end in the same segment. See `notes/bt-pitfalls.md` § "Namespaced
+      Inter-Node Handoff Keys".
     relationships:
     - rel_type: refines
       spec_id: BTND-03-008
@@ -265,11 +262,17 @@ groups:
     priority: MUST
     kind: project
     verification_debt: '#2574'
-    statement: Blackboard keys MUST follow the `{noun}_{id_segment}` naming convention where the noun names the value and
-      `id_segment` is the execution-scoped correlation ID (last path or colon-delimited segment). Flat, unscoped keys (e.g.,
-      `result`, `status`) are only permitted for top-level handoff keys that are consumed in the same tick cycle and cannot
-      collide.
-    rationale: The `{noun}_{id_segment}` convention generalizes BTND-03-004 to all keys, not just inter-node handoffs.
+    statement: >-
+      Blackboard keys MUST follow the `{noun}_{id_hash}` convention, where the noun
+      names the value and `id_hash` hashes the whole execution-scoped correlation ID
+      (BTND-03-004). Flat, unscoped keys (e.g., `result`, `status`) are
+      only permitted for top-level handoff keys that are consumed in the same tick
+      cycle and cannot collide.
+    rationale: >-
+      The `{noun}_{id_hash}` convention generalizes BTND-03-004 to all keys, not just
+      inter-node handoffs. The id part is a hash of the whole ID, never a segment of
+      it, because an ID is opaque (MV-05-002): two IDs that share a last segment must
+      not share a key.
   - id: BTND-03-006
     priority: MUST
     kind: project

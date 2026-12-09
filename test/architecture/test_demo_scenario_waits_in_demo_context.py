@@ -46,8 +46,7 @@ check follows the subject rather than the directory: it scans every module
 under ``vultron/demo/`` and takes its subjects from the two shapes.
 :func:`test_every_scenario_level_subject_is_a_story_fragment` fails if no
 fragment is found, so the check is never a gate quietly left with nothing to
-check (``notes/documentation-strategy.md`` § "A gate that resolves zero targets
-must fail"), and it fails too if a ``_phase_*`` function reappears.
+check (DF-09-009), and it fails too if a ``_phase_*`` function reappears.
 
 A raising wait invoked from scenario-level code MUST therefore sit inside a
 ``demo_step`` / ``demo_check`` / ``demo_gate`` block, OR be invoked through a
@@ -544,8 +543,7 @@ def test_every_scenario_level_subject_is_a_story_fragment() -> None:
 
     A gate that resolves no target passes while checking nothing, and its
     false clean signal suppresses the review it replaced
-    (``notes/documentation-strategy.md`` § "A gate that resolves zero targets
-    must fail"), so the fragment arm is asserted to find subjects.
+    (DF-09-009), so the fragment arm is asserted to find subjects.
 
     The ``_phase_*`` arm is asserted to find **none**: the story migration
     converted the last scenario in #5536, so scenario-level code is story

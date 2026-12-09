@@ -248,7 +248,7 @@ stakeholder types: it shapes the nav and never appears on the site.
 | Floor | Tab | Primary stakeholder type | Landing page |
 |---|---|---|---|
 | Front desk | Home | `ALL` | `index.md` |
-| Lobby signage | How Vultron Works | `ALL`, levels 200–300 | its own landing page (to write) |
+| Lobby signage | How Vultron Works | `ALL`, levels 200–300 | `start/how-vultron-works.md` |
 | Offices | Coordinate Cases | `cvd-practitioner` | `start/coordinate-cases.md` |
 | Engineering | Implement the Protocol | `platform-developer` | `start/connect-your-tracker.md` |
 | Basement | Reference Implementation | `project-contributor` | `start/contribute.md` |
@@ -476,63 +476,37 @@ every tab is an entry.
 ### Threads: staged data, rendered at both ends
 
 A thread is a partial order, not a sequence: a progression where order matters
-at some points and not at others (ADR-0150).
+at some points and not at others (ADR-0150). Its shape, its boxes and their
+checks are DF-11-013 to DF-11-053; this is how to work with them.
 
-- **Shape.** One thread per start page: an ordered list of **stages**, each
-  with a goal-named title and an optional stopping-point mark, and each an
-  unordered set ("read any of these") or a short ordered chain of pages with a
-  blurb apiece. Stages are the start page's sections; a chain is a numbered
-  list, a set a bulleted one (DF-11-013). Add
-  explicit page-to-page edges only when a real thread needs an order stages
-  cannot express; nobody has yet.
-- **One source.** The thread lives in its start page's frontmatter. The start
-  page's listing is spliced between markers by `uv run docs-site --write` and
-  gated by `docs-site-sync` (DF-11-014), so do not edit the listing by hand:
-  edit the data.
-- **Members are reader-facing pages.** `uv run docs-threads` refuses an
-  external URL, a working-record page or an include fragment as a member,
-  because a member page carries the thread's box (DF-11-016). Put such a link
-  in its stage's `framing:`, which renders under the stage heading; that is
-  how `contribute.md` keeps its decision-record and developer-docs links.
-- **Member pages and start pages carry a box per thread.** A member page's
-  box is titled by situation, never by `stakeholder_type`, names the page's
-  stage, links back to the start page ("Path overview"), and holds a previous
-  tile and a next tile, each a list of links. An empty set leaves its tile
-  empty, a tile of several pages says "pick one", and the page itself is not
-  repeated. The tiles are shaded like buttons because a table read as data, not
-  as directions onward; their classes live in `docs/stylesheets/components.css`
-  and only the generator writes them (SG-45). A start page's box is one "Begin"
-  tile to the first stage's entry pages, with no title, and it replaces the
-  page's hand-written buttons: those were picked by hand and drifted from their
-  own paths, while the tile is generated from the thread (DF-11-053, SG-50). A
-  reader who knows the basics skips ahead by the goal-named stage headings, and
-  a returning reader has the lookup link. The sets are
-  the adjacent ones: the neighbor in a chain, or else the whole neighboring set
-  stage (or the near end of a neighboring chain). It is the same for every
-  reader, so no query parameter or referrer is needed (DF-11-035).
-- **A box is a committed fragment, placed by hand.** `docs-site --write`
-  generates one per thread and member (a section's anchor in its name) under
-  `docs/start/_paths/<thread>/`; the page's author adds the `include-markdown`
-  line where directions onward belong, and `uv run docs-path-boxes`, run in CI
-  after the build, fails when a box is missing, naming the line to add
-  (DF-11-045). The build never adds one (DF-11-044), because no pass finds the
-  right spot: the Markdown pass would have to copy the toc extension's ids and
-  cannot see headings printed by exec blocks, and the HTML pass is past MkDocs'
-  link rewriting and checks. A section member's box says "section" and goes at
-  that section's end (DF-11-043). The built site has the section's anchor as an id,
-  so the same check fails when the box is not between that heading and the next
-  one of the same or a higher level. With no box at the page end, the theme's
+- **Edit the data, not the listing.** A thread lives in its start page's
+  frontmatter (DF-11-013). `uv run docs-site --write` splices the start page's
+  listing between markers and writes each box fragment under
+  `docs/start/_paths/<thread>/`, and `docs-site-sync` gates both (DF-11-014,
+  DF-11-023). Add explicit page-to-page edges only when a real thread needs an
+  order stages cannot express; none has yet.
+- **A link that is not a member goes in `framing:`.** `uv run docs-threads`
+  refuses an external URL, a working-record page or an include fragment as a
+  member (DF-11-016). Put such a link in its stage's `framing:`, which renders
+  under the stage heading; that is how `contribute.md` keeps its
+  decision-record and developer-docs links.
+- **Place each box by hand.** Add the `include-markdown` line where directions
+  onward belong; a section member's box goes at that section's end (DF-11-043,
+  DF-11-044). `uv run docs-path-boxes`, run in CI after the build, fails on a
+  missing or misplaced box and names the line to add (DF-11-045). The build
+  cannot place one: the Markdown pass would have to copy the toc extension's ids
+  and cannot see headings printed by exec blocks, and the HTML pass is past
+  MkDocs' link rewriting and checks. With no box at the page end, the theme's
   footer stays.
+- **Only the generator writes the tile classes**, which live in
+  `docs/stylesheets/components.css` (SG-45).
+- **Order is checked by `uv run docs-thread-order`** (DF-11-024). Fix a finding
+  with a link or a reorder; the baseline
+  (`vultron/metadata/docs/thread_order_baseline.txt`, keyed by thread, page and
+  term) may only shrink.
 - **Not a level sort.** The level rule forbids depending upward; it does not
   require a thread to climb in level. Order a thread by what the reader needs
   first.
-- **Order is checked by the same scan.** `uv run docs-thread-order` fails when
-  a member, or a fragment it renders, uses a term that a later member
-  `introduces:` without linking out for it first (DF-11-024). A later stage
-  comes after every earlier member, and a chain is ordered, but a set's members
-  are not. Fix a finding with a link or a reorder; the baseline
-  (`vultron/metadata/docs/thread_order_baseline.txt`, keyed by thread, page and
-  term) may only shrink.
 - **More threads, not more tabs.** The practitioner start page already serves
   someone deciding whether to adopt and someone working cases; splitting them
   adds a start page with its own thread, and no page's `stakeholder_type`
@@ -601,40 +575,11 @@ references between neighbors remain real work.
 
 ## Validation
 
-There is no analytics, search-log data, or observed newcomer for this site, so
-every audience claim here rests on indirect signals — the questions the team
-answers repeatedly. A cold read of the entry path by someone who has never seen
-Vultron is the test that would falsify it; it is a person, not a check, so it
-cannot gate a change. It remains an open goal; nobody is available to do it.
-
-What can gate a change is an **agent usability test**, which ADR-0136 uses to
-gate the nav change. ADR-0136 § "Validation" fixes its essentials: `main`'s nav
-is the baseline; the proposed nav passes when it is no worse on task success and
-no task stalls at the front desk; personas and tasks are committed before the
-proposed nav is evaluated; each pairing is repeated; the evaluator is
-independent of the design. How to run it:
-
-1. **Tree test.** Agents see only nav labels, baseline and proposed, and say
-   where they would look for each task.
-2. **Walkthrough.** Agents get the built site as HTML only: no repository, no
-   site search, a click budget, and an explicit option to give up.
-
-The commands, scoring, and the current verdict are in
-[nav-usability-test.md](nav-usability-test.md); the personas and tasks are in
-`notes/nav-usability/suite.yaml`.
-
-Brief about five personas, each with explicit "you don't know X" constraints;
-an agent that knows the repo will find anything. Draw tasks from the user
-stories, the FAQ and a few real questions from the maintainer, include at least
-one "follow your thread" task per persona, and **fix the task list before anyone
-sees the proposed tree**, or the tasks get written to fit it. The evaluator is a
-different model, or a fresh context without access to the proof of concept. An
-agent catches a nav that cannot work; it cannot show that a person finds one
-natural.
-
-**Rerun policy (guidance, not CI).** Rerun only on a structural nav change:
-tabs or second-level groups added, removed, renamed or reordered, or a page
-moving between tabs. A single rename or move needs only the tree test. To keep
-cost down, run the cheap tree test on every pairing, escalate to walkthroughs
-only where the navs differ or a task fails, reuse baseline results keyed on a
-hash of the nav, and repeat runs only for pairings with mixed results.
+There is no analytics, search-log data or observed newcomer for this site, so
+every audience claim here rests on indirect signals: the questions the team
+answers repeatedly. A navigation change is gated instead by an agent usability
+test (ADR-0136 § "Validation"): `main`'s nav is the baseline, and the proposed
+nav passes when it is no worse on task success and no task stalls at the front
+desk. How to run it, how the suite is fixed, when to rerun and what it cannot
+show are in [nav-usability-test.md](nav-usability-test.md); the personas and
+tasks are in `notes/nav-usability/suite.yaml`.

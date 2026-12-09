@@ -498,7 +498,13 @@ def _object_reply(name: str, **kwargs: Any) -> Callable[[Any], Any]:
 
 def _proposal_reply(name: str) -> Callable[[Any], Any]:
     factory = getattr(factories, name)
-    return lambda held: factory(REPLIER, held, to=[AUTHOR], at=authored_at())
+    return lambda held: factory(
+        REPLIER,
+        held,
+        to=[AUTHOR],
+        in_reply_to=f"{AUTHOR}/creates/proposal",
+        at=authored_at(),
+    )
 
 
 #: Every factory that embeds an object another actor wrote: the act that

@@ -168,16 +168,6 @@ tree (SYNC-01-005).
   as a split and re-seeds the sender (SYNC-18-012), which adds an
   `Announce(VulnerabilityCase)` to the outbox or a wiring fault without a trigger port.
 
-### Open Questions
-
-- **How the CASE_MANAGER answers a split position.** SYNC-18-005 admits the act
-  and re-seeds the sender. Two alternatives stay open: log only, waiting for the
-  participant's own divergence fault (SYNC-16-001), or refuse the act, as
-  CM-11-012 refuses a full-case reply naming an entry the ledger lacks. Refusing
-  makes the stamp a gate after all; revisit when a split is seen outside a test.
-  The `Read` answer to a split differs today (SYNC-17-005: WARNING, nothing sent);
-  decide both together.
-
 ## Commit Discipline
 
 An entry is **committed** once durably appended; in single-node every append

@@ -63,6 +63,11 @@ The body starts with `<!-- GENERATED … -->` naming the command that writes it
 - **When a plan delivers**, promote its lasting lessons into the matching `guidance`
   note, or move reference material to `docs/`, then archive the plan note.
 - **A file that has become mixed gets split** so each part has one kind.
+- **A `guidance` section that only restates a written rule is archived.** When a
+  spec requirement, an ADR, a skill or an `AGENTS.md` file already states every
+  claim in it, the copy adds nothing and drifts from its rule. Trace each claim to
+  a named rule first; a claim no rule states moves to a fitting `guidance` note
+  before the rest is archived.
 
 ## Writing a `guidance` item
 

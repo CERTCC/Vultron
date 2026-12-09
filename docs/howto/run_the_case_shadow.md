@@ -176,6 +176,16 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   A rule that reads a Vendor's consent to an embargo, which the reading does not hold, shows as undecided (❔).
   A rule never removes an option from the bands.
   [Action Rules Against Case Advice](../topics/measuring_cvd/action_rule_comparison.md) gives the same comparison at every position of one Vendor.
+- **Path preferences** shows how the case reached where it stands, as the measures read it; the page works out none of it.
+  **Embargo Invites** lists, for each participant, the embargo invitations it answered, those that timed out at their deadline, and those that the Case Owner's close timed out first.
+  The answered ratio, for example 33% for one answered and two timed out, leaves out the invitations that the close timed out, because the participant still had time to answer them.
+  **Embargo** says whether a negotiated embargo replaced the default embargo, how many times the embargo was revised, and the embargo duration over the time to the last fix, or why there is no such ratio.
+  **Embargo against public signals** has one row for each of public awareness, a public exploit and observed attacks whose first report found an embargo in force.
+  Each row shows the time from that report to the embargo's end, the time the embargo had left at the report, the share of that time used, and whether the goal "the embargo does not outlive the signal" is met.
+  The **Allowance** column shows the allowance that the goal was judged against, which `VULTRON_SHADOW__OUTLIVE_ALLOWANCE` sets, so a changed setting changes the verdict where you can see why.
+  **Embargo breaches** shows one breach for each embargo that public awareness or a public exploit reached while it was in force.
+  Each breach lists every status's account of it side by side: who reported it, who they say made the information public, and the summary and evidence they gave.
+  A breach belongs to the case, so the page counts no breach against a participant and picks no account over another.
 
 A ledger with a missing entry shows the missing entry instead of a standing, because a measure over a history with a gap is wrong.
 
@@ -211,7 +221,7 @@ A public exploit always makes the public aware, so the entry where the public be
 A later publication changes no state, so it is ➖.
 
 To see whether a better option was open earlier, pick a narrative line in **Show the case as it stood just after**, above the scoreboard.
-The scoreboard then shows the case as it stood just after that entry: its states and their maps, its participants and their tabs, its desiderata, its option bands with their color legends, and its action rules, worked out from the entries up to that line only.
+The scoreboard then shows the case as it stood just after that entry: its states and their maps, its participants and their tabs, its desiderata, its option bands with their color legends, its action rules, and its path preferences, worked out from the entries up to that line only.
 A note above the scoreboard names the entry, and the case narrative still lists every entry.
 A point before a missing entry has a standing, even when the whole ledger shows the missing entry instead.
 Pick **Now** to see where the case stands at its last entry again.

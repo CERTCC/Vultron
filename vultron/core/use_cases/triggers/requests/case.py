@@ -15,9 +15,12 @@
 
 """Core trigger requests for the case verbs."""
 
+from pydantic import Field, model_validator
+
 from vultron.core.behaviors.act_inputs import declare_seeds
 from vultron.core.behaviors.act_keys import OBJECT_ID
 from vultron.core.models.base import NonEmptyString
+from vultron.core.models.public_state_basis import PublicStateBasis
 from vultron.core.models.use_case_result import (
     ActivityResult,
     CaseResult,
@@ -156,6 +159,22 @@ class AddParticipantStatusTriggerRequest(
     #: is not on the actor's record until the CASE_MANAGER records it
     #: (RSH-08-003), so this step is validated as the one after it.
     follows_status_id: NonEmptyString | None = None
+    #: Why the status's embedded case status raises P, X or A, each basis
+    #: linking its evidence (SDO-03-011, RSH-07-008).  It rides on that
+    #: case status, so it needs a ``pxa_state``.
+    public_state_basis: list[PublicStateBasis] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _basis_needs_a_public_state(
+        self,
+    ) -> AddParticipantStatusTriggerRequest:
+        """Refuse bases with no ``pxa_state``: no case status carries them."""
+        if self.public_state_basis and self.pxa_state is None:
+            raise ValueError(
+                "public_state_basis needs a pxa_state: the bases ride on the"
+                " status's embedded case status (SDO-03-011)"
+            )
+        return self
 
 
 class AddOnBehalfStatusTriggerRequest(
@@ -197,9 +216,9 @@ class SetStubSummaryTriggerRequest(
 ):
     """Trigger request for the demo-only ``set-stub-summary`` verb.
 
-    Seeds ``stub_summary`` on the requesting actor's local DataLayer copy of
-    the case so that a subsequent ``invite-actor-to-case`` trigger can build
-    the stub Invite (CM-17-010, MV-10-001, #4165).
+    Seeds ``stub_summary`` on the requesting CASE_MANAGER's copy of the
+    case, which the stub Invite is built from (CM-17-010, MV-10-001, #4165);
+    any other actor is refused (PCR-03-002).
     """
 
 

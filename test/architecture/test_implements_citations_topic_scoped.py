@@ -211,7 +211,8 @@ def test_tb_detector_ignores_trig_and_longer_prefixes() -> None:
 
 
 def test_implements_parser_reads_multiline_block_and_stops_at_blank() -> None:
-    """IDs on the marker line and its continuation lines are read; the block ends at a blank line."""
+    """IDs on the marker line and its continuation lines are read; the block ends at a
+    blank line."""
     source = (
         '    """\n'
         "    Trigger something.\n"

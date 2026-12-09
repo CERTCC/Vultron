@@ -716,6 +716,7 @@ reference/user_stories/story_2026_105.md
 reference/user_stories/story_2026_106.md
 reference/user_stories/story_2026_107.md
 reference/user_stories/story_2026_108.md
+reference/user_stories/story_2026_109.md
 reference/user_stories/table.md
 reference/user_stories/traceability.md
 reference/versioning.md

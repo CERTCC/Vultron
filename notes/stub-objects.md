@@ -10,6 +10,7 @@ related_specs:
   - specs/stub-objects.yaml
   - specs/message-validation.yaml
   - specs/case-management.yaml (CM-11-013, CM-17-002, CM-17-010, CM-17-011, CM-17-025, MV-10-001)
+  - specs/participant-case-replica.yaml (PCR-03-002)
   - specs/actor-knowledge-model.yaml (AKM-05-017)
   - specs/case-ledger-processing.yaml (CLP-15-011)
   - specs/semantic-extraction.yaml (SE-01-009)
@@ -109,11 +110,14 @@ sender's cut runs too, so both sides judge one envelope.
   the envelope: show it, mark it, or, for bookkeeping, make it omit-only and
   leave it undeclared on `CasePreview` (CM-17-025), so a received one is set
   aside (MV-11-003).
-- `summary` is substituted from `VulnerabilityCase.stub_summary`, which the
-  Case Owner sets before a stub Invite; `from_case` refuses with
+- `summary` is substituted from `VulnerabilityCase.stub_summary`, set on the
+  CASE_MANAGER's copy before its stub Invite; `from_case` refuses with
   `VultronActivityConstructionError` without it, and
   `as_CasePreview._refuse_absent_summary` refuses an inbound stub with no
   `summary` key.
+- A Case Owner that is not the CASE_MANAGER names its own Invite's summary in
+  the `invite-actor-to-case` request's `stub_summary`, not by writing its
+  copy of the case: that copy is a replica it does not write (PCR-03-002).
 - `caseStatuses` is the case's current status, whole (CM-17-013), so its PXA
   state is the case's and its `published` is the status's own (CLP-15-010).
   Do not build a status for the stub: a class default states a value nobody

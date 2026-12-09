@@ -19,11 +19,12 @@ in ``vultron/core/`` for the two ways an id is taken apart: slicing it on
 sliced reads as an id or URI, and parsing it with ``urlparse`` or
 ``urlsplit``.  Each site is keyed by its file and enclosing function.
 
-A site that reads a URI only as URI grammar allows is listed in
+A site that reads a URI only as URI grammar allows, or builds a display
+label that is never stored, compared or sent, is listed in
 :data:`URI_LEVEL_READS` with its reason.  Every other site deconstructs an
-id: it builds a participant id, a blackboard key or a label from the id's
-last path segment, so two ids that share a last segment collide.  The test
-that no such site remains is held as a strict xfail until they are gone.
+id: it builds an id, a blackboard key or message text from the id's last
+path segment, so two ids that share a last segment collide.  The test
+below holds that no such site exists.
 """
 
 import ast
@@ -44,7 +45,8 @@ _URL_PARSERS = frozenset({"urlparse", "urlsplit"})
 #: A receiver expression whose source names an id or a URI.
 _ID_LIKE = re.compile(r"(?i)(?<![a-z])(?:\w*_)?(?:id|ids|uri|iri)(?![a-z])")
 
-#: Sites that read a URI as URI grammar defines it, and why each is allowed.
+#: Sites allowed to read into a URI, and why each is allowed: a read of URI
+#: grammar, or a display label that is never stored, compared or sent.
 URI_LEVEL_READS: dict[tuple[str, str], str] = {
     (
         "vultron/core/behaviors/actor_resolution_tree.py",
@@ -64,12 +66,15 @@ URI_LEVEL_READS: dict[tuple[str, str], str] = {
         "reads an address naming a case's participants collection, the"
         " form IE-11-002 defines, not an object id"
     ),
+    (
+        "vultron/core/display.py",
+        "friendly_name",
+    ): (
+        "the report tool's fallback actor label, which DRPT-03-008 requires"
+        " to come from the URI path segment; a label is never stored,"
+        " compared or sent"
+    ),
 }
-
-_HELD = (
-    "MV-05-002: core builds participant ids, blackboard keys and labels"
-    " from the last path segment of an id. Tracked by #7054."
-)
 
 
 class _IdSlicingSites(ast.NodeVisitor):
@@ -167,7 +172,6 @@ def test_every_allowed_uri_level_read_is_still_seen() -> None:
     assert set(URI_LEVEL_READS) <= _core_sites()
 
 
-@pytest.mark.xfail(strict=True, reason=_HELD)
 @pytest.mark.spec("MV-05-002")
 def test_core_takes_no_object_id_apart() -> None:
     deconstructions = sorted(_core_sites() - set(URI_LEVEL_READS))

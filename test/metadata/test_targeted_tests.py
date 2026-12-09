@@ -5,6 +5,7 @@ PAD-18-009, PAD-18-011, PAD-18-012, PAD-18-013, PAD-18-015, PAD-18-019.
 """
 
 import argparse
+import dataclasses
 import json
 import shlex
 import subprocess
@@ -36,12 +37,16 @@ from vultron.metadata.planning.targeted_tests.selection import Selection
 from vultron.metadata.specs.backstop import (
     HUB_THRESHOLD,
     FileChange,
+    _symbols,
     index_test_file,
     module_name,
 )
 from vultron.metadata.specs.backstop._model import TestFile
 
 #: What every printed gate command starts with: the lock, then the ceiling.
+#: Index into an empty on-disk cache, never the host's (#7036).
+pytestmark = pytest.mark.usefixtures("empty_text_cache")
+
 _GATE_PREFIX = under_heavy_lock(GATE_CEILING)
 
 SOURCE = """\
@@ -1293,3 +1298,49 @@ def test_cli_paths_with_overlap_is_a_usage_error(
     with pytest.raises(SystemExit) as exc:
         _main(monkeypatch, "--overlap", "--paths", "vultron/a/mod.py")
     assert exc.value.code == 2
+
+
+# --- The index of a test file is kept on disk (#7036) -----------------------
+
+
+_INDEXED_SOURCE = (
+    "import vultron.a.mod\n"
+    "from vultron.b import f, g\n"
+    "from test.support import helper\n"
+    "import pytest\n\n\n"
+    "@pytest.mark.spec('PAD-18-026')\n"
+    "def test_x() -> None:\n    pass\n"
+)
+
+
+def test_a_cached_index_entry_reads_back_as_the_parse(
+    empty_text_cache: Path, monkeypatch: MonkeyPatch
+) -> None:
+    """The second read comes from disk, and is the first read at its path."""
+    first = index_test_file("test/test_one.py", _INDEXED_SOURCE)
+    assert first is not None
+    assert first.spec_ids == {"PAD-18-026"}
+    assert ("vultron.b", "g") in first.names
+    assert any(empty_text_cache.rglob("*")), "nothing was kept on disk"
+
+    def refuse(source: str) -> None:
+        raise AssertionError("parsed again despite a cache entry")
+
+    monkeypatch.setattr(_symbols, "_index_source", refuse)
+    again = index_test_file("test/test_two.py", _INDEXED_SOURCE)
+
+    assert again is not None
+    assert again.path == "test/test_two.py"
+    assert dataclasses.replace(again, path=first.path) == first
+
+
+def test_a_file_that_does_not_parse_indexes_as_none_from_the_cache_too(
+    empty_text_cache: Path, monkeypatch: MonkeyPatch
+) -> None:
+    assert index_test_file("test/test_bad.py", "def (:\n") is None
+
+    def refuse(source: str) -> None:
+        raise AssertionError("parsed again despite a cache entry")
+
+    monkeypatch.setattr(_symbols, "_index_source", refuse)
+    assert index_test_file("test/test_bad.py", "def (:\n") is None

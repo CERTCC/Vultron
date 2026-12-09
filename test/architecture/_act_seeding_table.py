@@ -59,7 +59,7 @@ SEEDING_TABLE: dict[str, str] = {
     "AddObjectToCaseTriggerRequest": "case_id object_id",
     "AddOnBehalfStatusTriggerRequest": "case_id",
     "AddParticipantStatusToParticipantReceivedEvent": "case_id object_id participant_id sender_id<-actor_id",
-    "AddParticipantStatusTriggerRequest": "case_id",
+    "AddParticipantStatusTriggerRequest": "case_id public_state_basis",
     "AddReportToCaseReceivedEvent": "case_id object_id report_id sender_id<-actor_id",
     "AddReportToCaseTriggerRequest": "case_id object_id<-report_id report_id",
     "AddVulnerabilityItemToCaseReceivedEvent": "case_id item_id object_id sender_id<-actor_id",

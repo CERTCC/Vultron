@@ -39,11 +39,9 @@ related_specs:
 related_notes:
   - notes/bt-canonical-reference.md
   - notes/call-out-configuration.md
-  - notes/bt-composability.md
   - notes/case-ledger-authority.md
   - notes/bt-pitfalls.md
   - notes/embargo-lifecycle.md
-  - notes/protocol-event-cascades.md
   - notes/use-case-behavior-trees.md
   - notes/testing-pitfalls.md
   - notes/inbox-orchestration.md
@@ -89,11 +87,11 @@ modify it or reuse it in prototype handlers). `vultron/core/behaviors/` uses
 - **DataLayer is the state store**: persistent state lives in the DataLayer;
   the py_trees blackboard holds transient in-execution state only.
 - **Blackboard keys contain no slashes** (py_trees parses them as paths). Use
-  `{noun}_{id_segment}`, where `id_segment` is the last path segment of the
-  object's URI: `object_abc123`, `case_def456`, `actor_vendorco`.
+  `{noun}_{id_hash}`, where `id_hash` is the `derived_object_id` of the object's
+  whole id, never a segment of it (BTND-03-008).
 - **One focused tree per workflow**: each BT-backed `MessageSemantics` has its
   own tree; compose larger workflows from subtrees
-  (`notes/bt-composability.md`), never one monolithic protocol tree.
+  (BTC-04), never one monolithic protocol tree.
 - **Single-shot execution**: a tree runs to completion per invocation and keeps
   no state between invocations; one execution commits its act's ledger entry,
   then one entry per further change to the case file (CLP-07-013).
@@ -202,17 +200,11 @@ another's and an outbound activity lands in the wrong actor's outbox (PR-886).
 
 ## All Protocol-Significant Behavior MUST Be in the BT
 
-There is no "simple enough to skip" threshold. Emitting activities,
-transitioning RM/EM/CS state, creating or updating protocol-state objects, and
-cascading to downstream behaviors (validate → engage/defer) are all BT nodes or
-subtrees (BT-06-001, BT-06-005, BT-06-006). A behavior outside the tree is
-invisible to analysis, audit, and explainability.
-
-**Post-BT procedural cascade anti-pattern**: calling another use case from
-`execute()` after the tree succeeds (`if bt.status == SUCCESS:
-SvcEngageCaseUseCase(...).execute()`) hides the cascade. Express it as a child
-subtree of the tree instead (`create_prioritize_subtree` in
-`report/prioritize_tree.py` is the reusable engage/defer subtree).
+Emitting activities, transitioning RM/EM/CS state, creating or updating
+protocol-state objects and cascading to downstream behaviors are BT nodes or
+subtrees, with no "simple enough to skip" threshold (BT-06-001, BT-06-005,
+BT-06-006). The reusable engage/defer cascade is `create_prioritize_subtree`
+(`report/prioritize_tree.py`).
 
 ### Procedural Glue Exception
 
@@ -365,9 +357,9 @@ leaves subtrees no walk can reach.
   while its shared stages use `with_case_id`. A key declared published needs
   exactly one lookup node, so a guard repeated across stages, such as
   `CheckIsCaseManagerNode` publishing `/case_actor_id` beside the path stage and
-  `ResolveCaseManagerNode`, is folded first. Until then a reader of an
-  undeclared multi-publisher key follows its own publisher in its own arm, as
-  `terminate_embargo_bt`'s ask re-resolves the manager.
+  `ResolveCaseManagerNode`, is folded first. While a key has several
+  publishers and no declaration, a reader follows its own publisher in its own
+  arm, as `terminate_embargo_bt`'s ask re-resolves the manager.
   Reason: a scoped copy and the seed can differ (a resolved case id against a
   short id), and tick order would choose between them. Pinned by
   `test_a_seeded_case_id_under_the_clock_decision_stage_has_two_sources`.
@@ -381,13 +373,11 @@ leaves subtrees no walk can reach.
   clock-decision stage's CASE_MANAGER gate seeds `/case_id` outside its
   decisions, so the bullet above still holds. Pinned by
   `test/core/behaviors/test_local_act_keys.py`.
-- **A node moves to its keys before its factory does** (BTND-01-008/009). The
-  factory still holds the value, so it seeds the moved node with
-  `with_act_keys(node, {KEY: value})` (`behaviors/act_key_scope.py`) until its
-  own Task removes the parameter; #6593 deletes the seeder. Reason: one PR per
-  family stays reviewable. `test_per_act_parameter_ratchet.py` lists each
-  remaining per-act parameter, tagged with its Task; delete an entry when its
-  site moves, never add one.
+- **A node moves to its keys before its factory does** (BTND-01-008/009). A
+  factory that still holds the value seeds the moved node with
+  `with_act_keys(node, {KEY: value})` (`behaviors/act_key_scope.py`).
+  `test_per_act_parameter_ratchet.py` lists each remaining per-act parameter,
+  tagged with its Task; delete an entry when its site moves, never add one.
 - **A moved node declares and reads its keys through `behaviors/act_key_ports.py`**
   (`act_key_ports`, `act_key_remappings`, `act_value`, `optional_act_value`).
   Reason: one read gives every node the same answer to an unseeded key, a
@@ -408,9 +398,9 @@ leaves subtrees no walk can reach.
 
 - **A node never runs a tree** (BT-25-001). Compose the subtree as a child, and
   turn the parent's "branch on the nested result" into a Selector or Sequence.
-  The ratchet `test/architecture/test_nodes_run_no_nested_tree.py` lists each
-  site left (`KNOWN_NESTED_TREE_RUN_SITES`, one `<path>::<qualname>` per line,
-  tagged with its Task): a converting PR deletes its lines, and a new site fails.
+  `test/architecture/test_nodes_run_no_nested_tree.py` fails on any site it
+  finds, named `<path>::<qualname>`; only the act's own runners are pinned, in
+  `TREE_RUNNER_EXEMPTIONS`.
 - **A run-time count is a loop over a work list** (BT-25-002/003). An upstream
   node writes the list; `WorkListLoop` (`core/behaviors/work_list_loop.py`)
   writes each item to its item key and ticks one fixed subtree per item, which
@@ -434,11 +424,16 @@ leaves subtrees no walk can reach.
   tree carries node attributes across acts; py_trees releases no blackboard
   client, so the runner unregisters every client the tree registered with
   `clear=False`, leaving key restore to the bridge (BT-17-007).
-- **A subtree a node re-runs attaches its clients in `setup()`** (BT-25-004,
-  until BT-25-001 lands). Reason: the release ends every client the run held,
-  and `setup()` re-attaches only its own, so a build-time client (a call-out
-  seam, a `Capability`, an `Actuator`) reads as released on the second run.
-  See `release_tree_clients` in `core/behaviors/blackboard_scope.py`.
+- **Node code attaches its clients; only a runner builds a bare one**
+  (BT-25-004). Reason: the release walks each node's `blackboards` list, which
+  only `attach_blackboard_client` fills, so a bare `py_trees.blackboard.Client(`
+  in a node is never released. The runners' own clients are pinned in
+  `RUNNER_CLIENT_EXEMPTIONS` (`test_no_bare_blackboard_client_in_nodes.py`).
+- **A built tree runs once** (BT-25-004, BT-25-005). Reason: the release ends
+  every client the run held, and `setup()` re-attaches only its own, so a
+  build-time client (a call-out seam, a `Capability`, an `Actuator`) reads as
+  released on a second run. See `release_tree_clients` in
+  `core/behaviors/blackboard_scope.py`.
 
 ### The Received-Side Stages (ADR-0214)
 
@@ -902,21 +897,9 @@ a state; `states.py` is the authoritative state list.
 
 ### py_trees Fuzzer Node Home: `vultron/demo/fuzzer/`
 
-py_trees re-implementations of `vultron/bt/` fuzzer nodes go in
-**`vultron/demo/fuzzer/`**, never `vultron/core/behaviors/` (BT-16-004): they
-are simulation stubs for call-out points, not protocol
-behavior. Modules mirror the simulator: `base.py` (probabilistic base types),
-`embargo.py`, `messaging.py`, and `report_management/`.
-`vultron/bt/vul_discovery/fuzzer.py` is intentionally not ported: discovery
-happens upstream of Vultron, which starts at `Offer(VulnerabilityReport)`.
-
-Each fuzzer node's docstring names (BT-16-005):
-
-1. its semantic function in the CVD process;
-2. the external input it simulates — **system integration**, **human
-   decision**, or **environmental check**;
-3. its approximate success probability (the `WeightedBehavior` subclass);
-4. its automation potential (High / Medium / Low / N/A).
+BT-16-001 to BT-16-007 place and document the py_trees fuzzer nodes.
+`vultron/bt/vul_discovery/fuzzer.py` is not ported: discovery happens upstream of
+Vultron, which starts at `Offer(VulnerabilityReport)`.
 
 ---
 
@@ -944,11 +927,12 @@ CASE_MANAGER creates the case and its participants from the report receiver's
 ## Related
 
 - `notes/bt-canonical-reference.md` — canonical CVD protocol BT subtree map,
-  node symbol legend, BT-IDM anti-patterns
-- `notes/bt-composability.md` — composing trees from subtrees
+  node symbol legend
+- `specs/bt-composability.yaml` — composing trees from subtrees (BTC-01 to BTC-04)
 - `notes/bt-pitfalls.md` — per-pitfall notes on blackboard semantics,
   idempotency, role guards
 - `notes/use-case-behavior-trees.md` — tree-is-the-documentation and no
   post-tree cascades
-- `notes/protocol-event-cascades.md` — cascade gaps and BT subtree fixes
+- `notes/event-driven-control-flow.md` — causal gates, missing cascade vs.
+  harness race
 - `notes/vultron-bt.txt` — full canonical CVD protocol BT dump (read-only)

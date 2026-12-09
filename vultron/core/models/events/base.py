@@ -28,7 +28,8 @@ from vultron.primitives import NormalisedActorId
 
 
 class MessageSemantics(StrEnum):
-    """Defines high-level semantics for certain activity patterns that may be relevant for behavior dispatching."""
+    """Defines high-level semantics for certain activity patterns that may be relevant
+    for behavior dispatching."""
 
     CREATE_REPORT = auto()
     SUBMIT_REPORT = auto()
@@ -124,7 +125,8 @@ class MessageSemantics(StrEnum):
 
     ADD_PARTICIPANT_STATUS_TO_PARTICIPANT = auto()
 
-    # reserved for activities that don't fit any of the above semantics, but we want to be able to dispatch on them anyway
+    # reserved for activities that don't fit any of the above semantics, but we want to
+    # be able to dispatch on them anyway
     UNKNOWN = auto()
     # object_ URI could not be resolved after rehydration; activity is dead-lettered
     UNKNOWN_UNRESOLVABLE_OBJECT = auto()

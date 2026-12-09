@@ -16,7 +16,7 @@ While some vendor's fix is not ready, an extension that a quorum of
 participants agreed to is reasonable, so the Case Owner accepting it is
 marked good. The terms check reads the quorum share from a parameter; this
 prototype sets it to one (``notes/embargo-terms.md`` § "The reasonable
-extension"). Neither the check nor the parameter is built yet.
+extension"). The check is built (CEH-09); the parameter is not yet.
 """
 
 from fractions import Fraction

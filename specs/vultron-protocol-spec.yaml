@@ -581,7 +581,7 @@ groups:
       A unit test in `test/core/behaviors/case/test_vendor_aware_on_report_receipt.py`
       runs the CASE_MANAGER's `Create(CaseProposal)` received tree for a Vendor that
       received a new report and asserts that the Vendor's statuses in the new case
-      record VF `Vf` (Vendor Aware). The test is a strict xfail tracked by #6986.
+      record VF `Vf` (Vendor Aware).
     stories:
     - story_2022_002
     - story_2022_038
@@ -2079,9 +2079,12 @@ groups:
       child can change what the others may safely disclose and when, so their
       participants must learn of it.
     verification: >-
-      Integration tests in `test/demo/` confirm that embargo revision
-      activities on a child case are forwarded to all sibling child-case
-      participants.
+      No split-family embargo notice exists yet.
+      `test_an_agreed_embargo_change_is_announced_to_the_family` in
+      `test/architecture/test_case_split_planned.py` is a strict `xfail` placeholder: it
+      asserts that a split-family `MessageSemantics` member exists, so it fails the
+      build when the notice lands. The builder then replaces it with a test that a
+      change agreed in one child case reaches the participants of the other child cases.
     stories:
     - story_2022_104
     - story_2022_041
@@ -2192,10 +2195,23 @@ groups:
       Other participants may not have seen the public information. Initiating
       termination makes sure the case learns of it and the embargo ends promptly.
     verification: >-
-      A unit test in `test/core/use_cases/triggers/case/test_add_participant_status.py`
-      has a non-manager participant enter P, X or A under an active embargo and asserts
-      that it reports the CS change to the CASE_MANAGER, the actor that ends the
-      embargo, and sends nothing else.
+      A unit test in `test/core/use_cases/triggers/case/test_add_participant_status.py`,
+      `test_a_threat_under_an_active_embargo_is_reported_not_ended`, has a non-manager
+      participant enter P, X or A under an active embargo and asserts that it reports
+      the CS change to the CASE_MANAGER, the actor that ends the embargo, and sends
+      nothing else. `test_a_participants_report_of_public_information_ends_the_embargo`
+      in `test/core/use_cases/received/test_vp11_participant_initiates_termination.py`
+      drives that report end to end for public information (P) and public exploit code
+      (X), from the Case Owner and from a participant that is not, whose report carries
+      its evidence and is received under the status-authorization bundle the FastAPI
+      inbox composes. It asserts that the participant's own copy is unchanged until the
+      CASE_MANAGER acts, that the CASE_MANAGER ends the embargo (EM `EXITED`, a
+      `terminate_embargo_on_case` entry), and that the participant's replica reaches
+      `EXITED` from the ledger broadcast. Under the core default bundle a non-owner's
+      report waits for the Case Owner's approval and ends nothing (EDF-04);
+      `test_a_non_owners_public_report_stops_at_the_owners_approval` in
+      `test/core/use_cases/received/test_edf03_cascades_beyond_disclosure.py` pins that
+      path.
     stories:
     - story_2022_008
     - story_2022_019
@@ -2250,7 +2266,8 @@ groups:
       party holds the authority to end it, so participants never disagree about whether
       it still holds. The Case Owner may delegate this decision in advance, for example
       by configuring `CaseOwnerApprovesStatusUpdate` to approve reported attacks
-      automatically (RSH-07-003), which then also ends the embargo (ADR-0210). The
+      automatically (RSH-07-003), which then also ends the embargo (ADR-0210). A
+      report that links no evidence may still be declined (RSH-07-009). The
       decision is made ahead of time, and the authority stays with the Case Owner.
     note: >-
       Rephrased from "Participants SHOULD terminate the embargo" for the same reason as
@@ -3031,10 +3048,21 @@ groups:
       write constraint.
     verification: >-
       An integration test in
-      `test/core/use_cases/received/test_embargo_ending_notices.py` delivers the
-      CASE_MANAGER's termination `Announce` to an active replica and asserts that the
-      replica reports `SKIPPED`, that its embargo state is unchanged and that its outbox
-      stays empty, so the change reaches the replica only through the ledger entry.
+      `test/core/use_cases/received/test_embargo_ending_notices.py`,
+      `test_active_replica_takes_a_termination_from_the_ledger_not_the_announce`,
+      delivers the CASE_MANAGER's termination `Announce` to an active replica and
+      asserts that the replica reports `SKIPPED`, that its embargo state is unchanged
+      and that its outbox stays empty.
+      `test_a_replica_does_not_write_its_case_from_a_message` in
+      `test/core/use_cases/received/test_replica_takes_no_direct_write.py` delivers to a
+      bystander's replica, from a peer and from the CASE_MANAGER, each of `Add(Note)`,
+      `Add(ParticipantStatus)`, `Invite(EmbargoEvent)`, the terminating
+      `Update(EmbargoEvent)`, `Remove`, `Add(VulnerabilityReport)`, `Leave` and `Join`,
+      plus a peer's `Announce(VulnerabilityCase)`. It asserts that each is refused,
+      except the CASE_MANAGER's relayed Invite, which is applied, and that the replica's
+      case, participant records, register, notes, reports and ledger are unchanged,
+      apart from the replica-local `pending_embargo_proposal_index` the relayed Invite
+      records.
     relationships:
     - rel_type: derives_from
       spec_id: VP-17-001
@@ -3102,11 +3130,19 @@ groups:
       Direct peer-to-peer delivery bypasses the case ledger, removing the audit trail
       and broadcast idempotency guarantees.
     verification: >-
-      A unit test in `test/core/use_cases/triggers/test_no_direct_peer_delivery.py` runs
-      a participant's add-note and add-participant-status triggers on a case whose
-      roster also holds a reporter and a second vendor, and asserts that every queued
-      activity is addressed to the CASE_MANAGER alone, with no other participant in
-      `to`, `cc`, `bto` or `bcc`.
+      `test_a_participants_case_message_reaches_no_other_participant` in
+      `test/core/use_cases/triggers/test_no_direct_peer_delivery.py` runs, through the
+      production trigger dispatcher, every trigger-registry verb a participant uses on a
+      case whose roster also holds a reporter, a second vendor and the CASE_MANAGER. It
+      asserts that every queued activity, as stored and as sealed for the outbox, names
+      the CASE_MANAGER alone in `to`, `cc`, `bto` and `bcc`, except the RK of
+      `ack-report`, which names the reporter alone (RMB-08-003).
+      `test_every_registry_verb_is_driven_or_named_with_a_reason` in the
+      same file fails on any registry verb that is neither driven nor excluded with a
+      stated reason. Excluded are the verbs sent before a roster exists
+      (`submit-report`, `reject-report`), `create-case`, `set-stub-summary` (which sends
+      nothing), and the CASE_MANAGER's own `accept-case-content-offer`,
+      `reject-case-content-offer` and `sync-log-entry`.
     relationships:
     - rel_type: refines
       spec_id: VP-18-001

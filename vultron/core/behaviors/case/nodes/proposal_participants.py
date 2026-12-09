@@ -219,7 +219,8 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
 
     Reads ``case_id`` from the blackboard (written by ResolveCaseIdSelector).
     Seats the record and publishes the owner as the one subject of
-    :func:`owner_registration`'s RM.RECEIVED writer; publishes ``[]``
+    :func:`owner_registration`'s RM.RECEIVED writer (with VF ``Vf`` when the
+    roles include VENDOR, VP-03-002); publishes ``[]``
     whenever it adds no participant, so no status is written.
     Adds nothing when *owner_uri* is not the case's ``attributed_to``: a
     redelivered proposal resolves to the case its stored ``Accept`` names
@@ -238,6 +239,14 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
         self._owner_uri = owner_uri
         self._report_id = report_id
         self._case_roles = tuple(proposer_case_roles)
+
+    @property
+    def case_roles(self) -> list[CVDRole]:
+        """The roles the Case Owner's record is seated with.
+
+        The roles its proposal states, then ``CASE_OWNER`` (CP-09-007).
+        """
+        return _effective_case_roles(self._case_roles)
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
@@ -396,7 +405,7 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
         # Roles come from the proposal (CP-09-007, ADR-0133) so role guards
         # (e.g. CheckVendorRoleNode) work for a VENDOR-role owner without
         # mislabelling a coordinator owner as a VENDOR.
-        roles = _effective_case_roles(self._case_roles)
+        roles = self.case_roles
         products: list[Product] = []
         product_statuses: list[ProductStatus] = []
         if stored_case is not None:
@@ -442,7 +451,8 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
 
         self.datalayer.save(updated_case)
 
-        # RM.RECEIVED is written by the step's writer (owner_registration).
+        # RM.RECEIVED (and VF Vf for a VENDOR owner) is written by the
+        # step's writer (owner_registration).
         self._set_output(STATUS_SUBJECTS_PORT, [self._owner_uri])
         self.logger.debug(
             "%s: Adding report receiver '%s' with roles %s at RM.RECEIVED"
