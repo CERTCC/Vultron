@@ -56,10 +56,37 @@ from vultron.core.behaviors.helpers import (
     PortInformation,
 )
 from vultron.core.behaviors.node_logger import node_logger
+from vultron.core.behaviors.run_keys import RUN_KEYS
 from vultron.core.services.basis_evidence import (
     received_new_claims,
     received_unsupported_signals,
 )
+
+#: The executing actor's id, which ``BTBridge`` places on every run.
+_ACTOR_ID = RUN_KEYS["actor_id"]
+
+
+def _withhold_adoption(
+    node: py_trees.behaviour.Behaviour,
+    case_id: str | None,
+    reason: str,
+    actor_id: str | None,
+) -> Status:
+    """Record *reason* on *node*, log the withheld adoption; ``FAILURE``.
+
+    A withheld adoption is not a refusal: the status is still recorded, so
+    the line is INFO and carries no ``REFUSED`` group (RSH-09-017,
+    SL-03-002).
+    """
+    node.feedback_message = reason
+    node_logger(node).info(
+        "%s: case '%s' does not adopt: %s (actor_id=%s)",
+        node.name,
+        case_id,
+        reason,
+        actor_id,
+    )
+    return Status.FAILURE
 
 
 class _ReceivedClaimConditionNode(DataLayerConditionWithPorts):
@@ -85,17 +112,13 @@ class _ReceivedClaimConditionNode(DataLayerConditionWithPorts):
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
 
+    def _received_ids(self) -> tuple[str, str]:
+        """The case id and the received status's id the node reads."""
+        return act_value(self, CASE_ID, str), act_value(self, OBJECT_ID, str)
+
     def _withhold(self, case_id: str, reason: str) -> Status:
         """Log why the adoption is withheld, and return ``FAILURE``."""
-        self.feedback_message = reason
-        self.logger.info(
-            "%s: case '%s' does not adopt: %s (actor_id=%s)",
-            self.name,
-            case_id,
-            reason,
-            self.actor_id,
-        )
-        return Status.FAILURE
+        return _withhold_adoption(self, case_id, reason, self.actor_id)
 
 
 class PublicStateClaimsSupportedNode(_ReceivedClaimConditionNode):
@@ -123,8 +146,7 @@ class PublicStateClaimsSupportedNode(_ReceivedClaimConditionNode):
         if (f := self._require_datalayer()) is not None:
             return f
         assert self.datalayer is not None
-        case_id = act_value(self, CASE_ID, str)
-        status_id = act_value(self, OBJECT_ID, str)
+        case_id, status_id = self._received_ids()
         unsupported = received_unsupported_signals(
             self.datalayer, case_id, status_id
         )
@@ -157,11 +179,7 @@ class NoNewPublicStateClaimNode(_ReceivedClaimConditionNode):
         if (f := self._require_datalayer()) is not None:
             return f
         assert self.datalayer is not None
-        claims = received_new_claims(
-            self.datalayer,
-            act_value(self, CASE_ID, str),
-            act_value(self, OBJECT_ID, str),
-        )
+        claims = received_new_claims(self.datalayer, *self._received_ids())
         return Status.FAILURE if claims else Status.SUCCESS
 
 
@@ -170,9 +188,10 @@ class VerificationWithholds(py_trees.decorators.PassThrough):
 
     A *no* withholds the adoption, never the record of the status
     (RSH-07-009, RSH-09-017), so the decline is logged at INFO with the
-    call-out's reason, as the presence rule logs its own.  The case and
-    the status are read from ``/case_id`` and ``/object_id``, which the
-    caller seeds for the call-out (BTND-01-008).
+    call-out's reason, through the line the presence rule logs its own
+    with.  The case and the status are read from ``/case_id`` and
+    ``/object_id``, which the caller seeds for the call-out (BTND-01-008),
+    and the executing actor from ``/actor_id``.
     """
 
     def __init__(
@@ -182,24 +201,22 @@ class VerificationWithholds(py_trees.decorators.PassThrough):
     ) -> None:
         super().__init__(name=name, child=child)
         self._act = self.attach_blackboard_client(name=f"{name}_act")
-        for key in (CASE_ID, OBJECT_ID):
+        for key in (CASE_ID, OBJECT_ID, _ACTOR_ID):
             self._act.register_key(key.path, Access.READ)
 
     def update(self) -> Status:
         status = super().update()
-        if status == Status.FAILURE:
-            self.feedback_message = (
-                f"status '{value_if_set(self._act, OBJECT_ID.path)}' claims"
-                " P, X or A with evidence that is not verified to support it"
-                f" (RSH-07-009): {self.decorated.feedback_message or 'no reason given'}"
-            )
-            node_logger(self).info(
-                "%s: case '%s' does not adopt: %s",
-                self.name,
-                value_if_set(self._act, CASE_ID.path),
-                self.feedback_message,
-            )
-        return status
+        if status != Status.FAILURE:
+            return status
+        # The call-out seam sets a *no*'s reason, which the answer requires.
+        return _withhold_adoption(
+            self,
+            value_if_set(self._act, CASE_ID.path),
+            f"status '{value_if_set(self._act, OBJECT_ID.path)}' claims"
+            " P, X or A with evidence that is not verified to support it"
+            f" (RSH-07-009): {self.decorated.feedback_message}",
+            value_if_set(self._act, _ACTOR_ID.path),
+        )
 
 
 def public_state_evidence_verified(

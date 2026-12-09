@@ -35,7 +35,7 @@ every P, X or A a status newly raises has a basis that links evidence
 (:func:`unsupported_signals`, RSH-07-010).
 """
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from vultron.core.models.case import VulnerabilityCase
@@ -228,6 +228,28 @@ def received_status_evidence(
     return evidence_lift(dl, case, status.case_status.public_state_basis)
 
 
+def _received_signals(
+    dl: CasePersistence,
+    case_id: str,
+    status_id: str,
+    compare: Callable[[CaseStatus, CaseStatus], list[ThreatSignal]],
+) -> list[ThreatSignal]:
+    """*compare* the case's current status with the one *status_id* embeds.
+
+    A status that embeds no case status claims nothing, so it gives ``[]``.
+
+    Raises:
+        VultronOwnRecordMissingError: the case or the status is not stored
+            (:func:`_received_status`).
+        ValueError: the case has no case status; every case is created with
+            one, so the store is broken.
+    """
+    case, status = _received_status(dl, case_id, status_id)
+    if status.case_status is None:
+        return []
+    return compare(case.current_status, status.case_status)
+
+
 def received_new_claims(
     dl: CasePersistence, case_id: str, status_id: str
 ) -> list[ThreatSignal]:
@@ -241,10 +263,7 @@ def received_new_claims(
         ValueError: the case has no case status; every case is created with
             one, so the store is broken.
     """
-    case, status = _received_status(dl, case_id, status_id)
-    if status.case_status is None:
-        return []
-    return new_claims(case.current_status, status.case_status)
+    return _received_signals(dl, case_id, status_id, new_claims)
 
 
 def received_unsupported_signals(
@@ -262,10 +281,7 @@ def received_unsupported_signals(
         ValueError: the case has no case status; every case is created with
             one, so the store is broken.
     """
-    case, status = _received_status(dl, case_id, status_id)
-    if status.case_status is None:
-        return []
-    return unsupported_signals(case.current_status, status.case_status)
+    return _received_signals(dl, case_id, status_id, unsupported_signals)
 
 
 __all__ = [

@@ -3179,10 +3179,16 @@ class TestPublicStateClaimSupport:
         assert not any(
             "no supporting evidence" in r.getMessage() for r in caplog.records
         )
-        assert any(
-            "not verified to support it" in r.getMessage()
+        declines = [
+            r
             for r in caplog.records
-        ), [r.getMessage() for r in caplog.records]
+            if "not verified to support it" in r.getMessage()
+        ]
+        assert declines, [r.getMessage() for r in caplog.records]
+        assert all(r.levelno == logging.INFO for r in declines)
+        assert all(
+            f"(actor_id={CASE_MANAGER_ID})" in r.getMessage() for r in declines
+        ), [r.getMessage() for r in declines]
 
     @pytest.mark.spec("RSH-07-009")
     @pytest.mark.spec("BT-18-001")
