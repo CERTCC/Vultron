@@ -86,6 +86,21 @@ COORDINATOR = Controller(ControllerKind.COORDINATOR)
 NOBODY = Controller(ControllerKind.NOBODY)
 """No participant: a chance event."""
 
+type Viewer = Controller | frozenset[Controller]
+"""The participant whose view it is, by the controllers it holds: one, or
+several for a participant that holds more than one, such as a vendor that
+coordinates its own case."""
+
+
+def holds(viewer: Viewer | None, held: Controller) -> bool:
+    """Whether *viewer* holds *held*; the whole case's view, ``None``, holds
+    every controller."""
+    if viewer is None:
+        return True
+    if isinstance(viewer, Controller):
+        return viewer == held
+    return held in viewer
+
 
 def vendor_controller(number: int) -> Controller:
     """Vendor *number*, numbered as in :attr:`.JointState.vendors`."""
@@ -129,7 +144,7 @@ class NeededEvent(NamedTuple):
     ahead_of: Event
     controller: Controller
 
-    def concern(self, viewer: Controller | None) -> Concern:
+    def concern(self, viewer: Viewer | None) -> Concern:
         """Whom *event* is up to, seen by *viewer*.
 
         In the whole case's view, *viewer* ``None``, every participant is
@@ -137,7 +152,7 @@ class NeededEvent(NamedTuple):
         """
         if not self.controller.is_participant:
             return Concern.NOBODY
-        if viewer is None or viewer == self.controller:
+        if holds(viewer, self.controller):
             return Concern.IN_VIEW
         return Concern.OTHER
 

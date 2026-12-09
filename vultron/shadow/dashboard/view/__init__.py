@@ -41,6 +41,8 @@ Each concern has its own module, and every name is imported from here:
   the participants table, and the holes that keep a standing from showing.
 * :mod:`~vultron.shadow.dashboard.view.desiderata` — the Desiderata table.
 * :mod:`~vultron.shadow.dashboard.view.bands` — the case advice's bands.
+* :mod:`~vultron.shadow.dashboard.view.goal_advice` — the open options judged
+  goal by goal (ADR-0235); the page imports it as a module.
 * :mod:`~vultron.shadow.dashboard.view.shades` — each option's shade and a
   band's legend.
 * :mod:`~vultron.shadow.dashboard.view.action_rules` — the authored action

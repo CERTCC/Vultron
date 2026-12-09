@@ -33,7 +33,8 @@ prefix of the reading: :func:`reading_prefix` keeps the reading's first
 entries, and :func:`analyse_prefix` analyses that, so the standing at a
 point is the standing of a reading that holds only those entries (#6671).
 :func:`point_analysis` is that analysis as the dashboard shows it at a
-picked entry.  :func:`prefix_advice` is the case advice for a prefix
+picked entry, and :func:`analysis_goals` judges an analysis's open options
+goal by goal (ADR-0235).  :func:`prefix_advice` is the case advice for a prefix
 (:func:`ledger_advice` of its entries), and :func:`narrative_marks` grades each
 narrative line's step by the advice open before its entry: its hindsight
 mark (#6672).
@@ -56,7 +57,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_reading import CaseReading
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.measure.advice import CaseAdvice, case_advice
+from vultron.measure.advice import (
+    CaseAdvice,
+    CaseGoals,
+    case_advice,
+    case_goals,
+)
 from vultron.measure.advice.hindsight import (
     NarrativeMark,
     consent_entries,
@@ -68,6 +74,7 @@ from vultron.measure.history import (
     NarrativeLine,
     ReachedState,
     case_narrative,
+    derive_case,
     derive_case_steps,
 )
 from vultron.measure.ledger import (
@@ -353,6 +360,25 @@ def point_analysis(analysis: CaseAnalysis, log_index: int) -> CaseAnalysis:
     return at_point.model_copy(update={"actor_names": analysis.actor_names})
 
 
+def analysis_goals(analysis: CaseAnalysis) -> CaseGoals | None:
+    """*analysis*'s open options, judged goal by goal (ADR-0235).
+
+    Read from the same entries as *analysis*'s standing, so at a picked
+    point the options are those open just after its entry (SHD-10-001).
+
+    Returns:
+        The judgments, or ``None`` when there is no standing or it has a
+        gap, which leaves no point to judge an option from.
+    """
+    standing = analysis.standing
+    if standing is None or standing.gap is not None:
+        return None
+    ledger = reading_ledger(analysis.reading)
+    assert ledger is not None, "a reading with a standing holds an entry"
+    history, _ = derive_case(ledger)
+    return case_goals(standing, history)
+
+
 def ledger_advice(
     entries: Sequence[CaseLedgerEntry],
     unobservable: frozenset[CSEvent] = frozenset(),
@@ -446,6 +472,7 @@ __all__ = [
     "AdviceOf",
     "CaseAnalysis",
     "analyse",
+    "analysis_goals",
     "analyse_prefix",
     "count_through",
     "margin_as_of",

@@ -5,7 +5,7 @@ kind: plan
 tracks:
   - "#7115"   # idea: case advice judges each option goal by goal
   - "#7154"   # the judgement and the pathology results
-  - "#7155"   # the shadow page with the two pickers
+  - "#7155"   # the shadow page with the one picker for whose options
   - "#7156"   # hindsight marks: beaten or not beaten
   - "#7157"   # one list: options, good practices, expectations
   - "#7131"   # the shared desideratum states

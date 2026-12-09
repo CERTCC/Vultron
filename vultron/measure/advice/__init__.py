@@ -22,7 +22,9 @@
 before it, as its hindsight mark (#6672).  :mod:`.goals` and
 :mod:`.judgment` judge each open option desideratum by desideratum: its
 state, likelihood zone and move mark on each, which options it beats, whether
-it is a no-harm option, and what has to go right (:func:`judge_options`).
+it is a no-harm option, and what has to go right (:func:`judge_options`);
+:mod:`.views` judges one case's options once and picks whose are listed in
+each view (:func:`case_goals`).
 They sit beside the bands, which stay until the new comparison is checked.
 The advice ranks no option by one case score.
 """
@@ -91,10 +93,12 @@ from vultron.measure.advice.judgment import (
     beats,
     better_on,
     case_desiderata,
+    controls,
     is_neutral,
     is_no_harm,
     judge_option,
     judge_options,
+    view_judgments,
 )
 from vultron.measure.advice.needed import (
     COORDINATOR,
@@ -104,7 +108,9 @@ from vultron.measure.advice.needed import (
     Controller,
     ControllerKind,
     NeededEvent,
+    Viewer,
     controller,
+    holds,
     needed_events,
     vendor_controller,
 )
@@ -118,6 +124,7 @@ from vultron.measure.advice.shifts import (
     outcome_shift,
     scope_shift,
 )
+from vultron.measure.advice.views import NO_VENDOR, CaseGoals, case_goals
 
 __all__ = [
     "GAINING_MOVES",
@@ -136,6 +143,7 @@ __all__ = [
     "LIKELY_ABOVE",
     "LOWERING_MARKS",
     "NOBODY",
+    "NO_VENDOR",
     "RAISING_MARKS",
     "UNLIKELY_BELOW",
     "AdvisedJudgment",
@@ -145,6 +153,7 @@ __all__ = [
     "BandAdvice",
     "BeatenBy",
     "CaseAdvice",
+    "CaseGoals",
     "CaseJudgment",
     "ColourMap",
     "Concern",
@@ -167,6 +176,7 @@ __all__ = [
     "UnbandedOption",
     "VendorHarm",
     "VendorShift",
+    "Viewer",
     "Zone",
     "advise",
     "advise_judgments",
@@ -175,13 +185,16 @@ __all__ = [
     "better_on",
     "case_advice",
     "case_desiderata",
+    "case_goals",
     "chance_values",
     "controller",
+    "controls",
     "deciding_parts",
     "deepest_layer",
     "dominates",
     "harms",
     "hindsight_mark",
+    "holds",
     "is_neutral",
     "is_no_harm",
     "judge_goal",
@@ -196,5 +209,6 @@ __all__ = [
     "scope_shift",
     "unbanded_reason",
     "vendor_controller",
+    "view_judgments",
     "zone",
 ]
