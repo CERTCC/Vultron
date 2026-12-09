@@ -112,7 +112,7 @@ class OptionNotAllowed(LookupError):
 class Outcome(StrEnum):
     """What checking one expectation at one position gives (SHD-05-041)."""
 
-    MET = "met or raised"
+    MET = "met or improved odds"
     FAILED = "failed"
     #: Failed, and the rule cites an open blind-spot issue (SHD-05-042).
     BLIND_SPOT = "failed at a blind spot"
@@ -232,7 +232,7 @@ class ExpectationResult(BaseModel):
     def label(self) -> str:
         """The outcome as text, with the issue a blind spot cites and the
         desiderata it fails, or the reason: ``failed at a blind spot
-        (#7245): D≺P not met or raised``."""
+        (#7245): D≺P not met or improved odds``."""
         if self.reason is not None:
             return f"{self.outcome}: {self.reason}"
         text = str(self.outcome)
@@ -240,7 +240,7 @@ class ExpectationResult(BaseModel):
             text = f"{text} (#{self.rule.blind_spot})"
         if self.failing:
             names = ", ".join(g.desideratum for g in self.failing)
-            text = f"{text}: {names} not met or raised"
+            text = f"{text}: {names} not met or improved odds"
         return text
 
 
