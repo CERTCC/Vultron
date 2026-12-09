@@ -1,9 +1,14 @@
 ---
 status: accepted-provisional
+status_override: >-
+  Decided by the maintainer in the interview on case advice of 2026-12-08;
+  rule 7 amended by the maintainer on 2026-12-09 to one picker for whose
+  options (#7155).
 date: 2026-12-08
 created: 2026-12-08
-updated: 2026-12-08
-revision: 1
+updated: 2026-12-09
+revision: 2
+amended: "2026-12-09"
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the grill-with-docs interview on case advice of 2026-12-08;
@@ -113,12 +118,18 @@ Chosen option: "Judge each option desideratum by desideratum, with a state and a
    For each desideratum the option leaves in play, the advice lists the events still needed, sorted by who controls them: the participant in view, another participant, or nobody.
    Where another participant must act, the advice shows "ask that participant to take that action" with the stakes of the action: the desiderata it would meet or raise, and for whom.
    The suggestion has no score of its own.
-7. **Two pickers set the view.**
-   One picker chooses whose options are shown and the other whose desiderata are judged.
-   Each can be one participant or the whole case.
+7. **One picker sets whose options are shown.**
+   It offers the whole case or one participant.
+   Every view judges the options on the whole case's desiderata: the advice shows what is good for the case, and a participant's view shows how that participant can contribute to the good of the case.
+   The whole-case view is for a person who monitors the case to see whether to intervene, or who reviews the case later to see who did what and when.
+   It lists every open option, and the events still needed by who must act, with no ask entries.
+   A participant's view lists only the options that the participant controls, with "ask that participant to take that action" entries where another participant must act.
+   For example, when vendors A and B have their fix ready and vendor C does not, C's view lists "create the fix" and the views of A and B do not, and the whole-case view shows that vendor C can create a fix.
    Each outcome records whom it concerns: one vendor, or every vendor for a desideratum of only shared events, such as public before exploit.
-   The whole-case view shows a shared desideratum once.
-   A one-participant view shows every desideratum that concerns that participant, shared ones included, and notes a no-harm option that harms another vendor.
+   A view shows a shared desideratum in one row for each reading among the vendors' copies, so it shows the desideratum once when every vendor reads it alike.
+   Each copy is read on that vendor's own projection of the case, so copies can differ.
+   Each row says how many vendors share its reading and names them, so a case with many vendors reads as "73 vendors see this as good, 23 see it as bad", not as a row for each vendor.
+   The rows come best reading first.
 8. **A hindsight mark grades a step by the options open before it.**
    The step is **not beaten** when no open option beat it, or **beaten** when one did, and the mark names that option and the desiderata on which it would have done better.
    Every mark says what the step gained and lost, and a step that did both is a trade, whose mark says what it traded for what.
@@ -191,7 +202,7 @@ A result that overturns a rule above changes this record.
 
 ## More Information
 
-Decided by the maintainer in the interview on case advice of 2026-12-08.
+Decided by the maintainer in the interview on case advice of 2026-12-08, and the one picker of rule 7 on 2026-12-09 (#7155).
 This record supersedes [ADR-0200](archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md) and [ADR-0216](archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md).
 The chance model is [ADR-0182](0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md), and the shadow is [ADR-0190](0190-shadow-mode-is-a-standalone-read-only-advisor-that-translates-a-case-on-request.md).
 The work is under Epic #7114, starting from Idea #7115.

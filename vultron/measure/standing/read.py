@@ -23,6 +23,7 @@ counts from :func:`~vultron.measure.preferences.path_preferences`.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from datetime import timedelta
 from typing import NamedTuple
 
@@ -53,6 +54,7 @@ from vultron.measure.scoring import (
     score_case,
 )
 from vultron.measure.sequences import (
+    CaseStateSequence,
     UnprojectableParticipant,
     UnprojectableReason,
     case_state_sequences,
@@ -223,7 +225,9 @@ def _options_of(
     return (*standing.rm_options, *standing.cs_options, *standing.em_options)
 
 
-def _unaware_vendors(participants: list[ParticipantStanding]) -> list[str]:
+def _unaware_vendors(
+    participants: Sequence[ParticipantStanding],
+) -> list[str]:
     """The vendors not yet notified: the Vendor role, RM Start, no score."""
     return [
         p.participant
@@ -232,6 +236,51 @@ def _unaware_vendors(participants: list[ParticipantStanding]) -> list[str]:
         and p.rm is RM.START
         and p.sequence is None
     ]
+
+
+def _prefix(
+    history: CaseEventHistory,
+    sequences: Sequence[CaseStateSequence],
+    participants: Sequence[ParticipantStanding],
+    case: CaseStanding,
+) -> CasePrefix | None:
+    """Where the case stands in its joint model, from its participants'
+    standings (:func:`~vultron.measure.standing.joint.case_prefix`).
+
+    Raises:
+        NotAJointStateError: a vendor stands where the walk has no state.
+    """
+    return case_prefix(
+        history,
+        sequences,
+        {p.participant: p.rm for p in participants},
+        case.em,
+        _unaware_vendors(participants),
+        case.pxa,
+    )
+
+
+def standing_prefix(
+    record: StandingRecord, history: CaseEventHistory
+) -> CasePrefix | None:
+    """Where the case *record* reads stands in its joint model: the point
+    its options are scored from, with its vendors numbered as
+    :attr:`StandingRecord.vendors` lists them.  ``None`` with no vendor.
+
+    Args:
+        record: The case's standing record, with no gap.
+        history: The event history *record* was read from.
+
+    Raises:
+        ValueError: *record* has a gap, so it holds no reading.
+        NotAJointStateError: a vendor stands where the walk has no state.
+    """
+    if record.case is None:
+        raise ValueError(
+            f"case {record.case_id}'s record has a gap: no joint state"
+        )
+    sequences = case_state_sequences(history).sequences
+    return _prefix(history, sequences, record.participants, record.case)
 
 
 class CasePoint(NamedTuple):
@@ -323,14 +372,12 @@ def case_point(
     participants = [
         _participant(p, case, scores) for p in reached.participants
     ]
-    rm_of = {p.participant: p.rm for p in reached.participants}
-    unaware = _unaware_vendors(participants)
-    numbers = vendor_numbers(sequences.sequences, unaware)
+    numbers = vendor_numbers(
+        sequences.sequences, _unaware_vendors(participants)
+    )
     options = [option for p in participants for option in _options_of(p)]
     try:
-        prefix = case_prefix(
-            history, sequences.sequences, rm_of, em, unaware, reached.pxa
-        )
+        prefix = _prefix(history, sequences.sequences, participants, case)
     except NotAJointStateError as exc:
         prefix = None
         scored = [_unscored_option(option, str(exc)) for option in options]

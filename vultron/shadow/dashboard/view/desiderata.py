@@ -225,6 +225,11 @@ def ordering_label(before: EventKind, after: EventKind) -> str:
     )
 
 
+def ordering_code(before: EventKind, after: EventKind) -> str:
+    """An ordering in event letters: ``F ≺ P``."""
+    return f"{before.value} ≺ {after.value}"
+
+
 def desideratum_label(desideratum: DesideratumStanding) -> str:
     """The desideratum in words: ``Fix Ready before Public Awareness``."""
     return ordering_label(desideratum.before, desideratum.after)
@@ -232,7 +237,7 @@ def desideratum_label(desideratum: DesideratumStanding) -> str:
 
 def desideratum_code(desideratum: DesideratumStanding) -> str:
     """The desideratum in event letters: ``F ≺ P``."""
-    return f"{desideratum.before.value} ≺ {desideratum.after.value}"
+    return ordering_code(desideratum.before, desideratum.after)
 
 
 def _margin_column(column: str) -> str:
@@ -354,5 +359,6 @@ __all__ = [
     "duration_text",
     "margin_cell",
     "missing_entry_text",
+    "ordering_code",
     "signed_text",
 ]
