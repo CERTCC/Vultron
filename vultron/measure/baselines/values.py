@@ -176,6 +176,23 @@ def _readings(prefix: CasePrefix) -> Mapping[VendorDesideratum, ChanceReading]:
     return MappingProxyType({key: _reading(key, prefix) for key in keys})
 
 
+def desiderata_readings(
+    prefix: CasePrefix,
+) -> Mapping[VendorDesideratum, ChanceReading]:
+    """Each vendor's whole reading of each desideratum from *prefix*.
+
+    The conditional value of :func:`desiderata_values`, the scope chance of
+    :func:`scope_chances` and the expected outcome of
+    :func:`expected_outcomes`, read together (:class:`.ChanceReading`), as
+    a desideratum's state is classified from them.
+
+    Raises:
+        ValueError: ``prefix.state`` holds no vendor.
+        WalkNeverEndsError: a projected walk can circulate forever.
+    """
+    return _readings(prefix)
+
+
 def desiderata_values(prefix: CasePrefix) -> Values:
     """Each vendor's exact expected value of each desideratum from *prefix*.
 

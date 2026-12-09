@@ -91,6 +91,30 @@ class ReachedParticipant(BaseModel):
         return self
 
 
+class ParticipantRoles(BaseModel):
+    """A participant's case roles and joined flag from one entry on.
+
+    The history keeps one each time either changes (CEH-04-028), so a
+    measure can read who held which role at a decision, as the terms check
+    reads who may make an extension quorum-agreed (CEH-09-025).
+
+    Fields:
+        participant: The participant's actor.
+        log_index: The entry after which it holds these roles.
+        roles: Its case roles, as :attr:`ReachedParticipant.roles` gives
+            them.
+        joined: ``False`` while it is an inert invitee that has not
+            accepted its invitation.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    participant: NonEmptyString
+    log_index: int = Field(ge=0)
+    roles: tuple[NonEmptyString, ...] = ()
+    joined: bool = True
+
+
 class ReachedState(BaseModel):
     """The states a case's ledger has reached at one of its entries: its last
     one from :func:`~vultron.measure.history.derive_case`, or each one in

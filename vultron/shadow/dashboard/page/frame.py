@@ -28,7 +28,10 @@ import streamlit as st
 
 from vultron.core.ports.case_reader import CaseReader
 from vultron.errors import VultronError
-from vultron.measure.preferences import EMBARGO_OUTLIVE_ALLOWANCE
+from vultron.measure.preferences import (
+    EMBARGO_OUTLIVE_ALLOWANCE,
+    ExtensionShares,
+)
 from vultron.shadow.dashboard.page.common import logger
 from vultron.shadow.dashboard.page.follow import LAST_READING_KEY, _follow
 from vultron.shadow.dashboard.page.points import POINT_KEY
@@ -76,6 +79,7 @@ def render(
     suggestions: Sequence[str] = (),
     *,
     outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
+    extension_shares: ExtensionShares | None = None,
 ) -> None:
     """Draw the page for the case the analyst enters, read through *reader*.
 
@@ -85,6 +89,8 @@ def render(
             Vultron case reader can open; the analyst may type any other.
         outlive_allowance: The allowance the outlive goal is judged
             against (CEH-08-006).
+        extension_shares: The shares the terms check judges a reasonable
+            extension by; ``None`` takes this codebase's (CEH-09-030).
     """
     st.title(TITLE)
     st.caption(
@@ -97,7 +103,9 @@ def render(
         return
     with case_log_context(case_id) as case_log:
         if isinstance(reader, CaseFollower):
-            _follow(reader, case_id, case_log, outlive_allowance)
+            _follow(
+                reader, case_id, case_log, outlive_allowance, extension_shares
+            )
             return
         try:
             reading = reader.read_case(case_id)
@@ -110,7 +118,12 @@ def render(
             st.error(str(exc))
             return
         _accept(case_log, case_id, reading)
-        _show_reading(reading, case_id, outlive_allowance=outlive_allowance)
+        _show_reading(
+            reading,
+            case_id,
+            outlive_allowance=outlive_allowance,
+            extension_shares=extension_shares,
+        )
 
 
 __all__ = [

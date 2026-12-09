@@ -959,8 +959,10 @@ groups:
       runs under `GATE_CEILING`, after the heavy-check slot wrapper.
       `test/metadata/test_gate_ceiling.py` checks every redirected pytest gate in
       agent-facing files for the ceiling, and the CI test job for
-      `timeout-minutes`. The wrapper's own wait for a slot ends at its default
-      limit (`test/metadata/test_run_heavy.py`).
+      `timeout-minutes`. The wrapper's wait for a slot is bounded apart from the
+      ceiling: the printed gate passes `--wait GATE_SLOT_WAIT` before it
+      (`test/metadata/test_targeted_tests.py`, PAD-18-036), and a wait that runs
+      out exits 75 unrun (`test/metadata/test_run_heavy.py`).
   - id: TB-14-006
     priority: MUST
     kind: project

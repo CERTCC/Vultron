@@ -38,6 +38,8 @@ from vultron.core.services.basis_evidence import (
     EvidenceLift,
     basis_evidence,
     evidence_lift,
+    new_claims,
+    received_new_claims,
     received_unsupported_signals,
     unsupported_signals,
 )
@@ -336,3 +338,54 @@ class TestReceivedUnsupportedSignals:
         assert received_unsupported_signals(dl, CASE_ID, status.id_) == [
             ThreatSignal.P
         ]
+
+
+class TestNewClaims:
+    """A new claim is a signal the report sets and the case does not."""
+
+    @pytest.mark.spec("RSH-07-009")
+    @pytest.mark.parametrize(
+        ("current", "reported", "expected"),
+        [
+            pytest.param(CS_pxa.pxa, CS_pxa.pxa, [], id="none"),
+            pytest.param(CS_pxa.Pxa, CS_pxa.Pxa, [], id="held"),
+            pytest.param(
+                CS_pxa.Pxa,
+                CS_pxa.PXA,
+                [ThreatSignal.X, ThreatSignal.A],
+                id="held-P-new-X-A",
+            ),
+        ],
+    )
+    def test_new_claims(
+        self, current: CS_pxa, reported: CS_pxa, expected: list[ThreatSignal]
+    ) -> None:
+        assert new_claims(_status(current), _status(reported)) == expected
+
+    @pytest.mark.spec("RSH-07-009")
+    def test_a_stored_status_names_its_new_claims(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
+        from test.support.act_clock import ACT_AT
+        from vultron.core.models.participant_status import ParticipantStatus
+
+        case.append_case_status(ACT_AT, pxa=CS_pxa.pxa)
+        status = make(
+            ParticipantStatus,
+            context=CASE_ID,
+            case_status=_status(CS_pxa.pXa, _basis(_reference("x"))),
+        )
+        dl.create(case)
+        dl.create(status)
+        assert received_new_claims(dl, CASE_ID, status.id_) == [ThreatSignal.X]
+
+    @pytest.mark.spec("RSH-07-009")
+    def test_a_status_embedding_no_case_status_claims_nothing(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
+        from vultron.core.models.participant_status import ParticipantStatus
+
+        status = make(ParticipantStatus, context=CASE_ID)
+        dl.create(case)
+        dl.create(status)
+        assert received_new_claims(dl, CASE_ID, status.id_) == []

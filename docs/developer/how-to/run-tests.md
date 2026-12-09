@@ -17,7 +17,7 @@ Every pipeline gate — a pull request's first push, a fix commit, a conflict me
   logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"
   git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }
   gate=$(PYTHONPATH= uv run targeted-tests --base origin/main --pytest); rc=$?
-  [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
+  [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; printf '\nexit: %s\n' "$rc"; (exit $rc)
 )
 ```
 
@@ -28,6 +28,9 @@ The subshell's status is still the gate's, so `echo $?` after it reads the same 
 Those files are the change's own tests: the test files that import a changed name, each changed module's mirror test, and each changed test file.
 No directory is selected whole, so the whole-repo rules in `test/architecture/` and `test/metadata/` run on CI.
 When no test maps to the diff, the printed command is an `echo` that runs no test and exits 0.
+The printed command waits at most 300 seconds for one of the host's heavy-check slots.
+If none comes free, it exits 75 after a `run-heavy: gave up after 300s` line, and no test runs.
+That gate never started, so it does not hold the push: the pipeline pushes the draft and leaves the targeted tests to CI (PAD-18-036).
 
 CI runs both suites on every push, and the required `CI gate` check refuses the merge until that run passes.
 The commands below are for a human who wants the whole suite anyway — a long bisect, a local reproduction of a CI failure, a first-day check that the checkout works.
@@ -38,7 +41,7 @@ None of them is a step a pull request waits on.
 Run:
 
 ```bash
-uv run pytest -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /tmp/last-test-run.log; echo "exit: $rc"; (exit $rc)
+uv run pytest -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /tmp/last-test-run.log; printf '\nexit: %s\n' "$rc"; (exit $rc)
 ```
 
 This runs the unit suite by hand.
@@ -53,7 +56,7 @@ Each slot container sizes its workers from its own limits and cannot see the oth
 When several slots run the suite at once, start it through the per-host heavy-check lock:
 
 ```bash
-uv run python .agents/skills/shared/run-heavy.py uv run pytest -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /tmp/last-test-run.log; echo "exit: $rc"; (exit $rc)
+uv run python .agents/skills/shared/run-heavy.py uv run pytest -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /tmp/last-test-run.log; printf '\nexit: %s\n' "$rc"; (exit $rc)
 ```
 
 The wrapper waits until one of the host's heavy-check slots is free, then runs the command and exits with its status.
@@ -84,7 +87,7 @@ Replace the test path with your target file.
 To mirror CI's run by hand, add the marker:
 
 ```bash
-uv run pytest -m "" -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /tmp/last-test-run.log; echo "exit: $rc"; (exit $rc)
+uv run pytest -m "" -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /tmp/last-test-run.log; printf '\nexit: %s\n' "$rc"; (exit $rc)
 ```
 
 A change under `vultron/demo/` or `test/demo/` used to require this before a pull request's first push.

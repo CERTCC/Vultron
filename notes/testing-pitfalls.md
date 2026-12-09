@@ -3,8 +3,9 @@ title: Testing Pitfalls and Patterns
 status: active
 kind: guidance
 description: >
-  Full write-ups for pytest pitfalls in this repo: reading a killed run, a dead
-  xdist worker hanging the run, the two-tier timeout guardrail and why the
+  Full write-ups for pytest pitfalls in this repo: reading a killed run and
+  why its `exit:` line starts with a newline, a dead xdist worker hanging the
+  run, the two-tier timeout guardrail and why the
   timeout *method* matters more than the ceiling, reading `configfile:` before
   concluding a ceiling is inert, profiling a near-ceiling test
   before re-tiering it, sizing the integration tier from measured load, the
@@ -105,12 +106,15 @@ pipeline exits with its last stage's status. Never end a gate command with a
 pipe. Redirect, capture `$?` at once, then re-raise it:
 
 ```bash
-timeout -k 30 1800 uv run pytest test/architecture/ --tb=short > /tmp/gate.log 2>&1; rc=$?; tail -5 /tmp/gate.log; echo "exit: $rc"; (exit $rc)
+timeout -k 30 1800 uv run pytest test/architecture/ --tb=short > /tmp/gate.log 2>&1; rc=$?; tail -5 /tmp/gate.log; printf '\nexit: %s\n' "$rc"; (exit $rc)
 ```
 
 - **`rc=$?` directly after the redirected command**: anything in between,
   including `tail`, overwrites `$?`.
-- **`echo` after the `tail`**, so the exit code is not scrolled above the tail.
+- **`printf` after the `tail`**, so the exit code is not scrolled above the tail.
+- **A newline before `exit:`**, because a run the ceiling kills mid-line leaves
+  the log's last line unterminated, and a wait loop polling for `^exit:` does
+  not match a status appended to it (#7247).
 - **`(exit $rc)` last**, so `&&`, `set -e` and a CI `run:` step see the failure,
   not just a reader.
 
@@ -966,7 +970,7 @@ Verify:
 ```bash
 grep -r "old_mark_name" .github/workflows/  # no output
 grep "new_mark_name" pyproject.toml
-timeout -k 30 1800 uv run pytest -m "new_mark_name" --collect-only > /tmp/collect.log 2>&1; rc=$?; tail -5 /tmp/collect.log; echo "exit: $rc"; (exit $rc)
+timeout -k 30 1800 uv run pytest -m "new_mark_name" --collect-only > /tmp/collect.log 2>&1; rc=$?; tail -5 /tmp/collect.log; printf '\nexit: %s\n' "$rc"; (exit $rc)
 ```
 
 ### Trigger Use Cases Need Per-Use-Case Tests

@@ -411,9 +411,8 @@ uv run ruff check && uv run ruff format --check \
 ```
 
 ruff over the whole repository, and pyright on the branch's changed Python files
-and the test files importing them (PAD-18-026). The whole-project pyright run is
-CI's `lint-pyright` job, and the required `CI gate` refuses a merge until it is
-green (PAD-18-027).
+(PAD-18-026). The whole-project pyright run is CI's `lint-pyright` job, and the
+required `CI gate` refuses a merge until it is green (PAD-18-027).
 `pyright-changed` runs through `run-if-changed.sh`, so the mirror below reuses
 its pass instead of type-checking the files a second time.
 
@@ -423,7 +422,7 @@ branch-diff set, or `--paths <conflicted files>` after a conflict merge alone:
 ```bash
 git fetch -q origin <base_ref> || { echo "fetch failed — stop and report"; exit 1; }
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
-PYTHONPATH= uv run targeted-tests <scope> > "$logs-targeted.txt"; rc=$?; cat "$logs-targeted.txt"; echo "exit: $rc"; (exit $rc)
+PYTHONPATH= uv run targeted-tests <scope> > "$logs-targeted.txt"; rc=$?; cat "$logs-targeted.txt"; printf '\nexit: %s\n' "$rc"; (exit $rc)
 ```
 
 This block is the step's one fetch. The two gate blocks below set `logs` and
@@ -455,7 +454,7 @@ diff it is an `echo` that runs no test and exits 0:
 ```bash
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
 gate=$(PYTHONPATH= uv run targeted-tests <scope> --pytest); rc=$?
-[ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
+[ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; printf '\nexit: %s\n' "$rc"; (exit $rc)
 ```
 
 **Add the CI failure being fixed when it is outside the set.**
@@ -468,11 +467,17 @@ command is an `echo`, which would print the file and run nothing.
 ```bash
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
 gate=$(PYTHONPATH= uv run targeted-tests <scope> --pytest --add <failing test file>); rc=$?
-[ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
+[ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; printf '\nexit: %s\n' "$rc"; (exit $rc)
 ```
 
 Read the `exit:` line, not just the tail — see `run-tests/SKILL.md` § Constraints.
 A piped form would report 0 for a killed run and this step would push it.
+
+**`exit: 75` with a `run-heavy: gave up after` line** means the gate never
+started: no heavy-check slot came free within its slot wait (PAD-18-036). It
+is not a failure and does not hold the push. Do not rerun it. Go on to the
+mirror and push, and write in the summary comment that the targeted gate was
+left to CI. It adds nothing to `suite_runs.targeted`.
 
 **If the tail output is insufficient**, grep or read `"$logs-gate.log"`
 — **do not re-run the test suite for more output**.
@@ -509,7 +514,7 @@ committed tree, with the PR number so the checks that read the PR run too:
 
 ```bash
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
-timeout -k 30 5400 uv run prepush-ci-mirror --base <base_ref> --pr <number> > "$logs-mirror.txt" 2>&1; rc=$?; cat "$logs-mirror.txt"; echo "exit: $rc"; (exit $rc)
+timeout -k 30 5400 uv run prepush-ci-mirror --base <base_ref> --pr <number> > "$logs-mirror.txt" 2>&1; rc=$?; cat "$logs-mirror.txt"; printf '\nexit: %s\n' "$rc"; (exit $rc)
 ```
 
 Act on the `exit:` line exactly as `create-pr` Phase 3c describes. A `FAIL`

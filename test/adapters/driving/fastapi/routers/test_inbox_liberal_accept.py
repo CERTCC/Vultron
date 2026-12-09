@@ -22,15 +22,10 @@ from typing import Any
 
 import pytest
 from fastapi import status
-from fastapi.encoders import jsonable_encoder
 from fastapi.testclient import TestClient
 
 from test.support.addressing import ADDRESSING_FIELDS
-from test.support.objects import make
-from test.support.signing import signed_body
-from vultron.adapters.utils import strip_id_prefix
-from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Create
-from vultron.wire.as2.vocab.base.objects.object_types import as_Note
+from test.support.inbox_posts import post_addressed_note
 
 _PARTICIPANTS = "https://example.org/cases/liberal-accept-case/participants"
 
@@ -41,19 +36,10 @@ def _post(
     sender_id: str,
     **addressing: list[str],
 ) -> int:
-    activity = make(
-        as_Create,
-        actor=sender_id,
-        object_=make(as_Note, content="addressed loosely"),
-        **addressing,
+    response, _activity = post_addressed_note(
+        client, receiver_id, sender_id, **addressing
     )
-    payload = signed_body(jsonable_encoder(activity, exclude_none=True))
-    # The body posted carries exactly the addressing under test.
-    for field in ADDRESSING_FIELDS:
-        assert payload.get(field) == addressing.get(field), field
-    return client.post(
-        f"/actors/{strip_id_prefix(receiver_id)}/inbox/", json=payload
-    ).status_code
+    return response.status_code
 
 
 @pytest.mark.spec("IE-11-002")

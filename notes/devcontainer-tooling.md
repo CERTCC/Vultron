@@ -12,7 +12,8 @@ description: >
   running `ruff`
   bare, why every heavy local
   check goes through the per-host `run-heavy.py` lock and where its slots file
-  lives, the hanging
+  lives, why a gate that gave up waiting for a slot does not hold a push,
+  the hanging
   `actionlint` hook, pushing to `origin`
   with `-u` rather than a token URL, the HTTP/2 push that never gets a reply,
   the `.claude/skills` symlink to `.agents/skills`, and the CodeQL name
@@ -66,18 +67,17 @@ the launch checkout (`$CLAUDE_PROJECT_DIR`, `/app` in a slot), and anything read
 its tree — `spec-dump`, `targeted-tests`, a grep — reads that tree's commit, which
 nothing but these hooks moves (#6866). `.claude/settings.json` runs
 `vultron/metadata/main_checkout.py` at `SessionStart`, at `UserPromptSubmit` and
-before each `ask_check` hook. It fast-forwards only a checkout that is on `main`,
-has no staged or unstaged change and no merge in progress, whose `main` no other
-worktree has checked out (the host may share `.git`), and that `origin/main`
-contains; otherwise it prints why and changes nothing. It never overwrites an
-untracked or ignored file, and runs `git` with no automatic `gc`, which would run
-`git worktree prune` on the shared `.git`. A checkout on another
-branch is never moved: `orient-agent` reports one whose PR has merged, and the user
-switches it. A `main-checkout: ... was not moved` line means the checkout is still
-behind: read `git show origin/main:<path>` or a worktree instead, and tell the user
-why it stays. The question checker's
-premise reader never reads a working tree: it reads a `git archive` snapshot of
-`origin/main` (`ask_check/main_tree.py`).
+before the `ask_check` hook on `AskUserQuestion`. It fast-forwards only a checkout that
+is on `main`, has no staged or unstaged change and no merge in progress, whose `main` no
+other worktree has checked out (the host may share `.git`), and that `origin/main`
+contains; otherwise it prints why and changes nothing. It never overwrites an untracked
+or ignored file, and runs `git` with no automatic `gc`, which would run `git worktree
+prune` on the shared `.git`. A checkout on another branch is never moved: `orient-agent`
+reports one whose PR has merged, and the user switches it. A `main-checkout: ... was not
+moved` line means the checkout is still behind: read `git show origin/main:<path>` or a
+worktree instead, and tell the user why it stays. The question checker's premise reader
+never reads a working tree: it reads a `git archive` snapshot of `origin/main`
+(`ask_check/main_tree.py`).
 
 ## An Editor Diagnostic Is Unverified Until `pyright-changed` Confirms It
 
@@ -119,16 +119,14 @@ runs it over the whole project (PAD-18-026, PAD-18-027).
 A command that starts many processes or uses much memory runs through
 `uv run python .agents/skills/shared/run-heavy.py`: `pytest -n auto` and the
 site build. Neither `pyright` nor `merged-tree-tests` is on the list: the local
-step runs pyright on the changed files and their test importers, which takes
-seconds to half a minute on a typical branch, CI's `lint-pyright` job owns the
-whole-project run (PAD-18-026, PAD-18-027), and a base overlap now runs no
-local test (PAD-18-024). A slice of more than `HEAVY_SLICE` files, a change to
-a widely imported module, takes a slot by itself (#7036, `pyright_changed.py`).
-Every slot container on a host shares one Docker VM, and each such command
-sizes itself to its own container without seeing the others, so concurrent
-runs end in memory kills and per-test timeouts (#5947). The 6-CPU slot cap is a
-ceiling, not a reserved share (ADR-0221); the lock adds the missing limit on
-how many heavy checks run at once.
+step runs pyright on the changed files only, which takes seconds, CI's
+`lint-pyright` job owns the whole-project run (PAD-18-026, PAD-18-027), and a
+base overlap now runs no local test (PAD-18-024). Every slot container on a
+host shares one Docker VM, and each such command sizes itself to its own
+container without seeing the others, so concurrent runs end in memory kills
+and per-test timeouts (#5947). The 6-CPU slot cap is a ceiling, not a reserved
+share (ADR-0221); the lock adds the missing limit on how many heavy checks run
+at once.
 
 - **Where it lives.** Slot lock files `heavy-<i>.lock` in
   `/home/vscode/.data/locks/`, inside the `${MAIN_NAME}-data` named volume every
@@ -145,6 +143,12 @@ how many heavy checks run at once.
   `targeted-tests --pytest` command takes a slot itself. Do not wrap
   `prepush-ci-mirror`: PAD-18-023 left it no heavy check, so a wrapper would
   only make it queue behind another slot's suite for nothing.
+- **A busy host does not hold a push.** The printed gate waits at most 300 s
+  for a slot (`GATE_SLOT_WAIT`), then exits 75 with a `run-heavy: gave up
+  after` line and no test run. Push once the cheap checks pass, and say in the
+  PR body that the targeted gate was left to CI: a gate that never started
+  found nothing, and CI's required run answers sooner than the queue
+  (PAD-18-036, #7176).
 - **A new host** needs nothing beyond `start-dev.sh`. Check the Docker VM's CPU
   allocation, since N is derived from it, and set `HEAVY_SLOTS` on the attach
   if the default does not suit the host.

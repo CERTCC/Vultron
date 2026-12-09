@@ -10,7 +10,7 @@ stakeholder_type: [project-contributor]
 
 - **Primary test framework**: pytest >=9.1.1,<9.2, with pytest-timeout and pytest-xdist
 - **Assertion/mocking tools**: pytest built-in assertions; `unittest.mock` (standard library) and `monkeypatch`; no dedicated mocking library
-- **Type checking in tests**: pyright (`pyrightconfig.json` includes `test`) covers `test/`: changed test files and the test files importing a changed module locally through `pyright-changed`, all of `test/` in CI
+- **Type checking in tests**: pyright (`pyrightconfig.json` includes `test`) covers `test/`: changed test files locally through `pyright-changed`, all of `test/` in CI
 
 ```bash
 # The local gate, in every pipeline phase that has one: the test files
@@ -23,7 +23,7 @@ stakeholder_type: [project-contributor]
 # /tmp: a fixed name lets one session read, or overwrite, another's run.
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"
 git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }; gate=$(PYTHONPATH= uv run targeted-tests --base origin/main --pytest); rc=$?
-[ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
+[ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; printf '\nexit: %s\n' "$rc"; (exit $rc)
 ```
 
 ```bash

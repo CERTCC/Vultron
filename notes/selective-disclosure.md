@@ -15,7 +15,7 @@ description: >
 related_specs:
   - specs/message-validation.yaml (AKM-03-001, MV-10-002, MV-12)
   - specs/actor-knowledge-model.yaml (AKM-05-006, AKM-05-007)
-  - specs/case-management.yaml (CM-17-005, CM-17-010, CM-17-013, CM-17-025)
+  - specs/case-management.yaml (CM-09-001, CM-17-005, CM-17-010, CM-17-013, CM-17-025)
 related_notes:
   - notes/stub-objects.md
   - notes/wire-core-boundary.md
@@ -64,10 +64,10 @@ vul record, draft advisory) are #6257.
   working stand-in, an alias a Coordinator relays through, held in the shared
   case for good. A redaction is a visible gap, usually lifted on admission, and
   a redacted identity cannot be addressed.
-- **Not CM-09's redacted case view.** `RedactedVulnerabilityCase` (CM-09-001)
-  is a planned production type: a whole, separate case object for an invitee.
-  A preview marker withholds single fields of a limited view; neither replaces
-  the other.
+- **The case preview is the invitee's redacted view.** An invitee sees the case
+  only through the preview the stub Invite carries, under the real case ID
+  (CM-09-001); no separate redacted case type exists. Hiding the case's identity
+  from invitees is an open idea (#6981), so nothing here is built or tested for it.
 
 ## A Preview Is Cut by a Profile (ADR-0217)
 

@@ -246,9 +246,9 @@ Run the appropriate suite based on PR type:
 
 ```bash
 # Linters only — no Python changed. Each tool reads its scope from config.
-# ruff over the repository, pyright on the changed files and their test
-# importers: the whole-project pyright run is CI's (PAD-18-026, PAD-18-027).
-# pyright-changed goes through run-if-changed.sh, so Phase 3c reuses the pass.
+# ruff over the repository, pyright on the changed files: the whole-project
+# pyright run is CI's (PAD-18-026, PAD-18-027). pyright-changed goes through
+# run-if-changed.sh, so Phase 3c reuses the pass.
 G=.agents/skills/shared/run-if-changed.sh
 uv run ruff check && uv run ruff format --check
 "$G" pyright-changed-main vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed
@@ -272,12 +272,11 @@ uv run ruff check && "$G" pyright-changed-main vultron/ test/ pyrightconfig.json
 ```
 
 ruff over the whole repository, and pyright on the branch's changed Python
-files and the test files importing them (PAD-18-026). The whole-project
-pyright run is CI's `lint-pyright` job, and the required `CI gate` refuses a
-merge until it is green (PAD-18-027). A pyright finding in an unchanged file
-under `vultron/`, such as a caller of a changed signature, is therefore
-invisible here and arrives in CI's first round; that is expected, not a gate
-failure.
+files (PAD-18-026). The whole-project pyright run is CI's `lint-pyright` job,
+and the required `CI gate` refuses a merge until it is green (PAD-18-027). A
+pyright finding in an unchanged file, such as a caller of a changed signature,
+is therefore invisible here and arrives in CI's first round; that is expected,
+not a gate failure.
 
 Stop on a non-zero `lint exit:` — a lint failure must not be masked by the
 test step's status. Then the targeted set, over the freshened branch's diff
@@ -287,7 +286,7 @@ with `origin/main`:
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
 git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }
 gate=$(PYTHONPATH= uv run targeted-tests --base origin/main --pytest); rc=$?
-[ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
+[ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; printf '\nexit: %s\n' "$rc"; (exit $rc)
 ```
 
 Run each block as one shell command, so `logs` is set for each line. The log
@@ -313,9 +312,25 @@ run** in the PR's `Suite runs:` line, and the full count stays zero
 (PAD-18-016). The no-test `echo` ran no test, so it is not counted: its
 targeted count stays zero.
 
+**`exit: 75` with a `run-heavy: gave up after` line in the log** means the
+gate never started: every heavy-check slot on the host stayed busy for the
+gate's 300 s slot wait (PAD-18-036). It found nothing, so it does not hold the
+push. Do not rerun it, and do not wait for a slot. Go on to Phases 3b and 3c,
+which run the remaining cheap checks (ruff and `pyright-changed` already ran
+above), and push the draft in Phase 4. CI's required run tests the files the
+gate would have. In the body's `## Verification` section, replace the
+`Targeted gate:` line with this one:
+
+```markdown
+- Targeted gate: not run, no heavy-check slot came free in 300 s (`exit: 75`); left to CI
+```
+
+That gate is not a run in the `Suite runs:` count (PAD-18-016).
+
 If any step fails, fix, re-validate, and continue. Do not open a PR with
-failing tests or lint errors. See `run-tests` § "The Targeted Gate" for the
-command's shape and how to read its outcomes.
+failing tests or lint errors. A gate that never started is not a failing one.
+See `run-tests` § "The Targeted Gate" for the command's shape and how to read
+its outcomes.
 
 ### 3b — Pre-push body and spec gates (every PR type)
 
@@ -363,15 +378,15 @@ Run CI's cheap pull-request checks on the whole branch diff, last, right before
 the push (PAD-18-021). The gate above does not cover them. The mirror runs CI's
 generated-file sync, front matter, ADR index, spec-lint, Markdown and workflow
 checks — the ones that answer in a few minutes — on whatever PR type this is,
-and pyright on the branch's changed files and their test importers. It runs
-none of CI's expensive checks: whole-project pyright, the spec-corpus suite,
-the guard tests and the site build are CI's, and the required `CI gate` judges
-the jobs that run them (PAD-18-023, PAD-18-031). The tree must be clean: commit
-every fix from Phases 3 and 3b first.
+and pyright on the branch's changed files. It runs none of CI's expensive
+checks: whole-project pyright, the spec-corpus suite, the guard tests and the
+site build are CI's, and the required `CI gate` judges the jobs that run them
+(PAD-18-023, PAD-18-031). The tree must be clean: commit every fix from Phases
+3 and 3b first.
 
 ```bash
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
-timeout -k 30 5400 uv run prepush-ci-mirror --base main > "$logs-mirror.txt" 2>&1; rc=$?; cat "$logs-mirror.txt"; echo "exit: $rc"; (exit $rc)
+timeout -k 30 5400 uv run prepush-ci-mirror --base main > "$logs-mirror.txt" 2>&1; rc=$?; cat "$logs-mirror.txt"; printf '\nexit: %s\n' "$rc"; (exit $rc)
 ```
 
 Do not wrap the mirror in `run-heavy.py`. No check it still runs is heavy
@@ -456,7 +471,9 @@ marked ready yet.
 
 - **Never push before freshening.** The `freshen-branch.sh` step in Phase 2 is
   mandatory and must run immediately before the push in Phase 4.
-- **Never open a PR with lint failures or a failing targeted gate.**
+- **Never open a PR with lint failures or a failing targeted gate.** A gate
+  that gave up waiting for a heavy-check slot (`exit: 75`) never ran; it does
+  not hold the push (PAD-18-036, Phase 3).
 - **Never open an implementation PR without `--draft`** (PAD-18-028), and
   never run `gh pr ready` here: nothing has tested the whole branch yet.
   `pr-ship` marks it ready once CI's run on its head passes (PAD-18-029).

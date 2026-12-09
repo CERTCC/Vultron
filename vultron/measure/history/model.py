@@ -61,6 +61,7 @@ from vultron.measure.history.public_state import (
     SignalReport,
     is_basis_for,
 )
+from vultron.measure.history.reached import ParticipantRoles
 from vultron.measure.ledger import Dimension, LedgerSource, UnusableRow
 from vultron.primitives import NonEmptyString
 
@@ -372,6 +373,8 @@ class CaseEventHistory(BaseModel):
             (:class:`SignalReport`).
         observations: Every public-state observation a status made, in
             log-index order (:class:`PublicStateObservation`).
+        participant_roles: Each change of a participant's case roles or
+            joined flag, in log-index order (CEH-04-028).
         last_committed_at: The commit stamp of the last stamped entry,
             read or reported unreadable, or ``None`` when no entry carried
             one: the ledger's end, which a reading of an embargo still in
@@ -392,6 +395,7 @@ class CaseEventHistory(BaseModel):
     unreadable_entries: list[UnreadableEntry] = Field(default_factory=list)
     signal_reports: list[SignalReport] = Field(default_factory=list)
     observations: list[PublicStateObservation] = Field(default_factory=list)
+    participant_roles: list[ParticipantRoles] = Field(default_factory=list)
     last_committed_at: datetime | None = None
 
     _serialize_times = timestamp_serializer("last_committed_at")

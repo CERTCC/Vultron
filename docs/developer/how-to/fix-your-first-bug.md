@@ -171,7 +171,7 @@ def test_inbox_post_accept_activity():
 **Run the test**:
 
 ```bash
-uv run pytest -m "" -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /tmp/last-test-run.log; echo "exit: $rc"; (exit $rc)
+uv run pytest -m "" -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /tmp/last-test-run.log; printf '\nexit: %s\n' "$rc"; (exit $rc)
 ```
 
 The `-m ""` flag includes integration and `ci_only` tests (CI runs all of them).
@@ -222,7 +222,7 @@ uv run pyright-changed
 ```
 
 If any checks fail, fix them and reformat.
-`pyright-changed` type-checks the files you changed and the test files that import them; CI's `Lint (pyright)` job checks the whole project (PAD-18-027).
+`pyright-changed` type-checks the files you changed; CI's `Lint (pyright)` job checks the whole project (PAD-18-027).
 
 ### 3. Run the test gate
 
@@ -233,7 +233,7 @@ Run the gate the pipeline runs — the test files `targeted-tests` derives from 
   logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"
   git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }
   gate=$(PYTHONPATH= uv run targeted-tests --base origin/main --pytest); rc=$?
-  [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
+  [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; printf '\nexit: %s\n' "$rc"; (exit $rc)
 )
 ```
 
@@ -293,7 +293,7 @@ If a test still sees a stale key, the leak is inside one test: a node that write
 **Solution**: Read the failing CI job's log for the test that failed, then reproduce that test locally with the marker enabled:
 
 ```bash
-uv run pytest -m "" -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /tmp/last-test-run.log; echo "exit: $rc"; (exit $rc)
+uv run pytest -m "" -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /tmp/last-test-run.log; printf '\nexit: %s\n' "$rc"; (exit $rc)
 ```
 
 This is a diagnostic for a red CI run, not a step you take before pushing.

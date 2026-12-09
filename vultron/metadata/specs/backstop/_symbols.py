@@ -175,8 +175,8 @@ def index_test_file(path: str, source: str) -> TestFile | None:
 
     The index of a text is kept on disk (:mod:`vultron.metadata.text_cache`),
     so a tool run over an unchanged test tree does not parse it again: every
-    ``targeted-tests`` and ``pyright-changed`` run indexes the whole tree
-    (#7036). The entry holds no path, so one serves the text at any path.
+    ``targeted-tests`` run indexes the whole tree (#7036). The entry holds
+    no path, so one serves the text at any path.
     """
     indexed = cached_read(
         "test-index",

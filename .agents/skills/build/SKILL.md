@@ -352,9 +352,8 @@ later) are separate decisions. Apply
    uv run ruff check && "$G" pyright-changed-main vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed
    ```
 
-   ruff over the repository and pyright on the changed files and the test
-   files importing them; the whole-project pyright run is CI's (PAD-18-026,
-   PAD-18-027).
+   ruff over the repository and pyright on the changed files; the
+   whole-project pyright run is CI's (PAD-18-026, PAD-18-027).
 
    Do **not** run `pytest` here. The local gate — the linters plus the
    branch diff's targeted test set — runs once before the first push, in
@@ -365,6 +364,13 @@ later) are separate decisions. Apply
    specific test files you are writing or changing
    (`uv run pytest <path> -n 0`) as often as you like; those are development
    runs, not the gate.
+
+   **A busy host does not hold the push.** When every heavy-check slot stays
+   busy, the gate gives up after its 300 s slot wait with `exit: 75` and a
+   `run-heavy: gave up after` line, and no test ran (PAD-18-036). `create-pr`
+   Phase 3 then goes on to its cheap checks and pushes the draft, and the
+   body's Verification section says the targeted gate was left to CI. Do not
+   wait for a slot, rerun the gate, or stop it by hand.
 
 2. **Spec backstop (blocking).** Update the Spec manifest from Phase 3 if the
    work drifted, then resolve it against the diff per `deepen-context`

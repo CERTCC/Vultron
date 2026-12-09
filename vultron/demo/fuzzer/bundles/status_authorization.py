@@ -18,6 +18,10 @@ The bundle dataclass and DETERMINISTIC default are core concerns
 (``vultron.core.behaviors.call_out.bundles.status_authorization``) and are
 re-exported here for backward-compatible import paths.
 
+The evidence verification call-out wires its named fuzzer node,
+``VerifyPublicStateEvidence`` (p=0.90), whose DETERMINISTIC ceiling is the
+core default that answers verified (BT-23-002, RSH-07-010).
+
 Unlike the report-management domains, the status adoption gate (ADR-0046,
 ADR-0166) is production-only and has **no named simulator fuzzer nodes** to
 wire.  The gate is an approval-style Evaluator call-out, so the STOCHASTIC
@@ -38,6 +42,15 @@ from vultron.core.behaviors.call_out.bundles.status_authorization import (
     StatusAuthorizationCallOutBundle,
 )
 from vultron.demo.fuzzer.base import AlmostAlwaysSucceed
+from vultron.demo.fuzzer.status_authorization import (
+    VerifyPublicStateEvidence,
+)
+
+
+def _stochastic_verify_public_state_evidence(
+    name: str,
+) -> py_trees.behaviour.Behaviour:
+    return VerifyPublicStateEvidence(name)
 
 
 def _stochastic_status_adoption_gate(
@@ -47,9 +60,11 @@ def _stochastic_status_adoption_gate(
 
 
 STATUS_AUTHORIZATION_STOCHASTIC = StatusAuthorizationCallOutBundle(
+    verify_public_state_evidence_factory=_stochastic_verify_public_state_evidence,
     status_adoption_gate_factory=_stochastic_status_adoption_gate,
 )
-"""Stochastic bundle: the adoption gate uses AlmostAlwaysSucceed (p=0.90)."""
+"""Stochastic bundle: the evidence verification uses VerifyPublicStateEvidence
+and the adoption gate AlmostAlwaysSucceed, both p=0.90."""
 
 __all__ = [
     "StatusAuthorizationCallOutBundle",

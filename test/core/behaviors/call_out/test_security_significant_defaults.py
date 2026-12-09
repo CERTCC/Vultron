@@ -152,10 +152,26 @@ def test_status_adoption_gate_conservative_default_blocks() -> None:
     not obtain SUCCESS by default), not the ``FAILURE`` tick. See the module
     docstring and ``notes/call-out-configuration.md`` § "Posture vs. mechanism".
     """
-    for f in dataclasses.fields(STATUS_AUTHORIZATION_DETERMINISTIC):
-        node = getattr(STATUS_AUTHORIZATION_DETERMINISTIC, f.name)(f.name)
-        node.tick_once()
-        assert node.status == Status.FAILURE
+    node = STATUS_AUTHORIZATION_DETERMINISTIC.status_adoption_gate_factory(
+        "status_adoption_gate_factory"
+    )
+    node.tick_once()
+    assert node.status == Status.FAILURE
+
+
+@pytest.mark.spec("RSH-07-010")
+@pytest.mark.spec("BT-23-012")
+def test_the_evidence_verification_is_not_a_conservative_gate() -> None:
+    """The verification answers verified by default (RSH-07-010).
+
+    It does not qualify under BT-23-012: its *yes* adopts nothing on its
+    own, because the adoption gate after it still decides.
+    """
+    node = STATUS_AUTHORIZATION_DETERMINISTIC.verify_public_state_evidence_factory(
+        "verify_public_state_evidence_factory"
+    )
+    node.tick_once()
+    assert node.status == Status.SUCCESS
 
 
 @pytest.mark.spec("EMB-15-001")

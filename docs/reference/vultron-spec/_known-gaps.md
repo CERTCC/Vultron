@@ -269,15 +269,6 @@ print(requirement_callout(
 ))
 ```
 
-### Tracked by [#7123](https://github.com/CERTCC/Vultron/issues/7123)
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "VP-14-016",
-))
-```
-
 ### Tracked by [#7179](https://github.com/CERTCC/Vultron/issues/7179)
 
 ```python exec="true" idprefix=""
@@ -575,9 +566,6 @@ print(requirement_callout(
     "CM-05-006",
     "CM-05-007",
     "CM-05-011",
-    "CM-09-001",
-    "CM-09-002",
-    "CM-09-003",
     "CM-25-004",
     "CP-01-006",
 ))

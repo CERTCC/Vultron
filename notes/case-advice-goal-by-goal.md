@@ -91,7 +91,7 @@ in its own PR, and the cited blind spots stay visible without turning CI red.
    `vultron/measure/advice/`. The same Task restates the pathology cases P1 to
    P8 (`test/measure/advice/pathologies.py`) for the new comparison and records
    their results on a page beside the spike record,
-   `docs/topics/measuring_cvd/option_bands.md` (ADR-0235 § Validation).
+   `docs/research/option_bands.md` (ADR-0235 § Validation).
 3. The shadow page (#7155), the hindsight marks (#7156), and the one list of
    options, good practices and expectations (#7157). These read the judgement
    and do not depend on one another.
