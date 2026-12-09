@@ -648,9 +648,7 @@ groups:
     - ADR-0235
     statement: >-
       The case shadow tool MUST show a shared desideratum in one row for
-      each distinct reading among the vendors' copies. Each row MUST give
-      how many vendors share that reading, and name them, or the first of
-      them when they are many.
+      each distinct reading among the vendors' copies.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-007
@@ -668,9 +666,28 @@ groups:
       asserts one row for each shared desideratum of a real case,
       `test/shadow/dashboard/view/test_goal_advice.py::test_copies_of_a_shared_desideratum_that_differ_keep_a_row_each`
       asserts a row per reading, best first, when two vendors share a
-      reading and a third differs,
+      reading and a third differs, and
       `test/shadow/dashboard/view/test_goal_advice.py::test_a_reading_counts_exact_numbers_only_when_they_are_shown`
-      asserts what a reading compares, and
+      asserts what a reading compares.
+    stories:
+    - story_2026_103
+  - id: SHD-03-024
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      Each row of a shared desideratum in the case shadow tool MUST give
+      how many vendors share its reading, and name them, or the first of
+      them when they are many.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-022
+    rationale: >-
+      A case of many vendors then reads as how many see a desideratum one
+      way and how many another. The count is always shown, and a long list
+      of names is cut short, so a row stays readable.
+    verification: >-
       `test/shadow/dashboard/view/test_goal_advice.py::test_a_reading_row_counts_its_vendors_and_names_the_first_few`
       asserts each row's count and names.
     stories:

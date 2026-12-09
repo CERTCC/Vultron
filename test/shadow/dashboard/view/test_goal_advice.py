@@ -249,7 +249,7 @@ def test_a_reading_counts_exact_numbers_only_when_they_are_shown() -> None:
     ]
 
 
-@pytest.mark.spec("SHD-03-022")
+@pytest.mark.spec("SHD-03-024")
 def test_a_reading_row_counts_its_vendors_and_names_the_first_few() -> None:
     """A row of a shared desideratum says how many vendors share its
     reading, and names them up to the limit."""
