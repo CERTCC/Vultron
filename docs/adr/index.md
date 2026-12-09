@@ -319,6 +319,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0231 Agents Queue Only the Decisions They Filled In](0231-agents-queue-only-the-decisions-they-filled-in.md)
 - [ADR-0233 Each Model Compiles Its Validation Once, and a Field Typed as It Reuses That Code](0233-each-model-compiles-its-validation-once-and-a-field-typed-as-it-reuses-that-code.md)
 - [ADR-0234 Every Desideratum Takes Chance From the Current Model, the 2021 Twelve Included](0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md) — partially supersedes 0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
+- [ADR-0237 A Test's Spec Marker Is the Only Link from a Requirement to Its Tests](0237-a-tests-spec-marker-is-the-only-link-from-a-requirement-to-its-tests.md)
 
 ## Rejected ADRs
 
