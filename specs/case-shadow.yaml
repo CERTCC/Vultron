@@ -991,9 +991,11 @@ groups:
       shown, with the issue that tracks the blind spot, so the analyst sees
       that it is known and why.
     verification: >-
-      A test pins the embargo-extension disagreement of #6492: an authored rule
-      that serves `D ≺ P` by an extension, citing #6492, against the unhelpful
-      band case advice gives it, and asserts the disagreement carries #6492.
+      `test/measure/action_rules/test_compare.py::test_the_extension_disagreement_of_6492_carries_its_issue`
+      pins the embargo-extension disagreement that spike #6492 found: an authored
+      rule that serves `D ≺ P` by an extension, citing the open issue for that
+      blind spot, against the unhelpful band case advice gives it, and asserts the
+      disagreement carries that issue.
     stories:
     - story_2026_106
   - id: SHD-05-015
@@ -1489,6 +1491,85 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: SHD-05-010
+  - id: SHD-05-040
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      Each authored action rule MUST be either a good practice or an expectation.
+      A good practice's action changes no state that the chance model holds at any
+      position its pattern matches. An expectation's action changes such a state at
+      every position its pattern matches.
+    rationale: >-
+      One list holds what a participant could do next, and a person's claims about
+      state-changing actions are checked against the advice. The chance model holds
+      RM, the fix path, the public state and EM, but no consent state, so a consent
+      answer and a counter-proposal while one is open are good practices. A
+      publication changes state only before P, so a rule matching both sides is split
+      at P. A forced step still changes state (SHD-05-030).
+    verification: >-
+      `test/measure/action_rules/test_kinds.py::test_every_authored_rule_is_a_good_practice_or_an_expectation`
+      asserts the split,
+      `test/measure/action_rules/test_kinds.py::test_no_good_practice_changes_a_state_the_chance_model_holds`
+      asserts against the chance model that no good practice is one of its steps at
+      any valid position it matches, and
+      `test/measure/action_rules/test_kinds.py::test_a_rule_that_would_be_both_kinds_is_refused`
+      asserts a rule of both kinds is refused.
+  - id: SHD-05-041
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      Each expectation MUST be checked at every valid position of one vendor that
+      its pattern matches. The check passes where the expectation's option meets or
+      raises each desideratum the rule names that is in play before the option.
+    rationale: >-
+      The check reads the goal-by-goal judgement, not the bands. It reads the move:
+      a "+" inside a zone is a rise. A named desideratum that is already met, broken
+      or no longer applies cannot be moved by any option, so it is shown and not
+      checked. Where the step is forced, the chance model holds no step for the
+      option, or the rule names no desideratum, the check is not made and says why.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-040
+    verification: >-
+      `test/measure/action_rules/test_expectations.py::test_each_expectation_is_checked_at_every_valid_position_it_matches`
+      asserts one result per matched position,
+      `test/measure/action_rules/test_expectations.py::test_a_rise_inside_a_zone_raises_and_an_equal_mark_does_not`
+      and
+      `test/measure/action_rules/test_expectations.py::test_a_named_desideratum_already_settled_is_shown_and_not_checked`
+      assert what is checked, and
+      `test/measure/action_rules/test_pages.py::test_the_page_lists_each_expectations_result_at_every_matched_position`
+      asserts the generated page lists every result.
+  - id: SHD-05-042
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      A failed expectation MUST fail the test suite unless its rule cites an open
+      issue for the chance model's blind spot there. A failure that cites one MUST
+      still be listed on the generated page.
+    rationale: >-
+      A failure marks a wrong expectation or a blind spot of the chance model, and
+      only a person can say which. Failing the suite makes a change that breaks a
+      sound expectation visible in its own pull request. A rule cites an issue only
+      from the list of open blind-spot issues, so a failure never rests on a closed
+      one. The embargo rules cite #7245: the chance model cannot see that an embargo
+      protects the fix deployed before public (spike #6492).
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-041
+    verification: >-
+      `test/measure/action_rules/test_expectations.py::test_no_expectation_fails_without_citing_an_open_blind_spot`
+      asserts the suite's uncited failures are none,
+      `test/measure/action_rules/test_expectations.py::test_a_failure_that_cites_an_open_issue_passes_and_is_listed`
+      asserts a cited failure is listed and passes while the same failure uncited
+      fails, and
+      `test/measure/action_rules/test_kinds.py::test_a_rule_cites_only_an_open_blind_spot_issue`
+      asserts a closed issue is refused.
 - id: SHD-06
   title: Action Rules on the Page
   specs:
@@ -1677,6 +1758,36 @@ groups:
       opens a case where the Case Owner rejects the only proposal while a vendor's
       fix is not ready, and asserts the page flags the rule disagreement with its
       mark.
+  - id: SHD-06-010
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      The case shadow tool MUST show, for each participant, its open options and the
+      good practices that match a vendor's position and that its roles may take, as
+      one list. A good practice or an expectation MUST NOT remove an option from
+      the list.
+    rationale: >-
+      One list of what a participant could do next, not two. A good practice or an
+      expectation suggests and never forbids, so every option the participant can
+      take stays. A vendor's good practices read its own position; any other
+      participant's read each vendor's position, and each entry names that vendor.
+      An event that no participant chooses is not an option to take, and a good
+      practice that reads an unobservable event is undecided, so it is not listed
+      (CRD-02-005).
+    relationships:
+    - rel_type: depends_on
+      spec_id: SHD-05-040
+    verification: >-
+      `test/shadow/dashboard/view/test_next_actions.py::test_the_list_holds_every_option_then_the_matching_good_practices`
+      asserts every option stays, in order, before the matching good practices,
+      `test/shadow/dashboard/view/test_next_actions.py::test_no_expectation_is_listed_and_no_rule_drops_an_option`
+      asserts no expectation is listed,
+      `test/measure/action_rules/test_kinds.py::test_a_practice_that_reads_an_unobservable_event_is_not_listed`
+      asserts an unobservable letter keeps a practice off the list, and
+      `test/shadow/dashboard/page/test_next_actions.py::test_each_participant_shows_its_options_and_good_practices_as_one_list`
+      asserts the page shows each participant's list.
 - id: SHD-07
   title: Desiderata Margins
   specs:

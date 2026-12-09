@@ -1,0 +1,304 @@
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+
+
+"""Each authored rule is a good practice or an expectation (ADR-0235,
+SHD-05-040), and the good practices that match a position (SHD-06-010)."""
+
+from __future__ import annotations
+
+import pytest
+from pydantic import ValidationError
+
+from test.measure.action_rules.builders import ACTION_RULES_GROUP, make_rule
+from vultron.core.scoring.potential_actions import Actions
+from vultron.core.states.cs import CS
+from vultron.core.states.cs_invariants import CSEvent
+from vultron.core.states.em import EM
+from vultron.core.states.participant_embargo_consent import (
+    EmbargoConsentState,
+)
+from vultron.core.states.rm import RM
+from vultron.enums.roles import CVDRole
+from vultron.measure.action_rules import (
+    OPEN_BLIND_SPOTS,
+    AuthoredRule,
+    ConsentReading,
+    MatchStatus,
+    Position,
+    ProposalConsent,
+    RuleKind,
+    RulePattern,
+    SourcePair,
+    authored_rules,
+    changes_state,
+    expectations,
+    good_practices,
+    matching_practices,
+    reads_unobservable,
+    resolve_action,
+    rule_kind,
+)
+from vultron.measure.action_rules.verdicts import (
+    WALK_NUMBERS,
+    walk_options,
+    walk_position,
+    walk_prefixes,
+)
+from vultron.measure.standing.joint import CasePrefix, NoJointStep, joint_step
+
+pytestmark = ACTION_RULES_GROUP
+
+
+def _changes_a_held_state(rule: AuthoredRule, prefix: CasePrefix) -> bool:
+    """Whether *rule*'s action, at the walk *prefix*, is a step of the chance
+    model: an option there that the joint model holds a step for."""
+    position = walk_position(prefix)
+    option, _ = resolve_action(rule, position)
+    if option is None:
+        return False
+    for allowed in walk_options(prefix):
+        if allowed.name != option:
+            continue
+        try:
+            joint_step(prefix, dict(WALK_NUMBERS), allowed)
+        except NoJointStep:
+            continue
+        return True
+    return False
+
+
+def _matched(rule: AuthoredRule) -> list[CasePrefix]:
+    return [
+        p
+        for p in walk_prefixes()
+        if rule.pattern.match(walk_position(p)).status is MatchStatus.MATCHED
+    ]
+
+
+@pytest.mark.spec("SHD-05-040")
+def test_every_authored_rule_is_a_good_practice_or_an_expectation() -> None:
+    rules = authored_rules()
+    kinds = [rule_kind(rule) for rule in rules]
+    assert set(kinds) == set(RuleKind)
+    practices, checks = good_practices(), expectations()
+    assert len(practices) + len(checks) == len(rules)
+    assert not {id(r) for r in practices} & {id(r) for r in checks}
+    assert [r for r in rules if r in practices or r in checks] == list(rules)
+
+
+@pytest.mark.spec("SHD-05-040")
+def test_no_good_practice_changes_a_state_the_chance_model_holds() -> None:
+    """At every valid position of one vendor a good practice matches, its
+    action is no step of the chance model: it causes no event, or the model
+    holds no step for it, as for a consent answer or a counter-proposal."""
+    checked = 0
+    for rule in good_practices():
+        for prefix in _matched(rule):
+            checked += 1
+            assert not _changes_a_held_state(rule, prefix), (
+                f"{rule.pattern.label} {rule.action_label} changes a state at"
+                f" {walk_position(prefix)}"
+            )
+    assert checked > 0
+
+
+@pytest.mark.spec("SHD-05-040")
+def test_an_expectation_that_a_walk_reaches_changes_a_state_there() -> None:
+    """Each expectation whose pattern a walk of the one-vendor model reaches
+    is a step of the chance model at some position it matches, or the
+    step the state model forces next there."""
+    for rule in expectations():
+        matched = _matched(rule)
+        if not matched:
+            continue
+        found = [
+            _changes_a_held_state(rule, p)
+            or resolve_action(rule, walk_position(p))[0] is None
+            for p in matched
+        ]
+        assert any(found), f"{rule.pattern.label} {rule.action_label}"
+
+
+def _carried(cs: str, action: Actions, **fields: object) -> AuthoredRule:
+    return make_rule(
+        pattern=RulePattern(cs=cs),
+        action=action,
+        desiderata=(),
+        source=SourcePair(pattern=".....A", action=action),
+        **fields,
+    )
+
+
+@pytest.mark.spec("SHD-05-040")
+def test_a_rule_that_would_be_both_kinds_is_refused() -> None:
+    """A publication before and after P is an option at one and changes
+    no state at the other, so its rule names no kind until it is split."""
+    both = _carried(".....A", Actions.PUBLISH_VULNERABILITY)
+    with pytest.raises(ValueError, match="split it by its CS part"):
+        rule_kind(both)
+    before = _carried("...p.A", Actions.PUBLISH_VULNERABILITY)
+    after = _carried("...P.A", Actions.PUBLISH_VULNERABILITY)
+    assert rule_kind(before) is RuleKind.EXPECTATION
+    assert rule_kind(after) is RuleKind.GOOD_PRACTICE
+
+
+@pytest.mark.parametrize(
+    ("action", "pattern", "cs", "em", "expected"),
+    [
+        (
+            Actions.MONITOR_FOR_ATTACKS,
+            RulePattern(),
+            CS.vfdpxa,
+            EM.NONE,
+            False,
+        ),
+        (
+            "cs.fix_is_ready",
+            RulePattern(cs="Vfd..."),
+            CS.Vfdpxa,
+            EM.NONE,
+            True,
+        ),
+        (
+            Actions.PUBLISH_VULNERABILITY,
+            RulePattern(cs="...P.."),
+            CS.VfdPxa,
+            EM.NONE,
+            False,
+        ),
+        (
+            "em.propose",
+            RulePattern(em=frozenset({EM.PROPOSED})),
+            CS.Vfdpxa,
+            EM.PROPOSED,
+            False,
+        ),
+        (
+            "em.propose",
+            RulePattern(em=frozenset({EM.ACTIVE})),
+            CS.Vfdpxa,
+            EM.ACTIVE,
+            True,
+        ),
+        (
+            "pec.agree",
+            RulePattern(
+                em=frozenset({EM.PROPOSED}),
+                proposal=frozenset({EmbargoConsentState.INVITED}),
+            ),
+            CS.Vfdpxa,
+            EM.PROPOSED,
+            False,
+        ),
+        (
+            "rm.close",
+            RulePattern(rm=frozenset({RM.ACCEPTED})),
+            CS.VFDPXA,
+            EM.EXITED,
+            True,
+        ),
+    ],
+)
+@pytest.mark.spec("SHD-05-040")
+def test_an_action_changes_state_only_where_the_chance_model_holds_it(
+    action: Actions | str,
+    pattern: RulePattern,
+    cs: CS,
+    em: EM,
+    expected: bool,
+) -> None:
+    """The chance model holds RM, CS and EM, but no consent state, and a
+    counter-proposal while one is open keeps the EM state."""
+    rule = make_rule(pattern=pattern, action=action, desiderata=())
+    assert changes_state(rule, cs, em) is expected
+
+
+@pytest.mark.spec("SHD-05-042")
+def test_a_rule_cites_only_an_open_blind_spot_issue() -> None:
+    (issue, *_) = OPEN_BLIND_SPOTS
+    assert make_rule(blind_spot=issue).blind_spot == issue
+    with pytest.raises(ValidationError, match="not an open blind-spot issue"):
+        make_rule(blind_spot=6492)
+
+
+_PUBLIC = Position(vendor="v", rm=RM.ACCEPTED, cs=CS.VfdPxa, em=EM.NONE)
+
+
+@pytest.mark.spec("SHD-06-010")
+def test_the_matching_practices_follow_the_position_and_the_roles() -> None:
+    vendor = matching_practices(_PUBLIC, {CVDRole.VENDOR})
+    reporter = matching_practices(_PUBLIC, {CVDRole.REPORTER})
+    assert vendor
+    assert all(rule_kind(r) is RuleKind.GOOD_PRACTICE for r in vendor)
+    assert all(
+        r.pattern.match(_PUBLIC).status is MatchStatus.MATCHED for r in vendor
+    )
+    assert all(r.may_take(CVDRole.VENDOR) for r in vendor)
+    only_others = [r for r in reporter if not r.may_take(CVDRole.VENDOR)]
+    assert only_others, "a non-vendor practice matches at a public position"
+    assert not set(map(id, only_others)) & set(map(id, vendor))
+    assert matching_practices(_PUBLIC, ()) == ()
+
+
+@pytest.mark.spec("SHD-06-010")
+def test_a_practice_whose_pattern_is_undecided_is_not_listed() -> None:
+    """A consent practice reads PEC, so a reading with no consent state
+    lists it neither way; one that holds the vendor's invitation does."""
+    proposed = Position(
+        vendor="v", rm=RM.ACCEPTED, cs=CS.Vfdpxa, em=EM.PROPOSED
+    )
+    invited = proposed.model_copy(
+        update={
+            "consent": ConsentReading(
+                proposals=(
+                    ProposalConsent(
+                        proposal="e1", state=EmbargoConsentState.INVITED
+                    ),
+                )
+            )
+        }
+    )
+    roles = {CVDRole.VENDOR}
+    assert not [
+        r
+        for r in matching_practices(proposed, roles)
+        if r.pattern.reads_consent
+    ]
+    assert [
+        r.action
+        for r in matching_practices(invited, roles)
+        if r.pattern.reads_consent
+    ] == ["pec.agree", "pec.decline"]
+
+
+@pytest.mark.spec("SHD-06-010")
+def test_a_practice_that_reads_an_unobservable_event_is_not_listed() -> None:
+    """Monitoring for attacks reads ``a``: where the source cannot observe
+    attacks, the letter is unknown, so the practice is undecided, never
+    matched (CRD-02-005)."""
+    position = Position(vendor="v", rm=RM.ACCEPTED, cs=CS.VfdPxa, em=EM.NONE)
+    roles = {CVDRole.VENDOR}
+    monitor = [
+        r
+        for r in matching_practices(position, roles)
+        if r.action is Actions.MONITOR_FOR_ATTACKS
+    ]
+    assert monitor
+    assert reads_unobservable(monitor[0], frozenset({CSEvent.A}))
+    assert not reads_unobservable(monitor[0], frozenset({CSEvent.D}))
+    hidden = matching_practices(
+        position, roles, unobservable=frozenset({CSEvent.A})
+    )
+    assert not [r for r in hidden if r.action is Actions.MONITOR_FOR_ATTACKS]
+    assert hidden

@@ -13,16 +13,19 @@
 """The action rules' generated docs: one command builds them all
 (SHD-05-008, SHD-06-004, SHD-06-005; ADR-0216).
 
-``uv run action-rules-docs --write`` rebuilds three Markdown fragments from
+``uv run action-rules-docs --write`` rebuilds four Markdown fragments from
 the current case advice and the authored table:
 
 * :data:`GENERATED_RULES` — the generated action rules and the conditional
   verdicts, for the measuring-CVD page ``action_rule_comparison.md``;
 * :data:`COMPARISON` — the comparison of the authored rules at every valid
   position of one vendor, rule by rule, for the same page;
+* :data:`EXPECTATIONS` — each expectation's result at every valid position
+  of one vendor its pattern matches, checked against the goal-by-goal
+  judgement (SHD-05-041), for the same page;
 * :data:`AUTHORED_TABLE` — the rules table of
   ``docs/topics/other_uses/action_rules.md``, one row for each carried-over
-  authored rule.
+  authored rule, with its kind (SHD-05-040).
 
 ``--check`` exits 1 when a committed fragment differs from what the command
 builds (SHD-05-009); both come from :mod:`vultron.measure.fragments`.
@@ -39,26 +42,38 @@ from pathlib import Path
 
 from vultron.measure import fragments
 from vultron.measure.action_rules.authored import authored_rules
+from vultron.measure.action_rules.expectations import (
+    ExpectationResult,
+    Outcome,
+    expectation_results,
+)
 from vultron.measure.action_rules.generated import (
     ConditionalVerdict,
     GeneratedRule,
     PositionKey,
     conditional_verdicts,
     generated_rules,
+    patterns_for,
 )
+from vultron.measure.action_rules.kinds import RuleKind, rule_kind
 from vultron.measure.action_rules.model import (
     ACTION_OPTIONS,
     AuthoredRule,
+    Position,
     RulePattern,
     action_words,
     case_advice_desiderata,
 )
-from vultron.measure.action_rules.numbering import rule_label
+from vultron.measure.action_rules.numbering import RuleNumbers, rule_label
 from vultron.measure.action_rules.report import (
     ComparisonReport,
     ConditionalOutcome,
     RuleReport,
     comparison_report,
+)
+from vultron.measure.action_rules.verdicts import (
+    walk_position,
+    walk_prefixes,
 )
 
 WRITE_COMMAND = "uv run action-rules-docs --write"
@@ -72,6 +87,9 @@ GENERATED_RULES = Path("docs/topics/measuring_cvd/_generated_action_rules.md")
 
 COMPARISON = Path("docs/topics/measuring_cvd/_action_rule_comparison.md")
 """The comparison at every valid position of one vendor."""
+
+EXPECTATIONS = Path("docs/topics/measuring_cvd/_action_rule_expectations.md")
+"""Each expectation's result at every valid position of one vendor."""
 
 AUTHORED_TABLE = Path("docs/topics/other_uses/_action_rules_table.md")
 """The rules table of the other-uses action rules page."""
@@ -224,6 +242,107 @@ def comparison_markdown(report: ComparisonReport) -> str:
     )
 
 
+#: The outcomes the expectations section lists first: a failure, cited or
+#: not (SHD-05-042).
+_FAILED = frozenset({Outcome.FAILED, Outcome.BLIND_SPOT})
+
+
+def _key(position: Position) -> PositionKey:
+    return PositionKey(position.rm, position.cs, position.em)
+
+
+def _result_key(result: ExpectationResult) -> PositionKey:
+    return _key(result.position)
+
+
+def _walk_keys() -> list[PositionKey]:
+    """Each valid position of one vendor once, in walk order."""
+    return list(dict.fromkeys(_key(walk_position(p)) for p in walk_prefixes()))
+
+
+def _expectation_spans(
+    results: Sequence[ExpectationResult], every: Sequence[PositionKey]
+) -> list[tuple[str, bool, tuple[RulePattern, ...]]]:
+    """One rule's results as spans: each result label, or the labels two
+    histories give one position, with the patterns of the positions that
+    get it and whether a failure is among them, in first-seen order."""
+    labels: dict[PositionKey, list[str]] = {}
+    failed: dict[PositionKey, bool] = {}
+    for result in results:
+        key = _result_key(result)
+        found = labels.setdefault(key, [])
+        if result.label not in found:
+            found.append(result.label)
+        failed[key] = failed.get(key, False) or result.outcome in _FAILED
+    spans: dict[str, list[PositionKey]] = {}
+    for key, found in labels.items():
+        text = (
+            found[0] if len(found) == 1 else "by history: " + "; ".join(found)
+        )
+        spans.setdefault(text, []).append(key)
+    return [
+        (text, any(failed[k] for k in keys), patterns_for(keys, every))
+        for text, keys in spans.items()
+    ]
+
+
+NO_MATCHED_POSITION = "no valid position of one vendor matches it"
+"""The result row of an expectation that no walk of the one-vendor model
+reaches, such as ending an embargo the model has already ended."""
+
+
+def expectations_markdown(
+    results: Sequence[ExpectationResult],
+    rules: Sequence[AuthoredRule],
+    every: Sequence[PositionKey],
+) -> str:
+    """Each expectation of *rules*' results, as Markdown: the failures first,
+    then every expectation, rule by rule, with each result at every position
+    it matches (SHD-05-041, SHD-05-042).
+
+    *rules* is the authored table, which numbers each rule by its place, and
+    *every* is every valid position, so each span's patterns cover no
+    position outside it.  An expectation with no result is listed as
+    matching no valid position.
+    """
+    number = RuleNumbers(rules)
+    by_rule: dict[int, list[ExpectationResult]] = {}
+    for result in results:
+        by_rule.setdefault(id(result.rule), []).append(result)
+    header = ("Rule", "Roles", "Action", "Desiderata", "Result", "Where")
+    failed_rows: list[tuple[str, ...]] = []
+    rows: list[tuple[str, ...]] = []
+    for rule in rules:
+        if rule_kind(rule) is not RuleKind.EXPECTATION:
+            continue
+        first = (
+            rule_label(number(rule)),
+            rule.roles_label,
+            rule.action_label,
+            _desiderata(rule),
+        )
+        found = by_rule.get(id(rule), [])
+        if not found:
+            rows.append((*first, NO_MATCHED_POSITION, _NONE))
+            continue
+        for text, flagged, patterns in _expectation_spans(found, every):
+            row = (
+                *first,
+                ("⚠️ " if flagged else "") + text,
+                _patterns(patterns),
+            )
+            rows.append(row)
+            if flagged:
+                failed_rows.append(row)
+    return (
+        f"{_header(_FROM_ADVICE)}\n"
+        "### Failed expectations\n\n"
+        f"{_table(header, failed_rows)}"
+        "\n\n### Every expectation, rule by rule\n\n"
+        f"{_table(header, rows)}\n"
+    )
+
+
 def _latex_cs(cs: str) -> str:
     """A ``vfdpxa`` pattern in the page's math: ``...p..`` is
     ``$\\cdot \\cdot \\cdot p\\cdot \\cdot$``."""
@@ -266,7 +385,7 @@ def _carried_words(rule: AuthoredRule) -> str:
 def authored_table_markdown(rules: Sequence[AuthoredRule]) -> str:
     """One row for each carried-over rule of *rules*, numbered by its place
     in *rules*: its pattern, its source pattern, roles, action, reason,
-    desiderata and option (SHD-06-005)."""
+    desiderata, option and kind (SHD-06-005, SHD-05-040)."""
     rows = [
         (
             str(number),
@@ -277,6 +396,7 @@ def authored_table_markdown(rules: Sequence[AuthoredRule]) -> str:
             rule.reason,
             _desiderata(rule),
             _option(rule),
+            str(rule_kind(rule)),
         )
         for number, rule in enumerate(rules, start=1)
         if (source := rule.source) is not None
@@ -290,6 +410,7 @@ def authored_table_markdown(rules: Sequence[AuthoredRule]) -> str:
         "Reason",
         "Desiderata",
         "Option",
+        "Kind",
     )
     return f"{_header('authored action rules')}\n{_table(header, rows)}\n"
 
@@ -304,6 +425,9 @@ def built_fragments() -> Mapping[Path, str]:
             generated_rules(), conditional_verdicts()
         ),
         COMPARISON: comparison_markdown(comparison_report()),
+        EXPECTATIONS: expectations_markdown(
+            expectation_results(), rules, _walk_keys()
+        ),
         AUTHORED_TABLE: authored_table_markdown(rules),
     }
 
@@ -327,12 +451,15 @@ def main(argv: list[str] | None = None) -> int:
 __all__ = [
     "AUTHORED_TABLE",
     "COMPARISON",
+    "EXPECTATIONS",
+    "NO_MATCHED_POSITION",
     "GENERATED_RULES",
     "ROOT",
     "WRITE_COMMAND",
     "authored_table_markdown",
     "built_fragments",
     "comparison_markdown",
+    "expectations_markdown",
     "generated_rules_markdown",
     "main",
     "stale_fragments",

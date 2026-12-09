@@ -504,6 +504,22 @@ def _pec_sources(trigger: str) -> frozenset[EmbargoConsentState]:
     )
 
 
+OPEN_BLIND_SPOTS: Mapping[int, str] = MappingProxyType(
+    {
+        7245: (
+            "the chance model cannot see that starting, accepting or"
+            " extending an embargo protects the fix deployed before public"
+        ),
+    }
+)
+"""The open issues that track a blind spot of the chance model, and what
+each blind spot is (SHD-05-042).
+
+An authored rule cites one of these, or none.  When an issue here closes,
+its entry goes, and a rule that still cites it is refused, so a failed
+expectation never rests on a closed issue."""
+
+
 class AuthoredRule(BaseModel):
     """One authored action rule: a suggested action, and why (ADR-0216,
     SHD-05-004).
@@ -531,9 +547,11 @@ class AuthoredRule(BaseModel):
             terms check marks (:data:`.goals.TERMS_DECISIONS`).
         source: The ``CS_ACTION_RULES`` pair it carries over; ``None`` for a
             new rule.
-        blind_spot: The issue that tracks a chance-model blind spot the rule
-            stands on, so a rule disagreement it gives carries it
-            (SHD-05-014).
+        blind_spot: The open issue that tracks a chance-model blind spot
+            the rule stands on (:data:`OPEN_BLIND_SPOTS`), so a rule
+            disagreement it gives carries it (SHD-05-014), and an
+            expectation that fails at a position lists the failure without
+            failing the suite (SHD-05-042).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -556,6 +574,17 @@ class AuthoredRule(BaseModel):
                 " is empty"
             )
         return roles
+
+    @field_validator("blind_spot", mode="after")
+    @classmethod
+    def _an_open_blind_spot(cls, issue: int | None) -> int | None:
+        if issue is not None and issue not in OPEN_BLIND_SPOTS:
+            raise ValueError(
+                f"#{issue} is not an open blind-spot issue"
+                f" ({', '.join(f'#{n}' for n in OPEN_BLIND_SPOTS)}); a rule"
+                " cites a blind spot only while its issue is open"
+            )
+        return issue
 
     @field_validator("desiderata", mode="after")
     @classmethod

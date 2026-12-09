@@ -72,6 +72,8 @@ here:
   state maps, participants and desiderata.
 * :mod:`~vultron.shadow.dashboard.page.advice` — the option bands and their
   legends.
+* :mod:`~vultron.shadow.dashboard.page.next_actions` — each participant's
+  options and matching good practices, as one list.
 * :mod:`~vultron.shadow.dashboard.page.action_rules` — the authored action
   rules beside the bands, with each rule disagreement flagged.
 * :mod:`~vultron.shadow.dashboard.page.preferences` — the path

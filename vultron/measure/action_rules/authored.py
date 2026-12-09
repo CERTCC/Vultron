@@ -108,6 +108,11 @@ _FIX_GATE = frozenset({RM.ACCEPTED, RM.DEFERRED})
 _CLOSABLE = frozenset(RM_CLOSABLE)
 _INVITED = frozenset({EmbargoConsentState.INVITED})
 
+EMBARGO_BLIND_SPOT = 7245
+"""The open issue for the blind spot the embargo rules stand on: the chance
+model cannot see that starting, accepting or extending an embargo protects
+``D≺P`` (spike #6492, SHD-05-042)."""
+
 
 def _carry(
     source: str,
@@ -139,6 +144,25 @@ def _carry(
         source=SourcePair(pattern=source, action=source_action),
         blind_spot=blind_spot,
     )
+
+
+def _split_at_p(
+    source: str, source_action: Actions, *, reason: str
+) -> tuple[AuthoredRule, AuthoredRule]:
+    """The publication pair *source*, *source_action* as two rules: before P,
+    where the publication is ``cs.public_becomes_aware`` and the rule an
+    expectation, and once P has happened, where it changes no state and the
+    rule is a good practice (SHD-05-040)."""
+    before, after = (
+        _carry(
+            source,
+            source_action,
+            cs=source[:3] + public + source[4:],
+            reason=reason,
+        )
+        for public in ("p", "P")
+    )
+    return before, after
 
 
 def _exit_reason(event: str, *, ask: bool = False) -> str:
@@ -193,6 +217,7 @@ def _embargo_options(em: EM) -> list[AuthoredRule]:
                 em=at,
                 reason="Coordination: propose an embargo",
                 desiderata=("E≺P", "D≺P"),
+                blind_spot=EMBARGO_BLIND_SPOT,
             )
         ]
     if em is EM.ACTIVE:
@@ -207,7 +232,7 @@ def _embargo_options(em: EM) -> list[AuthoredRule]:
                     " (docs/topics/process_models/em/defaults.md)"
                 ),
                 desiderata=("D≺P",),
-                blind_spot=6492,
+                blind_spot=EMBARGO_BLIND_SPOT,
             )
         ]
     starts = em is EM.PROPOSED
@@ -222,6 +247,7 @@ def _embargo_options(em: EM) -> list[AuthoredRule]:
             em=at,
             reason=f"Coordination: accept the {what}; {TERMS_ADVICE}",
             desiderata=served,
+            blind_spot=EMBARGO_BLIND_SPOT,
         ),
         _carry(
             source,
@@ -288,10 +314,10 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             a.PUBLISH_VULNERABILITY,
             reason="Defense; a record for future reference",
         ),
-        # R2 ....X. (D8, D10, D11)
+        # R2 ....X. (D8, D10, D11); each publication split at P (SHD-05-040)
         _terminate("....X.", "an exploit is public"),
-        _carry("....X.", a.PUBLISH_VULNERABILITY, reason="Defense"),
-        _carry(
+        *_split_at_p("....X.", a.PUBLISH_VULNERABILITY, reason="Defense"),
+        *_split_at_p(
             "....X.",
             a.PUBLICIZE_PUBLISHED_EXPLOITS,
             reason="SA: draw attention to the published exploit",
@@ -302,12 +328,16 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             reason="SA",
             desiderata=("F≺A",),
         ),
-        _carry("....X.", a.PUBLISH_DETECTION_FOR_EXPLOITS, reason="Detection"),
-        # R3 .....A (D8, D10, D11)
+        *_split_at_p(
+            "....X.", a.PUBLISH_DETECTION_FOR_EXPLOITS, reason="Detection"
+        ),
+        # R3 .....A (D8, D10, D11); each publication split at P (SHD-05-040)
         _terminate(".....A", "attacks are observed"),
-        _carry(".....A", a.PUBLISH_VULNERABILITY, reason="Defense"),
+        *_split_at_p(".....A", a.PUBLISH_VULNERABILITY, reason="Defense"),
         _carry(".....A", a.MONITOR_FOR_ADDITIONAL_ATTACKS, reason="SA"),
-        _carry(".....A", a.PUBLISH_DETECTION_FOR_ATTACKS, reason="Detection"),
+        *_split_at_p(
+            ".....A", a.PUBLISH_DETECTION_FOR_ATTACKS, reason="Detection"
+        ),
         # R4 VfdpX., R5 Vfdp.A (D8)
         *_ask_to_terminate("VfdpX.", "an exploit is public"),
         *_ask_to_terminate("Vfdp.A", "attacks are observed"),

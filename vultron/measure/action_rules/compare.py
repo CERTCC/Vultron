@@ -45,17 +45,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
 
-from vultron.core.states.cs_invariants import (
-    cs_happened_events,
-    required_next_cs_events,
-)
 from vultron.core.states.em import EM_TRIGGER_ROLES, EM_Trigger
 from vultron.core.states.rm import RM_Trigger
 from vultron.enums.roles import CVDRole
+from vultron.measure.action_rules.kinds import resolve_action
 from vultron.measure.action_rules.model import (
-    ACTION_OPTIONS,
     ANY_ROLE,
-    CS_OPTION_EVENTS,
     SCORED_MACHINES,
     AuthoredRule,
     Machine,
@@ -67,7 +62,6 @@ from vultron.measure.action_rules.model import (
 from vultron.measure.action_rules.results import (
     CONSENT_UNDECIDED,
     FORCED_STEP,
-    NO_STATE_CHANGE,
     NO_TERMS_DECISION,
     NOT_MEASURED,
     TERMS_KINDS,
@@ -111,41 +105,8 @@ def _unscored_reason(rule: AuthoredRule, why: str | None) -> str | None:
 
 def rule_option(rule: AuthoredRule, position: Position) -> str | None:
     """The option *rule*'s action is at *position*; ``None`` when it changes
-    no state there (:func:`resolve_action`)."""
+    no state there (:func:`~.kinds.resolve_action`)."""
     return resolve_action(rule, position)[0]
-
-
-def resolve_action(
-    rule: AuthoredRule, position: Position
-) -> tuple[str | None, str | None]:
-    """The option *rule*'s action is at *position*, or ``None`` and why it
-    changes no state there.
-
-    A rule that names an option is that option.  An action of ``Actions`` is the
-    option :data:`ACTION_OPTIONS` gives it, except where the CS event it causes
-    has already happened (SHD-05-024).  Either is joined to no option where
-    the state model forces its CS event next, whatever anyone does: the
-    step happens anyway, so no band can say whether the rule's action
-    serves it (#6676, D19; SHD-05-030).  At ``vfdP..`` the vendor becomes
-    aware next, notified or not; beside a public exploit the public learns
-    of the vul from the exploit, not from a publication.
-    """
-    named = isinstance(rule.action, str)
-    option = (
-        rule.action
-        if isinstance(rule.action, str)
-        else ACTION_OPTIONS.get(rule.action)
-    )
-    if option is None:
-        return None, NO_STATE_CHANGE
-    event = CS_OPTION_EVENTS.get(option)
-    if event is None:
-        return option, None
-    if not named and event in cs_happened_events(position.cs):
-        return None, NO_STATE_CHANGE
-    if event in required_next_cs_events(position.cs):
-        return None, FORCED_STEP
-    return option, None
 
 
 def _role_refusal(rule: AuthoredRule, option: str) -> str | None:

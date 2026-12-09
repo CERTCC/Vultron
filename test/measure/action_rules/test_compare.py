@@ -57,6 +57,7 @@ from vultron.measure.action_rules import (
     point_at,
     vendor_points,
 )
+from vultron.measure.action_rules.authored import EMBARGO_BLIND_SPOT
 from vultron.measure.advice import Band, Part
 from vultron.measure.standing import case_standing
 
@@ -275,13 +276,14 @@ def test_a_banded_result_carries_its_deciding_part_and_named_changes(
 @pytest.mark.spec("SHD-05-014")
 def test_the_extension_disagreement_of_6492_carries_its_issue() -> None:
     """An authored rule that serves ``D ≺ P`` by an embargo extension,
-    against the unhelpful band case advice gives it (#6492)."""
+    against the unhelpful band case advice gives it (#6492), carries the
+    open issue for that blind spot."""
     (extension,) = [
         r
         for r in authored_rules()
         if r.action == "em.propose" and r.pattern.em == {EM.ACTIVE}
     ]
-    assert extension.blind_spot == 6492
+    assert extension.blind_spot == EMBARGO_BLIND_SPOT
     assert "D≺P" in extension.desiderata
     result = _only(
         compare_point(_point(*_EXTENSION), authored_rules()), extension
@@ -289,7 +291,7 @@ def test_the_extension_disagreement_of_6492_carries_its_issue() -> None:
     assert result.kind is _K.RULE_DISAGREEMENT
     assert result.band is Band.UNHELPFUL
     assert result.deciding_size == 0
-    assert result.blind_spot == 6492
+    assert result.blind_spot == EMBARGO_BLIND_SPOT
 
 
 def test_the_6492_example_deploys_the_fix_in_agreement() -> None:
@@ -305,7 +307,7 @@ def test_the_6492_example_deploys_the_fix_in_agreement() -> None:
 
 
 def test_an_agreement_carries_no_blind_spot() -> None:
-    rule = _agrees().model_copy(update={"blind_spot": 6492})
+    rule = _agrees().model_copy(update={"blind_spot": EMBARGO_BLIND_SPOT})
     result = _only(compare_point(_point(*_EXTENSION), [rule]), rule)
     assert result.kind is _K.AGREEMENT
     assert result.blind_spot is None

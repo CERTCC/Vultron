@@ -16,22 +16,34 @@
 fails when the committed ones are stale (#6676 AC-5)."""
 
 import re
+from enum import StrEnum
 from pathlib import Path
 
 import pytest
 
 from test.measure.action_rules.builders import ACTION_RULES_GROUP
 from vultron.core.scoring.potential_actions import Actions
+from vultron.core.states.em import EM
+from vultron.core.states.rm import RM
 from vultron.measure.action_rules import (
+    MatchStatus,
+    Position,
+    RulePattern,
     authored_rules,
     case_advice_desiderata,
     conditional_verdicts,
+    expectation_results,
+    expectations,
     generated_rules,
+    rule_kind,
 )
+from vultron.measure.action_rules.authored import EMBARGO_BLIND_SPOT
 from vultron.measure.action_rules.pages import (
     AUTHORED_TABLE,
     COMPARISON,
+    EXPECTATIONS,
     GENERATED_RULES,
+    NO_MATCHED_POSITION,
     ROOT,
     WRITE_COMMAND,
     built_fragments,
@@ -68,7 +80,7 @@ def test_the_command_writes_every_fragment(
 ) -> None:
     assert main(["--write", "--root", str(tmp_path)]) == 0
     out = capsys.readouterr().out
-    for path in (GENERATED_RULES, COMPARISON, AUTHORED_TABLE):
+    for path in (GENERATED_RULES, COMPARISON, EXPECTATIONS, AUTHORED_TABLE):
         assert (tmp_path / path).read_text(encoding="utf-8") == (
             built_fragments()[path]
         )
@@ -123,7 +135,7 @@ def test_the_page_states_each_rules_results_and_flags_disagreements() -> None:
     flagged = _rows(text, "Rule disagreements and misplaced rules")
     assert flagged
     assert all(r[3].startswith("⚠️") for r in flagged)
-    assert any("blind spot #6492" in r[3] for r in flagged)
+    assert any(f"blind spot #{EMBARGO_BLIND_SPOT}" in r[3] for r in flagged)
     unclaimed = _rows(text, "Unclaimed options")
     assert [r[0] for r in unclaimed] == [
         f"`{u.option}`" for u in report.unclaimed
@@ -188,3 +200,62 @@ def test_a_pattern_with_other_parts_shows_them_beside_its_cs_part() -> None:
     (first, *_) = rows
     assert first[1].startswith("$")
     assert "<br/>EM ACTIVE, REVISE" in first[1]
+
+
+def _covered(cell: str, position: Position) -> bool:
+    """Whether a Where cell's patterns hold *position*."""
+    for part in cell.split("<br/>"):
+        cs, *rest = part.split(" · ")
+        pattern = RulePattern(
+            cs=cs.strip("`"),
+            rm=_states(RM, rest, "RM"),
+            em=_states(EM, rest, "EM"),
+        )
+        if pattern.match(position).status is MatchStatus.MATCHED:
+            return True
+    return False
+
+
+def _states[S: StrEnum](
+    enum: type[S], parts: list[str], title: str
+) -> frozenset[S] | None:
+    for part in parts:
+        if part.startswith(f"{title} "):
+            names = part.removeprefix(f"{title} ").split(", ")
+            return frozenset(enum[n] for n in names)
+    return None
+
+
+@pytest.mark.spec("SHD-05-041")
+def test_the_page_lists_each_expectations_result_at_every_matched_position() -> (
+    None
+):
+    """Every expectation has rows; each of its results is in a row whose
+    patterns hold the result's position, and each failure is flagged and
+    names the blind-spot issue its rule cites (SHD-05-042)."""
+    text = built_fragments()[EXPECTATIONS]
+    rows = _rows(text, "Every expectation, rule by rule")
+    rules = authored_rules()
+    for rule in expectations():
+        label = f"Rule {rules.index(rule) + 1}"
+        mine = [r for r in rows if r[0] == label]
+        assert mine, label
+        results = [r for r in expectation_results() if r.rule is rule]
+        if not results:
+            assert [r[4] for r in mine] == [NO_MATCHED_POSITION]
+        for result in results:
+            assert any(
+                result.label in row[4] and _covered(row[5], result.position)
+                for row in mine
+            ), (label, result.position, result.label)
+    failed = _rows(text, "Failed expectations")
+    assert failed
+    assert all(r[4].startswith("⚠️") for r in failed)
+    assert all(f"#{EMBARGO_BLIND_SPOT}" in r[4] for r in failed)
+
+
+@pytest.mark.spec("SHD-05-040")
+def test_the_authored_table_gives_each_rules_kind() -> None:
+    rows = _rows(built_fragments()[AUTHORED_TABLE])
+    carried = [r for r in authored_rules() if r.source is not None]
+    assert [row[-1] for row in rows] == [str(rule_kind(r)) for r in carried]
