@@ -118,8 +118,10 @@ class Ordering[E: Hashable](NamedTuple):
 class OrderingQuery[E: Hashable](NamedTuple):
     """Every ordering in ``orderings`` holds, among walks where every ``given`` occurs.
 
-    A desideratum is one ordering; a conjunction of desiderata (used to test
-    whether one implies another) is several.  ``given`` scopes a desideratum
+    A desideratum is one ordering, or several that must all hold, as the
+    vendor's completion goal orders each completion event before its close
+    (ADR-0229); a conjunction of desiderata (used to test whether one
+    implies another) is several.  ``given`` scopes a desideratum
     to the cases it is measured over, such as vendors whose report reaches
     Valid.
     """

@@ -28,6 +28,7 @@ case's EM state is derived (ADR-0122).
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Annotated
 
 from pydantic import (
@@ -45,6 +46,7 @@ from vultron.core.states.embargo_register import (
     derive_em,
 )
 from vultron.core.states.rm import RM
+from vultron.enums.roles import CVDRole
 from vultron.primitives import NonEmptyString
 
 #: Serialize a state enum by its member name: the ``CS`` and ``CS_pxa``
@@ -113,6 +115,31 @@ class ParticipantRoles(BaseModel):
     log_index: int = Field(ge=0)
     roles: tuple[NonEmptyString, ...] = ()
     joined: bool = True
+
+
+def roles_at(
+    records: Iterable[ParticipantRoles], log_index: int
+) -> dict[str, ParticipantRoles]:
+    """Each participant's roles record in force after the entry *log_index*
+    (CEH-04-028), in the order *records* first names each participant."""
+    held: dict[str, ParticipantRoles] = {}
+    for record in records:
+        if record.log_index <= log_index:
+            held[record.participant] = record
+    return held
+
+
+#: The roles of a participant whose only role is CASE_MANAGER: it relays
+#: and records the case, and acts as no party to it.
+_MANAGER_ONLY = frozenset({CVDRole.CASE_MANAGER.name})
+
+
+def is_owner_or_relay(roles: Iterable[str]) -> bool:
+    """Whether *roles* are the Case Owner's, who decides for the case, or a
+    CASE_MANAGER-only participant's, who relays: neither is counted in a
+    quorum (CEH-09-025) nor judged on its close (CEH-11-004)."""
+    held = frozenset(roles)
+    return CVDRole.CASE_OWNER.name in held or held == _MANAGER_ONLY
 
 
 class ReachedState(BaseModel):

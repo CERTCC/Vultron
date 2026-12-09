@@ -48,6 +48,7 @@ from vultron.measure.baselines.walk import (
     settled_by_history,
 )
 from vultron.measure.scoring import scope_parts
+from vultron.measure.standing import DesideratumStatus, desideratum_status
 
 _K = EventKind
 _V, _VA, _AC = Event(_K.V, 1), Event(_K.VALIDATED, 1), Event(_K.ACCEPTED, 1)
@@ -179,11 +180,14 @@ def test_a_close_before_a_completion_event_that_comes_later_breaks_it() -> (
 def test_a_close_before_an_optional_event_that_never_occurs_meets_it() -> None:
     """No embargo ever starts once the public is aware, so its exit never
     comes: the close before it breaks nothing.  The walk reads it met in
-    every future."""
+    every future.  The status stays in play: SHD-03-006 reads a desideratum
+    met only from its history, and the history has not settled it."""
     prefix = _prefix(_V, _VA, _AC, _F, _P, _C)
-    assert _settled(prefix) is not False
+    assert _settled(prefix) is None
     reading = joint_values(ModelName.ONE_VENDOR, VENDOR_COMPLETION.query)
-    assert reading.reading(prefix).value == 1
+    at_close = reading.reading(prefix)
+    assert at_close.value == 1
+    assert desideratum_status(at_close) is DesideratumStatus.IN_PLAY
 
 
 def test_a_close_while_an_embargo_is_active_breaks_it() -> None:

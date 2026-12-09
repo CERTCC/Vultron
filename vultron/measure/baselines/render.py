@@ -35,8 +35,8 @@ from vultron.measure.baselines.desiderata import (
     Desideratum,
     Theme,
     baseline,
-    implications,
 )
+from vultron.measure.baselines.equivalence import implications
 from vultron.measure.baselines.joint import ONE_VENDOR_MODEL, Event, EventKind
 from vultron.measure.baselines.report_2021 import (
     baseline_comparisons,

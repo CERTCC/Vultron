@@ -76,22 +76,24 @@ from vultron.measure.baselines.consent import (
     path_counts,
 )
 from vultron.measure.baselines.desiderata import (
-    CONTESTED,
     EXTENDED,
     NEAR_EQUAL_RATIO,
     ORIGINAL,
     VENDOR_COMPLETION,
     VENDOR_COMPLETION_EVENTS,
     Desideratum,
-    Implication,
     ModelName,
     Origin,
     Theme,
     baseline,
     completion_query,
     desideratum_by_notation,
-    implications,
     ordered_cs_events,
+)
+from vultron.measure.baselines.equivalence import (
+    CONTESTED,
+    Implication,
+    implications,
     scope_desiderata,
 )
 from vultron.measure.baselines.joint import (

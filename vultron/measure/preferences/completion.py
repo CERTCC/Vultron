@@ -56,7 +56,13 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.enums.roles import CVDRole
-from vultron.measure.history import CaseEvent, CaseEventHistory, EventKind
+from vultron.measure.history import (
+    CaseEvent,
+    CaseEventHistory,
+    EventKind,
+    is_owner_or_relay,
+    roles_at,
+)
 from vultron.primitives import NonEmptyString
 
 _K = EventKind
@@ -135,8 +141,6 @@ _CS_KIND: Mapping[CompletionEventKind, CSEvent] = MappingProxyType(
     }
 )
 
-_UNJUDGED_ROLE = CVDRole.CASE_OWNER.name
-_MANAGER_ONLY = frozenset({CVDRole.CASE_MANAGER.name})
 _THREAT_SIGNALS = frozenset({CSEvent.P, CSEvent.X, CSEvent.A})
 
 
@@ -257,7 +261,9 @@ class _CaseReading:
 
     def _start(self, event: CaseEvent) -> None:
         """An embargo start: a new embargo, or a revision continuing the
-        one in force.  None is in force beside a public signal."""
+        one in force.  None is in force beside a public signal.  A start
+        always names its embargo (CaseEvent validates it); the ``None``
+        test only narrows the type."""
         if event.embargo_id is None or self._signals:
             return
         in_force = self._in_force
@@ -282,17 +288,6 @@ def _read_case(history: CaseEventHistory) -> _CaseReading:
     for event in history.events:
         reading.read(event)
     return reading
-
-
-def _roles_at(
-    history: CaseEventHistory, participant: str, log_index: int
-) -> tuple[str, ...]:
-    """*participant*'s case roles after the entry *log_index* (CEH-04-028)."""
-    roles: tuple[str, ...] = ()
-    for record in history.participant_roles:
-        if record.participant == participant and record.log_index <= log_index:
-            roles = tuple(record.roles)
-    return roles
 
 
 def _occurrences(
@@ -336,8 +331,11 @@ def close_completions(history: CaseEventHistory) -> list[CloseCompletion]:
         if closer is None or closer in closed:
             continue
         closed.add(closer)
-        roles = _roles_at(history, closer, close.log_index)
-        if _UNJUDGED_ROLE in roles or frozenset(roles) == _MANAGER_ONLY:
+        record = roles_at(history.participant_roles, close.log_index).get(
+            closer
+        )
+        roles = () if record is None else record.roles
+        if is_owner_or_relay(roles):
             continue
         kinds = completion_kinds(roles)
         breaks = sorted(

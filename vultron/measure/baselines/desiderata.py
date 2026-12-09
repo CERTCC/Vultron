@@ -29,9 +29,9 @@ The six-event case-state model of the 2021 report gives no desideratum its
 baseline; :mod:`~vultron.measure.baselines.report_2021` keeps the report's
 baselines for the pages that show the report as written.
 
-:func:`baseline` computes a desideratum's chance frequency exactly, and
-:func:`implications` finds every pair in which one desideratum implies another,
-by search over the model rather than by argument.
+:func:`baseline` computes a desideratum's chance frequency exactly;
+:mod:`~vultron.measure.baselines.equivalence` finds which desiderata imply
+which, and lists the scope's desiderata each counted once.
 """
 
 from collections.abc import Hashable, Iterable, Mapping
@@ -56,7 +56,6 @@ from vultron.measure.baselines.walk import (
     OrderingQuery,
     WalkPrefix,
     frequency,
-    implies,
 )
 
 NEAR_EQUAL_RATIO = Fraction(9, 10)
@@ -88,8 +87,9 @@ class Theme(StrEnum):
     first.  The measures group desiderata by theme alone: the end and
     embargo parts of a score and the docs catalog read it, and no measure
     groups them by :class:`Origin`.  A vendor's scope is every theme, less
-    the :data:`CONTESTED` desiderata, with equivalent desiderata counted
-    once (:func:`scope_desiderata`).
+    the :data:`~vultron.measure.baselines.equivalence.CONTESTED`
+    desiderata, with equivalent desiderata counted once
+    (:func:`~vultron.measure.baselines.equivalence.scope_desiderata`).
     """
 
     #: A fix is ready or deployed before the exposure.
@@ -375,10 +375,11 @@ def joint_values(
 
 
 @cache
-def _frequency(model: ModelName, query: Query) -> Fraction:
+def frequency_in(model: ModelName, query: Query) -> Fraction:
     """*query*'s chance frequency in *model*, keeping only the number.
 
-    :func:`implications` asks many scoped queries once each, from the start
+    :func:`~vultron.measure.baselines.equivalence.implications` asks many
+    scoped queries once each, from the start
     only, so their solved tables are not kept.
     """
     return frequency(_joint_model(model), query)
@@ -420,97 +421,6 @@ def weight(desideratum: Desideratum) -> Fraction:
     return 1 - baseline(desideratum)
 
 
-def _in_one_vendor_model(desideratum: Desideratum) -> Query | None:
-    """*desideratum* over the one-vendor model, or ``None`` if it relates two vendors."""
-    if desideratum.model is ModelName.TWO_VENDOR:
-        return None
-    return desideratum.query
-
-
-class Implication(NamedTuple):
-    """*stronger* implies *weaker*: every history meeting the one meets the other.
-
-    Both frequencies are taken in the one-vendor model among walks in which
-    every scoping event of either desideratum occurs, so they compare: their
-    ratio, :attr:`share`, is the chance that a history meeting the weaker also
-    meets the stronger.  They differ from the desiderata's own baselines when
-    the scopes or the models differ.
-    """
-
-    stronger: Desideratum
-    weaker: Desideratum
-    stronger_frequency: Fraction
-    weaker_frequency: Fraction
-    equivalent: bool
-
-    @property
-    def share(self) -> Fraction:
-        return self.stronger_frequency / self.weaker_frequency
-
-    @property
-    def counts_twice(self) -> bool:
-        """Whether the weaker adds almost nothing to the stronger (:data:`NEAR_EQUAL_RATIO`)."""
-        return self.share >= NEAR_EQUAL_RATIO
-
-
-def _scoped(query: Query, given: frozenset[Event]) -> Query:
-    return OrderingQuery(query.orderings, query.given | given)
-
-
-def _candidates() -> list[tuple[Desideratum, Query]]:
-    """Every desideratum expressible over the one-vendor model, each query once.
-
-    Two desiderata that ask the same query are one candidate, the first
-    listed: ``F_i ≺ P`` stands for ``F ≺ P``, which restates it for vendor 1.
-    """
-    found: list[tuple[Desideratum, Query]] = []
-    for desideratum in (*EXTENDED, *ORIGINAL):
-        query = _in_one_vendor_model(desideratum)
-        if query is not None and all(query != q for _, q in found):
-            found.append((desideratum, query))
-    return found
-
-
-@cache
-def implications() -> tuple[Implication, ...]:
-    """Every pair in which one desideratum implies another.
-
-    Every desideratum that can be stated over the one-vendor model may be
-    either side of a pair.  A pair
-    is left out when the weaker always holds within the pair's scope,
-    because it then implies nothing about skill, or never holds there,
-    because then neither does the stronger and no share is defined.  An
-    equivalent pair is listed once, with the one listed first in
-    :func:`_candidates` as the stronger.  The two-vendor desideratum has no
-    partner in its model.
-    """
-    candidates = _candidates()
-    order = {d: i for i, (d, _) in enumerate(candidates)}
-    found: list[Implication] = []
-    for strong, strong_query in candidates:
-        for weak, weak_query in candidates:
-            if weak is strong or not implies(
-                ONE_VENDOR_MODEL, strong_query, weak_query
-            ):
-                continue
-            equivalent = implies(ONE_VENDOR_MODEL, weak_query, strong_query)
-            if equivalent and order[weak] < order[strong]:
-                continue
-            given = strong_query.given | weak_query.given
-            weak_f = _frequency(
-                ModelName.ONE_VENDOR, _scoped(weak_query, given)
-            )
-            if weak_f in (0, 1):
-                continue
-            strong_f = _frequency(
-                ModelName.ONE_VENDOR, _scoped(strong_query, given)
-            )
-            found.append(
-                Implication(strong, weak, strong_f, weak_f, equivalent)
-            )
-    return tuple(found)
-
-
 @cache
 def _desiderata_by_notation() -> dict[str, Desideratum]:
     found: dict[str, Desideratum] = {}
@@ -532,59 +442,3 @@ def desideratum_by_notation(notation: str) -> Desideratum:
         return _desiderata_by_notation()[notation]
     except KeyError:
         raise ValueError(f"no desideratum prints as {notation}") from None
-
-
-def count_once(desiderata: Iterable[Desideratum]) -> tuple[Desideratum, ...]:
-    """*desiderata* less each one equivalent to one listed before it.
-
-    Equivalent desiderata hold in exactly the same histories
-    (:func:`implications`): an embargo starts, and ends on its own terms,
-    only before all of ``P``, ``X`` and ``A``, so ``E ≺ P``, ``E ≺ X`` and
-    ``E ≺ A`` are one desideratum, and so are the three ``Ex_own`` ones
-    (``judging_against_chance.md`` § "Equivalence and
-    implication").  A sum that adds each of them adds the same skill three
-    times.  Two desiderata that ask the same query are equivalent too: the
-    twelve's ``F ≺ P`` and ``F_i ≺ P`` order the same two events for the
-    same vendor, and :func:`implications` takes them as one.  The
-    first of each group, in the order given, is kept.
-    """
-    equivalent = {
-        frozenset((i.stronger, i.weaker))
-        for i in implications()
-        if i.equivalent
-    }
-    kept: list[Desideratum] = []
-    for desideratum in desiderata:
-        if all(
-            k.query != desideratum.query
-            and frozenset((k, desideratum)) not in equivalent
-            for k in kept
-        ):
-            kept.append(desideratum)
-    return tuple(kept)
-
-
-CONTESTED: frozenset[Desideratum] = frozenset({V_I_BEFORE_F_J})
-"""The desiderata outside every vendor's scope, because they are contested.
-
-``V_i ≺ F_j`` asks every vendor to be aware before another vendor's fix is
-ready, and whether that is desirable is still open (#6502).
-"""
-
-
-@cache
-def scope_desiderata() -> tuple[Desideratum, ...]:
-    """The desiderata of a vendor's scope, in catalog order, each group of
-    equivalent ones once (ADR-0200).
-
-    Every desideratum of every theme but the :data:`CONTESTED` ones, less
-    each one equivalent to one before it (:func:`count_once`): ``E ≺ P``
-    stands for the three ``E`` desiderata, ``Ex_own ≺ P`` for the three
-    ``Ex_own`` ones, and the twelve's ``F ≺ P`` for ``F_i ≺ P``, the same
-    ordering for each vendor.  This is the one list of the desiderata the
-    measures score: case advice sums it, a vendor's case score scores it,
-    and the case shadow tool's Desiderata table shows it, so a desideratum
-    added to the catalog reaches all three at once.  Computed on first use:
-    finding the equivalent pairs walks the model.
-    """
-    return count_once(d for d in (*ORIGINAL, *EXTENDED) if d not in CONTESTED)

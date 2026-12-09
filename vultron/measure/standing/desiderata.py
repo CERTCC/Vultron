@@ -110,7 +110,8 @@ def desideratum_status(reading: ChanceReading) -> DesideratumStatus:
 
     * no reachable end enters its scope: no longer applies;
     * some enter it and none meets it: broken;
-    * otherwise: in play.
+    * otherwise: in play, also when every reachable end meets it, since
+      only the history makes it met.
 
     A case's standing calls it at where the case stands; case advice calls
     it at that point extended by an option (SHD-03-006).  How a case

@@ -409,3 +409,43 @@ def test_an_embargo_still_in_force_breaks_the_close_only_once_it_exits() -> (
 def test_the_path_preferences_hold_each_judged_close() -> None:
     history = _busy_case()
     assert path_preferences(history).closures == close_completions(history)
+
+
+def test_observed_attacks_end_the_embargo_but_make_nothing_public() -> None:
+    """Attacks leave no room for an embargo (CSB-18-004), so they end it,
+    but they are not public awareness."""
+    history = _history(
+        _start(0),
+        _event(1, CSEvent.V, _VENDOR),
+        _closed(2, _VENDOR),
+        _event(3, CSEvent.A),
+    )
+    (broke,) = _judged(history, _VENDOR).breaks
+    assert (broke.kind, broke.event.kind) == (_C.EMBARGO_EXIT, CSEvent.A)
+
+
+def test_an_embargo_start_after_a_public_signal_starts_no_embargo() -> None:
+    history = _history(
+        _event(1, CSEvent.P), _start(2), _closed(3, _DEPLOYER), _exit(4)
+    )
+    assert _broken_by(history, _DEPLOYER) == []
+
+
+def test_an_exit_of_another_embargo_leaves_the_one_in_force_open() -> None:
+    history = _history(
+        _start(0), _closed(1, _DEPLOYER), _exit(2, _REVISION), _exit(3)
+    )
+    (broke,) = _judged(history, _DEPLOYER).breaks
+    assert broke.event.log_index == 3
+
+
+def test_only_a_participants_first_close_is_judged() -> None:
+    history = _history(
+        _event(1, CSEvent.V, _VENDOR),
+        _closed(2, _VENDOR),
+        _event(3, CSEvent.F, _VENDOR),
+        _closed(4, _VENDOR),
+    )
+    (judged,) = close_completions(history)
+    assert judged.close.log_index == 2
+    assert [b.kind for b in judged.breaks] == [_C.FIX_READY]

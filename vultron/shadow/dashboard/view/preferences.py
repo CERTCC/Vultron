@@ -154,7 +154,10 @@ CLOSURES_NOTE = (
 )
 
 #: What the page says when no close is judged.
-NO_CLOSURE = "No participant but the Case Owner has closed its report."
+NO_CLOSURE = (
+    "No judged report closure: no participant but the Case Owner or the"
+    " case manager has closed its report."
+)
 
 
 def ratio_text(ratio: Fraction) -> str:

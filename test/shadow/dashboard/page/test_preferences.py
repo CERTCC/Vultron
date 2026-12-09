@@ -163,6 +163,9 @@ def test_the_path_preferences_follow_the_picked_point(
     assert view.NO_BREACH in captions
     assert _frames(at, "Breach perspectives") == 0
     assert view.NO_OUTLIVE in captions
+    assert preferences.closures == []
+    assert view.NO_CLOSURE in captions
+    assert view.CLOSURES_NOTE not in captions
 
 
 @pytest.fixture

@@ -15,10 +15,9 @@ description: >
   history contains; the end of an active embargo counts
   for every participant; a public exploit, observed attacks and global
   deployment do not, and the measures record no attacks after a close. Close
-  rules claim that they break no goal. The core goal is built (#6917), with
-  the walk leaving the vendor's deployment to the path preference. Holds each
-  ruling with its reason, the completion sets, the order of the work and the
-  requirement text the remaining Tasks add.
+  rules claim that they break no goal. Holds each ruling with its reason, the
+  completion sets, the order of the remaining work and the requirement text
+  each remaining Task adds.
 related_specs:
   - specs/case-event-history.yaml
   - specs/case-shadow.yaml
@@ -37,11 +36,9 @@ relevant_packages:
 
 # Case Completion: When a Close Is Good
 
-The measures judge a close by what comes after it (ADR-0229). The goal over
-the core events is built (#6917, CEH-11): the vendor's desideratum
-`VENDOR_COMPLETION` in `vultron/measure/baselines/desiderata.py`, and every other
-close in `vultron/measure/preferences/completion.py`. The publication events
-(#6918) and the close rules' claim (#6919) are not built yet.
+The measures judge a close by what comes after it (ADR-0229, CEH-11). The
+vendor's goal is `VENDOR_COMPLETION` in `vultron/measure/baselines/desiderata.py`;
+every other close is judged in `vultron/measure/preferences/completion.py`.
 
 ## Rulings and Their Reasons
 
@@ -118,11 +115,8 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
   part.** An embargo that starts after the close starts before P, which the walk
   always reaches, so that close is already broken by P. The path preference reads
   only the embargo in force at the close.
-- **A scoped ordering carries the goal's scope** (CEH-10-005): each completion
-  event E is `Ordering(E, C, if_before_occurs=True)`, broken only when E first
-  occurs after C. Readers that take one ordering per desideratum read the goal's
-  orderings as one shared close: the standing lists each first event, and the
-  margin is the binding ordering's.
+- **A new completion event is one more scoped ordering** (CEH-10-005), so the
+  standing, margin and advice readers take it with no change.
 - **A notice to an unaware vendor lowers its completion goal** against chance,
   since chance's next step may be P, so the goal-by-goal comparison fails P1 in
   the four cases with an unaware vendor (`test_goal_pathologies.py`).
@@ -134,9 +128,8 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
 
 ## Order of the Work
 
-1. Done: the completion goal over the core events (#6917).
-2. The publication events (#6918) follow it and the defensive facts (#6908).
-3. The close rules and the "breaks no goal" claim (#6919) follow step 1.
+1. The publication events (#6918) follow the defensive facts (#6908).
+2. The close rules and the "breaks no goal" claim (#6919).
 
 ## Requirement Text the Work Adds
 
