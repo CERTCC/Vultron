@@ -410,11 +410,8 @@ def judge_options(
             (CRD-02-005), shown and left out of every comparison.
 
     Raises:
-        ValueError: an option is not a step from ``prefix.state``, or
-            *viewer* is no participant.
+        ValueError: an option is not a step from ``prefix.state``.
     """
-    if viewer is not None and not viewer.is_participant:
-        raise ValueError(f"{viewer} is no participant, so it has no view")
     if options is not None:
         found = tuple(options)
     else:

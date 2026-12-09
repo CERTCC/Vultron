@@ -418,11 +418,6 @@ def test_the_coordinators_view_lists_only_the_coordinators_options() -> None:
     }
 
 
-def test_a_view_of_nobody_is_refused() -> None:
-    with pytest.raises(ValueError, match="no participant"):
-        judge_options(_CASE.prefix, viewer=NOBODY)
-
-
 @pytest.mark.spec("SHD-03-018")
 def test_the_advice_sorts_needs_and_gives_asks_for_its_own_viewer() -> None:
     """The advice's viewer sorts each option's needed events and gives its
