@@ -221,3 +221,58 @@ def test_anti_pattern_citation_allowances_are_tight() -> None:
             f"{rel_path} is allowed {allowed} anti-pattern citation(s) but has "
             f"{actual}. Lower the ANTI_PATTERN_CITATIONS entry to {actual}."
         )
+
+
+# An exit line printed with ``echo``: after a run the ceiling kills mid-line,
+# the log's last line has no newline, so the status lands on it and a wait
+# loop polling for ``^exit:`` never matches (#7247).  The correct form is
+# ``printf '\nexit: %s\n' "$rc"``.
+_UNTERMINATED_EXIT = re.compile(r"""\becho\s+["']?exit: \$""")
+
+
+def _unterminated_exit_lines(path: Path) -> list[tuple[int, str]]:
+    text = path.read_text(encoding="utf-8")
+    return [
+        (lineno, line.strip())
+        for lineno, line in enumerate(text.splitlines(), start=1)
+        if _UNTERMINATED_EXIT.search(line)
+    ]
+
+
+def test_unterminated_exit_regex_tells_echo_from_printf() -> None:
+    """The detector catches the ``echo`` forms and passes the ``printf`` one."""
+    for line in (
+        'tail -5 /tmp/x.log; echo "exit: $rc"; (exit $rc)',
+        "echo 'exit: $rc'",
+        "echo exit: $?",
+    ):
+        assert _UNTERMINATED_EXIT.search(line), f"detector missed: {line}"
+    for line in (
+        "tail -5 /tmp/x.log; printf '\\nexit: %s\\n' \"$rc\"; (exit $rc)",
+        'rc=$?; echo "lint exit: $rc"; (exit $rc)',
+    ):
+        assert not _UNTERMINATED_EXIT.search(line), (
+            f"detector false-positived: {line}"
+        )
+
+
+@pytest.mark.parametrize(
+    "rel_path",
+    [
+        pytest.param(
+            str(p.relative_to(_REPO_ROOT)), id=str(p.relative_to(_REPO_ROOT))
+        )
+        for p in _instruction_files()
+    ],
+)
+def test_instruction_file_prints_exit_on_its_own_line(rel_path: str) -> None:
+    """An ``exit:`` line starts with a newline, so a poller for it matches."""
+    hits = _unterminated_exit_lines(_REPO_ROOT / rel_path)
+    assert not hits, (
+        f"{rel_path} prints its exit line with echo:\n"
+        + "\n".join(f"  line {lineno}: {text}" for lineno, text in hits)
+        + "\n\nA run killed mid-line leaves the log's last line open, and the "
+        "status lands on it. Use:\n"
+        "  printf '\\nexit: %s\\n' \"$rc\"\n"
+        "See notes/testing-pitfalls.md (#7247)."
+    )

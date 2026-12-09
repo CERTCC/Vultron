@@ -850,6 +850,13 @@ def test_a_crlf_file_reads_as_its_lf_twin() -> None:
 # --- The canonical command does what the rules say ----------------------
 
 
+#: How each shell runs a command string, reading no startup file.
+_SHELL_ARGV: dict[str, tuple[str, ...]] = {
+    "bash": ("bash", "--norc", "--noprofile", "-c"),
+    "zsh": ("zsh", "-f", "-c"),
+}
+
+
 def _run_gate(
     tmp_path: Path,
     statements: tuple[str, ...],
@@ -891,7 +898,9 @@ def _run_gate(
     # the failed fetch's `exit 1` included.
     cleanup = """trap 'rm -f "$logs-gate.log"' EXIT\n"""
     return subprocess.run(
-        [shell, "-c", cleanup + prefix + "\n".join(statements)],
+        # ``-f`` keeps zsh from reading the host's startup files, which could
+        # reorder ``PATH`` ahead of the stand-ins.
+        [*_SHELL_ARGV[shell], cleanup + prefix + "\n".join(statements)],
         capture_output=True,
         text=True,
         env=env,
@@ -946,7 +955,8 @@ _SHELLS = [
     for shell in ("bash", "zsh")
 ]
 
-#: What a wait loop polls the log for (``until grep -qE "^exit: " ...``).
+#: What a wait loop polls the command's output for
+#: (``until grep -qE "^exit: " ...``); the exit line never goes to the log.
 _EXIT_LINE = re.compile(r"^exit: (\d+)$", re.MULTILINE)
 
 
