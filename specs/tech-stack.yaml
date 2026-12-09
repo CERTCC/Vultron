@@ -675,12 +675,12 @@ groups:
     kind: project
     statement: >-
       The system MUST NOT carry rdflib as a runtime dependency or import it from a
-      runtime module, and MUST NOT carry owlready2 at all. rdflib MAY be a
-      development dependency that tests and the ontology generators under
-      `vultron/metadata/` use.
+      runtime module, nor carry owlready2 at all.
     rationale: >-
       The ontology is a maintained product again, generated from the code and checked
-      against it (ADR-0238), so tests need a parser for its Turtle files. Nothing reads
+      against it (ADR-0238), so tests need a parser for its Turtle files: rdflib can be
+      a development dependency that tests and the ontology generators under
+      `vultron/metadata/` use. Nothing reads
       the ontology at runtime, so an RDF library in the runtime image would only add
       install time, image size and security updates to every deployed container.
       owlready2 has no use at all.
