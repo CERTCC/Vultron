@@ -316,16 +316,17 @@ def open_desiderata(prefix: CasePrefix) -> tuple[str, ...]:
     """The case-advice desiderata still open at *prefix*, by plain name.
 
     A desideratum ``a ≺ b`` is open while neither ``a`` nor ``b`` has
-    occurred; once either has, it is met or broken and stays so, so no option
-    changes it.  Every ordering names the walk's own events, vendor 1's and
-    the case's, so each is read against the walk's history.  In catalog
-    order.
+    occurred; once ``a`` has, it is met, and once ``b`` has without ``a``, it
+    is broken (ADR-0227), and either stays so, so no option changes it.  A
+    group on the left is open while none of its members has occurred.
+    Every ordering names the walk's own events, vendor 1's and the case's,
+    so each is read against the walk's history.  In catalog order.
     """
     had = _had(prefix)
     found = []
     for name, desideratum in case_advice_desiderata().items():
         (ordering,) = desideratum.query.orderings
-        if ordering.before not in had and ordering.after not in had:
+        if not ordering.firsts & had and ordering.after not in had:
             found.append(name)
     return tuple(found)
 

@@ -296,7 +296,7 @@ def ordered_cs_events(desideratum: Desideratum) -> frozenset[CSEvent]:
     return frozenset(
         _CS_KINDS[event.kind]
         for ordering in desideratum.query.orderings
-        for event in (ordering.before, ordering.after)
+        for event in (*ordering.firsts, ordering.after)
         if event.kind in _CS_KINDS
     )
 

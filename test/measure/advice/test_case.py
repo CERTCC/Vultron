@@ -173,7 +173,9 @@ def test_layers_follow_dominance(two_vendors: CaseAdvice) -> None:
 
 def test_closing_a_never_accepted_report_is_unhelpful() -> None:
     """Closing from RM Received breaks every report-handling desideratum,
-    since every report is held to them (#7204), and ``Ac_i ≺ F_i``.
+    since every report is held to them (#7204), and leaves ``Ac_i ≺ F_i``
+    met, since no fix can come before an acceptance that never comes
+    (ADR-0227).
 
     The walk allows a fix only once the report has passed through Accepted
     (CSB-18-001's rationale, ADR-0234), so a report closed from Received
@@ -192,7 +194,7 @@ def test_closing_a_never_accepted_report_is_unhelpful() -> None:
     assert changes[r"$\evAc_i \prec \evX$"] == Fraction(-4, 27)
     assert changes[r"$\evAc_i \prec \evA$"] == Fraction(-4, 27)
     assert changes[r"$\evVa_i \prec \evP$"] == Fraction(-1, 4)
-    assert changes[r"$\evAc_i \prec \evF_i$"] == Fraction(-3, 8)
+    assert changes[r"$\evAc_i \prec \evF_i$"] == 0
     assert changes[r"$\evF \prec \evP$"] == Fraction(-5, 192)
     close = _option(case_advice(record), VENDOR, "rm.close")
     assert close.band is Band.UNHELPFUL
