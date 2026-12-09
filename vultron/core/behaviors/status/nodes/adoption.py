@@ -42,7 +42,7 @@ the adoption, and so the embargo teardown, is withheld
 """
 
 import py_trees
-from py_trees.common import Status
+from py_trees.common import Access, Status
 
 from vultron.core.behaviors.act_key_ports import (
     act_key_ports,
@@ -50,6 +50,7 @@ from vultron.core.behaviors.act_key_ports import (
     act_value,
 )
 from vultron.core.behaviors.act_keys import CASE_ID, OBJECT_ID
+from vultron.core.behaviors.blackboard_read import value_if_set
 from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
     PortInformation,
@@ -169,32 +170,33 @@ class VerificationWithholds(py_trees.decorators.PassThrough):
 
     A *no* withholds the adoption, never the record of the status
     (RSH-07-009, RSH-09-017), so the decline is logged at INFO with the
-    call-out's reason, as the presence rule logs its own.
+    call-out's reason, as the presence rule logs its own.  The case and
+    the status are read from ``/case_id`` and ``/object_id``, which the
+    caller seeds for the call-out (BTND-01-008).
     """
 
     def __init__(
         self,
         child: py_trees.behaviour.Behaviour,
-        case_id: str | None,
-        status_id: str,
         name: str = "VerificationWithholds",
     ) -> None:
         super().__init__(name=name, child=child)
-        self._case_id = case_id
-        self._status_id = status_id
+        self._act = self.attach_blackboard_client(name=f"{name}_act")
+        for key in (CASE_ID, OBJECT_ID):
+            self._act.register_key(key.path, Access.READ)
 
     def update(self) -> Status:
         status = super().update()
         if status == Status.FAILURE:
             self.feedback_message = (
-                f"status '{self._status_id}' claims P, X or A with evidence"
-                " that is not verified to support it (RSH-07-009):"
-                f" {self.decorated.feedback_message or 'no reason given'}"
+                f"status '{value_if_set(self._act, OBJECT_ID.path)}' claims"
+                " P, X or A with evidence that is not verified to support it"
+                f" (RSH-07-009): {self.decorated.feedback_message or 'no reason given'}"
             )
             node_logger(self).info(
                 "%s: case '%s' does not adopt: %s",
                 self.name,
-                self._case_id,
+                value_if_set(self._act, CASE_ID.path),
                 self.feedback_message,
             )
         return status
@@ -202,8 +204,6 @@ class VerificationWithholds(py_trees.decorators.PassThrough):
 
 def public_state_evidence_verified(
     verification: py_trees.behaviour.Behaviour,
-    case_id: str | None,
-    status_id: str,
 ) -> py_trees.behaviour.Behaviour:
     """SUCCESS when the status claims nothing new, or *verification* says
     its evidence is verified (RSH-07-009, RSH-07-010).
@@ -221,7 +221,7 @@ def public_state_evidence_verified(
         memory=False,
         children=[
             NoNewPublicStateClaimNode(name="NoNewPublicStateClaim"),
-            VerificationWithholds(verification, case_id, status_id),
+            VerificationWithholds(verification),
         ],
     )
 

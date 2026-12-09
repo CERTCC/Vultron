@@ -301,9 +301,7 @@ def add_participant_status_tree(
                         public_state_evidence_verified(
                             call_out.verify_public_state_evidence_factory(
                                 "VerifyPublicStateEvidence"
-                            ),
-                            tree_case_id,
-                            status_id,
+                            )
                         ),
                         {CASE_ID: tree_case_id, OBJECT_ID: status_id},
                     ),
