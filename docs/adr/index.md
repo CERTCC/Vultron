@@ -314,7 +314,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0208 Core Owns the AS2 Base Vocabulary](0208-core-owns-the-as2-base-vocabulary.md) — partially supersedes 0099-one-object-model-as2-is-a-serialization.md
 - [ADR-0225 Core Owns the Generated CSAF Models](0225-core-owns-the-generated-csaf-models.md)
 - [ADR-0227 A Desideratum "A Before B" Holds Unless B Comes First](0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md)
-- [ADR-0229 A Close Is Judged Against the Closer's Completion Events](0229-a-close-is-judged-against-the-closers-completion-events.md)
+- [ADR-0229 A Close Is Judged Against the Closer's Completion Events](0229-a-close-is-judged-against-the-closers-completion-events.md) *(revision 2)*
 - [ADR-0231 Agents Queue Only the Decisions They Filled In](0231-agents-queue-only-the-decisions-they-filled-in.md)
 - [ADR-0233 Each Model Compiles Its Validation Once, and a Field Typed as It Reuses That Code](0233-each-model-compiles-its-validation-once-and-a-field-typed-as-it-reuses-that-code.md)
 - [ADR-0234 Every Desideratum Takes Chance From the Current Model, the 2021 Twelve Included](0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md) — partially supersedes 0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md

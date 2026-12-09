@@ -7,7 +7,6 @@ tracks:
   - "#6917"   # the completion goal over the core events
   - "#6918"   # published fix, mitigation and detection as completion events
   - "#6919"   # close rules claim that they break no goal
-  - "#6920"   # attacks after a close, and after every case deployer deployed
   - "#6969"   # epic: the measures tell a close too early from one after the work
 description: >
   The plan for ADR-0229: a participant's close is judged against its own
@@ -15,10 +14,10 @@ description: >
   Owner's close is a conformance ordering; the goal's scope is the events the
   history contains; the end of an active embargo counts
   for every participant; a public exploit, observed attacks and global
-  deployment do not. Close rules claim that they break no goal, and two
-  hindsight indicators read attacks after a close and after every case deployer
-  deployed. Holds each ruling with its reason, the completion sets, the order of
-  the work and the requirement text each Task adds.
+  deployment do not, and the measures record no attacks after a close. Close
+  rules claim that they break no goal. Holds each ruling with its reason, the
+  completion sets, the order of the work and the requirement text each Task
+  adds.
 related_specs:
   - specs/case-event-history.yaml
   - specs/case-shadow.yaml
@@ -66,9 +65,13 @@ built yet.
 - **X, A and global deployment are not completion events.** Reason: a close
   before X or A is good; global deployment is not visible to the case, and most
   deployers are not participants.
-- **Observed attacks after a close are a fact, not a fault.** Reason: an attack
+- **An attack after a close is not a fault of the closer.** Reason: an attack
   succeeds only on a system without the fix, so A after any D shows a vulnerable
   system somewhere; the case cannot finish deployment outside it.
+- **The measures do not record attacks after a close, or after every deployer in
+  the case deployed.** Reason: the first would reward keeping a report open when
+  the closer has nothing more to do, and the second adds nothing, because the
+  case cannot know every deployer (ADR-0229).
 - **A close rule claims that it breaks no goal.** Reason: a close after the work
   is done shifts nothing, and a "serves" claim takes the band, where a zero
   shift is unhelpful (SHD-05-007). The new claim is judged on the named
@@ -116,8 +119,6 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
    reading (#6905).
 2. The publication events (#6918) follow it and the defensive facts (#6908).
 3. The close rules and the "breaks no goal" claim (#6919) follow step 1.
-4. The two hindsight indicators (#6920) need only the event history and can
-   land at any time.
 
 ## Requirement Text the Work Adds
 
@@ -136,9 +137,6 @@ IDs are proposals; each Task takes the next free ID in the named group.
 - For the vendor, the goal MUST be a desideratum in the case-advice list, scored
   over the one-vendor chance model, in the end part; for every other closer but
   the Case Owner it MUST be a path preference that records which events broke it.
-- The path preferences MUST record, for each closer, whether attacks were
-  observed after its close; and for the case, whether attacks were observed after
-  every deployer of the case had deployed.
 
 ### The action rules (case-shadow, SHD-05)
 

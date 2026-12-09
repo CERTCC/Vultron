@@ -109,7 +109,8 @@ A declined claim is not an error and is not refused: the claim stays on the part
 
 In this implementation, the CASE_MANAGER checks the evidence before it asks for the authorization, whatever authorization policy the deployment configures.
 A raised flag counts as supported when a basis for it links at least one evidence reference.
-The check that the evidence supports the claim is a placeholder that answers verified, so a claim with evidence is adopted and a claim without evidence is declined ([RSH-07-010](../../reference/specs/project.md#rsh-07-010)).
+The check that the evidence supports the claim is the `VerifyPublicStateEvidence` call-out, which a deployment can replace with its own check ([Capability Model](../capability_model/index.md#status-authorization)).
+Its default answers verified, so a claim with evidence is adopted and a claim without evidence is declined ([RSH-07-010](../../reference/specs/project.md#rsh-07-010)).
 Evidence for X also supports P, because a public exploit makes the vulnerability public.
 A flag that the case already holds is not a new claim, so it needs no evidence.
 The Case Owner's own claim is adopted without evidence, because the Case Owner is the authority that would be asked ([RSH-07-006](../../reference/vultron-spec/requirements/message-processing.md#rsh-07-006)).

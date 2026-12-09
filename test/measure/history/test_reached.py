@@ -40,6 +40,7 @@ from vultron.errors import VultronInvalidStateTransitionError
 from vultron.measure.history import (
     RM_EVENT_KINDS,
     CaseEventKind,
+    ParticipantRoles,
     ReachedParticipant,
     ReachedState,
     derive_case,
@@ -443,3 +444,63 @@ def test_a_ledger_with_no_row_reaches_the_starting_state() -> None:
     history, steps = derive_case_steps(empty)
     assert steps == []
     assert derive_case(empty) == (history, ReachedState())
+
+
+@pytest.mark.spec("CEH-04-028")
+def test_the_history_records_each_change_of_roles_or_joined_flag() -> None:
+    """One record per change: the genesis seats three, an inert invitee is
+    recorded unjoined, then joined once it accepts, and an ownership
+    transfer records the old owner's new roles; an entry changing neither
+    records nothing."""
+    ledger = Ledger()
+    genesis = ledger.standard_genesis()
+    seated = ledger.seat(
+        participant(
+            INVITEE,
+            [status("inv-r", INVITEE, "RECEIVED")],
+            roles=("VENDOR",),
+            joined=False,
+        )
+    )
+    ledger.add_status(INVITEE, status("inv-v", INVITEE, "VALID"))
+    joined = ledger.seat(
+        participant(
+            INVITEE,
+            [],
+            roles=("VENDOR",),
+            joined=True,
+        )
+    )
+    moved = ledger.add(
+        "update_case_participant",
+        "Update",
+        CM,
+        participant(OWNER, [], roles=("COORDINATOR",)),
+    )
+    history, steps = derive_case_steps(ledger.case_ledger())
+    assert history.participant_roles == [
+        ParticipantRoles(
+            participant=CM, log_index=genesis, roles=("CASE_MANAGER",)
+        ),
+        ParticipantRoles(
+            participant=OWNER, log_index=genesis, roles=("CASE_OWNER",)
+        ),
+        ParticipantRoles(
+            participant=REPORTER, log_index=genesis, roles=("REPORTER",)
+        ),
+        ParticipantRoles(
+            participant=INVITEE,
+            log_index=seated,
+            roles=("VENDOR",),
+            joined=False,
+        ),
+        ParticipantRoles(
+            participant=INVITEE, log_index=joined, roles=("VENDOR",)
+        ),
+        ParticipantRoles(
+            participant=OWNER, log_index=moved, roles=("COORDINATOR",)
+        ),
+    ]
+    last = steps[-1].for_participant(OWNER)
+    assert last is not None
+    assert last.roles == ("COORDINATOR",)

@@ -37,6 +37,7 @@ from test.measure.history.builders import (
 )
 from test.shadow.dashboard.view._support import NAMES
 from vultron.measure.preferences import (
+    EMBARGO_OUTLIVE_ALLOWANCE,
     DurationUndefined,
     EmbargoBreach,
     EmbargoDuration,
@@ -79,8 +80,16 @@ def _report(
     )
 
 
-def _outlive(ledger: Ledger, **kwargs: timedelta) -> EmbargoOutlive:
-    (reading,) = path_preferences(ledger.history(), **kwargs).case.outlive
+def _outlive(
+    ledger: Ledger,
+    *,
+    outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
+) -> EmbargoOutlive:
+    history = ledger.history()
+    preferences = path_preferences(
+        history, outlive_allowance=outlive_allowance
+    )
+    (reading,) = preferences.case.outlive
     return reading
 
 

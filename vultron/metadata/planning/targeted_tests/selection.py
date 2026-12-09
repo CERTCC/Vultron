@@ -53,15 +53,26 @@ GATE_CEILING = ("timeout", "-k", "30", "1800")
 GATE_MARKERS = "not ci_only"
 
 
-#: The gate command: in one of the host's heavy-check slots, then under
-#: :data:`GATE_CEILING`, so time spent waiting for a slot is not charged
-#: to the run (#5947).
+#: How long the gate waits for a heavy-check slot, in seconds (PAD-18-036).
+#: When it runs out, the wrapper prints ``run-heavy: gave up after 300s`` and
+#: exits :data:`~vultron.metadata.planning.heavy_lock.WAIT_EXPIRED` without
+#: running a test. A gate that never started has found nothing, and CI's
+#: required run tests the same files sooner than a long queue would, so the
+#: pipeline skills push without it. It bounds the wait only; the run, once it
+#: holds a slot, is bounded by :data:`GATE_CEILING` alone.
+GATE_SLOT_WAIT = 300
+
+
+#: The gate command: in one of the host's heavy-check slots, waiting at most
+#: :data:`GATE_SLOT_WAIT` for one, then under :data:`GATE_CEILING`, so time
+#: spent waiting for a slot is not charged to the run (#5947).
 PYTEST_BASE = under_heavy_lock(
     (
         *GATE_CEILING,
         *("uv", "run", "pytest", "-n", "auto", "--tb=short"),
         *("-m", GATE_MARKERS),
-    )
+    ),
+    wait=GATE_SLOT_WAIT,
 )
 
 
@@ -214,8 +225,8 @@ def pytest_argv(selection: Selection) -> list[str]:
     ``-m`` :data:`GATE_MARKERS` replaces the default in ``addopts``: pytest
     keeps the last ``-m``, so integration-marked tests among the selected
     files are not deselected (PAD-18-011), and ``ci_only`` ones are, as CI
-    runs them (#6855). It runs in a heavy-check slot, then under
-    :data:`GATE_CEILING`.
+    runs them (#6855). It runs in a heavy-check slot, waiting at most
+    :data:`GATE_SLOT_WAIT` for one, then under :data:`GATE_CEILING`.
 
     Raises:
         ValueError: when *selection* names no test. A path-free command runs

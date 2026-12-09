@@ -41,16 +41,16 @@ groups:
     statement: >
       StatusAdoptionGate MUST be implemented as a Fallback with two children:
       (1) `CheckIsCaseOwnerNode` as a hard bypass and (2) a Sequence of the
-      supporting-evidence rule of RSH-07-010, the evidence verification of
-      RSH-07-009 and RSH-07-010, and a `CaseOwnerApprovesStatusUpdate`
-      Evaluator call-out point.
+      supporting-evidence rule of RSH-07-010, the `VerifyPublicStateEvidence`
+      Evaluator call-out point of RSH-07-009 and RSH-07-010, and a
+      `CaseOwnerApprovesStatusUpdate` Evaluator call-out point.
     rationale: >
       CASE_OWNER reports are authoritative by definition (gospel bypass).
       Non-owner reports pass through a configurable approval gate per ADR-0210.
     verification: Inspection of `vultron/core/behaviors/status/` confirms `StatusAdoptionGate` is a Fallback node with
       `CheckIsCaseOwnerNode` as first child and, as second child, a Sequence of
-      `PublicStateClaimsSupportedNode`, `PublicStateClaimsVerifiedNode` and
-      `CaseOwnerApprovesStatusUpdate`.
+      `PublicStateClaimsSupportedNode`, the `VerifyPublicStateEvidence` call-out
+      and `CaseOwnerApprovesStatusUpdate`.
     relationships:
     - rel_type: implements
       spec_id: RSH-07-006
@@ -1063,7 +1063,9 @@ groups:
       claim with no evidence, and one whose evidence a test double answers is
       not verified, each recorded on the participant's record with its entry
       committed and the case status and the embargo unchanged, and a claim
-      whose evidence is verified adopted.
+      whose evidence is verified adopted. The "not verified" double is a
+      status authorization bundle whose `VerifyPublicStateEvidence` call-out
+      answers *no*.
     adr:
     - ADR-0226
     - ADR-0228
@@ -1080,9 +1082,12 @@ groups:
       status that raises P, X or A over the case's current status with no
       supporting evidence, under every status authorization bundle. A raised flag
       is supported when a basis the status states for it links at least one
-      evidence reference, and evidence for X also supports P. The prototype checks
-      only that the evidence is present: its verification that the evidence
-      supports the claim is a placeholder that answers verified.
+      evidence reference, and evidence for X also supports P. The verification
+      that the evidence supports the claim is the bundle's
+      `VerifyPublicStateEvidence` Evaluator call-out, asked about a status that
+      newly raises P, X or A, after the presence rule and before
+      `CaseOwnerApprovesStatusUpdate`, and every core bundle's default for it
+      answers verified.
     rationale: >-
       This is the default the prototype builds for RSH-07-009, as rules in the
       adoption gate, ahead of the configured call-out, so a server running the
@@ -1090,17 +1095,22 @@ groups:
       exploit's evidence shows the vul is public too. Neither the basis's "who"
       nor the evidence's tags are judged: the evidence is there for the Case
       Owner to read, and a flag the case already holds is no new claim. The
-      placeholder is the seam a real check of the evidence replaces, so that
+      default that answers verified is a placeholder for a real check of the
+      evidence, which a deployment injects as the call-out's backend, so that
       today a claim with evidence is adopted and one without is declined (the
-      maintainer on #7195).
+      maintainer on #7195; the call-out shape, the maintainer on #7212).
     verification: >-
       `TestPublicStateClaimSupport` in
       `test/core/behaviors/status/test_add_participant_status_bt.py` runs the
       permissive bundle: an unsupported claim is recorded, not adopted, and ends
-      no embargo; a supported one passes the verification placeholder, is
-      adopted and ends it; the presence rule and the placeholder run before the
-      call-out; the Case Owner's own claim is adopted with no evidence
-      (RSH-07-006).
+      no embargo; a supported one passes the verification call-out's default,
+      is adopted and ends it; the presence rule and the verification call-out
+      run before the adoption call-out; the Case Owner's own claim is adopted
+      with no evidence (RSH-07-006).
+      `test_every_core_bundle_answers_the_evidence_verified` in
+      `test/core/behaviors/status/test_status_authorization_bundle.py` shows
+      each core bundle's verification is bound to
+      `VerifyPublicStateEvidenceCapability` and answers verified.
     adr:
     - ADR-0226
     - ADR-0228

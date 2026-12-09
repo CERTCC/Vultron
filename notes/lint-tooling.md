@@ -43,8 +43,8 @@ Scope lives in the config, never in the invocation (**IMPLTS-07-021**): a scope
 passed as arguments is duplicated at every call site and drifts. `pyright`
 (`pyrightconfig.json`) declares its own scope the same way, and CI's
 `lint-pyright` job runs it bare (PAD-18-027). The local `pyright-changed`
-passes only changed files, and the test files importing them, that lie inside
-that configured scope, so the scope is still written once (PAD-18-026).
+passes only changed files that lie inside that configured scope, so the scope
+is still written once (PAD-18-026).
 
 The pre-commit hook is the one caller that passes paths, and it does not choose
 them: pre-commit appends the staged filenames, and `force-exclude = true` makes
