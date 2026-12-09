@@ -37,7 +37,7 @@ from vultron.metadata.docs.config_reference.errors import (
     ConfigReferenceError,
     field_ref,
 )
-from vultron.primitives import NonEmptyString
+from vultron.primitives import NonEmptyString, NonNegativeShare, ShareOfWhole
 
 #: Labels for scalar types, checked in order: ``bool`` before ``int`` because
 #: ``bool`` subclasses ``int``. An ``Enum`` is labeled before these by its values.
@@ -140,6 +140,10 @@ def _member_label(annotation: object) -> str:
     """
     if annotation == NonEmptyString:
         return "non-empty string"
+    if annotation == NonNegativeShare:
+        return "fraction, such as `1/3` or `0.6` (≥ 0)"
+    if annotation == ShareOfWhole:
+        return "fraction, such as `1/3` or `0.6` (> 0, ≤ 1)"
     if get_origin(annotation) is Literal:
         return _literal_label(annotation)
     if get_origin(annotation) is list:
