@@ -24,6 +24,9 @@ from test.measure.action_rules.builders import ACTION_RULES_GROUP, make_rule
 from test.measure.preferences._terms_support import TermsHistory, day
 from vultron.core.states.cs import CS
 from vultron.core.states.em import EM
+from vultron.core.states.participant_embargo_consent import (
+    EmbargoConsentState,
+)
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules import (
@@ -139,12 +142,22 @@ def test_a_rule_may_name_the_terms_goal_in_place_of_desiderata() -> None:
             {"action": "em.propose", "roles": "any", "pattern": RulePattern()},
             "names its EM states",
         ),
+        (
+            {
+                "pattern": RulePattern(
+                    em=frozenset({EM.PROPOSED}),
+                    proposal=frozenset({EmbargoConsentState.INVITED}),
+                )
+            },
+            "has no PEC part",
+        ),
     ],
     ids=[
         "with-desiderata",
         "unmarked-option",
         "propose-active",
         "propose-any-em",
+        "pec-part",
     ],
 )
 def test_a_terms_goal_rule_names_a_decision_the_check_marks(
@@ -372,3 +385,35 @@ def test_a_terms_mark_gives_the_result_its_kind() -> None:
         )
     with pytest.raises(ValidationError, match="carry a band or a terms mark"):
         RuleResult.model_validate(dict(result) | {"terms_mark": None})
+
+
+@pytest.mark.spec("SHD-05-034")
+def test_an_acceptance_made_from_the_point_is_judged_and_closes_its_proposal() -> (
+    None
+):
+    """The Case Owner's acceptance is the decision an em.accept rule names
+    at the point before it; once accepted, a proposal is no longer open, so
+    a proposal shorter than it alone is not "shorter terms"."""
+    case = TermsHistory()
+    case.aware()
+    case.propose(E1, day(100))
+    before = case.start(E1, day(100)) - 1
+    accepted = _reading(case, before).decisions(_A)
+    assert [(m.decision, m.embargo_id) for m in accepted] == [(_A, E1)]
+    revision = case.propose(E2, day(60))
+    case.propose(E3, day(45), seen=revision)
+    case.propose(E4, day(80), seen=revision)
+    reading = _reading(case, revision)
+    assert [m.embargo_id for m in reading.open_proposals()] == [E2]
+    shorter = reading.decisions(_P, shorter=True)
+    assert [m.embargo_id for m in shorter] == [E3]
+
+
+@pytest.mark.spec("SHD-06-008")
+def test_a_misplaced_terms_goal_rule_is_misplaced_with_no_reading() -> None:
+    """The placement checks come before the missing dates."""
+    rule = _terms_rule(roles=frozenset({CVDRole.REPORTER}))
+    comparison = compare_point(_PROPOSED, [rule])
+    assert comparison.undecided == ()
+    (result,) = [r for r in comparison.results if r.rule == rule]
+    assert result.kind is ResultKind.MISPLACED_RULE

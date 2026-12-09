@@ -31,7 +31,8 @@ tables:
 A rule that names the terms goal is judged on the terms mark of the decision
 it names made from the point, read from the whole case's dates
 (:func:`terms_at`), and sits in the first table with its mark beside the
-bands (SHD-06-009).
+bands (SHD-06-009).  The mark does not depend on the vendor, but like every
+EM option the rule bears on each vendor, so it gets one row per vendor.
 
 Nothing here drops an option from the bands or changes a rule (SHD-05-013,
 SHD-05-025).

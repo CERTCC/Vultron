@@ -43,7 +43,7 @@ the one a participant in the rule's roles can make.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 
 from vultron.core.states.cs_invariants import (
     cs_happened_events,
@@ -184,9 +184,12 @@ def _rule_results(
     point: VendorPoint,
     proposal: str | None,
     terms: TermsReading | None,
-) -> tuple[RuleResult, ...]:
+) -> tuple[RuleResult, ...] | None:
     """*rule*'s results at *point*: one, or for a terms-goal rule one for
-    each decision it names made from the point (:func:`_terms_results`)."""
+    each decision it names made from the point, judged on its terms mark;
+    unscored when the case records none.  ``None`` for a placed terms-goal
+    rule with no *terms*: it is undecided (SHD-06-008).  The placement
+    checks come first, so a misplaced rule is misplaced either way."""
     position = point.position
     option, no_state = resolve_action(rule, position)
 
@@ -229,11 +232,9 @@ def _rule_results(
             ),
         )
     participant = joined[0].option.participant
-    if rule.terms_decision is not None:
-        assert terms is not None, "an undecided terms-goal rule has no result"
-        return _terms_results(
-            rule, position.vendor, option, participant, terms
-        )
+    decision = rule.terms_decision
+    if decision is not None:
+        return _judged_on_terms(rule, decision, terms, participant, result)
     if not rule.measured:
         return unscored(None, participant=participant)
     scored = [v for v in joined if v.score is not None]
@@ -257,39 +258,34 @@ def _rule_results(
     )
 
 
-def _terms_results(
+def _judged_on_terms(
     rule: AuthoredRule,
-    vendor: str,
-    option: str,
+    decision: TermsDecision,
+    terms: TermsReading | None,
     participant: str,
-    terms: TermsReading,
-) -> tuple[RuleResult, ...]:
-    """A terms-goal rule's results: one for each decision it names made from
-    the point, judged on its terms mark (SHD-05-034); unscored when the case
-    records none."""
-    decision = rule.terms_decision
-    assert decision is not None, "a terms-goal rule names a marked decision"
+    result: Callable[..., tuple[RuleResult]],
+) -> tuple[RuleResult, ...] | None:
+    """A placed terms-goal rule's results, each built by *result*: one for
+    each decision it names made from the point, by its terms mark
+    (SHD-05-034, SHD-05-039); unscored when the case records none.
+    ``None`` with no *terms*: the rule is undecided (SHD-06-008)."""
+    if terms is None:
+        return None
     marks = terms.decisions(
         decision, shorter=decision is TermsDecision.PROPOSE
     )
     if not marks:
-        return (
-            RuleResult(
-                kind=ResultKind.UNSCORED_RULE,
-                vendor=vendor,
-                rule=rule,
-                option=option,
-                participant=participant,
-                reason=f"{NO_TERMS_DECISION}; {_its_reason(rule)}",
-            ),
+        return result(
+            ResultKind.UNSCORED_RULE,
+            participant=participant,
+            reason=f"{NO_TERMS_DECISION}; {_its_reason(rule)}",
         )
     return tuple(
-        RuleResult(
-            kind=TERMS_KINDS[mark.mark],
-            vendor=vendor,
-            rule=rule,
+        found
+        for mark in marks
+        for found in result(
+            TERMS_KINDS[mark.mark],
             proposal=mark.embargo_id,
-            option=option,
             participant=mark.decided_by or participant,
             terms_mark=mark,
             reason=(
@@ -298,7 +294,6 @@ def _terms_results(
                 else None
             ),
         )
-        for mark in marks
     )
 
 
@@ -357,11 +352,12 @@ def compare_point(
         option = rule_option(rule, point.position)
         if option is not None:
             claimed.add(option)
-        if terms is None and rule.terms_decision is not None:
-            undecided.append(rule)
-            continue
         for proposal in match.proposals or (None,):
-            results.extend(_rule_results(rule, point, proposal, terms))
+            found = _rule_results(rule, point, proposal, terms)
+            if found is None:
+                undecided.append(rule)
+                break
+            results.extend(found)
     results.extend(_unclaimed(point, claimed))
     return PointComparison(
         position=point.position,

@@ -578,6 +578,8 @@ class AuthoredRule(BaseModel):
         problems = self._outside_source()
         if self.preference is not None and self.desiderata:
             problems.append("a rule names a path preference or desiderata")
+        if self.preference is not None and self.pattern.reads_consent:
+            problems.append("a path-preference rule has no PEC part")
         if self.preference is not None and self.terms_decision is None:
             problems.append(f"the terms check marks no {self.action}")
         if self.terms_decision is TermsDecision.PROPOSE and not (

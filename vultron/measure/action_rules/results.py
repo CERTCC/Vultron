@@ -20,6 +20,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from enum import StrEnum
 from fractions import Fraction
+from types import MappingProxyType
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -74,11 +75,13 @@ TERMS_UNDECIDED = (
 """Why a terms-goal rule is undecided (SHD-06-008)."""
 
 #: The result each terms mark gives a terms-goal rule (SHD-05-034).
-TERMS_KINDS: Mapping[TermsMark, ResultKind] = {
-    TermsMark.GOOD: ResultKind.AGREEMENT,
-    TermsMark.BAD: ResultKind.RULE_DISAGREEMENT,
-    TermsMark.NO_MARK: ResultKind.UNSCORED_RULE,
-}
+TERMS_KINDS: Mapping[TermsMark, ResultKind] = MappingProxyType(
+    {
+        TermsMark.GOOD: ResultKind.AGREEMENT,
+        TermsMark.BAD: ResultKind.RULE_DISAGREEMENT,
+        TermsMark.NO_MARK: ResultKind.UNSCORED_RULE,
+    }
+)
 
 
 class DesideratumShift(BaseModel):
