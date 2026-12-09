@@ -1498,67 +1498,43 @@ groups:
   - id: CM-09-001
     priority: SHOULD
     kind: protocol
-    statement: The system SHOULD support a `RedactedVulnerabilityCase` type for sharing case information with invited-but-not-yet-accepted
-      participants
+    statement: >-
+      The stub Invite SHOULD give an invitee that has not yet accepted the case's
+      preview (`CasePreview`, CM-11-013) as its view of the case. The preview names the
+      case by its real `id`. It marks each value it withholds with `Redacted`, or
+      leaves the value out (MV-12-004).
+    note: >-
+      The redacted view is the preview, not a separate case type. Hiding the case's
+      identity from an invitee until it accepts is an open idea (#6981), not a
+      requirement.
     rationale: >-
       An invitee has not yet agreed to the embargo. Thus, it must learn only enough
       about the case to decide whether to join. A redacted view gives it this
       information and does not disclose case details that it has no obligation to
-      protect yet.
+      protect yet. The prototype's invite process gives this view now. Whether to hide
+      the case's identity as well is still an open question, so the rule does not
+      require it.
+    verification: >-
+      `test_rm_invite_stub_marks_the_case_content_it_withholds` in
+      `test/wire/as2/factories/test_case_factories.py` builds the case stub from a case
+      that holds content, reports, notes and references, and requires each to travel
+      as one `Redacted` marker, with a field the case holds no value for left out.
+      `test_stub_invite_names_the_case_in_object_and_the_invitee_in_target` in
+      `test/wire/as2/test_case_joining_wire.py` asserts that the stub Invite's
+      `object` names the case by its own `id` and carries a `CasePreview` preview.
     scope:
+    - prototype
     - production
-    stories:
-    - story_2022_023
-  - id: CM-09-002
-    priority: MUST
-    kind: protocol
-    statement: >-
-      The ID of a `RedactedVulnerabilityCase` MUST be cryptographically unrelated to the
-      full `VulnerabilityCase` ID. The prototype case stub (CM-11-013) is not a
-      `RedactedVulnerabilityCase`, and this requirement does not apply to it.
-    rationale: Prevents an attacker who obtains a redacted case ID from inferring the full case ID
-    verification: Inspection of `vultron/core/` confirms that `RedactedVulnerabilityCase` ID
-      generation does not derive from or encode the full `VulnerabilityCase` ID.
-    scope:
-    - production
-    adr:
-    - ADR-0213
-    stories:
-    - story_2022_033
-    - story_2022_024
-    see_also:
-    - spec_id: CM-11-013
-      reason: 'context for the reader'
-  - id: CM-09-003
-    priority: MUST
-    kind: protocol
-    statement: Each invitee MUST receive a distinct `RedactedVulnerabilityCase` ID
-    rationale: Prevents cross-correlation of redacted IDs to infer participant list size or identities
-    verification: Inspection of `vultron/core/` confirms that each invitee's
-      `RedactedVulnerabilityCase` is generated with a unique ID distinct from every other
-      invitee's redacted case ID.
-    scope:
-    - production
-    stories:
-    - story_2022_033
-    - story_2022_024
-  - id: CM-09-004
-    priority: MAY
-    kind: project
-    statement: >-
-      For the prototype, the stub Invite MAY carry the case stub of CM-11-013, which
-      names the full case ID, deferring the redacted view to a later phase.
-    rationale: >-
-      The redacted view (CM-09-001) is a production feature that the prototype does not
-      have. The stub Invite of the prototype carries the case stub of CM-11-013, so
-      invitations work from start to end without the redacted view. The cost is that the
-      invitee sees the full case ID. CM-09-002 forbids this only for a
-      `RedactedVulnerabilityCase`.
     relationships:
     - rel_type: uses_definition
       spec_id: CM-11-013
+    see_also:
+    - spec_id: MV-12-004
+      reason: How a sender marks or leaves out a value a preview withholds.
     adr:
-    - ADR-0213
+    - ADR-0217
+    stories:
+    - story_2022_023
 - id: CM-10
   title: Per-Participant Embargo Acceptance
   specs:

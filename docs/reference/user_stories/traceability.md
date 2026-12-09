@@ -287,7 +287,6 @@ Each requirement links the row that defines its anchor: the Requirements Catalog
 | Spec file | Citing requirements |
 |---|---|
 | AKM — Actor Knowledge Model | [AKM-02-003](../vultron-spec/requirements/messages.md#akm-02-003) |
-| CM — Case Management | [CM-09-002](../vultron-spec/requirements/case-management.md#cm-09-002), [CM-09-003](../vultron-spec/requirements/case-management.md#cm-09-003) |
 | VP — Vultron Protocol | [VP-08-017](../vultron-spec/requirements/vultron-protocol.md#vp-08-017) |
 
 ## [story_2022_025](story_2022_025.md)
@@ -381,7 +380,6 @@ Each requirement links the row that defines its anchor: the Requirements Catalog
 
 | Spec file | Citing requirements |
 |---|---|
-| CM — Case Management | [CM-09-002](../vultron-spec/requirements/case-management.md#cm-09-002), [CM-09-003](../vultron-spec/requirements/case-management.md#cm-09-003) |
 | VP — Vultron Protocol | [VP-08-017](../vultron-spec/requirements/vultron-protocol.md#vp-08-017) |
 
 ## [story_2022_034](story_2022_034.md)
