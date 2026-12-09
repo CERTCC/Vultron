@@ -62,6 +62,7 @@ def own_publication_basis(
                     rel=[CVE_REFERENCE_TAG_RELS["related"]],
                 ),
                 name="Public advisory",
+                public=True,
                 **authored_times(at),
             )
         ],

@@ -570,6 +570,7 @@ _REQUESTS: dict[str, RequestBody] = {
     "offer-case-reference-to-case": lambda r: {
         "case_id": r.case_id,
         "url": CaseReferenceLink(href="https://advisories.example.org/a/1"),
+        "public": True,
     },
     "offer-vulnerability-item-update": lambda r: {
         "case_id": r.case_id,

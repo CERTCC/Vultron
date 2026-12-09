@@ -48,13 +48,14 @@ _TAGS = {
 def evidence_for(
     signal: ThreatSignal, href: str | None = None
 ) -> CaseReference:
-    """One evidence reference for *signal*, linking *href* or a stand-in."""
+    """One public evidence reference for *signal*, linking *href* or a stand-in."""
     return make(
         CaseReference,
         url=CaseReferenceLink(
             href=href or f"https://news.example.org/{signal.lower()}",
             rel=[CVE_REFERENCE_TAG_RELS[_TAGS[signal]]],
         ),
+        public=True,
     )
 
 
