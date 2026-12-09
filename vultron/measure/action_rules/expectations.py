@@ -33,7 +33,8 @@ The result is **met** when the option passes every checked desideratum and
 blind-spot issue (:data:`~.model.OPEN_BLIND_SPOTS`) is a **blind spot**: it
 is listed, and the suite passes (SHD-05-042, SHD-05-043).  The check is **not made**
 where the rule's option is the step the state model forces next, where the
-chance model holds no step for it, where the rule names no desideratum, or
+state machines allow no such option, where the chance model holds no step
+for it, where the rule names no desideratum or names the terms goal, or
 where every desideratum it names is settled; and it is **undecided** where
 the pattern is (SHD-05-003).
 
@@ -57,6 +58,7 @@ from vultron.measure.action_rules.model import (
 )
 from vultron.measure.action_rules.results import CONSENT_UNDECIDED
 from vultron.measure.action_rules.verdicts import (
+    VENDOR,
     WALK_NUMBERS,
     open_desiderata,
     walk_options,
@@ -93,6 +95,18 @@ checked: no option can move them."""
 NO_JOINT_STEP = "the chance model holds no step for its option here"
 """Why an expectation whose option the chance model has no step for at a
 position is not checked, as a fix from a report never accepted."""
+
+NOT_ALLOWED = "the state machines allow no such option here"
+"""Why an expectation whose option the state machines do not allow at a
+position its pattern matches is not checked: a misplaced rule, which the
+comparison flags (SHD-06-003)."""
+
+_NUMBER = WALK_NUMBERS[VENDOR]
+"""The one vendor's number in the walk."""
+
+
+class OptionNotAllowed(LookupError):
+    """The state machines allow no option of that name at a walk prefix."""
 
 
 class Outcome(StrEnum):
@@ -232,7 +246,9 @@ class ExpectationResult(BaseModel):
 
 def _goal_keys(rule: AuthoredRule) -> list[tuple[str, VendorDesideratum]]:
     listed = case_advice_desiderata()
-    return [(n, VendorDesideratum(listed[n], 1)) for n in rule.desiderata]
+    return [
+        (n, VendorDesideratum(listed[n], _NUMBER)) for n in rule.desiderata
+    ]
 
 
 def judged_goals(
@@ -267,13 +283,13 @@ def walk_step(prefix: CasePrefix, option: str) -> Option:
     """The joint step of the walk's option named *option* at *prefix*.
 
     Raises:
-        NoJointStep: the walk allows no such option, or the chance model holds
-            no step for it.
+        OptionNotAllowed: the walk allows no such option.
+        NoJointStep: the chance model holds no step for it.
     """
     for allowed in walk_options(prefix):
         if allowed.name == option:
             return joint_step(prefix, dict(WALK_NUMBERS), allowed)
-    raise NoJointStep(f"the state machines allow no {option} here")
+    raise OptionNotAllowed(f"the state machines allow no {option} here")
 
 
 def check_expectation(
@@ -314,9 +330,11 @@ def check_expectation(
         return unjudged(Outcome.NOT_CHECKED, NO_DESIDERATUM, option=option)
     try:
         step = walk_step(prefix, option)
+    except OptionNotAllowed:
+        return unjudged(Outcome.NOT_CHECKED, NOT_ALLOWED, option=option)
     except NoJointStep:
         return unjudged(Outcome.NOT_CHECKED, NO_JOINT_STEP, option=option)
-    judgment = judge_option(prefix, step, case_desiderata(1))
+    judgment = judge_option(prefix, step, case_desiderata(_NUMBER))
     goals = judged_goals(rule, judgment)
     if not any(g.checked for g in goals):
         return unjudged(
@@ -365,9 +383,11 @@ __all__ = [
     "ALL_SETTLED",
     "NO_DESIDERATUM",
     "NO_JOINT_STEP",
+    "NOT_ALLOWED",
     "TERMS_GOAL_CHECK",
     "ExpectationResult",
     "NamedGoal",
+    "OptionNotAllowed",
     "Outcome",
     "check_expectation",
     "check_expectations",

@@ -1531,9 +1531,10 @@ groups:
       beats ranks them and the no-harm test reads a fall (SHD-03-010, SHD-03-011):
       a "+" inside a zone keeps its mark but raises nothing. A named desideratum
       that is already met, broken or no longer applies cannot be moved by any
-      option, so it is shown and not checked. Where the step is forced, the chance
-      model holds no step for the option, or the rule names no desideratum, the
-      check is not made and says why.
+      option, so it is shown and not checked. Where the step is forced, the state
+      machines allow no such option, the chance model holds no step for it, or the
+      rule names no desideratum or names the terms goal, the check is not made and
+      says why.
     relationships:
     - rel_type: refines
       spec_id: SHD-05-040

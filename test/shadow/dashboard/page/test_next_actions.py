@@ -60,6 +60,7 @@ def test_each_participant_shows_its_options_and_good_practices_as_one_list(
         for p in standing.participants
     ]
     assert len(at.expander) == len(standing.participants)
+    assert any(expected), "every participant's list is empty"
     for group, rows in zip(at.expander, expected, strict=True):
         if not rows:
             assert view.NO_NEXT_ACTION in texts(group.caption)

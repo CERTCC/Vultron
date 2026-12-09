@@ -31,7 +31,7 @@ from vultron.core.states.participant_embargo_consent import (
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules import (
-    FORCED_STEP,
+    NO_STATE_CHANGE,
     OPEN_BLIND_SPOTS,
     AuthoredRule,
     ConsentReading,
@@ -50,7 +50,10 @@ from vultron.measure.action_rules import (
     resolve_action,
     rule_kind,
 )
-from vultron.measure.action_rules.expectations import walk_step
+from vultron.measure.action_rules.expectations import (
+    OptionNotAllowed,
+    walk_step,
+)
 from vultron.measure.action_rules.verdicts import walk_position, walk_prefixes
 from vultron.measure.standing.joint import CasePrefix, NoJointStep
 
@@ -65,7 +68,7 @@ def _changes_a_held_state(rule: AuthoredRule, prefix: CasePrefix) -> bool:
         return False
     try:
         walk_step(prefix, option)
-    except NoJointStep:
+    except OptionNotAllowed, NoJointStep:
         return False
     return True
 
@@ -106,20 +109,28 @@ def test_no_good_practice_changes_a_state_the_chance_model_holds() -> None:
 
 
 @pytest.mark.spec("SHD-05-040")
-def test_an_expectation_that_a_walk_reaches_changes_a_state_there() -> None:
-    """Each expectation whose pattern a walk of the one-vendor model reaches
-    is a step of the chance model at some position it matches, or the
-    step the state model forces next there."""
+def test_an_expectation_changes_a_state_at_every_position_a_walk_reaches() -> (
+    None
+):
+    """At every valid position of one vendor an expectation matches, its
+    action changes a state the chance model holds: it is a step of the
+    chance model, the step the state model forces next, or an option the
+    chance model holds no step for there (a fix from a report never
+    accepted); never an action that changes no state."""
+    checked = 0
     for rule in expectations():
-        matched = _matched(rule)
-        if not matched:
-            continue
-        found = [
-            _changes_a_held_state(rule, p)
-            or resolve_action(rule, walk_position(p)) == (None, FORCED_STEP)
-            for p in matched
-        ]
-        assert any(found), f"{rule.pattern.label} {rule.action_label}"
+        for prefix in _matched(rule):
+            checked += 1
+            position = walk_position(prefix)
+            label = f"{rule.pattern.label} {rule.action_label} at {position}"
+            assert changes_state(rule, position.cs, position.em), label
+            assert resolve_action(rule, position)[1] != NO_STATE_CHANGE, label
+    assert checked > 0
+    assert any(
+        _changes_a_held_state(rule, prefix)
+        for rule in expectations()
+        for prefix in _matched(rule)
+    )
 
 
 def _carried(cs: str, action: Actions, **fields: object) -> AuthoredRule:

@@ -54,6 +54,7 @@ from vultron.measure.action_rules.expectations import (
     ALL_SETTLED,
     NO_DESIDERATUM,
     NO_JOINT_STEP,
+    NOT_ALLOWED,
     TERMS_GOAL_CHECK,
     verdict,
 )
@@ -190,6 +191,21 @@ def test_each_unchecked_result_says_why(
     ]
     assert any(r.reason == reason for r in unchecked)
     assert all(not r.fails_the_suite for r in unchecked)
+
+
+@pytest.mark.spec("SHD-05-041")
+def test_an_option_the_state_machines_do_not_allow_is_not_checked() -> None:
+    """A misplaced expectation, whose option the state machines do not allow
+    where its pattern matches, is not checked and says so, not that the
+    chance model holds no step for it."""
+    rule = make_rule(
+        pattern=RulePattern(em=frozenset({EM.NONE})), action="cs.fix_is_ready"
+    )
+    result = check_expectation(rule, _prefix_at(RM.START, CS.vfdpxa, EM.NONE))
+    assert result is not None
+    assert result.outcome is Outcome.NOT_CHECKED
+    assert result.reason == NOT_ALLOWED
+    assert not result.fails_the_suite
 
 
 def _goal(

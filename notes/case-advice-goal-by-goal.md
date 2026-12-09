@@ -101,9 +101,9 @@ the expectation for the history, not for the option. The check reads zones as
 A rule whose action is the step the state model forces next, such as a public
 exploit making the vul public, changes a state the chance model holds, so the
 rule is an expectation (SHD-05-040). At that position no participant chooses
-the step, so the result is "not checked: forced step". A rule that is an
-option at one position and causes no state change at another names no kind and
-is split by its CS part.
+the step, so the result is not checked, and says the step happens anyway. A
+rule that is an option at one position and causes no state change at another
+names no kind and is split by its CS part.
 
 Reason: the kind is a property of the rule, read from the states its pattern
 matches; a forced step is a state change even though no one chose it.

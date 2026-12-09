@@ -30,6 +30,7 @@ from test.measure.history.builders import (
     two_vendors_ledger,
 )
 from vultron.measure.action_rules import (
+    MatchStatus,
     case_positions,
     expectations,
     good_practices,
@@ -95,6 +96,16 @@ def test_no_expectation_is_listed_and_no_rule_drops_an_option(
     standing: StandingRecord,
 ) -> None:
     """Even with the expectations passed as practices, the options stay."""
+    (position,) = [
+        p for p in case_positions(standing) if p.vendor == BUILT_VENDOR
+    ]
+    vendor = standing.for_participant(BUILT_VENDOR)
+    assert vendor is not None
+    assert any(
+        e.pattern.match(position).status is MatchStatus.MATCHED
+        and any(e.may_take(r) for r in vendor.cvd_roles)
+        for e in expectations()
+    ), "no expectation matches the vendor, so nothing would be left out"
     every = (*good_practices(), *expectations())
     with_all = view.participant_next_actions(standing, BUILT_VENDOR, every)
     listed = [e.practice for e in with_all if e.kind == GOOD_PRACTICE]

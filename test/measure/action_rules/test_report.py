@@ -251,7 +251,7 @@ def test_a_conditional_outcome_needs_two_branches() -> None:
 
 
 def test_the_report_over_given_points_and_rules_reads_only_them() -> None:
-    """Given the extension position's points and the #6492 rule alone, the
+    """Given the extension position's points and the extension rule alone, the
     report states that rule's disagreement there and nothing else."""
     rule = extension_rule()
     points = [p for p in vendor_points() if _key(p) == _EXTENSION]
