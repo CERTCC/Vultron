@@ -150,10 +150,12 @@ def test_a_basis_for_p_or_x_that_states_no_who_is_kept(
     "who", [MadePublicBy.SENDER, MadePublicBy.OUTSIDE, MadePublicBy.UNKNOWN]
 )
 def test_a_basis_for_a_that_states_a_who_is_kept(who: MadePublicBy) -> None:
-    """A sender SHOULD NOT state who for A; a basis that does is recorded."""
-    assert (
-        PublicStateBasis(signal=ThreatSignal.A, made_public_by=who)
-    ).made_public_by is who
+    """A sender SHOULD NOT state who for A; a basis that does is recorded,
+    but A is observed, not published, so it reads as stating none."""
+    basis = PublicStateBasis(signal=ThreatSignal.A, made_public_by=who)
+
+    assert basis.made_public_by is who
+    assert basis.read_made_public_by() is None
 
 
 @pytest.mark.spec("SDO-03-016")
@@ -222,19 +224,6 @@ def test_a_basis_for_p_or_x_that_states_no_who_reads_as_unknown(
     assert PublicStateBasis(signal=signal).read_made_public_by() is (
         MadePublicBy.UNKNOWN
     )
-
-
-@pytest.mark.spec("SDO-03-013")
-@pytest.mark.parametrize(
-    "who", [MadePublicBy.SENDER, MadePublicBy.OUTSIDE, MadePublicBy.UNKNOWN]
-)
-def test_a_basis_for_a_reads_as_stating_no_who(who: MadePublicBy) -> None:
-    """A "who" stated for A is recorded, but A is observed, not published,
-    so it reads as none."""
-    basis = PublicStateBasis(signal=ThreatSignal.A, made_public_by=who)
-
-    assert basis.made_public_by is who
-    assert basis.read_made_public_by() is None
 
 
 @pytest.mark.spec("SDO-03-015")

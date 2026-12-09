@@ -93,17 +93,16 @@ def _evidence(number: int, href: str, tag: str) -> as_CaseReference:
 def _public_awareness_basis() -> list[PublicStateBasis]:
     """The public learned of the vul from a news story outside the case.
 
-    Someone outside the case made it public by mistake: a researcher outside
-    the case posted it to a public repository unintentionally, so the "who"
-    is ``OUTSIDE`` and the "how" ``UNINTENTIONAL``, two separate statements
-    (SDO-03-016, ADR-0236).
+    The story reports that a researcher outside the case pushed the details
+    to a public repository by mistake, so the "who" is ``OUTSIDE`` and the
+    "how" ``UNINTENTIONAL``, two separate statements (SDO-03-016, ADR-0236).
     """
     return [
         PublicStateBasis(
             signal=ThreatSignal.P,
             made_public_by=MadePublicBy.OUTSIDE,
             made_public_how=MadePublicHow.UNINTENTIONAL,
-            summary="A researcher outside the case pushed the details to a public repository by mistake.",
+            summary="A news site reported details that a researcher outside the case pushed to a public repository by mistake.",
             evidence=[
                 _evidence(
                     1,
