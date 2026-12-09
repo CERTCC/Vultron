@@ -75,7 +75,8 @@ DESIDERATUM_EVENT_LABELS: Mapping[EventKind, str] = {
 DESIDERATUM_BADGES: Mapping[DesideratumStatus, str] = {
     DesideratumStatus.MET: "✅ met",
     DesideratumStatus.BROKEN: "❌ broken",
-    DesideratumStatus.OPEN: "⏳ open",
+    DesideratumStatus.IN_PLAY: "⏳ in play",
+    DesideratumStatus.NO_LONGER_APPLIES: "➖ no longer applies",
     DesideratumStatus.UNKNOWN: "❔ unknown",
     DesideratumStatus.UNSCORED: "▫️ not scored",
 }

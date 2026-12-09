@@ -260,8 +260,8 @@ def case_standing(
             (CEH-09-030).
 
     Returns:
-        Each participant's states, the desiderata each vendor's case has met,
-        broken, left open or cannot know, and the options allowed from here.
+        Each participant's states, where each vendor's case stands on each
+        desideratum, and the options allowed from here.
         A ledger with a hole yields only the :class:`StandingGap` that names
         it, never a reading that hides it.
     """

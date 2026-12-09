@@ -67,7 +67,15 @@ so the table above holds, plus one row:
 
 | You see | It means |
 |---|---|
-| `exit: 75` and `run-heavy: gave up after 3600s` | No test ran: no slot came free within the wrapper's wait limit. Find the holders the wait line names before rerunning. |
+| `exit: 75` and `run-heavy: gave up after 300s` | No test ran: no slot came free within the gate's slot wait. The gate never started, so it found nothing and does not hold the push (PAD-18-036). Do not rerun it or wait for a slot. Run the remaining cheap checks, push, and write that the targeted gate was left to CI. |
+
+The gate's printed command waits at most `GATE_SLOT_WAIT` (300 s) for a slot,
+far below the wrapper's own 3600 s default. CI's required run tests the same
+files sooner than a backed-up host queue would. The bound is on the wait
+alone: once the gate holds a slot, only the ceiling ends it. A 75 with no
+`gave up after` line is the command's own status, and reads like any other
+failure. `create-pr` Phase 3 gives the PR body's Verification line for it. A
+gate that never started is not a run in the `Suite runs:` count (PAD-18-016).
 
 `-n auto` runs the selected files on `pytest-xdist` workers. `test/conftest.py` sizes
 `auto` to the container's cgroup CPU and memory limits

@@ -1081,8 +1081,8 @@ def test_a_check_that_exits_75_by_itself_is_a_finding(tmp_path: Path) -> None:
 def test_a_wait_the_check_chose_itself_is_reported_as_its_own(
     tmp_path: Path,
 ) -> None:
-    # pyright-changed takes its own slot on a large slice, with a shorter
-    # wait than the mirror's (#7036); the reason names the wait that ran out.
+    # A check that runs its own wrapper may choose a wait other than the
+    # mirror's; the reason names the wait that ran out, read from the log.
     log = tmp_path / "c.log"
     log.write_text(
         "run-heavy: gave up after 600s waiting for a heavy-check slot\n"

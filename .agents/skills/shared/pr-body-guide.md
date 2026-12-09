@@ -102,6 +102,8 @@ Docs: pending check-docs-sync   <!-- create-pr writes this; check-docs-sync's re
 ## Verification
 
 - Targeted gate: N tests pass over M files (K new), `exit: 0`
+  <!-- or, when the gate gave up on a busy slot (PAD-18-036):
+  Targeted gate: not run, no heavy-check slot came free in 300 s (`exit: 75`); left to CI -->
 - ruff and `pyright-changed` clean (the whole-project type check is CI's, PAD-18-027)
 - Self-check:   <!-- shared/pre-review-self-check.md; one result per item -->
   - Affected text: <search terms used; files updated, or "no hits">

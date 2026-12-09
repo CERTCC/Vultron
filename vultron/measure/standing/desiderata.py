@@ -24,12 +24,12 @@ cannot disagree.
 from __future__ import annotations
 
 from enum import StrEnum
-from fractions import Fraction
 
 from pydantic import BaseModel, ConfigDict
 
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines import (
+    ChanceReading,
     Desideratum,
     EventKind,
     Theme,
@@ -41,16 +41,24 @@ from vultron.primitives import NonEmptyString
 
 
 class DesideratumStatus(StrEnum):
-    """Whether a vendor's case has met a desideratum (ADR-0190)."""
+    """Where a vendor's case stands on a desideratum (ADR-0190, ADR-0235).
 
-    #: Nothing left can break it: every end the vendor's walk can reach
-    #: meets it or never enters its scope.
+    The six states of SHD-03-005, which a case's standing and case advice
+    share.  :func:`desideratum_status` classifies the first four from
+    the history and the ends the vendor's walk can still reach.
+    """
+
+    #: Nothing later can break it: its first event came before its second.
     MET = "met"
-    #: Nothing left can meet it: no reachable end meets it.
+    #: Nothing later can meet it: its second event came first, or no
+    #: reachable end meets it and some enter its scope.
     BROKEN = "broken"
-    #: Some ends meet it and some do not: the options still to come decide
-    #: it.
-    OPEN = "open"
+    #: The options still to come decide it: neither event settles it, and
+    #: some reachable ends meet it.
+    IN_PLAY = "in play"
+    #: The case's path has left it without a case to answer: no reachable
+    #: end enters its scope.  It is neither met nor broken.
+    NO_LONGER_APPLIES = "no longer applies"
     #: It orders an event the case's source cannot observe, so the case
     #: cannot say whether it is met (CRD-02-005).
     UNKNOWN = "unknown"
@@ -69,8 +77,9 @@ class DesideratumStanding(BaseModel):
         theme: The protection it puts before an exposure.
         before: The event the desideratum wants first.
         after: The event it wants after *before*.
-        status: Met, broken, still open, unknown when it orders an event
-            the source cannot observe, or unscored when no walk reads it.
+        status: Met, broken, in play, no longer applies, unknown when it
+            orders an event the source cannot observe, or unscored when no
+            walk reads it.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -82,21 +91,39 @@ class DesideratumStanding(BaseModel):
     status: DesideratumStatus
 
 
-def _status(share: Fraction) -> DesideratumStatus:
-    """Met when *share* is 1, broken when it is 0, else open.
+def desideratum_status(reading: ChanceReading) -> DesideratumStatus:
+    """A desideratum's state, from the walk's *reading* of it at one point.
 
-    *share* is the part of what can still happen that meets the
-    desideratum: its expected outcome on the vendor's walk.  That outcome
-    is 1 exactly
-    when every reachable end meets it or never enters its scope, and 0
-    exactly when none does, since every step the walk can take has a
-    chance above 0.
+    Events cannot be undone, so what the history has already decided
+    holds in every future, whatever the scope of those futures:
+
+    * its first event came before its second: met;
+    * its second event came first, or with the first: broken.
+
+    Otherwise the ends the walk can still reach decide it.  Every step the
+    walk can take has a chance above 0, so a chance of 0 says what every
+    reachable end does:
+
+    * no reachable end enters its scope: no longer applies;
+    * some enter it and none meets it: broken;
+    * otherwise: in play.
+
+    A case's standing calls it at where the case stands; case advice calls
+    it at that point extended by an option (SHD-03-006).  How a case
+    score counts a scope never entered (ADR-0182) is a scoring rule, and
+    does not change the state.
     """
-    if share == 1:
+    if reading.settled is True:
         return DesideratumStatus.MET
-    if share == 0:
+    if reading.settled is False:
         return DesideratumStatus.BROKEN
-    return DesideratumStatus.OPEN
+    if reading.value is None:
+        # The table gives no value exactly when no walk enters the scope,
+        # so ``entered`` is 0 here (:class:`.ChanceReading`).
+        return DesideratumStatus.NO_LONGER_APPLIES
+    if reading.value == 0:
+        return DesideratumStatus.BROKEN
+    return DesideratumStatus.IN_PLAY
 
 
 def _terms(scope: ScopeScore | UnscoredScope) -> dict[str, TermScore]:
@@ -128,7 +155,7 @@ def desiderata_standing(
     A desideratum that orders an event in *unobservable* is unknown: the
     sequence reads that event as not yet happened, which the source cannot
     say (CRD-02-005).  Each of the rest is read from its term in *scope*,
-    the vendor's walk from where it stands (:func:`_status`), and is
+    the vendor's walk from where it stands (:func:`desideratum_status`), and is
     unscored when *scope* is an
     :class:`~vultron.measure.scoring.UnscoredScope`.  Each status agrees
     with the score it is read from.
@@ -145,7 +172,7 @@ def desiderata_standing(
         elif isinstance(scope, UnscoredScope):
             status = DesideratumStatus.UNSCORED
         elif desideratum.notation in terms:
-            status = _status(terms[desideratum.notation].met)
+            status = desideratum_status(terms[desideratum.notation].reading)
         else:
             raise ValueError(
                 f"the vendor's score has no term for {desideratum.notation}"
