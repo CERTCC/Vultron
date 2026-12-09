@@ -37,6 +37,7 @@ from vultron.measure.baselines.walk import (
     ChanceReading,
     ChanceValues,
     ExpectedCounts,
+    FirstOf,
     Ordering,
     OrderingQuery,
     Step,
@@ -111,16 +112,134 @@ def test_an_ordering_holds_when_its_later_event_never_comes() -> None:
     assert frequency(_LOOP, ordering("y", "x")) == Fraction(1, 3)
 
 
-def test_an_ordering_fails_when_its_earlier_event_never_comes() -> None:
-    # "back" occurs only on walks that loop at least once (1/2 · 1/2); every
-    # other walk fails back ≺ x, however it ends.
-    assert frequency(_LOOP, ordering("back", "x")) == Fraction(1, 4)
+def test_an_ordering_fails_only_when_its_later_event_comes_first() -> None:
+    # back ≺ x breaks only on the walks that leave by x before any loop
+    # (1/2); a walk that loops first meets it, and so does one that leaves
+    # by y, in which neither occurs (ADR-0227).
+    assert frequency(_LOOP, ordering("back", "x")) == Fraction(1, 2)
 
 
 def test_events_of_one_step_are_simultaneous() -> None:
     model = _Graph("s", {"s": (("a", "end", frozenset({"b"})),)})
-    assert frequency(model, ordering("a", "b")) == 0
-    assert frequency(model, ordering("b", "a")) == 0
+    assert frequency(model, ordering("a", "b")) == 1
+    assert frequency(model, ordering("b", "a")) == 1
+
+
+def _history(*steps: frozenset[str]) -> _Graph:
+    """The one-walk model whose walk emits *steps*, in order, and ends."""
+    edges = {
+        f"s{i}": ((min(step), f"s{i + 1}", step - {min(step)}),)
+        for i, step in enumerate(steps)
+    }
+    return _Graph("s0", edges)
+
+
+def _met(model: _Graph, query: OrderingQuery[str]) -> bool:
+    value = frequency(model, query)
+    assert value in (0, 1), "a one-walk model meets a query or does not"
+    return value == 1
+
+
+@pytest.mark.spec("CEH-10-001")
+@pytest.mark.parametrize(
+    ("steps", "met"),
+    [
+        pytest.param(({"a"}, {"b"}), True, id="a-before-b"),
+        pytest.param(({"a", "b"},), True, id="same-step"),
+        pytest.param(({"a"}, {"c"}), True, id="a-only"),
+        pytest.param(({"c"},), True, id="neither"),
+        pytest.param(({"b"}, {"a"}), False, id="b-before-a"),
+        pytest.param(({"b"},), False, id="b-only"),
+    ],
+)
+def test_a_before_b_holds_unless_b_comes_first(
+    steps: tuple[set[str], ...], met: bool
+) -> None:
+    """CEH-10-001: ``a ≺ b`` reads as ``¬(b ≺ a)``."""
+    model = _history(*(frozenset(step) for step in steps))
+    assert _met(model, ordering("a", "b")) is met
+
+
+_FIX_OR_MITIGATION = FirstOf(frozenset({"f", "m"}))
+
+
+def _credits(model: _Graph) -> int:
+    """The credits ``f ≺ p`` and ``(f ∨ m) ≺ p`` give *model*'s one walk."""
+    return sum(
+        _met(model, ordering(before, "p"))
+        for before in ("f", _FIX_OR_MITIGATION)
+    )
+
+
+@pytest.mark.spec("CEH-10-002")
+@pytest.mark.parametrize(
+    ("steps", "credits"),
+    [
+        pytest.param(({"f"}, {"p"}), 2, id="fix-first"),
+        pytest.param(({"f"}, {"m"}, {"p"}), 2, id="fix-then-mitigation"),
+        pytest.param(({"m"}, {"p"}), 1, id="mitigation-only"),
+        pytest.param(({"m"}, {"p"}, {"f"}), 1, id="mitigation-then-late-fix"),
+        pytest.param(({"p"},), 0, id="neither"),
+    ],
+)
+def test_a_group_on_the_left_orders_its_first_member(
+    steps: tuple[set[str], ...], credits: int
+) -> None:
+    """CEH-10-002: ``(f ∨ m) ≺ p`` keeps a fallback's credit."""
+    model = _history(*(frozenset(step) for step in steps))
+    assert _credits(model) == credits
+
+
+@pytest.mark.spec("CEH-10-002")
+def test_a_group_is_not_the_conjunction_of_its_members() -> None:
+    # A mitigation first and a fix after p meets the group, and breaks the
+    # conjunction f ≺ p ∧ m ≺ p, which asks that no member follow p.
+    model = _history(frozenset({"m"}), frozenset({"p"}), frozenset({"f"}))
+    conjunction = OrderingQuery((Ordering("f", "p"), Ordering("m", "p")))
+    assert _met(model, ordering(_FIX_OR_MITIGATION, "p"))
+    assert not _met(model, conjunction)
+
+
+@pytest.mark.spec("CEH-10-004")
+def test_the_implication_search_reads_a_tie_as_met() -> None:
+    """The implication search reads the ends as the walk scores them: a
+    tie meets ``a ≺ b``, so it implies nothing about ``x ≺ b`` when ``b``
+    comes with no ``x``.  The strict reading broke the tie, and so found
+    the implication vacuously."""
+    tie = _history(frozenset({"a", "b"}))
+    assert reachable_ends(tie, ordering("a", "b")) == {
+        (frozenset({"a", "b"}), frozenset({0}))
+    }
+    assert not implies(tie, ordering("a", "b"), ordering("x", "b"))
+
+
+@pytest.mark.spec("CEH-10-002")
+def test_a_group_member_tied_with_the_later_event_meets_it() -> None:
+    model = _history(frozenset({"m", "p"}))
+    assert _met(model, ordering(_FIX_OR_MITIGATION, "p"))
+
+
+@pytest.mark.spec("CEH-10-002")
+def test_a_group_watches_every_member() -> None:
+    query = ordering(_FIX_OR_MITIGATION, "p")
+    assert query.watched == {"f", "m", "p"}
+    assert query.orderings[0].firsts == {"f", "m"}
+
+
+@pytest.mark.spec("CEH-10-002")
+@pytest.mark.parametrize("members", [frozenset(), frozenset({"f"})])
+def test_a_group_of_fewer_than_two_events_is_refused(
+    members: frozenset[str],
+) -> None:
+    with pytest.raises(ValueError, match="two events or more"):
+        FirstOf(members)
+
+
+@pytest.mark.spec("CEH-10-002")
+def test_one_event_on_each_side_is_read_only_from_a_single_ordering() -> None:
+    assert Ordering("f", "p").single == ("f", "p")
+    with pytest.raises(ValueError, match="first of a group"):
+        _ = Ordering(_FIX_OR_MITIGATION, "p").single
 
 
 def test_given_scopes_the_frequency_to_walks_meeting_it() -> None:
@@ -319,7 +438,8 @@ def test_a_prefix_records_each_steps_events_together() -> None:
     model = _Graph("s", {"s": (("a", "end", frozenset({"b"})),)})
     prefix = replay(model, ["a"])
     assert prefix == WalkPrefix("end", (frozenset({"a", "b"}),))
-    assert ChanceValues(model, ordering("a", "b")).at(prefix) == 0
+    assert ChanceValues(model, ordering("a", "b")).at(prefix) == 1
+    assert ChanceValues(model, ordering("b", "a")).at(prefix) == 1
 
 
 def test_a_step_given_whole_picks_one_of_an_ambiguous_event() -> None:
@@ -368,14 +488,42 @@ def test_a_reading_says_what_the_history_has_already_settled() -> None:
 
 
 @pytest.mark.parametrize(("before", "after"), [("a", "b"), ("b", "a")])
-def test_a_reading_settles_events_of_one_step_as_broken(
+def test_a_reading_settles_events_of_one_step_as_met(
     before: str, after: str
 ) -> None:
     """Events of one step are simultaneous, so neither came first: the
-    history breaks the ordering, as the walk scores it."""
+    history meets either order (ADR-0227), as the walk scores it."""
     model = _Graph("s", {"s": (("a", "end", frozenset({"b"})),)})
     values = ChanceValues(model, ordering(before, after))
-    assert values.reading(replay(model, ["a"])).settled is False
+    assert values.reading(replay(model, ["a"])).settled is True
+
+
+@pytest.mark.spec("CEH-10-002")
+@pytest.mark.parametrize(
+    ("steps", "settled"),
+    [
+        pytest.param(("m",), True, id="one-member-first"),
+        pytest.param(("p",), False, id="p-before-any-member"),
+        pytest.param(("c",), None, id="neither"),
+    ],
+)
+def test_a_reading_settles_a_group_by_its_first_member(
+    steps: tuple[str, ...], settled: bool | None
+) -> None:
+    """``(f ∨ m) ≺ p`` is settled met once any member has come, and
+    broken once ``p`` comes while none has."""
+    model = _Graph(
+        "s",
+        {
+            "s": (
+                ("m", "end", _NONE),
+                ("p", "end", _NONE),
+                ("c", "end", _NONE),
+            )
+        },
+    )
+    values = ChanceValues(model, ordering(_FIX_OR_MITIGATION, "p"))
+    assert values.reading(replay(model, list(steps))).settled is settled
 
 
 def test_a_reading_of_several_orderings_is_settled_only_by_all_of_them() -> (
@@ -435,9 +583,10 @@ def test_the_reachable_ends_are_found_from_a_prefix() -> None:
         met for _, met in reachable_ends(model, query, WalkPrefix(active))
     }
     assert met_sets == {frozenset(), frozenset({0})}
-    assert {
-        met for _, met in reachable_ends(model, query, WalkPrefix(ended))
-    } == {frozenset()}
+    after_p = WalkPrefix(ended, (frozenset({p}),))
+    assert {met for _, met in reachable_ends(model, query, after_p)} == {
+        frozenset()
+    }
 
 
 def test_a_reachable_end_outside_the_scope_is_listed_with_what_it_saw() -> (

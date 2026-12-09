@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import logging
 from datetime import timedelta
+from typing import NamedTuple
 
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.core.states.rm import RM
@@ -62,6 +63,7 @@ from vultron.measure.standing.joint import (
     case_prefix,
     joint_step,
     vendor_numbers,
+    vendors_by_number,
 )
 from vultron.measure.standing.model import (
     CaseStanding,
@@ -209,8 +211,9 @@ def scored_option(
     reason = _unobservable_reason(option, outcomes, unobservable)
     if reason is not None:
         return ScoredOption(option=option, unscored=reason)
-    vendors = {n: participant for participant, n in numbers.items()}
-    return ScoredOption(option=option, changes=_changes(outcomes, vendors))
+    return ScoredOption(
+        option=option, changes=_changes(outcomes, vendors_by_number(numbers))
+    )
 
 
 def _options_of(
@@ -231,6 +234,25 @@ def _unaware_vendors(participants: list[ParticipantStanding]) -> list[str]:
     ]
 
 
+class CasePoint(NamedTuple):
+    """Where a case stands at its last entry, and the joint model's point
+    that its options are scored from.
+
+    Fields:
+        record: The standing record (:func:`case_standing`).
+        prefix: The case's point in its joint model; ``None`` when the record
+            has a gap, the case has no vendor, or a vendor stands where the
+            joint model has no state.
+        numbers: Each vendor's number in the joint model, by participant
+            (:func:`~vultron.measure.standing.joint.vendor_numbers`); empty
+            when the record has a gap.
+    """
+
+    record: StandingRecord
+    prefix: CasePrefix | None
+    numbers: dict[str, int]
+
+
 def case_standing(
     ledger: CaseLedger,
     unobservable: frozenset[CSEvent] = frozenset(),
@@ -239,6 +261,25 @@ def case_standing(
     outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
     extension_shares: ExtensionShares | None = None,
 ) -> StandingRecord:
+    """Where the case *ledger* records stands at its last entry: the record
+    of :func:`case_point`, which documents each argument."""
+    return case_point(
+        ledger,
+        unobservable,
+        derived=derived,
+        outlive_allowance=outlive_allowance,
+        extension_shares=extension_shares,
+    ).record
+
+
+def case_point(
+    ledger: CaseLedger,
+    unobservable: frozenset[CSEvent] = frozenset(),
+    *,
+    derived: tuple[CaseEventHistory, ReachedState] | None = None,
+    outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
+    extension_shares: ExtensionShares | None = None,
+) -> CasePoint:
     """Where the case *ledger* records stands at its last entry.
 
     Args:
@@ -260,10 +301,11 @@ def case_standing(
             (CEH-09-030).
 
     Returns:
-        Each participant's states, where each vendor's case stands on each
-        desideratum, and the options allowed from here.
-        A ledger with a hole yields only the :class:`StandingGap` that names
-        it, never a reading that hides it.
+        The standing record: each participant's states, where each vendor's
+        case stands on each desideratum, and the options allowed from here;
+        with the joint model's point that scored the options, and the
+        vendors' numbers there.  A ledger with a hole yields only the
+        :class:`StandingGap` that names it, never a reading that hides it.
     """
     history, reached = derived if derived is not None else derive_case(ledger)
     try:
@@ -271,10 +313,10 @@ def case_standing(
     except VultronInvalidStateTransitionError as exc:
         register_gap = StandingGap.of(history, str(exc) or type(exc).__name__)
         assert register_gap is not None, "a register problem is a hole"
-        return _gapped(history, register_gap)
+        return CasePoint(_gapped(history, register_gap), None, {})
     gap = StandingGap.of(history)
     if gap is not None:
-        return _gapped(history, gap)
+        return CasePoint(_gapped(history, gap), None, {})
     sequences = case_state_sequences(history)
     scores = score_case(history)
     case = CaseStanding(em=em, pxa=reached.pxa, unobservable=unobservable)
@@ -290,13 +332,14 @@ def case_standing(
             history, sequences.sequences, rm_of, em, unaware, reached.pxa
         )
     except NotAJointStateError as exc:
+        prefix = None
         scored = [_unscored_option(option, str(exc)) for option in options]
     else:
         scored = [
             scored_option(prefix, numbers, option, unobservable)
             for option in options
         ]
-    return StandingRecord(
+    record = StandingRecord(
         case_id=history.case_id,
         end_confirmed=history.end_confirmed,
         case=case,
@@ -309,3 +352,4 @@ def case_standing(
             extension_shares=extension_shares,
         ),
     )
+    return CasePoint(record, prefix, numbers)

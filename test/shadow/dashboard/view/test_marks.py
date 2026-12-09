@@ -28,12 +28,18 @@ from vultron.measure.advice import (
     HindsightMark,
     NarrativeMark,
 )
+from vultron.measure.advice.goals import Mark, Zone
 from vultron.measure.advice.hindsight import (
     CONSENT_ONLY,
     DID_AS_WELL,
     NO_STATE_CHANGE,
+    BeatingOption,
+    GoalChange,
+    StepGoals,
+    Verdict,
 )
-from vultron.measure.standing import CSOption, RMOption
+from vultron.measure.baselines import EventKind
+from vultron.measure.standing import CSOption, DesideratumStatus, RMOption
 from vultron.shadow.dashboard import view
 from vultron.shadow.dashboard.view import marks
 
@@ -162,3 +168,132 @@ def test_a_shaded_mark_takes_its_layers_shade_on_its_bands_legend() -> None:
         None,
         None,
     )
+
+
+def _change(
+    after: DesideratumStatus,
+    *,
+    before_zone: Zone | None = None,
+    after_zone: Zone | None = None,
+    mark: Mark | None = None,
+) -> GoalChange:
+    return GoalChange(
+        desideratum=r"$\evF \prec \evP$",
+        first=EventKind.F,
+        second=EventKind.P,
+        vendor=VENDOR,
+        before=DesideratumStatus.IN_PLAY,
+        after=after,
+        before_zone=before_zone,
+        after_zone=after_zone,
+        mark=mark,
+    )
+
+
+_MET = _change(DesideratumStatus.MET)
+_RAISED = _change(
+    DesideratumStatus.IN_PLAY,
+    before_zone=Zone.UNLIKELY,
+    after_zone=Zone.LIKELY,
+    mark=Mark.JUMP_UP,
+)
+_EXPOSED = GoalChange(
+    desideratum=r"$\evP \prec \evX$",
+    first=EventKind.P,
+    second=EventKind.X,
+    vendor=VENDOR,
+    before=DesideratumStatus.IN_PLAY,
+    after=DesideratumStatus.BROKEN,
+)
+
+
+@pytest.mark.spec("SHD-09-026")
+def test_a_goal_change_reads_as_its_desideratum_vendor_and_states() -> None:
+    assert view.goal_change_text(_MET, NAMES) == (
+        "Fix Ready before Public Awareness for Vendor (in play → met)"
+    )
+    assert view.goal_change_text(_RAISED, NAMES) == (
+        "Fix Ready before Public Awareness for Vendor"
+        " (in play, unlikely → in play, likely, ++)"
+    )
+
+
+@pytest.mark.spec("SHD-09-026")
+def test_a_not_beaten_line_lists_what_its_step_gained_and_lost() -> None:
+    """A step that only gained is no trade, so no trade is named."""
+    mark = _marked(
+        mark=HindsightMark.BEST,
+        option=_RM_ACCEPT,
+        band=Band.HARM_FREE,
+        layer=1,
+        deepest_layer=1,
+        goals=StepGoals(verdict=Verdict.NOT_BEATEN, gained=(_MET, _RAISED)),
+    )
+    (row,) = marks.marked_narrative_rows([narrative_line()], NAMES, [mark])
+    assert row[view.GOALS_COLUMN] == (
+        "not beaten. gained: Fix Ready before Public Awareness for Vendor"
+        " (in play → met); Fix Ready before Public Awareness for Vendor"
+        " (in play, unlikely → in play, likely, ++). lost: nothing"
+    )
+
+
+@pytest.mark.spec("SHD-09-026")
+def test_a_trade_says_what_it_traded_for_what() -> None:
+    """A step that gained one desideratum and lost another is a trade: its
+    note lists both with their state changes, then names the trade."""
+    mark = _marked(
+        mark=HindsightMark.GOOD,
+        option=_RM_ACCEPT,
+        band=Band.TRADE_OFF,
+        layer=1,
+        deepest_layer=1,
+        goals=StepGoals(
+            verdict=Verdict.NOT_BEATEN, gained=(_MET,), lost=(_EXPOSED,)
+        ),
+    )
+    assert view.goals_note(mark, NAMES) == (
+        "not beaten. gained: Fix Ready before Public Awareness for Vendor"
+        " (in play → met). lost: Public Awareness before Exploit Public for"
+        " Vendor (in play → broken). a trade: traded Public Awareness before"
+        " Exploit Public for Vendor for Fix Ready before Public Awareness for"
+        " Vendor"
+    )
+
+
+@pytest.mark.spec("SHD-09-025")
+def test_a_beaten_line_names_each_option_that_beat_it_and_where() -> None:
+    """A beating option a listed option makes reads as that option; one no
+    listed option makes reads as its joint event."""
+    goals = StepGoals(
+        verdict=Verdict.BEATEN,
+        beaten_by=(
+            BeatingOption(event="P", option=_PUBLISH, better_on=(_MET,)),
+            BeatingOption(event="F_1", better_on=(_RAISED,)),
+        ),
+    )
+    mark = _marked(
+        mark=HindsightMark.BAD,
+        option=_RM_ACCEPT,
+        band=Band.UNHELPFUL,
+        goals=goals,
+    )
+    assert view.goals_note(mark, NAMES) == (
+        "beaten by CS Public becomes aware, better on Fix Ready before"
+        " Public Awareness for Vendor (in play → met) | F_1, better on Fix"
+        " Ready before Public Awareness for Vendor (in play, unlikely → in"
+        " play, likely, ++). gained: nothing. lost: nothing"
+    )
+
+
+def test_a_line_with_no_goal_by_goal_grade_shows_none() -> None:
+    mark = _marked(mark=HindsightMark.CHANCE, note="by chance")
+    assert view.goals_note(mark, NAMES) == ""
+
+
+def test_only_a_line_whose_option_has_a_band_is_graded_goal_by_goal() -> None:
+    with pytest.raises(ValueError, match="graded goal by goal"):
+        _marked(
+            mark=HindsightMark.NEUTRAL,
+            option=_RM_ACCEPT,
+            goals=StepGoals(verdict=Verdict.NOT_BEATEN),
+        )

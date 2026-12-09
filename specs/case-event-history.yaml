@@ -8,8 +8,9 @@ description: >-
   ledger copy it reads, the fields of one event record, how each event is derived,
   the per-participant case-state sequences it projects, the data-gap labels it
   carries, and test requirements. The measures computed from the history are research
-  material and are not specified here, except the path preferences of CEH-08. Each
-  `verification:` field states the criterion a test must meet; the implementation
+  material and are not specified here, except the path preferences of CEH-08 and
+  CEH-09 and the reading of an ordering desideratum of CEH-10. Each `verification:`
+  field states the criterion a test must meet; the implementation
   names the test that meets it.
 scope:
 - prototype
@@ -2822,3 +2823,104 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: CEH-09-022
+- id: CEH-10
+  title: Reading an Ordering Desideratum
+  specs:
+  - id: CEH-10-001
+    priority: MUST
+    kind: project
+    statement: >-
+      The measures MUST read an ordering desideratum A ≺ B as ¬(B ≺ A), broken only
+      when B occurs while A has not yet occurred. So A before B, a tie, A without B,
+      and neither event all meet it.
+    rationale: >-
+      The goal behind A ≺ B is that B does not come first, so it fails at the moment B
+      occurs while A has not. An optional event, such as a mitigation, may never occur
+      in the history a desideratum prefers, and a strict reading would break it there.
+      An event that never occurs is placed after every event that does.
+    verification: >-
+      `test/measure/baselines/test_walk.py::test_a_before_b_holds_unless_b_comes_first`
+      scores one history of each kind and asserts A before B, a tie, A only and
+      neither met, and B before A and B only broken.
+    adr:
+    - ADR-0227
+  - id: CEH-10-002
+    priority: MUST
+    kind: project
+    statement: >-
+      The measures MUST read a group on the left, (A₁ ∨ A₂) ≺ B, as broken only when
+      B occurs while no member has occurred. The group orders its first member.
+    rationale: >-
+      A fallback desideratum such as "a fix or a mitigation before public awareness"
+      keeps a fallback's credit only under this reading. The conjunction
+      ¬(B ≺ A₁) ∧ ¬(B ≺ A₂) is a different claim, that no member follows B, and it
+      breaks the history that has only the fallback.
+    verification: >-
+      `test/measure/baselines/test_walk.py::test_a_group_on_the_left_orders_its_first_member`
+      asserts F ≺ P and (F ∨ M) ≺ P give a fix-first history 2 credits, a
+      mitigation-only history 1 and a history with neither 0;
+      `test/measure/baselines/test_walk.py::test_a_group_is_not_the_conjunction_of_its_members`
+      asserts a mitigation first and a fix after P meets the group and breaks the
+      conjunction.
+    relationships:
+    - rel_type: extends
+      spec_id: CEH-10-001
+    adr:
+    - ADR-0227
+  - id: CEH-10-003
+    priority: MUST
+    kind: project
+    statement: >-
+      In a recorded history, two events MUST tie only when one ledger entry records
+      both or a chance-model rule places one at the other's entry. Events of separate
+      entries are ordered by log index, however close their times.
+    rationale: >-
+      The ledger does not group the entries of one act, so a cascade that one message
+      starts is several entries. Whether B followed A within a bounded time is a path
+      preference with an allowance, such as the 24-hour allowance of ADR-0226, and a
+      time window here would count that gap twice.
+    verification: >-
+      `test/measure/scoring/test_scope.py::test_events_of_separate_entries_are_ordered_by_log_index`
+      asserts a recorded fix ready in the entry before public awareness meets F ≺ P,
+      one in the entry after it breaks F ≺ P whether a minute or no time passed
+      between the two entries, and one entry recording both meets it;
+      `test/measure/scoring/test_scope.py::test_a_vendor_made_aware_by_publication_is_aware_at_publication`
+      asserts a model rule places a forced event at the entry of the event that
+      forced it, so the two are one step of the walk's history.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-10-001
+    adr:
+    - ADR-0227
+  - id: CEH-10-004
+    priority: MUST
+    kind: project
+    statement: >-
+      Every measure that reads a desideratum MUST use the reading of CEH-10-001 and
+      CEH-10-002, for every desideratum of the catalog. These are the chance walk, the
+      implication search, the baselines, the case scores and case advice.
+    rationale: >-
+      One reading serves every desideratum, so a consumer never asks which reading a
+      desideratum takes, and the implication search never compares unlike claims.
+      The twelve's baselines are unchanged, in the current model and the 2021 report's.
+      One added desideratum does change: Ac_i ≺ F_i has baseline 1, since the walk
+      makes a fix ready only after acceptance.
+    verification: >-
+      `test/measure/baselines/test_desiderata.py::test_a_tie_in_the_walk_meets_both_orders`
+      asserts a one-vendor walk step that emits two ordered events meets each order
+      in the solved table every consumer reads;
+      `test/measure/baselines/test_walk.py::test_the_implication_search_reads_a_tie_as_met`
+      asserts the reachable ends, which the implication search and a case
+      score's best and worst read, meet a tie;
+      `test/measure/action_rules/test_generated.py::test_a_desideratum_whose_earlier_event_came_is_no_longer_open`
+      asserts case advice reads a desideratum as settled once its earlier event has
+      occurred, and a group as open until a member or the later event has;
+      `test/measure/advice/test_judgment.py::test_a_group_on_the_left_needs_any_one_of_its_members`
+      asserts case advice asks for any one member of a group.
+    relationships:
+    - rel_type: extends
+      spec_id: CEH-10-001
+    - rel_type: extends
+      spec_id: CEH-10-002
+    adr:
+    - ADR-0227

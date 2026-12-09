@@ -96,7 +96,8 @@ print(baseline_comparison_table())
 In the current model, a fix is ready only after the vendor's report has passed through Accepted.
 A report that is Deferred or Closed allows a fix only if it was Accepted before, so the walk follows the report's history, not only its present state (CSB-18-001).
 The rule limits only the walk's step to $\evF$.
-A case whose vendor made its fix ready after a deferral, with no acceptance, is still scored from where it stands, and $\evAc_i \prec \evF_i$ counts that failure ([Acceptance before a fix](handling_and_completion.md#acceptance-before-a-fix)).
+A case whose vendor made its fix ready after a deferral, with no recorded acceptance, is still scored from where it stands: the fix implies an acceptance that was not observed ([Acceptance before a fix](handling_and_completion.md#acceptance-before-a-fix)).
+The walk itself never breaks $\evAc_i \prec \evF_i$, so its baseline is 1 and its weight is 0.
 So each of the twelve that orders $\evF$ or $\evD$ is rarer by chance than in 2021, by a fixed factor: 5/64 when it ends at $\evP$, and 4/27 when it ends at $\evX$ or $\evA$.
 The other six keep their 2021 baselines.
 $\evD \prec \evP$ and $\evF \prec \evP$ are the two rarest of the twelve in both models.
@@ -238,8 +239,8 @@ Case advice uses the same six statuses for the state of a desideratum after an o
 
 | Status | Meaning |
 |---|---|
-| Met | Its first event has happened before its second, so every completion meets it |
-| Broken | Its second event came first, or in the same step as its first, so no completion meets it, whatever the scope of the completions; or neither event has decided it, some completions enter its scope, and no completion meets it |
+| Met | Its first event has happened, before its second or in the same step, so every completion meets it |
+| Broken | Its second event came while its first had not, so no completion meets it, whatever the scope of the completions; or neither event has decided it, some completions enter its scope, and no completion meets it |
 | In play | Neither event has decided it, and some completions meet it |
 | No longer applies | Neither event has decided it, and no completion that the case can still reach enters its scope, so it is neither met nor broken |
 | Unknown | It orders an event that the case's source cannot observe, so the record cannot say whether that event happened |
