@@ -145,6 +145,36 @@ def _as_json(body: dict[str, Any]) -> str:
     return json.dumps(body, sort_keys=True)
 
 
+def outbound_body(activity: as_Activity) -> dict[str, Any]:
+    """*activity* as its sender's outbox would send it."""
+    return cast(dict[str, Any], json.loads(dump_outbound_body(activity)))
+
+
+def carries(
+    body: dict[str, Any], activity_type: str, object_type: str
+) -> bool:
+    """Whether *body* is an *activity_type* whose ``object`` is an inline
+    *object_type*."""
+    carried = body.get("object")
+    return (
+        body.get("type") == activity_type
+        and isinstance(carried, dict)
+        and carried.get("type") == object_type
+    )
+
+
+def ledger_chain(dl: SqliteDataLayer, case_id: str) -> list[tuple[int, str]]:
+    """*dl*'s ledger for *case_id* as ``(log_index, entry_hash)`` pairs."""
+    return [(e.log_index, e.entry_hash) for e in ledger_entries(dl, case_id)]
+
+
+def _require_queued(ids: Collection[str], queued: Collection[str]) -> None:
+    """Fail when an id in *ids* names no queued item, so a mistyped id
+    cannot leave a delivery or a loss silently empty."""
+    missing = [i for i in ids if i not in queued]
+    assert not missing, f"not queued: {missing}"
+
+
 def commit_entries_in_act(
     datalayer: SqliteDataLayer,
     case_id: str,
@@ -528,11 +558,10 @@ class LedgerNetwork:
         other pending item stays queued, in its order.
         """
         dl = self.stores[sender]
-        lost = {
-            a.id_
-            for a in self.queued(sender, to=to, type_=type_)
-            if ids is None or a.id_ in ids
-        }
+        queued = {a.id_ for a in self.queued(sender, to=to, type_=type_)}
+        if ids is not None:
+            _require_queued(ids, queued)
+        lost = queued if ids is None else set(ids)
         kept: list[str] = []
         while (activity_id := dl.outbox_pop()) is not None:
             if activity_id not in lost:
@@ -556,9 +585,9 @@ class LedgerNetwork:
             activity.id_: activity
             for activity in self.queued(sender, to=to, type_=type_)
         }
-        chosen = (
-            list(queued) if ids is None else [i for i in ids if i in queued]
-        )
+        if ids is not None:
+            _require_queued(ids, queued)
+        chosen = list(queued) if ids is None else list(ids)
         verdicts = []
         for activity_id in chosen:
             key = (to, activity_id)

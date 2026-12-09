@@ -1864,13 +1864,15 @@ groups:
       CASE_MANAGER commits one. In
       `test/core/use_cases/received/test_replica_ledger_gaps.py`,
       `test_a_received_case_activity_gives_a_replica_no_entry` delivers a participant's
-      `Add(Note)` and its P report to a replica.
+      `Add(Note)` and its P report to a replica, which refuses both.
+      `test_an_applied_case_activity_gives_a_replica_no_entry` has the replica apply the
+      CASE_MANAGER's relayed embargo-revision `Invite`.
       `test_a_case_copy_gives_a_replica_no_entry` has the replica apply the
       CASE_MANAGER's `Announce(VulnerabilityCase)`.
       `test_a_replicas_own_trigger_writes_no_entry` runs the replica's own add-note and
       add-participant-status triggers. Each asserts that the replica's store gains no
-      ledger entry, and that the CASE_MANAGER's `Add(CaseLedgerEntry)` then gives it
-      one. `test_case_actor_spoofed_sender_fails` in
+      ledger entry for any case, and that the CASE_MANAGER's `Add(CaseLedgerEntry)` then
+      gives it one. `test_case_actor_spoofed_sender_fails` in
       `test/core/behaviors/sync/test_add_log_entry_tree.py` and
       `test_announce_from_non_case_actor_is_refused` in
       `test/core/use_cases/received/test_sync.py` assert that a ledger `Add` from an

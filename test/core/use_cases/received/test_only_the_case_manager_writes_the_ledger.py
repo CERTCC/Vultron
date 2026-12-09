@@ -20,8 +20,7 @@ case state a replica holds, which follows the CASE_MANAGER's ledger and
 nothing else (CLP-04-006).
 """
 
-import json
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
@@ -34,10 +33,6 @@ from test.support.ledger_rebuild import (
 from test.support.objects import authored_at
 from test.support.received import peer_position
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.adapters.outbox_sealed_body import (
-    dump_outbound_body,
-    read_sealed_body_dict,
-)
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.cs import CS_pxa
@@ -50,7 +45,6 @@ from vultron.wire.as2.factories import (
     reject_log_entry_activity,
     rm_engage_case_activity,
 )
-from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 
 from ._ledger_network import (
     BYSTANDER,
@@ -59,19 +53,19 @@ from ._ledger_network import (
     PROPOSER,
     REPLICAS,
     LedgerNetwork,
+    carries,
+    ledger_chain,
     note_add,
+    outbound_body,
 )
 from ._owner_triggers import (
     OwnerTrigger,
     add_note,
     add_status,
+    new_bodies,
     owner_network,
     remove_participant,
 )
-
-
-def _body(activity: as_Activity) -> dict[str, Any]:
-    return cast(dict[str, Any], json.loads(dump_outbound_body(activity)))
 
 
 def _remove_the_proposer(
@@ -86,23 +80,25 @@ def _owner_runs(net: LedgerNetwork, *triggers: OwnerTrigger) -> None:
         run_in_act(trigger(net.stores[OWNER], net.case_id))
 
 
-def _ledger_adds(dl: SqliteDataLayer) -> list[str]:
-    """The ids of the ``Add(CaseLedgerEntry)`` items *dl* queued."""
-    found = []
-    for activity_id in dl.outbox_list():
-        body = read_sealed_body_dict(dl, activity_id) or {}
-        carried = body.get("object")
-        if (
+def _ledger_adds(net: LedgerNetwork, sender: str) -> list[str]:
+    """The ids of the ``Add`` items *sender* queued that carry a ledger
+    entry, inline or by reference to an entry any store holds
+    (SYNC-02-004)."""
+    entry_ids = {
+        entry.id_
+        for dl in net.stores.values()
+        for entry in dl.list_objects("CaseLedgerEntry")
+    }
+    return [
+        body["id"]
+        for body in new_bodies(net.stores[sender], set())
+        if carries(body, "Add", "CaseLedgerEntry")
+        or (
             body.get("type") == "Add"
-            and isinstance(carried, dict)
-            and carried.get("type") == "CaseLedgerEntry"
-        ):
-            found.append(activity_id)
-    return found
-
-
-def _chain(dl: SqliteDataLayer, case_id: str) -> list[tuple[int, str]]:
-    return [(e.log_index, e.entry_hash) for e in ledger_entries(dl, case_id)]
+            and isinstance(body.get("object"), str)
+            and body["object"] in entry_ids
+        )
+    ]
 
 
 def _replay_request(net: LedgerNetwork, *, to: str) -> dict[str, Any]:
@@ -110,7 +106,7 @@ def _replay_request(net: LedgerNetwork, *, to: str) -> dict[str, Any]:
     stating no position: the request a CASE_MANAGER answers by replaying
     its ledger (SYNC-03-002), sent here to *to*."""
     (first, *_rest) = ledger_entries(net.stores[MANAGER], net.case_id)
-    return _body(
+    return outbound_body(
         reject_log_entry_activity(
             first,
             ledger_position=peer_position(""),
@@ -139,7 +135,7 @@ def test_no_replica_emits_an_entry_whatever_it_does() -> None:
         _owner_runs(net, trigger)
         net.deliver_applied(OWNER, to=MANAGER)
     # A peer's assertion delivered to a replica is not committed there.
-    peer_note = _body(
+    peer_note = outbound_body(
         note_add(net.case_id, "sole-writer-peer", actor=BYSTANDER, to=[OWNER])
     )
     assert net.receive(OWNER, peer_note).disposition is (
@@ -150,14 +146,14 @@ def test_no_replica_emits_an_entry_whatever_it_does() -> None:
     # A replay request sent to a replica gets no entry back from it.
     net.receive(OWNER, _replay_request(net, to=OWNER))
 
-    manager_adds = _ledger_adds(net.stores[MANAGER])
-    manager_chain = _chain(net.stores[MANAGER], net.case_id)
+    manager_adds = _ledger_adds(net, MANAGER)
+    manager_chain = ledger_chain(net.stores[MANAGER], net.case_id)
     assert len(manager_chain) >= 3
     assert manager_adds, "the CASE_MANAGER broadcast no entry"
     for replica in REPLICAS:
         dl = net.stores[replica]
-        assert _ledger_adds(dl) == [], replica
-        assert _chain(dl, net.case_id) == manager_chain, replica
+        assert _ledger_adds(net, replica) == [], replica
+        assert ledger_chain(dl, net.case_id) == manager_chain, replica
         stored = {e.id_ for e in dl.list_objects("CaseLedgerEntry")}
         committed = {
             e.id_ for e in net.stores[MANAGER].list_objects("CaseLedgerEntry")
@@ -226,12 +222,13 @@ def test_a_replicas_own_triggers_change_no_membership_or_state() -> None:
 @pytest.mark.spec("CLP-04-006")
 def test_a_replica_equals_its_rebuild_from_the_ledger_alone() -> None:
     """The bystander's replica is sent its peers' P report and engagement
-    directly, and refuses both.  After the CASE_MANAGER's ledger is
-    applied, its case file equals that of a replica built in an empty store
-    from the ledger alone: nothing the direct deliveries carried is in it."""
+    directly, and refuses both: its membership and state are unchanged.
+    After the CASE_MANAGER's ledger is applied, its case file equals that of
+    a replica built in an empty store from the ledger alone."""
     net = owner_network(
         "https://example.org/cases/sole-writer-rebuild", EM.NONE
     )
+    before = _membership_and_state(net, BYSTANDER)
     for activity in (
         net.pxa_report(OWNER, CS_pxa.Pxa, to=[MANAGER, BYSTANDER]),
         rm_engage_case_activity(
@@ -241,13 +238,14 @@ def test_a_replica_equals_its_rebuild_from_the_ledger_alone() -> None:
             at=authored_at(),
         ),
     ):
-        body = net.delivered_body(_body(activity))
+        body = net.delivered_body(outbound_body(activity))
         assert net.receive(BYSTANDER, body).disposition is (
             HandlerDisposition.REFUSED
         )
         assert net.receive(MANAGER, body).disposition is (
             HandlerDisposition.APPLIED
         )
+    assert _membership_and_state(net, BYSTANDER) == before
     net.replay_ledger(BYSTANDER)
 
     seed = net.rebuild_seed

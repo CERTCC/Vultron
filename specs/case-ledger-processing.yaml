@@ -83,7 +83,8 @@ groups:
       `test/core/use_cases/received/test_only_the_case_manager_writes_the_ledger.py`,
       runs the replicas' own case-changing triggers, delivers a peer's assertion to a
       replica directly and sends a replica a request to replay the ledger. It asserts
-      that only the CASE_MANAGER's outbox holds an `Add(CaseLedgerEntry)`, and that
+      that only the CASE_MANAGER's outbox holds an `Add` of a ledger entry, inline or by
+      reference, and that
       every entry each replica stores is one the CASE_MANAGER committed, at the same
       index with the same hash.
     stories:
@@ -707,7 +708,8 @@ groups:
       status and remove-participant triggers and asserts that its roster, removals, RM
       states, case statuses and CS state change only when the CASE_MANAGER's entries are
       applied. `test_a_replica_equals_its_rebuild_from_the_ledger_alone` sends a replica
-      its peers' P report and engagement directly, asserts that it refuses both, and
+      its peers' P report and engagement directly, asserts that it refuses both and that
+      its roster, removals, RM states, case statuses and CS state are unchanged, and
       asserts that after the ledger is applied its case file equals one rebuilt from the
       ledger alone in an empty store.
     stories:
@@ -4526,7 +4528,8 @@ groups:
       both, interleaved, then reads every entry in the store and splits them by the case
       each names. It asserts that each case's entries run from index 0 with no gap, each
       linked to the one before it and the first to that case's own genesis hash, and
-      that each case's chain commits only acts sent for that case.
+      that each case's chain commits every act sent for that case and none sent for the
+      other.
       `test_a_commit_of_another_cases_act_into_this_ledger_is_refused` hands the commit
       tree, for one case, an act whose `context` names the other case, and asserts that
       the commit fails and that neither ledger gains an entry.

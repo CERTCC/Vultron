@@ -38,6 +38,7 @@ from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.note import VultronNote
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.sync_helpers import ledger_tail_position
+from vultron.errors import VultronValidationError
 
 from ._ledger_network import BYSTANDER, MANAGER, OWNER, LedgerNetwork
 from ._owner_triggers import (
@@ -97,7 +98,9 @@ def test_the_owners_stub_summary_trigger_is_refused_and_writes_nothing() -> (
     """
     net = owner_network("https://example.org/cases/owner-stub-summary-refused")
 
-    assert_the_owner_is_refused(net, set_stub_summary, "CASE_MANAGER")
+    assert_the_owner_is_refused(
+        net, set_stub_summary, "CASE_MANAGER", VultronValidationError
+    )
 
 
 def _owner_note_reaches_the_case_manager(net: LedgerNetwork) -> str:

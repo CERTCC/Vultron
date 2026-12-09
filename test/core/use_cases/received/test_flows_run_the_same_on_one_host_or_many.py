@@ -16,15 +16,20 @@ Every actor in a :class:`LedgerNetwork` is under one authority
 (``example.org``), so they are co-located: a tree may open a sibling
 actor's store (``store_for_actor``, ``clone_for_actor``).  Each test here
 runs one Case Owner flow twice, once that way and once with an authority per
-actor, as when each actor runs on its own host, where no sibling store can
-be opened.  A flow is the Owner's trigger, then every message the actors
-then send each other, delivered until none is left; an invitation flow
-goes on with the invitee's answer, delivered the same way.
+actor, as when each actor runs on its own host.  A flow is the Owner's
+trigger, then every message the actors then send each other, delivered
+until none is left; an invitation flow goes on with the invitee's answer,
+delivered the same way.
 
-The flow must end the same in both runs, every replica holding exactly the
-CASE_MANAGER's case file and ledger (PCR-01-003), and no actor may open
-another actor's store in either run, so whatever reached a replica reached
-it as a delivered message (PCR-01-004).
+The check that a flow does not depend on a shared host is a spy on
+``SqliteDataLayer.clone_for_actor``, through which every sibling store is
+opened: no actor may open another actor's store in either run, so whatever
+reached a replica reached it as a delivered message (PCR-01-004).  The
+authority per actor of the second run refuses only an open that asks
+``require_same_authority``, and the flows make none for a sibling, so the
+two runs agree as long as the spy stays empty; comparing them guards that
+seam.  Within each run every replica must hold exactly the CASE_MANAGER's
+case file and ledger (PCR-01-003).
 """
 
 from collections.abc import Callable
@@ -61,11 +66,13 @@ from ._ledger_network import (
     NETWORKS,
     OWNER,
     LedgerNetwork,
+    ledger_chain,
     rebuild_every_network,
 )
 from ._owner_triggers import (
     NEWCOMER,
     OwnerTrigger,
+    OwnerTriggerUseCase,
     Setup,
     accept_embargo,
     accept_recommendation,
@@ -135,7 +142,7 @@ def _newcomer_answers(accept: bool) -> Answer:
         _settle(net)
         invite_id = received_activity_id(dl, "Invite", "VulnerabilityCase")
         if accept:
-            use_case: Any = SvcAcceptCaseInviteUseCase(
+            use_case: OwnerTriggerUseCase = SvcAcceptCaseInviteUseCase(
                 dl,
                 AcceptCaseInviteTriggerRequest(
                     actor_id=NEWCOMER, invite_id=invite_id
@@ -211,13 +218,6 @@ def _summary(net: LedgerNetwork, holder: str) -> dict[str, Any]:
     }
 
 
-def _chain(net: LedgerNetwork, holder: str) -> list[tuple[int, str]]:
-    return [
-        (entry.log_index, entry.entry_hash)
-        for entry in ledger_entries(net.stores[holder], net.case_id)
-    ]
-
-
 def _replicas(net: LedgerNetwork) -> list[str]:
     """Every actor the CASE_MANAGER still sends the case to: on its roster,
     holding the case, and not gone (its own RM ``CLOSED``).
@@ -238,13 +238,16 @@ def _replicas(net: LedgerNetwork) -> list[str]:
 def _assert_converged(net: LedgerNetwork) -> None:
     """Each replica holds exactly the CASE_MANAGER's case file and ledger."""
     manager_dl = net.stores[MANAGER]
-    assert _chain(net, MANAGER), "the CASE_MANAGER recorded nothing"
+    manager_chain = ledger_chain(net.stores[MANAGER], net.case_id)
+    assert manager_chain, "the CASE_MANAGER recorded nothing"
     for replica in _replicas(net):
         assert (
             case_file_differences(manager_dl, net.stores[replica], net.case_id)
             == []
         ), replica
-        assert _chain(net, replica) == _chain(net, MANAGER), replica
+        assert (
+            ledger_chain(net.stores[replica], net.case_id) == manager_chain
+        ), replica
 
 
 def _run_flow(
@@ -498,16 +501,16 @@ def test_a_flow_ends_the_same_on_one_host_or_one_host_per_actor(
     monkeypatch: pytest.MonkeyPatch,
     opened_stores: list[str],
 ) -> None:
-    """The flow's deliveries are applied alike and leave every store with
-    the same case in both deployments; in each run every replica holds
-    exactly the CASE_MANAGER's case file and ledger; and no actor opened
-    another actor's store.
+    """No actor opened another actor's store in either deployment; in
+    each run every replica holds exactly the CASE_MANAGER's case file and
+    ledger; and the flow's deliveries are applied alike and leave every
+    store with the same case in both deployments.
 
-    The co-located run comes first, so a flow that worked only by reading a
-    sibling's store, or that left something only a shared host could carry,
-    ends differently in the second run, where each actor is on a host of its
-    own (PCR-01-003).  The store spy covers both runs: what a replica holds
-    came to it in a delivered message (PCR-01-004).
+    The store spy covers both runs and is what fails for a flow that reads
+    a sibling's store: what a replica holds came to it in a delivered
+    message (PCR-01-004).  A store opened with ``require_same_authority``
+    is refused in the second run, so a flow that came to rely on one would
+    end differently there (PCR-01-003).
     """
     runs: dict[str, dict[str, Any]] = {
         ONE_HOST: _run_flow(trigger, em_state, setup, answer, ONE_HOST)

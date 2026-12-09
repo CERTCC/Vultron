@@ -193,15 +193,15 @@ def test_the_owners_other_triggers_ask_the_case_manager_and_leave_its_copy_alone
     ("trigger", "reason"),
     [
         # The case owner ends an embargo by terminating it (MSM-07-036).
-        pytest.param(withdraw_embargo, "case owner", id="withdraw-embargo"),
+        pytest.param(withdraw_embargo, "MSM-07-036", id="withdraw-embargo"),
         # The case owner invites; it does not suggest (CM-17-007).
-        pytest.param(suggest_actor, "Case Owner", id="suggest-actor"),
+        pytest.param(suggest_actor, "CM-17-007", id="suggest-actor"),
         # Only the CASE_MANAGER decides a content offer (CM-34-004).
         pytest.param(
-            accept_content_offer, "CASE_MANAGER", id="accept-content-offer"
+            accept_content_offer, "CM-34-004", id="accept-content-offer"
         ),
         pytest.param(
-            reject_content_offer, "CASE_MANAGER", id="reject-content-offer"
+            reject_content_offer, "CM-34-004", id="reject-content-offer"
         ),
     ],
 )

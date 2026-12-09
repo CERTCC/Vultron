@@ -77,18 +77,23 @@ groups:
       needs nothing from the receiver's store, which a separate host would not give it.
       An integration test,
       `test/core/use_cases/received/test_flows_run_the_same_on_one_host_or_many.py::test_a_flow_ends_the_same_on_one_host_or_one_host_per_actor`,
-      runs twenty-nine flows twice, one store per actor: once with every actor under one
+      runs each flow twice, one store per actor: once with every actor under one
       authority, so a tree could open a sibling's store, and once with an authority per
       actor, as on separate hosts. Each flow is the Owner's trigger, then every message
       the actors send each other, delivered until none is left; two of the invite-actor
       flows go on with the invitee, on a store of its own, accepting or declining the
       Invite. The flows are every case-changing trigger the PCR-03-002 tests run for a
-      Case Owner that asks the CASE_MANAGER, and the invitee's two answers. It asserts
-      that each flow ends the same in both runs: the same delivery outcomes, and the
-      same roster, RM, consent, embargo, note, report and ledger facts at every actor.
-      Within each run it asserts that every replica the CASE_MANAGER still sends the
-      case to holds exactly the CASE_MANAGER's case file and the same ledger chain,
-      entry by entry. `test_the_host_per_actor_deployment_refuses_a_sibling_store` in
+      Case Owner that asks the CASE_MANAGER, and the invitee's two answers. A spy on
+      `SqliteDataLayer.clone_for_actor`, through which every sibling store is opened,
+      must record no store opened for another actor in either run; it is the check
+      that fails for a flow that reads a sibling's store. Within each run it asserts
+      that every replica the CASE_MANAGER still sends the case to holds exactly the
+      CASE_MANAGER's case file and the same ledger chain, entry by entry. It also
+      asserts that each flow ends the same in both runs: the same delivery outcomes,
+      and the same roster, RM, consent, embargo, note, report and ledger facts at every
+      actor. The second run refuses only a store opened with `require_same_authority`,
+      and the flows open none for a sibling, so that comparison guards that one seam.
+      `test_the_host_per_actor_deployment_refuses_a_sibling_store` in
       the same file asserts that the second deployment refuses to open another actor's
       store. Report validation, which sets up the CaseActor, is not run in both
       deployments.
@@ -116,12 +121,12 @@ groups:
       did not carry. `test_a_flow_ends_the_same_on_one_host_or_one_host_per_actor` in
       `test/core/use_cases/received/test_flows_run_the_same_on_one_host_or_many.py`
       records every call to `SqliteDataLayer.clone_for_actor` that opens a store for
-      another actor, the one way a tree opens a sibling's store, across twenty-nine Case
-      Owner and invitee flows, each run with all actors co-located and with an actor per
-      host. It asserts that no such store is opened, and that every replica the
-      CASE_MANAGER still sends the case to ends holding exactly the CASE_MANAGER's case
-      file and ledger chain. What reaches a replica therefore reaches it as a delivered
-      message.
+      another actor, the one way a tree opens a sibling's store, across every Case
+      Owner and invitee flow it runs, each run with all actors co-located and with an
+      actor per host. It asserts that no such store is opened, and that every replica
+      the CASE_MANAGER still sends the case to ends holding exactly the CASE_MANAGER's
+      case file and ledger chain. What reaches a replica therefore reaches it as a
+      delivered message.
     relationships:
     - rel_type: implements
       spec_id: PCR-01-003

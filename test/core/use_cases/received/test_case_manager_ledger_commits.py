@@ -20,7 +20,6 @@ whatever time it claims (CLP-15-005), in the ledger of the one case it
 names (CLP-14-004).
 """
 
-import json
 from datetime import datetime, timedelta
 
 import pytest
@@ -31,7 +30,6 @@ from test.support.ledger import ledger_entries
 from test.support.ledger_commit import seeded_commit_tree
 from test.support.objects import authored_at
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
-from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.states.cs import CS_pxa
@@ -47,6 +45,7 @@ from ._ledger_network import (
     OWNER,
     LedgerNetwork,
     note_add,
+    outbound_body,
 )
 
 
@@ -217,7 +216,7 @@ def test_a_commit_of_another_cases_act_into_this_ledger_is_refused() -> None:
             case_id=one.case_id,
             object_id=foreign.id_,
             semantic_type="add_note_to_case",
-            payload_snapshot=json.loads(dump_outbound_body(foreign)),
+            payload_snapshot=outbound_body(foreign),
         ),
         actor_id=MANAGER,
         sync_port=SyncActivityAdapter(dl),

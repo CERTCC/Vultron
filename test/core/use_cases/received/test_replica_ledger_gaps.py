@@ -29,7 +29,7 @@ entries on their way to a replica:
 
 import json
 from collections.abc import Callable
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
@@ -42,7 +42,6 @@ from vultron.adapters.driven.datalayer_sqlite.engine import fresh_memory_url
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
-from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models.held_ledger_announce import HeldLedgerAnnounce
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.use_case_result import HandlerDisposition
@@ -58,11 +57,13 @@ from vultron.core.use_cases.triggers.note import SvcAddNoteToCaseUseCase
 from vultron.core.use_cases.triggers.requests import (
     AcceptFullCaseInviteTriggerRequest,
 )
-from vultron.errors import VultronError, VultronInvalidStateTransitionError
+from vultron.errors import (
+    VultronBTInternalError,
+    VultronInvalidStateTransitionError,
+)
 from vultron.wire.as2.factories import (
     rm_invite_to_full_case_activity,
 )
-from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -74,9 +75,19 @@ from ._ledger_network import (
     MANAGER,
     OWNER,
     LedgerNetwork,
+    ledger_chain,
     note_add,
+    outbound_body,
 )
-from ._owner_triggers import add_note, add_status, new_bodies, trigger_ports
+from ._owner_triggers import (
+    OwnerTrigger,
+    add_note,
+    add_status,
+    new_bodies,
+    owner_network,
+    proposer_revises,
+    trigger_ports,
+)
 
 #: How many entries the CASE_MANAGER's ledger holds before each test acts.
 _ENTRIES = 3
@@ -152,13 +163,13 @@ def _deliver_only(
     )
 
 
-def _body(activity: as_Activity) -> dict[str, Any]:
-    """*activity* as its sender's outbox would send it."""
-    return cast(dict[str, Any], json.loads(dump_outbound_body(activity)))
-
-
 def _indices(dl: SqliteDataLayer, case_id: str) -> list[int]:
     return [e.log_index for e in ledger_entries(dl, case_id)]
+
+
+def _every_entry_id(dl: SqliteDataLayer) -> set[str]:
+    """Every ledger entry *dl* stores, whatever case it names."""
+    return {entry.id_ for entry in dl.list_objects("CaseLedgerEntry")}
 
 
 def _hold_full_case_invite(
@@ -240,8 +251,11 @@ def test_a_gapped_case_manager_refuses_its_own_note() -> None:
     queued_before = set(dl.outbox_list())
 
     # The ledger is the CASE_MANAGER's own, so its refusal leaves the
-    # trigger as internal (VultronLedgerCommitRefusedError).
-    with pytest.raises(VultronError, match="CheckEntryFreshness"):
+    # trigger as internal, carrying the commit's refusal.
+    with pytest.raises(
+        VultronBTInternalError,
+        match=r"VultronLedgerCommitRefusedError.*CheckEntryFreshness",
+    ):
         run_in_act(_note_trigger(dl, MANAGER, net.case_id, 99))
 
     assert _indices(dl, net.case_id) == [0, 2]
@@ -307,14 +321,14 @@ def test_a_lagging_contiguous_prefix_passes_the_gate() -> None:
 
 def _owner_note_to_bystander(net: LedgerNetwork) -> dict[str, Any]:
     """The Owner's ``Add(Note)``, sent to the bystander directly."""
-    return _body(
+    return outbound_body(
         note_add(net.case_id, "sent-to-a-peer", actor=OWNER, to=[BYSTANDER])
     )
 
 
 def _owner_pxa_to_bystander(net: LedgerNetwork) -> dict[str, Any]:
     """The Owner's P report, sent to the bystander directly."""
-    return _body(net.pxa_report(OWNER, CS_pxa.Pxa, to=(BYSTANDER,)))
+    return outbound_body(net.pxa_report(OWNER, CS_pxa.Pxa, to=(BYSTANDER,)))
 
 
 type ReceivedBody = Callable[[LedgerNetwork], dict[str, Any]]
@@ -336,14 +350,36 @@ def test_a_received_case_activity_gives_a_replica_no_entry(
     its next entry then does."""
     net = _network("https://example.org/cases/received-gives-no-entry", 1)
     dl = net.stores[BYSTANDER]
-    before = ledger_entries(dl, net.case_id)
+    before = _every_entry_id(dl)
 
     verdict = net.receive(BYSTANDER, body_of(net))
 
     assert verdict.disposition is HandlerDisposition.REFUSED, verdict.reason
-    assert ledger_entries(dl, net.case_id) == before
+    assert _every_entry_id(dl) == before
     _deliver_only(net, BYSTANDER, [0])
     assert _indices(dl, net.case_id) == [0]
+
+
+@pytest.mark.spec("SYNC-13-006")
+def test_an_applied_case_activity_gives_a_replica_no_entry() -> None:
+    """The CASE_MANAGER relays a proposer's embargo revision to the
+    bystander as an Invite, which the bystander applies.  Applying it
+    writes no ledger entry there; the CASE_MANAGER's ``Add``s then give the
+    bystander its entries, the revision's among them."""
+    net = owner_network("https://example.org/cases/applied-gives-no-entry")
+    proposer_revises(net)
+    dl = net.stores[BYSTANDER]
+    assert _every_entry_id(dl) == set()
+
+    assert net.deliver_applied(MANAGER, to=BYSTANDER, type_="Invite") == [
+        "Invite"
+    ]
+
+    assert _every_entry_id(dl) == set()
+    assert net.replay_ledger(BYSTANDER)
+    assert ledger_chain(dl, net.case_id) == ledger_chain(
+        net.stores[MANAGER], net.case_id
+    )
 
 
 @pytest.mark.spec("SYNC-13-006")
@@ -390,7 +426,7 @@ def test_a_case_copy_gives_a_replica_no_entry() -> None:
         copied = net.receive(OWNER, body)
         assert copied.disposition is HandlerDisposition.APPLIED, copied.reason
 
-    assert ledger_entries(owner_dl, net.case_id) == []
+    assert _every_entry_id(owner_dl) == set()
     assert net.replay_ledger(OWNER)
     assert ledger_entries(owner_dl, net.case_id) == ledger_entries(
         net.stores[MANAGER], net.case_id
@@ -406,7 +442,7 @@ def test_a_case_copy_gives_a_replica_no_entry() -> None:
     ],
 )
 def test_a_replicas_own_trigger_writes_no_entry(
-    trigger: Callable[[SqliteDataLayer, str], Any],
+    trigger: OwnerTrigger,
 ) -> None:
     """The Owner's own case-changing trigger writes no ledger entry into
     its store: the entry for its change reaches it only in the
@@ -416,7 +452,7 @@ def test_a_replicas_own_trigger_writes_no_entry(
 
     run_in_act(trigger(dl, net.case_id))
 
-    assert ledger_entries(dl, net.case_id) == []
+    assert _every_entry_id(dl) == set()
     net.deliver_applied(OWNER, to=MANAGER)
     assert net.replay_ledger(OWNER)
     assert ledger_entries(dl, net.case_id) == ledger_entries(

@@ -33,14 +33,13 @@ from test.support.addressing import addressees
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.products import PRODUCT_ID, product
-from test.support.use_case_ports import use_case_ports
+from test.support.use_case_ports import UseCasePorts, use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.outbox_sealed_body import (
-    dump_outbound_body,
     read_sealed_body_dict,
 )
 from vultron.core.models._helpers import _as_id
@@ -127,7 +126,7 @@ from vultron.core.use_cases.triggers.requests import (
     WithdrawEmbargoTriggerRequest,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronError
+from vultron.errors import VultronRefusalError
 from vultron.wire.as2.factories import em_propose_embargo_activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
@@ -142,6 +141,8 @@ from ._ledger_network import (
     OWNER,
     PROPOSER,
     LedgerNetwork,
+    carries,
+    outbound_body,
 )
 
 
@@ -175,13 +176,20 @@ def owner_network(case_id: str, em_state: EM = EM.ACTIVE) -> LedgerNetwork:
     return net
 
 
-def trigger_ports(dl: SqliteDataLayer) -> dict[str, Any]:
+class TriggerPorts(UseCasePorts):
+    """The port keywords a BT-backed trigger is built with."""
+
+    trigger_activity: TriggerActivityAdapter
+    clock: SystemClock
+
+
+def trigger_ports(dl: SqliteDataLayer) -> TriggerPorts:
     """The ports a BT-backed trigger is built with, over *dl*."""
-    return {
-        "trigger_activity": TriggerActivityAdapter(dl),
-        "clock": SystemClock(),
+    return TriggerPorts(
+        trigger_activity=TriggerActivityAdapter(dl),
+        clock=SystemClock(),
         **use_case_ports(dl),
-    }
+    )
 
 
 def add_note(
@@ -434,12 +442,7 @@ def received_activity_id(
         body = json.loads(
             cast(ReceivedActivityRecord, record).received_body or "{}"
         )
-        carried = body.get("object")
-        if (
-            body.get("type") == activity_type
-            and isinstance(carried, dict)
-            and carried.get("type") == object_type
-        ):
+        if carries(body, activity_type, object_type):
             found.append(str(body["id"]))
     (activity_id,) = found
     return activity_id
@@ -650,17 +653,12 @@ def withdraw_ownership_transfer(
     dl: SqliteDataLayer, case_id: str
 ) -> SvcWithdrawCaseOwnershipTransferUseCase:
     """The Owner withdraws the ownership-transfer Offer it sent."""
-    offers = []
-    for activity_id in dl.outbox_list():
-        body = read_sealed_body_dict(dl, activity_id) or {}
-        carried = body.get("object")
-        if (
-            body.get("type") == "Offer"
-            and isinstance(carried, dict)
-            and carried.get("type") == "VulnerabilityCase"
-        ):
-            offers.append(str(body["id"]))
-    (offer_id,) = offers
+    (offer,) = [
+        body
+        for body in new_bodies(dl, set())
+        if carries(body, "Offer", "VulnerabilityCase")
+    ]
+    offer_id = str(offer["id"])
     return SvcWithdrawCaseOwnershipTransferUseCase(
         dl,
         WithdrawCaseOwnershipTransferTriggerRequest(
@@ -693,7 +691,7 @@ def proposer_revises(net: LedgerNetwork) -> None:
         id_=f"{net.case_id}/embargo_proposals/revision",
         at=authored_at(),
     )
-    verdict = net.receive(MANAGER, json.loads(dump_outbound_body(proposal)))
+    verdict = net.receive(MANAGER, outbound_body(proposal))
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
     net.deliver_applied(MANAGER, to=OWNER)
     assert net.case(OWNER).proposed_embargo_ids == [revision.id_]
@@ -849,15 +847,20 @@ def assert_the_owner_asks_the_case_manager(
 
 
 def assert_the_owner_is_refused(
-    net: LedgerNetwork, trigger: OwnerTrigger, match: str
+    net: LedgerNetwork,
+    trigger: OwnerTrigger,
+    match: str,
+    error: type[VultronRefusalError] = VultronRefusalError,
 ) -> None:
-    """Run the Owner's *trigger*; require that it is refused with a reason
-    matching *match*, and that its case file and outbox are unchanged."""
+    """Run the Owner's *trigger*; require that it is refused, raising
+    *error* with a reason matching *match*, and that its case file and
+    outbox are unchanged.  A refusal is the Owner's fault, so an internal
+    error does not count, whatever its text."""
     dl = net.stores[OWNER]
     before = case_file(dl, net.case_id)
     queued_before = set(dl.outbox_list())
 
-    with pytest.raises(VultronError, match=match):
+    with pytest.raises(error, match=match):
         run_in_act(trigger(dl, net.case_id))
 
     assert case_file(dl, net.case_id) == before
