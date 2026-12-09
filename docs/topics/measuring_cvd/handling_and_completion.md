@@ -37,14 +37,15 @@ Neither desideratum names an exposure event, so both order steps of the vendors'
 ### Acceptance before a fix
 
 $\evAc_i \prec \evF_i$ asks a vendor to accept its report before its fix is ready, rather than defer or close it first.
-The protocol enforces it only in part.
-A vendor can report fix readiness only when its Report Management (RM) state is Accepted, Deferred, or Closed (CSB-18-001).
-But the RM state can go from Valid to Deferred, or from Received to Closed, without Accepted.
-A vendor that defers a report and then releases a fix follows the protocol, but fails the desideratum, and the measure counts this failure.
-The chance model is stricter: in it, a fix is ready only after the report has passed through Accepted.
+The process model requires it: a fix can be ready only when the vendor is in the Report Management (RM) Accepted state ([RM, EM and CS interactions](../process_models/model_interactions/rm_em_cs.md)).
+The protocol's check is looser today.
+A vendor can report fix readiness when its RM state is Accepted, Deferred, or Closed (CSB-18-001), and the RM state can go from Valid to Deferred, or from Received to Closed, without Accepted.
+So a vendor that defers a report and then releases a fix gets past the check, but its history is outside the process model's rule.
+The chance model follows the process model: in it, a fix is ready only after the report has passed through Accepted.
 A history in which the vendor never accepts its report and never makes a fix ready meets the desideratum, because $\evF_i$ does not come first ([How a history meets a desideratum](what_makes_a_case_go_well.md#how-a-history-meets-a-desideratum)).
 So chance always meets $\evAc_i \prec \evF_i$: its baseline is 1, and its weight is 0.
-Only a recorded case can fail it, so a score still shows the failure as a term that is not met, but the failure costs the score nothing.
+A score still shows a recorded break as a term that is not met, but the break costs the score nothing.
+The break is a defect against the process model, not a measure of how well the vendor handled the case.
 
 ### Every vendor aware before any fix is ready is contested
 
