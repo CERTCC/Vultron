@@ -1371,7 +1371,7 @@ groups:
       Integration and unit tests cover the join path and the trigger path, and the
       fan-out of each.
       `test_the_joining_vendors_vendor_aware_status_reaches_the_other_participants` in
-      `test/core/use_cases/received/actor/test_vendor_aware_fan_out.py` routes an
+      `test/core/use_cases/received/actor/test_case_joining_replies.py` routes an
       invited Vendor's Accept of the stub Invite to the CASE_MANAGER on a case with an
       active Reporter, and asserts that the CASE_MANAGER fans out exactly one
       `add_participant_status_to_participant` entry to the Reporter, naming the Vendor
