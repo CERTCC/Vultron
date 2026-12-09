@@ -33,7 +33,8 @@ def _set_func(node_cls: type[BtNode], func: Callable[[BtNode], bool]) -> None:
 
     Args:
         node_cls: a BtNode class
-        func: the function to set as the node_cls's func attribute. Expects a BtNode as an argument and returns a bool
+        func: the function to set as the node_cls's func attribute. Expects a BtNode as
+            an argument and returns a bool
 
     Returns:
 
@@ -170,7 +171,8 @@ def condition_check(
 
     Args:
         name: the name of the ConditionCheck class
-        func: the function to be used as the ConditionCheck's condition. Expects a BtNode as an argument and returns a bool
+        func: the function to be used as the ConditionCheck's condition. Expects a
+            BtNode as an argument and returns a bool
 
     Returns:
         A ConditionCheck class with the given docstring and condition function
@@ -196,7 +198,8 @@ def action_node(
 
     Args:
         name: the name of the ActionNode class
-        func: the function to be used as the ActionNode's action. Expects a BtNode as an argument and returns a bool
+        func: the function to be used as the ActionNode's action. Expects a BtNode as an
+            argument and returns a bool
 
     Returns:
         An ActionNode class with the given docstring and action function

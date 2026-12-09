@@ -88,7 +88,8 @@ def create_manage_embargo_tree(
     Args:
         case_id: ID of VulnerabilityCase whose embargo is being managed.
         call_out: Bundle of call-out backend factories for this domain.
-            Defaults to :data:`~vultron.core.behaviors.call_out.bundles.embargo.EMBARGO_DETERMINISTIC`
+            Defaults to
+            :data:`~vultron.core.behaviors.call_out.bundles.embargo.EMBARGO_DETERMINISTIC`
             (BT-23-003, BT-23-005).
 
     Returns:

@@ -183,8 +183,7 @@ Full write-ups in [testing-pitfalls](../notes/testing-pitfalls.md):
   under test; `ResolveCaseManagerNode` needs a CASE_MANAGER participant in the fixture.
 - **Fixtures that mislead** — the outbox `BackgroundTasks` emitter has two resolution
   paths, patch both; an `InProcessRouter` WARNING for an unregistered host is a
-  config-leak signal; `rm -rf devlogs/` before the invariant harness; a
-  CSB-18-001-impossible status fixture is guarded only under
+  config-leak signal; a CSB-18-001-impossible status fixture is guarded only under
   `test/core/behaviors/status/`; ask `impossible_state_reasons()` elsewhere.
 - **Coverage shape** — one test per distinct lookup path when consolidating
   helpers; trigger use cases need per-use-case tests

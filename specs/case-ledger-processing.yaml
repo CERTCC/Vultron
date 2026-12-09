@@ -29,10 +29,15 @@ groups:
       participant's activity as settled fact, two receivers can disagree about the same
       case. Treating it as an assertion keeps one place where the case history is
       decided.
-    verification: Integration tests in `test/demo/` confirm that activities sent by
-      non-CASE_MANAGER participants are routed through assertion intake and buffered
-      as participant assertions before the CASE_MANAGER processes them into canonical
-      ledger entries.
+    verification: >-
+      An integration test,
+      `test_a_participants_act_waits_for_the_case_manager_to_process_it` in
+      `test/core/use_cases/received/test_participant_assertion_intake.py`, delivers one
+      engage activity from a bystander to the Case Owner's replica and to the
+      CASE_MANAGER. It asserts that the replica refuses the act because it is not the
+      CASE_MANAGER, and that the act changes no RM state and adds no entry there. It
+      asserts that the CASE_MANAGER applies the act, and that the replica records the
+      bystander at ACCEPTED only after it replays the CASE_MANAGER's ledger.
     stories:
     - story_2026_040
   - id: CLP-01-002
@@ -67,9 +72,21 @@ groups:
       entries that replicas apply, two actors can write different entries at the same
       position, and the replicas fork. One writer gives one order with no consensus
       step.
-    verification: 'Integration tests in `test/demo/` confirm that every `CaseLedgerEntry`
-      in the canonical ledger is authored by the CASE_MANAGER: the `actor` on the enclosing
-      `Add(CaseLedgerEntry)` transport always matches `case_actor_id`.'
+    verification: >-
+      Unit tests in `test/core/behaviors/sync/test_add_log_entry_tree.py` run a
+      participant's received `Add(CaseLedgerEntry)` tree.
+      `test_case_actor_spoofed_sender_fails` sends a chain-consistent entry from an
+      actor that is not the case's CASE_MANAGER and asserts that the tree fails and
+      stores no entry. `test_case_actor_legit_sender_accepted` sends the same entry from
+      the CASE_MANAGER and asserts that the replica stores it. An integration test,
+      `test_no_replica_emits_an_entry_whatever_it_does` in
+      `test/core/use_cases/received/test_only_the_case_manager_writes_the_ledger.py`,
+      runs the replicas' own case-changing triggers, delivers a peer's assertion to a
+      replica directly and sends a replica a request to replay the ledger. It asserts
+      that only the CASE_MANAGER's outbox holds an `Add` of a ledger entry, inline or by
+      reference, and that
+      every entry each replica stores is one the CASE_MANAGER committed, at the same
+      index with the same hash.
     stories:
     - story_2026_023
     - story_2022_106
@@ -104,9 +121,21 @@ groups:
       The ledger is the case history that every replica copies. An admitted assertion
       with no entry changes the case at the CASE_MANAGER only, and no replica can learn
       of it. One entry for each admitted assertion keeps the replicas complete.
-    verification: Integration tests in `test/demo/` confirm that after each protocol-significant
-      activity is processed at the case layer, the CASE_MANAGER's ledger grows by exactly
-      one new `CaseLedgerEntry` for that case.
+    verification: >-
+      Unit tests check the commit step. `test_commit_tree_persists_entry_and_fans_out`
+      in `test/core/behaviors/sync/test_commit_tree.py` runs the commit tree for one act
+      and asserts that it stores exactly one `CaseLedgerEntry`, at index 0 and chained
+      to the case's genesis hash, and fans it out once.
+      `test_create_commit_log_entry_tree_guards_the_mint` in the same file asserts that
+      the mint sits behind the ledger-authority guard.
+      `test_create_log_entry_node_writes_log_entry_to_blackboard` in
+      `test/core/behaviors/sync/nodes/test_chain.py` asserts that the entry node builds
+      an entry for the act's case. An integration test,
+      `test_each_admitted_assertion_appends_its_entry` in
+      `test/core/use_cases/received/test_case_manager_ledger_commits.py`, delivers a
+      participant's note, P report and engagement to the CASE_MANAGER through the
+      received use cases. For each admitted assertion it asserts that the ledger gains,
+      after the entries already there, an entry that commits that act.
     stories:
     - story_2026_069
     - story_2022_074
@@ -524,9 +553,15 @@ groups:
       Every entry belongs to the hash chain of one case. An assertion that no case can
       claim has no chain to join, and an entry for it would break the rule that a
       ledger holds only the history of its own case.
-    verification: Integration tests in `test/demo/` confirm that activities lacking
-      a resolvable case ID are dropped before reaching `CommitCaseLedgerEntryNode`
-      and produce no `CaseLedgerEntry` in the ledger.
+    verification: >-
+      Integration tests in `test/adapters/driving/fastapi/test_ledger_audit_scope.py`
+      post bodies to a served CASE_MANAGER's inbox.
+      `test_an_assertion_resolved_to_the_case_joins_that_cases_ledger` posts a note that
+      names the held case and asserts that the new entries join that case's ledger only.
+      `test_an_assertion_naming_no_held_case_is_never_ledgered` posts a valid, signed
+      note that names a case the CASE_MANAGER does not hold. It asserts that the inbox
+      keeps the body in a receipt record that awaits that case, and that no ledger in
+      the store gains an entry.
     stories:
     - story_2026_071
     - story_2022_074
@@ -541,9 +576,13 @@ groups:
       a transport or sender problem, and the receiver's own log is the place to record
       it. If it went into a case ledger, any sender could add noise to a case it has no
       part in.
-    verification: Integration tests in `test/demo/` confirm that malformed or unauthenticated
-      inbound messages are handled in a pre-ledger error path and that no `CaseLedgerEntry`
-      is written for them.
+    verification: >-
+      An integration test,
+      `test_a_body_attached_to_no_case_is_handled_outside_every_ledger` in
+      `test/adapters/driving/fastapi/test_ledger_audit_scope.py`, posts three bad bodies
+      to a served CASE_MANAGER's inbox: a body that is not an activity, an activity of
+      an unknown type, and an unsigned activity. For each, it asserts a 4xx response, no
+      change to any ledger in the store, and no stored copy of the activity.
     stories:
     - story_2026_071
     - story_2022_089
@@ -583,8 +622,14 @@ groups:
       A replica that rebuilds case state from any other source can get a different
       answer from every other replica. Because the ledger holds no refusals, a replay
       needs no filter, and so no filter rule can differ between implementations.
-    verification: Integration tests in `test/demo/` confirm that case-state
-      reconstruction reads exclusively from the canonical case ledger.
+    verification: >-
+      An integration test,
+      `test_a_refused_assertion_leaves_nothing_a_rebuild_must_filter` in
+      `test/core/use_cases/received/test_replica_projection.py`, has the CASE_MANAGER
+      admit one note and refuse another. It asserts that the ledger holds no entry for
+      the refused act. It then rebuilds a replica from the ledger alone, applying every
+      entry with no filter, and asserts that the replica's case file equals the
+      CASE_MANAGER's and holds only the admitted note.
     stories:
     - story_2026_057
   - id: CLP-04-003
@@ -617,9 +662,13 @@ groups:
       committed. If fan-out sends a rebuilt or summarized form, the replica cannot
       verify the chain. The envelope only carries the entry, so the entry stays the
       same for every recipient.
-    verification: Integration tests in `test/demo/` confirm that each canonical ledger
-      entry replicated from the CASE_MANAGER arrives at participants wrapped in an `Add(CaseLedgerEntry)`
-      ActivityStreams activity.
+    verification: >-
+      An integration test, `test_fan_out_carries_the_committed_entry_itself_in_an_add`
+      in `test/core/use_cases/received/test_participant_assertion_intake.py`, has the
+      CASE_MANAGER admit a participant's act. It asserts that the replica gets one
+      announcement for each committed entry, that each one is an `Add`, and that its
+      object, read without its proof, equals the stored `CaseLedgerEntry` field for
+      field, entry hash included.
     stories:
     - story_2026_075
     - story_2022_041
@@ -645,10 +694,24 @@ groups:
       Membership and case state decide who receives case content and what each
       participant may do. If any other source could set them, two replicas at the same
       ledger position could disagree about who is in the case.
-    verification: Integration tests in `test/demo/` confirm that participant membership
-      lists and case state values are derived exclusively from the canonical recorded
-      log rather than from any other data source such as the outbox or actor-local
-      state.
+    verification: >-
+      Integration tests deliver case changes to a replica by routes other than the
+      ledger. `test_membership_and_case_state_come_only_from_the_ledger` in
+      `test/core/use_cases/received/test_replica_projection.py` delivers the Case
+      Owner's P report and its engage activity to a replica directly, and also to the
+      CASE_MANAGER. It asserts that the replica refuses both and that its roster, case
+      statuses, RM state and CS state do not change. After the replica replays the
+      CASE_MANAGER's ledger, it asserts that the replica's case file equals the
+      CASE_MANAGER's, with the new RM and P states. In
+      `test/core/use_cases/received/test_only_the_case_manager_writes_the_ledger.py`,
+      `test_a_replicas_own_triggers_change_no_membership_or_state` runs the Owner's own
+      status and remove-participant triggers and asserts that its roster, removals, RM
+      states, case statuses and CS state change only when the CASE_MANAGER's entries are
+      applied. `test_a_replica_equals_its_rebuild_from_the_ledger_alone` sends a replica
+      its peers' P report and engagement directly, asserts that it refuses both and that
+      its roster, removals, RM states, case statuses and CS state are unchanged, and
+      asserts that after the ledger is applied its case file equals one rebuilt from the
+      ledger alone in an empty store.
     stories:
     - story_2026_057
   - id: CLP-04-007
@@ -1113,9 +1176,14 @@ groups:
       admitted assertion, or that records more than one, makes replicas apply something
       the CASE_MANAGER never decided, or lose part of what it decided. A change the
       CASE_MANAGER writes itself is also a fact, so it needs an entry like any other.
-    verification: Integration tests in `test/demo/` confirm that each protocol-significant
-      assertion accepted by the CASE_MANAGER produces exactly one new `CaseLedgerEntry`
-      in the canonical ledger, with no duplicate entries for the same protocol event.
+    verification: >-
+      An integration test, `test_one_admitted_assertion_is_one_ledger_entry` in
+      `test/core/use_cases/received/test_participant_assertion_intake.py`, has the
+      CASE_MANAGER admit a participant's engage activity. It asserts that exactly one
+      new entry records the act, with the participant as its actor, and that at least
+      one other new entry exists and each has the CASE_MANAGER as its actor; it does not
+      check that those entries are status changes. It asserts that no two new entries
+      record the same act, and that a second delivery of the act adds no entry.
     adr:
     - ADR-0019
     stories:
@@ -1665,10 +1733,29 @@ groups:
       the entry names its case on the envelope (its `context`), so a snapshot that
       names no `context`, such as the Offer that opened the case, is still that case's
       entry.
-    verification: Integration tests in `test/demo/` confirm that `CaseLedgerEntry`
-      objects created after report-to-case promotion carry the case URI (not the report
-      URI) as the `payloadSnapshot.context` field for case-scoped entries such as
-      `ParticipantStatus`.
+    verification: >-
+      Unit tests check the builders and the ledger's entry check.
+      `test_case_scoped_factories_default_context_to_the_case_uri` in
+      `test/wire/as2/factories/test_case_context.py` builds each activity in a list of
+      case-scoped activities, such as an invite, a case update, a note `Add` and a role
+      `Accept`, and asserts that its `context` is the case URI. In
+      `test/wire/as2/factories/test_case_participant_factories.py`,
+      `test_the_seating_entry_is_an_add_to_the_case` asserts that the participant
+      seating `Add` sets `context` to the case URI, and
+      `test_the_seating_entry_refuses_a_context_naming_another_case` asserts that the
+      builder refuses a `context` that names another case.
+      `test_a_context_naming_another_case_inline_is_refused` in
+      `test/core/behaviors/sync/nodes/test_canonical_entry.py` asserts that the ledger
+      refuses an entry whose snapshot `context` names another case. Integration tests in
+      `test/core/use_cases/received/test_participant_status_context.py` run the two
+      production `ParticipantStatus` builders on a case that holds a report.
+      `test_the_status_entries_of_a_case_made_from_a_report_name_the_case` creates a
+      case from a report and asserts that every `Add(ParticipantStatus)` entry, and the
+      status it carries, names the case.
+      `test_a_participants_status_report_names_the_case_not_its_report` runs a
+      participant's status trigger once the case holds the participant's report and
+      asserts that the `Add(ParticipantStatus)` it sends, its status, and the
+      CASE_MANAGER's ledger entry for it name the case URI, not the report URI.
     stories:
     - story_2026_062
     - story_2022_030
@@ -4434,7 +4521,18 @@ groups:
       meaningless and breaks hash-chain verification (which is scoped per case).
     verification: >-
       A unit test in `test/core/models/test_clp_14_15_invariants.py` appends an entry to
-      a `CaseLedger` and asserts that the entry names the ledger's own case.
+      a `CaseLedger` and asserts that the entry names the ledger's own case. Integration
+      tests in `test/core/use_cases/received/test_case_manager_ledger_commits.py` run a
+      CASE_MANAGER store that manages two cases.
+      `test_two_cases_in_one_store_keep_their_ledgers_apart` delivers assertions for
+      both, interleaved, then reads every entry in the store and splits them by the case
+      each names. It asserts that each case's entries run from index 0 with no gap, each
+      linked to the one before it and the first to that case's own genesis hash, and
+      that each case's chain commits every act sent for that case and none sent for the
+      other.
+      `test_a_commit_of_another_cases_act_into_this_ledger_is_refused` hands the commit
+      tree, for one case, an act whose `context` names the other case, and asserts that
+      the commit fails and that neither ledger gains an entry.
     adr:
     - ADR-0079
     stories:
@@ -4820,7 +4918,12 @@ groups:
       and
       `test/core/behaviors/sync/nodes/test_chain_timestamp_guard.py::test_create_log_entry_node_records_same_actor_timestamp_regression`
       asserts that the commit node succeeds and reports the regression as a warning, so
-      neither refuses it. `test/core/models/test_clp_14_15_invariants.py` asserts that
+      neither refuses it. `test_an_earlier_claimed_time_takes_the_next_index` in
+      `test/core/use_cases/received/test_case_manager_ledger_commits.py` delivers a
+      participant's two notes to the CASE_MANAGER, the second claiming an earlier time
+      than the first. It asserts that the second is committed at the next index after
+      the first, as the ledger's tail, chained to the first: the order of arrival, not
+      of claimed time. `test/core/models/test_clp_14_15_invariants.py` asserts that
       entries appended to the `CaseLedger` model are indexed in the order they were
       appended.
     adr:

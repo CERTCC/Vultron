@@ -198,6 +198,7 @@ def test_creating_the_record_emits_its_own_entry_carrying_it(
 
 @pytest.mark.spec("CM-31-041")
 @pytest.mark.spec("CM-11-009")
+@pytest.mark.spec("CSB-09-002")
 @pytest.mark.parametrize("roles", ROLES)
 @pytest.mark.parametrize("embargo", [True, False])
 def test_the_accept_commits_only_a_vendors_status_entry(

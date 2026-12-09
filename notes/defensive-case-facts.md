@@ -26,7 +26,6 @@ related_specs:
   - specs/received-status-handling.yaml
 related_notes:
   - notes/case-event-history.md
-  - notes/case-event-intervals.md
 related_adrs:
   - docs/adr/0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md
   - docs/adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md

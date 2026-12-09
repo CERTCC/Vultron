@@ -34,31 +34,10 @@ Each state machine on `CaseStatus` (`em`, `pxa`) and `ParticipantStatus` (`rm`,
 `rm`, `vf` and `d` own their `transition()` and guard predicates; `em` has no
 `transition()`, because its value is a stamped copy of the EM derived from the
 embargo register (ADR-0212). Decision: ADR-0036 (split of `vfd` into
-`vf` + `d`: ADR-0075). Requirements: `specs/status-dimension-objects.yaml`.
-
-## Naming
-
-Dimension objects take the `*Dimension` suffix (`EmDimension`, `PxaDimension`,
-`RmDimension`, `VfDimension`, `DDimension`) so they do not collide with the
-`VfdState` / `PxaState` NamedTuples in `vultron/core/states/cs/states.py`. There is no
-consent dimension: participant embargo consent is per-embargo rows on
-`CaseParticipant` (ADR-0212).
-
-## BaseModel, Not CoreObject
-
-Dimension objects are embedded value objects: no `id_`, no `Literal` `type_`, no
-provenance fields. They live inside `CaseStatus` / `ParticipantStatus`, which
-carry identity. Making them `CoreObject`s would bloat the schema and register
-spurious vocabulary entries.
-
-## Transitions Return a New Object
-
-`transition(trigger)` validates the trigger and returns a **new** dimension
-object; callers replace the field with `model_copy(update=...)` rather than
-mutating it. This matches the append-only status history: a status record is
-never mutated, a new one is appended. Prefer the dimension methods
-(`rm.is_validated()`) over the free-standing `is_*()` helpers in
-`vultron/core/states/`.
+`vf` + `d`: ADR-0075). Requirements: `specs/status-dimension-objects.yaml`, which
+holds the naming, the `BaseModel` contract and the immutable `transition()`
+(SDO-01, SDO-02). Prefer the dimension methods (`rm.is_validated()`) over the
+free-standing `is_*()` helpers in `vultron/core/states/`.
 
 ## A Dimension Serializes to Its Bare State Value (SDO-01-004)
 

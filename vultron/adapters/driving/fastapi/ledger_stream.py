@@ -85,7 +85,7 @@ def case_ledger_entries(
     """Return the case's ledger entries in *dl*, ascending by ``log_index``."""
     # Reads every case's entries and filters here: the DataLayer port has no
     # case-scoped query.  An open stream repeats this on every poll, a cost
-    # accepted for a prototype-only endpoint (notes/demo-interactive-ui.md).
+    # accepted for a prototype-only endpoint (ADR-0104).
     entries = [
         e
         for e in dl.list_objects("CaseLedgerEntry")

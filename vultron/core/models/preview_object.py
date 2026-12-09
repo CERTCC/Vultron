@@ -44,7 +44,7 @@ import inspect
 import re
 import types
 from annotationlib import Format
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Sequence
 from datetime import datetime, timedelta
 from typing import (
     Annotated,
@@ -81,10 +81,15 @@ from pydantic._internal._decorators import (
 from pydantic.alias_generators import to_camel
 from pydantic.fields import FieldInfo
 
+from vultron.core.models._helpers import (
+    as_utc,
+    format_duration,
+    format_timestamp,
+    parse_duration,
+)
 from vultron.core.models._helpers.generated_csaf import (
     is_generated_csaf_module,
 )
-from vultron.core.models._helpers.timestamps import as_utc, format_timestamp
 from vultron.core.models.base import (
     CoreObject,
     NonEmptyString,
@@ -98,7 +103,11 @@ from vultron.core.models.base.language_map import (
     LanguageMap,
     language_map_field,
 )
-from vultron.core.models.redacted import REDACTED_TYPE, Redactable, Redacted
+from vultron.core.models.redacted import (
+    Redactable,
+    Redacted,
+    around_markers,
+)
 
 
 def _utc_unless_marked(value: object) -> object:
@@ -109,9 +118,12 @@ def _utc_unless_marked(value: object) -> object:
 def _timestamp_or(
     value: object, handler: SerializerFunctionWrapHandler
 ) -> object:
-    """A timestamp in the fixed wire form, or *value* as *handler* writes it."""
+    """A timestamp in the fixed wire form, a duration in the grammar every
+    duration field reads (DUR-05-002), or *value* as *handler* writes it."""
     if isinstance(value, datetime):
         return format_timestamp(value)
+    if isinstance(value, timedelta):
+        return format_duration(value)
     return handler(value)
 
 
@@ -200,6 +212,12 @@ class PreviewObject(_LooseForm, CoreObject):
             return data
         return type_from_class_name(cls, data)
 
+    @field_validator("duration", mode="before")
+    @classmethod
+    def _parse_duration(cls, value: object) -> object:
+        """Read a shown duration as ``CoreObject`` does, a marker kept."""
+        return around_markers(value, parse_duration)
+
     id_: Redactable[NonEmptyString] | None = Field(
         default=None,
         validation_alias="id",
@@ -284,33 +302,6 @@ def _is_loosenable(ann: object) -> TypeGuard[type[BaseModel]]:
     )
 
 
-def _is_marker(value: object) -> bool:
-    """Whether *value* is a marker, built or as the wire writes it."""
-    return isinstance(value, Redacted) or (
-        isinstance(value, Mapping) and value.get("type") == REDACTED_TYPE
-    )
-
-
-def _around_markers(value: object, apply: Callable[[Any], Any]) -> object:
-    """*apply* to *value*, a marker in it, or the absence of it, kept as is.
-
-    A full class's reading or writing rule knows nothing of markers.  A
-    marker in place of the whole value, or of one list item, is passed by,
-    and the rule is applied to the items shown, which keep their places.
-    When the rule changes how many items there are, it is applied to the
-    whole list, markers and all, and decides.
-    """
-    if value is None or _is_marker(value):
-        return value
-    if isinstance(value, list) and any(_is_marker(item) for item in value):
-        shown = [item for item in value if not _is_marker(item)]
-        applied = apply(shown)
-        if isinstance(applied, list) and len(applied) == len(shown):
-            read = iter(applied)
-            return [item if _is_marker(item) else next(read) for item in value]
-    return apply(value)
-
-
 def _takes_info(func: Callable[..., Any], *, skip: int) -> bool:
     """Whether *func* takes pydantic's info argument after its value.
 
@@ -347,7 +338,7 @@ def _carried_validator(
     def carried(
         cls: type[BaseModel], value: object, info: ValidationInfo
     ) -> object:
-        return _around_markers(
+        return around_markers(
             value, (lambda v: read(v, info)) if with_info else read
         )
 
@@ -369,7 +360,7 @@ def _carried_serializer(
     def carried(
         self: BaseModel, value: object, info: SerializationInfo
     ) -> object:
-        return _around_markers(
+        return around_markers(
             value,
             (lambda v: write(self, v, info))
             if with_info

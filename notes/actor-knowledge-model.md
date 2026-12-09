@@ -166,10 +166,3 @@ downstream to fill in a bare ID. If the error fires, fix the activity builder.
   delays every tree run in the process by up to the wait. Keep the wait a share of
   the call-out budget, never a separate timeout. Reason: the budget is what bounds
   that stall (BT-18-015).
-- **The seam lives in the use case's `_prepare()`, not a BT node.** Recording a
-  peer changes no protocol-observable state, so BT-15-001 does not apply. The
-  backend still runs as a one-tick tree through `BTBridge`, acting as the acting
-  actor, so its ports are wired (#2707). Promote it to a BT
-  subtree only if a real directory service needs async or blackboard
-  interaction; the ADR-0025 bundle factory already supports that without
-  changing call sites.

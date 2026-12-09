@@ -38,14 +38,13 @@ from enum import StrEnum
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from vultron.core.models._helpers import timestamp_serializer
-from vultron.measure.history.model import (
-    CaseEvent,
+from vultron.measure.history.kinds import (
     CaseEventKind,
     EventKind,
     EventScope,
-    GapLabel,
     scope_of,
 )
+from vultron.measure.history.model import CaseEvent, GapLabel
 from vultron.primitives import NonEmptyString
 
 

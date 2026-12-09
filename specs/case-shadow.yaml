@@ -1924,7 +1924,9 @@ groups:
       asserts the scoreboard at a picked line equals that of a reading cut
       after it,
       `test/shadow/dashboard/page/test_points.py::test_the_state_maps_and_band_legends_follow_the_picked_point`
-      asserts the state maps and band legends follow the pick, and
+      asserts the state maps and band legends follow the pick,
+      `test/shadow/dashboard/page/test_preferences.py::test_the_path_preferences_follow_the_picked_point`
+      asserts the path preferences follow it, and
       `test/shadow/test_analysis.py::test_a_point_reads_its_prefix_and_keeps_the_whole_readings_names`
       asserts a point reads its prefix alone.
     stories:
@@ -2045,3 +2047,100 @@ groups:
       asserts a case with no pick of its own shows that scoreboard.
     stories:
     - story_2026_105
+- id: SHD-11
+  title: Path Preferences on the Page
+  specs:
+  - id: SHD-11-001
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0182
+    statement: >-
+      The scoreboard MUST show the case's path preferences as the measures read
+      them. For each participant, it shows the embargo Invites answered, timed
+      out, and timed out by the close, and the answered ratio. For the case, it
+      shows whether the default embargo was replaced, the revision count, and
+      the embargo-duration ratio or why it has none.
+    rationale: >-
+      The path preferences describe how the case reached where it stands. An
+      analyst who reads the standing needs them beside it, read from the
+      measures and never worked out again by the page.
+    verification: >-
+      `test/shadow/dashboard/page/test_preferences.py::test_a_recorded_case_shows_every_path_preference`
+      asserts the page shows each count of a recorded case as the view reads
+      it, and
+      `test/shadow/dashboard/view/test_preferences.py::test_each_participant_reads_its_invites_and_answered_ratio`,
+      `test/shadow/dashboard/view/test_preferences.py::test_the_default_and_revisions_read_in_words`,
+      `test/shadow/dashboard/view/test_preferences.py::test_a_duration_with_a_ratio_reads_it_with_its_times`
+      and
+      `test/shadow/dashboard/view/test_preferences.py::test_a_duration_with_no_ratio_says_why`
+      assert the words of each.
+  - id: SHD-11-002
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      The scoreboard MUST show each outlive verdict beside the allowance it was
+      judged against. Each outlive row also shows the time from the first report
+      to the embargo's end, the time left at the report, and the share used.
+    rationale: >-
+      The verdict changes with the allowance (CEH-08-006), so a verdict shown
+      without its allowance cannot be read.
+    verification: >-
+      `test/shadow/dashboard/page/test_preferences.py::test_the_default_allowance_reads_not_met_with_it_shown`
+      and
+      `test/shadow/dashboard/page/test_preferences.py::test_the_configured_allowance_reads_met_with_it_shown`
+      assert the page shows not met beside the default allowance and met
+      beside `VULTRON_SHADOW__OUTLIVE_ALLOWANCE`; the view tests of
+      `test/shadow/dashboard/view/test_preferences.py` assert a done, an open
+      and a cut-off reading.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-08-006
+  - id: SHD-11-003
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      The scoreboard MUST show each embargo breach once, with all its
+      perspectives. A breach shows its signals and first report. Each
+      perspective shows who reported it, who they say made the information
+      public, and the summary and evidence they stated.
+    rationale: >-
+      A breach is one fact about the case, told from several sides: "it's fine
+      to say 'public before embargo, here's the evidence, and what who said
+      about it'" (maintainer, 2026-12-08, #7109).
+    verification: >-
+      `test/shadow/dashboard/page/test_preferences.py::test_a_recorded_case_shows_every_path_preference`
+      asserts the page shows a recorded breach and its perspectives,
+      `test/shadow/dashboard/page/test_preferences.py::test_a_breach_shows_its_evidence_beside_who_said_what`
+      asserts the page shows a breach's stated evidence beside who said it, and
+      `test/shadow/dashboard/view/test_preferences.py::test_each_perspective_reads_side_by_side_as_stated`
+      asserts a sender's, another participant's and an outside account, with
+      their evidence, are rows of one breach.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-08-008
+  - id: SHD-11-004
+    priority: MUST_NOT
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      The page MUST NOT show a count of breaches for a participant, nor rank
+      participants or perspectives by breach.
+    rationale: >-
+      "I don't want this to turn into a blame game ... Those aren't distinct
+      breaches, it's just one breach with different perspectives on the story of
+      what happened" (maintainer, 2026-12-08, #7109).
+    verification: >-
+      `test/shadow/dashboard/page/test_preferences.py::test_the_page_shows_one_breach_per_embargo_and_no_breach_count`
+      asserts one breach table and no breach column on the page, and
+      `test/shadow/dashboard/view/test_preferences.py::test_no_breach_row_or_column_counts_a_participant`
+      asserts the Invites table holds no breach column and a breach's rows
+      carry no count.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-08-009

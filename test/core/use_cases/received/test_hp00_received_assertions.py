@@ -33,7 +33,6 @@ routes it (``LedgerNetwork``).
   transition from it (RSH-08-004).
 """
 
-import json
 from collections.abc import Callable
 from typing import cast
 
@@ -43,7 +42,6 @@ from test.support.ledger import ledger_entries
 from test.support.objects import authored_at, make
 from test.support.owner_decision import seeded_activation
 from test.support.participant_status import advance_participant_rm
-from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.dimensions import RmDimension
 from vultron.core.models.use_case_result import (
@@ -71,6 +69,7 @@ from ._ledger_network import (
     MANAGER,
     OWNER,
     LedgerNetwork,
+    outbound_body,
 )
 
 #: The RM-asserting activities a participant sends about its own work on
@@ -89,14 +88,7 @@ def _deliver(
     net: LedgerNetwork, activity: as_Activity, *, to: str = MANAGER
 ) -> HandlerResult:
     """Deliver *activity* to *to* as its sender's outbox would."""
-    return net.receive(to, json.loads(dump_outbound_body(activity)))
-
-
-def _rm(net: LedgerNetwork, holder: str, member: str) -> RM:
-    """*member*'s RM state as *holder*'s copy of its record states it."""
-    status = net.record(holder, member).participant_status
-    assert status is not None, (holder, member)
-    return status.rm.state
+    return net.receive(to, outbound_body(activity))
 
 
 def _seat_at_valid(net: LedgerNetwork, member: str) -> None:
@@ -144,7 +136,7 @@ def test_an_engagement_decision_moves_only_its_senders_record(
     statement of what it now holds, not a request for work.
     """
     net = _engaging_network(f"assertion-{asserted.name.lower()}")
-    manager_before = _rm(net, MANAGER, MANAGER)
+    manager_before = net.rm_of(MANAGER, MANAGER)
 
     verdict = _deliver(
         net,
@@ -157,9 +149,9 @@ def test_an_engagement_decision_moves_only_its_senders_record(
     )
 
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
-    assert _rm(net, MANAGER, BYSTANDER) is asserted
-    assert _rm(net, MANAGER, MANAGER) is manager_before
-    assert _rm(net, MANAGER, OWNER) is RM.VALID
+    assert net.rm_of(MANAGER, BYSTANDER) is asserted
+    assert net.rm_of(MANAGER, MANAGER) is manager_before
+    assert net.rm_of(MANAGER, OWNER) is RM.VALID
     queued = _queued_types(net)
     assert queued, "the move is replicated to the participants"
     assert set(queued) <= set(BROADCAST), queued
@@ -203,7 +195,7 @@ def test_a_sender_cannot_move_another_participants_record() -> None:
     assert verdict.reason is not None
     assert "holds none of the standings" in verdict.reason
     assert "HP-01-006" in verdict.reason
-    assert _rm(net, MANAGER, OWNER) is RM.VALID
+    assert net.rm_of(MANAGER, OWNER) is RM.VALID
     assert ledger_entries(net.stores[MANAGER], net.case_id) == []
 
 
@@ -216,7 +208,7 @@ def test_the_owner_moves_its_own_record_with_the_same_activity() -> None:
     verdict = _deliver(net, _owner_status_from(net, OWNER))
 
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
-    assert _rm(net, MANAGER, OWNER) is RM.DEFERRED
+    assert net.rm_of(MANAGER, OWNER) is RM.DEFERRED
 
 
 @pytest.mark.spec("HP-00-001")
@@ -225,14 +217,12 @@ def test_a_redelivered_assertion_does_no_work_again() -> None:
     so it changes no state, commits no entry and queues nothing.
     """
     net = _engaging_network("redelivery")
-    body = json.loads(
-        dump_outbound_body(
-            rm_engage_case_activity(
-                net.case(BYSTANDER),
-                actor=BYSTANDER,
-                to=[MANAGER],
-                at=authored_at(),
-            )
+    body = outbound_body(
+        rm_engage_case_activity(
+            net.case(BYSTANDER),
+            actor=BYSTANDER,
+            to=[MANAGER],
+            at=authored_at(),
         )
     )
     first = net.receive(MANAGER, body)
@@ -245,7 +235,7 @@ def test_a_redelivered_assertion_does_no_work_again() -> None:
     assert second.disposition is HandlerDisposition.SKIPPED, second.reason
     assert ledger_entries(net.stores[MANAGER], net.case_id) == entries
     assert _queued_types(net) == queued
-    assert _rm(net, MANAGER, BYSTANDER) is RM.ACCEPTED
+    assert net.rm_of(MANAGER, BYSTANDER) is RM.ACCEPTED
 
 
 @pytest.mark.spec("HP-00-002")
@@ -272,7 +262,7 @@ def test_the_receivers_rm_follows_the_asserted_move(
     net.replay_ledger(OWNER)
 
     for holder in (MANAGER, OWNER):
-        assert _rm(net, holder, BYSTANDER) is asserted, holder
+        assert net.rm_of(holder, BYSTANDER) is asserted, holder
 
 
 @pytest.mark.spec("HP-00-002")

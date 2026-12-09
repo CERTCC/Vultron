@@ -191,7 +191,9 @@ def wait_for_participant_embargo_consent(
         case_id: Full URI of the ``as_VulnerabilityCase``.
         actor_id: Full URI of the actor whose consent to check.
         embargo_id: Full URI of the embargo being tracked.
-        expected: The :class:`~vultron.core.states.participant_embargo_consent.EmbargoConsentState` to wait for.
+        expected: The
+            :class:`~vultron.core.states.participant_embargo_consent.EmbargoConsentState`
+            to wait for.
         timeout_seconds: Maximum time to wait.
         poll_interval: Seconds between DataLayer poll attempts.
         dl_actor_id: Full URI of the actor whose *store* to read, when that is

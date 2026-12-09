@@ -61,8 +61,8 @@ Streamlit, shadow tool only: ADR-0192).
 
 ---
 
-> **Architecture details** (layer rules, hexagonal architecture, message
-> pipeline): see [notes/architecture-hexagonal.md](notes/architecture-hexagonal.md).
+> **Architecture** (layer rules ARCH-01–08, hexagon, message pipeline): see
+> [hexagonal_architecture.md](docs/reference/code/hexagonal_architecture.md).
 
 ## Coding Rules (Non-Negotiable)
 
@@ -194,8 +194,8 @@ entry vs. both.
 
 **Before committing**, run skills in order:
 
-1. `run-linters` — ruff (lint + format) and `pyright-changed` (changed files) pass;
-   whole-project pyright is CI's (PAD-18-026/027). Supersedes `format-code`.
+1. `run-linters` — ruff and `pyright-changed` (changed + importing tests)
+   pass; whole-project pyright is CI's (PAD-18-026/027). Supersedes `format-code`.
 2. `run-tests` — every local gate is linters plus `targeted-tests`, never the
    whole suite: the first push (PAD-18-001/008), a fix commit (PAD-18-002/003),
    a conflict merge (PAD-18-012/015). Read `exit:`. An overlap runs no local test
@@ -328,10 +328,10 @@ budgets are full, so trim as you add**.
   (PD-03-002/004, [notes/history-management.md](notes/history-management.md));
   partition large migrations by node shape, then domain, within the 200-turn fork
   cap ([notes/agentic-workflow.md](notes/agentic-workflow.md)).
-- **MkDocs scope**: `not_in_nav` ≠ `exclude_docs` ≠ lint scope; a zero-target gate
-  fails; withholding a page does not unlink it — `docs-links` checks every built
-  `site/` file (DF-09-007/009, ADR-0092, DOCBW-03-007):
-  [notes/documentation-strategy.md](notes/documentation-strategy.md).
+- **MkDocs scope** ([documentation-strategy](notes/documentation-strategy.md)):
+  `not_in_nav` ≠ `exclude_docs` ≠ lint scope; withholding a page does not unlink it
+  — `docs-links` checks every built `site/` file (DF-09-007, ADR-0092,
+  DOCBW-03-007); a zero-target gate fails (DF-09-009).
 
 ---
 

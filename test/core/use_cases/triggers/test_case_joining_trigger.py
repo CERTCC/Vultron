@@ -66,6 +66,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.outbox_sealed_body import read_sealed_body
 from vultron.config.actor import ActorConfig
+from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
@@ -143,9 +144,15 @@ def _hold_case_owner(dl: SqliteDataLayer, case_id: str, actor_id: str) -> None:
 
 
 def _send_stub_invite(
-    dl: SqliteDataLayer, actor_id: str, case_id: str, invitee_id: str
+    dl: SqliteDataLayer,
+    actor_id: str,
+    case_id: str,
+    invitee_id: str,
+    roles: list[CVDRole] | None = None,
 ) -> dict[str, Any]:
     """Invite *invitee_id* as the owner *actor_id*; return the Invite emitted.
+
+    The invitee is invited as a VENDOR unless *roles* names its roles.
 
     *actor_id* is the store's owner and holds CASE_MANAGER, so its trigger
     sends the stub Invite straight to the invitee, as its own act, with no
@@ -161,7 +168,7 @@ def _send_stub_invite(
                     actor_id=actor_id,
                     case_id=case_id,
                     invitee_id=invitee_id,
-                    roles=[CVDRole.VENDOR],
+                    roles=roles if roles is not None else [CVDRole.VENDOR],
                 ),
                 trigger_activity=TriggerActivityAdapter(dl),
                 sync_port=SyncActivityAdapter(dl),
@@ -813,17 +820,23 @@ def test_stub_invite_is_addressed_to_the_inert_invitee(
 
 
 @pytest.mark.spec("PRM-06-001")
+@pytest.mark.parametrize(
+    ("roles", "birth_vf"),
+    [([CVDRole.VENDOR], CS_vf.vf), ([CVDRole.COORDINATOR], None)],
+    ids=["vendor", "non-vendor"],
+)
 def test_stub_invite_writes_only_the_invitee_birth_status(
-    actor_store: ActorStore,
+    actor_store: ActorStore, roles: list[CVDRole], birth_vf: CS_vf | None
 ) -> None:
     """Status is self-declared; the CASE_MANAGER writes only the record's birth.
 
     Straight after the stub Invite the invitee's record holds exactly one
-    participant status, at RM ``RECEIVED``; every later status is the
-    participant's own.
+    participant status, the birth: RM ``RECEIVED``, with VF ``vf`` for a
+    vendor and no VF for an invitee that is no vendor.  Every later status
+    is the participant's own.
     """
     manager, dl = actor_store("CaseManager")
-    invitee, _ = actor_store("Vendor")
+    invitee, _ = actor_store("Invitee")
     dl.create(invitee)
     case = make(
         VulnerabilityCase,
@@ -835,7 +848,14 @@ def test_stub_invite_writes_only_the_invitee_birth_status(
     seed_store_owner_as_case_manager(dl, case)
     dl.create(case)
 
-    _send_stub_invite(dl, manager.id_, case.id_, invitee.id_)
+    _send_stub_invite(dl, manager.id_, case.id_, invitee.id_, roles)
 
     statuses = _participant_of(dl, case.id_, invitee.id_).participant_statuses
-    assert [participant_status_rm_state(s) for s in statuses] == [RM.RECEIVED]
+    assert [
+        (
+            participant_status_rm_state(s),
+            participant_status_vf_state(s),
+            _as_id(s.attributed_to),
+        )
+        for s in statuses
+    ] == [(RM.RECEIVED, birth_vf, invitee.id_)]

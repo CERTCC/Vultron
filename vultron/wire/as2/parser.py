@@ -11,10 +11,8 @@ import logging
 from collections.abc import Mapping
 from typing import Any, TypeVar, cast
 
-from pydantic import BaseModel, ValidationError
-from pydantic_core import ErrorDetails
+from pydantic import BaseModel
 
-from vultron.core.models._helpers import MissingClaimedTimeError
 from vultron.core.models._helpers.inbound import (
     nested_without_proofs,
     without_proofs,
@@ -41,11 +39,15 @@ from vultron.wire.as2.inline_class import (
 from vultron.wire.as2.invitation_preview_envelope import (
     refuse_unenveloped_invitation_previews,
 )
-from vultron.wire.as2.typed_reference import as_TypedReference
+from vultron.wire.as2.reference_uris import refuse_non_uri_references
 from vultron.wire.as2.unknown_keys import (
     OPAQUE_PAYLOAD_KEYS,
     partition_unknown_keys,
     report_set_aside,
+)
+from vultron.wire.as2.validation_faults import (
+    reference_hint,
+    refuse_missing_claimed_time,
 )
 from vultron.wire.as2.vocab.base.base import as_Base
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
@@ -146,7 +148,7 @@ def _expand_inline_value(
         where = f" at {path!r}" if path else ""
         raise VultronParseValidationError(
             f"Inline {inline_cls.__name__} object{where} is malformed:"
-            f" {_reference_hint(exc, path)}{exc}"
+            f" {reference_hint(exc, path)}{exc}"
         ) from exc
 
 
@@ -155,123 +157,6 @@ def _expand_inline_object(body: dict[str, Any]) -> dict[str, Any]:
     return {
         key: _expand_inline_value(value, key) for key, value in body.items()
     }
-
-
-def refuse_missing_claimed_time(
-    exc: Exception, path: str, prefix: str = ""
-) -> None:
-    """Re-raise a nested object's missing ``published`` as that refusal.
-
-    A received whole object must carry its author's time at any depth
-    (CLP-15-011), and its class's inbound validator says so with
-    :class:`MissingClaimedTimeError`.  Pydantic buries that cause in a
-    ``ValidationError``; finding it here lets the sender read the same
-    refusal CLP-15-008 gives a top-level activity, with the position of every
-    untimed object.  The fetch edge reads a fetched body's the same way.  Any
-    other fault in the same error is named too, so the sender learns of every
-    violation at once (EH-07-001).  Returns when *exc* holds no such cause,
-    leaving the caller's schema-fault refusal to run.
-
-    Args:
-        exc: The exception validation raised.
-        path: Dotted position of the object that was being validated, or
-            ``""`` for the activity itself.
-        prefix: Leading text naming the activity, as :func:`_named` gives.
-
-    Raises:
-        VultronParseMissingPublishedError: When *exc* carries the cause.
-    """
-    if not isinstance(exc, ValidationError):
-        return
-    missing: list[str] = []
-    rule = ""
-    others: list[str] = []
-    for error in exc.errors():
-        where = _join_location(path, error["loc"])
-        cause = error.get("ctx", {}).get("error")
-        if isinstance(cause, MissingClaimedTimeError):
-            missing.append(where)
-            rule = str(cause)
-        elif not _is_union_alternative(error):
-            others.append(f"{where or 'the activity'}: {error['msg']}")
-    if not missing:
-        return
-    # Each union member a value failed reports the same position; name it once.
-    named = [repr(where) for where in dict.fromkeys(missing) if where]
-    location = f" at {', '.join(named)}" if named else ""
-    also = f"; also refused: {'; '.join(others)}" if others else ""
-    raise VultronParseMissingPublishedError(
-        f"{prefix}Missing 'published'{location}: {rule}{also}"
-    ) from exc
-
-
-def _reference_hint(exc: Exception, path: str) -> str:
-    """A lead naming each slot a typed reference cannot fill, or ``""``.
-
-    A typed reference names an object and is never the object (MV-10-011), so
-    a slot that admits only a whole object refuses it, and a slot that admits
-    only a URI wants the reference's ``id``.  Pydantic says only that the
-    value is not the slot's type; this says why.
-    """
-    if not isinstance(exc, ValidationError):
-        return ""
-    whole: set[str] = set()
-    uri: set[str] = set()
-    for error in exc.errors():
-        if not isinstance(error.get("input"), as_TypedReference):
-            continue
-        slot = _join_location(path, error["loc"])
-        (uri if error["type"] == "string_type" else whole).add(slot)
-    leads = []
-    if whole:
-        leads.append(
-            f"a typed reference at {_slots(whole)} names an object, but the"
-            " slot needs the whole object (MV-10-011); "
-        )
-    if uri:
-        leads.append(
-            f"a typed reference at {_slots(uri)} names an object, but the"
-            " slot takes only a URI: send the reference's 'id' (MV-10-011); "
-        )
-    return "".join(leads)
-
-
-def _slots(slots: set[str]) -> str:
-    """*slots* as a sorted, quoted, comma-separated list."""
-    return ", ".join(repr(slot) for slot in sorted(slots))
-
-
-def _is_union_alternative(error: ErrorDetails) -> bool:
-    """Whether *error* only says a value is not one member of a union.
-
-    Pydantic reports each union member a value failed, so a status in a
-    ``CaseStatus | str`` slot also fails as "not a valid string".  Such an
-    error ends on the member's schema tag; it restates the real fault rather
-    than adding one.
-    """
-    loc = error["loc"]
-    return (
-        error["type"].endswith("_type")
-        and bool(loc)
-        and isinstance(loc[-1], str)
-        and ("[" in loc[-1] or "(" in loc[-1])
-    )
-
-
-def _join_location(path: str, loc: tuple[int | str, ...]) -> str:
-    """*path* extended by a pydantic error ``loc``, in :func:`_expand_inline_value` form.
-
-    An index becomes ``[n]``.  A step holding ``[`` or ``(`` is a schema tag
-    pydantic adds for a validator-wrapped member (``function-after[...]``),
-    not a position in the body, so it is left out.
-    """
-    where = path
-    for step in loc:
-        if isinstance(step, int):
-            where += f"[{step}]"
-        elif "[" not in step and "(" not in step:
-            where = f"{where}.{step}" if where else step
-    return where
 
 
 def _named(body: dict[str, Any]) -> str:
@@ -309,6 +194,9 @@ def parse_activity(body: dict[str, Any]) -> as_Activity:
             holds or two unrelated ones (VM-03-006), or any other value.
         VultronParseValidationError: If Pydantic validation fails, including
             when a recognised inline object fails its own class's validation,
+            if an ``id`` or a reference at any depth is a string with no
+            URI scheme (MV-05-001; raised as its subclass
+            :class:`~vultron.wire.as2.errors.VultronParseNonUriError`),
             if a ``Create(CaseProposal)`` does not carry its proposer's inline
             actor profile (CP-01-010), if a case reference sits anywhere but
             the object of a ``Join``, ``Ignore``, ``Leave`` or ``Offer``
@@ -436,6 +324,11 @@ def parse_activity(body: dict[str, Any]) -> as_Activity:
         # Named, so a refusal of a field such as ``ledgerPosition`` says which
         # activity it refused (SYNC-18-015).
         raise VultronParseValidationError(f"{_named(body)}{exc}") from exc
+
+    # An id and every reference is a URI (MV-05-001).  Read after the models,
+    # which report a blank one as omitted (MV-03-002), and from the declared
+    # body, so a set-aside key is not judged (MV-11-004).
+    refuse_non_uri_references(declared_body, _named(body))
 
     # A schema-valid envelope can still be one this receiver cannot act on;
     # the Create(CaseProposal) checks are the CP-01-010 refusals.

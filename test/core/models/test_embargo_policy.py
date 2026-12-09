@@ -20,8 +20,9 @@ import pytest
 from pydantic import ValidationError
 
 from test.support.objects import make, with_times
+from vultron.core.models._helpers import parse_duration
 from vultron.core.models.base import CoreObject
-from vultron.core.models.embargo_policy import EmbargoPolicy, parse_duration
+from vultron.core.models.embargo_policy import EmbargoPolicy
 from vultron.core.models.registry import CORE_VOCABULARY
 
 ACTOR_ID = "https://example.org/actors/vendor"
@@ -170,7 +171,7 @@ class TestCoreEmbargoPolicyDurationParsing:
             )
 
     def test_iso8601_calendar_units_rejected(self) -> None:
-        with pytest.raises(ValidationError, match="calendar units"):
+        with pytest.raises(ValidationError, match="DUR-02-002"):
             EmbargoPolicy.model_validate(
                 with_times(
                     EmbargoPolicy,
@@ -196,10 +197,10 @@ class TestCoreEmbargoPolicyDurationParsing:
     def test_out_of_range_duration_rejected_cleanly(self) -> None:
         """An astronomically large duration is bad input, not a crash.
 
-        ``isodate.parse_duration`` raises ``OverflowError`` (not
-        ``ISO8601Error``) for a value like ``P<many-digits>D``.  It must be
-        folded into a ``ValidationError`` (→ 422), never escape as an
-        unhandled 500 (CS-23-001 regression guard).
+        ``timedelta`` raises ``OverflowError`` for a value like
+        ``P<many-digits>D``.  It must be folded into a ``ValidationError``
+        (→ 422), never escape as an unhandled 500 (CS-23-001 regression
+        guard).
         """
         with pytest.raises(ValidationError):
             EmbargoPolicy.model_validate(
@@ -214,7 +215,7 @@ class TestCoreEmbargoPolicyDurationParsing:
 
     def test_parse_duration_out_of_range_raises_value_error(self) -> None:
         """``parse_duration`` maps an OverflowError to a clean ValueError."""
-        with pytest.raises(ValueError, match="Invalid ISO 8601 duration"):
+        with pytest.raises(ValueError, match="must fit in a timedelta"):
             parse_duration("P999999999999999999999999D")
 
 
@@ -307,11 +308,13 @@ class TestParseDuration:
             parse_duration("P2W")
 
     def test_calendar_units_raises(self) -> None:
-        with pytest.raises(ValueError, match="calendar units"):
+        with pytest.raises(ValueError, match="DUR-02-002"):
             parse_duration("P1Y")
 
     def test_unsupported_type_raises(self) -> None:
-        with pytest.raises(TypeError, match="Unsupported"):
+        """A number is a ``ValueError``, which pydantic reports as a
+        validation failure, never an unhandled ``TypeError`` (DUR-01-002)."""
+        with pytest.raises(ValueError, match="DUR-01-002"):
             parse_duration(42)
 
 

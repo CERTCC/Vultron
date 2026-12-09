@@ -64,7 +64,8 @@ See :class:`~vultron.core.behaviors.call_out.bundles.base.CallOutBundle`.
 References
 ----------
 - ADR-0080: ``docs/adr/0080-protocol-asks-not-suspended-behaviors.md``
-- ADR-0183: ``docs/adr/0183-a-call-out-backend-answers-yes-no-or-error-and-the-seam-turns-the-answer-into-tree-behaviour.md``
+- ADR-0183:
+  ``docs/adr/0183-a-call-out-backend-answers-yes-no-or-error-and-the-seam-turns-the-answer-into-tree-behaviour.md``
 - ADR-0176: ``docs/adr/0176-an-act-reads-the-clock-once-at-its-edge.md``
   (elapsed time is a stopwatch, not the clock)
 - Spec: ``specs/behavior-tree-integration.yaml`` BT-18-002, BT-18-007,

@@ -7,7 +7,8 @@ description: >
   drives them: PyYAML's bare `on:` key, why a split test job derives its last
   part from the other parts' claims, matrix booleans coerced to strings,
   `actionlint` and block-scalar indentation, single-quoted apostrophes, the
-  mandatory `notify-failure` wiring and its one-job-per-label rule, the
+  mandatory `notify-failure` wiring, its one-job-per-label rule, its bot-managed
+  label and its cancellation safety, the
   `timeout-minutes` every job needs and the reusable-workflow exemption, why an
   automated find-or-file lookup must not go through the search index, why a
   `GITHUB_TOKEN`-raised event other than a dispatch never triggers another
@@ -187,6 +188,33 @@ The job that runs the pair MUST hold `issues: write` (CISEC-02-002), or the
 action's issue calls fail with 403. Grant it on the aggregate `notify` job and
 keep the root at `contents: read`, as `python-app.yml` does; a single-job
 workflow may grant it at the root instead.
+
+The action deduplicates: it finds an open issue carrying both `ci:main-failure`
+and the workflow-specific label, and `notify` comments on it or opens one while
+`close` closes it. The `ci:main-failure` label is bot-managed (CISEC-05-005): an
+`issues: labeled` workflow strips it when a human applies it, so nobody can spoof
+or suppress a failure notification. `test/ci/test_workflow_failure_notification.py`
+enforces the wiring.
+
+### Cancellation Safety (CISEC-05-006)
+
+A run cancelled by its concurrency group is not a failure on that ground alone,
+but a genuine failure observed before the cancellation still files
+(CISEC-05-014).
+
+- A step keyed on **`failure()`** is already safe: it is false on cancellation.
+- A step keyed on **`needs.*.result`** uses `contains(needs.*.result,
+  'failure')` alone (CISEC-05-015). Adding `|| contains(needs.*.result,
+  'cancelled')` files on cancellation, and adding
+  `&& !contains(needs.*.result, 'cancelled')` suppresses a real failure whenever
+  a newer push cancels a sibling job afterwards: the exclusion cannot tell a
+  laundered failure from a real one.
+- Close the laundering path at its source instead: skip artifact-consuming jobs
+  when their producer was cancelled (CISEC-05-016; `notes/demo-ci-invariants.md`
+  § "Separate CI Job Pattern (DEMOCI-04)").
+- **Only the `close` step keeps a cancellation exclusion**, because a superseded
+  run must not declare recovery either (CISEC-05-009,
+  `test_close_step_does_not_close_on_cancellation`).
 
 ## Every Job Needs `timeout-minutes`, Except a Reusable-Workflow Call
 

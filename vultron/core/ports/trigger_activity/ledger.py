@@ -112,7 +112,8 @@ class TriggerLedgerRecordsPort(Protocol):
         in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
-        """``Add(VulnerabilityItem)[target=VulnerabilityCase]`` (``add_vulnerability_item_to_case``).
+        """``Add(VulnerabilityItem)[target=VulnerabilityCase]``
+        (``add_vulnerability_item_to_case``).
 
         The item in full: the case lists its items, so the one ``Add`` both
         brings the item and attaches it (CLP-07-021).  An item joins a case

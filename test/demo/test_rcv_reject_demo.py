@@ -68,7 +68,8 @@ class TestParticipantAddsNoteNoNoteId:
         assert result is None
 
     def test_trigger_http_error_returns_none(self) -> None:
-        """Trigger raises HTTPStatusError — demo_step swallows it — function must return None, not raise."""
+        """Trigger raises HTTPStatusError — demo_step swallows it — function must return
+        None, not raise."""
         mock_client, mock_actor, mock_case = _make_note_fixtures()
         mock_request = MagicMock()
         mock_response = MagicMock()
@@ -92,7 +93,8 @@ class TestParticipantAddsNoteNoNoteId:
         assert result is None
 
     def test_delivery_timeout_returns_none(self) -> None:
-        """demo_gate swallows wait_for_note_in_case timeout — function must return None, not raise."""
+        """demo_gate swallows wait_for_note_in_case timeout — function must return None,
+        not raise."""
         mock_client, mock_actor, mock_case = _make_note_fixtures()
         with (
             patch(

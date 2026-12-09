@@ -13,15 +13,17 @@ related_specs:
   - specs/case-ledger-processing.yaml
 related_notes:
   - notes/case-ledger-authority.md
+  - notes/signing.md
   - notes/encryption.md
 ---
 
 # Case Ledger Genesis Hardening
 
 The genesis hash in force is
-`SHA-256(case_id | created_at | owner_actor_id)` (CLP-08-002, ADR-0117); see
-[case-ledger-authority.md](case-ledger-authority.md) § "Per-Case Genesis Hash".
-This note plans what replaces it in production.
+`SHA-256(case_id | created_at | owner_actor_id)` (CLP-08-002, ADR-0117), computed
+by the one formula `compute_genesis_hash`
+(`vultron/core/models/case_ledger/hashing.py`), whose docstring gives the creation
+and replica rules. This note plans what replaces it in production.
 
 ## The gap
 

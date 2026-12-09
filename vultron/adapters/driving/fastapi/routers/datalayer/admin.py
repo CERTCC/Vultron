@@ -48,8 +48,8 @@ def reset_datalayer(
     so on a clean node it has nothing to iterate and the seed silently never ran;
     and those example actors are named under ``https://vultron.example/users/…``,
     which is not ``{base_url}actors/{slug}`` and so can never be addressed on this
-    node (ADR-0073#url-segment-computed-not-looked-up).  Provisioning an actor is ``POST /actors/``, and
-    callers that need a populated node call it — see
+    node (ADR-0073#url-segment-computed-not-looked-up).  Provisioning an actor is ``POST
+    /actors/``, and callers that need a populated node call it — see
     ``vultron.demo.utils.seed_exchange_actors``.
 
     The stores arrive via :func:`get_hosted_actor_dls` rather than a loop over

@@ -33,6 +33,7 @@ from test.support.case_manager import (
     make_case_with_case_manager,
 )
 from test.support.embargo_register import activate
+from test.support.inbox_run import FakeFetcher, isolate_inbox_run
 from test.support.objects import make, with_times
 from test.support.received import TEST_SENDER_POSITION
 from test.support.signing import signed_body
@@ -79,36 +80,10 @@ _CASE_ACTOR = "https://example.org/actors/case-actor"
 _PUBLISHED = "2026-10-26T12:00:00Z"
 
 
-class _FakeFetcher:
-    """Answers each fetch from a table, recording what it was asked."""
-
-    def __init__(self, answers: dict[str, ObjectFetchResult]) -> None:
-        self._answers = answers
-        self.asked: list[tuple[ObjectReference, str]] = []
-
-    async def fetch(
-        self, reference: ObjectReference, requester_id: str
-    ) -> ObjectFetchResult:
-        self.asked.append((reference, requester_id))
-        return self._answers[reference.object_id]
-
-
 @pytest.fixture(autouse=True)
-def clear_actor_locks() -> Iterator[None]:
-    """An asyncio.Lock binds to its first loop, and these tests run several."""
-    io._actor_inbox_locks.clear()
-    yield
-    io._actor_inbox_locks.clear()
-
-
-@pytest.fixture(autouse=True)
-def no_outbox_drain(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep anything queued in the outbox, with no HTTP delivery."""
-
-    async def _drain(*_args: object, **_kwargs: object) -> None:
-        return None
-
-    monkeypatch.setattr(io, "outbox_handler", _drain)
+def _isolated_inbox_run(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    with isolate_inbox_run(monkeypatch):
+        yield
 
 
 def _replica() -> tuple[SqliteDataLayer, VulnerabilityCase]:
@@ -193,7 +168,7 @@ def _run(
     dl: SqliteDataLayer,
     actor_id: str,
     payload: dict[str, Any],
-    fetcher: _FakeFetcher,
+    fetcher: FakeFetcher,
     dispatcher: ActivityDispatcher | None = None,
 ) -> None:
     asyncio.run(
@@ -247,7 +222,7 @@ def test_a_replaced_embargo_the_replica_lacks_is_fetched_kept_and_replayed() -> 
     fetched embargo is stored, and the replay dispatches the revision."""
     dl, case, replaced = _replica_missing_its_active_embargo()
     payload = _revision(case.id_, _embargo(case.id_))
-    fetcher = _FakeFetcher(
+    fetcher = FakeFetcher(
         {replaced.id_: ObjectFetchResult(_body(replaced), None, 1)}
     )
     seen: list[VultronEvent] = []
@@ -290,7 +265,7 @@ def test_an_unclassifiable_activity_is_replayed_with_its_object_resolved() -> (
     dl, case = _replica()
     embargo = _embargo(case.id_)
     payload = _bare_accept(case.id_, embargo.id_)
-    fetcher = _FakeFetcher(
+    fetcher = FakeFetcher(
         {embargo.id_: ObjectFetchResult(_body(embargo), None, 1)}
     )
     seen: list[VultronEvent] = []
@@ -347,7 +322,7 @@ def test_a_failed_fetch_is_a_warning_and_the_activity_goes_on_without_it(
     dl, case = _replica()
     missing = "urn:uuid:nobody-holds-this"
     payload = _bare_accept(case.id_, missing)
-    fetcher = _FakeFetcher(
+    fetcher = FakeFetcher(
         {missing: ObjectFetchResult(None, "GET … answered HTTP 404", 1)}
     )
     seen: list[VultronEvent] = []
@@ -489,7 +464,7 @@ def test_a_proposers_profile_is_handed_to_the_proposal_and_never_stored() -> (
         },
     }
     payload = signed_body(payload)
-    fetcher = _FakeFetcher(
+    fetcher = FakeFetcher(
         {_REPLICA: ObjectFetchResult(_body(profile), None, 1)}
     )
     seen: list[VultronEvent] = []
@@ -634,7 +609,7 @@ def test_the_startup_replay_makes_a_fetch_an_earlier_run_left_open() -> None:
         dereference_port=run.dereference,
         arrived_at=SystemClock().now(),
     )
-    fetcher = _FakeFetcher(
+    fetcher = FakeFetcher(
         {replaced.id_: ObjectFetchResult(_body(replaced), None, 1)}
     )
     dispatcher = Mock()
@@ -810,12 +785,12 @@ def test_the_default_fetcher_is_built_only_when_something_is_open(
 ) -> None:
     dl, case = _replica()
     _open_fetch_and_held_waiter(dl, case, "urn:uuid:obj-1")
-    fake = _FakeFetcher(
+    fake = FakeFetcher(
         {"urn:uuid:obj-1": ObjectFetchResult(None, "unreachable", 1)}
     )
     built: list[int] = []
 
-    def _default() -> _FakeFetcher:
+    def _default() -> FakeFetcher:
         built.append(1)
         return fake
 
@@ -839,7 +814,7 @@ def test_a_fetch_still_open_after_the_round_cap_waits_for_the_next_run(
     """A settlement that leaves the fetch open bounds the run, not loops it."""
     dl, case = _replica()
     _open_fetch_and_held_waiter(dl, case, "urn:uuid:obj-1")
-    fake = _FakeFetcher(
+    fake = FakeFetcher(
         {"urn:uuid:obj-1": ObjectFetchResult(None, "unreachable", 1)}
     )
     monkeypatch.setattr(deref, "settle_fetch", lambda *_: [])

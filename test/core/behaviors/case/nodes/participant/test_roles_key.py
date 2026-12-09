@@ -26,19 +26,40 @@ from vultron.core.behaviors.case.nodes.participant.roles import (
 from vultron.core.behaviors.case.nodes.suggest_actor import (
     EmitOfferCaseParticipantToOwnerNode,
 )
+from vultron.core.behaviors.case.nodes.suggest_actor.recorded_offer import (
+    recorded_offer_answer_key,
+)
+from vultron.core.models.activity_ids import derived_object_id
 
 
 @pytest.mark.parametrize(
-    ("recommendation_id", "key"),
-    [
-        ("https://example.org/activities/offer-1", "suggested_roles_offer-1"),
-        ("urn:uuid:abc", "suggested_roles_urn:uuid:abc"),
-    ],
+    "recommendation_id",
+    ["https://example.org/activities/offer-1", "urn:uuid:abc"],
 )
-def test_key_is_namespaced_by_the_last_path_segment(
-    recommendation_id: str, key: str
-) -> None:
-    assert suggested_roles_key(recommendation_id) == key
+def test_key_is_scoped_by_the_whole_id(recommendation_id: str) -> None:
+    """``suggested_roles_`` plus a hash of the whole id: no ``/``, no raw URI."""
+    key = suggested_roles_key(recommendation_id)
+
+    assert key == f"suggested_roles_{derived_object_id(recommendation_id)}"
+    assert "/" not in key
+    assert recommendation_id not in key
+
+
+@pytest.mark.spec("MV-05-002")
+@pytest.mark.spec("BTND-03-004")
+def test_two_offers_whose_ids_end_alike_get_two_keys() -> None:
+    """Concurrent recommendations from two hosts keep their roles apart.
+
+    Both Offer ids end in ``/activities/1``; ids are opaque, so a shared
+    last segment shares no key.
+    """
+    first = "https://a.example/activities/1"
+    second = "https://b.example/activities/1"
+
+    assert suggested_roles_key(first) != suggested_roles_key(second)
+    assert recorded_offer_answer_key(first) != recorded_offer_answer_key(
+        second
+    )
 
 
 def test_the_writer_and_the_offer_reader_agree_on_the_key() -> None:

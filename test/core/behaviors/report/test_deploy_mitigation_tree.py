@@ -180,7 +180,8 @@ def test_should_stay_deferred_arm_composition() -> None:
 
 
 def test_deploy_mitigation_if_available_arm_composition() -> None:
-    """_DeployMitigationIfAvailable arm: 1 guard + 3 call-outs (CheckDeployerRoleNode removed per #2664)."""
+    """_DeployMitigationIfAvailable arm: 1 guard + 3 call-outs (CheckDeployerRoleNode
+    removed per #2664)."""
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID
     )

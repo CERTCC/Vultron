@@ -366,6 +366,34 @@ def _set_aside_records(
     ]
 
 
+@pytest.mark.spec("MV-05-001")
+class TestAFetchedObjectsReferencesAreUris:
+    """A fetched body names objects by URI, as a received activity does."""
+
+    @pytest.mark.parametrize(("body", "branch"), _BRANCHES)
+    def test_a_reference_that_is_not_a_uri_is_refused(
+        self, body: dict[str, Any], branch: type
+    ) -> None:
+        document = {**body, "attributedTo": "vendor"}
+
+        with pytest.raises(VultronValidationError) as refused:
+            parse_fetched_object(document, _FETCHED_ID, _HOST)
+
+        message = str(refused.value)
+        assert "'attributedTo' holds 'vendor'" in message
+        assert _FETCHED_ID in message
+
+    @pytest.mark.parametrize(("body", "branch"), _BRANCHES)
+    def test_a_uri_reference_is_read(
+        self, body: dict[str, Any], branch: type
+    ) -> None:
+        document = {**body, "attributedTo": _HOST}
+
+        assert isinstance(
+            parse_fetched_object(document, _FETCHED_ID, _HOST), branch
+        )
+
+
 @pytest.mark.spec("MV-11-001")
 class TestAFetchedObjectsUnknownKeys:
     """A fetched body is inbound data, partitioned as the parse edge does."""

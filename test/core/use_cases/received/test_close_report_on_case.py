@@ -153,6 +153,7 @@ def _run(
 
 
 @pytest.mark.spec("CM-23-019")
+@pytest.mark.spec("RSH-06-006")
 @pytest.mark.spec("CM-23-001")
 @pytest.mark.spec("CLP-04-007")
 @pytest.mark.spec("CLP-04-001")
@@ -179,6 +180,7 @@ def test_close_report_on_an_open_case_is_refused(sender: str) -> None:
 
 
 @pytest.mark.spec("CM-23-019")
+@pytest.mark.spec("RSH-06-006")
 @pytest.mark.spec("CM-23-051")
 def test_close_report_at_a_participant_replica_is_refused() -> None:
     """A participant holding a replica refuses the owner's report closure too.

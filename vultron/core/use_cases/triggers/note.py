@@ -45,12 +45,15 @@ class SvcAddNoteToCaseUseCase(SvcBTTriggerBase[NoteResult]):
     """Add a note to a case (actor-initiated).
 
     Creates the note in the actor's datalayer with the case as its
-    ``context``, adds it to the actor's local copy of the case, and queues
-    one ``Add(Note)`` in the actor's outbox for delivery to the
-    CASE_MANAGER.  The ``Add`` names the case as its ``target`` and carries
-    the note inline as its ``object`` (VAM-07-002, VAM-01-015); no
+    ``context`` and queues one ``Add(Note)`` in the actor's outbox for
+    delivery to the CASE_MANAGER.  The ``Add`` names the case as its
+    ``target`` and carries the note inline as its ``object`` (VAM-07-002,
+    VAM-01-015); no
     ``Create(Note)`` is sent.  The CASE_MANAGER attaches the note and commits
-    one ``add_note_to_case`` entry from it, which replicas apply.
+    one ``add_note_to_case`` entry from it, which replicas apply.  The
+    actor's own copy of the case is one of them: the trigger leaves it alone,
+    and its ``notes`` gains the note only from that entry (PCR-03-002,
+    PCR-03-005).
 
     Routing (CASE_MANAGER resolution), activity construction, and outbox
     queueing are delegated to :func:`sender_side_bt` per PCR-08-001.

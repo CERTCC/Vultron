@@ -1092,6 +1092,98 @@ groups:
     relationships:
     - rel_type: depends_on
       spec_id: EP-09-001
+  - id: CEH-04-025
+    priority: MUST
+    kind: project
+    statement: >-
+      The layer MUST emit one embargo-rejected event for the case for each embargo
+      register entry that leaves `PROPOSED` by rejection, and one embargo-cancelled
+      event for each that leaves it by cancellation. Each is derived from the entry
+      recording that step and names the register entry and the actor whose entry
+      recorded it: its `attributedTo`, else its `actor`.
+    rationale: >-
+      The terms check marks each Case Owner decision on a proposal (ADR-0230), and
+      a rejection is one. A cancellation is no one's decision: a threat signal
+      abandons the proposal (EMB-16-001), or a termination closes it (EP-08-004).
+      A relayed copy of the step finds the entry closed and is no event. A
+      delegated step names its actor in `attributedTo` (CM-24-002); a carried
+      register names the actor that carried it, not the one that decided.
+    verification: >-
+      `test/measure/history/test_proposal_terms.py::test_each_rejected_and_cancelled_proposal_is_one_event`
+      asserts one event each for the Case Owner's rejection and the CASE_MANAGER's
+      `Undo` and `Reject` of a proposal's Invite, and none for a relayed copy of
+      each;
+      `test/measure/history/test_proposal_terms.py::test_the_case_managers_reject_of_an_invite_is_no_consent_answer`
+      asserts the CASE_MANAGER's `Reject` of an Invite is a cancellation and no
+      consent answer;
+      `test/measure/history/test_proposal_terms.py::test_a_termination_cancels_each_open_proposal_after_its_exit`
+      asserts one cancellation per open revision at the termination's entry;
+      `test/measure/history/test_proposal_terms.py::test_a_delegated_rejection_names_the_actor_it_was_done_for`
+      asserts the event names the actor in `attributedTo`; and
+      `test/measure/history/test_proposal_terms.py::test_a_closed_proposal_naming_no_actor_is_reported`
+      asserts a step naming no actor is an unreadable entry.
+    relationships:
+    - rel_type: extends
+      spec_id: CEH-04-024
+    - rel_type: depends_on
+      spec_id: EP-08-004
+    adr:
+    - ADR-0230
+  - id: CEH-04-026
+    priority: MUST
+    kind: project
+    statement: >-
+      The embargo-proposed event of CEH-04-024 MUST carry the proposed embargo's end
+      time and the `ledgerPosition` its entry carries, if any.
+    rationale: >-
+      The terms check judges a proposal by its end time, from what its proposer
+      could see: the entry its `ledgerPosition` names, which stays in the
+      proposal's ledger entry (SYNC-18-006). A proposal with no position is judged
+      as at its own entry. The proposal names no embargo to replace, because
+      `replaces` is set only when an embargo is activated.
+    verification: >-
+      `test/measure/history/test_proposal_terms.py::test_a_first_proposal_and_a_revision_carry_their_terms_and_view`
+      asserts the end time and position of a first proposal and a revision, and an
+      end time with no position for a proposal that carries none;
+      `test/measure/history/test_proposal_terms.py::test_a_proposal_whose_ledger_position_does_not_parse_is_reported`
+      asserts a position that does not parse is an unreadable entry and read as
+      none; and
+      `test/measure/history/test_proposal_terms.py::test_a_late_attributed_proposal_keeps_the_opening_entrys_view`
+      asserts a proposal attributed by a later relay keeps the opening entry's
+      position.
+    relationships:
+    - rel_type: extends
+      spec_id: CEH-04-024
+    - rel_type: depends_on
+      spec_id: SYNC-18-006
+    adr:
+    - ADR-0230
+  - id: CEH-04-027
+    priority: MUST
+    kind: project
+    statement: >-
+      An embargo start event MUST carry the started embargo's end time, as the
+      ledger stated it up to that entry.
+    rationale: >-
+      The terms check judges a decision against the embargo in force, and an
+      extension or a shortening by how its end time compares with that embargo's
+      (ADR-0230). An activation may name its embargo by id alone, so the end time
+      is the one an earlier entry stated; a ledger that never stated one gives a
+      start with none.
+    verification: >-
+      `test/measure/history/test_proposal_terms.py::test_a_first_proposal_and_a_revision_carry_their_terms_and_view`
+      asserts an activated proposal's start carries its end time;
+      `test/measure/history/test_proposal_terms.py::test_the_default_embargo_start_carries_its_end_time`
+      asserts the default embargo's start does; and
+      `test/measure/history/test_proposal_terms.py::test_a_start_whose_terms_the_ledger_never_stated_has_no_end_time`
+      asserts a start with no stated end time carries none.
+    relationships:
+    - rel_type: extends
+      spec_id: CEH-04-005
+    - rel_type: depends_on
+      spec_id: DUR-07-001
+    adr:
+    - ADR-0230
 - id: CEH-05
   title: Per-Participant Case-State Sequences
   specs:
@@ -1977,3 +2069,372 @@ groups:
     relationships:
     - rel_type: depends_on
       spec_id: CEH-04-024
+- id: CEH-09
+  title: Embargo Terms
+  description: >-
+    The terms check, a path preference beside case advice (ADR-0230): each embargo
+    proposal, and each Case Owner acceptance or rejection of one, gets one terms mark
+    when it is made, read from the event history's end times. The marks table and the
+    reason for each row are in `notes/embargo-terms.md` § "The Marks for Each Decision"
+    and § "Rulings and Their Reasons".
+  specs:
+  - id: CEH-09-001
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The measures MUST give each embargo proposal, and each Case Owner decision on one,
+      one terms mark from `notes/embargo-terms.md` § "The Marks for Each Decision". A
+      mark is good, bad or no mark.
+    rationale: >-
+      The after-the-case duration ratio judges the whole embargo, so no single decision
+      gets a mark from it. The Case Owner decides whether the embargo enters the case at
+      all (ADR-0212), so its decisions and the proposals they answer are the acts whose
+      terms the table judges.
+    verification: >-
+      `test/measure/preferences/test_terms.py::test_each_row_of_the_table_gives_its_mark`
+      marks one decision for each row of the table in both columns, and one the table
+      does not list;
+      `test/measure/preferences/test_terms_record.py::test_a_real_ledger_marks_its_proposals_and_the_owners_rejection`
+      marks a hand-built ledger's proposals and rejection through `path_preferences`.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-04-024
+  - id: CEH-09-002
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    - ADR-0220
+    statement: >-
+      The terms check MUST treat a vendor's fix as not ready when the vendor is not at
+      `VF` at the decision's log index. For a proposal, that index is the entry its
+      `ledgerPosition` names.
+    rationale: >-
+      `VF` means every planned fix for the vendor's affected products is ready
+      (ADR-0220), so a partly fixed vendor still needs the embargo. A `VF` that comes
+      after the decision does not change its mark. The vendors are the participants
+      whose vendor-awareness or fix-ready event is at or before that index, so
+      readiness is read as it stands at the decision and a vendor aware only later
+      changes no earlier mark (ADR-0230); with no vendor known there, no fix is ready.
+    verification: >-
+      `test/measure/preferences/test_terms.py::test_a_vendor_not_at_vf_leaves_the_fix_not_ready`,
+      `test/measure/preferences/test_terms.py::test_a_vendor_aware_only_after_the_decision_does_not_change_its_mark`,
+      `test/measure/preferences/test_terms.py::test_a_vf_after_the_decision_does_not_change_its_mark`,
+      `test/measure/preferences/test_terms.py::test_a_proposal_reads_readiness_at_its_position`
+      and
+      `test/measure/preferences/test_terms.py::test_with_no_vendor_no_fix_is_ready`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-001
+  - id: CEH-09-003
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The terms check MUST judge a proposal against the embargo in force at its
+      `ledgerPosition`, as a first proposal when none was in force there.
+    rationale: >-
+      The proposer may be behind on the case, so it is judged on its own view
+      (SYNC-18-006).
+    verification: >-
+      `test/measure/preferences/test_terms.py::test_a_proposal_is_judged_against_the_embargo_at_its_position`
+      and
+      `test/measure/preferences/test_terms.py::test_a_proposer_that_held_no_entry_makes_a_first_proposal`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-001
+    - rel_type: depends_on
+      spec_id: CEH-04-026
+  - id: CEH-09-004
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The terms check MUST judge a Case Owner decision against the embargo in force at
+      the decision.
+    rationale: >-
+      Each acceptance moves the embargo the next decision is judged against, and an
+      exit leaves none in force, so the decision is judged on the case as it stands
+      when the Case Owner makes it.
+    verification: >-
+      `test/measure/preferences/test_terms.py::test_each_acceptance_moves_the_embargo_decisions_are_judged_against`,
+      `test/measure/preferences/test_terms.py::test_after_an_exit_a_proposal_is_a_first_proposal_again`
+      and
+      `test/measure/preferences/test_terms.py::test_an_acceptance_whose_proposal_the_history_lacks_is_still_judged`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-001
+  - id: CEH-09-005
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The terms check MUST treat terms ending later than the embargo they are judged
+      against as an extension, and terms ending earlier as a shortening.
+    rationale: >-
+      The end times are the facts the ledger records (CEH-04-026, CEH-04-027). Terms
+      that end when the embargo in force ends, or that state no end time, are neither,
+      so the table does not list them and they get no mark.
+    verification: >-
+      `test/measure/preferences/test_terms.py::test_each_row_of_the_table_gives_its_mark`
+      marks the extension, shortening and same-end rows, and
+      `test/measure/preferences/test_terms.py::test_terms_with_no_end_time_get_no_mark`
+      terms with no end time.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-001
+  - id: CEH-09-006
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      Among revisions open against one embargo in force, the terms check MUST mark only
+      the Case Owner's first rejection (EP-08-005). A later rejection among them gets no
+      mark.
+    rationale: >-
+      The docs stop at the first rejected revision: a participant that will not wait
+      until Tuesday will not wait until next month either, so the later, longer ones are
+      rejected by implication. A revision proposed after that first rejection was not
+      open with it, so its rejection is a decision of its own.
+    verification: >-
+      `test/measure/preferences/test_terms.py::test_only_the_first_rejection_among_open_revisions_is_marked`
+      and
+      `test/measure/preferences/test_terms.py::test_a_revision_proposed_after_the_first_rejection_is_marked_alone`.
+    see_also:
+    - spec_id: EP-08-005
+      reason: >-
+        the participant rule the mark follows; the measure judges a decision by
+        it, it does not refine it
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-001
+  - id: CEH-09-007
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The terms check MUST treat terms as past one year when they end more than one
+      calendar year after the decision's commit stamp (VP-05-002).
+    rationale: >-
+      VP-05-002 counts from acceptance, so the decision's commit stamp, on the
+      CASE_MANAGER's clock (CLP-14-003), is the time the terms would be accepted; for a
+      proposal its own stamp stands in.
+    verification: >-
+      `test/measure/preferences/test_terms.py::test_one_year_counts_from_the_decisions_commit_stamp`
+      and
+      `test/measure/preferences/test_terms.py::test_one_year_is_a_calendar_year`.
+    see_also:
+    - spec_id: VP-05-002
+      reason: 'the protocol limit the measure judges terms against'
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-001
+  - id: CEH-09-008
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The terms check MUST give terms past one year their table mark, overriding every
+      other row and every no-mark rule of this group. That mark is bad to propose or
+      accept and good to reject.
+    rationale: >-
+      VP-05-002 states the limit, so the mark needs no context, not even which of
+      several open proposals the decision was on.
+    verification: >-
+      `test/measure/preferences/test_terms.py::test_each_row_of_the_table_gives_its_mark`
+      covers both columns,
+      `test/measure/preferences/test_terms.py::test_a_later_ending_first_proposal_past_one_year_keeps_its_mark`
+      and
+      `test/measure/preferences/test_terms.py::test_a_later_rejection_of_terms_past_one_year_is_still_good`
+      the two no-mark rules it overrides.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-007
+  - id: CEH-09-009
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      Once every fix is ready, the terms check MUST mark extensions adding more than the
+      extension threshold bad to propose or accept, good to reject.
+    rationale: >-
+      An embargo in force at Fix Ready should prepare to end soon (VP-14-008), so days
+      may be fine and months need a reason the case does not hold.
+    verification: >-
+      `test/measure/preferences/test_terms.py::test_an_extension_is_bad_only_above_the_threshold`
+      just below, at and just above it, and
+      `test/measure/preferences/test_terms.py::test_each_row_of_the_table_gives_its_mark`
+      in the ready column.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-001
+  - id: CEH-09-010
+    priority: MUST_NOT
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The terms check MUST NOT judge a justification for terms past 90 days and within
+      one year, marking them by the table alone (VP-05-021).
+    rationale: >-
+      Whether a reason justifies the length depends on the case and on what the reason
+      says: a judgment for a person or a model, not a presence check the measures can
+      make.
+    verification: >-
+      `test/measure/preferences/test_terms.py::test_terms_past_90_days_are_marked_by_the_table_alone`.
+    see_also:
+    - spec_id: VP-05-021
+      reason: 'the justification the measure leaves to a person or a model'
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-001
+  - id: CEH-09-011
+    priority: MUST_NOT
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The measures MUST NOT give a terms mark to a participant's answer to its own
+      Invite, a cancellation, or the embargo the case's creation seated.
+    rationale: >-
+      A participant's answer decides only whether it is bound, and case advice is to
+      score it as a consent option (#6677). A cancellation abandons or closes a proposal
+      and judges no terms (CEH-04-025). The embargo the case's creation seats is no
+      decision on a proposal.
+    verification: >-
+      `test/measure/preferences/test_terms_record.py::test_a_consent_answer_a_cancellation_and_the_seated_default_get_no_mark`
+      asserts a `pec.decline`, a cancellation and the seated default get no mark.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-001
+  - id: CEH-09-012
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The terms check MUST judge a proposal with no position, or a split one
+      (SYNC-18-005), as at the entry that records it.
+    rationale: >-
+      Without a position it can trust, the entry recording the proposal is the only
+      view of the proposer the history holds. The history holds no entry hashes, so the
+      check can see a split position only when it names an index at or past the entry
+      recording the proposal.
+    verification: >-
+      `test/measure/preferences/test_terms.py::test_a_proposal_with_no_position_is_judged_at_its_own_entry`
+      and
+      `test/measure/preferences/test_terms.py::test_a_split_position_past_the_tail_is_judged_at_its_own_entry`.
+    see_also:
+    - spec_id: SYNC-18-005
+      reason: >-
+        the measure reads the split position this rule defines; it judges the
+        proposal, it does not refine the CASE_MANAGER's handling
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-003
+  - id: CEH-09-013
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      With no embargo in force, the terms check MUST judge a decision on the
+      earliest-ending open proposal as one on a first proposal (EP-08-001).
+    rationale: >-
+      Any embargo is better than none, so the rule is to leave the no-embargo state by
+      accepting the proposal that ends earliest, and to resolve the rest as extensions
+      (EP-08-001).
+    verification: >-
+      `test/measure/preferences/test_terms.py::test_accepting_the_earliest_ending_first_proposal_is_a_first_proposal`,
+      `test/measure/preferences/test_terms.py::test_rejecting_the_earliest_ending_of_several_is_rejecting_the_only_one`
+      and
+      `test/measure/preferences/test_terms.py::test_each_proposal_joining_open_first_proposals_is_still_good`.
+    see_also:
+    - spec_id: EP-08-001
+      reason: >-
+        the participant rule the mark follows; the measure judges a decision by
+        it, it does not refine it
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-004
+  - id: CEH-09-014
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      With no embargo in force, the terms check MUST give no mark to a decision on any
+      open first proposal but the earliest-ending (EP-08-001).
+    rationale: >-
+      Accepting a later-ending one first does not follow the rule, but its terms are not
+      wrong in themselves. Terms that state no end time cannot be ordered, so beside
+      other open first proposals they are not the earliest either.
+    verification: >-
+      `test/measure/preferences/test_terms.py::test_accepting_or_rejecting_a_later_ending_first_proposal_gets_no_mark`
+      and
+      `test/measure/preferences/test_terms.py::test_unordered_terms_beside_other_open_proposals_get_no_mark`.
+    see_also:
+    - spec_id: EP-08-001
+      reason: >-
+        the participant rule the mark follows; the measure judges a decision by
+        it, it does not refine it
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-004
+  - id: CEH-09-015
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The terms check MUST take the time an extension adds as its end time minus the
+      end time of the embargo it is judged against.
+    rationale: >-
+      The added time is what the extension threshold is compared with (CEH-09-009), so
+      it is read from the two end times the ledger records and nothing else.
+    verification: >-
+      `test/measure/preferences/test_terms.py::test_an_extension_records_the_time_it_adds`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-005
+  - id: CEH-09-016
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The terms check MUST read the extension threshold from a parameter.
+    rationale: >-
+      The right value depends on the community, so a caller that judges cases for
+      another community passes its own.
+    verification: >-
+      `test/measure/preferences/test_terms.py::test_a_caller_passes_another_threshold`
+      and
+      `test/measure/preferences/test_terms_record.py::test_path_preferences_passes_the_threshold_on`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-009
+  - id: CEH-09-017
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      This codebase MUST set the extension threshold to 30 days.
+    rationale: >-
+      Days may be fine once every fix is ready and months need a reason, so 30 days is
+      a choice of this prototype between them, not a protocol rule.
+    verification: >-
+      `test/measure/preferences/test_terms.py::test_the_threshold_defaults_to_30_days`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-09-016

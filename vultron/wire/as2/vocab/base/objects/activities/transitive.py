@@ -42,7 +42,8 @@ from vultron.wire.as2.vocab.base.utils import name_of, print_activity_examples
 
 class as_TransitiveActivity(Activity):
     """A transitive activity is an activity that has an object.
-    ActivityPub doesn't define transitive activities separately from activities, but we do it here for convenience.
+    ActivityPub doesn't define transitive activities separately from activities, but we
+    do it here for convenience.
     See definition in ActivityStreams Vocabulary <https://www.w3.org/TR/activitystreams-vocabulary/#dfn-activity>
     """
 
@@ -79,7 +80,8 @@ class as_TransitiveActivity(Activity):
 
 
 class as_Like(as_TransitiveActivity):
-    """The actor likes, recommends or endorses the object. The target and origin typically have no defined meaning.
+    """The actor likes, recommends or endorses the object. The target and origin
+    typically have no defined meaning.
     See definition in ActivityStreams Vocabulary <https://www.w3.org/TR/activitystreams-vocabulary/#dfn-like>
     """
 
@@ -115,7 +117,8 @@ class as_Block(as_Ignore):
 
 
 class as_Offer(as_TransitiveActivity):
-    """The actor is offering the object. If specified, the origin indicates the context from which the object originated.
+    """The actor is offering the object. If specified, the origin indicates the context
+    from which the object originated.
     The target indicates the entity to which the object is being offered.
     See definition in ActivityStreams Vocabulary <https://www.w3.org/TR/activitystreams-vocabulary/#dfn-offer>
     """
@@ -186,7 +189,8 @@ class as_Offer(as_TransitiveActivity):
 
 
 class as_Invite(as_Offer):
-    """The actor is requesting that the target accept the object. The origin indicates the context from which the object originated.
+    """The actor is requesting that the target accept the object. The origin indicates
+    the context from which the object originated.
     See definition in ActivityStreams Vocabulary <https://www.w3.org/TR/activitystreams-vocabulary/#dfn-invite>
     """
 
@@ -223,7 +227,8 @@ class as_Flag(as_TransitiveActivity):
 
 
 class as_Remove(as_TransitiveActivity):
-    """The actor removes the object from the target. If specified, the origin indicates the context from which the object originated.
+    """The actor removes the object from the target. If specified, the origin indicates
+    the context from which the object originated.
     See definition in ActivityStreams Vocabulary <https://www.w3.org/TR/activitystreams-vocabulary/#dfn-remove>
     """
 
@@ -247,7 +252,8 @@ class as_Undo(as_TransitiveActivity):
 
 
 class as_Create(as_TransitiveActivity):
-    """The actor is creating the object. If specified, the origin indicates the context from which the object originated.
+    """The actor is creating the object. If specified, the origin indicates the context
+    from which the object originated.
     See definition in ActivityStreams Vocabulary <https://www.w3.org/TR/activitystreams-vocabulary/#dfn-create>
     """
 
@@ -259,7 +265,8 @@ class as_Create(as_TransitiveActivity):
 
 
 class as_Delete(as_TransitiveActivity):
-    """The actor is deleting the object. If specified, the origin indicates the context from which the object was deleted.
+    """The actor is deleting the object. If specified, the origin indicates the context
+    from which the object was deleted.
     See definition in ActivityStreams Vocabulary <https://www.w3.org/TR/activitystreams-vocabulary/#dfn-delete>
     """
 
@@ -284,7 +291,8 @@ class as_Move(as_TransitiveActivity):
 
 
 class as_Add(as_TransitiveActivity):
-    """The actor is adding the object to the target. If the target is not specified, it must be determined by context.
+    """The actor is adding the object to the target. If the target is not specified, it
+    must be determined by context.
     The origin indicates the context from which the object originated.
     See definition in ActivityStreams Vocabulary <https://www.w3.org/TR/activitystreams-vocabulary/#dfn-add>
     """
@@ -345,7 +353,8 @@ class as_Leave(as_TransitiveActivity):
 
 
 class as_Announce(as_TransitiveActivity):
-    """The actor is calling the target's attention to the object. The origin typically has no defined meaning.
+    """The actor is calling the target's attention to the object. The origin typically
+    has no defined meaning.
     See definition in ActivityStreams Vocabulary <https://www.w3.org/TR/activitystreams-vocabulary/#dfn-announce>
     """
 
@@ -358,8 +367,8 @@ class as_Announce(as_TransitiveActivity):
 
 class as_Follow(as_TransitiveActivity):
     """The actor is "following" the object.
-    Following is defined in the sense commonly used in Social systems in which the actor is interested in any activity
-    performed by or on the object.
+    Following is defined in the sense commonly used in Social systems in which the actor
+    is interested in any activity performed by or on the object.
     The target and origin typically have no defined meaning.
     See definition in ActivityStreams Vocabulary <https://www.w3.org/TR/activitystreams-vocabulary/#dfn-follow>
     """
@@ -372,8 +381,8 @@ class as_Follow(as_TransitiveActivity):
 
 
 class as_Accept(as_TransitiveActivity):
-    """The actor accepts the object. The target property can be used in certain circumstances to indicate the context into
-    which the object has been accepted.
+    """The actor accepts the object. The target property can be used in certain
+    circumstances to indicate the context into which the object has been accepted.
     """
 
     type_: TA_type = Field(

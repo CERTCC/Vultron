@@ -145,7 +145,8 @@ def _pattern_dump(pattern: object) -> dict[str, Any]:
 
 
 def _elem_matches(a: object, b: object) -> bool:
-    """Return True if element 'a' can be considered matched by element 'b' (b is at least as specific)."""
+    """Return True if element 'a' can be considered matched by element 'b' (b is at
+    least as specific)."""
     # dicts: all keys in a must be present in b and values must match recursively
     if isinstance(a, dict) and isinstance(b, dict):
         return _is_subset(a, b)
@@ -161,7 +162,8 @@ def _elem_matches(a: object, b: object) -> bool:
 
 def _is_subset(a: dict[str, Any], b: dict[str, Any]) -> bool:
     """
-    Return True if dict 'a' is a top-level subset of dict 'b', comparing nested dicts/lists recursively.
+    Return True if dict 'a' is a top-level subset of dict 'b', comparing nested
+    dicts/lists recursively.
     Only checks keys present in 'a' (assumes exclude_none was used).
     """
     keys_a = set(a.keys())

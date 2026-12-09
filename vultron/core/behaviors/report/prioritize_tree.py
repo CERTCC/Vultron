@@ -355,7 +355,8 @@ def create_prioritize_subtree(
             time with a descriptive error (consistent with the behaviour
             when the blackboard does not carry a factory).
         call_out: Bundle of call-out backend factories for this domain.
-            Defaults to :data:`~vultron.core.behaviors.call_out.bundles.prioritization.PRIORITIZATION_DETERMINISTIC`
+            Defaults to
+            :data:`~vultron.core.behaviors.call_out.bundles.prioritization.PRIORITIZATION_DETERMINISTIC`
             (BT-23-003, BT-23-005).
 
     Returns:

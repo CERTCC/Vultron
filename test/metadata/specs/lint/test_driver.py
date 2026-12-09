@@ -12,7 +12,7 @@ import pytest
 import vultron.metadata.specs.lint.driver as lint_module
 import vultron.metadata.specs.verification.owners as verification_module
 from test.metadata.specs._helpers import write_yaml
-from test.metadata.specs.conftest import spec_file_data
+from test.metadata.specs.conftest import lint_clean_spec_file_data
 from test.metadata.specs.lint._helpers import (
     _make_adr_dir,
     _minimal_spec,
@@ -21,6 +21,7 @@ from test.metadata.specs.lint._helpers import (
 )
 from vultron.metadata.specs.lint import lint
 from vultron.metadata.specs.schema import SpecKind
+from vultron.metadata.specs.verification import VERIFICATION_DEBT_OWNERS
 
 # ---------------------------------------------------------------------------
 # Clean cases
@@ -45,25 +46,6 @@ def test_lint_empty_dir(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 # MS-10-005 .. MS-10-008: MUST-tier requirements and verification_debt markers
 # ---------------------------------------------------------------------------
-
-
-def _verification_corpus(
-    items: list[Any]
-    | list[tuple[str, str, str, dict[Any, Any]]]
-    | list[tuple[str, str, str, dict[str, str]]]
-    | list[tuple[str, str, str, dict[str, Any]]],
-) -> dict[str, Any]:
-    """Rows with tags and a story, so only verification: is under test."""
-    rows = [
-        (
-            spec_id,
-            priority,
-            kind,
-            {"tags": ["testing"], "stories": ["story_2022_001"], **extra},
-        )
-        for spec_id, priority, kind, extra in items
-    ]
-    return spec_file_data(rows)
 
 
 _MIXED_ITEMS = [
@@ -93,7 +75,7 @@ def test_lint_one_summary_line_per_kind_computed_from_markers(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """MUST and MUST_NOT both count; one line per kind, tallied by owner."""
-    write_yaml(tmp_path, _verification_corpus(_MIXED_ITEMS))
+    write_yaml(tmp_path, lint_clean_spec_file_data(_MIXED_ITEMS))
     result = lint(tmp_path, debt_owners=_MIXED_OWNERS)
     captured = capsys.readouterr()
     assert result == 0
@@ -112,7 +94,7 @@ def test_lint_default_output_has_no_per_item_unverified_lines(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """No per-ID lines unless asked for."""
-    write_yaml(tmp_path, _verification_corpus(_MIXED_ITEMS))
+    write_yaml(tmp_path, lint_clean_spec_file_data(_MIXED_ITEMS))
     lint(tmp_path, debt_owners=_MIXED_OWNERS)
     out = capsys.readouterr().out
     assert "TST-01-001" not in out
@@ -125,7 +107,7 @@ def test_lint_list_unverified_prints_ids_under_their_kind(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The opt-in flag lists marked IDs; verified and SHOULD-tier ones stay out."""
-    write_yaml(tmp_path, _verification_corpus(_MIXED_ITEMS))
+    write_yaml(tmp_path, lint_clean_spec_file_data(_MIXED_ITEMS))
     lint(tmp_path, debt_owners=_MIXED_OWNERS, list_unverified=True)
     out = capsys.readouterr().out
     assert "TST-01-004" in out
@@ -148,7 +130,7 @@ def test_lint_kind_with_owner_entry_prints_its_line_even_at_zero_markers(
 ) -> None:
     """A kind with an owner entry but no markers still gets its line, so a
     finished backlog is visible; a kind with neither prints nothing."""
-    write_yaml(tmp_path, _verification_corpus(_MIXED_ITEMS))
+    write_yaml(tmp_path, lint_clean_spec_file_data(_MIXED_ITEMS))
     owners = {**_MIXED_OWNERS, SpecKind.ARCHITECTURE: frozenset({"#3"})}
     lint(tmp_path, debt_owners=owners)
     lines = _summary_lines(capsys.readouterr().out)
@@ -166,7 +148,7 @@ def test_lint_should_tier_without_verification_is_clean(
     """Only the MUST tier owes a verification: field (MS-10-003)."""
     write_yaml(
         tmp_path,
-        _verification_corpus([("TST-01-001", priority, "protocol", {})]),
+        lint_clean_spec_file_data([("TST-01-001", priority, "protocol", {})]),
     )
     result = lint(tmp_path, debt_owners={})
     captured = capsys.readouterr()
@@ -178,19 +160,26 @@ def test_lint_should_tier_without_verification_is_clean(
 @pytest.mark.spec("MS-10-006")
 @pytest.mark.spec("MS-10-022")
 @pytest.mark.parametrize("priority", ["MUST", "MUST_NOT"])
+@pytest.mark.parametrize(
+    "owners", [_MIXED_OWNERS, None], ids=["fixture-table", "live-table"]
+)
 def test_lint_unmarked_unverified_must_tier_is_hard_error(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], priority: str
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    priority: str,
+    owners: dict[SpecKind, frozenset[str]] | None,
 ) -> None:
-    """With an owner for the kind available, an item still fails until it
-    carries either verification: or its own marker."""
+    """Whether or not the kind has an owner (the live table has no protocol
+    entry), an item fails until it carries verification: or its own marker
+    (#3612 AC-4)."""
     write_yaml(
         tmp_path,
-        _verification_corpus([("TST-01-001", priority, "protocol", {})]),
+        lint_clean_spec_file_data([("TST-01-001", priority, "protocol", {})]),
     )
-    result = lint(tmp_path, debt_owners=_MIXED_OWNERS)
+    result = lint(tmp_path, debt_owners=owners)
     captured = capsys.readouterr()
     assert result == 1
-    assert "TST-01-001" in captured.err
+    assert "TST-01-001: priority" in captured.err
     assert "MS-10-003" in captured.err
 
 
@@ -203,7 +192,7 @@ def test_lint_marker_on_a_kind_with_no_owner_entry_is_hard_error(
     then a hard error, so the kind cannot regrow debt."""
     write_yaml(
         tmp_path,
-        _verification_corpus(
+        lint_clean_spec_file_data(
             [("TST-01-001", priority, "protocol", {"verification_debt": "#1"})]
         ),
     )
@@ -221,7 +210,7 @@ def test_lint_verified_must_tier_passes_without_owner_entry(
     """Once a kind is finished, verified MUST-tier items are simply clean."""
     write_yaml(
         tmp_path,
-        _verification_corpus(
+        lint_clean_spec_file_data(
             [
                 (
                     "TST-01-001",
@@ -245,13 +234,93 @@ def test_lint_verified_must_tier_passes_without_owner_entry(
     assert _summary_lines(captured.out) == []
 
 
+# The live owner table: the protocol backlog is finished (#3612), so the
+# default ``lint()`` call refuses every unverified protocol MUST or MUST_NOT.
+
+
+def test_live_owner_table_has_no_protocol_entry() -> None:
+    """The protocol backlog is finished (#3612), so the kind has no entry."""
+    assert SpecKind.PROTOCOL not in VERIFICATION_DEBT_OWNERS
+
+
+@pytest.mark.spec("MS-10-026")
+@pytest.mark.parametrize("priority", ["MUST", "MUST_NOT"])
+def test_live_table_protocol_marker_is_hard_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], priority: str
+) -> None:
+    """The marker the protocol backlog used no longer admits debt."""
+    write_yaml(
+        tmp_path,
+        lint_clean_spec_file_data(
+            [
+                (
+                    "TST-01-001",
+                    priority,
+                    "protocol",
+                    {"verification_debt": "#3612"},
+                )
+            ]
+        ),
+    )
+    result = lint(tmp_path)
+    captured = capsys.readouterr()
+    assert result == 1
+    assert "TST-01-001: kind=protocol" in captured.err
+    assert "MS-10-026" in captured.err
+
+
+#: The kinds that still own a verification backlog in the live table.
+_LIVE_OWNER_KINDS = [k for k in SpecKind if k in VERIFICATION_DEBT_OWNERS]
+
+
+def test_some_kind_still_owns_a_backlog() -> None:
+    """Keeps the parametrized test below from going empty and skipping.
+
+    When the last backlog finishes, delete this test and that one together.
+    """
+    assert _LIVE_OWNER_KINDS
+
+
+@pytest.mark.spec("MS-10-005")
+@pytest.mark.parametrize("kind", _LIVE_OWNER_KINDS)
+def test_live_table_marked_non_protocol_item_is_only_counted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], kind: SpecKind
+) -> None:
+    """A kind that still owns a backlog counts its marker and does not fail."""
+    owner = min(VERIFICATION_DEBT_OWNERS[kind])
+    write_yaml(
+        tmp_path,
+        lint_clean_spec_file_data(
+            [
+                (
+                    "TST-01-001",
+                    "MUST_NOT",
+                    kind.value,
+                    {"verification_debt": owner},
+                )
+            ]
+        ),
+    )
+    result = lint(tmp_path)
+    captured = capsys.readouterr()
+    assert result == 0
+    assert "[ERROR]" not in captured.err
+    line = next(
+        ln
+        for ln in _summary_lines(captured.out)
+        if f"kind={kind.value}:" in ln
+    )
+    assert "1 MUST-tier requirement(s)" in line
+    assert f"{owner}: 1" in line
+
+
 def test_lint_retired_must_without_verification_suppression_fails_to_load(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The suppression code is retired (#4199): using it is a schema error."""
     write_yaml(
         tmp_path,
-        _verification_corpus(
+        lint_clean_spec_file_data(
             [
                 (
                     "TST-01-001",
@@ -278,7 +347,7 @@ def test_lint_check_debt_owners_fails_on_a_closed_owner(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The opt-in owner check reaches lint() and fails on a closed issue."""
-    write_yaml(tmp_path, _verification_corpus(_MIXED_ITEMS))
+    write_yaml(tmp_path, lint_clean_spec_file_data(_MIXED_ITEMS))
     states = {"#1": "OPEN", "#2": "CLOSED"}
     monkeypatch.setattr(
         verification_module, "gh_issue_state", lambda ref: states[ref]
@@ -301,7 +370,7 @@ def test_lint_check_debt_owners_ignores_unrelated_lint_errors(
 ) -> None:
     """The owner check reports closed owners only: an unrelated lint error,
     here an ADR with an invalid status, is spec-check's failure (#4336)."""
-    write_yaml(tmp_path, _verification_corpus(_MIXED_ITEMS))
+    write_yaml(tmp_path, lint_clean_spec_file_data(_MIXED_ITEMS))
     adr_dir = _make_adr_dir(tmp_path)
     _write_dated_adr(adr_dir, "0099", "no-such-status", "2020-01-01")
     monkeypatch.setattr(
@@ -326,7 +395,7 @@ def test_main_list_unverified_flag(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """`spec-lint <dir> --list-unverified` reaches lint() as the opt-in."""
-    write_yaml(tmp_path, _verification_corpus(_MIXED_ITEMS))
+    write_yaml(tmp_path, lint_clean_spec_file_data(_MIXED_ITEMS))
     monkeypatch.setattr(lint_module, "VERIFICATION_DEBT_OWNERS", _MIXED_OWNERS)
     monkeypatch.setattr(
         sys, "argv", ["spec-lint", str(tmp_path), "--list-unverified"]
@@ -347,7 +416,7 @@ def test_main_default_does_not_list_ids(
 ) -> None:
     """Without the flag, `spec-lint <dir>` prints the summary only (SR-06-002
     runs it this way from the pre-commit hook)."""
-    write_yaml(tmp_path, _verification_corpus(_MIXED_ITEMS))
+    write_yaml(tmp_path, lint_clean_spec_file_data(_MIXED_ITEMS))
     monkeypatch.setattr(lint_module, "VERIFICATION_DEBT_OWNERS", _MIXED_OWNERS)
     monkeypatch.setattr(sys, "argv", ["spec-lint", str(tmp_path)])
     with pytest.raises(SystemExit) as exc:
@@ -364,7 +433,7 @@ def test_lint_check_closing_pr_fails_a_pr_closing_an_owner_in_use(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    write_yaml(tmp_path, _verification_corpus(_MIXED_ITEMS))
+    write_yaml(tmp_path, lint_clean_spec_file_data(_MIXED_ITEMS))
     monkeypatch.setattr(
         verification_module, "gh_pr_closing_issues", lambda pr: {"#2"}
     )

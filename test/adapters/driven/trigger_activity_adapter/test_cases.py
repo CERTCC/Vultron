@@ -72,6 +72,8 @@ _ACTOR = "https://example.org/actors/coordinator"
 #: The actor whose store the adapter writes to (SIG-05-004).
 STORE_OWNER = _ACTOR
 _PEER = "https://example.org/actors/vendor"
+#: The received ``Create(CaseProposal)`` a proposal answer names (RF-08-001).
+_PROPOSAL_CREATE = "https://example.org/actors/vendor/creates/proposal-1"
 _CONTEXT_ID = "https://example.org/contexts/ctx-001"
 
 
@@ -1173,6 +1175,7 @@ class TestRejectCaseProposal:
             actor=_ACTOR,
             proposal=self._proposal_dict(),
             to=[_PEER],
+            in_reply_to=_PROPOSAL_CREATE,
             at=authored_at(),
         )
 
@@ -1187,7 +1190,11 @@ class TestRejectCaseProposal:
         proposal = self._proposal_dict()
 
         activity_id, _ = adapter.reject_case_proposal(
-            actor=_ACTOR, proposal=proposal, to=[_PEER], at=authored_at()
+            actor=_ACTOR,
+            proposal=proposal,
+            to=[_PEER],
+            in_reply_to=_PROPOSAL_CREATE,
+            at=authored_at(),
         )
 
         # Storage dehydrates an inline Activity sub-field to its URI, so the
@@ -1201,7 +1208,11 @@ class TestRejectCaseProposal:
         proposal = self._proposal_dict()
 
         activity_id, _ = adapter.reject_case_proposal(
-            actor=_ACTOR, proposal=proposal, to=[_PEER], at=authored_at()
+            actor=_ACTOR,
+            proposal=proposal,
+            to=[_PEER],
+            in_reply_to=_PROPOSAL_CREATE,
+            at=authored_at(),
         )
 
         stored = dl.read(activity_id)
@@ -1216,7 +1227,10 @@ class TestRejectCaseProposal:
     ) -> None:
         """The proposing vendor is the only party owed the refusal."""
         _, activity_json = adapter.reject_case_proposal(
-            actor=_ACTOR, proposal=self._proposal_dict(), at=authored_at()
+            actor=_ACTOR,
+            proposal=self._proposal_dict(),
+            in_reply_to=_PROPOSAL_CREATE,
+            at=authored_at(),
         )
 
         assert json.loads(activity_json)["to"] == [_PEER]
@@ -1243,7 +1257,10 @@ class TestRejectCaseProposal:
 
         with pytest.raises(VultronValidationError, match="as_CaseProposal"):
             adapter.reject_case_proposal(
-                actor=_ACTOR, proposal=proposal, at=authored_at()
+                actor=_ACTOR,
+                proposal=proposal,
+                in_reply_to=_PROPOSAL_CREATE,
+                at=authored_at(),
             )
 
     def test_duplicate_proposal_does_not_abort_the_reject(
@@ -1252,11 +1269,19 @@ class TestRejectCaseProposal:
         """A proposal already in the store is reused, not treated as an error."""
         proposal = self._proposal_dict()
         adapter.reject_case_proposal(
-            actor=_ACTOR, proposal=proposal, to=[_PEER], at=authored_at()
+            actor=_ACTOR,
+            proposal=proposal,
+            to=[_PEER],
+            in_reply_to=_PROPOSAL_CREATE,
+            at=authored_at(),
         )
 
         second_id, _ = adapter.reject_case_proposal(
-            actor=_ACTOR, proposal=proposal, to=[_PEER], at=authored_at()
+            actor=_ACTOR,
+            proposal=proposal,
+            to=[_PEER],
+            in_reply_to=_PROPOSAL_CREATE,
+            at=authored_at(),
         )
 
         assert dl.read(second_id) is not None
