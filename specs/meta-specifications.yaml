@@ -822,9 +822,10 @@ groups:
     statement: >-
       spec-lint MUST fail each requirement, one at a time, that breaks the marker
       rules of MS-10-006 and MS-10-021. It fails a `MUST`-tier requirement with
-      neither field, and a requirement with both, a stale marker. It also fails a
-      marker below the `SHOULD` tier, and a marker naming an issue that does not own
-      its kind.
+      neither field. It fails a stale marker: one on a requirement that already
+      has a marked test, a clause naming a non-test check, or an `Untestable:`
+      clause. It also fails a marker below the `SHOULD` tier, and a marker naming
+      an issue that does not own its kind.
     rationale: >-
       A per-item failure names the requirement to fix, and it has no shared number
       for concurrent pull requests to race on. A stale marker hides a verified
@@ -2658,8 +2659,8 @@ groups:
       An ADR's `status` MUST be at least the lifecycle epoch computed for it
       (ADR-0120). Epoch 1 (`proposed`) ends at the first of two events: day 14
       after `updated`, or a test-verified dependent (MS-14-010). A test-verified
-      dependent is a spec requirement that cites the ADR in `adr:` and whose
-      verification names a test file that exists. The dependent is counted in the
+      dependent is a spec requirement that cites the ADR in `adr:` and that has a
+      test carrying its `@pytest.mark.spec` marker. The dependent is counted in the
       tree being checked: the pull request's head for a check on a pull request,
       `main` for the scheduled check. Epoch 3 (`accepted`) starts at day 28 after
       `updated`. Between the two, the epoch is 2 (`accepted-provisional`).
