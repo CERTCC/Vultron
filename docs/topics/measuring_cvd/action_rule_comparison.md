@@ -81,8 +81,8 @@ The goal-by-goal advice checks this claim at every position that the expectation
 
 At each position, an expectation has one of these results:
 
-- **Met or raised**: the option meets or raises each named desideratum that is in play at the position.
-- **Failed**: the option does not meet or raise a named desideratum that is in play.
+- **Met or raised**: the option meets, or moves to a higher likelihood zone, each named desideratum that is in play at the position.
+- **Failed**: the option does not meet a named desideratum that is in play, or move it to a higher zone.
   A failure fails the test suite.
 - **Failed at a blind spot**: the same, but the rule cites an open issue for a blind spot of the chance model.
   The test suite passes, and the failure stays on this page.

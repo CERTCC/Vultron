@@ -192,7 +192,9 @@ def test_each_unchecked_result_says_why(
     assert all(not r.fails_the_suite for r in unchecked)
 
 
-def _goal(move: Move | None, before: DesideratumStatus) -> NamedGoal:
+def _goal(
+    move: Move | None, before: DesideratumStatus, *, advances: bool = False
+) -> NamedGoal:
     in_play = DesideratumStatus.IN_PLAY
     return NamedGoal(
         desideratum="D≺P",
@@ -200,20 +202,27 @@ def _goal(move: Move | None, before: DesideratumStatus) -> NamedGoal:
         state=in_play,
         mark=Mark.UP if move is Move.RAISES else Mark.SAME,
         move=move,
+        advances=advances,
     )
 
 
 @pytest.mark.spec("SHD-05-041")
-def test_a_rise_inside_a_zone_raises_and_an_equal_mark_does_not() -> None:
-    """The check reads the move: a ``+`` inside a zone is a rise."""
+def test_a_rise_inside_a_zone_does_not_pass_and_a_higher_zone_does() -> None:
+    """The check reads zones, as the no-harm test does: a ``+`` inside a
+    zone keeps its mark but does not pass."""
     rule = extension_rule()
     in_play = DesideratumStatus.IN_PLAY
-    assert verdict(rule, [_goal(Move.RAISES, in_play)]) is Outcome.MET
-    assert verdict(rule, [_goal(Move.MEETS, in_play)]) is Outcome.MET
+    zone_rise = _goal(Move.RAISES, in_play, advances=True)
+    assert verdict(rule, [zone_rise]) is Outcome.MET
+    assert verdict(rule, [_goal(Move.MEETS, in_play, advances=True)]) is (
+        Outcome.MET
+    )
+    inside = _goal(Move.RAISES, in_play)
+    assert verdict(rule, [inside]) is Outcome.BLIND_SPOT
     assert verdict(rule, [_goal(None, in_play)]) is Outcome.BLIND_SPOT
     assert verdict(rule, [_goal(Move.LOWERS, in_play)]) is Outcome.BLIND_SPOT
     uncited = rule.model_copy(update={"blind_spot": None})
-    assert verdict(uncited, [_goal(None, in_play)]) is Outcome.FAILED
+    assert verdict(uncited, [inside]) is Outcome.FAILED
     with pytest.raises(ValueError, match="no named desideratum"):
         verdict(rule, [_goal(None, DesideratumStatus.MET)])
 

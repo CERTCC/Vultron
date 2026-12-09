@@ -1523,21 +1523,24 @@ groups:
     - ADR-0235
     statement: >-
       Each expectation MUST be checked at every valid position of one vendor that
-      its pattern matches. The check passes where the expectation's option meets or
-      raises each desideratum the rule names that is in play before the option.
+      its pattern matches. The check passes where the expectation's option meets,
+      or moves to a higher zone, each desideratum the rule names that is in play
+      before the option.
     rationale: >-
-      The check reads the goal-by-goal judgement, not the bands. It reads the move:
-      a "+" inside a zone is a rise. A named desideratum that is already met, broken
-      or no longer applies cannot be moved by any option, so it is shown and not
-      checked. Where the step is forced, the chance model holds no step for the
-      option, or the rule names no desideratum, the check is not made and says why.
+      The check reads the goal-by-goal judgement, not the bands. It reads zones, as
+      beats ranks them and the no-harm test reads a fall (SHD-03-010, SHD-03-011):
+      a "+" inside a zone keeps its mark but raises nothing. A named desideratum
+      that is already met, broken or no longer applies cannot be moved by any
+      option, so it is shown and not checked. Where the step is forced, the chance
+      model holds no step for the option, or the rule names no desideratum, the
+      check is not made and says why.
     relationships:
     - rel_type: refines
       spec_id: SHD-05-040
     verification: >-
       `test/measure/action_rules/test_expectations.py::test_each_expectation_is_checked_at_every_valid_position_it_matches`
       asserts one result per matched position,
-      `test/measure/action_rules/test_expectations.py::test_a_rise_inside_a_zone_raises_and_an_equal_mark_does_not`
+      `test/measure/action_rules/test_expectations.py::test_a_rise_inside_a_zone_does_not_pass_and_a_higher_zone_does`
       and
       `test/measure/action_rules/test_expectations.py::test_a_named_desideratum_already_settled_is_shown_and_not_checked`
       assert what is checked, and

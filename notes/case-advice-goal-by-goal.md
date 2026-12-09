@@ -86,13 +86,15 @@ in its own PR, and the cited blind spots stay visible without turning CI red.
 
 ### An expectation checks each named desideratum still in play
 
-An expectation passes at a position when its option meets or raises every
-desideratum it names that is in play before the option (SHD-05-041). A named
+An expectation passes at a position when its option meets every desideratum
+it names that is in play before the option, or moves it to a higher zone
+(SHD-05-041): a `+` inside a zone does not pass. A named
 desideratum already met or broken there is shown as settled and not checked;
 where every named one is settled, the result is "not checked".
 
 Reason: an option cannot move a settled desideratum, so requiring it would fail
-the expectation for the history, not for the option.
+the expectation for the history, not for the option. The check reads zones as
+*beats* ranks them and the no-harm test reads a fall (SHD-03-010, SHD-03-011).
 
 ### A forced step makes a rule an expectation that is not checked there
 

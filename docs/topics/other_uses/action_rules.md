@@ -95,7 +95,7 @@ Creating a fix, publishing before the public is aware, and accepting an embargo 
 An expectation claims that its option meets or raises each desideratum that the rule names.
 A test checks this claim at every position of one vendor that the pattern matches, with the goal-by-goal advice of ADR-0235.
 The test checks only the named desiderata that are in play at that position: a desideratum that is already met or broken cannot change.
-A rise inside a likelihood zone counts as a rise.
+A rise inside a likelihood zone keeps its `+` mark but does not count: the option must meet the desideratum or move it to a higher zone.
 
 A failed expectation marks a wrong expectation or a blind spot of the chance model, and only a person can say which.
 A failure fails the test suite, unless the rule cites an open issue for the blind spot.

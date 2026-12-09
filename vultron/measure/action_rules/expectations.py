@@ -21,9 +21,10 @@ matches, :func:`check_expectation` judges its option with
 case, and reads each desideratum the rule names:
 
 * a named desideratum still **in play** where the case stands is checked: the
-  option passes it when its move is *meets* or *raises*
-  (:data:`~vultron.measure.advice.GAINING_MOVES`), so a ``+`` inside a zone
-  is a rise;
+  option passes it when it meets it or moves it to a higher zone
+  (:attr:`~vultron.measure.advice.GoalJudgment.advances`), so the check reads
+  zones, as *beats* ranks them and the no-harm test reads a fall: a ``+``
+  inside a zone keeps its mark but does not pass;
 * a named desideratum already met, broken or no longer applying there is
   **settled**: no option can move it, so it is shown and not checked.
 
@@ -63,7 +64,6 @@ from vultron.measure.action_rules.verdicts import (
     walk_prefixes,
 )
 from vultron.measure.advice import (
-    GAINING_MOVES,
     GoalJudgment,
     Mark,
     Move,
@@ -118,7 +118,9 @@ class NamedGoal(BaseModel):
         before: Its state where the case stands.
         state: Its state after the option.
         mark: Its move mark; ``None`` unless it is in play after the option.
-        move: Whether the option meets, raises, breaks or lowers it.
+        move: Whether the option meets, raises, breaks or lowers it, by its
+            mark.
+        advances: Whether the option meets it or moves it to a higher zone.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -128,6 +130,7 @@ class NamedGoal(BaseModel):
     state: DesideratumStatus
     mark: Mark | None = None
     move: Move | None = None
+    advances: bool = False
 
     @property
     def checked(self) -> bool:
@@ -136,8 +139,9 @@ class NamedGoal(BaseModel):
 
     @property
     def passes(self) -> bool:
-        """Whether the option meets or raises it."""
-        return self.move in GAINING_MOVES
+        """Whether the option meets it or moves it to a higher zone: a ``+``
+        inside a zone does not pass."""
+        return self.advances
 
     @property
     def label(self) -> str:
@@ -158,6 +162,7 @@ def named_goal(name: str, goal: GoalJudgment) -> NamedGoal:
         state=goal.state,
         mark=goal.mark,
         move=goal.move,
+        advances=goal.advances,
     )
 
 
@@ -205,7 +210,8 @@ class ExpectationResult(BaseModel):
 
     @property
     def failing(self) -> tuple[NamedGoal, ...]:
-        """The checked desiderata the option neither meets nor raises."""
+        """The checked desiderata the option neither meets nor moves to a
+        higher zone."""
         return tuple(g for g in self.goals if g.checked and not g.passes)
 
     @property
