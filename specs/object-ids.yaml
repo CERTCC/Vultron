@@ -368,7 +368,9 @@ groups:
     rationale: >-
       A full URI contains `/`, which py_trees reads as a blackboard namespace separator,
       so a raw URI used as a key is split into nested namespaces instead of naming one
-      entry. Deriving the key from the id's final path segment avoids the misparse.
+      entry. A key built from a hash of the whole id (BTND-03-004) avoids the misparse.
+      It does not take the id's final path segment, because an id is opaque
+      (MV-05-002): two ids that share that segment would share a key.
     adr:
     - ADR-0010
     relationships:

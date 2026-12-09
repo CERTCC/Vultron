@@ -71,7 +71,7 @@ def _parse_injected_role(raw: object) -> CVDRole:
 class EvaluateDefaultRolesNode(BehaviourWithPortHooks):
     """Assign default CVD roles for a suggested actor (CM-16-003).
 
-    ADR-0024 Evaluator shape.  Writes ``suggested_roles_{id_segment}``
+    ADR-0024 Evaluator shape.  Writes ``suggested_roles_{id_hash}``
     (namespaced by ``recommendation_id``, BTND-03-004) to the blackboard.
     When ``injected_roles`` is provided those roles are used directly;
     otherwise falls back to ``_compute_roles()`` (default: ``[CVDRole.VENDOR]``).
@@ -80,7 +80,7 @@ class EvaluateDefaultRolesNode(BehaviourWithPortHooks):
 
     The physical blackboard key is execution-scoped (BTND-03-013): the stable
     logical port name ``suggested_roles`` is declared in ``OUTPUT_PORTS`` and
-    wired to the physical key ``suggested_roles_{id_segment}`` in ``setup()``
+    wired to the physical key ``suggested_roles_{id_hash}`` in ``setup()``
     using an instance-computed remapping.
     """
 

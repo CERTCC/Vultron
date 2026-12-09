@@ -79,6 +79,9 @@ from vultron.core.behaviors.case.nodes.owner_invite import (
     InviteeAwaitsReplyNode,
     RecommenderIsNotCaseOwnerNode,
 )
+from vultron.core.behaviors.case.nodes.participant.roles import (
+    suggested_roles_key,
+)
 from vultron.core.behaviors.case.nodes.suggest_actor import (
     AcceptedInviteeIsNotRemovedNode,
     EmitAcceptRecordedRecommendationNode,
@@ -206,11 +209,9 @@ class TestEvaluateDefaultRolesNode:
         assert result == Status.SUCCESS
 
     def test_writes_vendor_role_to_namespaced_blackboard_key(self) -> None:
-        """AC-2: writes suggested_roles_{segment} = [CVDRole.VENDOR] to blackboard."""
+        """AC-2: writes [CVDRole.VENDOR] to the recommendation's scoped key."""
         self.node.update()
-        expected_key = (
-            f"/suggested_roles_{_REC_ID.rsplit('/', maxsplit=1)[-1]}"
-        )
+        expected_key = f"/{suggested_roles_key(_REC_ID)}"
         raw = py_trees.blackboard.Blackboard.storage.get(expected_key)
         assert raw == [CVDRole.VENDOR], (
             f"Expected [CVDRole.VENDOR] at '{expected_key}', got {raw!r}"
@@ -248,8 +249,8 @@ class TestEvaluateDefaultRolesNode:
         self.node.update()
         node2.update()
 
-        key1 = f"/suggested_roles_{_REC_ID.rsplit('/', maxsplit=1)[-1]}"
-        key2 = f"/suggested_roles_{rec_id_2.rsplit('/', maxsplit=1)[-1]}"
+        key1 = f"/{suggested_roles_key(_REC_ID)}"
+        key2 = f"/{suggested_roles_key(rec_id_2)}"
 
         assert key1 != key2, (
             "Keys must differ for different recommendation_ids"
@@ -278,7 +279,7 @@ class TestEvaluateDefaultRolesNode:
         node.setup()
         node.initialise()
         node.update()
-        key = f"/suggested_roles_{_REC_ID.rsplit('/', maxsplit=1)[-1]}"
+        key = f"/{suggested_roles_key(_REC_ID)}"
         assert py_trees.blackboard.Blackboard.storage.get(key) == [
             CVDRole.VENDOR
         ]
@@ -310,9 +311,7 @@ class TestEvaluateDefaultRolesNode:
         assert result == Status.FAILURE
         assert node.feedback_message, "feedback_message must be set on FAILURE"
         # blackboard key must not be written
-        expected_key = (
-            f"/suggested_roles_{_REC_ID.rsplit('/', maxsplit=1)[-1]}"
-        )
+        expected_key = f"/{suggested_roles_key(_REC_ID)}"
         raw = py_trees.blackboard.Blackboard.storage.get(expected_key)
         assert raw is None, (
             f"Blackboard key '{expected_key}' must not be written when "
@@ -338,9 +337,7 @@ class TestEvaluateDefaultRolesNode:
         result = node.update()
         assert result == Status.SUCCESS
         # Blackboard key must be written with the VENDOR default
-        expected_key = (
-            f"/suggested_roles_{_REC_ID.rsplit('/', maxsplit=1)[-1]}"
-        )
+        expected_key = f"/{suggested_roles_key(_REC_ID)}"
         raw = py_trees.blackboard.Blackboard.storage.get(expected_key)
         assert raw == [CVDRole.VENDOR], (
             f"Expected VENDOR default at '{expected_key}', got {raw!r}"
@@ -474,9 +471,8 @@ class TestEmitOfferCaseParticipantToOwnerNodeEmptyRoles:
         # Simulate a pathological writer that bypasses EvaluateDefaultRolesNode's
         # non-empty invariant by writing [] to the namespaced blackboard key.
         # Must be written before initialise() so the ports cache sees the value.
-        id_segment = _REC_ID.rsplit("/", maxsplit=1)[-1]
         py_trees.blackboard.Blackboard.storage[
-            f"/suggested_roles_{id_segment}"
+            f"/{suggested_roles_key(_REC_ID)}"
         ] = []
         node.initialise()
         return node, factory
@@ -1432,6 +1428,12 @@ class TestEmitNoteDuplicateRecommendationToOwnerNodeContent:
         content = self._content()
         assert self._OWNER_ID in content
         assert _RECOMMENDER in content
+
+    @pytest.mark.spec("MV-05-002")
+    def test_note_names_the_recommended_actor_by_its_whole_id(self) -> None:
+        """The id is opaque, so the note quotes it whole, never a part of it."""
+        content = self._content()
+        assert f"actor '{_RECOMMENDED}'" in content
 
     def test_note_body_excludes_content_when_absent(self) -> None:
         """Note body must not contain 'Recommender note:' when offer_content is None."""

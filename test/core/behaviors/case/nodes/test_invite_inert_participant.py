@@ -39,6 +39,7 @@ from vultron.core.behaviors.case.nodes import invite_inert_participant
 from vultron.core.behaviors.case.nodes.owner_invite import (
     SeatOwnerInvitedInviteeNode,
 )
+from vultron.core.models.activity_ids import derived_object_id
 from vultron.core.models.actor import VultronService
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
@@ -55,7 +56,11 @@ from vultron.enums.roles import CVDRole
 MANAGER_ID = "https://example.org/actors/vendor"
 INVITEE_ID = "https://example.org/actors/invitee"
 CASE_ID = "https://example.org/cases/case-001"
-PARTICIPANT_ID = f"{CASE_ID}/participants/invitee"
+#: The id the seat gives the invitee's record: derived from the case and the
+#: whole invitee id, never from a part of it (MV-05-002).
+PARTICIPANT_ID = derived_object_id(
+    invite_inert_participant.INVITEE_PARTICIPANT_KIND, CASE_ID, INVITEE_ID
+)
 
 
 @pytest.fixture
@@ -163,6 +168,39 @@ class TestSeating:
         }
         assert _participant(scenario).attributed_to == INVITEE_ID
 
+    @pytest.mark.spec("MV-05-002")
+    @pytest.mark.spec("CM-19-003")
+    def test_two_invitees_sharing_a_last_segment_get_two_records(
+        self, scenario: BTTestScenario
+    ) -> None:
+        """Ids are opaque, so a shared last path segment names nothing shared.
+
+        Two actors on different hosts whose ids both end in ``/vendor`` are
+        two invitees: each is seated on its own record, attributed to it.
+        """
+        invitees = (
+            "https://a.example/actors/vendor",
+            "https://b.example/actors/vendor",
+        )
+        for invitee in invitees:
+            scenario.assert_success(
+                scenario.run(
+                    with_act_keys(
+                        SeatOwnerInvitedInviteeNode(offered_roles=["VENDOR"]),
+                        {INVITEE_ID_KEY: invitee},
+                    ),
+                    case_id=CASE_ID,
+                )
+            )
+
+        index = _case(scenario).actor_participant_index
+        assert set(index) == set(invitees)
+        assert index[invitees[0]] != index[invitees[1]]
+        for invitee in invitees:
+            record = scenario.dl.read(index[invitee])
+            assert isinstance(record, CaseParticipant)
+            assert record.attributed_to == invitee
+
     def test_non_vendor_invitee_has_no_vf_dimension(
         self, scenario: BTTestScenario
     ) -> None:
@@ -253,6 +291,28 @@ class TestRefusals:
 
 
 class TestIdempotency:
+    @pytest.mark.spec("ID-04-004")
+    def test_a_rerun_after_a_half_finished_seat_leaves_one_record(
+        self, scenario: BTTestScenario
+    ) -> None:
+        """A re-run names the record its first run stored (ID-04-004).
+
+        The first run stored the record but not the case that indexes it.
+        The id is derived from the case and the invitee, so the re-run
+        attaches that same record and stores no second one beside it.
+        """
+        scenario.assert_success(_run(scenario, ["VENDOR"]))
+        case = _case(scenario)
+        case.case_participants.clear()
+        case.actor_participant_index.clear()
+        scenario.dl.save(case)
+
+        scenario.assert_success(_run(scenario, ["VENDOR"]))
+
+        case = _case(scenario)
+        assert case.actor_participant_index == {INVITEE_ID: PARTICIPANT_ID}
+        assert case.case_participants == [PARTICIPANT_ID]
+
     def test_joined_participant_is_left_unchanged(
         self, scenario: BTTestScenario
     ) -> None:

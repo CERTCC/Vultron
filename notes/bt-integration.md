@@ -89,8 +89,8 @@ modify it or reuse it in prototype handlers). `vultron/core/behaviors/` uses
 - **DataLayer is the state store**: persistent state lives in the DataLayer;
   the py_trees blackboard holds transient in-execution state only.
 - **Blackboard keys contain no slashes** (py_trees parses them as paths). Use
-  `{noun}_{id_segment}`, where `id_segment` is the last path segment of the
-  object's URI: `object_abc123`, `case_def456`, `actor_vendorco`.
+  `{noun}_{id_hash}`, where `id_hash` is the `derived_object_id` of the object's
+  whole id, never a segment of it (BTND-03-008).
 - **One focused tree per workflow**: each BT-backed `MessageSemantics` has its
   own tree; compose larger workflows from subtrees
   (`notes/bt-composability.md`), never one monolithic protocol tree.

@@ -153,7 +153,7 @@ _NOT_PER_ACT: dict[str, str] = {
 }
 
 
-#: Nouns of execution-scoped handoff keys, ``/{noun}_{id_segment}``
+#: Nouns of execution-scoped handoff keys, ``/{noun}_{id_hash}``
 #: (BTND-03-004), whose physical name varies with the run, with the reason.
 _SCOPED_HANDOFF_NOUNS: dict[str, str] = {
     "recorded_offer_answer": (
