@@ -18,6 +18,7 @@ with the fetched object; and a failed fetch leaves it to the path that needs
 the object.  No handler is ever given the reference as the object.
 """
 
+from collections.abc import Iterator
 from typing import Any
 from unittest.mock import Mock
 
@@ -29,15 +30,13 @@ from test.adapters.driving.fastapi.test_inbox_dereference import (
     _REPLICA,
     _body,
     _embargo,
-    _FakeFetcher,
     _fetches,
     _held,
     _replica,
     _run,
-    clear_actor_locks,  # noqa: F401  # autouse fixture
-    no_outbox_drain,  # noqa: F401  # autouse fixture
 )
 from test.support.case_manager import CASE_MANAGER_ID
+from test.support.inbox_run import FakeFetcher, isolate_inbox_run
 from test.support.signing import signed_body
 from vultron.adapters.driven.http_object_fetch import ObjectFetchResult
 from vultron.core.models.case_participant.participant import CaseParticipant
@@ -50,6 +49,12 @@ from vultron.core.models.object_fetch import (
 )
 from vultron.core.models.use_case_result import HandlerResult
 from vultron.core.ports.datalayer import DataLayer
+
+
+@pytest.fixture(autouse=True)
+def _isolated_inbox_run(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    with isolate_inbox_run(monkeypatch):
+        yield
 
 
 def _recording_dispatcher() -> tuple[Mock, list[VultronEvent]]:
@@ -107,7 +112,7 @@ def test_a_reference_to_a_held_participant_is_handled_with_the_held_record() -> 
             "ledgerPosition": _POSITION,
         }
     )
-    fetcher = _FakeFetcher({})
+    fetcher = FakeFetcher({})
     dispatcher, seen = _recording_dispatcher()
 
     _run(dl, _REPLICA, payload, fetcher, dispatcher)
@@ -133,7 +138,7 @@ def test_a_reference_to_an_object_the_receiver_lacks_is_fetched_first() -> (
     dl, case = _replica()
     embargo = _embargo(case.id_)
     payload = _referencing_accept(case.id_, embargo.id_, "EmbargoEvent")
-    fetcher = _FakeFetcher(
+    fetcher = FakeFetcher(
         {embargo.id_: ObjectFetchResult(_body(embargo), None, 1)}
     )
     dispatcher, seen = _recording_dispatcher()
@@ -173,7 +178,7 @@ def test_a_reference_whose_fetch_fails_goes_on_as_its_bare_id(
     dl, case = _replica()
     missing = "urn:uuid:nobody-holds-this"
     payload = _referencing_accept(case.id_, missing, type_)
-    fetcher = _FakeFetcher(
+    fetcher = FakeFetcher(
         {missing: ObjectFetchResult(None, "GET … answered HTTP 404", 1)}
     )
     dispatcher, seen = _recording_dispatcher()
@@ -209,7 +214,7 @@ def test_a_ledger_entry_added_by_reference_carries_no_entry() -> None:
             "ledgerPosition": _POSITION,
         }
     )
-    fetcher = _FakeFetcher({})
+    fetcher = FakeFetcher({})
     dispatcher, seen = _recording_dispatcher()
 
     _run(dl, _REPLICA, payload, fetcher, dispatcher)

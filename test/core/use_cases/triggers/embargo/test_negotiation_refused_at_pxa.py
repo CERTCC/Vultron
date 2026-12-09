@@ -63,9 +63,23 @@ from .conftest import (
 
 #: Each of the three conditions that end embargo eligibility.  X is stored
 #: as ``PXa``: a public exploit makes the vul public (CSB-17), so ``pXa``
-#: does not last.
+#: does not last.  A participant that has entered P must not seek or accept
+#: an embargo (CSB-12-002), nor one that has entered X (CSB-13-003); the X
+#: case has entered both.
 _PXA_STATES = pytest.mark.parametrize(
-    "pxa", [CS_pxa.Pxa, CS_pxa.PXa, CS_pxa.pxA], ids=["P", "X", "A"]
+    "pxa",
+    [
+        pytest.param(CS_pxa.Pxa, id="P", marks=pytest.mark.spec("CSB-12-002")),
+        pytest.param(
+            CS_pxa.PXa,
+            id="X",
+            marks=[
+                pytest.mark.spec("CSB-12-002"),
+                pytest.mark.spec("CSB-13-003"),
+            ],
+        ),
+        pytest.param(CS_pxa.pxA, id="A"),
+    ],
 )
 
 #: A second participant, so a CASE_MANAGER act that went ahead would queue
@@ -76,7 +90,8 @@ _PEER = "https://example.org/actors/vp-06-001-peer-vendor"
 _PXA_REFUSAL = "public awareness, exploit publication, or attack observation"
 
 _PARTICIPANT_TRIGGERS_DO_NOT_CHECK_PXA = (
-    "VP-06-001: a participant that is not the CASE_MANAGER sends its embargo"
+    "VP-06-001, CSB-12-002, CSB-13-003: a participant that is not the"
+    " CASE_MANAGER sends its embargo"
     " Invite or Accept to the CASE_MANAGER without reading P/X/A on its own"
     " copy of the case, so it proposes or accepts an embargo it knows is no"
     " longer allowed. Tracked by #6984."
@@ -152,7 +167,6 @@ def test_the_case_manager_does_not_propose_an_embargo_at_pxa(
 
 @pytest.mark.spec("VP-06-001")
 @_PXA_STATES
-@pytest.mark.spec("CSB-13-003")
 def test_the_case_owner_does_not_accept_an_embargo_at_pxa(
     owner_actor_and_dl: tuple[as_Service, SqliteDataLayer], pxa: CS_pxa
 ) -> None:
