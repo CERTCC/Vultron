@@ -565,6 +565,7 @@ def offer_case_reference(
             actor_id=OWNER,
             case_id=case_id,
             url=CaseReferenceLink(href="https://example.org/advisories/1"),
+            public=True,
             name="Advisory",
         ),
         **trigger_ports(dl),
