@@ -13,9 +13,10 @@ description: >
   Commission's guidance and FAQ, and ENISA's Single Reporting Platform material
   require of makers, coordinating CSIRTs and others where coordinated
   vulnerability disclosure is involved. Every claim is cited to its article,
-  paragraph or page. It ends with candidate intersections with Vultron, including
-  its desiderata and measures, for the crosswalk Task (#7226) to confirm or drop.
-  Source material, not a docs page.
+  paragraph or page. It ends with the rulings the crosswalk pages
+  (docs/reference/cra_crosswalk/) made and the candidate intersections with
+  Vultron behind them, as source material for the follow-up work under #7268 and
+  for the profile (#7248). Not a docs page.
 related_specs:
   - specs/cs-behavior.yaml (CSB-14)
   - specs/vultron-protocol-spec.yaml (VP-06, VP-11)
@@ -421,28 +422,19 @@ TLP and PAP as the handling restrictions to try before delaying (Art. 3; recital
   - The SRP does not take voluntary notifications yet (ENISA FAQ 4).
   - The Commission's guidance page refers to a "Digital Omnibus published in
     November 2025". These findings do not establish whether that proposal
-    changes Article 14 or the SRP route; the crosswalk must check its status
-    first.
+    changes Article 14 or the SRP route. The Commission's CRA reporting page
+    (updated 23 November 2026) does not mention it, and the crosswalk pages say
+    its effect was not established; a follow-up that relies on Article 14 as read
+    here checks the Omnibus first.
   - No source read here describes a CSIRT's internal procedure for deciding on a
     delay beyond DR 2026/881.
 
 ## Shape of the crosswalk deliverable
 
-The crosswalk (#7226) has several parts. The findings above feed each one.
+The crosswalk pages are in `docs/reference/cra_crosswalk/`. A change to a CRA claim
+changes the page that makes it, in plain language with no formal notation, and the
+claim keeps its citation to the provision.
 
-- **How Vultron addresses each provision.** For each CVD-related provision in this
-  note (Article 13, Annex I Part II, Annex II point 2, Articles 14 to 17, and the
-  duties of importers, distributors and stewards), say in plain language what a
-  Vultron participant does about it: which behaviour, use case or message flow, with
-  a link to the explanation page (for example
-  `docs/topics/case_lifecycle/a_case_under_vultron.md`,
-  `docs/topics/behavior_logic/use-cases/`). Write at the level of protocol behaviour,
-  not in the formal clause tables and state notation of
-  `docs/reference/iso_crosswalks/`. A provision Vultron does not address says so and
-  links its proposal.
-- **Concept mapping, coverage, proposals and conclusion**, in the layout of
-  `docs/reference/csaf_crosswalk/`. I-1 to I-20 below are the candidates for the
-  concept mapping.
 - **A CRA profile over Vultron's desiderata and measures**, each named in words ("a fix
   is ready before the public learns of the vulnerability"). The symbols in I-21 to I-56
   are shorthand for this note only. Each entry gives its scope (the desideratum or
@@ -461,7 +453,9 @@ they file are Ideas under Epic #7268.
   CSIRT or ENISA is not a breach and does not end the embargo; an authority that joins
   the case is bound by embargo consent like any participant. Reason (maintainer,
   2026-12-09): the report "needs to be handled per the requirements in the
-  regulations", so the regulation, not Vultron's embargo, governs it. Vultron supports
+  regulations", so the regulation, not Vultron's embargo, governs it (recorded with
+  the maintainer's full words at
+  <https://github.com/CERTCC/Vultron/issues/7226#issuecomment-7565891379>). Vultron supports
   it by inviting the authority as `OBSERVER` (#7269) or by a call-out that sends a
   notice built from a CSAF projection (#7270).
 - **I-26: a mitigation is not a new proposal.** ADR-0228 already makes mitigation
@@ -470,11 +464,20 @@ they file are Ideas under Epic #7268.
 - **I-25: the final report's 14 days start at the later of F and the vendor's
   awareness of A.** No source addresses F ≺ A by more than 14 days; the profile states
   this reading so a CVD program can set another.
-- **I-22: an upper limit on F to publication is a profile entry, not a desideratum.**
-  The desiderata keep rewarding any positive margin; the CRA profile adds the limit
-  (#6967, #7248).
+- **I-22: an upper limit on F to publication belongs to a CVD program's own profile.**
+  The desiderata keep rewarding any positive margin. The CRA gives no number, and the
+  CRA profile invents none (#7248), so it has no entry; a program states its limit in
+  a profile of its own.
+- **"Fix before public" is an expectation, from recital 76.** Annex I Part II(4) orders
+  a publication after the fix, not the fix before public awareness, and P is one
+  case-wide event that any party can cause. An entry's strength follows the text that
+  states its rule. Queued for the maintainer in the #7226 PR; #7267 labels it a duty.
 - **I-55: CRA duties sit beside case advice, as a profile.** An action rule names a
   possibility; the profile (#7248) holds obligations.
+- **Stewards: Vendor or Coordinator.** I-1 maps a steward to `VENDOR`; the pages
+  keep that for a steward that develops the product and give `COORDINATOR` to one that
+  supports a project without developing it, because that role coordinates without
+  making a fix.
 - **Roles: no new role.** A CRA manufacturer is `VENDOR` and a coordinating CSIRT is
   `COORDINATOR`; a party's CRA status is a fact on its participant record (#7272),
   because a role is a position in one case.

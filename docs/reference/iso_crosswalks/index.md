@@ -5,7 +5,8 @@ description: >
   disclosure, against Stakeholder-Specific Vulnerability Categorization
   (SSVC), against the Common Security Advisory Framework (CSAF) 2.1, and
   against the EU Cyber Resilience Act (CRA), each routed to the explanation
-  that covers it and to the specification section that governs it.
+  that covers it and, where one does, to the specification section that
+  governs it.
 stakeholder_type: [cvd-practitioner]
 level: 200
 page_type: routing
@@ -22,7 +23,7 @@ Each ISO/IEC crosswalk below maps that document's clauses to two places: the exp
 A program that already follows one of these standards can use its crosswalk to find which protocol behavior each clause it satisfies corresponds to.
 Each crosswalk opens with a link to the document it maps.
 The CSAF 2.1 crosswalk maps concepts instead of clauses, because CSAF is a document format and not a process standard.
-The EU Cyber Resilience Act (CRA) crosswalk maps each provision to the behavior that serves it, in plain language, because the CRA puts duties on parties rather than defining a process.
+The European Union (EU) Cyber Resilience Act (CRA) crosswalk maps each provision to the behavior that serves it, in plain language, because the CRA puts duties on parties rather than defining a process.
 
 <!-- BEGIN GENERATED SECTION CONTENTS — do not edit; change the mkdocs.yml nav or a listed page's description: frontmatter, then run `uv run docs-site --write` -->
 

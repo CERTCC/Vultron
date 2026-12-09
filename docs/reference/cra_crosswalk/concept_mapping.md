@@ -13,7 +13,7 @@ subject: neutral
 
 {% include-markdown "../../includes/not_normative.md" %}
 
-This page maps each concept of the EU Cyber Resilience Act (CRA) that touches Coordinated Vulnerability Disclosure (CVD) to its counterpart in the Vultron Protocol.
+This page maps each concept of the European Union (EU) Cyber Resilience Act (CRA) that touches Coordinated Vulnerability Disclosure (CVD) to its counterpart in the Vultron Protocol.
 It is for readers who need to know which Vultron role, case state or message stands for a CRA party or duty, and how close the match is.
 The [provisions](provisions.md) page gives the same ground provision by provision, and the [coverage differences](coverage.md) page lists the concepts with no counterpart.
 
@@ -91,8 +91,8 @@ Vultron messages go between the participants of a case, through the CASE_MANAGER
 | CRA concept | Vultron concept | Granularity | Note |
 |---|---|---|---|
 | Early warning, notification and final report (CRA Art. 14(2)) | No match | No match | The vendor submits them through the SRP, which has no Application Programming Interface (API) (*(guidance)* ENISA FAQ 15). A case could record that they were sent ([proposal 3](proposals.md#3-a-case-records-the-reports-a-vendor-sends-to-authorities)), and a participant could send a notice to an authority from the case ([proposal 2](proposals.md#2-a-participant-sends-a-notice-of-the-case-to-an-authority)). |
-| Content of a notification: product, nature of the exploit and of the vulnerability, measures taken, sensitivity (CRA Art. 14(2)(b)) | Case content: the report, the vendor's products, the case status, case references and notes | Partial | A case holds most of the content, and a [CSAF projection](../csaf_crosswalk/overview.md#a-case-can-produce-a-csaf-document) can carry it out of the case. The sensitivity that the manufacturer states has no Vultron counterpart. |
-| Report upstream to the component's maker (CRA Art. 13(6)) | [Suggest an actor for the case](../../howto/activitypub/activities/suggest_actor.md), then [invite it](../../howto/activitypub/activities/invite_actor.md) | One to many | The report itself is the case content that the invited vendor receives once it joins. |
+| Content of a notification: product, nature of the exploit and of the vulnerability, measures taken, sensitivity (CRA Art. 14(2)(b)) | Case content: the report, the vendor's products, the case status, case references and notes | Partial | A case holds most of the content, and a [projection of the case into the Common Security Advisory Framework (CSAF)](../csaf_crosswalk/overview.md#a-case-can-produce-a-csaf-document) can carry it out of the case. The sensitivity that the manufacturer states has no Vultron counterpart. |
+| Report upstream to the component's maker (CRA Art. 13(6)) | [Suggest an actor for the case](../../howto/activitypub/activities/suggest_actor.md), then [invite it](../../howto/activitypub/activities/invite_actor.md) | One to many | The Case Owner decides on the suggestion, and the CASE_MANAGER sends the Invite. The report itself is the case content that the invited vendor receives once it joins. |
 | The CSIRT informs the manufacturer of a third-party report (CRA Art. 15(4)) | A Coordinator [offers the report](../../howto/activitypub/activities/report_vulnerability.md) to the vendor, or invites the vendor to the case | One to many | — |
 | The manufacturer informs users (CRA Art. 14(8)) | A CSAF projection, given to the users outside the case | Partial | The projection is machine-readable, as Article 14(8) asks where appropriate. |
 
@@ -108,7 +108,7 @@ The CRA restricts how a CSIRT passes a notification on to other CSIRTs, and it l
 | Delay publication until users could apply the patch (Annex I Part II(4)) | An embargo that ends with the cause `FIX_DEPLOYED` ([Early Termination](../../topics/process_models/em/early_termination.md#recording-why-an-embargo-ended)) | One to one | The CRA allows the delay only in duly justified cases. |
 | Diagnose and fix before details reach third parties or the public (CRA recital 76) | An embargo that starts before public awareness and ends on its own terms | One to one | The CRA neither requires nor forbids an embargo. The recital states an expectation, not a duty. |
 | The CSIRT delays passing a notification on until the CVD parties consent to disclosure (CRA Art. 16(6); Delegated Regulation 2026/881 Art. 3(d)) | The end of the case's embargo | Partial | The delay concerns other CSIRTs, not the public. The embargo ends after attacks are observed (VP-09-003), and the CRA delay can last longer. |
-| The manufacturer's stated sensitivity of the information (CRA Art. 14(2)(b)), and handling restrictions such as the Traffic Light Protocol (TLP) and the Permissible Actions Protocol (PAP) (Delegated Regulation 2026/881 Art. 3) | The embargo, as a restriction on sharing among signatories | Partial | Vultron has no TLP or PAP labels. Concern [#5133](https://github.com/CERTCC/Vultron/issues/5133){:target="_blank"} tracks how labels could appear. |
+| The manufacturer's stated sensitivity of the information (CRA Art. 14(2)(b)), and handling restrictions such as the Traffic Light Protocol (TLP) and the Permissible Actions Protocol (PAP) (Delegated Regulation 2026/881 Art. 3) | The embargo, as a restriction on sharing among signatories | Partial | Vultron has no TLP or PAP labels. Concern [#5133](https://github.com/CERTCC/Vultron/issues/5133){:target="_blank"} tracks whether and how TLP labels could appear, and nothing tracks PAP. |
 | A mandatory report during an embargo (CRA Art. 14(1)) | No match | No match | A reporting duty in law does not change the embargo ([proposal 1](proposals.md#1-a-report-the-law-requires-leaves-the-embargo-unchanged)). |
 
 ---

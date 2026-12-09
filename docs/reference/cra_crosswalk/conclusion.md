@@ -12,7 +12,7 @@ subject: neutral
 
 {% include-markdown "../../includes/not_normative.md" %}
 
-This page gives the conclusions of the comparison between the EU Cyber Resilience Act (CRA) and the Vultron Protocol.
+This page gives the conclusions of the comparison between the European Union (EU) Cyber Resilience Act (CRA) and the Vultron Protocol.
 It is for readers who want the result of the crosswalk without its detail, and for readers who want to follow the work that comes next.
 Each follow-up item links to the issue that tracks it.
 The [overview](overview.md), the [provisions](provisions.md), the [concept mapping](concept_mapping.md), the [coverage differences](coverage.md), the [CRA profile](profile.md) and the [proposals](proposals.md) give the detail.
@@ -51,7 +51,7 @@ The Vultron changes are Idea issues under Epic [#7268](https://github.com/CERTCC
 | Issue | Change | Source |
 |---|---|---|
 | [#7269](https://github.com/CERTCC/Vultron/issues/7269){:target="_blank"} | A report the law requires leaves the embargo unchanged, and an authority that joins the case is bound by it. | [Proposal 1](proposals.md#1-a-report-the-law-requires-leaves-the-embargo-unchanged) |
-| [#7270](https://github.com/CERTCC/Vultron/issues/7270){:target="_blank"} | A participant sends a notice of the case to an outside authority, built from a CSAF projection, through a call-out point. | [Proposal 2](proposals.md#2-a-participant-sends-a-notice-of-the-case-to-an-authority) |
+| [#7270](https://github.com/CERTCC/Vultron/issues/7270){:target="_blank"} | A participant sends a notice of the case to an outside authority, built from a projection of the case into the Common Security Advisory Framework (CSAF), through a call-out point. | [Proposal 2](proposals.md#2-a-participant-sends-a-notice-of-the-case-to-an-authority) |
 | [#7271](https://github.com/CERTCC/Vultron/issues/7271){:target="_blank"} | A case records each report that a participant sends to an authority, so the CRA reporting deadlines can be judged. | [Proposal 3](proposals.md#3-a-case-records-the-reports-a-vendor-sends-to-authorities) |
 | [#7272](https://github.com/CERTCC/Vultron/issues/7272){:target="_blank"} | A participant record states the facts that a CRA duty turns on: the kind of party, the main establishment, and the end of support of each product. | [Proposal 4](proposals.md#4-a-participant-record-holds-the-facts-a-cra-duty-turns-on) |
 
@@ -60,10 +60,10 @@ Other work already covers the rest:
 | Issue | Change |
 |---|---|
 | [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} | The CRA profile is built in code, as the first instance of a general profile, and this crosswalk's profile page comes from its fragment. |
-| [#6967](https://github.com/CERTCC/Vultron/issues/6967){:target="_blank"} | A service-level expectation judges an interval against a limit. |
+| [#6967](https://github.com/CERTCC/Vultron/issues/6967){:target="_blank"} | An idea: a service-level expectation judges an interval against a limit. |
 | [#6908](https://github.com/CERTCC/Vultron/issues/6908){:target="_blank"}, [#6909](https://github.com/CERTCC/Vultron/issues/6909){:target="_blank"} | Mitigation available and fix published become case facts, so a CRA deadline can count a mitigation ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)). |
-| [#5140](https://github.com/CERTCC/Vultron/issues/5140){:target="_blank"} | Fix readiness could be tracked for each product, which a fix for the latest version only needs. |
-| [#5133](https://github.com/CERTCC/Vultron/issues/5133){:target="_blank"} | Traffic Light Protocol (TLP) labels could appear in Vultron, as the CSIRTs' handling restrictions do. |
+| [#5140](https://github.com/CERTCC/Vultron/issues/5140){:target="_blank"} | A concern: fix readiness could be tracked for each product. A case needs that to show a fix for the latest version only (CRA Art. 13(10)). |
+| [#5133](https://github.com/CERTCC/Vultron/issues/5133){:target="_blank"} | A concern: whether and how Traffic Light Protocol (TLP) labels could appear in Vultron. |
 
 ---
 

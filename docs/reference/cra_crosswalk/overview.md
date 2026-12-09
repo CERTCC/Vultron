@@ -13,7 +13,7 @@ subject: neutral
 
 {% include-markdown "../../includes/not_normative.md" %}
 
-This page explains how the EU Cyber Resilience Act (CRA) and the Vultron Protocol relate to each other.
+This page explains how the European Union (EU) Cyber Resilience Act (CRA) and the Vultron Protocol relate to each other.
 It is for readers who take part in Coordinated Vulnerability Disclosure (CVD) under the CRA and want to know which of its duties a Vultron [case](../glossary.md#core-cvd-concepts) helps with.
 It describes three relations between a CRA duty and a case, states how a report to an authority meets an embargo, and gives a summary of each area where the two meet.
 The [provisions](provisions.md) page takes each CVD-related provision in turn, and the [concept mapping](concept_mapping.md), [coverage differences](coverage.md), [CRA profile](profile.md) and [proposals](proposals.md) give the detail.
@@ -89,7 +89,7 @@ A CSIRT or ENISA that joins the case is a participant, and it is bound by the [e
 
 Vultron can support such a report in two ways.
 A participant can invite the CSIRT or ENISA to the case as an [Observer](../glossary.md#cvd-roles-and-participants), through the existing [invitation flow](../../topics/process_models/em/working_with_others.md), which already lists government agencies with regulatory oversight among the parties to invite.
-A participant could also send an explicit notice to an authority outside the case, drawn from a [projection of the case into CSAF](../csaf_crosswalk/overview.md#a-case-can-produce-a-csaf-document).
+A participant could also send an explicit notice to an authority outside the case, drawn from a [projection of the case into the Common Security Advisory Framework (CSAF)](../csaf_crosswalk/overview.md#a-case-can-produce-a-csaf-document).
 The [proposals](proposals.md) page gives both.
 
 ---
@@ -107,7 +107,7 @@ The table gives one row for each area where the two meet.
 | [Disclosure after a fix](provisions.md#annex-i-part-ii-vulnerability-handling) | Close | No change proposed. An embargo that ends when the fixes are ready or deployed agrees with the duty to publish once an update exists. |
 | [Reports to authorities](provisions.md#article-14-reporting-by-the-manufacturer) | None | A case could record the reports that a vendor sends to authorities ([proposal 3](proposals.md#3-a-case-records-the-reports-a-vendor-sends-to-authorities)), and a participant could send a notice of the case to an authority ([proposal 2](proposals.md#2-a-participant-sends-a-notice-of-the-case-to-an-authority)). |
 | [Embargo and onward sharing](concept_mapping.md#embargo-and-information-handling) | Partial | A reporting duty in law leaves the embargo unchanged ([proposal 1](proposals.md#1-a-report-the-law-requires-leaves-the-embargo-unchanged)). |
-| [Deadlines](profile.md) | Partial | A CRA profile judges a case's intervals against the CRA deadlines. Issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} builds it. |
+| [Deadlines](profile.md) | Partial | The CRA profile lists each CRA deadline, and issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} builds it. No deadline can be judged until the case records the reports ([proposal 3](proposals.md#3-a-case-records-the-reports-a-vendor-sends-to-authorities)). |
 | [Fixes and mitigations](concept_mapping.md#events-and-case-states) | Partial | No new proposal. Mitigation available becomes a case fact under [ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md). |
 
 ---

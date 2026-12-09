@@ -13,7 +13,7 @@ subject: neutral
 
 {% include-markdown "../../includes/not_normative.md" %}
 
-This page gives the changes that a comparison of the EU Cyber Resilience Act (CRA) with the Vultron Protocol suggests.
+This page gives the changes that a comparison of the European Union (EU) Cyber Resilience Act (CRA) with the Vultron Protocol suggests.
 It is for Vultron contributors, and for Coordinated Vulnerability Disclosure (CVD) practitioners who want to know what Vultron could do for them under the CRA.
 Each proposal gives the problem, the evidence, the change, its benefit, and what occurs if nothing changes.
 Each one is an Idea issue under Epic [#7268](https://github.com/CERTCC/Vultron/issues/7268){:target="_blank"}, and the Vultron project decides on it there.
@@ -73,7 +73,7 @@ A participant that must report to an authority outside the case copies the case 
 For the CRA, that system is the Single Reporting Platform (SRP), which has no Application Programming Interface (API) (*(guidance)* ENISA FAQ 15).
 
 **Evidence.**
-A Vultron participant can already produce a [projection of the case into CSAF](../csaf_crosswalk/overview.md#a-case-can-produce-a-csaf-document), and an operator endpoint returns the joined projection "as a bridge to a vendor, a national CSIRT, or a reporting authority that does not use Vultron".
+A Vultron participant can already produce a [projection of the case into the Common Security Advisory Framework (CSAF)](../csaf_crosswalk/overview.md#a-case-can-produce-a-csaf-document), and an operator endpoint returns the joined projection as a bridge to a vendor, a national CSIRT, or a reporting authority that does not use Vultron.
 The CRA notification asks for content that a case holds: the product, the nature of the exploit and of the vulnerability, the measures taken, and the measures users can take (CRA Art. 14(2)(b)).
 
 **Proposed change.**
@@ -99,7 +99,7 @@ So no measure can say whether a case's reports met their deadlines.
 **Evidence.**
 No requirement in the Vultron specification and no code in the reference implementation tracks a deadline for a report to an authority.
 The [CRA profile](profile.md#reporting-duties) has an entry for each of the three reports, and none can be judged.
-Issue [#6967](https://github.com/CERTCC/Vultron/issues/6967){:target="_blank"} builds the check of an interval against a limit, and issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} builds the profile, so only the end events are missing.
+Issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} builds the profile with a check of an interval against a limit, so only the end events are missing.
 
 **Proposed change.**
 Vultron could let a participant record, in the case, that it sent a report to an authority: which authority, which kind of report, and when it sent it.
@@ -163,10 +163,10 @@ The comparison found these gaps too, and other work already covers them:
 | Gap | Where it is decided or tracked |
 |---|---|
 | The CRA counts a mitigation as well as a fix (CRA Art. 14(2)(c); Delegated Regulation 2026/881 Art. 3(a)), and the case records only Fix Readiness. | [ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md) makes mitigation available and fix published into case facts, read from tagged case references. Issues [#6908](https://github.com/CERTCC/Vultron/issues/6908){:target="_blank"} and [#6909](https://github.com/CERTCC/Vultron/issues/6909){:target="_blank"} build them. |
-| The CRA has a vendor publish once its update exists, which puts an upper limit on the time from a fix to publication, and the desiderata reward any time. | The [CRA profile](profile.md#handling-duties) gives the limit as an entry. Issues [#6967](https://github.com/CERTCC/Vultron/issues/6967){:target="_blank"} and [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} build limits and profiles. |
+| The CRA has a vendor publish once its update exists, which puts an upper limit on the time from a fix to publication, and the desiderata reward any time. | The CRA gives no number, so the [CRA profile](profile.md#duties-with-no-number) has no entry for it, and a CVD program states its own limit in a profile of its own. Issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} builds profiles with upper limits. |
 | CRA duties look like action rules, but they are obligations, not possibilities. | Issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} builds the profile beside case advice, not inside it. |
 | The CRA allows a fix for the latest version only (CRA Art. 13(10)), and Fix Readiness is one event for each vendor. | Concern [#5140](https://github.com/CERTCC/Vultron/issues/5140){:target="_blank"} tracks fix tracking for each product. |
-| The CRA names the Traffic Light Protocol (TLP) and the Permissible Actions Protocol (PAP) as handling restrictions (Delegated Regulation 2026/881 Art. 3). | Concern [#5133](https://github.com/CERTCC/Vultron/issues/5133){:target="_blank"} tracks how labels could appear in Vultron. |
+| The CRA names the Traffic Light Protocol (TLP) and the Permissible Actions Protocol (PAP) as handling restrictions (Delegated Regulation 2026/881 Art. 3). | Concern [#5133](https://github.com/CERTCC/Vultron/issues/5133){:target="_blank"} tracks whether and how TLP labels could appear in Vultron, and nothing tracks PAP. |
 
 ---
 

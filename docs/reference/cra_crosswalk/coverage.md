@@ -12,7 +12,7 @@ subject: neutral
 
 {% include-markdown "../../includes/not_normative.md" %}
 
-This page lists the concepts that only one of the two has: the EU Cyber Resilience Act (CRA), or the Vultron Protocol.
+This page lists the concepts that only one of the two has: the European Union (EU) Cyber Resilience Act (CRA), or the Vultron Protocol.
 It is for readers who need to know which CRA duty a Vultron case cannot show, and which Vultron measure has no CRA counterpart.
 The [concept mapping](concept_mapping.md) gives the concepts that both have, and the [overview](overview.md) explains why the two differ.
 
@@ -45,7 +45,7 @@ An item that is also a proposal has a **Proposal** mark, and the [proposals](pro
 | Support period (CRA Art. 3(20), 13(8)) | Handling duties last for the support period, and reporting duties continue after it (*(guidance)* Guidance ¶210). | **Proposal.** Part of proposal 4. |
 | Whether a party is a CRA manufacturer, steward, importer or distributor (CRA Art. 3(13)–(17)) | The CRA gives each kind of party its own duties. | **Proposal.** Part of proposal 4. |
 | Date of placing on the market (CRA Art. 69(2), 69(3)) | Annex I Part II handling does not apply to a product placed on the market before 11 December 2027 unless it is substantially modified, and Article 14 applies to every product. | No change proposed. It is a fact about a product, which the [CRA profile](profile.md) reads as a condition. |
-| Software bill of materials (Annex I Part II(1)) | The manufacturer documents the components of its product. | No change proposed. A case does not carry an SBOM. |
+| Software Bill of Materials (SBOM) (Annex I Part II(1)) | The manufacturer documents the components of its product. | No change proposed. A case does not carry an SBOM. |
 | Security updates kept available, and their secure distribution (CRA Art. 13(9); Annex I Part II(7)) | The manufacturer keeps updates available for at least 10 years, and distributes them securely. | No change proposed. The duties outlive the case, and Vultron does not distribute updates. |
 | Fix for the latest version only (CRA Art. 13(10)) | The manufacturer may fix only the latest substantially modified version. | No change proposed. Concern [#5140](https://github.com/CERTCC/Vultron/issues/5140){:target="_blank"} tracks fix tracking for each product. |
 | Single point of contact not limited to automated tools (CRA Art. 13(17)) | Users choose their means of communication. | No change proposed. The vendor keeps other channels beside its Vultron inbox. |
@@ -54,7 +54,7 @@ An item that is also a proposal has a **Proposal** mark, and the [proposals](pro
 
 | CRA concept | What it does | Note |
 |---|---|---|
-| Stated sensitivity, TLP and PAP (CRA Art. 14(2)(b); Delegated Regulation 2026/881 Art. 3) | The manufacturer states how sensitive a notification is, and a CSIRT can mark what it shares. | No change proposed. Concern [#5133](https://github.com/CERTCC/Vultron/issues/5133){:target="_blank"} tracks how labels could appear in Vultron. |
+| Stated sensitivity, the Traffic Light Protocol (TLP) and the Permissible Actions Protocol (PAP) (CRA Art. 14(2)(b); Delegated Regulation 2026/881 Art. 3) | The manufacturer states how sensitive a notification is, and a CSIRT can mark what it shares. | No change proposed. Concern [#5133](https://github.com/CERTCC/Vultron/issues/5133){:target="_blank"} tracks whether and how TLP labels could appear in Vultron, and nothing tracks PAP. |
 | A warning to some users only (CRA Art. 14(8); *(guidance)* Guidance ¶220–221) | The manufacturer informs the impacted users, possibly before any public disclosure. | No change proposed. Vultron records [Public Awareness (P)](../../topics/measuring_cvd/what_a_case_records.md#public-awareness-is-one-event) as one event for the case, so a targeted warning is not an event. |
 | A suspected exploitation not yet certain (*(guidance)* Guidance ¶213–214) | The manufacturer assesses at once, and it is aware once it has a reasonable degree of certainty. | No change proposed. The vendor reports Attacks Observed when it is certain, and the claimed time on that report is its moment of awareness. |
 
