@@ -522,7 +522,7 @@ def test_a_desideratums_state_is_read_from_its_history_then_its_ends(
 
 
 #: The report-handling desiderata every report is held to, valid or not
-#: (SHD-03-020).
+#: (SHD-03-025).
 _REPORT_HANDLING = (
     r"$\evAc_i \prec \evP$",
     r"$\evAc_i \prec \evX$",
@@ -537,7 +537,7 @@ _INVALID_CLOSED = [
 ]
 
 
-@pytest.mark.spec("SHD-03-020")
+@pytest.mark.spec("SHD-03-025")
 def test_a_report_closed_as_invalid_breaks_its_report_handling_desiderata() -> (
     None
 ):
@@ -558,7 +558,7 @@ def test_a_report_closed_as_invalid_breaks_its_report_handling_desiderata() -> (
 
 
 @pytest.mark.spec("SHD-03-006")
-@pytest.mark.spec("SHD-03-020")
+@pytest.mark.spec("SHD-03-025")
 def test_publication_after_an_invalid_close_breaks_what_it_came_before() -> (
     None
 ):
@@ -609,7 +609,7 @@ def test_a_fix_ready_before_any_embargo_meets_its_exit_desideratum() -> None:
 
 
 @pytest.mark.spec("SHD-03-006")
-@pytest.mark.spec("SHD-03-020")
+@pytest.mark.spec("SHD-03-025")
 def test_publication_before_validation_breaks_the_acceptance_desiderata() -> (
     None
 ):
@@ -651,7 +651,7 @@ def _assert_report_handling_agrees(
     return seen
 
 
-@pytest.mark.spec("SHD-03-020")
+@pytest.mark.spec("SHD-03-025")
 @pytest.mark.parametrize("scenario", _SCENARIOS)
 def test_the_report_handling_status_and_score_agree_on_every_recording(
     scenario: str,
@@ -671,7 +671,7 @@ def test_the_report_handling_status_and_score_agree_on_every_recording(
         _assert_report_handling_agrees(standing.scope, statuses)
 
 
-@pytest.mark.spec("SHD-03-020")
+@pytest.mark.spec("SHD-03-025")
 def test_the_report_handling_status_and_score_agree_off_the_valid_path() -> (
     None
 ):

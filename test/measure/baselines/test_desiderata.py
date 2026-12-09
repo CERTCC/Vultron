@@ -377,7 +377,7 @@ def test_the_frequencies_are_taken_in_the_scope_of_both() -> None:
     assert item.share == Fraction(1527422338, 115629855383)
 
 
-@pytest.mark.spec("SHD-03-020")
+@pytest.mark.spec("SHD-03-025")
 def test_the_report_handling_desiderata_hold_for_every_report() -> None:
     """#7204: every report is held to the four report-handling desiderata,
     valid or not, so each carries no scope and its baseline is its chance

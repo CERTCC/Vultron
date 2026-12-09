@@ -81,6 +81,23 @@ class EventKind(StrEnum):
     #: The Case Owner closed the case with its ``Leave(VulnerabilityCase)``
     #: (CEH-04-018, CM-23-002).
     CASE_CLOSED = "case_closed"
+    #: The case first holds a mitigation: the first admitted case reference
+    #: tagged ``mitigation`` (CEH-04-029, ADR-0228).
+    MITIGATION_AVAILABLE = "mitigation_available"
+    #: A mitigation is first public: the first admitted public case
+    #: reference tagged ``mitigation``, disclosing the vul or not
+    #: (CEH-04-030).
+    MITIGATION_PUBLISHED = "mitigation_published"
+    #: The case first holds a detection: the first admitted case reference
+    #: tagged ``signature`` (CEH-04-029).
+    DETECTION_AVAILABLE = "detection_available"
+    #: A detection is first public: the first admitted public case
+    #: reference tagged ``signature`` (CEH-04-030).
+    DETECTION_PUBLISHED = "detection_published"
+    #: The vul and its fix are both public: the later of the first admitted
+    #: public case reference tagged ``patch`` and public awareness
+    #: (CEH-04-031).
+    FIX_PUBLISHED = "fix_published"
 
 
 #: The closed enumeration of event kinds (CEH-03-002).
@@ -140,10 +157,31 @@ END_TIME_KINDS: frozenset[EventKind] = frozenset(
     {EventKind.EMBARGO_PROPOSED, EventKind.EMBARGO_START}
 )
 
+#: The defensive facts read from admitted tagged case references
+#: (CEH-04-029 to CEH-04-032, ADR-0228).  Each names the reference it was
+#: read from.
+DEFENSIVE_KINDS: frozenset[EventKind] = frozenset(
+    {
+        EventKind.MITIGATION_AVAILABLE,
+        EventKind.MITIGATION_PUBLISHED,
+        EventKind.DETECTION_AVAILABLE,
+        EventKind.DETECTION_PUBLISHED,
+        EventKind.FIX_PUBLISHED,
+    }
+)
+
 #: The kinds that belong to the case rather than to one participant: the
-#: public state, the embargo and the case's close (SDO-03-001, ADR-0122).
+#: public state, the embargo, the defensive facts and the case's close
+#: (SDO-03-001, ADR-0122, ADR-0228).
 CASE_KINDS: frozenset[CaseEventKind] = frozenset(
-    {CSEvent.P, CSEvent.X, CSEvent.A, *EMBARGO_KINDS, EventKind.CASE_CLOSED}
+    {
+        CSEvent.P,
+        CSEvent.X,
+        CSEvent.A,
+        *EMBARGO_KINDS,
+        *DEFENSIVE_KINDS,
+        EventKind.CASE_CLOSED,
+    }
 )
 
 

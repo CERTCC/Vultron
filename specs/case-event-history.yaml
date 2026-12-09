@@ -517,16 +517,21 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      The layer MUST label a case-level public awareness, public exploit or observed
-      attacks event as stamped when the CASE_MANAGER adopted it.
+      The layer MUST label a case-level P, X or A event, and a fix-published event its
+      adoption releases, as stamped when the CASE_MANAGER adopted it.
     rationale: >-
       The case's public state changes only when the CASE_MANAGER commits its own case
       status. Both times on that entry come from the CASE_MANAGER's clock at adoption,
-      so neither is when a participant first reported the event.
+      so neither is when a participant first reported the event. A fix published that
+      waited for the case to become public (CEH-04-031) takes that adoption's time.
     verification: >-
       `test/measure/history/test_recordings.py::test_public_awareness_is_dated_to_adoption_not_the_first_report`
       asserts the adoption label on a public-awareness event whose ledger shows a
-      participant reporting it an entry earlier.
+      participant reporting it an entry earlier;
+      `test/measure/history/test_defense.py::test_a_silent_public_patch_is_published_when_the_case_becomes_public`
+      asserts it on a fix published at the adoption of public awareness, and
+      `test/measure/history/test_defense.py::test_p_and_x_raised_together_release_the_patch_as_public_awareness`
+      on one released when P and X are adopted together.
     relationships:
     - rel_type: implements
       spec_id: CEH-03-010
@@ -565,16 +570,21 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      The layer MUST label a public exploit or observed attacks event as reported out
-      of band.
+      The layer MUST label a public exploit or observed attacks event, and a
+      fix-published event that adopting X alone releases, as reported out of band.
     rationale: >-
       Both happen outside the protocol, and the case learns of either only when a
       participant reports it. The record does not show how long that took, so no
-      measure on these events can bound the delay.
+      measure on these events can bound the delay. A fix published that the exploit
+      made public (CEH-04-031) has the same delay; one adopted with P is P's.
     verification: >-
       `test/measure/history/test_derive.py::TestGapLabels::test_public_state_is_stamped_at_adoption_and_x_and_a_out_of_band`
       asserts the out-of-band label on a public-exploit event and on an observed-attacks
-      event.
+      event;
+      `test/measure/history/test_defense.py::test_a_public_exploit_makes_a_waiting_patch_published`
+      asserts it on a fix published at a public exploit's adoption, and
+      `test/measure/history/test_defense.py::test_p_and_x_raised_together_release_the_patch_as_public_awareness`
+      asserts its absence when P is adopted with X.
     relationships:
     - rel_type: implements
       spec_id: CEH-03-010
@@ -839,20 +849,24 @@ groups:
     priority: MUST_NOT
     kind: project
     statement: >-
-      The layer MUST NOT derive a participant's event from a status an entry carries as
-      a recommendation or an offer.
+      The layer MUST NOT derive an event from a status or case reference carried in a
+      recommendation, an offer, or an offer's answer.
     rationale: >-
       An entry recommending an actor for a case carries a whole participant object for
       an actor that is not yet in the case, at `RM.START`. In the committed recordings
       that object appears several entries before the actor's real record, so a layer
       that read every participant-shaped object would date the actor's first event to
       before it was invited, and would give a recommendation a vendor-awareness slot.
+      A reference offer carries its reference too (CM-34-005).
     verification: >-
       `test/measure/history/test_derive.py::test_a_recommended_participant_yields_no_event_before_its_own_record`
       builds a ledger whose recommendation precedes the actor's own record and asserts
       its first event is dated to that record;
       `test/measure/history/test_recordings.py::test_the_recommended_vendor_in_rccv_extension_is_dated_to_its_own_record`
-      asserts it on a recording.
+      asserts it on a recording;
+      `test/measure/history/test_defense.py::test_an_offer_and_its_admission_emit_only_at_the_add_entry`
+      and `test/measure/history/test_defense.py::test_a_declined_offer_emits_nothing`
+      assert that a reference offer and its answer yield no defensive fact.
     relationships:
     - rel_type: refines
       spec_id: CEH-04-001
@@ -1205,6 +1219,141 @@ groups:
       spec_id: CEH-04-010
     adr:
     - ADR-0230
+  - id: CEH-04-029
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0228
+    statement: >-
+      The layer MUST emit one mitigation-available event from the first admitted case
+      reference tagged `mitigation`, and one detection-available event from the first
+      tagged `signature`. Visibility does not matter. An admitted reference is the
+      CASE_MANAGER's `Add(CaseReference)` entry.
+    rationale: >-
+      A mitigation matters before it is public: a workaround the participants hold
+      during an embargo protects the participants that deploy it. A later reference
+      of the same tag adds nothing the case did not already hold. A mitigation
+      written as a case Note is a private reference to the Note (CM-05-027), so it
+      counts the same way.
+    verification: >-
+      `test/measure/history/test_defense.py::test_only_the_first_tagged_reference_is_available`
+      admits two references of each tag and asserts one event at the first;
+      `test/measure/history/test_defense.py::test_a_mitigation_written_as_a_note_is_available`
+      asserts it for a reference to a Note;
+      `test/measure/history/test_defense.py::test_a_tagged_reference_with_no_known_visibility_is_available_only`
+      and `test/measure/history/test_defense.py::test_an_unreadable_added_reference_is_reported`
+      assert what an unreadable reference yields and that it is reported;
+      `test/measure/history/test_defense.py::test_a_bare_string_rel_names_its_tag` and
+      `test/measure/history/test_defense.py::test_a_reference_naming_no_known_tag_yields_and_reports_nothing`
+      assert how the tag is read from the Link's `rel`.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CM-34-005
+  - id: CEH-04-030
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0228
+    statement: >-
+      The layer MUST emit one mitigation-published event from the first admitted public
+      reference tagged `mitigation`, and one detection-published event from the first
+      tagged `signature`. A public reference is `public_not_disclosing` or
+      `public_disclosing`.
+    rationale: >-
+      A published defense is a fact apart from public awareness: a hardening advisory
+      or a detection signature can be public while no adversary could reproduce the
+      vul from it, so either can come before public awareness (CM-05-022).
+    verification: >-
+      `test/measure/history/test_defense.py::test_a_later_public_reference_publishes_without_a_second_available`
+      asserts one published event at the first public reference after a private one;
+      `test/measure/history/test_defense.py::test_a_non_disclosing_mitigation_is_published_before_public_awareness`
+      asserts a mitigation published before public awareness.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CM-05-022
+  - id: CEH-04-031
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0228
+    statement: >-
+      The layer MUST emit one fix-published event, naming the first admitted public case
+      reference tagged `patch`. The event takes the later of that reference's entry and
+      the entry of the case status that first raises P or X.
+    rationale: >-
+      A fix published is the vul and its fix both public, so a silent patch counts
+      once the vul is public. Public awareness comes only from the case status the
+      CASE_MANAGER adopts, never from a reference. A public exploit with the public
+      unaware is an ephemeral state whose next event must be public awareness
+      (CSB-17-012), so it implies public awareness even where the ledger never records
+      it, as the sequences place a forced event (CEH-05-009).
+    verification: >-
+      `test/measure/history/test_defense.py::test_a_silent_public_patch_is_published_when_the_case_becomes_public`,
+      `test/measure/history/test_defense.py::test_a_public_patch_after_public_awareness_is_published_at_its_entry`,
+      `test/measure/history/test_defense.py::test_a_private_patch_is_never_published`,
+      `test/measure/history/test_defense.py::test_a_public_exploit_makes_a_waiting_patch_published`,
+      `test/measure/history/test_defense.py::test_p_and_x_raised_together_release_the_patch_as_public_awareness`
+      and
+      `test/measure/history/test_defense.py::test_a_case_created_public_publishes_a_patch_at_its_entry`
+      assert the entry the event takes in each order.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-03-012
+  - id: CEH-04-032
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0228
+    statement: >-
+      For a first public reference with no earlier one of its tag, the layer MUST emit
+      both events from its entry, the available event first.
+    rationale: >-
+      A published defense is also available to the participants, so a history that
+      holds the published fact holds the available fact no later.
+    verification: >-
+      `test/measure/history/test_defense.py::test_a_first_public_reference_is_available_then_published`
+      admits one public reference tagged `mitigation` and `signature` and asserts the
+      four events in order at its entry.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-04-012
+  - id: CEH-04-034
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0228
+    statement: >-
+      The defensive facts one entry records MUST come in the order mitigation events,
+      detection events, fix published, whatever order the reference lists its tags in.
+    rationale: >-
+      A Link's `rel` values are a set, so the order of the facts one entry records
+      is fixed by kind, not by how the reference spells its tags.
+    verification: >-
+      `test/measure/history/test_defense.py::test_one_reference_emits_its_facts_in_order_all_of_the_case`
+      lists the tags `patch`, `signature`, `mitigation` and asserts the five events in
+      kind order.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-04-012
+  - id: CEH-04-033
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0228
+    statement: >-
+      A mitigation-available, mitigation-published, detection-available,
+      detection-published or fix-published event MUST belong to the case and name
+      the admitted case reference it was read from.
+    rationale: >-
+      A fix published at the entry that makes the case public was caused by an
+      earlier reference, so the entry alone does not say which reference it was.
+    verification: >-
+      `test/measure/history/test_defense.py::test_a_defensive_fact_belongs_to_the_case_with_its_entrys_clocks`,
+      `test/measure/history/test_defense.py::test_a_defensive_fact_must_name_its_reference`
+      and `test/measure/history/test_defense.py::test_only_a_defensive_fact_names_a_reference`.
+    relationships:
+    - rel_type: implements
+      spec_id: CEH-03-004
 - id: CEH-05
   title: Per-Participant Case-State Sequences
   specs:
@@ -1453,20 +1602,22 @@ groups:
     kind: project
     statement: >-
       Hand-built ledger fixtures MUST cover an end-time embargo exit, a declined
-      invitation, a timed-out invitation, and a Vendor-less Deployer.
+      invitation, a timed-out invitation, a Vendor-less Deployer, and an admitted tagged
+      case reference.
     rationale: >-
-      No committed recording holds any of the four. Every recording's embargo ends
-      early with a termination cause, every consent row is agreed, invited or
-      uninvited, and the one recording with a deployer gives that actor the Vendor role
-      too. Without fixtures, the requirements on end-time exits, on the three consent
-      answers and on an unprojectable participant pass with nothing exercising them,
-      which is how a derivation bug survives a green suite.
+      No committed recording holds any of the five. Every embargo ends early with a
+      cause, every consent row is agreed, invited or uninvited, the one deployer is a
+      Vendor too, and no recording admits a case reference. Without fixtures, the
+      requirements on these shapes pass with nothing exercising them, which is how a
+      derivation bug survives a green suite.
     verification: >-
       `test/measure/history/test_derive.py` holds the end-time exit, declined and
       timed-out invitation fixtures and asserts the event, the label and the bounding
-      deadline each one calls for, and
+      deadline each one calls for,
       `test/measure/sequences/test_project.py::test_a_deployer_without_the_vendor_role_is_unprojectable_with_a_reason`
-      holds the Vendor-less Deployer and asserts it is reported unprojectable.
+      holds the Vendor-less Deployer and asserts it is reported unprojectable, and
+      `test/measure/history/test_defense.py` holds the tagged-reference fixtures and
+      asserts each defensive fact CEH-04-029 to CEH-04-033 call for.
     relationships:
     - rel_type: extends
       spec_id: CEH-06-001

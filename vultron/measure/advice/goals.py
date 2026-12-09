@@ -253,6 +253,22 @@ class GoalJudgment:
         return zone(self.likelihood) is not zone(self.chance)
 
     @property
+    def advances(self) -> bool:
+        """Whether the option meets it or moves it to a higher zone than its
+        chance value's.
+
+        A rise inside its zone is marked ``+`` and raises it, but advances
+        it nowhere, as a fall inside its zone is no harm (:attr:`harms`).
+        """
+        if self.move is Move.MEETS:
+            return True
+        if self.likelihood is None or self.chance is None:
+            return False
+        return (
+            _ZONE_RANK[zone(self.likelihood)] > _ZONE_RANK[zone(self.chance)]
+        )
+
+    @property
     def harms(self) -> bool:
         """Whether the option breaks it or moves it to a lower zone than its
         chance value's (SHD-03-011).

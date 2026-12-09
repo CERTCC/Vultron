@@ -72,6 +72,28 @@ The comparison resolves nothing, and it changes neither the authored rules nor t
 
 {% include-markdown "./_action_rule_comparison.md" %}
 
+## The expectations
+
+Each authored rule is a good practice or an expectation ([ADR-0235](../../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md)).
+An expectation claims that its option meets or raises each desideratum that the rule names.
+The goal-by-goal advice checks this claim at every position that the expectation's pattern matches, and the bands are not used.
+[Recommended Action Rules for CVD](../other_uses/action_rules.md#good-practices-and-expectations) defines the two kinds.
+
+At each position, an expectation has one of these results:
+
+- **Met or raised**: the option meets, or moves to a higher likelihood zone, each named desideratum that is in play at the position.
+- **Failed**: the option does not meet a named desideratum that is in play, or move it to a higher zone.
+  A failure fails the test suite.
+- **Failed at a blind spot**: the same, but the rule cites an open issue for a blind spot of the chance model.
+  The test suite passes, and the failure stays on this page.
+- **Not checked**: the step is forced, the chance model holds no step for the option, the rule names no desideratum, or each named desideratum is already met or broken.
+- **Undecided**: the pattern reads a state that the position does not hold.
+
+A named desideratum that is already met or broken shows as settled.
+Where two histories that reach one position give two results, the row says "by history" and gives both.
+
+{% include-markdown "./_action_rule_expectations.md" %}
+
 ## Rebuilding this page
 
 The tables on this page come from the current case advice and the authored rules.

@@ -45,7 +45,10 @@ from test.support.ledger import (
 )
 from test.support.misrouted_invite import readdressed
 from test.support.objects import authored_at, make
-from test.support.owner_decision import SEEDED_PROPOSAL_ID
+from test.support.owner_decision import (
+    SEEDED_PROPOSAL_ID,
+    index_seeded_proposals,
+)
 from test.support.received import MakePayload
 from test.support.refusal_notice import (
     assert_refusal_notice,
@@ -1965,6 +1968,7 @@ class TestActivationWhenTheReplacedEmbargoIsUnreadable:
         dl.create(coord_cp)
         case.actor_participant_index[_COORD] = coord_cp.id_
         dl.save(case)
+        index_seeded_proposals(dl, case_id)
 
         activation = activate_embargo_activity(
             revision,

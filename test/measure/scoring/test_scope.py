@@ -390,7 +390,7 @@ def test_an_open_scope_combines_its_chance_and_its_conditional_value() -> None:
     assert embargo.worst < embargo.expected < embargo.best
 
 
-@pytest.mark.spec("SHD-03-020")
+@pytest.mark.spec("SHD-03-025")
 def test_publication_after_an_invalid_close_scores_the_report_handling_as_broken() -> (
     None
 ):

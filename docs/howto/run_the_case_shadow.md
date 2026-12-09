@@ -172,6 +172,36 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   A trade-off option that a harm-free option beats says so under **Dominated by**.
 - **Options with no band** lists each other step a participant can take, with the reason it has no band.
   The tool never adds the Vendors' values into one score, and never ranks the options by one.
+- **Case advice, goal by goal** judges each open option on each desideratum of the case, beside the bands, as [ADR-0235](../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md) decides.
+  The **Whose options** picker chooses the whole case or one participant.
+  The whole case lists every open option, so you can see whether the case needs you to act and who can still act.
+  A participant lists only the options that it controls, so you can see how that participant can help the case.
+  Every view judges the options on the desiderata of the whole case, so the picker changes only the options that the page lists.
+  A Vendor is named by its participant, and the coordinator by each participant with the Case Owner or Case Manager role.
+- The options come in four groups.
+  **No harm** holds the options that meet a desideratum or raise one to a higher zone, break none, and drop none to a lower zone.
+  **Trade-offs** holds the options that gain on some desiderata and give up others.
+  **Neutral** holds the options that leave every desideratum in its state and zone.
+  **Beaten** holds the options that another open option beats, and each one names that option and the desiderata on which it does better.
+  An option beats another when it is at least as good on every desideratum and better on one.
+- Open an option to see one row for each desideratum: its state, and its zone (likely, toss-up, or unlikely) and its mark against the chance value (=, +, −, ++, or −−) when it is in play.
+  The rows start with the best state: met, then in play, then broken and no longer applies, then unknown and not scored.
+  **Change** says whether the option meets, raises, breaks, or lowers the desideratum.
+  A desideratum of only shared events, such as Public Awareness before Exploit Public, shows one row for each reading among the Vendors.
+  When every Vendor reads it alike, the row is for every Vendor.
+  Otherwise each row names the Vendors that share its reading, and **Vendors** says how many they are.
+  Tick **Show exact likelihoods** to add each in-play desideratum's likelihood and its chance value as exact fractions.
+- **What has to go right** lists, for each desideratum that the option leaves in play, the events still needed and who must act.
+  In the whole case, the list is sorted by who must act, and events that nobody chooses come last.
+  In a participant's view, the list says whether each event is up to this participant, another participant, or nobody.
+  Below the list, an entry asks another participant to take an action, with the desiderata at stake and for whom.
+  An ask has no score.
+- **Next actions** has one group for each participant, with its options and then the good practices that apply to it, as one list.
+  A good practice is an authored action rule whose action changes no state that the chance model holds, such as monitoring for attacks, as [Recommended Action Rules for CVD](../topics/other_uses/action_rules.md#good-practices-and-expectations) describes.
+  A good practice applies when its pattern matches a Vendor's position and its roles include one of the participant's roles.
+  A Vendor's list reads its own position; any other participant's list reads every Vendor's position, and the **Vendor** column names the Vendor.
+  The list leaves out the events that no participant chooses, such as an exploit going public, and a good practice that reads an event the source cannot observe.
+  A good practice never removes an option from the list.
 - **Action rules** lists, for each Vendor, the authored action rules that match the Vendor's position, as [Recommended Action Rules for CVD](../topics/other_uses/action_rules.md) numbers them.
   Each rule is compared with the band its option has for that Vendor, under **Option** and **Who**: an agreement (✅) when the option is harm-free for it, a rule disagreement (⚠️) when the option is unhelpful for it.
   A misplaced rule (⚠️) names an action whose option the state machines do not allow there, or that the rule's roles may not take.

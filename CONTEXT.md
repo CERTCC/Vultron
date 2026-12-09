@@ -350,6 +350,13 @@ advises and never acts; a hindsight mark grades a step by the case advice open b
 it.
 *Avoid*: move advice, recommendation
 
+**View** (case advice sense):
+Whose options the case advice lists, set by one picker: the whole case, or one
+participant, which lists only the options it controls. Every view judges the options
+on the whole case's desiderata, and shows a shared desideratum in one row for each
+reading among the vendors' copies, naming the vendors that share it.
+*Avoid*: perspective, desiderata picker
+
 **Scope** (case advice sense):
 One vendor in the case, notified or not, holding the desiderata about that vendor,
 each group of equivalent desiderata once.
@@ -399,8 +406,9 @@ longer applies. Two options that are each better on some desideratum are a trade
 *Avoid*: dominates, outranks
 
 **No-harm option**:
-An open option that meets or raises at least one desideratum in view, breaks none,
-and moves none to a lower zone. A fall inside a zone keeps its − mark but is no harm.
+An open option that meets at least one desideratum in view or moves one to a higher
+zone, breaks none, and moves none to a lower zone. A move inside a zone keeps its + or
+− mark but is neither gain nor harm.
 *Avoid*: safe option, harm-free option, best option
 
 **Neutral option**:
