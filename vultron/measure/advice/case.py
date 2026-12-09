@@ -50,13 +50,12 @@ from vultron.measure.advice.bands import (
     harms as harms_of,
 )
 from vultron.measure.advice.shifts import (
-    CHANCE_EVENTS,
     ScopeParts,
     ScopeShift,
+    is_chance_option,
     scope_shift,
 )
 from vultron.measure.baselines import (
-    EventKind,
     VendorDesideratum,
     desideratum_by_notation,
 )
@@ -418,15 +417,6 @@ def unbanded_reason(scored: ScoredOption) -> str | None:
     if is_chance_option(scored.option):
         return CHANCE_EVENT
     return None
-
-
-def is_chance_option(option: AllowedOption) -> bool:
-    """Whether *option* is an event that no participant chooses: a public
-    exploit or observed attacks (:data:`.shifts.CHANCE_EVENTS`)."""
-    return (
-        isinstance(option, CSOption)
-        and EventKind(option.event) in CHANCE_EVENTS
-    )
 
 
 def _coordinators(record: StandingRecord) -> frozenset[str]:

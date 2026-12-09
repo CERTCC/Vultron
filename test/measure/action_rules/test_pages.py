@@ -37,7 +37,7 @@ from vultron.measure.action_rules import (
     generated_rules,
     rule_kind,
 )
-from vultron.measure.action_rules.authored import EMBARGO_BLIND_SPOT
+from vultron.measure.action_rules.blind_spots import EMBARGO_BLIND_SPOT
 from vultron.measure.action_rules.pages import (
     AUTHORED_TABLE,
     COMPARISON,

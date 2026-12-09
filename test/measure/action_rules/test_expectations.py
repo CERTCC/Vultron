@@ -49,7 +49,7 @@ from vultron.measure.action_rules import (
     expectations,
     suite_failures,
 )
-from vultron.measure.action_rules.authored import EMBARGO_BLIND_SPOT
+from vultron.measure.action_rules.blind_spots import EMBARGO_BLIND_SPOT
 from vultron.measure.action_rules.expectations import (
     ALL_SETTLED,
     NO_DESIDERATUM,

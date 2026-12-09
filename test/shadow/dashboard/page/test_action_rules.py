@@ -36,7 +36,7 @@ from test.shadow.dashboard._support import RV, TIMEOUT, recording_analysis
 from test.shadow.dashboard.page._support import page_over_file, point_picker
 from vultron.config import config_override
 from vultron.measure.action_rules import ResultKind
-from vultron.measure.action_rules.authored import EMBARGO_BLIND_SPOT
+from vultron.measure.action_rules.blind_spots import EMBARGO_BLIND_SPOT
 from vultron.shadow.analysis import point_analysis
 from vultron.shadow.dashboard import view
 

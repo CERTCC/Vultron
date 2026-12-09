@@ -45,6 +45,7 @@ from vultron.measure.action_rules.authored import (
     OUTLIVE_GOAL,
     authored_rules,
 )
+from vultron.measure.action_rules.blind_spots import OPEN_BLIND_SPOTS
 from vultron.measure.action_rules.compare import (
     compare_point,
     compare_points,
@@ -96,7 +97,6 @@ from vultron.measure.action_rules.model import (
     ACTION_OPTIONS,
     ANY_ROLE,
     NO_STATE_ACTIONS,
-    OPEN_BLIND_SPOTS,
     SCORED_MACHINES,
     AuthoredRule,
     ConsentReading,

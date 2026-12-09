@@ -48,7 +48,6 @@ from pydantic import (
     AfterValidator,
     BaseModel,
     ConfigDict,
-    Field,
     field_validator,
     model_validator,
 )
@@ -70,6 +69,7 @@ from vultron.core.states.rm import (
     rm_transition_trigger,
 )
 from vultron.enums.roles import CVDRole
+from vultron.measure.action_rules.blind_spots import OpenBlindSpot
 from vultron.measure.action_rules.goals import TERMS_DECISIONS, PathPreference
 from vultron.measure.baselines import Desideratum, scope_desiderata
 from vultron.measure.preferences import TermsDecision
@@ -504,22 +504,6 @@ def _pec_sources(trigger: str) -> frozenset[EmbargoConsentState]:
     )
 
 
-OPEN_BLIND_SPOTS: Mapping[int, str] = MappingProxyType(
-    {
-        7245: (
-            "the chance model cannot see that starting, accepting or"
-            " extending an embargo protects the fix deployed before public"
-        ),
-    }
-)
-"""The open issues that track a blind spot of the chance model, and what
-each blind spot is (SHD-05-042).
-
-An authored rule cites one of these, or none.  When an issue here closes,
-its entry goes, and a rule that still cites it is refused, so a failed
-expectation never rests on a closed issue."""
-
-
 class AuthoredRule(BaseModel):
     """One authored action rule: a suggested action, and why (ADR-0216,
     SHD-05-004).
@@ -547,11 +531,9 @@ class AuthoredRule(BaseModel):
             terms check marks (:data:`.goals.TERMS_DECISIONS`).
         source: The ``CS_ACTION_RULES`` pair it carries over; ``None`` for a
             new rule.
-        blind_spot: The open issue that tracks a chance-model blind spot
-            the rule stands on (:data:`OPEN_BLIND_SPOTS`), so a rule
-            disagreement it gives carries it (SHD-05-014), and an
-            expectation that fails at a position lists the failure without
-            failing the suite (SHD-05-042).
+        blind_spot: The open issue of a chance-model blind spot the rule
+            stands on (SHD-05-014): its disagreements carry it, and its
+            failed expectations pass the suite (SHD-05-042).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -563,7 +545,7 @@ class AuthoredRule(BaseModel):
     desiderata: tuple[NonEmptyString, ...] = ()
     preference: PathPreference | None = None
     source: SourcePair | None
-    blind_spot: int | None = Field(default=None, gt=0)
+    blind_spot: OpenBlindSpot | None = None
 
     @field_validator("roles", mode="after")
     @classmethod
@@ -574,17 +556,6 @@ class AuthoredRule(BaseModel):
                 " is empty"
             )
         return roles
-
-    @field_validator("blind_spot", mode="after")
-    @classmethod
-    def _an_open_blind_spot(cls, issue: int | None) -> int | None:
-        if issue is not None and issue not in OPEN_BLIND_SPOTS:
-            raise ValueError(
-                f"#{issue} is not an open blind-spot issue"
-                f" ({', '.join(f'#{n}' for n in OPEN_BLIND_SPOTS)}); a rule"
-                " cites a blind spot only while its issue is open"
-            )
-        return issue
 
     @field_validator("desiderata", mode="after")
     @classmethod

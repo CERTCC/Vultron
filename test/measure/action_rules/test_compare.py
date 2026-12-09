@@ -61,7 +61,7 @@ from vultron.measure.action_rules import (
     point_at,
     vendor_points,
 )
-from vultron.measure.action_rules.authored import EMBARGO_BLIND_SPOT
+from vultron.measure.action_rules.blind_spots import EMBARGO_BLIND_SPOT
 from vultron.measure.advice import Band, Part
 from vultron.measure.standing import case_standing
 

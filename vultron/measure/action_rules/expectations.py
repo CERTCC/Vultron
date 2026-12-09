@@ -30,7 +30,7 @@ case, and reads each desideratum the rule names:
 
 The result is **met** when the option passes every checked desideratum and
 **failed** when it fails one.  A failure of an expectation that cites an open
-blind-spot issue (:data:`~.model.OPEN_BLIND_SPOTS`) is a **blind spot**: it
+blind-spot issue (:data:`~.blind_spots.OPEN_BLIND_SPOTS`) is a **blind spot**: it
 is listed, and the suite passes (SHD-05-042, SHD-05-043).  The check is **not made**
 where the rule's option is the step the state model forces next, where the
 state machines allow no such option, where the chance model holds no step
