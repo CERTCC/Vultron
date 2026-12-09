@@ -35,6 +35,9 @@ from vultron.core.behaviors.case.nodes.participant.status_subjects import (
     STATUS_SUBJECTS_PORT,
     status_subjects_output,
 )
+from vultron.core.behaviors.case.stub_invite_lifetime import (
+    invitee_record_in_case,
+)
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
@@ -71,9 +74,11 @@ class _InviteeKeysReader(DataLayerActionWithPorts):
         self._case_id: str = act_value(self, CASE_ID, str)
         self._invitee_id: str = act_value(self, INVITEE_ID, str)
 
-    def _participant_id(self) -> str:
-        return (
-            f"{self._case_id}/participants/{self._invitee_id.split('/')[-1]}"
+    def _invitee_record(self) -> CaseParticipant | None:
+        """The invitee's record, found through the case's index (CM-19-003)."""
+        assert self.datalayer is not None
+        return invitee_record_in_case(
+            self.datalayer, self._case_id, self._invitee_id
         )
 
 
@@ -109,13 +114,14 @@ class _DecideInviteeVFAdvanceNode(_InviteeKeysReader):
         # as this Accept's (the blackboard is process-global).
         self._set_output("invitee_vf_status_id", "")
 
-        participant_id = self._participant_id()
-        participant = self.datalayer.read(participant_id)
-        if not isinstance(participant, CaseParticipant):
+        participant = self._invitee_record()
+        if participant is None:
             self.logger.warning(
-                "%s: invitee participant '%s' not found — skipping VF advance",
+                "%s: invitee '%s' has no participant record in case '%s'"
+                " — skipping VF advance",
                 self.name,
-                participant_id,
+                self._invitee_id,
+                self._case_id,
             )
             return self._skip()
 

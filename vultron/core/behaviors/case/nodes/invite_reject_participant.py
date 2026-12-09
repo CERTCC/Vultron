@@ -45,6 +45,9 @@ from vultron.core.behaviors.case.participant_ledger import (
     FailsOnRefusedCommit,
     participant_status_added_entry,
 )
+from vultron.core.behaviors.case.stub_invite_lifetime import (
+    invitee_record_in_case,
+)
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
@@ -85,12 +88,10 @@ class _InviteRejectReader(DataLayerActionWithPorts):
         self.activity = self.get_input("activity")
 
     def _invitee_record(self) -> CaseParticipant | None:
+        """The invitee's record, found through the case's index (CM-19-003)."""
         assert self.datalayer is not None
-        participant = self.datalayer.read(
-            f"{self._case_id}/participants/{self._invitee_id.split('/')[-1]}"
-        )
-        return (
-            participant if isinstance(participant, CaseParticipant) else None
+        return invitee_record_in_case(
+            self.datalayer, self._case_id, self._invitee_id
         )
 
 
@@ -192,15 +193,16 @@ class ApplyInviteRejectToParticipantNode(
 
         # Re-read the participant the closing write saved, to commit its
         # newest status and apply PEC DECLINED.
-        participant_id = (
-            f"{self.case_id}/participants/{self.invitee_id.split('/')[-1]}"
+        participant = invitee_record_in_case(
+            self.datalayer, self.case_id, self.invitee_id
         )
-        participant = self.datalayer.read(participant_id)
-        if not isinstance(participant, CaseParticipant):
+        if participant is None:
             self.logger.error(
-                "%s: participant '%s' vanished after RM close write",
+                "%s: the record of invitee '%s' in case '%s' vanished after"
+                " the RM close write",
                 self.name,
-                participant_id,
+                self.invitee_id,
+                self.case_id,
             )
             return Status.FAILURE
 

@@ -1433,6 +1433,12 @@ class TestEmitNoteDuplicateRecommendationToOwnerNodeContent:
         assert self._OWNER_ID in content
         assert _RECOMMENDER in content
 
+    @pytest.mark.spec("MV-05-002")
+    def test_note_names_the_recommended_actor_by_its_whole_id(self) -> None:
+        """The id is opaque, so the note quotes it whole, never a part of it."""
+        content = self._content()
+        assert f"actor '{_RECOMMENDED}'" in content
+
     def test_note_body_excludes_content_when_absent(self) -> None:
         """Note body must not contain 'Recommender note:' when offer_content is None."""
         assert "Recommender note:" not in self._content(offer_content=None)

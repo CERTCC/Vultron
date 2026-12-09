@@ -2389,6 +2389,7 @@ class TestInviteDispositions:
 
     _OWNER = "https://example.org/users/owner"
     _INVITEE = "https://example.org/users/coordinator"
+    _INERT_ID = f"{_REJECT_CASE_ID}/participants/inert-record-1"
 
     def _dl(
         self, actor_id: str = "https://test.example/api/v2/actors/test-actor"
@@ -2638,10 +2639,10 @@ class TestInviteDispositions:
         dl = self._dl(actor_id=self._OWNER)
         self._seed_case(dl, _REJECT_CASE_ID, manager_id=self._OWNER)
 
-        # Seed the inert participant record the reject will close.
-        inert_id = (
-            f"{_REJECT_CASE_ID}/participants/{self._INVITEE.split('/')[-1]}"
-        )
+        # Seed the inert participant record the reject will close, under an
+        # id with no part of the invitee's in it: the Reject finds the record
+        # through the case's index, never by rebuilding an id (CM-19-003).
+        inert_id = self._INERT_ID
         inert_status = make(
             ParticipantStatus,
             context=_REJECT_CASE_ID,
@@ -2722,9 +2723,7 @@ class TestInviteDispositions:
 
         assert attempted, "the closing status's commit ran"
         assert result.disposition == HandlerDisposition.REFUSED
-        record = dl.read(
-            f"{_REJECT_CASE_ID}/participants/{self._INVITEE.split('/')[-1]}"
-        )
+        record = dl.read(self._INERT_ID)
         assert isinstance(record, CaseParticipant)
         assert record.rm_closed is False, "the refused act keeps no closure"
         own = [r for r in caplog.records if "ForcedCommitFailure" in r.message]

@@ -353,18 +353,18 @@ class EmitNoteDuplicateRecommendationToOwnerNode(_CommitCaseManagerNoteBase):
         return super().update()
 
     def _compose(self) -> CaseManagerNote:
-        actor_segment = self.recommended_id.split("/")[-1]
+        # The actor is named by its whole id, which stays opaque (MV-05-002).
         content = (
             f"Duplicate actor recommendation for the Case Owner "
             f"'{self._owner_id}': '{self.recommender_id}' also recommends "
-            f"actor '{actor_segment}' for case '{self._act_case_id()}'.  An "
-            f"Offer(CaseParticipant) is already pending your decision (no "
-            f"second offer sent)."
+            f"actor '{self.recommended_id}' for case '{self._act_case_id()}'."
+            "  An Offer(CaseParticipant) is already pending your decision"
+            " (no second offer sent)."
         )
         if self.offer_content:
             content = f"{content}\n\nRecommender note: {self.offer_content}"
         return CaseManagerNote(
-            name=f"Duplicate recommendation — {actor_segment}",
+            name=f"Duplicate recommendation — {self.recommended_id}",
             content=content,
             in_reply_to=self.recommendation_id,
         )

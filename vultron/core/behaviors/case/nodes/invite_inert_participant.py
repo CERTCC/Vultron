@@ -74,6 +74,7 @@ from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.behaviors.sync.commit_tree import ComposesLedgerCommit
 from vultron.core.models._helpers import authored_times
+from vultron.core.models.activity_ids import derived_object_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import RmDimension, VfDimension
@@ -89,6 +90,22 @@ from vultron.enums.roles import CVDRole, validate_roles
 from vultron.errors import VultronValidationError
 
 logger = logging.getLogger(__name__)
+
+
+#: Kind label of a seated invitee's participant-record id (``derived_object_id``).
+_INVITEE_PARTICIPANT_KIND = "invitee-participant"
+
+
+def invitee_participant_id(case_id: str, invitee_id: str) -> str:
+    """The id of the inert record seated for *invitee_id* in *case_id*.
+
+    Derived from the case and the whole invitee id, which stay opaque
+    (MV-05-002): two invitees whose ids share a last path segment get two
+    records, and a re-run of the seat names the record its first run wrote
+    (ID-04-004).  Readers find the record through
+    ``actor_participant_index``, never by rebuilding this id (CM-19-003).
+    """
+    return derived_object_id(_INVITEE_PARTICIPANT_KIND, case_id, invitee_id)
 
 
 def validated_invitee_roles(raw: list | tuple | None) -> list[CVDRole]:
@@ -271,9 +288,7 @@ class _SeatInertInviteeBase(
             )
             return Status.FAILURE
         status = self._build_initial_status(roles, self.case_id)
-        participant_id = (
-            f"{self.case_id}/participants/{invitee_id.split('/')[-1]}"
-        )
+        participant_id = invitee_participant_id(self.case_id, invitee_id)
         statements = self._report_statements()
         participant = CaseParticipant(
             id_=participant_id,
