@@ -28,6 +28,11 @@ window.MathJax = {
       evA: ["\\texttip{\\mathbf{A}}{attacks observed: someone observes attacks that use the vul}", 0],
       evE: ["\\texttip{\\mathbf{E}}{embargo start: an embargo starts on the case}", 0],
       evEx: ["\\texttip{\\mathbf{E_x}}{embargo exit: the embargo ends}", 0],
+      evM: ["\\texttip{\\mathbf{M}}{mitigation available: a mitigation becomes available to the participants}", 0],
+      evMpub: ["\\texttip{\\mathbf{M_{pub}}}{mitigation published: a mitigation becomes public}", 0],
+      evDt: ["\\texttip{\\mathbf{Dt}}{detection available: a detection becomes available to the participants}", 0],
+      evDtpub: ["\\texttip{\\mathbf{Dt_{pub}}}{detection published: a detection becomes public}", 0],
+      evFpub: ["\\texttip{\\mathbf{F_{pub}}}{fix published: the vul and a fix for it are both public}", 0],
       evExOwn: ["\\texttip{\\mathbf{E_x^\\ast}}{embargo exit on its own terms: the end time passed, or the fixes are ready or deployed}", 0],
       evExThreat: ["\\texttip{\\mathbf{E_x^!}}{embargo exit on a threat signal: public awareness, a public exploit, or attacks ended the embargo}", 0],
       evExOther: ["\\texttip{\\mathbf{E_x^\\circ}}{other early embargo exit: the embargo ended early for another reason, or for no recorded reason}", 0]
