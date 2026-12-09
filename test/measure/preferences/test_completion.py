@@ -1,0 +1,411 @@
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+
+"""Each report closure judged against the closer's completion events (ADR-0229)."""
+
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+
+from vultron.core.models.events.base import MessageSemantics
+from vultron.core.states.cs_invariants import CSEvent
+from vultron.measure.history import (
+    CaseEvent,
+    CaseEventHistory,
+    CaseEventKind,
+    EventKind,
+)
+from vultron.measure.history.reached import ParticipantRoles
+from vultron.measure.ledger import LedgerSource
+from vultron.measure.preferences import (
+    CloseCompletion,
+    CompletionEventKind,
+    close_completions,
+    completion_kinds,
+    path_preferences,
+)
+
+_K = EventKind
+_C = CompletionEventKind
+_START = datetime(2026, 1, 1, tzinfo=UTC)
+_VENDOR = "https://example.org/actors/vendor"
+_OTHER_VENDOR = "https://example.org/actors/vendor-2"
+_DEPLOYER = "https://example.org/actors/deployer"
+_REPORTER = "https://example.org/actors/reporter"
+_COORDINATOR = "https://example.org/actors/coordinator"
+_OWNER = "https://example.org/actors/owner"
+_MANAGER = "https://example.org/actors/case-actor"
+_EMBARGO = "urn:uuid:embargo-1"
+_REVISION = "urn:uuid:embargo-2"
+
+
+def _event(
+    index: int,
+    kind: CaseEventKind,
+    participant: str | None = None,
+    **fields: Any,
+) -> CaseEvent:
+    return CaseEvent(
+        kind=kind,
+        participant=participant,
+        semantic_type=MessageSemantics.ADD_PARTICIPANT_STATUS_TO_PARTICIPANT,
+        log_index=index,
+        committed_at=_START + timedelta(seconds=index),
+        **fields,
+    )
+
+
+def _start(index: int, embargo: str = _EMBARGO, **fields: Any) -> CaseEvent:
+    return _event(index, _K.EMBARGO_START, embargo_id=embargo, **fields)
+
+
+def _exit(index: int, embargo: str = _EMBARGO) -> CaseEvent:
+    return _event(index, _K.EMBARGO_EXIT, embargo_id=embargo)
+
+
+def _closed(index: int, participant: str) -> CaseEvent:
+    return _event(index, _K.REPORT_CLOSED, participant)
+
+
+_ROLES = {
+    _VENDOR: ("VENDOR",),
+    _OTHER_VENDOR: ("VENDOR",),
+    _DEPLOYER: ("DEPLOYER",),
+    _REPORTER: ("REPORTER",),
+    _COORDINATOR: ("COORDINATOR",),
+    _OWNER: ("CASE_OWNER", "COORDINATOR"),
+    _MANAGER: ("CASE_MANAGER",),
+}
+
+
+def _history(
+    *events: CaseEvent, roles: dict[str, tuple[str, ...]] | None = None
+) -> CaseEventHistory:
+    held = _ROLES if roles is None else roles
+    return CaseEventHistory(
+        case_id="urn:uuid:case-1",
+        source=LedgerSource.COMPLETE_COPY,
+        end_confirmed=True,
+        events=list(events),
+        participant_roles=[
+            ParticipantRoles(participant=p, log_index=0, roles=r)
+            for p, r in held.items()
+        ],
+    )
+
+
+def _judged(history: CaseEventHistory, participant: str) -> CloseCompletion:
+    (found,) = [
+        c for c in close_completions(history) if c.participant == participant
+    ]
+    return found
+
+
+def _broken_by(
+    history: CaseEventHistory, participant: str
+) -> list[CompletionEventKind]:
+    return [b.kind for b in _judged(history, participant).breaks]
+
+
+def _vendor_to_fix(first: int = 1) -> list[CaseEvent]:
+    """The vendor aware, its report valid and accepted, its fix ready."""
+    return [
+        _event(first, _K.REPORT_RECEIVED, _VENDOR),
+        _event(first, CSEvent.V, _VENDOR),
+        _event(first + 1, _K.REPORT_VALID, _VENDOR),
+        _event(first + 2, _K.REPORT_ACCEPTED, _VENDOR),
+        _event(first + 3, CSEvent.F, _VENDOR),
+    ]
+
+
+# ---------------------------------------------------------------------------
+# AC-1: one history of each kind
+# ---------------------------------------------------------------------------
+
+
+def test_a_close_after_every_completion_event_meets_the_goal() -> None:
+    history = _history(
+        _start(0),
+        *_vendor_to_fix(),
+        _event(5, CSEvent.D, _VENDOR),
+        _exit(6),
+        _event(7, CSEvent.P),
+        _closed(8, _VENDOR),
+    )
+    judged = _judged(history, _VENDOR)
+    assert judged.breaks == []
+    assert judged.breaks_goal is False
+
+
+def test_a_close_before_a_completion_event_that_comes_later_breaks_it() -> (
+    None
+):
+    history = _history(
+        *_vendor_to_fix(), _closed(5, _VENDOR), _event(6, CSEvent.P)
+    )
+    judged = _judged(history, _VENDOR)
+    assert judged.breaks_goal is True
+    assert [b.kind for b in judged.breaks] == [_C.PUBLIC_AWARENESS]
+    assert judged.breaks[0].event.log_index == 6
+
+
+def test_a_close_before_an_optional_event_that_never_occurs_meets_it() -> None:
+    """The vendor closes with no fix and nothing public: neither comes, so
+    the close breaks nothing."""
+    history = _history(
+        _event(1, _K.REPORT_RECEIVED, _VENDOR),
+        _event(1, CSEvent.V, _VENDOR),
+        _event(2, _K.REPORT_INVALID, _VENDOR),
+        _closed(3, _VENDOR),
+    )
+    assert _broken_by(history, _VENDOR) == []
+
+
+@pytest.mark.parametrize(
+    "consent",
+    [False, True],
+    ids=["silent close", "announced close, consent continues"],
+)
+def test_a_close_while_an_embargo_is_active_breaks_it(consent: bool) -> None:
+    """A close under an embargo in force is broken by the embargo's exit,
+    also when the closer announced it and its consent continues, as
+    RMB-14-003 asks: the announcement keeps the close conforming, not the
+    closer informed (ADR-0229)."""
+    agreed = (
+        [_event(4, _K.CONSENT_AGREED, _DEPLOYER, embargo_id=_EMBARGO)]
+        if consent
+        else []
+    )
+    history = _history(
+        _start(0),
+        _event(3, _K.REPORT_RECEIVED, _DEPLOYER),
+        *agreed,
+        _event(5, CSEvent.D, _DEPLOYER),
+        _closed(6, _DEPLOYER),
+        _exit(7),
+    )
+    assert _broken_by(history, _DEPLOYER) == [_C.EMBARGO_EXIT]
+
+
+@pytest.mark.spec("CEH-11-003")
+def test_a_close_before_an_exploit_or_attacks_meets_it() -> None:
+    history = _history(
+        *_vendor_to_fix(),
+        _event(5, CSEvent.D, _VENDOR),
+        _event(6, CSEvent.P),
+        _closed(7, _VENDOR),
+        _event(8, CSEvent.X),
+        _event(9, CSEvent.A),
+    )
+    assert _broken_by(history, _VENDOR) == []
+
+
+def test_a_report_never_closed_meets_it() -> None:
+    history = _history(*_vendor_to_fix(), _event(6, CSEvent.P))
+    assert close_completions(history) == []
+
+
+def test_an_event_in_the_close_entry_ties_and_breaks_nothing() -> None:
+    history = _history(
+        *_vendor_to_fix(), _event(5, CSEvent.P), _closed(5, _VENDOR)
+    )
+    assert _broken_by(history, _VENDOR) == []
+
+
+# ---------------------------------------------------------------------------
+# AC-2: each closer's completion events follow its roles
+# ---------------------------------------------------------------------------
+
+
+def _busy_case() -> CaseEventHistory:
+    """Everyone closes at 5, before the work of the rest of the case.
+
+    The first vendor is aware at 1; then everyone closes; then the other
+    vendor becomes aware, the first vendor's fix is ready, the deployer
+    deploys and the public becomes aware.
+    """
+    return _history(
+        _event(1, CSEvent.V, _VENDOR),
+        _event(2, _K.REPORT_ACCEPTED, _VENDOR),
+        _closed(5, _VENDOR),
+        _closed(5, _DEPLOYER),
+        _closed(5, _REPORTER),
+        _closed(5, _COORDINATOR),
+        _event(6, CSEvent.V, _OTHER_VENDOR),
+        _event(7, CSEvent.F, _VENDOR),
+        _event(8, CSEvent.D, _DEPLOYER),
+        _event(9, CSEvent.P),
+    )
+
+
+@pytest.mark.spec("CEH-11-002")
+@pytest.mark.parametrize(
+    ("closer", "kinds"),
+    [
+        (_VENDOR, [_C.FIX_READY, _C.PUBLIC_AWARENESS]),
+        (_DEPLOYER, [_C.DEPLOYED]),
+        (_REPORTER, [_C.VENDOR_AWARE, _C.PUBLIC_AWARENESS]),
+        (
+            _COORDINATOR,
+            [_C.VENDOR_AWARE, _C.FIX_READY, _C.DEPLOYED, _C.PUBLIC_AWARENESS],
+        ),
+    ],
+    ids=["vendor", "deployer", "reporter", "coordinator"],
+)
+def test_each_closer_is_judged_against_its_roles_completion_events(
+    closer: str, kinds: list[CompletionEventKind]
+) -> None:
+    assert _broken_by(_busy_case(), closer) == kinds
+
+
+def test_a_vendor_is_judged_against_its_own_fix_and_deployment_only() -> None:
+    history = _history(
+        _event(1, CSEvent.V, _VENDOR),
+        _closed(2, _VENDOR),
+        _event(3, CSEvent.F, _OTHER_VENDOR),
+        _event(4, CSEvent.D, _OTHER_VENDOR),
+    )
+    assert _broken_by(history, _VENDOR) == []
+
+
+@pytest.mark.spec("CEH-11-002")
+def test_a_participant_with_several_roles_takes_the_union() -> None:
+    roles = {_VENDOR: ("REPORTER", "VENDOR")}
+    history = _history(
+        _event(1, CSEvent.V, _VENDOR),
+        _closed(2, _VENDOR),
+        _event(3, CSEvent.V, _OTHER_VENDOR),
+        _event(4, CSEvent.F, _VENDOR),
+        roles=roles,
+    )
+    assert _broken_by(history, _VENDOR) == [_C.VENDOR_AWARE, _C.FIX_READY]
+    assert completion_kinds(roles[_VENDOR]) == (
+        completion_kinds(("REPORTER",)) | completion_kinds(("VENDOR",))
+    )
+
+
+def test_the_roles_at_the_close_decide_the_set() -> None:
+    history = CaseEventHistory(
+        case_id="urn:uuid:case-1",
+        source=LedgerSource.COMPLETE_COPY,
+        end_confirmed=True,
+        events=[_closed(2, _REPORTER), _event(3, CSEvent.V, _VENDOR)],
+        participant_roles=[
+            ParticipantRoles(participant=_REPORTER, log_index=0, roles=()),
+            ParticipantRoles(
+                participant=_REPORTER, log_index=5, roles=("REPORTER",)
+            ),
+        ],
+    )
+    judged = _judged(history, _REPORTER)
+    assert judged.roles == ()
+    assert judged.breaks == []
+
+
+def test_every_closer_has_the_embargo_exit() -> None:
+    roles = {_DEPLOYER: ("OBSERVER",)}
+    history = _history(_start(0), _closed(3, _DEPLOYER), _exit(4), roles=roles)
+    assert _broken_by(history, _DEPLOYER) == [_C.EMBARGO_EXIT]
+
+
+@pytest.mark.spec("CEH-11-004")
+def test_the_case_owner_and_the_case_manager_are_not_judged() -> None:
+    history = _history(
+        _event(1, CSEvent.V, _VENDOR),
+        _closed(2, _VENDOR),
+        _event(3, _K.CASE_CLOSED),
+        _closed(3, _OWNER),
+        _closed(4, _MANAGER),
+    )
+    assert [c.participant for c in close_completions(history)] == [_VENDOR]
+
+
+# ---------------------------------------------------------------------------
+# AC-4: which events broke a close
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.spec("CEH-11-004")
+def test_a_break_names_the_event_and_whose_it_is() -> None:
+    (judged,) = [
+        c
+        for c in close_completions(_busy_case())
+        if c.participant == _COORDINATOR
+    ]
+    assert [(b.event.log_index, b.participant) for b in judged.breaks] == [
+        (6, _OTHER_VENDOR),
+        (7, _VENDOR),
+        (8, _DEPLOYER),
+        (9, None),
+    ]
+
+
+def test_public_awareness_comes_no_later_than_a_public_exploit() -> None:
+    """An exploit made public brings public awareness in the same write
+    (CSB-13-001), so the history's ``X`` breaks the close as ``P`` would."""
+    history = _history(
+        *_vendor_to_fix(), _closed(5, _VENDOR), _event(6, CSEvent.X)
+    )
+    (broke,) = _judged(history, _VENDOR).breaks
+    assert (broke.kind, broke.event.kind) == (_C.PUBLIC_AWARENESS, CSEvent.X)
+
+
+def test_a_public_signal_ends_the_embargo_as_the_scoring_places_it() -> None:
+    """Public awareness leaves no room for an embargo (CSB-18-002), so a
+    close after it is not under the embargo, though the ledger records its
+    exit later; a close before it is broken at the signal."""
+    roles = {_DEPLOYER: ("DEPLOYER",), _OTHER_VENDOR: ("DEPLOYER",)}
+    history = _history(
+        _start(0),
+        _closed(2, _OTHER_VENDOR),
+        _event(3, CSEvent.P),
+        _closed(4, _DEPLOYER),
+        _exit(5),
+        roles=roles,
+    )
+    (broke,) = _judged(history, _OTHER_VENDOR).breaks
+    assert (broke.kind, broke.event.log_index) == (_C.EMBARGO_EXIT, 3)
+    assert _broken_by(history, _DEPLOYER) == []
+
+
+def test_a_revision_continues_the_embargo_it_replaces() -> None:
+    history = _history(
+        _start(0),
+        _closed(2, _DEPLOYER),
+        _start(3, _REVISION, replaces_embargo_id=_EMBARGO),
+        _exit(4, _REVISION),
+    )
+    (broke,) = _judged(history, _DEPLOYER).breaks
+    assert broke.event.log_index == 4
+
+
+def test_an_embargo_that_starts_after_the_close_is_not_the_closers() -> None:
+    """Only the exit of an embargo in force while the closer took part
+    counts; one that starts after the close was never in force for it."""
+    history = _history(_closed(1, _DEPLOYER), _start(2), _exit(3))
+    assert _broken_by(history, _DEPLOYER) == []
+
+
+def test_an_embargo_still_in_force_breaks_the_close_only_once_it_exits() -> (
+    None
+):
+    """Only the completion events the history contains count: an exit not
+    yet recorded breaks nothing yet."""
+    history = _history(_start(0), _closed(2, _DEPLOYER))
+    assert _broken_by(history, _DEPLOYER) == []
+
+
+def test_the_path_preferences_hold_each_judged_close() -> None:
+    history = _busy_case()
+    assert path_preferences(history).closures == close_completions(history)

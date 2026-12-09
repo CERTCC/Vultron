@@ -53,13 +53,27 @@ def test_a_desideratum_reads_in_words_and_in_event_letters() -> None:
     assert standing is not None
     vendor = next(p for p in standing.participants if p.desiderata)
     first = vendor.desiderata[0]
+    (before,) = first.before
     assert view.desideratum_label(first) == (
-        f"{view.DESIDERATUM_EVENT_LABELS[first.before]} before"
+        f"{view.DESIDERATUM_EVENT_LABELS[before]} before"
         f" {view.DESIDERATUM_EVENT_LABELS[first.after]}"
     )
     assert view.desideratum_code(first) == (
-        f"{first.before.value} ≺ {first.after.value}"
+        f"{before.value} ≺ {first.after.value}"
     )
+
+
+def test_the_completion_goal_lists_each_completion_event() -> None:
+    """The completion goal orders several events before the close
+    (ADR-0229), so its label and code list each, in order."""
+    standing = recording_analysis().standing
+    assert standing is not None
+    vendor = next(p for p in standing.participants if p.desiderata)
+    (completion,) = [d for d in vendor.desiderata if len(d.before) > 1]
+    assert view.desideratum_label(completion) == (
+        "Fix Ready, Public Awareness, Embargo Exit before Report Closure"
+    )
+    assert view.desideratum_code(completion) == "F, P, Ex ≺ C"
 
 
 def test_a_report_handling_desideratum_reads_in_its_own_events() -> None:

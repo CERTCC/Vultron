@@ -336,6 +336,7 @@ def test_a_vendors_scope_is_the_catalog_less_the_contested_and_repeats() -> (
         r"$\evAc_i \prec \evA$",
         r"$\evVa_i \prec \evP$",
         r"$\evAc_i \prec \evF_i$",
+        r"$\evF_i, \evP, \evEx \prec \evC_i$",
     ]
 
 

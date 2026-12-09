@@ -4,7 +4,7 @@ level: 400
 page_type: explanation
 subject: neutral
 description: >
-  The Handling theme: the desiderata about how a vendor handles its report, accepting it before its fix is ready, and learning of the vul before another vendor's fix is ready.
+  The Handling theme: the desiderata about how a vendor handles its report, accepting it before its fix is ready, learning of the vul before another vendor's fix is ready, and closing it only once its work is done.
 ---
 
 # Handling and Completion
@@ -22,7 +22,8 @@ The page is for people who study the CVD process, and no part of it is normative
 
 A vendor's fix is the result of the vendor's work on the report.
 The theme protects the order of that work: the vendor commits to the report before it releases a fix, and no vendor starts late because another vendor's fix came first.
-Neither desideratum names an exposure event, so both order steps of the vendors' own work.
+It also protects the end of that work: a participant closes its report only once nothing it could still want done is left.
+None of these desiderata puts a protection before an exposure event, so each orders steps of the participants' own work.
 
 ---
 
@@ -67,11 +68,62 @@ The desideratum remains in the catalog because the research may still use it.
 It is outside every vendor's scope, so no score and no case advice uses it ([ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
 Issue [#6501](https://github.com/CERTCC/Vultron/issues/6501) proposes an optional dependency graph between participants, which could replace it.
 
+### A close after the work is done
+
+$\evF_i, \evP, \evEx \prec \evC_i$ asks a vendor to close its report only after its fix is ready, the public is aware, and the embargo has ended ([ADR-0229](../../adr/0229-a-close-is-judged-against-the-closers-completion-events.md)).
+These are the vendor's completion events, and the desideratum orders each one before the close.
+A close breaks it when a completion event comes after the close.
+The time of the close does not matter: a case can stay open long after public awareness, as a zero-day case does, and a close then is not too late.
+
+Only the completion events that the history contains count.
+A vendor that closes an invalid report has no fix, and no fix comes later, so the close breaks nothing.
+A report that is never closed breaks nothing either.
+A service-level expectation can judge a case that is left open ([#6717](https://github.com/CERTCC/Vultron/issues/6717)).
+
+A public exploit and observed attacks are not completion events.
+A close before an exploit or attacks is a good close, because an attack after the close is not a fault of the closer.
+
+The vendor's own deployment is a completion event of the vendor, but the chance walk does not score it.
+In the walk, every history reaches deployment, so a vendor that closes before it would always break the desideratum.
+The history records a vendor's deployment only while the vendor also holds the Deployer role, or no role at all, so a vendor that deploys nothing would break it with every close.
+The path preference below judges a recorded deployment instead.
+
+The chance model's $\evD$ is a local deployment: one deployer installs the fix, not every deployer.
+If $\evD$ meant global deployment, no attack could follow it, so $\evD \prec \evA$ would hold by logic and would measure no skill.
+Thus the walk allows attacks after $\evD$.
+
+Notifying a vendor that is not yet aware lowers this desideratum against chance.
+From that point, chance could make the public aware first, before the vendor can close.
+[The goal-by-goal pathology results](../../research/goal_by_goal_pathologies.md) record this.
+
 ---
 
 ## Path preferences
 
-This theme has no path preference.
+### Each report closure against the closer's completion events
+
+Each participant's close is judged against its own completion events, read from its roles at the close.
+A participant that holds several roles takes the union of their sets.
+
+| Closer | Completion events |
+|---|---|
+| Vendor | its fix ready, its own deployment, public awareness, the embargo exit |
+| Deployer | its own deployment, the embargo exit |
+| Reporter | every vendor aware, public awareness, the embargo exit |
+| Coordinator | every completion event in the case |
+| Any other participant | the embargo exit |
+
+The embargo exit is the end of the embargo in force at the close.
+A participant that closes while an embargo is active breaks the goal when the embargo ends, even when it announced its close as RMB-14-003 asks.
+The announcement keeps the close conforming, but the participant is out of the loop if the terms change.
+An embargo ends at its recorded exit, or at the first public awareness, public exploit or observed attacks while it is in force, as the scoring places it.
+
+The record of each close names the completion events that came after it, and whose each one was.
+An event in the same ledger entry as the close ties with it and does not break it.
+
+The Case Owner's close is not judged.
+Nothing is recorded after the case is fully closed (CM-23-013), so no completion event can follow the Case Owner's close.
+That order is a [conformance ordering](what_makes_a_case_go_well.md#conformance-orderings).
 
 ---
 
@@ -121,13 +173,15 @@ A two-party case has one reporter and one vendor.
 | Measure | In a two-party case |
 |---|---|
 | $\evAc_i \prec \evF_i$, closure, process health | No change |
+| $\evF_i, \evP, \evEx \prec \evC_i$ and each closure | No change: the reporter waits for the one vendor's awareness |
 | $\evV_i \prec \evF_j$ | Becomes $\evV \prec \evF$, which the vendor fix path already enforces |
 
 ---
 
 ## Planned
 
-- [#6969](https://github.com/CERTCC/Vultron/issues/6969): the measures tell a close that came too early from one that came after the closer's work was done.
+- [#6918](https://github.com/CERTCC/Vultron/issues/6918): a published fix, mitigation or detection becomes a completion event.
+- [#6919](https://github.com/CERTCC/Vultron/issues/6919): the close rules claim that a close breaks no goal.
 
 ---
 
@@ -135,10 +189,10 @@ A two-party case has one reporter and one vendor.
 
 | Kind of measure | In this theme |
 |---|---|
-| Ordering desiderata | Report acceptance before the vendor's fix, and every vendor aware before any fix is ready (contested) |
-| Path preferences | None |
+| Ordering desiderata | Report acceptance before the vendor's fix, every vendor aware before any fix is ready (contested), and the vendor's close after its completion events |
+| Path preferences | Each report closure against the closer's completion events |
 | Timing | Case duration, time open after disclosure, Invites timed out at close, transfer latency, and the process-health counts |
-| Planned | A close that came too early |
+| Planned | Publication events as completion events, and the close rules' claim |
 
 ---
 

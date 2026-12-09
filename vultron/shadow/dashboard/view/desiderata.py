@@ -25,7 +25,7 @@ here.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import timedelta
 
 from vultron.core.states.cs_invariants import CSEvent
@@ -216,18 +216,19 @@ def margin_cell(margin: DesideratumMargin) -> str:
     return cell
 
 
-def ordering_label(before: EventKind, after: EventKind) -> str:
-    """A desideratum over *before* and *after*, in words: ``Fix Ready
-    before Public Awareness``."""
-    return (
-        f"{DESIDERATUM_EVENT_LABELS[before]} before"
-        f" {DESIDERATUM_EVENT_LABELS[after]}"
-    )
+def ordering_label(before: Iterable[EventKind], after: EventKind) -> str:
+    """An ordering of each event of *before* ahead of *after*, in words:
+    ``Fix Ready before Public Awareness``, or, for several first events as
+    the completion goal orders, ``Fix Ready, Public Awareness, Embargo Exit
+    before Report Closure``."""
+    befores = ", ".join(DESIDERATUM_EVENT_LABELS[kind] for kind in before)
+    return f"{befores} before {DESIDERATUM_EVENT_LABELS[after]}"
 
 
-def ordering_code(before: EventKind, after: EventKind) -> str:
-    """An ordering in event letters: ``F ≺ P``."""
-    return f"{before.value} ≺ {after.value}"
+def ordering_code(before: Iterable[EventKind], after: EventKind) -> str:
+    """An ordering in event letters: ``F ≺ P``, or ``F, P, Ex ≺ C``."""
+    befores = ", ".join(kind.value for kind in before)
+    return f"{befores} ≺ {after.value}"
 
 
 def desideratum_label(desideratum: DesideratumStanding) -> str:

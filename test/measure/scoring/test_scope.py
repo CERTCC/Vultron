@@ -44,6 +44,7 @@ from vultron.measure.baselines import (
     EXTENDED,
     ONE_VENDOR_MODEL,
     ORIGINAL,
+    VENDOR_COMPLETION,
     ChanceReading,
     EmbargoEnd,
     Event,
@@ -233,6 +234,7 @@ _RCV_END = (
     + (1 - Fraction(1))  # Ac_i ≺ F_i: chance always meets it (ADR-0227)
 )
 _F_BEFORE_EX_OWN_WEIGHT = 1 - Fraction(763711169, 92624962689)
+_COMPLETION = VENDOR_COMPLETION.notation
 
 
 def test_a_recorded_vendors_score_includes_its_report_handling_desiderata() -> (
@@ -253,10 +255,14 @@ def test_a_recorded_vendors_score_includes_its_report_handling_desiderata() -> (
     fix_first = _term(extended.embargo, r"\evF_i \prec \evExOwn")
     assert fix_first.met == 1
     assert fix_first.weight == _F_BEFORE_EX_OWN_WEIGHT
-    twelve = {d.notation for d in ORIGINAL}
+    twelve = {d.notation for d in ORIGINAL} | {_COMPLETION}
     handling = [t for t in extended.end.terms if t.notation not in twelve]
     assert all(t.met == 1 for t in handling)
     assert sum((t.weight for t in handling), Fraction(0)) == _RCV_END
+    # The vendor closes at 34, after its fix (26), P (28) and the embargo's
+    # exit (29): every completion event came first (ADR-0229).
+    completion = _term(extended.end, r"\evEx \prec \evC_i")
+    assert (completion.met, completion.settled) == (1, True)
 
 
 @pytest.mark.parametrize(
@@ -344,10 +350,14 @@ def test_a_scope_the_case_may_never_enter_counts_as_met_when_not_entered() -> (
     """The vendor's report is closed after acceptance under an embargo
     still in force, so every report-handling desideratum is settled met,
     and so is each of the twelve whose first event has happened while its
-    second has not."""
+    second has not.  The close under the active embargo breaks the
+    completion goal: the embargo's exit, certain to come, follows it
+    (ADR-0229), though the history has not settled it yet."""
     (vendor,) = score_case(_vendor_done_embargo_active()).vendors
     end = _extended(vendor).end
-    twelve = {d.notation for d in ORIGINAL}
+    completion = _term(end, r"\evEx \prec \evC_i")
+    assert (completion.met, completion.settled) == (0, None)
+    twelve = {d.notation for d in ORIGINAL} | {_COMPLETION}
     handling = [t for t in end.terms if t.notation not in twelve]
     assert handling
     assert all(t.met == 1 for t in handling)

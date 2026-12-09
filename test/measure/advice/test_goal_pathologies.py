@@ -57,7 +57,21 @@ _WITH_EMBARGO = frozenset(
     }
 )
 
+_WITH_UNAWARE = frozenset(
+    {
+        "ready-unready-unaware embargo",
+        "ready-unready-unaware no-embargo",
+        "deployed-ready-unready-unaware embargo",
+        "deployed-ready-unready-unaware no-embargo",
+    }
+)
+
 FAILS: dict[str, tuple[frozenset[str], str]] = {
+    # The completion goal orders P before the vendor's close (ADR-0229).
+    # Chance's next step is public awareness as often as the notice, so a
+    # notice, which lets the vendor close before P, lowers the goal against
+    # its chance value.
+    "P1": (_WITH_UNAWARE, "SHD-03-016"),
     # The chance model gives an embargo revision no effect (#6492), so the
     # extension moves no desideratum.  With an unaware vendor the notice
     # beats it; otherwise it is neutral.  Either way it is shown after

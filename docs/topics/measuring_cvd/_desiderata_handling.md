@@ -7,3 +7,4 @@ Do not edit by hand: change the catalog, then re-run the command.
 |---|---|---|---|
 | $\evAc_i \prec \evF_i$ | every vendor, each scored alone | one vendor | process models |
 | $\evV_i \prec \evF_j$ (contested, outside every scope) | vendor $i$ whose report reaches Valid, and every other vendor $j$ | two vendors | process models |
+| $\evF_i, \evP, \evEx \prec \evC_i$ | every vendor, each scored alone; only the completion events its history contains | one vendor | process models |

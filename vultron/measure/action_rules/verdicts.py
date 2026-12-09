@@ -68,11 +68,11 @@ from vultron.measure.advice.case import AllowedOption, unbanded_reason
 from vultron.measure.advice.shifts import scope_shift
 from vultron.measure.baselines import (
     ONE_VENDOR_MODEL,
-    Event,
     VendorDesideratum,
     WalkPrefix,
     desideratum_by_notation,
 )
+from vultron.measure.baselines.walk import settled_by_history
 from vultron.measure.standing import (
     CSOption,
     ScoredOption,
@@ -308,27 +308,26 @@ def _unnotified_awareness(
     )
 
 
-def _had(prefix: CasePrefix) -> frozenset[Event]:
-    return frozenset(event for step in prefix.history for event in step)
-
-
 def open_desiderata(prefix: CasePrefix) -> tuple[str, ...]:
     """The case-advice desiderata still open at *prefix*, by plain name.
 
     A desideratum ``a ≺ b`` is open while neither ``a`` nor ``b`` has
     occurred; once ``a`` has, it is met, and once ``b`` has without ``a``, it
     is broken (ADR-0227), and either stays so, so no option changes it.  A
-    group on the left is open while none of its members has occurred.
-    Every ordering names the walk's own events, vendor 1's and the case's,
-    so each is read against the walk's history.  In catalog order.
+    group on the left is open while none of its members has occurred.  An
+    ordering scoped to the histories holding its left side stays open after
+    ``b`` until the left side occurs (ADR-0229), and a desideratum of
+    several orderings is open while the history settles none of them
+    broken and not all of them met
+    (:func:`~vultron.measure.baselines.walk.settled_by_history`).  Every
+    ordering names the walk's own events, vendor 1's and the case's, so
+    each is read against the walk's history.  In catalog order.
     """
-    had = _had(prefix)
-    found = []
-    for name, desideratum in case_advice_desiderata().items():
-        (ordering,) = desideratum.query.orderings
-        if not ordering.firsts & had and ordering.after not in had:
-            found.append(name)
-    return tuple(found)
+    return tuple(
+        name
+        for name, desideratum in case_advice_desiderata().items()
+        if settled_by_history(desideratum.query, prefix.history) is None
+    )
 
 
 type _PointKey = tuple[RM, CS, EM, tuple[str, ...]]

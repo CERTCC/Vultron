@@ -31,3 +31,4 @@ Do not edit by hand: change the catalog, then re-run the command.
 | $\evF_i \prec \evExOwn$ | Embargo | ordering desideratum | one vendor | process models |
 | $\evAc_i \prec \evF_i$ | Handling | ordering desideratum | one vendor | process models |
 | $\evV_i \prec \evF_j$ (contested, outside every scope) | Handling | ordering desideratum | two vendors | process models |
+| $\evF_i, \evP, \evEx \prec \evC_i$ | Handling | ordering desideratum | one vendor | process models |

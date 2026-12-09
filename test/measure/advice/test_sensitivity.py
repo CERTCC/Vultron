@@ -53,13 +53,13 @@ def test_publication_now_changes_band_under_a_small_threshold() -> None:
     changed = {
         case.name: _changed(case, Fraction(1, 20)).get("P") for case in CASES
     }
-    # With no unaware vendor, publication now loses its small gain for the
-    # ready vendor and is unhelpful.  With one, its losses for the other
-    # vendors are above the threshold in the one-vendor model (ADR-0234),
-    # so its band holds.
+    # Publication now meets the completion goal's P ≺ C_i before any vendor
+    # closes (ADR-0229), a gain above the threshold, and its losses for the
+    # other vendors are above it too in the one-vendor model (ADR-0234), so
+    # its band holds in every case.
     assert changed == {
-        "ready-unready embargo": (Band.TRADE_OFF, Band.UNHELPFUL),
-        "ready-unready no-embargo": (Band.TRADE_OFF, Band.UNHELPFUL),
+        "ready-unready embargo": None,
+        "ready-unready no-embargo": None,
         "unready-unready embargo": None,
         "unready-unready no-embargo": None,
         "ready-unready-unaware embargo": None,
@@ -77,13 +77,13 @@ def test_the_layers_are_three_to_five_deep() -> None:
         for case in ALL_CASES
     }
     assert depth == {
-        "ready-unready embargo": 3,
-        "ready-unready no-embargo": 3,
+        "ready-unready embargo": 4,
+        "ready-unready no-embargo": 4,
         "unready-unready embargo": 5,
         "unready-unready no-embargo": 4,
-        "ready-unready-unaware embargo": 3,
-        "ready-unready-unaware no-embargo": 3,
-        "deployed-ready-unready-unaware embargo": 3,
-        "deployed-ready-unready-unaware no-embargo": 3,
+        "ready-unready-unaware embargo": 4,
+        "ready-unready-unaware no-embargo": 4,
+        "deployed-ready-unready-unaware embargo": 4,
+        "deployed-ready-unready-unaware no-embargo": 4,
         "ready-unready embargo, three coordinator options": 2,
     }

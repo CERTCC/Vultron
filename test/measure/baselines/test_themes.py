@@ -83,7 +83,11 @@ _THEMES: dict[str, Theme] = {
     },
     **{
         rf"${n}$": Theme.HANDLING
-        for n in (r"\evAc_i \prec \evF_i", r"\evV_i \prec \evF_j")
+        for n in (
+            r"\evAc_i \prec \evF_i",
+            r"\evV_i \prec \evF_j",
+            r"\evF_i, \evP, \evEx \prec \evC_i",
+        )
     },
 }
 

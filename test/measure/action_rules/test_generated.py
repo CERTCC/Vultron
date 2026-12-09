@@ -120,6 +120,9 @@ def test_a_desideratum_is_open_until_either_of_its_events_happens() -> None:
     assert set(accepted) < set(never)
 
 
+_COMPLETION = "F_i, P, Ex≺C_i"
+
+
 def test_a_six_event_desideratum_is_closed_once_either_event_happens() -> None:
     """``D ≺ P`` and ``V ≺ P`` read the walk's own events, as the one-vendor
     desiderata do: closed once the public is aware."""
@@ -144,7 +147,27 @@ def test_a_six_event_desideratum_is_closed_once_either_event_happens() -> None:
         for p in vendor_points()
         if p.position.cs is CS.VFDPXA
     }
-    assert done == {()}, "every desideratum is settled once all six happen"
+    # The completion goal also orders the embargo exit, which may never
+    # occur, so it stays open until the embargo exits or the walk ends.
+    assert None not in done
+    assert {tuple(n for n in o or () if n != _COMPLETION) for o in done} == {
+        ()
+    }, "every desideratum of the six events is settled once all six happen"
+
+
+def test_the_completion_goal_stays_open_after_the_close() -> None:
+    """A scoped ordering (ADR-0229): once the vendor has closed, a later
+    completion event can still break the goal, so it stays open until
+    every completion event has occurred."""
+    closed = [
+        p.open_desiderata
+        for p in vendor_points()
+        if p.position.rm is RM.CLOSED
+        and p.position.cs is CS.Vfdpxa
+        and p.position.em is not EM.EXITED
+    ]
+    assert closed
+    assert all(o is not None and _COMPLETION in o for o in closed)
 
 
 @pytest.mark.spec("SHD-05-007")

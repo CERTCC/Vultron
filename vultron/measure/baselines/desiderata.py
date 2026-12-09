@@ -101,8 +101,9 @@ class Theme(StrEnum):
     WARNING = "Warning"
     #: An embargo starts, or ends on its own terms, before the exposure.
     EMBARGO = "Embargo"
-    #: A vendor handles its report: accepts it before its fix is ready, and
-    #: learns of the vul before another vendor's fix is ready.
+    #: A vendor handles its report: accepts it before its fix is ready,
+    #: learns of the vul before another vendor's fix is ready, and closes it
+    #: only once its work is done (ADR-0229).
     HANDLING = "Handling"
 
 
@@ -155,6 +156,7 @@ _V, _F, _D = _vendor(_K.V), _vendor(_K.F), _vendor(_K.D)
 _VA, _AC = _vendor(_K.VALIDATED), _vendor(_K.ACCEPTED)
 _P, _X, _A = _case(_K.P), _case(_K.X), _case(_K.A)
 _E, _EX_OWN = _case(_K.EMBARGO_START), _case(_K.EXIT_OWN_TERMS)
+_EX, _C = _case(_K.EXIT), _vendor(_K.CLOSED)
 
 _CS_TO_JOINT: dict[CSEvent, Event] = {
     CSEvent.V: _V,
@@ -246,6 +248,56 @@ V_I_BEFORE_F_J = _extended(
 Contested, so outside every scope (#6502).
 """
 
+VENDOR_COMPLETION_EVENTS: tuple[Event, ...] = (_F, _P, _EX)
+"""The vendor's completion events that the one-vendor walk scores (ADR-0229).
+
+Its fix ready, public awareness and the embargo's exit.  A public exploit
+and observed attacks are not completion events.  Extend this tuple to add
+one.
+
+The vendor's own deployment is a completion event of its role, but not
+one the walk scores.  No walk ends before the model's ``D``, so a vendor
+that closes before ``D`` would break the goal in every future; and the
+history reads a vendor's deployment only while it holds the Deployer role
+or none (CEH-04-004), so a vendor that deploys nothing, which is most
+vendors, would break it by every close.  The path preferences judge a
+recorded deployment for every closer whose roles include it.
+
+The model holds one embargo.  Its exit stands for the exit of every embargo
+active while the vendor was a participant: an embargo that starts after the
+close starts before public awareness, which the walk always reaches, so a
+history in which such an exit follows the close already breaks the goal
+by ``P``.
+"""
+
+
+def completion_query(events: Iterable[Event], close: Event) -> Query:
+    """The completion goal: no event of *events* comes after *close*.
+
+    One ordering ``e ≺ close`` for each completion event, each scoped to
+    the histories in which ``e`` occurs (ADR-0229): a close before an
+    event that never occurs breaks nothing, and a report never closed
+    meets every ordering.
+    """
+    return OrderingQuery(
+        tuple(Ordering(e, close, if_before_occurs=True) for e in events)
+    )
+
+
+VENDOR_COMPLETION = _extended(
+    r"$\evF_i, \evP, \evEx \prec \evC_i$",
+    Theme.HANDLING,
+    completion_query(VENDOR_COMPLETION_EVENTS, _C),
+    "every vendor, each scored alone; only the completion events its"
+    " history contains",
+)
+"""The vendor closes its report only after its completion events (ADR-0229).
+
+Each of :data:`VENDOR_COMPLETION_EVENTS` that the history contains comes no
+later than the vendor's report closure.  An end desideratum (ADR-0200's
+end part), since what it orders is the close.
+"""
+
 EXTENDED: tuple[Desideratum, ...] = (
     _extended(r"$\evE \prec \evP$", Theme.EMBARGO, _one(_E, _P)),
     _extended(r"$\evE \prec \evX$", Theme.EMBARGO, _one(_E, _X)),
@@ -278,6 +330,7 @@ EXTENDED: tuple[Desideratum, ...] = (
     _extended(
         r"$\evF_i \prec \evP$", Theme.DEFENSE, _one(_F, _P), _EVERY_VENDOR
     ),
+    VENDOR_COMPLETION,
 )
 """The desiderata the process models added, in catalog order."""
 

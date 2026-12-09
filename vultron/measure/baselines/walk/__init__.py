@@ -65,6 +65,7 @@ from vultron.measure.baselines.walk.chance import (
     implies,
     ordering,
     reachable_ends,
+    settled_by_history,
 )
 from vultron.measure.baselines.walk.counts import (
     ExpectedCounts,
@@ -116,5 +117,6 @@ __all__ = [
     "reachable_ends",
     "reachable_states",
     "replay",
+    "settled_by_history",
     "take_step",
 ]

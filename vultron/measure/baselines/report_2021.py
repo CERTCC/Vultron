@@ -59,7 +59,11 @@ def case_state_query(query: Query) -> OrderingQuery[CSEvent]:
     """
     return OrderingQuery(
         tuple(
-            Ordering(_case_state_side(o.before), JOINT_TO_CS[o.after])
+            Ordering(
+                _case_state_side(o.before),
+                JOINT_TO_CS[o.after],
+                o.if_before_occurs,
+            )
             for o in query.orderings
         ),
         frozenset(JOINT_TO_CS[e] for e in query.given),

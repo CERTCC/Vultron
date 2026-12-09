@@ -103,8 +103,10 @@ def test_one_end_part_matches_a_hand_sum() -> None:
     its weight ``1 − f_d`` (ADR-0200).  ``F ≺ P`` falls from 5/192 to
     0 (``test/measure/standing/test_advice.py``); the weights are one minus
     each desideratum's chance frequency on the Measuring CVD pages, every
-    one in the one-vendor model (ADR-0234).  Every other end desideratum of
-    the scope keeps its expected outcome.
+    one in the one-vendor model (ADR-0234).  Publication also meets the
+    completion goal's ``P ≺ C_i`` before the vendor can close, which raises
+    it (ADR-0229).  Every other end desideratum of the scope keeps its
+    expected outcome.
     """
     terms = [
         (Fraction(-5, 576), 1 - Fraction(5, 1728)),  # D ≺ P
@@ -113,6 +115,7 @@ def test_one_end_part_matches_a_hand_sum() -> None:
         (Fraction(1, 3), Fraction(1, 3)),  # P ≺ A
         (Fraction(-5, 64), Fraction(91, 96)),  # Ac_i ≺ P
         (Fraction(-1, 4), Fraction(5, 6)),  # Va_i ≺ P
+        (Fraction(209, 768), 1 - Fraction(1663, 2304)),  # F, P, Ex ≺ C
     ]
     advice = case_advice(case_standing(_one_vendor().case_ledger()))
     publication = _option(advice, VENDOR, "cs.public_becomes_aware")

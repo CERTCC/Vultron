@@ -78,7 +78,7 @@ The last column says whether a case built for the pathology holds or fails, for 
 
 | Pathology | Cases that fail | Cases that test it | Built case |
 |---|---|---|---|
-| P1 | 0 | 4 | none |
+| P1 | 4 | 4 | none |
 | P2 | 5 | 5 | none |
 | P3 | 0 | 9 | none |
 | P4 | 0 | 0 | holds |
@@ -90,6 +90,13 @@ The last column says whether a case built for the pathology holds or fails, for 
 The test `test/measure/advice/test_goal_pathologies.py` records the failed cases by name, with the requirement that each failure challenges.
 
 ### What the comparison fails
+
+**P1** fails in each of the four cases with an unaware vendor.
+The completion goal of [ADR-0229](../adr/0229-a-close-is-judged-against-the-closers-completion-events.md) orders public awareness before the vendor's close.
+From a point where the vendor is unaware, chance's next step can be public awareness, which meets that ordering before the vendor can close.
+A notice lets the vendor close before public awareness, so it lowers the vendor's completion goal against its chance value.
+The notice still meets the vendor's $\evV \prec \evP$, so no option beats it.
+The failure challenges SHD-03-016, the rule that takes each desideratum's chance value from the next step that chance takes.
 
 **P2** fails in each of the five cases with an active embargo.
 In the chance model, an embargo extension changes no likelihood (#6492), so the extension moves no desideratum to another state or zone.
@@ -107,7 +114,6 @@ The bands failed P2 for the same blind spot of the chance model, in another case
   A case built for it holds.
   In it, an option meets one desideratum and lowers another inside its zone, and it beats a no-harm option that raises the first desideratum inside its zone.
   The fall inside a zone is no harm, so the option that beats the no-harm option is no-harm too.
-- **P1.** A notice meets the notified vendor's $\evV \prec \evP$, which every other option leaves in play or breaks, so no option beats the notice.
 - **P5.** An early end of the embargo breaks $\evExOwn \prec \evP$ for each vendor.
   It also takes $\evF_i \prec \evExOwn$ out of each vendor's reach, which is not a loss.
 - **P6.** Deferring or closing an accepted report, and an embargo extension, gain on nothing.

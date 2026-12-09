@@ -53,6 +53,7 @@ from vultron.core.states.rm import RM, is_valid_rm_transition
 from vultron.demo.recordings.layout import RECORDINGS_DIR, recording_path
 from vultron.measure.baselines import (
     ORIGINAL,
+    VENDOR_COMPLETION,
     ChanceReading,
     Event,
     EventKind,
@@ -112,6 +113,7 @@ _NOT_WALKED = UnscoredScope(reason="the test walks no joint model")
 
 #: The notations of the twelve original desiderata.
 _ORIGINAL_NOTATIONS = frozenset(d.notation for d in ORIGINAL)
+_COMPLETION = VENDOR_COMPLETION.notation
 
 
 def _originals(
@@ -312,11 +314,14 @@ def test_every_vendor_is_scored_as_vultron_measure_scores_it(
 def test_a_complete_history_settles_every_desideratum() -> None:
     """``VFDPXA`` meets all twelve, and the report-handling desiderata of a
     vendor that accepts its report at once; ``F_i ≺ Ex_own`` is met too,
-    as the fix came before any embargo exit."""
+    as the fix came before any embargo exit.  The completion goal waits for
+    the vendor's close, which has not come, so it is still in play."""
     statuses = desiderata_standing(_walked("VFDPXA"))
     assert {s.status for s in _originals(statuses)} == {DesideratumStatus.MET}
-    assert {s.status for s in statuses} <= _SETTLED
     by_notation = {s.notation: s.status for s in statuses}
+    completion = by_notation.pop(_COMPLETION)
+    assert completion is DesideratumStatus.IN_PLAY
+    assert set(by_notation.values()) <= _SETTLED
     assert by_notation[r"$\evF_i \prec \evExOwn$"] is DesideratumStatus.MET
 
 
@@ -324,8 +329,8 @@ def test_an_empty_history_leaves_every_desideratum_in_play() -> None:
     statuses = _originals(desiderata_standing(_walked("")))
     assert {s.status for s in statuses} == {DesideratumStatus.IN_PLAY}
     assert [(s.before, s.after) for s in statuses][:2] == [
-        (EventKind.D, EventKind.P),
-        (EventKind.F, EventKind.P),
+        ((EventKind.D,), EventKind.P),
+        ((EventKind.F,), EventKind.P),
     ]
 
 
@@ -337,7 +342,7 @@ def test_a_desideratum_over_an_unobservable_event_is_unknown() -> None:
     seen = desiderata_standing(scope)
     unseen = desiderata_standing(scope, frozenset({CSEvent.D}))
     for before, after in zip(seen, unseen, strict=True):
-        if EventKind.D in (after.before, after.after):
+        if EventKind.D in (*after.before, after.after):
             assert after.status is DesideratumStatus.UNKNOWN
         else:
             assert after == before
@@ -446,7 +451,7 @@ def test_a_score_with_a_part_missing_is_refused() -> None:
 
 def test_publication_before_the_fix_breaks_what_it_precedes() -> None:
     by_order = {
-        (s.before + s.after): s.status
+        ("".join(s.before) + s.after): s.status
         for s in desiderata_standing(_walked("VP"))
     }
     assert by_order["VP"] is DesideratumStatus.MET
@@ -692,14 +697,14 @@ def test_a_hand_built_case_stands_as_its_entries_state() -> None:
     # The vendor is aware before anything public: V before P, X and A is
     # met.  The embargo is active before anything public, so E ≺ P is too.
     assert {
-        s.before + s.after
+        "".join(s.before) + s.after
         for s in vendor.desiderata
         if s.status is DesideratumStatus.MET
     } == {"VP", "VX", "VA", "EP"}
     assert {
         s.status
         for s in vendor.desiderata
-        if s.before not in (EventKind.V, EventKind.EMBARGO_START)
+        if s.before not in ((EventKind.V,), (EventKind.EMBARGO_START,))
     } == {DesideratumStatus.IN_PLAY}
 
 
@@ -1060,3 +1065,33 @@ def test_a_standing_read_from_a_walk_already_taken_is_the_same() -> None:
     assert case_standing(ledger, derived=derive_case(ledger)) == case_standing(
         ledger
     )
+
+
+def test_a_standing_names_each_first_event_of_a_shared_second() -> None:
+    """The completion goal orders each completion event before the one
+    close, so its standing lists them all as ``before``."""
+    from vultron.measure.standing.desiderata import _standing
+
+    standing = _standing(VENDOR_COMPLETION, DesideratumStatus.IN_PLAY)
+    assert standing.before == (
+        EventKind.F,
+        EventKind.P,
+        EventKind.EXIT,
+    )
+    assert standing.after is EventKind.CLOSED
+
+
+def test_a_standing_refuses_orderings_with_different_second_events() -> None:
+    from vultron.measure.baselines import Ordering, OrderingQuery
+    from vultron.measure.standing.desiderata import _standing
+
+    two = VENDOR_COMPLETION._replace(
+        query=OrderingQuery(
+            (
+                Ordering(Event(EventKind.F, 1), Event(EventKind.P)),
+                Ordering(Event(EventKind.D, 1), Event(EventKind.X)),
+            )
+        )
+    )
+    with pytest.raises(ValueError, match="different events"):
+        _standing(two, DesideratumStatus.IN_PLAY)

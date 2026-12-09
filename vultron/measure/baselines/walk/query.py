@@ -19,6 +19,13 @@ while ``a`` has not yet.  So it is met when ``a`` comes first, when ``a`` and
 neither occurs; an event that never occurs is placed after every event that
 does.  A left side may be a group, :class:`FirstOf`, which orders the first of
 its members: ``(f ∨ m) ≺ p`` is met unless ``p`` occurs while no member has.
+
+An ordering may take as its scope the histories in which its left side
+occurs (:attr:`Ordering.if_before_occurs`).  The reading is unchanged; a
+history in which the left side never occurs is outside the scope, so it
+meets the ordering, and the ordering breaks only when the left side first
+occurs after ``b``.  The completion goal reads its completion events so
+(ADR-0229): a close before an event that never occurs breaks nothing.
 """
 
 from collections.abc import Hashable
@@ -54,11 +61,15 @@ class Ordering[E: Hashable](NamedTuple):
     """The ordering ``before ≺ after``, read as ``¬(after ≺ before)`` (ADR-0227).
 
     ``before`` is one event, or a :class:`FirstOf` group whose first member
-    is ordered.
+    is ordered.  With ``if_before_occurs``, the ordering's scope is the
+    histories in which its left side occurs: one in which it never occurs
+    meets the ordering even when ``after`` does, so the ordering breaks
+    only when the left side first occurs after ``after`` (ADR-0229).
     """
 
     before: E | FirstOf[E]
     after: E
+    if_before_occurs: bool = False
 
     @property
     def firsts(self) -> frozenset[E]:
@@ -90,8 +101,15 @@ class Ordering[E: Hashable](NamedTuple):
         It breaks when ``after`` first occurs in the step and no event of the
         left side occurred before it or in the same step.  Once broken it
         stays broken, and a step after ``after`` first occurred decides
-        nothing.
+        nothing.  With :attr:`if_before_occurs`, it breaks instead when the
+        left side first occurs in the step and ``after`` occurred at an
+        earlier step, since a left side that never occurs is outside its
+        scope; a tie still meets it.
         """
+        if self.if_before_occurs:
+            if self.firsts & seen or not self.firsts & emitted:
+                return False
+            return self.after in seen
         if self.after not in emitted or self.after in seen:
             return False
         return not self.firsts & (seen | emitted)

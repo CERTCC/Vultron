@@ -303,6 +303,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0226 How an Embargo Ends Is Judged by What Made It End, and a Public-State Claim States Its Basis](0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md) *(revision 6)* *(provisional)* — partially supersedes 0210-how-the-case-manager-accepts-a-reported-p-x-or-a-value.md
 - [ADR-0227 A Desideratum "A Before B" Holds Unless B Comes First](0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md) *(provisional)*
 - [ADR-0228 Mitigations, Detections and Published Fixes Are Case Facts Read From Tagged Case References](0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md) *(revision 2)* *(provisional)*
+- [ADR-0229 A Close Is Judged Against the Closer's Completion Events](0229-a-close-is-judged-against-the-closers-completion-events.md) *(revision 2)* *(provisional)*
 - [ADR-0230 An Embargo Proposal and Its Answer Are Judged by Their Terms](0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md) *(revision 2)* *(provisional)*
 - [ADR-0232 Every Message Is Point to Point](0232-every-message-is-point-to-point.md) *(provisional)*
 - [ADR-0235 Case Advice Judges Each Option Goal by Goal, by What It Meets, Breaks and Leaves in Play](0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md) *(revision 2)* *(provisional)* — supersedes 0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md, 0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
@@ -314,7 +315,6 @@ General information about architectural decision records is available at <https:
 - [ADR-0178 A Participant Numbers Its Case Activities, and the Case Manager Applies Each Sender's in That Order](0178-a-participant-numbers-its-case-activities-and-the-case-manager-applies-them-in-that-order.md)
 - [ADR-0208 Core Owns the AS2 Base Vocabulary](0208-core-owns-the-as2-base-vocabulary.md) — partially supersedes 0099-one-object-model-as2-is-a-serialization.md
 - [ADR-0225 Core Owns the Generated CSAF Models](0225-core-owns-the-generated-csaf-models.md)
-- [ADR-0229 A Close Is Judged Against the Closer's Completion Events](0229-a-close-is-judged-against-the-closers-completion-events.md) *(revision 2)*
 - [ADR-0231 Agents Queue Only the Decisions They Filled In](0231-agents-queue-only-the-decisions-they-filled-in.md)
 - [ADR-0233 Each Model Compiles Its Validation Once, and a Field Typed as It Reuses That Code](0233-each-model-compiles-its-validation-once-and-a-field-typed-as-it-reuses-that-code.md)
 - [ADR-0234 Every Desideratum Takes Chance From the Current Model, the 2021 Twelve Included](0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md) — partially supersedes 0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md

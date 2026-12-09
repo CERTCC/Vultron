@@ -254,17 +254,80 @@ def desideratum_margin(
     margin still reads that event as not seen.  *unobservable* is
     the set of kinds the source cannot observe: an end of one is unknown,
     seen or not.  *missing* is :func:`missing_entries`' answer for
-    *participant*; the margin carries those of its two events.  The
+    *participant*; the margin carries those of its events.  The
     interval is on commit stamps (CEH-07-007).
+
+    A desideratum of several orderings, as the completion goal orders each
+    completion event before the close (ADR-0229), has the margin of its
+    binding ordering: the smallest signed margin among those measured, so
+    the completion goal's is the time from its latest completion event to
+    the close.  An ordering whose scope is the histories holding its first
+    event reads only its second event as not seen, since the first may
+    never occur.  Any unknown ordering makes the margin unknown.
 
     Raises:
         ValueError: *desideratum* orders an event the history does not
-            record, its left side is a group rather than one event, or the
+            record, a left side is a group rather than one event, or the
             interval query refuses its ends or *as_of*.
     """
-    (ordering,) = desideratum.query.orderings
-    before, after = ordering.single
-    first, second = _recorded(before.kind), _recorded(after.kind)
+    notation = desideratum.notation
+    margins: list[DesideratumMargin] = []
+    ends: set[EventKind] = set()
+    for ordering in desideratum.query.orderings:
+        before, after = ordering.single
+        ends |= {before.kind, after.kind}
+        margins.append(
+            _ordering_margin(
+                events,
+                notation,
+                (before.kind, after.kind),
+                participant,
+                scoped=ordering.if_before_occurs,
+                as_of=as_of,
+                unobservable=unobservable,
+            )
+        )
+    own = tuple(entry for entry in missing if entry.kind in ends)
+    return _binding(notation, margins).model_copy(update={"missing": own})
+
+
+def _binding(
+    notation: str, margins: Sequence[DesideratumMargin]
+) -> DesideratumMargin:
+    """The margin of the ordering that binds a desideratum of *margins*.
+
+    An unknown one, if any; else the measured one with the smallest signed
+    length, the first of a tie; else not seen.
+    """
+    unknown = [m for m in margins if m.form is MarginForm.UNKNOWN]
+    if unknown:
+        return unknown[0]
+    measured = [m for m in margins if m.form in _MEASURED]
+    if not measured:
+        return DesideratumMargin(notation=notation, form=MarginForm.NOT_SEEN)
+    return min(
+        measured,
+        key=lambda m: timedelta.max if m.length is None else m.length,
+    )
+
+
+def _ordering_margin(
+    events: Sequence[CaseEvent],
+    notation: str,
+    kinds: tuple[EventKind, EventKind],
+    participant: str,
+    *,
+    scoped: bool,
+    as_of: datetime,
+    unobservable: AbstractSet[CaseEventKind],
+) -> DesideratumMargin:
+    """The margin of one ordering ``kinds[0] ≺ kinds[1]``.
+
+    With *scoped*, a second event without the first is not seen: the
+    ordering's scope is the histories holding its first event, so that
+    alone settles nothing (ADR-0229).
+    """
+    first, second = _recorded(kinds[0]), _recorded(kinds[1])
     a, b = (
         _interval_end(first, participant),
         _interval_end(second, participant),
@@ -276,17 +339,16 @@ def desideratum_margin(
         as_of=as_of,
         unobservable=unobservable,
     )
-    notation = desideratum.notation
-    ends = {before.kind, after.kind}
-    own = tuple(entry for entry in missing if entry.kind in ends)
     if interval is None:
         unseen = {a.kind, b.kind} & unobservable
         return DesideratumMargin(
             notation=notation,
             form=MarginForm.UNKNOWN if unseen else MarginForm.NOT_SEEN,
-            missing=own,
         )
-    return _signed(notation, interval).model_copy(update={"missing": own})
+    margin = _signed(notation, interval)
+    if scoped and margin.form is MarginForm.AT_MOST:
+        return DesideratumMargin(notation=notation, form=MarginForm.NOT_SEEN)
+    return margin
 
 
 def _first_recorded(

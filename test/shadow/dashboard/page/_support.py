@@ -98,6 +98,13 @@ COLUMNS = {
         "Timed out by the close",
         "Answered ratio",
     ],
+    "Report closures": [
+        "Participant",
+        "Roles",
+        "Closed at entry",
+        "Goal",
+        "Broken by",
+    ],
     "Embargo against public signals": [
         "Signal",
         "First report",

@@ -138,7 +138,8 @@ def test_a_scope_the_option_takes_out_of_reach_adds_no_shift() -> None:
 def test_a_part_weighs_each_desideratum_by_one_less_its_baseline() -> None:
     """Publication now, for the vendor whose fix is ready: it breaks
     ``D ≺ P`` a third of the time, and settles ``P ≺ X`` and ``P ≺ A``,
-    each against its chance value."""
+    each against its chance value.  It also meets ``P ≺ C_i`` of the
+    completion goal before the vendor closes, raising it by 1/3."""
     case = _case("ready-unready embargo")
     ready = outcome_shift(case.prefix, case.option(_K.P))[0]
 
@@ -149,6 +150,7 @@ def test_a_part_weighs_each_desideratum_by_one_less_its_baseline() -> None:
         -w(r"$\evD \prec \evP$") / 3
         + w(r"$\evP \prec \evX$") / 2
         + w(r"$\evP \prec \evA$") / 3
+        + w(r"$\evF_i, \evP, \evEx \prec \evC_i$") / 3
     )
 
 

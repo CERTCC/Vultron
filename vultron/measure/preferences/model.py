@@ -51,6 +51,7 @@ from vultron.measure.history import (
     SignalReport,
 )
 from vultron.measure.preferences.breach import EmbargoBreach
+from vultron.measure.preferences.completion import CloseCompletion
 from vultron.measure.preferences.terms_model import (
     EmbargoTermsMark,
     TermsDecision,
@@ -454,6 +455,9 @@ class PathPreferences(BaseModel):
         participants: One record for each participant the history names, in
             the order it first names each.
         case: The counts for the case.
+        closures: Each report closure judged against its closer's completion
+            events (ADR-0229), in history order: every closer's but the Case
+            Owner's (:mod:`~vultron.measure.preferences.completion`).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -461,6 +465,7 @@ class PathPreferences(BaseModel):
     case_id: NonEmptyString
     participants: list[ParticipantPathCounts] = Field(default_factory=list)
     case: CasePathCounts
+    closures: list[CloseCompletion] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _one_record_per_participant(self) -> PathPreferences:

@@ -15,7 +15,8 @@
 
 """The case's path preferences in words (ADR-0182): each participant's
 embargo Invites, the case's embargo revisions and duration, how long its
-embargo outlived each public signal, and its embargo breaches.
+embargo outlived each public signal, its embargo breaches, and each report
+closure judged against its closer's completion events (ADR-0229).
 
 Every value is read from
 :class:`~vultron.measure.preferences.PathPreferences`, never computed here.
@@ -37,6 +38,9 @@ from vultron.measure.history import IntervalForm, PublicStateObservation
 from vultron.measure.preferences import (
     EMBARGO_OUTLIVE_ALLOWANCE,
     CasePathCounts,
+    CloseCompletion,
+    CompletionBreak,
+    CompletionEventKind,
     DurationUndefined,
     EmbargoBreach,
     EmbargoDuration,
@@ -131,6 +135,27 @@ MADE_PUBLIC_BY_TEXT: Mapping[MadePublicBy, str] = {
 #: The reporter cell of a case status that names no author.
 NO_AUTHOR = "no author named"
 
+#: Each completion event kind, in words.
+COMPLETION_EVENT_TEXT: Mapping[CompletionEventKind, str] = {
+    CompletionEventKind.FIX_READY: "fix ready",
+    CompletionEventKind.DEPLOYED: "fix deployed",
+    CompletionEventKind.VENDOR_AWARE: "vendor aware",
+    CompletionEventKind.PUBLIC_AWARENESS: "public awareness",
+    CompletionEventKind.EMBARGO_EXIT: "embargo exit",
+}
+
+#: What the report-closure table judges, and what it leaves out.
+CLOSURES_NOTE = (
+    "Each close is judged against the closer's completion events, by its"
+    " roles at the close: it breaks the goal when one of them comes after"
+    " it.  Only the events the history holds count, so an event that never"
+    " came breaks nothing.  The Case Owner's close is not judged: nothing"
+    " is recorded after the case is fully closed."
+)
+
+#: What the page says when no close is judged.
+NO_CLOSURE = "No participant but the Case Owner has closed its report."
+
 
 def ratio_text(ratio: Fraction) -> str:
     """*ratio* as a decimal to two places, trailing zeros cut: ``1.2``."""
@@ -161,6 +186,35 @@ def invite_rows(
             "Answered ratio": _answered_cell(p),
         }
         for p in participants
+    ]
+
+
+def _break_text(found: CompletionBreak, names: Mapping[str, str]) -> str:
+    """One completion event after a close: ``fix ready (Vendor), entry 7``."""
+    whose = (
+        ""
+        if found.participant is None
+        else f" ({actor_label(found.participant, names)})"
+    )
+    kind = COMPLETION_EVENT_TEXT[found.kind]
+    return f"{kind}{whose}, entry {found.event.log_index}"
+
+
+def closure_rows(
+    closures: Sequence[CloseCompletion], names: Mapping[str, str]
+) -> list[Row]:
+    """One row per judged close: the closer, its roles, the close's entry,
+    whether it met the goal, and each completion event that came after."""
+    return [
+        {
+            "Participant": actor_label(c.participant, names),
+            "Roles": ", ".join(c.roles) or NO_VALUE,
+            "Closed at entry": c.close.log_index,
+            "Goal": GOAL_BADGES[not c.breaks_goal],
+            "Broken by": "; ".join(_break_text(b, names) for b in c.breaks)
+            or NO_VALUE,
+        }
+        for c in closures
     ]
 
 

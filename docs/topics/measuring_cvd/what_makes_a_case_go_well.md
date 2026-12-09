@@ -63,6 +63,10 @@ So the desideratum is met unless $\evP$ occurs while no member of the group has 
 A history that has only the mitigation still meets it.
 The group is not the same as "each member before $\evP$", which a mitigation that follows public awareness would fail even when a fix came first.
 
+A desideratum can also leave out the histories in which its first event never occurs.
+The completion goal does this for each completion event ([A close after the work is done](handling_and_completion.md#a-close-after-the-work-is-done)).
+Its $\evP \prec \evC_i$ breaks only when public awareness comes after the close, so a close before an event that never occurs breaks nothing.
+
 The measures use this one reading for every desideratum, the twelve of the 2021 report included.
 The chance walk used to read $a \prec b$ as "$a$ strictly before $b$", which a tie or a history with neither event fails.
 For each of the twelve, the two readings give the same baseline, in both the 2021 report's model and the current model.
@@ -106,7 +110,7 @@ The themes group the desiderata, and the measures read the theme: a score's end 
 | Awareness | A vendor knows of the vul, decides that the report is valid, or accepts the report, before the exposure | [Awareness Before Exposure](awareness_before_exposure.md) |
 | Warning | The public learns of the vul before an exploit or attacks, or an exploit is public before attacks | [Warning Before Harm](warning_before_harm.md) |
 | Embargo | An embargo starts, or ends on its own terms, before the exposure, and every fix is ready before that end | [Embargo](embargo_desiderata.md) |
-| Handling | A vendor accepts its report before its fix is ready, and learns of the vul before another vendor's fix is ready | [Handling and Completion](handling_and_completion.md) |
+| Handling | A vendor accepts its report before its fix is ready, learns of the vul before another vendor's fix is ready, and closes its report only once its work is done | [Handling and Completion](handling_and_completion.md) |
 
 ---
 
@@ -261,7 +265,7 @@ A two-party case is a special case of the same model, not a different model.
 | Awareness | No change. Vendor $i$ is always the one vendor. |
 | Warning | No change. |
 | Embargo | No change. Vendor $i$ is always the one vendor. |
-| Handling | $\evAc_i \prec \evF_i$ does not change. $\evV_i \prec \evF_j$ becomes $\evV \prec \evF$, which the vendor fix path already enforces. |
+| Handling | $\evAc_i \prec \evF_i$ and $\evF_i, \evP, \evEx \prec \evC_i$ do not change. $\evV_i \prec \evF_j$ becomes $\evV \prec \evF$, which the vendor fix path already enforces. |
 
 The conformance ordering of embargo agreement before case content is always true for the reporter.
 The case makes the reporter a signatory of any active embargo when the case is created (CM-14-012).

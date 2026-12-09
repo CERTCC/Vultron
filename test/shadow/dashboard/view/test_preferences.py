@@ -36,8 +36,14 @@ from test.measure.history.builders import (
     status,
 )
 from test.shadow.dashboard.view._support import NAMES
+from vultron.core.models.events.base import MessageSemantics
+from vultron.core.states.cs_invariants import CSEvent
+from vultron.measure.history import CaseEvent, CaseEventKind, EventKind
 from vultron.measure.preferences import (
     EMBARGO_OUTLIVE_ALLOWANCE,
+    CloseCompletion,
+    CompletionBreak,
+    CompletionEventKind,
     DurationUndefined,
     EmbargoBreach,
     EmbargoDuration,
@@ -470,3 +476,64 @@ def test_no_breach_row_or_column_counts_a_participant() -> None:
         for cell in row.values()
     )
     assert not re.search(r"\d+\s+breach", view.breach_line(breach))
+
+
+def _close_at(
+    index: int, kind: CaseEventKind, participant: str | None = None
+) -> CaseEvent:
+    return CaseEvent(
+        kind=kind,
+        participant=participant,
+        semantic_type=MessageSemantics.ADD_PARTICIPANT_STATUS_TO_PARTICIPANT,
+        log_index=index,
+        committed_at=_T0 + timedelta(seconds=index),
+    )
+
+
+@pytest.mark.spec("SHD-11-005")
+def test_each_judged_close_reads_its_goal_and_what_broke_it() -> None:
+    """A close the fix and public awareness followed is broken by both,
+    each named with its entry and, for the fix, whose; a close after both
+    meets the goal (ADR-0229)."""
+    early = CloseCompletion(
+        participant=VENDOR,
+        roles=("VENDOR",),
+        close=_close_at(3, EventKind.REPORT_CLOSED, VENDOR),
+        breaks=[
+            CompletionBreak(
+                kind=CompletionEventKind.FIX_READY,
+                event=_close_at(5, CSEvent.F, VENDOR),
+                participant=VENDOR,
+            ),
+            CompletionBreak(
+                kind=CompletionEventKind.PUBLIC_AWARENESS,
+                event=_close_at(6, CSEvent.P),
+            ),
+        ],
+    )
+    late = CloseCompletion(
+        participant=REPORTER,
+        close=_close_at(7, EventKind.REPORT_CLOSED, REPORTER),
+    )
+    assert view.closure_rows([early, late], _VENDOR_NAMES) == [
+        {
+            "Participant": "Vendor B",
+            "Roles": "VENDOR",
+            "Closed at entry": 3,
+            "Goal": view.GOAL_BADGES[False],
+            "Broken by": (
+                "fix ready (Vendor B), entry 5; public awareness, entry 6"
+            ),
+        },
+        {
+            "Participant": "Finder",
+            "Roles": view.NO_VALUE,
+            "Closed at entry": 7,
+            "Goal": view.GOAL_BADGES[True],
+            "Broken by": view.NO_VALUE,
+        },
+    ]
+
+
+def test_every_completion_event_kind_has_words() -> None:
+    assert set(view.COMPLETION_EVENT_TEXT) == set(CompletionEventKind)

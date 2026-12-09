@@ -21,6 +21,7 @@ from vultron.core.models.embargo_termination import TerminationCauseKind
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines import (
+    VENDOR_COMPLETION,
     Desideratum,
     Event,
     EventKind as JointKind,
@@ -388,3 +389,60 @@ def test_an_unobservable_event_is_never_a_missing_entry() -> None:
         )
         == ()
     )
+
+
+# ---------------------------------------------------------------------------
+# The completion goal: several orderings, each scoped (ADR-0229)
+# ---------------------------------------------------------------------------
+
+
+def _close(log_index: int) -> CaseEvent:
+    return _event(EventKind.REPORT_CLOSED, log_index, participant=VENDOR)
+
+
+def test_the_completion_goal_measures_its_latest_event_to_the_close() -> None:
+    """The binding ordering is the latest completion event's: the close
+    came 2 hours after public awareness, its last completion event."""
+    margin = _margin(
+        [_fix(1), _public(3), _close(5)], VENDOR_COMPLETION, as_of_hours=6
+    )
+    assert (margin.form, margin.length) == (
+        MarginForm.MARGIN,
+        timedelta(hours=2),
+    )
+
+
+def test_a_completion_event_after_the_close_gives_a_negative_margin() -> None:
+    margin = _margin(
+        [_fix(1), _close(3), _public(7)], VENDOR_COMPLETION, as_of_hours=8
+    )
+    assert (margin.form, margin.length) == (
+        MarginForm.MARGIN,
+        -timedelta(hours=4),
+    )
+
+
+def test_a_close_with_no_completion_event_yet_is_not_seen() -> None:
+    """Each ordering's scope is the histories holding its first event, so a
+    close alone bounds nothing: no completion event may ever come."""
+    margin = _margin([_close(2)], VENDOR_COMPLETION, as_of_hours=4)
+    assert margin.form is MarginForm.NOT_SEEN
+    assert margin.interval is None
+
+
+def test_an_open_completion_goal_is_bounded_by_its_latest_event() -> None:
+    margin = _margin([_fix(1), _public(3)], VENDOR_COMPLETION, as_of_hours=9)
+    assert (margin.form, margin.length) == (
+        MarginForm.AT_LEAST,
+        timedelta(hours=6),
+    )
+
+
+def test_an_unobservable_completion_event_makes_the_margin_unknown() -> None:
+    margin = _margin(
+        [_fix(1), _close(3)],
+        VENDOR_COMPLETION,
+        as_of_hours=4,
+        unobservable=frozenset({CSEvent.P}),
+    )
+    assert margin.form is MarginForm.UNKNOWN

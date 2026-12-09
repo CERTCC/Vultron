@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines import (
@@ -76,7 +76,10 @@ class DesideratumStanding(BaseModel):
             first of a group of equivalent desiderata stands for the group
             (ADR-0200).
         theme: The protection it puts before an exposure.
-        before: The event the desideratum wants first.
+        before: The events the desideratum wants no later than *after*:
+            one for most, and each completion event for the completion
+            goal (ADR-0229), which orders every one of them before the
+            close.
         after: The event it wants after *before*.
         status: Met, broken, in play, no longer applies, unknown when it
             orders an event the source cannot observe, or unscored when no
@@ -87,7 +90,7 @@ class DesideratumStanding(BaseModel):
 
     notation: NonEmptyString
     theme: Theme
-    before: EventKind
+    before: tuple[EventKind, ...] = Field(min_length=1)
     after: EventKind
     status: DesideratumStatus
 
@@ -136,12 +139,25 @@ def _terms(scope: ScopeScore | UnscoredScope) -> dict[str, TermScore]:
 def _standing(
     desideratum: Desideratum, status: DesideratumStatus
 ) -> DesideratumStanding:
-    (ordering,) = desideratum.query.orderings
-    before, after = ordering.single
+    """*desideratum*'s standing: each ordering's one first event, before
+    the one event every ordering shares.
+
+    Raises:
+        ValueError: an ordering's left side is a group, or the orderings
+            name different second events, which one ``after`` cannot hold.
+    """
+    pairs = [ordering.single for ordering in desideratum.query.orderings]
+    afters = {after for _, after in pairs}
+    if len(afters) != 1:
+        raise ValueError(
+            f"{desideratum.notation} orders its events before"
+            f" {len(afters)} different events, not one"
+        )
+    (after,) = afters
     return DesideratumStanding(
         notation=desideratum.notation,
         theme=desideratum.theme,
-        before=before.kind,
+        before=tuple(before.kind for before, _ in pairs),
         after=after.kind,
         status=status,
     )
@@ -165,7 +181,8 @@ def desiderata_standing(
     Raises:
         ValueError: *scope* holds no term for a desideratum of the scope, so
             it was not scored from the same list, or a desideratum's left
-            side is a group, which a standing's one ``before`` cannot name.
+            side is a group, or its orderings name different second
+            events, which a standing's one ``after`` cannot name.
     """
     terms = _terms(scope)
     standings = []

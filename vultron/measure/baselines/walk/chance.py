@@ -30,6 +30,7 @@ from vultron.measure.baselines.walk.query import (
 )
 from vultron.measure.baselines.walk.solver import (
     _Absorption,
+    _advance,
     _AugmentedWalk,
     _reachable,
 )
@@ -64,7 +65,9 @@ def _settled_by_history[E: Hashable](
     already decided about *query*.
 
     ``False`` once it breaks some ordering: the ordering's ``after`` came
-    while no event of its left side had (ADR-0227).  ``True`` once every
+    while no event of its left side had (ADR-0227), or, for an ordering
+    scoped to histories holding its left side, the left side came after
+    ``after`` (ADR-0229).  ``True`` once every
     ordering's left side has occurred, so none can break any more.
     ``None`` otherwise.  It reads the orderings as the walk does
     (:func:`.reachable_ends`), so it agrees with the score.
@@ -74,6 +77,22 @@ def _settled_by_history[E: Hashable](
     if all(ordering.firsts & seen for ordering in query.orderings):
         return True
     return None
+
+
+def settled_by_history[E: Hashable](
+    query: OrderingQuery[E], history: Iterable[frozenset[E]]
+) -> bool | None:
+    """What *history*, the events of each step in order, has already
+    decided about *query*: ``True`` met, ``False`` broken, ``None`` neither.
+
+    The same reading as :attr:`ChanceReading.settled`, without solving any
+    value, for a caller that needs only what the history settles.
+    """
+    seen: frozenset[E] = frozenset()
+    broken: frozenset[int] = frozenset()
+    for emitted in history:
+        seen, broken = _advance(query, seen, broken, emitted)
+    return _settled_by_history(query, seen, broken)
 
 
 def expected_outcome(entered: Fraction, value: Fraction | None) -> Fraction:
