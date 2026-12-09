@@ -23,7 +23,11 @@ from vultron.measure.baselines.walk.model import (
     WalkPrefix,
     take_step,
 )
-from vultron.measure.baselines.walk.query import Ordering, OrderingQuery
+from vultron.measure.baselines.walk.query import (
+    FirstOf,
+    Ordering,
+    OrderingQuery,
+)
 from vultron.measure.baselines.walk.solver import (
     _Absorption,
     _AugmentedWalk,
@@ -54,24 +58,21 @@ class ChanceReading(NamedTuple):
 
 
 def _settled_by_history[E: Hashable](
-    query: OrderingQuery[E], seen: frozenset[E], met: frozenset[int]
+    query: OrderingQuery[E], seen: frozenset[E], broken: frozenset[int]
 ) -> bool | None:
-    """What a history with *seen* watched events and *met* orderings has
+    """What a history with *seen* watched events and *broken* orderings has
     already decided about *query*.
 
-    ``True`` when it meets every ordering, each ``before`` in a step before
-    its ``after``; ``False`` when some ordering's ``after`` has occurred and
-    the ordering is not met, so its ``before`` came in the same step or
-    later, or not yet; ``None`` otherwise.  It reads the orderings as the
-    walk does (:func:`.reachable_ends`), so it agrees with the score.
+    ``False`` once it breaks some ordering: the ordering's ``after`` came
+    while no event of its left side had (ADR-0227).  ``True`` once every
+    ordering's left side has occurred, so none can break any more.
+    ``None`` otherwise.  It reads the orderings as the walk does
+    (:func:`.reachable_ends`), so it agrees with the score.
     """
-    if met == query.every:
-        return True
-    if any(
-        index not in met and after in seen
-        for index, (_, after) in enumerate(query.orderings)
-    ):
+    if broken:
         return False
+    if all(ordering.firsts & seen for ordering in query.orderings):
+        return True
     return None
 
 
@@ -161,7 +162,7 @@ class ChanceValues[S: Hashable, E: Hashable]:
             value,
             entered,
             expected_outcome(entered, value),
-            _settled_by_history(self._query, node.seen, node.met),
+            _settled_by_history(self._query, node.seen, node.broken),
         )
 
     def change(
@@ -218,9 +219,9 @@ def frequency[S: Hashable, E: Hashable](
 
 
 def ordering[E: Hashable](
-    before: E, after: E, given: Iterable[E] = ()
+    before: E | FirstOf[E], after: E, given: Iterable[E] = ()
 ) -> OrderingQuery[E]:
-    """The query for the single ordering ``before ≺ after``."""
+    """The query for the single ordering ``before ≺ after`` (ADR-0227)."""
     return OrderingQuery((Ordering(before, after),), frozenset(given))
 
 
@@ -243,7 +244,7 @@ def reachable_ends[S: Hashable, E: Hashable](
     walk = _AugmentedWalk(model, query)
     start = walk.start if prefix is None else walk.node(prefix)
     return frozenset(
-        (node.seen, node.met)
+        (node.seen, walk.met(node))
         for node in _reachable(start, walk.successors)
         if not walk.successors(node)
     )

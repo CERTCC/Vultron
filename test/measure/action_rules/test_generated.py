@@ -487,3 +487,45 @@ def test_a_live_points_walk_or_an_unknown_one_is_refused() -> None:
         point_prefix(point.model_copy(update={"open_desiderata": None}))
     with pytest.raises(KeyError):
         point_prefix(point.model_copy(update={"open_desiderata": ("x",)}))
+
+
+@pytest.mark.spec("CEH-10-004")
+def test_a_desideratum_whose_earlier_event_came_is_no_longer_open(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``a ≺ b`` is met once ``a`` has occurred, so no option changes it;
+    a group on the left stays open until a member or ``b`` occurs
+    (ADR-0227)."""
+    from vultron.measure.action_rules import verdicts
+    from vultron.measure.baselines import (
+        ONE_VENDOR_MODEL,
+        Event,
+        EventKind,
+        FirstOf,
+        WalkPrefix,
+        ordering,
+    )
+
+    fix, deployed, public = (
+        Event(EventKind.F, 1),
+        Event(EventKind.D, 1),
+        Event(EventKind.P),
+    )
+    template = next(iter(case_advice_desiderata().values()))
+    listed = {
+        "F≺P": template._replace(query=ordering(fix, public)),
+        "(F∨D)≺P": template._replace(
+            query=ordering(FirstOf(frozenset({fix, deployed})), public)
+        ),
+    }
+    monkeypatch.setattr(verdicts, "case_advice_desiderata", lambda: listed)
+
+    def open_after(*steps: frozenset[Event]) -> tuple[str, ...]:
+        return verdicts.open_desiderata(
+            WalkPrefix(ONE_VENDOR_MODEL.initial, steps)
+        )
+
+    assert open_after() == ("F≺P", "(F∨D)≺P")
+    assert open_after(frozenset({fix})) == ()
+    assert open_after(frozenset({deployed})) == ("F≺P",)
+    assert open_after(frozenset({public})) == ()

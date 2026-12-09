@@ -492,3 +492,23 @@ def test_a_desideratum_whose_first_event_has_happened_needs_nothing() -> None:
     assert [n.event for n in needed_events(later, _CASE.prefix)] == [
         Event(_K.F, 2)
     ]
+
+
+@pytest.mark.spec("CEH-10-004")
+def test_a_group_on_the_left_needs_any_one_of_its_members() -> None:
+    """``(F ∨ D) ≺ P`` lists each member as an alternative until one has
+    happened (ADR-0227): vendor 1's fix is in the history, so it needs
+    nothing; vendor 2 needs its fix or its deployment ahead of ``P``."""
+    from vultron.measure.baselines import FirstOf, ordering
+
+    template = _named(r"$\evF \prec \evP$")
+    group = FirstOf(frozenset({Event(_K.F, 1), Event(_K.D, 1)}))
+    either = template._replace(query=ordering(group, Event(_K.P)))
+    assert needed_events(VendorDesideratum(either, 1), _CASE.prefix) == ()
+    needed = needed_events(VendorDesideratum(either, 2), _CASE.prefix)
+    # Each member is asked of its own controller, in a fixed order.
+    assert [(n.event, n.controller) for n in needed] == [
+        (Event(_K.D, 2), vendor_controller(2)),
+        (Event(_K.F, 2), vendor_controller(2)),
+    ]
+    assert {n.ahead_of for n in needed} == {Event(_K.P)}

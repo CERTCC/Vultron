@@ -48,7 +48,8 @@ class DesideratumStatus(StrEnum):
     the history and the ends the vendor's walk can still reach.
     """
 
-    #: Nothing later can break it: its first event came before its second.
+    #: Nothing later can break it: its first event came before its second
+    #: or with it.
     MET = "met"
     #: Nothing later can meet it: its second event came first, or no
     #: reachable end meets it and some enter its scope.
@@ -97,8 +98,8 @@ def desideratum_status(reading: ChanceReading) -> DesideratumStatus:
     Events cannot be undone, so what the history has already decided
     holds in every future, whatever the scope of those futures:
 
-    * its first event came before its second: met;
-    * its second event came first, or with the first: broken.
+    * its first event came, before its second or with it: met;
+    * its second event came while its first had not: broken (CEH-10-001).
 
     Otherwise the ends the walk can still reach decide it.  Every step the
     walk can take has a chance above 0, so a chance of 0 says what every
@@ -136,11 +137,12 @@ def _standing(
     desideratum: Desideratum, status: DesideratumStatus
 ) -> DesideratumStanding:
     (ordering,) = desideratum.query.orderings
+    before, after = ordering.single
     return DesideratumStanding(
         notation=desideratum.notation,
         theme=desideratum.theme,
-        before=ordering.before.kind,
-        after=ordering.after.kind,
+        before=before.kind,
+        after=after.kind,
         status=status,
     )
 
@@ -162,7 +164,8 @@ def desiderata_standing(
 
     Raises:
         ValueError: *scope* holds no term for a desideratum of the scope, so
-            it was not scored from the same list.
+            it was not scored from the same list, or a desideratum's left
+            side is a group, which a standing's one ``before`` cannot name.
     """
     terms = _terms(scope)
     standings = []

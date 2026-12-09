@@ -189,11 +189,12 @@ def test_no_embargo_step_changes_a_case_state_ordering(
     it never changes their chance.
     """
     (order,) = desideratum.query.orderings
+    before, after = order.single
     changes = _embargo_changes(
         ONE_VENDOR_MODEL,
         desideratum.query,
-        JOINT_TO_CS[order.before],
-        JOINT_TO_CS[order.after],
+        JOINT_TO_CS[before],
+        JOINT_TO_CS[after],
     )
     assert changes
     assert set(changes) == {0}

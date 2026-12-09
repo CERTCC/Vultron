@@ -52,6 +52,7 @@ def _reference(url: object, **extra: object) -> dict[str, Any]:
         "id": "urn:test:reference:1",
         "published": _PUBLISHED,
         "url": url,
+        "visibility": "public_not_disclosing",
         **extra,
     }
 
@@ -76,6 +77,7 @@ def test_reference_renders_its_url_as_a_link() -> None:
             "rel": [_PATCH, "related"],
         },
         name="Example Security Advisory",
+        visibility="public_not_disclosing",
     )
     dumped = ref.model_dump(by_alias=True, mode="json", exclude_none=True)
     assert dumped["type"] == VO_type.CASE_REFERENCE
@@ -95,6 +97,7 @@ def test_rendered_reference_parses_back_unchanged() -> None:
         cr.as_CaseReference,
         url={"href": _HREF, "media_type": "text/html", "rel": [_PATCH]},
         name="Advisory",
+        visibility="public_disclosing",
     )
     body = _create(
         ref.model_dump(by_alias=True, mode="json", exclude_none=True)
@@ -224,3 +227,29 @@ def test_wire_link_rel_is_not_functional() -> None:
         "related",
         _PATCH,
     ]
+
+
+@pytest.mark.spec("CM-05-022")
+@pytest.mark.parametrize(
+    "visibility", ["private", "public_not_disclosing", "public_disclosing"]
+)
+def test_the_visibility_parses_as_stated(visibility: str) -> None:
+    reference = _parsed(
+        _create(_reference({"href": _HREF}, visibility=visibility))
+    )
+    assert reference.visibility == visibility
+
+
+@pytest.mark.spec("CM-05-023")
+def test_a_reference_without_visibility_refuses_the_activity() -> None:
+    body = _reference({"href": _HREF})
+    del body["visibility"]
+    with pytest.raises(VultronParseValidationError, match=r"(?s)visibility"):
+        parse_activity(_create(body))
+
+
+@pytest.mark.spec("CM-05-023")
+def test_an_visibility_outside_the_three_refuses_the_activity() -> None:
+    body = _reference({"href": _HREF}, visibility="public")
+    with pytest.raises(VultronParseValidationError, match=r"(?s)visibility"):
+        parse_activity(_create(body))

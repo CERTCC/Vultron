@@ -259,13 +259,12 @@ def desideratum_margin(
 
     Raises:
         ValueError: *desideratum* orders an event the history does not
-            record, or the interval query refuses its ends or *as_of*.
+            record, its left side is a group rather than one event, or the
+            interval query refuses its ends or *as_of*.
     """
     (ordering,) = desideratum.query.orderings
-    first, second = (
-        _recorded(ordering.before.kind),
-        _recorded(ordering.after.kind),
-    )
+    before, after = ordering.single
+    first, second = _recorded(before.kind), _recorded(after.kind)
     a, b = (
         _interval_end(first, participant),
         _interval_end(second, participant),
@@ -278,7 +277,7 @@ def desideratum_margin(
         unobservable=unobservable,
     )
     notation = desideratum.notation
-    ends = {ordering.before.kind, ordering.after.kind}
+    ends = {before.kind, after.kind}
     own = tuple(entry for entry in missing if entry.kind in ends)
     if interval is None:
         unseen = {a.kind, b.kind} & unobservable

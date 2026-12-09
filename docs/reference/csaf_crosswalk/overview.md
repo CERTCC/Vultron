@@ -142,6 +142,7 @@ The selection gives the most specific category whose profile requirements the pr
 A projection does not use the VEX profile or the other profiles.
 The products and their statuses come from the participant records of the vendors ([ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)).
 The public profile shows only the statuses that the vendor and the publisher stated, and the joined profile shows the statuses of all authors.
+The public profile also shows only the references whose visibility is `public_not_disclosing` or `public_disclosing`, on the case and on each vulnerability, and the joined profile shows every reference ([CM-05-022](../vultron-spec/requirements/case-management.md#cm-05-022)).
 Each product has one status for each vulnerability: the statement of the vendor, else that of the publisher, else the most recent one.
 Each other statement becomes a note that names its author.
 Issue [#5134](https://github.com/CERTCC/Vultron/issues/5134){:target="_blank"} planned these rules, and issue [#6785](https://github.com/CERTCC/Vultron/issues/6785){:target="_blank"} added the products.

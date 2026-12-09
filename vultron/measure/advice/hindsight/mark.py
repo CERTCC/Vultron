@@ -26,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from vultron.measure.advice.bands import Band
 from vultron.measure.advice.case import AllowedOption
+from vultron.measure.advice.hindsight.beaten import StepGoals
 from vultron.measure.standing import StandingGap
 from vultron.primitives import NonEmptyString
 
@@ -165,6 +166,11 @@ class NarrativeMark(BaseModel):
         note: What the mark adds: that a harm-free option did as well, for
             a sub-optimal option a harm-free option dominated, why an entry
             with no option is neutral, or why a line grades nothing.
+        goals: The step graded goal by goal: beaten or not beaten by the
+            options open before it, with what it gained and lost, and
+            what a trade traded (:mod:`.beaten`, ADR-0235).  Only a line
+            whose option has a band has it, set when the grader was given
+            the case's joint point.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -176,6 +182,7 @@ class NarrativeMark(BaseModel):
     layer: int | None = Field(default=None, ge=1)
     deepest_layer: int | None = Field(default=None, ge=1)
     note: NonEmptyString | None = None
+    goals: StepGoals | None = None
 
     def _option_problems(self) -> list[str]:
         """What is wrong with the line's option, or with its lack of one."""
@@ -214,6 +221,10 @@ class NarrativeMark(BaseModel):
             problems.append(
                 "a best, good or sub-optimal mark is in the harm-free or"
                 " trade-off band"
+            )
+        if self.goals is not None and self.band is None:
+            problems.append(
+                "only a line whose option has a band is graded goal by goal"
             )
         if (
             self.mark not in GRADED

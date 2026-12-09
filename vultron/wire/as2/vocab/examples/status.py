@@ -17,6 +17,7 @@ from datetime import timedelta
 from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.dimensions import (
     DDimension,
@@ -80,11 +81,24 @@ def case_status(
     return status
 
 
-def _evidence(number: int, href: str, tag: str) -> as_CaseReference:
-    """Evidence for a public-state basis, in the case reference format."""
+def _evidence(
+    number: int,
+    href: str,
+    tag: str,
+    *,
+    visibility: CaseReferenceVisibility = (
+        CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING
+    ),
+) -> as_CaseReference:
+    """Evidence for a public-state basis, in the case reference format.
+
+    Each example's evidence is a published resource, and *visibility* says
+    whether it would let an adversary reproduce the vul (CM-05-022).
+    """
     return as_CaseReference(
         id_=f"https://vultron.example/cases/1/evidence/{number}",
         url=CaseReferenceLink(href=href, rel=[CVE_REFERENCE_TAG_RELS[tag]]),
+        visibility=visibility,
         **_example_stamp(),
     )
 
@@ -123,8 +137,12 @@ def _exploit_public_basis() -> list[PublicStateBasis]:
             made_public_by=MadePublicBy.SENDER,
             summary="We published a proof-of-concept exploit.",
             evidence=[
+                # A published proof of concept discloses the vul.
                 _evidence(
-                    2, "https://finder.example.org/poc/widget", "exploit"
+                    2,
+                    "https://finder.example.org/poc/widget",
+                    "exploit",
+                    visibility=CaseReferenceVisibility.PUBLIC_DISCLOSING,
                 )
             ],
         ),

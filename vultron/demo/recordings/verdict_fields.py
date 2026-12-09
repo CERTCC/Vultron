@@ -115,6 +115,9 @@ VERDICT_FIELDS: frozenset[str] = frozenset(
         "participant",
         "publicStateBasis",
         "signal",
+        # Whether a case reference's resource is private, public, or public
+        # and disclosing the vul (CM-05-022).
+        "visibility",
         # A participant's own tracking IDs for the case (CM-35-001).
         "tracker",
         "trackingIds",

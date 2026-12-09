@@ -30,7 +30,11 @@ from test.support.objects import authored_at, make
 from test.support.received import stamped
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
-from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
+from vultron.core.models.case_reference import (
+    CaseReference,
+    CaseReferenceLink,
+    CaseReferenceVisibility,
+)
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.events import MessageSemantics
 from vultron.core.models.ledger_position import LedgerPosition
@@ -159,6 +163,7 @@ def _reference() -> CaseReference:
         CaseReference,
         id_=f"{CASE_ID}/references/slot-reference",
         url=CaseReferenceLink(href="https://example.org/patches/slot"),
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         context=CASE_ID,
     )
 

@@ -116,6 +116,7 @@
       "https://www.w3.org/ns/activitystreams",
       "https://certcc.github.io/Vultron/ns/context.jsonld"
     ],
+    "visibility": "private",
     "id": "urn:test:casereference:golden",
     "published": "2026-01-02T03:04:05.000000+00:00",
     "type": "CaseReference",

@@ -69,6 +69,38 @@ class ValidatedAssignmentMixin(BaseModel):
 
     model_config = ConfigDict(validate_assignment=True)
 
+    def __setattr__(self, name: str, value: object) -> None:
+        """Assign *name*, keeping its earlier value when validation refuses.
+
+        Pydantic writes the new value before it runs the ``mode="after"``
+        validators and keeps it when one raises, so a refused assignment
+        would leave the model breaking the rule that refused it
+        (ARCH-21-010).  The earlier value comes back on any exception, not
+        only a ``ValidationError``: a validator that raises an error Pydantic
+        does not wrap refuses the value just the same.
+        """
+        if name not in type(self).model_fields:
+            super().__setattr__(name, value)
+            return
+        held = self.__dict__.get(name, _UNHELD)
+        fields_set = set(self.__pydantic_fields_set__)
+        try:
+            super().__setattr__(name, value)
+        except Exception:
+            # Read again: validation may have replaced ``__dict__``, a plain
+            # dict at run time.
+            values = _typing.cast(dict[str, Any], self.__dict__)
+            if held is _UNHELD:
+                values.pop(name, None)
+            else:
+                values[name] = held
+            object.__setattr__(self, "__pydantic_fields_set__", fields_set)
+            raise
+
+
+#: The marker for a field the model's ``__dict__`` does not hold.
+_UNHELD = object()
+
 
 class CoreRecord(ValidatedAssignmentMixin):
     """Minimal core root: a stored record that is not an AS2 object.
