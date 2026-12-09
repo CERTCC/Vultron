@@ -500,6 +500,35 @@ class TestPublicAddressingFields:
 
         assert _public_addressing_fields(activity) == ["cc", "audience"]
 
+    @pytest.mark.spec("IE-11-005")
+    @pytest.mark.parametrize("field", ["cc", "audience"])
+    @pytest.mark.parametrize(
+        "entry",
+        [
+            {"type": "Link", "href": _PUBLIC},
+            {"type": "Collection", "id": _PUBLIC},
+        ],
+        ids=["link-href", "collection-id"],
+    )
+    def test_a_parsed_link_or_collection_naming_the_collection_counts(
+        self, field: str, entry: dict[str, str]
+    ) -> None:
+        """The parse edge turns a Link or a Collection entry into an object
+        the check reads, so a received body is refused as the hand-built
+        activity above is."""
+        create = make(
+            as_Create,
+            actor=_OTHER_ACTOR_URI,
+            object_=make(as_Note, content="x"),
+            to=[_ACTOR_URI],
+        )
+        body = create.model_dump(mode="json", by_alias=True, exclude_none=True)
+        body[field] = [entry]
+
+        activity = parse_activity(signed_body(body))
+
+        assert _public_addressing_fields(activity) == [field]
+
     def test_an_activity_naming_only_actors_names_no_public_field(
         self,
     ) -> None:

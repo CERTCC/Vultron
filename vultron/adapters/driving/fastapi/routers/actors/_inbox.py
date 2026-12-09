@@ -226,7 +226,7 @@ _ADDRESSEE_FIELDS: tuple[str, ...] = tuple(
 )
 
 
-def _field_entries(activity: as_Activity, field_name: str) -> list[Any]:
+def _field_entries(activity: as_Activity, field_name: str) -> list[object]:
     """The entries of one of *activity*'s audience properties."""
     return audience_entries(getattr(activity, field_name, None))
 
@@ -238,8 +238,10 @@ def _collect_addresses(activity: as_Activity) -> list[str]:
         for item in _field_entries(activity, field_name):
             if isinstance(item, str):
                 result.append(item)
-            elif hasattr(item, "id_") and item.id_ is not None:
-                result.append(item.id_)
+                continue
+            item_id = getattr(item, "id_", None)
+            if isinstance(item_id, str):
+                result.append(item_id)
     return result
 
 

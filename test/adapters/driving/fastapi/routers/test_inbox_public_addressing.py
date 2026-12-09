@@ -105,22 +105,23 @@ def test_the_refusal_names_every_field_holding_the_public_collection(
 def test_a_public_activity_writes_nothing_to_the_receivers_store(
     client_actors: TestClient, created_actors: list[Any]
 ) -> None:
-    """The refusal leaves the receiving actor's store unchanged."""
+    """The refusal leaves the receiving actor's store unchanged.
+
+    The snapshot comparison is the check: it covers every record id and both
+    queues, so nothing the post carried, and nothing the route might write on
+    its behalf, was stored.
+    """
     receiver, sender = created_actors[0], created_actors[1]
     dl = get_datalayer(receiver.id_, db_url="sqlite:///:memory:")
     before = store_snapshot(dl)
 
-    response, activity = _post(
+    response, _activity = _post(
         client_actors, receiver.id_, sender.id_, ("cc",)
     )
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     after = store_snapshot(dl)
     assert after == before
-    assert activity.id_ not in after[0]
-    note_id = getattr(activity.object_, "id_", None)
-    assert note_id is not None
-    assert note_id not in after[0]
 
 
 def test_the_control_without_the_public_collection_is_accepted(

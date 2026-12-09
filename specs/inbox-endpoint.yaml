@@ -1004,7 +1004,9 @@ groups:
       `test_the_control_without_the_public_collection_is_accepted` asserts HTTP 202
       for the same post without it. `TestPublicAddressingFields` in
       `test/adapters/driving/fastapi/routers/actors/test_inbox.py` asserts that the
-      collection named as an object's `id` or a Link's `href` counts too.
+      collection named as an object's `id` or a Link's `href` counts too, and
+      `test_a_parsed_link_or_collection_naming_the_collection_counts` asserts it for
+      a body read through the parse edge.
       `test_the_public_collection_is_read_in_each_as2_spelling` in
       `test/wire/as2/test_reference_fields_are_uris.py`
       asserts that each spelling passes the parse edge's URI check.
