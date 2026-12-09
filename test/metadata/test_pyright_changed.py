@@ -287,3 +287,17 @@ def test_a_large_slice_runs_pyright_without_a_heavy_check_slot() -> None:
     """No slice waits in the host's slot queue (#7207)."""
     files = [f"test/test_{i}.py" for i in range(1000)]
     assert pyright_argv(files) == [*PYRIGHT_ARGV, *files]
+
+
+@pytest.mark.spec("PAD-18-026")
+def test_the_command_runs_a_large_selection_without_a_slot(
+    branch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``main`` itself adds no slot wrapper around a large selection (#7207)."""
+    files = [f"src/m{i:03}.py" for i in range(150)]
+    _touch(branch, *files)
+    calls = _record_calls(monkeypatch)
+
+    pyright_changed.main([])
+
+    assert calls == [([*PYRIGHT_ARGV, *files], branch)]

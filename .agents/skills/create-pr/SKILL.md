@@ -364,9 +364,9 @@ generated-file sync, front matter, ADR index, spec-lint, Markdown and workflow
 checks — the ones that answer in a few minutes — on whatever PR type this is,
 and pyright on the branch's changed files. It runs none of CI's expensive
 checks: whole-project pyright, the spec-corpus suite, the guard tests and the
-site build are CI's, and the required `CI gate` judges the
-jobs that run them (PAD-18-023, PAD-18-031). The tree must be clean: commit
-every fix from Phases 3 and 3b first.
+site build are CI's, and the required `CI gate` judges the jobs that run them
+(PAD-18-023, PAD-18-031). The tree must be clean: commit every fix from Phases
+3 and 3b first.
 
 ```bash
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
