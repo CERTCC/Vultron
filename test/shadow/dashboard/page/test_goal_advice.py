@@ -21,6 +21,7 @@ from test.measure.history.builders import (
     two_vendors_ledger,
 )
 from test.shadow.dashboard._support import TIMEOUT, texts
+from vultron.measure.advice import GROUP_ORDER
 from vultron.shadow.dashboard.page.goal_advice import WHOSE_KEY
 from vultron.shadow.dashboard.view import goal_advice as gv
 
@@ -97,7 +98,7 @@ def test_the_groups_come_in_order_each_option_with_its_tables(
     """AC-2, AC-4: the group headings in order; each option shows its
     desiderata and what has to go right."""
     markdowns = texts(page.markdown)
-    headings = [f"**{gv.GROUP_TITLES[g]}**" for g in gv.GROUP_ORDER]
+    headings = [f"**{gv.GROUP_TITLES[g]}**" for g in GROUP_ORDER]
     positions = [markdowns.index(h) for h in headings]
     assert positions == sorted(positions)
     assert "**What has to go right**" in markdowns
@@ -223,7 +224,7 @@ def test_an_option_that_leaves_nothing_in_play_says_nothing_is_needed() -> (
     """An option whose desiderata are all settled needs nothing."""
     at = AppTest.from_string(
         """
-from vultron.measure.advice import CaseGoals, OptionJudgment, compare_judgments
+from vultron.measure.advice import CaseGoals, OptionJudgment
 from vultron.shadow.dashboard.page.goal_advice import _show_goal_advice
 from test.measure.advice.cases import CASES
 
