@@ -52,7 +52,11 @@ from vultron.core.behaviors.call_out.bundles.case_content_offer import (
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.actor import VultronOrganization, VultronService
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
-from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
+from vultron.core.models.case_reference import (
+    CaseReference,
+    CaseReferenceLink,
+    CaseReferenceVisibility,
+)
 from vultron.core.models.use_case_result import ActivityResult, HandlerResult
 from vultron.core.models.vulnerability_item import (
     NoteCategory,
@@ -132,6 +136,7 @@ def _reference() -> CaseReference:
         id_=f"{CASE_ID}/references/offered",
         url=CaseReferenceLink(href="https://example.org/patches/widget"),
         name="Vendor patch",
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         context=CASE_ID,
     )
 
@@ -311,12 +316,17 @@ def ports(dl: SqliteDataLayer) -> dict[str, Any]:
 
 
 def offer_of(
-    kind: OfferKind, sender: str = OFFERER_ID, offer_id: str = ""
+    kind: OfferKind,
+    sender: str = OFFERER_ID,
+    offer_id: str = "",
+    *,
+    record: VulnerabilityItem | CaseReference | None = None,
 ) -> as_Offer:
+    """An offer of *record* (default: the kind's own record)."""
     if kind is ITEM_UPDATE:
         return update_offer_of(sender=sender, offer_id=offer_id)
     return kind.build_offer(
-        kind.record(),
+        record if record is not None else kind.record(),
         target=CASE_ID,
         actor=sender,
         to=[CASE_MANAGER_ID],
@@ -426,8 +436,10 @@ def decide(
 
 
 def run_offer_trigger(
-    dl: SqliteDataLayer, kind: OfferKind, actor_id: str
+    dl: SqliteDataLayer, kind: OfferKind, actor_id: str, **reference: Any
 ) -> ActivityResult:
+    """Run *kind*'s offer trigger as *actor_id*; *reference* overrides a
+    reference offer's request fields, such as its visibility."""
     if kind is ITEM_UPDATE:
         use_case: SvcActivityTriggerBase = (
             SvcOfferVulnerabilityItemUpdateUseCase(
@@ -457,11 +469,17 @@ def run_offer_trigger(
     else:
         use_case = SvcOfferCaseReferenceToCaseUseCase(
             dl,
-            OfferCaseReferenceToCaseTriggerRequest(
-                actor_id=actor_id,
-                case_id=CASE_ID,
-                url=CaseReferenceLink(href="https://example.org/patches/w"),
-                name="Vendor patch",
+            OfferCaseReferenceToCaseTriggerRequest.model_validate(
+                {
+                    "actor_id": actor_id,
+                    "case_id": CASE_ID,
+                    "url": CaseReferenceLink(
+                        href="https://example.org/patches/w"
+                    ),
+                    "name": "Vendor patch",
+                    "visibility": "public_not_disclosing",
+                    **reference,
+                }
             ),
             **ports(dl),
             clock=SystemClock(),

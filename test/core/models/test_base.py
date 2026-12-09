@@ -1,9 +1,9 @@
 """Tests for CoreObject base class and domain model inheritance."""
 
-from typing import Any
+from typing import Any, Self
 
 import pytest
-from pydantic import ValidationError
+from pydantic import ValidationError, model_validator
 
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.future_dates import FAR_FUTURE
@@ -15,7 +15,7 @@ from vultron.core.models.activity import (
     VultronOffer,
 )
 from vultron.core.models.actor import VultronService
-from vultron.core.models.base import CoreObject
+from vultron.core.models.base import CoreObject, ValidatedAssignmentMixin
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_status import CaseStatus
@@ -272,3 +272,90 @@ def test_vultron_case_rewrites_status_context_to_case_id() -> None:
     status = case.case_statuses[0]
     assert isinstance(status, CaseStatus)
     assert status.context == case.id_
+
+
+# ---------------------------------------------------------------------------
+# A refused assignment keeps the earlier value (ARCH-21-010)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.spec("ARCH-21-010")
+def test_a_value_a_field_rule_refuses_is_not_kept() -> None:
+    """Pydantic keeps a value a field rule refuses out of the model; the
+    rollback must not disturb that (ARCH-21-010)."""
+    note = make(VultronNote, content="Held")
+    fields_set = set(note.model_fields_set)
+
+    with pytest.raises(ValidationError):
+        note.content = ""
+
+    assert note.content == "Held"
+    assert note.model_fields_set == fields_set
+
+
+class _Gate(ValidatedAssignmentMixin):
+    """Two flags a model rule refuses together, *how* naming the error."""
+
+    a: bool = False
+    b: bool
+    how: str = "value"
+
+    @model_validator(mode="after")
+    def _not_both(self) -> Self:
+        if self.a and self.b:
+            if self.how == "runtime":
+                raise RuntimeError("both flags")
+            raise ValueError("both flags")
+        return self
+
+
+@pytest.mark.spec("ARCH-21-010")
+def test_a_value_a_model_rule_refuses_is_not_kept() -> None:
+    """A ``mode="after"`` validator runs once the value is written, so the
+    write is undone when it refuses."""
+    gate = _Gate(a=True, b=False)
+    fields_set = set(gate.model_fields_set)
+
+    with pytest.raises(ValidationError, match="both flags"):
+        gate.b = True
+
+    assert gate.b is False
+    assert gate.model_fields_set == fields_set
+    assert gate.model_dump()["b"] is False
+
+
+@pytest.mark.spec("ARCH-21-010")
+def test_an_accepted_assignment_is_kept_and_recorded_as_set() -> None:
+    gate = _Gate(b=False)
+
+    gate.a = True
+
+    assert gate.a is True
+    assert "a" in gate.model_fields_set
+
+
+@pytest.mark.spec("ARCH-21-010")
+def test_a_value_refused_by_an_unwrapped_error_is_not_kept() -> None:
+    """A validator error Pydantic does not wrap refuses the value too."""
+    gate = _Gate(a=True, b=False, how="runtime")
+
+    with pytest.raises(RuntimeError):
+        gate.b = True
+
+    assert gate.b is False
+
+
+@pytest.mark.spec("ARCH-21-010")
+def test_a_refused_value_for_a_field_the_model_did_not_hold_is_dropped() -> (
+    None
+):
+    """A model built without validation may hold no value for a field; a
+    refused assignment leaves it holding none."""
+    gate = _Gate.model_construct(a=True)
+    assert "b" not in gate.__dict__
+
+    with pytest.raises(ValidationError):
+        gate.b = True
+
+    assert "b" not in gate.__dict__
+    assert "b" not in gate.model_fields_set
