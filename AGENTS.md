@@ -132,7 +132,7 @@ and dispatcher routing.
   write each item as rule + reason + one citation, never the backstory; update
   frontmatter when you edit a note (NF-06-001). Read
   `.agents/skills/shared/notes-writing-guide.md` before adding to any note.
-- Use `markdownlint-cli2` for linting; see Miscellaneous tips for commands
+- Lint with `markdownlint-cli2` (see Miscellaneous tips)
 
 ### Logging Requirements
 
