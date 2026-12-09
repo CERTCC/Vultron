@@ -24,6 +24,7 @@ module (CM-21-002), and it is easier to hold onto when the role lookups are not
 interleaved with participant creation and status-transition helpers.
 """
 
+from vultron.core.behaviors.id_keys import id_scoped_key
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.participants._lookup import iter_case_participants
@@ -74,9 +75,10 @@ def suggested_roles_key(recommendation_id: str) -> str:
     """Return the blackboard key holding the roles offered for a recommendation.
 
     The recommend-actor tree keeps the roles it evaluated for one received
-    Offer under a key namespaced by the Offer's id segment, so concurrent
-    recommendations do not overwrite each other (CONCERN-1335).  The writer
+    Offer under a key scoped by the Offer's whole id, so concurrent
+    recommendations do not overwrite each other (CONCERN-1335), even when
+    their ids share a last path segment (MV-05-002).  The writer
     (``EvaluateDefaultRolesNode``) and every reader derive the key here.  The
     key has no leading slash; a port remapping prefixes one.
     """
-    return f"suggested_roles_{recommendation_id.rsplit('/', maxsplit=1)[-1]}"
+    return id_scoped_key("suggested_roles", recommendation_id)

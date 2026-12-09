@@ -173,9 +173,9 @@ class EmitOfferCaseParticipantToOwnerNode(EmitsWithComposedCommit):
     of the transformed ``Offer(CaseParticipant)`` so the Case Owner can
     decide on the suggestion with the recommender's evidence (CM-16-020).
 
-    Reads ``suggested_roles_{recommendation_id_segment}`` from the blackboard
-    (namespaced per BTND-03-004); falls back to ``[CVDRole.VENDOR]`` when the
-    key is absent.
+    Reads ``suggested_roles_{id_hash}`` (``suggested_roles_key``) from the
+    blackboard (namespaced per BTND-03-004); falls back to
+    ``[CVDRole.VENDOR]`` when the key is absent.
 
     The Offer is queued and then committed, in one act (ADR-0119, CM-16-010,
     OX-03-002).

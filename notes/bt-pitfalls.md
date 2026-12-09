@@ -17,6 +17,7 @@ related_specs:
   - specs/case-management.yaml
   - specs/case-proposal.yaml
   - specs/code-style.yaml
+  - specs/message-validation.yaml
   - specs/received-status-handling.yaml
   - specs/participant-case-replica.yaml
 related_notes:
@@ -257,7 +258,7 @@ that finds no CASE_MANAGER.
 - A key the *caller* passes as a `context_data` kwarg is managed and restored; a
   key a node writes mid-tree is not, unless listed in `managed_keys` (next
   section). Name the key form, not the noun: the namespaced
-  `suggested_roles_{id_segment}` written by `EvaluateDefaultRolesNode` is
+  `suggested_roles_{id_hash}` written by `EvaluateDefaultRolesNode` is
   node-owned and follows this rule, cleared through its port.
 - Consumers treat `KeyError` (never written) and `None` (cleared) alike as no-op
   (BT-17-004).
@@ -369,11 +370,13 @@ the phase that failed. Ratchet:
 
 An inter-node handoff key in a tree factory that can run concurrently for several
 messages of one type MUST carry the execution-scoped correlation id:
-`{noun}_{id_segment}`, where `id_segment` is the last `/`-segment of an HTTP id
-(or last `:`-segment of a URN), matching the `object_{id_segment}` keys in
-`helpers/object_nodes.py`. A flat key is overwritten by the concurrent instance
-before the downstream reader runs (BTND-03-004). When namespacing, audit every `register_key`
-in the affected subtree, not only the key the issue names.
+`{noun}_{id_hash}`, built by `id_scoped_key(noun, id)` in
+`vultron/core/behaviors/id_keys.py`, as the `object_{id_hash}` keys in
+`helpers/object_nodes.py` are. A flat key is overwritten by the concurrent instance
+before the downstream reader runs (BTND-03-004). The key hashes the whole id, never
+its last segment: ids are opaque, and two senders' ids can end alike (MV-05-002).
+When namespacing, audit every `register_key` in the affected subtree, not only the
+key the issue names.
 
 ---
 

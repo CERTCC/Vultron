@@ -24,7 +24,7 @@ label that is never stored, compared or sent, is listed in
 :data:`URI_LEVEL_READS` with its reason.  Every other site deconstructs an
 id: it builds an id, a blackboard key or message text from the id's last
 path segment, so two ids that share a last segment collide.  The test
-that no such site remains is held as a strict xfail until they are gone.
+below holds that no such site exists.
 """
 
 import ast
@@ -75,11 +75,6 @@ URI_LEVEL_READS: dict[tuple[str, str], str] = {
         " compared or sent"
     ),
 }
-
-_HELD = (
-    "MV-05-002: core builds blackboard keys from the last path segment of"
-    " an id, as BTND-03-004 and BTND-03-008 prescribe. Tracked by #7054."
-)
 
 
 class _IdSlicingSites(ast.NodeVisitor):
@@ -177,7 +172,6 @@ def test_every_allowed_uri_level_read_is_still_seen() -> None:
     assert set(URI_LEVEL_READS) <= _core_sites()
 
 
-@pytest.mark.xfail(strict=True, reason=_HELD)
 @pytest.mark.spec("MV-05-002")
 def test_core_takes_no_object_id_apart() -> None:
     deconstructions = sorted(_core_sites() - set(URI_LEVEL_READS))

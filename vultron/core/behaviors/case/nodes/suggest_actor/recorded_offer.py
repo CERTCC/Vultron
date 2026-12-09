@@ -39,6 +39,7 @@ from py_trees.common import Status
 from py_trees.ports import PortInformation
 
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
+from vultron.core.behaviors.id_keys import id_scoped_key
 from vultron.core.models.actor_recommendation_record import (
     ActorRecommendationRecord,
 )
@@ -83,11 +84,11 @@ class UnrecordedOfferAnswerError(VultronRefusalError):
 def recorded_offer_answer_key(answer_id: str) -> str:
     """The blackboard key holding the recorded Offer for one answer.
 
-    Namespaced by the answer's id segment, as ``suggested_roles_key`` is, so
-    one answer's lookup never reads another's.  No leading slash; a port
-    remapping prefixes one.
+    Scoped by the answer's whole id, as ``suggested_roles_key`` is, so one
+    answer's lookup never reads another's (MV-05-002).  No leading slash; a
+    port remapping prefixes one.
     """
-    return f"recorded_offer_answer_{answer_id.rsplit('/', maxsplit=1)[-1]}"
+    return id_scoped_key("recorded_offer_answer", answer_id)
 
 
 def _ref_id(value: object) -> object:

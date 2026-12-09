@@ -141,7 +141,7 @@ with structure:
 - **Parameterization**: nodes take configuration as constructor parameters and
   per-act values from named blackboard keys (BTND-01-008, BTND-01-009), never
   from global state, environment variables, or implicit context.
-- **Blackboard keys**: `{noun}_{id_segment}`, no slashes (see
+- **Blackboard keys**: `{noun}_{id_hash}`, no slashes (see
   `notes/bt-integration.md` § "Design Rules for New Trees").
 - **ActorConfig-driven roles**: the local actor's default CVD roles come from
   `ActorConfig` (`vultron/config/actor.py`, outside `vultron/demo/`, so nodes may
