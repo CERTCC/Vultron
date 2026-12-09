@@ -32,9 +32,11 @@ from pydantic import (
 )
 
 from vultron.core.models._helpers import timestamp_serializer
+from vultron.core.models.embargo_termination import ThreatSignal
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.public_state_basis import (
     MadePublicBy,
+    MadePublicHow,
     PublicStateBasis,
 )
 from vultron.core.states.cs_invariants import CSEvent
@@ -179,6 +181,13 @@ class PublicStateObservation(BaseModel):
             raise ValueError("; ".join(problems))
         return self
 
+    def _basis_as_read(self) -> PublicStateBasis:
+        """The basis, or for a flag raised with none, the unknown basis it
+        reads as (RSH-09-015, RSH-09-019)."""
+        if self.basis is not None:
+            return self.basis
+        return PublicStateBasis.unknown(ThreatSignal(self.signal.value))
+
     @computed_field
     @property
     def made_public_by(self) -> MadePublicBy | None:
@@ -188,8 +197,15 @@ class PublicStateObservation(BaseModel):
         (SDO-03-013); ``UNKNOWN`` for P or X with no basis, or a basis that
         states no "who" (RSH-09-015).
         """
-        if self.signal is CSEvent.A:
-            return None
-        if self.basis is None or self.basis.made_public_by is None:
-            return MadePublicBy.UNKNOWN
-        return self.basis.made_public_by
+        return self._basis_as_read().read_made_public_by()
+
+    @computed_field
+    @property
+    def made_public_how(self) -> MadePublicHow | None:
+        """How the observation says the information was made public.
+
+        ``None`` for observed attacks (SDO-03-017); ``UNKNOWN`` for P or X
+        with no basis, or a basis that states no "how" (RSH-09-019).  As
+        stated otherwise: no measure judges it (ADR-0236).
+        """
+        return self._basis_as_read().read_made_public_how()

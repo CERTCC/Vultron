@@ -46,17 +46,19 @@ Each basis has these fields:
 |---|---|
 | `signal` | The flag it explains: `P`, `X` or `A`. |
 | `madePublicBy` | Who made the information public: `SENDER`, `PARTICIPANT`, `OUTSIDE` or `UNKNOWN`. A sender should state it for `P` and `X` (SDO-03-012), and a basis for `P` or `X` that states none reads as `UNKNOWN`. A sender should not state it for `A`, because attacks are observed, not published (SDO-03-013). |
+| `madePublicHow` | How the information was made public: `DELIBERATE`, `UNINTENTIONAL` or `UNKNOWN`. It is independent of `madePublicBy`: "who" says whose act it was, and "how" says whether that act meant to publish ([ADR-0236](../../adr/0236-a-public-state-basis-states-whether-it-was-made-public-on-purpose-and-a-publishers-own-deliberate-publication-is-graded-as-its-choice.md)). A sender may state it for `P` and `X` (SDO-03-016), and a basis for `P` or `X` that states none reads as `UNKNOWN` (RSH-09-019). A sender should not state it for `A` (SDO-03-017). |
 | `participant` | The actor id of the participant that made it public. A `PARTICIPANT` basis has one, and no other basis does (SDO-03-015). |
 | `summary` | Optional. A human account the protocol does not read. |
 | `evidence` | Optional. Evidence links, each a `CaseReference` whose Link carries the CVE reference tags as its `rel`. |
 
-The receiver refuses only a basis it cannot read: an unknown `signal` or `madePublicBy` value, or a `participant` named or missing against `madePublicBy` (RSH-09-014).
-It records every other basis as stated, and refuses no status for what its bases observe (RSH-09-017).
-A raised flag with no basis reads as made public by an unknown party (RSH-09-015).
+The receiver refuses only a basis it cannot read: an unknown `signal`, `madePublicBy` or `madePublicHow` value, or a `participant` named or missing against `madePublicBy` (RSH-09-014).
+It records every other basis as stated, and refuses no status for what its bases observe, its "how" included (RSH-09-017, RSH-09-020).
+A raised flag with no basis reads as made public by an unknown party, in a way not known (RSH-09-015, RSH-09-019).
 What the observations mean is left to the Case Manager or Case Owner.
 The measures attribute no breach to a participant: they keep every basis beside the others, as perspectives on one breach (CEH-08-009).
 The CASE_MANAGER records the participant status with its bases as received.
 The case status it adopts from that report carries the same basis, except that `SENDER` becomes `PARTICIPANT` with the reporter's actor id, so the case status does not read as the CASE_MANAGER's own publication (RSH-09-016, RSH-09-018).
+The `madePublicHow` stays as the reporter stated it (RSH-09-021).
 Whether the `evidence` becomes the case's own references is the Case Owner's choice (CM-34-012).
 The reference implementation adds each one the case does not hold yet, as described in [Add a case reference](case_management.md#add-case-reference-to-case) (CM-34-013, CM-34-014).
 
@@ -69,6 +71,7 @@ The reference implementation adds each one the case does not hold yet, as descri
     {
       "signal": "X",
       "madePublicBy": "SENDER",
+      "madePublicHow": "DELIBERATE",
       "summary": "We published a proof-of-concept exploit.",
       "evidence": [
         {

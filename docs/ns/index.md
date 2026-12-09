@@ -93,6 +93,7 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `logIndex` | plain | The position of an entry in its case's ledger, counting from 0; -1 in a ledger position that names no entry |
 | `logObjectId` | iri | The id of the activity or object a case ledger entry records |
 | `madePublicBy` | plain | Who made a vulnerability or its exploit public: SENDER, PARTICIPANT, OUTSIDE or UNKNOWN |
+| `madePublicHow` | plain | How a vulnerability or its exploit was made public: DELIBERATE, UNINTENTIONAL or UNKNOWN |
 | `maximumDuration` | plain | The longest embargo duration an actor accepts, as an ISO 8601 duration |
 | `minimumDuration` | plain | The shortest embargo duration an actor accepts, as an ISO 8601 duration |
 | `notes` | list of iri | The ids of the Notes attached to a case, in the order added |

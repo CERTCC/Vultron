@@ -189,7 +189,10 @@ A coordinated publication by a participant and a leak are different causes, but 
 A participant reports public awareness with a case status update that sets P.
 The update can state a public-state basis for P: who made the information public, with evidence links in the case's reference format ([ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)).
 The "who" is the sender, another participant that the basis names, someone outside the case, or unknown.
-A status that sets P with no basis reads as unknown.
+The basis can also state how the information was made public: deliberately, unintentionally, or in a way not known ([ADR-0236](../../adr/0236-a-public-state-basis-states-whether-it-was-made-public-on-purpose-and-a-publishers-own-deliberate-publication-is-graded-as-its-choice.md)).
+The "how" is independent of the "who": a sender can say that it made the information public itself, by mistake.
+A status that sets P with no basis reads as unknown, for both the "who" and the "how", and so does a basis that states no "how".
+The case history keeps the "how" as stated beside the "who", and no measure reads it.
 
 Each basis is its sender's observation.
 "I posted this" and "I saw this posted" are both true, and either shows that the information is public.
@@ -290,7 +293,7 @@ A measure of the time from an offer to its expiry must get the expiry time from 
 
 A participant can learn of public awareness, a public exploit, or attacks.
 The participant then reports this information in its own status update.
-The status update can also say who made the information public and link evidence for it, in its public-state basis ([Public-state basis](../../reference/messages/cs.md#public-state-basis)).
+The status update can also say who made the information public, and how, and link evidence for it, in its public-state basis ([Public-state basis](../../reference/messages/cs.md#public-state-basis)).
 The CASE_MANAGER ledgers the status update with the claimed time of the participant.
 
 The PXA state of the case changes only when the CASE_MANAGER adopts the report.

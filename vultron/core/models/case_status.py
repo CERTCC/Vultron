@@ -159,8 +159,8 @@ class CaseStatus(CoreObject):
         """Every basis this status states for *signal*, as stated.
 
         A raised flag with none stated reads as made public by an unknown
-        party (RSH-09-015); a flag the status does not raise has only the
-        bases it states, possibly none.
+        party, in a way not known (RSH-09-015, RSH-09-019); a flag the
+        status does not raise has only the bases it states, possibly none.
         """
         if signal in threat_signals_of(self.pxa.state):
             return bases_for(self.public_state_basis, signal)

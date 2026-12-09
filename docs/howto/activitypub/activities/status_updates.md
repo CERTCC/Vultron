@@ -113,11 +113,13 @@ That is Attacks Observed (CA).
 You can add a `publicStateBasis` to the embedded case status, with an entry for each thing you observed.
 You can give more than one entry for a flag, for example one saying you posted it and one saying you saw it posted elsewhere, each with its link.
 For `P` and `X`, set `madePublicBy` to say who made the information public: `SENDER` if you did, `PARTICIPANT` with the other participant's actor id in `participant`, `OUTSIDE` for someone outside the case, or `UNKNOWN`.
-Leave `madePublicBy` out of a basis for `A`, because attacks are observed, not published.
+You can also set `madePublicHow` for `P` and `X` to say how it was made public: `DELIBERATE` if it was published on purpose, `UNINTENTIONAL` if it leaked or was published by mistake, or `UNKNOWN`.
+It is separate from `madePublicBy`: you can say you made it public yourself, by mistake.
+Leave `madePublicBy` and `madePublicHow` out of a basis for `A`, because attacks are observed, not published.
 Each entry can add a `summary` and `evidence` links, each a `CaseReference`.
 The Case Owner decides whether your evidence links become references of the case, and may delegate that choice to the CASE_MANAGER (CM-34-012).
 The reference implementation delegates it, and its CASE_MANAGER adds each link the case does not hold yet (CM-34-013).
-A flag you raise with no basis reads as made public by an unknown party, and your status is not refused for what your bases say (RSH-09-015, RSH-09-017).
+A flag you raise with no basis reads as made public by an unknown party, in a way not known, and your status is not refused for what your bases say (RSH-09-015, RSH-09-017, RSH-09-019, RSH-09-020).
 Link evidence for each flag you raise, so the Case Owner can judge your claim (RSH-07-008).
 Unless you are the Case Owner, a claim with no evidence, or with evidence that is not verified to support it, is declined: it stays on your record, but the case does not adopt it and its embargo stays in force (RSH-07-009).
 The reference implementation counts evidence for `X` as evidence for `P` too, and does not yet check what your evidence says: it treats any evidence you link as verified (RSH-07-010).

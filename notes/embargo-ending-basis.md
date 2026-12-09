@@ -12,9 +12,9 @@ description: >
   The rest of the plan for ADR-0226, whose status basis, teardown cause,
   outlive goal, breach record and evidence lift are built: the demos publish
   only after a normal end. A basis also states whether the information was
-  made public on purpose, and the hindsight marks grade a publisher's own
-  deliberate publication as its choice (ADR-0236). Holds each ruling with its
-  reason.
+  made public on purpose, which is built; the hindsight marks grading a
+  publisher's own deliberate publication as its choice is not (ADR-0236).
+  Holds each ruling with its reason.
 related_specs:
   - specs/status-dimension-objects.yaml
   - specs/received-status-handling.yaml
@@ -142,8 +142,9 @@ references (CM-34-012 to CM-34-014). What follows is the rest.
 ## Deliberate Publication and Leaks (ADR-0236)
 
 The hindsight marks grade the step that makes the public aware (P) by a fact
-the basis adds: whether the information was made public on purpose. Nothing
-below is built yet.
+the basis adds: whether the information was made public on purpose. The field
+is built (SDO-03-016, SDO-03-017, RSH-09-019 to RSH-09-021); the grading is
+not.
 
 ### Rulings and Their Reasons
 
@@ -184,21 +185,14 @@ below is built yet.
 
 ### Order
 
-- **The field first.** The model, wire form and receiver carry "how"; the
-  measures read nothing new yet.
-- **The grading second**, after the field: the hindsight marks read the
-  publisher's own status and its consent at that step.
+- **The grading reads the built field**: the hindsight marks read
+  `PublicStateBasis.made_public_how` on the publisher's own status, and its
+  consent at that step.
 
 ### Requirement Text the Work Adds
 
 IDs are proposals; each Task takes the next free ID in the named group.
 
-- SDO-03: A public-state basis for P or X MAY state how the information was
-  made public: deliberately, unintentionally, or not known. A basis for A
-  SHOULD NOT state how.
-- RSH-09: A receiver MUST read a basis for P or X that states no "how" as made
-  public in a way not known, and MUST NOT refuse a status for the "how" a basis
-  states.
 - SHD-09: The step that makes the public aware MUST be graded as a
   participant's publication when that participant's own status states that it
   made the information public, deliberately. SHD-09-013 takes precedence.

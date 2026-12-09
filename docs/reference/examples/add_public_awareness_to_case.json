@@ -27,7 +27,8 @@
       {
         "signal": "P",
         "madePublicBy": "OUTSIDE",
-        "summary": "A news site wrote about the vulnerability.",
+        "madePublicHow": "UNINTENTIONAL",
+        "summary": "A news site wrote about a leaked draft advisory.",
         "evidence": [
           {
             "id": "https://vultron.example/cases/1/evidence/1",
@@ -57,7 +58,7 @@
       "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
       "proofPurpose": "assertionMethod",
       "created": "2026-06-01T19:12:00.000000+00:00",
-      "proofValue": "zsuSuFJ7VmRA8NRGePp5dxEinLRYUKbzEzefbfB3c8zD5H5ieJ3TVEU4FnKYWUe7eEwLjFEVVHkYyWDEbg9Z8SCo"
+      "proofValue": "zannEZEDtfUyLBDfY35GKq7kJodkvoF8YUh83V64boYB8LGvZcPzYmvS2xa3zXRaZMTRLTUhknipK3RRMnPcUdaN"
     }
   },
   "proof": {
@@ -71,6 +72,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z2gn5EWRzppwUTurH8NoqvwAh4HNhxAUWvp7xKzwRvrAXNw1y5KTLZsyGZohnuNBu34GsoL2ZJ4ynHWghyqhyLdit"
+    "proofValue": "z34zvHatwYVpdCWz16Z2fsUU7HyYwZ3KQ8X2nYQbUyqVWFPWV9xF2hTpFt7njMgGVWsCHM3h8BjAZaH1GHkGRA5e9"
   }
 }

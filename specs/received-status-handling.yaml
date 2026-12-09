@@ -1898,8 +1898,8 @@ groups:
     kind: protocol
     statement: >-
       At the parse edge, a receiver MUST refuse a `CaseStatus` with a public-state
-      basis it cannot read: an unknown signal or "who" value, or a participant
-      named or missing against its "who" value.
+      basis it cannot read: an unknown signal, "who" or "how" value, or a
+      participant named or missing against its "who" value.
     rationale: >-
       A basis that cannot be read says nothing a record could keep. Every other basis
       is an observation and is recorded (RSH-09-017).
@@ -2013,6 +2013,81 @@ groups:
       spec_id: RSH-09-016
     adr:
     - ADR-0226
+    stories:
+    - story_2022_018
+    - story_2022_019
+    - story_2022_081
+  - id: RSH-09-019
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A receiver MUST read a raised P or X flag that a `CaseStatus` states no basis
+      for, and a basis for P or X that states no "how", as made public in a way not
+      known.
+    rationale: >-
+      A "how" is optional, so a missing one carries no claim about whether the
+      information was made public on purpose (ADR-0236). A peer that sends none is
+      read, not refused, as one that sends no "who" is (RSH-09-015).
+    verification: >-
+      `test/core/models/test_public_state_basis.py::test_a_basis_for_p_or_x_that_states_no_how_reads_as_not_known`
+      and `test_a_raised_flag_with_no_basis_reads_as_unknown`;
+      `test/measure/history/test_public_state_basis.py::test_the_how_a_basis_states_is_carried_as_stated`
+      and `test_a_flag_raised_with_no_basis_reads_as_made_public_in_a_way_not_known`
+      read the case event history's observations the same way.
+    relationships:
+    - rel_type: extends
+      spec_id: RSH-09-015
+    adr:
+    - ADR-0236
+    stories:
+    - story_2022_018
+    - story_2022_019
+    - story_2022_081
+  - id: RSH-09-020
+    priority: MUST_NOT
+    kind: protocol
+    statement: >-
+      A receiver MUST NOT refuse a status for the "how" its public-state bases
+      state: any "how" beside any "who" or none, or a "how" in a basis for A.
+    rationale: >-
+      A "how" is its sender's observation, recorded as stated like every other part
+      of a basis (ADR-0236). What it means is the Case Manager's or Case Owner's
+      call, so a "how" a reader doubts, such as a breach stated as unintentional, is
+      recorded, not refused.
+    verification: >-
+      `test/core/models/test_public_state_basis.py::test_the_parse_edge_records_every_observation_as_stated`
+      admits one `Add(ParticipantStatus)` per form, and
+      `test_a_basis_for_a_that_states_a_how_is_kept` builds one for A.
+    relationships:
+    - rel_type: extends
+      spec_id: RSH-09-017
+    adr:
+    - ADR-0236
+    stories:
+    - story_2022_018
+    - story_2022_019
+    - story_2022_081
+  - id: RSH-09-021
+    priority: MUST
+    kind: protocol
+    statement: >-
+      The CASE_MANAGER MUST keep the "how" of a received status's public-state basis
+      as stated on the case status it adopts from that status, including when it
+      names the sender as another participant.
+    rationale: >-
+      The "how" is the reporter's statement about its own act, so naming the
+      reporter by actor id changes who the basis names, never what it says (ADR-0236,
+      RSH-09-018).
+    verification: >-
+      `test/core/models/test_public_state_basis.py::test_naming_the_sender_keeps_the_how_as_stated`,
+      and `test/core/use_cases/received/test_ledger_replay_convergence.py::test_a_replica_follows_the_basis_of_an_adopted_case_status`
+      round-trips the adopted case status, with each "how", through the
+      CASE_MANAGER's DataLayer and a replica's.
+    relationships:
+    - rel_type: extends
+      spec_id: RSH-09-018
+    adr:
+    - ADR-0236
     stories:
     - story_2022_018
     - story_2022_019

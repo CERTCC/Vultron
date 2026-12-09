@@ -28,6 +28,7 @@ from vultron.core.models.dimensions import (
 from vultron.core.models.embargo_termination import ThreatSignal
 from vultron.core.models.public_state_basis import (
     MadePublicBy,
+    MadePublicHow,
     PublicStateBasis,
 )
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
@@ -90,12 +91,18 @@ def _evidence(number: int, href: str, tag: str) -> as_CaseReference:
 
 
 def _public_awareness_basis() -> list[PublicStateBasis]:
-    """The public learned of the vul from a news story outside the case."""
+    """The public learned of the vul from a news story outside the case.
+
+    Someone outside the case made it public, and the story says the advisory
+    leaked, so the "how" is ``UNINTENTIONAL``: "who" and "how" are separate
+    statements (SDO-03-016, ADR-0236).
+    """
     return [
         PublicStateBasis(
             signal=ThreatSignal.P,
             made_public_by=MadePublicBy.OUTSIDE,
-            summary="A news site wrote about the vulnerability.",
+            made_public_how=MadePublicHow.UNINTENTIONAL,
+            summary="A news site wrote about a leaked draft advisory.",
             evidence=[
                 _evidence(
                     1,
@@ -110,9 +117,11 @@ def _public_awareness_basis() -> list[PublicStateBasis]:
 def _exploit_public_basis() -> list[PublicStateBasis]:
     """The sender published a proof-of-concept exploit itself.
 
-    As the sender states it, the "who" is ``SENDER`` (SDO-03-012); on the
-    case status the CASE_MANAGER adopts from it, the sender is named by
-    actor id (RSH-09-018, :meth:`PublicStateBasis.naming_sender`).
+    As the sender states it, the "who" is ``SENDER`` (SDO-03-012) and the
+    "how" ``DELIBERATE`` (SDO-03-016); on the case status the CASE_MANAGER
+    adopts from it, the sender is named by actor id and the "how" kept
+    (RSH-09-018, RSH-09-021, :meth:`PublicStateBasis.naming_sender`).  The P
+    basis states no "how", so it reads as not known (RSH-09-019).
     """
     return [
         PublicStateBasis(
@@ -121,6 +130,7 @@ def _exploit_public_basis() -> list[PublicStateBasis]:
         PublicStateBasis(
             signal=ThreatSignal.X,
             made_public_by=MadePublicBy.SENDER,
+            made_public_how=MadePublicHow.DELIBERATE,
             summary="We published a proof-of-concept exploit.",
             evidence=[
                 _evidence(
@@ -132,7 +142,8 @@ def _exploit_public_basis() -> list[PublicStateBasis]:
 
 
 def _attacks_observed_basis() -> list[PublicStateBasis]:
-    """Attacks were seen; A carries evidence, and no "who" (SDO-03-013)."""
+    """Attacks were seen; A carries evidence, and no "who" or "how"
+    (SDO-03-013, SDO-03-017)."""
     return [
         PublicStateBasis(
             signal=ThreatSignal.A,
