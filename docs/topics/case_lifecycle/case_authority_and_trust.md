@@ -98,8 +98,8 @@ For a claim from any participant other than the Case Owner, adoption waits for t
 
 So that the Case Owner can judge the claim, the participant states a basis for each flag it raises, and the basis links the evidence as case references ([RSH-07-008](../../reference/vultron-spec/requirements/message-processing.md#rsh-07-008), [ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)).
 The tags on each reference say what kind of resource it is, such as an exploit or a media report ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)).
-A link alone does not show that a claim is true, so the evidence must also be verified to support the claim.
-The Case Owner's authorization has three outcomes for a claim ([RSH-07-009](../../reference/vultron-spec/requirements/message-processing.md#rsh-07-009)):
+A link alone does not show that a claim is true, so the evidence must also be verified to support the claim ([RSH-07-009](../../reference/vultron-spec/requirements/message-processing.md#rsh-07-009)).
+The Case Owner's authorization has three outcomes for a claim:
 
 - The evidence is present and verified: the claim can be adopted.
 - The evidence is present but not verified: the claim is declined.
