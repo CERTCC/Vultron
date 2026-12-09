@@ -350,6 +350,13 @@ advises and never acts; a hindsight mark grades a step by the case advice open b
 it.
 *Avoid*: move advice, recommendation
 
+**View** (case advice sense):
+Whose options the case advice lists, set by one picker: the whole case, or one
+participant, which lists only the options it controls. Every view judges the options
+on the whole case's desiderata, and shows a shared desideratum in one row for each
+reading among the vendors' copies, naming the vendors that share it.
+*Avoid*: perspective, desiderata picker
+
 **Scope** (case advice sense):
 One vendor in the case, notified or not, holding the desiderata about that vendor,
 each group of equivalent desiderata once.

@@ -50,11 +50,17 @@ from vultron.measure.baselines import EventKind
 from vultron.measure.history import CaseEventHistory, case_narrative
 from vultron.measure.history.reached import ReachedState
 from vultron.measure.ledger import CaseLedger, read_case_ledgers
-from vultron.measure.standing import DesideratumStatus, case_standing
+from vultron.measure.standing import (
+    DesideratumStatus,
+    StandingGap,
+    StandingRecord,
+    case_standing,
+)
 from vultron.shadow.analysis import (
     PointAdvice,
     analyse,
     analyse_prefix,
+    analysis_goals,
     count_through,
     ledger_advice,
     ledger_point_advice,
@@ -268,6 +274,44 @@ def test_the_advice_at_a_prefix_is_the_advice_of_its_standing(
     standing = analyse(_cut_reading(tmp_path, 4)).standing
     assert standing is not None
     assert prefix_advice(whole, 4) == case_advice(standing)
+
+
+@pytest.mark.spec("SHD-10-001")
+def test_the_goals_at_a_point_are_judged_from_its_entries_only(
+    tmp_path: Path,
+) -> None:
+    """The goal-by-goal advice at a picked point is the advice of a reading
+    of only the entries up to it, and differs from the whole case's."""
+    whole = VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
+    at_point = analysis_goals(
+        point_analysis(analyse(whole), whole.ledger[19].log_index)
+    )
+    cut = analysis_goals(analyse(_cut_reading(tmp_path, 20)))
+    assert at_point is not None
+    assert cut is not None
+    assert at_point.judgments == cut.judgments
+    assert at_point.judgments
+    assert at_point != analysis_goals(analyse(whole))
+
+
+def test_with_no_standing_or_a_gap_no_goal_is_judged() -> None:
+    assert (
+        analysis_goals(analyse(CaseReading(ledger=(), citations=()))) is None
+    )
+    analysis = analyse(
+        VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
+    )
+    assert analysis.standing is not None
+    gapped = analysis.model_copy(
+        update={
+            "standing": StandingRecord(
+                case_id=analysis.standing.case_id,
+                end_confirmed=False,
+                gap=StandingGap(missing_log_indices=[1]),
+            )
+        }
+    )
+    assert analysis_goals(gapped) is None
 
 
 def test_before_the_first_entry_there_is_no_advice() -> None:

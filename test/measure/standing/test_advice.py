@@ -14,6 +14,7 @@
 """Each allowed option's change in expected desiderata outcome (AC-6, #6368)."""
 
 import json
+from collections.abc import Callable
 from fractions import Fraction
 from pathlib import Path
 
@@ -60,10 +61,12 @@ from vultron.measure.standing import (
     NoJointStep,
     RMOption,
     ScoredOption,
+    StandingGap,
     StandingRecord,
     case_prefix,
     case_standing,
     joint_step,
+    standing_prefix,
 )
 
 _F_BEFORE_P = r"$\evF \prec \evP$"
@@ -525,3 +528,55 @@ def test_a_case_whose_vendors_are_all_unnotified_needs_its_public_state() -> (
     history, reached = derive_case(ledger.case_ledger())
     with pytest.raises(ValueError, match="public state"):
         case_prefix(history, [], {}, reached.em(), [VENDOR])
+
+
+@pytest.mark.parametrize(
+    "ledger",
+    [_vendor_case, two_vendors_ledger],
+    ids=["one vendor", "two vendors"],
+)
+def test_the_records_prefix_is_the_point_its_options_are_scored_from(
+    ledger: Callable[[], Ledger],
+) -> None:
+    """``standing_prefix`` gives the joint state ``case_standing`` scored
+    each option from, with the record's vendor numbering."""
+    case = ledger().case_ledger()
+    history, reached = derive_case(case)
+    record = case_standing(case)
+    prefix = standing_prefix(record, history)
+    sequences = case_state_sequences(history).sequences
+    sequenced = {s.participant for s in sequences}
+    unaware = [v for v in record.vendors if v not in sequenced]
+    assert prefix == case_prefix(
+        history,
+        sequences,
+        {p.participant: p.rm for p in reached.participants},
+        reached.em(),
+        unaware,
+        reached.pxa,
+    )
+    assert prefix is not None
+    assert len(prefix.state.vendors) == len(record.vendors)
+
+
+def test_a_records_prefix_with_an_unnotified_vendor_numbers_it_last() -> None:
+    ledger = _vendor_case()
+    seat_unnotified_vendor(ledger, VENDOR_2)
+    case = ledger.case_ledger()
+    history, _ = derive_case(case)
+    prefix = standing_prefix(case_standing(case), history)
+    assert prefix is not None
+    assert prefix.state.vendors[1] == VendorPath(
+        RM.START, CS_vf.vf, CS_d.d, accepted=False
+    )
+
+
+def test_a_record_with_a_gap_has_no_prefix() -> None:
+    history, _ = derive_case(_vendor_case().case_ledger())
+    gapped = StandingRecord(
+        case_id=history.case_id,
+        end_confirmed=False,
+        gap=StandingGap(missing_log_indices=[1]),
+    )
+    with pytest.raises(ValueError, match="has a gap"):
+        standing_prefix(gapped, history)
