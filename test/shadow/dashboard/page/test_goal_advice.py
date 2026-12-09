@@ -215,3 +215,25 @@ _show_goal_advice(case_goals(case_standing(case), history), {})
     assert not at.exception
     assert gv.NO_OPTIONS in texts(at.caption)
     assert not at.expander
+
+
+def test_an_option_that_leaves_nothing_in_play_says_nothing_is_needed() -> (
+    None
+):
+    """An option whose desiderata are all settled needs nothing."""
+    at = AppTest.from_string(
+        """
+from vultron.measure.advice import CaseGoals, OptionJudgment, compare_judgments
+from vultron.shadow.dashboard.page.goal_advice import _show_goal_advice
+from test.measure.advice.cases import CASES
+
+(case,) = [c for c in CASES if c.name == "ready-unready embargo"]
+option = case.options[0]
+judged = OptionJudgment(option, ())
+goals = CaseGoals("urn:uuid:case-1", (), (judged,), vendors=("v1", "v2"))
+_show_goal_advice(goals, {})
+""",
+        default_timeout=TIMEOUT,
+    ).run()
+    assert not at.exception
+    assert gv.NOTHING_NEEDED in texts(at.caption)

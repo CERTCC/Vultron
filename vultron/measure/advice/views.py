@@ -34,8 +34,7 @@ from vultron.measure.advice.case import _coordinators
 from vultron.measure.advice.judgment import (
     CaseJudgment,
     OptionJudgment,
-    case_desiderata,
-    judge_option,
+    judge_each,
     view_judgments,
 )
 from vultron.measure.advice.needed import (
@@ -147,9 +146,7 @@ def case_goals(record: StandingRecord, history: CaseEventHistory) -> CaseGoals:
             record.case_id, seats=seats, vendors=vendors, unjudged=NO_VENDOR
         )
     assert record.case is not None, "a record with no gap has a case"
-    desiderata = case_desiderata(len(prefix.state.vendors))
-    judgments = tuple(
-        judge_option(prefix, m, desiderata, record.case.unobservable)
-        for m in open_options(prefix)
+    desiderata, judgments = judge_each(
+        prefix, open_options(prefix), record.case.unobservable
     )
     return CaseGoals(record.case_id, desiderata, judgments, seats, vendors)

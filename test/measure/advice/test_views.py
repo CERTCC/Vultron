@@ -39,10 +39,12 @@ from vultron.measure.advice import (
     Concern,
     NeededEvent,
     case_goals,
+    compare_judgments,
     controller,
     holds,
     judge_options,
     vendor_controller,
+    view_judgments,
     views,
 )
 from vultron.measure.baselines import (
@@ -233,3 +235,13 @@ def test_a_viewer_holds_its_one_controller_or_any_of_several() -> None:
     )
     assert needed.concern(frozenset({two, COORDINATOR})) is Concern.IN_VIEW
     assert needed.concern(frozenset({one, COORDINATOR})) is Concern.OTHER
+
+
+def test_judgments_on_other_desiderata_do_not_compare(
+    two_vendors: CaseGoals,
+) -> None:
+    """A view refuses a judgment made on another case's desiderata."""
+    with pytest.raises(ValueError, match="not judged on the case's"):
+        view_judgments(two_vendors.desiderata[1:], two_vendors.judgments)
+    with pytest.raises(ValueError, match="not judged on the case's"):
+        compare_judgments(two_vendors.desiderata[1:], two_vendors.judgments)

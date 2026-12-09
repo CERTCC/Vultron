@@ -394,22 +394,18 @@ def controls(viewer: Viewer | None, option: Option) -> bool:
     return holds(viewer, controller(option.event))
 
 
-def view_judgments(
+def compare_judgments(
     desiderata: Sequence[VendorDesideratum],
     judgments: Iterable[OptionJudgment],
     viewer: Viewer | None = None,
 ) -> CaseJudgment:
-    """*viewer*'s advice over those of *judgments* it controls
-    (SHD-03-019), compared among themselves (SHD-03-011).
-
-    The options are judged once, on the whole case's *desiderata*, for
-    every view: a view picks only whose options are listed.
+    """*viewer*'s advice over *judgments*, each in its group (SHD-03-011).
 
     Raises:
         ValueError: a judgment is not on *desiderata*.
     """
     keys = list(desiderata)
-    found = [j for j in judgments if controls(viewer, j.option)]
+    found = list(judgments)
     for judgment in found:
         if [g.key for g in judgment.goals] != keys:
             raise ValueError(
@@ -417,6 +413,44 @@ def view_judgments(
                 " desiderata"
             )
     return CaseJudgment(tuple(keys), viewer, advise_judgments(found))
+
+
+def view_judgments(
+    desiderata: Sequence[VendorDesideratum],
+    judgments: Iterable[OptionJudgment],
+    viewer: Viewer | None = None,
+) -> CaseJudgment:
+    """*viewer*'s advice over those of *judgments* it controls
+    (SHD-03-019), compared among themselves (:func:`compare_judgments`).
+
+    The options are judged once, on the whole case's *desiderata*, for
+    every view: a view picks only whose options are listed.
+
+    Raises:
+        ValueError: a judgment is not on *desiderata*.
+    """
+    return compare_judgments(
+        desiderata,
+        (j for j in judgments if controls(viewer, j.option)),
+        viewer,
+    )
+
+
+def judge_each(
+    prefix: CasePrefix,
+    options: Iterable[Option],
+    unobservable: frozenset[CSEvent] = frozenset(),
+) -> tuple[tuple[VendorDesideratum, ...], tuple[OptionJudgment, ...]]:
+    """Every desideratum of the case, and each of *options* judged on them
+    from *prefix* (:func:`judge_option`).
+
+    Raises:
+        ValueError: an option is not a step from ``prefix.state``.
+    """
+    desiderata = case_desiderata(len(prefix.state.vendors))
+    return desiderata, tuple(
+        judge_option(prefix, m, desiderata, unobservable) for m in options
+    )
 
 
 def judge_options(
@@ -450,8 +484,4 @@ def judge_options(
         found = tuple(options)
     else:
         found = tuple(m for m in open_options(prefix) if controls(viewer, m))
-    desiderata = case_desiderata(len(prefix.state.vendors))
-    judgments = [
-        judge_option(prefix, m, desiderata, unobservable) for m in found
-    ]
-    return CaseJudgment(desiderata, viewer, advise_judgments(judgments))
+    return compare_judgments(*judge_each(prefix, found, unobservable), viewer)

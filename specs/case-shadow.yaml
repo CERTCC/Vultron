@@ -647,15 +647,15 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      For each option, the case shadow tool MUST show a desideratum of only
-      shared events in one row for every vendor when each vendor's reading
-      of it agrees, and in one row for each vendor otherwise.
+      The case shadow tool MUST show a shared desideratum in one row when all
+      vendors' readings agree, and in a row per vendor otherwise.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-007
     rationale: >-
-      A desideratum of only shared events, such as public awareness before
-      an exploit, concerns every vendor, so one row says it once. Each
+      A shared desideratum orders only shared events, such as public
+      awareness before an exploit. It concerns every vendor, so one row says
+      it once. Each
       vendor's copy is read on that vendor's own projection of the case
       (SHD-03-001), so copies can differ, and a row for each then hides no
       vendor's reading.

@@ -329,3 +329,31 @@ def test_a_notice_names_the_vendor_it_reaches() -> None:
 def test_a_view_with_no_option_says_whose() -> None:
     assert gv.no_options_text(None) == gv.NO_CASE_OPTIONS
     assert gv.no_options_text(VENDOR) == gv.NO_OPTIONS
+
+
+def test_each_option_sums_up_what_it_gains_and_gives_up(
+    two_vendors: CaseGoals,
+) -> None:
+    """The summary counts a shared desideratum once, and the "gives up"
+    text names each desideratum it breaks or lowers."""
+    named = gv.Names(two_vendors, NAMES)
+    groups = gv.goal_group_views(two_vendors, None, NAMES)
+    view = two_vendors.view()
+    for group in groups:
+        for option, advised in zip(
+            group.options, view.group(group.group), strict=True
+        ):
+            judgment = advised.judgment
+            gains = {named.goals_text((g.key,)) for g in judgment.gains}
+            losses = [g.key for g in judgment.gives_up]
+            assert option.summary == (
+                f"gains {len(gains)}, gives up {len({named.goals_text((k,)) for k in losses})}"
+            )
+            assert option.gives_up == named.goals_text(losses)
+    (publish,) = [
+        o
+        for g in groups
+        for o in g.options
+        if o.label == "Owner: Public Awareness"
+    ]
+    assert "Fix Ready before Public Awareness (Vendor B)" in publish.gives_up
