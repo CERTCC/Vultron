@@ -12,7 +12,8 @@ description: >
   running `ruff`
   bare, why every heavy local
   check goes through the per-host `run-heavy.py` lock and where its slots file
-  lives, the hanging
+  lives, why a gate that gave up waiting for a slot does not hold a push,
+  the hanging
   `actionlint` hook, pushing to `origin`
   with `-u` rather than a token URL, the HTTP/2 push that never gets a reply,
   the `.claude/skills` symlink to `.agents/skills`, and the CodeQL name
@@ -143,6 +144,12 @@ at once.
   `targeted-tests --pytest` command takes a slot itself. Do not wrap
   `prepush-ci-mirror`: PAD-18-023 left it no heavy check, so a wrapper would
   only make it queue behind another slot's suite for nothing.
+- **A busy host does not hold a push.** The printed gate waits at most 300 s
+  for a slot (`GATE_SLOT_WAIT`), then exits 75 with a `run-heavy: gave up
+  after` line and no test run. Push once the cheap checks pass, and say in the
+  PR body that the targeted gate was left to CI: a gate that never started
+  found nothing, and CI's required run answers sooner than the queue
+  (PAD-18-036, #7176).
 - **A new host** needs nothing beyond `start-dev.sh`. Check the Docker VM's CPU
   allocation, since N is derived from it, and set `HEAVY_SLOTS` on the attach
   if the default does not suit the host.

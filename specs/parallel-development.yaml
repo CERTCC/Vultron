@@ -2627,7 +2627,8 @@ groups:
         statement: >-
           Before an implementation Pull Request's first push, `create-pr` MUST
           gate it with the linters and the branch diff's targeted test set.
-          It pushes only when both pass.
+          It pushes only when both pass, or when the targeted set never
+          started because no heavy-check slot came free (PAD-18-036).
         rationale: >-
           The full local suites took a median of 11.6 minutes, longer than CI
           takes to run both. The linters and the targeted set keep an obviously
@@ -2636,7 +2637,8 @@ groups:
         verification: >-
           Inspection: `create-pr` Phase 3 runs the linters and
           `targeted-tests` on its implementation-PR path before its push step
-          and stops on a non-zero `exit:` line.
+          and stops on a non-zero `exit:` line, except the slot-wait exit
+          that PAD-18-036 reads as a gate that never started.
         relationships:
         - rel_type: uses_definition
           spec_id: PAD-18-026
@@ -3437,6 +3439,38 @@ groups:
           spec_id: PAD-18-021
         - rel_type: uses_definition
           spec_id: DOCBW-03-012
+      - id: PAD-18-036
+        adr:
+        - ADR-0221
+        priority: MUST
+        kind: process
+        statement: >-
+          A local test gate whose heavy-check slot wait ran out MUST count as
+          not run, not as failed. The agent pushes once the linters and
+          `prepush-ci-mirror` pass. The Pull Request body or the execute
+          summary says that the targeted gate was left to CI.
+        rationale: >-
+          Every container on a host shares the heavy-check slots (#5947), so a
+          gate can queue for an hour behind other agents' runs (#7176). A gate
+          that never started found nothing, and CI's required run tests the
+          same files sooner. GitHub requires that run, so no enforced check is
+          lost (PAD-18-031). A gate that ran and failed still blocks the push.
+          Once a gate holds a slot, only its ceiling ends it (TB-14-005).
+        verification: >-
+          Test: `test/metadata/test_targeted_tests.py` checks that the
+          command `targeted-tests --pytest` prints waits at most
+          `GATE_SLOT_WAIT` for a slot, before the ceiling, and
+          `test/metadata/test_run_heavy.py` checks that the wait is below the
+          wrapper's default and that the line the wrapper prints when it gives
+          up reads as not run (`NO-VERDICT`) to the mirror's reader.
+          Inspection: `create-pr` Phase 3 and `pr-execute` Phase 5 Step 3
+          read `exit: 75` with a `run-heavy: gave up after` line as a gate
+          that never started, and go on to the push.
+        relationships:
+        - rel_type: refines
+          spec_id: PAD-18-001
+        - rel_type: refines
+          spec_id: PAD-18-002
 
   - id: PAD-19
     title: Epic Claim for an Epic Run

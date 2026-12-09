@@ -365,6 +365,13 @@ later) are separate decisions. Apply
    (`uv run pytest <path> -n 0`) as often as you like; those are development
    runs, not the gate.
 
+   **A busy host does not hold the push.** When every heavy-check slot stays
+   busy, the gate gives up after its 300 s slot wait with `exit: 75` and a
+   `run-heavy: gave up after` line, and no test ran (PAD-18-036). `create-pr`
+   Phase 3 then goes on to its cheap checks and pushes the draft, and the
+   body's Verification section says the targeted gate was left to CI. Do not
+   wait for a slot, rerun the gate, or stop it by hand.
+
 2. **Spec backstop (blocking).** Update the Spec manifest from Phase 3 if the
    work drifted, then resolve it against the diff per `deepen-context`
    § "Backstop" until
