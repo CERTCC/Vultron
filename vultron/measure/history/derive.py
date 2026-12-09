@@ -97,9 +97,9 @@ from vultron.measure.history.model import (
     UnreadableEntry,
 )
 from vultron.measure.history.observing import ObservationKeeper, read_bases
-from vultron.measure.history.public_state import THREAT_SIGNALS, SignalReport
 from vultron.measure.history.reached import ReachedState
 from vultron.measure.history.register import RebuiltRegister
+from vultron.measure.history.reports import SignalReportKeeper
 from vultron.measure.history.snapshot import (
     ParticipantRecord,
     entry_times,
@@ -151,12 +151,9 @@ class _Deriver:
     exited: set[str] = field(default_factory=set)
     closed: bool = False
     #: The first status reporting each public-state signal (ADR-0226).
-    signal_reports: dict[CSEvent, SignalReport] = field(default_factory=dict)
+    reports: SignalReportKeeper = field(default_factory=SignalReportKeeper)
     #: The commit stamp of the last stamped entry, read or unreadable.
     last_committed_at: datetime | None = None
-    #: The signals the entry being read reports first, with the participant
-    #: whose status reports each; :meth:`_keep_reports` dates them.
-    pending_reports: dict[CSEvent, str | None] = field(default_factory=dict)
     #: Each embargo register entry's status as the ledger's steps leave it.
     register: RebuiltRegister = field(default_factory=RebuiltRegister)
     #: The proposed embargoes whose opening Invite named no proposer.
@@ -251,20 +248,11 @@ class _Deriver:
         with its default embargo does.
         """
         embargo_id = context.in_force_before or self.active_embargo
-        for signal, participant in self.pending_reports.items():
-            self.signal_reports[signal] = SignalReport(
-                signal=signal,
-                participant=participant,
-                semantic_type=context.semantic_type,
-                log_index=context.log_index,
-                committed_at=context.committed_at,
-                claimed_at=context.claimed_at,
-                embargo_id=embargo_id,
-                embargo_end_time=None
-                if embargo_id is None
-                else self.end_times.get(embargo_id),
-            )
-        self.pending_reports.clear()
+        self.reports.keep(
+            context,
+            embargo_id,
+            None if embargo_id is None else self.end_times.get(embargo_id),
+        )
 
     def _context(
         self, entry: Mapping[str, Any], log_index: int, creation: bool
@@ -964,37 +952,11 @@ class _Deriver:
         case_status: Mapping[str, Any],
     ) -> list[CSEvent]:
         """Keep the first status reporting each raised public-state flag,
-        and return the flags *case_status* raises.
-
-        A participant's status reports the signals its case status raises,
-        and is ledgered on receipt; a case status reports them too, so a
-        case that adopts a signal no participant reported starts there
-        (ADR-0226).  An unreadable spelling reports nothing.  A participant
-        status's is reported unreadable here, since nothing else reads a
-        case status embedded in one; a case status's own reading reports
-        its own (:meth:`_flag_change`).
-        """
-        raw = dimension_state([dict(case_status)], Dimension.PXA)
-        if raw is None:
-            return []
-        named = read_flags(raw, PXA_FLAGS)
-        if named is None:
-            if participant is not None:
-                self._unreadable(
-                    context.log_index,
-                    f"a participant status reports an unreadable "
-                    f"{Dimension.PXA.value} state {raw!r}",
-                )
-            return []
-        raised_flags = [
-            signal
-            for (_, signal), raised in zip(PXA_FLAGS, named, strict=True)
-            if raised
-        ]
-        for signal in raised_flags:
-            if signal not in self.signal_reports:
-                self.pending_reports.setdefault(signal, participant)
-        return raised_flags
+        and return the flags *case_status* raises (CEH-04-019)."""
+        raised, problem = self.reports.report(participant, case_status)
+        if problem is not None:
+            self._unreadable(context.log_index, problem)
+        return raised
 
 
 _Handler = Callable[[_Deriver, _Entry, object], None]
@@ -1074,11 +1036,7 @@ def derive_case_steps(
         events=deriver.events,
         excluded=deriver.excluded,
         unreadable_entries=deriver.unreadable,
-        signal_reports=[
-            deriver.signal_reports[signal]
-            for signal in THREAT_SIGNALS
-            if signal in deriver.signal_reports
-        ],
+        signal_reports=deriver.reports.first_reports(),
         observations=deriver.observed.observations,
         participant_roles=recorder.roles,
         last_committed_at=deriver.last_committed_at,

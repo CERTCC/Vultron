@@ -12,7 +12,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """The defensive facts a case reads from its admitted tagged references.
 
-ADR-0228 part 3 makes five case-level facts of the case references the
+ADR-0228 makes five case-level facts of the case references the
 CASE_MANAGER admits, each as its own ``Add(CaseReference)`` entry
 (CM-34-005):
 
@@ -31,8 +31,9 @@ carries inside an ``Offer``, or in the ``Accept`` or ``Reject`` answering
 one, is no admitted reference, so it yields nothing (CEH-04-014).
 
 The case is public for fix published once its case status raises P, or
-raises X: the public-unaware exploit state is ephemeral and P must follow
-it (CS ``pX``), so a ledger that never records that P still implies it.
+raises X: the public-unaware exploit state ``pX`` is ephemeral and its next
+event must be P (CSB-17-012), so a ledger that never records that P still
+implies it, as a sequence places a forced event (CEH-05-009).
 """
 
 from __future__ import annotations
@@ -61,7 +62,7 @@ _TAG_OF_REL: Mapping[str, str] = {
 _PATCH = "patch"
 
 #: Each tag that names a defense, with its available and published facts,
-#: in the order one entry emits them (CEH-04-012).
+#: in the order one entry emits them (CEH-04-032).
 _DEFENSES: tuple[tuple[str, EventKind, EventKind], ...] = (
     (
         "mitigation",
