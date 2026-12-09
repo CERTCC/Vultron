@@ -1450,8 +1450,9 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      After actor process restart or recovery, an actor with case state in scope MUST re-establish
-      case-ledger freshness with the CASE_MANAGER before taking new protocol-significant case actions
+      After a restart or recovery, an actor holding case state MUST re-establish
+      ledger freshness with the CASE_MANAGER before any action the catch-up gate holds
+      (SYNC-10-004).
     rationale: >-
       After a restart, an actor can have missed entries while it was down. If it acts
       on that old view, it can propose or answer from a case state that the missed
@@ -1462,6 +1463,9 @@ groups:
       confirms that the gate blocks when the committed prefix has a gap (simulating
       post-restart state where the DataLayer has entries 0 and 2 but is missing
       entry 1). The behavior tree returns FAILURE and no new entry is persisted.
+    relationships:
+    - rel_type: uses_definition
+      spec_id: SYNC-10-004
     stories:
     - story_2026_053
     adr:
@@ -1470,9 +1474,9 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      While catch-up freshness is not established, the actor MUST block or defer new
-      protocol-significant case actions and surface an explicit stale-or-catching-up
-      condition
+      While catch-up freshness is not established, the actor MUST block or defer each
+      action the catch-up gate holds (SYNC-10-004) and surface an explicit
+      stale-or-catching-up condition
     rationale: >-
       An action taken from a stale view can conflict with entries the actor has not
       seen, and blocking the action prevents this. A visible stale condition tells an
@@ -1484,6 +1488,9 @@ groups:
       sequence) when the ledger has a gap, and that the WARNING emitted by
       `CheckLedgerFreshnessNode` surfaces the stale-or-catching-up condition
       (SYNC-10-002).
+    relationships:
+    - rel_type: uses_definition
+      spec_id: SYNC-10-004
     stories:
     - story_2026_053
     adr:
@@ -1508,14 +1515,21 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      The catch-up gate MUST block protocol-significant case actions while the actor's
-      canonical log prefix, from genesis through its currently acknowledged tip, has
-      any gap.
+      The catch-up gate MUST block two kinds of action while the actor's canonical log
+      prefix, from genesis through its currently acknowledged tip, has any gap. They
+      are the CASE_MANAGER's own ledger commits and a participant's Accept,
+      TentativeReject or Reject of a full-case Invite. That reply also waits for the
+      Invite's ledger floor (CM-11-012). The gate holds no other participant activity.
+    note: >-
+      The case-closure commits skip the gate, so that a gap cannot block closing the
+      case (CM-23-002).
     rationale: >-
-      A gap means that a committed effect is missing from the replica's case state. An
-      action based on that state can contradict the missing entry. The hash chain shows
-      a gap directly, so the gate can test for it without a request to the
-      CASE_MANAGER.
+      A judgment must be based on the case it was asked about, and a gap means that a
+      committed entry is missing from that case. Another participant activity, such as
+      an `Add(Note)`, goes out at once and states the position it has reached
+      (SYNC-18-001): a participant can send a note based on entry 4 while it waits for
+      entries through 8. The hash chain shows a gap directly, so the gate needs no
+      request to the CASE_MANAGER.
     verification: >-
       Unit tests in `test/core/behaviors/sync/nodes/test_conditions.py` run the ledger
       freshness check, which the catch-up gate also reads. `test_gap_in_ledger_is_stale`
@@ -1533,8 +1547,17 @@ groups:
       Invite reply and sends nothing.
       `test_reply_fails_closed_until_the_ledger_reaches_the_floor` in
       `test/core/use_cases/triggers/test_full_case_invite_triggers.py` asserts the same
-      for a ledger short of the Invite's position. On the participant side the tests
-      drive the full-case Invite reply, the one participant action the gate holds.
+      for a ledger short of the Invite's position. Back in
+      `test/core/use_cases/received/test_replica_ledger_gaps.py`,
+      `test_a_gapped_participant_sends_its_note_at_once` asserts that a participant
+      whose stored prefix lacks entry 1 still sends its `Add(Note)`, stating its own
+      tail.
+    see_also:
+    - spec_id: CM-11-012
+      reason: The Invite reply waits for the Invite's ledger floor as well as for a
+        contiguous prefix; CM-11-012 is the CASE_MANAGER's refusal of a reply behind it.
+    adr:
+    - ADR-0121
     stories:
     - story_2026_053
   - id: SYNC-10-005

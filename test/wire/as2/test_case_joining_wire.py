@@ -105,6 +105,7 @@ def _semantics_of(kind: str, invite: as_Invite) -> MessageSemantics:
 
 @pytest.mark.spec("CM-11-013")
 @pytest.mark.spec("VAM-04-004")
+@pytest.mark.spec("CM-09-001")
 def test_stub_invite_names_the_case_in_object_and_the_invitee_in_target() -> (
     None
 ):

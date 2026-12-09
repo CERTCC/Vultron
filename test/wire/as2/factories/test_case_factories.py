@@ -842,6 +842,7 @@ _REDACTED_CONTENT = (
 
 @pytest.mark.spec("MV-12-004")
 @pytest.mark.spec("CM-17-005")
+@pytest.mark.spec("CM-09-001")
 def test_rm_invite_stub_marks_the_case_content_it_withholds(
     sample_actor: as_Person,
 ) -> None:

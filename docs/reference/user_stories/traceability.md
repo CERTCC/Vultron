@@ -287,7 +287,6 @@ Each requirement links the row that defines its anchor: the Requirements Catalog
 | Spec file | Citing requirements |
 |---|---|
 | AKM — Actor Knowledge Model | [AKM-02-003](../vultron-spec/requirements/messages.md#akm-02-003) |
-| CM — Case Management | [CM-09-002](../vultron-spec/requirements/case-management.md#cm-09-002), [CM-09-003](../vultron-spec/requirements/case-management.md#cm-09-003) |
 | VP — Vultron Protocol | [VP-08-017](../vultron-spec/requirements/vultron-protocol.md#vp-08-017) |
 
 ## [story_2022_025](story_2022_025.md)
@@ -381,7 +380,6 @@ Each requirement links the row that defines its anchor: the Requirements Catalog
 
 | Spec file | Citing requirements |
 |---|---|
-| CM — Case Management | [CM-09-002](../vultron-spec/requirements/case-management.md#cm-09-002), [CM-09-003](../vultron-spec/requirements/case-management.md#cm-09-003) |
 | VP — Vultron Protocol | [VP-08-017](../vultron-spec/requirements/vultron-protocol.md#vp-08-017) |
 
 ## [story_2022_034](story_2022_034.md)
@@ -482,7 +480,7 @@ Each requirement links the row that defines its anchor: the Requirements Catalog
 | Spec file | Citing requirements |
 |---|---|
 | HTTP — HTTP Protocol Requirements | [HTTP-01-001](../vultron-spec/requirements/transport-security.md#http-01-001), [HTTP-01-002](../vultron-spec/requirements/foundation.md#http-01-002), [HTTP-01-004](../vultron-spec/requirements/transport-security.md#http-01-004), [HTTP-04-001](../vultron-spec/requirements/transport-security.md#http-04-001) |
-| IE — Inbox Endpoint | [IE-11-001](../vultron-spec/requirements/transport-security.md#ie-11-001), [IE-11-003](../vultron-spec/requirements/transport-security.md#ie-11-003), [IE-11-004](../vultron-spec/requirements/transport-security.md#ie-11-004) |
+| IE — Inbox Endpoint | [IE-11-001](../vultron-spec/requirements/transport-security.md#ie-11-001), [IE-11-003](../vultron-spec/requirements/transport-security.md#ie-11-003), [IE-11-004](../vultron-spec/requirements/transport-security.md#ie-11-004), [IE-11-005](../vultron-spec/requirements/transport-security.md#ie-11-005) |
 | RF — Response Format | [RF-06-001](../vultron-spec/requirements/foundation.md#rf-06-001), [RF-06-002](../vultron-spec/requirements/message-processing.md#rf-06-002) |
 
 ## [story_2022_041](story_2022_041.md)
@@ -1024,6 +1022,7 @@ Each requirement links the row that defines its anchor: the Requirements Catalog
 | Spec file | Citing requirements |
 |---|---|
 | ENC — Encryption | [ENC-01-004](../vultron-spec/requirements/transport-security.md#enc-01-004), [ENC-01-005](../vultron-spec/requirements/transport-security.md#enc-01-005), [ENC-01-006](../vultron-spec/requirements/transport-security.md#enc-01-006), [ENC-01-007](../vultron-spec/requirements/transport-security.md#enc-01-007), [ENC-02-001](../vultron-spec/requirements/transport-security.md#enc-02-001), [ENC-02-002](../vultron-spec/requirements/transport-security.md#enc-02-002) |
+| IE — Inbox Endpoint | [IE-11-005](../vultron-spec/requirements/transport-security.md#ie-11-005) |
 | VP — Vultron Protocol | [VP-15-004](../vultron-spec/requirements/vultron-protocol.md#vp-15-004) |
 
 ## [story_2022_092](story_2022_092.md)
