@@ -53,9 +53,9 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   hindsight marks or expectations.
 - **`case-completion.md`** · `plan`
   When a close is good: each closer's completion events, no time limit, attacks
-  after a close as a fact, and the "breaks no goal" rule claim (ADR-0229).
-  **Load when**: building the completion goal, the close rules or the hindsight
-  indicators of attacks after a close.
+  after a close as no fault of the closer, and the "breaks no goal" rule claim
+  (ADR-0229).
+  **Load when**: building the completion goal or the close rules.
 - **`case-ledger-genesis-hardening.md`** · `plan`
   Closing the targeted-DoS gap of a computable genesis hash: nonce or manager key.
   **Load when**: changing how the per-case genesis hash is computed or verified.
