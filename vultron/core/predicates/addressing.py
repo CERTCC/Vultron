@@ -93,8 +93,9 @@ def participants_collection_case_id(address: str) -> str | None:
 
     ``{case_id}/participants`` (with or without a trailing slash) names the
     participants of ``case_id``; a participant record's own id, and every
-    other address, names no collection.  Whether the address names a case the receiver holds, and
-    whether the receiver belongs to it, is the caller's question.
+    other address, names no collection.  Whether the address names a case
+    the receiver holds, and whether the receiver belongs to it, is the
+    caller's question.
     """
     base, sep, last = normalise_actor_id(address).rpartition("/")
     if not sep or not base or last != PARTICIPANTS_COLLECTION_SEGMENT:
