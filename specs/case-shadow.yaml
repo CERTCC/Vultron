@@ -2834,7 +2834,7 @@ groups:
       completion event that came after it, with its entry and whose it is.
     rationale: >-
       A broken close says only that something came too late; the analyst needs the
-      events that broke it to see what was left undone (CEH-11-004).
+      events that broke it to see what was left undone (CEH-11-005).
     verification: >-
       `test/shadow/dashboard/page/test_preferences.py::test_a_recorded_case_shows_every_path_preference`
       asserts the page draws the closures table the view builds, and
@@ -2843,4 +2843,4 @@ groups:
       met close names none.
     relationships:
     - rel_type: depends_on
-      spec_id: CEH-11-004
+      spec_id: CEH-11-005

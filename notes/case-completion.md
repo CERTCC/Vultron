@@ -110,7 +110,7 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
   model's D, and the history reads a vendor's deployment only while it holds the
   Deployer role or none (CEH-04-004), so a vendor that deploys nothing would break
   the goal by every close. The walk scores its fix, P and the embargo exit; the
-  path preference judges a recorded deployment (CEH-11-004).
+  path preference judges a recorded deployment (CEH-11-005).
 - **The walk's embargo exit stands for every embargo active while the vendor took
   part.** An embargo that starts after the close starts before P, which the walk
   always reaches, so that close is already broken by P. The path preference reads

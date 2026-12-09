@@ -319,7 +319,7 @@ def test_every_closer_has_the_embargo_exit() -> None:
     assert _broken_by(history, _DEPLOYER) == [_C.EMBARGO_EXIT]
 
 
-@pytest.mark.spec("CEH-11-004")
+@pytest.mark.spec("CEH-11-005")
 def test_the_case_owner_and_the_case_manager_are_not_judged() -> None:
     history = _history(
         _event(1, CSEvent.V, _VENDOR),
@@ -336,7 +336,7 @@ def test_the_case_owner_and_the_case_manager_are_not_judged() -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.spec("CEH-11-004")
+@pytest.mark.spec("CEH-11-005")
 def test_a_break_names_the_event_and_whose_it_is() -> None:
     (judged,) = [
         c

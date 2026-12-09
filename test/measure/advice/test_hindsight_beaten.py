@@ -290,7 +290,7 @@ def test_a_step_that_was_not_judged_is_refused() -> None:
 def test_a_goal_change_holds_zones_only_in_play() -> None:
     fields = {
         "desideratum": "D ≺ P",
-        "first": EventKind.D,
+        "first": (EventKind.D,),
         "second": EventKind.P,
         "vendor": _VENDOR,
         "before": _S.IN_PLAY,

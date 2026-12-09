@@ -2830,8 +2830,7 @@ groups:
     kind: project
     statement: >-
       The measures MUST judge each report closure against the closer's completion
-      events: the closure breaks the goal when one of them occurs after it. The
-      goal's scope MUST be the completion events the history contains.
+      events in the history. A closure breaks the goal when one occurs after it.
     rationale: >-
       A case can live long after public awareness, so the time of a close says
       nothing; a close before the closer's work is done is the failure to find. An
@@ -2852,12 +2851,12 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      A participant's completion events MUST be those of its roles at its close: a
-      vendor's own fix ready and own deployment, a deployer's own deployment, a
-      reporter's every vendor aware, and a coordinator's every completion event of
-      the case; public awareness for a vendor, a reporter and a coordinator; and,
-      for every participant, the exit of the embargo in force at its close. A
-      participant with several roles MUST take the union.
+      A participant's completion events MUST be the union of those of its roles at
+      its close. A vendor has its own fix ready and own deployment, a deployer its
+      own deployment, a reporter every vendor aware, and a coordinator every
+      completion event of the case. A vendor, a reporter and a coordinator also
+      have public awareness. Every participant has the exit of the embargo in
+      force at its close.
     rationale: >-
       A participant is done when its own work is done, and does not wait for
       others; a coordinator waits for everyone. A participant that closes during an
@@ -2897,20 +2896,33 @@ groups:
     kind: project
     statement: >-
       For the vendor, the goal MUST be a desideratum in the case-advice list, scored
-      over the one-vendor chance model, in the end part. For every other closer but
-      the Case Owner it MUST be a path preference that records which events broke
-      it.
+      over the one-vendor chance model, in the end part.
     rationale: >-
       The one-vendor model holds the vendor's report management and no other
-      participant's. The Case Owner's close is a conformance ordering: nothing is
-      recorded after a full close (CM-23-013). The walk scores the vendor's fix,
-      public awareness and the embargo exit; it leaves the vendor's deployment to
-      the path preference, since no walk ends before the model's D.
+      participant's. The walk scores the vendor's fix, public awareness and the
+      embargo exit; it leaves the vendor's deployment to the path preference
+      (CEH-11-005), since no walk ends before the model's D.
     verification: >-
       `test/measure/baselines/test_completion_goal.py::test_the_vendors_goal_is_an_end_desideratum_with_a_one_vendor_baseline`,
       `test/measure/baselines/test_completion_goal.py::test_closing_while_a_completion_event_is_possible_has_a_negative_shift`
       and
-      `test/measure/baselines/test_completion_goal.py::test_closing_once_every_completion_event_has_occurred_shifts_nothing`;
+      `test/measure/baselines/test_completion_goal.py::test_closing_once_every_completion_event_has_occurred_shifts_nothing`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-11-001
+    adr:
+    - ADR-0229
+  - id: CEH-11-005
+    priority: MUST
+    kind: project
+    statement: >-
+      For every closer but the Case Owner, the goal MUST be a path preference that
+      records which events broke the close.
+    rationale: >-
+      The Case Owner's close is a conformance ordering: nothing is recorded after a
+      full close (CM-23-013). A participant whose only role is CASE_MANAGER closes
+      as part of that full close.
+    verification: >-
       `test/measure/preferences/test_completion.py::test_a_break_names_the_event_and_whose_it_is`
       and
       `test/measure/preferences/test_completion.py::test_the_case_owner_and_the_case_manager_are_not_judged`.
