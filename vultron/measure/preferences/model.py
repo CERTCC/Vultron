@@ -51,6 +51,10 @@ from vultron.measure.history import (
     SignalReport,
 )
 from vultron.measure.preferences.breach import EmbargoBreach
+from vultron.measure.preferences.terms_model import (
+    EmbargoTermsMark,
+    TermsDecision,
+)
 from vultron.primitives import NonEmptyString
 
 _TICK = timedelta(microseconds=1)
@@ -368,7 +372,8 @@ class EmbargoOutlive(BaseModel):
 
 class CasePathCounts(BaseModel):
     """The case's embargo revisions, its embargo duration, how long its
-    embargo outlived each public signal, and its embargo breaches.
+    embargo outlived each public signal, its embargo breaches, and the terms
+    mark of each embargo proposal and Case Owner decision on one.
 
     Fields:
         default_replaced: Whether a negotiated embargo replaced the default
@@ -377,7 +382,8 @@ class CasePathCounts(BaseModel):
         revisions: The revisions the Case Owner activated while an embargo
             was in force, the replacement of a default embargo left out
             (EP-09-005).  A low count is the preference; a reader weighs it
-            with :attr:`duration`, since a trailing vendor can need one.
+            with :attr:`duration` and :attr:`terms_marks`, since a vendor
+            whose fix is not ready yet can need one.
         revisions_by_proposer: :attr:`revisions` split by the participant
             that proposed each, in the order each proposer's first counted
             revision starts (CEH-08-011).  A revision whose proposal the
@@ -392,6 +398,9 @@ class CasePathCounts(BaseModel):
         embargo_breaches: One record for each embargo that public awareness
             or a public exploit reached while it was in force, in the order
             each was first reported (CEH-08-007).
+        terms_marks: The terms mark of each embargo proposal and each Case
+            Owner acceptance or rejection of one, in history order
+            (ADR-0230, CEH-09-001).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -405,10 +414,14 @@ class CasePathCounts(BaseModel):
     duration: EmbargoDuration
     outlive: list[EmbargoOutlive] = Field(default_factory=list)
     embargo_breaches: list[EmbargoBreach] = Field(default_factory=list)
+    terms_marks: list[EmbargoTermsMark] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _counts_agree(self) -> CasePathCounts:
         problems: list[str] = []
+        keys = [(m.decision, m.embargo_id) for m in self.terms_marks]
+        if len(set(keys)) != len(keys):
+            problems.append("an embargo has one terms mark per decision")
         signals = [reading.signal for reading in self.outlive]
         if signals != [s for s in THREAT_SIGNALS if s in signals]:
             problems.append(
@@ -417,6 +430,20 @@ class CasePathCounts(BaseModel):
         if problems:
             raise ValueError("; ".join(problems))
         return self
+
+    def terms_mark_of(
+        self, decision: TermsDecision, embargo_id: str
+    ) -> EmbargoTermsMark | None:
+        """The terms mark of *decision* on *embargo_id*, or ``None`` when the
+        case records no such decision."""
+        return next(
+            (
+                m
+                for m in self.terms_marks
+                if (m.decision, m.embargo_id) == (decision, embargo_id)
+            ),
+            None,
+        )
 
 
 class PathPreferences(BaseModel):

@@ -282,7 +282,7 @@ The revision count and its chance value do not change.
 
 ## Further reading
 
-- [Embargo](embargo_desiderata.md#path-preferences) — the measure of each path preference about embargoes, as a count or ratio from the event history.
+- [Embargo](embargo_desiderata.md#path-preferences) — the measure of each path preference about embargoes, as a count, a ratio or a mark from the event history.
 - [Option Bands Against Pathology Cases](../../research/option_bands.md) — the spike that tests the option bands of ADR-0200.
 - [Judging a Case Against Chance](judging_against_chance.md) — the one-vendor model and the chance values of the desiderata.
 - [A Random Walk through CVD States](random_walk.md) — the principle of indifference and the walk.
