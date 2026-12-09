@@ -37,6 +37,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from test.support.objects import make
+from vultron.core.models._helpers import Duration
 from vultron.core.models.base import CoreObject
 from vultron.core.models.registry import CORE_TYPE_MAP, CORE_VOCABULARY
 
@@ -103,7 +104,7 @@ def minimal_kwargs(cls: type[BaseModel]) -> dict[str, Any]:
             # A required state (``EmbargoConsent.state``) takes its first
             # member, so the instance is valid and deterministic.
             kwargs[field_name] = next(iter(annotation))
-        elif "timedelta" in ann:
+        elif annotation == Duration or "timedelta" in ann:
             kwargs[field_name] = timedelta(days=90)
         elif "datetime" in ann:
             # A required instant (``EmbargoEvent.end_time``, #3404) is pinned
