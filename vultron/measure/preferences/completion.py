@@ -35,10 +35,12 @@ The history is read as the scoring places its events (CEH-10-003):
   room for it (CSB-18-002 to CSB-18-004), whichever comes first.  A
   revision continues the embargo it replaces.
 
-A completion event that a later recorded state implies but the history does
-not record, such as a fix implied by a deployment, is not read on its own.
-Every set that holds a fix also holds the deployment that implies it, so
-the deployment breaks the close where the fix would.
+A later case state implies the earlier ones it needs, observed or not: a
+fix ready implies that its vendor was aware (:data:`_IMPLIED`), so the
+awareness is read at the fix's entry unless the history records it
+earlier.  A deployment implies a fix, but not whose, since a Deployer
+deploys a vendor's fix; every set that holds a fix holds the deployment
+too, so the deployment breaks the close where the fix would.
 
 For the vendor, the goal is also a desideratum of the case-advice list
 (:data:`~vultron.measure.baselines.VENDOR_COMPLETION`); this reading judges
@@ -143,6 +145,12 @@ _CS_KIND: Mapping[CompletionEventKind, CSEvent] = MappingProxyType(
 
 _THREAT_SIGNALS = frozenset({CSEvent.P, CSEvent.X, CSEvent.A})
 
+#: The earlier case states of the same participant that each case-state
+#: event implies happened, observed or not: only a vendor's fix is ready.
+_IMPLIED: Mapping[CSEvent, tuple[CSEvent, ...]] = MappingProxyType(
+    {CSEvent.F: (CSEvent.V,)}
+)
+
 
 class CompletionBreak(BaseModel):
     """One completion event that came after a close.
@@ -242,7 +250,8 @@ class _CaseReading:
         kind = event.kind
         if event.participant is not None:
             if isinstance(kind, CSEvent):
-                self.own.setdefault((event.participant, kind), event)
+                for state in (kind, *_IMPLIED.get(kind, ())):
+                    self.own.setdefault((event.participant, state), event)
         elif kind in _THREAT_SIGNALS:
             self._signal(event, CSEvent(kind))
         elif kind is _K.EMBARGO_START:

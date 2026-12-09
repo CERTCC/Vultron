@@ -449,3 +449,24 @@ def test_only_a_participants_first_close_is_judged() -> None:
     (judged,) = close_completions(history)
     assert judged.close.log_index == 2
     assert [b.kind for b in judged.breaks] == [_C.FIX_READY]
+
+
+def test_a_fix_implies_its_vendor_was_aware() -> None:
+    """A vendor's fix implies it was aware, observed or not, so the
+    awareness is read at the fix's entry."""
+    history = _history(_closed(1, _REPORTER), _event(2, CSEvent.F, _VENDOR))
+    (broke,) = _judged(history, _REPORTER).breaks
+    assert (broke.kind, broke.event.log_index, broke.participant) == (
+        _C.VENDOR_AWARE,
+        2,
+        _VENDOR,
+    )
+
+
+def test_an_implied_event_recorded_earlier_is_read_where_recorded() -> None:
+    history = _history(
+        _event(1, CSEvent.V, _OTHER_VENDOR),
+        _closed(2, _REPORTER),
+        _event(3, CSEvent.F, _OTHER_VENDOR),
+    )
+    assert _broken_by(history, _REPORTER) == []
