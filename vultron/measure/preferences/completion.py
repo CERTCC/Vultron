@@ -14,9 +14,10 @@
 """Each report closure judged against the closer's completion events (ADR-0229).
 
 A close breaks the completion goal when one of the closer's completion
-events comes after it.  Only the events the history contains count: one that
-never occurs, or has not occurred yet, breaks nothing, and a report never
-closed breaks nothing.  An event in the closer's close entry ties with the
+events comes after it.  Only the events the history contains, or that a
+recorded event implies (a fix implies its vendor's awareness), count: one
+that never occurs, or has not occurred yet, breaks nothing, and a report
+never closed breaks nothing.  An event in the closer's close entry ties with the
 close and does not break it (CEH-10-001).
 
 The completion events of a closer follow its roles at the close
@@ -158,9 +159,10 @@ class CompletionBreak(BaseModel):
     Fields:
         kind: The completion event.
         event: The history event it is read at: the event itself, or, for
-            public awareness, the public exploit that brings it, and, for
-            the embargo exit, the recorded exit or the public-state event
-            that ends the embargo.
+            public awareness, the public exploit that brings it, for a
+            vendor's awareness the history does not record earlier, that
+            vendor's fix ready, and, for the embargo exit, the recorded exit
+            or the public-state event that ends the embargo.
         participant: The participant the event belongs to; ``None`` for
             the case's public awareness and embargo exit.
     """

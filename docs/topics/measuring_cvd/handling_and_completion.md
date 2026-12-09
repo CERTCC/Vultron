@@ -75,7 +75,7 @@ These are the vendor's completion events, and the desideratum orders each one be
 A close breaks it when a completion event comes after the close.
 The time of the close does not matter: a case can stay open long after public awareness, as a zero-day case does, and a close then is not too late.
 
-Only the completion events that the history contains count.
+Only the completion events that the history contains, or that an event it contains implies, count.
 A vendor that closes an invalid report has no fix, and no fix comes later, so the close breaks nothing.
 A report that is never closed breaks nothing either.
 A service-level expectation can judge a case that is left open ([#6717](https://github.com/CERTCC/Vultron/issues/6717)).

@@ -148,9 +148,11 @@ COMPLETION_EVENT_TEXT: Mapping[CompletionEventKind, str] = {
 CLOSURES_NOTE = (
     "Each close is judged against the closer's completion events, by its"
     " roles at the close: it breaks the goal when one of them comes after"
-    " it.  Only the events the history holds count, so an event that never"
-    " came breaks nothing.  The Case Owner's close is not judged: nothing"
-    " is recorded after the case is fully closed."
+    " it.  Only the events the history holds, or that a recorded event"
+    " implies (a fix implies its vendor's awareness), count, so an event"
+    " that never came breaks nothing.  The Case Owner's close and that of a"
+    " participant who is only the case manager are not judged: theirs is"
+    " the full case close, and nothing is recorded after it."
 )
 
 #: What the page says when no close is judged.

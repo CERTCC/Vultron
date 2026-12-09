@@ -2835,6 +2835,9 @@ groups:
       A case can live long after public awareness, so the time of a close says
       nothing; a close before the closer's work is done is the failure to find. An
       event that never occurs is optional, and a report never closed breaks nothing.
+      An event that a recorded event implies counts as in the history: a vendor's
+      fix implies that vendor's awareness, as a forward jump implies the states it
+      skipped.
     verification: >-
       `test/measure/preferences/test_completion.py` and
       `test/measure/baselines/test_completion_goal.py` each score one history of

@@ -37,6 +37,7 @@ from vultron.measure.advice import (
     vendor_controller,
 )
 from vultron.measure.baselines import (
+    VENDOR_COMPLETION,
     Desideratum,
     Event,
     EventKind,
@@ -419,3 +420,10 @@ def test_each_option_sums_up_what_it_gains_and_gives_up(
         if o.label == "Owner: Public Awareness"
     ]
     assert "Fix Ready before Public Awareness (Vendor B)" in publish.gives_up
+
+
+def test_a_goal_of_several_orderings_names_each_first_event() -> None:
+    assert gv.goal_label(VENDOR_COMPLETION) == (
+        "Fix Ready, Public Awareness, Embargo Exit before Report Closure"
+    )
+    assert gv.goal_code(VENDOR_COMPLETION) == "F, P, Ex ≺ C"
