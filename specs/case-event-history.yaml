@@ -568,18 +568,20 @@ groups:
     kind: project
     statement: >-
       The layer MUST label a public exploit or observed attacks event, and a
-      fix-published event a public exploit's adoption releases, as reported out of band.
+      fix-published event that adopting X alone releases, as reported out of band.
     rationale: >-
       Both happen outside the protocol, and the case learns of either only when a
       participant reports it. The record does not show how long that took, so no
       measure on these events can bound the delay. A fix published that the exploit
-      made public (CEH-04-031) has the same delay.
+      made public (CEH-04-031) has the same delay; one adopted with P is P's.
     verification: >-
       `test/measure/history/test_derive.py::TestGapLabels::test_public_state_is_stamped_at_adoption_and_x_and_a_out_of_band`
       asserts the out-of-band label on a public-exploit event and on an observed-attacks
       event;
       `test/measure/history/test_defense.py::test_a_public_exploit_makes_a_waiting_patch_published`
-      asserts it on a fix published at a public exploit's adoption.
+      asserts it on a fix published at a public exploit's adoption, and
+      `test/measure/history/test_defense.py::test_p_and_x_raised_together_release_the_patch_as_public_awareness`
+      asserts its absence when P is adopted with X.
     relationships:
     - rel_type: implements
       spec_id: CEH-03-010
@@ -1288,7 +1290,7 @@ groups:
       assert the entry the event takes in each order.
     relationships:
     - rel_type: depends_on
-      spec_id: CEH-04-019
+      spec_id: CEH-03-012
   - id: CEH-04-032
     priority: MUST
     kind: project

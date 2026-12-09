@@ -106,7 +106,9 @@ def test_a_defensive_fact_must_name_its_reference(kind: EventKind) -> None:
     }
     with pytest.raises(ValueError, match="must name the case reference"):
         CaseEvent.model_validate(fields)
-    assert CaseEvent.model_validate({**fields, "reference_id": "urn:uuid:r"})
+    named = CaseEvent.model_validate({**fields, "reference_id": "urn:uuid:r"})
+    assert named.reference_id == "urn:uuid:r"
+    assert named.scope is EventScope.CASE
 
 
 @pytest.mark.spec("CEH-04-033")
@@ -474,3 +476,97 @@ def test_an_unreadable_added_reference_is_reported(
     assert [(u.log_index, u.reason) for u in history.unreadable_entries] == [
         (at, reason)
     ]
+
+
+@pytest.mark.spec("CEH-04-029")
+def test_a_bare_string_rel_names_its_tag() -> None:
+    ledger = _ledger()
+    reference = case_reference("urn:uuid:ref-m", "mitigation")
+    reference["url"]["rel"] = reference["url"]["rel"][0]
+    at = add_reference(ledger, reference)
+
+    assert _defense(ledger.history()) == [(EventKind.MITIGATION_AVAILABLE, at)]
+
+
+@pytest.mark.spec("CEH-04-029")
+@pytest.mark.parametrize(
+    "url",
+    [
+        {
+            "type": "Link",
+            "href": "https://example.org/r",
+            "rel": ["mitigation"],
+        },
+        {"type": "Link", "href": "https://example.org/r"},
+        "https://example.org/r",
+    ],
+    ids=["rel outside the vocabulary", "no rel", "url not a Link"],
+)
+def test_a_reference_naming_no_known_tag_yields_and_reports_nothing(
+    url: object,
+) -> None:
+    ledger = _ledger()
+    add_reference(
+        ledger, {**case_reference("urn:uuid:ref-x", "mitigation"), "url": url}
+    )
+
+    history = ledger.history()
+
+    assert history.of_kind(*DEFENSIVE_KINDS) == []
+    assert history.unreadable_entries == []
+
+
+@pytest.mark.spec("CEH-04-012")
+@pytest.mark.spec("CEH-04-031")
+@pytest.mark.spec("CEH-04-033")
+def test_one_reference_emits_its_facts_in_order_all_of_the_case() -> None:
+    ledger = _ledger()
+    publish(ledger, "Pxa")
+    at = add_reference(
+        ledger,
+        case_reference(
+            "urn:uuid:ref-all",
+            "patch",
+            "signature",
+            "mitigation",
+            visibility="public_disclosing",
+        ),
+    )
+
+    history = ledger.history()
+
+    assert [k for k, _ in _defense(history) if k in DEFENSIVE_KINDS] == [
+        EventKind.MITIGATION_AVAILABLE,
+        EventKind.MITIGATION_PUBLISHED,
+        EventKind.DETECTION_AVAILABLE,
+        EventKind.DETECTION_PUBLISHED,
+        EventKind.FIX_PUBLISHED,
+    ]
+    events = history.of_kind(*DEFENSIVE_KINDS)
+    assert {e.log_index for e in events} == {at}
+    assert all(
+        e.scope is EventScope.CASE and e.participant is None for e in events
+    )
+
+
+@pytest.mark.spec("CEH-03-012")
+@pytest.mark.spec("CEH-03-014")
+@pytest.mark.spec("CEH-04-031")
+def test_p_and_x_raised_together_release_the_patch_as_public_awareness() -> (
+    None
+):
+    ledger = _ledger()
+    add_reference(
+        ledger,
+        case_reference(
+            "urn:uuid:ref-patch", "patch", visibility="public_not_disclosing"
+        ),
+    )
+    public = publish(ledger, "PXa")
+
+    (fix,) = ledger.history().of_kind(EventKind.FIX_PUBLISHED)
+
+    assert fix.log_index == public
+    assert fix.scope is EventScope.CASE
+    assert fix.participant is None
+    assert fix.gaps == [GapLabel.STAMPED_AT_ADOPTION]
