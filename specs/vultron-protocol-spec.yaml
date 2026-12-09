@@ -2267,8 +2267,9 @@ groups:
       it still holds. The Case Owner may delegate this decision in advance, for example
       by configuring `CaseOwnerApprovesStatusUpdate` to approve reported attacks
       automatically (RSH-07-003), which then also ends the embargo (ADR-0210). A
-      report whose evidence is absent or not verified is still declined (RSH-07-009). The
-      decision is made ahead of time, and the authority stays with the Case Owner.
+      report whose evidence is absent or not verified is still declined
+      (RSH-07-009). The decision is made ahead of time, and the authority stays
+      with the Case Owner.
     note: >-
       Rephrased from "Participants SHOULD terminate the embargo" for the same reason as
       VP-11-002 (CONCERN-3280). The SHOULD it carried is the recommendation to terminate,

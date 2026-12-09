@@ -1975,8 +1975,8 @@ groups:
       supports its flag. What the observations mean, and which "who" to believe, is
       the Case Manager's or Case Owner's call (ADR-0226): refusing the status is not
       how it is made. A claim with no evidence, or with evidence not verified, is
-      recorded and only its adoption is declined (RSH-07-009). A peer that sends no basis is received liberally, as
-      an omitted dimension is (RSH-09-003).
+      recorded and only its adoption is declined (RSH-07-009). A peer that sends no
+      basis is received liberally, as an omitted dimension is (RSH-09-003).
     verification: >-
       `test/core/models/test_public_state_basis.py::test_the_parse_edge_records_every_observation_as_stated`
       admits one `Add(ParticipantStatus)` per form,
