@@ -381,6 +381,10 @@ EXCLUSIONS: Mapping[str, str] = {
         "CI's spec-tests job owns the spec-corpus suite: 230 s locally "
         "against about 1.8 min there (PAD-18-023)"
     ),
+    "guard-tests.yml::guard-tests::Install zsh": (
+        "installs the shell the guard tests' zsh cases need; the mirror "
+        "runs no guard test, and a host's own zsh serves its local runs"
+    ),
     "guard-tests.yml::guard-tests::Run the guard tests": (
         "CI's guard-tests job owns the guard set, on every pull request and "
         "so on the Markdown, specs/, AGENTS.md and notes/ inputs "

@@ -313,7 +313,7 @@ def _commands(event: str) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    "event", ["SessionStart", "UserPromptSubmit", "Stop", "PreToolUse"]
+    "event", ["SessionStart", "UserPromptSubmit", "PreToolUse"]
 )
 def test_every_hook_syncs_the_launch_checkout_first(event: str) -> None:
     (command,) = _commands(event)
@@ -325,7 +325,7 @@ def test_every_hook_syncs_the_launch_checkout_first(event: str) -> None:
     assert first.rstrip().endswith("|| true")
 
 
-@pytest.mark.parametrize("event", ["Stop", "PreToolUse"])
+@pytest.mark.parametrize("event", ["PreToolUse"])
 def test_the_ask_check_hooks_keep_the_sync_off_their_json_stdout(
     event: str,
 ) -> None:
@@ -363,7 +363,7 @@ def _run_first_command(
 
 
 @pytest.mark.parametrize(
-    "event", ["SessionStart", "UserPromptSubmit", "Stop", "PreToolUse"]
+    "event", ["SessionStart", "UserPromptSubmit", "PreToolUse"]
 )
 def test_each_hook_command_syncs_from_any_working_directory(
     event: str, origin_repos: Repos, tmp_path: Path
@@ -376,14 +376,14 @@ def test_each_hook_command_syncs_from_any_working_directory(
     proc = _run_first_command(event, project, elsewhere, path)
     assert proc.returncode == 0, proc.stderr
     assert head_sha(origin_repos.work) == new
-    if event in ("Stop", "PreToolUse"):
+    if event == "PreToolUse":
         # The ask_check hook after it owns stdout, which must stay JSON.
         assert proc.stdout == ""
         assert "fast-forwarded" in proc.stderr
 
 
 @pytest.mark.parametrize(
-    "event", ["SessionStart", "UserPromptSubmit", "Stop", "PreToolUse"]
+    "event", ["SessionStart", "UserPromptSubmit", "PreToolUse"]
 )
 def test_a_hook_with_no_python_still_exits_zero(
     event: str, origin_repos: Repos, tmp_path: Path

@@ -8,7 +8,7 @@ tags:
   - ci
 shell: "zsh"
 commands:
-  - 'logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"; git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }; gate=$(PYTHONPATH= uv run targeted-tests --base origin/main --pytest); rc=$?; [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)'
+  - 'logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"; git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }; gate=$(PYTHONPATH= uv run targeted-tests --base origin/main --pytest); rc=$?; [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; printf ''\nexit: %s\n'' "$rc"; (exit $rc)'
 inputs:
   - name: repo_root
     description: "Repository root"
@@ -108,7 +108,7 @@ directory in full. A changed test file inside either one is still selected.
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
 git fetch -q origin <base> || { echo "fetch failed — stop and report"; exit 1; }
 gate=$(PYTHONPATH= uv run targeted-tests --base origin/<base> --pytest); rc=$?
-[ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
+[ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; printf '\nexit: %s\n' "$rc"; (exit $rc)
 ```
 
 `exit 1`, not `false`, on a failed fetch: the block has no `set -e`, so a
@@ -179,7 +179,7 @@ Do not append it to the printed command: on an empty set that command is an
   Redirect, capture `$?`, then re-raise it:
 
   ```bash
-  <gate command> > /tmp/x.log 2>&1; rc=$?; tail -5 /tmp/x.log; echo "exit: $rc"; (exit $rc)
+  <gate command> > /tmp/x.log 2>&1; rc=$?; tail -5 /tmp/x.log; printf '\nexit: %s\n' "$rc"; (exit $rc)
   ```
 
 - **The `exit:` line is authoritative, not the tail.** Read it first. If the
