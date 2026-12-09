@@ -473,6 +473,12 @@ gate=$(PYTHONPATH= uv run targeted-tests <scope> --pytest --add <failing test fi
 Read the `exit:` line, not just the tail — see `run-tests/SKILL.md` § Constraints.
 A piped form would report 0 for a killed run and this step would push it.
 
+**`exit: 75` with a `run-heavy: gave up after` line** means the gate never
+started: no heavy-check slot came free within its slot wait (PAD-18-036). It
+is not a failure and does not hold the push. Do not rerun it. Go on to the
+mirror and push, and write in the summary comment that the targeted gate was
+left to CI. It adds nothing to `suite_runs.targeted`.
+
 **If the tail output is insufficient**, grep or read `"$logs-gate.log"`
 — **do not re-run the test suite for more output**.
 

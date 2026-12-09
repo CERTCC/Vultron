@@ -28,6 +28,9 @@ The subshell's status is still the gate's, so `echo $?` after it reads the same 
 Those files are the change's own tests: the test files that import a changed name, each changed module's mirror test, and each changed test file.
 No directory is selected whole, so the whole-repo rules in `test/architecture/` and `test/metadata/` run on CI.
 When no test maps to the diff, the printed command is an `echo` that runs no test and exits 0.
+The printed command waits at most 300 seconds for one of the host's heavy-check slots.
+If none comes free, it exits 75 after a `run-heavy: gave up after 300s` line, and no test runs.
+That gate never started, so it does not hold the push: the pipeline pushes the draft and leaves the targeted tests to CI (PAD-18-036).
 
 CI runs both suites on every push, and the required `CI gate` check refuses the merge until that run passes.
 The commands below are for a human who wants the whole suite anyway — a long bisect, a local reproduction of a CI failure, a first-day check that the checkout works.
