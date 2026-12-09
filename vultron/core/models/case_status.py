@@ -68,8 +68,8 @@ class CaseStatus(CoreObject):
     sender observed it (SDO-03-011).  Each basis is an observation, so the
     list is kept as stated: several for one flag, or one for a flag the
     status does not raise, are recorded, not refused (RSH-09-017).  A raised
-    flag with none reads as made public by an unknown party
-    (:meth:`bases_for`, RSH-09-015).
+    flag with none reads as made public by an unknown party, in a way not
+    known (:meth:`bases_for`, RSH-09-015, RSH-09-019).
     """
 
     type_: Literal["CaseStatus"] = Field(

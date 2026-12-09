@@ -28,7 +28,7 @@
         "signal": "P",
         "madePublicBy": "OUTSIDE",
         "madePublicHow": "UNINTENTIONAL",
-        "summary": "A news site wrote about a leaked draft advisory.",
+        "summary": "A researcher outside the case pushed the details to a public repository by mistake.",
         "evidence": [
           {
             "id": "https://vultron.example/cases/1/evidence/1",
@@ -58,7 +58,7 @@
       "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
       "proofPurpose": "assertionMethod",
       "created": "2026-06-01T19:12:00.000000+00:00",
-      "proofValue": "zannEZEDtfUyLBDfY35GKq7kJodkvoF8YUh83V64boYB8LGvZcPzYmvS2xa3zXRaZMTRLTUhknipK3RRMnPcUdaN"
+      "proofValue": "z3JJ3A16WttSdfHHAEXafE8rJqtosNXZNeeXQxS2jKXWxrRBqAKruv2ZXJZQWf7uiiJkwtoQKkphXe2rmzz3Wkvqn"
     }
   },
   "proof": {
@@ -72,6 +72,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z34zvHatwYVpdCWz16Z2fsUU7HyYwZ3KQ8X2nYQbUyqVWFPWV9xF2hTpFt7njMgGVWsCHM3h8BjAZaH1GHkGRA5e9"
+    "proofValue": "z5F1mQokeeMSy6Vymxa1KZpnm3ZEfBDb55GHqihuYvK42DcrRhVtDwUHA5A2RgYhQsxsLaXbxHZX8wKr2BycQc6CJ"
   }
 }

@@ -212,9 +212,29 @@ def test_a_basis_for_p_or_x_that_states_no_how_reads_as_not_known(
 
     assert basis.made_public_how is None
     assert basis.read_made_public_how() is MadePublicHow.UNKNOWN
+
+
+@pytest.mark.spec("RSH-09-015")
+@pytest.mark.parametrize("signal", [ThreatSignal.P, ThreatSignal.X])
+def test_a_basis_for_p_or_x_that_states_no_who_reads_as_unknown(
+    signal: ThreatSignal,
+) -> None:
     assert PublicStateBasis(signal=signal).read_made_public_by() is (
         MadePublicBy.UNKNOWN
     )
+
+
+@pytest.mark.spec("SDO-03-013")
+@pytest.mark.parametrize(
+    "who", [MadePublicBy.SENDER, MadePublicBy.OUTSIDE, MadePublicBy.UNKNOWN]
+)
+def test_a_basis_for_a_reads_as_stating_no_who(who: MadePublicBy) -> None:
+    """A "who" stated for A is recorded, but A is observed, not published,
+    so it reads as none."""
+    basis = PublicStateBasis(signal=ThreatSignal.A, made_public_by=who)
+
+    assert basis.made_public_by is who
+    assert basis.read_made_public_by() is None
 
 
 @pytest.mark.spec("SDO-03-015")

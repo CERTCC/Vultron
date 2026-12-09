@@ -191,7 +191,8 @@ The update can state a public-state basis for P: who made the information public
 The "who" is the sender, another participant that the basis names, someone outside the case, or unknown.
 The basis can also state how the information was made public: deliberately, unintentionally, or in a way not known ([ADR-0236](../../adr/0236-a-public-state-basis-states-whether-it-was-made-public-on-purpose-and-a-publishers-own-deliberate-publication-is-graded-as-its-choice.md)).
 The "how" is independent of the "who": a sender can say that it made the information public itself, by mistake.
-A status that sets P with no basis reads as unknown, for both the "who" and the "how", and so does a basis that states no "how".
+A status that sets P with no basis reads as unknown, for both the "who" and the "how".
+A basis that states no "how" reads as made public in a way not known, whatever its "who".
 The case history keeps the "how" as stated beside the "who", and no measure reads it.
 
 Each basis is its sender's observation.

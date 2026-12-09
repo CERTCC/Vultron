@@ -131,7 +131,10 @@ class PublicStateObservation(BaseModel):
     #6898).  A status that newly raises a flag, by its author's earlier
     statuses, and states no basis for it is kept too, with ``basis``
     ``None``: a raised flag with no basis reads as made public by an
-    unknown party (RSH-09-015).  The same basis restated by the same
+    unknown party, in a way not known (RSH-09-015, RSH-09-019).
+    :attr:`made_public_by` and :attr:`made_public_how` give that reading of
+    the "who" and the "how", which no measure judges (ADR-0236).  The same
+    basis restated by the same
     reporter is one observation, kept at its first entry.  It is not an
     event (CEH-04-022).
 

@@ -38,7 +38,7 @@
           "signal": "P",
           "madePublicBy": "OUTSIDE",
           "madePublicHow": "UNINTENTIONAL",
-          "summary": "A news site wrote about a leaked draft advisory.",
+          "summary": "A researcher outside the case pushed the details to a public repository by mistake.",
           "evidence": [
             {
               "id": "https://vultron.example/cases/1/evidence/1",
@@ -69,7 +69,7 @@
       "verificationMethod": "https://vultron.example/organizations/finder#main-key",
       "proofPurpose": "assertionMethod",
       "created": "2026-06-01T19:12:00.000000+00:00",
-      "proofValue": "z3LWBWCYG3uQEzQ4TtGUHZqsGwBqm47LK7DUJ3TLv1h61kCH6KnTXQjHZA9axuF7TtfFkuryqVzsWZ9TDoAgQBmvq"
+      "proofValue": "z2BjLZiBfvoXk38REnjqDG4QTR2FGVBznSYycziPzvDjJzYDsXpyztH4DK9GyQnvWDLW7fsi7yUWfqEUcKgsrmAXE"
     }
   },
   "proof": {
@@ -83,6 +83,6 @@
     "verificationMethod": "https://vultron.example/organizations/finder#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "zPYcNpK9cQtYTjLvMnW1T4sKxfyJskmfypR2HJo2mRdKjgoTLte2pA32qRw8Xc7UkEgqHWpiLfWxrS1rcXzFdawE"
+    "proofValue": "z47gFsZ9AyDaWJpcHbP87GJfeY9eu8UbsGr5arwJEmok6iNz2iBMGg6c4yXFuMKt3STuFSJ1jJ3X3cJywf4ZWK7bX"
   }
 }
