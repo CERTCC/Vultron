@@ -2840,9 +2840,9 @@ groups:
     adr:
     - ADR-0236
     statement: >-
-      A publication graded by SHD-09-027 MUST be marked bad when, before the
-      publisher's statement, an embargo was in force that the publisher was a
-      signatory of or had lapsed from, and its line MUST say so.
+      A publication graded by SHD-09-027 MUST be marked bad, on a line saying
+      why, when, before the publisher's statement, an embargo was in force
+      that the publisher was a signatory of or had lapsed from.
     relationships:
     - rel_type: refines
       spec_id: SHD-09-027
@@ -2874,10 +2874,10 @@ groups:
     adr:
     - ADR-0236
     statement: >-
-      A publication graded by SHD-09-027 MUST be marked chance when, before
-      the publisher's statement, an embargo was in force that the publisher was
-      neither a signatory of nor lapsed from, and its line MUST say that the
-      publisher had not agreed to the embargo in force.
+      A publication graded by SHD-09-027 MUST be marked chance, on a line
+      saying that the publisher had not agreed to the embargo in force, when,
+      before the publisher's statement, an embargo was in force that the
+      publisher was neither a signatory of nor lapsed from.
     relationships:
     - rel_type: refines
       spec_id: SHD-09-027
