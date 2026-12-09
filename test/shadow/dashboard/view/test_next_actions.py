@@ -15,7 +15,7 @@
 """One list of what a participant could do next: its options, then the
 matching good practices (ADR-0235).
 
-Spec: SHD-06-010.
+Spec: SHD-06-010, SHD-06-011.
 """
 
 from __future__ import annotations
@@ -61,6 +61,7 @@ def _own_options(record: StandingRecord, participant: str) -> list[object]:
 
 
 @pytest.mark.spec("SHD-06-010")
+@pytest.mark.spec("SHD-06-011")
 def test_the_list_holds_every_option_then_the_matching_good_practices(
     standing: StandingRecord,
 ) -> None:
@@ -85,7 +86,7 @@ def test_the_list_holds_every_option_then_the_matching_good_practices(
     }
 
 
-@pytest.mark.spec("SHD-06-010")
+@pytest.mark.spec("SHD-06-011")
 def test_no_expectation_is_listed_and_no_rule_drops_an_option(
     standing: StandingRecord,
 ) -> None:

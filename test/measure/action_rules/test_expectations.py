@@ -13,7 +13,7 @@
 
 
 """Each expectation checked against the goal-by-goal judgement at every
-valid position of one vendor it matches (ADR-0235, SHD-05-041, SHD-05-042)."""
+valid position of one vendor it matches (ADR-0235, SHD-05-041 to SHD-05-043)."""
 
 from __future__ import annotations
 
@@ -107,6 +107,7 @@ def test_each_expectation_is_checked_at_every_valid_position_it_matches() -> (
 
 
 @pytest.mark.spec("SHD-05-042")
+@pytest.mark.spec("SHD-05-043")
 def test_a_failure_that_cites_an_open_issue_passes_and_is_listed() -> None:
     """The extension rule fails where the chance model cannot see the
     embargo's protection: with its cited issue the result is listed and

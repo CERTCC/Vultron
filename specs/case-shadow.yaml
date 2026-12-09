@@ -1550,8 +1550,7 @@ groups:
     - ADR-0235
     statement: >-
       A failed expectation MUST fail the test suite unless its rule cites an open
-      issue for the chance model's blind spot there. A failure that cites one MUST
-      still be listed on the generated page.
+      issue for the chance model's blind spot there.
     rationale: >-
       A failure marks a wrong expectation or a blind spot of the chance model, and
       only a person can say which. Failing the suite makes a change that breaks a
@@ -1570,6 +1569,25 @@ groups:
       fails, and
       `test/measure/action_rules/test_kinds.py::test_a_rule_cites_only_an_open_blind_spot_issue`
       asserts a closed issue is refused.
+  - id: SHD-05-043
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      The generated page MUST list each failed expectation that cites a blind-spot
+      issue, with that issue.
+    rationale: >-
+      A cited failure does not fail the suite, so the page is where a person sees
+      it and judges whether the blind spot still explains it.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-042
+    verification: >-
+      `test/measure/action_rules/test_pages.py::test_the_page_lists_each_expectations_result_at_every_matched_position`
+      asserts each failure is flagged on the page with the issue it cites, and
+      `test/measure/action_rules/test_expectations.py::test_a_failure_that_cites_an_open_issue_passes_and_is_listed`
+      asserts a cited failure is among the listed results.
 - id: SHD-06
   title: Action Rules on the Page
   specs:
@@ -1764,10 +1782,9 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      The case shadow tool MUST show, for each participant, its open options and the
-      good practices that match a vendor's position and that its roles may take, as
-      one list. A good practice or an expectation MUST NOT remove an option from
-      the list.
+      The case shadow tool MUST show each participant's open options and matching
+      good practices as one list. A good practice matches when its pattern matches
+      a vendor's position and its roles include one of the participant's roles.
     rationale: >-
       One list of what a participant could do next, not two. A good practice or an
       expectation suggests and never forbids, so every option the participant can
@@ -1788,6 +1805,24 @@ groups:
       asserts an unobservable letter keeps a practice off the list, and
       `test/shadow/dashboard/page/test_next_actions.py::test_each_participant_shows_its_options_and_good_practices_as_one_list`
       asserts the page shows each participant's list.
+  - id: SHD-06-011
+    priority: MUST_NOT
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      A good practice or an expectation MUST NOT remove an option from a
+      participant's list of next actions.
+    rationale: >-
+      A good practice or an expectation suggests and never forbids, so a person can
+      take any open option.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-06-010
+    verification: >-
+      `test/shadow/dashboard/view/test_next_actions.py::test_no_expectation_is_listed_and_no_rule_drops_an_option`
+      passes every authored rule as a practice and asserts every option stays, in
+      order.
 - id: SHD-07
   title: Desiderata Margins
   specs:

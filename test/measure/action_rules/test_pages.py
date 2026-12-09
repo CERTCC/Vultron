@@ -227,6 +227,7 @@ def _states[S: StrEnum](
 
 
 @pytest.mark.spec("SHD-05-041")
+@pytest.mark.spec("SHD-05-043")
 def test_the_page_lists_each_expectations_result_at_every_matched_position() -> (
     None
 ):

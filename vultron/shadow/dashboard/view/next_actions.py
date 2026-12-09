@@ -19,7 +19,7 @@ good practices that match (ADR-0235, SHD-06-010).
 (:func:`~vultron.measure.action_rules.matching_practices`) that match a
 vendor's position and that the participant's roles may take.  It only adds:
 every option it is given stays in the list, in its order, and the good
-practices follow (SHD-06-010).  An expectation is never listed: it checks an
+practices follow (SHD-06-011).  An expectation is never listed: it checks an
 option, and never adds or removes one.
 
 :func:`participant_next_actions` reads both from a standing.  A vendor's good
