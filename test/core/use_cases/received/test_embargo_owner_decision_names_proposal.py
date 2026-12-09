@@ -26,6 +26,11 @@ from typing import Any, cast
 
 import pytest
 
+from test.core.use_cases.received._ledger_network import MANAGER, OWNER
+from test.core.use_cases.received._owner_triggers import (
+    accept_embargo,
+    reject_embargo,
+)
 from test.core.use_cases.received.conftest import assert_only_refusal_notice
 from test.core.use_cases.received.test_embargo_owner_decision import (
     _CASE_ID,
@@ -36,6 +41,11 @@ from test.core.use_cases.received.test_embargo_owner_decision import (
     _ledger,
     _owner,
     _store,
+)
+from test.core.use_cases.received.test_embargo_proposal_answer_copy import (
+    _net,
+    _participant_proposes,
+    _propose,
 )
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_in_act
@@ -58,8 +68,8 @@ from vultron.core.models.use_case_result import (
     HandlerResult,
 )
 from vultron.core.states.em import EM
-from vultron.errors import VultronBTInternalError
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 _OTHER_EMBARGO_ID = f"{_CASE_ID}/embargo_events/other"
@@ -221,20 +231,28 @@ def _ledger_delegated_proposal(
 @pytest.mark.spec("CM-24-020")
 @pytest.mark.parametrize(("factory", "use_case"), _DECISIONS)
 @pytest.mark.parametrize("names", ["request", "invite"])
+@pytest.mark.parametrize("indexed", [True, False], ids=["indexed", "ledgered"])
 def test_a_delegated_proposal_is_named_by_its_invite_or_its_request(
     make_payload: MakePayload,
     factory: Callable[..., as_Activity],
     use_case: Callable[..., Any],
     names: str,
+    indexed: bool,
 ) -> None:
     """The CASE_MANAGER's own Invite of a revision, or the case proposal it
-    carries out, each names the proposal it decides."""
+    carries out, each names the proposal it decides.
+
+    The committed Invite names it whether or not the open-proposal record
+    still holds it, so the ledger is read when the record does not match.
+    """
     dl, _case_obj, embargo = _store()
     request_id = "https://example.org/case_proposals/creation"
     invite_id = _ledger_delegated_proposal(dl, embargo.id_, request_id)
     case = _case(dl)
     # The CASE_MANAGER records its own Invite for the revision (EP-08-002).
-    case.pending_embargo_proposal_index = {embargo.id_: invite_id}
+    case.pending_embargo_proposal_index = (
+        {embargo.id_: invite_id} if indexed else {}
+    )
     dl.save(case)
 
     _, result = _decide(
@@ -251,25 +269,70 @@ def test_a_delegated_proposal_is_named_by_its_invite_or_its_request(
 
 
 @pytest.mark.spec("MSM-07-040")
-@pytest.mark.spec("BTND-09-004")
+@pytest.mark.spec("CLP-05-001")
 @pytest.mark.parametrize(("factory", "use_case"), _DECISIONS)
-def test_an_open_proposal_with_no_record_of_its_invite_is_our_fault(
+def test_a_proposal_of_which_no_invite_is_held_cannot_be_named(
     make_payload: MakePayload,
     factory: Callable[..., as_Activity],
     use_case: Callable[..., Any],
 ) -> None:
-    """The CASE_MANAGER records every open proposal's Invite (EP-09-001).
+    """With no Invite of the proposal held, any name is refused, not ours.
 
-    A case that records none is a fault of its own store, so the run fails
-    as an internal error and the owner is sent no refusal that blames it.
+    An owner that reported to itself is sent no Invite of the creation-time
+    revision (EP-04-027), so the CASE_MANAGER can hold none.  The decision
+    names nothing the CASE_MANAGER can match, so it is refused with a
+    notice, as any other unmatched name is.
     """
     dl, _case_obj, embargo = _store()
     case = _case(dl)
     case.pending_embargo_proposal_index = {}
     dl.save(case)
 
-    with pytest.raises(VultronBTInternalError, match="holds no record"):
-        _decide(
-            dl, make_payload, factory, use_case, embargo, SEEDED_PROPOSAL_ID
-        )
+    refused_id, result = _decide(
+        dl, make_payload, factory, use_case, embargo, SEEDED_PROPOSAL_ID
+    )
+
+    assert result.disposition is HandlerDisposition.REFUSED, result.reason
+    assert "holds no Invite that proposed it" in (result.reason or "")
+    assert _case(dl).proposed_embargo_ids == [embargo.id_]
     assert _ledger(dl) == []
+    assert_only_refusal_notice(dl, refused_id, _OWNER)
+
+
+@pytest.mark.spec("MSM-07-040")
+@pytest.mark.spec("MSM-07-008")
+@pytest.mark.spec("MSM-07-009")
+@pytest.mark.parametrize("decide", [accept_embargo, reject_embargo])
+@pytest.mark.parametrize("proposer", ["case-manager", "participant"])
+def test_the_owners_own_decision_names_its_proposal(
+    decide: Callable[..., Any], proposer: str
+) -> None:
+    """The decision the owner's trigger sends is admitted, whoever proposed.
+
+    The CASE_MANAGER sends the owner its own copy of the Invite, under an id
+    of its own (ADR-0232), and the owner names the Invite it holds, or the
+    request a delegated one carries out (#6626).  Each names the proposal,
+    so the decision decides it.
+    """
+    net = _net(f"names-{proposer}-{decide.__name__}")
+    net.stores[OWNER].save(make(as_Service, id_=OWNER, name="Case Owner"))
+    if proposer == "case-manager":
+        _propose(net)
+    else:
+        _participant_proposes(net, "p", 30)
+    (embargo_id,) = net.case(MANAGER).proposed_embargo_ids
+    for _type, verdict in net.deliver(MANAGER, to=OWNER, type_="Invite"):
+        assert verdict.disposition is HandlerDisposition.APPLIED, (
+            verdict.reason
+        )
+    net.replay_ledger(OWNER)
+
+    run_in_act(decide(net.stores[OWNER], net.case_id))
+    verdicts = net.deliver(OWNER, to=MANAGER, type_="Update")
+
+    assert verdicts, "the owner sent no decision"
+    for _type, verdict in verdicts:
+        assert verdict.disposition is HandlerDisposition.APPLIED, (
+            verdict.reason
+        )
+    assert embargo_id not in net.case(MANAGER).proposed_embargo_ids

@@ -172,6 +172,8 @@ The object of each activity is the proposed `EmbargoEvent` itself, with its term
 Its `context` is the case.
 Its `inReplyTo` names the proposer's own `Invite(EmbargoEvent)`, so a reader links the decision to the proposal it decides (RF-08-001).
 The `inReplyTo` never names an Invite that the CASE_MANAGER relayed from the proposal.
+When the CASE_MANAGER proposed the terms itself, the proposer's own Invite is the copy that the CASE_MANAGER sent the Case Owner.
+The CASE_MANAGER refuses a decision whose `inReplyTo` is missing or names no Invite of the proposal that the CASE_MANAGER holds (MSM-07-040).
 A participant's consent is an `Accept` of the Invite, so the activation and a consent differ by type.
 
 An `Update` of an embargo changes only its register state: its status, and for an activation its start.
@@ -208,7 +210,7 @@ When the new terms end no later than the terms they replace, every participant t
 When the new terms end later, a participant that has not agreed to them is no longer bound (MSM-07-020).
 
 The CASE_MANAGER refuses an activation once the case is public, an exploit is public, or attacks are observed.
-It also refuses an activation whose `EmbargoEvent` is not an open proposal of the case, or whose terms the Case Owner declined.
+It also refuses an activation whose `EmbargoEvent` is not an open proposal of the case, whose `inReplyTo` names no Invite of the proposal, or whose terms the Case Owner declined.
 
 {% include-markdown "./_occasions/sections/reject-embargo-proposal.md" heading-offset=1 %}
 
@@ -290,8 +292,8 @@ The sender closes its pending request when the notice arrives.
 | `Invite(EmbargoEvent)` (`EP`, `EV`) | the embargo has ended (EM `EXITED`), which admits no proposal. The notice is a `Refuse` of the Invite, which the proposer reads as a refusal, not as a decline (ADR-0196). |
 | `Accept(Invite(EmbargoEvent))` | the case held the `EmbargoEvent`, but it is no longer available: it was decided, replaced, canceled or terminated, or its end time has passed, on time or late (CM-18-003, MSM-07-012). When the case holds current terms, a fresh `Invite` to them goes with the notice (EMB-17-003). |
 | `Reject(Invite(EmbargoEvent))` | the `EmbargoEvent` is neither the embargo in force nor an open proposal, or the sender agreed to the embargo in force, since withdrawal is `Leave(EmbargoEvent)` (MSM-07-014). |
-| `Update(EmbargoEvent{status: ACTIVE})` (`EA`, `EC`) | the `EmbargoEvent` is not an open proposal of the case, or the `Update` changes a term of it (ADR-0199), or the case is public, an exploit is public, or attacks are observed (MSM-07-029, EMB-02-002), or the Case Owner declined the terms. The notice tells the Case Owner to accept the invitation first (MSM-07-037). |
-| `Update(EmbargoEvent{status: REJECTED})` (`ER`, `EJ`) | the `EmbargoEvent` is not an open proposal of the case, or the `Update` changes a term of it (ADR-0199), or the termination the rejection would cause is refused (MSM-07-033, MSM-07-032). |
+| `Update(EmbargoEvent{status: ACTIVE})` (`EA`, `EC`) | the `EmbargoEvent` is not an open proposal of the case, or the `inReplyTo` is missing or names no Invite of the proposal (MSM-07-040), or the `Update` changes a term of it (ADR-0199), or the case is public, an exploit is public, or attacks are observed (MSM-07-029, EMB-02-002), or the Case Owner declined the terms. The notice tells the Case Owner to accept the invitation first (MSM-07-037). |
+| `Update(EmbargoEvent{status: REJECTED})` (`ER`, `EJ`) | the `EmbargoEvent` is not an open proposal of the case, or the `inReplyTo` is missing or names no Invite of the proposal (MSM-07-040), or the `Update` changes a term of it (ADR-0199), or the termination the rejection would cause is refused (MSM-07-033, MSM-07-032). |
 | `Update(EmbargoEvent{status: TERMINATED})` (`ET`) | it claims `END_TIME_REACHED` before the embargo's end time, or the sender is not the Case Owner, or a Case Owner's `Update` names a `THREAT_SIGNAL` cause (EMB-13-008, EMB-13-014). |
 | `Leave(EmbargoEvent)` | no embargo is in force, the `EmbargoEvent` is not the embargo in force, the sender's consent to it is not `AGREED`, or the sender is the Case Owner (MSM-07-036). |
 

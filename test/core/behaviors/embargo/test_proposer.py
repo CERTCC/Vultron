@@ -114,8 +114,13 @@ def test_an_embargo_no_invite_carries_has_no_proposer() -> None:
 
 
 @pytest.mark.spec("MSM-07-040")
-def test_a_proposers_own_invite_is_the_one_name_of_its_proposal() -> None:
-    """A later relay of the embargo adds no name: the first Invite proposed it."""
+def test_every_invite_of_the_embargo_names_its_proposal() -> None:
+    """The proposer's Invite and each copy the CASE_MANAGER sent of it.
+
+    Each invitee holds the copy sent to it and names that one, so a relay
+    of a participant's proposal and a copy of the CASE_MANAGER's own each
+    name the proposal.
+    """
     entries = [
         _entry(0, "invite_to_embargo_on_case", _invite(VENDOR)),
         _entry(
@@ -123,8 +128,18 @@ def test_a_proposers_own_invite_is_the_one_name_of_its_proposal() -> None:
             "invite_to_embargo_on_case",
             _invite(MANAGER, VENDOR, in_reply_to="urn:entry:0"),
         ),
+        _entry(2, "invite_to_embargo_on_case", _invite(MANAGER)),
+        _entry(
+            3,
+            "invite_to_embargo_on_case",
+            {**_invite(MANAGER), "object": "urn:other-embargo"},
+        ),
     ]
-    assert embargo_proposal_names(entries, EMBARGO_ID) == {"urn:entry:0"}
+    assert embargo_proposal_names(entries, EMBARGO_ID) == {
+        "urn:entry:0",
+        "urn:entry:1",
+        "urn:entry:2",
+    }
 
 
 @pytest.mark.spec("MSM-07-040")

@@ -2034,11 +2034,13 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      The CASE_MANAGER MUST refuse ACTIVATE_EMBARGO_ON_CASE and
-      REJECT_EMBARGO_PROPOSAL_ON_CASE before committing either when its `inReplyTo` is
-      missing or names an activity other than the `Invite(EmbargoEvent)` that proposed
-      the named embargo. For an Invite the CASE_MANAGER sent on a proposer's behalf, the
-      request that Invite names in `inReplyTo` (CM-24-020) also names the proposal.
+      The CASE_MANAGER MUST refuse an ACTIVATE_EMBARGO_ON_CASE or a
+      REJECT_EMBARGO_PROPOSAL_ON_CASE before committing it when the decision's
+      `inReplyTo` is missing or names no `Invite(EmbargoEvent)` of the named embargo
+      that the CASE_MANAGER holds. Each such Invite names the proposal: the
+      proposer's own, and every copy the CASE_MANAGER sent of it. For an Invite the
+      CASE_MANAGER sent on a proposer's behalf, the request that Invite names in
+      `inReplyTo` (CM-24-020) also names the proposal.
     rationale: >-
       The owner's decision answers one proposal, and `inReplyTo` is what says which. A
       sender cannot build the decision without it (RF-08-002), but a peer's decision
@@ -2049,10 +2051,11 @@ groups:
     verification: >-
       A received activation and a received rejection from the Case Owner are each
       refused before the commit when `inReplyTo` is missing and when it names an
-      activity other than the proposal's Invite: no ledger entry is committed, the
-      embargo register and every consent row are unchanged, and the Case Owner gets
-      one refusal notice. A decision naming the proposal's Invite, or the request a
-      delegated Invite carries out, is admitted.
+      activity other than an Invite of the proposal: no ledger entry is committed,
+      the embargo register and every consent row are unchanged, and the Case Owner
+      gets one refusal notice. A decision naming the proposer's Invite, the copy the
+      CASE_MANAGER sent the Case Owner of its own proposal, or the request a
+      delegated Invite carries out is admitted.
     relationships:
     - rel_type: extends
       spec_id: MSM-07-008

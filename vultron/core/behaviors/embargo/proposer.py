@@ -22,6 +22,7 @@ of the embargo, to a joiner (EP-09-011) or to a late accepter (EMB-17-003),
 names the same proposer in ``attributedTo``.
 """
 
+from collections.abc import Iterator
 from typing import NamedTuple
 
 from vultron.core.behaviors.sync.nodes._helpers import _extract_id_from_field
@@ -45,18 +46,17 @@ class EmbargoProposal(NamedTuple):
     request_id: str | None
 
 
-def _first_proposal_entry(
+def _embargo_invite_entries(
     entries: list[CaseLedgerEntry], embargo_id: str
-) -> CaseLedgerEntry | None:
-    """The first ``invite_to_embargo_on_case`` entry carrying *embargo_id*."""
+) -> Iterator[CaseLedgerEntry]:
+    """Each ``invite_to_embargo_on_case`` entry carrying *embargo_id*, in order."""
     for entry in entries:
         if entry.semantic_type != _INVITE_SEMANTIC_TYPE:
             continue
         if _extract_id_from_field(entry.payload_snapshot.get("object")) == (
             embargo_id
         ):
-            return entry
-    return None
+            yield entry
 
 
 def embargo_proposal(
@@ -70,7 +70,7 @@ def embargo_proposal(
     Invite carries the embargo: the CASE_MANAGER made it without a proposal,
     as it makes the protocol default at case creation (EP-04-002).
     """
-    entry = _first_proposal_entry(entries, embargo_id)
+    entry = next(_embargo_invite_entries(entries, embargo_id), None)
     if entry is None:
         return None
     snapshot = entry.payload_snapshot
@@ -89,24 +89,27 @@ def embargo_proposal(
 def embargo_proposal_names(
     entries: list[CaseLedgerEntry], embargo_id: str
 ) -> frozenset[str]:
-    """The ids that name *embargo_id*'s proposal, from its first Invite entry.
+    """The ids that name *embargo_id*'s proposal, from its Invite entries.
 
-    The Invite the entry records, and, for an Invite the CASE_MANAGER sent on
-    a proposer's behalf (it names one in ``attributedTo``), the request that
-    Invite carries out, which it names in ``inReplyTo`` (CM-24-020).  Empty
-    when no committed Invite carries the embargo.
+    *entries* is the case's ledger.  Every committed ``Invite`` carrying the
+    embargo names its proposal: the proposer's own, and each one the
+    CASE_MANAGER sent of it, as its relay (EP-09-002), to a joiner
+    (EP-09-011) or as a re-invite (EMB-17-003), since the invitee holds that
+    one and answers it.  An Invite the CASE_MANAGER sent on a proposer's
+    behalf (it names one in ``attributedTo``) names, in ``inReplyTo``, the
+    request it carries out (CM-24-020), and that request names the proposal
+    too.  Empty when no committed Invite carries the embargo.
     """
-    entry = _first_proposal_entry(entries, embargo_id)
-    if entry is None:
-        return frozenset()
-    snapshot = entry.payload_snapshot
-    names = {entry.log_object_id}
-    if snapshot_actor_id(snapshot.get(wire_key("attributed_to"))):
-        request_id = _extract_id_from_field(
-            snapshot.get(wire_key("in_reply_to"))
-        )
-        if request_id:
-            names.add(request_id)
+    names: set[str] = set()
+    for entry in _embargo_invite_entries(entries, embargo_id):
+        snapshot = entry.payload_snapshot
+        names.add(entry.log_object_id)
+        if snapshot_actor_id(snapshot.get(wire_key("attributed_to"))):
+            request_id = _extract_id_from_field(
+                snapshot.get(wire_key("in_reply_to"))
+            )
+            if request_id:
+                names.add(request_id)
     return frozenset(names)
 
 
