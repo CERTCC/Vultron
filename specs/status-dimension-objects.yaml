@@ -530,6 +530,51 @@ groups:
     - story_2022_018
     - story_2022_019
     - story_2022_081
+  - id: SDO-03-016
+    priority: MAY
+    kind: protocol
+    statement: >-
+      A public-state basis for P or X MAY state how the information was made
+      public: deliberately, unintentionally, or not known.
+    rationale: >-
+      Whose act it was and whether that act meant to publish are independent
+      questions, so "how" is a field of its own beside "who", and a basis may state
+      either, both or neither (ADR-0236). "We released our advisory" and "we pushed
+      it to a public repository by mistake" both say the sender made it public.
+    verification: >-
+      `test/core/models/test_public_state_basis.py::test_a_basis_for_p_or_x_states_how_beside_who`
+      builds a basis for every "how" beside every "who", and
+      `test_a_basis_states_its_how_on_the_wire_as_made_public_how` round-trips its
+      wire form.
+    relationships:
+    - rel_type: refines
+      spec_id: SDO-03-011
+    adr:
+    - ADR-0236
+    stories:
+    - story_2022_018
+    - story_2022_019
+    - story_2022_081
+  - id: SDO-03-017
+    priority: SHOULD_NOT
+    kind: protocol
+    statement: >-
+      A public-state basis for A SHOULD NOT state how it was made public.
+    rationale: >-
+      Attacks are observed, not published, so a basis for A states no "how", as it
+      states no "who" (ADR-0236, SDO-03-013). A basis that states one is still an
+      observation, and is recorded as stated (RSH-09-020).
+    verification: >-
+      `test/core/models/test_public_state_basis.py::test_a_basis_for_a_that_states_a_how_is_kept`.
+    relationships:
+    - rel_type: refines
+      spec_id: SDO-03-011
+    adr:
+    - ADR-0236
+    stories:
+    - story_2022_018
+    - story_2022_019
+    - story_2022_081
 - id: SDO-04
   title: Wire Projection and Migration Scope
   specs:
