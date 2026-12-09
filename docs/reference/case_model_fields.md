@@ -46,15 +46,14 @@ A case reference is an object with its own id, which a participant offers and th
 
 | Field | Description |
 |---|---|
-| `url` | Required. An AS2 `Link` whose `href` names the referenced resource, with an optional `name` and `mediaType`, and whose `rel` values are CVE reference tags written as RFC 8288 link relation types ([CM-05-005](vultron-spec/requirements/case-management.md#cm-05-005), [CM-05-012](vultron-spec/requirements/case-management.md#cm-05-012)). The `href` may be the id of a Note of the same case: a mitigation or detection written as Note text is a reference tagged `mitigation` or `signature`, not public, whose Link names the Note ([CM-05-027](vultron-spec/requirements/case-management.md#cm-05-027)) |
+| `url` | Required. An AS2 `Link` whose `href` names the referenced resource, with an optional `name` and `mediaType`, and whose `rel` values are CVE reference tags written as RFC 8288 link relation types ([CM-05-005](vultron-spec/requirements/case-management.md#cm-05-005), [CM-05-012](vultron-spec/requirements/case-management.md#cm-05-012)). The `href` may be the id of a Note of the same case: a mitigation or detection written as Note text is a reference tagged `mitigation` or `signature`, with `exposure` `private`, whose Link names the Note ([CM-05-027](vultron-spec/requirements/case-management.md#cm-05-027)) |
 | `name` | Optional human-readable title for the reference |
-| `public` | Required boolean, wire `public`: whether the referenced resource is public. A reference without it is refused ([CM-05-022](vultron-spec/requirements/case-management.md#cm-05-022), [CM-05-023](vultron-spec/requirements/case-management.md#cm-05-023)) |
-| `discloses_vul` | Boolean, wire `disclosesVul`: whether the resource discloses the vul, that is, would let an adversary reproduce the vul in short order. Knowing only that a product has a problem does not, by itself, disclose it. An omitted one reads as not disclosing, and a reference that is not public and claims disclosure is refused ([CM-05-024](vultron-spec/requirements/case-management.md#cm-05-024) to [CM-05-026](vultron-spec/requirements/case-management.md#cm-05-026)) |
+| `exposure` | Required, wire `exposure`: `private`, `public_not_disclosing` or `public_disclosing`. A resource is `public_disclosing` when it is public and would let an adversary reproduce the vul in short order; knowing only that a product has a problem does not, by itself, disclose it. A reference without it, or with any other value, is refused ([CM-05-022](vultron-spec/requirements/case-management.md#cm-05-022), [CM-05-023](vultron-spec/requirements/case-management.md#cm-05-023)) |
 
-Both markers are the offering participant's claim.
-The CASE_MANAGER verifies them through the `AdmitCaseContentOffer` Evaluator call-out ([CM-34-010](vultron-spec/requirements/case-management.md#cm-34-010)), which judges the whole offered reference, markers included, and an admitted reference keeps them as offered ([CM-05-028](vultron-spec/requirements/case-management.md#cm-05-028)).
+The exposure is the offering participant's claim.
+The CASE_MANAGER verifies it through the `AdmitCaseContentOffer` Evaluator call-out ([CM-34-010](vultron-spec/requirements/case-management.md#cm-34-010)), which judges the whole offered reference, its exposure included, and an admitted reference keeps the exposure as offered ([CM-05-028](vultron-spec/requirements/case-management.md#cm-05-028)).
 The prototype stubs that call-out: by default it holds the offer for the CASE_MANAGER to decide, and a deployment may set it to admit every admissible offer, but it remains a decision point.
-This implementation marks a reference it builds from a report's or a case proposal's links, or from a VINCE case page, as not public, because the link states no marker ([CM-05-029](specs/project.md#cm-05-029)).
+This implementation marks a reference it builds from a report's or a case proposal's links, or from a VINCE case page, as `private`, because the link states no exposure ([CM-05-029](specs/project.md#cm-05-029)).
 
 ## `CasePreview`
 
@@ -86,7 +85,7 @@ For each case field the profile names the operations the protocol permits and th
 |---|---|---|
 | `id_` | The case's identifier | The case's identifier |
 | `name`, `summary`, `published`, `updated`, `ledger_position` | The case's values | The case's values |
-| `case_references`, and the `references` of each `vulnerability_items` entry | Only the held references whose `public` is true; a reference held by id alone is left out | The case's values |
+| `case_references`, and the `references` of each `vulnerability_items` entry | Only the held references whose `exposure` is `public_not_disclosing` or `public_disclosing`; a reference held by id alone is left out | The case's values |
 | `case_statuses` | The current status alone, cut to its PXA state: no EM state and no author | The current status alone, whole |
 | `case_participants` | Only each `VENDOR` record that holds products, cut to its actor, name, products and product statuses | The case's values |
 | Product statuses on a vendor record | Only the vendor's own and the projecting actor's own | Every author's |

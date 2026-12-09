@@ -14,7 +14,7 @@
 
 An update changes only the fields its sender supplies, so a field the body
 leaves to its default must not reach the trigger request as one it set
-(CM-36-007).  A reference offer passes on both of its markers (CM-05-028).
+(CM-36-007).  A reference offer passes on its exposure (CM-05-028).
 """
 
 from typing import cast
@@ -22,11 +22,11 @@ from typing import cast
 import pytest
 from fastapi import BackgroundTasks
 
-from test.support.content_offer import MARKER_PAIRS
 from vultron.adapters.driving.fastapi.routers import trigger_content_offer
 from vultron.adapters.driving.fastapi.routers.trigger_content_offer import (
     _supplied,
 )
+from vultron.core.models.case_reference import CaseReferenceExposure
 from vultron.core.ports.datalayer import DataLayer
 from vultron.core.ports.trigger_dispatcher import TriggerDispatcher
 from vultron.core.use_cases.triggers.request_bodies import (
@@ -72,11 +72,11 @@ def test_an_update_body_passes_on_only_the_fields_it_sets() -> None:
 
 
 @pytest.mark.spec("CM-05-028")
-@pytest.mark.parametrize(("public", "discloses_vul"), MARKER_PAIRS)
-def test_the_reference_route_passes_on_both_markers(
-    monkeypatch: pytest.MonkeyPatch, public: bool, discloses_vul: bool
+@pytest.mark.parametrize("exposure", list(CaseReferenceExposure), ids=str)
+def test_the_reference_route_passes_on_the_exposure(
+    monkeypatch: pytest.MonkeyPatch, exposure: CaseReferenceExposure
 ) -> None:
-    """The route hands the trigger the markers its body states (ADR-0228)."""
+    """The route hands the trigger the exposure its body states (ADR-0228)."""
     captured: list[object] = []
 
     def _run_trigger(request: object, **_: object) -> None:
@@ -87,8 +87,7 @@ def test_the_reference_route_passes_on_both_markers(
         {
             "case_id": _CASE,
             "url": {"href": "https://example.org/advisories/a1"},
-            "public": public,
-            "discloses_vul": discloses_vul,
+            "exposure": exposure.value,
         }
     )
 
@@ -102,6 +101,5 @@ def test_the_reference_route_passes_on_both_markers(
 
     (request,) = captured
     assert isinstance(request, OfferCaseReferenceToCaseTriggerRequest)
-    assert (request.public, request.discloses_vul) == (public, discloses_vul)
-    assert request.offered_fields["public"] is public
-    assert request.offered_fields["discloses_vul"] is discloses_vul
+    assert request.exposure is exposure
+    assert request.offered_fields["exposure"] is exposure

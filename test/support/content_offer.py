@@ -52,7 +52,11 @@ from vultron.core.behaviors.call_out.bundles.case_content_offer import (
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.actor import VultronOrganization, VultronService
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
-from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
+from vultron.core.models.case_reference import (
+    CaseReference,
+    CaseReferenceExposure,
+    CaseReferenceLink,
+)
 from vultron.core.models.use_case_result import ActivityResult, HandlerResult
 from vultron.core.models.vulnerability_item import (
     NoteCategory,
@@ -132,7 +136,7 @@ def _reference() -> CaseReference:
         id_=f"{CASE_ID}/references/offered",
         url=CaseReferenceLink(href="https://example.org/patches/widget"),
         name="Vendor patch",
-        public=True,
+        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
         context=CASE_ID,
     )
 
@@ -431,20 +435,11 @@ def decide(
     )
 
 
-#: Every pair of markers a reference may state: (public, discloses_vul)
-#: (CM-05-022, CM-05-024).
-MARKER_PAIRS = [
-    pytest.param(True, True, id="public-disclosing"),
-    pytest.param(True, False, id="public-not-disclosing"),
-    pytest.param(False, False, id="not-public"),
-]
-
-
 def run_offer_trigger(
     dl: SqliteDataLayer, kind: OfferKind, actor_id: str, **reference: Any
 ) -> ActivityResult:
     """Run *kind*'s offer trigger as *actor_id*; *reference* overrides a
-    reference offer's request fields, such as its markers."""
+    reference offer's request fields, such as its exposure."""
     if kind is ITEM_UPDATE:
         use_case: SvcActivityTriggerBase = (
             SvcOfferVulnerabilityItemUpdateUseCase(
@@ -482,7 +477,7 @@ def run_offer_trigger(
                         href="https://example.org/patches/w"
                     ),
                     "name": "Vendor patch",
-                    "public": True,
+                    "exposure": "public_not_disclosing",
                     **reference,
                 }
             ),
@@ -501,7 +496,6 @@ __all__ = [
     "HELD_ITEM_ID",
     "HELD_NOTE",
     "ITEM_UPDATE",
-    "MARKER_PAIRS",
     "CASE_MANAGER_ID",
     "INVITEE_ID",
     "KINDS",

@@ -48,7 +48,11 @@ from vultron.core.behaviors.status.add_participant_status_tree import (
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
+from vultron.core.models.case_reference import (
+    CaseReference,
+    CaseReferenceExposure,
+    CaseReferenceLink,
+)
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import PxaDimension
 from vultron.core.models.embargo_termination import ThreatSignal
@@ -90,7 +94,7 @@ _RULE = AddParticipantStatusToParticipantReceivedUseCase.sender_entitlement
 def _reference(name: str, href: str | None = None) -> CaseReference:
     return make(
         CaseReference,
-        public=True,
+        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
         id_=f"https://example.org/refs/{name}",
         url=CaseReferenceLink(href=href or f"https://news.example/{name}"),
     )
@@ -252,18 +256,16 @@ def test_each_new_reference_is_its_own_entry_after_the_status() -> None:
 
 
 @pytest.mark.spec("CM-05-028")
-def test_a_lifted_reference_keeps_its_markers_as_sent() -> None:
-    """The evidence for a public state points at public resources, and the
-    lifted case references stay public, a disclosing one disclosing
-    (ADR-0228)."""
+def test_a_lifted_reference_keeps_its_exposure_as_sent() -> None:
+    """The evidence for a public state points at public resources, and each
+    lifted case reference keeps the exposure its sender stated (ADR-0228)."""
     store = _store()
     advisory = _reference("advisory")
     poc = make(
         CaseReference,
         id_="https://example.org/refs/poc",
         url=CaseReferenceLink(href="https://news.example/poc"),
-        public=True,
-        discloses_vul=True,
+        exposure=CaseReferenceExposure.PUBLIC_DISCLOSING,
     )
     activity = _report("s1", [_basis(advisory, poc)])
 
@@ -271,20 +273,17 @@ def test_a_lifted_reference_keeps_its_markers_as_sent() -> None:
 
     assert result.status == Status.SUCCESS, result.feedback_message
     carried = [
-        (
-            entry.payload_snapshot["object"]["public"],
-            entry.payload_snapshot["object"]["disclosesVul"],
-        )
+        entry.payload_snapshot["object"]["exposure"]
         for entry in _reference_entries(store)
     ]
-    assert carried == [(True, False), (True, True)]
-    for reference_id, markers in (
-        (advisory.id_, (True, False)),
-        (poc.id_, (True, True)),
+    assert carried == ["public_not_disclosing", "public_disclosing"]
+    for reference_id, exposure in (
+        (advisory.id_, CaseReferenceExposure.PUBLIC_NOT_DISCLOSING),
+        (poc.id_, CaseReferenceExposure.PUBLIC_DISCLOSING),
     ):
         stored = store.read(reference_id)
         assert isinstance(stored, CaseReference)
-        assert (stored.public, stored.discloses_vul) == markers
+        assert stored.exposure is exposure
 
 
 @pytest.mark.spec("CM-34-014")
@@ -393,7 +392,7 @@ def test_a_reference_whose_id_names_another_object_is_not_lifted(
     taken = _reference("taken")
     other = make(
         CaseReference,
-        public=True,
+        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
         id_=taken.id_,
         url=CaseReferenceLink(href="https://elsewhere.example/other"),
     )
@@ -555,7 +554,7 @@ def test_a_status_linking_only_clashing_evidence_lifts_nothing(
     store.create(
         make(
             CaseReference,
-            public=True,
+            exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
             id_=taken.id_,
             url=CaseReferenceLink(href="https://elsewhere.example/other"),
         )
@@ -581,7 +580,7 @@ def test_the_entry_carries_the_stored_copy_of_a_shared_reference() -> None:
     store.create(stored)
     sent = make(
         CaseReference,
-        public=True,
+        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
         id_=stored.id_,
         name="the sender's own title",
         url=CaseReferenceLink(href=stored.url.href),

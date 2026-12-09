@@ -73,6 +73,7 @@ from vultron.core.models.case_projection_profile import (
 )
 from vultron.core.models.case_reference import (
     CaseReference,
+    CaseReferenceExposure,
     CaseReferenceLink,
 )
 from vultron.core.models.events.base import MessageSemantics
@@ -636,26 +637,34 @@ def test_a_vendor_record_naming_no_actor_shows_only_the_projectors_statuses() ->
 # --- Only public references reach the public cut (CM-05-022) ---------------
 
 
-def _marked_reference(name: str, *, public: bool) -> CaseReference:
+def _marked_reference(
+    name: str, *, exposure: CaseReferenceExposure
+) -> CaseReference:
     return make(
         CaseReference,
         id_=f"{CASE_ID}/references/{name}",
         url=CaseReferenceLink(href=f"https://example.org/{name}"),
-        public=public,
+        exposure=exposure,
     )
+
+
+_PRIVATE = CaseReferenceExposure.PRIVATE
+_NOT_DISCLOSING = CaseReferenceExposure.PUBLIC_NOT_DISCLOSING
+_DISCLOSING = CaseReferenceExposure.PUBLIC_DISCLOSING
 
 
 def _case_with_marked_references() -> VulnerabilityCase:
     case = projected_case()
-    published = _marked_reference("advisory", public=True)
-    private = _marked_reference("workaround", public=False)
+    published = _marked_reference("advisory", exposure=_NOT_DISCLOSING)
+    disclosing = _marked_reference("poc", exposure=_DISCLOSING)
+    private = _marked_reference("workaround", exposure=_PRIVATE)
     item = make(
         VulnerabilityItem,
         id_=f"{CASE_ID}/items/marked",
         ids=[VulnerabilityItemId.cve("CVE-2026-0003")],
         references=[
-            _marked_reference("item-patch", public=True),
-            _marked_reference("item-workaround", public=False),
+            _marked_reference("item-patch", exposure=_NOT_DISCLOSING),
+            _marked_reference("item-workaround", exposure=_PRIVATE),
             f"{CASE_ID}/references/by-id",
         ],
     )
@@ -663,6 +672,7 @@ def _case_with_marked_references() -> VulnerabilityCase:
         update={
             "case_references": [
                 published,
+                disclosing,
                 private,
                 f"{CASE_ID}/references/by-id",
             ],
@@ -677,8 +687,9 @@ def _reference_ids(references: list[Any]) -> list[str]:
 
 @pytest.mark.spec("CM-05-022")
 def test_the_public_cut_shows_only_public_references() -> None:
-    """A workaround the participants hold, and a reference whose marker the
-    cut cannot read, stay out of a public advisory."""
+    """Public references, disclosing or not, reach a public advisory; a
+    private workaround, and a reference whose exposure the cut cannot read,
+    stay out."""
     preview = CasePreview.for_projection(
         _case_with_marked_references(),
         [],
@@ -688,7 +699,8 @@ def test_the_public_cut_shows_only_public_references() -> None:
     dumped = preview.model_dump(mode="json", exclude_none=True)
 
     assert _reference_ids(dumped["case_references"]) == [
-        f"{CASE_ID}/references/advisory"
+        f"{CASE_ID}/references/advisory",
+        f"{CASE_ID}/references/poc",
     ]
     item, by_id = dumped["vulnerability_items"]
     assert _reference_ids(item["references"]) == [
@@ -708,6 +720,7 @@ def test_the_joined_cut_shows_every_reference() -> None:
 
     assert _reference_ids(dumped["case_references"]) == [
         f"{CASE_ID}/references/advisory",
+        f"{CASE_ID}/references/poc",
         f"{CASE_ID}/references/workaround",
         f"{CASE_ID}/references/by-id",
     ]

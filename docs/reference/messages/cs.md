@@ -48,7 +48,7 @@ Each basis has these fields:
 | `madePublicBy` | Who made the information public: `SENDER`, `PARTICIPANT`, `OUTSIDE` or `UNKNOWN`. A sender should state it for `P` and `X` (SDO-03-012), and a basis for `P` or `X` that states none reads as `UNKNOWN`. A sender should not state it for `A`, because attacks are observed, not published (SDO-03-013). |
 | `participant` | The actor id of the participant that made it public. A `PARTICIPANT` basis has one, and no other basis does (SDO-03-015). |
 | `summary` | Optional. A human account the protocol does not read. |
-| `evidence` | Optional. Evidence links, each a `CaseReference` whose Link carries the CVE reference tags as its `rel`, and which states whether its resource is `public` and whether it discloses the vul. A sender marks evidence public when its resource is published, and the receiver records it as stated (RSH-09-017). |
+| `evidence` | Optional. Evidence links, each a `CaseReference` whose Link carries the CVE reference tags as its `rel`, and which states its resource's `exposure`. A sender marks evidence `public_not_disclosing` or `public_disclosing` when its resource is published, and the receiver records it as stated (RSH-09-017). |
 
 The receiver refuses only a basis it cannot read: an unknown `signal` or `madePublicBy` value, or a `participant` named or missing against `madePublicBy` (RSH-09-014).
 It records every other basis as stated, and refuses no status for what its bases observe (RSH-09-017).
@@ -79,8 +79,7 @@ The reference implementation adds each one the case does not hold yet, as descri
             "href": "https://finder.example.org/poc/widget",
             "rel": ["https://certcc.github.io/Vultron/ns/rel/exploit"]
           },
-          "public": true,
-          "disclosesVul": true
+          "exposure": "public_disclosing"
         }
       ]
     }

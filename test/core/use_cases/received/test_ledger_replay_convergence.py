@@ -70,6 +70,7 @@ from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
     CaseReference,
+    CaseReferenceExposure,
     CaseReferenceLink,
 )
 from vultron.core.models.case_status import CaseStatus
@@ -632,7 +633,7 @@ def test_a_replica_follows_the_basis_of_an_adopted_case_status() -> None:
     )
     evidence = make(
         CaseReference,
-        public=True,
+        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
         url=CaseReferenceLink(
             href="https://example.org/advisories/early",
             rel=[CVE_REFERENCE_TAG_RELS["vendor-advisory"]],

@@ -17,7 +17,10 @@ import pytest
 
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.case_reference import (
+    CaseReference,
+    CaseReferenceExposure,
+)
 from vultron.core.models.vulnerability_item import (
     VulnerabilityItem,
     VulnerabilityItemId,
@@ -48,7 +51,9 @@ def test_a_stored_id_is_carried_as_its_object(dl: SqliteDataLayer) -> None:
 @pytest.mark.spec("AKM-02-004")
 def test_an_inline_object_is_kept_as_it_is(dl: SqliteDataLayer) -> None:
     ref = make(
-        CaseReference, url={"href": "https://example.org/a"}, public=True
+        CaseReference,
+        url={"href": "https://example.org/a"},
+        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
     )
 
     assert inline_owned(dl, _CASE_ID, [ref], CaseReference) == [ref]

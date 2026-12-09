@@ -30,7 +30,10 @@ from vultron.core.models.actor import VultronService
 from vultron.core.models.base import CoreObject
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.case_reference import (
+    CaseReference,
+    CaseReferenceExposure,
+)
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.vulnerability_item import (
@@ -59,7 +62,7 @@ def _instances() -> dict[str, CoreObject]:
         "CaseReference": make(
             CaseReference,
             url={"href": "https://example.org/advisory"},
-            public=True,
+            exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
         ),
         "case actor (VultronService)": make(
             VultronService,

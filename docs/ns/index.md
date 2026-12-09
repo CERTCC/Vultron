@@ -69,7 +69,6 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `childCases` | set of iri | The ids of a case's child cases |
 | `cvdRole` | set | The CVD roles a participant status reports its participant holding in the case |
 | `dState` | plain | A deployer participant's fix-deployed (D) dimension of the Case State (CS) |
-| `disclosesVul` | plain | Whether the public resource a case reference points at would let an adversary reproduce the vulnerability in short order |
 | `disclosureDate` | plain | The earliest disclosure date a case proposer's CSAF document states, as the document states it |
 | `emState` | plain | The Embargo Management (EM) state of a case: NONE, PROPOSED, ACTIVE, REVISE or EXITED |
 | `embargoConsents` | set | A participant's consent rows, one for each embargo in its case's embargo register |
@@ -80,6 +79,7 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `evidence` | set of iri | The evidence for a public-state basis, as case references in the CVE reference format |
 | `expectedSenderSequence` | plain | On a refusal notice for an activity's senderSequence: the positive integer the CASE_MANAGER expects next from that sender, so the sender numbers its next activity for the case no lower |
 | `exploitPublic` | plain | Whether a case proposer states that an exploit is public |
+| `exposure` | plain | Whether the resource a case reference points at is private, public without disclosing the vulnerability, or public and disclosing it |
 | `failureClass` | iri | The URI of the class of failure that stopped a received activity from being processed |
 | `flags` | json | The CSAF flags a product status states for its product, with no product or group ids of their own |
 | `genesisHash` | plain | The hash that starts a case's ledger chain, computed from its owner; the first ledger entry's prevLogHash |
@@ -114,7 +114,6 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `proposedEmbargo` | iri | The embargo a reporter proposes for a report, on its Offer of the report: an EmbargoEvent or its id |
 | `proposedItems` | list | The vulnerability items a case proposer states for a new case, each with no id of its own |
 | `proposerCaseRoles` | set | The CVD roles a case proposer holds in a case it owns |
-| `public` | plain | Whether the resource a case reference points at is public |
 | `publicStateBasis` | set | Why a case status raises public awareness (P), a public exploit (X) or observed attacks (A): the public-state bases its sender observed |
 | `pxaState` | plain | The public-awareness, exploit and attack (P, X, A) dimensions of a case's Case State (CS), as one state name |
 | `receivedAt` | plain | When the CASE_MANAGER received the activity a case ledger entry records, as a UTC date-time |
@@ -189,17 +188,19 @@ Every other tag is a URI under `https://certcc.github.io/Vultron/ns/rel/`, for e
 
 This table must list exactly the `rel` values a case reference accepts.
 
-## Public and disclosure markers
+## Exposure
 
-A `CaseReference` states whether the resource it points at is public, in the required boolean `public`.
-A receiver refuses a case reference without it.
-A public reference may also state, in the boolean `disclosesVul`, that the resource discloses the vul.
-A resource discloses the vul when it would let an adversary reproduce the vul in short order.
+A `CaseReference` states how far the resource it points at is exposed, in the required field `exposure`.
+Its value is one of three:
+
+- `private`: the resource is not public, such as a workaround the participants hold during an embargo or a Note of the case.
+- `public_not_disclosing`: the resource is public, but no adversary could reproduce the vul from it in short order.
+- `public_disclosing`: the resource is public, and an adversary could reproduce the vul from it in short order.
+
 Knowing only that a product has a problem does not, by itself, disclose it.
-A reference without `disclosesVul` does not disclose the vul.
-A receiver refuses a reference whose `public` is false and whose `disclosesVul` is true.
-Both markers are the offering participant's claim.
-The CASE_MANAGER verifies them through the `AdmitCaseContentOffer` Evaluator call-out ([CM-34-010](../reference/vultron-spec/requirements/case-management.md#cm-34-010)), which judges the whole offered reference, markers included, and an admitted reference keeps them as offered.
+A receiver refuses a case reference without `exposure`, or with any other value.
+The exposure is the offering participant's claim.
+The CASE_MANAGER verifies it through the `AdmitCaseContentOffer` Evaluator call-out ([CM-34-010](../reference/vultron-spec/requirements/case-management.md#cm-34-010)), which judges the whole offered reference, its exposure included, and an admitted reference keeps the exposure as offered.
 The prototype stubs that call-out: by default it holds the offer for the CASE_MANAGER to decide, and a deployment may set it to admit every admissible offer, but it remains a decision point.
 
 ```json
@@ -213,13 +214,12 @@ The prototype stubs that call-out: by default it holds the offer for the CASE_MA
     "mediaType": "text/html",
     "rel": ["https://certcc.github.io/Vultron/ns/rel/vendor-advisory"]
   },
-  "public": true,
-  "disclosesVul": true
+  "exposure": "public_disclosing"
 }
 ```
 
 A Link's `href` may be the id of a Note of the same case.
-A mitigation or detection written as Note text is a reference tagged `mitigation` or `signature`, with `public` false, whose Link names the Note.
+A mitigation or detection written as Note text is a reference tagged `mitigation` or `signature`, with `exposure` `private`, whose Link names the Note.
 
 ## Usage in wire messages
 

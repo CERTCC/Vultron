@@ -11,7 +11,10 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-from vultron.core.models.case_reference import CaseReferenceLink
+from vultron.core.models.case_reference import (
+    CaseReferenceExposure,
+    CaseReferenceLink,
+)
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import (
     accept_case_ownership_transfer_activity,
@@ -322,8 +325,7 @@ def add_case_reference_to_case() -> as_Add:
             href="https://example.org/advisories/widget-overflow"
         ),
         name="Vendor advisory",
-        public=True,
-        discloses_vul=True,
+        exposure=CaseReferenceExposure.PUBLIC_DISCLOSING,
         context=_case.id_,
         **_example_stamp(),
     )

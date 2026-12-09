@@ -146,7 +146,7 @@ _BODIES: dict[str, dict[str, Any]] = {
     "offer-case-reference-to-case": {
         "case_id": _CASE,
         "url": {"href": "https://example.org/advisories/a1"},
-        "public": True,
+        "exposure": "public_not_disclosing",
     },
     "offer-vulnerability-item-update": {
         "case_id": _CASE,
@@ -763,41 +763,32 @@ _REFERENCE_ROW = next(
 
 
 @pytest.mark.spec("CM-05-023")
-@pytest.mark.spec("CM-05-026")
 @pytest.mark.parametrize(
-    "markers",
+    "exposure",
     [
-        pytest.param({}, id="no-public"),
+        pytest.param({}, id="no-exposure"),
+        pytest.param({"exposure": "public"}, id="not-one-of-the-three"),
         pytest.param(
-            {"public": False, "discloses_vul": True}, id="not-public-discloses"
-        ),
-        pytest.param(
-            {"public": False, "disclosesVul": True},
-            id="not-public-disclosesVul",
-        ),
-        pytest.param(
-            {"public": True, "discloses_vul": False, "disclosesVul": True},
-            id="two-disclosure-claims",
+            {"public": True, "disclosesVul": True}, id="the-old-markers"
         ),
     ],
 )
-def test_the_reference_route_refuses_a_body_its_markers_break(
+def test_the_reference_route_refuses_a_body_without_a_valid_exposure(
     client: TestClient,
     route_paths: dict[tuple[Any, str], str],
     dispatcher: _CannedDispatcher,
-    markers: dict[str, bool],
+    exposure: dict[str, object],
 ) -> None:
-    """A reference body without ``public``, one that is not public and
-    claims disclosure in either spelling, or one with two disclosure claims
-    is refused with 422 before any trigger runs."""
+    """A reference body with no ``exposure``, or one outside the three
+    values, is refused with 422 before any trigger runs."""
     path = route_paths[(_REFERENCE_ROW.exposure, _REFERENCE_ROW.verb)].replace(
         "{actor_id}", _ACTOR
     )
     body = {
         key: value
         for key, value in _BODIES[_REFERENCE_ROW.verb].items()
-        if key != "public"
+        if key != "exposure"
     }
-    resp = client.post(path, json={**body, **markers})
+    resp = client.post(path, json={**body, **exposure})
     assert resp.status_code == 422, resp.text
     assert dispatcher.calls == []

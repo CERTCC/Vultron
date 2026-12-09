@@ -4,7 +4,7 @@ status: active
 kind: plan
 tracks:
   - "#6905"   # A ≺ B reads ¬(B ≺ A); a group on the left orders its first member
-  - "#6906"   # a case reference states whether its resource is public
+  - "#6906"   # a case reference states its resource's exposure
   - "#6907"   # a reference implying a public state agrees with its sender's status
   - "#6908"   # the event history emits the five defensive facts
   - "#6909"   # the defensive desiderata and their optional events
@@ -41,8 +41,8 @@ relevant_packages:
 
 The measures order defensive facts beside the original six events (ADR-0228),
 under one reading of every ordering desideratum (ADR-0227). A case reference's
-public and disclosure markers and its link to a case Note are built
-(CM-05-022 to CM-05-028); the rest is not.
+three-valued `exposure` and its link to a case Note are built (CM-05-022,
+CM-05-023, CM-05-027, CM-05-028); the rest is not.
 
 ## Rulings and Their Reasons
 
@@ -93,7 +93,7 @@ public and disclosure markers and its link to a case Note are built
 
 ## Order of the Work
 
-1. #6905 (the reading) and #6906 (the public and disclosure markers) start in parallel.
+1. #6905 (the reading) and #6906 (the reference exposure) start in parallel.
 2. #6908 (the event history) and #6907 (the consistency check) follow #6906;
    #6932 (evidence with a claim) follows the public-state basis of ADR-0226 (#6895).
 3. #6909 (the desiderata) follows #6905 and #6908.

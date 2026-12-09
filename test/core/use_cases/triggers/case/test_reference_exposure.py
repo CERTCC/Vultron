@@ -10,11 +10,11 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""A case reference's public and disclosure markers, end to end (ADR-0228).
+"""A case reference's exposure, end to end (ADR-0228).
 
-The offerer states both in its ``offer-case-reference-to-case`` trigger, the
-Offer carries them, and the CASE_MANAGER records them as offered when it
-admits the offer (CM-05-022 to CM-05-028).  A reference may name a Note of
+The offerer states it in its ``offer-case-reference-to-case`` trigger, the
+Offer carries it, and the CASE_MANAGER records it as offered when it admits
+the offer (CM-05-022, CM-05-023, CM-05-028).  A reference may name a Note of
 the same case as its Link's ``href`` (CM-05-027).
 """
 
@@ -28,7 +28,6 @@ from test.support.content_offer import (
     CASE_ID,
     CASE_MANAGER_ID,
     KINDS,
-    MARKER_PAIRS,
     OFFERER_ID,
     decide,
     deliver,
@@ -43,6 +42,7 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
     CaseReference,
+    CaseReferenceExposure,
     CaseReferenceLink,
 )
 from vultron.core.models.note import VultronNote
@@ -56,6 +56,11 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 
 _MITIGATION = CVE_REFERENCE_TAG_RELS["mitigation"]
 _NOTE_ID = f"{CASE_ID}/notes/workaround"
+
+#: Each exposure a reference may state, named for its test id.
+each_exposure = pytest.mark.parametrize(
+    "exposure", list(CaseReferenceExposure), ids=str
+)
 
 
 def _offered_reference(offer: dict[str, Any]) -> dict[str, Any]:
@@ -85,59 +90,37 @@ def _admitted(dl: SqliteDataLayer, offer: as_Offer) -> CaseReference:
     return stored
 
 
-def _admitted_markers(dl: SqliteDataLayer) -> tuple[bool, bool]:
-    """The markers the CASE_MANAGER's change entry records."""
+def _admitted_exposure(dl: SqliteDataLayer) -> str:
+    """The exposure the CASE_MANAGER's change entry records."""
     change = entries(dl)[-1]
     assert change.semantic_type == REFERENCE.change_type
-    added = change.payload_snapshot["object"]
-    return added["public"], added["disclosesVul"]
+    return change.payload_snapshot["object"]["exposure"]
 
 
 @pytest.mark.spec("CM-05-022")
-@pytest.mark.spec("CM-05-024")
 @pytest.mark.spec("CM-05-028")
-@pytest.mark.parametrize(("public", "discloses_vul"), MARKER_PAIRS)
-def test_the_trigger_offers_both_markers_and_the_case_manager_records_them(
-    public: bool, discloses_vul: bool
+@each_exposure
+def test_the_trigger_offers_the_exposure_and_the_case_manager_records_it(
+    exposure: CaseReferenceExposure,
 ) -> None:
     """The trigger's Offer, as sent, reaches the CASE_MANAGER, whose change
-    entry and stored reference keep both markers as offered."""
+    entry and stored reference keep the exposure as offered."""
     offerer = store(OFFERER_ID)
-    run_offer_trigger(
-        offerer,
-        REFERENCE,
-        OFFERER_ID,
-        public=public,
-        discloses_vul=discloses_vul,
-    )
+    run_offer_trigger(offerer, REFERENCE, OFFERER_ID, exposure=exposure)
     (sent,) = queued_bodies(offerer)
-    record = _offered_reference(sent)
-    assert (record["public"], record["disclosesVul"]) == (
-        public,
-        discloses_vul,
-    )
+    assert _offered_reference(sent)["exposure"] == exposure.value
 
     offer = parse_activity(sent)
     assert isinstance(offer, as_Offer)
     manager = store(CASE_MANAGER_ID)
     stored = _admitted(manager, offer)
 
-    assert (stored.public, stored.discloses_vul) == (public, discloses_vul)
-    assert _admitted_markers(manager) == (public, discloses_vul)
-
-
-@pytest.mark.spec("CM-05-025")
-def test_a_trigger_that_states_no_disclosure_offers_a_not_disclosing_one() -> (
-    None
-):
-    offerer = store(OFFERER_ID)
-    run_offer_trigger(offerer, REFERENCE, OFFERER_ID)
-    (sent,) = queued_bodies(offerer)
-    assert _offered_reference(sent)["disclosesVul"] is False
+    assert stored.exposure is exposure
+    assert _admitted_exposure(manager) == exposure.value
 
 
 @pytest.mark.spec("CM-05-023")
-def test_the_trigger_request_requires_the_public_marker() -> None:
+def test_the_trigger_request_requires_the_exposure() -> None:
     with pytest.raises(ValidationError) as exc_info:
         OfferCaseReferenceToCaseTriggerRequest.model_validate(
             {
@@ -147,80 +130,42 @@ def test_the_trigger_request_requires_the_public_marker() -> None:
             }
         )
     assert [(e["loc"], e["type"]) for e in exc_info.value.errors()] == [
-        (("public",), "missing")
+        (("exposure",), "missing")
     ]
 
 
-@pytest.mark.spec("CM-05-026")
-@pytest.mark.parametrize("spelling", ["discloses_vul", "disclosesVul"])
-def test_the_trigger_refuses_a_not_public_reference_that_discloses(
-    spelling: str,
-) -> None:
+@pytest.mark.spec("CM-05-023")
+def test_the_trigger_refuses_an_exposure_outside_the_three() -> None:
     """Refused at the request edge, before anything is built or queued
-    (RSH-09), in either spelling of the disclosure marker."""
+    (RSH-09)."""
     offerer = store(OFFERER_ID)
 
-    with pytest.raises(ValidationError, match="CM-05-026"):
-        run_offer_trigger(
-            offerer, REFERENCE, OFFERER_ID, public=False, **{spelling: True}
-        )
+    with pytest.raises(ValidationError) as exc_info:
+        run_offer_trigger(offerer, REFERENCE, OFFERER_ID, exposure="public")
 
+    assert [(e["loc"], e["type"]) for e in exc_info.value.errors()] == [
+        (("exposure",), "enum")
+    ]
     assert offerer.outbox_list() == []
 
 
-@pytest.mark.spec("CM-05-026")
-def test_the_trigger_refuses_two_different_disclosure_claims() -> None:
-    """A body that spells the marker both ways with two values is refused,
-    so neither claim is dropped unread."""
-    with pytest.raises(ValidationError, match="different values"):
-        OfferCaseReferenceToCaseTriggerRequest.model_validate(
-            {
-                "actor_id": OFFERER_ID,
-                "case_id": CASE_ID,
-                "url": {"href": "https://example.org/patches/w"},
-                "public": True,
-                "discloses_vul": False,
-                "disclosesVul": True,
-            }
-        )
-
-
-@pytest.mark.spec("CM-05-024")
-def test_the_trigger_accepts_both_spellings_when_they_agree() -> None:
-    request = OfferCaseReferenceToCaseTriggerRequest.model_validate(
-        {
-            "actor_id": OFFERER_ID,
-            "case_id": CASE_ID,
-            "url": {"href": "https://example.org/patches/w"},
-            "public": True,
-            "discloses_vul": True,
-            "disclosesVul": True,
-        }
-    )
-    assert request.discloses_vul is True
-
-
 @pytest.mark.spec("CM-05-028")
-@pytest.mark.parametrize(("public", "discloses_vul"), MARKER_PAIRS)
-def test_the_received_offer_path_records_both_markers_as_offered(
-    public: bool, discloses_vul: bool
+@each_exposure
+def test_the_received_offer_path_records_the_exposure_as_offered(
+    exposure: CaseReferenceExposure,
 ) -> None:
-    reference = _reference(
-        "marked", public=public, discloses_vul=discloses_vul
-    )
+    reference = _reference("marked", exposure=exposure)
     manager = store(CASE_MANAGER_ID)
 
     stored = _admitted(manager, offer_of(REFERENCE, record=reference))
 
-    assert (stored.public, stored.discloses_vul) == (public, discloses_vul)
-    assert _admitted_markers(manager) == (public, discloses_vul)
+    assert stored.exposure is exposure
+    assert _admitted_exposure(manager) == exposure.value
 
 
 @pytest.mark.spec("CM-05-027")
-def test_a_not_public_mitigation_reference_to_a_case_note_is_admitted() -> (
-    None
-):
-    """A workaround written as a case Note becomes a tagged, not-public
+def test_a_private_mitigation_reference_to_a_case_note_is_admitted() -> None:
+    """A workaround written as a case Note becomes a tagged, private
     reference whose Link names the Note (CM-05-027)."""
     manager = store(CASE_MANAGER_ID)
     note = make(
@@ -239,15 +184,15 @@ def test_a_not_public_mitigation_reference_to_a_case_note_is_admitted() -> (
         "workaround",
         url=CaseReferenceLink(href=_NOTE_ID, rel=[_MITIGATION]),
         name="Workaround",
-        public=False,
+        exposure=CaseReferenceExposure.PRIVATE,
     )
 
     stored = _admitted(manager, offer_of(REFERENCE, record=reference))
 
     assert stored.url.href == _NOTE_ID
     assert stored.url.rel == [_MITIGATION]
-    assert (stored.public, stored.discloses_vul) == (False, False)
+    assert stored.exposure is CaseReferenceExposure.PRIVATE
     case = manager.read_case(CASE_ID)
     assert case is not None
     assert _NOTE_ID in case.notes
-    assert _admitted_markers(manager) == (False, False)
+    assert _admitted_exposure(manager) == "private"

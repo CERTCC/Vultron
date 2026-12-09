@@ -77,7 +77,6 @@
         "@container": "@set"
       },
       "dState": "vultron:dState",
-      "disclosesVul": "vultron:disclosesVul",
       "disclosureDate": "vultron:disclosureDate",
       "emState": "vultron:emState",
       "embargoConsents": {
@@ -101,6 +100,7 @@
       },
       "expectedSenderSequence": "vultron:expectedSenderSequence",
       "exploitPublic": "vultron:exploitPublic",
+      "exposure": "vultron:exposure",
       "failureClass": {
         "@id": "vultron:failureClass",
         "@type": "@id"
@@ -201,7 +201,6 @@
         "@id": "vultron:proposerCaseRoles",
         "@container": "@set"
       },
-      "public": "vultron:public",
       "publicStateBasis": {
         "@id": "vultron:publicStateBasis",
         "@container": "@set"

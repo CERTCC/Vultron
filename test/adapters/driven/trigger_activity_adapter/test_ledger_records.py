@@ -45,7 +45,10 @@ from vultron.core.models._helpers.inbound import without_proofs
 from vultron.core.models.actor import VultronService
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.case_reference import (
+    CaseReference,
+    CaseReferenceExposure,
+)
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_event import EmbargoEvent
@@ -301,7 +304,7 @@ def recipes(
         "record_case_reference_added": lambda a: a.record_case_reference_added(
             reference=make(
                 CaseReference,
-                public=True,
+                exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
                 id_=f"{CASE_ID}/references/1",
                 url={"href": "https://example.org/a"},
             ),

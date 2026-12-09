@@ -21,12 +21,12 @@ TRIG-03-002: unknown fields are silently ignored (``extra="ignore"``).
 
 from typing import Self
 
-from pydantic import AliasChoices, Field, model_validator
+from pydantic import Field, model_validator
 
 from vultron.core.models.base import NonEmptyString
 from vultron.core.models.case_reference import (
+    CaseReferenceExposure,
     CaseReferenceLink,
-    require_disclosure_only_when_public,
 )
 from vultron.core.models.product import (
     ProductBranch,
@@ -37,7 +37,6 @@ from vultron.core.models.vulnerability_item import (
     VulnerabilityItemId,
     VulnerabilityItemNote,
 )
-from vultron.core.models.wire_keys import input_keys
 from vultron.core.use_cases.triggers.request_bodies._base import (
     CaseTriggerRequest,
 )
@@ -94,51 +93,14 @@ class OfferCaseReferenceToCaseRequest(CaseTriggerRequest):
     """Request body for the offer-case-reference-to-case trigger.
 
     The reference the participant proposes: its ``url`` Link (``href``, and
-    optionally ``name``, ``mediaType`` and ``rel``), an optional ``name``,
-    whether the resource is ``public`` and, for a public one, whether it
-    ``discloses_vul`` (CM-05-005, CM-05-022, CM-05-024, CM-34-003).  The
+    optionally ``name``, ``mediaType`` and ``rel``), an optional ``name``
+    and the resource's ``exposure`` (CM-05-005, CM-05-022, CM-34-003).  The
     ``href`` may be the id of a Note of the case (CM-05-027).
     """
 
     url: CaseReferenceLink
     name: NonEmptyString | None = None
-    public: bool
-    # The wire spelling too, as the Link's own fields take theirs: a body
-    # copied from a reference must not lose its disclosure claim to
-    # ``extra="ignore"`` (CM-05-026).
-    discloses_vul: bool = Field(
-        default=False,
-        validation_alias=AliasChoices("discloses_vul", "disclosesVul"),
-    )
-
-    @model_validator(mode="before")
-    @classmethod
-    def _one_disclosure_claim(cls, data: object) -> object:
-        """Refuse a body that spells the disclosure marker both ways with two
-        values: the alias would keep one and drop the other unread
-        (CM-05-026).
-        """
-        if not isinstance(data, dict):
-            return data
-        stated = [
-            data[key]
-            for key in input_keys(cls, "discloses_vul")
-            if key in data
-        ]
-        if any(value != stated[0] for value in stated[1:]):
-            raise ValueError(
-                "the body states discloses_vul and disclosesVul with"
-                " different values; state the disclosure marker once"
-            )
-        return data
-
-    @model_validator(mode="after")
-    def _discloses_only_when_public(self) -> Self:
-        """Refuse a reference that is not public and claims to disclose the
-        vul, at the request edge, before anything is built (CM-05-026).
-        """
-        require_disclosure_only_when_public(self.public, self.discloses_vul)
-        return self
+    exposure: CaseReferenceExposure
 
     @property
     def offered_fields(self) -> dict[str, object]:
@@ -146,8 +108,7 @@ class OfferCaseReferenceToCaseRequest(CaseTriggerRequest):
         return {
             "url": self.url,
             "name": self.name,
-            "public": self.public,
-            "discloses_vul": self.discloses_vul,
+            "exposure": self.exposure,
         }
 
 

@@ -52,7 +52,7 @@ def _reference(url: object, **extra: object) -> dict[str, Any]:
         "id": "urn:test:reference:1",
         "published": _PUBLISHED,
         "url": url,
-        "public": True,
+        "exposure": "public_not_disclosing",
         **extra,
     }
 
@@ -77,7 +77,7 @@ def test_reference_renders_its_url_as_a_link() -> None:
             "rel": [_PATCH, "related"],
         },
         name="Example Security Advisory",
-        public=True,
+        exposure="public_not_disclosing",
     )
     dumped = ref.model_dump(by_alias=True, mode="json", exclude_none=True)
     assert dumped["type"] == VO_type.CASE_REFERENCE
@@ -97,8 +97,7 @@ def test_rendered_reference_parses_back_unchanged() -> None:
         cr.as_CaseReference,
         url={"href": _HREF, "media_type": "text/html", "rel": [_PATCH]},
         name="Advisory",
-        public=True,
-        discloses_vul=True,
+        exposure="public_disclosing",
     )
     body = _create(
         ref.model_dump(by_alias=True, mode="json", exclude_none=True)
@@ -231,36 +230,26 @@ def test_wire_link_rel_is_not_functional() -> None:
 
 
 @pytest.mark.spec("CM-05-022")
-@pytest.mark.parametrize("public", [True, False])
-def test_the_public_marker_parses_as_stated(public: bool) -> None:
-    reference = _parsed(_create(_reference({"href": _HREF}, public=public)))
-    assert reference.public is public
+@pytest.mark.parametrize(
+    "exposure", ["private", "public_not_disclosing", "public_disclosing"]
+)
+def test_the_exposure_parses_as_stated(exposure: str) -> None:
+    reference = _parsed(
+        _create(_reference({"href": _HREF}, exposure=exposure))
+    )
+    assert reference.exposure == exposure
 
 
 @pytest.mark.spec("CM-05-023")
-def test_a_reference_without_public_refuses_the_activity() -> None:
+def test_a_reference_without_exposure_refuses_the_activity() -> None:
     body = _reference({"href": _HREF})
-    del body["public"]
-    with pytest.raises(VultronParseValidationError, match=r"(?s)public"):
+    del body["exposure"]
+    with pytest.raises(VultronParseValidationError, match=r"(?s)exposure"):
         parse_activity(_create(body))
 
 
-@pytest.mark.spec("CM-05-024")
-def test_the_disclosure_marker_parses_in_its_wire_spelling() -> None:
-    reference = _parsed(
-        _create(_reference({"href": _HREF}, disclosesVul=True))
-    )
-    assert reference.discloses_vul is True
-
-
-@pytest.mark.spec("CM-05-025")
-def test_a_reference_without_the_disclosure_marker_is_not_disclosing() -> None:
-    reference = _parsed(_create(_reference({"href": _HREF})))
-    assert reference.discloses_vul is False
-
-
-@pytest.mark.spec("CM-05-026")
-def test_a_not_public_reference_that_discloses_refuses_the_activity() -> None:
-    body = _reference({"href": _HREF}, public=False, disclosesVul=True)
-    with pytest.raises(VultronParseValidationError, match="CM-05-026"):
+@pytest.mark.spec("CM-05-023")
+def test_an_exposure_outside_the_three_refuses_the_activity() -> None:
+    body = _reference({"href": _HREF}, exposure="public")
+    with pytest.raises(VultronParseValidationError, match=r"(?s)exposure"):
         parse_activity(_create(body))

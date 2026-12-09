@@ -61,7 +61,7 @@ A door refuses a target participant the receiver holds no record of (HP-08-014),
 An `Add` whose activity `context` names a different case than its status never reaches the tree: the parser refuses it, as it refuses any activity whose parts name different cases (HP-08-015).
 Implements the StatusAdoptionGate workflow (ADR-0210, RSH-01): verifies the sender is a participant, appends the raw peer status, then gates adoption: a non-owner's newly raised P, X or A with no supporting evidence, or with evidence not verified to support it, is recorded but not adopted (RSH-07-009, RSH-07-010), and any other status goes to the adoption call-out; the prototype's verification is a placeholder that answers verified; an adopted P, X or A ends an active embargo in the same act, because the adoption also authorizes the teardown (ADR-0166).
 An adopted P, X or A reaches the case status here, and nowhere else on the received side (RSH-01-003).
-Whether or not the status is adopted, each evidence reference its public-state bases link that the case lacks is added as its own `Add(CaseReference)` entry, with the public and disclosure markers its sender set (CM-34-013, CM-05-022).
+Whether or not the status is adopted, each evidence reference its public-state bases link that the case lacks is added as its own `Add(CaseReference)` entry, with the exposure its sender stated (CM-34-013, CM-05-022).
 Constructed from
 `vultron.core.behaviors.status.add_participant_status_tree.add_participant_status_tree`.
 

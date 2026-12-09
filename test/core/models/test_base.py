@@ -18,7 +18,6 @@ from vultron.core.models.actor import VultronService
 from vultron.core.models.base import CoreObject, ValidatedAssignmentMixin
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.note import VultronNote
@@ -294,35 +293,6 @@ def test_a_value_a_field_rule_refuses_is_not_kept() -> None:
     assert note.model_fields_set == fields_set
 
 
-@pytest.mark.spec("ARCH-21-010")
-def test_a_value_a_model_rule_refuses_is_not_kept() -> None:
-    """A ``mode="after"`` validator runs once the value is written, so the
-    write is undone when it refuses (CM-05-026)."""
-    reference = make(
-        CaseReference, url={"href": "https://example.org/a"}, public=False
-    )
-    fields_set = set(reference.model_fields_set)
-
-    with pytest.raises(ValidationError, match="CM-05-026"):
-        reference.discloses_vul = True
-
-    assert reference.discloses_vul is False
-    assert reference.model_fields_set == fields_set
-    assert reference.model_dump()["discloses_vul"] is False
-
-
-@pytest.mark.spec("ARCH-21-010")
-def test_an_accepted_assignment_is_kept_and_recorded_as_set() -> None:
-    reference = make(
-        CaseReference, url={"href": "https://example.org/a"}, public=True
-    )
-
-    reference.discloses_vul = True
-
-    assert reference.discloses_vul is True
-    assert "discloses_vul" in reference.model_fields_set
-
-
 class _Gate(ValidatedAssignmentMixin):
     """Two flags a model rule refuses together, *how* naming the error."""
 
@@ -337,6 +307,31 @@ class _Gate(ValidatedAssignmentMixin):
                 raise RuntimeError("both flags")
             raise ValueError("both flags")
         return self
+
+
+@pytest.mark.spec("ARCH-21-010")
+def test_a_value_a_model_rule_refuses_is_not_kept() -> None:
+    """A ``mode="after"`` validator runs once the value is written, so the
+    write is undone when it refuses."""
+    gate = _Gate(a=True, b=False)
+    fields_set = set(gate.model_fields_set)
+
+    with pytest.raises(ValidationError, match="both flags"):
+        gate.b = True
+
+    assert gate.b is False
+    assert gate.model_fields_set == fields_set
+    assert gate.model_dump()["b"] is False
+
+
+@pytest.mark.spec("ARCH-21-010")
+def test_an_accepted_assignment_is_kept_and_recorded_as_set() -> None:
+    gate = _Gate(b=False)
+
+    gate.a = True
+
+    assert gate.a is True
+    assert "a" in gate.model_fields_set
 
 
 @pytest.mark.spec("ARCH-21-010")

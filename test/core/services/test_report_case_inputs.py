@@ -20,7 +20,10 @@ from vultron.core.models.case_proposal import (
     ProposedCaseInputs,
     ProposedVulnerabilityItem,
 )
-from vultron.core.models.case_reference import CaseReferenceLink
+from vultron.core.models.case_reference import (
+    CaseReferenceExposure,
+    CaseReferenceLink,
+)
 from vultron.core.models.report_claims import (
     CaseSplitDifference,
     ClaimedNote,
@@ -543,9 +546,9 @@ def test_a_stated_link_becomes_a_reference_named_by_it() -> None:
 
 
 @pytest.mark.spec("CM-05-029")
-def test_a_reference_built_from_a_stated_link_is_not_public() -> None:
+def test_a_reference_built_from_a_stated_link_is_private() -> None:
     """A report or proposal states a Link, not whether its resource is
-    published, so the reference built from it is not public."""
+    published, so the reference built from it is private."""
     claimed = case_reference_from_claim(
         ClaimedReference(url="https://example.org/c"), published=_NOW
     )
@@ -553,7 +556,7 @@ def test_a_reference_built_from_a_stated_link_is_not_public() -> None:
         CaseReferenceLink(href="https://example.org/a"), published=_NOW
     )
     for ref in (claimed, stated):
-        assert (ref.public, ref.discloses_vul) == (False, False)
+        assert ref.exposure is CaseReferenceExposure.PRIVATE
 
 
 @pytest.mark.spec("CSAF-03-008")

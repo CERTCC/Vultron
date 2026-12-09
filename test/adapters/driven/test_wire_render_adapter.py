@@ -37,7 +37,10 @@ from vultron.core.models.base.context import DEFAULT_JSONLD_CONTEXT
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.case_reference import (
+    CaseReference,
+    CaseReferenceExposure,
+)
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.embargo_policy import EmbargoPolicy
 from vultron.core.models.participant_status import ParticipantStatus
@@ -108,7 +111,9 @@ def test_render_case_participant(adapter: As2WireRenderAdapter) -> None:
 
 def test_render_case_reference(adapter: As2WireRenderAdapter) -> None:
     obj = make(
-        CaseReference, url={"href": "https://example.org/ref"}, public=True
+        CaseReference,
+        url={"href": "https://example.org/ref"},
+        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
     )
     result = adapter.render(obj)
     _assert_wire_dict(result, "CaseReference")

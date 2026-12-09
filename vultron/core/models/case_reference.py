@@ -22,14 +22,15 @@ and its ``rel`` values say what kind of resource it is.  Those values are the
 CVE JSON schema reference tags written as RFC 8288 link relation types
 (ADR-0187; ``docs/ns/index.md`` § "Link relation types").
 
-The reference also states whether its resource is public (``public``) and
-whether it discloses the vul (``discloses_vul``), as the participant that
-offers it judges them (ADR-0228, CM-05-022, CM-05-024).  A Link may name a
+The reference also states, in ``exposure``, whether its resource is private,
+public without disclosing the vul, or public and disclosing it, as the
+participant that offers it judges it (ADR-0228, CM-05-022).  A Link may name a
 case Note by its id, so a mitigation or detection written as a Note becomes a
 tagged, not-public reference (CM-05-027).
 """
 
 from datetime import datetime
+from enum import StrEnum
 from types import MappingProxyType
 from typing import Literal
 
@@ -222,6 +223,33 @@ class CaseReferenceLink(ValidatedAssignmentMixin, BaseModel):
         return v
 
 
+class CaseReferenceExposure(StrEnum):
+    """How far the resource a :class:`CaseReference` points at is exposed
+    (CM-05-022, ADR-0228).
+
+    One value states both whether the resource is public and whether it
+    discloses the vul, so a reference cannot claim that a resource nobody
+    can read discloses it.
+    """
+
+    #: The resource is not public: the participants hold it, for example a
+    #: workaround shared during an embargo or a Note of the case.
+    PRIVATE = "private"
+    #: The resource is public, but no adversary could reproduce the vul from
+    #: it in short order: a hardening advisory that does not say why, a
+    #: silent patch, a detection signature for attack behavior.
+    PUBLIC_NOT_DISCLOSING = "public_not_disclosing"
+    #: The resource is public and an adversary could reproduce the vul from
+    #: it in short order.  Knowing only that a product has a problem does
+    #: not, by itself, disclose it.
+    PUBLIC_DISCLOSING = "public_disclosing"
+
+    @property
+    def is_public(self) -> bool:
+        """Whether the resource is public, disclosing or not."""
+        return self is not CaseReferenceExposure.PRIVATE
+
+
 class CaseReference(CoreObject):
     """Domain representation of a typed external reference for a case.
 
@@ -239,13 +267,9 @@ class CaseReference(CoreObject):
             Its ``href`` may be the id of a Note of the same case
             (CM-05-027).
         name: Optional human-readable title for the reference.
-        public: Required: whether the referenced resource is public
-            (CM-05-022, CM-05-023).
-        discloses_vul: Whether the resource discloses the vul, that is,
-            would let an adversary reproduce it in short order; knowing only
-            that a product has a problem does not.  Only a public resource
-            discloses, and an omitted one reads as not disclosing (CM-05-024
-            to CM-05-026).
+        exposure: Required: whether the referenced resource is private,
+            public without disclosing the vul, or public and disclosing it
+            (:class:`CaseReferenceExposure`; CM-05-022, CM-05-023).
     """
 
     # Every author states it (ADR-0176), and a receiver refuses a received
@@ -269,50 +293,16 @@ class CaseReference(CoreObject):
     )
     # The offerer states it, and nothing reads a default into an unstated
     # one (CM-05-023).
-    public: bool = Field(
-        json_schema_extra=vultron_property(
-            "Whether the resource a case reference points at is public",
-            PropertyValueKind.PLAIN,
-        ),
-    )
-    discloses_vul: bool = Field(
-        default=False,
+    exposure: CaseReferenceExposure = Field(
         json_schema_extra=vultron_property(
             (
-                "Whether the public resource a case reference points at "
-                "would let an adversary reproduce the vulnerability in short "
-                "order"
+                "Whether the resource a case reference points at is private, "
+                "public without disclosing the vulnerability, or public and "
+                "disclosing it"
             ),
             PropertyValueKind.PLAIN,
         ),
     )
-
-    @model_validator(mode="after")
-    def _discloses_only_when_public(self) -> CaseReference:
-        """Refuse a reference that claims a resource it calls not public
-        discloses the vul: only a published resource discloses (CM-05-026).
-        """
-        require_disclosure_only_when_public(self.public, self.discloses_vul)
-        return self
-
-
-def require_disclosure_only_when_public(
-    public: bool, discloses_vul: bool
-) -> None:
-    """Refuse a disclosure claim on a resource said not to be public.
-
-    Only a published resource can let an adversary reproduce the vul, so a
-    reference, or a request that builds one, stating both is refused
-    (CM-05-026).
-
-    Raises:
-        ValueError: *discloses_vul* is true and *public* is false.
-    """
-    if discloses_vul and not public:
-        raise ValueError(
-            "a case reference whose resource is not public cannot"
-            " disclose the vulnerability (CM-05-026)"
-        )
 
 
 __all__ = [
@@ -321,6 +311,6 @@ __all__ = [
     "CVE_REFERENCE_TAGS",
     "CVE_REFERENCE_TAG_RELS",
     "CaseReference",
+    "CaseReferenceExposure",
     "CaseReferenceLink",
-    "require_disclosure_only_when_public",
 ]

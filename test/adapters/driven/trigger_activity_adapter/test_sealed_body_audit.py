@@ -61,7 +61,11 @@ from vultron.adapters.outbox_sealed_body import (
 from vultron.core.models.activity import VultronCreateCaseActivity
 from vultron.core.models.case_naming import CASE_NAMING_ACTIVITY_TYPES
 from vultron.core.models.case_proposal import CaseProposal
-from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
+from vultron.core.models.case_reference import (
+    CaseReference,
+    CaseReferenceExposure,
+    CaseReferenceLink,
+)
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.fault_classes import (
@@ -591,7 +595,9 @@ RECIPES: dict[str, Recipe] = {
         _CASE_ACTOR
     ).record_case_reference_added(
         reference=make(
-            CaseReference, url={"href": "https://example.org/a"}, public=True
+            CaseReference,
+            url={"href": "https://example.org/a"},
+            exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
         ),
         case_id=w.case_id,
         actor=_CASE_ACTOR,
@@ -863,7 +869,7 @@ RECIPES: dict[str, Recipe] = {
     ).offer_case_reference_to_case(
         reference=make(
             CaseReference,
-            public=True,
+            exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
             url=CaseReferenceLink(href="https://example.org/advisories/a1"),
         ),
         case_id=w.case_id,

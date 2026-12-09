@@ -24,6 +24,7 @@ from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
     CVE_REFERENCE_TAGS,
     CaseReference,
+    CaseReferenceExposure,
     CaseReferenceLink,
 )
 from vultron.core.models.registry import CORE_VOCABULARY
@@ -34,7 +35,11 @@ _VENDOR_ADVISORY = f"{CASE_REFERENCE_REL_NAMESPACE}vendor-advisory"
 
 
 def _ref(**link: object) -> CaseReference:
-    return make(CaseReference, url={"href": _HREF, **link}, public=True)
+    return make(
+        CaseReference,
+        url={"href": _HREF, **link},
+        exposure="public_not_disclosing",
+    )
 
 
 def _errors(exc: ValidationError) -> list[tuple[tuple[int | str, ...], str]]:
@@ -61,7 +66,10 @@ class TestCaseReferenceIsAnObject:
     def test_name_optional(self) -> None:
         assert _ref().name is None
         named = make(
-            CaseReference, url={"href": _HREF}, name="Advisory", public=True
+            CaseReference,
+            url={"href": _HREF},
+            name="Advisory",
+            exposure="public_not_disclosing",
         )
         assert named.name == "Advisory"
 
@@ -72,23 +80,31 @@ class TestUrlIsALink:
     @pytest.mark.spec("CM-05-005")
     def test_url_required(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
-            make(CaseReference, public=True)
+            make(CaseReference, exposure="public_not_disclosing")
         assert _errors(exc_info.value) == [(("url",), "missing")]
 
     @pytest.mark.spec("CM-05-005")
     def test_href_required(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
-            make(CaseReference, url={"name": "No target"}, public=True)
+            make(
+                CaseReference,
+                url={"name": "No target"},
+                exposure="public_not_disclosing",
+            )
         assert _errors(exc_info.value) == [(("url", "href"), "missing")]
 
     def test_href_must_be_non_empty(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
-            make(CaseReference, url={"href": ""}, public=True)
+            make(
+                CaseReference,
+                url={"href": ""},
+                exposure="public_not_disclosing",
+            )
         assert _errors(exc_info.value) == [(("url", "href"), "value_error")]
 
     def test_bare_string_url_refused(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
-            make(CaseReference, url=_HREF, public=True)
+            make(CaseReference, url=_HREF, exposure="public_not_disclosing")
         assert _errors(exc_info.value) == [(("url",), "model_type")]
 
     @pytest.mark.spec("CM-05-004")
@@ -125,7 +141,11 @@ class TestUrlIsALink:
 
     def test_link_refuses_other_keys(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
-            make(CaseReference, url={"href": _HREF, "width": 3}, public=True)
+            make(
+                CaseReference,
+                url={"href": _HREF, "width": 3},
+                exposure="public_not_disclosing",
+            )
         assert _errors(exc_info.value) == [
             (("url", "width"), "extra_forbidden")
         ]
@@ -259,99 +279,81 @@ class TestTagsFieldIsGone:
                     {
                         "url": {"href": _HREF},
                         "tags": ["patch"],
-                        "public": True,
+                        "exposure": "public_not_disclosing",
                     },
                 )
             )
         assert _errors(exc_info.value) == [(("tags",), "extra_forbidden")]
 
 
-class TestPublicMarker:
-    """A reference states whether its resource is public (ADR-0228)."""
+class TestExposure:
+    """A reference states its resource's exposure in one field (ADR-0228)."""
 
     @pytest.mark.spec("CM-05-022")
-    @pytest.mark.parametrize("public", [True, False])
-    def test_public_is_kept_as_stated(self, public: bool) -> None:
-        ref = make(CaseReference, url={"href": _HREF}, public=public)
-        again = CaseReference.model_validate_json(
-            ref.model_dump_json(by_alias=True)
-        )
-        assert again.public is public
-        assert ref.model_dump(by_alias=True)["public"] is public
+    @pytest.mark.parametrize("exposure", list(CaseReferenceExposure))
+    def test_exposure_is_kept_as_stated(
+        self, exposure: CaseReferenceExposure
+    ) -> None:
+        ref = make(CaseReference, url={"href": _HREF}, exposure=exposure)
+        dumped = ref.model_dump(by_alias=True, mode="json")
+        assert dumped["exposure"] == exposure.value
+        assert CaseReference.model_validate(dumped).exposure is exposure
+
+    @pytest.mark.spec("CM-05-022")
+    def test_the_three_values_are_spelled_as_the_wire_states_them(
+        self,
+    ) -> None:
+        assert [e.value for e in CaseReferenceExposure] == [
+            "private",
+            "public_not_disclosing",
+            "public_disclosing",
+        ]
+
+    @pytest.mark.spec("CM-05-022")
+    @pytest.mark.parametrize(
+        ("exposure", "public"),
+        [
+            (CaseReferenceExposure.PRIVATE, False),
+            (CaseReferenceExposure.PUBLIC_NOT_DISCLOSING, True),
+            (CaseReferenceExposure.PUBLIC_DISCLOSING, True),
+        ],
+    )
+    def test_only_private_is_not_public(
+        self, exposure: CaseReferenceExposure, public: bool
+    ) -> None:
+        assert exposure.is_public is public
 
     @pytest.mark.spec("CM-05-023")
-    def test_a_reference_without_public_is_refused(self) -> None:
+    def test_a_reference_without_exposure_is_refused(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
             make(CaseReference, url={"href": _HREF})
-        assert _errors(exc_info.value) == [(("public",), "missing")]
+        assert _errors(exc_info.value) == [(("exposure",), "missing")]
 
     @pytest.mark.spec("CM-05-023")
-    def test_public_refuses_text_that_reads_as_no_boolean(self) -> None:
+    @pytest.mark.parametrize("value", ["public", "maybe", True, ""])
+    def test_a_value_outside_the_three_is_refused(self, value: object) -> None:
         with pytest.raises(ValidationError) as exc_info:
-            make(CaseReference, url={"href": _HREF}, public="maybe")
-        assert _errors(exc_info.value) == [(("public",), "bool_parsing")]
+            make(CaseReference, url={"href": _HREF}, exposure=value)
+        assert _errors(exc_info.value) == [(("exposure",), "enum")]
 
-
-class TestDisclosureMarker:
-    """A public reference may state that it discloses the vul (ADR-0228)."""
-
-    @pytest.mark.spec("CM-05-024")
-    def test_a_public_reference_may_disclose_the_vul(self) -> None:
-        ref = make(
-            CaseReference,
-            url={"href": _HREF},
-            public=True,
-            discloses_vul=True,
-        )
-        dumped = ref.model_dump(by_alias=True, mode="json")
-        assert dumped["disclosesVul"] is True
-        assert "discloses_vul" not in dumped
-        assert CaseReference.model_validate(dumped).discloses_vul is True
-
-    @pytest.mark.spec("CM-05-025")
-    @pytest.mark.parametrize("public", [True, False])
-    def test_an_omitted_marker_reads_as_not_disclosing(
-        self, public: bool
-    ) -> None:
-        ref = make(CaseReference, url={"href": _HREF}, public=public)
-        assert ref.discloses_vul is False
-
-    @pytest.mark.spec("CM-05-026")
-    def test_a_not_public_reference_that_discloses_is_refused(self) -> None:
-        with pytest.raises(ValidationError, match="CM-05-026") as exc_info:
-            make(
-                CaseReference,
-                url={"href": _HREF},
-                public=False,
-                discloses_vul=True,
+    @pytest.mark.spec("CM-05-022")
+    def test_the_old_two_markers_are_refused(self) -> None:
+        with pytest.raises(ValidationError) as exc_info:
+            CaseReference.model_validate(
+                with_times(
+                    CaseReference,
+                    {
+                        "url": {"href": _HREF},
+                        "exposure": "private",
+                        "public": True,
+                        "disclosesVul": False,
+                    },
+                )
             )
-        assert _errors(exc_info.value) == [((), "value_error")]
-
-    @pytest.mark.spec("CM-05-026")
-    def test_a_not_public_reference_may_state_it_does_not_disclose(
-        self,
-    ) -> None:
-        ref = make(
-            CaseReference,
-            url={"href": _HREF},
-            public=False,
-            discloses_vul=False,
-        )
-        assert (ref.public, ref.discloses_vul) == (False, False)
-
-    @pytest.mark.spec("CM-05-026")
-    def test_making_a_disclosing_reference_not_public_is_refused(
-        self,
-    ) -> None:
-        ref = make(
-            CaseReference,
-            url={"href": _HREF},
-            public=True,
-            discloses_vul=True,
-        )
-        with pytest.raises(ValidationError, match="CM-05-026"):
-            ref.public = False
-        assert (ref.public, ref.discloses_vul) == (True, True)
+        assert sorted(_errors(exc_info.value)) == [
+            (("disclosesVul",), "extra_forbidden"),
+            (("public",), "extra_forbidden"),
+        ]
 
 
 class TestWireAlias:

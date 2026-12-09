@@ -38,7 +38,10 @@ from vultron.adapters.driven.db_record.ref_fields import (
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_proposal import CaseProposal
-from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.case_reference import (
+    CaseReference,
+    CaseReferenceExposure,
+)
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_policy import EmbargoPolicy
@@ -447,7 +450,7 @@ def _make_wire_case_reference() -> CaseReference:
 
     return make(
         as_CaseReference,
-        public=True,
+        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
         url={"href": "https://example.org/cases/ext-case-2401"},
     )
 

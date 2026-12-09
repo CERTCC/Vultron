@@ -103,10 +103,6 @@ def minimal_kwargs(cls: type[BaseModel]) -> dict[str, Any]:
             # A required state (``EmbargoConsent.state``) takes its first
             # member, so the instance is valid and deterministic.
             kwargs[field_name] = next(iter(annotation))
-        elif annotation is bool:
-            # A required marker (``CaseReference.public``, CM-05-023) takes
-            # ``False``, so the instance is valid and deterministic.
-            kwargs[field_name] = False
         elif "timedelta" in ann:
             kwargs[field_name] = timedelta(days=90)
         elif "datetime" in ann:

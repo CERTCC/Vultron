@@ -32,7 +32,10 @@ from vultron.core.models.base import CoreObject
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.case_reference import (
+    CaseReference,
+    CaseReferenceExposure,
+)
 from vultron.core.models.dimensions import RmDimension
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events import AnyReceivedEvent, MessageSemantics
@@ -530,7 +533,7 @@ class TestCaseObjectForParticipant:
         ref = make(
             CaseReference,
             url={"href": "https://example.org/advisory"},
-            public=True,
+            exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
         )
         dl.save(item)
         dl.save(ref)

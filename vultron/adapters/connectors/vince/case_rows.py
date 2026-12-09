@@ -32,6 +32,7 @@ from vultron.core.models.case_reading import UntranslatedReason as Reason
 from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
     CaseReference,
+    CaseReferenceExposure,
     CaseReferenceLink,
 )
 from vultron.core.models.embargo_event import EmbargoEvent
@@ -74,7 +75,7 @@ def the_case(t: CaseTranslation) -> None:
         name=f"VINCE case VU#{case.vuid}",
         # A VINCE Comm case page is open to the case's participants only
         # (CM-05-029).
-        public=False,
+        exposure=CaseReferenceExposure.PRIVATE,
         published=at,
         updated=at,
     )

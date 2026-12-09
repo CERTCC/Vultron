@@ -30,6 +30,7 @@ from test.support.signing import signed_body
 from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
     CaseReference,
+    CaseReferenceExposure,
     CaseReferenceLink,
 )
 from vultron.core.models.case_status import CaseStatus
@@ -54,7 +55,7 @@ PARTICIPANT_ID = f"{CASE}/participants/vendor"
 def _evidence() -> CaseReference:
     return make(
         CaseReference,
-        public=True,
+        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
         url=CaseReferenceLink(
             href="https://example.org/blog/leak",
             rel=[CVE_REFERENCE_TAG_RELS["media-coverage"]],

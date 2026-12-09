@@ -40,8 +40,7 @@
             },
             "published": "2026-06-01T19:12:00.000000+00:00",
             "updated": "2026-06-01T19:12:00.000000+00:00",
-            "public": true,
-            "disclosesVul": false
+            "exposure": "public_not_disclosing"
           }
         ]
       }
@@ -58,7 +57,7 @@
       "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
       "proofPurpose": "assertionMethod",
       "created": "2026-06-01T19:12:00.000000+00:00",
-      "proofValue": "z3JtyJa5QByUg7bRSA3J5P44VpvQEzLEm1enbeeqeqPrX3SppwUcAC5uWfetynQVWV5ZkCa9AYcXw4ATCqwrjEEBn"
+      "proofValue": "z4fp7QFVvnoYJn2KDKrZMwNjWd4UaVTAfT5J1WQ8y2SE6g2hFXpLD8MyFoaLWFMq3jdqLaDU938VZbZzmxhDAedW8"
     }
   },
   "proof": {
@@ -72,6 +71,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z2hc4wVnyScFyefF7GGhWtMi9Uz3wUk5Wgrquxq2rE6Te33psCfPhoHYets51JqXdWksRmuoty6ZndBRtpJz4N8UW"
+    "proofValue": "z5M8tJH6RQAfk4eTFwN4t5JQGvQy3LyAy3c2Jzhi73UTXdUDxMfPQJmU71k36oAU48Eax5ftx73yEYx9UC1f2CVgt"
   }
 }

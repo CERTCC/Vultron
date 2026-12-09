@@ -43,7 +43,11 @@ from vultron.core.models.case_preview import (
     preview_embargo_id,
 )
 from vultron.core.models.case_preview_profile import INVITATION_PROFILE
-from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
+from vultron.core.models.case_reference import (
+    CaseReference,
+    CaseReferenceExposure,
+    CaseReferenceLink,
+)
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import EmDimension
 from vultron.core.models.embargo_event import EmbargoEvent
@@ -453,7 +457,7 @@ def test_a_loose_form_loosens_a_field_its_class_narrows() -> None:
     reference = make(
         CaseReference,
         url=CaseReferenceLink(href="https://example.org/x"),
-        public=True,
+        exposure=CaseReferenceExposure.PUBLIC_NOT_DISCLOSING,
     )
 
     shown = to_loose(reference)
