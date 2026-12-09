@@ -171,8 +171,9 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   Each rule is compared with the band its option has for that Vendor, under **Option** and **Who**: an agreement (✅) when the option is harm-free for it, a rule disagreement (⚠️) when the option is unhelpful for it.
   A misplaced rule (⚠️) names an action whose option the state machines do not allow there, or that the rule's roles may not take.
   An unclaimed option (💡) is harm-free for the Vendor, and no matching rule names an action that makes it.
+  A rule that names the terms goal, such as the Case Owner's rule to reject a proposed embargo, is compared with the terms mark of the decision made from the point you look at, read from the case's own dates: an agreement when the mark is good, a rule disagreement when it is bad, and the mark in **Note**.
   A warning above the table counts the flagged rows; neither the rule nor the band is ground truth, so you judge which one is wrong.
-- **Rules with no number**, a closed group below the action rules, lists the rules that no band can check, with the reason: an action that changes no state, a step that happens anyway, or a rule that names no desideratum.
+- **Rules with no number**, a closed group below the action rules, lists the rules that no band can check, with the reason: an action that changes no state, a step that happens anyway, a rule that names no desideratum, or a terms-goal rule whose decision gets no mark or is not made from this point.
   A rule that reads a Vendor's consent to an embargo, which the reading does not hold, shows as undecided (❔).
   A rule never removes an option from the bands.
   [Action Rules Against Case Advice](../topics/measuring_cvd/action_rule_comparison.md) gives the same comparison at every position of one Vendor.

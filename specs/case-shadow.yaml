@@ -1010,6 +1010,128 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: SHD-05-028
+  - id: SHD-05-033
+    priority: MAY
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      An authored action rule MAY name a path preference as its reason, in place of
+      desiderata from the case-advice list.
+    rationale: >-
+      Some goals a rule serves are read from the ledger, not from the chance model:
+      the terms goal judges an embargo decision by its dates (ADR-0230). A rule that
+      names one claims an outcome a measure can check, as ADR-0216 asks.
+    verification: >-
+      `test/measure/action_rules/test_terms_goal.py::test_a_rule_may_name_the_terms_goal_in_place_of_desiderata`
+      builds a rule naming the terms goal, and
+      `test/measure/action_rules/test_terms_goal.py::test_a_terms_goal_rule_names_a_decision_the_check_marks`
+      asserts a rule naming it with desiderata, or with an option the terms check
+      does not mark, is refused.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-004
+  - id: SHD-05-034
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The comparison MUST judge a rule that names the terms goal on the terms mark
+      of each decision the rule names made from the point.
+    rationale: >-
+      The terms check marks a decision when it is made, from the case's own dates.
+      A Case Owner decision is made from the point its entry follows; a proposal
+      from the entry its `ledgerPosition` names. A rule that matches a point claims
+      the decision taken there, so only that decision's mark judges it.
+    verification: >-
+      `test/measure/action_rules/test_terms_goal.py::test_a_rejection_gives_the_result_its_terms_mark_gives`
+      judges a rejection marked bad and one marked good, and
+      `test/measure/action_rules/test_terms_goal.py::test_a_rule_with_no_decision_made_from_the_point_is_unscored`
+      and `test/measure/action_rules/test_terms_goal.py::test_propose_shorter_terms_is_judged_on_each_shorter_proposal`
+      assert which decisions a point judges.
+  - id: SHD-05-035
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The carried-over Case Owner reject rules MUST name the terms goal.
+    rationale: >-
+      Their reason, that rejection is rarely the advised answer, names no
+      case-advice desideratum, so the comparison could not check them (ADR-0216).
+      The terms check marks each rejection of a proposal.
+    verification: >-
+      `test/measure/action_rules/test_terms_goal.py::test_the_case_owner_reject_rules_name_the_terms_goal`
+      asserts each such rule names the terms goal, in its reason too.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-033
+  - id: SHD-05-036
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The carried-over "propose shorter terms" rules MUST name the terms goal.
+    rationale: >-
+      Each is an `em.propose` made while a proposal is open, which the terms check
+      marks; like the reject rules, it named no case-advice desideratum.
+    verification: >-
+      `test/measure/action_rules/test_terms_goal.py::test_the_propose_shorter_rules_name_the_terms_goal`
+      asserts each such rule names the terms goal, in its reason too.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-033
+  - id: SHD-05-037
+    priority: MUST_NOT
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The vendor's `pec.decline` rules MUST NOT give the Case Owner's reject reason.
+    rationale: >-
+      A participant's answer to its own Invite decides only whether that participant
+      is bound, not whether the embargo enters the case. Sharing the reject reason
+      reads as the same decision. It stays unscored until case advice scores consent
+      options (#6677).
+    verification: >-
+      `test/measure/action_rules/test_terms_goal.py::test_the_vendor_decline_rule_has_its_own_unscored_reason`
+      asserts each such rule's reason is not the reject reason.
+  - id: SHD-05-038
+    priority: MUST_NOT
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The vendor's `pec.decline` rules MUST NOT name the terms goal.
+    rationale: >-
+      The terms check never marks a participant's consent answer, so a decline
+      rule naming the goal would claim a mark that does not exist.
+    verification: >-
+      `test/measure/action_rules/test_terms_goal.py::test_the_vendor_decline_rule_has_its_own_unscored_reason`
+      asserts each such rule names no path preference, and its reason not the
+      terms goal.
+  - id: SHD-05-039
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The comparison MUST give a terms-goal rule an agreement on a good mark, a rule
+      disagreement on a bad one, and else an unscored-rule result.
+    rationale: >-
+      A good mark agrees with the rule's claim and a bad one contradicts it. With no
+      mark, or no decision made from the point, nothing checks the claim, so the
+      rule reads as the suggestion it is (SHD-05-028).
+    verification: >-
+      `test/measure/action_rules/test_terms_goal.py::test_a_rejection_gives_the_result_its_terms_mark_gives`
+      asserts an agreement and a rule disagreement, and
+      `test/measure/action_rules/test_terms_goal.py::test_a_decision_with_no_mark_is_unscored_and_says_why`
+      an unscored-rule result that names the rule giving no mark.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-010
 - id: SHD-06
   title: Action Rules on the Page
   specs:
@@ -1159,6 +1281,42 @@ groups:
       parts match.
     stories:
     - story_2026_106
+  - id: SHD-06-008
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The generated page MUST show a rule that names the terms goal as undecided.
+    relationships:
+    - rel_type: depends_on
+      spec_id: SHD-06-004
+    rationale: >-
+      A position of the chance model holds no dates, as it holds no consent state
+      (SHD-06-007), so no terms mark can judge the rule there.
+    verification: >-
+      `test/measure/action_rules/test_terms_goal.py::test_a_terms_goal_rule_is_undecided_on_the_generated_page`
+      asserts each terms-goal rule is undecided at every point of the one-vendor
+      model, and gives no result there.
+  - id: SHD-06-009
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The case shadow tool MUST show each matching terms-goal rule beside the option
+      bands, with the terms mark that judges it.
+    relationships:
+    - rel_type: depends_on
+      spec_id: SHD-05-034
+    rationale: >-
+      A real case holds the dates the terms check reads, so the analyst can see
+      whether the Case Owner's decision at that point was good by its terms.
+    verification: >-
+      `test/shadow/dashboard/page/test_action_rules.py::test_rejecting_the_only_proposal_before_a_fix_is_flagged`
+      opens a case where the Case Owner rejects the only proposal while a vendor's
+      fix is not ready, and asserts the page flags the rule disagreement with its
+      mark.
 - id: SHD-07
   title: Desiderata Margins
   specs:

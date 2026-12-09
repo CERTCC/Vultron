@@ -6,18 +6,35 @@ accepted, its fix ready, an embargo active) just after entry #16, and ends
 with the embargo exited and the case public: the page's rules follow the
 picked point.
 
-Spec: SHD-06-001, SHD-06-003, SHD-06-006.
+A hand-built case where the Case Owner rejects the only proposal before the
+vendor's fix is ready shows the terms-goal reject rule's bad mark, flagged.
+
+Spec: SHD-06-001, SHD-06-003, SHD-06-006, SHD-06-009.
 """
 
 from __future__ import annotations
 
 from collections.abc import Hashable
+from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from test.measure.history.builders import (
+    CM,
+    EMBARGO_2,
+    OWNER,
+    REPORTER,
+    VENDOR,
+    Ledger,
+    embargo,
+    participant,
+    seat_vendor,
+    status,
+)
 from test.shadow.dashboard._support import RV, TIMEOUT, recording_analysis
-from test.shadow.dashboard.page._support import point_picker
+from test.shadow.dashboard.page._support import page_over_file, point_picker
+from vultron.config import config_override
 from vultron.measure.action_rules import ResultKind
 from vultron.shadow.analysis import point_analysis
 from vultron.shadow.dashboard import view
@@ -185,3 +202,78 @@ def test_a_case_with_no_vendor_says_so_in_both_tables() -> None:
     assert view.NO_CHECKED_RULE in captions
     assert view.NO_UNNUMBERED_RULE in captions
     assert not at.warning
+
+
+_REJECTED_FILE = "rejected-only-proposal.jsonl"
+
+
+def _rejected_only_proposal() -> tuple[Ledger, int]:
+    """A case with no embargo, a vendor whose fix is not ready, a reporter's
+    first proposal, and the Case Owner's rejection of it; the proposal's log
+    index."""
+    ledger = Ledger()
+    ledger.genesis(
+        [
+            participant(
+                CM, [status("cm-r", CM, "RECEIVED")], roles=("CASE_MANAGER",)
+            ),
+            participant(
+                OWNER,
+                [status("owner-r", OWNER, "RECEIVED")],
+                roles=("CASE_OWNER",),
+            ),
+            participant(
+                REPORTER,
+                [status("reporter-a", REPORTER, "ACCEPTED")],
+                roles=("REPORTER",),
+            ),
+        ],
+        with_embargo=False,
+    )
+    seat_vendor(ledger, VENDOR, "Vf")
+    proposed = ledger.add(
+        "invite_to_embargo_on_case",
+        "Invite",
+        REPORTER,
+        embargo(EMBARGO_2, "2026-03-01T00:00:00+00:00"),
+    )
+    ledger.add(
+        "reject_embargo_proposal_on_case",
+        "Update",
+        OWNER,
+        {**embargo(EMBARGO_2), "status": "REJECTED"},
+    )
+    return ledger, proposed
+
+
+@pytest.mark.spec("SHD-06-009")
+@pytest.mark.spec("SHD-06-003")
+def test_rejecting_the_only_proposal_before_a_fix_is_flagged(
+    tmp_path: Path,
+) -> None:
+    """Just before the rejection, the Case Owner's reject rule sits beside
+    the bands with the rejection's bad terms mark, flagged as a rule
+    disagreement; where the case stands now, past the decision, it is
+    gone."""
+    ledger, proposed = _rejected_only_proposal()
+    ledger.write_reader_file(tmp_path / _REJECTED_FILE)
+    at = page_over_file(tmp_path, _REJECTED_FILE)
+    assert not at.exception
+    assert _DISAGREEMENT not in {
+        r["Result"] for r in _rule_tables(at)["checked"]
+    }
+    # A rerun reads the ledger directory again.
+    with config_override(VULTRON_SHADOW__LEDGER_DIR=str(tmp_path)):
+        point_picker(at).select(proposed).run()
+    assert not at.exception
+    tables = _rule_tables(at)
+    (rejection,) = [r for r in tables["checked"] if r["Option"] == "em.reject"]
+    assert rejection["Result"] == _DISAGREEMENT
+    assert "terms mark bad (reject_only_proposal)" in str(rejection["Note"])
+    assert f"for proposal {EMBARGO_2}" in str(rejection["Note"])
+    assert any("flagged result" in str(w.value) for w in at.warning)
+    assert view.UNDECIDED_FLAG not in {
+        r["Result"]
+        for r in tables["unnumbered"]
+        if "terms goal" in str(r["Why no number"])
+    }

@@ -43,6 +43,11 @@ A **forced** step happens anyway, so no band can say whether an authored rule se
 The chance model holds no state for a vendor's consent to an embargo (PEC), so no position on this page holds one.
 An authored rule with a PEC part is therefore undecided at every position here.
 
+Some authored rules name the **terms goal** in place of desiderata: the Case Owner's rules that reject a proposed embargo or revision, and the rules that propose shorter terms.
+The terms check marks each embargo proposal, and each Case Owner decision on one, good, bad or no mark by its dates ([ADR-0230](../../adr/0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md)).
+A position of the chance model holds no dates, so a terms-goal rule is undecided at every position here.
+The case shadow tool judges such a rule on a real case, by the mark of the decision made from the point the analyst looks at.
+
 A rule number is the rule's place in the table of authored rules on [Recommended Action Rules for CVD](../other_uses/action_rules.md).
 
 ## The generated rules
@@ -56,8 +61,8 @@ Its role is the vendor for an RM or CS option, and for an EM option the role tha
 
 At each position, the comparison gives each authored rule that matches one of five results:
 
-- An **agreement**: the rule names desiderata, and the option its action makes is harm-free for the vendor.
-- A **rule disagreement**: the rule names desiderata, and the option its action makes is unhelpful for the vendor.
+- An **agreement**: the rule names desiderata, and the option its action makes is harm-free for the vendor; or the rule names the terms goal, and its decision's terms mark is good.
+- A **rule disagreement**: the rule names desiderata, and the option its action makes is unhelpful for the vendor; or the rule names the terms goal, and its decision's terms mark is bad.
 - A **misplaced rule**: the state machines do not allow the option of the rule's action here, or the rule's roles may not take that action.
 - An **unscored rule**: the rule's action has no band here, because it changes no state, its step is forced, its option is one that case advice does not score, or the rule names no desideratum.
 - An **unclaimed option**: an option is harm-free for the vendor, and no matching rule names an action that makes it.

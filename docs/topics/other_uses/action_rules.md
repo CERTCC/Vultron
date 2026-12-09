@@ -32,7 +32,7 @@ to synchronize state transitions across CVD stakeholders.
     | Role(s)        | The role(s) capable of performing the action                                                                                    |
     | Action         | A summary of the action to be taken                                                                                             |
     | Reason         | The rationale for taking the action                                                                                             |
-    | Desiderata     | The desiderata the action serves, where the reason is one                                                                       |
+    | Desiderata     | The desiderata the action serves, where the reason is one, or the goal the reason names in their place                          |
     | Option         | The option the action makes, if any                                                                                             |
 
 This rule structure follows a common user story pattern:
@@ -49,6 +49,8 @@ The table below lists the authored action rules of [ADR-0216](../../adr/archived
 Each rule carries over one pattern and action of the original CS rules, shown in the column "Carried over from".
 A rule can be narrowed by the vendor's report management (RM) state, the case's embargo management (EM) state, or the vendor's consent to an embargo (PEC), wherever those states change what the rule is.
 A rule names the desiderata that its reason serves, where its reason is one: situation awareness (SA), detection, and defense order no events.
+The Case Owner's rules that reject a proposed embargo or revision, and the rules that propose shorter terms, name the terms goal in place of desiderata: the terms check marks each such decision by its dates ([ADR-0230](../../adr/0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md)).
+A vendor's rule that declines an embargo Invite has a reason of its own, because that answer decides only whether the vendor is bound, and case advice does not score it yet.
 An action causes its case-state event only the first time, so a publication after the public is aware is still a valid action that changes no state.
 The original rule that starts the Vulnerabilities Equities Process (VEP) of the US government is left out, because it is not a step of the protocol.
 A rule suggests an action and never forbids one.

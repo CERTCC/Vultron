@@ -20,6 +20,7 @@ from vultron.core.states.participant_embargo_consent import EmbargoConsentState
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules import (
+    CONSENT_UNDECIDED,
     AuthoredRule,
     PointComparison,
     Position,
@@ -158,9 +159,7 @@ def test_a_rule_with_a_pec_part_is_undecided_on_a_reading_without_consent(
     )
     rows = _rows(standing, anywhere)
     assert [r["Result"] for r in rows.unnumbered] == [view.UNDECIDED_FLAG] * 2
-    assert {r["Why no number"] for r in rows.unnumbered} == {
-        view.UNDECIDED_REASON
-    }
+    assert {r["Why no number"] for r in rows.unnumbered} == {CONSENT_UNDECIDED}
 
 
 def test_an_unclaimed_option_names_no_rule(standing: StandingRecord) -> None:
@@ -225,3 +224,18 @@ def test_a_result_for_one_open_proposal_names_it() -> None:
     assert row["Note"] == (
         "for proposal urn:uuid:proposal-1; em.terminate is made by CASE_OWNER"
     )
+
+
+@pytest.mark.spec("SHD-06-009")
+def test_the_terms_reading_is_the_whole_cases_at_the_point(
+    standing: StandingRecord,
+) -> None:
+    """The terms-goal rules read the whole case's marks; a record with no
+    path preferences, as one with a gap, gives none."""
+    assert standing.path_preferences is not None
+    reading = view.terms_at(standing, 3)
+    assert reading is not None
+    assert reading.after == 3
+    assert reading.counts == standing.path_preferences.case
+    gapped = standing.model_copy(update={"path_preferences": None})
+    assert view.terms_at(gapped, 3) is None

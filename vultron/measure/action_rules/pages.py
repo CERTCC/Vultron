@@ -52,8 +52,8 @@ from vultron.measure.action_rules.model import (
     RulePattern,
     action_words,
     case_advice_desiderata,
-    rule_label,
 )
+from vultron.measure.action_rules.numbering import rule_label
 from vultron.measure.action_rules.report import (
     ComparisonReport,
     ConditionalOutcome,
@@ -238,6 +238,10 @@ def _authored_pattern(rule: AuthoredRule) -> str:
 
 
 def _desiderata(rule: AuthoredRule) -> str:
+    """The desiderata *rule* names, or the path preference it names in their
+    place (SHD-05-033)."""
+    if rule.preference is not None:
+        return f"the {rule.preference} goal"
     catalog = case_advice_desiderata()
     return ", ".join(catalog[d].notation for d in rule.desiderata) or _NONE
 

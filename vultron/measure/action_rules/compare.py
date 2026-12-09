@@ -26,6 +26,11 @@ verdict at it, :func:`compare_point` gives one result:
 * an **unclaimed option**: an option harm-free for the vendor that no matching
   rule names.
 
+A rule that names the terms goal (SHD-05-034) is judged on the terms mark
+of the decision it names, made from the point, in place of a band: a good
+mark is an agreement, a bad one a rule disagreement, and no mark, or no
+such decision, an unscored rule.
+
 An unhelpful option that no rule names gives no result.  A rule that is
 undecided at the position (ADR-0216, SHD-05-003) gives no result either; the
 comparison lists it as undecided.  The comparison resolves nothing and
@@ -39,10 +44,6 @@ the one a participant in the rule's roles can make.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from enum import StrEnum
-from fractions import Fraction
-
-from pydantic import BaseModel, ConfigDict, model_validator
 
 from vultron.core.states.cs_invariants import (
     cs_happened_events,
@@ -63,144 +64,26 @@ from vultron.measure.action_rules.model import (
     machine_of,
     trigger_of,
 )
-from vultron.measure.action_rules.verdicts import OptionVerdict, VendorPoint
-from vultron.measure.advice.bands import Band, Part
-from vultron.primitives import NonEmptyString
-
-
-class ResultKind(StrEnum):
-    """What the comparison finds for one rule, or one option, at a position."""
-
-    AGREEMENT = "agreement"
-    RULE_DISAGREEMENT = "rule disagreement"
-    MISPLACED_RULE = "misplaced rule"
-    UNSCORED_RULE = "unscored rule"
-    UNCLAIMED_OPTION = "unclaimed option"
-
-
-#: The results the case shadow tool and the docs page flag: an authoring
-#: error, or a claim the bands contradict (SHD-06-003).
-FLAGGED: frozenset[ResultKind] = frozenset(
-    {ResultKind.RULE_DISAGREEMENT, ResultKind.MISPLACED_RULE}
+from vultron.measure.action_rules.results import (
+    CONSENT_UNDECIDED,
+    FORCED_STEP,
+    NO_STATE_CHANGE,
+    NO_TERMS_DECISION,
+    NOT_MEASURED,
+    TERMS_KINDS,
+    TERMS_UNDECIDED,
+    DesideratumShift,
+    PointComparison,
+    ResultKind,
+    RuleResult,
 )
-
-#: The results that carry a band, the deciding part and the named changes.
-_BANDED = frozenset({ResultKind.AGREEMENT, ResultKind.RULE_DISAGREEMENT})
-
-NO_STATE_CHANGE = "the action changes no state here"
-"""Why a rule whose action changes no state at a position is unscored."""
-
-FORCED_STEP = "not measured: this step happens anyway"
-"""Why a rule joined to a step the state model forces next is unscored, such
-as notifying a vendor that public awareness forces to become aware, or a
-publication beside a public exploit and an unaware public (#6676, D19;
-SHD-05-030)."""
-
-NOT_MEASURED = "not measured: the rule names no desideratum"
-"""Why a rule whose reason is not a desideratum is unscored (SHD-05-028)."""
-
-
-class DesideratumShift(BaseModel):
-    """The vendor's change in one desideratum a rule names.
-
-    Fields:
-        desideratum: The desideratum, by plain name.
-        change: The change in its expected outcome.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    desideratum: NonEmptyString
-    change: Fraction
-
-
-class RuleResult(BaseModel):
-    """One result of the comparison at one position.
-
-    Fields:
-        kind: The result.
-        vendor: The vendor whose position it is.
-        rule: The authored rule; ``None`` only for an unclaimed option.
-        proposal: The open proposal a rule with a proposal part matched.
-        option: The option joined: the rule's option, or the option its action is
-            here; ``None`` for an action that changes no state, or one
-            whose step the state model forces next.
-        participant: The participant who makes the joined option.
-        band: The option's band for the vendor, for an agreement, a rule
-            disagreement and an unclaimed option.
-        deciding_part: The part that decides that band.
-        deciding_size: That part's size.
-        changes: For an agreement and a rule disagreement, the vendor's
-            change in each desideratum the rule names (SHD-05-012).
-        blind_spot: For a rule disagreement, the issue its rule cites as a
-            chance-model blind spot (SHD-05-014).
-        reason: Why a misplaced rule is misplaced, or why an unscored rule
-            has no band.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    kind: ResultKind
-    vendor: NonEmptyString
-    rule: AuthoredRule | None = None
-    proposal: NonEmptyString | None = None
-    option: NonEmptyString | None = None
-    participant: NonEmptyString | None = None
-    band: Band | None = None
-    deciding_part: Part | None = None
-    deciding_size: Fraction | None = None
-    changes: tuple[DesideratumShift, ...] = ()
-    blind_spot: int | None = None
-    reason: NonEmptyString | None = None
-
-    @model_validator(mode="after")
-    def _fields_fit_the_kind(self) -> RuleResult:
-        problems: list[str] = []
-        unclaimed = self.kind is ResultKind.UNCLAIMED_OPTION
-        if (self.rule is None) != unclaimed:
-            problems.append("only an unclaimed option has no rule")
-        scored = self.kind in _BANDED or unclaimed
-        if scored != (self.band is not None):
-            problems.append(
-                "an agreement, a rule disagreement and an unclaimed option"
-                " carry a band, and nothing else does"
-            )
-        if scored and (self.deciding_part is None or self.option is None):
-            problems.append("a banded result names its option and its part")
-        if self.kind not in _BANDED and self.changes:
-            problems.append("only a banded rule result carries its changes")
-        if self.blind_spot is not None and (
-            self.kind is not ResultKind.RULE_DISAGREEMENT
-        ):
-            problems.append("only a rule disagreement carries a blind spot")
-        needs_reason = self.kind in (
-            ResultKind.MISPLACED_RULE,
-            ResultKind.UNSCORED_RULE,
-        )
-        if needs_reason != (self.reason is not None):
-            problems.append(
-                "a misplaced or unscored rule says why, and nothing else does"
-            )
-        if problems:
-            raise ValueError("; ".join(problems))
-        return self
-
-
-class PointComparison(BaseModel):
-    """The comparison at one vendor's position.
-
-    Fields:
-        position: The position.
-        results: One result for each matching rule (once for each open
-            proposal it matches) in rule order, then each unclaimed option.
-        undecided: Each rule undecided here, in rule order (SHD-05-003).
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    position: Position
-    results: tuple[RuleResult, ...] = ()
-    undecided: tuple[AuthoredRule, ...] = ()
+from vultron.measure.action_rules.terms import TermsReading
+from vultron.measure.action_rules.verdicts import OptionVerdict, VendorPoint
+from vultron.measure.advice.bands import Band
+from vultron.measure.preferences import (
+    TermsDecision,
+    TermsMark,
+)
 
 
 def _not_measured(rule: AuthoredRule) -> str:
@@ -296,27 +179,32 @@ def _joins(rule: AuthoredRule, verdict: OptionVerdict, option: str) -> bool:
     return rule.roles == ANY_ROLE or bool(verdict.roles & rule.roles)
 
 
-def _rule_result(
+def _rule_results(
     rule: AuthoredRule,
     point: VendorPoint,
     proposal: str | None,
-) -> RuleResult:
+    terms: TermsReading | None,
+) -> tuple[RuleResult, ...]:
+    """*rule*'s results at *point*: one, or for a terms-goal rule one for
+    each decision it names made from the point (:func:`_terms_results`)."""
     position = point.position
     option, no_state = resolve_action(rule, position)
 
-    def result(kind: ResultKind, **fields: object) -> RuleResult:
-        return RuleResult.model_validate(
-            {
-                "kind": kind,
-                "vendor": position.vendor,
-                "rule": rule,
-                "proposal": proposal,
-                "option": option,
-                **fields,
-            }
+    def result(kind: ResultKind, **fields: object) -> tuple[RuleResult]:
+        return (
+            RuleResult.model_validate(
+                {
+                    "kind": kind,
+                    "vendor": position.vendor,
+                    "rule": rule,
+                    "proposal": proposal,
+                    "option": option,
+                    **fields,
+                }
+            ),
         )
 
-    def unscored(why: str | None, **fields: object) -> RuleResult:
+    def unscored(why: str | None, **fields: object) -> tuple[RuleResult]:
         """An unscored-rule result (:func:`_unscored_reason`)."""
         return result(
             ResultKind.UNSCORED_RULE,
@@ -340,13 +228,17 @@ def _rule_result(
                 f" roles ({rule.roles_label})"
             ),
         )
+    participant = joined[0].option.participant
+    if rule.terms_decision is not None:
+        assert terms is not None, "an undecided terms-goal rule has no result"
+        return _terms_results(
+            rule, position.vendor, option, participant, terms
+        )
     if not rule.measured:
-        return unscored(None, participant=joined[0].option.participant)
+        return unscored(None, participant=participant)
     scored = [v for v in joined if v.score is not None]
     if not scored:
-        return unscored(
-            joined[0].unscored, participant=joined[0].option.participant
-        )
+        return unscored(joined[0].unscored, participant=participant)
     verdict = scored[0]
     score = verdict.score
     assert score is not None
@@ -362,6 +254,51 @@ def _rule_result(
             for d in rule.desiderata
         ),
         blind_spot=None if agrees else rule.blind_spot,
+    )
+
+
+def _terms_results(
+    rule: AuthoredRule,
+    vendor: str,
+    option: str,
+    participant: str,
+    terms: TermsReading,
+) -> tuple[RuleResult, ...]:
+    """A terms-goal rule's results: one for each decision it names made from
+    the point, judged on its terms mark (SHD-05-034); unscored when the case
+    records none."""
+    decision = rule.terms_decision
+    assert decision is not None, "a terms-goal rule names a marked decision"
+    marks = terms.decisions(
+        decision, shorter=decision is TermsDecision.PROPOSE
+    )
+    if not marks:
+        return (
+            RuleResult(
+                kind=ResultKind.UNSCORED_RULE,
+                vendor=vendor,
+                rule=rule,
+                option=option,
+                participant=participant,
+                reason=f"{NO_TERMS_DECISION}; {_its_reason(rule)}",
+            ),
+        )
+    return tuple(
+        RuleResult(
+            kind=TERMS_KINDS[mark.mark],
+            vendor=vendor,
+            rule=rule,
+            proposal=mark.embargo_id,
+            option=option,
+            participant=mark.decided_by or participant,
+            terms_mark=mark,
+            reason=(
+                f"the terms check gives it no mark ({mark.rule})"
+                if mark.mark is TermsMark.NO_MARK
+                else None
+            ),
+        )
+        for mark in marks
     )
 
 
@@ -396,11 +333,16 @@ def _unclaimed(point: VendorPoint, claimed: set[str]) -> list[RuleResult]:
 
 
 def compare_point(
-    point: VendorPoint, rules: Sequence[AuthoredRule]
+    point: VendorPoint,
+    rules: Sequence[AuthoredRule],
+    terms: TermsReading | None = None,
 ) -> PointComparison:
     """The comparison of *rules* with the verdicts at *point*.
 
-    Changes neither *rules* nor the verdicts (SHD-05-013).
+    A terms-goal rule is judged on *terms*, the live case's terms marks at
+    the point; with none, as at a point of the one-vendor model, it is
+    undecided, though it still claims its option (SHD-06-008).  Changes
+    neither *rules* nor the verdicts (SHD-05-013).
     """
     results: list[RuleResult] = []
     undecided: list[AuthoredRule] = []
@@ -415,10 +357,11 @@ def compare_point(
         option = rule_option(rule, point.position)
         if option is not None:
             claimed.add(option)
-        results.extend(
-            _rule_result(rule, point, proposal)
-            for proposal in match.proposals or (None,)
-        )
+        if terms is None and rule.terms_decision is not None:
+            undecided.append(rule)
+            continue
+        for proposal in match.proposals or (None,):
+            results.extend(_rule_results(rule, point, proposal, terms))
     results.extend(_unclaimed(point, claimed))
     return PointComparison(
         position=point.position,
@@ -428,7 +371,17 @@ def compare_point(
 
 
 def compare_points(
-    points: Iterable[VendorPoint], rules: Sequence[AuthoredRule]
+    points: Iterable[VendorPoint],
+    rules: Sequence[AuthoredRule],
+    terms: TermsReading | None = None,
 ) -> tuple[PointComparison, ...]:
     """:func:`compare_point` at each of *points*, in order."""
-    return tuple(compare_point(point, rules) for point in points)
+    return tuple(compare_point(point, rules, terms) for point in points)
+
+
+def undecided_reason(rule: AuthoredRule) -> str:
+    """Why *rule* is undecided: the reading holds no consent state for its
+    PEC part (SHD-05-003), or no dates for its terms goal (SHD-06-008)."""
+    if rule.pattern.reads_consent:
+        return CONSENT_UNDECIDED
+    return TERMS_UNDECIDED
