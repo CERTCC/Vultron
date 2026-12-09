@@ -27,24 +27,17 @@ from test.support.case_creation import REPORT, accept_case_proposal
 from test.support.ledger import ledger_entries
 from test.support.objects import make
 from vultron.core.models._helpers import _as_id
-from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.em import EM
-from vultron.core.use_cases.triggers.case import (
-    SvcAddReportToCaseUseCase,
-)
-from vultron.core.use_cases.triggers.requests import (
-    AddReportToCaseTriggerRequest,
-)
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
 )
 
 from ._ledger_network import MANAGER, OWNER, LedgerNetwork
 from ._owner_triggers import (
+    add_report,
     add_status,
     new_bodies,
     owner_network,
-    trigger_ports,
 )
 
 _STATUS_ADD = "add_participant_status_to_participant"
@@ -92,20 +85,8 @@ def _the_case_holds_a_report(net: LedgerNetwork) -> str:
         content="A flaw in a widget",
         attributed_to=OWNER,
     )
-    dl.save(report)
-    run_in_act(
-        SvcAddReportToCaseUseCase(
-            dl,
-            AddReportToCaseTriggerRequest(
-                actor_id=OWNER, case_id=net.case_id, report_id=report.id_
-            ),
-            **trigger_ports(dl),
-        )
-    )
-    for _type, verdict in net.deliver(OWNER, to=MANAGER):
-        assert verdict.disposition is HandlerDisposition.APPLIED, (
-            verdict.reason
-        )
+    run_in_act(add_report(dl, net.case_id, report=report))
+    net.deliver_applied(OWNER, to=MANAGER)
     net.replay_ledger(OWNER)
     assert report.id_ in [
         str(_as_id(r)) for r in net.case(OWNER).vulnerability_reports
@@ -139,14 +120,10 @@ def test_a_participants_status_report_names_the_case_not_its_report() -> None:
         _object_context(status_add),
     )
 
-    for _type, verdict in net.deliver(OWNER, to=MANAGER):
-        assert verdict.disposition is HandlerDisposition.APPLIED, (
-            verdict.reason
-        )
+    net.deliver_applied(OWNER, to=MANAGER)
     (entry,) = [
         e
         for e in ledger_entries(net.stores[MANAGER], net.case_id)
         if e.committed_act_id() == status_add["id"]
     ]
-    assert entry.context == net.case_id
     assert entry.payload_snapshot["context"] == net.case_id

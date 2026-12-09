@@ -29,7 +29,7 @@ entries on their way to a replica:
 
 import json
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -37,14 +37,12 @@ from test.support.act_runner import run_in_act
 from test.support.ledger import ledger_entries
 from test.support.objects import authored_at, make
 from test.support.received import archive_received
-from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.datalayer_sqlite.engine import fresh_memory_url
-from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
-from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
+from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models.held_ledger_announce import HeldLedgerAnnounce
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.use_case_result import HandlerDisposition
@@ -62,17 +60,23 @@ from vultron.core.use_cases.triggers.requests import (
 )
 from vultron.errors import VultronError, VultronInvalidStateTransitionError
 from vultron.wire.as2.factories import (
-    add_note_to_case_activity,
     rm_invite_to_full_case_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
 
-from ._ledger_network import BYSTANDER, MANAGER, OWNER, LedgerNetwork
-from ._owner_triggers import add_note, add_status, new_bodies
+from ._ledger_network import (
+    BYSTANDER,
+    MANAGER,
+    OWNER,
+    LedgerNetwork,
+    note_add,
+)
+from ._owner_triggers import add_note, add_status, new_bodies, trigger_ports
 
 #: How many entries the CASE_MANAGER's ledger holds before each test acts.
 _ENTRIES = 3
@@ -110,10 +114,8 @@ def _network(case_id: str, entries: int = _ENTRIES) -> LedgerNetwork:
     for actor in (OWNER, BYSTANDER):
         net.stores[actor].save(make(as_Service, id_=actor, name=actor))
     for n in range(entries):
-        for _type, verdict in _owner_note(net, n):
-            assert verdict.disposition is HandlerDisposition.APPLIED, (
-                verdict.reason
-            )
+        run_in_act(_note_trigger(net.stores[OWNER], OWNER, case_id, n))
+        net.deliver_applied(OWNER, to=MANAGER)
     assert [
         e.log_index for e in ledger_entries(net.stores[MANAGER], case_id)
     ] == list(range(entries))
@@ -129,34 +131,30 @@ def _announcements(net: LedgerNetwork, replica: str) -> list[dict[str, Any]]:
     )
 
 
+def _entry_add_ids(
+    net: LedgerNetwork, replica: str, indices: list[int]
+) -> list[str]:
+    """The ids of the CASE_MANAGER's ``Add`` of each entry in *indices* to
+    *replica*, in the order given."""
+    ids = {
+        b["object"]["logIndex"]: b["id"] for b in _announcements(net, replica)
+    }
+    return [ids[index] for index in indices]
+
+
 def _deliver_only(
     net: LedgerNetwork, replica: str, indices: list[int]
-) -> None:
+) -> list[Any]:
     """Deliver to *replica* the ``Add`` of each entry in *indices*, in that
-    order, and mark it delivered so a later :meth:`LedgerNetwork.deliver`
-    does not send it again."""
-    bodies = {b["object"]["logIndex"]: b for b in _announcements(net, replica)}
-    for index in indices:
-        body = bodies[index]
-        net._delivered.add((replica, body["id"]))
-        net.receive(replica, body)
+    order; return its verdicts."""
+    return net.deliver(
+        MANAGER, to=replica, ids=_entry_add_ids(net, replica, indices)
+    )
 
 
-def _lose_in_transit(net: LedgerNetwork, replica: str, index: int) -> None:
-    """Drop the CASE_MANAGER's ``Add`` of entry *index* to *replica* from
-    its outbox: the delivery was lost and is no longer pending."""
-    dl = net.stores[MANAGER]
-    lost = {
-        b["id"]
-        for b in _announcements(net, replica)
-        if b["object"]["logIndex"] == index
-    }
-    kept: list[str] = []
-    while (activity_id := dl.outbox_pop()) is not None:
-        if activity_id not in lost:
-            kept.append(activity_id)
-    for activity_id in kept:
-        dl.outbox_append(activity_id)
+def _body(activity: as_Activity) -> dict[str, Any]:
+    """*activity* as its sender's outbox would send it."""
+    return cast(dict[str, Any], json.loads(dump_outbound_body(activity)))
 
 
 def _indices(dl: SqliteDataLayer, case_id: str) -> list[int]:
@@ -192,10 +190,7 @@ def _accept_full_case_invite(
             AcceptFullCaseInviteTriggerRequest(
                 actor_id=actor, invite_id=invite_id
             ),
-            trigger_activity=TriggerActivityAdapter(dl),
-            sync_port=SyncActivityAdapter(dl),
-            wire_render_port=As2WireRenderAdapter(),
-            clock=SystemClock(),
+            **trigger_ports(dl),
         )
     )
 
@@ -229,6 +224,7 @@ def test_a_gapped_case_manager_commits_no_received_assertion() -> None:
     assert [v.disposition for _t, v in verdicts] == [
         HandlerDisposition.REFUSED
     ], [v.reason for _t, v in verdicts]
+    assert "CheckEntryFreshness" in str(verdicts[0][1].reason)
     assert _indices(dl, net.case_id) == [0, 2]
     assert new_bodies(dl, queued_before) == []
 
@@ -280,18 +276,20 @@ def test_a_replica_with_a_real_gap_refuses_the_full_case_invite_reply() -> (
 
 @pytest.mark.spec("SYNC-10-005")
 def test_a_lagging_contiguous_prefix_passes_the_gate() -> None:
-    """The CASE_MANAGER's tip is entry 2, and the bystander holds only
-    entries 0 and 1, contiguous from genesis.  Its reply to a full-case
-    Invite floored at entry 1 is sent, naming its own tip, behind the
-    CASE_MANAGER's."""
-    net = _network("https://example.org/cases/lagging-prefix-passes")
-    _deliver_only(net, BYSTANDER, [0, 1])
+    """The CASE_MANAGER's tip is entry 3.  The bystander stores entries 0
+    and 1, contiguous from genesis, and holds entry 3's ``Add`` as a
+    forward gap, so its own store shows that the CASE_MANAGER is ahead.
+    Its reply to a full-case Invite floored at entry 1 is still sent,
+    naming its own tip, behind the CASE_MANAGER's."""
+    net = _network("https://example.org/cases/lagging-prefix-passes", 4)
+    _deliver_only(net, BYSTANDER, [0, 1, 3])
     dl = net.stores[BYSTANDER]
-    held = ledger_entries(dl, net.case_id)
-    assert [e.log_index for e in held] == [0, 1]
+    stored = ledger_entries(dl, net.case_id)
+    assert [e.log_index for e in stored] == [0, 1]
+    assert [h.log_index for h in held_ledger_announces(dl, net.case_id)] == [3]
     manager_tip = ledger_entries(net.stores[MANAGER], net.case_id)[-1]
-    assert manager_tip.log_index == 2
-    own_tip = LedgerPosition(log_index=1, entry_hash=held[1].entry_hash)
+    assert manager_tip.log_index == 3
+    own_tip = LedgerPosition(log_index=1, entry_hash=stored[1].entry_hash)
     invite_id = _hold_full_case_invite(net, BYSTANDER, own_tip)
     queued_before = set(dl.outbox_list())
 
@@ -300,7 +298,6 @@ def test_a_lagging_contiguous_prefix_passes_the_gate() -> None:
     sent = new_bodies(dl, queued_before)
     assert [body["type"] for body in sent] == ["Accept"]
     assert LedgerPosition.model_validate(sent[0]["ledgerPosition"]) == own_tip
-    assert own_tip.log_index < manager_tip.log_index
 
 
 # ---------------------------------------------------------------------------
@@ -310,31 +307,14 @@ def test_a_lagging_contiguous_prefix_passes_the_gate() -> None:
 
 def _owner_note_to_bystander(net: LedgerNetwork) -> dict[str, Any]:
     """The Owner's ``Add(Note)``, sent to the bystander directly."""
-    note = make(
-        as_Note,
-        id_="https://example.org/notes/sent-to-a-peer",
-        content="Sent to a peer, not to the CASE_MANAGER",
-        context=net.case_id,
-        attributed_to=OWNER,
-    )
-    activity = add_note_to_case_activity(
-        note,
-        target=net.case_id,
-        actor=OWNER,
-        to=[BYSTANDER],
-        at=authored_at(),
-    )
-    return json.loads(
-        activity.model_dump_json(by_alias=True, exclude_none=True)
+    return _body(
+        note_add(net.case_id, "sent-to-a-peer", actor=OWNER, to=[BYSTANDER])
     )
 
 
 def _owner_pxa_to_bystander(net: LedgerNetwork) -> dict[str, Any]:
     """The Owner's P report, sent to the bystander directly."""
-    activity = net.pxa_report(OWNER, CS_pxa.Pxa, to=(BYSTANDER,))
-    return json.loads(
-        activity.model_dump_json(by_alias=True, exclude_none=True)
-    )
+    return _body(net.pxa_report(OWNER, CS_pxa.Pxa, to=(BYSTANDER,)))
 
 
 type ReceivedBody = Callable[[LedgerNetwork], dict[str, Any]]
@@ -411,6 +391,10 @@ def test_a_case_copy_gives_a_replica_no_entry() -> None:
         assert copied.disposition is HandlerDisposition.APPLIED, copied.reason
 
     assert ledger_entries(owner_dl, net.case_id) == []
+    assert net.replay_ledger(OWNER)
+    assert ledger_entries(owner_dl, net.case_id) == ledger_entries(
+        net.stores[MANAGER], net.case_id
+    )
 
 
 @pytest.mark.spec("SYNC-13-006")
@@ -433,10 +417,7 @@ def test_a_replicas_own_trigger_writes_no_entry(
     run_in_act(trigger(dl, net.case_id))
 
     assert ledger_entries(dl, net.case_id) == []
-    for _type, verdict in net.deliver(OWNER, to=MANAGER):
-        assert verdict.disposition is HandlerDisposition.APPLIED, (
-            verdict.reason
-        )
+    net.deliver_applied(OWNER, to=MANAGER)
     assert net.replay_ledger(OWNER)
     assert ledger_entries(dl, net.case_id) == ledger_entries(
         net.stores[MANAGER], net.case_id
@@ -459,7 +440,7 @@ def test_a_held_forward_gap_sends_the_reject_that_recovers_a_lost_entry() -> (
     delivered, and the bystander's chain then runs 0, 1, 2."""
     net = _network("https://example.org/cases/forward-gap-recovers-loss")
     dl = net.stores[BYSTANDER]
-    _lose_in_transit(net, BYSTANDER, 1)
+    net.lose(MANAGER, to=BYSTANDER, ids=_entry_add_ids(net, BYSTANDER, [1]))
     _deliver_only(net, BYSTANDER, [0])
     accepted = ledger_entries(dl, net.case_id)[-1]
     queued_before = set(dl.outbox_list())
@@ -482,10 +463,7 @@ def test_a_held_forward_gap_sends_the_reject_that_recovers_a_lost_entry() -> (
 
     manager_dl = net.stores[MANAGER]
     manager_before = set(manager_dl.outbox_list())
-    for _type, verdict in net.deliver(BYSTANDER, to=MANAGER):
-        assert verdict.disposition is HandlerDisposition.APPLIED, (
-            verdict.reason
-        )
+    net.deliver_applied(BYSTANDER, to=MANAGER)
     replayed = [
         (b["type"], b["object"]["logIndex"])
         for b in new_bodies(manager_dl, manager_before)
@@ -493,10 +471,7 @@ def test_a_held_forward_gap_sends_the_reject_that_recovers_a_lost_entry() -> (
     ]
     assert ("Add", 1) in replayed, replayed
 
-    for _type, verdict in net.deliver(MANAGER, to=BYSTANDER, type_="Add"):
-        assert verdict.disposition is HandlerDisposition.APPLIED, (
-            verdict.reason
-        )
+    net.deliver_applied(MANAGER, to=BYSTANDER, type_="Add")
     assert _indices(dl, net.case_id) == [0, 1, 2]
 
 

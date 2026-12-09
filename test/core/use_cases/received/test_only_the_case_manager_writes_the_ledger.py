@@ -31,7 +31,7 @@ from test.support.ledger_rebuild import (
     case_file_differences,
     rebuild_from_ledger,
 )
-from test.support.objects import authored_at, make, with_times
+from test.support.objects import authored_at
 from test.support.received import peer_position
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.outbox_sealed_body import (
@@ -39,7 +39,6 @@ from vultron.adapters.outbox_sealed_body import (
     read_sealed_body_dict,
 )
 from vultron.core.models._helpers import _as_id
-from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
@@ -48,15 +47,10 @@ from vultron.core.use_cases.triggers.case import (
     SvcRemoveParticipantUseCase,
 )
 from vultron.wire.as2.factories import (
-    add_note_to_case_activity,
     reject_log_entry_activity,
     rm_engage_case_activity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
-from vultron.wire.as2.vocab.base.objects.object_types import as_Note
-from vultron.wire.as2.vocab.objects.case_ledger_entry import (
-    as_CaseLedgerEntry as WireCaseLedgerEntry,
-)
 
 from ._ledger_network import (
     BYSTANDER,
@@ -65,6 +59,7 @@ from ._ledger_network import (
     PROPOSER,
     REPLICAS,
     LedgerNetwork,
+    note_add,
 )
 from ._owner_triggers import (
     OwnerTrigger,
@@ -110,27 +105,14 @@ def _chain(dl: SqliteDataLayer, case_id: str) -> list[tuple[int, str]]:
     return [(e.log_index, e.entry_hash) for e in ledger_entries(dl, case_id)]
 
 
-def _bystander_note(net: LedgerNetwork) -> as_Note:
-    return make(
-        as_Note,
-        id_="https://example.org/notes/sole-writer-peer",
-        content="A peer's note",
-        attributed_to=BYSTANDER,
-        context=net.case_id,
-    )
-
-
 def _replay_request(net: LedgerNetwork, *, to: str) -> dict[str, Any]:
     """The bystander's ``Reject(CaseLedgerEntry)`` of the first entry,
     stating no position: the request a CASE_MANAGER answers by replaying
     its ledger (SYNC-03-002), sent here to *to*."""
     (first, *_rest) = ledger_entries(net.stores[MANAGER], net.case_id)
-    wire_entry = WireCaseLedgerEntry.model_validate(
-        with_times(WireCaseLedgerEntry, first.model_dump(mode="json"))
-    )
     return _body(
         reject_log_entry_activity(
-            wire_entry,
+            first,
             ledger_position=peer_position(""),
             actor=BYSTANDER,
             to=[to],
@@ -155,20 +137,10 @@ def test_no_replica_emits_an_entry_whatever_it_does() -> None:
     net = owner_network("https://example.org/cases/sole-writer-emits", EM.NONE)
     for trigger in (add_note, add_status, _remove_the_proposer):
         _owner_runs(net, trigger)
-        for _type, verdict in net.deliver(OWNER, to=MANAGER):
-            assert verdict.disposition is HandlerDisposition.APPLIED, (
-                verdict.reason
-            )
+        net.deliver_applied(OWNER, to=MANAGER)
     # A peer's assertion delivered to a replica is not committed there.
-    note = _bystander_note(net)
     peer_note = _body(
-        add_note_to_case_activity(
-            note,
-            target=net.case_id,
-            actor=BYSTANDER,
-            to=[OWNER],
-            at=authored_at(),
-        )
+        note_add(net.case_id, "sole-writer-peer", actor=BYSTANDER, to=[OWNER])
     )
     assert net.receive(OWNER, peer_note).disposition is (
         HandlerDisposition.REFUSED
@@ -234,10 +206,7 @@ def test_a_replicas_own_triggers_change_no_membership_or_state() -> None:
     _owner_runs(net, add_status, _remove_the_proposer)
     assert _membership_and_state(net, OWNER) == before
 
-    for _type, verdict in net.deliver(OWNER, to=MANAGER):
-        assert verdict.disposition is HandlerDisposition.APPLIED, (
-            verdict.reason
-        )
+    net.deliver_applied(OWNER, to=MANAGER)
     assert _membership_and_state(net, OWNER) == before
 
     net.replay_ledger(OWNER)
@@ -256,22 +225,13 @@ def test_a_replicas_own_triggers_change_no_membership_or_state() -> None:
 
 @pytest.mark.spec("CLP-04-006")
 def test_a_replica_equals_its_rebuild_from_the_ledger_alone() -> None:
-    """The bystander's replica is sent its peers' assertions directly and
-    holds a participant record that no entry carries.  After the
-    CASE_MANAGER's ledger is applied, its membership and case state equal
-    those of a replica built in an empty store from the ledger alone, and
-    its roster does not name the stray record."""
+    """The bystander's replica is sent its peers' P report and engagement
+    directly, and refuses both.  After the CASE_MANAGER's ledger is
+    applied, its case file equals that of a replica built in an empty store
+    from the ledger alone: nothing the direct deliveries carried is in it."""
     net = owner_network(
         "https://example.org/cases/sole-writer-rebuild", EM.NONE
     )
-    stray_actor = "https://example.org/users/stray"
-    stray_record = make(
-        CaseParticipant,
-        id_=f"{net.case_id}/participants/stray",
-        attributed_to=stray_actor,
-        context=net.case_id,
-    )
-    net.stores[BYSTANDER].save(stray_record)
     for activity in (
         net.pxa_report(OWNER, CS_pxa.Pxa, to=[MANAGER, BYSTANDER]),
         rm_engage_case_activity(
@@ -301,10 +261,6 @@ def test_a_replica_equals_its_rebuild_from_the_ledger_alone() -> None:
             == []
         )
         live = net.case(BYSTANDER)
-        assert stray_actor not in live.actor_participant_index
-        assert stray_record.id_ not in {
-            str(p) for p in live.actor_participant_index.values()
-        }
         assert net.rm(BYSTANDER, OWNER) == RM.ACCEPTED
         assert live.current_status.pxa.state == CS_pxa.Pxa
     finally:

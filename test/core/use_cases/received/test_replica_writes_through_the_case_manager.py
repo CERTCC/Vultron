@@ -38,7 +38,6 @@ from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.note import VultronNote
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.sync_helpers import ledger_tail_position
-from vultron.errors import VultronValidationError
 
 from ._ledger_network import BYSTANDER, MANAGER, OWNER, LedgerNetwork
 from ._owner_triggers import (
@@ -46,7 +45,8 @@ from ._owner_triggers import (
     add_note,
     add_report,
     add_status,
-    case_file,
+    assert_the_owner_asks_the_case_manager,
+    assert_the_owner_is_refused,
     new_bodies,
     owner_network,
     remove_participant,
@@ -80,18 +80,8 @@ def test_the_owner_asks_the_case_manager_and_leaves_its_own_copy_alone(
     case no other replica holds.
     """
     net = owner_network("https://example.org/cases/owner-asks-the-manager")
-    dl = net.stores[OWNER]
-    before = case_file(dl, net.case_id)
-    queued_before = set(dl.outbox_list())
 
-    run_in_act(trigger(dl, net.case_id))
-
-    assert case_file(dl, net.case_id) == before
-    sent = new_bodies(dl, queued_before)
-    assert sent, "the trigger sent the CASE_MANAGER nothing to record"
-    assert all(set(addressees(body)) == {MANAGER} for body in sent), [
-        set(addressees(body)) for body in sent
-    ]
+    assert_the_owner_asks_the_case_manager(net, trigger)
 
 
 @pytest.mark.spec("PCR-03-002")
@@ -106,15 +96,8 @@ def test_the_owners_stub_summary_trigger_is_refused_and_writes_nothing() -> (
     request instead (CM-17-020).
     """
     net = owner_network("https://example.org/cases/owner-stub-summary-refused")
-    dl = net.stores[OWNER]
-    before = case_file(dl, net.case_id)
-    queued_before = set(dl.outbox_list())
 
-    with pytest.raises(VultronValidationError, match="CASE_MANAGER"):
-        run_in_act(set_stub_summary(dl, net.case_id))
-
-    assert case_file(dl, net.case_id) == before
-    assert set(dl.outbox_list()) == queued_before
+    assert_the_owner_is_refused(net, set_stub_summary, "CASE_MANAGER")
 
 
 def _owner_note_reaches_the_case_manager(net: LedgerNetwork) -> str:
@@ -125,10 +108,7 @@ def _owner_note_reaches_the_case_manager(net: LedgerNetwork) -> str:
     result = run_in_act(add_note(dl, net.case_id))
     sent = new_bodies(dl, queued_before)
     assert sent, "the Owner's note trigger sent nothing"
-    for _type, verdict in net.deliver(OWNER, to=MANAGER):
-        assert verdict.disposition is HandlerDisposition.APPLIED, (
-            verdict.reason
-        )
+    net.deliver_applied(OWNER, to=MANAGER)
     assert result.note is not None
     return str(result.note["id"])
 
@@ -251,10 +231,7 @@ def test_the_case_manager_carries_inline_what_a_peer_was_never_sent() -> None:
         ), f"{body['type']} names '{carried}', which the bystander never held"
     assert bystander_dl.read(note_id) is None
 
-    for _type, verdict in net.deliver(MANAGER, to=BYSTANDER):
-        assert verdict.disposition is HandlerDisposition.APPLIED, (
-            verdict.reason
-        )
+    net.deliver_applied(MANAGER, to=BYSTANDER)
 
     note = bystander_dl.read(note_id)
     assert isinstance(note, VultronNote)

@@ -29,7 +29,7 @@ from py_trees.common import Status
 from test.support.act_runner import run_tree
 from test.support.ledger import ledger_entries
 from test.support.ledger_commit import seeded_commit_tree
-from test.support.objects import authored_at, make
+from test.support.objects import authored_at
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.behaviors.bridge import BTBridge
@@ -37,37 +37,24 @@ from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
 from vultron.wire.as2.factories import (
-    add_note_to_case_activity,
     rm_engage_case_activity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
-from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
-from ._ledger_network import BYSTANDER, MANAGER, OWNER, LedgerNetwork
+from ._ledger_network import (
+    BYSTANDER,
+    MANAGER,
+    OWNER,
+    LedgerNetwork,
+    note_add,
+)
 
 
 def _note_add(
-    net: LedgerNetwork,
-    suffix: str,
-    *,
-    actor: str = BYSTANDER,
-    at: datetime | None = None,
+    net: LedgerNetwork, suffix: str, *, at: datetime | None = None
 ) -> as_Activity:
-    """*actor*'s ``Add(Note)`` to the case, for the CASE_MANAGER."""
-    note = make(
-        as_Note,
-        id_=f"https://example.org/notes/{suffix}",
-        content=f"note {suffix}",
-        attributed_to=actor,
-        context=net.case_id,
-    )
-    return add_note_to_case_activity(
-        note,
-        target=net.case_id,
-        actor=actor,
-        to=[MANAGER],
-        at=at if at is not None else authored_at(),
-    )
+    """The bystander's ``Add(Note)`` to the case, for the CASE_MANAGER."""
+    return note_add(net.case_id, suffix, actor=BYSTANDER, at=at)
 
 
 def _entries(net: LedgerNetwork) -> list[CaseLedgerEntry]:
@@ -151,20 +138,35 @@ def test_an_earlier_claimed_time_takes_the_next_index() -> None:
 # ---------------------------------------------------------------------------
 
 
+def _chain_from_genesis(
+    entries: list[CaseLedgerEntry], genesis_hash: str
+) -> list[CaseLedgerEntry]:
+    """*entries* in ``log_index`` order, required to run 0..n-1 and to link
+    each ``prev_log_hash`` back to *genesis_hash*."""
+    chain = sorted(entries, key=lambda e: e.log_index)
+    assert [e.log_index for e in chain] == list(range(len(chain)))
+    previous = [genesis_hash, *(e.entry_hash for e in chain[:-1])]
+    assert [e.prev_log_hash for e in chain] == previous
+    return chain
+
+
 @pytest.mark.spec("CLP-14-004")
 def test_two_cases_in_one_store_keep_their_ledgers_apart() -> None:
     """One CASE_MANAGER store manages two cases, and assertions for both
-    arrive interleaved.  Every entry in each case's ledger names that case,
-    and commits only an act sent for it."""
+    arrive interleaved.  Read from the store unfiltered and split by the
+    case each names, each case's entries form one unbroken chain from that
+    case's own genesis hash, so no entry of one case sits in the other's
+    chain, and each chain commits only the acts sent for its case."""
     one = LedgerNetwork(
         "https://example.org/cases/ledger-one", em_state=EM.NONE
     )
     two = LedgerNetwork(
         "https://example.org/cases/ledger-two", em_state=EM.NONE
     )
-    # In-memory stores for one actor share one engine (DL-07-004): the two
-    # networks' CASE_MANAGER stores are one store holding both cases.
-    assert one.stores[MANAGER].read(two.case_id) is not None
+    # An actor id is its store's name (DL-07-004): the CASE_MANAGER of both
+    # cases has one store, which holds both.
+    dl = one.stores[MANAGER]
+    assert dl.read(two.case_id) is not None
     sent: dict[str, set[str]] = {one.case_id: set(), two.case_id: set()}
     for round_ in ("a", "b"):
         for net in (one, two):
@@ -174,13 +176,23 @@ def test_two_cases_in_one_store_keep_their_ledgers_apart() -> None:
             net.send(activity)
             sent[net.case_id].add(activity.id_)
 
+    every_entry = [
+        e
+        for e in dl.list_objects("CaseLedgerEntry")
+        if isinstance(e, CaseLedgerEntry)
+    ]
+    by_case = {
+        net.case_id: [e for e in every_entry if e.context == net.case_id]
+        for net in (one, two)
+    }
     for net in (one, two):
-        entries = _entries(net)
-        assert entries
-        assert {e.context for e in entries} == {net.case_id}
+        chain = _chain_from_genesis(
+            by_case[net.case_id], net.case(MANAGER).genesis_hash
+        )
+        committed = {e.committed_act_id() for e in chain}
         other = (one if net is two else two).case_id
-        assert not sent[other] & {e.committed_act_id() for e in entries}
-        assert sent[net.case_id] <= {e.committed_act_id() for e in entries}
+        assert sent[net.case_id] <= committed
+        assert not sent[other] & committed
 
 
 @pytest.mark.spec("CLP-14-004")

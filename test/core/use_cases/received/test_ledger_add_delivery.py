@@ -211,7 +211,7 @@ def test_a_failing_ledger_add_delivery_backs_off_exponentially() -> None:
     """An ``Add(CaseLedgerEntry)`` whose every POST fails is sent again
     after each failure, the same sealed body each time, and the waits
     between attempts grow by the adapter's backoff multiplier; once the
-    retries run out the handler raises, so the outbox keeps the item."""
+    retries run out the handler raises."""
     net = _committed_network("https://example.org/cases/ledger-add-backoff")
     activity_id = _ledger_adds_for(net, BYSTANDER)[0]
     sealed = read_sealed_body(net.stores[MANAGER], activity_id)

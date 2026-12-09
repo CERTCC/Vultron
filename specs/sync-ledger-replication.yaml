@@ -359,8 +359,11 @@ groups:
       `test/adapters/driving/fastapi/test_outbox_handle_item_delivery.py` and
       `test_the_sync_adapter_seals_the_announce_it_queues` in
       `test/adapters/driving/fastapi/test_outbox_sealed_body_delivery.py` assert that
-      the sent body carries the entry inline with its type, id, context and `logIndex`.
-      The tests cover the inline form, the one the implementation sends.
+      the sent body carries the entry inline, with its type, id, context, `logIndex`,
+      `logObjectId` and `semanticType`. `test_inline_case_ledger_entry_round_trip` in
+      `test/core/use_cases/received/test_sync.py` parses such a body and asserts that
+      the receiver reads it as an entry announcement for the entry's case. The tests
+      cover the inline form, the one the implementation sends.
     stories:
     - story_2026_045
   - id: SYNC-02-005
@@ -1522,9 +1525,9 @@ groups:
       `test/core/use_cases/received/test_replica_ledger_gaps.py` give an actor a stored
       prefix that lacks entry 1 but holds entry 2.
       `test_a_gapped_case_manager_commits_no_received_assertion` asserts that the
-      CASE_MANAGER refuses a participant's note, commits no entry and queues nothing.
-      `test_a_gapped_case_manager_refuses_its_own_note` asserts the same for its own
-      add-note trigger.
+      CASE_MANAGER refuses a participant's note at the freshness check, commits no entry
+      and queues nothing. `test_a_gapped_case_manager_refuses_its_own_note` asserts the
+      same for its own add-note trigger.
       `test_a_replica_with_a_real_gap_refuses_the_full_case_invite_reply` asserts that a
       participant whose tail is past the Invite's floor is still refused its full-case
       Invite reply and sends nothing.
@@ -1553,9 +1556,10 @@ groups:
       behind any CASE_MANAGER tip, and asserts that the gate succeeds.
       `test_a_lagging_contiguous_prefix_passes_the_gate` in
       `test/core/use_cases/received/test_replica_ledger_gaps.py` gives a participant
-      entries 0 and 1 of a CASE_MANAGER ledger whose tip is entry 2. It asserts that the
-      participant's full-case Invite reply is sent, stating its own tip, behind the
-      CASE_MANAGER's.
+      entries 0 and 1 of a CASE_MANAGER ledger whose tip is entry 3, and delivers entry
+      3's `Add`, which the participant holds as a forward gap: its own store shows that
+      the CASE_MANAGER is ahead. It asserts that the participant's full-case Invite
+      reply is still sent, stating its own tip, behind the CASE_MANAGER's.
     stories:
     - story_2026_005
 - id: SYNC-11
