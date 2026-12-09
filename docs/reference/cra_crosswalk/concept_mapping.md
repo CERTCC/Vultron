@@ -50,7 +50,7 @@ Thus one CRA party can hold different roles in different cases, and the CRA fact
 | Manufacturer (CRA Art. 3(13)) | [Vendor](../glossary.md#cvd-roles-and-participants) | One to one | No new role. The facts that a CRA duty turns on, such as the support period and the member state of the main establishment, are not recorded ([proposal 4](proposals.md#4-a-participant-record-holds-the-facts-a-cra-duty-turns-on)). |
 | Party that substantially modifies a product (CRA Art. 22(1)) | Vendor | One to one | The CRA treats it as a manufacturer. |
 | Open-source software steward (CRA Art. 3(14), Art. 24) | Vendor, or [Coordinator](../glossary.md#cvd-roles-and-participants) | One to many | A steward that develops the product is a Vendor. A steward that supports the project without developing it fits the Coordinator role. |
-| Maker or maintainer of an integrated component (CRA Art. 13(6)) | A second Vendor in the same case | One to one | The manufacturer reports upstream through the [suggest-actor flow](../../howto/activitypub/activities/suggest_actor.md), which turns the case into a Multi-Party CVD (MPCVD) case. |
+| Party that makes or maintains an integrated component (CRA Art. 13(6)) | A second Vendor in the same case | One to one | The manufacturer reports upstream through the [suggest-actor flow](../../howto/activitypub/activities/suggest_actor.md), which turns the case into a Multi-Party CVD (MPCVD) case. |
 | Importer, distributor (CRA Art. 3(16), 3(17); Art. 19(5), 20(4)) | [Reporter](../glossary.md#cvd-roles-and-participants) | One to one | It informs the manufacturer, and so it reports the vulnerability. |
 | Finder, and any person who reports voluntarily (CRA Art. 15(1)) | Reporter | One to one | Vultron records the reporter, not the finder ([ADR-0078](../../adr/0078-retire-finder-role.md)). |
 | CSIRT designated as coordinator, acting as trusted intermediary (NIS2 Art. 12(1)) | Coordinator | One to one | Its tasks under NIS2, to identify and contact the parties and to negotiate disclosure timelines, are what a Vultron Coordinator does. No new role is proposed. |
@@ -86,13 +86,13 @@ A Vultron case records events in its [case ledger](../../topics/case_lifecycle/c
 ## Messages and reports
 
 The CRA reports go from a party to an authority.
-Vultron messages go between the participants of a case, through the CASE_MANAGER.
+Vultron messages go between the participants of a case, through the [CASE_MANAGER](../glossary.md#cvd-roles-and-participants).
 
 | CRA concept | Vultron concept | Granularity | Note |
 |---|---|---|---|
 | Early warning, notification and final report (CRA Art. 14(2)) | No match | No match | The vendor submits them through the SRP, which has no Application Programming Interface (API) (*(guidance)* ENISA FAQ 15). A case could record that they were sent ([proposal 3](proposals.md#3-a-case-records-the-reports-a-vendor-sends-to-authorities)), and a participant could send a notice to an authority from the case ([proposal 2](proposals.md#2-a-participant-sends-a-notice-of-the-case-to-an-authority)). |
 | Content of a notification: product, nature of the exploit and of the vulnerability, measures taken, sensitivity (CRA Art. 14(2)(b)) | Case content: the report, the vendor's products, the case status, case references and notes | Partial | A case holds most of the content, and a [projection of the case into the Common Security Advisory Framework (CSAF)](../csaf_crosswalk/overview.md#a-case-can-produce-a-csaf-document) can carry it out of the case. The sensitivity that the manufacturer states has no Vultron counterpart. |
-| Report upstream to the component's maker (CRA Art. 13(6)) | [Suggest an actor for the case](../../howto/activitypub/activities/suggest_actor.md), then [invite it](../../howto/activitypub/activities/invite_actor.md) | One to many | The Case Owner decides on the suggestion, and the CASE_MANAGER sends the Invite. The report itself is the case content that the invited vendor receives once it joins. |
+| Report upstream to the component's maker (CRA Art. 13(6)) | [Suggest an actor for the case](../../howto/activitypub/activities/suggest_actor.md), then [invite it](../../howto/activitypub/activities/invite_actor.md) | One to many | The [Case Owner](../glossary.md#cvd-roles-and-participants) decides on the suggestion, and the CASE_MANAGER sends the Invite. The report itself is the case content that the invited vendor receives once it joins. |
 | The CSIRT informs the manufacturer of a third-party report (CRA Art. 15(4)) | A Coordinator [offers the report](../../howto/activitypub/activities/report_vulnerability.md) to the vendor, or invites the vendor to the case | One to many | — |
 | The manufacturer informs users (CRA Art. 14(8)) | A CSAF projection, given to the users outside the case | Partial | The projection is machine-readable, as Article 14(8) asks where appropriate. |
 

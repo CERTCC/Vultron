@@ -49,7 +49,8 @@ No Vultron rule says whether such a report breaks the embargo.
 VP-08-006 and EMB-11-001 say that a participant should not share the report with a newly invited participant until it accepts the embargo.
 EMB-11-002 says that a participant maintains the embargo by not publishing.
 Neither names a party outside the case.
-[Adding Participants to an Embargoed Case](../../topics/process_models/em/working_with_others.md) lists "Government agencies with relevant regulatory oversight" among the parties to invite, and it names regulatory regimes that require sharing with such agencies as a reason a participant might seem untrustworthy.
+[Adding Participants to an Embargoed Case](../../topics/process_models/em/working_with_others.md) lists "Government agencies with relevant regulatory oversight" among the parties to invite.
+The same page names regulatory regimes that require sharing with such agencies as a reason a participant might seem untrustworthy.
 
 **Proposed change.**
 Vultron could state that a reporting duty in law does not change the embargo of a case.
@@ -73,7 +74,8 @@ A participant that must report to an authority outside the case copies the case 
 For the CRA, that system is the Single Reporting Platform (SRP), which has no Application Programming Interface (API) (*(guidance)* ENISA FAQ 15).
 
 **Evidence.**
-A Vultron participant can already produce a [projection of the case into the Common Security Advisory Framework (CSAF)](../csaf_crosswalk/overview.md#a-case-can-produce-a-csaf-document), and an operator endpoint returns the joined projection as a bridge to a vendor, a national CSIRT, or a reporting authority that does not use Vultron.
+A Vultron participant can already produce a [projection of the case into the Common Security Advisory Framework (CSAF)](../csaf_crosswalk/overview.md#a-case-can-produce-a-csaf-document).
+An operator endpoint returns the joined projection as a bridge to a vendor, a national CSIRT, or a reporting authority that does not use Vultron.
 The CRA notification asks for content that a case holds: the product, the nature of the exploit and of the vulnerability, the measures taken, and the measures users can take (CRA Art. 14(2)(b)).
 
 **Proposed change.**
@@ -92,7 +94,8 @@ Tracked by [#7270](https://github.com/CERTCC/Vultron/issues/7270){:target="_blan
 ### 3. A case records the reports a vendor sends to authorities
 
 **Problem.**
-The CRA deadlines run from the vendor's awareness of exploitation to its early warning (24 hours), its notification (72 hours), and its final report (14 days after a fix or mitigation is available) (CRA Art. 14(2)).
+The CRA deadlines run from the vendor's awareness of exploitation to three reports (CRA Art. 14(2)).
+The early warning is due within 24 hours, the notification within 72 hours, and the final report within 14 days after a fix or mitigation is available.
 A Vultron case records the start of each interval, but none of the reports.
 So no measure can say whether a case's reports met their deadlines.
 
@@ -103,7 +106,7 @@ Issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} b
 
 **Proposed change.**
 Vultron could let a participant record, in the case, that it sent a report to an authority: which authority, which kind of report, and when it sent it.
-The record is a claim of the participant, with its own claimed time, and the CASE_MANAGER admits it to the ledger like any other claim.
+The record is a claim of the participant, with its own claimed time, and the [CASE_MANAGER](../glossary.md#cvd-roles-and-participants) admits it to the ledger like any other claim.
 Its content stays with the authority, so the case holds only the fact of the report.
 The record could also hold an intermediate report that a CSIRT asks for (CRA Art. 14(6)).
 

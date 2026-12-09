@@ -71,7 +71,7 @@ An item that is also a proposal has a **Proposal** mark, and the [proposals](pro
 | Chance baselines ([Judging Against Chance](../../topics/measuring_cvd/judging_against_chance.md)) | A desideratum is judged against the chance of meeting it with no skill. | The CRA judges duties met, not skill. A case can meet every CRA duty and still show little skill, and the reverse. |
 | Embargo path preferences and timing measures ([Embargo](../../topics/measuring_cvd/embargo_desiderata.md#path-preferences)) | Invites answered before their deadline, few revisions, terms marks, decision latency, pocket-veto rate, lapse count. | The CRA has no counterpart. Its only time limits near an embargo are "strictly necessary" (CRA Art. 16(2)) and the 72-hour mitigation window (Delegated Regulation 2026/881 Art. 3(a)). |
 | Process-health measures ([Handling and Completion](../../topics/measuring_cvd/handling_and_completion.md#process-health)) | Gap rate, regression and refusal counts, clock skew. | The CRA has no counterpart. A large clock skew tells a reader how far to trust a vendor's claimed time as evidence of its awareness. |
-| Case closure and case duration | A case ends when the Case Owner closes it. | CRA duties outlive the case: updates stay available, and reporting continues after the support period. |
+| Case closure and case duration | A case ends when the [Case Owner](../glossary.md#cvd-roles-and-participants) closes it. | CRA duties outlive the case: updates stay available, and reporting continues after the support period. |
 
 ---
 

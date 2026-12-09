@@ -13,7 +13,7 @@ subject: neutral
 
 {% include-markdown "../../includes/not_normative.md" %}
 
-This page states the European Union (EU) Cyber Resilience Act (CRA) as a profile over Vultron's desiderata and timing measures.
+This page states the European Union (EU) Cyber Resilience Act (CRA) as a duty profile over Vultron's desiderata and timing measures.
 It is for readers who want to read a Vultron case against the CRA: which of its events a CRA duty orders or limits, and what the case shows about each duty.
 Each entry names a desideratum or a measure in words, and it gives its scope, its strength, its time limit, the clock it reads and its verdict.
 [What Makes a Case Go Well](../../topics/measuring_cvd/what_makes_a_case_go_well.md) explains desiderata, and [Margins and Intervals](../../topics/measuring_cvd/margins_and_intervals.md) explains timing measures and clocks.
@@ -28,10 +28,10 @@ Each entry names a desideratum or a measure in words, and it gives its scope, it
 
 ---
 
-## What a profile is
+## What a duty profile is
 
-A **profile** is a list of entries over the desiderata and measures of a case, each with its own source.
-The CRA is the first profile.
+A **duty profile** is a list of entries over the desiderata and measures of a case, all from one source.
+The CRA profile is the first duty profile.
 A Coordinated Vulnerability Disclosure (CVD) program's own disclosure policy, or another regulation, could be another one.
 Issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} builds profiles in code, and the CRA profile as their first instance.
 Until it lands, the entries on this page are written by hand.
@@ -45,7 +45,7 @@ Each entry has six parts:
 | Scope | The interval or ordering it reads, the role it applies to, and the conditions under which it applies. |
 | Strength | A **duty**, when the text that states the entry's rule is an article or an annex of the CRA, or an **expectation**, when that text is a recital. |
 | Limit | The time limit on the interval, or none for an ordering. |
-| Clock | The time the entry reads: the claimed time that a participant puts on its own report, the commit stamp of the CASE_MANAGER, or the order of the case ledger ([Which clock to use](../../topics/measuring_cvd/margins_and_intervals.md#which-clock-to-use)). |
+| Clock | The time the entry reads: the claimed time that a participant puts on its own report, the commit stamp of the [CASE_MANAGER](../glossary.md#cvd-roles-and-participants), or the order of the case ledger ([Which clock to use](../../topics/measuring_cvd/margins_and_intervals.md#which-clock-to-use)). |
 | Verdict | **Met**, **missed**, **open** (not decided yet), **does not apply** (the entry's start never happened), or **unknown** (the case cannot say, for example because a time is missing). An entry that needs an event the case does not record gives **no verdict**. |
 
 An entry with no verdict names the event it needs, and it links to the proposal that would record it.
@@ -109,7 +109,7 @@ A CVD program that sets its own number can state it in a profile of its own.
 | Fix vulnerabilities without delay (Annex I Part II(2)) | The time to fix: from the vendor's [Vendor Awareness (V)](../../topics/process_models/cs/cs_model.md#the-vendor-awareness-substate-v-v) to its Fix Readiness ([Defense timing](../../topics/measuring_cvd/defense_before_exposure.md#timing)). | Claimed times of the vendor, because both ends are its own |
 | Publish once the update is available (Annex I Part II(4)) | From the vendor's Fix Readiness to the publication of the fix, as an upper limit. Fix published is a planned case fact ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)), and Public Awareness stands in until it is built. The CRA allows a duly justified delay until users could apply the patch, and the case does not record the justification. | Commit stamps, because the two ends come from different senders |
 | Disseminate updates without delay (Annex I Part II(8)) | The time to deploy: from the first Fix Readiness of any vendor to the [Fix Deployed (D)](../../topics/process_models/cs/cs_model.md#the-fix-deployed-substate-d-d) of each deployer that is a participant. The case does not record which vendor's fix a deployer deployed. | Commit stamps |
-| A CSIRT informs the manufacturer of a third-party report without undue delay (CRA Art. 15(4)) | From the Coordinator's receipt of the report to the vendor's Vendor Awareness. When the Coordinator is the Case Owner, its receipt is stamped at case creation ([What a Case Records](../../topics/measuring_cvd/what_a_case_records.md#statuses-seated-at-case-creation)). The case does not record whether a Coordinator is a CSIRT designated as coordinator ([proposal 4](proposals.md#4-a-participant-record-holds-the-facts-a-cra-duty-turns-on)). | Commit stamps, because the two ends come from different participants |
+| A CSIRT informs the manufacturer of a third-party report without undue delay (CRA Art. 15(4)) | From the Coordinator's receipt of the report to the vendor's Vendor Awareness. When the Coordinator is the [Case Owner](../glossary.md#cvd-roles-and-participants), its receipt is stamped at case creation ([What a Case Records](../../topics/measuring_cvd/what_a_case_records.md#statuses-seated-at-case-creation)). The case does not record whether a Coordinator is a CSIRT designated as coordinator ([proposal 4](proposals.md#4-a-participant-record-holds-the-facts-a-cra-duty-turns-on)). | Commit stamps, because the two ends come from different participants |
 
 Vultron's desiderata reward any time between a fix and public awareness: the longer the warning, the better.
 An upper limit on the time to publication adds what the desiderata do not hold.
