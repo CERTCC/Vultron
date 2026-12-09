@@ -38,6 +38,7 @@ from py_trees.common import Status
 from test.core.use_cases.received._archived_redelivery import (
     archived_redelivery,
 )
+from test.core.use_cases.received.conftest import seed_case_participant
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_dispatch, run_in_act, run_tree
 from test.support.case_owner import CASE_OWNER_ID
@@ -130,6 +131,9 @@ CASE_ACTOR_ID = "https://example.org/actors/case-actor-roles"
 OWNER_ID = "https://example.org/actors/owner-roles"
 VENDOR_ID = "https://example.org/actors/vendor-roles"
 CASE_ID = "https://example.org/cases/c-role-test"
+
+#: A second participant that is neither the owner nor a leaver.
+_OTHER_ID = "https://example.org/actors/other-roles"
 
 _ZERO_HASH = "0" * 64
 
@@ -725,6 +729,7 @@ class TestNonOwnerLeaveReceivePath:
         )
 
     @pytest.mark.spec("CM-23-030")
+    @pytest.mark.spec("CM-23-003")
     def test_non_owner_leave_does_not_close_owner(self) -> None:
         """Non-owner Leave: the case owner remains open (CM-23-030)."""
         dl = _make_full_dl()
@@ -745,6 +750,8 @@ class TestNonOwnerLeaveReceivePath:
         )
 
     @pytest.mark.spec("CM-23-030")
+    @pytest.mark.spec("CM-02-005")
+    @pytest.mark.spec("CM-23-003")
     def test_non_owner_leave_does_not_close_case_actor(self) -> None:
         """Non-owner Leave: the CaseActor remains open (CM-23-030)."""
         dl = _make_full_dl()
@@ -763,6 +770,55 @@ class TestNonOwnerLeaveReceivePath:
             f"CaseActor must NOT be at RM.CLOSED after non-owner Leave;"
             f" rm_states={rm_states}"
         )
+
+    @pytest.mark.spec("CM-02-005")
+    @pytest.mark.spec("CM-23-030")
+    def test_a_non_owner_leave_closes_only_its_sender_not_the_case(
+        self,
+    ) -> None:
+        """A non-owner's ``Leave`` closes its sender and nobody else.
+
+        The owner, the CASE_MANAGER and another participant keep their
+        records and statuses as they were, the ledger records the sender's
+        departure and its own status steps only, and the case is not fully
+        closed (CM-02-005: only the Case Owner closes a case).
+        """
+        dl = _make_full_dl()
+        case = dl.read(CASE_ID)
+        assert isinstance(case, VulnerabilityCase)
+        seed_case_participant(dl, case, _OTHER_ID)
+        dl.save(case)
+        others = (OWNER_ID, CASE_ACTOR_ID, _OTHER_ID)
+        before = {actor: _case_file(dl, actor) for actor in others}
+        leave_id = "https://example.org/activities/non-owner-leave"
+
+        result = _close(dl, VENDOR_ID, leave_id)
+
+        assert result.disposition is HandlerDisposition.APPLIED, result.reason
+        assert RM.CLOSED in _participant_rm_states(dl, VENDOR_ID)
+        for actor in others:
+            assert _case_file(dl, actor) == before[actor], actor
+            assert RM.CLOSED not in _participant_rm_states(dl, actor), actor
+        assert not _case_is_fully_closed(dl)
+        ledger = _case_ledger(dl)
+        assert ledger, "the departure was not recorded"
+        closures = [e for e in ledger if e.semantic_type == "close_case"]
+        assert [
+            (e.log_object_id, e.payload_snapshot["actor"]) for e in closures
+        ] == [(leave_id, VENDOR_ID)]
+        statuses = [
+            e
+            for e in ledger
+            if e.semantic_type == "add_participant_status_to_participant"
+        ]
+        assert statuses, "the sender's closure steps were not recorded"
+        leaver_statuses = f"{_participant_id_for(dl, VENDOR_ID)}/statuses"
+        assert {e.payload_snapshot["target"] for e in statuses} == {
+            leaver_statuses
+        }
+        assert len(closures) + len(statuses) == len(ledger), [
+            e.semantic_type for e in ledger
+        ]
 
     @pytest.mark.spec("CM-23-010")
     def test_a_case_manager_that_is_not_the_owner_cannot_leave(self) -> None:

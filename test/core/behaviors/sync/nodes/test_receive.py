@@ -30,6 +30,7 @@ _ZERO_HASH: str = "0" * 64  # arbitrary hash for test chains
 
 
 @pytest.mark.spec("SYNC-03-001")
+@pytest.mark.spec("SYNC-14-002")
 def test_check_hash_or_reject_on_mismatch_is_selector_with_condition_and_action() -> (
     None
 ):

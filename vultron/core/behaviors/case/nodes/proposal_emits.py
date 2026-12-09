@@ -38,6 +38,7 @@ from vultron.core.behaviors.helpers import (
     read_wire_render_port,
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.models._helpers import authored_times
 from vultron.core.models.activity import VultronCreateCaseActivity
 from vultron.core.models.case import VulnerabilityCase
@@ -56,8 +57,13 @@ from vultron.errors import (
 logger = logging.getLogger(__name__)
 
 
-class EmitAcceptCaseProposalNode(_EmitSingleActivityBase):
+class EmitAcceptCaseProposalNode(
+    ReceivedRequestInputMixin, _EmitSingleActivityBase
+):
     """Build Accept(CaseProposal), store it, and queue it to the outbox.
+
+    The Accept names the received ``Create(CaseProposal)`` in
+    ``in_reply_to``, read from the ``/activity`` run key (RF-08-001).
 
     Sets ``accept_activity_id`` on the blackboard so the downstream
     ``EmitCreateVulnerabilityCaseNode`` can set the causal ``in_reply_to``
@@ -102,6 +108,7 @@ class EmitAcceptCaseProposalNode(_EmitSingleActivityBase):
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
         return {
+            **super()._domain_port_remappings(),
             "case_id": "/case_id",
             "accept_activity_id": "/accept_activity_id",
         }
@@ -132,6 +139,8 @@ class EmitAcceptCaseProposalNode(_EmitSingleActivityBase):
             return Status.FAILURE
 
         case_id = self._case_id_bb
+        # Raises outside a received run: an Accept names what it answers.
+        create_id = self._require_received_request_id()
 
         # The adapter builds, persists, and seals the Accept, so the body the
         # outbox delivers is the body the factory produced (VM-08-003).
@@ -142,6 +151,7 @@ class EmitAcceptCaseProposalNode(_EmitSingleActivityBase):
                     proposal=self._proposal_dict,
                     to=[self._proposer_uri],
                     result=case_id,
+                    in_reply_to=create_id,
                     at=self._require_act_instant(),
                 )
             )

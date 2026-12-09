@@ -10,7 +10,7 @@ stakeholder_type: [project-contributor]
 
 - **Primary test framework**: pytest >=9.1.1,<9.2, with pytest-timeout and pytest-xdist
 - **Assertion/mocking tools**: pytest built-in assertions; `unittest.mock` (standard library) and `monkeypatch`; no dedicated mocking library
-- **Type checking in tests**: pyright (`pyrightconfig.json` includes `test`) covers `test/`: changed test files locally through `pyright-changed`, all of `test/` in CI
+- **Type checking in tests**: pyright (`pyrightconfig.json` includes `test`) covers `test/`: changed test files and the test files importing a changed module locally through `pyright-changed`, all of `test/` in CI
 
 ```bash
 # The local gate, in every pipeline phase that has one: the test files
@@ -101,7 +101,7 @@ uv run pytest test/test_config.py --tb=short
     The `_AllSkipGuard` in that directory's `conftest.py` (DEMOCI-10-017) fails a session in which every test skipped, so CI invokes one harness file at a time rather than the whole directory.
   - Demo CI integration tests run against Docker Compose and are not part of `uv run pytest`.
   - Content signing (ADR-0164) has landed, and its tests run as ordinary tests with no `xfail` marker: `test/adapters/driving/fastapi/test_signed_delivery_refusal.py` and `test/core/use_cases/received/test_signed_ledger_entries.py`.
-  - The spec-marker reader caches its parse of each test file on disk, shared across processes, in `$XDG_CACHE_HOME/vultron/` (`vultron/metadata/text_cache.py`, #5880); an entry is keyed by the text's SHA-256 and the reader's code version, so it is never stale.
+  - The spec-marker reader and the test-file import index (`index_test_file`) cache their parse of each test file on disk, shared across processes, in `$XDG_CACHE_HOME/vultron/` (`vultron/metadata/text_cache.py`, #5880); an entry is keyed by the text's SHA-256 and the reader's code version, so it is never stale.
   - pytest is held below 9.2 (`pyproject.toml` `[dependency-groups].dev`), because pytest 9.2 silently disables every `xdist_group` mark under pytest-xdist 3.8.0 (#6181); `test/test_xdist_loadgroup.py` decides when the cap can lift.
   - TB-14-006 requires a `timeout-minutes` cap on every job in every workflow, and `test_every_workflow_job_has_a_timeout` in `test/metadata/test_gate_ceiling.py` now checks all of them, skipping only a job that calls a reusable workflow.
   - The pytest-timeout unit tier is 30 s (raised from 5 s in #2270; integration tier 120 s, sized in #5188).

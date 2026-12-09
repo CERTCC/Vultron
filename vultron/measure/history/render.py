@@ -40,11 +40,11 @@ from pydantic import BaseModel, ConfigDict
 
 from vultron.errors import CaseHistoryInputError
 from vultron.measure.history.derive import case_event_history
+from vultron.measure.history.kinds import EventScope
 from vultron.measure.history.model import (
     CaseEvent,
     CaseEventHistories,
     CaseEventHistory,
-    EventScope,
 )
 from vultron.measure.ledger import (
     MISSING_SLOT,

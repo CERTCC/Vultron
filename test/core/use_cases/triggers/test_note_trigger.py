@@ -281,17 +281,22 @@ class TestSvcAddNoteToCaseUseCase:
         stored = self.dl.read(note_id)
         assert stored is not None
 
-    def test_note_added_to_case_notes(self) -> None:
-        """The note ID appears in the actor's local case.notes list."""
-        result = self._execute()
-        note_id = note_of(result)["id"]
-        case_obj = self.dl.read(self.case.id_)
-        assert isinstance(case_obj, VulnerabilityCase)
-        note_ids = [
-            n if isinstance(n, str) else getattr(n, "id_", str(n))
-            for n in case_obj.notes
-        ]
-        assert note_id in note_ids
+    @pytest.mark.spec("PCR-03-002")
+    def test_the_actors_case_copy_is_unchanged(self) -> None:
+        """The note is not attached to the actor's own copy of the case.
+
+        The actor is not the CASE_MANAGER: its copy gains the note only from
+        the CASE_MANAGER's ``add_note_to_case`` entry, as every replica does
+        (PCR-03-005).
+        """
+        before = self.dl.read(self.case.id_)
+        assert isinstance(before, VulnerabilityCase)
+
+        self._execute()
+
+        after = self.dl.read(self.case.id_)
+        assert isinstance(after, VulnerabilityCase)
+        assert after.notes == before.notes
 
     # ------------------------------------------------------------------
     # Outbox: one Add(Note) carrying the note inline, no Create (#4706)
@@ -449,43 +454,6 @@ class TestSvcAddNoteToCaseUseCase:
         note_id = note_of(result)["id"]
         stored = self.dl.read(note_id)
         assert getattr(stored, "in_reply_to", None) == parent.id_
-
-    # ------------------------------------------------------------------
-    # Idempotency: duplicate execute() does not double-add note to case
-    # ------------------------------------------------------------------
-
-    def test_duplicate_execute_does_not_duplicate_note_in_case(self) -> None:
-        """Calling execute() twice with the same note does not add it twice."""
-        result = self._execute()
-        note_id = note_of(result)["id"]
-
-        case_obj = self.dl.read(self.case.id_)
-        assert isinstance(case_obj, VulnerabilityCase)
-        count_before = sum(
-            1
-            for n in case_obj.notes
-            if (n if isinstance(n, str) else getattr(n, "id_", str(n)))
-            == note_id
-        )
-        assert count_before == 1
-
-        existing_ids = [
-            n if isinstance(n, str) else getattr(n, "id_", str(n))
-            for n in case_obj.notes
-        ]
-        if note_id not in existing_ids:
-            case_obj.notes.append(note_id)
-            self.dl.save(case_obj)
-
-        case_obj2 = self.dl.read(self.case.id_)
-        assert isinstance(case_obj2, VulnerabilityCase)
-        count_after = sum(
-            1
-            for n in case_obj2.notes
-            if (n if isinstance(n, str) else getattr(n, "id_", str(n)))
-            == note_id
-        )
-        assert count_after == 1
 
     # ------------------------------------------------------------------
     # Pending assertions (SYNC-11-002, SYNC-11-003)

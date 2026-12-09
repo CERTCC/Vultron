@@ -216,7 +216,8 @@ class TestValidateRMTransitionNode:
     def test_forward_gap_succeeds_with_warning_and_anomaly(
         self, populated_dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
     ) -> None:
-        """Non-adjacent forward RM jump: SUCCESS + WARNING log + anomaly flag (RSH-06-001, RSH-06-003)."""
+        """Non-adjacent forward RM jump: SUCCESS + WARNING log + anomaly flag
+        (RSH-06-001, RSH-06-003)."""
         received_status = make(
             as_ParticipantStatus,
             id_="https://example.org/cases/case-01/statuses/received",

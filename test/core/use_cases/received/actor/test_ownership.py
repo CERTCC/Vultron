@@ -1769,6 +1769,7 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
 
     @pytest.mark.spec("CM-21-011")
     @pytest.mark.spec("CM-21-019")
+    @pytest.mark.spec("CM-02-005")
     def test_proposal_from_a_non_owner_cannot_win_ownership(
         self, make_payload: Callable[..., Any]
     ) -> None:

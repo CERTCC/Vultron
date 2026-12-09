@@ -165,22 +165,19 @@ def demo_invite_actor_accept(
 
         with demo_step("Step 5: Verify coordinator added as case participant"):
             with demo_check("Coordinator present in case participant list"):
-                # The handler creates a participant with ID
-                # {case_uuid}/participants/{coord_segment}. Check participant
-                # list grew.
+                # The case's index names the coordinator's record; the
+                # record's id is opaque, so it is read, never pattern-matched
+                # against the actor id (MV-05-002, CM-19-003).
                 final_case = log_case_state(client, case.id_, "after accept")
                 if final_case is None:
                     raise ValueError("Could not retrieve case after accept")
                 participant_ids = [
                     (ref_id(p) or str(p)) for p in final_case.case_participants
                 ]
-                coord_segment = coordinator.id_.split("/")[-1]
-                coord_participant = [
-                    pid
-                    for pid in participant_ids
-                    if str(pid).endswith(coord_segment)
-                ]
-                if not coord_participant:
+                coord_participant_id = final_case.actor_participant_index.get(
+                    coordinator.id_
+                )
+                if coord_participant_id not in participant_ids:
                     raise ValueError(
                         f"Coordinator '{coordinator.id_}' not found in case"
                         " participants after accept. Participants:"

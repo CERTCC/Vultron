@@ -318,7 +318,8 @@ class TestDeliveryRetry:
         assert "bob" in delivered[0]
 
     def test_exhaust_retries_raises(self) -> None:
-        """emit() raises after all retries are exhausted so outbox_handler can requeue (OX-05-002)."""
+        """emit() raises after all retries are exhausted so outbox_handler can requeue
+        (OX-05-002)."""
         adapter = HttpDeliveryAdapter(
             max_retries=1, initial_delay=0.0, backoff_multiplier=1.0
         )
@@ -334,7 +335,8 @@ class TestDeliveryRetry:
                     )
 
     def test_4xx_raises_delivery_error_immediately_without_retry(self) -> None:
-        """HTTP 4xx is terminal: DeliveryError raised on first attempt, no retries, no sleep (OX-13-005 AC-2/AC-4)."""
+        """HTTP 4xx is terminal: DeliveryError raised on first attempt, no retries, no
+        sleep (OX-13-005 AC-2/AC-4)."""
         adapter = HttpDeliveryAdapter(max_retries=3, initial_delay=0.0)
         call_count = 0
 
@@ -410,7 +412,8 @@ class TestDeliveryRetry:
 
 
 class TestTimeoutParameter:
-    """AC-1/AC-4: timeout parameter is configurable and flows through to client.post (SYNC-05-004)."""
+    """AC-1/AC-4: timeout parameter is configurable and flows through to client.post
+    (SYNC-05-004)."""
 
     def test_timeout_stored_at_default(self) -> None:
         adapter = HttpDeliveryAdapter()

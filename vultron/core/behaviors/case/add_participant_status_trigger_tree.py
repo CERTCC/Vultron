@@ -38,6 +38,8 @@ from collections.abc import Callable
 
 import py_trees
 
+from vultron.core.behaviors.act_inputs import declare_inputs
+from vultron.core.behaviors.act_keys import PUBLIC_STATE_BASIS
 from vultron.core.behaviors.case.nodes.participant import (
     CreateParticipantStatusNode,
     ValidateTriggerTransitionsNode,
@@ -158,8 +160,13 @@ def add_participant_status_trigger_bt(
         ]
     )
 
-    return py_trees.composites.Sequence(
-        name="AddParticipantStatusTriggerBT",
-        memory=False,
-        children=children,
+    # The bases the request states ride on the status's case status
+    # (RSH-07-008); the runner seeds them, empty when it states none.
+    return declare_inputs(
+        py_trees.composites.Sequence(
+            name="AddParticipantStatusTriggerBT",
+            memory=False,
+            children=children,
+        ),
+        seeded=[PUBLIC_STATE_BASIS],
     )

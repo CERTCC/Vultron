@@ -321,6 +321,7 @@ def trigger_invite_actor_to_case(
             invitee_id=body.invitee_id,
             roles=body.roles,
             csaf_vendor_names=body.csaf_vendor_names,
+            stub_summary=body.stub_summary,
             claims_readings=(
                 _original_report_readings(actor_dl, body.case_id, actor_id)
                 if body.csaf_vendor_names

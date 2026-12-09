@@ -380,7 +380,19 @@ groups:
       Integration tests in
       `test/core/behaviors/case/test_case_proposal_received_tree.py::TestADR0041ReporterParticipant`
       run the full `Create(CaseProposal)` received tree and assert that the case it
-      creates holds the reporter's record at `RM.ACCEPTED` with the `REPORTER` role.
+      creates holds the reporter's record at `RM.ACCEPTED` with the `REPORTER` role. In
+      `test/core/behaviors/case/test_cbt01_case_initialized_before_create.py`,
+      `test_every_participant_is_initialized_when_the_create_is_queued` reads the case
+      as it stood when the `Create(VulnerabilityCase)` was queued and asserts each
+      participant's roles and initial statuses: the CASE_MANAGER holds COORDINATOR and
+      CASE_MANAGER at RM RECEIVED, VALID, ACCEPTED; the Case Owner holds CASE_OWNER,
+      plus VENDOR when the proposal states it, at RM RECEIVED, with VF `Vf` when it is a
+      vendor; the reporter holds REPORTER at RM ACCEPTED.
+      `test_the_create_carries_every_initialized_participant` asserts that the Create's
+      sealed body carries the same roles and statuses, and
+      `test_every_case_role_is_held_when_the_create_is_queued` asserts that each of
+      CASE_MANAGER, CASE_OWNER and REPORTER is held by exactly the expected actor when
+      the Create is queued.
     stories:
     - story_2026_011
   - id: CBT-01-019

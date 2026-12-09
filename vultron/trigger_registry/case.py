@@ -147,9 +147,9 @@ ENTRIES: list[TriggerEntry] = [
         bt_backed=True,
         spec_ids=(*_COMMON, "TRIG-10-002"),
     ),
-    # The demo ``set-stub-summary`` verb writes stub_summary on the actor's
-    # local DataLayer copy of the case so a subsequent invite-actor-to-case
-    # trigger can build the stub Invite (CM-17-010, MV-10-001, #4165).
+    # The demo ``set-stub-summary`` verb writes stub_summary on the
+    # CASE_MANAGER's copy of the case, which the stub Invite is built from
+    # (CM-17-010, MV-10-001, #4165); any other actor is refused (PCR-03-002).
     TriggerEntry(
         verb="set-stub-summary",
         request_model=SetStubSummaryTriggerRequest,
@@ -160,6 +160,7 @@ ENTRIES: list[TriggerEntry] = [
         spec_ids=(
             "CM-17-010",
             "MV-10-001",
+            "PCR-03-002",
             "TRIG-03-001",
             "TRIG-09-001",
             "TRIG-09-004",

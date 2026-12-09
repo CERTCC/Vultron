@@ -32,10 +32,8 @@ from vultron.adapters.driven.db_record.ref_fields import (
     object_ref_fields,
 )
 from vultron.core.models._helpers import STORED_CONTEXT_KEY
-from vultron.core.models.base.core_object import (
-    CoreObject,
-    unmodelled_object_fields,
-)
+from vultron.core.models.base.core_object import CoreObject
+from vultron.core.models.base.unmodelled import unmodelled_object_fields
 from vultron.core.models.protocols import PersistableModel
 from vultron.wire.as2.typed_reference import (
     as_TypedReference,

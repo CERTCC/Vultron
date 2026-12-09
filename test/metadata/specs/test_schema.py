@@ -1353,7 +1353,8 @@ def test_process_kind_round_trip(
 
 
 def test_load_registry_process_kind(tmp_path: Path) -> None:
-    """kind: process round-trips through load_registry; effective kind and priority are correct (AC-3)."""
+    """kind: process round-trips through load_registry; effective kind and priority are
+    correct (AC-3)."""
     data = {
         "id": "DP",
         "title": "Process spec file",

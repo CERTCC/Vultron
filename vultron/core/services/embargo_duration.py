@@ -18,7 +18,8 @@
 Two kinds of default exist and are kept apart here (EP-04-010):
 
 - The **actor default** is the duration of the embargo policy the case
-  owner's profile carries (EP-01-001) — a standing proposal.  It is a *candidate*, alongside any sender proposal.
+  owner's profile carries (EP-01-001) — a standing proposal.  It is a *candidate*,
+  alongside any sender proposal.
 - The **protocol default** is the configured fallback applied when the
   candidate set is empty.  It is never a candidate (EP-04-006) and never a
   minimum on agreed terms (EP-04-007).

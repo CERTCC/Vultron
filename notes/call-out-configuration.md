@@ -105,6 +105,10 @@ was reasoned.
 |---|---|---|
 | `StatusAdoptionGate` (`CaseOwnerApprovesStatusUpdate`) | `status_adoption_gate_factory` | `RequireCaseOwnerApprovalNode` (RSH-07-001) |
 
+The call-out is asked only for a claim that links its evidence: the evidence
+rule ahead of it is tree structure, not a backend, so no bundle drops it
+(RSH-07-010).
+
 There is no teardown gate. Adopting a P, X or A value also authorizes the
 embargo teardown it calls for, which runs in the same act (ADR-0210). Do not add
 a second gate between adoption and teardown: its refusal would leave P, X or A

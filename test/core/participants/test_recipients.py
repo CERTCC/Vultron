@@ -117,6 +117,7 @@ def _embargoed_case(dl: SqliteDataLayer) -> VulnerabilityCase:
 
 
 @pytest.mark.spec("CM-10-004", "CM-23-004", "CM-17-005")
+@pytest.mark.spec("CM-06-001")
 def test_case_content_reaches_only_active_open_participants(
     dl: SqliteDataLayer,
 ) -> None:

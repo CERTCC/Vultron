@@ -56,6 +56,7 @@ class TestTypedEventDispatch:
             actor_id=_CASE_ACTOR_URI,
             proposal=proposal,
             to=[_ACTOR_URI],
+            in_reply_to=f"{_ACTOR_URI}/creates/proposal",
             at=authored_at(),
         )
         event = extract_stamped(activity)

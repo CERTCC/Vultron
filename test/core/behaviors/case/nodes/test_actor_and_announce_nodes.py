@@ -1771,7 +1771,8 @@ class TestEmitOwnershipTransferNodes:
         assert to_arg is not None, (
             "to= must be passed to accept_case_ownership_transfer"
         )
-        assert _OT_CASE_ACTOR_ID in to_arg, (
-            f"Accept must be addressed to the CaseActor ({_OT_CASE_ACTOR_ID}); "
+        # Only the CaseActor: neither the offerer nor anyone else is addressed.
+        assert to_arg == [_OT_CASE_ACTOR_ID], (
+            f"Accept must be addressed only to the CaseActor ({_OT_CASE_ACTOR_ID}); "
             f"got to={to_arg!r}"
         )

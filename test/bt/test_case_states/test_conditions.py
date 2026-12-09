@@ -77,7 +77,8 @@ class MyTestCase(unittest.TestCase):
                 )
                 continue
 
-            # for each letter in expect_true, generate all the other case permutations and check for failure
+            # for each letter in expect_true, generate all the other case permutations
+            # and check for failure
             casings = list(all_casings(expect_true_when))
             casings.remove(expect_true_when)
             assert expect_true_when not in casings

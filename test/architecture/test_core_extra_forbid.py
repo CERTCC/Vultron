@@ -343,8 +343,8 @@ def test_json_mode_dump_round_trips_for_non_bool_computed_field(
     (ARCH-23-005).
 
     A bool's JSON form equals its Python form, so a comparison that only
-    accepts the Python value would go unseen.  A ``datetime`` computed field arrives from a JSON dump as
-    a string and must still be recognised as matching.
+    accepts the Python value would go unseen.  A ``datetime`` computed field arrives
+    from a JSON dump as a string and must still be recognised as matching.
     """
     from datetime import datetime
     from typing import Literal

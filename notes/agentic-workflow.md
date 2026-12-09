@@ -66,9 +66,10 @@ dispatching, batch by subsystem (`behaviors/`, then `use_cases/`, …) and scrip
 the mechanical substitution (`sed`, a codemod), keeping the agent for edge cases
 and type-checker fallout. Afterwards, verify the end state yourself:
 uncommitted files, remaining occurrences, and the type checker (ISSUE-2490).
-`run-linters` type-checks the changed files (`pyright-changed`, PAD-18-026); a
-caller the migration broke in an unchanged file shows up in CI's `lint-pyright`
-job, the only whole-project run (PAD-18-027). This note does not spell a
+`run-linters` type-checks the changed files and the tests importing them
+(`pyright-changed`, PAD-18-026); a caller the migration broke in an unchanged
+`vultron/` file shows up in CI's `lint-pyright` job, the only whole-project run
+(PAD-18-027). This note does not spell a
 whole-project command: an agent-facing file that writes it out is a file an
 agent copies from (`test_no_local_gate_runs_pyright`).
 

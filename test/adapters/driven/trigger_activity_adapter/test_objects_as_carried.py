@@ -256,7 +256,11 @@ def test_a_proposal_with_an_extension_key_is_answered_as_carried(
     carried[_FOREIGN_KEY] = "kept as its author wrote it"
 
     built = getattr(adapter, answer)(
-        STORE_OWNER, carried, to=[_PEER], at=authored_at()
+        STORE_OWNER,
+        carried,
+        to=[_PEER],
+        in_reply_to=f"{_PEER}/creates/proposal",
+        at=authored_at(),
     )
 
     assert _object_of(built) == carried

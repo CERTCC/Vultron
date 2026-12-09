@@ -151,6 +151,7 @@ For each signal, the measure also reports the time as a share of the time that w
 The 24-hour allowance is a default, and an analyst can set another.
 A measure run sets it with the `outlive_allowance` argument of `case_standing()` in `vultron.measure.standing`, or of `path_preferences()` in `vultron.measure.preferences`.
 The case shadow tool reads it from the `VULTRON_SHADOW__OUTLIVE_ALLOWANCE` environment variable, an ISO 8601 duration such as `PT48H` for 48 hours.
+Its scoreboard shows the allowance beside each verdict, under **Path preferences**.
 With no allowance set, both use the 24-hour default.
 A negative allowance is refused: the measure raises an error, and the case shadow tool stops with the reason before it reads a case.
 

@@ -32,9 +32,9 @@ guard, `RequireRecordedOfferAnswerNode`, looks up the recorded
 
 | Tree factory | Key written | Namespaced? |
 |---|---|---|
-| `create_recommend_actor_to_case_received_tree` | `suggested_roles_{id_segment}` | ✅ |
-| `create_accept_actor_recommendation_received_tree` | `recorded_offer_answer_{id_segment}` | ✅ |
-| `create_reject_actor_recommendation_received_tree` | `recorded_offer_answer_{id_segment}` | ✅ |
+| `create_recommend_actor_to_case_received_tree` | `suggested_roles_{id_hash}` | ✅ |
+| `create_accept_actor_recommendation_received_tree` | `recorded_offer_answer_{id_hash}` | ✅ |
+| `create_reject_actor_recommendation_received_tree` | `recorded_offer_answer_{id_hash}` | ✅ |
 
 The accept/reject factories above route the Case Owner's decision
 (`ACCEPT_`/`REJECT_OFFER_CASE_PARTICIPANT`), despite their names. The

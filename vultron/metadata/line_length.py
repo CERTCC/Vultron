@@ -51,9 +51,15 @@ from vultron.metadata.specs.growth_guard import (
 )
 
 #: The prose line limit outside ``docs/`` (AGENTS.md § Markdown Formatting).
-#: ``.markdownlint-cli2.yaml`` ``MD013.line_length`` and pyproject's ruff
-#: ``max-doc-length`` carry the same number; a test pins all three.
+#: ``.markdownlint-cli2.yaml`` ``MD013.line_length`` carries the same number,
+#: and the growth guard holds each added line to it; a test pins both.
 LINE_LIMIT = 88
+
+#: Ruff's ``W505`` hard ceiling on every comment and docstring line, the
+#: ``max-doc-length`` in pyproject (PD-10-007). It sits above
+#: :data:`LINE_LIMIT` because older lines run past that limit and ruff takes
+#: no baseline; ``scripts/wrap_doc_lines.py`` wraps the lines over it.
+DOC_LINE_CEILING = 100
 
 #: Top-level directories whose ``*.py`` doc lines are held to the limit.
 PYTHON_ROOTS: tuple[str, ...] = (
@@ -179,40 +185,56 @@ def _license_header_end(lines: list[str]) -> int:
 _RUFF_DOC_RULE = "W505"
 
 
-def _ruff_doc_rows(
-    repo_root: Path, roots: Sequence[str]
+def ruff_doc_rows(
+    repo_root: Path,
+    roots: Sequence[str],
+    *,
+    limit: int = LINE_LIMIT,
+    isolated: bool = True,
 ) -> dict[str, list[int]]:
-    """The rows ruff's ``W505`` flags under *roots*, keyed by relative path.
+    """The rows ruff's ``W505`` flags at *limit* under *roots*, by relative path.
 
-    The rule runs alone and with ``--isolated``, so the limit is
-    :data:`LINE_LIMIT` whatever the tree's own ruff configuration says, and the
+    Isolated (the default, the guard's form), the rule runs alone with
+    ``--isolated``, so the tree's own ruff configuration changes nothing and the
     base tree is read under the same settings as the working tree. ``noqa``
     comments are ignored: the guard has no exemptions. Only ``*.py`` files are
     read, and ruff's default excludes (``dist/``, ``venv/``, ``_build/`` …) are
     cleared, so every module under *roots* is read, as the guard documents.
 
+    With *isolated* false, ruff reads the tree's own configuration, so it reads
+    the files ``ruff check`` reads and honours a ``# noqa: W505``; only the rule
+    and *limit* are fixed. ``scripts/wrap_doc_lines.py`` reads the hard ceiling
+    this way.
+
     Raises:
         SyntaxError: ruff cannot parse a file, so its doc lines are unknown.
         RuntimeError: ruff, a dev dependency, is not installed or fails.
     """
+    scope = (
+        [
+            "--isolated",
+            "--ignore-noqa",
+            "--config",
+            'include=["*.py"]',
+            "--config",
+            "exclude=[]",
+        ]
+        if isolated
+        else ["--config", "lint.ignore=[]"]
+    )
     proc = subprocess.run(  # nosec B603 - fixed ruff argv
         [
             sys.executable,
             "-m",
             "ruff",
             "check",
-            "--isolated",
             "--no-cache",
-            "--ignore-noqa",
             "--exit-zero",
             "--select",
             _RUFF_DOC_RULE,
             "--config",
-            f"lint.pycodestyle.max-doc-length={LINE_LIMIT}",
-            "--config",
-            'include=["*.py"]',
-            "--config",
-            "exclude=[]",
+            f"lint.pycodestyle.max-doc-length={limit}",
+            *scope,
             "--output-format",
             "json",
             *roots,
@@ -277,7 +299,7 @@ def overlong_python_doc_lines(repo_root: Path) -> frozenset[str]:
 
     A doc line is a comment alone on its line, or a line of a string that is a
     statement by itself, as docstrings are: the lines ruff's ``W505`` reads,
-    found by ruff itself (:func:`_ruff_doc_rows`), plus the comments ``W505``
+    found by ruff itself (:func:`ruff_doc_rows`), plus the comments ``W505``
     measures short because of a pragma (:func:`_pragma_comment_rows`). Of
     those, a line counts when :func:`is_overlong` holds, so a line whose
     overflow is one unbreakable token passes here as it does in spec YAML. The
@@ -292,7 +314,7 @@ def overlong_python_doc_lines(repo_root: Path) -> frozenset[str]:
     roots = [r for r in PYTHON_ROOTS if (repo_root / r).is_dir()]
     if not roots:
         return frozenset()
-    ruff_rows = _ruff_doc_rows(repo_root, roots)
+    ruff_rows = ruff_doc_rows(repo_root, roots)
     items: set[str] = set()
     for rel, text in iter_tree_texts(repo_root, roots, "*.py"):
         lines = text.splitlines()

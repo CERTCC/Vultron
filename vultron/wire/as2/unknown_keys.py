@@ -81,7 +81,8 @@ OPAQUE_PAYLOAD_KEYS = frozenset({"payloadSnapshot", "payload_snapshot"})
 
 #: Keys whose values the partition carries as received: the opaque payloads
 #: above, and the JSON-LD context, whose term definitions are not AS2 objects.
-_UNEXAMINED_KEYS = OPAQUE_PAYLOAD_KEYS | {CONTEXT_KEY}
+#: The reference check skips the same keys (MV-05-001).
+UNEXAMINED_KEYS = OPAQUE_PAYLOAD_KEYS | {CONTEXT_KEY}
 
 
 @dataclass(frozen=True)
@@ -118,7 +119,8 @@ def location_of(path: str, root: str = ENVELOPE) -> str:
     return repr(path) if path else root
 
 
-def _join(path: str, key: str) -> str:
+def join_path(path: str, key: str) -> str:
+    """*path* extended by *key*, in the dotted form a report names."""
     return f"{path}.{key}" if path else key
 
 
@@ -166,8 +168,10 @@ def _partition_object(
         return {
             key: (
                 item
-                if key in _UNEXAMINED_KEYS
-                else _partition_value(item, (), _join(path, key), walk, inner)
+                if key in UNEXAMINED_KEYS
+                else _partition_value(
+                    item, (), join_path(path, key), walk, inner
+                )
             )
             for key, item in value.items()
         }
@@ -184,11 +188,11 @@ def _partition_object(
         elif key in spellings.annotations:
             kept[key] = (
                 item
-                if key in _UNEXAMINED_KEYS
+                if key in UNEXAMINED_KEYS
                 else _partition_value(
                     item,
                     candidates_for(spellings.annotations[key]),
-                    _join(path, key),
+                    join_path(path, key),
                     walk,
                     inner,
                 )
@@ -290,8 +294,10 @@ __all__ = [
     "ENVELOPE",
     "OPAQUE_PAYLOAD_KEYS",
     "SetAsideKey",
+    "UNEXAMINED_KEYS",
     "declared_slot_class",
     "inline_class",
+    "join_path",
     "location_of",
     "normalise",
     "partition_unknown_keys",

@@ -1,4 +1,5 @@
-"""Classify the docs tree: include directives, include targets and which pages declare frontmatter."""
+"""Classify the docs tree: include directives, include targets and which pages declare
+frontmatter."""
 
 from __future__ import annotations
 

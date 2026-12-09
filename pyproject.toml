@@ -281,11 +281,6 @@ ignore = [
     # Carried over from the retired .flake8 extend-ignore.
     "E501",
     "E203",
-    # doc-line-too-long: the comment and docstring limit below predates
-    # thousands of longer lines and ruff takes no baseline. Each line a change
-    # adds is held to it by test/architecture/test_line_length_ratchet.py
-    # (PD-10-002) instead.
-    "W505",
     # assert: `assert` is pytest's assertion idiom in test/, and in vultron/ it
     # narrows types and states invariants; the -O stripping hazard it guards
     # against does not apply to how this project is run.
@@ -293,10 +288,13 @@ ignore = [
 ]
 
 [tool.ruff.lint.pycodestyle]
-# The 88-character prose limit outside docs/ (PD-10-006), read by `ruff check
-# --select W505` and pinned to vultron.metadata.line_length.LINE_LIMIT. Code
+# W505's hard ceiling on every comment and docstring line (PD-10-007). It sits
+# above the 88-character limit, vultron.metadata.line_length.LINE_LIMIT, that
+# test/architecture/test_line_length_ratchet.py holds each added line to
+# (PD-10-002): thousands of older lines run past 88, and ruff takes no
+# baseline. scripts/wrap_doc_lines.py wraps the lines over this ceiling. Code
 # lines keep the formatter's line-length above.
-max-doc-length = 88
+max-doc-length = 100
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10              # IMPLTS-07-008

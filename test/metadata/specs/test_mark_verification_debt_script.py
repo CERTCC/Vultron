@@ -50,12 +50,12 @@ groups:
   specs:
   - id: TST-01-001
     priority: MUST
-    kind: protocol
+    kind: architecture
     statement: TST-01-001 MUST do the thing
     rationale: Because testing.
   - id: TST-01-002
     priority: MUST_NOT
-    kind: protocol # trailing comment stays
+    kind: architecture # trailing comment stays
     lint_suppress:
     - phantom_path_ref
     - must_without_verification
@@ -63,19 +63,19 @@ groups:
     rationale: Because testing.
   - id: TST-01-003
     priority: MUST
-    kind: protocol
-    verification_debt: '#3612'
+    kind: architecture
+    verification_debt: '#2569'
     verification: Now checked by a test.
     statement: TST-01-003 MUST do the thing
     rationale: Because testing.
   - id: TST-01-004
     priority: SHOULD
-    kind: protocol
+    kind: architecture
     statement: TST-01-004 SHOULD do the thing
     rationale: Because testing.
   - id: TST-01-005
     priority: MUST
-    kind: protocol
+    kind: architecture
     verification: A test.
     statement: TST-01-005 MUST do the thing
     rationale: Because testing.
@@ -92,32 +92,32 @@ groups:
   specs:
   - id: TST-01-001
     priority: MUST
-    kind: protocol
-    verification_debt: '#3612'
+    kind: architecture
+    verification_debt: '#2569'
     statement: TST-01-001 MUST do the thing
     rationale: Because testing.
   - id: TST-01-002
     priority: MUST_NOT
-    kind: protocol # trailing comment stays
-    verification_debt: '#3612'
+    kind: architecture # trailing comment stays
+    verification_debt: '#2569'
     lint_suppress:
     - phantom_path_ref
     statement: TST-01-002 MUST NOT do the thing
     rationale: Because testing.
   - id: TST-01-003
     priority: MUST
-    kind: protocol
+    kind: architecture
     verification: Now checked by a test.
     statement: TST-01-003 MUST do the thing
     rationale: Because testing.
   - id: TST-01-004
     priority: SHOULD
-    kind: protocol
+    kind: architecture
     statement: TST-01-004 SHOULD do the thing
     rationale: Because testing.
   - id: TST-01-005
     priority: MUST
-    kind: protocol
+    kind: architecture
     verification: A test.
     statement: TST-01-005 MUST do the thing
     rationale: Because testing.
@@ -206,7 +206,7 @@ def test_ownerless_kind_is_reported_not_marked(
     """
     assert SpecKind.FOUNDATION not in VERIFICATION_DEBT_OWNERS
     text = _FIXTURE.replace(
-        "    kind: protocol\n    statement: TST-01-001",
+        "    kind: architecture\n    statement: TST-01-001",
         "    kind: foundation\n    statement: TST-01-001",
     )
     code, after = _run(tmp_path, text)
@@ -231,13 +231,13 @@ def test_wrong_kind_marker_is_reported_not_rewritten(
     """A relabel that kept its old marker (MS-10-008) needs a verification:
     clause, which the script cannot write."""
     text = _FIXTURE.replace(
-        "    kind: protocol\n    statement: TST-01-001",
-        "    kind: process\n    verification_debt: '#3612'\n"
+        "    kind: architecture\n    statement: TST-01-001",
+        "    kind: process\n    verification_debt: '#2569'\n"
         "    statement: TST-01-001",
     )
     code, after = _run(tmp_path, text)
     assert code == 1
-    assert "verification_debt: '#3612'\n    statement: TST-01-001" in after
+    assert "verification_debt: '#2569'\n    statement: TST-01-001" in after
     assert "TST-01-001" in capsys.readouterr().err
 
 

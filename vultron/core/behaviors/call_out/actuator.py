@@ -41,7 +41,8 @@ once, as a received note does (ID-04-004).
 
 References
 ----------
-- ADR-0183: ``docs/adr/0183-a-call-out-backend-answers-yes-no-or-error-and-the-seam-turns-the-answer-into-tree-behaviour.md``
+- ADR-0183:
+  ``docs/adr/0183-a-call-out-backend-answers-yes-no-or-error-and-the-seam-turns-the-answer-into-tree-behaviour.md``
 - Spec: ``specs/behavior-tree-integration.yaml`` BT-18-028, BT-18-040 to
   BT-18-044
 - ``notes/call-out-configuration.md`` — "An Actuator Acts on One Target and
