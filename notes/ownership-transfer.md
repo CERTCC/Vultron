@@ -22,7 +22,6 @@ related_specs:
   - specs/datalayer.yaml
 related_notes:
   - notes/case-communication-model.md
-  - notes/protocol-event-cascades.md
   - notes/case-ledger-authority.md
   - notes/demo-scenario-authoring.md
   - notes/event-driven-control-flow.md

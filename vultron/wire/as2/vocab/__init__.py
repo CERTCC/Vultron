@@ -10,6 +10,7 @@
 #  (“Third Party Software”). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The vultron.as_vocab package implements Vultron-specific Activity Streams 2.0 objects and activities."""
+"""The vultron.as_vocab package implements Vultron-specific Activity Streams 2.0 objects
+and activities."""
 
 from .base.registry import VOCABULARY

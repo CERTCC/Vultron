@@ -16,53 +16,17 @@
 """Domain representation of an EmbargoPolicy."""
 
 from datetime import datetime, timedelta
-from typing import Literal, cast
+from typing import Literal
 
-import isodate
 from pydantic import Field, field_serializer, field_validator
 
+from vultron.core.models._helpers import format_duration, parse_duration
 from vultron.core.models.base import (
     CoreObject,
     PropertyValueKind,
     UriString,
     vultron_property,
 )
-
-
-def parse_duration(value: object) -> timedelta | None:
-    """Parse an ISO 8601 duration string or timedelta; reject calendar units.
-
-    Per specs/duration.yaml DUR-04-001, DUR-04-002, DUR-05-001.
-    """
-    if value is None:
-        return None
-    if isinstance(value, timedelta):
-        return value
-    if isinstance(value, str):
-        # Reject week designator (W) in date part per DUR-02-002, DUR-04-001.
-        # isodate silently converts P2W → timedelta(weeks=2) so we must check
-        # explicitly before parsing.
-        date_part = value.split("T")[0]
-        if "W" in date_part:
-            raise ValueError(
-                f"Duration must not include weeks (W unit is not allowed"
-                f" per DUR-02-002): {value!r}"
-            )
-        try:
-            parsed = isodate.parse_duration(value)
-        except (isodate.ISO8601Error, OverflowError) as exc:
-            # ISO8601Error: malformed string; OverflowError: an in-range-looking
-            # but astronomically large component (e.g. 'P<many-digits>D').  Both
-            # are bad input and become a clean ValueError (→ 422), not a 500.
-            raise ValueError(f"Invalid ISO 8601 duration: {value!r}") from exc
-        if not isinstance(parsed, timedelta):
-            raise ValueError(  # noqa: TRY004  # ruff-baseline #3353
-                f"Duration must not include years or months (calendar units"
-                f" are not allowed): {value!r}"
-            )
-        return cast(timedelta, parsed)
-    raise TypeError(f"Unsupported duration value: {value!r}")
-
 
 #: Path segment under an actor's id at which its policy is published
 #: (EP-02-001); also the tail of the policy's own id, see
@@ -170,9 +134,10 @@ class EmbargoPolicy(CoreObject):
     )
     @classmethod
     def _parse_iso8601_duration(cls, value: object) -> timedelta | None:
-        """Accept ISO 8601 duration strings or timedelta; reject calendar units.
+        """Read each duration by the restricted ISO 8601 grammar (DUR-04).
 
-        Per specs/duration.yaml DUR-04-001, DUR-04-002, DUR-05-001.
+        The one reader every duration field shares, so a policy refuses the
+        strings an object's ``duration`` refuses, for the same reason.
         """
         return parse_duration(value)
 
@@ -183,10 +148,6 @@ class EmbargoPolicy(CoreObject):
         when_used="json",
     )
     def _serialize_duration(self, value: timedelta | None) -> str | None:
-        """Serialize timedelta to ISO 8601 duration string.
-
-        Per specs/duration.yaml DUR-05-002.
-        """
-        if value is None:
-            return None
-        return cast(str, isodate.duration_isoformat(value))
+        """Write each duration in the grammar every duration field reads
+        (DUR-05-002)."""
+        return format_duration(value)

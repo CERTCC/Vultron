@@ -121,7 +121,8 @@ def test_fix_arm_matches_standalone_deploy_fix_tree() -> None:
 
 
 def test_mitigation_arm_matches_standalone_deploy_mitigation_tree() -> None:
-    """Mitigation arm has the same structure as a standalone create_deploy_mitigation_tree (AC-2)."""
+    """Mitigation arm has the same structure as a standalone
+    create_deploy_mitigation_tree (AC-2)."""
     tree = create_deploy_tree(case_id=CASE_ID, actor_id=ACTOR_ID)
     standalone = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=ACTOR_ID
@@ -325,7 +326,8 @@ def test_fix_arm_success_skips_mitigation_arm(
     bt_scenario: BTTestScenario,
     case_with_deployer: VulnerabilityCase,
 ) -> None:
-    """Fix arm succeeds via CSinStateFixDeployed → DeployMitigationBT never ticked (issue #2002 AC-1).
+    """Fix arm succeeds via CSinStateFixDeployed → DeployMitigationBT never ticked
+    (issue #2002 AC-1).
 
     Seeds VFD participant status so the fix arm's early-exit guard (arm 0 of
     DeployFixBT) returns SUCCESS.  The Selector short-circuits: child[1]
@@ -350,7 +352,8 @@ def test_all_fix_arms_fail_mitigation_arm_rescues(
       - arm 0 (CSinStateFixDeployed): FAILURE (not VFD state)
       - arm 1 (_ShouldStayInRmDeferred): FAILURE (RM ACCEPTED, not DEFERRED)
       - arm 2 (_DeployFixIfReady): FAILURE (DETERMINISTIC DeployFix=AlwaysFail)
-      - arm 3 (_MonitorDeploymentIfDesired): FAILURE (MonitoringRequirement overridden to AlwaysFail)
+      - arm 3 (_MonitorDeploymentIfDesired): FAILURE (MonitoringRequirement overridden
+        to AlwaysFail)
 
     With all fix arms failing, the combinator falls through to DeployMitigationBT.
     The DETERMINISTIC mitigation bundle succeeds via _DeployMitigationIfAvailable.

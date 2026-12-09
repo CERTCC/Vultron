@@ -44,18 +44,17 @@ class DesideratumStatus(StrEnum):
     """Where a vendor's case stands on a desideratum (ADR-0190, ADR-0235).
 
     The six states of SHD-03-005, which a case's standing and case advice
-    share.  :func:`desideratum_status` classifies the first four by
-    the ends the vendor's walk can still reach.
+    share.  :func:`desideratum_status` classifies the first four from
+    the history and the ends the vendor's walk can still reach.
     """
 
-    #: Nothing left can break it: every end the vendor's walk can reach
-    #: enters its scope and meets it.
+    #: Nothing later can break it: its first event came before its second.
     MET = "met"
-    #: Nothing left can meet it: some reachable ends enter its scope, and
-    #: none meets it.
+    #: Nothing later can meet it: its second event came first, or no
+    #: reachable end meets it and some enter its scope.
     BROKEN = "broken"
-    #: The options still to come decide it: some reachable ends meet it,
-    #: and others fail it or never enter its scope.
+    #: The options still to come decide it: neither event settles it, and
+    #: some reachable ends meet it.
     IN_PLAY = "in play"
     #: The case's path has left it without a case to answer: no reachable
     #: end enters its scope.  It is neither met nor broken.
@@ -95,32 +94,35 @@ class DesideratumStanding(BaseModel):
 def desideratum_status(reading: ChanceReading) -> DesideratumStatus:
     """A desideratum's state, from the walk's *reading* of it at one point.
 
-    *reading* is what the desideratum's solved table says from a point of
-    the vendor's walk: the chance the walk enters its scope, and the chance
-    it is met among the ends that do.  Every step the walk can take has a
-    chance above 0, so a chance of 0 or 1 says what every reachable end
-    does:
+    Events cannot be undone, so what the history has already decided
+    holds in every future, whatever the scope of those futures:
+
+    * its first event came before its second: met;
+    * its second event came first, or with the first: broken.
+
+    Otherwise the ends the walk can still reach decide it.  Every step the
+    walk can take has a chance above 0, so a chance of 0 says what every
+    reachable end does:
 
     * no reachable end enters its scope: no longer applies;
     * some enter it and none meets it: broken;
-    * every one enters it and meets it: met;
-    * otherwise some meet it, and others fail it or never enter its scope:
-      in play.
+    * otherwise: in play.
 
     A case's standing calls it at where the case stands; case advice calls
     it at that point extended by an option (SHD-03-006).  How a case
     score counts a scope never entered (ADR-0182) is a scoring rule, and
     does not change the state.
     """
-    value = reading.value
-    if value is None:
+    if reading.settled is True:
+        return DesideratumStatus.MET
+    if reading.settled is False:
+        return DesideratumStatus.BROKEN
+    if reading.value is None:
         # The table gives no value exactly when no walk enters the scope,
         # so ``entered`` is 0 here (:class:`.ChanceReading`).
         return DesideratumStatus.NO_LONGER_APPLIES
-    if value == 0:
+    if reading.value == 0:
         return DesideratumStatus.BROKEN
-    if value == 1 and reading.entered == 1:
-        return DesideratumStatus.MET
     return DesideratumStatus.IN_PLAY
 
 

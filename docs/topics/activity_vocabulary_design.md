@@ -107,11 +107,17 @@ Recording why keeps them from being read as oversights.
 |---|---|
 | `as:Like`, `as:Dislike`, `as:Flag` | These express an opinion about an object. They may be relevant to a particular implementation, but Vultron defines no protocol meaning for an opinion, so no use case is specified. |
 | `as:Undo` | `Undo` implies retracting the *effects* of a prior activity. Re-engaging a deferred case is not a retraction. |
+| `as:Block` | Blocking an actor is a receiver's local inbox policy, not an act other participants need to learn about. |
+| `as:Delete`, `as:Tombstone` | A case is append-only, so nothing in it is deleted. |
 
 The `as:Undo` case is worth expanding, because re-engagement looks like an undo and is not one.
 The Report Management (RM) model permits reversible movement between `ACCEPTED` and `DEFERRED`, so re-engaging a deferred case is a forward transition emitted from `DEFERRED`.
 It reuses the same `Join(VulnerabilityCase)` that the first engagement used, and there is no separate re-engagement activity.
 Modeling it as `as:Undo` would claim that the earlier `Ignore(VulnerabilityCase)` is being retracted, when the deferral genuinely happened and remains part of the case history.
+
+Some ActivityStreams properties are unused for the same reason.
+No CVD sentence needs `cc`, `bto`, `bcc`, `duration` or `location`.
+Where Vultron does use `endTime`, it means the end of its own subject, as the vocabulary defines it: the reply deadline on an `Offer`, `Invite` or `Question`, and the embargo's end on an `EmbargoEvent`.
 
 ---
 
@@ -349,7 +355,7 @@ The mechanisms themselves — which activity conveys which failure mode, and how
 | Verb reuse | Use an existing ActivityStreams type where one expresses the act. |
 | Unambiguous combinations | No two activity types share a verb, object, and target. |
 | Verb selection | `as:Read` for text-centric acknowledgment; `as:View` and `as:Listen` stay available. |
-| Unused verbs | `as:Like`, `as:Dislike`, `as:Flag` carry no protocol meaning; `as:Undo` misdescribes a forward transition. |
+| Unused verbs | `as:Like`, `as:Dislike`, `as:Flag` carry no protocol meaning; `as:Undo` misdescribes a forward transition; `as:Block` is local policy; nothing in a case is deleted. |
 | Create and Add | A wire expansion with no formal counterpart, and still two distinct messages on the wire. Inline the object to send fewer activities; do not merge the two verbs. This implementation sends a status, a note or an embargo proposal with no separate `Create`. |
 | Invite and Add | `as:Invite` asks; `as:Add` asserts. Late arrivals are invited. |
 | Closure verbs | `Leave(VulnerabilityCase)` once a case exists; `Reject(Offer(VulnerabilityReport))` before one does. |

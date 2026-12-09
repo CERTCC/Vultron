@@ -570,7 +570,8 @@ def test_trigger_activity_with_actor_config_port_factory_omits_actor_config_when
 def test_make_dispatcher_submit_report_uses_actor_config_factory(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """make_dispatcher() must register _trigger_activity_with_actor_config_port_factory for SUBMIT_REPORT.
+    """make_dispatcher() must register _trigger_activity_with_actor_config_port_factory
+    for SUBMIT_REPORT.
 
     SUBMIT_REPORT has its own set, _SUBMIT_REPORT_SEMANTICS (issue #1319), so
     it is wired to the factory that also injects actor_config.  The sync port

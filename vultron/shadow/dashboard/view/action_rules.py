@@ -28,6 +28,12 @@ tables:
 * the rules with no number: each unscored rule, with why it has no band,
   and each undecided rule, shown as undecided (SHD-06-006).
 
+A rule that names the terms goal is judged on the terms mark of the decision
+it names made from the point, read from the whole case's dates
+(:func:`terms_at`), and sits in the first table with its mark beside the
+bands (SHD-06-009).  The mark does not depend on the vendor, but like every
+EM option the rule bears on each vendor, so it gets one row per vendor.
+
 Nothing here drops an option from the bands or changes a rule (SHD-05-013,
 SHD-05-025).
 """
@@ -45,10 +51,12 @@ from vultron.measure.action_rules import (
     ResultKind,
     RuleNumbers,
     RuleResult,
+    TermsReading,
     authored_rules,
     case_points,
     compare_points,
     rule_label,
+    undecided_reason,
 )
 from vultron.measure.standing import StandingRecord
 from vultron.shadow.dashboard.view.bands import size_text
@@ -66,11 +74,6 @@ RESULT_FLAGS: Mapping[ResultKind, str] = {
 
 #: How the page marks a rule undecided at a position (SHD-06-006).
 UNDECIDED_FLAG = "❔ undecided"
-
-#: Why an undecided rule has no number.
-UNDECIDED_REASON = (
-    "the reading holds no consent state, and the rule's pattern reads it"
-)
 
 #: The caption above the action rules.
 ACTION_RULES_NOTE = (
@@ -112,12 +115,24 @@ class RuleRows(BaseModel):
 
 
 def rule_comparisons(
-    standing: StandingRecord, rules: Sequence[AuthoredRule] | None = None
+    standing: StandingRecord,
+    rules: Sequence[AuthoredRule] | None = None,
+    terms: TermsReading | None = None,
 ) -> tuple[PointComparison, ...]:
     """The comparison of *rules*, by default the authored table, at each
-    vendor's position in *standing*, against its own outcome shifts."""
+    vendor's position in *standing*, against its own outcome shifts, and
+    each terms-goal rule against *terms* (SHD-06-009)."""
     table = authored_rules() if rules is None else rules
-    return compare_points(case_points(standing), table)
+    return compare_points(case_points(standing), table, terms)
+
+
+def terms_at(case: StandingRecord, after: int) -> TermsReading | None:
+    """The terms marks of *case*, the whole case's standing, read at the
+    point just after the entry *after*; ``None`` for a record with a gap,
+    which holds no path preferences."""
+    if case.path_preferences is None:
+        return None
+    return TermsReading(counts=case.path_preferences.case, after=after)
 
 
 def _rule_name(rule: AuthoredRule | None, number: RuleNumbers) -> str:
@@ -134,6 +149,9 @@ def _note(result: RuleResult) -> str:
     notes = []
     if result.blind_spot is not None:
         notes.append(f"cites blind spot #{result.blind_spot}")
+    mark = result.terms_mark
+    if mark is not None and result.reason is None:
+        notes.append(f"terms mark {mark.mark} ({mark.rule})")
     if result.proposal is not None:
         notes.append(f"for proposal {result.proposal}")
     if result.reason is not None:
@@ -227,7 +245,12 @@ def action_rule_rows(
             checked.append(_checked_row(result, names, numbers))
         unnumbered.extend(
             _unnumbered_row(
-                vendor, UNDECIDED_FLAG, rule, UNDECIDED_REASON, names, numbers
+                vendor,
+                UNDECIDED_FLAG,
+                rule,
+                undecided_reason(rule),
+                names,
+                numbers,
             )
             for rule in comparison.undecided
         )
@@ -256,9 +279,9 @@ __all__ = [
     "NO_UNNUMBERED_RULE",
     "RESULT_FLAGS",
     "UNDECIDED_FLAG",
-    "UNDECIDED_REASON",
     "RuleRows",
     "action_rule_rows",
     "flagged_note",
     "rule_comparisons",
+    "terms_at",
 ]

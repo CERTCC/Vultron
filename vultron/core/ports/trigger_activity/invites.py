@@ -43,6 +43,7 @@ class TriggerInvitesPort(Protocol):
         rsvp_deadline: datetime | None = None,
         in_reply_to: str | None = None,
         report_statements: ReportStatements | None = None,
+        stub_summary: str | None = None,
         *,
         at: datetime,
     ) -> tuple[str, str]:
@@ -67,8 +68,11 @@ class TriggerInvitesPort(Protocol):
         standard AS2 ``inReplyTo`` property, after an embargo change or a
         re-invite (CM-11-015, CM-11-016).  ``report_statements`` is what the
         case's original report states about the invitee, which the Case
-        Owner's own Invite carries (``reportStatements``, ADR-0220).  Each is
-        forwarded only when given.
+        Owner's own Invite carries (``reportStatements``, ADR-0220).
+        ``stub_summary`` is the summary the Case Owner chose for its own
+        Invite's preview (CM-17-020): the preview shows it in place of the
+        case's ``stub_summary``, and the stored case is unchanged
+        (PCR-03-002).  Each is forwarded only when given.
         Returns ``(activity_id, activity_dict)``.
         """
         ...

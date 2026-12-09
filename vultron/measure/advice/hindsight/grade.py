@@ -51,7 +51,7 @@ from vultron.measure.advice.hindsight.taken import (
     taken_option,
 )
 from vultron.measure.history import CaseEventHistory, ReachedState
-from vultron.measure.history.model import CONSENT_KINDS
+from vultron.measure.history.kinds import CONSENT_KINDS
 
 
 def _best_band(advice: CaseAdvice) -> Band | None:

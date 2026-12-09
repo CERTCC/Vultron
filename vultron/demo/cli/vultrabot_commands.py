@@ -47,7 +47,8 @@ def _bt_args(print_tree: bool, verbose: bool, debug: bool) -> SimpleNamespace:
 
 
 def _bt_options[F: Callable[..., Any]](fn: F) -> F:
-    """Decorator that adds ``--print-tree``, ``-v``/``--verbose``, and ``-d``/``--debug`` options."""
+    """Decorator that adds ``--print-tree``, ``-v``/``--verbose``, and
+    ``-d``/``--debug`` options."""
     fn = click.option(
         "--print-tree",
         is_flag=True,

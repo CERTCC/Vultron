@@ -32,6 +32,20 @@ adapter's generic `Add` of a stored object, takes the same `at`.
 A trigger-activity or sync port method that builds an activity takes `at` too:
 a tree node passes `self._require_act_instant()`, a trigger `self._at`.
 
+A reply embeds the activity it answers as received, read through
+`read_received_as_received` and wrapped with `as_answered` (DL-06-004), never
+rebuilt from the held object: a rebuild cannot carry the sender's `published`,
+which CLP-15-011 requires.
+
+## Internal Classes Defer Their Build
+
+Every internal activity class carries `DeferredBuild` (`vocab/activities/base.py`),
+listed or inherited, so its schema compiles on first use: each copies much of the
+nested vocabulary, and built at import they cost every process about 400 MiB
+(#6958). Nothing the app imports may build an activity at import, so its routers
+import example modules, never the `vocab_examples` aggregate, whose `sync` chain
+does. `test/wire/as2/vocab/test_activities_defer_build.py` checks both.
+
 ## Import Rules
 
 | Source location | Rule |

@@ -56,7 +56,8 @@ def create_assign_vul_id_tree(
     Args:
         case_id: ID of VulnerabilityCase being processed.
         call_out: Bundle of call-out backend factories for this domain.
-            Defaults to :data:`~vultron.core.behaviors.call_out.bundles.assign_vul_id.ASSIGN_VUL_ID_DETERMINISTIC`
+            Defaults to
+            :data:`~vultron.core.behaviors.call_out.bundles.assign_vul_id.ASSIGN_VUL_ID_DETERMINISTIC`
             (BT-23-003, BT-23-005).
 
     Returns:

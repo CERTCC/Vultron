@@ -1,4 +1,24 @@
 ---
+source: NOTES-bt-composability--whole-file
+timestamp: '2026-12-08T18:56:47.047494+00:00'
+title: Behavior Tree Composability and Reusability Design Notes (whole file)
+type: note
+---
+
+**Archived:** 2026-12-08
+**Reason:** redundant — every rule is a spec requirement. Fractal principle: BTC-04-001,
+BTC-04-004, BTC-04-005. Simulator as reference: BTC-01-001..003. Define once, instantiate
+per use: BTC-02-001..003, BTC-04-002/003. Idioms over procedural code: BTC-03-001..004.
+Anti-patterns and node rules: BTND-01-001/002/008/009, BTND-04-002, BTND-02-001,
+BTND-05-002, CFG-07, the no-slash blackboard-key rule in specs/behavior-tree-node-design.yaml.
+The checklist and the simulator grep tip moved to `vultron/core/behaviors/AGENTS.md`
+§ "Compose and Reuse at Every Depth".
+**Superseded by:** specs/bt-composability.yaml (BTC-01..04), BTND-01/02/04/05,
+vultron/core/behaviors/AGENTS.md
+
+---
+
+---
 title: Behavior Tree Composability and Reusability Design Notes
 status: active
 kind: guidance
@@ -141,7 +161,7 @@ with structure:
 - **Parameterization**: nodes take configuration as constructor parameters and
   per-act values from named blackboard keys (BTND-01-008, BTND-01-009), never
   from global state, environment variables, or implicit context.
-- **Blackboard keys**: `{noun}_{id_segment}`, no slashes (see
+- **Blackboard keys**: `{noun}_{id_hash}`, no slashes (see
   `notes/bt-integration.md` § "Design Rules for New Trees").
 - **ActorConfig-driven roles**: the local actor's default CVD roles come from
   `ActorConfig` (`vultron/config/actor.py`, outside `vultron/demo/`, so nodes may

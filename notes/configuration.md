@@ -48,20 +48,9 @@ modules' docstrings. The reader-facing list of every setting, its
 `Attributes:` docstring entry or a `Field(description=...)`, or the strict docs
 build fails.
 
-## Design Decisions
+## Loading Details
 
-| Question | Decision | Rationale |
-|----------|----------|-----------|
-| Scope | All app config unified | Replace scattered `os.environ.get()` calls |
-| Config file name | `config.yaml` at project root | Simple; overridable via `VULTRON_CONFIG` |
-| Precedence | Env vars override YAML | 12-factor app convention |
-| Implementation | `pydantic-settings` `BaseSettings` | Native env-var support, custom sources |
-| Sections | Production config only | Seed/demo config stays separate |
-| Loading API | `get_config()` factory + `reload_config()` | Mirrors `get_datalayer()` pattern |
-| Env var naming | `VULTRON_` prefix + `__` nesting | `VULTRON_SERVER__BASE_URL` → `server.base_url` |
-| Defaults | All fields have defaults | Zero-config startup |
-| Validation | Per-field only | Keep loading fast and simple |
-| FastAPI | `Depends(get_config)` + direct calls | Consistent with DataLayer injection |
+The loading rules themselves are CFG-01 to CFG-04. Three details they leave out:
 
 - In `settings_customise_sources`, the **first** source in the returned tuple
   wins (pydantic-settings 2.x), so `env_settings` comes before the YAML source.

@@ -49,7 +49,9 @@ relevant_packages:
 
 The measures mark each Case Owner decision on an embargo proposal, and each
 proposal, by its terms when it is made (ADR-0230).
-A participant's consent answer is not judged here. None of this is built yet.
+A participant's consent answer is not judged here. The history carries the dates
+and answers the check reads (CEH-04-024 to CEH-04-027); the check is
+`vultron/measure/preferences/terms.py` (CEH-09).
 
 ## Rulings and Their Reasons
 
@@ -70,8 +72,12 @@ A participant's consent answer is not judged here. None of this is built yet.
   they are.
 - **The check reads the ledger's own dates.** Reason: each `EmbargoEvent` carries
   its `end_time`, and the ledger records every proposal, so nothing new is sent
-  or stored. The deriver already reads end times; only the projection's events
-  must carry them.
+  or stored. The history's proposal and start events carry them (CEH-04-026,
+  CEH-04-027).
+- **A cancellation is not a Case Owner decision.** The history keeps it apart
+  from a rejection (CEH-04-025), so the check never reads it as one. Reason: a
+  threat signal abandons the proposal (EMB-16-001), or a termination closes it
+  (EP-08-004); neither judges its terms.
 - **"Every fix is ready" means every vendor is at `VF`.** Reason: `VF` already
   means every planned fix for the vendor's affected products is ready (ADR-0220).
   A partly fixed vendor's fix is not ready yet, and it still needs the embargo.
@@ -187,7 +193,8 @@ A participant's consent answer is not judged here. None of this is built yet.
   VP-05-002 states the limit, so the mark needs no context. The year counts from
   the decision's commit stamp, the time the terms would have been accepted.
   VP-05-002 counts from acceptance, so for a proposal its own stamp stands in on
-  purpose: terms under one year when proposed can be past it when accepted.
+  purpose: a fixed end time comes nearer as time passes, so terms past one year
+  when proposed can be within it when accepted, and the proposal is still bad.
 - **The check does not judge a justification.** VP-05-021 asks an embargo past
   90 days to carry one that all participants agree to, and a proposer can state
   it in the embargo's own `content` or `summary`. Reason: whether a reason
@@ -245,60 +252,33 @@ rule.
 - **The generated action-rules page shows a terms-goal rule as undecided.** A
   position holds no dates, as it holds no consent state for a PEC part
   (SHD-06-007). The case shadow tool scores the rule from a real case's dates.
+  Placement is judged first, so a misplaced terms-goal rule stays misplaced:
+  a missing date says nothing about who may make the decision.
+- **A terms-goal rule at a point is judged on the decision made from it.** A
+  Case Owner decision is made from the point its entry follows; a proposal
+  from the entry its `ledgerPosition` names. The marks come from the whole
+  case, since the decision is recorded after the point (SHD-05-034).
+- **The `pec.decline` reason names no issue.** The case shadow tool shows
+  every rule reason, and its words name no issue (#6888), so #6677 is cited
+  in the code and the specs, not in the reason.
 
 ## Order of the Work
 
-1. The proposal event (#6559), then rejections, cancellations and end times
-   in the projection (#6925).
-2. The terms check (#6926) follows step 1.
-3. The action rules and the case shadow tool (#6927) follow step 2.
-4. The reasonable extension (#7123) follows step 2.
+1. The terms check (#6926) reads the history's proposal, rejection,
+   cancellation and start events (CEH-04-024 to CEH-04-027).
+2. The action rules and the case shadow tool (#6927) follow step 1.
+3. The reasonable extension (#7123) follows step 1.
 
 ## Requirement Text the Work Adds
 
-IDs are proposals; each Task takes the next free ID in the named group.
-
-### The projection (case-event-history, CEH-04)
-
-- The embargo-proposed event of CEH-04-024, which names the entry and its
-  proposer, MUST also carry its end time and the `ledgerPosition` the proposal
-  carries, if any (SYNC-18-006).
-- The layer MUST emit an embargo-rejected event and an embargo-cancelled event
-  for each entry that leaves `PROPOSED` that way, naming the entry and the actor
-  whose entry recorded it.
-- An embargo start event MUST carry the started embargo's end time.
+IDs are proposals; each Task takes the next free ID in the named group. A statement
+holding two RFC 2119 keywords is split when added, one ID per obligation
+(MS-03-007).
 
 ### The terms check (case-event-history, a new path-preference group)
 
-- The measures MUST give each Case Owner decision on an embargo proposal, and
-  each proposal, one terms mark: good, bad or no mark, as § "The Marks for Each
-  Decision" gives it.
-- The terms check MUST treat a vendor's fix as not ready when the vendor is not
-  at `VF` at the decision's log index. For a proposal, that index is the entry
-  its `ledgerPosition` names.
-- The terms check MUST judge a proposal against the embargo in force at the
-  entry its `ledgerPosition` names, and as a first proposal when none was in
-  force there. It MUST judge a proposal with no position, or a split one
-  (SYNC-18-005), as at the entry that records it.
-- The terms check MUST judge a Case Owner decision against the embargo in force
-  at the decision. With no embargo in force, it MUST judge the decision on the
-  open proposal that ends earliest as a decision on a first proposal, and MUST
-  give no mark to the decision on any other open first proposal (EP-08-001).
-- The terms check MUST treat a proposal as an extension when it ends later than
-  the embargo it is judged against and as a shortening when it ends earlier,
-  and MUST take the time an extension adds as its end time minus that
-  embargo's end time.
-- Among the revisions open against one embargo in force, the terms check MUST
-  mark only the Case Owner's first rejection, and MUST give no mark to any
-  later rejection among them (EP-08-005).
-- The terms check MUST treat terms as past one year when they end more than one
-  year after the decision's commit stamp (VP-05-002).
-- The terms check MUST give terms past one year their table mark, overriding
-  every other row and every no-mark rule above.
-- The terms check MUST read the extension threshold from a parameter, and this
-  codebase MUST set it to 30 days.
-- The terms check MUST mark terms past 90 days and within one year by the table
-  alone, and MUST NOT judge a justification (VP-05-021).
+Added as CEH-09-001 to CEH-09-017, one obligation each; the spec group is
+the text now.
 
 ### The reasonable extension (case-event-history, the terms-check group)
 
@@ -324,13 +304,5 @@ IDs are proposals; each Task takes the next free ID in the named group.
 
 ### The action rules (case-shadow, SHD-05 and SHD-06)
 
-- An authored action rule MAY name a path preference as its reason, in place of
-  a desideratum from the case-advice list.
-- The comparison MUST judge a rule that names the terms goal on the terms
-  mark of the decision the rule names, read from the case's own dates.
-- The generated page MUST show a rule that names the terms goal as undecided.
-- The carried-over Case Owner reject rules MUST name the terms goal.
-- The carried-over "propose shorter terms" rule MUST name the terms goal.
-- The vendor's `pec.decline` rule MUST NOT reuse the Case Owner's reject reason;
-  it gets its own reason and stays unscored until case advice scores consent
-  options (#6677).
+Added as SHD-05-033 to SHD-05-039, SHD-06-008 and SHD-06-009, one
+obligation each; the spec groups are the text now.

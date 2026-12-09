@@ -155,8 +155,9 @@ def create_case_proposal_received_tree(
       3. ``AddCaseActorParticipantNode`` — CaseActor registered as
          COORDINATOR + CASE_MANAGER (ADR-0041)
       4. ``AddOwnerParticipantNode`` — proposing actor added as
-         CASE_OWNER (plus *proposer_case_roles*) at RM.RECEIVED
-         (ADR-0041 AC-1, CP-09-007); skipped for a proposer that no longer
+         CASE_OWNER (plus *proposer_case_roles*) at RM.RECEIVED, and at
+         VF ``Vf`` when those roles include VENDOR (ADR-0041 AC-1, CP-09-007,
+         VP-03-002); skipped for a proposer that no longer
          owns the case it resolved to, so a former owner's redelivery does
          not make it CASE_OWNER again (CM-21-001)
       5. ``AddReporterParticipantNode`` — reporter added at RM.ACCEPTED

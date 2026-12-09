@@ -170,6 +170,26 @@ def test_invite_actor_to_case_returns_the_owners_invite() -> None:
     assert result.activity == owner_invite
     # roles serialize to their string values in the posted body.
     assert post.call_args.kwargs["body"]["roles"] == ["vendor"]
+    # No summary named, none posted: the preview shows the case's own.
+    assert "stub_summary" not in post.call_args.kwargs["body"]
+
+
+@pytest.mark.spec("CM-17-020")
+def test_invite_actor_to_case_posts_the_owners_chosen_summary() -> None:
+    """The Owner names its Invite's summary in the request, since it does
+    not write its own copy of the case (PCR-03-002)."""
+    session = _session().with_case(_case())
+    with patch(
+        "vultron.demo.actor_session.binding.post_to_trigger", return_value={}
+    ) as post:
+        session.quiet().invite_actor_to_case(
+            invitee_id="http://v2:7999/api/v2/actors/v2",
+            roles=[CVDRole.VENDOR],
+            stub_summary="A flaw in a widget",
+        )
+    assert post.call_args.kwargs["body"]["stub_summary"] == (
+        "A flaw in a widget"
+    )
 
 
 def test_sync_log_entry_returns_entry_hash() -> None:
@@ -297,3 +317,48 @@ def test_terminate_embargo_posts_the_case() -> None:
 def test_embargo_verbs_are_case_scoped(call: Callable[..., Any]) -> None:
     with pytest.raises(ValueError, match="case-scoped"):
         call(_session())
+
+
+# -- notify-published carries its evidence (RSH-07-008) ------------------
+
+
+@pytest.mark.spec("RSH-07-008")
+def test_notify_published_states_the_actors_own_publication_by_default() -> (
+    None
+):
+    """Omitted bases send one: the actor made P public, linking its advisory."""
+    session = _session().with_case(_case())
+    with patch(
+        "vultron.demo.actor_session.binding.post_to_trigger", return_value={}
+    ) as post:
+        session.quiet().notify_published()
+    body = post.call_args.kwargs["body"]
+    assert body["case_id"] == _CASE_ID
+    (basis,) = body["public_state_basis"]
+    assert basis["signal"] == "P"
+    assert basis["madePublicBy"] == "SENDER"
+    (evidence,) = basis["evidence"]
+    assert evidence["url"]["href"] == f"{_ACTOR_ID}/advisories/abc"
+
+
+def test_notify_published_sends_the_bases_given() -> None:
+    """``[]`` states no basis, which a non-owner's claim is declined for."""
+    session = _session().with_case(_case())
+    with patch(
+        "vultron.demo.actor_session.binding.post_to_trigger", return_value={}
+    ) as post:
+        session.quiet().notify_published(public_state_basis=[])
+    assert post.call_args.kwargs["body"] == {
+        "case_id": _CASE_ID,
+        "public_state_basis": [],
+    }
+
+
+def test_own_publication_basis_names_the_advisory_for_a_urn_case() -> None:
+    from vultron.demo.actor_session.progress_triggers import (
+        own_publication_basis,
+    )
+
+    basis = own_publication_basis(_ACTOR_ID, "urn:uuid:1234", authored_at())
+    (evidence,) = basis.evidence
+    assert evidence.url.href == f"{_ACTOR_ID}/advisories/1234"

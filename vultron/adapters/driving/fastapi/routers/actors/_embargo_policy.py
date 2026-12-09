@@ -47,13 +47,12 @@ from vultron.adapters.driving.fastapi.routers.actors._lookup import (
     _resolve_actor_or_404,
 )
 from vultron.core.behaviors.bridge.act_instant import stamp_arrival
-from vultron.core.models._helpers import authored_times
+from vultron.core.models._helpers import authored_times, parse_duration
 from vultron.core.models.actor import CoreActor
 from vultron.core.models.base import NonEmptyString
 from vultron.core.models.embargo_policy import (
     EMBARGO_POLICY_PATH_SUFFIX,
     EmbargoPolicy,
-    parse_duration,
 )
 from vultron.core.ports.clock import ClockPort
 from vultron.core.ports.datalayer import DataLayer
@@ -62,20 +61,6 @@ from vultron.errors import VultronError
 logger = logging.getLogger("uvicorn.error")
 
 router = APIRouter()
-
-
-def _duration(value: object) -> timedelta | None:
-    """Parse an ISO 8601 duration for a request field, refusing calendar units.
-
-    ``parse_duration`` raises ``TypeError`` for a value that is neither a
-    string nor a ``timedelta``; pydantic reports only ``ValueError`` as a
-    validation failure, so the type complaint is re-raised as one and reaches
-    the client as 422 rather than 500 (HTTP-03-009).
-    """
-    try:
-        return parse_duration(value)
-    except TypeError as exc:
-        raise ValueError(str(exc)) from exc
 
 
 class EmbargoPolicyPublishRequest(BaseModel):
@@ -102,7 +87,9 @@ class EmbargoPolicyPublishRequest(BaseModel):
     )
     @classmethod
     def _parse_iso8601_duration(cls, value: object) -> timedelta | None:
-        return _duration(value)
+        """Read each duration as the policy does; a refusal is a
+        ``ValueError``, so the client gets 422, not 500 (HTTP-03-009)."""
+        return parse_duration(value)
 
 
 _PUBLISH_ATTEMPTS = 3

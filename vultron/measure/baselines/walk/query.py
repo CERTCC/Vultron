@@ -41,3 +41,8 @@ class OrderingQuery[E: Hashable](NamedTuple):
         """The events whose first occurrence the walk must remember."""
         named = {e for o in self.orderings for e in o}
         return frozenset(named) | self.given
+
+    @property
+    def every(self) -> frozenset[int]:
+        """The index of each ordering: the ``met`` set of a walk that meets them all."""
+        return frozenset(range(len(self.orderings)))

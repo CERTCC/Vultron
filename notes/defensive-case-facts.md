@@ -9,7 +9,7 @@ tracks:
   - "#6908"   # the event history emits the five defensive facts
   - "#6909"   # the defensive desiderata and their optional events
   - "#6910"   # case advice and the defensive action rules
-  - "#6932"   # a public-state claim comes with evidence; unsupported may be declined
+  - "#6932"   # a public-state claim comes with evidence; unsupported is declined
   - "#6968"   # epic: desiderata grade a fix above a mitigation above no defense
 description: >
   The plan for ADR-0227 and ADR-0228: every desideratum A ≺ B reads as "B does
@@ -26,7 +26,6 @@ related_specs:
   - specs/received-status-handling.yaml
 related_notes:
   - notes/case-event-history.md
-  - notes/case-event-intervals.md
 related_adrs:
   - docs/adr/0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md
   - docs/adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md
@@ -80,9 +79,10 @@ yet.
   the claim's evidence; a Case Owner that judges an unmarked reference disclosing
   may claim P itself. Reason: adopting a reported state waits for the Case Owner,
   and an embargo does not end on a rumor (ADR-0226, ADR-0228).
-- **A public-state claim comes with evidence; an unsupported one may be
-  declined.** Receipt stays liberal, and the Case Owner's authorization judges the
-  evidence (#6932). Reason: the Case Owner can only evaluate what the claim shows.
+- **A public-state claim comes with evidence; an unsupported or unverified one
+  is declined.** Receipt stays liberal, and the Case Owner's authorization judges
+  the evidence (#6932, RSH-07-009). Reason: the Case Owner can only evaluate what
+  the claim shows.
 - **Mitigation and detection published do not imply P; fix published does.** Fix
   published occurs at the later of the first public patch reference and P. Reason:
   a fix published is the vul and its fix both public, so a silent patch counts

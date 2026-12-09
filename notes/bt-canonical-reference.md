@@ -6,7 +6,8 @@ description: >
   How to use the canonical CVD Protocol Behavior Tree when building py_trees
   use-case trees: the trunk-removed-branches model and what it does not mean,
   node symbol legend, subtree map to current use cases, the Prioritize subtree,
-  how to locate a new behavior, and the BT-IDM-01/02/03 anti-patterns.
+  and how to locate a new behavior. The anti-patterns are BT-22 and
+  BT-06-006.
 related_specs:
   - specs/behavior-tree-integration.yaml
   - specs/behavior-tree-node-design.yaml
@@ -16,7 +17,6 @@ related_specs:
   - specs/protocol-asks.yaml
 related_notes:
   - notes/bt-integration.md
-  - notes/bt-composability.md
   - notes/bt-pitfalls.md
   - notes/bt-design-patterns.md
   - notes/protocol-asks.md
@@ -60,7 +60,7 @@ any fixed depth) to one use case". Extract at the depth where the behavior is
 coherent, reusable, and has a natural protocol trigger. `EmbargoManagementBt`
 is too coarse for one use case; `TerminateEmbargoBt` (its child) is a focused,
 reusable behavior; `ConsiderTerminatingActiveEmbargo` (its child) is a
-finer-grained piece composed into it. See `notes/bt-composability.md`.
+finer-grained piece composed into it (BTC-04-001, BTC-04-005).
 
 ### Node Symbol Legend
 
@@ -184,42 +184,3 @@ and terminates (`notes/protocol-asks.md`, ADR-0080).
    instantiates the same subtree.
 5. **Document divergence**: if the prototype skips or reshapes a branch, say why
    in a comment and file an issue.
-
-### Anti-Pattern Reference
-
-#### DO NOT: post-BT procedural cascade
-
-Calling a use case from `execute()` after the tree succeeds (e.g. running
-`SvcEngageCaseUseCase` once validation returns SUCCESS) violates BT-06-006.
-Compose the cascade as a child subtree (validate subtree, then
-`create_prioritize_subtree`, under one Sequence) so the whole behavior is
-visible by reading the tree.
-
-#### BT-IDM-01: BT node calling a use case
-
-A BT node's `update()` MUST NOT instantiate or call a use case. Use cases
-*create* BTs; a node calling one builds a BT→UseCase→BT chain that cannot be
-audited or preempted. Model the multi-step workflow as a child subtree of the
-current tree (BT-06-001, BT-06-006).
-
-#### BT-IDM-02: BT node importing from use-case modules
-
-BT nodes in `vultron/core/behaviors/` MUST NOT import from
-`vultron/core/use_cases/`; the dependency runs `use_cases/ → behaviors/` only.
-A helper needed by both layers moves to a shared module (e.g.
-`vultron/core/use_cases/_helpers` or a domain-model method).
-
-#### BT-IDM-03: God BT nodes
-
-A leaf node's `update()` SHOULD NOT exceed ~20–30 lines of logic; complexity
-belongs in tree *structure*. Smell signals:
-
-- more than 3–4 responsibilities (read, validate, create, persist, broadcast)
-- multiple `dl.save()` calls in one `update()`
-- boolean constructor parameters (`advance_to_accepted=True`) that silently
-  activate optional branches
-- internal `if/else` chains that should be `Sequence`/`Selector` children
-
-Fix: decompose into a named subtree of single-responsibility leaves; the
-subtree factory becomes the visible documentation of the workflow (BTND-02-001;
-`notes/bt-design-patterns.md`).

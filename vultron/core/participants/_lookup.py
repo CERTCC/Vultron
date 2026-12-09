@@ -19,7 +19,8 @@ def iter_case_participants(
     case: VulnerabilityCase,
     dl: CasePersistence,
 ) -> Iterator[CaseParticipant]:
-    """Yield each :class:`~vultron.core.models.case_participant.CaseParticipant` reachable from *case*, deduped.
+    """Yield each :class:`~vultron.core.models.case_participant.CaseParticipant`
+    reachable from *case*, deduped.
 
     Two-phase scan:
 

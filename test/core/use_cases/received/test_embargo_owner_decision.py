@@ -298,6 +298,7 @@ def test_a_rejection_carrying_another_start_is_not_a_change_of_terms(
 @pytest.mark.spec("VAM-05-010")
 @pytest.mark.parametrize(("factory", "use_case"), _DECISIONS)
 @pytest.mark.parametrize(("changes", "field"), _CHANGED_TERMS)
+@pytest.mark.spec("MSM-07-009")
 def test_an_update_that_changes_a_term_is_refused_uncommitted(
     make_payload: MakePayload,
     factory: Callable[..., as_Activity],
@@ -369,11 +370,14 @@ def test_an_embargo_activation_changes_no_participant_state(
     ids=["er", "ej"],
 )
 @pytest.mark.spec("MSM-07-031")
+@pytest.mark.spec("MSM-07-009")
 def test_the_case_manager_applies_and_commits_the_owners_rejection(
     make_payload: Callable[..., Any], active: bool, em_after: EM
 ) -> None:
     dl, _case_obj, embargo = _store(active=active)
     before = _owner(dl).embargo_consents
+    prior = _case(dl).active_embargo
+    assert (prior is not None) is active
 
     result = _receive(
         dl,
@@ -387,6 +391,8 @@ def test_the_case_manager_applies_and_commits_the_owners_rejection(
     case = _case(dl)
     assert case.em_state == em_after
     assert case.proposed_embargo_ids == []
+    # A rejected revision keeps the prior terms in force, unchanged (EP-09-005).
+    assert case.active_embargo == prior
     # The owner's decision writes no consent, its own included (ADR-0122).
     assert _owner(dl).embargo_consents == before
     assert _ledger(dl) == ["reject_embargo_proposal_on_case"]

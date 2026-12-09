@@ -52,7 +52,8 @@ class as_Travel(as_IntransitiveActivity):
 
 
 class as_Arrive(as_IntransitiveActivity):
-    """The actor arrives at the target. The origin can be used to specify the previous location from which the actor arrived.
+    """The actor arrives at the target. The origin can be used to specify the previous
+    location from which the actor arrived.
     See definition in ActivityStreams Vocabulary <https://www.w3.org/TR/activitystreams-vocabulary/#dfn-arrive>
     """
 
@@ -77,7 +78,8 @@ _QuestionOptions: TypeAlias = (
 
 
 class as_Question(as_IntransitiveActivity):
-    """The actor poses a question to the target. The origin can be used to specify the context from which the question was posed.
+    """The actor poses a question to the target. The origin can be used to specify the
+    context from which the question was posed.
     See definition in ActivityStreams Vocabulary <https://www.w3.org/TR/activitystreams-vocabulary/#dfn-question>
     """
 

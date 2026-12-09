@@ -263,7 +263,7 @@ def test_a_participant_announced_entry_is_not_written_by_the_case_manager(
     assert ledger_entries(manager_dl, CASE_ID) == []
 
 
-@pytest.mark.spec("CLP-02-009", "SYNC-01-004")
+@pytest.mark.spec("CLP-02-009", "SYNC-01-004", "SYNC-13-005")
 def test_a_replica_writes_only_the_case_managers_entries(
     replica_dl: SqliteDataLayer,
 ) -> None:
@@ -302,6 +302,7 @@ def _forged_entry(genesis_hash: str) -> CaseLedgerEntry:
 
 
 @pytest.mark.spec("SYNC-01-004")
+@pytest.mark.spec("SYNC-13-005")
 @pytest.mark.parametrize(
     ("receiver", "entries", "disposition"),
     [

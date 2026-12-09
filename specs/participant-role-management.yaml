@@ -355,11 +355,20 @@ groups:
       Deviations must be narrow, externally evidenced, and explicitly named
       (ADR-0121).
     verification: >-
-      An integration test,
-      `test/core/use_cases/triggers/test_case_joining_trigger.py::test_stub_invite_writes_only_the_invitee_birth_status`,
-      sends a stub Invite from the CASE_MANAGER and asserts that the invitee's record
-      then holds exactly one participant status, at RM `RECEIVED`: the CASE_MANAGER
-      writes the record's birth and no status of the invitee's own.
+      `test_stub_invite_writes_only_the_invitee_birth_status` in
+      `test/core/use_cases/triggers/test_case_joining_trigger.py` sends a stub Invite
+      from the CASE_MANAGER and asserts that the invitee's record then holds exactly one
+      participant status, attributed to the invitee: RM `RECEIVED` with VF `vf` for a
+      VENDOR invitee, and RM `RECEIVED` with no VF for an invitee that is not a vendor.
+      The CASE_MANAGER writes the record's birth and no status of the invitee's own. In
+      `test/core/use_cases/received/test_status.py::TestParticipantStatusSubjectIsTheSender`,
+      which drives `Add(ParticipantStatus)` through the inbox ingress at the
+      CASE_MANAGER, `test_a_participant_asserting_its_own_status_is_admitted` asserts
+      that a participant's own status is recorded without any other approval, and
+      `test_a_participant_writing_onto_another_record_is_refused` and
+      `test_a_participant_writing_an_rm_status_onto_another_record_is_refused` assert
+      that a status about one participant asserted by another is refused, with no ledger
+      entry and no append.
     adr:
     - ADR-0121
     tags:

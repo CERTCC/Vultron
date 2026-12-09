@@ -138,3 +138,20 @@ def test_a_response_built_without_in_reply_to_names_what_it_answers(
     assert _names_what_it_answers(_CLASSES[name], _SAMPLES[name]), (
         f"{name} builds with no inReplyTo (RF-08-002, RF-08-003)"
     )
+
+
+@pytest.mark.spec("RF-08-002")
+def test_no_example_answer_is_a_bare_response_base() -> None:
+    """The scan above sees only response classes, so an answer built as a
+    plain ``as_Accept`` or ``as_Reject`` escapes it: the case-proposal
+    answers did, and carried no ``inReplyTo`` (#7057).  Every example answer
+    is built from a response class instead."""
+    bare = sorted(
+        name
+        for name, activity in activity_examples().items()
+        if type(activity) in _RESPONSE_BASES
+    )
+    assert bare == [], (
+        f"example answers built as a bare response base, outside the"
+        f" RF-08-002 scan: {bare}"
+    )

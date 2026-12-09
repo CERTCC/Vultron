@@ -12,7 +12,8 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 """
-This module contains functions to validate the various strings and patterns used by the CVD State Model
+This module contains functions to validate the various strings and patterns used by the
+CVD State Model
 """
 
 import re
@@ -217,12 +218,10 @@ def ensure_valid_state_method_wrapper(func: F) -> F:
 
     @wraps(func)
     def wrapper(self: object, *args: Any, **kwargs: Any) -> object:
-        # todo: this part would be cool to use, but it slows things down (doubled the time to run tests)
-        # # get method default arguments and add them to the dict we are going to check
-        # sig = inspect.signature(func)
-        # bound = sig.bind(self, *args, **kwargs)
-        # bound.apply_defaults()
-        # bound_args = bound.arguments
+        # todo: this part would be cool to use, but it slows things down (doubled the
+        # time to run tests) # get method default arguments and add them to the dict we
+        # are going to check sig = inspect.signature(func) bound = sig.bind(self, *args,
+        # **kwargs) bound.apply_defaults() bound_args = bound.arguments
         # bound_args.update(kwargs)
 
         # sometimes it's a kwarg called "state"
@@ -313,7 +312,8 @@ def _validate_transition_rules(src: str, dst: str) -> None:
 def is_valid_history(h: str) -> None:
     """
     Validate a history string.
-    Checks that the history is exactly six characters long, is all uppercase, and contains one each of V, F, D, P, X, and A.
+    Checks that the history is exactly six characters long, is all uppercase, and
+    contains one each of V, F, D, P, X, and A.
     Also checks that the causally-related events are in the correct order:
 
     - V $\\prec$ F $\\prec$ D

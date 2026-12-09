@@ -154,7 +154,8 @@ class TestOfferActorToCaseReceivedUseCase:
         recommended_id = "https://example.org/actors/vendor-new"
         recommended = make(as_Actor, id_=recommended_id)
 
-        # Build Offer(Actor)[target=VulnerabilityCase] — the wire activity matched by OFFER_ACTOR_TO_CASE.
+        # Build Offer(Actor)[target=VulnerabilityCase] — the wire activity matched by
+        # OFFER_ACTOR_TO_CASE.
         # CM-11-050: roles must be explicit; no default to VENDOR.
         activity = recommend_actor_activity(
             recommended,

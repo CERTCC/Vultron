@@ -20,6 +20,7 @@ import pytest
 from pydantic import ValidationError
 
 from vultron.core.models.events.base import MessageSemantics
+from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.core.states.rm import RM
 from vultron.measure.history import (
@@ -182,6 +183,74 @@ def test_a_proposal_belongs_to_the_case_and_names_its_proposer() -> None:
         )
     with pytest.raises(ValidationError, match="only a proposal"):
         CaseEvent(**_fields(proposer="https://example.org/actors/x"))
+
+
+@pytest.mark.spec("CEH-04-025")
+@pytest.mark.parametrize(
+    "kind", [EventKind.EMBARGO_REJECTED, EventKind.EMBARGO_CANCELLED]
+)
+def test_a_closed_proposal_belongs_to_the_case_and_names_who_closed_it(
+    kind: EventKind,
+) -> None:
+    closed = _fields(
+        kind=kind,
+        participant=None,
+        semantic_type=MessageSemantics.REJECT_EMBARGO_PROPOSAL_ON_CASE,
+        embargo_id="urn:uuid:embargo-2",
+    )
+    with pytest.raises(ValidationError, match="whose entry closed it"):
+        CaseEvent(**closed)
+    event = CaseEvent(**closed, closed_by="https://example.org/actors/x")
+    assert event.scope is EventScope.CASE
+    with pytest.raises(ValidationError, match="name its embargo"):
+        CaseEvent(
+            **{**closed, "embargo_id": None},
+            closed_by="https://example.org/actors/x",
+        )
+    with pytest.raises(ValidationError, match="names who closed it"):
+        CaseEvent(**_fields(closed_by="https://example.org/actors/x"))
+
+
+@pytest.mark.spec("CEH-04-026")
+@pytest.mark.spec("CEH-04-027")
+def test_only_a_proposal_or_a_start_carries_an_end_time() -> None:
+    case_fields = {"participant": None, "embargo_id": "urn:uuid:embargo-2"}
+    start = CaseEvent(
+        **_fields(kind=EventKind.EMBARGO_START, **case_fields), end_time=_AT
+    )
+    assert start.end_time == _AT
+    assert (
+        CaseEvent(
+            **_fields(kind=EventKind.EMBARGO_START, **case_fields)
+        ).end_time
+        is None
+    )
+    with pytest.raises(ValidationError, match="carries an end time"):
+        CaseEvent(
+            **_fields(kind=EventKind.EMBARGO_EXIT, **case_fields),
+            end_time=_AT,
+        )
+
+
+@pytest.mark.spec("CEH-04-026")
+def test_only_a_proposal_carries_a_ledger_position() -> None:
+    position = LedgerPosition(log_index=4, entry_hash="hash-4")
+    case_fields = {"participant": None, "embargo_id": "urn:uuid:embargo-2"}
+    proposal = CaseEvent(
+        **_fields(kind=EventKind.EMBARGO_PROPOSED, **case_fields),
+        proposer="https://example.org/actors/x",
+        ledger_position=position,
+    )
+    assert proposal.ledger_position == position
+    assert proposal.model_dump(mode="json")["ledger_position"] == {
+        "log_index": 4,
+        "entry_hash": "hash-4",
+    }
+    with pytest.raises(ValidationError, match="carries a ledger position"):
+        CaseEvent(
+            **_fields(kind=EventKind.EMBARGO_START, **case_fields),
+            ledger_position=position,
+        )
 
 
 @pytest.mark.spec("CEH-04-017")

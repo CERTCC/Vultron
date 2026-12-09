@@ -27,6 +27,7 @@ related_notes:
   - notes/vocabulary-registry.md
   - notes/wire-artifact-immutability.md
   - notes/sync-ledger-replication.md
+  - notes/activity-factories.md
 related_adrs:
   - ADR-0063
   - ADR-0211
@@ -116,38 +117,9 @@ extractor's summary, a chosen subset of the inbound fields, so its rendering is
 the receiver's reconstruction, not what was sent (see
 `notes/wire-artifact-immutability.md` § "Received Evidence").
 
-## Dropped flat fields: `extra="forbid"` is the guard
-
-`ParticipantStatus` and `CaseStatus` carry no flat-field shim
-(`_migrate_flat_fields`, SDO-03-003). The flat keys (`rmState`,
-`emConsentState`, …) are the AS2 spelling of each dimension field (ARCH-25-005),
-accepted through `AliasChoices` as several spellings of one declared field.
-
-A key matching no field must raise, never be dropped: under Pydantic's default
-`extra="ignore"` a lost `rmState` silently resets `rm.state` to `RM.START`, a
-whole RM ladder lost with no error (#2232). `CoreObject`'s `extra="forbid"`
-(ARCH-12-003) is the guarantee SDO-03-008 requires. Do not add a per-class
-`model_validator(mode="before")` reject-guard for those keys; SDO-03-009 forbids
-it.
-
 ## Persisted rows are not affected
 
 `Record.from_obj` dumps without `by_alias`, so persisted rows are snake_case and
 carry no `@context`. The inherited `alias_generator` never implies a
 persistence-schema migration. Check it rather than trusting a claim either way:
 dump `Record.from_obj(ParticipantStatus(...)).data_` and look at the keys.
-
-## The `as_Object.model_config` override is gone, and why
-
-**Rule:** never make a wire class subclass `CoreRecord` or `CoreObject` to reuse a
-field or hook. `as_Base` stands on `pydantic.BaseModel` directly (ARCH-12-001)
-and core has exactly two roots (ARCH-12-002); with no cross-branch inheritance,
-`validate_assignment` from `CoreRecord` has no MRO path to leak into the wire
-branch (ARCH-21-002), so `as_Object` needs no override to cancel it.
-
-Ratchets: `test_wire_vocabulary_inherits_nothing_from_core` and `TestCoreRoots`
-in `test/architecture/test_hierarchy_invariants.py`,
-`test_core_roots_are_not_shared_with_the_wire_branch` in
-`test/architecture/test_validate_assignment_ratchet.py`, and
-`test_as_base_stands_directly_on_base_model` in
-`test/wire/as2/vocab/base/test_wire_base_hierarchy.py`.

@@ -118,6 +118,9 @@ Each entry can add a `summary` and `evidence` links, each a `CaseReference`.
 The Case Owner decides whether your evidence links become references of the case, and may delegate that choice to the CASE_MANAGER (CM-34-012).
 The reference implementation delegates it, and its CASE_MANAGER adds each link the case does not hold yet (CM-34-013).
 A flag you raise with no basis reads as made public by an unknown party, and your status is not refused for what your bases say (RSH-09-015, RSH-09-017).
+Link evidence for each flag you raise, so the Case Owner can judge your claim (RSH-07-008).
+Unless you are the Case Owner, a claim with no evidence, or with evidence that is not verified to support it, is declined: it stays on your record, but the case does not adopt it and its embargo stays in force (RSH-07-009).
+The reference implementation counts evidence for `X` as evidence for `P` too, and does not yet check what your evidence says: it treats any evidence you link as verified (RSH-07-010).
 The fields are listed in [Public-state basis](../../../reference/messages/cs.md#public-state-basis).
 
 ### What happens to your report
@@ -132,7 +135,7 @@ It chooses whether to adopt the reported `pxaState` for the case.
 It adopts the Case Owner's own report without asking for approval (RSH-07-006).
 The protocol's default is that it adopts any other participant's report only with the Case Owner's authorization (RSH-07-001).
 The reference implementation does not yet send that request.
-Its server is configured with the permissive policy instead, so it adopts the report without asking.
+Its server is configured with the permissive policy instead, so it adopts a report that links its evidence without asking (RSH-07-010).
 If it adopts the change, the CASE_MANAGER commits it as an `Add(CaseStatus)` entry to the case ledger.
 That case status carries your bases, with `SENDER` written as `PARTICIPANT` and your actor id (RSH-09-018).
 While an embargo is active or proposed, it then ends or abandons the embargo (RSH-03-001, RSH-03-007).

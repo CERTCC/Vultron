@@ -1,11 +1,11 @@
 ---
-title: Nav Usability Test — Running It, When to Rerun, and the Current Verdict
+title: Nav Usability Test — Running It and When to Rerun
 status: active
 kind: guidance
 description: >
   How to run the agent usability test that gates a navigation change
   (ADR-0136): the committed personas and tasks, the two stages, the scoring
-  and pass rule, the rerun policy, and the verdict on the tabbed nav.
+  and pass rule, and the rerun policy.
 related_notes:
   - notes/site-information-architecture.md
 related_specs:
@@ -18,7 +18,8 @@ ADR-0136 gates a navigation change on an agent usability test: the proposed
 nav passes when it is no worse than `main`'s nav on task success and no task
 stalls at the home page. The essentials are in
 [site-information-architecture.md](site-information-architecture.md)
-§ "Validation". This note is how to run it, and the verdict it last gave.
+§ "Validation". This note is how to run it. The last run passed the tabbed nav
+of #4684; its results files are in `notes/nav-usability/`.
 
 ## The suite is fixed before the proposed nav is seen
 
@@ -26,7 +27,8 @@ stalls at the home page. The essentials are in
 don't know X" constraints, and their tasks. Each lookup task names every page
 that answers it; a thread task's destination is its persona's start page.
 `load_suite` refuses a persona with no thread task, so every persona keeps
-one (ADR-0136 § Validation).
+one (ADR-0136 § Validation). Draw tasks from the user stories, the FAQ and a
+few real questions from the maintainer.
 
 Edit the suite only when no proposed nav is under test, and commit it before
 the run that uses it. A task written while the proposed tree is in view gets
@@ -87,37 +89,3 @@ or move needs only the tree test; a new top level needs both stages.
 An agent catches a nav that cannot work; it cannot show that a person finds one
 natural, and agents guess jargon better than people do. A human cold read stays
 an open goal (ADR-0102, ADR-0136).
-
-## Current verdict
-
-**Pass** for the tabbed nav of #4684 against `main`'s nav at `b817fdc79`
-(results `results-baseline.yaml` and `results-proposed.yaml`; personas run as
-Haiku agents, each in a fresh context with no repository access):
-
-| Stage | Baseline | Proposed | Stalls at home |
-|---|---|---|---|
-| 1, tree test, two runs per persona | 12/23 | 13/23 | none |
-| 2, walkthrough of the 14 tasks that differ or fail | 7/14 | 9/14 | none |
-
-Stage 2 ran one session per task and nav, each persona taking its tasks in
-order. The tree test took three revisions of the proposed nav; the first two
-are kept as `results-proposed-v1.yaml` (9/23, fail) and
-`results-proposed-v2.yaml` (one run). What each revision changed, and the
-task that drove it:
-
-- Each tab's first entry is labelled **Start Here** (T01, T05, T17): with
-  only their situation titles, agents passed over the start pages.
-- How Vultron Works' landing page is labelled **Overview**, not Start Here
-  (T13): a second Start Here drew readers away from their own tab's.
-- The contributor door is labelled **Pull Requests and the Project Record**
-  (T17, T18): "Contributing" in the label drew the "where do I start" task
-  away from Start Here.
-- Reference Implementation Architecture is a tab entry, not inside a group
-  (T19): agents stopped at the group.
-
-Tasks the proposed nav still loses on Stage 2: T06 and T23 (a message's wire
-form; agents went to the formal protocol's Messages and to the activity
-guides). Tasks that fail on both navs at both stages: T16 and T21 (what the
-protocol leaves to an organization, and whether it replaces a coordination
-platform), and T01 (the PSIRT persona takes How Vultron Works for its starting
-path).

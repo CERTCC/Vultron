@@ -104,8 +104,8 @@ not yet addressed in the code. Produce your findings in three sections:
 For each violation:
 
 - File and function/line
-- Which rule it breaks (by number, from `notes/architecture-hexagonal.md`
-  and `specs/architecture.yaml`)
+- Which rule it breaks (by requirement ID, e.g. ARCH-01-001, from
+  `specs/architecture.yaml`)
 - Severity: Critical (core depends on wire format or framework), Major (logic in
   wrong layer), Minor (convention or organisation)
 - One sentence explaining why it is a violation

@@ -132,18 +132,20 @@ _SETTLED = frozenset(
 
 
 def _status_from_score(term: TermScore) -> DesideratumStatus:
-    """The status SHD-03-006 gives a term, read from its expected
-    outcome and its chance of entering the scope alone.
+    """The status SHD-03-006 gives a term, read from what its record has
+    settled, its expected outcome and its chance of entering the scope.
 
     A scope never entered counts as met in the outcome, so the outcome is
     ``1 - entered`` exactly when no end that enters the scope meets it.
     """
+    if term.settled is not None:
+        return (
+            DesideratumStatus.MET if term.settled else DesideratumStatus.BROKEN
+        )
     if term.entered == 0:
         return DesideratumStatus.NO_LONGER_APPLIES
     if term.met == 1 - term.entered:
         return DesideratumStatus.BROKEN
-    if term.met == 1 and term.entered == 1:
-        return DesideratumStatus.MET
     return DesideratumStatus.IN_PLAY
 
 
@@ -309,16 +311,13 @@ def test_every_vendor_is_scored_as_vultron_measure_scores_it(
 
 def test_a_complete_history_settles_every_desideratum() -> None:
     """``VFDPXA`` meets all twelve, and the report-handling desiderata of a
-    vendor that accepts its report at once; ``F_i ≺ Ex_own`` no longer
-    applies, as no embargo can start once the vul is public."""
+    vendor that accepts its report at once; ``F_i ≺ Ex_own`` is met too,
+    as the fix came before any embargo exit."""
     statuses = desiderata_standing(_walked("VFDPXA"))
     assert {s.status for s in _originals(statuses)} == {DesideratumStatus.MET}
     assert {s.status for s in statuses} <= _SETTLED
     by_notation = {s.notation: s.status for s in statuses}
-    assert (
-        by_notation[r"$\evF_i \prec \evExOwn$"]
-        is DesideratumStatus.NO_LONGER_APPLIES
-    )
+    assert by_notation[r"$\evF_i \prec \evExOwn$"] is DesideratumStatus.MET
 
 
 def test_an_empty_history_leaves_every_desideratum_in_play() -> None:
@@ -470,34 +469,54 @@ def test_the_status_has_exactly_the_six_states_of_adr_0235() -> None:
 
 @pytest.mark.spec("SHD-03-006")
 @pytest.mark.parametrize(
-    ("value", "entered", "status"),
+    ("settled", "value", "entered", "status"),
     [
-        (Fraction(1), Fraction(1), DesideratumStatus.MET),
-        (Fraction(0), Fraction(1), DesideratumStatus.BROKEN),
-        (Fraction(0), Fraction(1, 3), DesideratumStatus.BROKEN),
-        (Fraction(1, 2), Fraction(1), DesideratumStatus.IN_PLAY),
-        (Fraction(1, 2), Fraction(1, 3), DesideratumStatus.IN_PLAY),
-        (Fraction(1), Fraction(1, 3), DesideratumStatus.IN_PLAY),
-        (None, Fraction(0), DesideratumStatus.NO_LONGER_APPLIES),
+        (True, Fraction(1), Fraction(1), DesideratumStatus.MET),
+        (True, Fraction(1), Fraction(1, 3), DesideratumStatus.MET),
+        (True, None, Fraction(0), DesideratumStatus.MET),
+        (False, Fraction(0), Fraction(1), DesideratumStatus.BROKEN),
+        (False, Fraction(0), Fraction(1, 3), DesideratumStatus.BROKEN),
+        (False, None, Fraction(0), DesideratumStatus.BROKEN),
+        (None, Fraction(0), Fraction(1), DesideratumStatus.BROKEN),
+        (None, Fraction(0), Fraction(1, 3), DesideratumStatus.BROKEN),
+        (None, Fraction(1, 2), Fraction(1), DesideratumStatus.IN_PLAY),
+        (None, Fraction(1, 2), Fraction(1, 3), DesideratumStatus.IN_PLAY),
+        (None, Fraction(1), Fraction(1, 3), DesideratumStatus.IN_PLAY),
+        (None, Fraction(1), Fraction(1), DesideratumStatus.IN_PLAY),
+        (None, None, Fraction(0), DesideratumStatus.NO_LONGER_APPLIES),
     ],
     ids=[
-        "every-end-enters-and-meets",
+        "history-meets-it",
+        "history-meets-it-some-ends-never-enter",
+        "history-meets-it-no-end-enters",
+        "history-breaks-it",
+        "history-breaks-it-some-ends-never-enter",
+        "history-breaks-it-no-end-enters",
         "every-end-enters-and-fails",
         "no-end-meets-some-never-enter",
         "some-meet-some-fail",
         "some-meet-some-fail-some-never-enter",
         "meet-or-never-enter",
+        "every-end-meets-but-history-has-not",
         "no-end-enters",
     ],
 )
-def test_a_desideratums_state_is_read_from_the_ends_the_walk_can_reach(
-    value: Fraction | None, entered: Fraction, status: DesideratumStatus
+def test_a_desideratums_state_is_read_from_its_history_then_its_ends(
+    settled: bool | None,
+    value: Fraction | None,
+    entered: Fraction,
+    status: DesideratumStatus,
 ) -> None:
-    """SHD-03-006: the ends that enter the scope decide met, broken
-    and in play; no end entering it is no longer applies.  Ends that meet
-    it beside ends that never enter its scope leave it in play."""
+    """SHD-03-006: an ordering the history has decided is met or broken
+    whatever the scope of the futures left, since an event cannot be
+    undone.  Otherwise the reachable ends decide it: none entering the
+    scope is no longer applies, none meeting it is broken, and the rest,
+    the mixed "meet or never enter" case among them, is in play."""
     reading = ChanceReading(
-        value=value, entered=entered, outcome=expected_outcome(entered, value)
+        value=value,
+        entered=entered,
+        outcome=expected_outcome(entered, value),
+        settled=settled,
     )
     assert desideratum_status(reading) is status
 
@@ -533,12 +552,42 @@ def test_a_report_closed_as_invalid_leaves_its_valid_desiderata_behind() -> (
 
 
 @pytest.mark.spec("SHD-03-006")
-def test_a_fix_ready_before_any_embargo_leaves_its_exit_desideratum_in_play() -> (
+def test_publication_after_an_invalid_close_breaks_what_it_came_before() -> (
     None
 ):
-    """With the fix ready, every end that sees an embargo exit on its own
-    terms meets ``F_i ≺ Ex_own``, and the other ends never enter its scope:
-    in play, not met, though its expected outcome is 1."""
+    """Once the vul is public, no event that had to come before public
+    awareness can still come first, so ``Va_i ≺ P`` and ``Ac_i ≺ P`` are
+    broken, though the report can never reach Valid (maintainer,
+    2026-12-09).  Their score still counts the scope never entered as met
+    (ADR-0182).  ``Ac_i ≺ X`` is not yet settled, so it no longer applies,
+    and so does ``F_i ≺ Ex_own``, as no embargo can start once public."""
+    scope = _scored(
+        [
+            Event(EventKind.V, 1),
+            Event(EventKind.INVALIDATED, 1),
+            Event(EventKind.CLOSED, 1),
+            Event(EventKind.P),
+        ]
+    )
+    statuses = {s.notation: s.status for s in desiderata_standing(scope)}
+    terms = {t.notation: t for t in (*scope.end.terms, *scope.embargo.terms)}
+    for notation in (r"$\evVa_i \prec \evP$", r"$\evAc_i \prec \evP$"):
+        assert statuses[notation] is DesideratumStatus.BROKEN
+        assert terms[notation].entered == 0
+        assert terms[notation].met == 1
+    for notation in (
+        r"$\evAc_i \prec \evX$",
+        r"$\evAc_i \prec \evA$",
+        r"$\evF_i \prec \evExOwn$",
+    ):
+        assert statuses[notation] is DesideratumStatus.NO_LONGER_APPLIES
+
+
+@pytest.mark.spec("SHD-03-006")
+def test_a_fix_ready_before_any_embargo_meets_its_exit_desideratum() -> None:
+    """With the fix ready, ``F_i ≺ Ex_own`` is met: the fix came first, and
+    no later event can undo it, though most futures never see an embargo
+    exit on its own terms."""
     scope = _scored(
         [
             Event(EventKind.V, 1),
@@ -555,8 +604,24 @@ def test_a_fix_ready_before_any_embargo_leaves_its_exit_desideratum_in_play() ->
     )
     assert held.met == 1
     assert 0 < held.entered < 1
-    assert statuses[held.notation] is DesideratumStatus.IN_PLAY
+    assert statuses[held.notation] is DesideratumStatus.MET
     assert statuses[r"$\evAc_i \prec \evF_i$"] is DesideratumStatus.MET
+
+
+@pytest.mark.spec("SHD-03-006")
+def test_publication_before_validation_breaks_the_acceptance_desiderata() -> (
+    None
+):
+    """P before the vendor validates breaks ``Ac_i ≺ P`` and ``Va_i ≺ P``,
+    though the report may never reach Valid, and the score still counts
+    each by its chance of entering that scope (ADR-0182)."""
+    scope = _scored([Event(EventKind.V, 1), Event(EventKind.P)])
+    statuses = {s.notation: s.status for s in desiderata_standing(scope)}
+    terms = {t.notation: t for t in (*scope.end.terms, *scope.embargo.terms)}
+    for notation in (r"$\evAc_i \prec \evP$", r"$\evVa_i \prec \evP$"):
+        assert statuses[notation] is DesideratumStatus.BROKEN
+        assert 0 < terms[notation].entered < 1
+        assert terms[notation].met == 1 - terms[notation].entered
 
 
 def test_a_vendors_options_are_the_state_machines_from_its_states(

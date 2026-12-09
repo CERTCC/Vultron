@@ -499,11 +499,11 @@ groups:
           shared key names let all nodes read an injected port, and no node must know
           which code set the port. A port is one per run, not one per correlated
           object, so there is no id to scope its key by. This is the port exception
-          to the `{noun}_{id_segment}` rule of BTND-03-008.
+          to the `{noun}_{id_hash}` rule of BTND-03-008.
         relationships:
           - rel_type: supersedes
             spec_id: BTND-03-008
             note: >-
-              Exempts injected-port keys from the `{noun}_{id_segment}` rule; every
+              Exempts injected-port keys from the `{noun}_{id_hash}` rule; every
               other blackboard key still follows it.
 

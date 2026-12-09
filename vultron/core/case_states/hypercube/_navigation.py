@@ -172,7 +172,8 @@ class CVDmodelNavigationMixin:
     @property
     def histories(self) -> list:
         """
-        A list of all possible case histories traversing the case state space from _vfdpxa_ to _VFDPXA_.
+        A list of all possible case histories traversing the case state space from
+        _vfdpxa_ to _VFDPXA_.
         """
         _H = self.sequences_between(start="vfdpxa", end="VFDPXA")
         H = ["".join(h) for h in _H]

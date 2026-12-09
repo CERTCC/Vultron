@@ -80,21 +80,25 @@ class ParallelNode(BtNode):
 
     - When a child returns SUCCESS, the ParallelNode increments a success counter.
     - When a child returns FAILURE, the ParallelNode increments a failure counter.
-    - If the success counter reaches the minimum number of successes, the ParallelNode returns SUCCESS.
-    - If the failure counter reaches the maximum number of failures, the ParallelNode returns FAILURE.
+    - If the success counter reaches the minimum number of successes, the ParallelNode
+      returns SUCCESS.
+    - If the failure counter reaches the maximum number of failures, the ParallelNode
+      returns FAILURE.
     - If neither of the above conditions are met, the ParallelNode returns RUNNING.
 
     !!! warning "Not Fully Implemented"
 
-        In the current implementation, the ParallelNode does not actually tick its children in parallel.
-        Instead, it ticks them in a random order and counts the results until either SUCCESS or FAILURE is
-        indicated as above. This is good enough for demonstration purposes, but it should be replaced with
-        a proper parallel implementation.
+        In the current implementation, the ParallelNode does not actually tick its
+        children in parallel.
+        Instead, it ticks them in a random order and counts the results until either
+        SUCCESS or FAILURE is indicated as above. This is good enough for demonstration
+        purposes, but it should be replaced with a proper parallel implementation.
     """
 
     # todo this needs to have a policy for how to handle failures/successes in the children
-    # e.g., a Sequence-like policy where all children must succeed, or a Selector-like policy where only one child needs to succeed
-    # or just actually implement the parallelism as described in the docstring
+    # e.g., a Sequence-like policy where all children must succeed, or a Selector-like
+    # policy where only one child needs to succeed or just actually implement the
+    # parallelism as described in the docstring
 
     name_pfx = "="
     m = 1

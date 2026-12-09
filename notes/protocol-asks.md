@@ -5,13 +5,11 @@ kind: plan
 tracks:
   - "#2884"
   - "#3188"
-  - "#3471"
-  - "#4981"
-  - "#6057"
 description: >
   Design guidance for the protocol-ask primitive: asking and terminating rather
-  than suspending, conversation-state routing, the outstanding-ask register, ask
-  expiry, and processing faults.
+  than suspending, conversation-state routing, the outstanding-ask register, and
+  ask expiry. Processing faults are ASK-07; the pitfalls of asks and faults are
+  in notes/bt-pitfalls.md.
 related_specs:
   - specs/protocol-asks.yaml
   - specs/case-ledger-processing.yaml
@@ -255,93 +253,3 @@ mechanisms, neither a loop inside core:
 Reaping never re-emits (ASK-05-004), mirroring CLP-06-005: a timeout is a
 signal, not an instruction to retry. Only the tree knows whether the action is
 still wanted.
-
-## Processing faults
-
-`Create(ProcessingFault)` tells an **authenticated** sender that its message
-could not be processed. It is one object type, not a port of the simulator's
-RE/EE/CE/GE/GI message family, which ADR-0049 declined.
-
-Design points that are easy to get wrong:
-
-- **`Create`, not `Reject`.** `Reject` presupposes something rejectable;
-  unreadable traffic provides no such object. `Create(<minted object>)` is the
-  established idiom (`Create(CaseProposal)`).
-- **A dedicated object type, not a reason field** (SE-08-003).
-- **A pointer, never a required echo.** When a payload fails validation, a typed
-  copy of it cannot be constructed, because constructing it is what failed.
-  Echoing sender-supplied content is also a reflection hazard.
-- **Authenticated senders only** (ASK-07-002). Explaining a parse failure to a
-  stranger is a parser oracle, and an unauthenticated identity is not a
-  trustworthy reply address.
-- **RFC 9457 Problem Details, with failure classes as URIs** minted in the
-  Vultron namespace (VM-10-001, ADR-0069). The canonical list is then
-  dereferenceable and extensible without a schema change.
-- **No implementation diagnostics** (ASK-07-006). Faults replicate to every
-  participant. Stack traces and parser internals go in the actor's own log,
-  governed by `specs/structured-logging.yaml`.
-
-### What is recorded, and what is not
-
-Four things that look alike and are not:
-
-| Situation | Where it lands |
-|---|---|
-| I read your assertion, understood it, refuse it | refusal notice (`Refuse`) to you alone, not recorded (CLP-05-001, CLP-04-007) |
-| I read your ask, my answer is no | `Reject` reply, ordinary recorded entry |
-| I could not read what you sent | a fault; the unreadable message is **not** recorded |
-| I read what you sent, but processing it failed | an internal-error fault, once, after the rollback (ASK-07-010, ASK-07-015) |
-
-The third is not a decision — nothing was adjudicated, so there is no legible
-assertion to snapshot, and CLP-03-002 already excludes unrouteable inbound from
-the ledger. Do **not** reach for the refusal notice here: it answers an
-assertion that was *understood and refused*.
-
-The fourth row is the inbox's job, not a tree's: one catch covers every received
-use case. Send no fault for an attempt that will be retried, only when none
-follows, or a retry that succeeds leaves a false fault that closes the ask
-(ASK-07-014, ASK-07-017, ASK-07-007).
-
-The **fault statement itself** stays out of the ledger too (ASK-07-008). A fault
-reports how a message was handled and changes nothing in the case, so it is not
-a case event (CLP-02-013); its sender already holds its own record of the failed
-message. Do not add a commit node to the fault use case.
-
-**A fault is never answered with a fault** (ASK-07-019). Each answering fault is
-a new activity, so the one-fault-per-activity bound (ASK-07-015) cannot stop two
-actors that cannot process each other's faults. The inbox's
-`answers_with_internal_error_fault()` exempts a received fault; a new rule that
-answers some received activity with a fault excludes a fault, as VP-03-010 does.
-
-## Pitfalls
-
-**Every BT node outbox write goes through one seam:**
-`_EmitSingleActivityBase._emit_through_seam()`
-(`vultron/core/behaviors/helpers/emit.py`); subclasses override `_call_factory()` /
-`_on_success()`. The ASK-04-008 correlation hook and the OX-14-001 dead-letter link
-belong there.
-`test/architecture/test_no_direct_outbox_append_in_bt_node_update.py` forbids a
-direct `outbox_append` in a node's `update()`. The `Create(ProcessingFault)` NACK
-(`_FaultMixin.emit_processing_fault()`) uses a separate outbox path.
-
-**Delivery receipt is not agreement.** "Your message arrived" and "I agree to
-what your message said" are different layers and must not be conflated.
-The ledger keeps
-recording what an actor decided and observed at the time it happened
-(OX-14-002) — gating a commit on delivery would make an actor's own history
-hostage to the network, invert CLP-10-006's ordering, and raise an unanswerable
-partial-delivery question. What was missing is the *link* from a dead-lettered
-activity to the entry claiming its event happened (OX-14-001).
-
-**`Question` is not the verb for an ask.** `as_Question` is an
-`IntransitiveActivity` with no `object`, so the thing asked about has nowhere to
-live and `find_protocol_pair`, which keys on an object ID, cannot pair it. Use
-`Offer` for "may I". Do not use `Question` to make a choice either: competing
-embargo terms resolve as sequential `Invite`s in earliest-expiration order (EP-08,
-ADR-0100). Vultron sends no `Question` (ADR-0163). Design a request/response
-exchange as a protocol ask.
-
-**Do not relax a gate to make a blocked path proceed** (RSH-07-005).
-`STATUS_AUTHORIZATION_PERMISSIVE` is for trusted-participant and demo
-deployments; using it to route around an unreachable gate turns a protocol
-guarantee into a configuration posture.

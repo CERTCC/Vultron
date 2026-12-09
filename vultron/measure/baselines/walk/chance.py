@@ -40,12 +40,39 @@ class ChanceReading(NamedTuple):
     ``given`` event, the query's scope: ``1`` when ``given`` is empty, and
     ``1`` or ``0`` once the history has settled it.  ``outcome`` is the
     expected outcome, in which a walk that never enters the scope counts as
-    meeting the query (:func:`expected_outcome`).
+    meeting the query (:func:`expected_outcome`).  ``settled`` is what the
+    history to that point has already decided (:func:`_settled_by_history`):
+    ``True`` once it meets every ordering, ``False`` once it breaks one, and
+    ``None`` while it has decided neither.  Events cannot be undone, so a
+    settled ordering stays settled at every point after it.
     """
 
     value: Fraction | None
     entered: Fraction
     outcome: Fraction
+    settled: bool | None
+
+
+def _settled_by_history[E: Hashable](
+    query: OrderingQuery[E], seen: frozenset[E], met: frozenset[int]
+) -> bool | None:
+    """What a history with *seen* watched events and *met* orderings has
+    already decided about *query*.
+
+    ``True`` when it meets every ordering, each ``before`` in a step before
+    its ``after``; ``False`` when some ordering's ``after`` has occurred and
+    the ordering is not met, so its ``before`` came in the same step or
+    later, or not yet; ``None`` otherwise.  It reads the orderings as the
+    walk does (:func:`.reachable_ends`), so it agrees with the score.
+    """
+    if met == query.every:
+        return True
+    if any(
+        index not in met and after in seen
+        for index, (_, after) in enumerate(query.orderings)
+    ):
+        return False
+    return None
 
 
 def expected_outcome(entered: Fraction, value: Fraction | None) -> Fraction:
@@ -90,7 +117,7 @@ class ChanceValues[S: Hashable, E: Hashable]:
     ) -> None:
         self._model = model
         self._query = query
-        every = frozenset(range(len(query.orderings)))
+        every = query.every
 
         def scores(seen: frozenset[E], met: frozenset[int]) -> tuple[int, int]:
             scoped = query.given <= seen
@@ -127,11 +154,15 @@ class ChanceValues[S: Hashable, E: Hashable]:
         Raises:
             WalkNeverEndsError: the walk from *prefix* can circulate forever.
         """
-        held, entered = self._absorption.value(
-            self._absorption.walk.node(prefix)
-        )
+        node = self._absorption.walk.node(prefix)
+        held, entered = self._absorption.value(node)
         value = None if entered == 0 else held / entered
-        return ChanceReading(value, entered, expected_outcome(entered, value))
+        return ChanceReading(
+            value,
+            entered,
+            expected_outcome(entered, value),
+            _settled_by_history(self._query, node.seen, node.met),
+        )
 
     def change(
         self, prefix: WalkPrefix[S, E], step_ref: StepRef[S, E]
@@ -233,9 +264,7 @@ def implies[S: Hashable, E: Hashable](
     joined = OrderingQuery(
         stronger.orderings + weaker.orderings, stronger.given | weaker.given
     )
-    needed = frozenset(range(len(stronger.orderings)))
-    every = frozenset(range(len(joined.orderings)))
     return not any(
-        joined.given <= seen and needed <= met and met != every
+        joined.given <= seen and stronger.every <= met and met != joined.every
         for seen, met in reachable_ends(model, joined)
     )

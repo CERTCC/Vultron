@@ -354,9 +354,9 @@ There is no case-wide scope.
 *Avoid*: dimension, axis
 
 **Met** (desideratum):
-A desideratum that every future of the case meets, each one entering its scope, so
-nothing later can break it. An option that causes its first event, with its scope
-entered, locks the desideratum in.
+A desideratum whose first event has happened before its second, so nothing later
+can break it, whatever the scope of the futures left. An option that causes that
+first event locks the desideratum in.
 *Avoid*: secured, banked, kept
 
 **In play** (desideratum):
@@ -365,14 +365,16 @@ the case from where it stands.
 *Avoid*: open (an open option is a different thing), kept, at stake
 
 **Broken** (desideratum):
-A desideratum that no future of the case can meet, while some future still enters
-its scope, such as when its second event came first.
+A desideratum whose second event came first, so no future of the case can meet it,
+whatever the scope of the futures left. One that neither event has settled is
+broken too when no future meets it and some future still enters its scope.
 *Avoid*: lost, failed, out of reach
 
 **No longer applies** (desideratum):
-A desideratum that the case's path has left without a case to answer, such as an
-acceptance desideratum after a vendor closes the report as not valid: neither met
-nor broken. Comparing options, it counts as not in play; it is never a loss.
+A desideratum that neither of its events has settled and that the case's path has
+left without a case to answer, such as an acceptance desideratum after a vendor
+closes the report as not valid while the vul is not yet public: neither met nor
+broken. Comparing options, it counts as not in play; it is never a loss.
 *Avoid*: moot, irrelevant, out of reach, counts as met
 
 **Likelihood zone**:

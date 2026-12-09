@@ -111,12 +111,22 @@ The Case Owner is the participant that created the case, or that later received 
 | Vendor awareness, fix ready | The vendor | The vendor's status update, `Add(ParticipantStatus)`, with a new fix-path state |
 | Fix deployed | The deployer | A status update with a new deployment state, sent by the deployer, or by the CASE_MANAGER or the Case Owner for the deployer |
 | Public awareness, public exploit, attacks observed | The case | The CASE_MANAGER's own `Add(CaseStatus)`, written when the CASE_MANAGER accepts a participant's report as the state of the case (adoption) |
-| Embargo proposed, accepted, rejected, ended | The case | The proposal's `Invite(EmbargoEvent)`, the answers to the proposal, and the termination's `Update(EmbargoEvent{status: TERMINATED})` |
+| Embargo proposed, accepted, rejected, canceled, ended | The case | The proposal's `Invite(EmbargoEvent)`, the Case Owner's activation or its rejection `Update(EmbargoEvent{status: REJECTED})`, the CASE_MANAGER's cancellation of an abandoned proposal, and the termination's `Update(EmbargoEvent{status: TERMINATED})` |
 | Invited to an embargo | The participant, per embargo | The CASE_MANAGER's `Update(EmbargoConsent)` that sets the participant's consent row to `INVITED`, with the RSVP deadline of the Invite |
 | Consent given, refused, or timed out | The participant, per embargo | The participant's `Accept` or `Reject` of the embargo Invite, or the CASE_MANAGER's `Update(EmbargoConsent)` |
 | A note added or removed | The case | The `Add` or `Remove` of the note |
 | Case closed | The case | The Case Owner's `Leave(VulnerabilityCase)` |
 | Case ownership transferred | The case | The transfer offer, the answer to the offer, and the CASE_MANAGER's `Update(VulnerabilityCase)` that names the new owner |
+
+A proposal leaves the proposed state in one of three ways.
+The Case Owner accepts it, and the embargo starts.
+The Case Owner rejects it.
+Or the proposal is canceled: the CASE_MANAGER abandons it when the case becomes public, an exploit is public, or attacks are observed (EMB-16-001), or the end of the embargo in force closes it (EP-08-004).
+A cancellation is not a decision about the proposal's terms, so a measure keeps it apart from a rejection.
+
+Every embargo carries its end time.
+The proposal also carries the proposer's ledger position: the last entry that the proposer held when it sent the proposal (SYNC-18-001).
+That position shows what the proposer could see of the case, such as which embargo was in force.
 
 The ledger is thus a history of the case in time order.
 The ledger records every change to report status, embargo, consent, participants, and case status.
@@ -233,10 +243,11 @@ The gaps in this section limit some measures.
 The Case Owner creates the case after it receives the report.
 The [RM model](../process_models/rm/index.md) gives each participant a report state, such as Received, Valid, Accepted, Deferred, or Closed.
 The creation sequence puts the Case Owner at RM Received (CM-14-009), and puts the reporter at RM Accepted (CM-14-012).
+A Case Owner with the Vendor role is also Vendor Aware in that first status, because the report is how the Case Owner learned of the vulnerability (VP-03-002).
 The CASE_MANAGER commits these two statuses during the creation sequence.
 Thus the commit stamps of these two statuses show the creation time, not the time of each event.
 
-For the Case Owner, the time of report receipt ($\evR$) is the creation time.
+For the Case Owner, the time of report receipt ($\evR$) is the creation time, and so is the time of vendor awareness ($\evV$) for a Case Owner with the Vendor role.
 The time that the Case Owner actually received the report stays with the Case Owner, outside the case ledger.
 The time on the report gives a bound on how long the Case Owner held the report ([Awareness Before Exposure](awareness_before_exposure.md#timing)).
 For the reporter, report acceptance ($\evAc$) is not a decision, so $\evAc$ has no interval to measure.
@@ -407,6 +418,11 @@ For embargo times, the measure connects the embargo register and the consent row
     Each event in the history names its kind, and the participant it belongs to or the case.
     Each event also names the semantic type and log index of the entry that recorded it, the commit stamp, and the claimed time in a separate field.
     Each event carries the labels of the data gaps on this page that affect its time, and a deadline when the ledger records one that bounds the time.
+    An embargo proposal event names its proposer and carries the proposed end time and the proposer's ledger position (CEH-04-024, CEH-04-026).
+    An embargo start event carries the end time of the embargo that started (CEH-04-027).
+    A proposal that is rejected or canceled gives one rejection or cancellation event, which names the actor that rejected or canceled it (CEH-04-025).
+    When only a later copy of the case shows the proposal closed, as in a merged ledger that lacks the step, the event names the actor that sent that copy instead.
+    A relayed copy of a rejection or a cancellation gives no second event.
     The history lists every entry that named a state behind the state already reached, and it records no event for that state.
     `vultron-case-history` (`vultron/measure/history/cli.py`) writes the event history of a case from the ledger files it is given, as JSON for a program or as a Markdown table for a person.
     The table names each actor and object by a display name, never by a bare identifier.

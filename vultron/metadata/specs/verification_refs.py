@@ -26,9 +26,13 @@ can be read off the tree:
   ``protocol`` or ``foundation`` requirement names test files, at least one of
   them carries ``@pytest.mark.spec("<ID>")``. A clause naming no test file is
   left to the SR-05-005 marker guard.
+- **An implementer-kind clause names a test file, not only a directory**
+  (MS-10-009). A ``protocol`` or ``foundation`` clause such as "integration
+  tests in ``test/demo/`` confirm ..." names no check a reader can find, and
+  it slips past the marker check above, which reads only files.
 
-``spec-lint`` reports the first check corpus-wide as a hard error. The second
-has a backlog, so it is held back two ways instead: ``spec-lint
+``spec-lint`` reports the first and third checks corpus-wide as hard errors.
+The second has a backlog, so it is held back two ways instead: ``spec-lint
 --changed-since REF`` fails each requirement the branch changed (see
 :func:`changed_requirement_ids`), and a growth guard under
 ``test/architecture/`` fails each requirement a PR adds to the set.
@@ -60,9 +64,12 @@ TEST_ROOTS: tuple[str, ...] = ("test", "integration_tests")
 _PY_REF_RE = re.compile(
     r"(?<![\w./-])((?:[\w.-]+/)*[\w.-]+\.py)((?:::[\w]+(?:\[[^\]\s]*\])?)+)?"
 )
+#: The test roots as one regex alternation, so the path patterns below
+#: follow :data:`TEST_ROOTS`.
+_ROOTS_ALT = "|".join(map(re.escape, TEST_ROOTS))
 #: A directory under a test root, written with its trailing slash.
 _DIR_REF_RE = re.compile(
-    r"(?<![\w./-])((?:test|integration_tests)/[\w./-]*/)(?![\w.-])"
+    rf"(?<![\w./-])((?:{_ROOTS_ALT})/[\w./-]*/)(?![\w.-])"
 )
 #: A bare ``test_<name>`` token. Not part of a path or node (no ``/``, ``.``
 #: or ``:`` before it), not a file or attribute (no ``.x`` after it). A
@@ -303,6 +310,73 @@ def check_test_refs(
     return errors
 
 
+#: A directory under a test root, with or without a trailing slash:
+#: ``test/``, ``test/demo``, ``integration_tests/x/``. Its last segment has
+#: no extension, so a file (``test/fixtures/case.json``, ``run_demo.sh``) or
+#: a glob (``test/pkg/test_*.py``) is not a directory; a full stop that ends
+#: the sentence is not part of the path.
+_TEST_DIR_RE = re.compile(
+    rf"(?<![\w./-])((?:{_ROOTS_ALT})/(?:[\w.-]+/)*[\w-]*)(?![\w/*-]|\.\w)"
+)
+#: The basename of a module pytest collects as tests. A ``conftest.py`` or a
+#: ``_helpers.py`` holds no test, so naming one names no check.
+_TEST_MODULE_RE = re.compile(r"^(?:test_[\w.-]*|[\w.-]*_test)\.py$")
+
+
+def _named_test_dirs(text: str) -> list[str]:
+    """Test directories *text* names, in order, without repeats."""
+    return list(dict.fromkeys(_TEST_DIR_RE.findall(text)))
+
+
+def _names_a_test_module(text: str) -> bool:
+    """Whether *text* names a test module, whether or not it exists yet.
+
+    A module counts when pytest would collect it as tests: a ``test_*.py``
+    or ``*_test.py`` basename, named bare or under a :data:`TEST_ROOTS`
+    root. ``vultron/foo_test.py`` is a source file. A missing file is
+    MS-15-001's finding, and a spec written before its test may suppress
+    that one (``phantom_path_ref``), so existence is not read here.
+    """
+    return any(
+        _TEST_MODULE_RE.match(ref.rsplit("/", 1)[-1])
+        and ("/" not in ref or ref.split("/", 1)[0] in TEST_ROOTS)
+        for ref, _node in _PY_REF_RE.findall(text)
+    )
+
+
+def directory_only_problem(spec_id: str, spec: Spec) -> str | None:
+    """The error for a clause that names a test directory and no test module.
+
+    Only :data:`IMPLEMENTER_KINDS` are held to this, the kinds the MS-10-011
+    marker check holds. A clause that names a
+    test module, or no test directory, passes. A source file, a
+    ``conftest.py`` or a helper module is not a test module. Whether a named
+    module exists is MS-15-001's finding, and whether it carries the marker
+    is MS-10-011's.
+    """
+    text = spec.verification
+    if spec.kind not in IMPLEMENTER_KINDS or not text:
+        return None
+    dirs = _named_test_dirs(text)
+    if not dirs or _names_a_test_module(text):
+        return None
+    return (
+        f"{spec_id}: kind={spec.kind.value} verification names no test "
+        f"file, only {', '.join(f'`{d}`' for d in dirs)} (MS-10-009). "
+        f"Name the test file that carries "
+        f'@pytest.mark.spec("{spec_id}") and say what it asserts.'
+    )
+
+
+def check_directory_only_clauses(registry: SpecRegistry) -> list[str]:
+    """Hard errors for every :func:`directory_only_problem` in the corpus."""
+    return [
+        problem
+        for spec_id, spec in sorted(registry.all_specs.items())
+        if (problem := directory_only_problem(spec_id, spec)) is not None
+    ]
+
+
 def named_tests_lack_marker(
     spec_id: str, spec: Spec, index: SuiteIndex
 ) -> bool:
@@ -380,8 +454,10 @@ __all__ = [
     "SuiteIndex",
     "IndexedTestFile",
     "changed_requirement_ids",
+    "check_directory_only_clauses",
     "check_test_refs",
     "clause_refs",
+    "directory_only_problem",
     "index_module",
     "marker_problem",
     "named_tests_lack_marker",

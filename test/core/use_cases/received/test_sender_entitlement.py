@@ -730,6 +730,7 @@ def test_reject_from_a_sender_that_is_not_the_recorded_invitee_is_refused(
 
 @pytest.mark.spec("CM-16-019")
 @pytest.mark.spec("HP-01-006")
+@pytest.mark.spec("CM-02-005")
 def test_recommendation_accept_from_non_owner_is_refused() -> None:
     """The Accept comes from a participant that is not the Case Owner.
 
@@ -774,6 +775,7 @@ def _seed_impostor_participant(dl: SqliteDataLayer) -> None:
 
 @pytest.mark.spec("CM-16-019")
 @pytest.mark.spec("HP-01-006")
+@pytest.mark.spec("CM-02-005")
 def test_recommendation_reject_from_non_owner_is_refused() -> None:
     """The Reject comes from a participant that is not the Case Owner.
 
@@ -1556,6 +1558,7 @@ def test_embargo_reject_from_a_non_invitee_is_refused(
 )
 @pytest.mark.spec("MSM-07-027")
 @pytest.mark.spec("MSM-07-030")
+@pytest.mark.spec("CM-02-005")
 def test_owner_embargo_decision_from_a_non_owner_is_refused(
     cm_store: SqliteDataLayer,
     owned_case: VulnerabilityCase,
@@ -1670,6 +1673,7 @@ def _terminate_as(
 @pytest.mark.spec("HP-01-006")
 @pytest.mark.spec("VP-11-012")
 @_TERMINATION_AUTHORITY_STATES
+@pytest.mark.spec("CM-02-005")
 def test_embargo_termination_from_a_non_owner_is_refused(
     cm_store: SqliteDataLayer,
     owned_case: VulnerabilityCase,

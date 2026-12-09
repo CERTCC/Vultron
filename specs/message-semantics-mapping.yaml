@@ -1723,11 +1723,33 @@ groups:
       ledger entry and sends no act of its own for it. When it replaces an embargo in
       force, the MSM-07-005 consent rule settles the rows.
     verification: >-
-      Unit tests in `test/core/use_cases/received/` assert that the Case Owner's
-      `Update(EmbargoEvent{status: ACTIVE})` at the CASE_MANAGER activates the proposal,
-      commits the Owner's act as the entry, refuses an Update that changes a term, and
-      carries signatories over to a shorter revision, and that a replica replaying the
-      committed entry converges.
+      In `test/core/use_cases/received/test_embargo_owner_decision.py`,
+      `test_the_owners_update_is_the_entry_and_the_manager_sends_no_act` asserts that
+      the CASE_MANAGER commits the Case Owner's `Update(EmbargoEvent{status: ACTIVE})`
+      itself as the one ledger entry and queues no act of its own, and
+      `test_an_update_that_changes_a_term_is_refused_uncommitted` asserts that an
+      `Update` that changes a term is refused and commits nothing.
+      `test/core/services/embargo_lifecycle/test_activation_decision.py` asserts that
+      the decision to activate a revision names an `ACTIVATE` step, states EM moving
+      from `REVISE` to `ACTIVE`, and carries signatories over to a shorter revision
+      (`test_a_shorter_revision_names_the_step_the_owner_and_each_carry_over`), and
+      refuses an embargo that is not an open proposal
+      (`test_an_embargo_that_is_not_an_open_proposal_is_refused`).
+      `test_a_declined_owner_agrees_on_the_replica` in
+      `test/core/behaviors/sync/nodes/test_embargo_activation_effect.py` asserts that a
+      replica copying the entry records the owner's agreement.
+      `test_the_owners_activation_activates_the_embargo_in_the_register` in
+      `test/core/use_cases/received/test_cm_embargo_acceptance.py` asserts that the
+      CASE_MANAGER's applying the owner's activation of a revision leaves the revision
+      `ACTIVE`, the embargo it replaces `SUPERSEDED` and EM `ACTIVE`, and that a replica
+      reaches the same register from the ledger broadcast.
+      `test_the_activation_and_the_supersede_are_one_register_step` in
+      `test/core/use_cases/received/test_msm07_activation_supersedes_in_one_step.py`
+      records every embargo-register step applied while the CASE_MANAGER handles the
+      owner's activation of a revision, and again while a replica copies it from the
+      ledger. It asserts that every step that activates the revision also supersedes the
+      embargo in force, that no step leaves a register with only one of the two moved,
+      and that the decision is committed as a single `activate_embargo_on_case` entry.
     relationships:
     - rel_type: uses_definition
       spec_id: VAM-05-008
@@ -1882,9 +1904,26 @@ groups:
       Keeping the two apart lets the owner keep the prior terms without declining them
       (ADR-0122).
     verification: >-
-      Unit tests in `test/core/use_cases/received/` assert that the Case Owner's
-      `Update(EmbargoEvent{status: REJECTED})` at the CASE_MANAGER rejects the proposal,
-      refuses an Update that changes a term, and leaves another open proposal open.
+      In `test/core/use_cases/received/test_embargo_owner_decision.py`,
+      `test_the_owners_update_is_the_entry_and_the_manager_sends_no_act` asserts that
+      the CASE_MANAGER commits the Case Owner's `Update(EmbargoEvent{status: REJECTED})`
+      itself as the one ledger entry,
+      `test_the_case_manager_applies_and_commits_the_owners_rejection` asserts that EM
+      ends `NONE` (ER) or `ACTIVE` (EJ) with no proposal open, without checking which
+      embargo is in force, and
+      `test_an_update_that_changes_a_term_is_refused_uncommitted` asserts that an
+      `Update` that changes a term is refused and commits nothing.
+      `TestReceivedRejection` in
+      `test/core/use_cases/received/test_embargo_activation_copy.py` asserts that the
+      rejected revision ends `REJECTED` with the prior embargo still in force
+      (`test_the_reject_is_the_only_entry`), and that another open revision keeps EM at
+      `REVISE` until the last one is rejected (`test_with_several_proposals_open`).
+      `test_a_replica_follows_the_owners_rejection_of_a_revision_after_disclosure` in
+      `test/core/use_cases/received/test_ledger_replay_convergence.py` asserts that a
+      rejection after disclosure also ends the embargo and that the replica reaches the
+      same register. `test_an_owner_decision_on_no_open_proposal_gets_the_notice` in
+      `test/core/use_cases/received/test_embargo_refusal_notice.py` asserts that a
+      decision on no open proposal is refused with a notice and commits nothing.
     relationships:
     - rel_type: uses_definition
       spec_id: VAM-05-009
