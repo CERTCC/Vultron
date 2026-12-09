@@ -38,8 +38,9 @@ from vultron.metadata.specs.docs_render import requirement_callout; print(requir
 Every object an Activity embeds carries its own `id` too, at any depth, and a receiver refuses a message that embeds one without it.
 An object inside a case preview is the exception: the preview shows what its sender chose, so the receiver reads such an object as sent, with or without its `id` or `published` ([MV-12-006](requirements/messages.md#mv-12-006)).
 A Link, such as a `Mention` in `tag`, is not an object: it needs no `id` and names its resource by `href`.
-Every `id`, every `href`, and every reference to another object given as a string is a full URI, such as `https://…` or `urn:uuid:…`, at any depth.
+Every `id`, every `href`, and every ActivityStreams property that names another object by a string, such as `actor`, `object` or `to`, holds a full URI, such as `https://…` or `urn:uuid:…`, at any depth.
 A receiver refuses a message that holds any other string there, such as `vendor`, and names where each one sits ([MV-05-001](requirements/foundation.md#mv-05-001)).
+The public collection's short name `Public` is the one exception, because ActivityStreams defines it as a spelling of that collection's URI.
 
 Every whole object an Activity embeds, at any depth, also carries the `published` timestamp its author stamped on it, except an actor profile, a collection or an embargo consent row; a typed reference is not a whole object, and the case preview it may carry is a projection of the object it names.
 A receiver refuses a message that embeds one without it, and names where the object sits.

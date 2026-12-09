@@ -29,7 +29,11 @@ from vultron.wire.as2.errors import (
     VultronParseValidationError,
 )
 from vultron.wire.as2.parser import parse_activity
-from vultron.wire.as2.reference_uris import non_uri_references
+from vultron.wire.as2.reference_uris import (
+    AS2_PUBLIC_ADDRESSES,
+    non_uri_references,
+    reference_keys,
+)
 
 _WELL_FORMED: dict[str, Any] = {
     "@context": "https://www.w3.org/ns/activitystreams",
@@ -183,14 +187,79 @@ def test_a_blank_reference_is_still_refused_as_blank(field: str) -> None:
     assert not isinstance(refused.value, VultronParseNonUriError)
 
 
+@pytest.mark.spec("MV-05-001")
 def test_a_set_aside_key_is_not_read() -> None:
     """A key no vocabulary names is set aside unjudged (MV-11-004)."""
     parse_activity({**_WELL_FORMED, "vendorNickname": {"id": "vendor"}})
 
 
+@pytest.mark.spec("MV-05-001")
 @pytest.mark.parametrize(
     "key", ["@context", "payloadSnapshot", "payload_snapshot"]
 )
 def test_a_value_that_is_not_an_as2_object_is_not_read(key: str) -> None:
     """The JSON-LD context and an opaque payload hold no AS2 reference."""
     assert non_uri_references({key: {"id": "vendor", "to": ["x"]}}) == ()
+
+
+#: The keys outside #7052 AC-1 that also name another object, and the field
+#: spelling of each AC-1 key that has one, with the wire key it replaces.
+_OTHER_KEYS = (
+    ("result", None),
+    ("generator", None),
+    ("tag", None),
+    ("location", None),
+    ("attachment", None),
+    ("icon", None),
+    ("image", None),
+    ("url", None),
+    ("replies", None),
+    ("id_", "id"),
+    ("object_", "object"),
+    ("in_reply_to", "inReplyTo"),
+    ("attributed_to", "attributedTo"),
+)
+
+
+@pytest.mark.spec("MV-05-001")
+@pytest.mark.parametrize(("key", "replaces"), _OTHER_KEYS)
+def test_every_reference_key_and_spelling_is_read(
+    key: str, replaces: str | None
+) -> None:
+    """Each derived key is checked, in its field spelling too."""
+    body = {k: v for k, v in _WELL_FORMED.items() if k != replaces}
+    body[key] = "vendor"
+
+    with pytest.raises(VultronParseNonUriError) as refused:
+        parse_activity(body)
+
+    assert refused.value.references == (
+        NonUriReference(path=key, value="vendor"),
+    )
+
+
+@pytest.mark.spec("MV-05-001")
+def test_the_reference_keys_are_derived_from_the_as2_roots() -> None:
+    """The derived set is the id, href and every AS2 object-or-link property.
+
+    Pinned, so a change to the root classes' annotations that moves the set
+    shows here (ARCH-23-004).
+    """
+    camel = {"attributedTo", "inReplyTo"}
+    snake = {"id_", "object_", "attributed_to", "in_reply_to"}
+    assert reference_keys() == (
+        set(_URI_FIELDS)
+        | {key for key, _ in _OTHER_KEYS}
+        | {"href"}
+        | camel
+        | snake
+    )
+
+
+@pytest.mark.spec("MV-05-001")
+@pytest.mark.parametrize("address", sorted(AS2_PUBLIC_ADDRESSES))
+def test_the_public_collection_is_read_in_each_as2_spelling(
+    address: str,
+) -> None:
+    """``Public`` has no scheme but names the public collection's IRI."""
+    parse_activity({**_WELL_FORMED, "cc": [address]})

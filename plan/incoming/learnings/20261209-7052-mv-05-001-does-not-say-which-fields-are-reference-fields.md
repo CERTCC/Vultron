@@ -16,7 +16,7 @@ range is an object or a link (`instrument`, `result`, `audience`, `generator`,
 Link's `href`, at the parse edge and the fetch edge. Both widenings were
 queued for the maintainer because the requirement does not decide them.
 
-**Evidence.** `vultron/wire/as2/reference_uris.py` (`REFERENCE_KEYS`);
+**Evidence.** `vultron/wire/as2/reference_uris.py` (`reference_keys()`);
 the AC-1 field list of #7052; the queued items in the #7052 PR body.
 
 **Corroboration to look for.** A later change to the key set, or a Vultron

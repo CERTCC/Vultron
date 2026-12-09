@@ -67,12 +67,12 @@ from vultron.wire.as2.errors import (
     VultronParseError,
     VultronParseMissingPublishedError,
 )
-from vultron.wire.as2.parser import refuse_missing_claimed_time
 from vultron.wire.as2.reference_uris import refuse_non_uri_references
 from vultron.wire.as2.unknown_keys import (
     partition_unknown_keys,
     report_set_aside,
 )
+from vultron.wire.as2.validation_faults import refuse_missing_claimed_time
 
 # parse_fetched_object types a body by WIRE_TYPE_MAP, which these packages
 # fill on import.  Without them a fetched ``Person`` is unknown, or parses as
