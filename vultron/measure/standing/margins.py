@@ -51,6 +51,7 @@ from vultron.measure.history import (
     IntervalForm,
     IntervalOrder,
     case_event_interval,
+    close_of,
     scope_of,
 )
 from vultron.measure.scoring import CaseRecord, exit_end
@@ -336,6 +337,21 @@ def desideratum_margin(
     return margin.model_copy(update={"missing": own})
 
 
+def cut_off(
+    events: Sequence[CaseEvent], kind: EventKind, participant: str
+) -> bool:
+    """Whether a close in *events* stops an event of *kind* from being
+    recorded: *participant*'s report close or the case close for one of the
+    participant's own events, the case close alone for a case event
+    (CEH-07-003).
+
+    Raises:
+        ValueError: *kind* is an event the history does not record.
+    """
+    end = _interval_end(_recorded(kind), participant)
+    return close_of(events, end) is not None
+
+
 def first_recorded(
     events: Sequence[CaseEvent], kind: EventKind, participant: str
 ) -> int | None:
@@ -485,6 +501,7 @@ __all__ = [
     "MarginForm",
     "MissingEntry",
     "desiderata_margins",
+    "cut_off",
     "desideratum_margin",
     "event_margin",
     "first_recorded",

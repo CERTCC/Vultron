@@ -25,11 +25,10 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from vultron.enums.roles import CVDRole
+from vultron.enums.roles import CVDRole, cvd_roles_named
 from vultron.measure.history import (
     CaseEventHistory,
     CaseEventKind,
-    EventKind as RecordKind,
 )
 from vultron.measure.profiles.model import (
     LimitCheck,
@@ -45,6 +44,7 @@ from vultron.measure.profiles.verdicts import (
 )
 from vultron.measure.standing import (
     DesideratumMargin,
+    cut_off,
     desideratum_margin,
     event_margin,
     first_recorded,
@@ -116,13 +116,14 @@ class ProfileReading(BaseModel):
 
 
 def held_roles(history: CaseEventHistory, participant: str) -> set[CVDRole]:
-    """Every CVD role *participant* holds at any entry of *history*."""
+    """Every CVD role *participant* holds at an entry of *history* after it
+    joined the case.  An invitee that never accepted its invitation holds
+    no role a duty attaches to (CEH-10-005)."""
     return {
-        CVDRole[role]
+        role
         for record in history.participant_roles
-        if record.participant == participant
-        for role in record.roles
-        if role in CVDRole.__members__
+        if record.participant == participant and record.joined
+        for role in cvd_roles_named(record.roles)
     }
 
 
@@ -150,11 +151,16 @@ def _judge(
     as_of: datetime,
     unobservable: AbstractSet[CaseEventKind],
 ) -> EntryVerdict:
-    """*entry*'s verdict for *participant*'s case."""
-    if entry.needs:
-        return EntryVerdict(key=entry.key, needs=entry.needs)
+    """*entry*'s verdict for *participant*'s case.
+
+    The role is read first: a duty of another role does not apply to the
+    participant, whatever events it needs.  Then an entry that needs an
+    event no case records gives no verdict (CEH-10-007).
+    """
     if entry.role not in held_roles(history, participant):
         return EntryVerdict(key=entry.key, verdict=Verdict.DOES_NOT_APPLY)
+    if entry.needs:
+        return EntryVerdict(key=entry.key, needs=entry.needs)
     unmet = _unmet_condition(history, entry, participant, unobservable)
     if unmet is not None:
         return EntryVerdict(key=entry.key, verdict=unmet)
@@ -167,8 +173,12 @@ def _judge(
             as_of=as_of,
             unobservable=unobservable,
         )
-        closed = bool(history.of_kind(RecordKind.CASE_CLOSED))
-        verdict = ordering_verdict(margin, closed=closed)
+        (ordering,) = check.ordered.query.orderings
+        both_cut_off = all(
+            cut_off(history.events, end.kind, participant)
+            for end in (ordering.before, ordering.after)
+        )
+        verdict = ordering_verdict(margin, cut_off=both_cut_off)
     elif isinstance(check, LimitCheck):
         start, end = check.start, check.end
         if isinstance(start, UnrecordedEvent) or isinstance(
@@ -185,7 +195,11 @@ def _judge(
             clock=check.clock,
             unobservable=unobservable,
         )
-        verdict = limit_verdict(margin, check)
+        verdict = limit_verdict(
+            margin,
+            check,
+            start_cut_off=cut_off(history.events, start, participant),
+        )
     else:  # pragma: no cover - an entry with no check needs an event
         raise TypeError(f"entry {entry.key} has nothing to judge")
     return EntryVerdict(key=entry.key, verdict=verdict, margin=margin)

@@ -175,8 +175,8 @@ def test_each_kind_of_missing_event_is_named(
     entries that name them."""
     words = {
         "a report to an authority": "coordinating CSIRT and ENISA",
-        "a warning to some users only": "only some users",
-        "a mitigation that is not a fix": "a mitigation that is not a fix",
+        "a warning to some users only": "the impacted users only",
+        "a mitigation that is not a fix": "a fix or a mitigation",
     }[missing]
     for key in keys:
         assert any(words in e.name for e in CRA.entry(key).needs), key
@@ -213,3 +213,20 @@ def test_every_judged_entry_is_an_ordering_and_applies_to_vendors() -> None:
     for key in JUDGED:
         assert isinstance(CRA.entry(key).check, OrderingCheck)
     assert {e.role for e in CRA.entries} == {"vendor"}
+
+
+@pytest.mark.spec("CEH-10-005")
+def test_a_reporter_has_no_case_to_answer_even_for_unjudged_duties() -> None:
+    """The role is read before the needed events: a vendor's reporting duty
+    does not apply to a reporter, rather than asking it for a report."""
+    from test.measure.profiles._cases import REPORTER
+
+    reading = evaluate_profile(
+        CRA,
+        history(*_BADLY, roles={REPORTER: ("REPORTER",)}),
+        REPORTER,
+        as_of=at(50),
+    )
+    for verdict in reading.verdicts:
+        assert verdict.verdict is Verdict.DOES_NOT_APPLY, verdict.key
+        assert verdict.needs == ()

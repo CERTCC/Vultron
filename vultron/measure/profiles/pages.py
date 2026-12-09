@@ -145,8 +145,10 @@ def shows(entry: ProfileEntry) -> str:
     """Whether a case gives *entry* a verdict, or which events it needs."""
     if not entry.needs:
         return "A verdict."
-    needed = "; ".join(event.name for event in entry.needs)
-    return f"No verdict: no case records {needed}."
+    names = [event.name for event in entry.needs]
+    if len(names) == 1:
+        return f"No verdict: no case records {names[0]}."
+    return f"No verdict: no case records any of these: {'; '.join(names)}."
 
 
 def profile_markdown(profile: Profile) -> str:

@@ -29,19 +29,17 @@ from __future__ import annotations
 
 from vultron.measure.profiles.model import Profile
 
-#: The event a vendor's reports to the authorities would need.
+#: The events the CRA's reporting duties need that no case records: the
+#: reports to the authorities, a mitigation (the case records only a fix, F,
+#: so not when the first measure of either kind was available), and a
+#: warning that reaches some users only.
 _EARLY_WARNING = "an early warning to the coordinating CSIRT and ENISA"
 _NOTIFICATION = (
     "a vulnerability notification to the coordinating CSIRT and ENISA"
 )
 _FINAL_REPORT = "a final report to the coordinating CSIRT and ENISA"
-_MEASURE_AVAILABLE = (
-    "the availability of a corrective or mitigating measure, which may be "
-    "a mitigation that is not a fix"
-)
-_USERS_INFORMED = (
-    "a warning to the impacted users, which may reach only some users"
-)
+_MEASURE_AVAILABLE = "the first availability of a fix or a mitigation"
+_USERS_INFORMED = "a warning to the impacted users only"
 
 CRA: Profile = Profile.model_validate(
     {

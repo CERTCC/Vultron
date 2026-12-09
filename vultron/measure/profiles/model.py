@@ -47,7 +47,7 @@ from vultron.measure.baselines import (
     desideratum_by_notation,
 )
 from vultron.measure.history import IntervalClock
-from vultron.measure.standing import RECORDED_KINDS
+from vultron.measure.standing import RECORDED_KINDS, recorded_kind
 from vultron.primitives import NonEmptyString
 
 type Limit = Annotated[
@@ -181,8 +181,10 @@ class LimitCheck(BaseModel):
             and self.at_least > self.at_most
         ):
             problems.append("the lower bound is above the upper bound")
-        if self.start == self.end:
-            problems.append("a limit runs between two different events")
+        if self.start == self.end or _one_recorded_kind(self.start, self.end):
+            problems.append(
+                "a limit runs between two different kinds of recorded event"
+            )
         if problems:
             raise ValueError("; ".join(problems))
         return self
@@ -202,6 +204,14 @@ class LimitCheck(BaseModel):
         if self.at_least is not None and length < self.at_least:
             return False
         return self.at_most is None or length <= self.at_most
+
+
+def _one_recorded_kind(start: End, end: End) -> bool:
+    """Whether *start* and *end* read as one kind of recorded event, as two
+    causes of embargo exit do, which no interval can run between."""
+    if isinstance(start, UnrecordedEvent) or isinstance(end, UnrecordedEvent):
+        return False
+    return recorded_kind(start) == recorded_kind(end)
 
 
 type Check = Annotated[OrderingCheck | LimitCheck, Field(discriminator="type")]

@@ -111,6 +111,10 @@ def embargo_exit(
     )
 
 
+def report_closed(log_index: int, participant: str = VENDOR) -> CaseEvent:
+    return event(EventKind.REPORT_CLOSED, log_index, participant=participant)
+
+
 def case_closed(log_index: int) -> CaseEvent:
     return event(EventKind.CASE_CLOSED, log_index)
 

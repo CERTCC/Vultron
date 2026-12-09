@@ -44,7 +44,8 @@ class Verdict(StrEnum):
     #: The recorded events do not decide it yet.
     OPEN = "open"
     #: It has no case to answer: its role is not held, a condition is not
-    #: recorded, or a limit's start never happened.
+    #: recorded, a limit's start never happened (a close stops it from being
+    #: recorded), or an ordering's two events never happened.
     DOES_NOT_APPLY = "does not apply"
     #: The case cannot say: an end is unobservable, a time is missing on the
     #: chosen clock, or a close stopped the case recording before the limit
@@ -52,7 +53,9 @@ class Verdict(StrEnum):
     UNKNOWN = "unknown"
 
 
-def limit_verdict(margin: DesideratumMargin, limit: LimitCheck) -> Verdict:
+def limit_verdict(
+    margin: DesideratumMargin, limit: LimitCheck, *, start_cut_off: bool
+) -> Verdict:
     """*margin*, from *limit*'s start to its end, judged against *limit*
     (CEH-10-003).
 
@@ -63,14 +66,16 @@ def limit_verdict(margin: DesideratumMargin, limit: LimitCheck) -> Verdict:
       upper bound; met once it reaches a lower bound with no upper bound,
       since a later end only lengthens it; otherwise open, or unknown when
       a close stopped the end from being recorded.
-    * The start not recorded: does not apply.
+    * The start not recorded: does not apply when *start_cut_off*, a close
+      having stopped it from being recorded, else open, since a later start
+      can still decide it.
     * An end unobservable, or without a time on the limit's clock: unknown.
     """
     form = margin.form
     if form is MarginForm.UNKNOWN:
         return Verdict.UNKNOWN
     if form in (MarginForm.NOT_SEEN, MarginForm.AT_MOST):
-        return Verdict.DOES_NOT_APPLY
+        return Verdict.DOES_NOT_APPLY if start_cut_off else Verdict.OPEN
     length = _length(margin)
     if form is MarginForm.MARGIN:
         return Verdict.MET if limit.within(length) else Verdict.MISSED
@@ -81,7 +86,7 @@ def limit_verdict(margin: DesideratumMargin, limit: LimitCheck) -> Verdict:
     return Verdict.OPEN if margin.close is None else Verdict.UNKNOWN
 
 
-def ordering_verdict(margin: DesideratumMargin, *, closed: bool) -> Verdict:
+def ordering_verdict(margin: DesideratumMargin, *, cut_off: bool) -> Verdict:
     """*margin*, of an ordering desideratum, as a verdict (CEH-10-004).
 
     Read by log order, as the desiderata are, so one entry recording both
@@ -89,15 +94,15 @@ def ordering_verdict(margin: DesideratumMargin, *, closed: bool) -> Verdict:
 
     * the first event came first, with or without the second: met;
     * the second came first, or with the first: missed;
-    * neither is recorded: does not apply when the case is *closed*, so
-      neither can still be recorded, else open;
+    * neither is recorded: does not apply when *cut_off*, a close having
+      stopped both from being recorded, else open;
     * an event is one the source cannot observe: unknown.
     """
     form = margin.form
     if form is MarginForm.UNKNOWN:
         return Verdict.UNKNOWN
     if form is MarginForm.NOT_SEEN:
-        return Verdict.DOES_NOT_APPLY if closed else Verdict.OPEN
+        return Verdict.DOES_NOT_APPLY if cut_off else Verdict.OPEN
     if form is MarginForm.AT_LEAST:
         return Verdict.MET
     if form is MarginForm.AT_MOST:

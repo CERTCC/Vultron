@@ -71,12 +71,13 @@ Each entry gives one verdict:
 
 - **Met**: the recorded events satisfy the entry, and nothing recorded later can change that.
 - **Missed**: the recorded events break the entry.
-- **Open**: the recorded events do not decide it yet. For a limit, the end event has not happened and the limit has not passed.
-- **Does not apply**: the entry has no case to answer, because the participant does not hold its role, a condition is not recorded, or a limit's start event never happened.
+- **Open**: the recorded events do not decide it yet. For a limit, the end event has not happened and the limit has not passed, or the start event has not happened and can still be recorded.
+- **Does not apply**: the entry has no case to answer, because the participant does not hold its role, a condition is not recorded, a limit's start event never happened (a close stopped it from being recorded), or neither event of an ordering can still be recorded.
 - **Unknown**: the case cannot say, because an event is one the source cannot observe, a time is missing on the chosen clock, or a close stopped the case recording before the limit could decide.
 
 The ordering verdict and the limit check read the same signed margin as the desiderata margins do, from the interval query (CEH-07).
 The interval query itself still judges nothing against a limit (CEH-07-010).
+A verdict reads the recorded events only, as a margin does: an event that the desiderata scoring places where the ledger records none is not read.
 The profile is a separate layer that reads it.
 
 ### What a verdict means

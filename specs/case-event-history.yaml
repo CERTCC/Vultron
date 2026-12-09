@@ -2775,15 +2775,18 @@ groups:
       recorded before its second, by log order.
     rationale: >-
       The desiderata are scored by log order, and a profile's verdict must agree
-      with the score of the same desideratum. One entry that records both events
-      gives neither event first, so it does not meet the ordering.
+      with the desideratum's margin over the same recorded events. One entry that
+      records both events gives neither event first, so it does not meet the
+      ordering.
     verification: >-
       `test/measure/profiles/test_verdicts.py::test_an_ordering_gives_each_verdict`
       asserts each verdict of an ordering,
       `test/measure/profiles/test_verdicts.py::test_an_ordering_reads_log_order_so_one_entry_recording_both_misses`
       that a tie misses it, and
       `test/measure/profiles/test_verdicts.py::test_an_ordering_ignores_commit_stamps_that_run_backwards`
-      that log order decides it.
+      that log order decides it, and
+      `test/measure/profiles/test_verdicts.py::test_an_ordering_reads_the_recorded_events_as_the_margin_does`
+      that the verdict reads the desideratum's margin.
   - id: CEH-10-005
     priority: MUST
     kind: project
@@ -2798,7 +2801,9 @@ groups:
       verdict for a participant or a case that a duty does not cover would count
       against it unfairly.
     verification: >-
-      `test/measure/profiles/test_verdicts.py::test_a_participant_without_the_role_has_no_case_to_answer`
+      `test/measure/profiles/test_verdicts.py::test_a_participant_without_the_role_has_no_case_to_answer`,
+      `test/measure/profiles/test_verdicts.py::test_an_invitee_that_never_joined_holds_no_role`,
+      `test/measure/profiles/test_cra.py::test_a_reporter_has_no_case_to_answer_even_for_unjudged_duties`
       and
       `test/measure/profiles/test_verdicts.py::test_an_entry_does_not_apply_until_its_condition_is_recorded`.
   - id: CEH-10-006

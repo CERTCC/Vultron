@@ -20,6 +20,7 @@ import pytest
 from test.measure.profiles._cases import (
     REPORTER,
     VENDOR,
+    accepted,
     at,
     attacks,
     aware,
@@ -29,10 +30,11 @@ from test.measure.profiles._cases import (
     fix,
     history,
     public,
+    report_closed,
 )
 from vultron.core.models.embargo_termination import TerminationCauseKind
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.measure.history import CaseEvent
+from vultron.measure.history import CaseEvent, ParticipantRoles
 from vultron.measure.profiles import (
     EntryVerdict,
     Profile,
@@ -131,8 +133,17 @@ def _verdict(
         pytest.param((aware(1), fix(12)), 50, Verdict.MISSED, id="past-it"),
         pytest.param((aware(1),), 5, Verdict.OPEN, id="not-yet-passed"),
         pytest.param((aware(1),), 12, Verdict.MISSED, id="passed-no-fix"),
-        pytest.param((), 50, Verdict.DOES_NOT_APPLY, id="no-start"),
-        pytest.param((fix(1),), 50, Verdict.DOES_NOT_APPLY, id="end-only"),
+        pytest.param((), 50, Verdict.OPEN, id="no-start-yet"),
+        pytest.param((fix(1),), 50, Verdict.OPEN, id="end-only-yet"),
+        pytest.param(
+            (case_closed(1),), 50, Verdict.DOES_NOT_APPLY, id="start-never"
+        ),
+        pytest.param(
+            (fix(1), case_closed(2)),
+            50,
+            Verdict.DOES_NOT_APPLY,
+            id="end-only-start-never",
+        ),
         pytest.param(
             (aware(1), case_closed(3)), 50, Verdict.UNKNOWN, id="cut-off"
         ),
@@ -168,7 +179,10 @@ def test_an_upper_bound_cut_off_after_it_passed_is_missed() -> None:
         ),
         pytest.param((fix(1),), 3, Verdict.OPEN, id="not-yet-reached"),
         pytest.param((fix(1),), 6, Verdict.MET, id="reached-no-end"),
-        pytest.param((), 50, Verdict.DOES_NOT_APPLY, id="no-start"),
+        pytest.param((), 50, Verdict.OPEN, id="no-start-yet"),
+        pytest.param(
+            (case_closed(1),), 50, Verdict.DOES_NOT_APPLY, id="start-never"
+        ),
         pytest.param(
             (fix(1), case_closed(2)), 50, Verdict.UNKNOWN, id="cut-off-early"
         ),
@@ -199,6 +213,16 @@ def test_a_lower_bound_gives_each_verdict(
         pytest.param((fix(1), public(12)), 50, Verdict.MISSED, id="too-late"),
         pytest.param((fix(1),), 5, Verdict.OPEN, id="inside-no-end"),
         pytest.param((fix(1),), 12, Verdict.MISSED, id="past-no-end"),
+        pytest.param((), 50, Verdict.OPEN, id="no-start-yet"),
+        pytest.param(
+            (case_closed(1),), 50, Verdict.DOES_NOT_APPLY, id="start-never"
+        ),
+        pytest.param(
+            (fix(1), case_closed(3)), 50, Verdict.UNKNOWN, id="cut-off-inside"
+        ),
+        pytest.param(
+            (fix(1), case_closed(20)), 50, Verdict.MISSED, id="cut-off-past"
+        ),
     ],
 )
 def test_both_bounds_cap_how_long_publication_trails_a_fix(
@@ -225,6 +249,9 @@ def test_both_bounds_cap_how_long_publication_trails_a_fix(
         pytest.param((), Verdict.OPEN, id="neither-case-open"),
         pytest.param(
             (case_closed(1),), Verdict.DOES_NOT_APPLY, id="neither-case-closed"
+        ),
+        pytest.param(
+            (report_closed(1),), Verdict.OPEN, id="neither-only-fix-cut-off"
         ),
     ],
 )
@@ -482,3 +509,64 @@ def test_a_verdict_beside_a_needed_event_or_neither_is_refused() -> None:
             verdict=Verdict.MET,
             needs=(UnrecordedEvent(name="a report"),),
         )
+
+
+@pytest.mark.spec("CEH-10-004")
+def test_an_ordering_does_not_apply_once_a_close_stops_both_of_its_events() -> (
+    None
+):
+    """The vendor's own report close stops its fix, and the case close stops
+    public awareness, so neither can still be recorded (CEH-07-003)."""
+    reading = _verdict("time-to-fix", report_closed(1), case_closed(2))
+    assert reading.verdict is Verdict.DOES_NOT_APPLY
+    found = _verdict("fix-before-public", report_closed(1), case_closed(2))
+    assert found.verdict is Verdict.DOES_NOT_APPLY
+
+
+@pytest.mark.spec("CEH-10-005")
+def test_an_invitee_that_never_joined_holds_no_role() -> None:
+    """A vendor invited but never joined has no case to answer, and once it
+    joins, it does."""
+    events = (aware(1), fix(30))
+
+    def reading(joined: bool) -> Verdict | None:
+        invited = history(*events).model_copy(
+            update={
+                "participant_roles": [
+                    ParticipantRoles(
+                        participant=VENDOR,
+                        log_index=0,
+                        roles=("VENDOR",),
+                        joined=joined,
+                    )
+                ]
+            }
+        )
+        return (
+            evaluate_profile(PROGRAM, invited, VENDOR, as_of=at(50))
+            .verdict("time-to-fix")
+            .verdict
+        )
+
+    assert reading(joined=False) is Verdict.DOES_NOT_APPLY
+    assert reading(joined=True) is Verdict.MISSED
+
+
+@pytest.mark.spec("CEH-10-004")
+def test_an_ordering_reads_the_recorded_events_as_the_margin_does() -> None:
+    """The verdict's margin is the desideratum's margin over the recorded
+    events; an event the scoring places where the ledger records none, such
+    as public awareness at an exploit going public, is not read."""
+    from vultron.measure.baselines import desideratum_by_notation
+    from vultron.measure.standing import desideratum_margin
+
+    events = (accepted(1), event(CSEvent.X, 2), fix(3))
+    found = _verdict("fix-before-public", *events)
+    expected = desideratum_margin(
+        list(events),
+        desideratum_by_notation(r"$\evF_i \prec \evP$"),
+        VENDOR,
+        as_of=at(50),
+    )
+    assert found.margin == expected
+    assert found.verdict is Verdict.MET

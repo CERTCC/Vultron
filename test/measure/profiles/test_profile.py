@@ -16,7 +16,6 @@ refused at construction (CEH-10-002, ADR-0239)."""
 import json
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -82,7 +81,7 @@ _SECOND = json.dumps(
 )
 
 
-def _entry(**fields: Any) -> dict[str, Any]:
+def _entry(**fields: object) -> dict[str, object]:
     return {
         "key": "entry",
         "summary": "An entry.",
@@ -93,7 +92,7 @@ def _entry(**fields: Any) -> dict[str, Any]:
     }
 
 
-def _limit(**fields: Any) -> dict[str, Any]:
+def _limit(**fields: object) -> dict[str, object]:
     return {"type": "limit", "start": "V", "end": "F", **fields}
 
 
@@ -109,7 +108,7 @@ def test_a_second_profile_is_read_from_data_with_no_code_change(
     events = history(aware(1), fix(4), public(9))
     reading = evaluate_profile(second, events, VENDOR, as_of=at(50))
     assert [(v.key, v.verdict) for v in reading.verdicts] == [
-        ("coordinator-informs-vendor", Verdict.DOES_NOT_APPLY),
+        ("coordinator-informs-vendor", Verdict.OPEN),
         ("aware-before-public", Verdict.MET),
         ("advisory", None),
     ]
@@ -145,6 +144,11 @@ def test_a_profile_round_trips_through_json() -> None:
             _limit(end="V", at_most="P1D"), "two different", id="one-event"
         ),
         pytest.param(
+            _limit(start="Ex", end="ExOwn", at_most="P1D"),
+            "two different kinds of recorded event",
+            id="two-exit-causes",
+        ),
+        pytest.param(
             _limit(start="Ep", at_most="P1D"),
             "records no event of kind",
             id="unrecorded-kind",
@@ -159,7 +163,7 @@ def test_a_profile_round_trips_through_json() -> None:
     ],
 )
 def test_a_malformed_check_is_refused(
-    check: dict[str, Any], match: str
+    check: dict[str, object], match: str
 ) -> None:
     with pytest.raises(ValidationError, match=match):
         Profile.model_validate(
