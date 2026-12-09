@@ -107,7 +107,7 @@ def _option(label: int, *goals: GoalJudgment) -> OptionJudgment:
 
 @pytest.mark.spec("SHD-03-007")
 @pytest.mark.parametrize("case", ALL_CASES, ids=str)
-def test_each_option_gives_each_desideratum_in_view_one_of_the_six_states(
+def test_each_option_gives_each_desideratum_of_the_case_one_of_the_six_states(
     case: Case,
 ) -> None:
     judgment = judge_options(case.prefix, case.options)
@@ -369,20 +369,63 @@ def test_every_view_judges_every_desideratum_of_the_case() -> None:
         case_desiderata(0)
 
 
+@pytest.mark.spec("SHD-03-019")
 def test_a_participants_view_lists_only_its_own_options() -> None:
-    """Vendor 2 has no fix yet, so its list holds the fix; vendor 1's, whose
-    fix is ready, does not.  The whole case's view lists both."""
-    fix = Event(_K.F, 2)
+    """Vendor 1's fix is ready and vendor 2's is not: vendor 2's list holds
+    vendor 2's fix, vendor 1's list holds no fix, and the whole case's view
+    shows that vendor 2 can create its fix."""
+    own_fix, other_fix = Event(_K.F, 1), Event(_K.F, 2)
     own = judge_options(_CASE.prefix, viewer=vendor_controller(2))
     other = judge_options(_CASE.prefix, viewer=vendor_controller(1))
     case = judge_options(_CASE.prefix)
-    assert fix in {a.option.event for a in own.options}
-    assert fix not in {a.option.event for a in other.options}
-    assert fix in {a.option.event for a in case.options}
-    assert all(
-        controller(a.option.event) == vendor_controller(2) for a in own.options
-    )
+    assert other_fix in {a.option.event for a in own.options}
+    assert not {own_fix, other_fix} & {a.option.event for a in other.options}
+    assert other_fix in {a.option.event for a in case.options}
+    assert own_fix not in {a.option.event for a in case.options}
+    for viewer, judgment in (
+        (vendor_controller(2), own),
+        (vendor_controller(1), other),
+    ):
+        assert judgment.options
+        assert all(
+            controller(a.option.event) == viewer for a in judgment.options
+        )
     assert {a.option for a in case.options} == set(_CASE.options)
+
+
+@pytest.mark.spec("SHD-03-019")
+def test_the_coordinators_view_lists_only_the_coordinators_options() -> None:
+    judgment = judge_options(_CASE.prefix, viewer=COORDINATOR)
+    assert judgment.options
+    assert all(
+        controller(a.option.event) == COORDINATOR for a in judgment.options
+    )
+    assert {a.option for a in judgment.options} == {
+        m for m in _CASE.options if controller(m.event) == COORDINATOR
+    }
+
+
+def test_a_view_of_nobody_is_refused() -> None:
+    with pytest.raises(ValueError, match="no participant"):
+        judge_options(_CASE.prefix, viewer=NOBODY)
+
+
+@pytest.mark.spec("SHD-03-018")
+def test_the_advice_sorts_needs_and_gives_asks_for_its_own_viewer() -> None:
+    """The advice's viewer sorts each option's needed events and gives its
+    asks; the whole case's view gives none."""
+    (deploy,) = [m for m in _CASE.options if m.event == Event(_K.D, 1)]
+    mine = judge_options(_CASE.prefix, [deploy], viewer=vendor_controller(1))
+    whole = judge_options(_CASE.prefix, [deploy])
+    judgment = mine.of(deploy).judgment
+    assert mine.viewer == vendor_controller(1)
+    assert mine.asks(deploy) == judgment.asks(vendor_controller(1))
+    assert mine.asks(deploy)
+    assert mine.needed_by(deploy, Concern.OTHER) == judgment.needed_by(
+        Concern.OTHER, vendor_controller(1)
+    )
+    assert whole.asks(deploy) == ()
+    assert whole.needed_by(deploy, Concern.OTHER) == ()
 
 
 def test_an_option_that_is_no_step_from_the_case_is_refused() -> None:

@@ -165,8 +165,8 @@ def beats(x: OptionJudgment, y: OptionJudgment) -> bool:
 
 
 def is_no_harm(judgment: OptionJudgment) -> bool:
-    """Whether the option meets or raises a desideratum it is judged on and breaks
-    or lowers none (SHD-03-011)."""
+    """Whether the option meets or raises a desideratum of the case and
+    breaks or lowers none (SHD-03-011)."""
     return bool(judgment.gains) and not judgment.gives_up
 
 
@@ -216,8 +216,9 @@ class CaseJudgment(NamedTuple):
     Fields:
         desiderata: Every desideratum of the case, each with its vendor, in
             the order every option's goals list them.
-        viewer: The participant whose view the needed events are sorted
-            for; ``None`` for the whole case.
+        viewer: The participant whose view it is: its options are listed,
+            the needed events are sorted for it and the asks come from it;
+            ``None`` for the whole case.
         options: Each option's place, no-harm options first, then the other
             options nothing beats, then the beaten ones; in the order the
             options were given inside each group.
@@ -246,6 +247,27 @@ class CaseJudgment(NamedTuple):
         """Whether the advice shows *x* in a group before *y*'s."""
         order = GROUP_ORDER.index
         return order(self.of(x).group) < order(self.of(y).group)
+
+    def needed_by(
+        self, option: Option, concern: Concern
+    ) -> tuple[NeededEvent, ...]:
+        """*option*'s needed events that are up to *concern*, seen by this
+        advice's viewer (SHD-03-012).
+
+        Raises:
+            KeyError: *option* is not one of the judged options.
+        """
+        return self.of(option).judgment.needed_by(concern, self.viewer)
+
+    def asks(self, option: Option) -> tuple[Ask, ...]:
+        """*option*'s asks, from this advice's viewer (SHD-03-018).
+
+        The whole case's view gives none: every participant is in it.
+
+        Raises:
+            KeyError: *option* is not one of the judged options.
+        """
+        return self.of(option).judgment.asks(self.viewer)
 
 
 def advise_judgments(
@@ -356,8 +378,11 @@ def judge_options(
             (CRD-02-005), shown and left out of every comparison.
 
     Raises:
-        ValueError: an option is not a step from ``prefix.state``.
+        ValueError: an option is not a step from ``prefix.state``, or
+            *viewer* is no participant.
     """
+    if viewer is not None and not viewer.is_participant:
+        raise ValueError(f"{viewer} is no participant, so it has no view")
     if options is not None:
         found = tuple(options)
     else:

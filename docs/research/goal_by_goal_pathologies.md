@@ -42,7 +42,7 @@ Then it shows each beaten option, with the options that beat it.
 
 !!! info "In the reference implementation"
 
-    The comparison is in `vultron/measure/advice/judgment.py`, and the zones and marks are in `vultron/measure/advice/goals.py`.
+    The comparison is in `vultron/measure/advice/judgment.py`, who controls each needed event is in `vultron/measure/advice/needed.py`, and the zones and marks are in `vultron/measure/advice/goals.py`.
     The state after an option comes from the same classifier that gives a case's standing, at the point where the case stands, extended by the option.
     Every likelihood is an exact fraction, so 1/3 and 2/3 are in the toss-up zone.
 

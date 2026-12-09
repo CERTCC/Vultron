@@ -173,6 +173,7 @@ __all__ = [
     "beats",
     "better_on",
     "case_advice",
+    "case_desiderata",
     "chance_values",
     "controller",
     "deciding_parts",
@@ -193,6 +194,5 @@ __all__ = [
     "scope_shift",
     "unbanded_reason",
     "vendor_controller",
-    "case_desiderata",
     "zone",
 ]

@@ -320,12 +320,12 @@ groups:
     rationale: >-
       An analyst sees, desideratum by desideratum, what each option
       secures, breaks and leaves at risk for the case. One participant's
-      view lists only its own options, and judges them on the same
-      desiderata as the whole case's view. An unknown desideratum stays
+      view lists only its own options (SHD-03-019), and judges them on the
+      same desiderata as the whole case's view. An unknown desideratum stays
       unknown after every option, and a desideratum with no reading is not
       scored.
     verification: >-
-      `test/measure/advice/test_judgment.py::test_each_option_gives_each_desideratum_in_view_one_of_the_six_states`
+      `test/measure/advice/test_judgment.py::test_each_option_gives_each_desideratum_of_the_case_one_of_the_six_states`
       asserts one state per option and desideratum of the case, with a zone
       and a mark exactly when it is in play, and
       `test/measure/advice/test_goals.py::test_a_desideratum_with_no_reading_is_not_scored_and_has_no_rank`
@@ -545,11 +545,39 @@ groups:
       spec_id: SHD-03-012
     rationale: >-
       The ask is a suggestion with its stakes; a score would rank it
-      against the options, which the ask is not.
+      against the options, which the ask is not. Every participant is in
+      the whole case's view, so no event there is another participant's:
+      that view lists each needed event by who must act and gives no ask
+      entries.
     verification: >-
       `test/measure/advice/test_judgment.py::test_an_ask_names_the_other_participant_and_its_stakes_and_no_score`
       asserts the asks in a one-vendor view, none in that vendor's own
-      view, and none in the whole case's.
+      view, and none in the whole case's, and
+      `test/measure/advice/test_judgment.py::test_the_advice_sorts_needs_and_gives_asks_for_its_own_viewer`
+      asserts that the advice gives the asks of its own viewer.
+    stories:
+    - story_2026_103
+  - id: SHD-03-019
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      A participant's view of case advice MUST list only the open options
+      that the participant controls.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-007
+    rationale: >-
+      A participant sees how it can contribute to the good of the case. The
+      whole case's view lists every open option, so a monitor sees each
+      participant that can still act. Every view judges the options on the
+      whole case's desiderata (SHD-03-007).
+    verification: >-
+      `test/measure/advice/test_judgment.py::test_a_participants_view_lists_only_its_own_options`
+      asserts each vendor's list and the whole case's, and
+      `test/measure/advice/test_judgment.py::test_the_coordinators_view_lists_only_the_coordinators_options`
+      asserts the coordinator's.
     stories:
     - story_2026_103
   - id: SHD-03-013
