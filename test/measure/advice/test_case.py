@@ -104,7 +104,8 @@ def test_one_end_part_matches_a_hand_sum() -> None:
     0 (``test/measure/standing/test_advice.py``); the weights are one minus
     each desideratum's chance frequency on the Measuring CVD pages, every
     one in the one-vendor model (ADR-0234).  Every other end desideratum of
-    the scope keeps its expected outcome.
+    the scope keeps its expected outcome; the fix-first desiderata are
+    outside it (#7281).
     """
     terms = [
         (Fraction(-5, 576), 1 - Fraction(5, 1728)),  # D ≺ P
@@ -113,6 +114,10 @@ def test_one_end_part_matches_a_hand_sum() -> None:
         (Fraction(1, 3), Fraction(1, 3)),  # P ≺ A
         (Fraction(-5, 64), Fraction(91, 96)),  # Ac_i ≺ P
         (Fraction(-1, 4), Fraction(5, 6)),  # Va_i ≺ P
+        (Fraction(-1087, 2160), Fraction(5393, 10800)),  # (F ∨ M) ≺ P
+        # A fix is published only once P is: P makes it possible sooner.
+        (Fraction(1, 750), Fraction(143471, 288000)),  # (Fpub ∨ Mpub) ≺ X
+        (Fraction(7, 12960), Fraction(128953, 259200)),  # (Fpub ∨ Mpub) ≺ A
     ]
     advice = case_advice(case_standing(_one_vendor().case_ledger()))
     publication = _option(advice, VENDOR, "cs.public_becomes_aware")
@@ -588,7 +593,9 @@ def test_two_desiderata_that_print_alike_are_refused(
     from vultron.measure.baselines import desiderata as module
 
     module._desiderata_by_notation.cache_clear()
-    monkeypatch.setattr(module, "EXTENDED", (module.ORIGINAL[0],))
+    monkeypatch.setattr(
+        module, "CATALOG", (*module.ORIGINAL, module.ORIGINAL[0])
+    )
     try:
         with pytest.raises(ValueError, match="two desiderata print as"):
             module._desiderata_by_notation()

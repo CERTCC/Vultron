@@ -37,6 +37,7 @@ from functools import cache
 from typing import NamedTuple
 
 from vultron.measure.baselines import (
+    OPTIONAL_EVENTS,
     Desideratum,
     Event,
     EventKind,
@@ -135,17 +136,27 @@ def outcome_shift(
     )
 
 
+UNOFFERED_EVENTS: frozenset[EventKind] = CHANCE_EVENTS | OPTIONAL_EVENTS
+"""Events no open option is: the :data:`CHANCE_EVENTS`, and the optional
+defensive facts (ADR-0228).
+
+A participant does publish a mitigation, a detection or a fix, by offering
+a case reference, but case advice does not yet weigh that act as an
+option, so the walk takes these steps only as chance does.
+"""
+
+
 def open_options(prefix: CasePrefix) -> tuple[Step[JointState, Event], ...]:
     """Every step a participant can take from *prefix*.
 
     The allowed steps of the case's joint model, less those of the
-    :data:`CHANCE_EVENTS`.
+    :data:`UNOFFERED_EVENTS`.
 
     Raises:
         ValueError: ``prefix.state`` holds no vendor.
     """
     steps = case_model(len(prefix.state.vendors)).steps(prefix.state)
-    return tuple(s for s in steps if s.event.kind not in CHANCE_EVENTS)
+    return tuple(s for s in steps if s.event.kind not in UNOFFERED_EVENTS)
 
 
 def option_shifts(

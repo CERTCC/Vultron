@@ -38,6 +38,7 @@ from vultron.measure.baselines import (
     Event,
     EventKind,
     scope_desiderata,
+    sides,
 )
 from vultron.measure.history import (
     CaseEvent,
@@ -52,7 +53,7 @@ from vultron.measure.history import (
     case_event_interval,
     scope_of,
 )
-from vultron.measure.scoring import CaseRecord, exit_end
+from vultron.measure.scoring import DEFENSE_EVENTS, CaseRecord, exit_end
 from vultron.measure.sequences import case_state_sequences
 from vultron.measure.standing.model import ParticipantStanding
 from vultron.primitives import NonEmptyString
@@ -183,6 +184,7 @@ _RECORDED: dict[EventKind, _End] = {
         RecordKind.EMBARGO_EXIT, EmbargoEnd.THREAT_SIGNAL
     ),
     EventKind.EXIT_OTHER: _End(RecordKind.EMBARGO_EXIT, EmbargoEnd.OTHER),
+    **{kind: _End(record) for record, kind in DEFENSE_EVENTS.items()},
 }
 
 
@@ -257,14 +259,19 @@ def desideratum_margin(
     *participant*; the margin carries those of its two events.  The
     interval is on commit stamps (CEH-07-007).
 
+    A group on the left counts from its first member (CEH-10-002): the
+    member the history records first, or, when it records none, a member
+    the source cannot observe, so the margin reads as unknown.
+
     Raises:
         ValueError: *desideratum* orders an event the history does not
-            record, its left side is a group rather than one event, or the
-            interval query refuses its ends or *as_of*.
+            record, or the interval query refuses its ends or *as_of*.
     """
-    (ordering,) = desideratum.query.orderings
-    before, after = ordering.single
-    first, second = _recorded(before.kind), _recorded(after.kind)
+    members, after = sides(desideratum)
+    second = _recorded(after.kind)
+    first = _first_member(
+        events, [_recorded(m.kind) for m in members], participant, unobservable
+    )
     a, b = (
         _interval_end(first, participant),
         _interval_end(second, participant),
@@ -277,7 +284,7 @@ def desideratum_margin(
         unobservable=unobservable,
     )
     notation = desideratum.notation
-    ends = {before.kind, after.kind}
+    ends = {*(m.kind for m in members), after.kind}
     own = tuple(entry for entry in missing if entry.kind in ends)
     if interval is None:
         unseen = {a.kind, b.kind} & unobservable
@@ -287,6 +294,29 @@ def desideratum_margin(
             missing=own,
         )
     return _signed(notation, interval).model_copy(update={"missing": own})
+
+
+def _first_member(
+    events: Sequence[CaseEvent],
+    members: Sequence[_End],
+    participant: str,
+    unobservable: AbstractSet[CaseEventKind],
+) -> _End:
+    """The member of a desideratum's left side its margin counts from.
+
+    The one the history records first; with none recorded, the first
+    member the source cannot observe, or else the first member.  One event
+    is its own first member.
+    """
+    recorded = [
+        (index, end)
+        for end in members
+        if (index := _first_recorded(events, end, participant)) is not None
+    ]
+    if recorded:
+        return min(recorded, key=lambda found: found[0])[1]
+    hidden = [end for end in members if end.kind in unobservable]
+    return (hidden or list(members))[0]
 
 
 def _first_recorded(

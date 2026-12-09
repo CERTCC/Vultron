@@ -43,6 +43,7 @@ from vultron.measure.baselines.walk import (
     Step,
     WalkNeverEndsError,
     WalkPrefix,
+    WeightedQuery,
     difference,
     expected_counts,
     expected_outcome,
@@ -51,7 +52,9 @@ from vultron.measure.baselines.walk import (
     implies,
     model_size,
     ordering,
+    outcome_bounds,
     reachable_ends,
+    reachable_outcomes,
     reachable_states,
     replay,
     take_step,
@@ -211,6 +214,72 @@ def test_the_implication_search_reads_a_tie_as_met() -> None:
         (frozenset({"a", "b"}), frozenset({0}))
     }
     assert not implies(tie, ordering("a", "b"), ordering("x", "b"))
+
+
+@pytest.mark.spec("CEH-10-004")
+def test_the_outcomes_name_the_given_events_seen_and_the_orderings_met() -> (
+    None
+):
+    """Each end of :data:`_FORK` names the ``given`` events it saw, not every
+    watched event, beside the orderings it met."""
+    query = OrderingQuery(
+        (Ordering("a", "b"), Ordering("b", "a")), frozenset({"a"})
+    )
+    assert reachable_outcomes(_FORK, query) == {
+        (frozenset({"a"}), frozenset({0})),
+        (frozenset({"a"}), frozenset({1})),
+    }
+    after_b = WalkPrefix("B", (frozenset({"b"}),))
+    assert reachable_outcomes(_FORK, query, after_b) == {
+        (frozenset({"a"}), frozenset({1}))
+    }
+
+
+def _bounds_by_ends(
+    model: _Graph, terms: list[WeightedQuery[str]]
+) -> tuple[Fraction, Fraction]:
+    """The best and worst score, summed over every reachable end."""
+    joined = OrderingQuery(
+        tuple(o for t in terms for o in t.query.orderings),
+        frozenset().union(*(t.query.given for t in terms)),
+    )
+    scores = []
+    for seen, met in reachable_ends(model, joined):
+        total, start = Fraction(0), 0
+        for term in terms:
+            span = set(range(start, start + len(term.query.orderings)))
+            start += len(span)
+            if not term.query.given <= seen or span <= met:
+                total += term.weight
+        scores.append(total)
+    return max(scores), min(scores)
+
+
+@pytest.mark.spec("CEH-10-004")
+@pytest.mark.parametrize(
+    "model",
+    [_FORK, _LOOP, _history(frozenset({"a", "b"}))],
+    ids=["fork", "loop", "tie"],
+)
+def test_the_outcome_bounds_are_the_best_and_worst_end(model: _Graph) -> None:
+    """The bounds equal the best and worst score over every reachable end,
+    a tie meets its ordering, and a term out of scope counts as met."""
+    terms = [
+        WeightedQuery(Fraction(1), ordering("a", "b")),
+        WeightedQuery(Fraction(2), ordering("b", "a")),
+        WeightedQuery(Fraction(4), ordering("x", "y", given={"y"})),
+        WeightedQuery(
+            Fraction(8),
+            OrderingQuery((Ordering(FirstOf(frozenset({"go", "a"})), "x"),)),
+        ),
+    ]
+    assert tuple(outcome_bounds(model, terms)) == _bounds_by_ends(model, terms)
+
+
+def test_the_outcome_bounds_of_a_walk_that_never_ends_are_refused() -> None:
+    model = _Graph("s", {"s": (("a", "s", _NONE),)})
+    with pytest.raises(WalkNeverEndsError):
+        outcome_bounds(model, [WeightedQuery(Fraction(1), ordering("a", "b"))])
 
 
 @pytest.mark.spec("CEH-10-002")

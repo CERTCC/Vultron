@@ -21,8 +21,7 @@ from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
 from vultron.measure.advice import scope_shift
 from vultron.measure.baselines import (
-    EXTENDED,
-    ORIGINAL,
+    CATALOG,
     EventKind as JointKind,
     ModelName,
     VendorDesideratum,
@@ -53,12 +52,13 @@ def test_a_desideratum_reads_in_words_and_in_event_letters() -> None:
     assert standing is not None
     vendor = next(p for p in standing.participants if p.desiderata)
     first = vendor.desiderata[0]
+    (before,) = first.before
     assert view.desideratum_label(first) == (
-        f"{view.DESIDERATUM_EVENT_LABELS[first.before]} before"
+        f"{view.DESIDERATUM_EVENT_LABELS[before]} before"
         f" {view.DESIDERATUM_EVENT_LABELS[first.after]}"
     )
     assert view.desideratum_code(first) == (
-        f"{first.before.value} ≺ {first.after.value}"
+        f"{before.value} ≺ {first.after.value}"
     )
 
 
@@ -104,7 +104,7 @@ def _counted_by_case_advice(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
     monkeypatch.setattr(shifts, "_weight", lambda _key: Fraction(1))
     counted = []
-    for d in (*ORIGINAL, *EXTENDED):
+    for d in CATALOG:
         other = 2 if d.model is ModelName.TWO_VENDOR else None
         shift = scope_shift({VendorDesideratum(d, 1, other): Fraction(1)}, 2)
         if any(part for parts in shift for part in parts):

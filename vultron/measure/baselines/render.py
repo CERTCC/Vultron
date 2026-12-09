@@ -29,9 +29,8 @@ from vultron.measure.baselines.consent import (
     path_counts,
 )
 from vultron.measure.baselines.desiderata import (
-    EXTENDED,
+    CATALOG,
     NEAR_EQUAL_RATIO,
-    ORIGINAL,
     Desideratum,
     Theme,
     baseline,
@@ -87,8 +86,7 @@ def measured_over(desideratum: Desideratum) -> str:
 def by_theme() -> list[Desideratum]:
     """Every desideratum, by theme in :class:`Theme` order, then in catalog
     order: one list, whichever report first listed each one."""
-    catalog = (*ORIGINAL, *EXTENDED)
-    return [d for theme in Theme for d in catalog if d.theme is theme]
+    return [d for theme in Theme for d in CATALOG if d.theme is theme]
 
 
 def baseline_table() -> str:

@@ -23,7 +23,9 @@ import vultron.measure.baselines as baselines_package
 import vultron.measure.baselines.desiderata as desiderata_module
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines import (
+    CATALOG,
     CONTESTED,
+    DEFENSIVE,
     EXTENDED,
     NEAR_EQUAL_RATIO,
     ONE_VENDOR_MODEL,
@@ -243,7 +245,8 @@ def test_an_original_desideratum_is_the_stronger_side_like_any_other() -> None:
             i.weaker_frequency,
         )
         for i in implications()
-        if i.stronger in ORIGINAL
+        # The defensive pairs are pinned in test_defensive.py.
+        if i.stronger in ORIGINAL and i.weaker not in DEFENSIVE
     }
     assert found == _ORIGINAL_STRONGER
 
@@ -322,9 +325,7 @@ def test_a_vendors_scope_is_the_catalog_less_the_contested_and_repeats() -> (
     with no contested one and each equivalent group under its first."""
     scope = scope_desiderata()
     assert scope[: len(ORIGINAL)] == ORIGINAL
-    assert scope == count_once(
-        d for d in (*ORIGINAL, *EXTENDED) if d not in CONTESTED
-    )
+    assert scope == count_once(d for d in CATALOG if d not in CONTESTED)
     assert not CONTESTED & set(scope)
     # The same scope the multi-party group's removal gave (#6990 AC-2).
     assert [d.notation for d in scope[len(ORIGINAL) :]] == [
@@ -336,6 +337,13 @@ def test_a_vendors_scope_is_the_catalog_less_the_contested_and_repeats() -> (
         r"$\evAc_i \prec \evA$",
         r"$\evVa_i \prec \evP$",
         r"$\evAc_i \prec \evF_i$",
+        # The defensive six outside the contested fix-first four (#7281).
+        r"$(\evF \lor \evM) \prec \evP$",
+        r"$(\evF \lor \evM) \prec \evX$",
+        r"$(\evF \lor \evM) \prec \evA$",
+        r"$(\evFpub \lor \evMpub) \prec \evX$",
+        r"$(\evFpub \lor \evMpub) \prec \evA$",
+        r"$\evDtpub \prec \evA$",
     ]
 
 
@@ -421,9 +429,9 @@ def test_a_pair_whose_weaker_always_holds_in_scope_is_left_out() -> None:
 
 def test_the_tables_print_every_desideratum() -> None:
     table = baseline_table()
-    for d in (*ORIGINAL, *EXTENDED):
+    for d in CATALOG:
         assert d.notation in table
-    assert table.count("\n") == len(ORIGINAL) + len(EXTENDED) + 2
+    assert table.count("\n") == len(CATALOG) + 2
     assert original_baseline_table().count("\n") == 12 + 2
     assert implication_table().count("\n") == len(implications()) + 2
 
@@ -439,7 +447,7 @@ def test_the_baseline_table_prints_one_list_by_theme() -> None:
     ]
     themes = [d.theme for d in by_theme()]
     assert themes == sorted(themes, key=list(Theme).index)
-    assert len(by_theme()) == len(ORIGINAL) + len(EXTENDED)
+    assert len(by_theme()) == len(CATALOG)
     # F ≺ P and F_i ≺ P order the same events in the same model, so the
     # table shows one baseline for both (ADR-0234).
     table = baseline_table()

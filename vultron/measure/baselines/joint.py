@@ -61,6 +61,30 @@ Four couplings join the tables, from
   invariant would refuse an active embargo, no new proposal is made (§ "Public
   Awareness": "New embargoes SHALL NOT be sought").
 
+Five optional case events join the tables (ADR-0228): mitigation available
+(``M``) and published (``Mpub``), detection available (``Dt``) and published
+(``Dtpub``), and fix published (``Fpub``).  A complete history may never hold
+them (:class:`Defenses`):
+
+* **A published fact makes its available fact true.**  ``Mpub`` with no
+  ``M`` before it emits ``M`` in the same step, and likewise ``Dtpub`` and
+  ``Dt``.  A mitigation or detection published does not need ``P``, so
+  either can come before it.
+* **Fix published needs a fix and the public.**  ``Fpub`` is allowed once
+  some vendor's fix is ready (``F``) and the public is aware (``P``).
+* **An optional event never keeps a walk going.**  It is allowed only from
+  a state with some other step, and never while an ephemeral projection
+  restricts the next step, so a walk ends where the six-event, RM and EM
+  rules end it, with or without the optional events.
+
+No other step reads the optional facts, and each of the three defenses
+(mitigation, detection, fix published) reads only its own fact and the
+other rules' state.  So the walk's other events come in the same order
+with chance the same whether a defense's steps are in the model or not: a
+query that watches none of a defense's events has the same value in a
+model without that defense (:func:`defenses_for`), which is how a
+query is solved over as few states as it needs.
+
 An embargo that ends without a threat signal ends on its own terms
 (:attr:`EmbargoEnd.OWN_TERMS`: its end time, or fixes ready or deployed) or
 otherwise (:attr:`EmbargoEnd.OTHER`), as ``what_a_case_records.md``
@@ -74,6 +98,7 @@ no ordering desideratum names those events; :mod:`.consent` adds them for the
 path preferences.
 """
 
+from collections.abc import Iterable
 from enum import StrEnum
 from typing import NamedTuple
 
@@ -88,6 +113,7 @@ from vultron.core.states.cs import (
     CS_d,
     CS_pxa,
     CS_vf,
+    PublicAwareness,
     is_valid_d_transition,
     is_valid_pxa_transition,
     is_valid_vf_transition,
@@ -164,6 +190,102 @@ class EventKind(StrEnum):
     """A threat signal ends the embargo."""
     EXIT_OTHER = "ExOther"
     """The embargo exits early for another reason, or none recorded."""
+    MITIGATION = "M"
+    """A mitigation is available to the case (mitigation available)."""
+    MITIGATION_PUBLISHED = "Mpub"
+    """A mitigation is public (mitigation published)."""
+    DETECTION = "Dt"
+    """A detection is available to the case (detection available)."""
+    DETECTION_PUBLISHED = "Dtpub"
+    """A detection is public (detection published)."""
+    FIX_PUBLISHED = "Fpub"
+    """The vul and a fix for it are both public (fix published)."""
+
+
+class Availability(StrEnum):
+    """How far a mitigation or a detection has come in a case (ADR-0228)."""
+
+    NONE = "none"
+    """The case holds none."""
+    AVAILABLE = "available"
+    """The case holds one, and none is public."""
+    PUBLISHED = "published"
+    """One is public."""
+
+
+class Defenses(NamedTuple):
+    """The case's optional defensive facts (ADR-0228).
+
+    A published fact implies its available one, so each of mitigation and
+    detection is one :class:`Availability`; ``fix_published`` is whether the
+    vul and a fix for it are both public.
+    """
+
+    mitigation: Availability = Availability.NONE
+    detection: Availability = Availability.NONE
+    fix_published: bool = False
+
+
+NO_DEFENSES = Defenses()
+"""A case with no mitigation, no detection and no published fix."""
+
+
+class Defense(StrEnum):
+    """One defense whose optional steps a joint model holds (:class:`Defenses`)."""
+
+    MITIGATION = "mitigation"
+    """Mitigation available and mitigation published."""
+    DETECTION = "detection"
+    """Detection available and detection published."""
+    FIX_PUBLISHED = "fix_published"
+    """Fix published."""
+
+
+#: Each defense's optional events.
+DEFENSE_EVENTS: dict[Defense, frozenset[EventKind]] = {
+    Defense.MITIGATION: frozenset(
+        {EventKind.MITIGATION, EventKind.MITIGATION_PUBLISHED}
+    ),
+    Defense.DETECTION: frozenset(
+        {EventKind.DETECTION, EventKind.DETECTION_PUBLISHED}
+    ),
+    Defense.FIX_PUBLISHED: frozenset({EventKind.FIX_PUBLISHED}),
+}
+
+OPTIONAL_EVENTS: frozenset[EventKind] = frozenset().union(
+    *DEFENSE_EVENTS.values()
+)
+"""The case events a complete history may never hold (:class:`Defenses`)."""
+
+EVERY_DEFENSE: frozenset[Defense] = frozenset(Defense)
+"""Every defense: the optional steps of the models every measure reads."""
+
+#: Each defense with an availability, the field of :class:`Defenses` it is
+#: kept in, its available event and its published event.
+_AVAILABILITIES: tuple[tuple[Defense, str, EventKind, EventKind], ...] = (
+    (
+        Defense.MITIGATION,
+        "mitigation",
+        EventKind.MITIGATION,
+        EventKind.MITIGATION_PUBLISHED,
+    ),
+    (
+        Defense.DETECTION,
+        "detection",
+        EventKind.DETECTION,
+        EventKind.DETECTION_PUBLISHED,
+    ),
+)
+
+
+def defenses_for(events: Iterable[Event]) -> frozenset[Defense]:
+    """The defenses whose steps a query watching *events* needs.
+
+    A defense none of whose events is watched changes no watched event's
+    chance, so a model without it gives the query the same value.
+    """
+    kinds = {event.kind for event in events}
+    return frozenset(d for d, held in DEFENSE_EVENTS.items() if held & kinds)
 
 
 class Event(NamedTuple):
@@ -224,13 +346,15 @@ class JointState(NamedTuple):
     """A state of a joint model.
 
     ``vendors[i]`` belongs to vendor ``i + 1``.  ``embargo_end`` is set
-    exactly when ``em`` is ``EXITED``.
+    exactly when ``em`` is ``EXITED``.  ``defenses`` holds the case's
+    optional defensive facts.
     """
 
     vendors: tuple[VendorPath, ...]
     pxa: CS_pxa
     em: EM
     embargo_end: EmbargoEnd | None = None
+    defenses: Defenses = NO_DEFENSES
 
 
 #: The event a vendor's report-management step into each state is; entering
@@ -282,15 +406,20 @@ class JointModel:
     """The joint model for ``vendor_count`` vendors sharing one case.
 
     A :class:`~vultron.measure.baselines.walk.ChanceModel` over
-    :class:`JointState` with :class:`Event` labels.
+    :class:`JointState` with :class:`Event` labels.  It holds the optional
+    steps of each of *defenses*; a model without a defense still takes a
+    state that holds its fact, and leaves the fact as it is.
     """
 
-    def __init__(self, vendor_count: int) -> None:
+    def __init__(
+        self, vendor_count: int, defenses: frozenset[Defense] = EVERY_DEFENSE
+    ) -> None:
         if vendor_count < 1:
             raise ValueError(
                 f"a joint model needs at least one vendor, not {vendor_count}"
             )
         self.vendor_count = vendor_count
+        self.defenses = defenses
         self._memo: dict[JointState, tuple[Step[JointState, Event], ...]] = {}
 
     @property
@@ -317,6 +446,8 @@ class JointModel:
         required = self.required(state)
         if required:
             candidates = [s for s in candidates if s.event in required]
+        elif candidates:
+            candidates += _defense_steps(state, self.defenses)
         found: dict[JointState, Step[JointState, Event]] = {}
         for step in candidates:
             known = found.get(step.state)
@@ -483,8 +614,60 @@ class JointModel:
         return found
 
 
+def _publicly_fixed(state: JointState) -> bool:
+    """Whether the public is aware and some vendor's fix is ready."""
+    public = state.pxa.value.public_awareness is PublicAwareness.PUBLIC_AWARE
+    return public and any(v.vf is CS_vf.VF for v in state.vendors)
+
+
+def _defense_steps(
+    state: JointState, held_by_model: frozenset[Defense]
+) -> list[Step[JointState, Event]]:
+    """The optional steps of *held_by_model* from *state* (:class:`Defenses`).
+
+    A mitigation or a detection becomes available, or published, which
+    makes it available in the same step when it was not; a fix becomes
+    published once :func:`_publicly_fixed`.
+    """
+    defenses = state.defenses
+    found = []
+    for defense, field, available, published in _AVAILABILITIES:
+        held: Availability = getattr(defenses, field)
+        if defense not in held_by_model or held is Availability.PUBLISHED:
+            continue
+        publish = defenses._replace(**{field: Availability.PUBLISHED})
+        also = frozenset({Event(available)})
+        if held is Availability.NONE:
+            made = defenses._replace(**{field: Availability.AVAILABLE})
+            found.append(Step(Event(available), state._replace(defenses=made)))
+        else:
+            also = frozenset()
+        found.append(
+            Step(Event(published), state._replace(defenses=publish), also)
+        )
+    if (
+        Defense.FIX_PUBLISHED in held_by_model
+        and not defenses.fix_published
+        and _publicly_fixed(state)
+    ):
+        fixed = defenses._replace(fix_published=True)
+        found.append(
+            Step(
+                Event(EventKind.FIX_PUBLISHED), state._replace(defenses=fixed)
+            )
+        )
+    return found
+
+
 ONE_VENDOR_MODEL = JointModel(1)
 """One vendor with the case's shared events and the embargo."""
 
 TWO_VENDOR_MODEL = JointModel(2)
 """Two vendors with the case's shared events and the embargo."""
+
+ONE_VENDOR_CORE_MODEL = JointModel(1, frozenset())
+"""The one-vendor model without the optional defensive steps.
+
+Every query that watches no defensive event has the same value here as in
+:data:`ONE_VENDOR_MODEL`, over a tenth of its states (:func:`defenses_for`).
+"""

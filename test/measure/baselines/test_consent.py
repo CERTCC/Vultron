@@ -42,6 +42,7 @@ from vultron.measure.baselines.consent import (
     path_counts,
 )
 from vultron.measure.baselines.joint import (
+    ONE_VENDOR_CORE_MODEL,
     ONE_VENDOR_MODEL,
     Event,
     EventKind,
@@ -153,7 +154,7 @@ def test_the_answered_share_is_two_thirds_from_every_state(
 ) -> None:
     values = path_count_values(invitee_model)
     states = reachable_states(invitee_model)
-    assert len(states) > len(reachable_states(ONE_VENDOR_MODEL))
+    assert len(states) > len(reachable_states(ONE_VENDOR_CORE_MODEL))
     assert all(
         values.at(state)[0] == 2 * values.at(state)[1] for state in states
     )
@@ -462,7 +463,7 @@ def test_each_extension_adds_states_and_the_invitee_widens_the_cycles() -> (
 ):
     """The size claims of ``path_preference_chance.md``."""
     sizes = [
-        model_size(ONE_VENDOR_MODEL),
+        model_size(ONE_VENDOR_CORE_MODEL),
         *(
             model_size(m)
             for m in (REVISION_MODEL, SEATED_INVITEE_MODEL, STUB_INVITEE_MODEL)

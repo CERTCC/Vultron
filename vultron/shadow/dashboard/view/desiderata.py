@@ -69,6 +69,11 @@ DESIDERATUM_EVENT_LABELS: Mapping[EventKind, str] = {
     EventKind.EXIT_OWN_TERMS: "Embargo Exit on Its Own Terms",
     EventKind.EXIT_THREAT: "Embargo Exit on a Threat Signal",
     EventKind.EXIT_OTHER: "Other Early Embargo Exit",
+    EventKind.MITIGATION: "Mitigation Available",
+    EventKind.MITIGATION_PUBLISHED: "Mitigation Published",
+    EventKind.DETECTION: "Detection Available",
+    EventKind.DETECTION_PUBLISHED: "Detection Published",
+    EventKind.FIX_PUBLISHED: "Fix Published",
 }
 
 #: A desideratum's status as an icon and a word.
@@ -216,18 +221,21 @@ def margin_cell(margin: DesideratumMargin) -> str:
     return cell
 
 
-def ordering_label(before: EventKind, after: EventKind) -> str:
+def ordering_label(before: Sequence[EventKind], after: EventKind) -> str:
     """A desideratum over *before* and *after*, in words: ``Fix Ready
-    before Public Awareness``."""
-    return (
-        f"{DESIDERATUM_EVENT_LABELS[before]} before"
-        f" {DESIDERATUM_EVENT_LABELS[after]}"
-    )
+    before Public Awareness``, or, for a group, ``Fix Ready or Mitigation
+    Available before Public Awareness``."""
+    first = " or ".join(DESIDERATUM_EVENT_LABELS[kind] for kind in before)
+    return f"{first} before {DESIDERATUM_EVENT_LABELS[after]}"
 
 
-def ordering_code(before: EventKind, after: EventKind) -> str:
-    """An ordering in event letters: ``F ≺ P``."""
-    return f"{before.value} ≺ {after.value}"
+def ordering_code(before: Sequence[EventKind], after: EventKind) -> str:
+    """An ordering in event letters: ``F ≺ P``, or ``(F ∨ M) ≺ P`` for a
+    group."""
+    first = " ∨ ".join(kind.value for kind in before)
+    if len(before) > 1:
+        first = f"({first})"
+    return f"{first} ≺ {after.value}"
 
 
 def desideratum_label(desideratum: DesideratumStanding) -> str:

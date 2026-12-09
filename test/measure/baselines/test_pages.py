@@ -18,7 +18,14 @@ from pathlib import Path
 
 import pytest
 
-from vultron.measure.baselines import CONTESTED, EXTENDED, ORIGINAL, Theme
+from vultron.measure.baselines import (
+    CONTESTED,
+    DEFENSIVE,
+    EXTENDED,
+    ORIGINAL,
+    Desideratum,
+    Theme,
+)
 from vultron.measure.baselines.pages import (
     CATALOG,
     KIND,
@@ -31,7 +38,7 @@ from vultron.measure.baselines.pages import (
 )
 from vultron.metadata.base import excluded_docs_spec, mkdocs_config
 
-_CATALOG = (*ORIGINAL, *EXTENDED)
+_CATALOG = (*ORIGINAL, *EXTENDED, *DEFENSIVE)
 
 
 def _rows(text: str) -> list[list[str]]:
@@ -115,8 +122,15 @@ def test_each_theme_fragment_holds_that_themes_desiderata(
     ]
 
 
-def test_a_contested_desideratum_is_marked_outside_every_scope() -> None:
-    (contested,) = CONTESTED
+_CONTESTED = sorted(CONTESTED, key=lambda d: d.notation)
+
+
+@pytest.mark.parametrize(
+    "contested", _CONTESTED, ids=[d.notation for d in _CONTESTED]
+)
+def test_a_contested_desideratum_is_marked_outside_every_scope(
+    contested: Desideratum,
+) -> None:
     text = built_fragments()[THEME_FRAGMENTS[contested.theme]]
     assert f"{contested.notation} (contested, outside every scope)" in text
 

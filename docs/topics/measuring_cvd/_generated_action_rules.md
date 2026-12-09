@@ -11,8 +11,8 @@ Do not edit by hand: change the case advice, then re-run the command.
 | `rm.receive` | VENDOR | unhelpful |  | `...P..` · RM START |
 | `cs.vendor_becomes_aware` | VENDOR | harm-free |  | `...px.` · RM START |
 | `cs.vendor_becomes_aware` | VENDOR | unhelpful | forced: happens anyway | `...P..` · RM START |
-| `cs.public_becomes_aware` | VENDOR | harm-free |  | `...px.` · RM START<br/>`...pxa` · RM START, RECEIVED, INVALID<br/>`.F.pxa`<br/>`..Dpx.` |
-| `cs.public_becomes_aware` | VENDOR | unhelpful |  | `.f.px.` · RM VALID, ACCEPTED<br/>`..dpxA` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED<br/>`.FdpxA` |
+| `cs.public_becomes_aware` | VENDOR | harm-free |  | `...pxa` · RM START<br/>`.F.pxa`<br/>`..Dpx.` |
+| `cs.public_becomes_aware` | VENDOR | unhelpful |  | `...pxA` · RM START, RECEIVED, INVALID, VALID<br/>`.f.px.` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED<br/>`.FdpxA` |
 | `cs.public_becomes_aware` | VENDOR | unhelpful | forced: happens anyway | `...pX.` |
 | `em.propose` | any | harm-free |  | `...pxa` · EM NONE |
 | `em.propose` | any | unhelpful |  | `......` · EM ACTIVE |
@@ -39,26 +39,21 @@ Do not edit by hand: change the case advice, then re-run the command.
 |---|---|---|---|
 | `cs.public_becomes_aware` | VENDOR | `Vfdpxa` · RM CLOSED · EM NONE | harm-free while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; unhelpful once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken |
 | `rm.accept` | VENDOR | `Vfdpxa` · RM DEFERRED · EM NONE | harm-free while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; unhelpful once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken |
-| `cs.public_becomes_aware` | VENDOR | `Vfdpxa` · RM DEFERRED · EM NONE | harm-free while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; unhelpful once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken |
 | `cs.public_becomes_aware` | VENDOR | `VfdpxA` · RM CLOSED · EM NONE | harm-free while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; unhelpful once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken |
 | `cs.public_becomes_aware` | VENDOR | `Vfdpxa` · RM CLOSED · EM PROPOSED | harm-free while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; unhelpful once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken |
 | `rm.accept` | VENDOR | `VfdPxa` · RM DEFERRED · EM NONE | harm-free while Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; unhelpful once Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken |
 | `rm.accept` | VENDOR | `VfdpxA` · RM DEFERRED · EM NONE | harm-free while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; unhelpful once Ac_i≺P, Ac_i≺X, Ac_i≺F_i are already met or broken |
 | `rm.accept` | VENDOR | `Vfdpxa` · RM DEFERRED · EM PROPOSED | harm-free while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; unhelpful once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken |
-| `cs.public_becomes_aware` | VENDOR | `Vfdpxa` · RM DEFERRED · EM PROPOSED | harm-free while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; unhelpful once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken |
 | `cs.public_becomes_aware` | VENDOR | `Vfdpxa` · RM CLOSED · EM ACTIVE | harm-free while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; unhelpful once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken |
 | `cs.public_becomes_aware` | VENDOR | `Vfdpxa` · RM CLOSED · EM REVISE | harm-free while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; unhelpful once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken |
 | `rm.accept` | VENDOR | `VfdPxA` · RM DEFERRED · EM NONE | harm-free while Ac_i≺X, Ac_i≺F_i are still open; unhelpful once Ac_i≺X, Ac_i≺F_i are already met or broken |
 | `rm.accept` | VENDOR | `VfdPXa` · RM DEFERRED · EM NONE | harm-free while Ac_i≺A, Ac_i≺F_i are still open; unhelpful once Ac_i≺A, Ac_i≺F_i are already met or broken |
 | `rm.accept` | VENDOR | `Vfdpxa` · RM DEFERRED · EM ACTIVE | harm-free while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; unhelpful once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken |
-| `cs.public_becomes_aware` | VENDOR | `Vfdpxa` · RM DEFERRED · EM ACTIVE | harm-free while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; unhelpful once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken |
 | `rm.accept` | VENDOR | `Vfdpxa` · RM DEFERRED · EM REVISE | harm-free while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; unhelpful once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken |
-| `cs.public_becomes_aware` | VENDOR | `Vfdpxa` · RM DEFERRED · EM REVISE | harm-free while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; unhelpful once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken |
 | `cs.public_becomes_aware` | VENDOR | `VfdpxA` · RM CLOSED · EM EXITED | harm-free while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; unhelpful once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken |
 | `cs.public_becomes_aware` | VENDOR | `Vfdpxa` · RM CLOSED · EM EXITED | harm-free while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; unhelpful once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken |
 | `rm.accept` | VENDOR | `VfdPxa` · RM DEFERRED · EM EXITED | harm-free while Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; unhelpful once Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken |
 | `rm.accept` | VENDOR | `VfdpxA` · RM DEFERRED · EM EXITED | harm-free while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; unhelpful once Ac_i≺P, Ac_i≺X, Ac_i≺F_i are already met or broken |
 | `rm.accept` | VENDOR | `Vfdpxa` · RM DEFERRED · EM EXITED | harm-free while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; unhelpful once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken |
-| `cs.public_becomes_aware` | VENDOR | `Vfdpxa` · RM DEFERRED · EM EXITED | harm-free while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; unhelpful once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken |
 | `rm.accept` | VENDOR | `VfdPxA` · RM DEFERRED · EM EXITED | harm-free while Ac_i≺X, Ac_i≺F_i are still open; unhelpful once Ac_i≺X, Ac_i≺F_i are already met or broken |
 | `rm.accept` | VENDOR | `VfdPXa` · RM DEFERRED · EM EXITED | harm-free while Ac_i≺A, Ac_i≺F_i are still open; unhelpful once Ac_i≺A, Ac_i≺F_i are already met or broken |

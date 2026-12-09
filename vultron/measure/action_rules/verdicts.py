@@ -67,7 +67,7 @@ from vultron.measure.advice.bands import Band, Part, band, deciding_parts
 from vultron.measure.advice.case import AllowedOption, unbanded_reason
 from vultron.measure.advice.shifts import scope_shift
 from vultron.measure.baselines import (
-    ONE_VENDOR_MODEL,
+    ONE_VENDOR_CORE_MODEL,
     Event,
     VendorDesideratum,
     WalkPrefix,
@@ -344,15 +344,22 @@ def _key(prefix: CasePrefix) -> _PointKey:
 @cache
 def _first_prefixes() -> Mapping[_PointKey, CasePrefix]:
     """The first walk of the one-vendor model, breadth first, to reach each
-    position with each set of open desiderata."""
-    start: CasePrefix = WalkPrefix(ONE_VENDOR_MODEL.initial)
+    position with each set of open desiderata.
+
+    The walk takes no defensive step (ADR-0228): a position holds no
+    defensive fact, so a point with a mitigation, a detection or a fix
+    published would share its position and its open desiderata with one
+    without, and get another band.  Each point is read where the case has
+    recorded none; the chance after it still holds every defensive step.
+    """
+    start: CasePrefix = WalkPrefix(ONE_VENDOR_CORE_MODEL.initial)
     found: dict[_PointKey, CasePrefix] = {}
     seen = {(start.state, _key(start)[3])}
     queue = deque([start])
     while queue:
         prefix = queue.popleft()
         found.setdefault(_key(prefix), prefix)
-        for step in ONE_VENDOR_MODEL.steps(prefix.state):
+        for step in ONE_VENDOR_CORE_MODEL.steps(prefix.state):
             after = prefix.then(step)
             node = (after.state, _key(after)[3])
             if node not in seen:
@@ -388,7 +395,9 @@ def vendor_points() -> tuple[VendorPoint, ...]:
 
     The vendor holds every role, so every EM option is listed for it.  A
     position holds no consent state: the chance model has none (ADR-0216,
-    SHD-06-007).  In the order a breadth-first walk first reaches each.
+    SHD-06-007).  Nor does it hold a defensive fact: each is read where the
+    case has recorded none (:func:`_first_prefixes`).  In the order a
+    breadth-first walk first reaches each.
     """
     return tuple(_point(p) for p in _first_prefixes().values())
 

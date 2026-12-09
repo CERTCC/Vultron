@@ -15,8 +15,8 @@
 
 ADR-0200's sign test is strict.  These tests record which bands rest on very
 small parts: counting each part of at most a small threshold as zero
-changes the band of publication now and of ending the embargo on its own
-terms, and of no other option.  The research page
+changes the band of ending the embargo on its own terms, and of no other
+option.  The research page
 ``docs/research/option_bands.md`` reports the sizes.
 """
 
@@ -53,13 +53,13 @@ def test_publication_now_changes_band_under_a_small_threshold() -> None:
     changed = {
         case.name: _changed(case, Fraction(1, 20)).get("P") for case in CASES
     }
-    # With no unaware vendor, publication now loses its small gain for the
-    # ready vendor and is unhelpful.  With one, its losses for the other
-    # vendors are above the threshold in the one-vendor model (ADR-0234),
-    # so its band holds.
+    # Its gain for the ready vendor is above the threshold: a published fix
+    # needs P, so publication brings ``(Fpub ∨ Mpub) ≺ X`` and ``≺ A`` within
+    # reach (#6909).  Its losses for the other vendors are above it in the
+    # one-vendor model (ADR-0234).  So every band holds.
     assert changed == {
-        "ready-unready embargo": (Band.TRADE_OFF, Band.UNHELPFUL),
-        "ready-unready no-embargo": (Band.TRADE_OFF, Band.UNHELPFUL),
+        "ready-unready embargo": None,
+        "ready-unready no-embargo": None,
         "unready-unready embargo": None,
         "unready-unready no-embargo": None,
         "ready-unready-unaware embargo": None,

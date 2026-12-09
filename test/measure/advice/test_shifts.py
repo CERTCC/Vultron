@@ -35,6 +35,7 @@ from vultron.measure.baselines import (
     EventKind,
     Theme,
     baseline,
+    desideratum_by_notation,
     expected_outcomes,
     outcome_change,
     scope_chances,
@@ -46,8 +47,7 @@ _ZERO = ScopeParts(Fraction(0), Fraction(0))
 
 
 def _named(notation: str) -> Desideratum:
-    (found,) = [d for d in (*ORIGINAL, *EXTENDED) if d.notation == notation]
-    return found
+    return desideratum_by_notation(notation)
 
 
 def _case(name: str) -> Case:
@@ -138,7 +138,8 @@ def test_a_scope_the_option_takes_out_of_reach_adds_no_shift() -> None:
 def test_a_part_weighs_each_desideratum_by_one_less_its_baseline() -> None:
     """Publication now, for the vendor whose fix is ready: it breaks
     ``D ≺ P`` a third of the time, and settles ``P ≺ X`` and ``P ≺ A``,
-    each against its chance value."""
+    each against its chance value.  A fix is published only once P is,
+    so it also raises ``(Fpub ∨ Mpub) ≺ X`` and ``(Fpub ∨ Mpub) ≺ A``."""
     case = _case("ready-unready embargo")
     ready = outcome_shift(case.prefix, case.option(_K.P))[0]
 
@@ -149,6 +150,8 @@ def test_a_part_weighs_each_desideratum_by_one_less_its_baseline() -> None:
         -w(r"$\evD \prec \evP$") / 3
         + w(r"$\evP \prec \evX$") / 2
         + w(r"$\evP \prec \evA$") / 3
+        + w(r"$(\evFpub \lor \evMpub) \prec \evX$") / 9
+        + w(r"$(\evFpub \lor \evMpub) \prec \evA$") / 12
     )
 
 

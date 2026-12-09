@@ -230,11 +230,12 @@ which is not an option of the protocol and does not carry over."""
 
 def desideratum_name(desideratum: Desideratum) -> str:
     """*desideratum*'s plain name, its notation without LaTeX: ``D≺P``,
-    ``F_i≺ExOwn``."""
+    ``F_i≺ExOwn``, ``(F∨M)≺P``."""
     return (
         desideratum.notation.strip("$")
         .replace(r"\ev", "")
         .replace(r" \prec ", "≺")
+        .replace(r" \lor ", "∨")
     )
 
 

@@ -2935,8 +2935,11 @@ groups:
       asserts a one-vendor walk step that emits two ordered events meets each order
       in the solved table every consumer reads;
       `test/measure/baselines/test_walk.py::test_the_implication_search_reads_a_tie_as_met`
-      asserts the reachable ends, which the implication search and a case
-      score's best and worst read, meet a tie;
+      asserts the reachable ends meet a tie, and the implication search finds no
+      implication there;
+      `test/measure/baselines/test_walk.py::test_the_outcome_bounds_are_the_best_and_worst_end`
+      asserts a case score's best and worst equal the best and worst over the
+      reachable ends;
       `test/measure/action_rules/test_generated.py::test_a_desideratum_whose_earlier_event_came_is_no_longer_open`
       asserts case advice reads a desideratum as settled once its earlier event has
       occurred, and a group as open until a member or the later event has;
@@ -2949,3 +2952,179 @@ groups:
       spec_id: CEH-10-002
     adr:
     - ADR-0227
+- id: CEH-11
+  title: Defensive Desiderata
+  specs:
+  - id: CEH-11-001
+    priority: MUST
+    kind: project
+    statement: >-
+      The joint chance models MUST hold the optional defensive events: a mitigation
+      and a detection, each available (M, Dt) or published (Mpub, Dtpub), and a
+      published fix (Fpub). A published fact MUST make its available fact true in the
+      same step. Mpub and Dtpub MUST NOT need public awareness; Fpub MUST need a
+      vendor's fix and public awareness.
+    rationale: >-
+      A mitigation or a detection rule can be shared before the vul is public, and
+      sharing one makes it available to the defenders who receive it. A fix is
+      published only once a vendor has one and the public can learn of the vul. No
+      SHOULD of the protocol constrains the walk, so the walk does not prefer the
+      order a desideratum asks for.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_a_published_fact_makes_its_available_fact_true`
+      asserts a published step emits the available fact when it was not yet true;
+      `test/measure/baselines/test_defensive.py::test_a_mitigation_or_detection_is_published_before_the_public_is_aware`
+      asserts each is offered from the start;
+      `test/measure/baselines/test_defensive.py::test_fix_published_needs_a_fix_and_the_public`
+      asserts Fpub is offered only with a fix and public awareness, and once.
+    adr:
+    - ADR-0228
+  - id: CEH-11-002
+    priority: MUST
+    kind: project
+    statement: >-
+      An optional defensive event MUST NOT keep a walk going nor change the chance of
+      any other event. It MUST be offered only where another step exists and the state
+      requires no particular event.
+    rationale: >-
+      A defensive fact may never occur, so it cannot hold a walk open. Offered beside
+      the case's own steps only, it adds states and leaves every baseline over the
+      case's own events as it was, and a query can be solved over only the defensive
+      events it names.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_an_optional_event_never_keeps_a_walk_going`
+      asserts every state with an optional step has another step and requires none,
+      and that without the defensive facts the states are those of the core model;
+      `test/measure/baselines/test_defensive.py::test_the_optional_events_change_no_other_baseline`
+      asserts F ≺ P, E ≺ P and Ac_i ≺ X keep their baselines;
+      `test/measure/baselines/test_defensive.py::test_a_query_is_solved_over_only_the_defenses_it_watches`
+      asserts a reduced model gives the same value from the start and from a prefix.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-11-001
+    adr:
+    - ADR-0228
+  - id: CEH-11-003
+    priority: MUST
+    kind: project
+    statement: >-
+      The catalog MUST hold the fallbacks (F ∨ M) ≺ P, (F ∨ M) ≺ X, (F ∨ M) ≺ A,
+      (Fpub ∨ Mpub) ≺ X and (Fpub ∨ Mpub) ≺ A, each with its exact baseline, beside
+      the originals they fall back from.
+    rationale: >-
+      A mitigation protects defenders when no fix is ready, so a case that has only
+      the mitigation first earns the fallback and not the original. A fix first earns
+      both: the original and its fallback give a fix-first history 2 credits, a
+      mitigation-only history 1 and a history with neither 0.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_each_defensive_desideratum_has_an_exact_baseline`
+      asserts each baseline;
+      `test/measure/baselines/test_defensive.py::test_a_fix_first_earns_the_original_and_its_fallback`
+      asserts the 2, 1 and 0 credits.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-11-001
+    - rel_type: depends_on
+      spec_id: CEH-10-002
+    adr:
+    - ADR-0228
+    - ADR-0227
+  - id: CEH-11-004
+    priority: MUST
+    kind: project
+    statement: >-
+      The catalog MUST hold Dtpub ≺ A, a published detection before attacks, with its
+      exact baseline.
+    rationale: >-
+      A published detection rule lets defenders see an attack, so it is worth most
+      when it comes before attacks do.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_each_defensive_desideratum_has_an_exact_baseline`
+      asserts its baseline of 1/2.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-11-001
+    adr:
+    - ADR-0228
+  - id: CEH-11-005
+    priority: MUST
+    kind: project
+    statement: >-
+      The catalog MUST hold the fix-first desiderata F ≺ M, F ≺ Dt, Fpub ≺ Mpub and
+      Fpub ≺ Dtpub, each with its exact baseline. A history with a fix and no
+      mitigation ever MUST meet F ≺ M.
+    rationale: >-
+      A fix ready before a stopgap is needed is the better case, and a mitigation
+      that never comes is never needed: under the reading of CEH-10-001 an event that
+      never occurs follows every event that does.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_each_defensive_desideratum_has_an_exact_baseline`
+      asserts each baseline;
+      `test/measure/baselines/test_defensive.py::test_a_fix_with_no_mitigation_ever_meets_fix_first`
+      scores a complete walk with a fix and no defensive fact and asserts F ≺ M met.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-11-001
+    - rel_type: depends_on
+      spec_id: CEH-10-001
+    adr:
+    - ADR-0228
+    - ADR-0227
+  - id: CEH-11-006
+    priority: MUST
+    kind: project
+    statement: >-
+      Every defensive desideratum but the fix-first ones of CEH-11-005 MUST be in a
+      vendor's scope, and the fix-first ones MUST be contested, outside every scope.
+      The implication search MUST report each pair it holds, and counting once MUST
+      merge only equivalent desiderata, so a fallback and its original both count.
+    rationale: >-
+      An original implies its fallback without being the same claim, so merging them
+      would drop the fallback's credit for a mitigation-only case. A fix-first
+      desideratum is met when the lesser defense never comes, and the chance walk
+      may end without it, more often the sooner it ends. In a vendor's scope, a move
+      that ends the case sooner, such as closing a report never accepted, would gain
+      on all four, and case advice would show it as harm-free.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_every_defensive_desideratum_but_fix_first_is_in_a_vendors_scope`
+      asserts the scope and the contested four;
+      `test/measure/baselines/test_defensive.py::test_closing_a_report_never_accepted_gains_on_every_fix_first`
+      asserts the gain that keeps them out;
+      `test/measure/scoring/test_defensive_facts.py::test_a_recorded_case_scores_no_fix_first_desideratum`
+      asserts a case score holds none of them;
+      `test/measure/baselines/test_defensive.py::test_the_implication_search_reports_each_defensive_pair`
+      asserts each pair and that none is an equivalence;
+      `test/measure/baselines/test_defensive.py::test_counting_once_keeps_a_fallback_beside_its_original`
+      asserts both of a fallback and its original count.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-11-003
+    - rel_type: depends_on
+      spec_id: CEH-11-005
+    adr:
+    - ADR-0228
+  - id: CEH-11-007
+    priority: MUST
+    kind: project
+    statement: >-
+      A case score and a case standing MUST read each recorded defensive fact at the
+      ledger entry that records it, and MUST read a group's standing from its
+      members.
+    rationale: >-
+      The chance walk is then scored from the defensive facts the case recorded, not
+      from a walk that assumes none, and a standing names each member a group asks
+      for.
+    verification: >-
+      `test/measure/scoring/test_defensive_facts.py::test_a_recorded_fix_first_earns_the_original_and_its_fallback`
+      asserts a recorded fix before P meets F ≺ P and (F ∨ M) ≺ P;
+      `test/measure/scoring/test_defensive_facts.py::test_the_record_reads_each_defensive_fact_at_its_entry`
+      asserts a private detection and a public mitigation are read at their entries;
+      `test/measure/scoring/test_defensive_facts.py::test_fix_published_is_read_at_its_entry`
+      asserts a public patch;
+      `test/measure/scoring/test_defensive_facts.py::test_a_standing_reads_a_group_and_its_defensive_facts`
+      asserts a standing names a group's members and reads a mitigation.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-11-001
+    adr:
+    - ADR-0228

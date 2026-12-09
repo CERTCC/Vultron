@@ -43,15 +43,19 @@ from typing import NamedTuple, assert_never
 
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines.joint import (
+    EVERY_DEFENSE,
     ONE_VENDOR_MODEL,
     TWO_VENDOR_MODEL,
+    Defense,
     Event,
     EventKind,
     JointModel,
     JointState,
+    defenses_for,
 )
 from vultron.measure.baselines.walk import (
     ChanceValues,
+    FirstOf,
     Ordering,
     OrderingQuery,
     WalkPrefix,
@@ -92,7 +96,9 @@ class Theme(StrEnum):
     once (:func:`scope_desiderata`).
     """
 
-    #: A fix is ready or deployed before the exposure.
+    #: A defense is in place before the exposure: a fix ready or deployed,
+    #: a mitigation, a detection, or one of them published; or a fix comes
+    #: before a lesser defense.
     DEFENSE = "Defense"
     #: A vendor knows of the vul, or has accepted its report, before the
     #: exposure.
@@ -119,6 +125,9 @@ class Origin(StrEnum):
     REPORT_2021 = "2021 report"
     #: The desiderata the process models added, over the joint models.
     PROCESS_MODELS = "process models"
+    #: The desiderata over the defensive case facts of ADR-0228:
+    #: mitigations, detections and published fixes.
+    DEFENSIVE_FACTS = "defensive facts"
 
 
 class Desideratum(NamedTuple):
@@ -146,8 +155,16 @@ def _case(kind: EventKind) -> Event:
     return Event(kind)
 
 
-def _one(before: Event, after: Event, given: Iterable[Event] = ()) -> Query:
+def _one(
+    before: Event | FirstOf[Event],
+    after: Event,
+    given: Iterable[Event] = (),
+) -> Query:
     return OrderingQuery((Ordering(before, after),), frozenset(given))
+
+
+def _first_of(*members: Event) -> FirstOf[Event]:
+    return FirstOf(frozenset(members))
 
 
 _K = EventKind
@@ -155,6 +172,9 @@ _V, _F, _D = _vendor(_K.V), _vendor(_K.F), _vendor(_K.D)
 _VA, _AC = _vendor(_K.VALIDATED), _vendor(_K.ACCEPTED)
 _P, _X, _A = _case(_K.P), _case(_K.X), _case(_K.A)
 _E, _EX_OWN = _case(_K.EMBARGO_START), _case(_K.EXIT_OWN_TERMS)
+_M, _M_PUB = _case(_K.MITIGATION), _case(_K.MITIGATION_PUBLISHED)
+_DT, _DT_PUB = _case(_K.DETECTION), _case(_K.DETECTION_PUBLISHED)
+_F_PUB = _case(_K.FIX_PUBLISHED)
 
 _CS_TO_JOINT: dict[CSEvent, Event] = {
     CSEvent.V: _V,
@@ -282,6 +302,58 @@ EXTENDED: tuple[Desideratum, ...] = (
 """The desiderata the process models added, in catalog order."""
 
 
+def _defensive(notation: str, query: Query) -> Desideratum:
+    """A desideratum over the defensive facts (:attr:`Origin.DEFENSIVE_FACTS`)."""
+    return Desideratum(
+        notation,
+        Theme.DEFENSE,
+        ModelName.ONE_VENDOR,
+        query,
+        Origin.DEFENSIVE_FACTS,
+    )
+
+
+_F_OR_M = _first_of(_F, _M)
+_F_PUB_OR_M_PUB = _first_of(_F_PUB, _M_PUB)
+
+DEFENSIVE: tuple[Desideratum, ...] = (
+    _defensive(r"$(\evF \lor \evM) \prec \evP$", _one(_F_OR_M, _P)),
+    _defensive(r"$(\evF \lor \evM) \prec \evX$", _one(_F_OR_M, _X)),
+    _defensive(r"$(\evF \lor \evM) \prec \evA$", _one(_F_OR_M, _A)),
+    _defensive(
+        r"$(\evFpub \lor \evMpub) \prec \evX$", _one(_F_PUB_OR_M_PUB, _X)
+    ),
+    _defensive(
+        r"$(\evFpub \lor \evMpub) \prec \evA$", _one(_F_PUB_OR_M_PUB, _A)
+    ),
+    _defensive(r"$\evDtpub \prec \evA$", _one(_DT_PUB, _A)),
+    _defensive(r"$\evF \prec \evM$", _one(_F, _M)),
+    _defensive(r"$\evF \prec \evDt$", _one(_F, _DT)),
+    _defensive(r"$\evFpub \prec \evMpub$", _one(_F_PUB, _M_PUB)),
+    _defensive(r"$\evFpub \prec \evDtpub$", _one(_F_PUB, _DT_PUB)),
+)
+"""The desiderata over the defensive facts of ADR-0228, in catalog order.
+
+Mitigation, detection and the published facts are optional events, which
+a complete history may never hold (:class:`~.joint.Defenses`), so each is
+read as ``¬(b ≺ a)`` (ADR-0227):
+
+* **Fallbacks**: a fix or a mitigation before each exposure, and a
+  published fix or a published mitigation before a public exploit and
+  attacks.  Each counts beside the fix desideratum it falls back from,
+  never in its place, so a fix first earns both and a mitigation alone
+  earns only the fallback.
+* **Detection**: a published detection before attacks.
+* **Fix first**: a fix before a mitigation and before a detection, and a
+  published fix before a published mitigation and a published detection.
+  A case that never needs a mitigation meets ``F ≺ M``.
+"""
+
+CATALOG: tuple[Desideratum, ...] = (*ORIGINAL, *EXTENDED, *DEFENSIVE)
+"""Every desideratum, in catalog order: the twelve, the process models'
+and the defensive ones."""
+
+
 _CS_KINDS: Mapping[EventKind, CSEvent] = MappingProxyType(
     {event.kind: cs for event, cs in JOINT_TO_CS.items()}
 )
@@ -302,23 +374,84 @@ def ordered_cs_events(desideratum: Desideratum) -> frozenset[CSEvent]:
     )
 
 
-def _joint_model(model: ModelName) -> JointModel:
-    """The joint model *model* names."""
+_KIND_ORDER: Mapping[EventKind, int] = MappingProxyType(
+    {kind: i for i, kind in enumerate(EventKind)}
+)
+
+
+class Sides(NamedTuple):
+    """A desideratum's two sides: the events of its left side, and its right.
+
+    ``before`` holds one event, or each member of a group in the order
+    :class:`~.joint.EventKind` lists their kinds, so ``(F ∨ M)`` reads
+    ``F`` first; the group orders whichever of them comes first
+    (CEH-10-002).
+    """
+
+    before: tuple[Event, ...]
+    after: Event
+
+
+def sides(desideratum: Desideratum) -> Sides:
+    """*desideratum*'s :class:`Sides`.
+
+    Raises:
+        ValueError: *desideratum* orders other than one pair of sides, which
+            no desideratum of the catalog does.
+    """
+    orderings = desideratum.query.orderings
+    if len(orderings) != 1:
+        raise ValueError(
+            f"{desideratum.notation} orders {len(orderings)} pairs, not one"
+        )
+    (ordering,) = orderings
+    before = sorted(
+        ordering.firsts, key=lambda e: (_KIND_ORDER[e.kind], e.vendor or 0)
+    )
+    return Sides(tuple(before), ordering.after)
+
+
+@cache
+def joint_model(
+    model: ModelName, defenses: frozenset[Defense] = EVERY_DEFENSE
+) -> JointModel:
+    """The joint model *model* names, with the optional steps of *defenses*.
+
+    With every defense it is :data:`ONE_VENDOR_MODEL` or
+    :data:`TWO_VENDOR_MODEL`; with fewer, the same model less the steps of
+    the others, which gives every query that watches none of their events
+    the same value (:func:`~vultron.measure.baselines.joint.defenses_for`).
+    """
     match model:
         case ModelName.ONE_VENDOR:
-            return ONE_VENDOR_MODEL
+            vendors = 1
         case ModelName.TWO_VENDOR:
-            return TWO_VENDOR_MODEL
+            vendors = 2
         case _:
             assert_never(model)
+    if defenses == EVERY_DEFENSE:
+        return ONE_VENDOR_MODEL if vendors == 1 else TWO_VENDOR_MODEL
+    return JointModel(vendors, defenses)
+
+
+def _solved_over(model: ModelName, query: Query) -> JointModel:
+    """The model *query* is solved over: *model* with the defenses it watches.
+
+    Its value there is its value in the whole model, over fewer states.
+    """
+    return joint_model(model, defenses_for(query.watched))
 
 
 @cache
 def joint_values(
     model: ModelName, query: Query
 ) -> ChanceValues[JointState, Event]:
-    """The solved table of *query* over the model *model* names, shared."""
-    return ChanceValues(_joint_model(model), query)
+    """The solved table of *query* over the model *model* names, shared.
+
+    Solved over :func:`_solved_over`, which gives the same values as the
+    whole model from any point of it.
+    """
+    return ChanceValues(_solved_over(model, query), query)
 
 
 @cache
@@ -328,7 +461,99 @@ def _frequency(model: ModelName, query: Query) -> Fraction:
     :func:`implications` asks many scoped queries once each, from the start
     only, so their solved tables are not kept.
     """
-    return frequency(_joint_model(model), query)
+    return frequency(_solved_over(model, query), query)
+
+
+_WITNESS_WALKS = 256
+"""How many walks :func:`_witness_histories` takes to refute implications
+cheaply before any is searched for."""
+
+_WITNESS_STEPS = 200
+"""The longest witness walk; one that runs longer is dropped."""
+
+
+def _witness_choice(walk: int, depth: int, count: int) -> int:
+    """Which of *count* steps witness walk *walk* takes at step *depth*.
+
+    A fixed integer mix of the two numbers, so every run takes the same
+    walks and no walk is drawn at random.
+    """
+    mixed = (walk * 0x9E3779B1 ^ (depth + 1) * 0x85EBCA77) & 0xFFFFFFFF
+    mixed = (mixed ^ (mixed >> 15)) * 0x2C1B3C6D & 0xFFFFFFFF
+    return (mixed >> 7) % count
+
+
+@cache
+def _witness_histories() -> tuple[tuple[frozenset[Event], ...], ...]:
+    """Complete walks of the one-vendor model, each step's events in order.
+
+    Each walk picks its steps by :func:`_witness_choice`.  A walk is a
+    history the model can end in, so one that meets a query and breaks
+    another proves the first does not imply the second, with no search
+    (:func:`_implies`).  It never proves an implication, and no baseline
+    reads it: a baseline is solved exactly.
+    """
+    found = []
+    for walk in range(_WITNESS_WALKS):
+        state, history = ONE_VENDOR_MODEL.initial, []
+        while (steps := ONE_VENDOR_MODEL.steps(state)) and (
+            len(history) < _WITNESS_STEPS
+        ):
+            step = steps[_witness_choice(walk, len(history), len(steps))]
+            history.append(step.events)
+            state = step.state
+        if not ONE_VENDOR_MODEL.steps(state):
+            found.append(tuple(history))
+    return tuple(found)
+
+
+def _outcome(
+    query: Query, history: tuple[frozenset[Event], ...]
+) -> tuple[frozenset[Event], bool]:
+    """The ``given`` events *history* holds, and whether it meets every
+    ordering of *query* (ADR-0227)."""
+    seen: frozenset[Event] = frozenset()
+    met = True
+    for emitted in history:
+        if any(o.broken_by(seen, emitted) for o in query.orderings):
+            met = False
+        seen |= emitted
+    return seen & query.given, met
+
+
+@cache
+def _witness_outcomes(
+    query: Query,
+) -> tuple[tuple[frozenset[Event], bool], ...]:
+    return tuple(_outcome(query, h) for h in _witness_histories())
+
+
+def _refuted(stronger: Query, weaker: Query) -> bool:
+    """Whether a witness walk meets *stronger* and breaks *weaker* in the
+    pair's scope, which proves *stronger* does not imply *weaker*."""
+    given = stronger.given | weaker.given
+    return any(
+        strong_met and not weak_met and given <= strong_seen | weak_seen
+        for (strong_seen, strong_met), (weak_seen, weak_met) in zip(
+            _witness_outcomes(stronger), _witness_outcomes(weaker), strict=True
+        )
+    )
+
+
+def _implies(stronger: Query, weaker: Query) -> bool:
+    """Whether *stronger* implies *weaker* in the one-vendor model.
+
+    A witness walk that refutes it settles it at once (:func:`_refuted`);
+    otherwise it is searched over the defenses either watches, which
+    reaches the same ends, less the events neither watches.
+    """
+    if _refuted(stronger, weaker):
+        return False
+    model = joint_model(
+        ModelName.ONE_VENDOR,
+        defenses_for(stronger.watched | weaker.watched),
+    )
+    return implies(model, stronger, weaker)
 
 
 def _at_start[S: Hashable, E: Hashable](
@@ -411,11 +636,38 @@ def _candidates() -> list[tuple[Desideratum, Query]]:
     listed: ``F_i ≺ P`` stands for ``F ≺ P``, which restates it for vendor 1.
     """
     found: list[tuple[Desideratum, Query]] = []
-    for desideratum in (*EXTENDED, *ORIGINAL):
+    for desideratum in (*EXTENDED, *ORIGINAL, *DEFENSIVE):
         query = _in_one_vendor_model(desideratum)
         if query is not None and all(query != q for _, q in found):
             found.append((desideratum, query))
     return found
+
+
+def _scoped_frequency(query: Query, given: frozenset[Event]) -> Fraction:
+    """*query*'s chance frequency in the one-vendor model, among walks in
+    which every event of *given* occurs too."""
+    return _frequency(ModelName.ONE_VENDOR, _scoped(query, given))
+
+
+def _pair(strong: Query, weak: Query) -> tuple[Fraction, Fraction] | None:
+    """*strong*'s and *weak*'s frequencies in the pair's scope, when
+    *strong* can imply *weak*; ``None`` when it cannot or the pair says
+    nothing.
+
+    The pair says nothing when *weak* always or never holds in the scope
+    (:func:`implications`).  A query more likely than another cannot imply
+    it, so only a pair whose stronger is at most as likely is searched for
+    (:func:`_implies`).  These are frequencies the search would need anyway,
+    and each is solved once.
+    """
+    given = strong.given | weak.given
+    weak_f = _scoped_frequency(weak, given)
+    if weak_f in (0, 1):
+        return None
+    strong_f = _scoped_frequency(strong, given)
+    if strong_f > weak_f or not _implies(strong, weak):
+        return None
+    return strong_f, weak_f
 
 
 @cache
@@ -430,38 +682,59 @@ def implications() -> tuple[Implication, ...]:
     equivalent pair is listed once, with the one listed first in
     :func:`_candidates` as the stronger.  The two-vendor desideratum has no
     partner in its model.
+
+    One query that implies another and is as likely holds in the same
+    histories, because every history the walk can end in has a chance
+    above 0, so two equal frequencies mark the pair equivalent with no
+    second search.
     """
     candidates = _candidates()
     order = {d: i for i, (d, _) in enumerate(candidates)}
     found: list[Implication] = []
     for strong, strong_query in candidates:
         for weak, weak_query in candidates:
-            if weak is strong or not implies(
-                ONE_VENDOR_MODEL, strong_query, weak_query
-            ):
+            if weak is strong:
                 continue
-            equivalent = implies(ONE_VENDOR_MODEL, weak_query, strong_query)
+            pair = _pair(strong_query, weak_query)
+            if pair is None:
+                continue
+            strong_f, weak_f = pair
+            equivalent = strong_f == weak_f
             if equivalent and order[weak] < order[strong]:
                 continue
-            given = strong_query.given | weak_query.given
-            weak_f = _frequency(
-                ModelName.ONE_VENDOR, _scoped(weak_query, given)
-            )
-            if weak_f in (0, 1):
-                continue
-            strong_f = _frequency(
-                ModelName.ONE_VENDOR, _scoped(strong_query, given)
-            )
             found.append(
                 Implication(strong, weak, strong_f, weak_f, equivalent)
             )
     return tuple(found)
 
 
+def _equivalent_desiderata(first: Desideratum, second: Desideratum) -> bool:
+    """Whether *first* and *second* are equivalent over the one-vendor model;
+    never when either relates two vendors."""
+    one, other = _in_one_vendor_model(first), _in_one_vendor_model(second)
+    if one is None or other is None:
+        return False
+    return _equivalent(one, other)
+
+
+@cache
+def _equivalent(first: Query, second: Query) -> bool:
+    """Whether *first* and *second* hold in the same histories, as
+    :func:`implications` marks a pair equivalent.
+
+    Only a pair as likely as each other in their scope is searched for.
+    """
+    given = first.given | second.given
+    frequency = _scoped_frequency(first, given)
+    if frequency in (0, 1) or frequency != _scoped_frequency(second, given):
+        return False
+    return _implies(first, second)
+
+
 @cache
 def _desiderata_by_notation() -> dict[str, Desideratum]:
     found: dict[str, Desideratum] = {}
-    for desideratum in (*ORIGINAL, *EXTENDED):
+    for desideratum in CATALOG:
         if desideratum.notation in found:
             raise ValueError(f"two desiderata print as {desideratum.notation}")
         found[desideratum.notation] = desideratum
@@ -469,8 +742,8 @@ def _desiderata_by_notation() -> dict[str, Desideratum]:
 
 
 def desideratum_by_notation(notation: str) -> Desideratum:
-    """The desideratum of :data:`ORIGINAL` or :data:`EXTENDED` the Measuring
-    CVD pages print as *notation*.
+    """The desideratum of :data:`CATALOG` the Measuring CVD pages print as
+    *notation*.
 
     Raises:
         ValueError: No desideratum prints as *notation*.
@@ -495,27 +768,32 @@ def count_once(desiderata: Iterable[Desideratum]) -> tuple[Desideratum, ...]:
     same vendor, and :func:`implications` takes them as one.  The
     first of each group, in the order given, is kept.
     """
-    equivalent = {
-        frozenset((i.stronger, i.weaker))
-        for i in implications()
-        if i.equivalent
-    }
     kept: list[Desideratum] = []
     for desideratum in desiderata:
         if all(
             k.query != desideratum.query
-            and frozenset((k, desideratum)) not in equivalent
+            and not _equivalent_desiderata(k, desideratum)
             for k in kept
         ):
             kept.append(desideratum)
     return tuple(kept)
 
 
-CONTESTED: frozenset[Desideratum] = frozenset({V_I_BEFORE_F_J})
+FIX_FIRST: tuple[Desideratum, ...] = DEFENSIVE[6:]
+"""``F ≺ M``, ``F ≺ Dt``, ``Fpub ≺ Mpub`` and ``Fpub ≺ Dtpub``: a fix before
+a lesser defense, the last four of :data:`DEFENSIVE`."""
+
+CONTESTED: frozenset[Desideratum] = frozenset({V_I_BEFORE_F_J, *FIX_FIRST})
 """The desiderata outside every vendor's scope, because they are contested.
 
 ``V_i ≺ F_j`` asks every vendor to be aware before another vendor's fix is
 ready, and whether that is desirable is still open (#6502).
+
+The :data:`FIX_FIRST` desiderata are met when the lesser defense never
+comes, and the chance walk may end without it, more often the sooner it
+ends.  So a move that ends the case sooner, such as closing a report
+never accepted, gains on all four, and case advice would show it as
+harm-free.  They stay out of the scope until that is settled (#7281).
 """
 
 
@@ -534,4 +812,4 @@ def scope_desiderata() -> tuple[Desideratum, ...]:
     added to the catalog reaches all three at once.  Computed on first use:
     finding the equivalent pairs walks the model.
     """
-    return count_once(d for d in (*ORIGINAL, *EXTENDED) if d not in CONTESTED)
+    return count_once(d for d in CATALOG if d not in CONTESTED)
