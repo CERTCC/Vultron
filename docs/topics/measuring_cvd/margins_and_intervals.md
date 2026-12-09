@@ -192,8 +192,10 @@ An SLE uses the same clock as its interval, so the program must say whether the 
 A duty profile holds limits like these as data, one entry per duty ([ADR-0239](../../adr/0239-a-duty-profile-judges-a-case-by-its-recorded-events-entry-by-entry-and-the-cra-is-its-first-instance.md)).
 A limit entry judges the signed interval from its start event to its end event against a lower bound, an upper bound or both, on the clock that the entry names.
 An upper bound beside a lower bound can cap how long publication may trail a fix, which the desiderata alone cannot say.
+
 The verdict is met, missed, open, does not apply (a close stopped the start event from being recorded), or unknown.
 The interval query itself still compares no interval with a limit.
+
 A profile states only the limits that its source sets, and a CVD program that sets its own numbers writes its own profile.
 The EU Cyber Resilience Act is the one profile so far.
 Its numbered deadlines end at reports to authorities, which no case records, so those entries give no verdict and name the missing event.
