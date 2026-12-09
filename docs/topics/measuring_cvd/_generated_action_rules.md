@@ -11,14 +11,14 @@ Do not edit by hand: change the case advice, then re-run the command.
 | `rm.receive` | VENDOR | unhelpful |  | `...P..` · RM START |
 | `cs.vendor_becomes_aware` | VENDOR | harm-free |  | `...px.` · RM START |
 | `cs.vendor_becomes_aware` | VENDOR | unhelpful | forced: happens anyway | `...P..` · RM START |
-| `cs.public_becomes_aware` | VENDOR | harm-free |  | `...px.` · RM START, RECEIVED, INVALID<br/>`.F.px.` · RM DEFERRED, ACCEPTED<br/>`.F.pxa`<br/>`..Dpx.` |
-| `cs.public_becomes_aware` | VENDOR | unhelpful |  | `.f.px.` · RM VALID, ACCEPTED<br/>`.f.pxA` · RM VALID, DEFERRED, ACCEPTED<br/>`.FdpxA` · RM CLOSED |
+| `cs.public_becomes_aware` | VENDOR | harm-free |  | `...px.` · RM START<br/>`...pxa` · RM START, RECEIVED, INVALID<br/>`.F.px.` · RM DEFERRED, ACCEPTED<br/>`.F.pxa`<br/>`..Dpx.` |
+| `cs.public_becomes_aware` | VENDOR | unhelpful |  | `.f.px.` · RM VALID, ACCEPTED<br/>`.f.pxA` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED<br/>`.FdpxA` · RM CLOSED |
 | `cs.public_becomes_aware` | VENDOR | unhelpful | forced: happens anyway | `...pX.` |
 | `em.propose` | any | harm-free |  | `...pxa` · EM NONE |
 | `em.propose` | any | unhelpful |  | `......` · EM ACTIVE |
 | `rm.invalidate` | VENDOR | unhelpful |  | `....x.` · RM RECEIVED<br/>`...P..` · RM RECEIVED |
-| `rm.validate` | VENDOR | harm-free |  | `...pxa` · RM RECEIVED, INVALID |
-| `rm.validate` | VENDOR | unhelpful |  | `...P..` · RM RECEIVED, INVALID<br/>`....xA` · RM RECEIVED, INVALID |
+| `rm.validate` | VENDOR | harm-free |  | `....x.` · RM RECEIVED, INVALID<br/>`...P.a` · RM RECEIVED, INVALID |
+| `rm.validate` | VENDOR | unhelpful |  | `...PXA` · RM RECEIVED, INVALID |
 | `rm.close` | VENDOR | harm-free |  | `...PXA` · RM RECEIVED, INVALID |
 | `rm.close` | VENDOR | unhelpful |  | `....x.` · RM RECEIVED, INVALID, DEFERRED, ACCEPTED<br/>`...P.a` · RM RECEIVED, INVALID, DEFERRED, ACCEPTED<br/>`...P..` · RM ACCEPTED<br/>`.F.P..` · RM DEFERRED, ACCEPTED |
 | `em.reject` | CASE_OWNER | unhelpful |  | `......` · EM PROPOSED, REVISE |

@@ -68,8 +68,11 @@ from vultron.measure.advice.judgment import (
 from vultron.measure.baselines import (
     VENDOR_COMPLETION,
     VENDOR_COMPLETION_EVENTS,
+    Event,
     EventKind,
+    FirstOf,
     VendorDesideratum,
+    ordering,
     scope_desiderata,
 )
 from vultron.measure.ledger import CaseLedger, read_case_ledgers
@@ -287,6 +290,18 @@ def test_a_step_that_was_not_judged_is_refused() -> None:
     judgment = _judged(_EVERY_MOVE)
     with pytest.raises(KeyError):
         step_goals(judgment, _NO_EMBARGO.options[1], _VENDORS)
+
+
+def test_a_goal_change_of_a_group_ordering_is_refused() -> None:
+    """A goal change names one event on each side, so a desideratum that
+    orders the first of a group, ``(F ∨ D) ≺ P``, has none to name: it is
+    refused as ``Ordering.single`` refuses it (ADR-0227)."""
+    group = FirstOf(frozenset({Event(EventKind.F, 1), Event(EventKind.D, 1)}))
+    template = _KEYS[0].desideratum
+    either = template._replace(query=ordering(group, Event(EventKind.P)))
+    goal = GoalJudgment(VendorDesideratum(either, 1), _S.MET, _S.IN_PLAY)
+    with pytest.raises(ValueError, match="first of a group"):
+        GoalChange.of(goal, _VENDOR_NAMES)
 
 
 def test_a_goal_change_holds_zones_only_in_play() -> None:

@@ -113,8 +113,8 @@ def test_one_end_part_matches_a_hand_sum() -> None:
         (Fraction(-5, 192), 1 - Fraction(5, 576)),  # F ≺ P
         (Fraction(1, 2), Fraction(1, 2)),  # P ≺ X
         (Fraction(1, 3), Fraction(1, 3)),  # P ≺ A
-        (Fraction(-5, 64), Fraction(91, 96)),  # Ac_i ≺ P
-        (Fraction(-1, 4), Fraction(5, 6)),  # Va_i ≺ P
+        (Fraction(-5, 64), Fraction(187, 192)),  # Ac_i ≺ P
+        (Fraction(-1, 4), Fraction(11, 12)),  # Va_i ≺ P
         (Fraction(209, 768), 1 - Fraction(1663, 2304)),  # F, P, Ex ≺ C
     ]
     advice = case_advice(case_standing(_one_vendor().case_ledger()))
@@ -175,9 +175,10 @@ def test_layers_follow_dominance(two_vendors: CaseAdvice) -> None:
 
 
 def test_closing_a_never_accepted_report_is_unhelpful() -> None:
-    """Closing from RM Received takes the acceptance-scoped desiderata out
-    of reach, so they add no shift, and leaves ``Ac_i ≺ F_i`` met, since no
-    fix can come before an acceptance that never comes (ADR-0227).
+    """Closing from RM Received breaks every report-handling desideratum,
+    since every report is held to them (#7204), and leaves ``Ac_i ≺ F_i``
+    met, since no fix can come before an acceptance that never comes
+    (ADR-0227).
 
     The walk allows a fix only once the report has passed through Accepted
     (CSB-18-001's rationale, ADR-0234), so a report closed from Received
@@ -192,12 +193,10 @@ def test_closing_a_never_accepted_report_is_unhelpful() -> None:
     ]
     assert scored.changes is not None
     changes = {c.notation: c.change for c in scored.changes}
-    for notation in (
-        r"$\evAc_i \prec \evP$",
-        r"$\evAc_i \prec \evX$",
-        r"$\evAc_i \prec \evA$",
-    ):
-        assert changes[notation] == 0
+    assert changes[r"$\evAc_i \prec \evP$"] == Fraction(-5, 64)
+    assert changes[r"$\evAc_i \prec \evX$"] == Fraction(-4, 27)
+    assert changes[r"$\evAc_i \prec \evA$"] == Fraction(-4, 27)
+    assert changes[r"$\evVa_i \prec \evP$"] == Fraction(-1, 4)
     assert changes[r"$\evAc_i \prec \evF_i$"] == 0
     assert changes[r"$\evF \prec \evP$"] == Fraction(-5, 192)
     close = _option(case_advice(record), VENDOR, "rm.close")

@@ -12,6 +12,7 @@ tracks:
   - "#7132"   # the reader pages
   - "#7125"   # remove the bands once the new comparison is checked
   - "#7114"   # epic: options beside the good outcomes they leave in reach
+  - "#7204"   # every report held to the report-handling desiderata
 description: >
   How this codebase builds the case advice of ADR-0235: the rulings that the
   record leaves to the implementation (the likelihood of a desideratum whose
@@ -44,7 +45,8 @@ futures that enter its scope**: the `desiderata_values` reading of
 value, which the move mark compares against, is read the same way.
 
 Reason: ADR-0235 says a desideratum that no longer applies is not a loss. An
-option that only makes "closed as invalid" more likely therefore gets no mark.
+option that only makes an embargo less likely to end on its own terms therefore
+gets no mark on `F_i ≺ ExOwn`.
 The `expected_outcomes` reading counts a never-entered scope as met, so the
 same option reads as a gain. Decided by the maintainer on 2026-12-08 (#7115).
 
