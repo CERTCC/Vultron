@@ -252,6 +252,8 @@ rule.
 - **The generated action-rules page shows a terms-goal rule as undecided.** A
   position holds no dates, as it holds no consent state for a PEC part
   (SHD-06-007). The case shadow tool scores the rule from a real case's dates.
+  Placement is judged first, so a misplaced terms-goal rule stays misplaced:
+  a missing date says nothing about who may make the decision.
 - **A terms-goal rule at a point is judged on the decision made from it.** A
   Case Owner decision is made from the point its entry follows; a proposal
   from the entry its `ledgerPosition` names. The marks come from the whole

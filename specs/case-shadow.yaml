@@ -1293,7 +1293,8 @@ groups:
       spec_id: SHD-06-004
     rationale: >-
       A position of the chance model holds no dates, as it holds no consent state
-      (SHD-06-007), so no terms mark can judge the rule there.
+      (SHD-06-007), so no terms mark can judge the rule there. Placement is
+      judged first, so a misplaced terms-goal rule stays misplaced.
     verification: >-
       `test/measure/action_rules/test_terms_goal.py::test_a_terms_goal_rule_is_undecided_on_the_generated_page`
       asserts each terms-goal rule is undecided at every point of the one-vendor

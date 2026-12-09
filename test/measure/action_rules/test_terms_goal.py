@@ -40,6 +40,7 @@ from vultron.measure.action_rules import (
     RulePattern,
     RuleResult,
     TermsReading,
+    VendorPoint,
     authored_rules,
     compare_point,
     compare_points,
@@ -399,7 +400,9 @@ def test_an_acceptance_made_from_the_point_is_judged_and_closes_its_proposal() -
     case.propose(E1, day(100))
     before = case.start(E1, day(100)) - 1
     accepted = _reading(case, before).decisions(_A)
-    assert [(m.decision, m.embargo_id) for m in accepted] == [(_A, E1)]
+    assert [(m.decision, m.embargo_id, m.mark) for m in accepted] == [
+        (_A, E1, TermsMark.GOOD)
+    ]
     revision = case.propose(E2, day(60))
     case.propose(E3, day(45), seen=revision)
     case.propose(E4, day(80), seen=revision)
@@ -410,10 +413,22 @@ def test_an_acceptance_made_from_the_point_is_judged_and_closes_its_proposal() -
 
 
 @pytest.mark.spec("SHD-06-008")
-def test_a_misplaced_terms_goal_rule_is_misplaced_with_no_reading() -> None:
-    """The placement checks come before the missing dates."""
-    rule = _terms_rule(roles=frozenset({CVDRole.REPORTER}))
-    comparison = compare_point(_PROPOSED, [rule])
+@pytest.mark.parametrize(
+    ("roles", "point"),
+    [
+        (frozenset({CVDRole.REPORTER}), _PROPOSED),
+        (_OWNER, VendorPoint(position=_PROPOSED.position)),
+    ],
+    ids=["role-refused", "no-allowed-option"],
+)
+def test_a_misplaced_terms_goal_rule_is_misplaced_with_no_reading(
+    roles: frozenset[CVDRole], point: VendorPoint
+) -> None:
+    """The placement checks come before the missing dates: a rule its roles
+    may not make, or one the machines allow no option for, is misplaced,
+    not undecided."""
+    rule = _terms_rule(roles=roles)
+    comparison = compare_point(point, [rule])
     assert comparison.undecided == ()
     (result,) = [r for r in comparison.results if r.rule == rule]
     assert result.kind is ResultKind.MISPLACED_RULE
