@@ -102,8 +102,9 @@ groups:
       full-case Invite and the answer to it. Each test reads every body the CASE_MANAGER
       queued for the recipient before any is delivered. It asserts that each carries its
       `object` inline, with at least one field beyond its `id` and `type`, unless the
-      recipient holds it, and that each `CaseLedgerEntry`
-      carries its act inline with that act's own `object` inline or held. Each body is
+      recipient holds it, so an absent object or a bare `{id, type}` stub fails. It
+      asserts that each `CaseLedgerEntry` carries its act inline under the same rule,
+      with that act's own `object` inline or held. Each body is
       then applied and the recipient holds the object without a fetch. `inReplyTo` and
       `ledgerPosition` references are provenance and are not checked.
     stories:

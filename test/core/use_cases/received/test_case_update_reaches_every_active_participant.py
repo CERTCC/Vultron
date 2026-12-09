@@ -176,6 +176,15 @@ def test_a_case_update_reaches_every_active_participant_and_no_other(
 
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
     sent = new_bodies(manager_dl, before)
+    # ``_recipients`` reads inline objects only, so a body naming its
+    # object by bare id would drop out of the checks below unseen.
+    by_reference = [
+        body["type"]
+        for body in sent
+        if body["type"] in ("Add", "Announce")
+        and not isinstance(body.get("object"), dict)
+    ]
+    assert not by_reference, by_reference
     entries = _recipients(sent, "Add", "CaseLedgerEntry")
     assert entries, "the update committed no ledger entry to fan out"
     for entry_id, recipients in entries.items():

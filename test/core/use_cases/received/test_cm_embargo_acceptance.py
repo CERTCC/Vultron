@@ -139,10 +139,7 @@ def test_the_owners_activation_activates_the_embargo_in_the_register() -> None:
     )
     assert manager_case.em_state == EM.ACTIVE
     assert manager_case.current_status.em.state == EM.ACTIVE
-    assert "activate_embargo_on_case" in [
-        e.semantic_type
-        for e in ledger_entries(net.stores[MANAGER], net.case_id)
-    ]
+    assert "activate_embargo_on_case" in net.committed_since(0)
 
     # The bystander was sent no decision; the ledger broadcast is all it gets.
     assert net.queued(OWNER, to=BYSTANDER) == []

@@ -33,7 +33,6 @@ routes it (``LedgerNetwork``).
   transition from it (RSH-08-004).
 """
 
-import json
 from collections.abc import Callable
 from typing import cast
 
@@ -43,7 +42,6 @@ from test.support.ledger import ledger_entries
 from test.support.objects import authored_at, make
 from test.support.owner_decision import seeded_activation
 from test.support.participant_status import advance_participant_rm
-from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.dimensions import RmDimension
 from vultron.core.models.use_case_result import (
@@ -71,6 +69,7 @@ from ._ledger_network import (
     MANAGER,
     OWNER,
     LedgerNetwork,
+    outbound_body,
 )
 
 #: The RM-asserting activities a participant sends about its own work on
@@ -89,7 +88,7 @@ def _deliver(
     net: LedgerNetwork, activity: as_Activity, *, to: str = MANAGER
 ) -> HandlerResult:
     """Deliver *activity* to *to* as its sender's outbox would."""
-    return net.receive(to, json.loads(dump_outbound_body(activity)))
+    return net.receive(to, outbound_body(activity))
 
 
 def _seat_at_valid(net: LedgerNetwork, member: str) -> None:
@@ -218,14 +217,12 @@ def test_a_redelivered_assertion_does_no_work_again() -> None:
     so it changes no state, commits no entry and queues nothing.
     """
     net = _engaging_network("redelivery")
-    body = json.loads(
-        dump_outbound_body(
-            rm_engage_case_activity(
-                net.case(BYSTANDER),
-                actor=BYSTANDER,
-                to=[MANAGER],
-                at=authored_at(),
-            )
+    body = outbound_body(
+        rm_engage_case_activity(
+            net.case(BYSTANDER),
+            actor=BYSTANDER,
+            to=[MANAGER],
+            at=authored_at(),
         )
     )
     first = net.receive(MANAGER, body)

@@ -91,7 +91,8 @@ def _held_or_inline(value: object, holder: SqliteDataLayer) -> bool:
 
     An inline object carries its id, its type and at least one field that
     describes it; ``{"id": ..., "type": ...}`` alone tells the recipient
-    nothing it could act on.
+    nothing it could act on.  An absent object is a gap too: every body
+    these flows send acts on an object.
     """
     if isinstance(value, dict):
         carried = cast(dict[str, Any], value)
@@ -103,7 +104,7 @@ def _held_or_inline(value: object, holder: SqliteDataLayer) -> bool:
         )
     if isinstance(value, str):
         return holder.read(value) is not None
-    return value is None
+    return False
 
 
 def _knowledge_gaps(
@@ -124,7 +125,9 @@ def _knowledge_gaps(
             and cast(dict[str, Any], carried).get("type") == "CaseLedgerEntry"
         ):
             snapshot = cast(dict[str, Any], carried).get("payloadSnapshot")
-            if not isinstance(snapshot, dict):
+            if not isinstance(snapshot, dict) or not _held_or_inline(
+                snapshot, holder
+            ):
                 gaps.append(f"entry {carried['id']} carries no act inline")
                 continue
             act = cast(dict[str, Any], snapshot)

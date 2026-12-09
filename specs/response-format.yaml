@@ -339,8 +339,9 @@ groups:
       offer, and the refusal notice. Each is built by its recipe in
       `test_sealed_body_audit.py`, which addresses it; the test asserts that the act it
       embeds is the answered actor's and that the outbox delivers it to that actor's
-      inbox alone (the asserter, for a refusal notice). Which actor a response
-      addresses is RF-06-002's.
+      inbox alone. The refusal notice embeds the refused body, whose author need not
+      be the asserter it notifies, so for it the test asserts only delivery to the
+      asserter's inbox alone. Which actor a response addresses is RF-06-002's.
       `test_the_processing_fault_is_delivered_to_the_failed_senders_inbox` in the same
       file builds the processing fault with the inbox's own `emit_processing_fault` and
       asserts that it reaches the inbox of the failed activity's sender alone.

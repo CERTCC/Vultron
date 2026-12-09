@@ -25,14 +25,8 @@ the CASE_MANAGER's ledger broadcast reaches the same EM and CS state from
 those deliveries alone, again with no local step of its own.
 """
 
-import json
-
 import pytest
 
-from test.support.ledger import ledger_entries
-from vultron.adapters.outbox_sealed_body import (
-    dump_outbound_body,
-)
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
@@ -43,6 +37,7 @@ from ._ledger_network import (
     OWNER,
     PROPOSER,
     LedgerNetwork,
+    outbound_body,
 )
 
 #: The entries the CASE_MANAGER commits for the owner's report, in chain
@@ -59,13 +54,6 @@ CASCADE_ENTRIES = [
 PARTICIPANTS = (OWNER, PROPOSER, BYSTANDER)
 
 
-def _semantic_types(net: LedgerNetwork, holder: str) -> list[str]:
-    return [
-        entry.semantic_type
-        for entry in ledger_entries(net.stores[holder], net.case_id)
-    ]
-
-
 @pytest.mark.spec("EDF-03-004")
 def test_a_public_report_cascades_from_its_delivery_alone() -> None:
     net = LedgerNetwork(
@@ -76,7 +64,7 @@ def test_a_public_report_cascades_from_its_delivery_alone() -> None:
 
     verdict = net.receive(
         MANAGER,
-        json.loads(dump_outbound_body(net.pxa_report(OWNER, CS_pxa.Pxa))),
+        outbound_body(net.pxa_report(OWNER, CS_pxa.Pxa)),
     )
 
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
@@ -84,7 +72,7 @@ def test_a_public_report_cascades_from_its_delivery_alone() -> None:
     assert case.current_status.pxa.state is CS_pxa.Pxa
     assert case.em_state is EM.EXITED
     assert case.active_embargo_id is None
-    assert _semantic_types(net, MANAGER) == CASCADE_ENTRIES
+    assert net.committed_since(0) == CASCADE_ENTRIES
     for member in PARTICIPANTS:
         assert net.queued_kinds(member) == [
             *(("Add", semantic_type) for semantic_type in CASCADE_ENTRIES),
@@ -99,7 +87,7 @@ def test_a_replica_completes_the_cascade_from_the_broadcast_alone() -> None:
     )
     verdict = net.receive(
         MANAGER,
-        json.loads(dump_outbound_body(net.pxa_report(OWNER, CS_pxa.Pxa))),
+        outbound_body(net.pxa_report(OWNER, CS_pxa.Pxa)),
     )
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
     assert net.case(BYSTANDER).em_state is EM.ACTIVE
@@ -110,4 +98,4 @@ def test_a_replica_completes_the_cascade_from_the_broadcast_alone() -> None:
     assert replica.em_state is EM.EXITED
     assert replica.active_embargo_id is None
     assert replica.current_status.pxa.state is CS_pxa.Pxa
-    assert _semantic_types(net, BYSTANDER) == CASCADE_ENTRIES
+    assert net.committed_since(0, BYSTANDER) == CASCADE_ENTRIES
