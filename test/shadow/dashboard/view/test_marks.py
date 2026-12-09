@@ -176,7 +176,6 @@ def _change(
     before_zone: Zone | None = None,
     after_zone: Zone | None = None,
     mark: Mark | None = None,
-    move: Move | None = None,
 ) -> GoalChange:
     return GoalChange(
         desideratum=r"$\evF \prec \evP$",
@@ -188,24 +187,21 @@ def _change(
         before_zone=before_zone,
         after_zone=after_zone,
         mark=mark,
-        move=move,
     )
 
 
-_MET = _change(DesideratumStatus.MET, move=Move.MEETS)
+_MET = _change(DesideratumStatus.MET)
 _RAISED = _change(
     DesideratumStatus.IN_PLAY,
     before_zone=Zone.UNLIKELY,
     after_zone=Zone.LIKELY,
     mark=Mark.JUMP_UP,
-    move=Move.IMPROVES_ODDS,
 )
 _RISKED = _change(
     DesideratumStatus.IN_PLAY,
     before_zone=Zone.LIKELY,
     after_zone=Zone.TOSS_UP,
     mark=Mark.DOWN,
-    move=Move.RAISES_RISK,
 )
 _INSIDE = _change(
     DesideratumStatus.IN_PLAY,
@@ -220,7 +216,6 @@ _EXPOSED = GoalChange(
     vendor=VENDOR,
     before=DesideratumStatus.IN_PLAY,
     after=DesideratumStatus.BROKEN,
-    move=Move.BREAKS,
 )
 
 
@@ -229,6 +224,14 @@ def test_a_goal_change_reads_as_its_desideratum_vendor_and_states() -> None:
     """Each change leads with its move: "meets" and "breaks" for good,
     "improves odds" and "raises risk" for a move to another zone.  A move
     inside a zone shows only as its mark."""
+    changes = (_MET, _RAISED, _RISKED, _EXPOSED, _INSIDE)
+    assert [c.move for c in changes] == [
+        Move.MEETS,
+        Move.IMPROVES_ODDS,
+        Move.RAISES_RISK,
+        Move.BREAKS,
+        None,
+    ]
     assert view.goal_change_text(_MET, NAMES) == (
         "Fix Ready before Public Awareness for Vendor (meets: in play → met)"
     )
@@ -287,9 +290,9 @@ def test_a_trade_says_what_it_traded_for_what() -> None:
     assert view.goals_note(mark, NAMES) == (
         "not beaten. gained: Fix Ready before Public Awareness for Vendor"
         " (meets: in play → met). lost: Public Awareness before Exploit"
-        " Public for Vendor (breaks: in play → broken). a trade: traded Public Awareness before"
-        " Exploit Public for Vendor for Fix Ready before Public Awareness for"
-        " Vendor"
+        " Public for Vendor (breaks: in play → broken). a trade: traded Public"
+        " Awareness before Exploit Public for Vendor for Fix Ready before"
+        " Public Awareness for Vendor"
     )
 
 

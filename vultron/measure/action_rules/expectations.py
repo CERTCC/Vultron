@@ -66,6 +66,7 @@ from vultron.measure.action_rules.verdicts import (
     walk_prefixes,
 )
 from vultron.measure.advice import (
+    GAINING_MOVES,
     GoalJudgment,
     Mark,
     Move,
@@ -134,7 +135,6 @@ class NamedGoal(BaseModel):
         mark: Its move mark; ``None`` unless it is in play after the option.
         move: Whether the option meets, improves the odds of, raises the
             risk to or breaks it; ``None`` for a move inside a zone.
-        advances: Whether the option meets it or moves it to a higher zone.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -144,7 +144,6 @@ class NamedGoal(BaseModel):
     state: DesideratumStatus
     mark: Mark | None = None
     move: Move | None = None
-    advances: bool = False
 
     @property
     def checked(self) -> bool:
@@ -155,7 +154,7 @@ class NamedGoal(BaseModel):
     def passes(self) -> bool:
         """Whether the option meets it or moves it to a higher zone: a ``+``
         inside a zone does not pass."""
-        return self.advances
+        return self.move in GAINING_MOVES
 
     @property
     def label(self) -> str:
@@ -176,7 +175,6 @@ def named_goal(name: str, goal: GoalJudgment) -> NamedGoal:
         state=goal.state,
         mark=goal.mark,
         move=goal.move,
-        advances=goal.advances,
     )
 
 

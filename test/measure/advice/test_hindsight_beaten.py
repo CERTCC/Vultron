@@ -315,7 +315,6 @@ def test_a_goal_change_holds_zones_only_in_play() -> None:
         "second": EventKind.P,
         "vendor": _VENDOR,
         "before": _S.IN_PLAY,
-        "move": None,
     }
     with pytest.raises(ValidationError, match="both zones and a mark"):
         GoalChange(**fields, after=_S.IN_PLAY, after_zone=Zone.LIKELY)
@@ -331,7 +330,6 @@ def test_a_beaten_verdict_names_its_options_and_only_it() -> None:
         vendor=_VENDOR,
         before=_S.IN_PLAY,
         after=_S.MET,
-        move=Move.MEETS,
     )
     beating = BeatingOption(event="D_1", better_on=(change,))
     with pytest.raises(ValidationError, match="does better on one"):

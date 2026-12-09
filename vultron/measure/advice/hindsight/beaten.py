@@ -61,6 +61,7 @@ from vultron.measure.advice.goals import (
     Mark,
     Move,
     Zone,
+    goal_move,
     zone,
 )
 from vultron.measure.advice.judgment import (
@@ -104,8 +105,6 @@ class GoalChange(BaseModel):
             when *after* is in play.
         mark: The move mark of the likelihood against the chance value; set
             exactly when *after* is in play.
-        move: Whether the step met, improved the odds of, raised the risk
-            to or broke it; ``None`` for a move inside a zone, or none.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -119,7 +118,6 @@ class GoalChange(BaseModel):
     before_zone: Zone | None = None
     after_zone: Zone | None = None
     mark: Mark | None = None
-    move: Move | None
 
     @model_validator(mode="after")
     def _zones_only_in_play(self) -> GoalChange:
@@ -157,7 +155,16 @@ class GoalChange(BaseModel):
             before_zone=None if goal.chance is None else zone(goal.chance),
             after_zone=goal.zone,
             mark=goal.mark,
-            move=goal.move,
+        )
+
+    @property
+    def move(self) -> Move | None:
+        """Whether the step met, improved the odds of, raised the risk to
+        or broke it, read from its states and zones
+        (:func:`~vultron.measure.advice.goals.goal_move`); ``None`` for a
+        move inside a zone, or none."""
+        return goal_move(
+            self.before, self.after, self.before_zone, self.after_zone
         )
 
 

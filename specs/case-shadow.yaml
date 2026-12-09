@@ -535,17 +535,18 @@ groups:
     - rel_type: refines
       spec_id: SHD-03-010
     rationale: >-
-      The advice informs the decider: an option that takes nothing away
-      comes first, a real trade-off shows what it gives up, and a beaten
-      option says what beats it. A desideratum that no longer applies is no
-      loss. Meeting and breaking are for good; improving the odds and raising
-      the risk are zone moves a later step can undo, and the no-harm test
-      excludes both breaking and raised risk (#7265). A move inside a zone
-      shows only as its mark, as the comparison reads zones (SHD-03-010).
+      An option that takes nothing away comes first, a trade-off shows what
+      it gives up, and a beaten option names what beats it. A desideratum
+      that no longer applies is no loss. Meets and breaks are for good;
+      improves odds and raises risk are zone moves a later step can undo,
+      and no-harm excludes breaks and raised risk alike (#7265). A move
+      inside a zone shows only as its mark, as the comparison reads zones
+      (SHD-03-010). A neutral option changes nothing the advice judges, but
+      changes the case.
     verification: >-
       `test/measure/advice/test_judgment.py::test_the_advice_puts_no_harm_options_first_then_trade_offs_then_beaten_ones`
       asserts the order and what each beaten option names, and
-      `test/measure/advice/test_judgment.py::test_a_no_harm_option_meets_or_raises_one_and_breaks_or_drops_none_a_zone`
+      `test/measure/advice/test_judgment.py::test_a_no_harm_option_meets_or_improves_one_and_breaks_or_risks_none`
       asserts the no-harm test,
       `test/measure/advice/test_judgment.py::test_an_option_that_raises_the_risk_to_any_goal_is_not_no_harm`
       asserts that raised risk keeps an option out of the no-harm group, and
@@ -1689,7 +1690,7 @@ groups:
       before the option.
     rationale: >-
       The check reads the goal-by-goal judgement by zones, as the no-harm test
-      does (SHD-03-011): a "+" inside a zone raises nothing. No option can move a
+      does (SHD-03-011): a "+" inside a zone improves no odds. No option can move a
       named desideratum already met, broken or no longer applying, so it is shown
       and not checked. Where the step is forced, the option is not allowed or has
       no chance-model step, or the rule names no desideratum or the terms goal,
@@ -2739,7 +2740,8 @@ groups:
     - ADR-0235
     statement: >-
       A beaten or not-beaten mark MUST list each desideratum its step gained
-      or lost, with its move and state change, and what a trade traded.
+      or lost, with its move and state change. For a trade, the mark names
+      what the step traded for what.
       Gained is meets or improves odds, a move to a
       higher zone, and lost is breaks or raises risk, a move to a lower zone.
       A trade is a step that gained and lost.

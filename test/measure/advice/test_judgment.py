@@ -236,7 +236,7 @@ def test_options_judged_on_different_desiderata_do_not_compare() -> None:
         ((_same(_K1), _gone(_K2)), False),
     ],
 )
-def test_a_no_harm_option_meets_or_raises_one_and_breaks_or_drops_none_a_zone(
+def test_a_no_harm_option_meets_or_improves_one_and_breaks_or_risks_none(
     goals: tuple[GoalJudgment, ...], no_harm: bool
 ) -> None:
     """A desideratum that no longer applies is no loss, and no gain.  A move

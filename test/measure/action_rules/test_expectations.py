@@ -209,16 +209,15 @@ def test_an_option_the_state_machines_do_not_allow_is_not_checked() -> None:
 
 
 def _goal(
-    move: Move | None, before: DesideratumStatus, *, advances: bool = False
+    move: Move | None, before: DesideratumStatus, mark: Mark = Mark.SAME
 ) -> NamedGoal:
     in_play = DesideratumStatus.IN_PLAY
     return NamedGoal(
         desideratum="D≺P",
         before=before,
         state=in_play,
-        mark=Mark.SAME if move is None else Mark.UP,
+        mark=mark,
         move=move,
-        advances=advances,
     )
 
 
@@ -228,16 +227,14 @@ def test_a_rise_inside_a_zone_does_not_pass_and_a_higher_zone_does() -> None:
     zone keeps its mark but does not pass."""
     rule = extension_rule()
     in_play = DesideratumStatus.IN_PLAY
-    zone_rise = _goal(Move.IMPROVES_ODDS, in_play, advances=True)
+    zone_rise = _goal(Move.IMPROVES_ODDS, in_play, Mark.UP)
     assert verdict(rule, [zone_rise]) is Outcome.MET
-    assert verdict(rule, [_goal(Move.MEETS, in_play, advances=True)]) is (
-        Outcome.MET
-    )
-    inside = _goal(None, in_play)
+    assert verdict(rule, [_goal(Move.MEETS, in_play)]) is Outcome.MET
+    inside = _goal(None, in_play, Mark.UP)
     assert verdict(rule, [inside]) is Outcome.BLIND_SPOT
-    assert verdict(rule, [_goal(Move.RAISES_RISK, in_play)]) is (
-        Outcome.BLIND_SPOT
-    )
+    assert verdict(rule, [_goal(None, in_play)]) is Outcome.BLIND_SPOT
+    risked = _goal(Move.RAISES_RISK, in_play, Mark.DOWN)
+    assert verdict(rule, [risked]) is Outcome.BLIND_SPOT
     uncited = rule.model_copy(update={"blind_spot": None})
     assert verdict(uncited, [inside]) is Outcome.FAILED
     with pytest.raises(ValueError, match="no named desideratum"):

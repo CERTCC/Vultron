@@ -116,7 +116,7 @@ The bands failed P2 for the same blind spot of the chance model, in another case
   In the case with three coordinator options, publication now is a trade-off, the extension is a neutral option, and the early end of the embargo is beaten.
 - **P7.** Each fix, deployment and notice is a no-harm option.
   An embargo proposal and an end of the embargo on its own terms are trade-offs, and an early end of the embargo is beaten.
-- **P3.** What each option gives up is exactly what the readings show it breaks, or lowers below its chance value.
+- **P3.** What each option gives up is exactly what the readings show it breaks, or moves to a lower zone than the zone of its chance value.
 - **P8.** Each option that a no-harm option beats comes after every option that no option beats, and names each option that beats it.
 
 ---

@@ -155,6 +155,35 @@ LOSING_MOVES: frozenset[Move] = frozenset({Move.BREAKS, Move.RAISES_RISK})
 is neither."""
 
 
+def goal_move(
+    before: DesideratumStatus,
+    after: DesideratumStatus,
+    chance_zone: Zone | None = None,
+    after_zone: Zone | None = None,
+) -> Move | None:
+    """What a step did to one desideratum, from its state *before* and
+    *after*, and, in play, the zone of its chance value and its zone after.
+
+    It meets or breaks a desideratum that was not met or broken before.  It
+    improves the odds of an in-play one that it moves to a higher zone than
+    its chance value's, and raises the risk to one that it moves to a lower
+    zone.  A rise or fall inside its zone keeps its ``+`` or ``−`` mark and
+    is no move; a desideratum that no longer applies is not a loss.
+    """
+    if after is DesideratumStatus.MET:
+        return None if before is DesideratumStatus.MET else Move.MEETS
+    if after is DesideratumStatus.BROKEN:
+        return None if before is DesideratumStatus.BROKEN else Move.BREAKS
+    if chance_zone is None or after_zone is None:
+        return None
+    rise = _ZONE_RANK[after_zone] - _ZONE_RANK[chance_zone]
+    if rise > 0:
+        return Move.IMPROVES_ODDS
+    if rise < 0:
+        return Move.RAISES_RISK
+    return None
+
+
 @dataclass(frozen=True)
 class GoalJudgment:
     """One desideratum, for one vendor, after one option.
@@ -220,29 +249,14 @@ class GoalJudgment:
     @property
     def move(self) -> Move | None:
         """Whether the option meets, improves the odds of, raises the risk
-        to or breaks it; ``None`` when it does none of these.
-
-        It meets or breaks a desideratum that was not met or broken where
-        the case stood.  It improves the odds of an in-play one that it moves
-        to a higher zone than its chance value's, and raises the risk to one
-        that it moves to a lower zone.  A rise or fall inside its zone keeps
-        its ``+`` or ``−`` mark and is no move; a desideratum that no longer
-        applies is not a loss.
-        """
-        if self.state is DesideratumStatus.MET:
-            return None if self.before is DesideratumStatus.MET else Move.MEETS
-        if self.state is DesideratumStatus.BROKEN:
-            broken = self.before is DesideratumStatus.BROKEN
-            return None if broken else Move.BREAKS
-        if self.likelihood is None or self.chance is None:
-            return None
-        after = _ZONE_RANK[zone(self.likelihood)]
-        before = _ZONE_RANK[zone(self.chance)]
-        if after > before:
-            return Move.IMPROVES_ODDS
-        if after < before:
-            return Move.RAISES_RISK
-        return None
+        to or breaks it (:func:`goal_move`); ``None`` when it does none of
+        these, as for a rise or fall inside its zone."""
+        return goal_move(
+            self.before,
+            self.state,
+            None if self.chance is None else zone(self.chance),
+            self.zone,
+        )
 
     @property
     def moves(self) -> bool:
