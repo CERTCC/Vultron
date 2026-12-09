@@ -12,7 +12,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 """A step graded goal by goal: **beaten** or **not beaten** by the options
-open just before it, with what it gained, lost and traded (ADR-0235).
+open just before it, with what it gained and lost (ADR-0235).
 
 :func:`step_goals` reads the goal-by-goal judgment of the options open just
 before an entry (:func:`~vultron.measure.advice.judge_options`) and finds the
@@ -27,13 +27,13 @@ moves (SHD-09-026):
   :attr:`~vultron.measure.advice.OptionJudgment.gains` that move to another
   state or zone (:attr:`~vultron.measure.advice.goals.GoalJudgment.moves`);
 * **lost**: the desiderata it broke or moved to a lower zone
-  (:attr:`~vultron.measure.advice.OptionJudgment.harms`);
-* **traded**: the desiderata it raised or lowered inside their zone, which
-  keep their ``+`` or ``−`` mark but are neither a gain nor a harm, as for
-  the no-harm test and *beats* (SHD-03-011).
+  (:attr:`~vultron.measure.advice.OptionJudgment.harms`).
 
-A desideratum the step leaves with no case to answer is none of these: it is
-no loss (SHD-03-011).
+A step that both gained and lost is a **trade** (:attr:`StepGoals.trade`): it
+traded what it lost for what it gained.  A rise or fall inside a zone keeps
+its ``+`` or ``−`` mark but is neither a gain nor a harm, as for the no-harm
+test and *beats* (SHD-03-011), so it is in neither list; nor is a
+desideratum the step leaves with no case to answer, which is no loss.
 
 The options compared are every open option of the case's joint model, as
 the case advice judges them (:func:`judged_point`), not only the steps that the
@@ -181,7 +181,6 @@ class StepGoals(BaseModel):
             empty exactly when it is not beaten.
         gained: The desiderata it met or raised to a higher zone.
         lost: The desiderata it broke or moved to a lower zone.
-        traded: The desiderata it raised or lowered inside their zone.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -190,7 +189,6 @@ class StepGoals(BaseModel):
     beaten_by: tuple[BeatingOption, ...] = ()
     gained: tuple[GoalChange, ...] = ()
     lost: tuple[GoalChange, ...] = ()
-    traded: tuple[GoalChange, ...] = ()
 
     @model_validator(mode="after")
     def _beaten_names_its_options(self) -> StepGoals:
@@ -199,6 +197,12 @@ class StepGoals(BaseModel):
                 "a beaten step names the options that beat it, and only it"
             )
         return self
+
+    @property
+    def trade(self) -> bool:
+        """Whether the step is a trade: it gained some desiderata and lost
+        others, so it traded what it lost for what it gained (SHD-09-026)."""
+        return bool(self.gained and self.lost)
 
 
 def step_goals(
@@ -246,9 +250,6 @@ def step_goals(
         beaten_by=beaten_by,
         gained=changes(g for g in taken.gains if g.moves),
         lost=changes(taken.harms),
-        traded=changes(
-            g for g in taken.goals if g.move is not None and not g.moves
-        ),
     )
 
 

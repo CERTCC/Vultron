@@ -52,8 +52,9 @@ HINDSIGHT_NOTE = (
     " state change the case advice does not grade; the Hindsight note says"
     " why. A best, good or sub-optimal mark takes its layer's shade on its"
     " option band's legend. Hindsight goals says whether an option open before"
-    " the step beat it, desideratum by desideratum, and what the step gained,"
-    " lost and traded."
+    " the step beat it, desideratum by desideratum, and what the step gained"
+    " and lost. A step that gained and lost is a trade, and it says what it"
+    " traded for what."
 )
 
 #: What the page says while it grades the narrative's steps.

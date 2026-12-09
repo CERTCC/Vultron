@@ -197,6 +197,14 @@ _RAISED = _change(
     after_zone=Zone.LIKELY,
     mark=Mark.JUMP_UP,
 )
+_EXPOSED = GoalChange(
+    desideratum=r"$\evP \prec \evX$",
+    first=EventKind.P,
+    second=EventKind.X,
+    vendor=VENDOR,
+    before=DesideratumStatus.IN_PLAY,
+    after=DesideratumStatus.BROKEN,
+)
 
 
 @pytest.mark.spec("SHD-09-026")
@@ -211,9 +219,8 @@ def test_a_goal_change_reads_as_its_desideratum_vendor_and_states() -> None:
 
 
 @pytest.mark.spec("SHD-09-026")
-def test_a_not_beaten_line_lists_what_its_step_gained_lost_and_traded() -> (
-    None
-):
+def test_a_not_beaten_line_lists_what_its_step_gained_and_lost() -> None:
+    """A step that only gained is no trade, so no trade is named."""
     mark = _marked(
         mark=HindsightMark.BEST,
         option=_RM_ACCEPT,
@@ -226,8 +233,30 @@ def test_a_not_beaten_line_lists_what_its_step_gained_lost_and_traded() -> (
     assert row[view.GOALS_COLUMN] == (
         "not beaten. gained: Fix Ready before Public Awareness for Vendor"
         " (in play → met); Fix Ready before Public Awareness for Vendor"
-        " (in play, unlikely → in play, likely, ++). lost: nothing."
-        " traded: nothing"
+        " (in play, unlikely → in play, likely, ++). lost: nothing"
+    )
+
+
+@pytest.mark.spec("SHD-09-026")
+def test_a_trade_says_what_it_traded_for_what() -> None:
+    """A step that gained one desideratum and lost another is a trade: its
+    note lists both with their state changes, then names the trade."""
+    mark = _marked(
+        mark=HindsightMark.GOOD,
+        option=_RM_ACCEPT,
+        band=Band.TRADE_OFF,
+        layer=1,
+        deepest_layer=1,
+        goals=StepGoals(
+            verdict=Verdict.NOT_BEATEN, gained=(_MET,), lost=(_EXPOSED,)
+        ),
+    )
+    assert view.goals_note(mark, NAMES) == (
+        "not beaten. gained: Fix Ready before Public Awareness for Vendor"
+        " (in play → met). lost: Public Awareness before Exploit Public for"
+        " Vendor (in play → broken). a trade: traded Public Awareness before"
+        " Exploit Public for Vendor for Fix Ready before Public Awareness for"
+        " Vendor"
     )
 
 
@@ -252,7 +281,7 @@ def test_a_beaten_line_names_each_option_that_beat_it_and_where() -> None:
         "beaten by CS Public becomes aware, better on Fix Ready before"
         " Public Awareness for Vendor (in play → met) | F_1, better on Fix"
         " Ready before Public Awareness for Vendor (in play, unlikely → in"
-        " play, likely, ++). gained: nothing. lost: nothing. traded: nothing"
+        " play, likely, ++). gained: nothing. lost: nothing"
     )
 
 

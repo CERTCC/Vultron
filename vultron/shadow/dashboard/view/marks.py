@@ -22,9 +22,9 @@ reads without colour, and a note naming the option the mark graded and what it
 adds.  A best, good or sub-optimal mark also takes the shade its layer has on
 its band's legend in the advice it was graded by (:func:`mark_shades`).  A
 line whose option has a band also says, goal by goal, whether an option open
-before it beat its step, and what the step gained, lost and traded
-(:func:`goals_note`, ADR-0235).  No Streamlit call is made here; the page lays
-the rows out.
+before it beat its step, what the step gained and lost, and what a trade
+traded for what (:func:`goals_note`, ADR-0235).  No Streamlit call is made
+here; the page lays the rows out.
 """
 
 from __future__ import annotations
@@ -39,6 +39,7 @@ from vultron.measure.advice.hindsight import (
     GoalChange,
     HindsightMark,
     NarrativeMark,
+    StepGoals,
     owns_state,
 )
 from vultron.measure.history import NarrativeLine
@@ -67,7 +68,7 @@ HINDSIGHT_COLUMN = "Hindsight"
 HINDSIGHT_NOTE_COLUMN = "Hindsight note"
 
 #: The narrative column saying, goal by goal, whether an open option beat a
-#: line's step, and what the step gained, lost and traded.
+#: line's step, what the step gained and lost, and what a trade traded.
 GOALS_COLUMN = "Hindsight goals"
 
 
@@ -106,6 +107,15 @@ def _state_text(state: str, zone: str | None) -> str:
     return state if zone is None else f"{state}, {zone}"
 
 
+def goal_text(change: GoalChange, names: Mapping[str, str]) -> str:
+    """The desideratum *change* is about, and its vendor, in words: ``Fix
+    Ready before Public Awareness for Vendor``."""
+    return (
+        f"{ordering_label(change.first, change.second)} for"
+        f" {actor_label(change.vendor, names)}"
+    )
+
+
 def goal_change_text(change: GoalChange, names: Mapping[str, str]) -> str:
     """One desideratum's state change, in words: ``Fix Ready before Public
     Awareness for Vendor (in play → met)``.  An in-play desideratum
@@ -116,10 +126,21 @@ def goal_change_text(change: GoalChange, names: Mapping[str, str]) -> str:
     )
     if change.mark is not None:
         moved += f", {change.mark}"
-    return (
-        f"{ordering_label(change.first, change.second)} for"
-        f" {actor_label(change.vendor, names)} ({moved})"
-    )
+    return f"{goal_text(change, names)} ({moved})"
+
+
+def trade_text(goals: StepGoals, names: Mapping[str, str]) -> str:
+    """What a trade traded for what: ``a trade: traded Public Awareness
+    before Exploit Public for Vendor for Fix Ready before Public Awareness
+    for Vendor``.  Empty for a step that is not a trade
+    (:attr:`~vultron.measure.advice.hindsight.StepGoals.trade`)."""
+    if not goals.trade:
+        return ""
+
+    def named(changes: Sequence[GoalChange]) -> str:
+        return "; ".join(goal_text(c, names) for c in changes)
+
+    return f"a trade: traded {named(goals.lost)} for {named(goals.gained)}"
 
 
 def _beating_text(beating: BeatingOption, names: Mapping[str, str]) -> str:
@@ -136,9 +157,10 @@ def _beating_text(beating: BeatingOption, names: Mapping[str, str]) -> str:
 
 def goals_note(mark: NarrativeMark, names: Mapping[str, str]) -> str:
     """*mark*'s goal-by-goal grade, in words: not beaten, or beaten by each
-    option that beat it and where; then what the step gained, lost and
-    traded, each with its state change.  Empty for a line with no such
-    grade: chance, not graded, or a line whose option has no band."""
+    option that beat it and where; then what the step gained and lost, each
+    with its state change; then, for a trade, what it traded for what
+    (:func:`trade_text`).  Empty for a line with no such grade: chance, not
+    graded, or a line whose option has no band."""
     goals = mark.goals
     if goals is None:
         return ""
@@ -151,10 +173,12 @@ def goals_note(mark: NarrativeMark, names: Mapping[str, str]) -> str:
     for heading, changes in (
         ("gained", goals.gained),
         ("lost", goals.lost),
-        ("traded", goals.traded),
     ):
         listed = "; ".join(goal_change_text(c, names) for c in changes)
         parts.append(f"{heading}: {listed or 'nothing'}")
+    traded = trade_text(goals, names)
+    if traded:
+        parts.append(traded)
     return ". ".join(parts)
 
 
@@ -217,9 +241,11 @@ __all__ = [
     "HINDSIGHT_ICONS",
     "HINDSIGHT_NOTE_COLUMN",
     "goal_change_text",
+    "goal_text",
     "goals_note",
     "mark_label",
     "mark_note",
     "mark_shades",
     "marked_narrative_rows",
+    "trade_text",
 ]

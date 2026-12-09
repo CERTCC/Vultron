@@ -197,8 +197,8 @@ def hindsight_mark(
             options judged (:func:`~.beaten.judged_point`).  When given, a
             line whose option has a band is also graded goal by goal:
             beaten or not beaten by the options open there, with what it
-            gained, lost and traded (SHD-09-024 to SHD-09-026).  It is
-            called only for such a line.
+            gained and lost, and what a trade traded (SHD-09-024 to
+            SHD-09-026).  It is called only for such a line.
 
     Raises:
         ValueError: *point_before* gives no joint point for a step whose

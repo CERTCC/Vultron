@@ -232,12 +232,13 @@ The step is **not beaten** when no open option beats it, and **beaten** when one
 An option beats the step when it is at least as good on every desideratum and better on one.
 A step that is better on one desideratum and worse on another than some option is a trade-off with that option, so it is not beaten.
 A beaten step names each option that beats it, with that option's state change on each desideratum where it does better.
-Every beaten or not-beaten mark then lists what the step did, with the state change of each desideratum, such as `in play → met` or `in play, unlikely → in play, toss-up`:
+Every beaten or not-beaten mark then lists what the step gained and lost, with the state change of each desideratum, such as `in play → met` or `in play, unlikely → in play, toss-up`:
 
 - **Gained**: the step met the desideratum, or moved it to a higher likelihood zone.
 - **Lost**: the step broke the desideratum, or moved it to a lower likelihood zone.
-- **Traded**: the step made the desideratum more or less likely inside the same zone, so the change keeps its `+` or `−` mark but is neither a gain nor a loss.
 
+A step that gained some desiderata and lost others is a **trade**, and the mark says what the step traded for what, such as `a trade: traded <lost desiderata> for <gained desiderata>`.
+A change inside the same likelihood zone keeps its `+` or `−` mark, but it is not a gain or a loss, so no list holds it.
 A desideratum that no longer applies after the step is not a loss, so no list holds it.
 A 🎲 chance line, a 🔘 not graded line, and a ➖ neutral line whose step took no option with a band, such as a note, keep their marks and reasons and have no **Hindsight goals**.
 

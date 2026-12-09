@@ -316,8 +316,8 @@ public is chance, since the ledger cannot tell a publication from a leak, except
 an embargo that ended on its own terms, when it is graded as a participant's
 publication. Beside the band grade, a step that took an option with a band is also
 **not beaten** when no option open before it **beats** it, or **beaten** when one does,
-naming that option and where it does better, with what the step gained, lost and
-traded (ADR-0235).
+naming that option and where it does better, with what the step gained and lost; a
+step that did both is a **trade**, and its mark says what it traded for what (ADR-0235).
 *Avoid*: rating, score, verdict (a mark grades one step, never the case); not a move
 (every line is an activity the ledger records)
 

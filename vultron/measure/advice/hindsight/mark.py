@@ -167,9 +167,10 @@ class NarrativeMark(BaseModel):
             a sub-optimal option a harm-free option dominated, why an entry
             with no option is neutral, or why a line grades nothing.
         goals: The step graded goal by goal: beaten or not beaten by the
-            options open before it, with what it gained, lost and traded
-            (:mod:`.beaten`, ADR-0235).  Only a line whose option has a band
-            has it, set when the grader was given the case's joint point.
+            options open before it, with what it gained and lost, and
+            what a trade traded (:mod:`.beaten`, ADR-0235).  Only a line
+            whose option has a band has it, set when the grader was given
+            the case's joint point.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")

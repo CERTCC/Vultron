@@ -2429,10 +2429,11 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      A beaten or not-beaten mark MUST list the desiderata its step gained,
-      lost and traded, each with its state change. Gained is met or raised
-      to a higher zone, and lost is broken or moved to a lower zone. Traded
-      is raised or lowered inside its zone.
+      A beaten or not-beaten mark MUST list the desiderata its step gained
+      and lost, each with its state change. Gained is met or raised to a
+      higher zone, and lost is broken or moved to a lower zone. A step that
+      gained and lost MUST be marked a trade that names what it traded for
+      what.
     relationships:
     - rel_type: uses_definition
       spec_id: SHD-03-011
@@ -2440,14 +2441,20 @@ groups:
       A mark that says only beaten or not beaten hides what the step cost.
       The moves are the case advice's own: a rise or fall inside a zone keeps
       its mark but is neither a gain nor a harm (SHD-03-011), and a
-      desideratum that no longer applies is none of the three. This reading
-      of "traded" is the one built while the maintainer's answer on it is
-      pending (#7156); an answer the other way amends this item.
+      desideratum that no longer applies is neither. A trade is a step that
+      gave up some desiderata to gain others, so its mark says what was
+      traded for what (#7156).
     verification: >-
-      `test/measure/advice/test_hindsight_beaten.py::test_every_verdict_lists_what_the_step_gained_lost_and_traded`
-      asserts each kind of move and its state change, and
-      `test/shadow/dashboard/view/test_marks.py::test_a_not_beaten_line_lists_what_its_step_gained_lost_and_traded`
-      asserts the page lists them.
+      `test/measure/advice/test_hindsight_beaten.py::test_every_verdict_lists_what_the_step_gained_and_lost`
+      asserts each kind of move and its state change,
+      `test/measure/advice/test_hindsight_beaten.py::test_a_step_is_a_trade_only_when_it_both_gained_and_lost`
+      asserts which steps are trades,
+      `test/measure/advice/test_hindsight_beaten.py::test_a_rise_or_fall_inside_a_zone_is_neither_gained_nor_lost`
+      asserts an in-zone move is in neither list,
+      `test/shadow/dashboard/view/test_marks.py::test_a_not_beaten_line_lists_what_its_step_gained_and_lost`
+      asserts the page lists them, and
+      `test/shadow/dashboard/view/test_marks.py::test_a_trade_says_what_it_traded_for_what`
+      asserts the page names a trade.
     stories:
     - story_2026_105
 - id: SHD-10

@@ -55,9 +55,10 @@ nothing.  Telling a publication from a leak is #6732.
 Beside the band-based grade, a step whose option has a band is graded goal
 by goal (ADR-0235): **not beaten** when no option open before the entry beats
 it, or **beaten** when one does, naming each such option and the desiderata on
-which it does better.  Every such grade lists what the step gained, lost and
-traded, each with its state change (:func:`point_goals`).  The chance, not
-graded and no-change marks keep their meaning and get no such grade.
+which it does better.  Every such grade lists what the step gained and lost,
+each with its state change, and what a trade traded for what
+(:func:`point_goals`).  The chance, not graded and no-change marks keep
+their meaning and get no such grade.
 
 An entry is one step, so it gets one mark.  When it changes several machines,
 the first machine in this order decides: the public state, a fix path, the

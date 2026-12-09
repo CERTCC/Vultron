@@ -12,7 +12,8 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 """A step graded goal by goal: beaten or not beaten by the options open
-before it, with what it gained, lost and traded (ADR-0235).
+before it, with what it gained and lost, and what a trade traded
+(ADR-0235).
 
 The verdicts are read on the synthetic cases of
 :mod:`test.measure.advice.cases`, the state changes on a judgment built by
@@ -185,10 +186,11 @@ def _judged(*options: tuple[GoalJudgment, ...]) -> CaseJudgment:
 
 
 @pytest.mark.spec("SHD-09-026")
-def test_every_verdict_lists_what_the_step_gained_lost_and_traded() -> None:
+def test_every_verdict_lists_what_the_step_gained_and_lost() -> None:
     """Met and raised to a higher zone are gained; broken and moved to a
-    lower zone are lost; a rise or fall inside a zone is traded; a
-    desideratum left with no case to answer, or not moved, is none."""
+    lower zone are lost; a rise or fall inside a zone, a desideratum left
+    with no case to answer, and one not moved are neither.  A step that
+    gained and lost is a trade."""
     judgment = _judged(_EVERY_MOVE, _EVERY_MOVE)
     goals = step_goals(judgment, _NO_EMBARGO.options[0], _VENDORS)
     assert goals.verdict is Verdict.NOT_BEATEN
@@ -199,7 +201,7 @@ def test_every_verdict_lists_what_the_step_gained_lost_and_traded() -> None:
     notation = [k.desideratum.notation for k in _KEYS]
     assert keyed(goals.gained) == [notation[0], notation[1]]
     assert keyed(goals.lost) == [notation[2], notation[3]]
-    assert keyed(goals.traded) == [notation[4], notation[5]]
+    assert goals.trade
     met, raised = goals.gained
     assert (met.before, met.after, met.after_zone) == (
         _S.IN_PLAY,
@@ -218,11 +220,47 @@ def test_every_verdict_lists_what_the_step_gained_lost_and_traded() -> None:
         Zone.UNLIKELY,
         Mark.DOWN,
     )
-    assert [(c.before_zone, c.after_zone, c.mark) for c in goals.traded] == [
-        (Zone.TOSS_UP, Zone.TOSS_UP, Mark.UP),
-        (Zone.TOSS_UP, Zone.TOSS_UP, Mark.DOWN),
-    ]
     assert {c.vendor for c in goals.gained} == {_VENDOR}
+
+
+@pytest.mark.spec("SHD-09-026")
+def test_a_step_is_a_trade_only_when_it_both_gained_and_lost() -> None:
+    """A step that only gained, or only lost, is no trade; a rise or fall
+    inside a zone makes no trade either, since it is neither a gain nor a
+    loss."""
+    unmoved = (
+        _in_play(_KEYS[2], _HALF, _HALF),
+        _in_play(_KEYS[3], _HALF, _HALF),
+    )
+    only_gains = _EVERY_MOVE[:2] + unmoved + _EVERY_MOVE[4:]
+    kept = tuple(_in_play(k, _HALF, _HALF) for k in _KEYS[:2])
+    only_losses = kept + _EVERY_MOVE[2:]
+    for options, gained, lost in (
+        (only_gains, 2, 0),
+        (only_losses, 0, 2),
+    ):
+        judgment = _judged(options, options)
+        goals = step_goals(judgment, _NO_EMBARGO.options[0], _VENDORS)
+        assert (len(goals.gained), len(goals.lost)) == (gained, lost)
+        assert not goals.trade
+
+
+@pytest.mark.spec("SHD-09-026")
+def test_a_rise_or_fall_inside_a_zone_is_neither_gained_nor_lost() -> None:
+    """An in-zone ``+`` and an in-zone ``−`` raise and lower their
+    desiderata (the advice's gains and gives-up hold them), but move no
+    zone, so neither is gained or lost, and the step is no trade."""
+    unmoved = tuple(_in_play(k, _HALF, _HALF) for k in _KEYS[:4])
+    in_zone = unmoved + _EVERY_MOVE[4:]
+    taken = OptionJudgment(_NO_EMBARGO.options[0], in_zone)
+    assert [g.mark for g in in_zone[4:6]] == [Mark.UP, Mark.DOWN]
+    assert [g.key for g in taken.gains] == [_KEYS[4]]
+    assert [g.key for g in taken.gives_up] == [_KEYS[5]]
+    goals = step_goals(
+        _judged(in_zone, in_zone), _NO_EMBARGO.options[0], _VENDORS
+    )
+    assert (goals.gained, goals.lost) == ((), ())
+    assert not goals.trade
 
 
 @pytest.mark.spec("SHD-09-025")

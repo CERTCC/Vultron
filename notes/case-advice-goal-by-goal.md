@@ -93,16 +93,16 @@ by its joint event, such as `F_2`, when none does.
 Reason: the case advice of ADR-0235 judges the joint model's open options, so
 the mark and the advice page compare the same set (SHD-09-024, #7156).
 
-### Gained, lost and traded split the step's moves by zone
+### Gained and lost split the step's moves by zone; a trade has both
 
 A hindsight mark lists as **gained** the desiderata met or raised to a higher
-zone, as **lost** those broken or moved to a lower zone, and as **traded**
-those raised or lowered inside their zone. A desideratum that no longer
-applies is in none of them.
+zone, and as **lost** those broken or moved to a lower zone. A step with both
+is a **trade**, and its mark says what it traded for what. A desideratum that
+no longer applies, or moves inside its zone, is in neither list.
 
 Reason: a change inside a zone keeps its mark but is neither a gain nor a
-harm, as for the no-harm test (SHD-03-011). The reading of "traded" is built
-while the maintainer's answer on it is pending (SHD-09-026, #7156).
+harm, as for the no-harm test (SHD-03-011); the maintainer's ruling on
+"traded" (SHD-09-026, #7156).
 
 ## Order of Work
 
