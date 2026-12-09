@@ -57,8 +57,8 @@ from vultron.core.models.case_proposal import (
 )
 from vultron.core.models.case_reference import (
     CaseReference,
-    CaseReferenceExposure,
     CaseReferenceLink,
+    case_reference_from_link,
 )
 from vultron.core.models.report_claims import (
     CandidatePartiesSignal,
@@ -293,27 +293,6 @@ def reference_link_from_claim(claim: ClaimedReference) -> CaseReferenceLink:
     (``self`` or ``external``) is about the document, not the resource.
     """
     return CaseReferenceLink(href=claim.url, name=claim.summary)
-
-
-def case_reference_from_link(
-    link: CaseReferenceLink, *, published: datetime
-) -> CaseReference:
-    """The case reference a stated Link becomes (CSAF-03-009, CP-01-024).
-
-    The reference's ``url`` is the Link without its ``name``, which becomes
-    the reference's own ``name``.  *published* is the instant of the act
-    that creates it (ADR-0176).  It is ``private``: the Link states no
-    exposure, so the reference claims no publication (CM-05-029).
-    """
-    return CaseReference(
-        url=CaseReferenceLink(
-            href=link.href, media_type=link.media_type, rel=list(link.rel)
-        ),
-        name=link.name,
-        exposure=CaseReferenceExposure.PRIVATE,
-        published=published,
-        updated=published,
-    )
 
 
 def case_reference_from_claim(

@@ -305,6 +305,31 @@ class CaseReference(CoreObject):
     )
 
 
+def case_reference_from_link(
+    link: CaseReferenceLink, *, published: datetime
+) -> CaseReference:
+    """The case reference a stated Link becomes (CSAF-03-009, CP-01-024).
+
+    The reference's ``url`` is the Link without its ``name``, which becomes
+    the reference's own ``name``.  *published* is the instant of the act
+    that creates it (ADR-0176).  It is ``private``: the Link states no
+    exposure, so the reference claims no publication (CM-05-029).
+
+    It lives beside :class:`CaseReference` so every builder of a reference
+    from a stated Link shares one ``private`` default;
+    :mod:`vultron.core.services.report_case_inputs` re-exports it.
+    """
+    return CaseReference(
+        url=CaseReferenceLink(
+            href=link.href, media_type=link.media_type, rel=list(link.rel)
+        ),
+        name=link.name,
+        exposure=CaseReferenceExposure.PRIVATE,
+        published=published,
+        updated=published,
+    )
+
+
 __all__ = [
     "CASE_REFERENCE_REL_NAMESPACE",
     "CASE_REFERENCE_REL_VOCABULARY",
@@ -313,4 +338,5 @@ __all__ = [
     "CaseReference",
     "CaseReferenceExposure",
     "CaseReferenceLink",
+    "case_reference_from_link",
 ]
