@@ -23,6 +23,7 @@ related_specs:
   - specs/case-event-history.yaml
   - specs/case-management.yaml
   - specs/case-shadow.yaml
+  - specs/cs-behavior.yaml
   - specs/received-status-handling.yaml
 related_notes:
   - notes/case-event-history.md
@@ -97,8 +98,8 @@ rest is not built yet.
   once the vul is public (ADR-0228).
 - **A public exploit makes the case public for fix published.** The history emits
   fix published at the adoption of X when no P came first. Reason: `pX` is
-  ephemeral and P must follow it, and the protocol implies an unobserved event that
-  a later state requires (maintainer, 2026-12-09, in the Epic #6969 run).
+  ephemeral and its next event must be P (CSB-17-012), and the history already
+  places the event a transient state forces (CEH-05-009).
 - **Fix published is a fact, not a state.** Reason: a state changes the core states,
   invariants, oracle and every chance model together; #6911 weighs it later.
 

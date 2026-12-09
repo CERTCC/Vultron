@@ -529,7 +529,9 @@ groups:
       asserts the adoption label on a public-awareness event whose ledger shows a
       participant reporting it an entry earlier;
       `test/measure/history/test_defense.py::test_a_silent_public_patch_is_published_when_the_case_becomes_public`
-      asserts it on a fix published at the adoption of public awareness.
+      asserts it on a fix published at the adoption of public awareness, and
+      `test/measure/history/test_defense.py::test_p_and_x_raised_together_release_the_patch_as_public_awareness`
+      on one released when P and X are adopted together.
     relationships:
     - rel_type: implements
       spec_id: CEH-03-010
@@ -1240,7 +1242,10 @@ groups:
       asserts it for a reference to a Note;
       `test/measure/history/test_defense.py::test_a_tagged_reference_with_no_known_visibility_is_available_only`
       and `test/measure/history/test_defense.py::test_an_unreadable_added_reference_is_reported`
-      assert what an unreadable reference yields and that it is reported.
+      assert what an unreadable reference yields and that it is reported;
+      `test/measure/history/test_defense.py::test_a_bare_string_rel_names_its_tag` and
+      `test/measure/history/test_defense.py::test_a_reference_naming_no_known_tag_yields_and_reports_nothing`
+      assert how the tag is read from the Link's `rel`.
     relationships:
     - rel_type: depends_on
       spec_id: CM-34-005
@@ -1279,13 +1284,15 @@ groups:
       A fix published is the vul and its fix both public, so a silent patch counts
       once the vul is public. Public awareness comes only from the case status the
       CASE_MANAGER adopts, never from a reference. A public exploit with the public
-      unaware is an ephemeral state that public awareness must follow, so it implies
-      public awareness even where the ledger never records it.
+      unaware is an ephemeral state whose next event must be public awareness
+      (CSB-17-012), so it implies public awareness even where the ledger never records
+      it, as the sequences place a forced event (CEH-05-009).
     verification: >-
       `test/measure/history/test_defense.py::test_a_silent_public_patch_is_published_when_the_case_becomes_public`,
       `test/measure/history/test_defense.py::test_a_public_patch_after_public_awareness_is_published_at_its_entry`,
       `test/measure/history/test_defense.py::test_a_private_patch_is_never_published`,
-      `test/measure/history/test_defense.py::test_a_public_exploit_makes_a_waiting_patch_published`
+      `test/measure/history/test_defense.py::test_a_public_exploit_makes_a_waiting_patch_published`,
+      `test/measure/history/test_defense.py::test_p_and_x_raised_together_release_the_patch_as_public_awareness`
       and
       `test/measure/history/test_defense.py::test_a_case_created_public_publishes_a_patch_at_its_entry`
       assert the entry the event takes in each order.
@@ -1299,14 +1306,21 @@ groups:
     - ADR-0228
     statement: >-
       For a first public reference with no earlier one of its tag, the layer MUST emit
-      both events from its entry, the available event first.
+      both events from its entry, the available event first. One entry MUST emit the
+      mitigation events, then the detection events, then fix published, whatever
+      order the reference lists its tags in.
     rationale: >-
       A published defense is also available to the participants, so a history that
-      holds the published fact holds the available fact no later.
+      holds the published fact holds the available fact no later. A Link's `rel`
+      values are a set, so the order of the facts one entry records is fixed by
+      kind, not by their spelling.
     verification: >-
       `test/measure/history/test_defense.py::test_a_first_public_reference_is_available_then_published`
       admits one public reference tagged `mitigation` and `signature` and asserts the
-      four events in order at its entry.
+      four events in order at its entry;
+      `test/measure/history/test_defense.py::test_one_reference_emits_its_facts_in_order_all_of_the_case`
+      lists the tags `patch`, `signature`, `mitigation` and asserts the five events in
+      kind order.
     relationships:
     - rel_type: refines
       spec_id: CEH-04-012

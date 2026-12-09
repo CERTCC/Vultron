@@ -516,8 +516,8 @@ def test_a_reference_naming_no_known_tag_yields_and_reports_nothing(
     assert history.unreadable_entries == []
 
 
-@pytest.mark.spec("CEH-04-012")
 @pytest.mark.spec("CEH-04-031")
+@pytest.mark.spec("CEH-04-032")
 @pytest.mark.spec("CEH-04-033")
 def test_one_reference_emits_its_facts_in_order_all_of_the_case() -> None:
     ledger = _ledger()
