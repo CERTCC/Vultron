@@ -67,18 +67,17 @@ the launch checkout (`$CLAUDE_PROJECT_DIR`, `/app` in a slot), and anything read
 its tree — `spec-dump`, `targeted-tests`, a grep — reads that tree's commit, which
 nothing but these hooks moves (#6866). `.claude/settings.json` runs
 `vultron/metadata/main_checkout.py` at `SessionStart`, at `UserPromptSubmit` and
-before each `ask_check` hook. It fast-forwards only a checkout that is on `main`,
-has no staged or unstaged change and no merge in progress, whose `main` no other
-worktree has checked out (the host may share `.git`), and that `origin/main`
-contains; otherwise it prints why and changes nothing. It never overwrites an
-untracked or ignored file, and runs `git` with no automatic `gc`, which would run
-`git worktree prune` on the shared `.git`. A checkout on another
-branch is never moved: `orient-agent` reports one whose PR has merged, and the user
-switches it. A `main-checkout: ... was not moved` line means the checkout is still
-behind: read `git show origin/main:<path>` or a worktree instead, and tell the user
-why it stays. The question checker's
-premise reader never reads a working tree: it reads a `git archive` snapshot of
-`origin/main` (`ask_check/main_tree.py`).
+before the `ask_check` hook on `AskUserQuestion`. It fast-forwards only a checkout that
+is on `main`, has no staged or unstaged change and no merge in progress, whose `main` no
+other worktree has checked out (the host may share `.git`), and that `origin/main`
+contains; otherwise it prints why and changes nothing. It never overwrites an untracked
+or ignored file, and runs `git` with no automatic `gc`, which would run `git worktree
+prune` on the shared `.git`. A checkout on another branch is never moved: `orient-agent`
+reports one whose PR has merged, and the user switches it. A `main-checkout: ... was not
+moved` line means the checkout is still behind: read `git show origin/main:<path>` or a
+worktree instead, and tell the user why it stays. The question checker's premise reader
+never reads a working tree: it reads a `git archive` snapshot of `origin/main`
+(`ask_check/main_tree.py`).
 
 ## An Editor Diagnostic Is Unverified Until `pyright-changed` Confirms It
 

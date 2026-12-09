@@ -115,6 +115,7 @@ You can give more than one entry for a flag, for example one saying you posted i
 For `P` and `X`, set `madePublicBy` to say who made the information public: `SENDER` if you did, `PARTICIPANT` with the other participant's actor id in `participant`, `OUTSIDE` for someone outside the case, or `UNKNOWN`.
 Leave `madePublicBy` out of a basis for `A`, because attacks are observed, not published.
 Each entry can add a `summary` and `evidence` links, each a `CaseReference`.
+Each evidence reference states its resource's `visibility`: `public_not_disclosing` for most published evidence, and `public_disclosing` for a published proof of concept or write-up that would let an adversary reproduce the vul.
 The Case Owner decides whether your evidence links become references of the case, and may delegate that choice to the CASE_MANAGER (CM-34-012).
 The reference implementation delegates it, and its CASE_MANAGER adds each link the case does not hold yet (CM-34-013).
 A flag you raise with no basis reads as made public by an unknown party, and your status is not refused for what your bases say (RSH-09-015, RSH-09-017).

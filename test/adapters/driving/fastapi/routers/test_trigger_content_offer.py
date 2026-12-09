@@ -10,21 +10,31 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The product offer routes pass on only the fields a body sets (CM-36-007).
+"""The content offer routes pass on what a body states.
 
 An update changes only the fields its sender supplies, so a field the body
-leaves to its default must not reach the trigger request as one it set.
+leaves to its default must not reach the trigger request as one it set
+(CM-36-007).  A reference offer passes on its visibility (CM-05-028).
 """
 
-import pytest
+from typing import cast
 
+import pytest
+from fastapi import BackgroundTasks
+
+from vultron.adapters.driving.fastapi.routers import trigger_content_offer
 from vultron.adapters.driving.fastapi.routers.trigger_content_offer import (
     _supplied,
 )
+from vultron.core.models.case_reference import CaseReferenceVisibility
+from vultron.core.ports.datalayer import DataLayer
+from vultron.core.ports.trigger_dispatcher import TriggerDispatcher
 from vultron.core.use_cases.triggers.request_bodies import (
+    OfferCaseReferenceToCaseRequest,
     OfferProductUpdateRequest,
 )
 from vultron.core.use_cases.triggers.requests import (
+    OfferCaseReferenceToCaseTriggerRequest,
     OfferProductUpdateTriggerRequest,
 )
 
@@ -59,3 +69,37 @@ def test_an_update_body_passes_on_only_the_fields_it_sets() -> None:
     assert request.product_identification_helper == (
         body.product_identification_helper
     )
+
+
+@pytest.mark.spec("CM-05-028")
+@pytest.mark.parametrize("visibility", list(CaseReferenceVisibility), ids=str)
+def test_the_reference_route_passes_on_the_visibility(
+    monkeypatch: pytest.MonkeyPatch, visibility: CaseReferenceVisibility
+) -> None:
+    """The route hands the trigger the visibility its body states (ADR-0228)."""
+    captured: list[object] = []
+
+    def _run_trigger(request: object, **_: object) -> None:
+        captured.append(request)
+
+    monkeypatch.setattr(trigger_content_offer, "run_trigger", _run_trigger)
+    body = OfferCaseReferenceToCaseRequest.model_validate(
+        {
+            "case_id": _CASE,
+            "url": {"href": "https://example.org/advisories/a1"},
+            "visibility": visibility.value,
+        }
+    )
+
+    trigger_content_offer.trigger_offer_case_reference_to_case(
+        _ACTOR,
+        body,
+        cast(BackgroundTasks, None),
+        dispatcher=cast(TriggerDispatcher, None),
+        actor_dl=cast(DataLayer, None),
+    )
+
+    (request,) = captured
+    assert isinstance(request, OfferCaseReferenceToCaseTriggerRequest)
+    assert request.visibility is visibility
+    assert request.offered_fields["visibility"] is visibility

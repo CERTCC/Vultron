@@ -196,7 +196,7 @@ from the discussion rather than being asked as structured questions.
 
 Every question follows `.agents/skills/shared/asking-the-user.md` (one at a
 time, problem before decision, behavior not wording, plain language, no bare
-IDs), and passes the guide's pre-ask check before it is sent.
+IDs), written once to the guide's rules and never revised once shown (§10).
 
 **Type-specific opening and conversation guidance:** see the loaded
 companion file.

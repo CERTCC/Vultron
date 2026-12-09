@@ -477,7 +477,7 @@ class TestPlansAreQueuedNotApproved:
             "changes what other actors receive beyond what the issue asked",
             "also holds its PR in draft",
             "The briefing itself asks nothing",
-            "with its pre-ask check run first",
+            "each question written once to its rules",
             'wait only when a "no" would throw away most of the fix',
         ]:
             assert phrase in phase

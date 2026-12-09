@@ -23,7 +23,7 @@ stakeholder_type: [project-contributor]
 # /tmp: a fixed name lets one session read, or overwrite, another's run.
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"
 git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }; gate=$(PYTHONPATH= uv run targeted-tests --base origin/main --pytest); rc=$?
-[ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
+[ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; printf '\nexit: %s\n' "$rc"; (exit $rc)
 ```
 
 ```bash

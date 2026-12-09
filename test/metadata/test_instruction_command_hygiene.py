@@ -32,7 +32,7 @@ The correct form redirects, captures ``$?`` immediately, prints it last, and
 re-raises it::
 
     uv run pytest --tb=short > /tmp/x.log 2>&1; rc=$?
-    tail -5 /tmp/x.log; echo "exit: $rc"; (exit $rc)
+    tail -5 /tmp/x.log; printf '\\nexit: %s\\n' "$rc"; (exit $rc)
 
 ``(exit $rc)`` is load-bearing: without it the statement still exits 0, so the
 code is visible to a human reader but invisible to ``&&``, to ``set -e``, to a CI
@@ -166,7 +166,7 @@ def test_masking_pipe_regex_matches_the_forms_that_regressed() -> None:
         assert _MASKING_PIPE.search(command), f"detector missed: {command}"
 
     should_not_match = (
-        'uv run pytest --tb=short > /tmp/x.log 2>&1; rc=$?; tail -5 /tmp/x.log; echo "exit: $rc"; (exit $rc)',
+        "uv run pytest --tb=short > /tmp/x.log 2>&1; rc=$?; tail -5 /tmp/x.log; printf '\\nexit: %s\\n' \"$rc\"; (exit $rc)",
         "uv run ruff check && uv run pyright-changed",
         "uv run ruff format",
         # grep's own status is the intended signal here, not a masked gate.
@@ -199,7 +199,7 @@ def test_instruction_file_has_no_masking_gate_command(rel_path: str) -> None:
         + "\n".join(f"  line {lineno}: {text}" for lineno, text in hits)
         + "\n\nA pipeline exits with its last stage's status, so a killed run "
         "reads as success. Use:\n"
-        '  <gate> > /tmp/x.log 2>&1; rc=$?; tail -5 /tmp/x.log; echo "exit: $rc"; (exit $rc)\n'
+        "  <gate> > /tmp/x.log 2>&1; rc=$?; tail -5 /tmp/x.log; printf '\\nexit: %s\\n' \"$rc\"; (exit $rc)\n"
         "See .agents/skills/run-tests/SKILL.md § Constraints."
     )
 
@@ -221,3 +221,104 @@ def test_anti_pattern_citation_allowances_are_tight() -> None:
             f"{rel_path} is allowed {allowed} anti-pattern citation(s) but has "
             f"{actual}. Lower the ANTI_PATTERN_CITATIONS entry to {actual}."
         )
+
+
+# An exit line that does not start with a newline: after a run the ceiling
+# kills mid-line, the log's last line has none, so the status lands on it and
+# a wait loop polling for ``^exit:`` never matches (#7247).  The correct form
+# is ``printf '\nexit: %s\n' "$rc"``; this matches any ``echo``, ``print`` or
+# ``printf`` whose text opens with ``exit:``.
+_UNTERMINATED_EXIT = re.compile(
+    r"""\b(?:echo|print|printf)(?:\s+-[A-Za-z]+)*\s+["']?exit:"""
+)
+
+# Where an exit line can be written: the instruction files, every docs page
+# outside ``docs/adr/`` (an ADR is a historical record, ADR-0127), the skills'
+# shell scripts and the ``Makefile``.
+_EXIT_LINE_GLOBS = (
+    "docs/**/*.md",
+    ".agents/skills/**/*.sh",
+    "Makefile",
+)
+
+
+def _exit_line_files() -> list[Path]:
+    found = set(_instruction_files())
+    for glob in _EXIT_LINE_GLOBS:
+        for path in _REPO_ROOT.glob(glob):
+            parts = path.relative_to(_REPO_ROOT).parts
+            if not path.is_file() or parts[:2] == ("docs", "adr"):
+                continue
+            if any(part in _EXCLUDED_PARTS for part in parts):
+                continue
+            found.add(path)
+    return sorted(found)
+
+
+def _unterminated_exit_lines(path: Path) -> list[tuple[int, str]]:
+    text = path.read_text(encoding="utf-8")
+    return [
+        (lineno, line.strip())
+        for lineno, line in enumerate(text.splitlines(), start=1)
+        if _UNTERMINATED_EXIT.search(line)
+    ]
+
+
+def test_exit_line_discovery_reaches_every_kind_of_file() -> None:
+    """Each glob finds a file, so none of the scan collapses to nothing."""
+    found = {str(p.relative_to(_REPO_ROOT)) for p in _exit_line_files()}
+    expected = {
+        "AGENTS.md",
+        ".agents/skills/run-tests/SKILL.md",
+        "docs/reference/codebase/TESTING.md",
+        "notes/testing-pitfalls.md",
+        "Makefile",
+    }
+    assert expected <= found, f"Discovery missed: {expected - found}"
+    assert any(path.endswith(".sh") for path in found)
+    assert not any(path.startswith("docs/adr/") for path in found)
+
+
+def test_unterminated_exit_regex_tells_echo_from_printf() -> None:
+    """The detector catches every form with no leading newline."""
+    for line in (
+        'tail -5 /tmp/x.log; echo "exit: $rc"; (exit $rc)',
+        "echo 'exit: $rc'",
+        "echo exit: $?",
+        'echo exit: "$rc"',
+        'echo "exit:$rc"',
+        'echo -e "exit: $rc"',
+        "printf 'exit: %s\\n' \"$rc\"",
+        'print "exit: $rc"',
+    ):
+        assert _UNTERMINATED_EXIT.search(line), f"detector missed: {line}"
+    for line in (
+        "tail -5 /tmp/x.log; printf '\\nexit: %s\\n' \"$rc\"; (exit $rc)",
+        'rc=$?; echo "lint exit: $rc"; (exit $rc)',
+        'print(f"mirror exit: {code}")',
+    ):
+        assert not _UNTERMINATED_EXIT.search(line), (
+            f"detector false-positived: {line}"
+        )
+
+
+@pytest.mark.parametrize(
+    "rel_path",
+    [
+        pytest.param(
+            str(p.relative_to(_REPO_ROOT)), id=str(p.relative_to(_REPO_ROOT))
+        )
+        for p in _exit_line_files()
+    ],
+)
+def test_instruction_file_prints_exit_on_its_own_line(rel_path: str) -> None:
+    """An ``exit:`` line starts with a newline, so a poller for it matches."""
+    hits = _unterminated_exit_lines(_REPO_ROOT / rel_path)
+    assert not hits, (
+        f"{rel_path} prints an exit line that does not start a line:\n"
+        + "\n".join(f"  line {lineno}: {text}" for lineno, text in hits)
+        + "\n\nA run killed mid-line leaves the log's last line open, and the "
+        "status lands on it. Use:\n"
+        "  printf '\\nexit: %s\\n' \"$rc\"\n"
+        "See notes/testing-pitfalls.md (#7247)."
+    )

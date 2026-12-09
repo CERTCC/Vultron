@@ -17,7 +17,7 @@ Every pipeline gate — a pull request's first push, a fix commit, a conflict me
   logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"
   git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }
   gate=$(PYTHONPATH= uv run targeted-tests --base origin/main --pytest); rc=$?
-  [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
+  [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; printf '\nexit: %s\n' "$rc"; (exit $rc)
 )
 ```
 
@@ -41,7 +41,7 @@ None of them is a step a pull request waits on.
 Run:
 
 ```bash
-uv run pytest -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /tmp/last-test-run.log; echo "exit: $rc"; (exit $rc)
+uv run pytest -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /tmp/last-test-run.log; printf '\nexit: %s\n' "$rc"; (exit $rc)
 ```
 
 This runs the unit suite by hand.
@@ -56,7 +56,7 @@ Each slot container sizes its workers from its own limits and cannot see the oth
 When several slots run the suite at once, start it through the per-host heavy-check lock:
 
 ```bash
-uv run python .agents/skills/shared/run-heavy.py uv run pytest -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /tmp/last-test-run.log; echo "exit: $rc"; (exit $rc)
+uv run python .agents/skills/shared/run-heavy.py uv run pytest -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /tmp/last-test-run.log; printf '\nexit: %s\n' "$rc"; (exit $rc)
 ```
 
 The wrapper waits until one of the host's heavy-check slots is free, then runs the command and exits with its status.
@@ -87,7 +87,7 @@ Replace the test path with your target file.
 To mirror CI's run by hand, add the marker:
 
 ```bash
-uv run pytest -m "" -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /tmp/last-test-run.log; echo "exit: $rc"; (exit $rc)
+uv run pytest -m "" -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /tmp/last-test-run.log; printf '\nexit: %s\n' "$rc"; (exit $rc)
 ```
 
 A change under `vultron/demo/` or `test/demo/` used to require this before a pull request's first push.
