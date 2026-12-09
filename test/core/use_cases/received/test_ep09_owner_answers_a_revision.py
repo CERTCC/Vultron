@@ -27,7 +27,6 @@ from collections.abc import Callable
 
 import pytest
 
-from test.support.ledger import ledger_entries
 from test.support.objects import authored_at
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -39,8 +38,7 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 
-from ._ledger_network import MANAGER, OWNER, LedgerNetwork
-from .test_cm_embargo_acceptance import _propose_revision, _register
+from ._ledger_network import MANAGER, OWNER, LedgerNetwork, propose_revision
 
 #: The CASE_MANAGER's entries that decide a proposal for the case: neither
 #: may follow an answer to the Invite.
@@ -75,14 +73,14 @@ def test_the_owners_answer_to_a_revision_invite_is_only_its_consent(
     entry: str,
 ) -> None:
     net = LedgerNetwork(f"https://example.org/cases/ep09-owner-{entry}")
-    revision_id = _propose_revision(net, "revision")
+    revision_id = propose_revision(net, "revision")
     net.deliver(MANAGER, to=OWNER, type_="Invite")
     (invite,) = net.queued(MANAGER, to=OWNER, type_="Invite")
     # Any default answer the owner's tree queued stays undelivered, so the
     # answer built here takes its number.
     net.withdraw_unsent_numbers(OWNER)
-    register_before = _register(net, MANAGER)
-    entries_before = len(ledger_entries(net.stores[MANAGER], net.case_id))
+    register_before = net.register(MANAGER)
+    entries_before = net.entry_count()
     assert net.case(MANAGER).em_state is EM.REVISE
     assert net.record(MANAGER, OWNER).consent_for(revision_id) != row_after
 
@@ -99,18 +97,13 @@ def test_the_owners_answer_to_a_revision_invite_is_only_its_consent(
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
     assert net.record(MANAGER, OWNER).consent_for(revision_id) == row_after
     case = net.case(MANAGER)
-    assert _register(net, MANAGER) == register_before
+    assert net.register(MANAGER) == register_before
     assert (
         case.embargo_register_status(revision_id)
         == EmbargoRegisterStatus.PROPOSED
     )
     assert case.em_state is EM.REVISE
     assert case.active_embargo_id == net.initial_embargo_id
-    committed = [
-        e.semantic_type
-        for e in ledger_entries(net.stores[MANAGER], net.case_id)[
-            entries_before:
-        ]
-    ]
+    committed = net.committed_since(entries_before)
     assert entry in committed
     assert _DECISION_ENTRIES.isdisjoint(committed), committed

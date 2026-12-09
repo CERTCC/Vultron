@@ -21,16 +21,19 @@ only by delivered sealed bodies (``LedgerNetwork``), and a copy of the
 owner's report delivered to it directly moves nothing.
 """
 
-import json
-
 import pytest
 
-from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
 
-from ._ledger_network import BYSTANDER, MANAGER, OWNER, LedgerNetwork
+from ._ledger_network import (
+    BYSTANDER,
+    MANAGER,
+    OWNER,
+    LedgerNetwork,
+    outbound_body,
+)
 
 _REPORTED = [
     pytest.param(CS_pxa.Pxa, id="public-disclosure"),
@@ -56,7 +59,7 @@ def test_a_replica_takes_the_adopted_pxa_from_the_ledger(
 
     verdict = net.receive(
         MANAGER,
-        json.loads(dump_outbound_body(net.pxa_report(OWNER, reported))),
+        outbound_body(net.pxa_report(OWNER, reported)),
     )
 
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
@@ -82,10 +85,8 @@ def test_a_replica_takes_no_pxa_from_a_participants_report() -> None:
         "https://example.org/cases/cm04-replica-direct", em_state=EM.NONE
     )
     report = net.delivered_body(
-        json.loads(
-            dump_outbound_body(
-                net.pxa_report(OWNER, CS_pxa.Pxa, to=(MANAGER, BYSTANDER))
-            )
+        outbound_body(
+            net.pxa_report(OWNER, CS_pxa.Pxa, to=(MANAGER, BYSTANDER))
         ),
         receiver=MANAGER,
     )

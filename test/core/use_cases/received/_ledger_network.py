@@ -32,6 +32,7 @@ from test.support.embargo_register import (
     propose,
     write_consent_rows,
 )
+from test.support.future_dates import days_from_now
 from test.support.ledger import ledger_entries
 from test.support.ledger_labels import label_mismatches
 from test.support.ledger_rebuild import (
@@ -106,6 +107,7 @@ from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import (
     add_note_to_case_activity,
     add_status_to_participant_activity,
+    em_propose_embargo_activity,
 )
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
@@ -114,6 +116,7 @@ from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.case_participant import (
     as_CaseParticipant,
 )
+from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 from .conftest import make_embargo_case_with_actor
 
@@ -209,6 +212,29 @@ def note_add(
         to=list(to),
         at=at if at is not None else authored_at(),
     )
+
+
+def propose_revision(net: LedgerNetwork, suffix: str) -> str:
+    """PROPOSER sends the CASE_MANAGER a revision of the embargo in force,
+    which the CASE_MANAGER must apply; returns the revision's embargo id."""
+    revision = make(
+        as_EmbargoEvent,
+        id_=f"{net.case_id}/embargo_events/{suffix}",
+        content=f"Terms {suffix}",
+        context=net.case_id,
+        end_time=days_from_now(30),
+    )
+    proposal = em_propose_embargo_activity(
+        revision,
+        context=net.case_id,
+        actor=PROPOSER,
+        to=[MANAGER],
+        id_=f"{net.case_id}/embargo_proposals/{suffix}",
+        at=authored_at(),
+    )
+    verdict = net.receive(MANAGER, outbound_body(proposal))
+    assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
+    return revision.id_
 
 
 class LedgerNetwork:
@@ -827,6 +853,46 @@ class LedgerNetwork:
         return cast(
             VulnerabilityCase, self.stores[actor_id].read(self.case_id)
         )
+
+    def rm_of(self, holder: str, member: str) -> RM:
+        """*member*'s RM state as *holder*'s copy of its record states it."""
+        status = self.record(holder, member).participant_status
+        assert status is not None, (holder, member)
+        return status.rm.state
+
+    def queued_kinds(self, member: str) -> list[tuple[str, str]]:
+        """(activity type, object type or semantic type) of each item the
+        CASE_MANAGER queued for *member*, in queue order."""
+        queued = []
+        for activity in self.queued(MANAGER, to=member):
+            body = cast(
+                dict[str, object],
+                read_sealed_body_dict(self.stores[MANAGER], activity.id_)
+                or {},
+            )
+            obj = cast(dict[str, object], body.get("object") or {})
+            queued.append(
+                (
+                    str(body["type"]),
+                    str(obj.get("semanticType") or obj["type"]),
+                )
+            )
+        return queued
+
+    def entry_count(self, holder: str = MANAGER) -> int:
+        """How many ledger entries *holder* holds for the case."""
+        return len(ledger_entries(self.stores[holder], self.case_id))
+
+    def committed_since(self, count: int, holder: str = MANAGER) -> list[str]:
+        """The semantic types of *holder*'s entries after its first *count*,
+        in chain order: what was committed since :meth:`entry_count` read
+        *count*."""
+        return [
+            str(entry.semantic_type)
+            for entry in ledger_entries(self.stores[holder], self.case_id)[
+                count:
+            ]
+        ]
 
     def register(self, actor_id: str) -> list[dict[str, Any]]:
         """*actor_id*'s embargo register, whole, as compared (CM-23-016)."""

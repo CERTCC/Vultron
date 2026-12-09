@@ -336,8 +336,11 @@ groups:
       other response the trigger port builds: RV, RI, RC and the acknowledgement of a
       report Offer, the stub and full-case Invite replies, the embargo Invite answers,
       the answers to a recommendation, a content offer, a role offer and an ownership
-      offer, and the refusal notice. It asserts that each reaches the inbox of the actor
-      whose act it answers, which is the asserter for a refusal notice.
+      offer, and the refusal notice. Each is built by its recipe in
+      `test_sealed_body_audit.py`, which addresses it; the test asserts that the act it
+      embeds is the answered actor's and that the outbox delivers it to that actor's
+      inbox alone (the asserter, for a refusal notice). Which actor a response
+      addresses is RF-06-002's.
       `test_the_processing_fault_is_delivered_to_the_failed_senders_inbox` in the same
       file builds the processing fault with the inbox's own `emit_processing_fault` and
       asserts that it reaches the inbox of the failed activity's sender alone.

@@ -32,7 +32,6 @@ the CASE_MANAGER's own case copy is the replication channel, not a message
 about a change, and is tested in ``test_case_copy_replacement.py``.
 """
 
-import json
 from collections.abc import Callable
 from typing import Any, cast
 
@@ -41,7 +40,6 @@ import pytest
 from test.support.future_dates import days_from_now
 from test.support.ledger import ledger_entries
 from test.support.objects import authored_at, make
-from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models.dimensions import RmDimension
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.use_case_result import HandlerDisposition
@@ -74,6 +72,7 @@ from ._ledger_network import (
     OWNER,
     PROPOSER,
     LedgerNetwork,
+    outbound_body,
 )
 from ._owner_triggers import case_file
 
@@ -231,7 +230,7 @@ def test_a_replica_does_not_write_its_case_from_a_message(
     before = _replica_state(net)
     activity = message(net, sender)
 
-    verdict = net.receive(BYSTANDER, json.loads(dump_outbound_body(activity)))
+    verdict = net.receive(BYSTANDER, outbound_body(activity))
 
     relayed_invite = message is _propose_embargo and sender == MANAGER
     expected = (

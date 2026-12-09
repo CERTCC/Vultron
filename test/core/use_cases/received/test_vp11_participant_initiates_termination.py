@@ -33,7 +33,6 @@ from typing import cast
 import pytest
 
 from test.support.act_runner import run_in_act
-from test.support.ledger import ledger_entries
 from test.support.ledger_rebuild import replay_inbox
 from test.support.objects import make
 from test.support.public_state_evidence import supported_bases
@@ -157,10 +156,7 @@ def test_a_participants_report_of_public_information_ends_the_embargo(
     case = net.case(MANAGER)
     assert case.em_state is EM.EXITED
     assert case.active_embargo_id is None
-    assert "terminate_embargo_on_case" in [
-        e.semantic_type
-        for e in ledger_entries(net.stores[MANAGER], net.case_id)
-    ]
+    assert "terminate_embargo_on_case" in net.committed_since(0)
 
     assert "terminate_embargo_on_case" in net.replay_ledger(participant)
     assert net.case(participant).em_state is EM.EXITED

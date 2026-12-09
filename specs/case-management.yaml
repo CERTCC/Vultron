@@ -173,16 +173,16 @@ groups:
       role offer from a participant is refused and commits no entry. For case closure,
       which is the Case Owner's Leave, `test_non_owner_leave_does_not_close_case_actor`
       in `test/core/use_cases/received/test_close_case_role_semantics.py` asserts that
-      the CASE_MANAGER is not CLOSED after a non-owner's Leave. In
-      `test/core/use_cases/received/test_non_owner_cannot_close_case.py`,
-      `test_a_non_owner_leave_closes_only_its_sender_not_the_case` asserts that a
-      non-owner's Leave is admitted as the sender's departure only: the owner, the
+      the CASE_MANAGER is not CLOSED after a non-owner's Leave, and
+      `test_a_non_owner_leave_closes_only_its_sender_not_the_case` in the same file
+      asserts that the Leave is admitted as the sender's departure only: the owner, the
       CASE_MANAGER and another participant are unchanged, the case is not fully closed,
       and the ledger holds only the sender's own `close_case` entry and status entries.
-      `test_a_non_owner_cannot_close_the_case_by_a_status_write` asserts that a
+      `test_a_non_owner_cannot_close_the_case_by_a_status_write` in
+      `test/core/use_cases/received/test_non_owner_cannot_close_case.py` asserts that a
       participant's `RM.CLOSED` status written onto the CASE_MANAGER's or the Case
-      Owner's record is refused, leaves the record unchanged, commits nothing and queues
-      only the refusal notice.
+      Owner's record is refused for the sender's standing, leaves the record unchanged,
+      commits nothing and queues only the refusal notice.
     scope:
     - production
     stories:

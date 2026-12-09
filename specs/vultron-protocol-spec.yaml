@@ -3134,9 +3134,10 @@ groups:
       `test/core/use_cases/triggers/test_no_direct_peer_delivery.py` runs, through the
       production trigger dispatcher, every trigger-registry verb a participant uses on a
       case whose roster also holds a reporter, a second vendor and the CASE_MANAGER. It
-      asserts that every queued activity names the CASE_MANAGER alone in `to`, `cc`,
-      `bto` and `bcc`, except the RK of `ack-report`, which names the reporter alone
-      (RMB-08-003). `test_every_registry_verb_is_driven_or_named_with_a_reason` in the
+      asserts that every queued activity, as stored and as sealed for the outbox, names
+      the CASE_MANAGER alone in `to`, `cc`, `bto` and `bcc`, except the RK of
+      `ack-report`, which names the reporter alone (RMB-08-003).
+      `test_every_registry_verb_is_driven_or_named_with_a_reason` in the
       same file fails on any registry verb that is neither driven nor excluded with a
       stated reason. Excluded are the verbs sent before a roster exists
       (`submit-report`, `reject-report`), `create-case`, `set-stub-summary` (which sends

@@ -30,7 +30,6 @@ to the full-case ``Invite``, sent to an actor that held nothing of the case.
 ``test_replica_writes_through_the_case_manager.py`` covers a relayed note.
 """
 
-import json
 from typing import Any, cast
 
 import pytest
@@ -41,7 +40,6 @@ from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.datalayer_sqlite.engine import fresh_memory_url
-from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.participant_status import ParticipantStatus
@@ -64,7 +62,14 @@ from vultron.wire.as2.factories import em_propose_embargo_activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
-from ._ledger_network import BYSTANDER, MANAGER, OWNER, PROPOSER, LedgerNetwork
+from ._ledger_network import (
+    BYSTANDER,
+    MANAGER,
+    OWNER,
+    PROPOSER,
+    LedgerNetwork,
+    outbound_body,
+)
 from ._owner_triggers import (
     add_status,
     new_bodies,
@@ -76,11 +81,26 @@ from ._owner_triggers import (
 NEWCOMER = "https://example.org/users/newcomer"
 
 
+#: Keys that name an object without describing it: an inline dict that
+#: carries only these is a reference in disguise, not the object.
+_NAMING_KEYS = frozenset({"@context", "id", "type"})
+
+
 def _held_or_inline(value: object, holder: SqliteDataLayer) -> bool:
-    """Whether *value* is an inline object, or an id *holder* already holds."""
+    """Whether *value* is an inline object, or an id *holder* already holds.
+
+    An inline object carries its id, its type and at least one field that
+    describes it; ``{"id": ..., "type": ...}`` alone tells the recipient
+    nothing it could act on.
+    """
     if isinstance(value, dict):
         carried = cast(dict[str, Any], value)
-        return bool(carried.get("id")) and bool(carried.get("type"))
+        described = set(carried) - _NAMING_KEYS
+        return (
+            bool(carried.get("id"))
+            and bool(carried.get("type"))
+            and bool(described)
+        )
     if isinstance(value, str):
         return holder.read(value) is not None
     return value is None
@@ -156,7 +176,7 @@ def test_a_proposal_fan_out_carries_the_embargo_to_a_bystander() -> None:
     )
     before = set(net.stores[MANAGER].outbox_list())
 
-    verdict = net.receive(MANAGER, json.loads(dump_outbound_body(proposal)))
+    verdict = net.receive(MANAGER, outbound_body(proposal))
 
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
     sent = _sent_to(net, BYSTANDER, before)

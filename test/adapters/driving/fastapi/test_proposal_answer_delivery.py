@@ -26,10 +26,8 @@ Each answer is a response activity:
   (RF-09-001).
 """
 
-import asyncio
 import json
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -43,8 +41,7 @@ from test.support.case_creation import (
     accept_case_proposal,
     case_proposal_event,
 )
-from vultron.adapters.driven.http_delivery import HttpDeliveryAdapter
-from vultron.adapters.driving.fastapi import outbox_handler as oh
+from test.support.outbox_delivery import assert_posted_once_to_inbox_of
 from vultron.adapters.outbox_sealed_body import sealed_body_id
 from vultron.core.behaviors.call_out.bundles.case_proposal import (
     CaseProposalCallOutBundle,
@@ -122,17 +119,9 @@ def test_the_answer_is_delivered_to_the_proposers_inbox(
     real delivery adapter chose.
     """
     dl, answer = _answer_of(call_out, verb, disposition)
-    response = MagicMock(status_code=202)
-    adapter = HttpDeliveryAdapter(max_retries=0, initial_delay=0.0)
 
-    with patch("httpx2.AsyncClient.send", new_callable=AsyncMock) as send:
-        send.return_value = response
-        asyncio.run(oh.handle_outbox_item(MANAGER, answer.id_, dl, adapter))
+    body = assert_posted_once_to_inbox_of(OWNER, MANAGER, answer.id_, dl)
 
-    posts = [call.args[0] for call in send.call_args_list]
-    assert [str(request.url) for request in posts] == [f"{OWNER}/inbox/"]
-    body = json.loads(posts[0].content)
-    assert body["id"] == answer.id_
     assert body["type"] == verb
 
 

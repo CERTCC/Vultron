@@ -28,7 +28,6 @@ receives only the CASE_MANAGER's ledger broadcast (RSH-08-004):
   (A), and the vendor's report of its own V, F and D progress.
 """
 
-import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import cast
@@ -42,7 +41,6 @@ from test.support.owner_decision import (
     seeded_proposal_rejection,
 )
 from test.support.participant_status import advance_participant_rm
-from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.dimensions import DDimension, VfDimension
 from vultron.core.models.embargo_termination import EmbargoTermination
@@ -76,9 +74,9 @@ from ._ledger_network import (
     OWNER,
     PROPOSER,
     LedgerNetwork,
+    outbound_body,
+    propose_revision,
 )
-from .test_cm_embargo_acceptance import _propose_revision
-from .test_hp00_received_assertions import _rm
 
 _FINDER = "https://example.org/users/finder-hp00"
 
@@ -86,7 +84,7 @@ _FINDER = "https://example.org/users/finder-hp00"
 def _deliver(net: LedgerNetwork, activity: as_Activity) -> None:
     """Deliver *activity* to the CASE_MANAGER as its sender's outbox would;
     the CASE_MANAGER must apply it."""
-    verdict = net.receive(MANAGER, json.loads(dump_outbound_body(activity)))
+    verdict = net.receive(MANAGER, outbound_body(activity))
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
 
 
@@ -172,13 +170,13 @@ def test_the_receivers_rm_follows_every_asserted_move(
     _seat(net, OWNER, *_AT_VALID)
     _seat(net, BYSTANDER, *seated)
     for holder in (MANAGER, OWNER):
-        assert _rm(net, holder, BYSTANDER) is seated[-1], holder
+        assert net.rm_of(holder, BYSTANDER) is seated[-1], holder
 
     _deliver(net, activity(net))
     net.replay_ledger(OWNER)
 
     for holder in (MANAGER, OWNER):
-        assert _rm(net, holder, BYSTANDER) is asserted, holder
+        assert net.rm_of(holder, BYSTANDER) is asserted, holder
 
 
 # ---------------------------------------------------------------------------
@@ -278,7 +276,7 @@ def test_the_receivers_em_follows_the_owners_decision_on_a_revision(
         "https://example.org/cases/hp00-em-revision-"
         + ("activated" if accept else "rejected")
     )
-    revision = _propose_revision(net, "revision")
+    revision = propose_revision(net, "revision")
     net.deliver(MANAGER, to=OWNER, type_="Invite")
     assert net.case(MANAGER).em_state is EM.REVISE
     assert net.case(BYSTANDER).em_state is EM.ACTIVE

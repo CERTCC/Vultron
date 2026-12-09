@@ -30,7 +30,6 @@ moves the sender's RM state is also announced, as
 the others (CM-06-001 rationale, ADR-0213).
 """
 
-import json
 from collections import defaultdict
 from collections.abc import Callable
 from typing import Any, cast
@@ -39,7 +38,6 @@ import pytest
 
 from test.support.addressing import addressees
 from test.support.objects import authored_at, make
-from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import RmDimension
@@ -51,11 +49,9 @@ from vultron.core.states.participant_embargo_consent import (
 )
 from vultron.core.states.rm import RM
 from vultron.wire.as2.factories import (
-    add_note_to_case_activity,
     rm_engage_case_activity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
-from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
 from ._ledger_network import (
     BYSTANDER,
@@ -63,6 +59,9 @@ from ._ledger_network import (
     OWNER,
     PROPOSER,
     LedgerNetwork,
+    carries,
+    note_add,
+    outbound_body,
 )
 from ._owner_triggers import new_bodies
 from .conftest import seed_inert_invitee
@@ -134,20 +133,7 @@ def _roster(case_id: str) -> LedgerNetwork:
 
 
 def _note(net: LedgerNetwork) -> as_Activity:
-    note = make(
-        as_Note,
-        content="Is a workaround available?",
-        context=net.case_id,
-        attributed_to=PROPOSER,
-    )
-    return add_note_to_case_activity(
-        note,
-        net.case_id,
-        context=net.case_id,
-        actor=PROPOSER,
-        to=[MANAGER],
-        at=authored_at(),
-    )
+    return note_add(net.case_id, "cm-06-001", actor=PROPOSER)
 
 
 def _engage(net: LedgerNetwork) -> as_Activity:
@@ -166,12 +152,8 @@ def _recipients(
     """The recipients of each *activity_type* body, by its object's id."""
     sent: dict[str, set[str]] = defaultdict(set)
     for body in bodies:
-        carried = body.get("object") or {}
-        if (
-            body["type"] == activity_type
-            and carried.get("type") == object_type
-        ):
-            sent[carried["id"]].update(addressees(body))
+        if carries(body, activity_type, object_type):
+            sent[body["object"]["id"]].update(addressees(body))
     return dict(sent)
 
 
@@ -190,7 +172,7 @@ def test_a_case_update_reaches_every_active_participant_and_no_other(
     manager_dl = net.stores[MANAGER]
     before = set(manager_dl.outbox_list())
 
-    verdict = net.receive(MANAGER, json.loads(dump_outbound_body(update(net))))
+    verdict = net.receive(MANAGER, outbound_body(update(net)))
 
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
     sent = new_bodies(manager_dl, before)

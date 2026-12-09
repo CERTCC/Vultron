@@ -28,7 +28,6 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from test.support.ledger import ledger_entries
 from test.support.owner_decision import owner_decision_body
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_register.change import RegisterChange
@@ -39,8 +38,13 @@ from vultron.core.states.embargo_register import (
     RegisterTrigger,
 )
 
-from ._ledger_network import BYSTANDER, MANAGER, OWNER, LedgerNetwork
-from .test_cm_embargo_acceptance import _propose_revision
+from ._ledger_network import (
+    BYSTANDER,
+    MANAGER,
+    OWNER,
+    LedgerNetwork,
+    propose_revision,
+)
 
 _S = EmbargoRegisterStatus
 
@@ -113,7 +117,7 @@ def test_the_activation_and_the_supersede_are_one_register_step(
 ) -> None:
     net = LedgerNetwork("https://example.org/cases/msm07-one-step")
     prior = net.initial_embargo_id
-    revision = _propose_revision(net, "revision")
+    revision = propose_revision(net, "revision")
     net.deliver(MANAGER, to=OWNER, type_="Invite")
     _, decision = owner_decision_body(
         net.stores[OWNER],
@@ -123,7 +127,7 @@ def test_the_activation_and_the_supersede_are_one_register_step(
         manager=MANAGER,
         accept=True,
     )
-    entries_before = len(ledger_entries(net.stores[MANAGER], net.case_id))
+    entries_before = net.entry_count()
 
     with _register_steps(monkeypatch, (prior, revision)) as steps:
         verdict = net.receive(MANAGER, decision)
@@ -136,12 +140,7 @@ def test_the_activation_and_the_supersede_are_one_register_step(
     assert case.em_state is EM.ACTIVE
     # The decision is one entry; nothing else the CASE_MANAGER committed for
     # it moves the register (carry-over rows are consent entries).
-    committed = [
-        e.semantic_type
-        for e in ledger_entries(net.stores[MANAGER], net.case_id)[
-            entries_before:
-        ]
-    ]
+    committed = net.committed_since(entries_before)
     assert committed.count("activate_embargo_on_case") == 1, committed
 
     with _register_steps(monkeypatch, (prior, revision)) as replica_steps:

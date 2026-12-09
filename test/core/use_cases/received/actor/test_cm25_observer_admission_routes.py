@@ -105,7 +105,12 @@ def test_an_accept_of_an_invite_never_sent_does_not_admit_an_observer() -> (
 )
 def test_an_add_of_an_observer_record_does_not_admit_it(sender: str) -> None:
     """An ``Add(CaseParticipant)`` of an Observer record that the
-    CASE_MANAGER did not send seats nobody, whoever sends it."""
+    CASE_MANAGER did not send seats nobody, whoever sends it.
+
+    Today every sender meets the same unhandled refusal.  The senders are
+    kept apart because a handler added for this type would judge its
+    sender: the Case Owner is the one it is likeliest to admit, and the
+    test then still requires that the Add seats nobody (CM-25-002)."""
     admission = Admission()
     observer = make(
         as_CaseParticipant,

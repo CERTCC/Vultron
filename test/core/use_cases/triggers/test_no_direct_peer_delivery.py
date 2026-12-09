@@ -683,10 +683,15 @@ def test_a_participants_case_message_reaches_no_other_participant(
     assert queued, f"{verb} queued nothing to check"
     expected = _EXPECTED_RECIPIENTS.get(verb, [MANAGER])
     for activity in queued:
-        assert addressees(activity) == expected, (
-            activity.type_,
-            addressees(activity),
-        )
+        # The outbox reads its recipients from the sealed body (OX-07-001),
+        # so the body as sealed is checked beside the stored copy.
+        sealed = read_sealed_body_dict(roster.dl, activity.id_)
+        assert sealed is not None, f"{activity.id_} was never sealed"
+        for sent in (activity, sealed):
+            assert addressees(sent) == expected, (
+                activity.type_,
+                addressees(sent),
+            )
 
 
 @pytest.mark.spec("CM-21-006")
@@ -725,4 +730,3 @@ def test_ownership_accept_names_the_case_manager_not_the_offerer(
     assert sealed["object"]["object"]["type"] == "VulnerabilityCase"
     for sent in (accept, sealed):
         assert addressees(sent) == [MANAGER]
-        assert PEER not in addressees(sent)

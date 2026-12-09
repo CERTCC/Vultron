@@ -20,7 +20,6 @@ builds, sealed for the outbox, carries a full-URI ``id`` on itself and on
 every object it embeds, at any depth.
 """
 
-import json
 import re
 from collections.abc import Iterator
 from typing import Any
@@ -29,9 +28,11 @@ from urllib.parse import urlsplit
 import pytest
 from pydantic import BaseModel
 
-from test.adapters.driven.trigger_activity_adapter.test_sealed_body_audit import (
+from test.adapters.driven.trigger_activity_adapter.test_sealed_body_audit import (  # noqa: F401
     RECIPES,
     _World,
+    seal_recipe,
+    world,
 )
 from test.support.core_vocab import (
     REQUIRED_CONTENT,
@@ -123,22 +124,13 @@ def _ids(value: object, path: str = "body") -> Iterator[tuple[str, object]]:
             yield from _ids(inner, f"{path}[{index}]")
 
 
-@pytest.fixture
-def world() -> Iterator[_World]:
-    world = _World()
-    yield world
-    world.close()
-
-
 @pytest.mark.spec("OID-01-001")
 @pytest.mark.parametrize("method", sorted(RECIPES))
 def test_every_id_in_a_sealed_activity_is_a_full_uri(
-    world: _World, method: str
+    world: _World,  # noqa: F811
+    method: str,
 ) -> None:
-    result: Any = RECIPES[method](world)
-    activity_id = result[0] if isinstance(result, tuple) else result
-    _store, sealed = world.sealed_by(activity_id)
-    body: dict[str, Any] = json.loads(sealed.body)
+    _store, activity_id, body = seal_recipe(world, method)
 
     ids = list(_ids(body))
     assert ("body", activity_id) in ids

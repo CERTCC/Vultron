@@ -26,14 +26,12 @@ those deliveries alone, again with no local step of its own.
 """
 
 import json
-from typing import cast
 
 import pytest
 
 from test.support.ledger import ledger_entries
 from vultron.adapters.outbox_sealed_body import (
     dump_outbound_body,
-    read_sealed_body_dict,
 )
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.cs import CS_pxa
@@ -68,22 +66,6 @@ def _semantic_types(net: LedgerNetwork, holder: str) -> list[str]:
     ]
 
 
-def _queued_for(net: LedgerNetwork, member: str) -> list[tuple[str, str]]:
-    """(activity type, object type or semantic type) of each item the
-    CASE_MANAGER queued for *member*, in queue order."""
-    queued = []
-    for activity in net.queued(MANAGER, to=member):
-        body = cast(
-            dict[str, object],
-            read_sealed_body_dict(net.stores[MANAGER], activity.id_) or {},
-        )
-        obj = cast(dict[str, object], body.get("object") or {})
-        queued.append(
-            (str(body["type"]), str(obj.get("semanticType") or obj["type"]))
-        )
-    return queued
-
-
 @pytest.mark.spec("EDF-03-004")
 def test_a_public_report_cascades_from_its_delivery_alone() -> None:
     net = LedgerNetwork(
@@ -104,7 +86,7 @@ def test_a_public_report_cascades_from_its_delivery_alone() -> None:
     assert case.active_embargo_id is None
     assert _semantic_types(net, MANAGER) == CASCADE_ENTRIES
     for member in PARTICIPANTS:
-        assert _queued_for(net, member) == [
+        assert net.queued_kinds(member) == [
             *(("Add", semantic_type) for semantic_type in CASCADE_ENTRIES),
             ("Announce", "Update"),
         ], member

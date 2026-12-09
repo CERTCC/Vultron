@@ -29,17 +29,19 @@ does an expectation for a recipe that seals no initiating activity.
 """
 
 import json
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
 import pytest
 
-from test.adapters.driven.trigger_activity_adapter.test_sealed_body_audit import (
+from test.adapters.driven.trigger_activity_adapter.test_sealed_body_audit import (  # noqa: F401
     _CASE_ACTOR,
     _PEER,
     RECIPES,
     _World,
+    seal_recipe,
+    world,
 )
 from vultron.adapters.driving.fastapi.outbox_addressing import type_label
 from vultron.core.models.type_terms import names_type
@@ -277,22 +279,13 @@ def _assert_acts_on(
         )
 
 
-@pytest.fixture
-def world() -> Iterator[_World]:
-    world = _World()
-    yield world
-    world.close()
-
-
 @pytest.mark.spec("AKM-03-001")
 @pytest.mark.parametrize("method", sorted(RECIPES))
 def test_the_initiating_activity_carries_the_object_it_acts_on(
-    world: _World, method: str
+    world: _World,  # noqa: F811
+    method: str,
 ) -> None:
-    result: Any = RECIPES[method](world)
-    activity_id = result[0] if isinstance(result, tuple) else result
-    _store, sealed = world.sealed_by(activity_id)
-    body: dict[str, Any] = json.loads(sealed.body)
+    _store, _activity_id, body = seal_recipe(world, method)
     activity_type = type_label(body["type"])
 
     if activity_type not in _INITIATING:

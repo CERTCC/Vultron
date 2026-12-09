@@ -26,24 +26,21 @@ The request is caught at ``AsyncClient.send``, so the URL is the one the
 adapter chose.
 """
 
-import asyncio
 import json
-from collections.abc import Iterator
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from test.adapters.driven.trigger_activity_adapter.test_sealed_body_audit import (
+from test.adapters.driven.trigger_activity_adapter.test_sealed_body_audit import (  # noqa: F401
     _ACTOR,
     _PEER,
     RECIPES,
     _World,
+    seal_recipe,
+    world,
 )
 from test.support.objects import authored_at
-from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.adapters.driven.http_delivery import HttpDeliveryAdapter
-from vultron.adapters.driving.fastapi import outbox_handler as oh
+from test.support.outbox_delivery import assert_posted_once_to_inbox_of
 from vultron.adapters.driving.fastapi.inbox_handler import (
     emit_processing_fault,
 )
@@ -90,13 +87,6 @@ _RELEVANT_ACTOR: dict[str, str] = {
 _ANSWERS_AN_EMBEDDED_ACT = frozenset(_RELEVANT_ACTOR) - {"refusal_notice"}
 
 
-@pytest.fixture
-def world() -> Iterator[_World]:
-    world = _World()
-    yield world
-    world.close()
-
-
 def test_every_response_names_a_recipe() -> None:
     assert set(_RELEVANT_ACTOR) <= set(RECIPES)
 
@@ -104,12 +94,10 @@ def test_every_response_names_a_recipe() -> None:
 @pytest.mark.spec("RF-06-001")
 @pytest.mark.parametrize("method", sorted(_RELEVANT_ACTOR))
 def test_the_response_is_delivered_to_the_answered_actors_inbox(
-    world: _World, method: str
+    world: _World,  # noqa: F811
+    method: str,
 ) -> None:
-    result: Any = RECIPES[method](world)
-    activity_id = result[0] if isinstance(result, tuple) else result
-    store, sealed = world.sealed_by(activity_id)
-    body: dict[str, Any] = json.loads(sealed.body)
+    store, activity_id, body = seal_recipe(world, method)
     relevant = _RELEVANT_ACTOR[method]
     responder = body["actor"]
     assert responder != relevant, f"{method} answers its own act"
@@ -121,35 +109,15 @@ def test_the_response_is_delivered_to_the_answered_actors_inbox(
             f" {relevant!r}'s"
         )
 
-    _assert_delivered_to(relevant, responder, activity_id, store, body)
-
-
-def _assert_delivered_to(
-    relevant: str,
-    responder: str,
-    activity_id: str,
-    store: SqliteDataLayer,
-    body: dict[str, Any],
-) -> None:
-    """Drain *activity_id* from *responder*'s outbox through the real HTTP
-    adapter, and require one POST, of that activity, to *relevant*'s inbox."""
-    adapter = HttpDeliveryAdapter(max_retries=0, initial_delay=0.0)
-    with patch("httpx2.AsyncClient.send", new_callable=AsyncMock) as send:
-        send.return_value = MagicMock(status_code=202)
-        asyncio.run(
-            oh.handle_outbox_item(responder, activity_id, store, adapter)
-        )
-
-    posts = [call.args[0] for call in send.call_args_list]
-    assert [str(request.url) for request in posts] == [f"{relevant}/inbox/"]
-    delivered = json.loads(posts[0].content)
-    assert delivered["id"] == activity_id
+    delivered = assert_posted_once_to_inbox_of(
+        relevant, responder, activity_id, store
+    )
     assert delivered["type"] == body["type"]
 
 
 @pytest.mark.spec("RF-06-001")
 def test_the_processing_fault_is_delivered_to_the_failed_senders_inbox(
-    world: _World,
+    world: _World,  # noqa: F811
 ) -> None:
     """The fault the inbox raises for an activity it could not process
     reaches the inbox of that activity's sender, and nobody else's."""
@@ -167,4 +135,5 @@ def test_the_processing_fault_is_delivered_to_the_failed_senders_inbox(
     assert body["actor"] == _ACTOR
     assert body["object"]["inReplyTo"] == failed_activity_id
 
-    _assert_delivered_to(_PEER, _ACTOR, fault_id, store, body)
+    delivered = assert_posted_once_to_inbox_of(_PEER, _ACTOR, fault_id, store)
+    assert delivered["type"] == body["type"]

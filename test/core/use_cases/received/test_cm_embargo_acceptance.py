@@ -32,14 +32,12 @@ from typing import Any
 import pytest
 
 from test.support.act_runner import in_act
-from test.support.future_dates import days_from_now
 from test.support.ledger import ledger_entries
-from test.support.objects import authored_at, make
+from test.support.objects import authored_at
 from test.support.owner_decision import owner_decision_body
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
-from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
@@ -49,41 +47,17 @@ from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
-from vultron.wire.as2.factories import em_propose_embargo_activity
-from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 from ._ledger_network import (
     BROADCAST,
     BYSTANDER,
     MANAGER,
     OWNER,
-    PROPOSER,
     LedgerNetwork,
+    propose_revision as _propose_revision,
 )
 
 _ACCEPT_ENTRY = "accept_invite_to_embargo_on_case"
-
-
-def _propose_revision(net: LedgerNetwork, suffix: str) -> str:
-    """PROPOSER sends the CASE_MANAGER a revision; returns its embargo id."""
-    revision = make(
-        as_EmbargoEvent,
-        id_=f"{net.case_id}/embargo_events/{suffix}",
-        content=f"Terms {suffix}",
-        context=net.case_id,
-        end_time=days_from_now(30),
-    )
-    proposal = em_propose_embargo_activity(
-        revision,
-        context=net.case_id,
-        actor=PROPOSER,
-        to=[MANAGER],
-        id_=f"{net.case_id}/embargo_proposals/{suffix}",
-        at=authored_at(),
-    )
-    verdict = net.receive(MANAGER, json.loads(dump_outbound_body(proposal)))
-    assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
-    return revision.id_
 
 
 def _bystander_accept_body(

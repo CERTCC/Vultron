@@ -31,16 +31,12 @@ call-out, under the conservative default bundle, so no embargo teardown
 follows its delivery.
 """
 
-import json
-
 import pytest
 
-from test.support.ledger import ledger_entries
 from test.support.objects import authored_at
 from test.support.owner_decision import owner_decision_body
 from test.support.public_state_evidence import supported_bases
 from vultron.adapters.outbox_sealed_body import (
-    dump_outbound_body,
     read_sealed_body_dict,
 )
 from vultron.core.models.use_case_result import HandlerDisposition
@@ -61,9 +57,9 @@ from ._ledger_network import (
     OWNER,
     PROPOSER,
     LedgerNetwork,
+    outbound_body,
+    propose_revision,
 )
-from .test_cm_embargo_acceptance import _propose_revision, _register
-from .test_edf03_cascade_from_one_delivery import _queued_for
 
 #: Every participant but the CASE_MANAGER, each told of every entry.
 PARTICIPANTS = (OWNER, PROPOSER, BYSTANDER)
@@ -71,23 +67,15 @@ PARTICIPANTS = (OWNER, PROPOSER, BYSTANDER)
 RECOMMENDED = "https://example.org/users/vendor-c"
 
 
-def _committed_since(net: LedgerNetwork, count: int) -> list[str]:
-    """The CASE_MANAGER's entries after its first *count*, in chain order."""
-    return [
-        e.semantic_type
-        for e in ledger_entries(net.stores[MANAGER], net.case_id)[count:]
-    ]
-
-
 def _new_queue(net: LedgerNetwork, member: str, before: int) -> list:
     """What the CASE_MANAGER queued for *member* after its first *before*."""
-    return _queued_for(net, member)[before:]
+    return net.queued_kinds(member)[before:]
 
 
 @pytest.mark.spec("EDF-03-004")
 def test_the_owners_activation_cascades_from_its_delivery_alone() -> None:
     net = LedgerNetwork("https://example.org/cases/edf03-activation")
-    revision = _propose_revision(net, "revision")
+    revision = propose_revision(net, "revision")
     net.deliver(MANAGER, to=OWNER, type_="Invite")
     _, decision = owner_decision_body(
         net.stores[OWNER],
@@ -97,8 +85,8 @@ def test_the_owners_activation_cascades_from_its_delivery_alone() -> None:
         manager=MANAGER,
         accept=True,
     )
-    entries = len(ledger_entries(net.stores[MANAGER], net.case_id))
-    queued = {member: len(_queued_for(net, member)) for member in PARTICIPANTS}
+    entries = net.entry_count()
+    queued = {member: len(net.queued_kinds(member)) for member in PARTICIPANTS}
 
     verdict = net.receive(MANAGER, decision)
 
@@ -110,7 +98,7 @@ def test_the_owners_activation_cascades_from_its_delivery_alone() -> None:
         case.embargo_register_status(net.initial_embargo_id)
         is EmbargoRegisterStatus.SUPERSEDED
     )
-    committed = _committed_since(net, entries)
+    committed = net.committed_since(entries)
     assert committed[0] == "activate_embargo_on_case", committed
     for member in PARTICIPANTS:
         assert _new_queue(net, member, queued[member]) == [
@@ -125,7 +113,7 @@ def test_the_owners_activation_cascades_from_its_delivery_alone() -> None:
             HandlerDisposition.APPLIED,
             HandlerDisposition.SKIPPED,
         ), (type_, delivered.reason)
-    assert _register(net, BYSTANDER) == _register(net, MANAGER)
+    assert net.register(BYSTANDER) == net.register(MANAGER)
     assert net.case(BYSTANDER).em_state is EM.ACTIVE
 
 
@@ -144,21 +132,19 @@ def test_a_recommendation_cascades_to_the_owners_decision_and_stops() -> None:
 
     verdict = net.receive(
         MANAGER,
-        json.loads(
-            dump_outbound_body(
-                recommend_actor_activity(
-                    RECOMMENDED,
-                    target=net.case_id,
-                    actor=BYSTANDER,
-                    to=[MANAGER],
-                    at=authored_at(),
-                )
+        outbound_body(
+            recommend_actor_activity(
+                RECOMMENDED,
+                target=net.case_id,
+                actor=BYSTANDER,
+                to=[MANAGER],
+                at=authored_at(),
             )
         ),
     )
 
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
-    assert _committed_since(net, 0) == [
+    assert net.committed_since(0) == [
         "offer_actor_to_case",
         "offer_case_participant",
     ]
@@ -179,7 +165,7 @@ def test_a_recommendation_cascades_to_the_owners_decision_and_stops() -> None:
         read_sealed_body_dict(net.stores[MANAGER], offer.id_) or {}
     )
     assert isinstance(held, as_Offer)
-    entries = len(ledger_entries(net.stores[MANAGER], net.case_id))
+    entries = net.entry_count()
     accept = accept_case_participant_offer_activity(
         held,
         target=net.case_id,
@@ -188,10 +174,10 @@ def test_a_recommendation_cascades_to_the_owners_decision_and_stops() -> None:
         at=authored_at(),
     )
 
-    verdict = net.receive(MANAGER, json.loads(dump_outbound_body(accept)))
+    verdict = net.receive(MANAGER, outbound_body(accept))
 
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
-    committed = _committed_since(net, entries)
+    committed = net.committed_since(entries)
     assert "invite_actor_to_case" in committed, committed
     assert "accept_actor_recommendation" in committed, committed
     assert [a.type_ for a in net.queued(MANAGER, to=RECOMMENDED)] == ["Invite"]
@@ -219,10 +205,8 @@ def test_a_non_owners_public_report_stops_at_the_owners_approval(
 
     verdict = net.receive(
         MANAGER,
-        json.loads(
-            dump_outbound_body(
-                net.pxa_report(BYSTANDER, learned, supported_bases(learned))
-            )
+        outbound_body(
+            net.pxa_report(BYSTANDER, learned, supported_bases(learned))
         ),
     )
 
@@ -232,7 +216,7 @@ def test_a_non_owners_public_report_stops_at_the_owners_approval(
     assert case.em_state is EM.ACTIVE
     assert case.active_embargo_id == net.initial_embargo_id
     assert case.current_status.pxa.state is CS_pxa.pxa
-    committed = _committed_since(net, 0)
+    committed = net.committed_since(0)
     assert "add_participant_status_to_participant" in committed, committed
     assert {"add_case_status_to_case", "terminate_embargo_on_case"}.isdisjoint(
         committed
