@@ -62,7 +62,7 @@ _TAG_OF_REL: Mapping[str, str] = {
 _PATCH = "patch"
 
 #: Each tag that names a defense, with its available and published facts,
-#: in the order one entry emits them (CEH-04-032).
+#: in the order one entry emits them (CEH-04-034).
 _DEFENSES: tuple[tuple[str, EventKind, EventKind], ...] = (
     (
         "mitigation",

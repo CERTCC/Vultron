@@ -1306,18 +1306,29 @@ groups:
     - ADR-0228
     statement: >-
       For a first public reference with no earlier one of its tag, the layer MUST emit
-      both events from its entry, the available event first. One entry MUST emit the
-      mitigation events, then the detection events, then fix published, whatever
-      order the reference lists its tags in.
+      both events from its entry, the available event first.
     rationale: >-
       A published defense is also available to the participants, so a history that
-      holds the published fact holds the available fact no later. A Link's `rel`
-      values are a set, so the order of the facts one entry records is fixed by
-      kind, not by their spelling.
+      holds the published fact holds the available fact no later.
     verification: >-
       `test/measure/history/test_defense.py::test_a_first_public_reference_is_available_then_published`
       admits one public reference tagged `mitigation` and `signature` and asserts the
-      four events in order at its entry;
+      four events in order at its entry.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-04-012
+  - id: CEH-04-034
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0228
+    statement: >-
+      The defensive facts one entry records MUST come in the order mitigation events,
+      detection events, fix published, whatever order the reference lists its tags in.
+    rationale: >-
+      A Link's `rel` values are a set, so the order of the facts one entry records
+      is fixed by kind, not by how the reference spells its tags.
+    verification: >-
       `test/measure/history/test_defense.py::test_one_reference_emits_its_facts_in_order_all_of_the_case`
       lists the tags `patch`, `signature`, `mitigation` and asserts the five events in
       kind order.
