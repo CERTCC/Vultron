@@ -86,9 +86,13 @@ groups:
       assert that the commit node runs for the CASE_MANAGER's run of the guarded commit
       tree and not for a non-manager's; they see no committed entry.
       `test_guarded_commit_tree_entry_references_correct_case_id` runs the tree
-      unpatched and asserts that each committed `CaseLedgerEntry` names the case. No
-      test checks that a participant reads canonical state from the CASE_MANAGER rather
-      than from a peer.
+      unpatched and asserts that each committed `CaseLedgerEntry` names the case.
+      `test_a_peers_ledger_entry_is_refused_and_the_managers_applied` in
+      `test/core/use_cases/received/test_case_manager_is_the_source_of_truth.py` runs
+      `AddLedgerEntryReceivedUseCase` at a participant replica. It asserts that a ledger
+      entry announced by a peer, a vendor or the Case Owner, is refused and leaves the
+      replica's ledger unchanged, and that the same entry announced by the CASE_MANAGER
+      is applied.
     stories:
     - story_2026_059
   - id: CM-02-003
@@ -167,11 +171,18 @@ groups:
       `test_offer_from_a_participant_that_is_not_the_owner_is_refused` in
       `test/core/use_cases/received/actor/test_role_offer_routing.py` asserts that a
       role offer from a participant is refused and commits no entry. For case closure,
-      `test_non_owner_leave_does_not_close_case_actor` in
-      `test/core/use_cases/received/test_close_case_role_semantics.py` delivers a
-      non-owner's Leave, which the test does not assert is refused, and asserts only
-      that the CASE_MANAGER's RM state is not CLOSED. No test delivers a case closure
-      from a non-owner and asserts that it is refused and changes nothing.
+      which is the Case Owner's Leave, `test_non_owner_leave_does_not_close_case_actor`
+      in `test/core/use_cases/received/test_close_case_role_semantics.py` asserts that
+      the CASE_MANAGER is not CLOSED after a non-owner's Leave, and
+      `test_a_non_owner_leave_closes_only_its_sender_not_the_case` in the same file
+      asserts that the Leave is admitted as the sender's departure only: the owner, the
+      CASE_MANAGER and another participant are unchanged, the case is not fully closed,
+      and the ledger holds only the sender's own `close_case` entry and status entries.
+      `test_a_non_owner_cannot_close_the_case_by_a_status_write` in
+      `test/core/use_cases/received/test_non_owner_cannot_close_case.py` asserts that a
+      participant's `RM.CLOSED` status written onto the CASE_MANAGER's or the Case
+      Owner's record is refused for the sender's standing, leaves the record unchanged,
+      commits nothing and queues only the refusal notice.
     scope:
     - production
     stories:
@@ -229,12 +240,22 @@ groups:
       Unit tests in `test/core/behaviors/case/test_case_proposal_received_tree.py` check
       the CASE_MANAGER's path. `TestCP09001CaseAttributedToOwner` runs a case proposal
       to a stored case and asserts that the case's `attributed_to` is the proposing
-      actor, which received the report, and not the CASE_MANAGER. Its tests also assert
-      that this actor's participant record holds CASE_OWNER and that the `Create`
-      carries the owner-attributed case. For a case an actor creates locally,
-      `test_create_case_node` in
-      `test/core/behaviors/report/nodes/test_case_creation.py` asserts that the case is
-      attributed to the actor that runs the node.
+      actor, which received the report, and not the CASE_MANAGER; its tests also assert
+      that this actor's record holds CASE_OWNER and that the `Create` carries the
+      owner-attributed case.
+      `test_the_case_manager_path_attributes_the_case_to_the_offer_receiver` in
+      `test/core/use_cases/received/test_case_attributed_to_offer_receiver.py` drives
+      the path end to end: the Offer's receiver handles the `Offer(VulnerabilityReport)`
+      in `SubmitReportReceivedUseCase`, its queued `Create(CaseProposal)` is parsed from
+      the sealed body and delivered to `CreateCaseProposalReceivedUseCase`, and the
+      stored case, the case when its `Create` was queued, and the sealed `Create` are
+      each attributed to the Offer's receiver.
+      `test_the_receivers_own_create_case_attributes_the_case_to_it` in the same file
+      drives the receiver's create-case trigger on the report it received and asserts
+      that the case is attributed to the receiver. `test_create_case_node` in
+      `test/core/behaviors/report/nodes/test_case_creation.py` asserts that
+      `CreateCaseNode` attributes the case to the actor that runs it; no production tree
+      composes that node.
     stories:
     - story_2022_012
     - story_2022_013
@@ -760,7 +781,13 @@ groups:
       reports public disclosure, exploit publication or attack observation to the
       CASE_MANAGER. It asserts that the CASE_MANAGER's `CaseStatus` records the reported
       PXA state and that an `add_case_status_to_case` entry is committed to the ledger.
-      No test in this file checks a replica that takes the state from the ledger.
+      In `test/core/use_cases/received/test_cm04_replica_pxa_from_ledger.py`,
+      `test_a_replica_takes_the_adopted_pxa_from_the_ledger` asserts, for each of P, X
+      and A, that a bystander replica keeps its PXA until the CASE_MANAGER's ledger
+      broadcast is delivered, then holds the reported state in the same `CaseStatus` the
+      CASE_MANAGER committed. `test_a_replica_takes_no_pxa_from_a_participants_report`
+      asserts that the replica refuses a copy of the owner's report sent to it directly,
+      leaves its `CaseStatus` unchanged, and takes the state from the ledger entry only.
     adr:
     - ADR-0108
     relationships:
@@ -1269,6 +1296,14 @@ groups:
       by `test_case_content_reaches_only_active_open_participants` in
       `test/core/participants/test_recipients.py`, which asserts that case content goes
       to active, open participants and not to inert or closed ones.
+      `test_a_case_update_reaches_every_active_participant_and_no_other` in
+      `test/core/use_cases/received/test_case_update_reaches_every_active_participant.py`
+      delivers an `Add(Note)`, and an engagement that moves the sender's RM state, to
+      the CASE_MANAGER of a per-actor-store network, with nothing stubbed. The roster
+      holds three active signatories, a closed signatory, a joined non-signatory and an
+      unjoined invitee. The test asserts that every committed `Add(CaseLedgerEntry)`,
+      and for the engagement the `Announce(VulnerabilityCase)`, reaches each active
+      participant and none of the inactive ones.
     relationships:
     - rel_type: implements
       spec_id: VP-02-019
@@ -3816,14 +3851,16 @@ groups:
       `test_the_deferred_answer_embeds_the_recommendation_as_received` asserts that this
       answer embeds the recommender's Offer as it arrived, and
       `test_the_invite_credits_the_owner_and_answers_its_accept` asserts the stub Invite
-      the CASE_MANAGER sends. `test_answer_routes_to_its_own_semantics_with_in_reply_to`
-      in `test/core/use_cases/received/actor/test_recommendation_answer.py` builds the
-      answer with the CASE_MANAGER's trigger-activity adapter and asserts that its
-      `inReplyTo` names the recommendation; it checks the adapter's builder, not the
-      answer the use case queues.
-      `test_the_guards_run_before_the_commit_and_either_emit` in
+      the CASE_MANAGER sends. `test_the_guards_run_before_the_commit_and_either_emit` in
       `test/core/behaviors/case/test_suggest_actor_tree.py` asserts that the guards come
-      before the commit and both emits. No test asserts the fan-out of the entry.
+      before the commit and both emits.
+      `test_the_owners_accept_is_recorded_fanned_out_and_answered` in
+      `test/core/use_cases/received/actor/test_recommendation_answer_fanout.py` delivers
+      the Case Owner's Accept on a ledger network with three participants besides the
+      CASE_MANAGER. It asserts that the first entry committed records that Accept and is
+      queued as `Add(CaseLedgerEntry)` to every participant, that the Accept the use
+      case queues to the recommender has `inReplyTo` set to the recommendation's id and
+      embeds that Offer, and that one Invite goes to the suggested actor.
     relationships:
     - rel_type: uses_definition
       spec_id: CM-17-001
@@ -3881,16 +3918,17 @@ groups:
       deliver the Case Owner's `Reject(Offer(CaseParticipant))` to the CASE_MANAGER.
       `test_step_3_the_owners_reject_is_recorded_then_its_answer` asserts that the use
       case commits a ledger entry before it queues anything and that the answer is
-      queued before its own entry is committed; it does not check that the first entry
-      is the Reject's. The Reject class's `test_recommender_notified_via_core_state`
-      asserts that an activity goes to the recommender, and its
-      `test_refuses_a_recommendation_it_never_recorded` and
+      queued before its own entry is committed. The Reject class's
+      `test_recommender_notified_via_core_state` asserts that an activity goes to the
+      recommender, and its `test_refuses_a_recommendation_it_never_recorded` and
       `test_refuses_an_offer_that_names_no_recommendation` assert refusals.
-      `test_answer_routes_to_its_own_semantics_with_in_reply_to` in
-      `test/core/use_cases/received/actor/test_recommendation_answer.py` builds the
-      `Reject` with the CASE_MANAGER's adapter directly and asserts that its `inReplyTo`
-      names the recommendation; no test checks the `inReplyTo` of the `Reject` the use
-      case sends. No test asserts the fan-out of the entry.
+      `test_the_owners_reject_is_recorded_fanned_out_and_answered` in
+      `test/core/use_cases/received/actor/test_recommendation_answer_fanout.py` delivers
+      the Reject on a ledger network with three participants besides the CASE_MANAGER.
+      It asserts that the first entry committed records the owner's Reject and is queued
+      as `Add(CaseLedgerEntry)` to every participant, that the `Reject` the use case
+      queues to the recommender has `inReplyTo` set to the recommendation's id and
+      embeds that Offer, and that nothing is queued to the suggested actor.
     stories:
     - story_2022_054
   - id: CM-16-008
@@ -3944,12 +3982,15 @@ groups:
       `test_the_in_flight_and_participant_arms_emit_no_invite` in
       `test/core/behaviors/case/test_suggest_actor_tree.py` asserts, by tree structure,
       that the invite-in-flight and already-participant arms each send the recommender's
-      Accept and no Invite. `test_answer_routes_to_its_own_semantics_with_in_reply_to`
-      in `test/core/use_cases/received/actor/test_recommendation_answer.py` asserts that
-      the `inReplyTo` of the Accept the trigger-activity adapter builds names the
-      recommendation. That is the builder these arms use, but no test asserts
-      `in_reply_to` on the Accept this path queues. No test asserts the ledger entry or
-      its fan-out for this case.
+      Accept and no Invite.
+      `test_a_repeat_recommendation_is_recorded_fanned_out_and_accepted` in
+      `test/core/use_cases/received/actor/test_recommendation_answer_fanout.py` runs
+      once with an Invite in flight and once with the actor already seated, on a ledger
+      network with three participants besides the CASE_MANAGER. In each case it asserts
+      that the second recommendation is committed as its own `offer_actor_to_case` entry
+      and queued as `Add(CaseLedgerEntry)` to every participant, that the Accept queued
+      to the second recommender has `inReplyTo` naming that recommendation, and that no
+      new Offer goes to the Case Owner and no new Invite to the actor.
     stories:
     - story_2022_013
     - story_2022_053
@@ -5990,8 +6031,13 @@ groups:
       `test/core/behaviors/case/nodes/test_actor_and_announce_nodes.py` runs the
       transferee's Accept emit node with a mock factory. It asserts that the `to` the
       node passes is exactly the CASE_MANAGER, so neither the offerer nor anyone else is
-      addressed. The test reads the `to` argument the node gives the factory; it does
-      not check the `cc` or other addressing fields of the built activity.
+      addressed. `test_ownership_accept_names_the_case_manager_not_the_offerer` in
+      `test/core/use_cases/triggers/test_no_direct_peer_delivery.py` runs the
+      transferee's real accept trigger through the trigger dispatcher with the real
+      factory, once on the Offer the CASE_MANAGER makes for the owner and once on the
+      owner's own Offer. It asserts that the queued activity and its sealed body are
+      `Accept(Offer(VulnerabilityCase))` naming the CASE_MANAGER alone in `to`, `cc`,
+      `bto` and `bcc`, with the offering owner in none of them.
     relationships:
     - rel_type: refines
       spec_id: PCR-08-001
@@ -9051,8 +9097,21 @@ groups:
       `test/core/use_cases/received/actor/test_cm25_observer_participant.py` admits an
       Observer by the owner's Invite and by an approved suggestion. On each path it
       asserts that the stub Invite seats the Observer inert and that its Accept makes
-      the same record active. The test does not check that other admission routes are
-      refused.
+      the same record active.
+      `test/core/use_cases/received/actor/test_cm25_observer_admission_routes.py`
+      delivers to the CASE_MANAGER the other messages that could seat an Observer.
+      `test_an_accept_of_an_invite_never_sent_does_not_admit_an_observer` asserts that
+      an Accept of an Observer Invite the CASE_MANAGER never sent is refused, seats
+      nobody, commits nothing and queues only refusal notices.
+      `test_a_join_from_an_actor_never_invited_does_not_admit_it` sends
+      `Join(VulnerabilityCase)` from an actor that was never invited, through the inbox
+      dispatcher, and asserts that the Join is refused because the sender is not a
+      participant, seats nobody, commits nothing and queues only refusal notices
+      (CLP-05-006). `test_an_add_of_an_observer_record_does_not_admit_it` sends an
+      `Add(CaseParticipant)` of an Observer record from the Case Owner, from a
+      participant and from the Observer itself, through the inbox dispatcher, and
+      asserts that the Add is refused as unhandled, that no record is stored, nothing is
+      committed and nothing is queued.
     adr:
     - ADR-0057
     - ADR-0213
@@ -9224,12 +9283,24 @@ groups:
       gives a participant two roles and asserts that the role predicate reports each of
       them. `test_a_d_value_needs_the_deployer_role` in
       `test/core/behaviors/status/test_participant_status_acceptance.py` asserts that a
-      D value from a participant that holds VENDOR only is refused and that the same
-      value from a participant that holds VENDOR and DEPLOYER is admitted.
-      `test_not_sole_observer_success_for_observer_plus_vendor` in
+      D value from a participant that holds VENDOR only is refused, and that the same
+      value from one that holds VENDOR and DEPLOYER is admitted.
+      `TestRoleUnionAtTheCaseManager` in the same file runs the received
+      `Add(ParticipantStatus)` tree at the CASE_MANAGER:
+      `test_a_vendor_co_role_admits_an_observers_fix_readiness` asserts that a VF value
+      is refused from a participant holding OBSERVER only and admitted from one holding
+      OBSERVER and VENDOR, and `test_a_deployer_co_role_admits_an_observers_deployment`
+      asserts the same for a D value with OBSERVER and DEPLOYER. In
+      `test/core/use_cases/triggers/case/test_add_participant_status.py::TestSoleObserverVfdGuard`,
+      which runs the add-status trigger in the actor's own participant replica,
+      `test_observer_vendor_vf_transition_admitted_end_to_end` asserts that an OBSERVER
+      and VENDOR actor's v→V is written, and
+      `test_observer_deployer_d_transition_admitted_end_to_end` asserts that a sole
+      Observer's d→D is refused and the same actor's d→D as OBSERVER and DEPLOYER is
+      written. `test_not_sole_observer_success_for_observer_plus_vendor` in
       `test/core/behaviors/case/nodes/test_vfd_role_guards.py` asserts that the
-      sole-Observer v→V guard passes for a participant that holds OBSERVER and VENDOR,
-      so the Observer's MUST NOT gives way to the Vendor's permission.
+      sole-Observer v→V guard passes for OBSERVER and VENDOR. No test checks that
+      obligated actions are judged by the union of roles; no code judges an obligation.
     adr:
     - ADR-0057
     stories:

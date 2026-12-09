@@ -1121,12 +1121,20 @@ def test_the_activity_is_sealed_complete(world: _World, method: str) -> None:
     )
 
 
-def _sealed_body_of(world: _World, method: str) -> dict[str, Any]:
+def seal_recipe(
+    world: _World, method: str
+) -> tuple[SqliteDataLayer, str, dict[str, Any]]:
+    """Run *method*'s recipe; return the store that sealed its activity, the
+    activity's id, and its sealed body, parsed."""
     result = RECIPES[method](world)
     activity_id = result[0] if isinstance(result, tuple) else result
-    _store, sealed = world.sealed_by(activity_id)
+    store, sealed = world.sealed_by(activity_id)
     body: dict[str, Any] = json.loads(sealed.body)
-    return body
+    return store, activity_id, body
+
+
+def _sealed_body_of(world: _World, method: str) -> dict[str, Any]:
+    return seal_recipe(world, method)[2]
 
 
 def _published_key(author: str) -> str:

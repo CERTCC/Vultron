@@ -509,8 +509,19 @@ groups:
       `test/wire/as2/factories/test_report_factories.py`,
       `test_rm_validate_report_returns_accept` and
       `test_rm_validate_report_object_is_offer` assert that the factory builds an
-      `Accept` whose object is the `Offer`. No marked test matches the built activity
-      against the pattern.
+      `Accept` whose object is the `Offer`. In
+      `test/wire/as2/factories/test_report_judgement_semantics.py`,
+      `test_the_built_judgement_matches_its_pattern_alone` asserts that the built
+      activity matches the `VALIDATE_REPORT` pattern and no other registered one, and
+      `test_the_delivered_judgement_extracts_to_its_semantics_alone` asserts the same of
+      the delivered and parsed body, and that it extracts to a `VALIDATE_REPORT` event
+      naming the Offer and its report.
+      `test_the_invite_joined_participant_judges_by_its_invite_reply` in
+      `test/core/use_cases/triggers/test_invite_joined_report_judgement.py` asserts that
+      an Invite-joined participant's validate-report trigger is refused with nothing
+      queued, and that its accept-full-case-invite trigger sends
+      `Accept(Invite(VulnerabilityCase))`, which the receiver reads as
+      `ACCEPT_INVITE_ACTOR_TO_FULL_CASE`.
     adr:
     - ADR-0121
     stories:
@@ -537,9 +548,19 @@ groups:
       `test/wire/as2/factories/test_report_factories.py`,
       `test_rm_invalidate_report_returns_tentative_reject` and
       `test_rm_invalidate_report_object_is_offer` assert that the factory builds a
-      `TentativeReject` whose object is the `Offer`. No marked test matches the built
-      activity against the pattern. No test checks the Invite-joined participant's RI
-      reply.
+      `TentativeReject` whose object is the `Offer`. In
+      `test/wire/as2/factories/test_report_judgement_semantics.py`,
+      `test_the_built_judgement_matches_its_pattern_alone` asserts that the built
+      activity matches the `INVALIDATE_REPORT` pattern and no other registered one, and
+      `test_the_delivered_judgement_extracts_to_its_semantics_alone` asserts the same of
+      the delivered and parsed body, and that it extracts to an `INVALIDATE_REPORT`
+      event naming the Offer and its report.
+      `test_the_invite_joined_participant_judges_by_its_invite_reply` in
+      `test/core/use_cases/triggers/test_invite_joined_report_judgement.py` asserts that
+      an Invite-joined participant's invalidate-report trigger is refused with nothing
+      queued, and that its tentative-reject-full-case-invite trigger sends
+      `TentativeReject(Invite(VulnerabilityCase))`, which the receiver reads as
+      `TENTATIVE_REJECT_INVITE_ACTOR_TO_FULL_CASE`.
     adr:
     - ADR-0121
     stories:

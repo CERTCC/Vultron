@@ -834,8 +834,18 @@ groups:
       the recorded state kept. `test_flags_and_notes_the_same_anomalies` in the report
       and Invite-reply files asserts the RSH-06-004 note.
       `test_closed_invitee_reply_changes_nothing` asserts that a reply from a closed
-      invitee changes nothing. No test here checks the
-      `Reject(Offer(VulnerabilityReport))` refusal of CM-23-019.
+      invitee changes nothing. `test_closed_sender_is_refused_with_nothing_sent` in
+      `test/core/behaviors/report/test_rm_declaration_adjudication.py` and
+      `test_status_update_from_a_closed_sender_is_refused` in
+      `test/core/use_cases/received/test_status.py` assert that a closed sender's
+      activity-typed declaration and its `Add(ParticipantStatus)` are refused before the
+      rule, with nothing recorded or committed and no note sent.
+      `test_close_report_on_an_open_case_is_refused` and
+      `test_close_report_at_a_participant_replica_is_refused` in
+      `test/core/use_cases/received/test_close_report_on_case.py` drive a
+      `Reject(Offer(VulnerabilityReport))` for the case's report, from the Case Owner
+      and from a vendor, at the CASE_MANAGER and at a replica, and assert `REFUSED`, the
+      recorded RM state kept, no ledger entry and nothing sent.
     adr:
     - ADR-0108
     - ADR-0121
