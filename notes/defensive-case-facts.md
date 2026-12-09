@@ -42,7 +42,8 @@ relevant_packages:
 The measures order defensive facts beside the original six events (ADR-0228),
 under one reading of every ordering desideratum (ADR-0227). A case reference's
 three-valued `visibility` and its link to a case Note are built (CM-05-022,
-CM-05-023, CM-05-027, CM-05-028); the rest is not.
+CM-05-023, CM-05-027, CM-05-028), and so are the five facts in the event history
+(CEH-04-029 to CEH-04-033); the rest is not.
 
 ## Rulings and Their Reasons
 
@@ -88,6 +89,10 @@ CM-05-023, CM-05-027, CM-05-028); the rest is not.
   published occurs at the later of the first public patch reference and P. Reason:
   a fix published is the vul and its fix both public, so a silent patch counts
   once the vul is public (ADR-0228).
+- **A public exploit makes the case public for fix published.** The history emits
+  fix published at the adoption of X when no P came first. Reason: `pX` is
+  ephemeral and P must follow it, and the protocol implies an unobserved event that
+  a later state requires (maintainer, 2026-12-09, in the Epic #6969 run).
 - **Fix published is a fact, not a state.** Reason: a state changes the core states,
   invariants, oracle and every chance model together; #6911 weighs it later.
 

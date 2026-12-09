@@ -80,6 +80,12 @@ These rules live in `vultron/measure/history/` (`derive.py`, `snapshot.py`).
   earlier decision needs the roles at it, and an ownership transfer moves the
   Case Owner role; the reached state is already the walk's answer, so no second
   reading of the records is needed.
+- **A defensive fact comes from the CASE_MANAGER's `Add(CaseReference)`, never a
+  carried copy.** The reference offer and its `Accept` or `Reject` carry the
+  reference too (CEH-04-014). Reason: the case holds a reference only once the
+  CASE_MANAGER admits it as its own entry (CM-34-005). A fix published waits for the
+  case status that raises P or X, and names the `patch` reference, since that entry
+  alone does not say which reference it was (CEH-04-031, CEH-04-033).
 - **Skip everything under an `Offer`.** A recommendation and an ownership offer both
   carry copies that are not the record's own state (CEH-04-014).
 - **Read the case's public state from case statuses only.** A case status nested in
@@ -273,6 +279,7 @@ passes with nothing exercising it (CEH-06-003, CEH-06-006):
 | An embargo ended `END_TIME_REACHED` — every recording ends early with a cause | the end-time exit, its label and its bounding deadline |
 | A `DECLINED` or `TIMED_OUT` consent row — every row is agreed, invited or uninvited | two of the three distinct consent answers |
 | A Deployer holding no Vendor role — the one deployer also holds Vendor | the unprojectable participant |
+| An admitted case reference — no recording offers or lifts one | the five defensive facts (`test_defense.py`) |
 
 This is why the prefix check over the recordings cannot stand alone as the derivation
 test: the corpus is missing exactly the shapes that break a naive derivation.

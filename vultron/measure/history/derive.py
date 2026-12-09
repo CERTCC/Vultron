@@ -31,6 +31,9 @@ entry is read is one event at that ledger entry, whichever step moved it
 (CEH-04-025).
 An embargo invitation comes from a carried consent row that newly reads
 ``INVITED`` with an RSVP deadline (CEH-04-017).
+The defensive facts come from admitted ``Add(CaseReference)`` entries and,
+for a fix published, the case status that makes the case public
+(:mod:`~vultron.measure.history.defense`, CEH-04-029 to CEH-04-032).
 ``notes/case-event-history.md`` gives the reasoning.
 
 An inert participant — one the CASE_MANAGER seated when it sent a stub Invite
@@ -59,6 +62,7 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.core.states.rm import RM, RMDeclaration, classify_rm_declaration
+from vultron.measure.history.defense import DefensiveFacts
 from vultron.measure.history.entry import (
     LedgerEntryContext as _Entry,
     creation_end_of,
@@ -163,6 +167,8 @@ class _Deriver:
     )
     #: Every public-state observation a status made (CEH-04-022).
     observed: ObservationKeeper = field(default_factory=ObservationKeeper)
+    #: The defensive facts reached (ADR-0228).
+    defense: DefensiveFacts = field(default_factory=DefensiveFacts)
 
     # -- one entry -----------------------------------------------------
 
@@ -409,6 +415,14 @@ class _Deriver:
             return
         self.closed = True
         self.events.append(context.event(EventKind.CASE_CLOSED))
+
+    def _on_reference_added(self, context: _Entry, reference: object) -> None:
+        """An admitted case reference: the defensive facts it records
+        (CEH-04-029 to CEH-04-032)."""
+        events, problems = self.defense.reference(context, reference)
+        for problem in problems:
+            self._unreadable(context.log_index, problem)
+        self.events.extend(events)
 
     def _on_stub_accept(self, context: _Entry, invite: object) -> None:
         invitee = case_invitee(invite) or context.actor
@@ -925,6 +939,7 @@ class _Deriver:
                 PXA_FLAGS,
                 bases=bases,
             )
+            self._made_public(context)
         self.observed.observe(
             context,
             actor_uri(
@@ -933,6 +948,14 @@ class _Deriver:
             bases,
             self.observed.newly_raised(None, raised),
         )
+
+    def _made_public(self, context: _Entry) -> None:
+        """Release a waiting fix published once P, or X, is raised
+        (CEH-04-031)."""
+        public, exploit, _ = self.pxa
+        if public or exploit:
+            signal = CSEvent.P if public else CSEvent.X
+            self.events.extend(self.defense.made_public(context, signal))
 
     def _report_signals(
         self,
@@ -976,7 +999,7 @@ class _Deriver:
 
 _Handler = Callable[[_Deriver, _Entry, object], None]
 
-#: The acts each semantic type names (CEH-04-005, CEH-04-010).
+#: The acts each semantic type names (CEH-04-005, CEH-04-010, CEH-04-029).
 _ACT_HANDLERS: dict[MessageSemantics, _Handler] = {
     MessageSemantics.CREATE_EMBARGO_EVENT: _Deriver._on_embargo_terms,
     MessageSemantics.INVITE_TO_EMBARGO_ON_CASE: _Deriver._on_proposal,
@@ -989,6 +1012,7 @@ _ACT_HANDLERS: dict[MessageSemantics, _Handler] = {
     MessageSemantics.ACCEPT_INVITE_TO_EMBARGO_ON_CASE: _Deriver._on_embargo_reply,
     MessageSemantics.REJECT_INVITE_TO_EMBARGO_ON_CASE: _Deriver._on_embargo_reply,
     MessageSemantics.CLOSE_CASE: _Deriver._on_close,
+    MessageSemantics.ADD_CASE_REFERENCE_TO_CASE: _Deriver._on_reference_added,
 }
 
 
