@@ -301,7 +301,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0223 A Behavior Tree Node Catches Only the Errors It Expects, and Every Other Error Escapes the Tree](0223-a-behavior-tree-node-catches-only-the-errors-it-expects-and-every-other-error-escapes-the-tree.md) *(provisional)*
 - [ADR-0224 A Received Activity Is Routed and Handled as Its Sender Sent It](0224-a-received-activity-is-routed-and-handled-as-its-sender-sent-it.md) *(revision 3)* *(provisional)*
 - [ADR-0226 How an Embargo Ends Is Judged by What Made It End, and a Public-State Claim States Its Basis](0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md) *(revision 6)* *(provisional)* — partially supersedes 0210-how-the-case-manager-accepts-a-reported-p-x-or-a-value.md
-- [ADR-0228 Mitigations, Detections and Published Fixes Are Case Facts Read From Tagged Case References](0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md) *(provisional)*
+- [ADR-0228 Mitigations, Detections and Published Fixes Are Case Facts Read From Tagged Case References](0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md) *(revision 2)* *(provisional)*
 - [ADR-0230 An Embargo Proposal and Its Answer Are Judged by Their Terms](0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md) *(revision 2)* *(provisional)*
 - [ADR-0232 Every Message Is Point to Point](0232-every-message-is-point-to-point.md) *(provisional)*
 - [ADR-0235 Case Advice Judges Each Option Goal by Goal, by What It Meets, Breaks and Leaves in Play](0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md) *(revision 2)* *(provisional)* — supersedes 0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md, 0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
@@ -319,6 +319,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0233 Each Model Compiles Its Validation Once, and a Field Typed as It Reuses That Code](0233-each-model-compiles-its-validation-once-and-a-field-typed-as-it-reuses-that-code.md)
 - [ADR-0234 Every Desideratum Takes Chance From the Current Model, the 2021 Twelve Included](0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md) — partially supersedes 0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
 - [ADR-0236 A Public-State Basis States Whether It Was Made Public on Purpose, and a Publisher's Own Deliberate Publication Is Graded as Its Choice](0236-a-public-state-basis-states-whether-it-was-made-public-on-purpose-and-a-publishers-own-deliberate-publication-is-graded-as-its-choice.md)
+- [ADR-0237 A Test's Spec Marker Is the Only Link from a Requirement to Its Tests](0237-a-tests-spec-marker-is-the-only-link-from-a-requirement-to-its-tests.md)
 
 ## Rejected ADRs
 

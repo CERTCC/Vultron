@@ -120,7 +120,7 @@ def _gates_without_ceiling(text: str) -> list[str]:
 
 
 def test_detector_tells_a_bare_gate_from_a_ceiled_one() -> None:
-    bare = 'uv run pytest -n auto > /tmp/x.log 2>&1; rc=$?; tail -5 /tmp/x.log; echo "exit: $rc"; (exit $rc)'
+    bare = "uv run pytest -n auto > /tmp/x.log 2>&1; rc=$?; tail -5 /tmp/x.log; printf '\\nexit: %s\\n' \"$rc\"; (exit $rc)"
     assert _gates_without_ceiling(bare) == [bare]
     assert _gates_without_ceiling(f"{_CEILING} {bare}") == []
 
@@ -269,7 +269,7 @@ def test_detector_tells_a_whole_suite_gate_from_a_targeted_one(
 ) -> None:
     gate = (
         f"{command} > /tmp/x.log 2>&1; rc=$?; tail -5 /tmp/x.log; "
-        'echo "exit: $rc"; (exit $rc)'
+        "printf '\\nexit: %s\\n' \"$rc\"; (exit $rc)"
     )
     assert _whole_suite_gates(gate) == ([gate] if is_whole_suite else [])
 
@@ -278,7 +278,7 @@ def test_detector_reads_only_pytests_own_arguments() -> None:
     """The log name and the `tail` arguments are not collection paths."""
     gate = (
         'uv run pytest -n auto --tb=short > "$logs-unit.log" 2>&1; rc=$?; '
-        'tail -5 "$logs-unit.log"; echo "exit: $rc"; (exit $rc)'
+        'tail -5 "$logs-unit.log"; printf \'\\nexit: %s\\n\' "$rc"; (exit $rc)'
     )
     assert _whole_suite_gates(gate) == [gate]
 
@@ -363,7 +363,7 @@ def _unlocked_heavy_lines(text: str) -> list[str]:
 
 
 def test_detector_tells_a_locked_parallel_gate_from_a_bare_one() -> None:
-    gate = 'uv run pytest -n auto > "$log" 2>&1; rc=$?; echo "exit: $rc"; (exit $rc)'
+    gate = 'uv run pytest -n auto > "$log" 2>&1; rc=$?; printf \'\\nexit: %s\\n\' "$rc"; (exit $rc)'
     serial = gate.replace(" -n auto", "")
     assert _unlocked_parallel_gates(f"{_CEILING} {gate}") == [gate]
     assert _unlocked_parallel_gates(f"{_LOCKED_PREFIX}{gate}") == []

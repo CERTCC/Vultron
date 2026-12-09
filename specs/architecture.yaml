@@ -1802,6 +1802,22 @@ groups:
       spec_id: ARCH-21-005
     adr:
     - ADR-0064
+  - id: ARCH-21-010
+    priority: MUST
+    kind: project
+    statement: >-
+      A core model whose assignment validation refuses an assigned value MUST keep the
+      field's value from before the assignment.
+    rationale: >-
+      Pydantic writes the assigned value before it runs the `mode="after"` validators,
+      and it does not undo the write when one of them raises. A caller that catches the
+      refusal would otherwise hold a model that breaks the rule that refused it.
+    verification: >-
+      Tests marked `ARCH-21-010` refuse an assignment that breaks a field rule and one
+      that breaks a `mode="after"` model rule, and assert the field keeps its earlier
+      value and its set-fields record.
+    adr:
+    - ADR-0064
 
 - id: ARCH-22
   title: Wire→Core Import Boundary Enforcement

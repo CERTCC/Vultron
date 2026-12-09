@@ -44,7 +44,10 @@ from vultron.adapters.outbox_sealed_body import (
 )
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
-from vultron.core.models.case_reference import CaseReferenceLink
+from vultron.core.models.case_reference import (
+    CaseReferenceLink,
+    CaseReferenceVisibility,
+)
 from vultron.core.models.received_activity_record import ReceivedActivityRecord
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.models.vulnerability_item import VulnerabilityItem
@@ -565,6 +568,7 @@ def offer_case_reference(
             actor_id=OWNER,
             case_id=case_id,
             url=CaseReferenceLink(href="https://example.org/advisories/1"),
+            visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
             name="Advisory",
         ),
         **trigger_ports(dl),
