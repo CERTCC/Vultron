@@ -15,7 +15,6 @@
 ::
 
     ask-check check [--kind question|item|brief] [FILE]   # FILE or stdin
-    ask-check hook stop                                   # Stop hook
     ask-check hook ask-user-question                      # PreToolUse hook
 
 The check form prints the findings and exits 1 only when a reader sends the
@@ -25,8 +24,9 @@ file, or blank text). The hook forms read the
 hook payload on stdin, print the JSON Claude Code reads back, and always exit
 0: a hook that fails lets the text through with a warning. With
 ``VULTRON_ASK_CHECK_SKIP`` set, the hooks do nothing (the check's own model
-calls set it, so a check never checks itself). The ``Stop`` hook's block
-counts live under :func:`~vultron.metadata.text_cache.cache_root`.
+calls set it, so a check never checks itself). There is no ``Stop`` hook: a
+reply is on screen when it fires, so a rewrite would change a question the
+maintainer is already answering.
 """
 
 from __future__ import annotations
@@ -48,9 +48,7 @@ from vultron.metadata.planning.ask_check.hooks import (
     Checker,
     HookOutput,
     PreToolUsePayload,
-    StopPayload,
     ask_user_question_hook,
-    stop_hook,
 )
 from vultron.metadata.planning.ask_check.main_tree import (
     MainTreeSource,
@@ -62,11 +60,6 @@ from vultron.metadata.planning.ask_check.model_call import (
     ModelCall,
 )
 from vultron.metadata.planning.ask_check.models import CheckReport, ItemKind
-from vultron.metadata.text_cache import cache_root
-
-#: Where the ``Stop`` hook keeps its per-session block counts: the project's
-#: per-user cache, not the shared temporary directory another user could seed.
-STATE_DIR = cache_root() / "ask-check"
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -76,7 +69,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True)
     hook = sub.add_parser("hook", help="run as a Claude Code hook")
-    hook.add_argument("event", choices=("stop", "ask-user-question"))
+    hook.add_argument("event", choices=("ask-user-question",))
     check = sub.add_parser("check", help="check text from FILE or stdin")
     check.add_argument(
         "--kind",
@@ -105,26 +98,20 @@ def _check(
     return check_text(text, kind, model_call=model_call, main_tree=main_tree)
 
 
-def _dispatch(
-    event: str, stdin: str, check: Checker, state_dir: Path
-) -> HookOutput | None:
-    if event == "stop":
-        return stop_hook(
-            StopPayload.model_validate_json(stdin), check, state_dir
-        )
+def _dispatch(event: str, stdin: str, check: Checker) -> HookOutput | None:
+    if event != "ask-user-question":
+        raise ValueError(f"unknown hook event: {event!r}")
     return ask_user_question_hook(
         PreToolUsePayload.model_validate_json(stdin), check
     )
 
 
-def run_hook(
-    event: str, stdin: str, check: Checker, state_dir: Path = STATE_DIR
-) -> HookOutput | None:
+def run_hook(event: str, stdin: str, check: Checker) -> HookOutput | None:
     """One hook invocation; any failure becomes a warning, never a block."""
     if os.environ.get(SKIP_ENV):
         return None
     try:
-        return _dispatch(event, stdin, check, state_dir)
+        return _dispatch(event, stdin, check)
     # A hook must never stall the agent: whatever went wrong, the text goes
     # through and the failure is shown (#6836 AC-3).
     except Exception as exc:  # noqa: BLE001

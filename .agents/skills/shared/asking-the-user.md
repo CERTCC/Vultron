@@ -131,6 +131,9 @@ found, ending in one specific question.
   above" reaches the user with no discussion, and one that holds the discussion is
   truncated. Write the problem, the options and their trade-offs in the reply, end the
   turn with one question, and keep the dialog for choices that fit in a line or two.
+- **One channel per question.** Ask in plain text or in a dialog, never both. A
+  plain-text question followed by a dialog with different options gives the user
+  two questions that disagree.
 - **Lead with extending the object itself.** When a message needs a fact the object it
   is about does not hold, the first option to offer is adding that field to the
   object. A projection, a side record, or a new wrapper object is the alternative that
@@ -143,19 +146,29 @@ with every item fully written out (see §5 and §6). The user says which ones ar
 wrong. Don't re-explain points already settled, and don't compress so far that
 the user has to look anything up.
 
-## 10. Check before you ask
+## 10. Write the question once
 
-Run this check on every question before it reaches the user:
+The rules above are how you write a question, not a review you run after
+writing one. Apply them while you draft, in your own reasoning. Nothing the user
+sees is a draft.
 
-- Is it one question, not several (§1)?
-- Does it state the problem, why it matters, each option, and your
-  recommendation (§2)?
-- Is it about behavior or architecture, not wording (§3)?
-- If actors are involved, does it show who sends what to whom (§3)?
-- Does every rule, ADR, or issue it names say what that item is (§5)?
-- Is it free of code names and terms the user has not seen explained (§4)?
-
-If any answer is no, rewrite the question first.
+- **A question on screen is final.** Do not revise it, re-ask it, or follow it
+  with a second version or a dialog whose options differ. The user may already
+  be answering, and a changed question makes their answer wrong.
+- **A flaw found after sending waits for the answer.** Take the user's answer,
+  then fix the premise in your next turn ("you picked the first option; one
+  thing I missed is…").
+- **The self-test, done before any output.** It is the same list the machine
+  check below applies, so a question that passes it is not sent back:
+  - one question (§1);
+  - what is decided, why it matters, each option, your recommendation, and why
+    the user must decide it rather than you (§2);
+  - about behavior, not wording (§3);
+  - every ID, code name and coined term explained, and every quoted rule given a
+    concrete example (§4, §5);
+  - every claim about the repository checked against `origin/main`, not a
+    working tree on another branch, and stated in full, not half (what it
+    leaves out must not reverse the conclusion).
 
 A machine check backs this one up (#6836). Two fresh model calls read the
 question before the maintainer answers it. A cold reader sees only the text and
@@ -164,12 +177,12 @@ cannot be decided one level higher, or if it uses jargon or a bare ID. Rule
 text quoted with no concrete example beside it counts as jargon. A premise
 checker with read access to the repository sends it back if a claim it rests
 on is false or only half true, and cites what it found. A `PreToolUse` hook runs
-both on every `AskUserQuestion` call, before the dialog opens. The `Stop` hook
-runs them on a reply that ends with a question; that reply is already on
-screen, so a failure makes the agent post a rewrite before its turn ends
-(`.claude/settings.json`). To check any other
+both on every `AskUserQuestion` call, before the dialog opens, so the user never
+sees the rejected version (`.claude/settings.json`). Plain-text questions get no
+machine check: a reply is already on screen when a turn ends, and a rewrite
+then would change the question while the user answers it. To check any other
 text, such as a queue item or a group brief, run
 `uv run ask-check check --kind item|brief FILE`. A check that cannot run lets
 the text through with a warning. The hook is a backstop, not a replacement:
-run the list above yourself first, because each rewrite costs a minute or two
-of model time.
+run the self-test above yourself first, because each rewrite costs a minute or
+two of model time.
