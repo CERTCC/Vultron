@@ -596,8 +596,9 @@ way anyone else reports `REFUSED` and writes nothing (HP-01-005). Refuse before
 the guarded commit, with
 read-only guards or diversions (`IsAnswerableEmbargoNode` for a `Reject`, the
 availability diversions for an `Accept`, `IsOpenEmbargoProposalNode`,
-`OwnerMayActivateEmbargoNode`): once committed, a failing replica apply blocks
-its persist (SYNC-12-004) and stalls every later entry (SYNC-14-001).
+`OwnerDecisionNamesProposalNode`, `OwnerMayActivateEmbargoNode`): once
+committed, a failing replica apply blocks its persist (SYNC-12-004) and stalls
+every later entry (SYNC-14-001).
 
 **The owner's `Update(EmbargoEvent{status: REJECTED})` decides one proposal**; EM stays
 `PROPOSED`/`REVISE` while another is open (EP-08-003). Rejecting the last open

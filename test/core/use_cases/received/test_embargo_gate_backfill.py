@@ -33,7 +33,10 @@ from test.support.embargo_register import (
 )
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
-from test.support.owner_decision import SEEDED_PROPOSAL_ID
+from test.support.owner_decision import (
+    SEEDED_PROPOSAL_ID,
+    index_seeded_proposals,
+)
 from test.support.received import MakePayload
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -192,6 +195,7 @@ class _GateScenario:
             entry_status=stored.embargo_register_status(revision.id_),
         )
         self.dl.save(participant)
+        index_seeded_proposals(self.dl, CASE_ID)
 
         # The coordinator is the case owner here as well as its manager.
         grant_case_owner_role(self.dl, CASE_ID, MANAGER_ID)

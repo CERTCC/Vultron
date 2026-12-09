@@ -16,7 +16,10 @@ The owner's ``Update(EmbargoEvent)`` setting its status to ``ACTIVE`` or
 ``REJECTED`` names the proposer's own ``Invite(EmbargoEvent)`` (ADR-0199).  The owner's
 trigger reads it from its own store's open-proposal record
 (``pending_embargo_proposal_index``); a test that builds the decision
-through the trigger-activity adapter reads it the same way.
+through the trigger-activity adapter reads it the same way.  The
+CASE_MANAGER refuses a decision that names no Invite it holds for the
+embargo (MSM-07-040), so a test that seeds a proposal straight onto the
+register records the Invite too (:func:`index_seeded_proposals`).
 """
 
 import json
@@ -26,6 +29,7 @@ from test.support.objects import authored_at
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.wire.as2.factories import (
@@ -57,11 +61,36 @@ def held_proposal_id(
 
 
 #: The ``inReplyTo`` of an owner decision a test builds on a register it
-#: seeded directly, so no ``Invite(EmbargoEvent)`` was ever sent.  No
-#: receiver reads the decision's ``inReplyTo``: it decides on the embargo
-#: its object names (MSM-07-008, MSM-07-009), so the value only has to be
-#: present (RF-08-003).
+#: seeded directly, so no ``Invite(EmbargoEvent)`` was ever sent.  The
+#: CASE_MANAGER admits the decision only when it names the Invite the case
+#: records for the proposal (MSM-07-040), so the test records this id for
+#: it (:func:`index_seeded_proposals`).
 SEEDED_PROPOSAL_ID = "https://example.org/embargo_proposals/seeded"
+
+
+def index_seeded_proposals(
+    store: CasePersistence, case_id: str, *embargo_ids: str
+) -> None:
+    """Record :data:`SEEDED_PROPOSAL_ID` as the Invite of seeded proposals.
+
+    The Invite the CASE_MANAGER records for each of *embargo_ids*, by
+    default every open proposal of *store*'s case *case_id*, in its
+    open-proposal record (``pending_embargo_proposal_index``).  A proposal
+    the record already names an Invite for keeps it.  The case is saved.
+
+    Raises:
+        AssertionError: *store* holds no case *case_id*.
+    """
+    case = store.read_case(case_id)
+    assert isinstance(case, VulnerabilityCase), f"no case {case_id}"
+    case.pending_embargo_proposal_index = {
+        **{
+            embargo_id: SEEDED_PROPOSAL_ID
+            for embargo_id in embargo_ids or case.proposed_embargo_ids
+        },
+        **case.pending_embargo_proposal_index,
+    }
+    store.save(case)
 
 
 def seeded_activation(embargo: as_EmbargoEvent, **kwargs: Any) -> as_Update:

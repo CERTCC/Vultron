@@ -55,6 +55,7 @@ from vultron.core.behaviors.embargo.nodes import (
     CommitAndApplyEmbargoActivationNode,
     DecideRejectedEmbargoProposalNode,
     IsOpenEmbargoProposalNode,
+    OwnerDecisionNamesProposalNode,
     OwnerMayActivateEmbargoNode,
     OwnerRejectionAppliesNode,
     OwnerUpdateKeepsEmbargoTermsNode,
@@ -95,6 +96,7 @@ def activate_embargo_on_case_tree(
         ├─ ClockDecisionsIfCaseManager       # overdue invites (CM-28-015)
         ├─ ActivityNotYetLedgeredNode        # a repeat is SKIPPED (CLP-05-006)
         ├─ IsOpenEmbargoProposalNode         # read-only guards (CLP-10-009)
+        ├─ OwnerDecisionNamesProposalNode    # inReplyTo names it (MSM-07-040)
         ├─ OwnerUpdateKeepsEmbargoTermsNode  # status only (ADR-0199)
         ├─ OwnerMayActivateEmbargoNode       # P/X/A clear, owner not declined
         ├─ ActivationAppliesNode             # decide + trial apply (ADR-0124)
@@ -107,14 +109,15 @@ def activate_embargo_on_case_tree(
               ├─ BackfillAdmittedParticipantsNode  # CM-10-006
               └─ ReissueStubInvitesNode         # CM-11-016
 
-    The guards refuse the activation before the commit when P/X/A is set
-    (EMB-02-002) or the owner's row for the proposal reads ``DECLINED``
+    The guards refuse the activation before the commit when its
+    ``inReplyTo`` does not name the proposal (MSM-07-040), when P/X/A is set
+    (EMB-02-002) or when the owner's row for the proposal reads ``DECLINED``
     (MSM-07-037), so a refused activation is never ledgered and the owner
     gets the refusal notice, whose reason tells it to accept the invitation
-    first (CLP-05-001); the activation itself runs
-    ``STRICT``.  The CASE_MANAGER decides the activation and trial-applies it
-    among the guards, so a step the register refuses commits nothing; once
-    the guarded commit has committed the ``Update`` (the whole register step and the
+    first (CLP-05-001); the activation itself runs ``STRICT``.  The
+    CASE_MANAGER decides the activation and trial-applies it among the
+    guards, so a step the register refuses commits nothing; once the guarded
+    commit has committed the ``Update`` (the whole register step and the
     owner's agreement), each ``CARRY_OVER`` row is committed as its own
     ``Update(EmbargoConsent)`` entry and only then is the case file written
     (ADR-0124, CLP-07-013).
@@ -161,6 +164,9 @@ def activate_embargo_on_case_tree(
             # it is skipped before that guard refuses it (CLP-05-006).
             with_case_id(ActivityNotYetLedgeredNode(), case_id),
             with_act_keys(IsOpenEmbargoProposalNode(), embargo_keys),
+            # The decision names the proposal it decides, so it cannot
+            # decide another one (MSM-07-040).
+            with_act_keys(OwnerDecisionNamesProposalNode(), embargo_keys),
             # The embargo the Update carries is seeded from the act
             # (``/embargo``); it may change no term (ADR-0199).
             with_case_id(OwnerUpdateKeepsEmbargoTermsNode(), case_id),
@@ -214,6 +220,7 @@ def reject_embargo_proposal_on_case_tree(
         ├─ ClockDecisionsIfCaseManager       # overdue invites (CM-28-015)
         ├─ ActivityNotYetLedgeredNode        # a repeat is SKIPPED (CLP-05-006)
         ├─ IsOpenEmbargoProposalNode         # read-only guards (CLP-10-009)
+        ├─ OwnerDecisionNamesProposalNode    # inReplyTo names it (MSM-07-040)
         ├─ OwnerUpdateKeepsEmbargoTermsNode  # status only (ADR-0199)
         ├─ OwnerRejectionAppliesNode         # trial REJECT (+ TERMINATE)
         └─ RejectEmbargoProposalOnCaseBTAct (ActTransaction)  # one act (ADR-0151)
@@ -223,6 +230,9 @@ def reject_embargo_proposal_on_case_tree(
               └─ EndEmbargoOutlivingDisclosure (Selector)
                  ├─ TerminateOutlivingEmbargo   # P/X/A set → ET (Update)
                  └─ PriorTermsAllowed
+
+    The guards refuse the rejection before the commit when its
+    ``inReplyTo`` does not name the proposal (MSM-07-040).
 
     ``PROPOSED → NONE`` or ``REVISE → ACTIVE`` when it was the last open
     proposal, and EM unchanged while another is open (EP-08-001).  No
@@ -272,6 +282,9 @@ def reject_embargo_proposal_on_case_tree(
             # it is skipped before that guard refuses it (CLP-05-006).
             with_case_id(ActivityNotYetLedgeredNode(), case_id),
             with_act_keys(IsOpenEmbargoProposalNode(), embargo_keys),
+            # The decision names the proposal it decides, so it cannot
+            # decide another one (MSM-07-040).
+            with_act_keys(OwnerDecisionNamesProposalNode(), embargo_keys),
             # The embargo the Update carries is seeded from the act
             # (``/embargo``); it may change no term (ADR-0199).
             with_case_id(OwnerUpdateKeepsEmbargoTermsNode(), case_id),

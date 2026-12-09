@@ -26,7 +26,10 @@ from test.support.case_owner import CASE_OWNER_ID
 from test.support.embargo_register import activate, propose
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
-from test.support.owner_decision import SEEDED_PROPOSAL_ID
+from test.support.owner_decision import (
+    SEEDED_PROPOSAL_ID,
+    index_seeded_proposals,
+)
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -91,6 +94,7 @@ class TestEmbargoTermRevise:
         seed_case_owner_participant(dl, case, _OWNER)
         dl.create(case)
         dl.create(embargo)
+        index_seeded_proposals(dl, case.id_)
         return dl, case, embargo
 
     def test_owner_accept_of_embargo_activates_it_at_the_case_manager(
