@@ -239,8 +239,8 @@ Case advice uses the same six statuses for the state of a desideratum after an o
 
 | Status | Meaning |
 |---|---|
-| Met | Its first event has happened before its second, so every completion meets it |
-| Broken | Its second event came first, or in the same step as its first, so no completion meets it, whatever the scope of the completions; or neither event has decided it, some completions enter its scope, and no completion meets it |
+| Met | Its first event has happened, before its second or in the same step, so every completion meets it |
+| Broken | Its second event came while its first had not, so no completion meets it, whatever the scope of the completions; or neither event has decided it, some completions enter its scope, and no completion meets it |
 | In play | Neither event has decided it, and some completions meet it |
 | No longer applies | Neither event has decided it, and no completion that the case can still reach enters its scope, so it is neither met nor broken |
 | Unknown | It orders an event that the case's source cannot observe, so the record cannot say whether that event happened |

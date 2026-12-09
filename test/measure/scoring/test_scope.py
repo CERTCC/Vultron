@@ -838,7 +838,7 @@ def test_a_walk_score_of_no_desiderata_is_refused() -> None:
 
 
 # ---------------------------------------------------------------------------
-# A tie in a recorded history is one ledger entry (ADR-0227 part 3)
+# A tie in a recorded history is one ledger entry (CEH-10-003)
 # ---------------------------------------------------------------------------
 
 

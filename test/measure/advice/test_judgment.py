@@ -506,5 +506,9 @@ def test_a_group_on_the_left_needs_any_one_of_its_members() -> None:
     either = template._replace(query=ordering(group, Event(_K.P)))
     assert needed_events(VendorDesideratum(either, 1), _CASE.prefix) == ()
     needed = needed_events(VendorDesideratum(either, 2), _CASE.prefix)
-    assert {n.event for n in needed} == {Event(_K.F, 2), Event(_K.D, 2)}
+    # Each member is asked of its own controller, in a fixed order.
+    assert [(n.event, n.controller) for n in needed] == [
+        (Event(_K.D, 2), vendor_controller(2)),
+        (Event(_K.F, 2), vendor_controller(2)),
+    ]
     assert {n.ahead_of for n in needed} == {Event(_K.P)}

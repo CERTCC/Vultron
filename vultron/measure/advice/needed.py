@@ -16,9 +16,10 @@
 :func:`controller` says who controls an event of the case's joint model:
 one vendor, the coordinator, or nobody.  :func:`needed_events` lists, for a
 desideratum an option leaves in play, the events still needed to meet it,
-each with its controller.  :class:`Ask` is an "ask that participant to take
-that action" entry; :mod:`.judgment` builds the asks from the needed events.
-It writes nothing (CEH-01-002).
+each with its controller; the members of a group on the left are listed as
+alternatives, any one of which meets it (CEH-10-002).  :class:`Ask` is an
+"ask that participant to take that action" entry; :mod:`.judgment` builds
+the asks from the needed events.  It writes nothing (CEH-01-002).
 """
 
 from __future__ import annotations
@@ -117,9 +118,13 @@ class Concern(StrEnum):
 class NeededEvent(NamedTuple):
     """One event an in-play desideratum still needs, to be met.
 
+    When the desideratum's left side is a group, each member is one
+    ``NeededEvent``, and the entries that share a ``goal`` and ``ahead_of``
+    are alternatives: any one of them happening meets it (CEH-10-002).
+
     Fields:
         goal: The desideratum and its vendor.
-        event: The event that has to happen.
+        event: The event that has to happen, or one alternative to it.
         ahead_of: The event it has to happen before.
         controller: Who controls *event*.
     """

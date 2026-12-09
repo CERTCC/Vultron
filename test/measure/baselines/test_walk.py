@@ -155,7 +155,7 @@ def _met(model: _Graph, query: OrderingQuery[str]) -> bool:
 def test_a_before_b_holds_unless_b_comes_first(
     steps: tuple[set[str], ...], met: bool
 ) -> None:
-    """ADR-0227 part 1: ``a ≺ b`` reads as ``¬(b ≺ a)``."""
+    """CEH-10-001: ``a ≺ b`` reads as ``¬(b ≺ a)``."""
     model = _history(*(frozenset(step) for step in steps))
     assert _met(model, ordering("a", "b")) is met
 
@@ -185,7 +185,7 @@ def _credits(model: _Graph) -> int:
 def test_a_group_on_the_left_orders_its_first_member(
     steps: tuple[set[str], ...], credits: int
 ) -> None:
-    """ADR-0227 part 2: ``(f ∨ m) ≺ p`` keeps a fallback's credit."""
+    """CEH-10-002: ``(f ∨ m) ≺ p`` keeps a fallback's credit."""
     model = _history(*(frozenset(step) for step in steps))
     assert _credits(model) == credits
 
@@ -198,6 +198,19 @@ def test_a_group_is_not_the_conjunction_of_its_members() -> None:
     conjunction = OrderingQuery((Ordering("f", "p"), Ordering("m", "p")))
     assert _met(model, ordering(_FIX_OR_MITIGATION, "p"))
     assert not _met(model, conjunction)
+
+
+@pytest.mark.spec("CEH-10-004")
+def test_the_implication_search_reads_a_tie_as_met() -> None:
+    """The implication search reads the ends as the walk scores them: a
+    tie meets ``a ≺ b``, so it implies nothing about ``x ≺ b`` when ``b``
+    comes with no ``x``.  The strict reading broke the tie, and so found
+    the implication vacuously."""
+    tie = _history(frozenset({"a", "b"}))
+    assert reachable_ends(tie, ordering("a", "b")) == {
+        (frozenset({"a", "b"}), frozenset({0}))
+    }
+    assert not implies(tie, ordering("a", "b"), ordering("x", "b"))
 
 
 @pytest.mark.spec("CEH-10-002")
@@ -483,6 +496,34 @@ def test_a_reading_settles_events_of_one_step_as_met(
     model = _Graph("s", {"s": (("a", "end", frozenset({"b"})),)})
     values = ChanceValues(model, ordering(before, after))
     assert values.reading(replay(model, ["a"])).settled is True
+
+
+@pytest.mark.spec("CEH-10-002")
+@pytest.mark.parametrize(
+    ("steps", "settled"),
+    [
+        pytest.param(("m",), True, id="one-member-first"),
+        pytest.param(("p",), False, id="p-before-any-member"),
+        pytest.param(("c",), None, id="neither"),
+    ],
+)
+def test_a_reading_settles_a_group_by_its_first_member(
+    steps: tuple[str, ...], settled: bool | None
+) -> None:
+    """``(f ∨ m) ≺ p`` is settled met once any member has come, and
+    broken once ``p`` comes while none has."""
+    model = _Graph(
+        "s",
+        {
+            "s": (
+                ("m", "end", _NONE),
+                ("p", "end", _NONE),
+                ("c", "end", _NONE),
+            )
+        },
+    )
+    values = ChanceValues(model, ordering(_FIX_OR_MITIGATION, "p"))
+    assert values.reading(replay(model, list(steps))).settled is settled
 
 
 def test_a_reading_of_several_orderings_is_settled_only_by_all_of_them() -> (

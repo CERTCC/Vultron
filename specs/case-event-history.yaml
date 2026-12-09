@@ -2757,7 +2757,10 @@ groups:
       `test/measure/scoring/test_scope.py::test_events_of_separate_entries_are_ordered_by_log_index`
       asserts a recorded fix ready in the entry before public awareness meets F ≺ P,
       one in the entry after it breaks F ≺ P whether a minute or no time passed
-      between the two entries, and one entry recording both meets it.
+      between the two entries, and one entry recording both meets it;
+      `test/measure/scoring/test_scope.py::test_a_vendor_made_aware_by_publication_is_aware_at_publication`
+      asserts a model rule places a forced event at the entry of the event that
+      forced it, so the two are one step of the walk's history.
     relationships:
     - rel_type: refines
       spec_id: CEH-10-001
@@ -2780,6 +2783,9 @@ groups:
       `test/measure/baselines/test_desiderata.py::test_a_tie_in_the_walk_meets_both_orders`
       asserts a one-vendor walk step that emits two ordered events meets each order
       in the solved table every consumer reads;
+      `test/measure/baselines/test_walk.py::test_the_implication_search_reads_a_tie_as_met`
+      asserts the reachable ends, which the implication search and a case
+      score's best and worst read, meet a tie;
       `test/measure/action_rules/test_generated.py::test_a_desideratum_whose_earlier_event_came_is_no_longer_open`
       asserts case advice reads a desideratum as settled once its earlier event has
       occurred, and a group as open until a member or the later event has;
