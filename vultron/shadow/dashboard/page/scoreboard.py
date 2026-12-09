@@ -26,6 +26,7 @@ from collections.abc import Mapping, Sequence
 
 import streamlit as st
 
+from vultron.measure.action_rules import TermsReading
 from vultron.measure.advice import case_advice
 from vultron.measure.standing import ParticipantStanding
 from vultron.shadow.analysis import CaseAnalysis
@@ -42,11 +43,17 @@ END_UNCONFIRMED_NOTE = (
 )
 
 
-def _show_standing(analysis: CaseAnalysis, past_point: bool) -> None:
+def _show_standing(
+    analysis: CaseAnalysis,
+    past_point: bool,
+    terms: TermsReading | None = None,
+) -> None:
     """The scoreboard of *analysis*'s standing.
 
     At a *past_point* the case is known to have moved on, so the page does
-    not hedge that it may have: the point note says how far.
+    not hedge that it may have: the point note says how far.  *terms* is
+    the whole case's terms marks at the point, which the terms-goal action
+    rules are judged on (SHD-06-009).
     """
     standing = analysis.standing
     if standing is None:
@@ -97,7 +104,7 @@ def _show_standing(analysis: CaseAnalysis, past_point: bool) -> None:
         for entry in analysis.missing:
             st.markdown(f"- {view.missing_entry_text(entry)}")
     _show_advice(case_advice(standing), names)
-    _show_action_rules(standing, names)
+    _show_action_rules(standing, names, terms=terms)
     assert standing.path_preferences is not None, (
         "a record with no gap has path preferences"
     )

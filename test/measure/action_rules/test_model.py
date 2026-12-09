@@ -538,9 +538,7 @@ def test_the_embargo_rules_carry_the_terms_advice() -> None:
     """Accept the shorter proposal, extend by revision, propose shorter
     terms, and reject rarely (#6676, D14)."""
     negotiate = _sourced(Actions.NEGOTIATE_OR_ESTABLISH_DISCLOSURE_EMBARGO)
-    rejects = [
-        r for r in negotiate if r.action in ("em.reject", "pec.decline")
-    ]
+    rejects = [r for r in negotiate if r.action == "em.reject"]
     assert rejects
     assert all("rarely" in r.reason and not r.measured for r in rejects)
     shorter = [

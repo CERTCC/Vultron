@@ -3002,9 +3002,10 @@ def _status_entry_count(dl: SqliteDataLayer) -> int:
 
 class TestPublicStateClaimSupport:
     """A non-owner's P, X or A claim is adopted only when it links supporting
-    evidence, under the permissive bundle a running server uses; a claim
-    with none is recorded as received, adopts nothing and ends no embargo
-    (RSH-07-008 to RSH-07-010, #6932)."""
+    evidence that is verified to support it, under the permissive bundle a
+    running server uses; a claim with none, or with evidence not verified,
+    is recorded as received, adopts nothing and ends no embargo
+    (RSH-07-008 to RSH-07-010, #6932, #7195)."""
 
     @staticmethod
     def _run_reporter_claim(
@@ -3068,6 +3069,7 @@ class TestPublicStateClaimSupport:
         )
 
     @pytest.mark.spec("RSH-07-008")
+    @pytest.mark.spec("RSH-07-009")
     @pytest.mark.spec("RSH-07-010")
     @pytest.mark.executes_as(CASE_MANAGER_ID)
     @pytest.mark.parametrize(
@@ -3085,6 +3087,8 @@ class TestPublicStateClaimSupport:
         reported: CS_pxa,
         adopted: CS_pxa,
     ) -> None:
+        """Present evidence passes the verification placeholder, which
+        answers verified, so the claim is adopted (RSH-07-010)."""
         dl, result = self._run_reporter_claim(
             make_payload, reported, supported=True
         )
@@ -3094,6 +3098,67 @@ class TestPublicStateClaimSupport:
         case = dl.read(CASE_ID)
         assert isinstance(case, VulnerabilityCase)
         assert case.current_status.em.state == EM.EXITED
+
+    @pytest.mark.spec("RSH-07-009")
+    @pytest.mark.executes_as(CASE_MANAGER_ID)
+    @pytest.mark.parametrize(
+        "reported",
+        [CS_pxa.Pxa, CS_pxa.pXa, CS_pxa.pxA],
+        ids=["P", "X", "A"],
+    )
+    def test_unverified_evidence_is_recorded_but_not_adopted(
+        self,
+        make_payload: Callable[..., Any],
+        reported: CS_pxa,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """Evidence present but not verified: a double of the verification
+        answers "not verified", so the claim is recorded and its entry
+        committed, but the case status and the embargo are unchanged."""
+        from vultron.core.behaviors.status.nodes.adoption import (
+            PublicStateClaimsVerifiedNode,
+        )
+
+        def _not_verified(
+            self: PublicStateClaimsVerifiedNode, case_id: str, status_id: str
+        ) -> bool:
+            return False
+
+        monkeypatch.setattr(
+            PublicStateClaimsVerifiedNode, "claims_verified", _not_verified
+        )
+        with caplog.at_level(logging.INFO):
+            dl, result = self._run_reporter_claim(
+                make_payload, reported, supported=True
+            )
+
+        assert result.status == Status.SUCCESS, result.feedback_message
+        assert not result.internal_error
+        assert f"{REPORTER_PARTICIPANT_ID}/statuses/pxa" in (
+            _recorded_status_ids(dl, REPORTER_PARTICIPANT_ID)
+        )
+        assert _status_entry_count(dl) == 1
+        assert _case_pxa(dl) == CS_pxa.pxa
+        case = dl.read(CASE_ID)
+        assert isinstance(case, VulnerabilityCase)
+        assert case.em_state == EM.ACTIVE
+        assert case.active_embargo_id is not None
+        assert any(
+            "not verified to support it" in r.getMessage()
+            for r in caplog.records
+        )
+
+    @pytest.mark.spec("RSH-07-010")
+    def test_the_verification_placeholder_answers_verified(self) -> None:
+        """The prototype's verification is a placeholder for a real check
+        of the evidence, and it answers verified."""
+        from vultron.core.behaviors.status.nodes.adoption import (
+            PublicStateClaimsVerifiedNode,
+        )
+
+        node = PublicStateClaimsVerifiedNode()
+        assert node.claims_verified(CASE_ID, "any-status") is True
 
     @pytest.mark.spec("RSH-07-010")
     @pytest.mark.executes_as(CASE_MANAGER_ID)
@@ -3188,14 +3253,17 @@ class TestPublicStateClaimSupport:
         assert _case_pxa(dl) == CS_pxa.PxA
 
     @pytest.mark.spec("RSH-01-002")
+    @pytest.mark.spec("RSH-07-009")
     @pytest.mark.spec("RSH-07-010")
     def test_the_evidence_rule_runs_before_the_call_out(
         self, make_payload: Callable[..., Any]
     ) -> None:
-        """The gate's second child asks the evidence rule first, so no
-        backend the call-out is configured with can skip it."""
+        """The gate's second child asks the presence rule, then the
+        verification, then the call-out, so no backend the call-out is
+        configured with can skip either."""
         from vultron.core.behaviors.status.nodes.adoption import (
             PublicStateClaimsSupportedNode,
+            PublicStateClaimsVerifiedNode,
         )
 
         tree = add_participant_status_tree(
@@ -3218,13 +3286,20 @@ class TestPublicStateClaimSupport:
         assert isinstance(authorization, py_trees.composites.Sequence)
         assert authorization.name == "CaseOwnerAuthorization"
         order = [n.name for n in authorization.iterate()]
-        rule = next(
+        presence = next(
             n
             for n in authorization.iterate()
             if isinstance(n, PublicStateClaimsSupportedNode)
         )
-        assert order.index(rule.name) < order.index(
-            "CaseOwnerApprovesStatusUpdate"
+        verification = next(
+            n
+            for n in authorization.iterate()
+            if isinstance(n, PublicStateClaimsVerifiedNode)
+        )
+        assert (
+            order.index(presence.name)
+            < order.index(verification.name)
+            < order.index("CaseOwnerApprovesStatusUpdate")
         )
 
     @pytest.mark.spec("RSH-07-006")

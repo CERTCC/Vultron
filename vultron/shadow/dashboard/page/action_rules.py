@@ -23,7 +23,7 @@ from collections.abc import Mapping, Sequence
 
 import streamlit as st
 
-from vultron.measure.action_rules import AuthoredRule
+from vultron.measure.action_rules import AuthoredRule, TermsReading
 from vultron.measure.standing import StandingRecord
 from vultron.shadow.dashboard import view
 from vultron.shadow.dashboard.page.common import _table
@@ -33,10 +33,12 @@ def _show_action_rules(
     standing: StandingRecord,
     names: Mapping[str, str],
     rules: Sequence[AuthoredRule] | None = None,
+    terms: TermsReading | None = None,
 ) -> None:
     """The authored rules matching each vendor's position in *standing*,
     each compared with the option's band for that vendor (SHD-06-001 to
-    SHD-06-003, SHD-06-006).
+    SHD-06-003, SHD-06-006), and each terms-goal rule with the terms mark
+    *terms* gives it (SHD-06-009).
 
     *rules* defaults to the authored table.  The page lays out what
     :func:`~vultron.shadow.dashboard.view.action_rule_rows` returns and
@@ -45,7 +47,7 @@ def _show_action_rules(
     st.subheader("Action rules")
     st.caption(view.ACTION_RULES_NOTE)
     rows = view.action_rule_rows(
-        view.rule_comparisons(standing, rules), names, rules
+        view.rule_comparisons(standing, rules, terms), names, rules
     )
     warning = view.flagged_note(rows)
     if warning is not None:
