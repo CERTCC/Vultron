@@ -62,10 +62,11 @@ from vultron.core.models.use_case_result import (
 from vultron.core.services.reference_public_state import (
     asserted_public_signals,
     implied_public_signals,
+    reference_status_conflict,
 )
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
-from vultron.errors import VultronValidationError
+from vultron.errors import VultronValidationError, VultronWiringError
 
 (REFERENCE,) = [kind for kind in KINDS if kind.name == "reference"]
 
@@ -226,6 +227,31 @@ def test_the_case_manager_refuses_whole_an_offer_contradicting_its_sender(
 
 
 @pytest.mark.spec("CM-34-017")
+def test_a_redelivered_conflicting_offer_queues_one_refusal_notice() -> None:
+    """The notice's id is derived from the refused offer (CLP-05-004), so a
+    second delivery of the same offer queues no second notice and still
+    records nothing."""
+    _, manager = _stores(None)
+    offer = offer_of(REFERENCE, record=_reference(_DISCLOSING, []))
+
+    deliver(manager, REFERENCE, offer)
+    deliver(manager, REFERENCE, offer)
+
+    assert semantic_types(manager) == []
+    assert len(answers(manager)) == 1
+
+
+@pytest.mark.spec("CM-34-016")
+def test_a_missing_participant_record_is_a_wiring_fault() -> None:
+    """Both callers check the sender's standing first, so no record is a
+    composition fault, never a status that asserts nothing."""
+    with pytest.raises(VultronWiringError, match="no participant record"):
+        reference_status_conflict(
+            _reference(_DISCLOSING, []), None, OFFERER_ID
+        )
+
+
+@pytest.mark.spec("CM-34-017")
 @pytest.mark.parametrize(("visibility", "rel", "pxa"), _AGREEMENTS)
 def test_the_case_manager_holds_an_offer_its_senders_status_supports(
     visibility: CaseReferenceVisibility, rel: list[str], pxa: CS_pxa | None
@@ -314,4 +340,3 @@ def test_a_status_omitting_its_case_status_keeps_the_last_reported_value() -> (
     record.add_participant_status(latest)
 
     assert asserted_public_signals(record) == {ThreatSignal.P}
-    assert asserted_public_signals(None) == set()

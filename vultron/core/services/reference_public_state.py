@@ -41,6 +41,7 @@ from vultron.core.models.embargo_termination import (
 )
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.states.cs import CS_pxa
+from vultron.errors import VultronWiringError
 
 #: The ``rel`` a reference tagged ``exploit`` carries on its Link.
 EXPLOIT_REL = CVE_REFERENCE_TAG_RELS["exploit"]
@@ -78,18 +79,13 @@ def latest_reported_pxa(
     return pxa
 
 
-def asserted_public_signals(
-    participant: CaseParticipant | None,
-) -> set[ThreatSignal]:
+def asserted_public_signals(participant: CaseParticipant) -> set[ThreatSignal]:
     """The P, X and A *participant*'s recorded status asserts.
 
     Read from its most recent reported P/X/A (:func:`latest_reported_pxa`).
     A status asserting X also asserts P: a public exploit makes the vul
-    public (the pX → PX invariant, SM-09-003).  A participant with no record
-    asserts nothing.
+    public (the pX → PX invariant, SM-09-003).
     """
-    if participant is None:
-        return set()
     pxa = latest_reported_pxa(participant.participant_statuses)
     if pxa is None:
         return set()
@@ -100,7 +96,7 @@ def asserted_public_signals(
 
 
 def unasserted_public_signals(
-    reference: CaseReference, participant: CaseParticipant | None
+    reference: CaseReference, participant: CaseParticipant
 ) -> list[ThreatSignal]:
     """The states *reference* implies that *participant*'s status does not
     assert, in ``P``, ``X`` order; empty when the two agree."""
@@ -128,7 +124,19 @@ def reference_status_conflict(
     The reason names every state the reference implies and the status of
     *sender_id*, read from *participant*, does not assert (EH-07-001), so
     the sender learns what to claim first (CM-34-016, CM-34-017).
+
+    Raises:
+        VultronWiringError: *participant* is ``None``.  Both callers run
+            after the check that the sender is an active participant of the
+            case (CM-34-009), so a missing record is a composition fault,
+            never a status that asserts nothing.
     """
+    if participant is None:
+        raise VultronWiringError(
+            f"no participant record for '{sender_id}' to judge case"
+            f" reference '{reference.id_}' against; the active-participant"
+            " check (CM-34-009) runs first"
+        )
     missing = unasserted_public_signals(reference, participant)
     if not missing:
         return None
@@ -137,7 +145,7 @@ def reference_status_conflict(
         f"case reference '{reference.id_}' ({reference.visibility.value})"
         f" implies {states}, which the status of '{sender_id}' does not"
         " assert; a reference never makes the case public, so claim the"
-        " state in a status first (CM-34-015, ADR-0228)"
+        " state in a status first (CM-34-016, CM-34-017, ADR-0228)"
     )
 
 

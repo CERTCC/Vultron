@@ -13305,8 +13305,10 @@ groups:
       (X). Any other reference implies no public state.
     rationale: >-
       A published resource that lets an adversary reproduce the vul is public
-      awareness, and a published exploit is a public exploit, whoever states it
-      (ADR-0228). A private exploit is held by the participants, and a hardening
+      awareness, and a published exploit is a public exploit, whoever states it:
+      ADR-0228 part 4 says "a public reference tagged `exploit` implies a public
+      exploit". Its later "a `public_not_disclosing` reference implies no state" is
+      read as implying no P. A private exploit is held by the participants, and a hardening
       advisory or a silent patch discloses nothing, so neither says anything about
       the public state.
     verification: >-
