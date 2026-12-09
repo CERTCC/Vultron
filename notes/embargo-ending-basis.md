@@ -112,7 +112,8 @@ references (CM-34-012 to CM-34-014). What follows is the rest.
 - **The verification is one placeholder node that answers verified.**
   `PublicStateClaimsVerifiedNode.claims_verified` is the seam a real check
   replaces; add no backend, bundle or flag for it. Reason: the maintainer on
-  #7195, "YAGNI says we already have the default prototype decision".
+  #7195, "I want our default in the prototype to be 'verified returns true'
+  (it's a placeholder for a callout to verify the claim)".
 - **Demos publish only after a normal end.** Reason: a demo that publishes during
   its embargo looks like a rogue publication, which none of them intends.
 

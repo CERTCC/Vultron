@@ -41,17 +41,21 @@ groups:
     statement: >
       StatusAdoptionGate MUST be implemented as a Fallback with two children:
       (1) `CheckIsCaseOwnerNode` as a hard bypass and (2) a Sequence of the
-      supporting-evidence rule of RSH-07-010 and a `CaseOwnerApprovesStatusUpdate`
+      supporting-evidence rule of RSH-07-010, the evidence verification of
+      RSH-07-009 and RSH-07-010, and a `CaseOwnerApprovesStatusUpdate`
       Evaluator call-out point.
     rationale: >
       CASE_OWNER reports are authoritative by definition (gospel bypass).
       Non-owner reports pass through a configurable approval gate per ADR-0210.
     verification: Inspection of `vultron/core/behaviors/status/` confirms `StatusAdoptionGate` is a Fallback node with
       `CheckIsCaseOwnerNode` as first child and, as second child, a Sequence of
-      `PublicStateClaimsSupportedNode` and `CaseOwnerApprovesStatusUpdate`.
+      `PublicStateClaimsSupportedNode`, `PublicStateClaimsVerifiedNode` and
+      `CaseOwnerApprovesStatusUpdate`.
     relationships:
     - rel_type: implements
       spec_id: RSH-07-006
+    - rel_type: implements
+      spec_id: RSH-07-009
     - rel_type: implements
       spec_id: RSH-07-010
     stories:
@@ -875,7 +879,8 @@ groups:
     Case Owner's authorization, which also authorizes the embargo teardown the
     adopted value calls for (ADR-0210). A permissive policy is a deployment's
     explicit choice. A claim links the evidence that supports it, and the
-    authorization may decline one that links none (ADR-0226, ADR-0228).
+    authorization declines one whose evidence is absent or not verified
+    (ADR-0226, ADR-0228).
     Derived from CONCERN-2092 and ADR-0076; the mechanism is amended by
     ADR-0080 (CONCERN-2812, CONCERN-2809) — see RSH-07-004.
   specs:
@@ -1969,8 +1974,8 @@ groups:
       A basis is a participant's observation of the world, and any one of them
       supports its flag. What the observations mean, and which "who" to believe, is
       the Case Manager's or Case Owner's call (ADR-0226): refusing the status is not
-      how it is made. A claim with no evidence is recorded and only its adoption may
-      be declined (RSH-07-009). A peer that sends no basis is received liberally, as
+      how it is made. A claim with no evidence, or with evidence not verified, is
+      recorded and only its adoption is declined (RSH-07-009). A peer that sends no basis is received liberally, as
       an omitted dimension is (RSH-09-003).
     verification: >-
       `test/core/models/test_public_state_basis.py::test_the_parse_edge_records_every_observation_as_stated`

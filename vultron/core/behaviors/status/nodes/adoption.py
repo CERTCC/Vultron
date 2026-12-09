@@ -55,8 +55,9 @@ from vultron.core.services.basis_evidence import (
 class _ReceivedClaimConditionNode(DataLayerConditionWithPorts):
     """A condition on the P, X or A claims of the received status.
 
-    Reads the case from ``/case_id`` and the received status, as the append
-    step stored it, from ``/object_id`` (BTND-01-008).
+    Reads the case id from ``/case_id`` and the received status's id from
+    ``/object_id`` (BTND-01-008); a subclass that reads the records reads
+    the status as the append step stored it.
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
