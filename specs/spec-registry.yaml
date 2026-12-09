@@ -886,27 +886,13 @@ groups:
     kind: project
     verification_debt: '#2574'
     statement: >-
-      A test that verifies a `kind: protocol` or `kind: foundation` requirement MUST
-      carry `@pytest.mark.spec("<ID>")` naming that requirement.
+      A test that verifies a requirement MUST carry `@pytest.mark.spec("<ID>")`
+      naming that requirement.
     rationale: >-
-      Protocol- and foundation-kind requirements are conformance-critical. Without a
-      marker, coverage for those requirements is unverifiable and the CI coverage guard
-      (SR-05-005) cannot enforce it. `foundation` is covered with `protocol` because
-      every rule an implementer must obey needs a test, whether Vultron defines it or
-      inherits it (ADR-0134).
-    adr:
-    - ADR-0134
-  - id: SR-05-008
-    priority: SHOULD
-    kind: project
-    statement: >-
-      A test that verifies a requirement of any other kind SHOULD carry
-      `@pytest.mark.spec("<ID>")` naming that requirement, so that coverage can be
-      reported by spec ID.
-    rationale: >-
-      A marker lets `spec-coverage` and the spec backstop link a test to the requirement
-      it proves. For the lower-stakes kinds, a SHOULD keeps adoption opt-in, so no
-      guard blocks a change for a missing marker.
+      The marker is the only link from a requirement to its tests, because a
+      `verification:` clause names no test (MS-10-030). A test without the marker
+      is invisible to `spec-coverage`, to `spec-dump --tests` and to the gap
+      checks of MS-10-034 and SR-05-005, whatever the requirement's kind.
     adr:
     - ADR-0134
   - id: SR-05-005
@@ -1670,6 +1656,48 @@ groups:
     - ADR-0127
     tags:
     - tooling
+  - id: SR-07-029
+    priority: MUST
+    kind: project
+    statement: >-
+      The `spec-dump` CLI MUST support a `--tests` flag that lists the pytest node
+      IDs of each selected requirement's marked tests. It reads them from the
+      `@pytest.mark.spec` markers.
+    rationale: >-
+      A `verification:` clause names no test (MS-10-030), so the markers are the
+      only place to find a requirement's tests. A reader who reviews a clause, or
+      an agent who changes a requirement, needs that list without a search of the
+      test tree.
+    verification: >-
+      The marked tests run `spec-dump --ids` with `--tests` on a fixture corpus
+      and check that each requirement lists the node IDs of exactly the tests
+      that carry its marker, including a class method and a parametrized case.
+    relationships:
+    - rel_type: uses_definition
+      spec_id: SR-05-004
+    tags:
+    - tooling
+    adr:
+    - ADR-0237
+  - id: SR-07-030
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      `spec-dump` MUST NOT list marked tests unless `--tests` is given.
+    rationale: >-
+      The corpus has many thousand marker links, several times the size of the
+      test paths that the clauses lose. Listing them by default would raise the
+      cost of every load that does not need them.
+    verification: >-
+      The marked tests check that `spec-dump --ids` without `--tests` prints no
+      marked-test list, in both the JSON and the `--text` form.
+    relationships:
+    - rel_type: constrains
+      spec_id: SR-07-029
+    tags:
+    - tooling
+    adr:
+    - ADR-0237
 - id: SR-09
   title: Docs Renderer Kind Routing
   specs:

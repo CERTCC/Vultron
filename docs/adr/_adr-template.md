@@ -20,8 +20,8 @@ date: {YYYY-MM-DD the ADR was first written; never changed}
 # integer bumped by each material edit. A new ADR has created = updated = date
 # and revision = 1.
 # Epochs: `proposed` (edit in place freely) until the first test-verified
-# dependent (a spec citing the ADR in adr: whose verification names an existing
-# test) or day 14 after updated; then `accepted-provisional` (ask the human: edit
+# dependent (a spec citing the ADR in adr: that has a test carrying its
+# @pytest.mark.spec marker) or day 14 after updated; then `accepted-provisional` (ask the human: edit
 # or supersede) to day 28; then `accepted` (supersede; one detail changed with
 # the option intact is a dated Amendment quoting the replaced text). The PR that
 # creates the first dependent flips the status. Status moves back only with a

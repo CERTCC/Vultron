@@ -10,7 +10,7 @@ description: >
   an ADR status and the epoch and edit-tier lifecycle (ADR-0120, MS-14); and
   never restating drift-prone counts in long-lived docs (MS-16).
 related_specs:
-  - specs/meta-specifications.yaml (MS-11, MS-12, MS-14, MS-15, MS-16)
+  - specs/meta-specifications.yaml (MS-10, MS-11, MS-12, MS-14, MS-15, MS-16)
   - specs/spec-registry.yaml (SR-07-017)
   - specs/architecture.yaml (ARCH-18-005)
   - specs/demo-ci.yaml (DEMOCI-11-008)
@@ -237,7 +237,8 @@ only) and `revision` (bumped per material edit) (MS-14-008). The timers run from
 | 3 | never | `accepted` | supersede (below) |
 
 A **test-verified dependent** is a requirement that cites the ADR in `adr:` and
-whose verification names a test file that exists (not one that passes). The PR
+has a test carrying its `@pytest.mark.spec` marker (MS-14-007; the test need not
+pass). Clauses name no test (MS-10-030), so the marker is the signal. The PR
 that creates the first one sets the ADR to `accepted-provisional` in the same
 change (MS-14-010). A status moves back, or ahead of the computed epoch, only with
 a `status_override:` the PR adds or changes (MS-14-012, MS-14-029). Agents

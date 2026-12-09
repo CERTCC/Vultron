@@ -22,17 +22,6 @@
         ]
       }
     ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/vultron/metadata/main_checkout.py\" --quiet >&2 || true; cd \"$CLAUDE_PROJECT_DIR\" && PYTHONPATH= uv run -q python -m vultron.metadata.planning.ask_check hook stop",
-            "timeout": 600
-          }
-        ]
-      }
-    ],
     "PreToolUse": [
       {
         "matcher": "AskUserQuestion",

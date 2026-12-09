@@ -246,6 +246,7 @@ adr/0233-each-model-compiles-its-validation-once-and-a-field-typed-as-it-reuses-
 adr/0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md
 adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md
 adr/0236-a-public-state-basis-states-whether-it-was-made-public-on-purpose-and-a-publishers-own-deliberate-publication-is-graded-as-its-choice.md
+adr/0237-a-tests-spec-marker-is-the-only-link-from-a-requirement-to-its-tests.md
 adr/0238-the-ontology-is-the-map-between-vultrons-protocol-and-outside-systems-generated-from-the-code-where-the-code-defines-it.md
 adr/_adr-template.md
 adr/archived/0015-create-case-at-report-receipt.md

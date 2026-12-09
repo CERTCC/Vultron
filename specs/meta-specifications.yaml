@@ -691,11 +691,12 @@ groups:
     statement: >-
       spec-lint MUST print, in its default output, one summary line for each kind
       that has an owner entry (MS-10-021) or a `verification_debt:` marker. The line
-      gives the number of `priority: MUST` or `priority: MUST_NOT` requirements of
-      that kind that carry a marker, tallied by the issue each marker names.
+      gives the number of requirements of that kind that carry a marker, for each of
+      the `MUST` and `SHOULD` tiers. It tallies them by the issue each marker names.
     rationale: >-
       MS-05-008 and MS-10-003 require measurable acceptance criteria for MUST and
-      MUST_NOT requirements. A count for each kind keeps the backlog easy to read and
+      MUST_NOT requirements, and MS-10-034 lets a `SHOULD` gap be deferred with a
+      marker. A count for each kind and tier keeps the backlog easy to read and
       shows the progress of each backfill.
     verification: >-
       `test_lint_one_summary_line_per_kind_computed_from_markers` and
@@ -821,14 +822,15 @@ groups:
     statement: >-
       spec-lint MUST fail each requirement, one at a time, that breaks the marker
       rules of MS-10-006 and MS-10-021. It fails a `MUST`-tier requirement with
-      neither field, and a requirement with both, a stale marker. It also fails a
-      marker below the `MUST` tier, and a marker naming an issue that does not own
-      its kind.
+      neither field. It fails a stale marker: one on a requirement that already
+      has a marked test, a clause naming a non-test check, or an `Untestable:`
+      clause. It also fails a marker below the `SHOULD` tier, and a marker naming
+      an issue that does not own its kind.
     rationale: >-
       A per-item failure names the requirement to fix, and it has no shared number
       for concurrent pull requests to race on. A stale marker hides a verified
-      requirement in the backlog, and a marker below the MUST tier counts debt that
-      MS-10-003 does not require.
+      requirement in the backlog, and a marker below the SHOULD tier counts debt
+      that no rule requires.
     verification: >-
       `test_must_tier_with_neither_field_fails`,
       `test_must_tier_with_both_fields_fails_as_stale`,
@@ -1031,11 +1033,11 @@ groups:
     priority: MUST
     kind: process
     statement: >-
-      A `verification:` clause MUST name a check that exists and that inspects the
-      property its requirement's statement asserts. Naming a tool or test that merely
-      runs near the property does not satisfy this requirement: a build, lint or
-      type-check that never examines the artifact the statement constrains, or a test
-      that does not exist, is not verification.
+      A `verification:` clause MUST state the property of its requirement's
+      statement that the requirement's check inspects. A check that merely runs near
+      the property does not inspect it. A build, lint or type-check that never
+      examines the constrained artifact is such a check, and so is a test that does
+      not exist.
     rationale: >-
       A verification clause is a claim about the test suite, and a false claim looks the
       same as a true one. This failure has several forms. A clause can cite a build for
@@ -1043,12 +1045,15 @@ groups:
       links that it does not see. A clause can describe a test that does not exist, or
       name the wrong component. A requirement can also have no check that enforces it,
       and then only some of the code obeys it. MS-15-001 makes sure that a path
-      resolves, not that a check examines the property. See
-      `notes/spec-authoring-rules.md`.
+      resolves, not that a check examines the property. A marker does not say
+      which part a test proves. See `notes/spec-authoring-rules.md`.
     verification: >-
       Checked at spec review: for each new or changed `verification:` clause the
-      reviewer asks whether the named check would fail if the requirement were violated,
-      and reports a FAIL when it would not (`.agents/skills/pr-triage`). The existence
+      reviewer reads the requirement's check, its marked tests or the check the
+      clause names, and asks whether the clause states the property that check
+      inspects and whether the check would fail if the requirement were violated.
+      The reviewer reports a FAIL when either answer is no
+      (`.agents/skills/pr-triage`). The existence
       of a named path is enforced by MS-15-001, of a named test by MS-10-010, and of a
       protocol requirement's marker in a named test by MS-10-011. A `protocol` or
       `foundation` clause that names a test directory and no test module is a spec-lint
@@ -1091,6 +1096,9 @@ groups:
   - id: MS-10-010
     priority: MUST
     kind: process
+    note: >-
+      Retires when the migration owner table of MS-10-035 is empty, in the same
+      change that removes its check; MS-10-030 replaces it (ADR-0237).
     statement: >-
       spec-lint MUST report as a hard error each test a `verification:` clause
       names that does not exist: a pytest node (`<file>.py::<name>`) whose names
@@ -1116,6 +1124,9 @@ groups:
   - id: MS-10-011
     priority: MUST
     kind: process
+    note: >-
+      Retires when the migration owner table of MS-10-035 is empty, in the same
+      change that removes its check; MS-10-030 replaces it (ADR-0237).
     statement: >-
       When the `verification:` clause of a `kind: protocol` or `kind: foundation`
       requirement names test files, at least one of them MUST carry
@@ -1134,6 +1145,9 @@ groups:
   - id: MS-10-027
     priority: MUST
     kind: process
+    note: >-
+      Retires when the migration owner table of MS-10-035 is empty, in the same
+      change that removes its check; MS-10-030 replaces it (ADR-0237).
     statement: >-
       `spec-lint --changed-since <ref>` MUST report each requirement that the branch
       adds or changes and that breaks MS-10-011.
@@ -1152,6 +1166,9 @@ groups:
   - id: MS-10-028
     priority: MUST
     kind: process
+    note: >-
+      Retires when the migration owner table of MS-10-035 is empty, in the same
+      change that removes its check; MS-10-030 replaces it (ADR-0237).
     statement: >-
       A pull-request growth guard MUST fail on each requirement that a pull request
       adds to the set that breaks MS-10-011.
@@ -1167,6 +1184,324 @@ groups:
     tags:
     - documentation
     - tooling
+  - id: MS-10-030
+    priority: MUST_NOT
+    kind: process
+    statement: >-
+      A `verification:` clause MUST NOT name a test: no path under `test/` or
+      `integration_tests/`, no pytest node, and no bare `test_<name>` token.
+    rationale: >-
+      The `@pytest.mark.spec` marker on a test already links it to its
+      requirement, and it moves with the test. A path in a clause repeats that
+      link, and it breaks when someone renames or moves the test. One link has
+      nothing to keep in agreement. `spec-dump --tests` shows the marked tests to
+      a reader who needs them (SR-07-029).
+    verification: >-
+      The marked tests feed spec-lint a clause with a test path, a pytest node and
+      a bare test name, and check that each one is a hard error in a spec file
+      that the migration owner table does not list (MS-10-036). They also check
+      that a clause naming a script, a workflow or a `spec-lint` rule passes.
+    relationships:
+    - rel_type: refines
+      spec_id: MS-10-009
+    tags:
+    - documentation
+    - tooling
+    adr:
+    - ADR-0237
+  - id: MS-10-031
+    priority: MUST
+    kind: process
+    statement: >-
+      A `verification:` clause whose check is not a marked test MUST name that
+      check, such as a `spec-lint` rule, a CI workflow or a script.
+    rationale: >-
+      A marker can say only that a test checks a requirement. A reader of a clause
+      that names no test and no other check cannot find what verifies the
+      requirement, so the clause would be a claim with nothing behind it.
+    verification: >-
+      The marked tests for MS-10-034 check that a requirement with no marked test
+      passes only when its clause names a check other than a test, or begins with
+      `Untestable:`.
+    relationships:
+    - rel_type: refines
+      spec_id: MS-10-009
+    tags:
+    - documentation
+    - tooling
+    adr:
+    - ADR-0237
+  - id: MS-10-032
+    priority: MUST
+    kind: process
+    statement: >-
+      The `verification:` clause of a requirement that no test can check MUST
+      begin with `Untestable:` and then explain why no test can check the
+      property.
+    rationale: >-
+      Some requirements govern conduct that no test can observe. A fixed prefix
+      lets spec-lint tell such a clause apart from one that forgot its check. The
+      tool can see only that an explanation is present. The reviewer judges
+      whether the reason is sound, and a clause with no real reason fails review.
+    verification: >-
+      The marked tests for MS-10-034 check that a requirement with no marked test
+      and an `Untestable:` clause passes. Review judges the explanation: for each
+      new or changed `Untestable:` clause, the reviewer asks whether a test could
+      in fact check the property, and reports a FAIL when one could
+      (`.agents/skills/pr-triage`).
+    relationships:
+    - rel_type: refines
+      spec_id: MS-10-009
+    tags:
+    - documentation
+    - tooling
+    adr:
+    - ADR-0237
+  - id: MS-10-033
+    priority: MUST_NOT
+    kind: process
+    statement: >-
+      A requirement whose `verification:` clause begins with `Untestable:` MUST
+      NOT have a marked test.
+    rationale: >-
+      A marked test shows that a test can check the requirement, so the clause
+      that says none can is false. One of the two is wrong, and the author must
+      decide which.
+    verification: >-
+      The marked tests feed spec-lint a requirement with an `Untestable:` clause
+      and a marked test, and check that it fails.
+    relationships:
+    - rel_type: constrains
+      spec_id: MS-10-032
+    tags:
+    - documentation
+    - tooling
+    adr:
+    - ADR-0237
+  - id: MS-10-034
+    priority: MUST
+    kind: process
+    statement: >-
+      Each `MUST`-tier or `SHOULD`-tier requirement of the `architecture`,
+      `project` or `process` kind MUST have one of four items. They are a marked
+      test, a `verification:` clause that names a check other than a test, an
+      `Untestable:` clause, and a `verification_debt:` marker. A marked test
+      carries `@pytest.mark.spec("<ID>")` for the requirement.
+    rationale: >-
+      A requirement that nothing checks can be broken without anyone noticing.
+      The marker is now the only link to a test, so a missing marked test must
+      show up as a gap. A new `MUST`-tier marker is refused (MS-10-016), so a
+      `MUST` gap is fixed in the pull request that makes it. A `SHOULD` gap may be
+      deferred with a marker that review accepts. The `protocol` and `foundation`
+      kinds are left out because SR-05-005 and SR-05-019 already hold them to a
+      marked test.
+    verification: >-
+      The marked tests feed spec-lint a requirement of each tier with each of the
+      four items and with none of them, and check that only the one with none
+      fails, in a spec file that the migration owner table does not list.
+    relationships:
+    - rel_type: uses_definition
+      spec_id: MS-10-031
+    - rel_type: uses_definition
+      spec_id: MS-10-032
+    - rel_type: uses_definition
+      spec_id: MS-10-006
+    - rel_type: uses_definition
+      spec_id: MS-02-003
+    tags:
+    - documentation
+    - tooling
+    adr:
+    - ADR-0237
+  - id: MS-10-035
+    priority: MUST
+    kind: process
+    statement: >-
+      One migration owner table under `vultron/metadata/specs/` MUST map each
+      spec file that breaks MS-10-030 or MS-10-034 to the open issue that
+      migrates it.
+    rationale: >-
+      The corpus has a large backlog, so a corpus-wide error would fail every
+      branch. A table of owners gives each part of the backlog a person to finish
+      it and an end state, with no count to race on. A file leaves the table when
+      its batch clears it, and from then on the rules are hard errors there.
+    verification: >-
+      The marked tests check that each table entry is a spec file and an issue
+      reference, and that spec-lint reports a listed file with no break left
+      (MS-10-040).
+    relationships:
+    - rel_type: uses_definition
+      spec_id: MS-10-030
+    - rel_type: uses_definition
+      spec_id: MS-10-034
+    tags:
+    - documentation
+    - tooling
+    adr:
+    - ADR-0237
+    lint_suppress:
+    - phantom_path_ref
+  - id: MS-10-036
+    priority: MUST
+    kind: process
+    statement: >-
+      spec-lint MUST report as a hard error each requirement that breaks
+      MS-10-030 or MS-10-034 in a file the migration owner table does not list.
+    rationale: >-
+      A file that has left the table is clean. A hard error there keeps it clean,
+      so the backlog can only shrink, and a new spec file is held to both rules
+      from the start.
+    verification: >-
+      The marked tests check that a break in an unlisted file is a hard error and
+      a break in a listed file is not.
+    relationships:
+    - rel_type: verifies
+      spec_id: MS-10-030
+    - rel_type: verifies
+      spec_id: MS-10-034
+    - rel_type: uses_definition
+      spec_id: MS-10-035
+    tags:
+    - documentation
+    - tooling
+    adr:
+    - ADR-0237
+  - id: MS-10-037
+    priority: MUST
+    kind: process
+    statement: >-
+      A pull-request growth guard MUST fail on each requirement that a pull
+      request adds to the set that breaks MS-10-030 or MS-10-034. The guard
+      covers every spec file. It lists each requirement it fails and compares
+      against no committed count.
+    rationale: >-
+      A listed file is not yet held to the hard error, so without this guard a
+      pull request could add a test path or an unchecked requirement there. The
+      guard compares the head with the merge base, so the backlog only shrinks.
+      An edit to a requirement's statement, priority or verification counts as an
+      addition when the edited requirement breaks a rule.
+    verification: >-
+      The marked tests run the guard on a branch that adds a test path, one that
+      adds an unchecked `MUST`, one that edits an unchecked `SHOULD`, and one that
+      removes a break, and check that only the first three fail.
+    relationships:
+    - rel_type: verifies
+      spec_id: MS-10-030
+    - rel_type: verifies
+      spec_id: MS-10-034
+    tags:
+    - documentation
+    - tooling
+    adr:
+    - ADR-0237
+  - id: MS-10-038
+    priority: MUST
+    kind: process
+    statement: >-
+      A pull-request check MUST fail a pull request that closes an issue that the
+      migration owner table still names.
+    rationale: >-
+      The batch pull request that says `Closes #N` usually closes the owner. If
+      its file still breaks a rule, the backlog of that file loses its owner. The
+      failure affects only that pull request.
+    verification: >-
+      The marked tests check that a pull request closing a named owner fails, and
+      one closing an owner that the table no longer names passes.
+    relationships:
+    - rel_type: constrains
+      spec_id: MS-10-035
+    tags:
+    - documentation
+    - tooling
+    adr:
+    - ADR-0237
+  - id: MS-10-039
+    priority: MUST
+    kind: process
+    statement: >-
+      A pull-request growth guard MUST fail a pull request that adds an entry to
+      the migration owner table that its merge-base version lacked.
+    rationale: >-
+      A file that has left the table is held to the hard error. Adding it back
+      would let its backlog grow again, so the end state of each file is final.
+    verification: >-
+      The marked tests check that a branch adding an entry fails and a branch
+      removing one passes.
+    relationships:
+    - rel_type: constrains
+      spec_id: MS-10-035
+    tags:
+    - documentation
+    - tooling
+    adr:
+    - ADR-0237
+  - id: MS-10-040
+    priority: MUST
+    kind: process
+    statement: >-
+      spec-lint MUST report each spec file that the migration owner table lists
+      and that breaks neither MS-10-030 nor MS-10-034.
+    rationale: >-
+      The report shows which entry must leave the table. It does not fail,
+      because two batch pull requests that each clear part of one file would pass
+      alone but fail together.
+    verification: >-
+      The marked tests check that a listed file with no break is reported and the
+      run still exits 0.
+    relationships:
+    - rel_type: constrains
+      spec_id: MS-10-035
+    - rel_type: uses_definition
+      spec_id: MS-10-030
+    - rel_type: uses_definition
+      spec_id: MS-10-034
+    tags:
+    - documentation
+    - tooling
+    adr:
+    - ADR-0237
+  - id: MS-10-041
+    priority: MUST
+    kind: process
+    statement: >-
+      spec-lint MUST print, in its default output, one line per kind with the
+      number of requirements that break MS-10-030 or MS-10-034. It computes the
+      number from the corpus on each run.
+    rationale: >-
+      The count shows how far the migration has come. A count computed on each
+      run has no committed number for concurrent pull requests to race on.
+    verification: >-
+      The marked tests check that the line follows the corpus when a fixture
+      breaks or clears a rule.
+    relationships:
+    - rel_type: uses_definition
+      spec_id: MS-10-030
+    - rel_type: uses_definition
+      spec_id: MS-10-034
+    tags:
+    - documentation
+    - tooling
+    adr:
+    - ADR-0237
+  - id: MS-10-042
+    priority: MUST
+    kind: process
+    statement: >-
+      spec-lint MUST list each requirement that has no marked test, of every kind
+      and tier, only when an opt-in flag asks for the list.
+    rationale: >-
+      A reader planning test work needs the full set of requirements with no
+      marked test, including the `MAY` tier and the kinds that SR-05 covers. One
+      line for each in the default output would hide a new gap among the old
+      ones.
+    verification: >-
+      The marked tests check that the default output lists no requirement and the
+      flag lists each one with no marked test under its kind and tier.
+    tags:
+    - documentation
+    - tooling
+    adr:
+    - ADR-0237
   - id: MS-10-012
     priority: MUST
     kind: process
@@ -1245,6 +1580,7 @@ groups:
       ID whose own `relationships:` name such a new ID, with the same marker, is exempt
       too. No other new ID is exempt, even one split off a requirement with no marker.
       Such a split gives its new ID a `verification:` check instead.
+      A marker on a `SHOULD`-tier requirement is exempt.
       The guard lists each requirement it fails and compares against no committed
       count.
     rationale: >-
@@ -2323,8 +2659,8 @@ groups:
       An ADR's `status` MUST be at least the lifecycle epoch computed for it
       (ADR-0120). Epoch 1 (`proposed`) ends at the first of two events: day 14
       after `updated`, or a test-verified dependent (MS-14-010). A test-verified
-      dependent is a spec requirement that cites the ADR in `adr:` and whose
-      verification names a test file that exists. The dependent is counted in the
+      dependent is a spec requirement that cites the ADR in `adr:` and that has a
+      test carrying its `@pytest.mark.spec` marker. The dependent is counted in the
       tree being checked: the pull request's head for a check on a pull request,
       `main` for the scheduled check. Epoch 3 (`accepted`) starts at day 28 after
       `updated`. Between the two, the epoch is 2 (`accepted-provisional`).

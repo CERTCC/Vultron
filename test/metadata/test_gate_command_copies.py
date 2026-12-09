@@ -96,6 +96,7 @@ import functools
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import uuid
 from collections.abc import Iterator
@@ -131,7 +132,7 @@ LOGS = 'logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"'
 #: status comes last, never through a pipe (#3518).
 RUN = (
     '[ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; '
-    'tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)'
+    'tail -20 "$logs-gate.log"; }; printf \'\\nexit: %s\\n\' "$rc"; (exit $rc)'
 )
 
 #: The arguments a step-scoped re-derivation may pass.  ``<scope>`` is
@@ -849,6 +850,13 @@ def test_a_crlf_file_reads_as_its_lf_twin() -> None:
 # --- The canonical command does what the rules say ----------------------
 
 
+#: How each shell runs a command string, reading no startup file.
+_SHELL_ARGV: dict[str, tuple[str, ...]] = {
+    "bash": ("bash", "--norc", "--noprofile", "-c"),
+    "zsh": ("zsh", "-f", "-c"),
+}
+
+
 def _run_gate(
     tmp_path: Path,
     statements: tuple[str, ...],
@@ -857,8 +865,9 @@ def _run_gate(
     derive_exit: int = 0,
     fetch_exit: int = 0,
     prefix: str = "",
+    shell: str = "bash",
 ) -> subprocess.CompletedProcess[str]:
-    """Run *statements* in bash with stand-in ``git`` and ``uv``.
+    """Run *statements* in *shell* with stand-in ``git`` and ``uv``.
 
     ``git rev-parse`` names a worktree unique to this test, so the log the
     command writes under ``/tmp`` is this test's alone.  ``uv`` prints
@@ -889,7 +898,9 @@ def _run_gate(
     # the failed fetch's `exit 1` included.
     cleanup = """trap 'rm -f "$logs-gate.log"' EXIT\n"""
     return subprocess.run(
-        ["bash", "-c", cleanup + prefix + "\n".join(statements)],
+        # ``-f`` keeps zsh from reading the host's startup files, which could
+        # reorder ``PATH`` ahead of the stand-ins.
+        [*_SHELL_ARGV[shell], cleanup + prefix + "\n".join(statements)],
         capture_output=True,
         text=True,
         env=env,
@@ -929,6 +940,46 @@ def test_a_failing_gate_reports_its_status(
     result = _run_gate(tmp_path, runnable, gate="sh -c 'exit 3'")
     assert result.returncode == 3
     assert result.stdout.splitlines()[-1] == "exit: 3"
+
+
+#: The shells the canonical command must work in: bash, and zsh, which is
+#: the agents' Bash-tool shell.  A host without zsh skips that case.
+_SHELLS = [
+    pytest.param(
+        shell,
+        id=shell,
+        marks=pytest.mark.skipif(
+            shutil.which(shell) is None, reason=f"{shell} is not installed"
+        ),
+    )
+    for shell in ("bash", "zsh")
+]
+
+#: What a wait loop polls the command's output for
+#: (``until grep -qE "^exit: " ...``); the exit line never goes to the log.
+_EXIT_LINE = re.compile(r"^exit: (\d+)$", re.MULTILINE)
+
+
+@pytest.mark.parametrize("shell", _SHELLS)
+@pytest.mark.parametrize(
+    ("gate", "status"),
+    [
+        pytest.param("sh -c 'echo 3 passed'", 0, id="normal-run"),
+        # The ceiling kills pytest partway through a line of progress dots,
+        # so the log's last line has no newline (#7247).
+        pytest.param(
+            "sh -c 'printf ........; exit 124'", 124, id="killed-mid-line"
+        ),
+    ],
+)
+def test_the_exit_line_starts_a_line_of_its_own(
+    tmp_path: Path, shell: str, gate: str, status: int
+) -> None:
+    """A poller for ``^exit:`` finds the status, and the status passes through."""
+    result = _run_gate(tmp_path, _GOOD, gate=gate, shell=shell)
+    assert result.returncode == status
+    assert [int(m) for m in _EXIT_LINE.findall(result.stdout)] == [status]
+    assert result.stdout.endswith(f"exit: {status}\n")
 
 
 def test_the_no_test_echo_passes_and_says_why(tmp_path: Path) -> None:
