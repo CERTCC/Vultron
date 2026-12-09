@@ -1,0 +1,237 @@
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+"""A profile read against one participant's case: one verdict per entry
+(ADR-0239, CEH-10).
+
+:func:`evaluate_profile` reads one case event history, at an as-of time the
+caller passes, for one participant, and gives each entry of the profile one
+:class:`EntryVerdict`.  It stores nothing and reads no clock (ADR-0176).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Set as AbstractSet
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, model_validator
+
+from vultron.enums.roles import CVDRole
+from vultron.measure.history import (
+    CaseEventHistory,
+    CaseEventKind,
+    EventKind as RecordKind,
+)
+from vultron.measure.profiles.model import (
+    LimitCheck,
+    OrderingCheck,
+    Profile,
+    ProfileEntry,
+    UnrecordedEvent,
+)
+from vultron.measure.profiles.verdicts import (
+    Verdict,
+    limit_verdict,
+    ordering_verdict,
+)
+from vultron.measure.standing import (
+    DesideratumMargin,
+    desideratum_margin,
+    event_margin,
+    first_recorded,
+    recorded_kind,
+)
+from vultron.primitives import NonEmptyString
+
+
+class EntryVerdict(BaseModel):
+    """One entry's verdict for one participant's case.
+
+    Fields:
+        key: The entry.
+        verdict: Its verdict; ``None`` exactly when it needs an event no
+            case records (CEH-10-007).
+        needs: Each event the entry needs that no case records.
+        margin: The signed margin the verdict was read from; ``None`` when
+            no margin was read: no verdict, or one decided by role or
+            condition alone.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    key: NonEmptyString
+    verdict: Verdict | None = None
+    needs: tuple[UnrecordedEvent, ...] = ()
+    margin: DesideratumMargin | None = None
+
+    @model_validator(mode="after")
+    def _no_verdict_exactly_when_it_needs_an_event(self) -> EntryVerdict:
+        """Refuse a verdict beside a needed event, or neither."""
+        if (self.verdict is None) != bool(self.needs):
+            raise ValueError(
+                "an entry has no verdict exactly when it needs an event no "
+                "case records"
+            )
+        return self
+
+
+class ProfileReading(BaseModel):
+    """A profile's verdicts for one participant's case.
+
+    Fields:
+        profile: The profile's key.
+        case_id: The case.
+        participant: The participant the case was read for.
+        as_of: The as-of time the caller passed.
+        verdicts: One per entry, in the profile's order.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    profile: NonEmptyString
+    case_id: NonEmptyString
+    participant: NonEmptyString
+    as_of: datetime
+    verdicts: tuple[EntryVerdict, ...]
+
+    def verdict(self, key: str) -> EntryVerdict:
+        """The verdict of the entry named *key*.
+
+        Raises:
+            KeyError: No entry is named *key*.
+        """
+        for verdict in self.verdicts:
+            if verdict.key == key:
+                return verdict
+        raise KeyError(f"profile {self.profile} has no entry {key}")
+
+
+def held_roles(history: CaseEventHistory, participant: str) -> set[CVDRole]:
+    """Every CVD role *participant* holds at any entry of *history*."""
+    return {
+        CVDRole[role]
+        for record in history.participant_roles
+        if record.participant == participant
+        for role in record.roles
+        if role in CVDRole.__members__
+    }
+
+
+def _unmet_condition(
+    history: CaseEventHistory,
+    entry: ProfileEntry,
+    participant: str,
+    unobservable: AbstractSet[CaseEventKind],
+) -> Verdict | None:
+    """Unknown when a condition is unobservable, does not apply when one is
+    not recorded, else ``None``."""
+    for kind in entry.all_conditions:
+        if recorded_kind(kind) in unobservable:
+            return Verdict.UNKNOWN
+        if first_recorded(history.events, kind, participant) is None:
+            return Verdict.DOES_NOT_APPLY
+    return None
+
+
+def _judge(
+    history: CaseEventHistory,
+    entry: ProfileEntry,
+    participant: str,
+    *,
+    as_of: datetime,
+    unobservable: AbstractSet[CaseEventKind],
+) -> EntryVerdict:
+    """*entry*'s verdict for *participant*'s case."""
+    if entry.needs:
+        return EntryVerdict(key=entry.key, needs=entry.needs)
+    if entry.role not in held_roles(history, participant):
+        return EntryVerdict(key=entry.key, verdict=Verdict.DOES_NOT_APPLY)
+    unmet = _unmet_condition(history, entry, participant, unobservable)
+    if unmet is not None:
+        return EntryVerdict(key=entry.key, verdict=unmet)
+    check = entry.check
+    if isinstance(check, OrderingCheck):
+        margin = desideratum_margin(
+            history.events,
+            check.ordered,
+            participant,
+            as_of=as_of,
+            unobservable=unobservable,
+        )
+        closed = bool(history.of_kind(RecordKind.CASE_CLOSED))
+        verdict = ordering_verdict(margin, closed=closed)
+    elif isinstance(check, LimitCheck):
+        start, end = check.start, check.end
+        if isinstance(start, UnrecordedEvent) or isinstance(
+            end, UnrecordedEvent
+        ):  # pragma: no cover - such an end is in ``needs``, handled above
+            raise TypeError(f"entry {entry.key} limits an unrecorded event")
+        margin = event_margin(
+            history.events,
+            start,
+            end,
+            participant,
+            notation=entry.key,
+            as_of=as_of,
+            clock=check.clock,
+            unobservable=unobservable,
+        )
+        verdict = limit_verdict(margin, check)
+    else:  # pragma: no cover - an entry with no check needs an event
+        raise TypeError(f"entry {entry.key} has nothing to judge")
+    return EntryVerdict(key=entry.key, verdict=verdict, margin=margin)
+
+
+def evaluate_profile(
+    profile: Profile,
+    history: CaseEventHistory,
+    participant: str,
+    *,
+    as_of: datetime,
+    unobservable: AbstractSet[CaseEventKind] = frozenset(),
+) -> ProfileReading:
+    """*profile* read against *participant*'s view of *history*: one verdict
+    per entry, in the profile's order (CEH-10-001).
+
+    *as_of* measures an open limit, on each limit's own clock; it is never a
+    clock read (ADR-0176), and on commit stamps it is no earlier than the
+    history's last entry.  *unobservable* is the set of event kinds the
+    source cannot observe, as ``CaseReading.unobservable_events`` declares
+    it: an entry that reads one is unknown.
+
+    Raises:
+        ValueError: The interval query refuses *as_of*.
+    """
+    return ProfileReading(
+        profile=profile.key,
+        case_id=history.case_id,
+        participant=participant,
+        as_of=as_of,
+        verdicts=tuple(
+            _judge(
+                history,
+                entry,
+                participant,
+                as_of=as_of,
+                unobservable=unobservable,
+            )
+            for entry in profile.entries
+        ),
+    )
+
+
+__all__ = [
+    "EntryVerdict",
+    "ProfileReading",
+    "evaluate_profile",
+    "held_roles",
+]

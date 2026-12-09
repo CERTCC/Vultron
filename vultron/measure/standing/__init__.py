@@ -51,12 +51,16 @@ from vultron.measure.standing.joint import (
     vendor_numbers,
 )
 from vultron.measure.standing.margins import (
+    RECORDED_KINDS,
     DesideratumMargin,
     MarginForm,
     MissingEntry,
     desiderata_margins,
     desideratum_margin,
+    event_margin,
+    first_recorded,
     missing_entries,
+    recorded_kind,
     scored_vendors,
 )
 from vultron.measure.standing.model import (
@@ -84,6 +88,7 @@ __all__ = [
     "CSOption",
     "CaseStanding",
     "DesideratumChange",
+    "RECORDED_KINDS",
     "DesideratumMargin",
     "DesideratumStanding",
     "DesideratumStatus",
@@ -104,10 +109,13 @@ __all__ = [
     "desiderata_margins",
     "desiderata_standing",
     "desideratum_margin",
+    "event_margin",
+    "first_recorded",
     "desideratum_status",
     "em_options",
     "joint_step",
     "missing_entries",
+    "recorded_kind",
     "rm_options",
     "scored_option",
     "scored_vendors",

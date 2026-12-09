@@ -331,6 +331,10 @@ exclude_docs: |
   # vultron/measure/baselines/pages.py), for the measuring-CVD pages to
   # include-markdown; never pages of their own.
   topics/measuring_cvd/_desiderata_*.md
+  # The generated duty-profile tables (ADR-0128, ADR-0239,
+  # vultron/measure/profiles/pages.py), for each profile's crosswalk page to
+  # include-markdown; never pages of their own.
+  reference/*/_*_profile.md
   # The drafts register is a source file, not a page, and each draft's status
   # table reaches a reader only through the Revision Log's include line: its
   # frozen-copy link is relative to the Revision Log (DOCBW-08-004/008).

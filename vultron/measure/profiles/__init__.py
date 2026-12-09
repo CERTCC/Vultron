@@ -1,0 +1,69 @@
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+"""Duty profiles: lists of duties over case events, and their verdicts for a
+case (ADR-0239, CEH-10).
+
+A profile is data (:mod:`.model`).  Its entries judge an ordering desideratum
+or a limit on the interval between two kinds of case event, and each gives a
+participant's case one :class:`~.verdicts.Verdict` (:mod:`.evaluate`).  An
+entry that needs an event no case records names it and gives no verdict.  A
+verdict says the case evidence is consistent with an entry, never that a maker
+is compliant with its source.
+
+:data:`~.cra.CRA`, the EU Cyber Resilience Act, is the one profile today.
+:mod:`.pages` generates each profile's docs fragment.
+"""
+
+from vultron.measure.profiles.cra import CRA
+from vultron.measure.profiles.evaluate import (
+    EntryVerdict,
+    ProfileReading,
+    evaluate_profile,
+    held_roles,
+)
+from vultron.measure.profiles.model import (
+    Check,
+    End,
+    Limit,
+    LimitCheck,
+    OrderingCheck,
+    Profile,
+    ProfileEntry,
+    Strength,
+    UnrecordedEvent,
+)
+from vultron.measure.profiles.verdicts import (
+    Verdict,
+    limit_verdict,
+    ordering_verdict,
+)
+
+__all__ = [
+    "CRA",
+    "Check",
+    "End",
+    "EntryVerdict",
+    "Limit",
+    "LimitCheck",
+    "OrderingCheck",
+    "Profile",
+    "ProfileEntry",
+    "ProfileReading",
+    "Strength",
+    "UnrecordedEvent",
+    "Verdict",
+    "evaluate_profile",
+    "held_roles",
+    "limit_verdict",
+    "ordering_verdict",
+]

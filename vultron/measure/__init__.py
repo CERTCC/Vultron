@@ -33,6 +33,10 @@ Layout (notes/case-event-history.md § "Reuse the One JSONL Walker"):
 * :mod:`vultron.measure.action_rules` — the action rules over one vendor's
   RM, CS, EM and PEC states, authored and generated from case advice, and
   their comparison (ADR-0216).
+* :mod:`vultron.measure.profiles` — duty profiles: lists of duties over the
+  desiderata and over limits on intervals between case events, each giving a
+  participant's case one verdict per entry; the EU Cyber Resilience Act is
+  the first (ADR-0239).
 
 A later layer that reads a ledger is a sibling subpackage that reads it
 through :mod:`vultron.measure.ledger`.

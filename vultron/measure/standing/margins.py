@@ -46,6 +46,7 @@ from vultron.measure.history import (
     CaseEventKind,
     EventKind as RecordKind,
     EventScope,
+    IntervalClock,
     IntervalEnd,
     IntervalForm,
     IntervalOrder,
@@ -186,6 +187,10 @@ _RECORDED: dict[EventKind, _End] = {
 }
 
 
+#: Each event kind a margin can read: one the case event history records.
+RECORDED_KINDS: frozenset[EventKind] = frozenset(_RECORDED)
+
+
 #: The events a ledger the protocol writes records in the entry of the
 #: event that implies them: public awareness with an exploit going public
 #: (CSB-13-001).
@@ -205,6 +210,16 @@ def _recorded(kind: EventKind) -> _End:
         raise ValueError(
             f"the case event history records no event of kind {kind}"
         ) from None
+
+
+def recorded_kind(kind: EventKind) -> CaseEventKind:
+    """The kind of recorded event *kind* reads as; an exit by cause reads as
+    an embargo exit.
+
+    Raises:
+        ValueError: *kind* has no recorded kind.
+    """
+    return _recorded(kind).kind
 
 
 def _interval_end(end: _End, participant: str) -> IntervalEnd:
@@ -235,6 +250,51 @@ def _with_cause(
     ]
 
 
+def event_margin(
+    events: Sequence[CaseEvent],
+    before: EventKind,
+    after: EventKind,
+    participant: str,
+    *,
+    notation: str,
+    as_of: datetime,
+    clock: IntervalClock = IntervalClock.COMMITTED,
+    unobservable: AbstractSet[CaseEventKind] = frozenset(),
+) -> DesideratumMargin:
+    """*participant*'s margin from *before* to *after* over *events*, the
+    signed interval ``t(after) − t(before)`` on *clock*.
+
+    The one reading of a signed margin, which a desideratum's margin and a
+    duty profile's limit both take (ADR-0239).  *notation* names what the
+    margin is of.  *as_of* is on *clock*; only recorded events count, and
+    an end of a kind in *unobservable* is unknown, seen or not.
+
+    Raises:
+        ValueError: *before* or *after* is an event the history does not
+            record, or the interval query refuses the ends or *as_of*.
+    """
+    first, second = _recorded(before), _recorded(after)
+    a, b = (
+        _interval_end(first, participant),
+        _interval_end(second, participant),
+    )
+    interval = case_event_interval(
+        _with_cause(events, (first, second)),
+        a,
+        b,
+        as_of=as_of,
+        clock=clock,
+        unobservable=unobservable,
+    )
+    if interval is None:
+        unseen = {a.kind, b.kind} & unobservable
+        return DesideratumMargin(
+            notation=notation,
+            form=MarginForm.UNKNOWN if unseen else MarginForm.NOT_SEEN,
+        )
+    return _signed(notation, interval)
+
+
 def desideratum_margin(
     events: Sequence[CaseEvent],
     desideratum: Desideratum,
@@ -262,32 +322,31 @@ def desideratum_margin(
             record, or the interval query refuses its ends or *as_of*.
     """
     (ordering,) = desideratum.query.orderings
-    first, second = (
-        _recorded(ordering.before.kind),
-        _recorded(ordering.after.kind),
-    )
-    a, b = (
-        _interval_end(first, participant),
-        _interval_end(second, participant),
-    )
-    interval = case_event_interval(
-        _with_cause(events, (first, second)),
-        a,
-        b,
+    margin = event_margin(
+        events,
+        ordering.before.kind,
+        ordering.after.kind,
+        participant,
+        notation=desideratum.notation,
         as_of=as_of,
         unobservable=unobservable,
     )
-    notation = desideratum.notation
     ends = {ordering.before.kind, ordering.after.kind}
     own = tuple(entry for entry in missing if entry.kind in ends)
-    if interval is None:
-        unseen = {a.kind, b.kind} & unobservable
-        return DesideratumMargin(
-            notation=notation,
-            form=MarginForm.UNKNOWN if unseen else MarginForm.NOT_SEEN,
-            missing=own,
-        )
-    return _signed(notation, interval).model_copy(update={"missing": own})
+    return margin.model_copy(update={"missing": own})
+
+
+def first_recorded(
+    events: Sequence[CaseEvent], kind: EventKind, participant: str
+) -> int | None:
+    """The log index of the first recorded event *kind* reads as, scoped to
+    *participant* when it is one of the participant's own events, or
+    ``None`` when none is recorded.
+
+    Raises:
+        ValueError: *kind* is an event the history does not record.
+    """
+    return _first_recorded(events, _recorded(kind), participant)
 
 
 def _first_recorded(
@@ -421,11 +480,15 @@ def desiderata_margins(
 
 
 __all__ = [
+    "RECORDED_KINDS",
     "DesideratumMargin",
     "MarginForm",
     "MissingEntry",
     "desiderata_margins",
     "desideratum_margin",
+    "event_margin",
+    "first_recorded",
     "missing_entries",
+    "recorded_kind",
     "scored_vendors",
 ]
