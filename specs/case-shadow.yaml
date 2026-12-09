@@ -657,7 +657,7 @@ groups:
       awareness before an exploit. It concerns every vendor, so one row says
       it once. Each vendor's copy is read on that vendor's own projection of
       the case (SHD-03-001), so copies can differ, and a row for each then
-      hides no vendor's reading (ADR-0235 rule 7).
+      hides no vendor's reading.
     verification: >-
       `test/shadow/dashboard/view/test_goal_advice.py::test_each_option_lists_each_desideratum_best_state_first_a_shared_one_once`
       asserts one row for each shared desideratum of a real case, and
