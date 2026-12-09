@@ -40,6 +40,7 @@ from test.support.future_dates import days_from_now
 from test.support.ledger import fail_commits, is_consent_row_update
 from test.support.objects import authored_at, make
 from test.support.owner_decision import (
+    index_seeded_proposals,
     seeded_activation,
     seeded_proposal_rejection,
 )
@@ -184,6 +185,7 @@ def _store(
         _invited(dl, case, _OTHER, {embargo.id_: other_deadline})
     dl.create(case)
     dl.create(embargo)
+    index_seeded_proposals(dl, _CASE_ID)
     return dl, embargo
 
 

@@ -45,6 +45,20 @@ class EmbargoProposal(NamedTuple):
     request_id: str | None
 
 
+def _invite_entries_by_embargo(
+    entries: list[CaseLedgerEntry],
+) -> dict[str, list[CaseLedgerEntry]]:
+    """Each embargo's ``invite_to_embargo_on_case`` entries, in ledger order."""
+    by_embargo: dict[str, list[CaseLedgerEntry]] = {}
+    for entry in entries:
+        if entry.semantic_type != _INVITE_SEMANTIC_TYPE:
+            continue
+        embargo = _extract_id_from_field(entry.payload_snapshot.get("object"))
+        if embargo is not None:
+            by_embargo.setdefault(embargo, []).append(entry)
+    return by_embargo
+
+
 def embargo_proposal(
     entries: list[CaseLedgerEntry], embargo_id: str
 ) -> EmbargoProposal | None:
@@ -56,23 +70,51 @@ def embargo_proposal(
     Invite carries the embargo: the CASE_MANAGER made it without a proposal,
     as it makes the protocol default at case creation (EP-04-002).
     """
-    for entry in entries:
-        if entry.semantic_type != _INVITE_SEMANTIC_TYPE:
-            continue
-        snapshot = entry.payload_snapshot
-        if _extract_id_from_field(snapshot.get("object")) != embargo_id:
-            continue
-        attributed = snapshot_actor_id(snapshot.get(wire_key("attributed_to")))
-        proposer = attributed or snapshot_actor_id(snapshot.get("actor"))
-        if not proposer:
-            return None
-        request_id = (
-            _extract_id_from_field(snapshot.get(wire_key("in_reply_to")))
-            if attributed
-            else entry.log_object_id
-        )
-        return EmbargoProposal(proposer, request_id or None)
-    return None
+    invites = _invite_entries_by_embargo(entries).get(embargo_id)
+    if not invites:
+        return None
+    entry = invites[0]
+    snapshot = entry.payload_snapshot
+    attributed = snapshot_actor_id(snapshot.get(wire_key("attributed_to")))
+    proposer = attributed or snapshot_actor_id(snapshot.get("actor"))
+    if not proposer:
+        return None
+    request_id = (
+        _extract_id_from_field(snapshot.get(wire_key("in_reply_to")))
+        if attributed
+        else entry.log_object_id
+    )
+    return EmbargoProposal(proposer, request_id or None)
 
 
-__all__ = ["EmbargoProposal", "embargo_proposal"]
+def proposal_names_by_embargo(
+    entries: list[CaseLedgerEntry],
+) -> dict[str, frozenset[str]]:
+    """The ids that name each embargo's proposal, from its Invite entries.
+
+    *entries* is the case's ledger.  Every committed ``Invite`` carrying an
+    embargo names its proposal: the proposer's own, and each one the
+    CASE_MANAGER sent of it, as its relay (EP-09-002), to a joiner
+    (EP-09-011) or as a re-invite (EMB-17-003), since the invitee holds that
+    one and answers it.  An Invite the CASE_MANAGER sent on a proposer's
+    behalf (it names one in ``attributedTo``) names, in ``inReplyTo``, the
+    request it carries out (CM-24-020), and that request names the proposal
+    too.  An embargo no committed Invite carries has no entry.
+    """
+    names: dict[str, frozenset[str]] = {}
+    for embargo, invites in _invite_entries_by_embargo(entries).items():
+        held: set[str] = set()
+        for entry in invites:
+            snapshot = entry.payload_snapshot
+            held.add(entry.log_object_id)
+            if snapshot_actor_id(snapshot.get(wire_key("attributed_to"))):
+                request_id = _extract_id_from_field(
+                    snapshot.get(wire_key("in_reply_to"))
+                )
+                if request_id:
+                    held.add(request_id)
+        names[embargo] = frozenset(held)
+    return names
+
+
+__all__ = ["EmbargoProposal", "embargo_proposal", "proposal_names_by_embargo"]
