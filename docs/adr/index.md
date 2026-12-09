@@ -305,6 +305,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0230 An Embargo Proposal and Its Answer Are Judged by Their Terms](0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md) *(revision 2)* *(provisional)*
 - [ADR-0232 Every Message Is Point to Point](0232-every-message-is-point-to-point.md) *(provisional)*
 - [ADR-0235 Case Advice Judges Each Option Goal by Goal, by What It Meets, Breaks and Leaves in Play](0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md) *(provisional)* — supersedes 0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md, 0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
+- [ADR-0238 The Ontology Is the Map Between Vultron's Protocol and Outside Systems, Generated From the Code Where the Code Defines It](0238-the-ontology-is-the-map-between-vultrons-protocol-and-outside-systems-generated-from-the-code-where-the-code-defines-it.md) *(provisional)*
 
 ## Proposed ADRs
 

@@ -674,20 +674,23 @@ groups:
     priority: MUST_NOT
     kind: project
     statement: >-
-      The system MUST NOT carry rdflib or owlready2 as dependencies. The OWL/TTL
-      ontology under `ontology/` is retained as a working record and is withheld
-      from the published site, so nothing reads it at runtime or at docs-build
-      time.
+      The system MUST NOT carry rdflib as a runtime dependency or import it from a
+      runtime module, and MUST NOT carry owlready2 at all. rdflib MAY be a
+      development dependency that tests and the ontology generators under
+      `vultron/metadata/` use.
     rationale: >-
-      rdflib and owlready2 have no use in the code: nothing reads the ontology files at
-      runtime or when the docs build. Each unused dependency adds install time, image
-      size and security updates to every deployed container image. A change that adds
-      either library back must first decide that the ontology is a maintained product,
-      because only then does code need to read it.
+      The ontology is a maintained product again, generated from the code and checked
+      against it (ADR-0238), so tests need a parser for its Turtle files. Nothing reads
+      the ontology at runtime, so an RDF library in the runtime image would only add
+      install time, image size and security updates to every deployed container.
+      owlready2 has no use at all.
     verification: >-
-      `test/architecture/test_no_rdf_dependencies.py` fails if either library
-      is declared in any `pyproject.toml` dependency group or imported by any
-      module under `vultron/` or `test/`.
+      `test/architecture/test_no_rdf_dependencies.py` fails if rdflib is declared in
+      `[project].dependencies` or an optional-dependency extra, if owlready2 is declared
+      anywhere, or if a module under `vultron/` outside `vultron/metadata/` imports
+      either library.
+    adr:
+    - ADR-0238
   - id: IMPLTS-06-004
     priority: MAY
     kind: project
