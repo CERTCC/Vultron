@@ -807,6 +807,7 @@ reference/vultron-spec/requirements/vultron-protocol.md
 reference/vultron-spec/revision-log.md
 reference/vultron-spec/tracking-models.md
 reference/vultron-taxonomy.md
+research/goal_by_goal_pathologies.md
 research/index.md
 research/option_bands.md
 start/connect-your-tracker.md
