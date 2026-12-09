@@ -42,7 +42,6 @@ from test.support.embargo_register import (
 )
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
-from test.support.owner_decision import SEEDED_PROPOSAL_ID
 from test.support.received import received_event
 from test.support.trigger_results import activity_of
 from vultron.adapters.driven.clock import SystemClock
@@ -659,13 +658,13 @@ class TestReceivedRejectPrunesOpenProposals:
     def test_owners_decision_prunes_both_records_in_the_managers_store(
         self,
     ) -> None:
-        dl, case, embargo, _proposal, _received_reject_by = (
+        dl, case, embargo, proposal, _received_reject_by = (
             self._replica_with_open_proposal()
         )
         self._seat_owner(dl, case)
         decision = reject_embargo_proposal_activity(
             embargo,
-            in_reply_to=SEEDED_PROPOSAL_ID,
+            in_reply_to=proposal.id_,
             context=case.id_,
             actor=self._OWNER,
             to=[self._REPLICA],

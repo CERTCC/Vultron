@@ -13,7 +13,8 @@
 
 """``embargo_proposal``: who proposed an embargo, and its request (CM-24).
 
-Both are read from the case ledger.
+Both are read from the case ledger, as are the ids that name the proposal
+(``embargo_proposal_names``, MSM-07-040).
 """
 
 from typing import Any
@@ -24,6 +25,7 @@ from test.support.act_clock import ACT_AT
 from vultron.core.behaviors.embargo.proposer import (
     EmbargoProposal,
     embargo_proposal,
+    embargo_proposal_names,
 )
 from vultron.core.behaviors.sync.nodes.chain import _to_persistable_entry
 from vultron.core.models.case_ledger import HashChainLedgerRecord
@@ -109,3 +111,47 @@ def test_an_embargo_no_invite_carries_has_no_proposer() -> None:
         ),
     ]
     assert embargo_proposal(entries, EMBARGO_ID) is None
+
+
+@pytest.mark.spec("MSM-07-040")
+def test_a_proposers_own_invite_is_the_one_name_of_its_proposal() -> None:
+    """A later relay of the embargo adds no name: the first Invite proposed it."""
+    entries = [
+        _entry(0, "invite_to_embargo_on_case", _invite(VENDOR)),
+        _entry(
+            1,
+            "invite_to_embargo_on_case",
+            _invite(MANAGER, VENDOR, in_reply_to="urn:entry:0"),
+        ),
+    ]
+    assert embargo_proposal_names(entries, EMBARGO_ID) == {"urn:entry:0"}
+
+
+@pytest.mark.spec("MSM-07-040")
+@pytest.mark.spec("CM-24-020")
+def test_a_delegated_invite_and_its_request_both_name_the_proposal() -> None:
+    """A creation-time revision's relay carries out the case proposal."""
+    entries = [
+        _entry(
+            0,
+            "invite_to_embargo_on_case",
+            _invite(MANAGER, VENDOR, in_reply_to="urn:proposal"),
+        )
+    ]
+    assert embargo_proposal_names(entries, EMBARGO_ID) == {
+        "urn:entry:0",
+        "urn:proposal",
+    }
+
+
+@pytest.mark.spec("MSM-07-040")
+def test_an_embargo_no_invite_carries_has_no_proposal_names() -> None:
+    entries = [
+        _entry(0, "accept_invite_to_embargo_on_case", _invite(VENDOR)),
+        _entry(
+            1,
+            "invite_to_embargo_on_case",
+            {**_invite(VENDOR), "object": "urn:other-embargo"},
+        ),
+    ]
+    assert embargo_proposal_names(entries, EMBARGO_ID) == frozenset()

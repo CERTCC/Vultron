@@ -22,11 +22,13 @@ decisions for the case and have activities of their own, so
 no node branches on the sender to know what a message means.
 
 - :class:`IsOpenEmbargoProposalNode`,
+  :class:`OwnerDecisionNamesProposalNode`,
   :class:`OwnerUpdateKeepsEmbargoTermsNode`,
   :class:`OwnerMayActivateEmbargoNode` — read-only guards ahead of the
-  commit: the decision names an open proposal, changes none of its terms,
-  and nothing refuses its activation, neither P/X/A nor the owner's own
-  decline (CLP-10-009, MSM-07-037, ADR-0199).
+  commit: the decision names an open proposal, names in ``inReplyTo`` the
+  request that proposed it, changes none of its terms, and nothing refuses
+  its activation, neither P/X/A nor the owner's own decline (CLP-10-009,
+  MSM-07-037, MSM-07-040, ADR-0199).
 - :class:`RejectEmbargoProposalLifecycleNode` — the ``STRICT`` register
   write, as the CASE_MANAGER (EP-09-008).  The activation commits first and
   copies (``activation_commit.py``, ADR-0124).
@@ -48,6 +50,7 @@ from vultron.core.behaviors.embargo.nodes.invite_answer import (
 from vultron.core.behaviors.embargo.nodes.lifecycle import (
     _CaseEmbargoLifecycleNode,
 )
+from vultron.core.behaviors.embargo.proposer import embargo_proposal_names
 from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
     PortInformation,
@@ -57,13 +60,19 @@ from vultron.core.models.embargo_consent_move import (
     assert_owner_has_not_declined,
 )
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.events.base import VultronEvent
 from vultron.core.predicates.embargo import pxa_is_embargo_eligible
 from vultron.core.services.embargo_lifecycle import (
     EmbargoLifecycle,
     EmbargoLifecycleResult,
     owner_case_file,
 )
-from vultron.errors import VultronRefusalError
+from vultron.core.sync_helpers import recorded_entries_for_case
+from vultron.errors import (
+    VultronOwnStateError,
+    VultronRefusalError,
+    VultronWiringError,
+)
 
 
 class IsOpenEmbargoProposalNode(DataLayerConditionWithPorts):
@@ -108,6 +117,100 @@ class IsOpenEmbargoProposalNode(DataLayerConditionWithPorts):
             f" '{self._case_id}' — nothing for the owner to decide"
         )
         self.logger.warning("%s: %s", self.name, self.feedback_message)
+        return Status.FAILURE
+
+
+class OwnerDecisionNamesProposalNode(DataLayerConditionWithPorts):
+    """Guard: the owner's decision names, in ``inReplyTo``, the proposal it decides.
+
+    The owner's ``Update(EmbargoEvent)`` setting the status to ``ACTIVE`` or
+    ``REJECTED`` answers the proposal of the embargo (MSM-07-008,
+    MSM-07-009).  The CASE_MANAGER holds that proposal twice: its record of
+    the open proposal's Invite (``pending_embargo_proposal_index``, DL-06)
+    and the proposal's committed Invite entry
+    (:func:`~vultron.core.behaviors.embargo.proposer.embargo_proposal_names`),
+    which for an Invite it sent on a proposer's behalf also names the
+    request that Invite carries out (CM-24-020).  The decision is admitted
+    when its ``inReplyTo`` is one of those ids; FAILURE when it carries none
+    or names anything else, so a decision that does not say which proposal
+    it decides cannot activate or reject the wrong embargo (MSM-07-040).
+    The factory's refusal notice carries the reason (CLP-05-001).
+    Read-only and ahead of the commit, so a refused decision commits
+    nothing (CLP-10-009).  It runs after :class:`IsOpenEmbargoProposalNode`,
+    so the embargo is an open proposal, which the CASE_MANAGER records when
+    it commits it (EP-09-001): a case that holds no record of it is our own
+    fault, not the sender's, so it raises.
+
+    The case is read from ``/case_id``, the embargo from ``/embargo_id``,
+    and the received decision from ``/activity`` (BTND-01-008).
+    """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerConditionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, EMBARGO_ID),
+        "activity": PortInformation(data_type=object, required=False),
+    }
+
+    def __init__(self, name: str | None = None) -> None:
+        super().__init__(name=name or self.__class__.__name__)
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {
+            **act_key_remappings(CASE_ID, EMBARGO_ID),
+            "activity": "/activity",
+        }
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id = act_value(self, CASE_ID, str)
+        self._embargo_id = act_value(self, EMBARGO_ID, str)
+        activity = self._try_get_input("activity")
+        if not isinstance(activity, VultronEvent):
+            raise VultronWiringError(
+                f"{self.name}: '/activity' holds no received event, so the"
+                " decision's inReplyTo cannot be read"
+            )
+        self._named = activity.in_reply_to
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer()) is not None:
+            return f
+        assert self.datalayer is not None
+        case, failure = self._require_case(self._case_id)
+        if failure is not None:
+            return failure  # Regime 1 (ADR-0087)
+        names = set(
+            embargo_proposal_names(
+                recorded_entries_for_case(
+                    case_id=self._case_id, dl=self.datalayer
+                ),
+                self._embargo_id,
+            )
+        )
+        indexed = case.pending_embargo_proposal_index.get(self._embargo_id)
+        if indexed is not None:
+            names.add(indexed)
+        if not names:
+            raise VultronOwnStateError(
+                f"case '{self._case_id}' holds no record of the Invite that"
+                f" proposed its open proposal '{self._embargo_id}'"
+                " (EP-09-001)"
+            )
+        if self._named in names:
+            return Status.SUCCESS
+        named = (
+            "names no proposal in inReplyTo"
+            if self._named is None
+            else f"names '{self._named}' in inReplyTo"
+        )
+        self.feedback_message = (
+            f"the decision on embargo '{self._embargo_id}' of case"
+            f" '{self._case_id}' {named}, not the Invite that proposed it"
+            f" ({', '.join(sorted(names))}): a decision names the proposal"
+            " it decides (MSM-07-040)"
+        )
+        self.logger.debug("%s: %s", self.name, self.feedback_message)
         return Status.FAILURE
 
 

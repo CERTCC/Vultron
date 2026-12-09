@@ -2030,6 +2030,41 @@ groups:
     - ADR-0212
     stories:
     - story_2026_087
+  - id: MSM-07-040
+    priority: MUST
+    kind: protocol
+    statement: >-
+      The CASE_MANAGER MUST refuse ACTIVATE_EMBARGO_ON_CASE and
+      REJECT_EMBARGO_PROPOSAL_ON_CASE before committing either when its `inReplyTo` is
+      missing or names an activity other than the `Invite(EmbargoEvent)` that proposed
+      the named embargo. For an Invite the CASE_MANAGER sent on a proposer's behalf, the
+      request that Invite names in `inReplyTo` (CM-24-020) also names the proposal.
+    rationale: >-
+      The owner's decision answers one proposal, and `inReplyTo` is what says which. A
+      sender cannot build the decision without it (RF-08-002), but a peer's decision
+      can still arrive without it, or naming another act. Applied, it would decide an
+      embargo that the owner may not have meant, and every replica would copy that
+      step. Refusing it before the commit keeps the ledger to decisions that name what
+      they decide, and the refusal notice tells the owner why (CLP-05-001).
+    verification: >-
+      A received activation and a received rejection from the Case Owner are each
+      refused before the commit when `inReplyTo` is missing and when it names an
+      activity other than the proposal's Invite: no ledger entry is committed, the
+      embargo register and every consent row are unchanged, and the Case Owner gets
+      one refusal notice. A decision naming the proposal's Invite, or the request a
+      delegated Invite carries out, is admitted.
+    relationships:
+    - rel_type: extends
+      spec_id: MSM-07-008
+    - rel_type: extends
+      spec_id: MSM-07-009
+    see_also:
+    - spec_id: CM-24-020
+      reason: The request a delegated Invite names is the one CM-24-020 sets.
+    adr:
+    - ADR-0199
+    stories:
+    - story_2026_087
   - id: MSM-07-010
     priority: MUST
     kind: protocol
