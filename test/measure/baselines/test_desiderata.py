@@ -29,6 +29,8 @@ from vultron.measure.baselines import (
     ONE_VENDOR_MODEL,
     ORIGINAL,
     Desideratum,
+    Event,
+    EventKind,
     ModelName,
     Theme,
     baseline,
@@ -130,16 +132,16 @@ def test_the_pages_implications_are_found(stronger: str, weaker: str) -> None:
 #: the first twelve that makes them somehow different than the rest".
 _ORIGINAL_STRONGER: dict[tuple[str, str], tuple[Fraction, Fraction]] = {
     (r"$\evD \prec \evP$", r"$\evAc_i \prec \evP$"): (
-        Fraction(5, 864),
-        Fraction(5, 96),
+        Fraction(5, 1728),
+        Fraction(5, 192),
     ),
     (r"$\evD \prec \evP$", r"$\evAc_i \prec \evX$"): (
-        Fraction(5, 864),
-        Fraction(16, 81),
+        Fraction(5, 1728),
+        Fraction(8, 81),
     ),
     (r"$\evD \prec \evP$", r"$\evVa_i \prec \evP$"): (
-        Fraction(5, 864),
-        Fraction(1, 6),
+        Fraction(5, 1728),
+        Fraction(1, 12),
     ),
     (r"$\evD \prec \evP$", r"$\evAc_i \prec \evF_i$"): (
         Fraction(5, 1728),
@@ -166,8 +168,8 @@ _ORIGINAL_STRONGER: dict[tuple[str, str], tuple[Fraction, Fraction]] = {
         Fraction(2, 3),
     ),
     (r"$\evD \prec \evX$", r"$\evAc_i \prec \evX$"): (
-        Fraction(4, 81),
-        Fraction(16, 81),
+        Fraction(2, 81),
+        Fraction(8, 81),
     ),
     (r"$\evD \prec \evX$", r"$\evAc_i \prec \evF_i$"): (
         Fraction(2, 81),
@@ -182,8 +184,8 @@ _ORIGINAL_STRONGER: dict[tuple[str, str], tuple[Fraction, Fraction]] = {
         Fraction(2, 3),
     ),
     (r"$\evD \prec \evA$", r"$\evAc_i \prec \evA$"): (
-        Fraction(1, 18),
-        Fraction(2, 9),
+        Fraction(1, 36),
+        Fraction(1, 9),
     ),
     (r"$\evD \prec \evA$", r"$\evAc_i \prec \evF_i$"): (
         Fraction(1, 36),
@@ -198,8 +200,8 @@ _ORIGINAL_STRONGER: dict[tuple[str, str], tuple[Fraction, Fraction]] = {
         Fraction(3, 4),
     ),
     (r"$\evF \prec \evX$", r"$\evAc_i \prec \evX$"): (
+        Fraction(4, 81),
         Fraction(8, 81),
-        Fraction(16, 81),
     ),
     (r"$\evF \prec \evX$", r"$\evAc_i \prec \evF_i$"): (
         Fraction(4, 81),
@@ -214,8 +216,8 @@ _ORIGINAL_STRONGER: dict[tuple[str, str], tuple[Fraction, Fraction]] = {
         Fraction(2, 3),
     ),
     (r"$\evF \prec \evA$", r"$\evAc_i \prec \evA$"): (
+        Fraction(1, 18),
         Fraction(1, 9),
-        Fraction(2, 9),
     ),
     (r"$\evF \prec \evA$", r"$\evAc_i \prec \evF_i$"): (
         Fraction(1, 18),
@@ -372,16 +374,38 @@ def _implication(stronger: str, weaker: str) -> Implication:
 
 
 def test_the_frequencies_are_taken_in_the_scope_of_both() -> None:
-    # Va_i ≺ P is scoped to vendors whose report reaches Valid, so F_i ≺ P is
-    # taken there too.  Only a report that reaches Valid can be accepted, so
-    # there it rises above its own baseline of 5/576.
-    item = _implication(r"$\evF_i \prec \evP$", r"$\evVa_i \prec \evP$")
-    assert baseline(item.stronger) == Fraction(5, 576)
-    assert (item.stronger_frequency, item.weaker_frequency) == (
-        Fraction(5, 288),
-        Fraction(1, 6),
-    )
-    assert item.share == Fraction(5, 48)
+    # F_i ≺ ExOwn is scoped to cases whose embargo ends on its own terms, so
+    # V ≺ P is taken there too.  Such an embargo ends before P, and a vendor
+    # is aware once an embargo starts, so there V ≺ P rises above its own
+    # baseline of 1/3.
+    item = _implication(r"$\evF_i \prec \evExOwn$", r"$\evV \prec \evP$")
+    assert baseline(item.weaker) == Fraction(1, 3)
+    assert item.stronger_frequency == baseline(item.stronger)
+    assert item.weaker_frequency == Fraction(191, 306)
+    assert item.share == item.stronger_frequency / Fraction(191, 306)
+
+
+@pytest.mark.spec("SHD-03-020")
+def test_the_report_handling_desiderata_hold_for_every_report() -> None:
+    """#7204: every report is held to the four report-handling desiderata,
+    valid or not, so each carries no scope and its baseline is its chance
+    over every walk, half its chance among reports that reach Valid."""
+    expected = {
+        r"$\evAc_i \prec \evP$": Fraction(5, 192),
+        r"$\evAc_i \prec \evX$": Fraction(8, 81),
+        r"$\evAc_i \prec \evA$": Fraction(1, 9),
+        r"$\evVa_i \prec \evP$": Fraction(1, 12),
+    }
+    validated = Event(EventKind.VALIDATED, 1)
+    for notation, chance in expected.items():
+        desideratum = _named(notation)
+        assert desideratum.query.given == frozenset(), notation
+        assert desideratum.scope == "every vendor, each scored alone"
+        assert baseline(desideratum) == chance, notation
+        among_valid = OrderingQuery(
+            desideratum.query.orderings, frozenset({validated})
+        )
+        assert frequency(ONE_VENDOR_MODEL, among_valid) == 2 * chance
 
 
 def test_the_frequencies_are_taken_in_the_one_vendor_model() -> None:

@@ -299,11 +299,43 @@ groups:
       asserts each state, the mixed "meet or never enter" case among them,
       `test/measure/standing/test_standing.py::test_a_fix_ready_before_any_embargo_meets_its_exit_desideratum`
       asserts that a settled ordering is met with its scope still open, and
-      `test/measure/standing/test_standing.py::test_a_report_closed_as_invalid_leaves_its_valid_desiderata_behind`
-      asserts that a desideratum that no longer applies still scores as met,
-      and
       `test/measure/standing/test_standing.py::test_publication_after_an_invalid_close_breaks_what_it_came_before`
-      asserts that a history-broken desideratum outside its scope is broken.
+      asserts that a history-broken desideratum is broken and that a
+      desideratum that no longer applies still scores as met.
+    stories:
+    - story_2026_103
+  - id: SHD-03-020
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0182
+    statement: >-
+      The report-handling desiderata `Va_i ≺ P`, `Ac_i ≺ P`, `Ac_i ≺ X` and
+      `Ac_i ≺ A` MUST be measured for every vendor, each scored alone,
+      whether or not its report reaches Valid. Their baselines, their weights,
+      their statuses and the case score MUST all read them with no scope.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-006
+    rationale: >-
+      The aim is a process in which only valid reports enter and all are
+      handled, so an invalid report that misses these shows the process let it
+      in, and judging it invalid took effort a valid case could have had
+      (maintainer, 2026-12-09,
+      https://github.com/CERTCC/Vultron/issues/7204#issuecomment-7558995464).
+      A never-entered scope still counts as met (ADR-0182); these four have
+      none.
+    verification: >-
+      `test/measure/baselines/test_desiderata.py::test_the_report_handling_desiderata_hold_for_every_report`
+      asserts that the four carry no scope and their baselines,
+      `test/measure/standing/test_standing.py::test_a_report_closed_as_invalid_breaks_its_report_handling_desiderata`
+      asserts that an invalid close breaks all four and scores none of them,
+      `test/measure/scoring/test_scope.py::test_publication_after_an_invalid_close_scores_the_report_handling_as_broken`
+      asserts that the case score counts all four as not met after an
+      invalid close and publication, and
+      `test/measure/standing/test_standing.py::test_the_report_handling_status_and_score_agree_on_every_recording`
+      asserts that the status and the score agree on all four over each
+      committed recording.
     stories:
     - story_2026_103
   - id: SHD-03-007
