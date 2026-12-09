@@ -129,11 +129,8 @@ The marker is the only link from a requirement to its tests: a spec's
 `verification:` clause states the property and names no test. So put
 `@pytest.mark.spec("<ID>")` on every test that checks a requirement, of any
 kind; an unmarked test is invisible to `spec-coverage` and to the spec-lint
-gap checks. A `MUST` requirement you add or edit gets its check in the same
-PR: for the `architecture`, `project` and `process` kinds a marked test, a
-named non-test check or an `Untestable:` reason (MS-10-034); for `protocol`
-and `foundation` a marked test, or the PR-only coverage guard (SR-05-005,
-`test/architecture/test_spec_coverage_ratchet.py`) fails the PR.
+gap checks. A `MUST` you add or edit gets its check in the same PR (MS-10-034;
+for `protocol`/`foundation`, a marked test or SR-05-005's guard fails the PR).
 Strict-`xfail` pattern, and the `docs-site --write` a marker change
 needs (DF-12-020): [spec-authoring-rules](../notes/spec-authoring-rules.md).
 
