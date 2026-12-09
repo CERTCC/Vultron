@@ -55,7 +55,11 @@ from vultron.core.models.case_projection_profile import (
     PUBLIC_PROFILE,
     ProjectionProfile,
 )
-from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
+from vultron.core.models.case_reference import (
+    CaseReference,
+    CaseReferenceLink,
+    CaseReferenceVisibility,
+)
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.redacted import Redactable, Redacted
@@ -693,6 +697,7 @@ def test_a_case_reference_renders_as_an_external_reference() -> None:
 def test_a_reference_with_no_name_is_summarized_by_its_url() -> None:
     reference = make(
         CaseReference,
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         context=CASE_ID,
         url=CaseReferenceLink(href="https://example.org/advisory"),
     )
@@ -713,6 +718,7 @@ def test_a_reference_with_no_name_is_summarized_by_its_url() -> None:
 def test_a_vul_items_own_references_render_on_its_vulnerability() -> None:
     reference = make(
         CaseReference,
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         context=CASE_ID,
         name="The item's write-up",
         url=CaseReferenceLink(href="https://example.org/items/1"),

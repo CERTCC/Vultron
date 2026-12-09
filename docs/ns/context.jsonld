@@ -274,6 +274,7 @@
         "@container": "@set"
       },
       "vfState": "vultron:vfState",
+      "visibility": "vultron:visibility",
       "vulNotes": {
         "@id": "vultron:vulNotes",
         "@container": "@list"

@@ -207,7 +207,14 @@ proposer's own when the owner is the CASE_MANAGER, proposed the terms, or copied
 the proposal entry first. A relayed Invite names the proposer in `attributedTo`
 and the proposer's Invite in `inReplyTo`, so the trigger adapter follows it
 (`_proposers_invite_id`). Reason: the decision answers the proposal, not the
-CASE_MANAGER's ask made from it. No receiver reads it to decide.
+CASE_MANAGER's ask made from it.
+
+**The CASE_MANAGER refuses a decision whose `inReplyTo` names no Invite of the
+proposal it holds** (MSM-07-040, `OwnerDecisionNamesProposalNode`). Any of them
+names it: the proposer's own Invite, each copy the CASE_MANAGER sent of it, and a
+delegated Invite's request (CM-24-020). Reason: the owner names the copy it was
+sent, so a check against the proposer's Invite alone refuses the owner's decision
+on the CASE_MANAGER's own proposal.
 
 **An owner's decision never rewrites its own answer** (ADR-0212, MSM-07-028,
 MSM-07-037). Activation records the owner's `AGREE` only from `UNINVITED`,

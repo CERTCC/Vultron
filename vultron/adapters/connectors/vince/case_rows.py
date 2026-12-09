@@ -33,6 +33,7 @@ from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
     CaseReference,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_termination import EmbargoTermination
@@ -72,6 +73,9 @@ def the_case(t: CaseTranslation) -> None:
         id_=t.ids.minted("reference:vince"),
         url=CaseReferenceLink(href=t.ids.case_url, rel=[ISSUE_TRACKING_REL]),
         name=f"VINCE case VU#{case.vuid}",
+        # A VINCE Comm case page is open to the case's participants only
+        # (CM-05-029).
+        visibility=CaseReferenceVisibility.PRIVATE,
         published=at,
         updated=at,
     )

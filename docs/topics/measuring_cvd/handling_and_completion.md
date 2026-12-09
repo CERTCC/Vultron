@@ -37,10 +37,15 @@ Neither desideratum names an exposure event, so both order steps of the vendors'
 ### Acceptance before a fix
 
 $\evAc_i \prec \evF_i$ asks a vendor to accept its report before its fix is ready, rather than defer or close it first.
-The protocol enforces it only in part.
-A vendor can report fix readiness only when its Report Management (RM) state is Accepted, Deferred, or Closed (CSB-18-001).
-But the RM state can go from Valid to Deferred, or from Received to Closed, without Accepted.
-A vendor that defers a report and then releases a fix follows the protocol, but fails the desideratum, and the measure counts this failure.
+The process model requires it: a fix can be ready only when the vendor is in the Report Management (RM) Accepted state ([RM, EM and CS interactions](../process_models/model_interactions/rm_em_cs.md)).
+The protocol accepts a forward move that skips transitions nobody observed (RSH-09).
+So a fix that is ready implies that the report passed through Accepted at or before $\evF_i$, whether or not the history records the acceptance.
+A vendor whose history shows a deferral and then a fix did accept its report, though the acceptance was not observed.
+The chance model follows the process model: in it, a fix is ready only after the report has passed through Accepted.
+A history in which the vendor never accepts its report and never makes a fix ready meets the desideratum, because $\evF_i$ does not come first ([How a history meets a desideratum](what_makes_a_case_go_well.md#how-a-history-meets-a-desideratum)).
+So $\evAc_i \prec \evF_i$ always holds: its baseline is 1, and its weight is 0.
+The measures do not yet read the implied acceptance.
+A recorded case whose vendor makes its fix ready after a deferral, with no recorded acceptance, still shows $\evAc_i \prec \evF_i$ as broken, but at weight 0 this costs the score nothing.
 
 ### Every vendor aware before any fix is ready is contested
 

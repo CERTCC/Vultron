@@ -278,14 +278,17 @@ groups:
     - ADR-0235
     statement: >-
       A scored desideratum's state MUST be read from its history first. It is
-      met once its first event has come before its second. It is broken once
-      its second event has come first or with the first. Otherwise the ends
-      the vendor's walk can still reach decide it. It no longer applies when
-      no end enters its scope. It is broken when some end enters its scope and
-      no end meets it. Otherwise it is in play.
+      met once its first event has come, before its second or with it. It is
+      broken once its second event has come while its first has not
+      (CEH-10-001). Otherwise the ends the vendor's walk can still reach
+      decide it. It no longer applies when no end enters its scope. It is
+      broken when some end enters its scope and no end meets it. Otherwise it
+      is in play.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-005
+    - rel_type: depends_on
+      spec_id: CEH-10-001
     rationale: >-
       An event cannot be undone, so an ordering the history has settled holds
       in every future, whatever their scope (maintainer, 2026-12-09, #7131):
@@ -2518,6 +2521,91 @@ groups:
     verification: >-
       `test/shadow/dashboard/view/test_marks.py::test_every_hindsight_mark_has_an_icon_of_its_own_shape`
       asserts seven distinct icons.
+    stories:
+    - story_2026_105
+  - id: SHD-09-024
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      A step that takes an option with a band MUST also be marked beaten or
+      not beaten. It is beaten when an option open just before its entry
+      beats it, by the comparison of SHD-03-010 over every desideratum of
+      the case.
+    relationships:
+    - rel_type: uses_definition
+      spec_id: SHD-03-010
+    rationale: >-
+      An Auditor asks whether a better option was open, and the case advice
+      answers by its beats relation, without a sum over the desiderata. A
+      step that is a trade-off with another option was not beaten: each was
+      better on some desideratum. The open options are the joint model's, as
+      the case advice judges them (SHD-03-010), so a step that no listed
+      option makes can still beat a step.
+    verification: >-
+      `test/measure/advice/test_hindsight_beaten.py::test_a_step_that_is_a_trade_off_with_another_option_is_not_beaten`
+      asserts a trade-off step is not beaten,
+      `test/measure/advice/test_hindsight_beaten.py::test_a_step_no_open_option_beats_is_not_beaten_in_every_case`
+      asserts the verdict follows the advice's beats relation in every
+      synthetic case, and
+      `test/shadow/test_analysis.py::test_every_line_whose_option_has_a_band_is_graded_goal_by_goal`
+      asserts every such line of a recorded case has a verdict.
+    stories:
+    - story_2026_105
+  - id: SHD-09-025
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      A beaten mark MUST name each option that beats its step, with that
+      option's state change on each desideratum on which it does better.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-09-024
+    rationale: >-
+      A beaten mark is only useful when it says what would have done better,
+      and where.
+    verification: >-
+      `test/measure/advice/test_hindsight_beaten.py::test_a_beaten_step_names_each_option_that_beats_it_and_where`
+      asserts each option that beats a step is named with the desiderata it
+      does better on, and
+      `test/shadow/dashboard/view/test_marks.py::test_a_beaten_line_names_each_option_that_beat_it_and_where`
+      asserts the page names them.
+    stories:
+    - story_2026_105
+  - id: SHD-09-026
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      A beaten or not-beaten mark MUST list the desiderata its step gained
+      and lost, with their state changes, and name what a trade traded for
+      what. Gained is met or raised to a higher zone, and lost is broken or
+      moved to a lower zone. A trade is a step that gained and lost.
+    relationships:
+    - rel_type: uses_definition
+      spec_id: SHD-03-011
+    rationale: >-
+      A mark that says only beaten or not beaten hides what the step cost.
+      The moves are the case advice's own: a rise or fall inside a zone keeps
+      its mark but is neither a gain nor a harm (SHD-03-011), and a
+      desideratum that no longer applies is neither. A trade is a step that
+      gave up some desiderata to gain others, so its mark says what was
+      traded for what (#7156).
+    verification: >-
+      `test/measure/advice/test_hindsight_beaten.py::test_every_verdict_lists_what_the_step_gained_and_lost`
+      asserts each kind of move and its state change,
+      `test/measure/advice/test_hindsight_beaten.py::test_a_step_is_a_trade_only_when_it_both_gained_and_lost`
+      asserts which steps are trades,
+      `test/measure/advice/test_hindsight_beaten.py::test_a_rise_or_fall_inside_a_zone_is_neither_gained_nor_lost`
+      asserts an in-zone move is in neither list,
+      `test/shadow/dashboard/view/test_marks.py::test_a_not_beaten_line_lists_what_its_step_gained_and_lost`
+      asserts the page lists them, and
+      `test/shadow/dashboard/view/test_marks.py::test_a_trade_says_what_it_traded_for_what`
+      asserts the page names a trade.
     stories:
     - story_2026_105
 - id: SHD-10

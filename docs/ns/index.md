@@ -144,6 +144,7 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `value` | plain | The ID a participant's own system gives a case, such as a ticket number, as opaque text |
 | `vendors` | set of iri | The ids of the vendors whose readiness to fix made the quorum that ended an embargo |
 | `vfState` | plain | A vendor participant's vendor-awareness and fix-readiness (V, F) dimensions of the Case State (CS), as one state name |
+| `visibility` | plain | Whether the resource a case reference points at is private, public without disclosing the vulnerability, or public and disclosing it |
 | `vulNotes` | list | The text notes about a vulnerability, each an object in the note shape of CSAF 2.1, in the order the author gave them |
 | `vulnerabilityItem` | iri | The id of the vulnerability item a product status is about |
 | `vulnerabilityItems` | set of iri | The vulnerabilities a case covers, each a VulnerabilityItem or its id |
@@ -187,6 +188,21 @@ Every other tag is a URI under `https://certcc.github.io/Vultron/ns/rel/`, for e
 
 This table must list exactly the `rel` values a case reference accepts.
 
+## Visibility
+
+A `CaseReference` states who can see the resource it points at, and whether it discloses the vul, in the required field `visibility`.
+Its value is one of three:
+
+- `private`: the resource is not public, such as a workaround the participants hold during an embargo or a Note of the case.
+- `public_not_disclosing`: the resource is public, but no adversary could reproduce the vul from it in short order.
+- `public_disclosing`: the resource is public, and an adversary could reproduce the vul from it in short order.
+
+Knowing only that a product has a problem does not, by itself, disclose it.
+A receiver refuses a case reference without `visibility`, or with any other value.
+The visibility is the offering participant's claim.
+The CASE_MANAGER verifies it through the `AdmitCaseContentOffer` Evaluator call-out ([CM-34-010](../reference/vultron-spec/requirements/case-management.md#cm-34-010)), which judges the whole offered reference, its visibility included, and an admitted reference keeps the visibility as offered.
+The prototype stubs that call-out: by default it holds the offer for the CASE_MANAGER to decide, and a deployment may set it to admit every admissible offer, but it remains a decision point.
+
 ```json
 {
   "type": "CaseReference",
@@ -197,9 +213,13 @@ This table must list exactly the `rel` values a case reference accepts.
     "href": "https://vendor.example/advisories/2026-001",
     "mediaType": "text/html",
     "rel": ["https://certcc.github.io/Vultron/ns/rel/vendor-advisory"]
-  }
+  },
+  "visibility": "public_disclosing"
 }
 ```
+
+A Link's `href` may be the id of a Note of the same case.
+A mitigation or detection written as Note text is a reference tagged `mitigation` or `signature`, with `visibility` `private`, whose Link names the Note.
 
 ## Usage in wire messages
 

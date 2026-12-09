@@ -38,7 +38,10 @@ from test.support.objects import authored_at, make
 from test.support.received import delivered_body
 from vultron.adapters.outbox_sealed_body import OUTBOUND_DUMP_KWARGS
 from vultron.core.models.base.core_object import CoreObject
-from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.case_reference import (
+    CaseReference,
+    CaseReferenceVisibility,
+)
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.product import Product
 from vultron.core.models.vulnerability_item import (
@@ -462,7 +465,11 @@ def _report_carrier() -> as_Activity:
 
 def _reference_carrier() -> as_Activity:
     return factories.offer_case_reference_to_case_activity(
-        make(CaseReference, url={"href": "https://author.example/advisory"}),
+        make(
+            CaseReference,
+            url={"href": "https://author.example/advisory"},
+            visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
+        ),
         target=CASE_ID,
         actor=AUTHOR,
         to=[REPLIER],

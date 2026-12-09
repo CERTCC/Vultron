@@ -93,9 +93,16 @@ def test_desiderata_rows_give_each_scored_vendor_its_own_column() -> None:
     assert rows[0]["Vendor"] in view.DESIDERATUM_BADGES.values()
 
 
-def _counted_by_case_advice() -> list[str]:
+def _counted_by_case_advice(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Each catalog desideratum whose reading moves a vendor's scope, found
-    by asking :func:`scope_shift`, not by reading its list."""
+    by asking :func:`scope_shift`, not by reading its list.
+
+    Every weight is set to 1, so a desideratum that chance always meets,
+    whose weight is 0 (``Ac_i ≺ F_i``, ADR-0227), still shows that the
+    scope sums it."""
+    from vultron.measure.advice import shifts
+
+    monkeypatch.setattr(shifts, "_weight", lambda _key: Fraction(1))
     counted = []
     for d in (*ORIGINAL, *EXTENDED):
         other = 2 if d.model is ModelName.TWO_VENDOR else None
@@ -105,7 +112,9 @@ def _counted_by_case_advice() -> list[str]:
     return counted
 
 
-def test_the_table_shows_exactly_the_desiderata_case_advice_sums() -> None:
+def test_the_table_shows_exactly_the_desiderata_case_advice_sums(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """#6669 AC-2: the table's rows and case advice's scope are one list, so
     a desideratum added to either and not the other fails here."""
     analysis = recording_analysis()
@@ -118,7 +127,9 @@ def test_the_table_shows_exactly_the_desiderata_case_advice_sums() -> None:
     assert [row["Events"] for row in rows] == [
         view.desideratum_code(d) for d in vendor.desiderata
     ]
-    assert [d.notation for d in vendor.desiderata] == _counted_by_case_advice()
+    assert [d.notation for d in vendor.desiderata] == _counted_by_case_advice(
+        monkeypatch
+    )
 
 
 def test_each_group_of_equivalent_desiderata_shows_once() -> None:

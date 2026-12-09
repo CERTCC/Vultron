@@ -26,6 +26,7 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
     CaseReference,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.vulnerability_item import (
     VulnerabilityItem,
@@ -59,6 +60,7 @@ def test_the_lists_survive_save_and_read(dl: SqliteDataLayer) -> None:
     )
     ref = make(
         CaseReference,
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         url={
             "href": "https://example.org/a",
             "name": "Vendor bulletin",
@@ -90,7 +92,11 @@ def test_the_lists_ride_the_case_snapshot_to_a_replica() -> None:
     item = make(
         VulnerabilityItem, ids=[VulnerabilityItemId.cve("CVE-2024-0001")]
     )
-    ref = make(CaseReference, url={"href": "https://example.org/a"})
+    ref = make(
+        CaseReference,
+        url={"href": "https://example.org/a"},
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
+    )
     case = make(
         VulnerabilityCase,
         attributed_to=OWNER,

@@ -31,6 +31,7 @@ from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
     CaseReference,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import PxaDimension
@@ -54,6 +55,7 @@ PARTICIPANT_ID = f"{CASE}/participants/vendor"
 def _evidence() -> CaseReference:
     return make(
         CaseReference,
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         url=CaseReferenceLink(
             href="https://example.org/blog/leak",
             rel=[CVE_REFERENCE_TAG_RELS["media-coverage"]],

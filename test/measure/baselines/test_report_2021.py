@@ -67,7 +67,8 @@ EXACT = {
 
 def _key(desideratum: Desideratum) -> str:
     (o,) = desideratum.query.orderings
-    return f"{o.before.kind.value}{o.after.kind.value}"
+    before, after = o.single
+    return f"{before.kind.value}{after.kind.value}"
 
 
 def test_the_catalog_holds_the_twelve_published_desiderata() -> None:
@@ -138,4 +139,17 @@ def test_the_comparison_table_lists_the_twelve_in_the_reports_order() -> None:
     assert (
         "| $\\evD \\prec \\evP$ | 0.037 | 1/27 | 0.003 | 5/1728 | 5/64 |"
         in lines
+    )
+
+
+@pytest.mark.spec("CEH-10-002")
+def test_a_group_is_restated_over_the_six_events() -> None:
+    from vultron.core.states.cs_invariants import CSEvent
+    from vultron.measure.baselines import Event, EventKind, FirstOf, ordering
+    from vultron.measure.baselines.report_2021 import case_state_query
+
+    group = FirstOf(frozenset({Event(EventKind.F, 1), Event(EventKind.D, 1)}))
+    restated = case_state_query(ordering(group, Event(EventKind.P)))
+    assert restated == ordering(
+        FirstOf(frozenset({CSEvent.F, CSEvent.D})), CSEvent.P
     )

@@ -46,6 +46,7 @@ from test.support.future_dates import days_from_now
 from test.support.ledger import ledger_entries
 from test.support.objects import authored_at, make
 from test.support.owner_decision import (
+    index_seeded_proposals,
     seeded_activation,
     seeded_proposal_rejection,
 )
@@ -71,6 +72,7 @@ from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
     CaseReference,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import (
@@ -294,6 +296,9 @@ def _propose_revision_everywhere(
         dl.save(case)
         # The UNINVITED rows the proposal writes in production (ADR-0122).
         write_consent_rows(dl, case)
+    # The CASE_MANAGER's record of the Invite the owner's decision names
+    # (MSM-07-040).
+    index_seeded_proposals(net.stores[MANAGER], net.case_id, revision.id_)
     return revision
 
 
@@ -632,6 +637,7 @@ def test_a_replica_follows_the_basis_of_an_adopted_case_status() -> None:
     )
     evidence = make(
         CaseReference,
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         url=CaseReferenceLink(
             href="https://example.org/advisories/early",
             rel=[CVE_REFERENCE_TAG_RELS["vendor-advisory"]],

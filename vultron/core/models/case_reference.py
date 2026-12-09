@@ -21,9 +21,16 @@ admitted and ledgered (CM-34).  Its ``url`` holds an ``as:Link``
 and its ``rel`` values say what kind of resource it is.  Those values are the
 CVE JSON schema reference tags written as RFC 8288 link relation types
 (ADR-0187; ``docs/ns/index.md`` § "Link relation types").
+
+The reference also states, in ``visibility``, whether its resource is private,
+public without disclosing the vul, or public and disclosing it, as the
+participant that offers it judges it (ADR-0228, CM-05-022).  A Link may name a
+case Note by its id, so a mitigation or detection written as a Note becomes a
+tagged, not-public reference (CM-05-027).
 """
 
 from datetime import datetime
+from enum import StrEnum
 from types import MappingProxyType
 from typing import Literal
 
@@ -39,7 +46,9 @@ from pydantic.alias_generators import to_camel
 from vultron.core.models.base import (
     CoreObject,
     NonEmptyString,
+    PropertyValueKind,
     ValidatedAssignmentMixin,
+    vultron_property,
 )
 
 #: Where Vultron's extension link relation types live.  RFC 8288 § 2.1.2
@@ -214,11 +223,39 @@ class CaseReferenceLink(ValidatedAssignmentMixin, BaseModel):
         return v
 
 
+class CaseReferenceVisibility(StrEnum):
+    """Who can see the resource a :class:`CaseReference` points at
+    (CM-05-022, ADR-0228).
+
+    One value states both whether the resource is public and whether it
+    discloses the vul, so a reference cannot claim that a resource nobody
+    can read discloses it.
+    """
+
+    #: The resource is not public: the participants hold it, for example a
+    #: workaround shared during an embargo or a Note of the case.
+    PRIVATE = "private"
+    #: The resource is public, but no adversary could reproduce the vul from
+    #: it in short order: a hardening advisory that does not say why, a
+    #: silent patch, a detection signature for attack behavior.
+    PUBLIC_NOT_DISCLOSING = "public_not_disclosing"
+    #: The resource is public and an adversary could reproduce the vul from
+    #: it in short order.  Knowing only that a product has a problem does
+    #: not, by itself, disclose it.
+    PUBLIC_DISCLOSING = "public_disclosing"
+
+    @property
+    def is_public(self) -> bool:
+        """Whether the resource is public, disclosing or not."""
+        return self is not CaseReferenceVisibility.PRIVATE
+
+
 class CaseReference(CoreObject):
     """Domain representation of a typed external reference for a case.
 
-    Links to external resources (e.g., public advisory, patch, vendor
-    bulletin) rather than embedding their content.  The reference is an
+    Links to a resource, outside the case (e.g., an advisory, a patch, a
+    vendor bulletin) or a Note of the case (CM-05-027), rather than
+    embedding its content.  The reference is an
     object with its own id; what it points at, and what kind of resource
     that is, live on the :class:`CaseReferenceLink` in ``url``.
 
@@ -227,7 +264,12 @@ class CaseReference(CoreObject):
 
     Fields:
         url: Required ``as:Link`` to the referenced resource (CM-05-005).
+            Its ``href`` may be the id of a Note of the same case
+            (CM-05-027).
         name: Optional human-readable title for the reference.
+        visibility: Required: whether the referenced resource is private,
+            public without disclosing the vul, or public and disclosing it
+            (:class:`CaseReferenceVisibility`; CM-05-022, CM-05-023).
     """
 
     # Every author states it (ADR-0176), and a receiver refuses a received
@@ -243,11 +285,48 @@ class CaseReference(CoreObject):
     # the URI branch, and a reference narrows it to the Link branch.
     url: CaseReferenceLink = Field(
         ...,
-        description="Link to the external resource",
+        description="Link to the resource, external or a Note of the case",
     )
     name: NonEmptyString | None = Field(
         default=None,
         description="Human-readable title for the reference",
+    )
+    # The offerer states it, and nothing reads a default into an unstated
+    # one (CM-05-023).
+    visibility: CaseReferenceVisibility = Field(
+        json_schema_extra=vultron_property(
+            (
+                "Whether the resource a case reference points at is private, "
+                "public without disclosing the vulnerability, or public and "
+                "disclosing it"
+            ),
+            PropertyValueKind.PLAIN,
+        ),
+    )
+
+
+def case_reference_from_link(
+    link: CaseReferenceLink, *, published: datetime
+) -> CaseReference:
+    """The case reference a stated Link becomes (CSAF-03-009, CP-01-024).
+
+    The reference's ``url`` is the Link without its ``name``, which becomes
+    the reference's own ``name``.  *published* is the instant of the act
+    that creates it (ADR-0176).  It is ``private``: the Link states no
+    visibility, so the reference claims no publication (CM-05-029).
+
+    It lives beside :class:`CaseReference` so every builder of a reference
+    from a stated Link shares one ``private`` default;
+    :mod:`vultron.core.services.report_case_inputs` re-exports it.
+    """
+    return CaseReference(
+        url=CaseReferenceLink(
+            href=link.href, media_type=link.media_type, rel=list(link.rel)
+        ),
+        name=link.name,
+        visibility=CaseReferenceVisibility.PRIVATE,
+        published=published,
+        updated=published,
     )
 
 
@@ -257,5 +336,7 @@ __all__ = [
     "CVE_REFERENCE_TAGS",
     "CVE_REFERENCE_TAG_RELS",
     "CaseReference",
+    "CaseReferenceVisibility",
     "CaseReferenceLink",
+    "case_reference_from_link",
 ]
