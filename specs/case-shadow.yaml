@@ -494,8 +494,9 @@ groups:
       with the no-harm options before the trade-offs and the trade-offs
       before the neutral options. Each beaten option
       follows, with every option that beats it and the desiderata on which
-      that option does better. A no-harm option meets or raises a
-      desideratum of the case, breaks none and moves none to a lower zone.
+      that option does better. A no-harm option meets a desideratum of the
+      case or moves one to a higher zone, breaks none and moves none to a
+      lower zone.
       A neutral option moves no desideratum to another state or zone,
       whatever its marks, and is not a no-harm option.
     relationships:
@@ -505,9 +506,9 @@ groups:
       The advice informs the decider: an option that takes nothing away
       comes first, a real trade-off is shown with what it gives up, and a
       beaten option says what beats it. A desideratum that no longer
-      applies is not a loss. A fall inside a zone keeps its mark but is no
-      harm, so the no-harm test reads zones, as the comparison does
-      (SHD-03-010). A neutral option changes nothing the advice judges,
+      applies is not a loss. A move inside a zone keeps its mark but is
+      neither gain nor harm, so the no-harm test reads zones, as the
+      comparison does (SHD-03-010). A neutral option changes nothing the advice judges,
       though it still changes the case.
     verification: >-
       `test/measure/advice/test_judgment.py::test_the_advice_puts_no_harm_options_first_then_trade_offs_then_beaten_ones`

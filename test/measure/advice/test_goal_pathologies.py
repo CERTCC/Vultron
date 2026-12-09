@@ -145,16 +145,18 @@ def _in_play(index: int, likelihood: Fraction) -> GoalJudgment:
 @pytest.mark.spec("SHD-03-011")
 def test_p4_holds_in_a_case_built_for_it() -> None:
     """P4 holds where an option meets one desideratum and lowers another
-    inside its zone.
+    inside its zone, and beats an option that raises the first to a higher
+    zone.
 
     The comparison and the no-harm test both read zones (SHD-03-010,
     SHD-03-011), so the fall inside a zone is no harm: the option is no-harm,
-    and the no-harm option it beats is shown below it.
+    and the no-harm option it beats is shown below it.  A rise inside a zone
+    would be no gain, so the beaten option's rise crosses into likely.
     """
     met = DesideratumStatus.MET
     options = CASES[0].options
     raises = OptionJudgment(
-        options[0], (_in_play(0, Fraction(6, 10)), _in_play(1, Fraction(1, 2)))
+        options[0], (_in_play(0, Fraction(7, 10)), _in_play(1, Fraction(1, 2)))
     )
     meets_and_lowers = OptionJudgment(
         options[1],

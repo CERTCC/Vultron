@@ -20,9 +20,9 @@ whole case's desiderata; a view picks only whose options are listed:
 
 * option X **beats** option Y when it ranks at least as high as Y on every
   desideratum of the case and higher on one (:func:`beats`, SHD-03-010);
-* a **no-harm** option meets or raises at least one desideratum of the case,
-  breaks none and moves none to a lower zone (:func:`is_no_harm`,
-  SHD-03-011);
+* a **no-harm** option meets at least one desideratum of the case or moves
+  one to a higher zone, breaks none and moves none to a lower zone
+  (:func:`is_no_harm`, SHD-03-011);
 * the advice shows the options that no option beats first, no-harm
   options before trade-offs and trade-offs before neutral options, which
   change nothing the advice judges, and names for each beaten option the options
@@ -96,6 +96,12 @@ class OptionJudgment(NamedTuple):
     def gains(self) -> tuple[GoalJudgment, ...]:
         """The desiderata it meets or raises."""
         return tuple(g for g in self.goals if g.move in GAINING_MOVES)
+
+    @property
+    def advances(self) -> tuple[GoalJudgment, ...]:
+        """The desiderata it meets or moves to a higher zone
+        (:attr:`.GoalJudgment.advances`)."""
+        return tuple(g for g in self.goals if g.advances)
 
     @property
     def gives_up(self) -> tuple[GoalJudgment, ...]:
@@ -173,13 +179,13 @@ def beats(x: OptionJudgment, y: OptionJudgment) -> bool:
 
 
 def is_no_harm(judgment: OptionJudgment) -> bool:
-    """Whether the option meets or raises a desideratum of the case, breaks
-    none and moves none to a lower zone (SHD-03-011).
+    """Whether the option meets a desideratum of the case or moves one to a
+    higher zone, breaks none and moves none to a lower zone (SHD-03-011).
 
-    A fall inside a zone keeps its ``−`` mark but is no harm, so the no-harm
-    test reads zones, as :func:`beats` does.
+    A move inside a zone keeps its ``+`` or ``−`` mark but is neither gain
+    nor harm, so the no-harm test reads zones, as :func:`beats` does.
     """
-    return bool(judgment.gains) and not judgment.harms
+    return bool(judgment.advances) and not judgment.harms
 
 
 def is_neutral(judgment: OptionJudgment) -> bool:

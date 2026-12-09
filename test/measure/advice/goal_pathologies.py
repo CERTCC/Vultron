@@ -205,14 +205,16 @@ def p5_an_early_end_loses_for_each_vendor_it_touches(case: Case) -> list[str]:
 
 
 def p6_an_option_that_gains_nothing_is_beaten(case: Case) -> list[str]:
-    """P6: an option that meets or raises nothing is not no-harm, and a no-harm
+    """P6: an option that meets nothing and moves nothing to a higher zone
+    (:attr:`~vultron.measure.advice.OptionJudgment.advances`) is not no-harm,
+    and a no-harm
     option, when one is open, beats it.  In :data:`NO_HARM_FREE`, no option is
     no-harm."""
     judgment = judged(case)
     any_no_harm = any(is_no_harm(a.judgment) for a in judgment.options)
     failures = []
     for advised in judgment.options:
-        if advised.judgment.gains:
+        if advised.judgment.advances:
             continue
         if advised.group is Group.NO_HARM:
             failures.append(
@@ -340,7 +342,9 @@ GOAL_PATHOLOGIES: tuple[GoalPathology, ...] = (
     GoalPathology(
         "P6",
         p6_an_option_that_gains_nothing_is_beaten,
-        lambda case: any(not a.judgment.gains for a in judged(case).options),
+        lambda case: any(
+            not a.judgment.advances for a in judged(case).options
+        ),
     ),
     GoalPathology(
         "P7", p7_an_end_gain_is_above_an_embargo_only_option, _p7_witness
