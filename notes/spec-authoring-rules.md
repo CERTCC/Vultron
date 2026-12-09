@@ -19,8 +19,12 @@ description: >
   PR-only marker-coverage guards (an added untested requirement, and an edit
   to an untested one, SR-05-019) and the strict-xfail pattern; priority tiers
   (MS-02-003/004); the `verification_debt` ratchet and its growth guard
-  (MS-10-005 to MS-10-009, MS-10-016); a protocol or foundation clause
-  naming a test file, not a directory (MS-10-009); one
+  (MS-10-005 to MS-10-009, MS-10-016); a clause that states the property and
+  names no test, since the marker is the only link, an `Untestable:` clause, and
+  the older checks on a clause that still names a path (MS-10-009 to MS-10-011,
+  MS-10-030 to MS-10-033, ADR-0237); every `MUST` or `SHOULD` requirement
+  has a check, a `MUST` gap fixed in its own PR, a `SHOULD` gap deferrable
+  through review (MS-10-034); one
   obligation per requirement in plain sentences, and how to split a compound
   one (MS-03); stating the decided obligation, not an implementation setting
   such as a cron or timeout; guards that
@@ -163,10 +167,9 @@ MS-12-006's rationale and `vultron/metadata/specs/kind_classification.py` defer
 here. Each scoping choice keeps the check off specs that are already right:
 
 - **Only story-less specs.** A protocol spec that traces to a user story has
-  shown it is protocol, and its `verification:` names a `test/` path because
-  MS-10-003 and MS-15-001 oblige it. Scanning every protocol spec flagged about
-  half the corpus, mostly compliant specs.
-- **Only the `statement`.** Naming a test file in `verification:` says nothing
+  shown it is protocol. Scanning every protocol spec flagged about half the
+  corpus, mostly compliant specs.
+- **Only the `statement`.** Naming a check in `verification:` says nothing
   about whether the rule is protocol content (#3943).
 - **No bare `module`, `class`, `function`.** They read as domain English in
   wire requirements ("a machine-readable failure class"). The miss of a few true
@@ -345,25 +348,35 @@ cannot.
 ### A Verification Clause Is a Claim About the Suite
 
 An unbacked `verification:` clause reads exactly like a backed one. MS-10-009
-requires it to name a check that exists and inspects the property the statement
-asserts; its rationale lists the clauses that did not. For each clause you write
-or review, ask: *if this requirement were violated, would the named check fail?*
-A build, lint or type-check that never examines the constrained artifact fails
-the question, and so does a test you have not opened — `mkdocs build --strict`
-never sees a link a build-time block prints, so assert on the built `site/`
-(`docs-links`) or the rendered string instead. MS-15-001 makes a named path
-resolve and `spec-lint` resolves a named test (MS-10-010), but neither says the
-test inspects the property, so open it.
+requires it to state the property its check inspects; its rationale lists the
+clauses that did not. For each clause you write or review, ask: *if this
+requirement were violated, would its check fail?* A build, lint or type-check
+that never examines the constrained artifact fails the question, and so does a
+test you have not opened — `mkdocs build --strict` never sees a link a
+build-time block prints, so assert on the built `site/` (`docs-links`) or the
+rendered string instead.
 
-Name a test the way pytest does: `file.py::Class::method`, not
-`file.py::method` for a method in a class. A bare `test_<name>` is looked up in
-the files and directories the clause names, so name its module when it lives
-elsewhere. A `protocol` or `foundation` clause that names test files needs the
-spec's marker in one of them (MS-10-011); `spec-lint --changed-since
-origin/main` reports a requirement you touched that lacks it. Such a clause
-names a test file, not only a test directory: "tests in `test/demo/` confirm
-..." names no check a reader can open and skips the marker check, so
-`spec-lint` fails it (MS-10-009).
+A test's `@pytest.mark.spec("<ID>")` marker is the only link from a requirement
+to its tests, so a clause names no test: no `test/` path, no pytest node, no
+bare `test_` name (MS-10-030, ADR-0237). A path repeats the marker and breaks
+when the test moves. Write what the marked tests check — "the marked tests feed
+`lint()` a clause naming only a directory and check that it fails" — and put the
+marker on each test. A marker does not say which part of a requirement a test
+proves, so the clause says it. Find a requirement's tests by its marker:
+`grep -rn '"<ID>"' test/ integration_tests/`, which also finds a marker that
+names several IDs and a module-level `pytestmark`.
+
+When the check is not a test, name it: a `spec-lint` rule, a workflow, a
+script (MS-10-031). When no test can check the property, start the clause with
+`Untestable:` and say why (MS-10-032), and give the requirement no marked test
+(MS-10-033). A reviewer judges whether the reason holds; a missing or thin
+reason fails review.
+
+A clause that still names a test path is held to the older checks: `spec-lint`
+resolves a named test (MS-10-010), a `protocol` or `foundation` clause naming
+test files needs the marker in one of them (MS-10-011), and one naming only a
+test directory fails (MS-10-009). Name a test the way pytest does —
+`file.py::Class::method` — if you keep such a path.
 
 ---
 
@@ -401,6 +414,31 @@ cheapest one to test. The guard is
 edit, a rewrap, a retirement or a relabel out of both kinds needs no test; a new
 requirement is the guard above's to judge. The marker can sit on a strict
 `xfail` that asserts the real behavior (next section), not on a placeholder.
+
+### Every `MUST` or `SHOULD` Requirement Has a Check
+
+Make it hard to have a requirement that nothing checks (MS-10-034, ADR-0237).
+When you add or edit a `MUST` or `SHOULD` requirement of the `architecture`,
+`project` or `process` kind, give it in the same PR one of: a test carrying its
+`@pytest.mark.spec("<ID>")` marker, a `verification:` clause naming a non-test
+check that inspects the property (a `spec-lint` rule, a workflow, a script), or
+a clause that begins `Untestable:` and says why no test can check it. A
+requirement nobody can find a check for is an unbacked claim, and its author
+has the most context to fix it.
+
+- **`MUST` / `MUST_NOT`:** fix the gap in the PR that makes it. No new
+  `verification_debt:` marker is accepted at this tier (MS-10-016).
+- **`SHOULD` / `SHOULD_NOT`:** fix it now by default. It may be deferred, and
+  the PR's review is the permission: record it with a `verification_debt:`
+  marker naming its owner once spec-lint accepts one at this tier (MS-10-022,
+  #7224); until then, name the deferred IDs in the PR body.
+- **`Untestable:`** is a claim to argue, not a box to tick. The reason says what
+  makes the property unobservable to a test, and the requirement carries no
+  marked test (MS-10-033). A reviewer judges the reason; a missing or thin one
+  fails review, and "hard to test" is not "untestable".
+
+The kinds `protocol` and `foundation` are outside this rule: the PR guards
+above hold each such requirement to a marked test (SR-05-005, SR-05-019).
 
 ### Use a Strict `xfail` for Not-Yet-Implemented Specs
 

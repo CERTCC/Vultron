@@ -121,18 +121,18 @@ Pytest treats `Test*` classes as test candidates even when they are helper
 enums. Use `MockEnum`, `ExampleState`, `FixtureEnum`; enforced by
 `test/test_pytest_collection_hygiene.py`.
 
-### Tests Verifying a Protocol- or Foundation-Kind Requirement MUST Carry `@pytest.mark.spec`
+### A Test That Verifies a Requirement Carries `@pytest.mark.spec`
 
-(SR-05-004, ISSUE-2117, ISSUE-4528)
+(SR-05-004, ADR-0237)
 
-Without a marker the PR-only coverage guard (SR-05-005,
-`test/architecture/test_spec_coverage_ratchet.py`) cannot enforce coverage, so
-the conformance-critical requirement becomes unverifiable. Add
-`@pytest.mark.spec("<ID>")` to every test exercising a `kind: protocol` or
-`kind: foundation` entry; `spec-coverage` lists the unmarked, the
-strict-`xfail`-only and the partly-met IDs. Strict-`xfail` pattern, and the
-`docs-site --write` a marker change needs (DF-12-020):
-[spec-authoring-rules](../notes/spec-authoring-rules.md).
+The marker is the only link from a requirement to its tests: a spec's
+`verification:` clause states the property and names no test. So put
+`@pytest.mark.spec("<ID>")` on every test that checks a requirement, of any
+kind; an unmarked test is invisible to `spec-coverage` and to the spec-lint
+gap checks. A `MUST` you add or edit gets its check in the same PR (MS-10-034;
+for `protocol`/`foundation`, a marked test or SR-05-005's guard fails the PR).
+Strict-`xfail` pattern, and the `docs-site --write` a marker change
+needs (DF-12-020): [spec-authoring-rules](../notes/spec-authoring-rules.md).
 
 ### Renaming a Mark Touches Three Files
 
