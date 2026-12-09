@@ -15,22 +15,21 @@
 ActivityStreams 2.0 gives every ``id`` and every reference to another object
 as an IRI, so a value with no scheme, such as ``vendor`` or ``not a uri``, does
 not make a well-formed activity.  The parse edge refuses a blank value in these
-fields today (CS-08-002), but it takes any non-blank string, so these tests
-are held as strict xfails until it checks the URI form as well.
+fields as an omitted one (CS-08-002, MV-03-002), and any other value with no
+URI scheme as not a URI, at every depth (#7052).
 """
 
 from typing import Any
 
 import pytest
 
-from vultron.wire.as2.errors import VultronParseValidationError
-from vultron.wire.as2.parser import parse_activity
-
-#: Why the refusal tests are held, and where the fix is tracked.
-_HELD = (
-    "MV-05-001: the parser takes any non-blank string in an id or reference"
-    " field. Tracked by #7052."
+from vultron.wire.as2.errors import (
+    NonUriReference,
+    VultronParseNonUriError,
+    VultronParseValidationError,
 )
+from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.reference_uris import non_uri_references
 
 _WELL_FORMED: dict[str, Any] = {
     "@context": "https://www.w3.org/ns/activitystreams",
@@ -46,17 +45,26 @@ _WELL_FORMED: dict[str, Any] = {
     "published": "2026-01-01T00:00:00Z",
 }
 
-#: The id field and each reference field the activity above carries.
+#: The id field and each reference field an activity may carry (#7052 AC-1).
 _URI_FIELDS = (
     "id",
     "actor",
     "object",
     "target",
+    "origin",
+    "instrument",
     "context",
     "inReplyTo",
     "to",
+    "cc",
+    "bto",
+    "bcc",
+    "audience",
     "attributedTo",
 )
+
+#: The fields AS2 lets hold several values, which the tests send as a list.
+_LIST_FIELDS = frozenset({"to", "cc", "bto", "bcc", "audience"})
 
 #: Non-blank strings with no URI scheme.
 _NOT_URIS = ("vendor", "not a uri")
@@ -78,12 +86,11 @@ def test_an_id_or_reference_field_takes_a_uri(field: str, value: str) -> None:
     refusal it expects would be for the value, not for the field.
     """
     body = dict(_WELL_FORMED)
-    body[field] = [value] if field == "to" else value
+    body[field] = [value] if field in _LIST_FIELDS else value
 
     parse_activity(body)
 
 
-@pytest.mark.xfail(strict=True, reason=_HELD)
 @pytest.mark.spec("MV-05-001")
 @pytest.mark.parametrize("value", _NOT_URIS)
 @pytest.mark.parametrize("field", _URI_FIELDS)
@@ -92,7 +99,98 @@ def test_an_id_or_reference_field_that_is_not_a_uri_is_refused(
 ) -> None:
     """A field that should hold a URI but holds another string is refused."""
     body = dict(_WELL_FORMED)
-    body[field] = [value] if field == "to" else value
+    body[field] = [value] if field in _LIST_FIELDS else value
+    where = f"{field}[0]" if field in _LIST_FIELDS else field
 
-    with pytest.raises(VultronParseValidationError):
+    with pytest.raises(VultronParseNonUriError) as refused:
         parse_activity(body)
+
+    assert refused.value.references == (
+        NonUriReference(path=where, value=value),
+    )
+    assert repr(where) in str(refused.value)
+
+
+def _note(**fields: object) -> dict[str, Any]:
+    """An inline ``Note``, with *fields* added or replaced."""
+    note: dict[str, Any] = {
+        "type": "Note",
+        "id": "https://example.org/notes/n1",
+        "content": "A note.",
+        "published": "2026-01-01T00:00:00Z",
+    }
+    note.update(fields)
+    return note
+
+
+@pytest.mark.spec("MV-05-001")
+@pytest.mark.parametrize(
+    ("note", "where"),
+    [
+        (_note(id="vendor"), "object.id"),
+        (_note(attributedTo="vendor"), "object.attributedTo"),
+        (
+            _note(inReplyTo=["https://example.org/x", "vendor"]),
+            "object.inReplyTo[1]",
+        ),
+        (
+            _note(tag=[{"type": "Link", "href": "vendor"}]),
+            "object.tag[0].href",
+        ),
+    ],
+    ids=["id", "reference", "list-member", "link-href"],
+)
+def test_an_inline_object_s_id_or_reference_is_read_at_its_depth(
+    note: dict[str, Any], where: str
+) -> None:
+    """An inline object's id and references are URIs too, named by position."""
+    body = {**_WELL_FORMED, "type": "Create", "object": note}
+
+    with pytest.raises(VultronParseNonUriError) as refused:
+        parse_activity(body)
+
+    assert [reference.path for reference in refused.value.references] == [
+        where
+    ]
+
+
+@pytest.mark.spec("MV-05-001")
+@pytest.mark.spec("EH-07-001")
+def test_every_non_uri_is_named_in_one_refusal() -> None:
+    """Each id or reference that is not a URI is reported, not only the first."""
+    body = {**_WELL_FORMED, "actor": "vendor", "to": ["finder", "urn:uuid:1"]}
+
+    with pytest.raises(VultronParseNonUriError) as refused:
+        parse_activity(body)
+
+    assert refused.value.references == (
+        NonUriReference(path="actor", value="vendor"),
+        NonUriReference(path="to[0]", value="finder"),
+    )
+    assert "'actor' holds 'vendor'" in str(refused.value)
+    assert "'to[0]' holds 'finder'" in str(refused.value)
+
+
+@pytest.mark.spec("MV-03-002")
+@pytest.mark.parametrize("field", ["actor", "object"])
+def test_a_blank_reference_is_still_refused_as_blank(field: str) -> None:
+    """A blank value is the models' to report, not a non-URI (MV-03-002)."""
+    body = {**_WELL_FORMED, field: "   "}
+
+    with pytest.raises(VultronParseValidationError) as refused:
+        parse_activity(body)
+
+    assert not isinstance(refused.value, VultronParseNonUriError)
+
+
+def test_a_set_aside_key_is_not_read() -> None:
+    """A key no vocabulary names is set aside unjudged (MV-11-004)."""
+    parse_activity({**_WELL_FORMED, "vendorNickname": {"id": "vendor"}})
+
+
+@pytest.mark.parametrize(
+    "key", ["@context", "payloadSnapshot", "payload_snapshot"]
+)
+def test_a_value_that_is_not_an_as2_object_is_not_read(key: str) -> None:
+    """The JSON-LD context and an opaque payload hold no AS2 reference."""
+    assert non_uri_references({key: {"id": "vendor", "to": ["x"]}}) == ()

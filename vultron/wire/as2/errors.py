@@ -1,5 +1,7 @@
 """AS2 wire layer errors for the Vultron Protocol."""
 
+from dataclasses import dataclass
+
 from vultron.errors import VultronProofVerificationError, VultronRefusalError
 from vultron.wire.errors import VultronWireError
 
@@ -18,6 +20,37 @@ class VultronParseUnknownTypeError(VultronParseError):
 
 class VultronParseValidationError(VultronParseError):
     """Raised when an AS2 activity fails Pydantic schema validation."""
+
+
+@dataclass(frozen=True)
+class NonUriReference:
+    """One id or reference field that holds a string with no URI scheme."""
+
+    #: Dotted position in the body, such as ``object.attributedTo[0]``.
+    path: str
+    value: str
+
+    def __str__(self) -> str:
+        return f"{self.path!r} holds {self.value!r}"
+
+
+class VultronParseNonUriError(VultronParseValidationError):
+    """Raised when an id or reference field holds a string that is not a URI.
+
+    Carries every such field it found, so no caller parses the message to
+    recover them (EH-07-003).
+    """
+
+    def __init__(
+        self, references: tuple[NonUriReference, ...], prefix: str = ""
+    ) -> None:
+        self.references = references
+        named = "; ".join(str(reference) for reference in references)
+        super().__init__(
+            f"{prefix}an id or reference is not a URI (MV-05-001): {named}."
+            " Name an object by its full URI, such as https://... or"
+            " urn:uuid:... (OID-01-001)."
+        )
 
 
 class VultronParseMissingPublishedError(VultronParseError):

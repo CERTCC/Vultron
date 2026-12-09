@@ -41,6 +41,7 @@ from vultron.wire.as2.inline_class import (
 from vultron.wire.as2.invitation_preview_envelope import (
     refuse_unenveloped_invitation_previews,
 )
+from vultron.wire.as2.reference_uris import refuse_non_uri_references
 from vultron.wire.as2.typed_reference import as_TypedReference
 from vultron.wire.as2.unknown_keys import (
     OPAQUE_PAYLOAD_KEYS,
@@ -309,6 +310,9 @@ def parse_activity(body: dict[str, Any]) -> as_Activity:
             holds or two unrelated ones (VM-03-006), or any other value.
         VultronParseValidationError: If Pydantic validation fails, including
             when a recognised inline object fails its own class's validation,
+            if an ``id`` or a reference at any depth is a string with no
+            URI scheme (MV-05-001; raised as its subclass
+            :class:`~vultron.wire.as2.errors.VultronParseNonUriError`),
             if a ``Create(CaseProposal)`` does not carry its proposer's inline
             actor profile (CP-01-010), if a case reference sits anywhere but
             the object of a ``Join``, ``Ignore``, ``Leave`` or ``Offer``
@@ -436,6 +440,11 @@ def parse_activity(body: dict[str, Any]) -> as_Activity:
         # Named, so a refusal of a field such as ``ledgerPosition`` says which
         # activity it refused (SYNC-18-015).
         raise VultronParseValidationError(f"{_named(body)}{exc}") from exc
+
+    # An id and every reference is a URI (MV-05-001).  Read after the models,
+    # which report a blank one as omitted (MV-03-002), and from the declared
+    # body, so a set-aside key is not judged (MV-11-004).
+    refuse_non_uri_references(declared_body, _named(body))
 
     # A schema-valid envelope can still be one this receiver cannot act on;
     # the Create(CaseProposal) checks are the CP-01-010 refusals.

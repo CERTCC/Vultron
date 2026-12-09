@@ -269,15 +269,6 @@ print(requirement_callout(
 ))
 ```
 
-### Tracked by [#7052](https://github.com/CERTCC/Vultron/issues/7052)
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "MV-05-001",
-))
-```
-
 ### Tracked by [#7054](https://github.com/CERTCC/Vultron/issues/7054)
 
 ```python exec="true" idprefix=""
