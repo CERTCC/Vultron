@@ -145,7 +145,8 @@ class InviteActorToCaseRequest(CaseTriggerRequest):
     (PCR-03-002), so the summary rides on the request instead.  When absent,
     the preview shows the case's own ``stub_summary``.  An Owner that is the
     CASE_MANAGER sends the stub Invite from its case, so it sets the case's
-    ``stub_summary`` instead.
+    ``stub_summary`` instead, and the trigger refuses its request when it
+    names one (HTTP 422).
     """
 
     invitee_id: UriString

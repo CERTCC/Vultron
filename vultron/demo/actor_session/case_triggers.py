@@ -155,7 +155,11 @@ class CaseTriggers(SessionBinding):
             "case_id": self._require_case_id(),
             "invitee_id": invitee_id,
             **self._roles_body(roles),
-            **({"stub_summary": stub_summary} if stub_summary else {}),
+            **(
+                {"stub_summary": stub_summary}
+                if stub_summary is not None
+                else {}
+            ),
         }
         return self._post("invite-actor-to-case", body)
 

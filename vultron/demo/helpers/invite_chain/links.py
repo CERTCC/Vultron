@@ -127,7 +127,10 @@ def _trigger_invite(
     The Invite carries the inviter's own preview of the case, which needs a
     summary (CM-17-007, CM-17-010).  An inviter that is not the CASE_MANAGER
     does not write its own copy of the case (PCR-03-002), so it names the
-    summary in the request (CM-17-020).
+    summary in the request (CM-17-020).  It names :data:`DEMO_STUB_SUMMARY`
+    in every chain, one given no ``case_manager_client`` too: the story's
+    first chain seeds it on the CASE_MANAGER's copy, and once seeded it was
+    the summary every later Owner Invite showed.
     """
     owner_invite = (
         ActorSession(client=inviter.client, actor=inviter.actor)

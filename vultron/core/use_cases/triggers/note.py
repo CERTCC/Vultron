@@ -46,8 +46,9 @@ class SvcAddNoteToCaseUseCase(SvcBTTriggerBase[NoteResult]):
 
     Creates the note in the actor's datalayer with the case as its
     ``context`` and queues one ``Add(Note)`` in the actor's outbox for
-    delivery to the CASE_MANAGER.  The ``Add`` names the case as its ``target`` and carries
-    the note inline as its ``object`` (VAM-07-002, VAM-01-015); no
+    delivery to the CASE_MANAGER.  The ``Add`` names the case as its
+    ``target`` and carries the note inline as its ``object`` (VAM-07-002,
+    VAM-01-015); no
     ``Create(Note)`` is sent.  The CASE_MANAGER attaches the note and commits
     one ``add_note_to_case`` entry from it, which replicas apply.  The
     actor's own copy of the case is one of them: the trigger leaves it alone,

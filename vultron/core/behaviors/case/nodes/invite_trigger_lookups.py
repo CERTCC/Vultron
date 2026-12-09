@@ -20,6 +20,9 @@ case's clock decisions:
 
 - :class:`RefuseOwnerSuggestionNode` refuses a suggestion from the Case
   Owner, whose decision is its own Invite (CM-17-007, ADR-0199).
+- :class:`RefuseCaseManagerChosenSummaryNode` refuses a stub summary named
+  in the Invite request of an Owner that is the CASE_MANAGER, whose stub
+  Invite shows its own case's summary (CM-17-010, CM-17-020).
 - :class:`RequireAskableInviteNode` refuses an Invite the CASE_MANAGER would
   refuse: one not from the Case Owner, or naming the Owner, the
   CASE_MANAGER, or a participant that was removed, has joined or is closed
@@ -74,6 +77,7 @@ from vultron.primitives import same_actor_id
 
 __all__ = [
     "FindInviteeReportStatementsNode",
+    "RefuseCaseManagerChosenSummaryNode",
     "RefuseOwnerSuggestionNode",
     "RequireAskableInviteNode",
 ]
@@ -106,6 +110,42 @@ class RefuseOwnerSuggestionNode(TriggerLookupNode):
                 f"'{self.actor_id}' is the Case Owner of case '{case_id}': it"
                 " invites an actor with invite-actor-to-case, its own Invite,"
                 " not a suggestion (CM-17-007, ADR-0199)"
+            )
+        )
+
+
+class RefuseCaseManagerChosenSummaryNode(TriggerLookupNode):
+    """Refuse a stub summary named in the Invite request of the CASE_MANAGER.
+
+    Only a Case Owner that is not the CASE_MANAGER names its Invite's
+    summary in the request: it does not write its copy of the case
+    (PCR-03-002, CM-17-020).  The CASE_MANAGER sends the stub Invite from
+    its own case, whose ``stub_summary`` it sets with set-stub-summary
+    (CM-17-010), so a summary in its request would go unused.  The direct-
+    invite trigger runs this node only when the request names a summary.
+    Reads ``/case_id``, seeded as
+    :class:`~vultron.core.behaviors.trigger_lookups.RequireTriggerCaseNode`'s
+    is, and refuses with ``VultronValidationError`` (HTTP 422).
+    """
+
+    READS = (CASE_ID,)
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer_and_actor()) is not None:
+            return f
+        assert self.datalayer is not None
+        assert self.actor_id is not None
+        case_id = act_value(self, CASE_ID, str)
+        if not has_role(
+            self.actor_id, case_id, CVDRole.CASE_MANAGER, self.datalayer
+        ):
+            return Status.SUCCESS
+        return self._refuse(
+            VultronValidationError(
+                f"'{self.actor_id}' is the CASE_MANAGER of case '{case_id}':"
+                " its stub Invite shows the case's own summary, which it sets"
+                " with set-stub-summary, not in the Invite request"
+                " (CM-17-010, CM-17-020)"
             )
         )
 

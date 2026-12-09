@@ -40,6 +40,7 @@ from vultron.core.behaviors.case.actor_trigger_trees import (
 )
 from vultron.core.behaviors.case.nodes.invite_trigger_lookups import (
     FindInviteeReportStatementsNode,
+    RefuseCaseManagerChosenSummaryNode,
     RefuseOwnerSuggestionNode,
     RequireAskableInviteNode,
 )
@@ -261,9 +262,23 @@ class SvcInviteActorToCaseUseCase(_SvcRecommendActorBase):
         case's clock decisions: an Invite the CASE_MANAGER would refuse
         (:class:`RequireAskableInviteNode`), or whose report statements it
         would refuse (:class:`FindInviteeReportStatementsNode`, ADR-0220).
+        A stub summary named by an Owner that is the CASE_MANAGER is refused
+        too: its stub Invite shows its case's own summary
+        (:class:`RefuseCaseManagerChosenSummaryNode`, CM-17-020).
         """
+        request = cast(InviteActorToCaseTriggerRequest, self._request)
+        chosen_summary = (
+            [
+                self._seeded_with_case(
+                    RefuseCaseManagerChosenSummaryNode(self._result_out)
+                )
+            ]
+            if request.stub_summary is not None
+            else []
+        )
         return [
             *super()._input_lookups(),
+            *chosen_summary,
             self._seeded_with_case(RequireAskableInviteNode(self._result_out)),
             self._seeded_with_case(
                 FindInviteeReportStatementsNode(self._result_out)
