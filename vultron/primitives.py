@@ -177,7 +177,18 @@ class UniqueBy:
 
 def _exact_share(v: object) -> object:
     """A float as the decimal it was written as, so ``0.1`` is one-tenth
-    and not the binary fraction nearest it; anything else as given."""
+    and not the binary fraction nearest it; anything else as given.
+
+    Raises:
+        ValueError: When *v* is a boolean, which a YAML ``true`` gives and
+            which is no share.
+    """
+    if isinstance(v, bool):
+        # pydantic reports a ValueError as a validation error; a TypeError
+        # would escape it.
+        raise ValueError(  # noqa: TRY004 — pydantic validator, see above
+            "a share is a number, not a boolean"
+        )
     if isinstance(v, float):
         return Fraction(str(v))
     return v

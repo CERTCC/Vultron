@@ -135,6 +135,23 @@ def test_a_shadow_share_out_of_range_is_refused(
         ShadowConfig.model_validate(setting)
 
 
+@pytest.mark.spec("CEH-09-022")
+@pytest.mark.spec("CEH-09-027")
+@pytest.mark.parametrize("field", ["small_extension_share", "quorum_share"])
+@pytest.mark.parametrize(
+    "value",
+    [float("inf"), float("nan"), True, -0.1, "abc"],
+    ids=["inf", "nan", "boolean", "negative", "not_a_number"],
+)
+def test_a_value_that_is_no_share_is_refused(
+    field: str, value: object
+) -> None:
+    """A YAML ``true`` is no share, nor is an endless or undefined float,
+    a negative one or text that is not a number."""
+    with pytest.raises(ValidationError):
+        ExtensionShares.model_validate({field: value})
+
+
 @pytest.mark.spec("CEH-09-030")
 def test_the_settings_are_named_for_the_shadow_section() -> None:
     assert SHADOW_SMALL_EXTENSION_SHARE_ENV_VAR == (
