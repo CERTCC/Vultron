@@ -75,6 +75,23 @@ groups:
       records, and assert that the report's Offer provenance still reaches the canonical
       ledger entry, carried by the `Create(CaseProposal)` alone. The CaseActor thus
       needs nothing from the receiver's store, which a separate host would not give it.
+      An integration test,
+      `test/core/use_cases/received/test_flows_run_the_same_on_one_host_or_many.py::test_a_flow_ends_the_same_on_one_host_or_one_host_per_actor`,
+      runs fifteen Case Owner flows twice, one store per actor: once with every actor
+      under one authority, so a tree could open a sibling's store, and once with an
+      authority per actor, as on separate hosts. Each flow is the Owner's trigger, its
+      delivery to the CASE_MANAGER, and the delivery of what the CASE_MANAGER then sends
+      each replica. The flows are add note, participant status, report and object,
+      remove and reinstate participant, invite actor, offer participant role, engage,
+      defer, and propose, revise, accept, reject and terminate embargo. It asserts that
+      each flow ends the same in both runs: the same delivery outcomes, and the same
+      case and ledger at every actor. It also asserts that every replica holds the
+      CASE_MANAGER's case and ledger.
+      `test_the_host_per_actor_deployment_refuses_a_sibling_store` in the same file
+      asserts that the second deployment refuses to open another actor's store. The
+      two-deployment run covers the Case Owner's case-changing flows; report validation,
+      which sets up the CaseActor, and an invitee's answers are not run in both
+      deployments.
     adr:
     - ADR-0073
     stories:
@@ -96,7 +113,12 @@ groups:
       CASE_MANAGER's own store, sends a proposal whose inline profile carries no policy,
       and asserts that the case's embargo takes the protocol default: the CASE_MANAGER
       reads the Case Owner's information from the message, not from a store the message
-      did not carry.
+      did not carry. `test_a_flow_ends_the_same_on_one_host_or_one_host_per_actor` in
+      `test/core/use_cases/received/test_flows_run_the_same_on_one_host_or_many.py`
+      records every store an actor opens for another actor across fifteen Case Owner
+      flows, each run with all actors co-located and with an actor per host. It asserts
+      that none is opened, and that every replica ends holding the CASE_MANAGER's case
+      and ledger. What reaches a replica therefore reaches it as a delivered message.
     relationships:
     - rel_type: implements
       spec_id: PCR-01-003
@@ -342,14 +364,17 @@ groups:
       other replicas never learn of the change and the owner's copy then disagrees with
       the canonical case.
     verification: >-
-      An integration test,
-      `test/core/use_cases/received/test_replica_writes_through_the_case_manager.py::test_the_owner_asks_the_case_manager_and_leaves_its_own_copy_alone`,
-      runs six case-changing triggers of a Case Owner that is not the CASE_MANAGER
-      (add note, add participant status, add report, remove participant, revise embargo,
-      terminate embargo), one store per actor, and asserts that the Owner's case file
-      is unchanged and that everything the trigger sent is addressed to the
+      Integration tests run the case-changing triggers of a Case Owner that is not the
+      CASE_MANAGER, one store per actor.
+      `test/core/use_cases/received/test_replica_writes_through_the_case_manager.py::test_the_owner_asks_the_case_manager_and_leaves_its_own_copy_alone`
+      runs add note, add participant status, add report, remove participant, revise
+      embargo and terminate embargo.
+      `test/core/use_cases/received/test_owner_triggers_write_through_the_case_manager.py::test_the_owners_other_triggers_ask_the_case_manager_and_leave_its_copy_alone`
+      runs propose, accept and reject embargo, invite actor, reinstate participant, add
+      object, offer participant role, engage and defer. Each asserts that the Owner's
+      case file is unchanged and that everything the trigger sent is addressed to the
       CASE_MANAGER alone.
-      `test_the_owners_stub_summary_trigger_is_refused_and_writes_nothing` in the same
+      `test_the_owners_stub_summary_trigger_is_refused_and_writes_nothing` in the first
       file runs the demo set-stub-summary trigger as that Owner and asserts that it is
       refused, and that the Owner's case file and outbox are unchanged.
     stories:

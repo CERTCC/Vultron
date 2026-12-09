@@ -23,218 +23,49 @@ what its recipient was never sent (AKM-02-001).
 """
 
 import json
-from collections.abc import Callable
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
 from test.support.act_runner import run_in_act
 from test.support.addressing import addressees
-from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
-from test.support.use_case_ports import use_case_ports
-from vultron.adapters.driven.clock import SystemClock
-from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
-from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
-from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.models._helpers import _as_id
-from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.note import VultronNote
 from vultron.core.models.use_case_result import HandlerDisposition
-from vultron.core.states.rm import RM
 from vultron.core.sync_helpers import ledger_tail_position
-from vultron.core.use_cases.triggers._base import SvcBTTriggerBase
-from vultron.core.use_cases.triggers.case import (
-    SvcAddParticipantStatusUseCase,
-    SvcAddReportToCaseUseCase,
-    SvcRemoveParticipantUseCase,
-    SvcSetStubSummaryUseCase,
-)
-from vultron.core.use_cases.triggers.embargo import (
-    SvcProposeEmbargoRevisionUseCase,
-    SvcTerminateEmbargoUseCase,
-)
-from vultron.core.use_cases.triggers.note import SvcAddNoteToCaseUseCase
-from vultron.core.use_cases.triggers.requests import (
-    AddNoteToCaseTriggerRequest,
-    AddParticipantStatusTriggerRequest,
-    AddReportToCaseTriggerRequest,
-    ProposeEmbargoRevisionTriggerRequest,
-    RemoveParticipantTriggerRequest,
-    SetStubSummaryTriggerRequest,
-    TerminateEmbargoTriggerRequest,
-)
 from vultron.errors import VultronValidationError
-from vultron.wire.as2.vocab.base.objects.actors import as_Service
-from vultron.wire.as2.vocab.objects.vulnerability_report import (
-    as_VulnerabilityReport,
-)
 
 from ._ledger_network import BYSTANDER, MANAGER, OWNER, LedgerNetwork
-
-#: The trigger an Owner runs against its own store, built from that store.
-type OwnerTrigger = Callable[[SqliteDataLayer, str], SvcBTTriggerBase[Any]]
-
-
-def _network(case_id: str) -> LedgerNetwork:
-    """A network whose Owner store holds the Owner's own actor record.
-
-    A trigger reads its executing actor from its own store; the network
-    seeds only the replicated case file there.
-    """
-    net = LedgerNetwork(case_id)
-    net.stores[OWNER].save(make(as_Service, id_=OWNER, name="Case Owner"))
-    return net
-
-
-def _ports(dl: SqliteDataLayer) -> dict[str, Any]:
-    return {
-        "trigger_activity": TriggerActivityAdapter(dl),
-        "sync_port": SyncActivityAdapter(dl),
-        "wire_render_port": As2WireRenderAdapter(),
-        "clock": SystemClock(),
-    }
-
-
-def _add_note(dl: SqliteDataLayer, case_id: str) -> SvcAddNoteToCaseUseCase:
-    return SvcAddNoteToCaseUseCase(
-        dl,
-        AddNoteToCaseTriggerRequest(
-            actor_id=OWNER,
-            case_id=case_id,
-            note_name="Workaround",
-            note_content="Is a workaround available?",
-        ),
-        trigger_activity=TriggerActivityAdapter(dl),
-        **use_case_ports(dl),
-        clock=SystemClock(),
-    )
-
-
-def _add_status(
-    dl: SqliteDataLayer, case_id: str
-) -> SvcAddParticipantStatusUseCase:
-    return SvcAddParticipantStatusUseCase(
-        dl,
-        AddParticipantStatusTriggerRequest(
-            actor_id=OWNER, case_id=case_id, rm_state=RM.RECEIVED
-        ),
-        trigger_activity=TriggerActivityAdapter(dl),
-        **use_case_ports(dl),
-        clock=SystemClock(),
-    )
-
-
-def _add_report(
-    dl: SqliteDataLayer, case_id: str
-) -> SvcAddReportToCaseUseCase:
-    report = make(
-        as_VulnerabilityReport,
-        name="Second report",
-        content="Another path to the same flaw",
-        attributed_to=OWNER,
-    )
-    dl.save(report)
-    return SvcAddReportToCaseUseCase(
-        dl,
-        AddReportToCaseTriggerRequest(
-            actor_id=OWNER, case_id=case_id, report_id=report.id_
-        ),
-        **_ports(dl),
-    )
-
-
-def _remove_participant(
-    dl: SqliteDataLayer, case_id: str
-) -> SvcRemoveParticipantUseCase:
-    return SvcRemoveParticipantUseCase(
-        dl,
-        RemoveParticipantTriggerRequest(
-            actor_id=OWNER, case_id=case_id, participant_actor_id=BYSTANDER
-        ),
-        **_ports(dl),
-    )
-
-
-def _revise_embargo(
-    dl: SqliteDataLayer, case_id: str
-) -> SvcProposeEmbargoRevisionUseCase:
-    return SvcProposeEmbargoRevisionUseCase(
-        dl,
-        ProposeEmbargoRevisionTriggerRequest(
-            actor_id=OWNER, case_id=case_id, end_time=days_from_now(30)
-        ),
-        **_ports(dl),
-    )
-
-
-def _terminate_embargo(
-    dl: SqliteDataLayer, case_id: str
-) -> SvcTerminateEmbargoUseCase:
-    return SvcTerminateEmbargoUseCase(
-        dl,
-        TerminateEmbargoTriggerRequest(actor_id=OWNER, case_id=case_id),
-        **_ports(dl),
-    )
-
-
-def _set_stub_summary(
-    dl: SqliteDataLayer, case_id: str
-) -> SvcSetStubSummaryUseCase:
-    return SvcSetStubSummaryUseCase(
-        dl,
-        SetStubSummaryTriggerRequest(
-            actor_id=OWNER, case_id=case_id, stub_summary="A flaw in a widget"
-        ),
-        **_ports(dl),
-    )
-
-
-def _case_file(dl: SqliteDataLayer, case_id: str) -> dict[str, Any]:
-    """The case and every record it names in *dl*, as stored."""
-    case = cast(VulnerabilityCase, dl.read(case_id))
-    named = [
-        case_id,
-        *(str(p) for p in case.actor_participant_index.values()),
-        *(entry.id_ for entry in case.embargo_register),
-        *(str(_as_id(n)) for n in case.notes),
-        *(str(_as_id(r)) for r in case.vulnerability_reports),
-    ]
-    records = {record_id: dl.read(record_id) for record_id in named}
-    return {
-        record_id: record.model_dump(mode="json")
-        for record_id, record in records.items()
-        if record is not None
-    }
-
-
-def _new_bodies(dl: SqliteDataLayer, before: set[str]) -> list[dict[str, Any]]:
-    """The sealed bodies of the outbox items *dl* queued since *before*."""
-    bodies = []
-    for activity_id in dl.outbox_list():
-        if activity_id in before:
-            continue
-        body = read_sealed_body_dict(dl, activity_id)
-        assert body is not None, f"'{activity_id}' was never sealed"
-        bodies.append(body)
-    return bodies
+from ._owner_triggers import (
+    OwnerTrigger,
+    add_note,
+    add_report,
+    add_status,
+    case_file,
+    new_bodies,
+    owner_network,
+    remove_participant,
+    revise_embargo,
+    set_stub_summary,
+    terminate_embargo,
+)
 
 
 @pytest.mark.spec("PCR-03-002")
 @pytest.mark.parametrize(
     "trigger",
     [
-        pytest.param(_add_note, id="note"),
-        pytest.param(_add_status, id="participant-status"),
-        pytest.param(_add_report, id="add-report"),
-        pytest.param(_remove_participant, id="remove-participant"),
-        pytest.param(_revise_embargo, id="revise-embargo"),
-        pytest.param(_terminate_embargo, id="terminate-embargo"),
+        pytest.param(add_note, id="note"),
+        pytest.param(add_status, id="participant-status"),
+        pytest.param(add_report, id="add-report"),
+        pytest.param(remove_participant, id="remove-participant"),
+        pytest.param(revise_embargo, id="revise-embargo"),
+        pytest.param(terminate_embargo, id="terminate-embargo"),
     ],
 )
 def test_the_owner_asks_the_case_manager_and_leaves_its_own_copy_alone(
@@ -248,15 +79,15 @@ def test_the_owner_asks_the_case_manager_and_leaves_its_own_copy_alone(
     copied, so a trigger that writes it first leaves the Owner holding a
     case no other replica holds.
     """
-    net = _network("https://example.org/cases/owner-asks-the-manager")
+    net = owner_network("https://example.org/cases/owner-asks-the-manager")
     dl = net.stores[OWNER]
-    before = _case_file(dl, net.case_id)
+    before = case_file(dl, net.case_id)
     queued_before = set(dl.outbox_list())
 
     run_in_act(trigger(dl, net.case_id))
 
-    assert _case_file(dl, net.case_id) == before
-    sent = _new_bodies(dl, queued_before)
+    assert case_file(dl, net.case_id) == before
+    sent = new_bodies(dl, queued_before)
     assert sent, "the trigger sent the CASE_MANAGER nothing to record"
     assert all(set(addressees(body)) == {MANAGER} for body in sent), [
         set(addressees(body)) for body in sent
@@ -274,15 +105,15 @@ def test_the_owners_stub_summary_trigger_is_refused_and_writes_nothing() -> (
     The Owner names the summary its own Invite shows in that Invite's
     request instead (CM-17-020).
     """
-    net = _network("https://example.org/cases/owner-stub-summary-refused")
+    net = owner_network("https://example.org/cases/owner-stub-summary-refused")
     dl = net.stores[OWNER]
-    before = _case_file(dl, net.case_id)
+    before = case_file(dl, net.case_id)
     queued_before = set(dl.outbox_list())
 
     with pytest.raises(VultronValidationError, match="CASE_MANAGER"):
-        run_in_act(_set_stub_summary(dl, net.case_id))
+        run_in_act(set_stub_summary(dl, net.case_id))
 
-    assert _case_file(dl, net.case_id) == before
+    assert case_file(dl, net.case_id) == before
     assert set(dl.outbox_list()) == queued_before
 
 
@@ -291,8 +122,8 @@ def _owner_note_reaches_the_case_manager(net: LedgerNetwork) -> str:
     note's id."""
     dl = net.stores[OWNER]
     queued_before = set(dl.outbox_list())
-    result = run_in_act(_add_note(dl, net.case_id))
-    sent = _new_bodies(dl, queued_before)
+    result = run_in_act(add_note(dl, net.case_id))
+    sent = new_bodies(dl, queued_before)
     assert sent, "the Owner's note trigger sent nothing"
     for _type, verdict in net.deliver(OWNER, to=MANAGER):
         assert verdict.disposition is HandlerDisposition.APPLIED, (
@@ -313,13 +144,15 @@ def test_a_peer_learns_of_the_owners_note_only_from_the_ledger_broadcast() -> (
     The note is not on the bystander's replica until that broadcast is
     delivered, so no other channel carried it there.
     """
-    net = _network("https://example.org/cases/peer-learns-from-the-ledger")
+    net = owner_network(
+        "https://example.org/cases/peer-learns-from-the-ledger"
+    )
     owner_dl = net.stores[OWNER]
     queued_before = set(owner_dl.outbox_list())
 
     note_id = _owner_note_reaches_the_case_manager(net)
 
-    owner_sent = _new_bodies(owner_dl, queued_before)
+    owner_sent = new_bodies(owner_dl, queued_before)
     assert [set(addressees(body)) for body in owner_sent] == [{MANAGER}]
     assert note_id not in [str(_as_id(n)) for n in net.case(BYSTANDER).notes]
     assert net.stores[BYSTANDER].read(note_id) is None
@@ -350,7 +183,7 @@ def test_everything_the_case_manager_sends_names_the_case_as_context() -> None:
     does not hold, so the CASE_MANAGER both broadcasts the note's entry to
     every participant and sends the Owner a full copy of the case.
     """
-    net = _network("https://example.org/cases/manager-sends-context")
+    net = owner_network("https://example.org/cases/manager-sends-context")
     owner_dl = net.stores[OWNER]
     owner_dl.create(
         make(
@@ -376,7 +209,7 @@ def test_everything_the_case_manager_sends_names_the_case_as_context() -> None:
     verdict = net.receive(MANAGER, body)
 
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
-    sent = _new_bodies(manager_dl, queued_before)
+    sent = new_bodies(manager_dl, queued_before)
     kinds = {
         (body["type"], (body.get("object") or {}).get("type")) for body in sent
     }
@@ -398,7 +231,7 @@ def test_the_case_manager_carries_inline_what_a_peer_was_never_sent() -> None:
     received; it records provenance the bystander does not act on, so it is
     not knowledge the CASE_MANAGER assumes (AKM-02-007).
     """
-    net = _network("https://example.org/cases/carry-what-was-never-sent")
+    net = owner_network("https://example.org/cases/carry-what-was-never-sent")
     bystander_dl = net.stores[BYSTANDER]
     manager_dl = net.stores[MANAGER]
     queued_before = set(manager_dl.outbox_list())
@@ -407,7 +240,7 @@ def test_the_case_manager_carries_inline_what_a_peer_was_never_sent() -> None:
 
     to_bystander = [
         body
-        for body in _new_bodies(manager_dl, queued_before)
+        for body in new_bodies(manager_dl, queued_before)
         if BYSTANDER in set(addressees(body))
     ]
     assert to_bystander, "the CASE_MANAGER sent the bystander nothing"
