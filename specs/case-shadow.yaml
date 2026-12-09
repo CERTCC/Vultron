@@ -1528,14 +1528,12 @@ groups:
       or moves to a higher zone, each desideratum the rule names that is in play
       before the option.
     rationale: >-
-      The check reads the goal-by-goal judgement, not the bands. It reads zones, as
-      beats ranks them and the no-harm test reads a fall (SHD-03-010, SHD-03-011):
-      a "+" inside a zone keeps its mark but raises nothing. A named desideratum
-      that is already met, broken or no longer applies cannot be moved by any
-      option, so it is shown and not checked. Where the step is forced, the state
-      machines allow no such option, the chance model holds no step for it, or the
-      rule names no desideratum or names the terms goal, the check is not made and
-      says why.
+      The check reads the goal-by-goal judgement by zones, as the no-harm test
+      does (SHD-03-011): a "+" inside a zone raises nothing. No option can move a
+      named desideratum already met, broken or no longer applying, so it is shown
+      and not checked. Where the step is forced, the option is not allowed or has
+      no chance-model step, or the rule names no desideratum or the terms goal,
+      the check is not made and says why.
     relationships:
     - rel_type: refines
       spec_id: SHD-05-040
