@@ -63,7 +63,7 @@ def _imports_from_use_cases(path: str) -> list[str]:
 
 
 def test_common_py_no_use_cases_import() -> None:
-    """common.py must not import _as_id from use_cases._helpers (BT-IDM-02 violation)."""
+    """common.py must not import _as_id from use_cases._helpers (BT-22-003 violation)."""
     path = "vultron/core/behaviors/case/nodes/participant/common.py"
     violations = _imports_from_use_cases(path)
     assert violations == [], (

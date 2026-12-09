@@ -15,8 +15,9 @@
 
 
 """The scoreboard: the case's standing, each state on a small map of its
-state machine (#6674), its participants, desiderata and case advice, and
-the action rules beside the bands (ADR-0216).
+state machine (#6674), its participants, desiderata and case advice, the
+action rules beside the bands (ADR-0216), and its path preferences
+(ADR-0182).
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from collections.abc import Mapping, Sequence
 
 import streamlit as st
 
+from vultron.measure.action_rules import TermsReading
 from vultron.measure.advice import case_advice
 from vultron.measure.standing import ParticipantStanding
 from vultron.shadow.analysis import CaseAnalysis
@@ -32,6 +34,7 @@ from vultron.shadow.dashboard import minimap, view
 from vultron.shadow.dashboard.page.action_rules import _show_action_rules
 from vultron.shadow.dashboard.page.advice import _show_advice
 from vultron.shadow.dashboard.page.common import _table
+from vultron.shadow.dashboard.page.preferences import _show_path_preferences
 
 #: What the scoreboard says when the ledger does not prove its end.
 END_UNCONFIRMED_NOTE = (
@@ -40,11 +43,17 @@ END_UNCONFIRMED_NOTE = (
 )
 
 
-def _show_standing(analysis: CaseAnalysis, past_point: bool) -> None:
+def _show_standing(
+    analysis: CaseAnalysis,
+    past_point: bool,
+    terms: TermsReading | None = None,
+) -> None:
     """The scoreboard of *analysis*'s standing.
 
     At a *past_point* the case is known to have moved on, so the page does
-    not hedge that it may have: the point note says how far.
+    not hedge that it may have: the point note says how far.  *terms* is
+    the whole case's terms marks at the point, which the terms-goal action
+    rules are judged on (SHD-06-009).
     """
     standing = analysis.standing
     if standing is None:
@@ -95,7 +104,13 @@ def _show_standing(analysis: CaseAnalysis, past_point: bool) -> None:
         for entry in analysis.missing:
             st.markdown(f"- {view.missing_entry_text(entry)}")
     _show_advice(case_advice(standing), names)
-    _show_action_rules(standing, names)
+    _show_action_rules(standing, names, terms=terms)
+    assert standing.path_preferences is not None, (
+        "a record with no gap has path preferences"
+    )
+    _show_path_preferences(
+        standing.path_preferences, names, analysis.outlive_allowance
+    )
 
 
 def _show_minimap(state_map: minimap.Minimap) -> None:

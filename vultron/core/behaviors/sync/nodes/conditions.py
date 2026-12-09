@@ -186,9 +186,9 @@ class CheckLedgerFreshnessNode(DataLayerConditionWithPorts):
 
     When the gate fails (not fresh), a WARNING is emitted that includes the
     staleness reason, surfacing the explicit stale-or-catching-up condition
-    required by SYNC-10-002.  This FAILURE result blocks or defers any
-    protocol-significant case action that depends on ledger freshness per
-    SYNC-10-001.
+    required by SYNC-10-002.  This FAILURE result blocks or defers each
+    action the catch-up gate holds: the CASE_MANAGER's own ledger commits and
+    a participant's reply to a full-case Invite (SYNC-10-001, SYNC-10-004).
 
     The case comes only from the ``/case_id`` input port (BTND-01-006); a
     tree that names it at build time seeds the port with

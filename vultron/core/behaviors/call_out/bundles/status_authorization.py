@@ -27,15 +27,25 @@ singletons:
 The matching STOCHASTIC singleton lives in the simulation layer
 (:data:`vultron.demo.fuzzer.bundles.status_authorization.STATUS_AUTHORIZATION_STOCHASTIC`).
 
-The one field backs the one authorization gate of the received-side
+The two fields back the one authorization gate of the received-side
 CaseStatus canonicalization model (ADR-0046, ADR-0166):
 
+- ``verify_public_state_evidence_factory`` — the
+  ``VerifyPublicStateEvidence`` Evaluator call-out, which runs after the
+  presence rule and before the adoption call-out.  It decides whether the
+  evidence a non-owner's new P, X or A claim links supports the claim; *no*
+  declines the claim (RSH-07-009).  Every core bundle defaults it to
+  answer verified, the prototype's placeholder for a real check
+  (RSH-07-010).
 - ``status_adoption_gate_factory`` — StatusAdoptionGate, the
   ``CaseOwnerApprovesStatusUpdate`` Evaluator call-out inside the
   ``StatusAdoptionGate`` Fallback in ``add_participant_status_tree``.  Decides
   whether a non-owner participant's reported CaseStatus is adopted as
-  canonical (RSH-01).  Adopting a P, X or A value also authorizes the embargo
-  teardown that value calls for, so no second gate asks again (ADR-0166).
+  canonical (RSH-01).  It is asked only for a claim that links its
+  evidence and whose evidence the verification call-out answers is
+  verified: the gate declines any other first (RSH-07-009, RSH-07-010).
+  Adopting a P, X or A value also authorizes the embargo teardown that
+  value calls for, so no second gate asks again (ADR-0166).
 
 Security-significant gate exception (ADR-0076): the gate controls unilateral
 state change, so the DETERMINISTIC default MUST be ``RequireCaseOwnerApproval``
@@ -59,9 +69,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from vultron.core.behaviors.call_out.bundles.base import CallOutBundle
+from vultron.core.behaviors.call_out.capabilities.status_authorization import (
+    VerifyPublicStateEvidenceCapability,
+)
 from vultron.core.behaviors.call_out.nodes import (
     AlwaysSucceed,
     RequireCaseOwnerApprovalNode,
+    always_succeed_as,
 )
 from vultron.core.behaviors.call_out.protocol import CallOutBackendFactory
 
@@ -70,8 +84,11 @@ from vultron.core.behaviors.call_out.protocol import CallOutBackendFactory
 class StatusAuthorizationCallOutBundle(CallOutBundle):
     """Call-out backend bundle for the received-side status authorization domain.
 
-    The one field maps to the adoption gate (ADR-0046):
+    The two fields map to the adoption gate (ADR-0046):
 
+    - ``verify_public_state_evidence_factory`` → the
+      ``VerifyPublicStateEvidence`` Evaluator call-out, asked for a claim
+      that links its evidence, before the adoption call-out (RSH-07-009).
     - ``status_adoption_gate_factory`` → the ``CaseOwnerApprovesStatusUpdate``
       Evaluator call-out in
       :func:`~vultron.core.behaviors.status.add_participant_status_tree.add_participant_status_tree`
@@ -80,9 +97,23 @@ class StatusAuthorizationCallOutBundle(CallOutBundle):
     The adoption also authorizes the embargo teardown an adopted P, X or A
     value calls for; the bundle has no teardown gate (ADR-0166).
 
-    It defaults to ``RequireCaseOwnerApprovalNode`` (conservative: blocks
-    until Case Owner approves).  Use :data:`STATUS_AUTHORIZATION_PERMISSIVE`
-    for demos and trusted-participant deployments (RSH-07-003, ADR-0076).
+    The adoption gate defaults to ``RequireCaseOwnerApprovalNode``
+    (conservative: blocks until Case Owner approves).  No bundle's adoption
+    call-out reaches a claim that links no evidence, or whose evidence the
+    verification call-out answers is not verified: the gate declines it
+    first (RSH-07-009, RSH-07-010).
+    Use :data:`STATUS_AUTHORIZATION_PERMISSIVE` for demos and
+    trusted-participant deployments (RSH-07-003, ADR-0076).
+    """
+
+    verify_public_state_evidence_factory: CallOutBackendFactory = field(
+        default=always_succeed_as(VerifyPublicStateEvidenceCapability)
+    )
+    """VerifyPublicStateEvidence (Evaluator): the ceiling, AlwaysSucceed.
+
+    The prototype's placeholder for a real check of the evidence answers
+    verified, so a claim that links its evidence goes on to the adoption
+    call-out (RSH-07-010).  A deployment injects its check here.
     """
 
     status_adoption_gate_factory: CallOutBackendFactory = field(
@@ -97,7 +128,12 @@ RequireCaseOwnerApprovalNode (ADR-0076, RSH-07-001)."""
 STATUS_AUTHORIZATION_PERMISSIVE = StatusAuthorizationCallOutBundle(
     status_adoption_gate_factory=AlwaysSucceed,
 )
-"""Permissive bundle: the adoption gate uses AlwaysSucceed.
+"""Permissive bundle: the adoption gate's call-out uses AlwaysSucceed.
+
+A non-owner's claim with no supporting evidence, or with evidence the
+verification call-out answers is not verified, is still declined, ahead of
+the adoption call-out (RSH-07-009, RSH-07-010).  The verification keeps its
+default, which answers verified.
 
 MUST be explicitly configured — never the default (RSH-07-003, ADR-0076).
 Suitable for demos and trusted-participant deployments only.

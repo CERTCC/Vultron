@@ -1,0 +1,175 @@
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+
+"""The goal-by-goal comparison against the pathology cases (ADR-0235, #7154).
+
+:data:`FAILS` records, for each restated pathology
+(:mod:`test.measure.advice.goal_pathologies`), the cases the comparison
+fails and the requirement each failure challenges; the test asserts the
+recorded set exactly, so a change in the comparison or in the chance model
+shows here.  :data:`BUILT_CASES` names the case built for a pathology that no
+case of the corpus tests, and :data:`BUILT_FAILS` the built cases that fail.
+The results table of ``docs/research/goal_by_goal_pathologies.md`` must show
+these counts, and
+:func:`test_the_results_page_shows_the_recorded_counts` holds it to them.
+"""
+
+import re
+from fractions import Fraction
+from pathlib import Path
+
+import pytest
+
+from test.measure.advice.cases import CASES
+from test.measure.advice.goal_pathologies import (
+    GOAL_PATHOLOGIES,
+    GoalPathology,
+)
+from test.measure.advice.pathologies import ALL_CASES
+from vultron.measure.advice.goals import GoalJudgment
+from vultron.measure.advice.judgment import (
+    Group,
+    OptionJudgment,
+    advise_judgments,
+    beats,
+    is_no_harm,
+)
+from vultron.measure.baselines import VendorDesideratum, scope_desiderata
+from vultron.measure.standing import DesideratumStatus
+
+_WITH_EMBARGO = frozenset(
+    {
+        "ready-unready embargo",
+        "unready-unready embargo",
+        "ready-unready-unaware embargo",
+        "deployed-ready-unready-unaware embargo",
+        "ready-unready embargo, three coordinator options",
+    }
+)
+
+FAILS: dict[str, tuple[frozenset[str], str]] = {
+    # The chance model gives an embargo revision no effect (#6492), so the
+    # extension moves no desideratum.  With an unaware vendor the notice
+    # beats it; otherwise it is neutral.  Either way it is shown after
+    # publication now, a trade-off that nothing beats.
+    "P2": (_WITH_EMBARGO, "SHD-03-011"),
+}
+"""The cases each pathology fails, and the requirement the failure challenges;
+a pathology not listed fails none."""
+
+BUILT_CASES: dict[str, str] = {
+    # No option of the corpus beats a no-harm option.
+    "P4": "test_p4_holds_in_a_case_built_for_it",
+}
+"""The pathologies no case of the corpus tests: each is held by a case built
+for it, with the test that builds it."""
+
+BUILT_FAILS: dict[str, str] = {}
+"""The pathologies of :data:`BUILT_CASES` whose built case fails, with the
+requirement the failure challenges; a pathology not listed passes."""
+
+_PAGE = Path(__file__).parents[3] / "docs/research/goal_by_goal_pathologies.md"
+_ROW = re.compile(
+    r"^\| (P\d) \| (\d+) \| (\d+) \| (holds|fails|none) \|$", re.M
+)
+
+
+@pytest.mark.parametrize("pathology", GOAL_PATHOLOGIES, ids=lambda p: p.name)
+def test_each_restated_pathology_has_a_case_that_tests_it_or_says_why_not(
+    pathology: GoalPathology,
+) -> None:
+    tested = any(pathology.witness(c) for c in ALL_CASES)
+    assert tested is (pathology.name not in BUILT_CASES)
+
+
+@pytest.mark.spec("SHD-03-013")
+@pytest.mark.parametrize("pathology", GOAL_PATHOLOGIES, ids=lambda p: p.name)
+def test_the_comparison_fails_only_its_recorded_cases(
+    pathology: GoalPathology,
+) -> None:
+    failed = {
+        case.name: lines
+        for case in ALL_CASES
+        if (lines := pathology.check(case))
+    }
+    recorded, _ = FAILS.get(pathology.name, (frozenset(), ""))
+    assert set(failed) == recorded, failed
+
+
+def test_each_recorded_failure_cites_an_advice_requirement() -> None:
+    cited = [spec for _, spec in FAILS.values()] + list(BUILT_FAILS.values())
+    assert all(spec.startswith("SHD-03-") for spec in cited)
+    assert BUILT_FAILS.keys() <= BUILT_CASES.keys()
+    assert all(name in globals() for name in BUILT_CASES.values())
+
+
+def _built(name: str) -> str:
+    if name not in BUILT_CASES:
+        return "none"
+    return "fails" if name in BUILT_FAILS else "holds"
+
+
+@pytest.mark.spec("SHD-03-013")
+def test_the_results_page_shows_the_recorded_counts() -> None:
+    rows = {m[1]: m.groups()[1:] for m in _ROW.finditer(_PAGE.read_text())}
+    expected = {
+        p.name: (
+            str(len(FAILS.get(p.name, (frozenset(), ""))[0])),
+            str(sum(p.witness(c) for c in ALL_CASES)),
+            _built(p.name),
+        )
+        for p in GOAL_PATHOLOGIES
+    }
+    assert rows == expected
+
+
+def _key(index: int) -> VendorDesideratum:
+    return VendorDesideratum(scope_desiderata()[index], 1)
+
+
+def _in_play(index: int, likelihood: Fraction) -> GoalJudgment:
+    _s = DesideratumStatus.IN_PLAY
+    return GoalJudgment(_key(index), _s, _s, likelihood, Fraction(1, 2))
+
+
+@pytest.mark.spec("SHD-03-011")
+def test_p4_holds_in_a_case_built_for_it() -> None:
+    """P4 holds where an option meets one desideratum and lowers another
+    inside its zone.
+
+    The comparison and the no-harm test both read zones (SHD-03-010,
+    SHD-03-011), so the fall inside a zone is no harm: the option is no-harm,
+    and the no-harm option it beats is shown below it.
+    """
+    met = DesideratumStatus.MET
+    options = CASES[0].options
+    raises = OptionJudgment(
+        options[0], (_in_play(0, Fraction(6, 10)), _in_play(1, Fraction(1, 2)))
+    )
+    meets_and_lowers = OptionJudgment(
+        options[1],
+        (
+            GoalJudgment(_key(0), met, DesideratumStatus.IN_PLAY),
+            _in_play(1, Fraction(4, 10)),
+        ),
+    )
+    assert beats(meets_and_lowers, raises)
+    assert is_no_harm(raises)
+    assert is_no_harm(meets_and_lowers)
+    assert meets_and_lowers.gives_up == (meets_and_lowers.goals[1],)
+    placed = {
+        a.judgment: a.group
+        for a in advise_judgments([raises, meets_and_lowers])
+    }
+    assert placed[raises] is Group.BEATEN
+    assert placed[meets_and_lowers] is Group.NO_HARM

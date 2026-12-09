@@ -176,8 +176,29 @@ groups:
       consequences, every implementation that receives the same event does the same
       work. The only exception is a point where the actor must wait for a decision
       (EDF-04).
-    verification: Integration tests in `test/demo/` confirm that injecting a primary event causes all expected cascade
-      consequences (state changes, outbox activities) without any manual intermediate trigger steps.
+    verification: >-
+      `test/core/use_cases/received/test_edf03_cascade_from_one_delivery.py` makes no
+      call but one delivery. In `test_a_public_report_cascades_from_its_delivery_alone`
+      the Case Owner reports to the CASE_MANAGER that the vul is public while an embargo
+      is active. The test asserts that this delivery alone sets the case status to P,
+      ends the embargo (EM `EXITED`), commits the expected ledger entries, and queues
+      each entry and the embargo-ending notice for every participant.
+      `test_a_replica_completes_the_cascade_from_the_broadcast_alone` asserts that a
+      replica reaches the same EM and CS state from the CASE_MANAGER's broadcast alone.
+      In `test/core/use_cases/received/test_edf03_cascades_beyond_disclosure.py`,
+      `test_the_owners_activation_cascades_from_its_delivery_alone` asserts that one
+      delivery of the owner's activation of a revision activates it, supersedes the
+      embargo in force, and queues every committed entry for each participant, and that
+      a replica reaches the same register from the broadcast alone.
+      `test_a_recommendation_cascades_to_the_owners_decision_and_stops` asserts that a
+      recommendation's delivery runs up to the Case Owner's decision, sending the owner
+      an `Offer(CaseParticipant)` and nothing to the recommended actor, and that the
+      owner's `Accept` alone then runs the rest, up to the Invite.
+      `test_a_non_owners_public_report_stops_at_the_owners_approval` asserts that under
+      the default status-authorization bundle a non-owner's public report stops at the
+      Case Owner's approval call-out, with no case status adopted and no embargo
+      teardown. No test checks that the cascade resumes from that call-out, which has no
+      approval round-trip yet (#2885).
     stories:
     - story_2026_060
     - story_2022_106

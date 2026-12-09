@@ -137,6 +137,7 @@ def test_the_received_offer_is_ledgered_and_fanned_out_before_it_is_forwarded() 
 
 
 @pytest.mark.spec("CM-20-003")
+@pytest.mark.spec("CM-16-001")
 def test_a_coordinators_suggestion_goes_to_the_case_manager_inbox() -> None:
     """The Coordinator's ``Offer(Actor)`` is addressed to the CASE_MANAGER
     alone, and reaches the Case Owner only as the CASE_MANAGER's forward.

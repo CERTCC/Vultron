@@ -151,14 +151,14 @@ Do not edit by hand: change the case advice and the authored action rules, then 
 | Rule 53 | any | Escalate deployment priority | unscored rule: the action changes no state here | `.Fd..A` |
 | Rule 54 | any | Negotiate or establish disclosure embargo (em.propose) | agreement | `..dpxa` · EM NONE |
 | Rule 55 | CASE_OWNER | Negotiate or establish disclosure embargo (em.accept) | agreement | `..d...` · EM PROPOSED |
-| Rule 56 | CASE_OWNER | Negotiate or establish disclosure embargo (em.reject) | unscored rule: not measured: the rule names no desideratum; its reason: Coordination; rejection is rarely the advised answer: the shortest proposed embargo wins: accept the shorter proposal and negotiate a longer one by revision (docs/topics/process_models/em/defaults.md) | `..d...` · EM PROPOSED |
-| Rule 57 | any | Negotiate or establish disclosure embargo (em.propose) | unscored rule: not measured: the rule names no desideratum; its reason: Coordination: to shorten the proposed embargo, propose shorter terms; the shortest proposed embargo wins: accept the shorter proposal and negotiate a longer one by revision (docs/topics/process_models/em/defaults.md) | `..d...` · EM PROPOSED |
+| Rule 56 | CASE_OWNER | Negotiate or establish disclosure embargo (em.reject) | undecided | `..d...` · EM PROPOSED |
+| Rule 57 | any | Negotiate or establish disclosure embargo (em.propose) | undecided | `..d...` · EM PROPOSED |
 | Rule 58 | VENDOR | Negotiate or establish disclosure embargo (pec.agree) | undecided | `..d...` · EM PROPOSED |
 | Rule 59 | VENDOR | Negotiate or establish disclosure embargo (pec.decline) | undecided | `..d...` · EM PROPOSED |
 | Rule 60 | any | Negotiate or establish disclosure embargo (em.propose) | ⚠️ rule disagreement (blind spot #6492) | `..d...` · EM ACTIVE |
 | Rule 61 | CASE_OWNER | Negotiate or establish disclosure embargo (em.accept) | ⚠️ rule disagreement | `..d...` · EM REVISE |
-| Rule 62 | CASE_OWNER | Negotiate or establish disclosure embargo (em.reject) | unscored rule: not measured: the rule names no desideratum; its reason: Coordination; rejection is rarely the advised answer: the shortest proposed embargo wins: accept the shorter proposal and negotiate a longer one by revision (docs/topics/process_models/em/defaults.md) | `..d...` · EM REVISE |
-| Rule 63 | any | Negotiate or establish disclosure embargo (em.propose) | unscored rule: not measured: the rule names no desideratum; its reason: Coordination: to shorten the proposed revision, propose shorter terms; the shortest proposed embargo wins: accept the shorter proposal and negotiate a longer one by revision (docs/topics/process_models/em/defaults.md) | `..d...` · EM REVISE |
+| Rule 62 | CASE_OWNER | Negotiate or establish disclosure embargo (em.reject) | undecided | `..d...` · EM REVISE |
+| Rule 63 | any | Negotiate or establish disclosure embargo (em.propose) | undecided | `..d...` · EM REVISE |
 | Rule 64 | VENDOR | Negotiate or establish disclosure embargo (pec.agree) | undecided | `..d...` · EM REVISE |
 | Rule 65 | VENDOR | Negotiate or establish disclosure embargo (pec.decline) | undecided | `..d...` · EM REVISE |
 | Rule 66 | REPORTER, DEPLOYER, COORDINATOR | Motivate vendor to fix | unscored rule: the action changes no state here | `.f.p..` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED, CLOSED |

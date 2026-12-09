@@ -22,23 +22,18 @@ import json
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import (
-    Annotated,
     Any,
     ClassVar,
     Self,
     TypeAlias,
-    get_args,
-    get_origin,
 )
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    PlainValidator,
     PrivateAttr,
     SerializationInfo,
-    SerializeAsAny,
     SerializerFunctionWrapHandler,
     ValidationInfo,
     field_serializer,
@@ -54,8 +49,10 @@ from vultron.core.models._helpers import (
     absent_times_as_none,
     as_utc,
     blank_times_as_none,
+    format_duration,
     format_timestamp,
     own_annotations,
+    parse_duration,
     refuse_absent_id,
     refuse_absent_published,
 )
@@ -79,6 +76,7 @@ from vultron.core.models.base.record import (
     concrete_type_annotation,
     shares_full_form_type,
 )
+from vultron.core.models.base.unmodelled import UnmodelledObject
 from vultron.core.models.registry import (
     CORE_TYPE_MAP,
     CORE_VOCABULARY,
@@ -181,9 +179,8 @@ class CoreObject(CoreRecord):
     # an actor profile (exempt, ``_received_without_published``), the bare
     # reference the extractor wraps an unmodelled object in (no whole object),
     # a case preview (a projection of the object it names), an embargo consent
-    # row (copied,
-    # never stamped, CM-23-044), and an attachment read before the act that
-    # authors it opens.
+    # row (copied, never stamped, CM-23-044), and an attachment read before
+    # the act that authors it opens.
     published: datetime | None
     updated: datetime | None
     #: Set on a kind received without a ``published``, which every subclass
@@ -380,6 +377,18 @@ class CoreObject(CoreRecord):
         sender's claim is carried as received.
         """
         return as_utc(value)
+
+    @field_validator("duration", mode="before")
+    @classmethod
+    def _parse_duration(cls, value: object) -> timedelta | None:
+        """Read ``duration`` by the restricted ISO 8601 grammar (DUR-04)."""
+        return parse_duration(value)
+
+    @field_serializer("duration", when_used="json")
+    def _serialize_as2_duration(self, value: timedelta | None) -> str | None:
+        """Write ``duration`` in that grammar: pydantic's own writer folds
+        365 days into ``P1Y``, which the reader refuses (DUR-05-002)."""
+        return format_duration(value)
 
     @field_serializer(
         "start_time", "end_time", "published", "updated", when_used="json"
@@ -622,25 +631,6 @@ def type_from_class_name(cls: type[BaseModel], data: object) -> object:
     return data
 
 
-def _require_built_object(value: object) -> BaseModel:
-    """Admit *value* only if it is an object another layer already built."""
-    if isinstance(value, BaseModel):
-        return value
-    raise ValueError(
-        "an AS2 reference must be an embedded object or a non-blank IRI"
-    )
-
-
-#: An embedded object of a class core does not model (an AS2 ``Link``, a case
-#: stub, a case reference), held as the wire layer built it.  Core cannot name
-#: those classes (ARCH-01-001), yet the parse edge must keep one in a core
-#: object until its placement check names the fault (MV-10-002, AKM-03-004).
-#: Only a built model passes; a raw mapping must validate as a ``CoreObject``.
-#: ``SerializeAsAny`` dumps it by its own class, not as a bare ``BaseModel``.
-UnmodelledObject: TypeAlias = Annotated[
-    SerializeAsAny[BaseModel], PlainValidator(_require_built_object)
-]
-
 #: One value of an AS2 reference property as core holds it: an embedded
 #: object or a non-blank IRI (CS-08-001).
 CoreObjectOrIri: TypeAlias = CoreObject | UnmodelledObject | NonEmptyString
@@ -656,27 +646,3 @@ CoreObjectOrIriValues: TypeAlias = (
 # The fields above name these aliases, which name the class, so the schema is
 # completed here, before any subclass is declared.
 CoreObject.model_rebuild()
-
-
-def _holds_unmodelled_object(annotation: object) -> bool:
-    """Return whether *annotation* admits an :data:`UnmodelledObject`."""
-    if get_origin(annotation) is Annotated and any(
-        isinstance(meta, PlainValidator) and meta.func is _require_built_object
-        for meta in getattr(annotation, "__metadata__", ())
-    ):
-        return True
-    return any(_holds_unmodelled_object(arg) for arg in get_args(annotation))
-
-
-def unmodelled_object_fields(cls: type[BaseModel]) -> frozenset[str]:
-    """Fields of *cls* that may hold an object core does not model.
-
-    A reader that rebuilds a stored row must build such a value as its own
-    class first: its stored mapping (a Link's ``href``, say) is not a
-    ``CoreObject``, and the slot admits only a built model.
-    """
-    return frozenset(
-        name
-        for name, field in cls.model_fields.items()
-        if _holds_unmodelled_object(field.annotation)
-    )

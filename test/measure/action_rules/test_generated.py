@@ -489,7 +489,7 @@ def test_a_live_points_walk_or_an_unknown_one_is_refused() -> None:
         point_prefix(point.model_copy(update={"open_desiderata": ("x",)}))
 
 
-@pytest.mark.spec("CEH-09-004")
+@pytest.mark.spec("CEH-10-004")
 def test_a_desideratum_whose_earlier_event_came_is_no_longer_open(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

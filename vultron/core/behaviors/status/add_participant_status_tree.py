@@ -41,7 +41,7 @@ path by which a participant's P, X or A report reaches the case status:
     │   ├─ CarriedObjectInTargetCaseNode      # Guard: status of this case (HP-08-007)
     │   ├─ OnBehalfAssertion                  # Another's record: only v→V/d→D (RSH-08-014)
     │   ├─ CheckParticipantStatusAcceptableNode  # Guard: accept whole or refuse whole (RSH-09)
-    │   └─ RefusalEffects → IfCaseManager[EmitRMGapNoteNode]  # Note on a wholly refused regression (RSH-06-004)
+    │   └─ RefusalEffects → IfCaseManager[EmitRMGapNoteNode]  # Gap note (RSH-06-004)
     └─ AddParticipantStatusBTAct (ActTransaction, only if case_id)  # One act (CLP-07-015)
         ├─ GuardedCommitOrSkip (Selector)  # Record receipt first (CLP-10-006)
         │   ├─ Sequence("SkipIfNotCaseManager")
@@ -54,7 +54,12 @@ path by which a participant's P, X or A report reaches the case status:
                 │   ├─ AdoptionWithheld (Inverter)
                 │   │   └─ StatusAdoptionGate (Selector)  # Authorization (RSH-01-002)
                 │   │       ├─ SenderIsCaseOwner          # Hard bypass: CASE_OWNER gospel
-                │   │       └─ CaseOwnerApprovesStatusUpdate  # Call-out: non-owners
+                │   │       └─ CaseOwnerAuthorization (Sequence)  # Non-owners
+                │   │           ├─ PublicStateClaimsSupported  # Evidence (RSH-07-010)
+                │   │           ├─ PublicStateEvidenceVerified  # RSH-07-009
+                │   │           │   ├─ NoNewPublicStateClaim  # Nothing to verify
+                │   │           │   └─ VerifyPublicStateEvidence  # Call-out
+                │   │           └─ CaseOwnerApprovesStatusUpdate  # Call-out
                 │   └─ AdoptStatus (Sequence)
                 │       ├─ EmitCaseStatusUpdateNode  # Adopted P/X/A (RSH-01-003)
                 │       ├─ TeardownOrSkip (FailureIsSuccess)
@@ -109,7 +114,6 @@ from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.case_status_snapshot import (
     EmitCaseStatusUpdateNode,
 )
-from vultron.core.behaviors.node_logger import node_logger
 from vultron.core.behaviors.role_condition import ActorHoldsRoleInCaseNode
 from vultron.core.behaviors.sender_entitlement import SenderRule
 from vultron.core.behaviors.sender_guard import (
@@ -122,6 +126,12 @@ from vultron.core.behaviors.status.append_participant_status_tree import (
 from vultron.core.behaviors.status.nodes import (
     CheckParticipantStatusAcceptableNode,
     rm_gap_note,
+)
+from vultron.core.behaviors.status.nodes.adoption import (
+    PublicStateClaimsSupportedNode,
+    TeardownOrSkip,
+    adopt_or_withhold,
+    public_state_evidence_verified,
 )
 from vultron.core.behaviors.status.nodes.basis_evidence import (
     lift_basis_evidence,
@@ -144,70 +154,6 @@ from vultron.core.models.events.status import (
 from vultron.enums.roles import CVDRole
 
 logger = logging.getLogger(__name__)
-
-
-class TeardownOrSkip(py_trees.decorators.FailureIsSuccess):
-    """Keep the adopting act when the P, X or A teardown fails, and say so.
-
-    The adoption authorizes the teardown, so a ``FAILURE`` here is never a
-    refusal: it is a teardown that failed for a reason of its own (ADR-0166).
-    The act still commits its adoption, and ``PxaEmInvariantDiagnosticNode``
-    reports an embargo left in force beside the adopted value (CSB-18-002 to
-    CSB-18-004).  Not every failure leaves that gap (a failed proposal
-    abandonment while EM is ``PROPOSED`` does not), so the decorator logs
-    every absorbed failure at WARNING, rather than leaving it silent.
-    """
-
-    def __init__(
-        self,
-        child: py_trees.behaviour.Behaviour,
-        case_id: str | None,
-        name: str = "TeardownOrSkip",
-    ) -> None:
-        super().__init__(name=name, child=child)
-        self._case_id = case_id
-
-    def update(self) -> py_trees.common.Status:
-        if self.decorated.status == py_trees.common.Status.FAILURE:
-            node_logger(self).warning(
-                "%s: P/X/A embargo teardown failed for case '%s' (%s);"
-                " the adoption is kept (ADR-0166)",
-                self.name,
-                self._case_id,
-                self.decorated.feedback_message or "no feedback",
-            )
-        return super().update()
-
-
-def _adopt_or_withhold(
-    adoption_gate: py_trees.behaviour.Behaviour,
-    adoption: list[py_trees.behaviour.Behaviour],
-) -> py_trees.behaviour.Behaviour:
-    """Adopt the status when *adoption_gate* passes; else withhold, and succeed.
-
-    A withheld adoption is not a failure of the act: the raw claim is on the
-    participant record and its entry is committed (RSH-01-001, RSH-09-008).
-    So the act keeps them, and only a failure of *adoption* itself fails the
-    act and rolls it back (CLP-07-015).  The shape is the CASE_MANAGER
-    gate's: the ``Inverter`` makes a withheld adoption the Selector's
-    success, and a failed adoption its failure::
-
-        AdoptOrWithhold (Selector)
-        ├── AdoptionWithheld (Inverter(adoption_gate))
-        └── AdoptStatus (Sequence[*adoption])
-    """
-    return py_trees.composites.Selector(
-        name="AdoptOrWithhold",
-        memory=False,
-        children=[
-            py_trees.decorators.Inverter(
-                name="AdoptionWithheld", child=adoption_gate
-            ),
-            py_trees.composites.Sequence(
-                name="AdoptStatus", memory=False, children=adoption
-            ),
-        ],
-    )
 
 
 def add_participant_status_tree(
@@ -253,7 +199,15 @@ def add_participant_status_tree(
 
     - ``SenderIsCaseOwner`` (``ActorHoldsRoleInCaseNode``) — hard bypass for
       CASE_OWNER gospel (RSH-01-002)
-    - ``CaseOwnerApprovesStatusUpdate`` — call-out backed by
+    - ``CaseOwnerAuthorization`` — for every other sender, a Sequence of
+      ``PublicStateClaimsSupported``, which declines a status that newly
+      raises P, X or A with no supporting evidence (RSH-07-010),
+      the ``VerifyPublicStateEvidence`` Evaluator call-out backed by
+      ``call_out.verify_public_state_evidence_factory``, which declines one
+      whose evidence it answers is not verified to support it and whose
+      default answers verified (RSH-07-009, RSH-07-010); it is asked only
+      about a status that newly claims P, X or A, and the
+      ``CaseOwnerApprovesStatusUpdate`` call-out backed by
       ``call_out.status_adoption_gate_factory``; default is
       ``RequireCaseOwnerApprovalNode`` (ADR-0076)
 
@@ -289,7 +243,11 @@ def add_participant_status_tree(
         call_out: Call-out backend bundle for ``StatusAdoptionGate``.
             Defaults to :data:`STATUS_AUTHORIZATION_DETERMINISTIC`, which
             withholds every non-CASE_OWNER update until the Case Owner
-            approves (ADR-0076, RSH-07-001).
+            approves (ADR-0076, RSH-07-001).  Under every bundle, a
+            non-owner's claim with no supporting evidence is declined
+            before either call-out is asked, and one whose evidence the
+            verification call-out answers is not verified is declined
+            before the adoption call-out (RSH-07-009, RSH-07-010).
         sender_rule: The use case's declared sender rule; the factory
             composes the sender guard from it (HP-01-025).
 
@@ -313,7 +271,10 @@ def add_participant_status_tree(
     tree_case_id: str | None = case_id
 
     # StatusAdoptionGate (RSH-01-002): CASE_OWNER gospel bypass first; all
-    # others route through the CaseOwnerApprovesStatusUpdate call-out.
+    # others need the Case Owner's authorization, which declines a claim
+    # whose evidence is absent, then one whose evidence the verification
+    # call-out answers is not verified, before the adoption call-out is
+    # asked (RSH-07-009, RSH-07-010).
     status_adoption_gate = py_trees.composites.Selector(
         name="StatusAdoptionGate",
         memory=False,
@@ -326,8 +287,28 @@ def add_participant_status_tree(
                 ),
                 tree_case_id,
             ),
-            call_out.status_adoption_gate_factory(
-                "CaseOwnerApprovesStatusUpdate"
+            py_trees.composites.Sequence(
+                name="CaseOwnerAuthorization",
+                memory=False,
+                children=[
+                    with_act_keys(
+                        PublicStateClaimsSupportedNode(
+                            name="PublicStateClaimsSupported"
+                        ),
+                        {CASE_ID: tree_case_id, OBJECT_ID: status_id},
+                    ),
+                    with_act_keys(
+                        public_state_evidence_verified(
+                            call_out.verify_public_state_evidence_factory(
+                                "VerifyPublicStateEvidence"
+                            )
+                        ),
+                        {CASE_ID: tree_case_id, OBJECT_ID: status_id},
+                    ),
+                    call_out.status_adoption_gate_factory(
+                        "CaseOwnerApprovesStatusUpdate"
+                    ),
+                ],
             ),
         ],
     )
@@ -419,7 +400,7 @@ def add_participant_status_tree(
                 status_obj_fallback=status_obj,
                 validate_rm=False,
             ),
-            _adopt_or_withhold(
+            adopt_or_withhold(
                 status_adoption_gate,
                 [
                     # The canonical CaseStatus adds every P, X or A latch the sender

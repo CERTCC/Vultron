@@ -52,19 +52,21 @@ from vultron.measure.history.intervals import (
     UnknownReason,
     case_event_interval,
 )
-from vultron.measure.history.model import (
+from vultron.measure.history.kinds import (
     CASE_KINDS,
     RM_EVENT_KINDS,
-    CaseEvent,
-    CaseEventHistories,
-    CaseEventHistory,
     CaseEventKind,
     EventKind,
     EventScope,
+    scope_of,
+)
+from vultron.measure.history.model import (
+    CaseEvent,
+    CaseEventHistories,
+    CaseEventHistory,
     ExcludedState,
     GapLabel,
     UnreadableEntry,
-    scope_of,
 )
 from vultron.measure.history.narrative import (
     PARTICIPANT_MACHINES,
@@ -80,6 +82,7 @@ from vultron.measure.history.public_state import (
 )
 from vultron.measure.history.reached import (
     BY_NAME,
+    ParticipantRoles,
     PxaName,
     ReachedParticipant,
     ReachedState,
@@ -110,6 +113,7 @@ __all__ = [
     "IntervalForm",
     "IntervalOrder",
     "NarrativeLine",
+    "ParticipantRoles",
     "PxaName",
     "ReachedParticipant",
     "ReachedState",

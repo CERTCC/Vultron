@@ -73,6 +73,11 @@ from vultron.wire.as2.factories import (
     CarriedObjectFinder,
     embed_carried_objects,
 )
+from vultron.wire.as2.reference_uris import (
+    AS2_AUDIENCE_FIELDS,
+    AS2_PUBLIC_ADDRESSES,
+    audience_entries,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -234,23 +239,7 @@ def signed_outbound_body(
 
 #: The AS2 addressing fields a Vultron activity leaves empty: only ``to``
 #: addresses a Vultron recipient (ADR-0109, ADR-0232).
-SECONDARY_ADDRESSING_FIELDS: tuple[str, ...] = ("cc", "bto", "bcc", "audience")
-
-
-def _entries(value: object) -> list[object]:
-    """The entries of an addressing field: none, one, or each of a list."""
-    if value is None:
-        return []
-    if isinstance(value, list):
-        return value
-    return [value]
-
-
-#: The AS2 public collection, in each spelling AS2 allows: an audience, not
-#: an actor.
-AS2_PUBLIC_ADDRESSES: frozenset[str] = frozenset(
-    {"https://www.w3.org/ns/activitystreams#Public", "as:Public", "Public"}
-)
+SECONDARY_ADDRESSING_FIELDS: tuple[str, ...] = AS2_AUDIENCE_FIELDS[1:]
 
 
 def _address(entry: object) -> str | None:
@@ -283,7 +272,7 @@ def require_point_to_point(activity: BaseModel, activity_id: str) -> None:
             ``to``, an entry that names no actor or names a collection, or any
             entry in a secondary addressing field.
     """
-    to = _entries(getattr(activity, "to", None))
+    to = audience_entries(getattr(activity, "to", None))
     if len(to) > 1:
         raise VultronOutboundAddressingError(
             f"Outbound activity '{activity_id}' names {len(to)} entries in"
@@ -309,7 +298,7 @@ def require_point_to_point(activity: BaseModel, activity_id: str) -> None:
                 activity_id=activity_id,
             )
     for field in SECONDARY_ADDRESSING_FIELDS:
-        if _entries(getattr(activity, field, None)):
+        if audience_entries(getattr(activity, field, None)):
             raise VultronOutboundAddressingError(
                 f"Outbound activity '{activity_id}' names an addressee in"
                 f" `{field}`. Only `to` addresses a Vultron recipient"

@@ -4,8 +4,8 @@ status: active
 kind: guidance
 description: >
   Rules for consumers of case-ledger JSONL: search every nesting layer and every
-  live spelling of RM/EM/VF/D/PXA state, tolerate one malformed row, and
-  partition multi-case logs by case.
+  live spelling of RM/EM/VF/D/PXA state, and tolerate a malformed field in one
+  row. Partitioning multi-case logs by case is DRPT-02-006.
 related_specs:
   - specs/case-ledger-processing.yaml
   - specs/demo-report.yaml
@@ -49,16 +49,11 @@ instead of guessing.
 
 ## Tolerate One Bad Row
 
-One malformed entry must degrade one timeline row, not abort the report through
-the `ReportError` boundary:
+A malformed field inside a parsed entry degrades one timeline row; it does not
+abort the report through the `ReportError` boundary. A line that is not JSON at
+all still aborts it, with a non-zero exit (DRPT-01-004, `_load_jsonl` in
+`vultron/demo/report/timeline.py`):
 
 - A corrupt `logIndex` coerces to a fallback (for example `-1`).
 - `payloadSnapshot.actor` may be an inline object; take its `id`
   (DRPT-02-003).
-
-## Partition Multi-Case Logs (DRPT-02-006)
-
-`log_index` restarts at 0 per case, and actor directory names (`reporter`,
-`vendor`) recur across demos. So group by `case_id` first, order by
-`(case_id, log_index)`, and compute replica-presence per case. A merged timeline
-interleaves `0, 0, 1, 1, …` and collapses same-named actors into one column.

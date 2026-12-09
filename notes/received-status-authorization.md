@@ -7,7 +7,8 @@ description: >
   one-move-one-mover pipeline (ADR-0108), the adoption gate whose
   authorization also covers the embargo teardown (ADR-0210), whole
   accept or reject of a received status (ADR-0107), CaseStatus emission
-  authority, and the evidence lift that does not wait on adoption.
+  authority, the evidence a non-owner's claim needs to be adopted, and the
+  evidence lift that does not wait on adoption.
 related_specs:
   - specs/behavior-tree-node-design.yaml
   - specs/received-status-handling.yaml
@@ -117,6 +118,21 @@ default** (RSH-07-001, ADR-0076). A permissive backend
 `vultron/core/behaviors/call_out/bundles/status_authorization.py`) MAY be
 configured for trusted or demo deployments, but MUST be explicit (RSH-07-003)
 and MUST NOT be used to route around a gate that is refusing (RSH-07-005).
+
+**A claim without verified evidence is declined ahead of the adoption
+call-out (RSH-07-009, RSH-07-010).** The non-owner child of the gate is a
+Sequence: `PublicStateClaimsSupported` (evidence present), the
+`VerifyPublicStateEvidence` Evaluator call-out (evidence verified), then
+`CaseOwnerApprovesStatusUpdate`. A status that newly raises P, X or A with no
+basis linking evidence is not adopted under any bundle, the permissive one
+included; do not move the presence rule into a backend, or a deployment that
+swaps the backend would lose it. The verification is the bundle's
+`verify_public_state_evidence_factory`, asked only about a status that newly
+raises P, X or A; its default in every core bundle answers verified, and a
+deployment injects its real check there. Reason: the
+maintainer on #6932, "Build the refusal now", on #7195, and on #7212, "make
+sure the verifier is an evaluator callout shape"; a declined claim is still
+recorded (RSH-07-009).
 
 **Do not complete `RequireCaseOwnerApprovalNode`.** It is a deny-always stub
 because an Evaluator asked "is this approved?" at the moment approval is first

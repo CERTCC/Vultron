@@ -20,8 +20,8 @@ and StatusAdoptionGate authorization (ADR-0046, RSH-01-001 to RSH-01-004):
 
   1. SenderIsParticipantNode             — unknown sender is rejected
   2. AppendParticipantStatusNode               — status appended, RM regression rejected
-  StatusAdoptionGate: SenderIsCaseOwnerNode                — CASE_OWNER gospel bypass (RSH-01-002)
-  StatusAdoptionGate: StatusAdoptionGate                   — Fallback: bypass or call-out (RSH-01-002)
+  StatusAdoptionGate: SenderIsCaseOwnerNode — CASE_OWNER gospel bypass (RSH-01-002)
+  StatusAdoptionGate: StatusAdoptionGate    — Fallback: bypass or call-out (RSH-01-002)
   StatusAdoptionGate: EmitCaseStatusUpdateNode — direct ledger write
       (RSH-01-003, RSH-04-006)
 
@@ -48,6 +48,7 @@ from test.support.case_owner import CASE_OWNER_ID
 from test.support.failed_teardown import fail_pxa_teardown
 from test.support.note_wire import assert_case_manager_note_recorded
 from test.support.objects import authored_at, make
+from test.support.public_state_evidence import supported_bases
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -66,7 +67,7 @@ from vultron.core.behaviors.call_out.bundles.status_authorization import (
     STATUS_AUTHORIZATION_DETERMINISTIC,
     StatusAuthorizationCallOutBundle,
 )
-from vultron.core.behaviors.call_out.nodes import AlwaysFail
+from vultron.core.behaviors.call_out.nodes import AlwaysFail, AlwaysSucceed
 from vultron.core.behaviors.case_id_scope import unscoped, with_case_id
 from vultron.core.behaviors.case_status_snapshot import (
     EmitCaseStatusUpdateNode,
@@ -1133,7 +1134,8 @@ class TestAddParticipantStatusTree:
         populated_dl: SqliteDataLayer,
         make_payload: Callable[..., Any],
     ) -> None:
-        """Non-CASE_OWNER sender with default DETERMINISTIC bundle → blocked by RequireCaseOwnerApproval.
+        """Non-CASE_OWNER sender with default DETERMINISTIC bundle → blocked by
+        RequireCaseOwnerApproval.
 
         RSH-07-001: the default status_adoption_gate_factory is RequireCaseOwnerApproval,
         not AlwaysSucceed.  A non-owner sender must not get their status adopted
@@ -1544,7 +1546,8 @@ class TestStatusAuthorizationCallOutBundle:
     def test_deterministic_singleton_blocks_by_default(
         self, populated_bridge: BTBridge
     ) -> None:
-        """STATUS_AUTHORIZATION_DETERMINISTIC has RequireCaseOwnerApprovalNode factory (ADR-0076)."""
+        """STATUS_AUTHORIZATION_DETERMINISTIC has RequireCaseOwnerApprovalNode factory
+        (ADR-0076)."""
         from vultron.core.behaviors.call_out.nodes import (
             RequireCaseOwnerApprovalNode,
         )
@@ -2195,8 +2198,15 @@ def _pxa_report(
     sender: str = ACTOR_ID,
     participant_id: str = PARTICIPANT_ID,
     em: EM | None = None,
+    supported: bool = True,
+    bases: list | None = None,
 ) -> as_Add:
-    """``Add(ParticipantStatus)`` reporting *pxa* in its embedded case status."""
+    """``Add(ParticipantStatus)`` reporting *pxa* in its embedded case status.
+
+    *supported* links evidence for each flag *pxa* raises, so a non-owner's
+    report is adopted when the gate authorizes it (RSH-07-010); *bases*,
+    when given, are the bases it states instead.
+    """
     from vultron.core.models.dimensions import EmDimension
     from vultron.wire.as2.vocab.objects.case_status import as_CaseStatus
 
@@ -2205,6 +2215,13 @@ def _pxa_report(
         context=CASE_ID,
         pxa=PxaDimension(state=pxa),
         em=EmDimension(state=em) if em is not None else EmDimension(),
+        public_state_basis=(
+            bases
+            if bases is not None
+            else supported_bases(pxa)
+            if supported
+            else []
+        ),
     )
     return add_status_to_participant_activity(
         status=make(
@@ -2964,6 +2981,412 @@ class TestAdoptedThreatTeardown:
             if e.semantic_type == EMBARGO_TEARDOWN_SEMANTIC_TYPE
         )
         assert threat.log_index < teardown.log_index
+
+
+def _recorded_status_ids(dl: SqliteDataLayer, participant_id: str) -> list:
+    participant = dl.read(participant_id)
+    assert isinstance(participant, CaseParticipant)
+    return [getattr(s, "id_", s) for s in participant.participant_statuses]
+
+
+def _status_entry_count(dl: SqliteDataLayer) -> int:
+    from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+
+    return sum(
+        1
+        for e in dl.list_objects("CaseLedgerEntry")
+        if isinstance(e, CaseLedgerEntry)
+        and e.semantic_type == "add_participant_status_to_participant"
+    )
+
+
+class _RecordingVerification:
+    """A verification backend factory that records what each call read."""
+
+    def __init__(self) -> None:
+        self.inputs: list[tuple[object, object]] = []
+
+    def factory(self, name: str) -> py_trees.behaviour.Behaviour:
+        from vultron.core.behaviors.call_out.answer import CallOutAnswer
+        from vultron.core.behaviors.call_out.capabilities.status_authorization import (
+            VerifyPublicStateEvidenceCapability,
+        )
+
+        record = self.inputs
+
+        class _Recording(VerifyPublicStateEvidenceCapability):
+            def answer(self) -> CallOutAnswer:
+                record.append(
+                    (self.get_input("case_id"), self.get_input("object_id"))
+                )
+                return CallOutAnswer.yes()
+
+        return _Recording(name)
+
+
+def _recording_verification() -> _RecordingVerification:
+    return _RecordingVerification()
+
+
+class TestPublicStateClaimSupport:
+    """A non-owner's P, X or A claim is adopted only when it links supporting
+    evidence that is verified to support it, under the permissive bundle a
+    running server uses; a claim with none, or with evidence not verified,
+    is recorded as received, adopts nothing and ends no embargo
+    (RSH-07-008 to RSH-07-010, #6932, #7195)."""
+
+    @staticmethod
+    def _run_reporter_claim(
+        make_payload: Callable[..., Any],
+        reported: CS_pxa,
+        *,
+        bases: list | None = None,
+        supported: bool = False,
+        call_out: StatusAuthorizationCallOutBundle | None = None,
+    ) -> tuple[SqliteDataLayer, BTExecutionResult]:
+        from vultron.core.behaviors.call_out.bundles.status_authorization import (
+            STATUS_AUTHORIZATION_PERMISSIVE,
+        )
+
+        dl = _cm_store_with_embargo(EM.ACTIVE, with_reporter=True)
+        activity = _pxa_report(
+            reported,
+            sender=REPORTER_ID,
+            participant_id=REPORTER_PARTICIPANT_ID,
+            supported=supported,
+            bases=bases,
+        )
+        result = _run_at_case_manager(
+            dl,
+            make_payload(activity),
+            call_out=call_out or STATUS_AUTHORIZATION_PERMISSIVE,
+        )
+        return dl, result
+
+    @pytest.mark.spec("RSH-07-009")
+    @pytest.mark.spec("RSH-07-010")
+    @pytest.mark.executes_as(CASE_MANAGER_ID)
+    @pytest.mark.parametrize(
+        "reported",
+        [CS_pxa.Pxa, CS_pxa.pXa, CS_pxa.pxA],
+        ids=["P", "X", "A"],
+    )
+    def test_an_unsupported_claim_is_recorded_but_not_adopted(
+        self,
+        make_payload: Callable[..., Any],
+        reported: CS_pxa,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """No evidence: the status is on the reporter's record and its entry
+        is committed, but the case status and the embargo are unchanged."""
+        with caplog.at_level(logging.INFO):
+            dl, result = self._run_reporter_claim(make_payload, reported)
+
+        assert result.status == Status.SUCCESS, result.feedback_message
+        assert not result.internal_error
+        assert f"{REPORTER_PARTICIPANT_ID}/statuses/pxa" in (
+            _recorded_status_ids(dl, REPORTER_PARTICIPANT_ID)
+        )
+        assert _status_entry_count(dl) == 1
+        assert _case_pxa(dl) == CS_pxa.pxa
+        case = dl.read(CASE_ID)
+        assert isinstance(case, VulnerabilityCase)
+        assert case.em_state == EM.ACTIVE
+        assert case.active_embargo_id is not None
+        assert any(
+            "no supporting evidence" in r.getMessage() for r in caplog.records
+        )
+
+    @pytest.mark.spec("RSH-07-008")
+    @pytest.mark.spec("RSH-07-009")
+    @pytest.mark.spec("RSH-07-010")
+    @pytest.mark.executes_as(CASE_MANAGER_ID)
+    @pytest.mark.parametrize(
+        ("reported", "adopted"),
+        [
+            (CS_pxa.Pxa, CS_pxa.Pxa),
+            (CS_pxa.pXa, CS_pxa.PXa),
+            (CS_pxa.pxA, CS_pxa.pxA),
+        ],
+        ids=["P", "X", "A"],
+    )
+    def test_a_supported_claim_is_adopted_and_ends_the_embargo(
+        self,
+        make_payload: Callable[..., Any],
+        reported: CS_pxa,
+        adopted: CS_pxa,
+    ) -> None:
+        """Present evidence passes the verification call-out, whose
+        default answers verified, so the claim is adopted (RSH-07-010)."""
+        dl, result = self._run_reporter_claim(
+            make_payload, reported, supported=True
+        )
+
+        assert result.status == Status.SUCCESS, result.feedback_message
+        assert _case_pxa(dl) == adopted
+        case = dl.read(CASE_ID)
+        assert isinstance(case, VulnerabilityCase)
+        assert case.current_status.em.state == EM.EXITED
+
+    @pytest.mark.spec("RSH-07-009")
+    @pytest.mark.executes_as(CASE_MANAGER_ID)
+    @pytest.mark.parametrize(
+        "reported",
+        [CS_pxa.Pxa, CS_pxa.pXa, CS_pxa.pxA],
+        ids=["P", "X", "A"],
+    )
+    def test_unverified_evidence_is_recorded_but_not_adopted(
+        self,
+        make_payload: Callable[..., Any],
+        reported: CS_pxa,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """Evidence present but not verified: a bundle whose verification
+        call-out answers *no* declines the claim, so it is recorded and its
+        entry committed, but the case status and the embargo are unchanged,
+        though the adoption call-out would approve it."""
+        from vultron.core.behaviors.call_out.capabilities.status_authorization import (
+            VerifyPublicStateEvidenceCapability,
+        )
+        from vultron.core.behaviors.call_out.nodes import (
+            AlwaysSucceed,
+            always_fail_as,
+        )
+
+        not_verified = StatusAuthorizationCallOutBundle(
+            verify_public_state_evidence_factory=always_fail_as(
+                VerifyPublicStateEvidenceCapability
+            ),
+            status_adoption_gate_factory=AlwaysSucceed,
+        )
+        with caplog.at_level(logging.INFO):
+            dl, result = self._run_reporter_claim(
+                make_payload, reported, supported=True, call_out=not_verified
+            )
+
+        assert result.status == Status.SUCCESS, result.feedback_message
+        assert not result.internal_error
+        assert f"{REPORTER_PARTICIPANT_ID}/statuses/pxa" in (
+            _recorded_status_ids(dl, REPORTER_PARTICIPANT_ID)
+        )
+        assert _status_entry_count(dl) == 1
+        assert _case_pxa(dl) == CS_pxa.pxa
+        case = dl.read(CASE_ID)
+        assert isinstance(case, VulnerabilityCase)
+        assert case.em_state == EM.ACTIVE
+        assert case.active_embargo_id is not None
+        # The presence rule passed: the verification declined it.
+        assert not any(
+            "no supporting evidence" in r.getMessage() for r in caplog.records
+        )
+        declines = [
+            r
+            for r in caplog.records
+            if "not verified to support it" in r.getMessage()
+        ]
+        assert declines, [r.getMessage() for r in caplog.records]
+        assert all(r.levelno == logging.INFO for r in declines)
+        assert all(
+            f"(actor_id={CASE_MANAGER_ID})" in r.getMessage() for r in declines
+        ), [r.getMessage() for r in declines]
+
+    @pytest.mark.spec("RSH-07-009")
+    @pytest.mark.spec("BT-18-001")
+    @pytest.mark.executes_as(CASE_MANAGER_ID)
+    def test_the_verification_reads_the_case_and_the_received_status(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
+        """The call-out's input ports carry the case's id and the received
+        status's id, so a real backend knows which evidence to read."""
+        seen = _recording_verification()
+        dl, result = self._run_reporter_claim(
+            make_payload,
+            CS_pxa.Pxa,
+            supported=True,
+            call_out=StatusAuthorizationCallOutBundle(
+                verify_public_state_evidence_factory=seen.factory,
+                status_adoption_gate_factory=AlwaysSucceed,
+            ),
+        )
+
+        assert result.status == Status.SUCCESS, result.feedback_message
+        assert seen.inputs == [
+            (CASE_ID, f"{REPORTER_PARTICIPANT_ID}/statuses/pxa")
+        ]
+        assert _case_pxa(dl) == CS_pxa.Pxa
+
+    @pytest.mark.spec("RSH-07-009")
+    @pytest.mark.executes_as(CASE_MANAGER_ID)
+    def test_a_status_with_no_new_claim_is_not_verified(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
+        """A status that newly claims no P, X or A has nothing to verify,
+        so the call-out is not asked about it."""
+        seen = _recording_verification()
+        _, result = self._run_reporter_claim(
+            make_payload,
+            CS_pxa.pxa,
+            call_out=StatusAuthorizationCallOutBundle(
+                verify_public_state_evidence_factory=seen.factory,
+                status_adoption_gate_factory=AlwaysSucceed,
+            ),
+        )
+
+        assert result.status == Status.SUCCESS, result.feedback_message
+        assert seen.inputs == []
+
+    @pytest.mark.spec("RSH-07-010")
+    @pytest.mark.executes_as(CASE_MANAGER_ID)
+    def test_evidence_for_x_supports_the_p_it_implies(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
+        """A PX claim whose only evidence is the exploit's is adopted."""
+        from test.support.public_state_evidence import evidence_for
+        from vultron.core.models.embargo_termination import ThreatSignal
+        from vultron.core.models.public_state_basis import PublicStateBasis
+
+        dl, result = self._run_reporter_claim(
+            make_payload,
+            CS_pxa.PXa,
+            bases=[
+                PublicStateBasis(signal=ThreatSignal.P),
+                PublicStateBasis(
+                    signal=ThreatSignal.X,
+                    evidence=[evidence_for(ThreatSignal.X)],
+                ),
+            ],
+        )
+
+        assert result.status == Status.SUCCESS, result.feedback_message
+        assert _case_pxa(dl) == CS_pxa.PXa
+
+    @pytest.mark.spec("RSH-07-010")
+    @pytest.mark.executes_as(CASE_MANAGER_ID)
+    def test_one_unsupported_flag_withholds_the_whole_adoption(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
+        """P has evidence, A has none: nothing is adopted, and P's evidence
+        is still lifted into the case's references (CM-34-013)."""
+        from test.support.public_state_evidence import evidence_for
+        from vultron.core.models.embargo_termination import ThreatSignal
+        from vultron.core.models.public_state_basis import PublicStateBasis
+
+        evidence = evidence_for(ThreatSignal.P)
+        dl, result = self._run_reporter_claim(
+            make_payload,
+            CS_pxa.PxA,
+            bases=[
+                PublicStateBasis(signal=ThreatSignal.P, evidence=[evidence]),
+                PublicStateBasis(signal=ThreatSignal.A),
+            ],
+        )
+
+        assert result.status == Status.SUCCESS, result.feedback_message
+        assert _case_pxa(dl) == CS_pxa.pxa
+        case = dl.read(CASE_ID)
+        assert isinstance(case, VulnerabilityCase)
+        assert case.em_state == EM.ACTIVE
+        assert evidence.id_ in [
+            getattr(r, "id_", r) for r in case.case_references
+        ]
+
+    @pytest.mark.spec("RSH-07-010")
+    @pytest.mark.executes_as(CASE_MANAGER_ID)
+    def test_a_flag_the_case_holds_needs_no_evidence(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
+        """The case already holds P, so a PA report with evidence for A only
+        claims one new flag, and it is supported: the A is adopted."""
+        from test.support.public_state_evidence import evidence_for
+        from vultron.core.behaviors.call_out.bundles.status_authorization import (
+            STATUS_AUTHORIZATION_PERMISSIVE,
+        )
+        from vultron.core.models.embargo_termination import ThreatSignal
+        from vultron.core.models.public_state_basis import PublicStateBasis
+
+        dl = _cm_store_with_embargo(EM.NONE, with_reporter=True)
+        _seed_case_pxa(dl, CS_pxa.Pxa)
+        result = _run_at_case_manager(
+            dl,
+            make_payload(
+                _pxa_report(
+                    CS_pxa.PxA,
+                    sender=REPORTER_ID,
+                    participant_id=REPORTER_PARTICIPANT_ID,
+                    bases=[
+                        PublicStateBasis(
+                            signal=ThreatSignal.A,
+                            evidence=[evidence_for(ThreatSignal.A)],
+                        )
+                    ],
+                )
+            ),
+            call_out=STATUS_AUTHORIZATION_PERMISSIVE,
+        )
+
+        assert result.status == Status.SUCCESS, result.feedback_message
+        assert _case_pxa(dl) == CS_pxa.PxA
+
+    @pytest.mark.spec("RSH-01-002")
+    @pytest.mark.spec("RSH-07-009")
+    @pytest.mark.spec("RSH-07-010")
+    def test_the_evidence_rule_runs_before_the_call_out(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
+        """The gate's second child asks the presence rule, then the
+        verification call-out, then the adoption call-out, so no backend
+        the adoption call-out is configured with can skip either."""
+        from vultron.core.behaviors.status.nodes.adoption import (
+            PublicStateClaimsSupportedNode,
+        )
+
+        tree = add_participant_status_tree(
+            request=make_payload(
+                _pxa_report(
+                    CS_pxa.Pxa,
+                    sender=REPORTER_ID,
+                    participant_id=REPORTER_PARTICIPANT_ID,
+                )
+            ),
+            case_id=CASE_ID,
+            sender_rule=_STATUS_RULE,
+        )
+        gate = next(
+            n for n in tree.iterate() if n.name == "StatusAdoptionGate"
+        )
+        assert isinstance(gate, py_trees.composites.Selector)
+        owner, authorization = gate.children
+        assert owner.name == "SenderIsCaseOwner"
+        assert isinstance(authorization, py_trees.composites.Sequence)
+        assert authorization.name == "CaseOwnerAuthorization"
+        order = [n.name for n in authorization.iterate()]
+        presence = next(
+            n
+            for n in authorization.iterate()
+            if isinstance(n, PublicStateClaimsSupportedNode)
+        )
+        assert (
+            order.index(presence.name)
+            < order.index("VerifyPublicStateEvidence")
+            < order.index("CaseOwnerApprovesStatusUpdate")
+        )
+
+    @pytest.mark.spec("RSH-07-006")
+    @pytest.mark.spec("RSH-07-010")
+    @pytest.mark.executes_as(CASE_MANAGER_ID)
+    def test_the_case_owners_claim_needs_no_evidence(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
+        dl = _cm_store_with_embargo(EM.ACTIVE)
+        result = _run_at_case_manager(
+            dl, make_payload(_pxa_report(CS_pxa.Pxa, supported=False))
+        )
+
+        assert result.status == Status.SUCCESS, result.feedback_message
+        assert _case_pxa(dl) == CS_pxa.Pxa
+        case = dl.read(CASE_ID)
+        assert isinstance(case, VulnerabilityCase)
+        assert case.current_status.em.state == EM.EXITED
 
 
 class TestReceivedAttacksLeaveThePublicBit:

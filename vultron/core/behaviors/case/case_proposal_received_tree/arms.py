@@ -15,9 +15,10 @@
 
 """The arms of the ``Create(CaseProposal)`` received tree (CP-05).
 
-Built by :func:`~vultron.core.behaviors.case.case_proposal_received_tree.factory.create_case_proposal_received_tree`,
-in the order its idempotency Selector tries them after the already-declined
-check: the closed-case decline, the admission decline and the accept act.
+Built by
+:func:`~vultron.core.behaviors.case.case_proposal_received_tree.factory.create_case_proposal_received_tree`,
+in the order its idempotency Selector tries them after the already-declined check: the
+closed-case decline, the admission decline and the accept act.
 Each decline records its decision and emits its ``Reject`` in one
 ``RefusalActTransaction``, so a failed decline fails the tree rather than
 falling through to the accept arm.
@@ -196,7 +197,8 @@ def create_case_from_proposal_act(
             ),
             # ADR-0041: register CaseActor as COORDINATOR + CASE_MANAGER
             case_actor_registration(AddCaseActorParticipantNode()),
-            # ADR-0041 AC-1: add the report receiver as CASE_OWNER at RM.RECEIVED
+            # ADR-0041 AC-1: add the report receiver as CASE_OWNER at
+            # RM.RECEIVED (VF Vf for a VENDOR owner, VP-03-002)
             owner_registration(
                 AddOwnerParticipantNode(
                     owner_uri=proposer_uri,

@@ -12,7 +12,7 @@ related_notes:
   - notes/bt-integration.md
   - notes/datalayer-design.md
   - notes/do-work-behaviors.md
-  - notes/protocol-event-cascades.md
+  - notes/event-driven-control-flow.md
 relevant_packages:
   - vultron/adapters/driving/fastapi
   - vultron/core/use_cases/triggers

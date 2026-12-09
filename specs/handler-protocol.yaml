@@ -40,8 +40,34 @@ groups:
       message is the only way that the receiver learns that the state of the sender
       changed. If the receiver did not record it, the receiver would act on a state that
       the sender has left.
-    verification: Integration tests in `test/demo/` confirm that each inbound activity type results in the expected
-      RM, EM, or CS state change in the receiver's DataLayer after the handler completes.
+    verification: >-
+      `test/core/use_cases/received/test_hp00_received_assertions.py` delivers each
+      activity as its sender's sealed body and checks the state at the CASE_MANAGER and
+      at a replica that receives only the ledger broadcast.
+      `test_the_receivers_rm_follows_the_asserted_move` asserts that a participant's
+      `Join` or `Ignore` records the asserted RM state.
+      `test_the_receivers_em_follows_the_asserted_activation` asserts that the owner's
+      activation moves EM from `PROPOSED` to `ACTIVE`.
+      `test_the_receivers_cs_follows_the_asserted_case_status` asserts that a reported
+      public vul moves the case status to P. With the same harness,
+      `test/core/use_cases/received/test_hp00_received_transitions.py` checks the other
+      moves at both stores: `test_the_receivers_rm_follows_every_asserted_move` covers a
+      `Leave` to CLOSED, and RV and RI of the report `Offer` to VALID and INVALID;
+      `test_the_receivers_em_follows_every_asserted_move` covers a proposal from NONE to
+      PROPOSED, a revision from ACTIVE to REVISE, the owner's rejection from PROPOSED to
+      NONE, and its termination from ACTIVE to EXITED;
+      `test_the_receivers_cs_follows_every_asserted_public_state` covers X and A; and
+      `test_the_receivers_cs_follows_every_asserted_vfd_move` covers the vendor's V, F
+      and D. `test_full_case_invite_reply_moves_rm_from_received` in
+      `test/core/use_cases/received/actor/test_case_joining_replies.py` asserts that the
+      CASE_MANAGER records VALID, INVALID or CLOSED from the full-case Invite's Accept,
+      TentativeReject or Reject; that test does not check a replica.
+      `test_the_receivers_em_follows_the_owners_decision_on_a_revision` in
+      `test_hp00_received_transitions.py` asserts that the owner's activation and its
+      rejection of an open revision each move EM from REVISE to ACTIVE at both stores,
+      with the revision in force after the activation and the replaced embargo after
+      the rejection. A participant's embargo withdrawal moves its own consent, not EM,
+      so it is not an EM move.
     stories:
     - story_2022_074
     - story_2026_036

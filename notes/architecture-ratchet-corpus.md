@@ -9,8 +9,9 @@ description: >
   tiers, for stating whether each loose reading can miss a violation or
   invent one (and trading an inventing reading for a missing one), for the
   two meta-ratchets that police the gates themselves — one corpus, and every
-  `xfail` strict — for baselines: owner markers, the closing-PR guard and the
-  ratchet-versus-pinned-exemption-set split — for keeping no parsed tree
+  `xfail` strict — for baselines: where the owner-marker check looks, which
+  issue may own one, the owner report and the closing-PR guard (the ratchet-versus-pinned split is
+  ARCH-18-005) — for keeping no parsed tree
   past its call, for reading text on first demand, and for the fact record
   built once per run at collection and asked before any parse.
 related_specs:
@@ -293,41 +294,22 @@ exemption with the requirement that mandates it (ARCH-22-003,
 
 ## Every Non-Empty Baseline Names an Owner
 
-A ratchet baseline records *what* is exempt, not *who* retires it, so when the
-issue behind it closes with entries left, the debt goes unseen. Each non-empty
-baseline carries a comment (ARCH-18-003):
+The markers are ARCH-18-003 (`# owner: #N`), ARCH-18-007 (`# permanent:
+<reference>`) and ARCH-18-005 (never both on one constant).
+`test/architecture/test_ratchet_baselines_name_an_owner.py` enforces them offline
+through the one marker parser, `vultron/metadata/ratchet_markers.py`; read markers
+through it (`baselines_in` for a held parse, `baselines_in_source` or `scan_paths`
+without one).
 
-- `# owner: #N` — the open issue that drives it to its terminal value (empty
-  set, or the ceiling's floor).
-- `# permanent: <reference>` — the issue, ADR, or spec requirement that made it
-  permanent by design. A permanent marker that cites nothing fails.
+The check finds baselines only by name: module-level constants matching `KNOWN_*`,
+`*_BASELINE`, `MAX_*` or `*_EXEMPTIONS`. A constant with a ratchet name that is not
+a baseline (a search depth, a fixture host list) is renamed out of the pattern
+rather than given an invented marker; a real baseline named otherwise (a
+`*_BACKLOG`) is renamed into it.
 
-What the offline check
-(`test/architecture/test_ratchet_baselines_name_an_owner.py`) enforces, through
-the one marker parser `vultron/metadata/ratchet_markers.py`:
-
-- **Which constants.** Module-level constant-case names matching `KNOWN_*`,
-  `*_BASELINE`, `MAX_*` or `*_EXEMPTIONS` (leading underscores ignored)
-  anywhere under `test/`, including inside import-time `if`/`for`/`while`/
-  `try`/`with`/`match` blocks and (nested) tuple or list unpacking. A constant
-  with a ratchet name that is not a baseline (a search depth, a fixture host
-  list) is renamed out of the pattern rather than given an invented marker.
-  The check finds baselines only by name, so a real baseline named otherwise
-  (a `*_BACKLOG`) is renamed into the pattern, or the rule cannot see it.
-- **Terminal needs no marker.** An empty literal, a zero, or an empty
-  `frozenset()` / `MappingProxyType({})` call. A computed value, or one grown
-  in place at module level (`|=`, `.add()`, item assignment), counts as
-  non-empty.
-- **Where the marker sits.** A real comment (`#` or `#:`, never text in a
-  string) in the comment block touching the assignment's first line, or
-  trailing that line; a blank line in between detaches it.
-- **What fails.** No marker on a non-empty baseline; `# owner:` without `#N`
-  (even on a terminal baseline); `# permanent:` whose line cites no `#N`,
-  `ADR-NNNN` or spec ID; both markers on one constant (ARCH-18-005).
-
-Read the markers through `ratchet_markers` (`baselines_in` for a held parse,
-`baselines_in_source` or `scan_paths` without one). The marker check runs offline
-in the unit suite, so it gives the same answer every run.
+An owner is an open Task, never an Idea: `plan-issue` closes an Idea when it
+is planned, long before the baseline drains, so an Idea owner reads as
+closed while the debt is still live (ARCH-18-003, ADR-0194).
 
 Whether a cited owner is still open is checked by `ratchet-owners`
 (`vultron/metadata/ratchet_owners.py`), run daily and on demand by
@@ -356,21 +338,3 @@ A pull request that closes an owner its ratchet still cites fails
   can turn red, and a Development-sidebar link is left to the scheduled report.
 - **Only open debt counts.** A terminal baseline's leftover marker and a
   `# permanent:` marker never hold an owner open.
-
-## Ratchets and Pinned Exemption Sets Are Different Things
-
-Both are exact sets checked with bidirectional equality (ARCH-18-001), so the
-assertion cannot tell them apart. What differs is whether an end state exists
-(ARCH-18-005):
-
-- A **ratchet** has a terminal value — an empty set or a zero ceiling — and an
-  `# owner: #N` issue that drives it there. Each entry is a defect awaiting a
-  fix. Only ratchets are open debt.
-- A **pinned exemption set** has no terminal value and no owner. Each entry is
-  exempt by a recorded decision, so the set grows and shrinks with the code. It
-  carries `# permanent: <reference>`, and its module says "pinned exemption
-  set", not "ratchet" or "backlog".
-
-An entry in a pinned set that *is* awaiting a fix moves to its own ratchet
-constant with an owner; do not leave it in the pin. Calling a pin a ratchet
-inflates the count of open debt (#3933).

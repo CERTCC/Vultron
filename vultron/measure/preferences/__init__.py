@@ -29,6 +29,15 @@ public exploit or observed attacks ended within the protocol default allowance
 One is a record, not a count: each embargo that public awareness or a public
 exploit reached while it was in force is one :class:`EmbargoBreach` of the
 case, with its evidence and what each status said about it, side by side.
+
+One is a mark, not a count: the terms check (ADR-0230,
+:mod:`~vultron.measure.preferences.terms`) gives each embargo proposal, and
+each Case Owner acceptance or rejection of one, one
+:class:`EmbargoTermsMark`: good, bad or no mark by its terms, judged against
+the extension threshold (:data:`EMBARGO_EXTENSION_THRESHOLD`).  While some
+vendor's fix is not ready it marks a reasonable extension, small or agreed
+by a quorum of participants, by the shares :class:`ExtensionShares` holds
+(:data:`SMALL_EXTENSION_SHARE`, :data:`EXTENSION_QUORUM_SHARE`).
 """
 
 from vultron.measure.preferences.breach import BREACH_SIGNALS, EmbargoBreach
@@ -42,16 +51,38 @@ from vultron.measure.preferences.model import (
     ParticipantPathCounts,
     PathPreferences,
 )
+from vultron.measure.preferences.terms import terms_marks
+from vultron.measure.preferences.terms_model import (
+    EMBARGO_EXTENSION_THRESHOLD,
+    EXTENSION_QUORUM_SHARE,
+    SMALL_EXTENSION_SHARE,
+    EmbargoTermsMark,
+    ExtensionShares,
+    TermsDecision,
+    TermsMark,
+    TermsRelation,
+    TermsRule,
+)
 
 __all__ = [
     "BREACH_SIGNALS",
+    "EMBARGO_EXTENSION_THRESHOLD",
     "EMBARGO_OUTLIVE_ALLOWANCE",
+    "EXTENSION_QUORUM_SHARE",
+    "SMALL_EXTENSION_SHARE",
     "CasePathCounts",
     "DurationUndefined",
     "EmbargoBreach",
     "EmbargoDuration",
     "EmbargoOutlive",
+    "EmbargoTermsMark",
+    "ExtensionShares",
     "ParticipantPathCounts",
     "PathPreferences",
+    "TermsDecision",
+    "TermsMark",
+    "TermsRelation",
+    "TermsRule",
     "path_preferences",
+    "terms_marks",
 ]

@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted-provisional
 date: 2026-12-08
 created: 2026-12-08
 updated: 2026-12-08
@@ -67,8 +67,9 @@ Chosen option: "Judge each option desideratum by desideratum, with a state and a
 1. **A desideratum has one state after each option.**
    - **Met**: its first event has happened before its second, so nothing later can break it.
      An option that causes the first event locks the desideratum in.
-   - **Broken**: its second event came first, so no future can meet it.
-   - **No longer applies**: the case's path has left it without a case to answer, such as an acceptance desideratum after a vendor closes the report as not valid.
+   - **Broken**: its second event came first, so no future can meet it, whatever the scope of the futures left.
+     A desideratum that neither event has settled is broken too when some future still enters its scope and no future meets it.
+   - **No longer applies**: neither event has settled it, and the case's path has left it without a case to answer, such as an acceptance desideratum after a vendor closes the report as not valid while the vul is not yet public.
      It is neither met nor broken, and the advice does not call it a loss.
    - **In play**: not met, not broken, and still possible in some future of the case.
    - **Unknown**: it orders an event that the case's source cannot observe, so nothing can say whether that event happened.
@@ -103,8 +104,11 @@ Chosen option: "Judge each option desideratum by desideratum, with a state and a
    The advice shows first the options that no open option beats.
    For each option that another option beats, it names that option and the desiderata on which it does better.
 5. **A no-harm option comes first.**
-   A no-harm option meets or raises at least one desideratum in view and breaks or lowers none.
+   A no-harm option meets or raises at least one desideratum in view, breaks none, and moves none to a lower zone.
+   A fall inside a zone keeps its − mark, but it is no harm, so the no-harm test reads zones, as the comparison does.
    Among the options that no option beats, the no-harm options come first, and the trade-offs follow, each with what it gives up.
+   The neutral options come last among them: a neutral option moves no desideratum to another state or zone, so it changes nothing the advice judges, though it still changes the case.
+   Its marks inside a zone still show, and it is not a no-harm option.
 6. **Each option says what has to go right.**
    For each desideratum the option leaves in play, the advice lists the events still needed, sorted by who controls them: the participant in view, another participant, or nobody.
    Where another participant must act, the advice shows "ask that participant to take that action" with the stakes of the action: the desiderata it would meet or raise, and for whom.

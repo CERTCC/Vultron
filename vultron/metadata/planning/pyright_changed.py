@@ -26,7 +26,11 @@ pyright.
 
 The slice misses one failure on purpose: an unchanged file that calls a
 changed signature wrongly. CI's whole-project run reports it, as it reports
-a change to ``pyrightconfig.json`` or to pyright's version.
+a change to ``pyrightconfig.json`` or to pyright's version. Adding the
+unchanged tests importing a changed module would catch few such failures
+and make the slice hundreds of files on many branches, each a run that
+waits for a heavy-check slot, so the command neither selects them nor takes
+a slot (#7207).
 """
 
 from __future__ import annotations

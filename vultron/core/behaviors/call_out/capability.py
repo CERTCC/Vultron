@@ -76,7 +76,8 @@ References
 ----------
 - ADR-0044: ``docs/adr/0044-py-trees-typed-ports-adoption.md``
 - ADR-0097: ``docs/adr/0097-capability-layer-four-shapes-and-core-declared-contracts.md``
-- ADR-0183: ``docs/adr/0183-a-call-out-backend-answers-yes-no-or-error-and-the-seam-turns-the-answer-into-tree-behaviour.md``
+- ADR-0183:
+  ``docs/adr/0183-a-call-out-backend-answers-yes-no-or-error-and-the-seam-turns-the-answer-into-tree-behaviour.md``
 - Spec: ``specs/behavior-tree-integration.yaml`` BT-18-001, BT-18-002,
   BT-18-012, BT-18-020, BT-18-021, BT-18-028;
   ``specs/behavior-tree-node-design.yaml`` BTND-03-021
@@ -188,7 +189,9 @@ class Capability(CallOutBackend):
 
     #: The contract class the shape derives ``contract`` as.
     _contract_type: ClassVar[type[CallOutContract]] = CallOutContract
-    #: True only on the four shape bases, which declare no capability.
+    #: True on the four shape bases, and on a base that fixes the shape of
+    #: a family of decisions (``AdmitToCaseCapability``); none declares a
+    #: capability of its own.
     _is_shape_base: ClassVar[bool] = True
 
     def __init_subclass__(cls, **kwargs: object) -> None:

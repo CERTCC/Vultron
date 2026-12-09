@@ -23,6 +23,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.testclient import TestClient
 
 from test.support.case_owner import CASE_OWNER_ID
+from test.support.inbox_posts import store_snapshot
 from test.support.objects import make
 from test.support.signing import signed_body
 from vultron.adapters.driven.actor_hosts import canonical_actor_uri
@@ -668,12 +669,7 @@ def test_a_misaddressed_activity_writes_nothing_to_the_receivers_store(
     actor = created_actors[0]
     other_id = created_actors[1].id_
     dl = get_datalayer(actor.id_, db_url="sqlite:///:memory:")
-
-    def _snapshot() -> tuple[frozenset[str], list[str], list[str]]:
-        records = cast(dict[str, object], dl.all())
-        return frozenset(records), dl.inbox_list(), dl.outbox_list()
-
-    before = _snapshot()
+    before = store_snapshot(dl)
     note = make(as_Note, content="not for you")
     activity = make(as_Create, object_=note, actor=other_id)
     object.__setattr__(activity, "to", other_id)
@@ -684,7 +680,7 @@ def test_a_misaddressed_activity_writes_nothing_to_the_receivers_store(
     )
 
     assert resp.status_code == status.HTTP_400_BAD_REQUEST
-    after = _snapshot()
+    after = store_snapshot(dl)
     assert after == before
     assert activity.id_ not in after[0]
     assert note.id_ not in after[0]

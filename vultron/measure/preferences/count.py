@@ -17,7 +17,9 @@
 invitations, answers and timeouts are its consent events, the revisions its
 embargo starts, their proposers and the proposals never activated its
 embargo proposals, and the case's close its ``CASE_CLOSED`` event.  The
-embargo breaches are read from its public-state observations (ADR-0226).
+embargo breaches are read from its public-state observations (ADR-0226),
+and the terms marks by :func:`~vultron.measure.preferences.terms.terms_marks`
+(ADR-0230).
 ``docs/topics/measuring_cvd/embargo_desiderata.md`` defines the measures.
 """
 
@@ -46,6 +48,11 @@ from vultron.measure.preferences.model import (
     EmbargoOutlive,
     ParticipantPathCounts,
     PathPreferences,
+)
+from vultron.measure.preferences.terms import terms_marks
+from vultron.measure.preferences.terms_model import (
+    EMBARGO_EXTENSION_THRESHOLD,
+    ExtensionShares,
 )
 
 logger = logging.getLogger(__name__)
@@ -391,6 +398,8 @@ def path_preferences(
     history: CaseEventHistory,
     *,
     outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
+    extension_threshold: timedelta = EMBARGO_EXTENSION_THRESHOLD,
+    extension_shares: ExtensionShares | None = None,
 ) -> PathPreferences:
     """Count the path preferences of the case *history* records.
 
@@ -407,13 +416,20 @@ def path_preferences(
             embargo in force must end to meet the outlive goal; the protocol default is
             :data:`~vultron.measure.preferences.EMBARGO_OUTLIVE_ALLOWANCE`
             (CEH-08-002).
+        extension_threshold: The terms check's extension threshold
+            (CEH-09-009, CEH-09-016): once every vendor's fix is ready, an extension
+            adding more than it is bad to propose or accept.
+        extension_shares: The terms check's small-extension share and
+            quorum share (CEH-09-022, CEH-09-027, CEH-09-030); ``None``
+            takes this codebase's values, one-quarter and one.
 
     Returns:
         One :class:`ParticipantPathCounts` per participant, in the order the
         history first names each, and the case's :class:`CasePathCounts`.
 
     Raises:
-        ValueError: *outlive_allowance* is negative.
+        ValueError: *outlive_allowance* or *extension_threshold* is
+            negative.
     """
     if outlive_allowance < timedelta(0):
         raise ValueError(
@@ -443,6 +459,11 @@ def path_preferences(
                 is not None
             ],
             embargo_breaches=_breaches(history),
+            terms_marks=terms_marks(
+                history,
+                extension_threshold=extension_threshold,
+                extension_shares=extension_shares,
+            ),
         ),
     )
     logger.debug(

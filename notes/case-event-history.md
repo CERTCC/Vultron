@@ -7,7 +7,8 @@ description: >
   histories and per-vendor scores (`vultron/measure/`): what the derivation reads,
   which entry points a measure scores through, how desiderata are grouped, how
   action rules are compared with case advice and their docs rebuilt, why case
-  advice reads one likelihood per desideratum, the ledger
+  advice reads one likelihood per desideratum, how participants' roles are
+  recorded over time, the ledger
   shapes the recorded test corpus does not cover, and where the shared JSONL
   walker lives.
 related_specs:
@@ -24,7 +25,6 @@ related_notes:
   - notes/case-state-model.md
   - notes/embargo-ending-basis.md
   - notes/embargo-terms.md
-  - notes/case-event-intervals.md
 related_adrs:
   - docs/adr/0174-cvd-measures-read-a-case-ledger-through-a-read-only-event-history.md
   - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
@@ -66,6 +66,20 @@ These rules live in `vultron/measure/history/` (`derive.py`, `snapshot.py`).
   CEH-04-024). An opening Invite naming no proposer still opens the entry, since
   the reached EM state reads the register; a later Invite naming the proposer
   while the entry is still proposed records the event.
+- **A closed proposal is read from the rebuilt register, not from one act.** An
+  entry that moves a register entry out of `PROPOSED` to `REJECTED` or
+  `CANCELLED` is one event naming who closed it (CEH-04-025). Reason: four steps
+  close a proposal — the owner's rejection, the CASE_MANAGER's `Undo` or `Reject`
+  of its Invite (EMB-16-001), a termination (EP-08-004), a carried register —
+  and a relayed copy moves nothing. The CASE_MANAGER's `Reject` of an embargo
+  Invite is that cancellation, never a consent answer: it relays and never
+  answers, and the payload's `actor` tells it apart, as a replica does.
+- **Roles are recorded per change, from the reached state.** `StepRecorder`
+  (`tracker.py`) keeps one `ParticipantRoles` each time a participant's roles or
+  joined flag change after a row (CEH-04-028). Reason: a measure judging an
+  earlier decision needs the roles at it, and an ownership transfer moves the
+  Case Owner role; the reached state is already the walk's answer, so no second
+  reading of the records is needed.
 - **Skip everything under an `Offer`.** A recommendation and an ownership offer both
   carry copies that are not the record's own state (CEH-04-014).
 - **Read the case's public state from case statuses only.** A case status nested in

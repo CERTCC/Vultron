@@ -143,7 +143,7 @@ A desideratum is one of four kinds of measure that this section uses.
 | Kind | What it measures | Example |
 |---|---|---|
 | Ordering desideratum | Whether a case puts one event before another | $\evF \prec \evP$ |
-| Path preference | A count or ratio over the shape of a case's history | The embargo Invites answered before their RSVP deadline |
+| Path preference | A count, a ratio or a mark over the shape of a case's history | The embargo Invites answered before their RSVP deadline |
 | Margin | How long before the second event the first event came | The time from fix readiness to public awareness |
 | Conformance ordering | An order that the protocol enforces, so a conforming case always meets it | $\evV_i \prec \evF_i$ |
 
@@ -163,11 +163,12 @@ These preferences are about the shape of a history: how many steps it has, or ho
 | A report is judged correctly: a real vul is Valid and a bogus report is Invalid | For each participant, the validation decisions known to be correct out of those whose correctness is known |
 | The embargo does not outlive public awareness, a public exploit or observed attacks ([ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)) | For the case, the time from the first status reporting each signal to the embargo exit, and that time as a share of the time the embargo had left; and whether the exit came within a protocol default allowance of 24 hours |
 | An embargo is not breached ([ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)) | For the case, one breach for each embargo that public awareness or a public exploit reached while it was in force, with its evidence and what each status said about it, never a count against a participant |
+| Each decision on an embargo proposal follows the advice on embargo length ([ADR-0230](../../adr/0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md)) | For each embargo proposal, and each Case Owner acceptance or rejection of one, a terms mark: good, bad or no mark, from its end time, whether every vendor's fix was ready, an extension threshold of 30 days, and, before every fix is ready, an extension's size next to the first embargo and the participants' agreement to it |
 
 [Embargo](embargo_desiderata.md#path-preferences) defines the measures about embargoes, and [Awareness Before Exposure](awareness_before_exposure.md#path-preferences) defines the measure of correct validation, each with the events that it reads.
-Each measure is a count or ratio from the event history, and no measure combines them into one reward function ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
-Most of the preferences grow out of the criteria for reward functions over RM and EM histories in the 2022 reports ([Reward Criteria (2022)](origins/reward_criteria_2022.md)), and the outlive and breach preferences come from ADR-0226.
-A path preference is not an order of two events, so it has a count or ratio of its own instead of a chance baseline.
+Each measure is a count, a ratio or a mark from the event history, and no measure combines them into one reward function ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
+Most of the preferences grow out of the criteria for reward functions over RM and EM histories in the 2022 reports ([Reward Criteria (2022)](origins/reward_criteria_2022.md)), the outlive and breach preferences come from ADR-0226, and the terms marks from ADR-0230.
+A path preference is not an order of two events, so it has a count, a ratio or a mark of its own instead of a chance baseline.
 [Chance Values for Path Preferences](path_preference_chance.md) gives the chance value of each count or ratio that the walk can give.
 
 The embargo-outlive goal is a path preference because the chance models hold no time, so case advice does not band it.
@@ -180,8 +181,18 @@ For each signal, the measure also reports the time as a share of the time that w
 The 24-hour allowance is a default, and an analyst can set another.
 A measure run sets it with the `outlive_allowance` argument of `case_standing()` in `vultron.measure.standing`, or of `path_preferences()` in `vultron.measure.preferences`.
 The case shadow tool reads it from the `VULTRON_SHADOW__OUTLIVE_ALLOWANCE` environment variable, an ISO 8601 duration such as `PT48H` for 48 hours.
+Its scoreboard shows the allowance beside each verdict, under **Path preferences**.
 With no allowance set, both use the 24-hour default.
 A negative allowance is refused: the measure raises an error, and the case shadow tool stops with the reason before it reads a case.
+
+The terms marks are a path preference too, because the chance models hold no time, so every proposal looks the same to case advice.
+Each mark judges one decision when it is made, not the whole embargo, and a participant's answer to its own Invite gets none.
+The **extension threshold** is how much time an extension may add, once every vendor's fix is ready, before proposing or accepting it is bad.
+It is 30 days in this codebase, a choice of this prototype that a community may set otherwise; a measure run sets it with the `extension_threshold` argument of `path_preferences()`.
+Before every fix is ready, the check marks an extension only when it is reasonable: small next to the first embargo's length, or agreed to by a quorum of participants.
+The small-extension share is one-quarter and the quorum share is one in this codebase.
+A measure run sets them with the `extension_shares` argument of `path_preferences()` or `case_standing()`.
+The case shadow tool reads them from the `VULTRON_SHADOW__SMALL_EXTENSION_SHARE` and `VULTRON_SHADOW__EXTENSION_QUORUM_SHARE` environment variables, each a fraction such as `1/3` or `0.6`.
 
 ### Conformance orderings
 

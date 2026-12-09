@@ -122,12 +122,25 @@ def _trigger_invite(
     invitee_name: str,
     case: as_VulnerabilityCase,
 ) -> None:
-    """Have *inviter* send the CASE_MANAGER its own Invite of *invitee*."""
+    """Have *inviter* send the CASE_MANAGER its own Invite of *invitee*.
+
+    The Invite carries the inviter's own preview of the case, which needs a
+    summary (CM-17-007, CM-17-010).  An inviter that is not the CASE_MANAGER
+    does not write its own copy of the case (PCR-03-002), so it names the
+    summary in the request (CM-17-020).  It names :data:`DEMO_STUB_SUMMARY`
+    in every chain, one given no ``case_manager_client`` too: the story's
+    first chain seeds it on the CASE_MANAGER's copy, and once seeded it was
+    the summary every later Owner Invite showed.
+    """
     owner_invite = (
         ActorSession(client=inviter.client, actor=inviter.actor)
         .with_case(case)
         .quiet()
-        .invite_actor_to_case(invitee_id=invitee.id_, roles=[inviter.role])
+        .invite_actor_to_case(
+            invitee_id=invitee.id_,
+            roles=[inviter.role],
+            stub_summary=DEMO_STUB_SUMMARY,
+        )
     ).activity
     if owner_invite is None:
         raise AssertionError(
@@ -145,12 +158,13 @@ def _trigger_invite(
 def _seed_stub_summary(
     case_manager_client: DataLayerClient,
     case: as_VulnerabilityCase,
-    inviter: CaseInviter | None = None,
 ) -> None:
     """Seed ``stub_summary`` on the CASE_MANAGER's copy of *case*.
 
-    With *inviter*, its own copy too: the Case Owner's Invite carries its
-    own preview of the case, which needs a summary (CM-17-007, CM-17-010).
+    The CASE_MANAGER builds the stub Invite from its own copy (CM-17-010).
+    The Case Owner's own copy is not seeded: it is a replica the Owner does
+    not write (PCR-03-002), so its Invite names its summary in the request
+    (:func:`_trigger_invite`).
     """
     case_manager_id = find_case_actor_participant_id(
         case_manager_client, case.id_
@@ -164,10 +178,6 @@ def _seed_stub_summary(
         client=case_manager_client,
         actor=get_actor_by_id(case_manager_client, case_manager_id),
     ).with_case(case).quiet().set_stub_summary(DEMO_STUB_SUMMARY)
-    if inviter is not None:
-        ActorSession(client=inviter.client, actor=inviter.actor).with_case(
-            case
-        ).quiet().set_stub_summary(DEMO_STUB_SUMMARY)
 
 
 def _await_and_answer(

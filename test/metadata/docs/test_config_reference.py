@@ -217,6 +217,8 @@ def test_printed_env_var_sets_its_field(path: tuple[str, ...]) -> None:
             "shadow.node_url": ("http://case-actor:7999/api/v2", None),
             "shadow.node_actor_id": ("case-actor", None),
             "shadow.outlive_allowance": ("PT48H", timedelta(hours=48)),
+            "shadow.small_extension_share": ("1/3", None),
+            "shadow.extension_quorum_share": ("3/5", None),
         }
         raw, expected = overrides[setting.yaml_key]
         if expected is None:
@@ -283,6 +285,16 @@ def test_non_empty_string_and_path_have_labels(
         "non-empty string, or unset"
     )
     assert by_key["shadow.ledger_dir"].type_label == "path, or unset"
+
+
+def test_share_settings_have_labels(settings: list[ConfigSetting]) -> None:
+    by_key = _by_key(settings)
+    assert by_key["shadow.small_extension_share"].type_label == (
+        "fraction, such as `1/3` or `0.6` (≥ 0), or unset"
+    )
+    assert by_key["shadow.extension_quorum_share"].type_label == (
+        "fraction, such as `1/3` or `0.6` (> 0, ≤ 1), or unset"
+    )
 
 
 def test_bounds_are_rendered(settings: list[ConfigSetting]) -> None:

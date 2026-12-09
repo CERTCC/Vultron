@@ -2627,7 +2627,8 @@ groups:
         statement: >-
           Before an implementation Pull Request's first push, `create-pr` MUST
           gate it with the linters and the branch diff's targeted test set.
-          It pushes only when both pass.
+          It pushes only when both pass, or when the targeted set never
+          started because no heavy-check slot came free (PAD-18-036).
         rationale: >-
           The full local suites took a median of 11.6 minutes, longer than CI
           takes to run both. The linters and the targeted set keep an obviously
@@ -2636,7 +2637,8 @@ groups:
         verification: >-
           Inspection: `create-pr` Phase 3 runs the linters and
           `targeted-tests` on its implementation-PR path before its push step
-          and stops on a non-zero `exit:` line.
+          and stops on a non-zero `exit:` line, except the slot-wait exit
+          that PAD-18-036 reads as a gate that never started.
         relationships:
         - rel_type: uses_definition
           spec_id: PAD-18-026
@@ -3204,17 +3206,22 @@ groups:
           the whole repository, and pyright on the branch's changed Python
           files that lie inside pyright's configured scope.
         rationale: >-
-          Type errors in a Pull Request's own files were the most frequent
-          reason a CI run failed, and pyright on a few files answers in
-          seconds, before CI would. ruff takes about a second over the whole
-          repository, so it needs no slice. A whole-project type check is
-          left to CI (PAD-18-027).
+          pyright on a few files answers in seconds, before CI would. Of 73
+          failed CI pyright runs (2026-11-12 to 2026-12-09), 67 had errors
+          only in the branch's changed files, 3 only in unchanged tests
+          importing a changed module, and 3 elsewhere (#7207). Adding those
+          tests makes the slice over 500 files, and a wait for a heavy-check
+          slot, on about a quarter of pull requests. ruff takes about a
+          second over the whole repository, so it needs no slice.
+          Whole-project pyright is CI's (PAD-18-027).
         verification: >-
           The `run-linters` skill runs `ruff check`, `ruff format` and
           `pyright-changed`. `test/metadata/test_gate_ceiling.py` checks the
           skill, and `test/metadata/test_pyright_changed.py` checks that
           `pyright-changed` selects the changed Python files inside the
-          `pyrightconfig.json` scope and passes when none changed.
+          `pyrightconfig.json` scope and no unchanged test file importing
+          them, runs pyright outside any heavy-check slot, and passes when
+          none changed.
       - id: PAD-18-027
         adr:
         - ADR-0221
@@ -3432,6 +3439,38 @@ groups:
           spec_id: PAD-18-021
         - rel_type: uses_definition
           spec_id: DOCBW-03-012
+      - id: PAD-18-036
+        adr:
+        - ADR-0221
+        priority: MUST
+        kind: process
+        statement: >-
+          A local test gate whose heavy-check slot wait ran out MUST count as
+          not run, not as failed. The agent pushes once the linters and
+          `prepush-ci-mirror` pass. The Pull Request body or the execute
+          summary says that the targeted gate was left to CI.
+        rationale: >-
+          Every container on a host shares the heavy-check slots (#5947), so a
+          gate can queue for an hour behind other agents' runs (#7176). A gate
+          that never started found nothing, and CI's required run tests the
+          same files sooner. GitHub requires that run, so no enforced check is
+          lost (PAD-18-031). A gate that ran and failed still blocks the push.
+          Once a gate holds a slot, only its ceiling ends it (TB-14-005).
+        verification: >-
+          Test: `test/metadata/test_targeted_tests.py` checks that the
+          command `targeted-tests --pytest` prints waits at most
+          `GATE_SLOT_WAIT` for a slot, before the ceiling, and
+          `test/metadata/test_run_heavy.py` checks that the wait is below the
+          wrapper's default and that the line the wrapper prints when it gives
+          up reads as not run (`NO-VERDICT`) to the mirror's reader.
+          Inspection: `create-pr` Phase 3 and `pr-execute` Phase 5 Step 3
+          read `exit: 75` with a `run-heavy: gave up after` line as a gate
+          that never started, and go on to the push.
+        relationships:
+        - rel_type: refines
+          spec_id: PAD-18-001
+        - rel_type: refines
+          spec_id: PAD-18-002
 
   - id: PAD-19
     title: Epic Claim for an Epic Run

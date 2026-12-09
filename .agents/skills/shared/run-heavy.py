@@ -12,7 +12,9 @@ Usage::
 
 It waits at most ``--wait SECONDS`` (default 3600) for a slot, then prints one
 line and exits 75 without running the command, so a gate behind a holder that
-never ends still ends (TB-14-005).
+never ends still ends (TB-14-005). The targeted gate's printed command passes
+``--wait 300``: a gate that gave up this way never started, and the pipeline
+skills push without it (PAD-18-036).
 
 The slot files live in ``/home/vscode/.data/locks/``, in the named volume every
 slot container on a host mounts, so one host shares them and another host has

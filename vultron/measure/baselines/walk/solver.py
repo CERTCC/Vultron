@@ -172,7 +172,7 @@ class _AugmentedWalk[S: Hashable, E: Hashable]:
 
     def met(self, node: _Node[S, E]) -> frozenset[int]:
         """The orderings not broken at *node*: at an end, the orderings met."""
-        return frozenset(range(len(self._query.orderings))) - node.broken
+        return self._query.every - node.broken
 
     def node(self, prefix: WalkPrefix[S, E]) -> _Node[S, E]:
         """The augmented node a walk is at after *prefix*."""

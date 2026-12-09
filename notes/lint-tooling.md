@@ -82,7 +82,7 @@ obligations, and changing one silently breaks a requirement:
 | `target-version` | IMPLTS-01-009, equal to the `requires-python` floor |
 | `[tool.ruff.per-file-target-version]` | the older syntax of a script another `python3` runs (`.github/scripts/` on the runner's system 3.12, host scripts); without it the py314 formatter writes PEP 758 `except A, B:` there (#6054) |
 | `[tool.ruff.lint.mccabe] max-complexity` | IMPLTS-07-008, the complexity gate |
-| `[tool.ruff.lint.pycodestyle] max-doc-length` | PD-10-006, the 88-character doc-line limit; `W505` stays ignored (below) |
+| `[tool.ruff.lint.pycodestyle] max-doc-length` | PD-10-007, the 100-character hard ceiling `W505` enforces; the 88 limit is the guard's (below) |
 | `per-file-ignores` for `__init__.py` | the re-export exemption (`F401`) |
 
 `per-file-ignores` also holds a few **permanent** exemptions, each justified in
@@ -95,12 +95,15 @@ tooling that shells out with argv lists). It is not a baseline store: see
 excluded: a second, differently-calibrated complexity gate can disagree with the
 first, and then neither is authoritative.
 
-`W505` (doc-line-too-long) is the one rule ignored because a **guard** enforces
-it instead: thousands of comment and docstring lines predate the limit, and ruff
-takes no baseline. `test/architecture/test_line_length_ratchet.py` fails each
-overlong doc line a change adds, so a line you edit must fit while untouched
-lines wait (PD-10-002). Do not select `W505` to "finish" the job without first
-wrapping every line it reports.
+`W505` (doc-line-too-long) runs at two limits, because ruff takes no baseline
+and thousands of older comment and docstring lines run past 88. Ruff's own run
+holds every doc line to a hard ceiling of 100 (PD-10-007), so the longest lines
+fail before the push. `test/architecture/test_line_length_ratchet.py` holds each
+doc line a change adds to 88, so a line you edit must fit while untouched lines
+wait (PD-10-002). Do not lower `max-doc-length` toward 88 without first wrapping
+every line it would report. When a merge brings in a line over 100, run
+`uv run python scripts/wrap_doc_lines.py`: it splits each such line to 88 and
+reports the code samples and aligned tables it leaves for you.
 
 The guard runs `W505` itself (`ruff check --isolated --select W505`, at
 `LINE_LIMIT`), so it and ruff agree on what a doc line is; do not reimplement the

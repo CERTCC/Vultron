@@ -18,13 +18,19 @@ Requirements: SR-12-002, SR-12-003, SR-12-015, SR-12-016.
 from __future__ import annotations
 
 import ast
+import json
+import warnings
 from collections.abc import Iterable, Iterator
+from dataclasses import replace
 from pathlib import Path, PurePosixPath
 
+from vultron.metadata.specs import marked_tests
+from vultron.metadata.specs.backstop import _model
 from vultron.metadata.specs.backstop._model import (
     TestFile,
 )
 from vultron.metadata.specs.marked_tests import spec_call_ids
+from vultron.metadata.text_cache import cached_read, code_version
 
 _BLOCK_FIELDS = ("body", "orelse", "finalbody", "handlers", "cases")
 
@@ -165,19 +171,78 @@ def _vultron_imports(
 
 
 def index_test_file(path: str, source: str) -> TestFile | None:
-    """Index one test file; ``None`` when it does not parse."""
+    """Index one test file; ``None`` when it does not parse.
+
+    The index of a text is kept on disk (:mod:`vultron.metadata.text_cache`),
+    so a tool run over an unchanged test tree does not parse it again: every
+    ``targeted-tests`` run indexes the whole tree (#7036). The entry holds
+    no path, so one serves the text at any path.
+    """
+    indexed = cached_read(
+        "test-index",
+        _INDEX_VERSION,
+        source,
+        _index_source,
+        encode=_encode_index,
+        decode=_decode_index,
+    )
+    return None if indexed is None else replace(indexed, path=path)
+
+
+#: The version of the test-file reader, which keys its entries on disk.
+_INDEX_VERSION = code_version(
+    Path(__file__), Path(_model.__file__), Path(marked_tests.__file__)
+)
+
+
+def _index_source(source: str) -> TestFile | None:
+    """:func:`index_test_file` of *source* at path ``""``, parsed now.
+
+    A ``SyntaxWarning`` is ignored, so the entry kept on disk does not
+    depend on the warnings filter of the process that wrote it.
+    """
     try:
-        tree = ast.parse(source)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", SyntaxWarning)
+            tree = ast.parse(source)
     except SyntaxError:
         return None
     modules, names, plain, test_modules = _vultron_imports(tree)
     return TestFile(
-        path,
+        "",
         frozenset(modules),
         frozenset(names),
         frozenset(spec_ids_in(tree.body)),
         frozenset(plain),
         frozenset(test_modules),
+    )
+
+
+def _encode_index(indexed: TestFile | None) -> str:
+    if indexed is None:
+        return json.dumps(None)
+    return json.dumps(
+        {
+            "modules": sorted(indexed.modules),
+            "names": sorted(indexed.names),
+            "spec_ids": sorted(indexed.spec_ids),
+            "plain_imports": sorted(indexed.plain_imports),
+            "test_imports": sorted(indexed.test_imports),
+        }
+    )
+
+
+def _decode_index(text: str) -> TestFile | None:
+    data = json.loads(text)
+    if data is None:
+        return None
+    return TestFile(
+        "",
+        frozenset(data["modules"]),
+        frozenset((module, name) for module, name in data["names"]),
+        frozenset(data["spec_ids"]),
+        frozenset(data["plain_imports"]),
+        frozenset(data["test_imports"]),
     )
 
 

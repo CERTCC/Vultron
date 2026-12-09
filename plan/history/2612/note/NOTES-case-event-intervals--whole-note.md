@@ -1,4 +1,17 @@
 ---
+source: NOTES-case-event-intervals--whole-note
+timestamp: '2026-12-08T19:04:00.232777+00:00'
+title: Case Event Intervals (whole note)
+type: note
+---
+
+**Archived:** 2026-12-08
+**Reason:** delivered — the plan reports its own work built; #6717, #6887, #6966, #6891 and #6899 closed; every ruling is now spec text. #6967 and #6892 are separate Ideas the plan deferred.
+**Superseded by:** CEH-07-001 to CEH-07-018 (specs/case-event-history.yaml); SHD-07-001 to SHD-07-010 (specs/case-shadow.yaml); vultron/measure/history/intervals.py; vultron/measure/standing/margins.py; docs/topics/measuring_cvd/margins_and_intervals.md
+
+---
+
+---
 title: "Case Event Intervals: The Time Between Two Events, Computed on Demand"
 status: draft
 kind: plan
@@ -85,10 +98,9 @@ SHD-07).
   recorded case gives the same intervals on every run, as act times never come
   from a clock read elsewhere (ADR-0176).
 - **Each event kind counts from its first occurrence**, scoped to the
-  participant for a participant's event. A margin reads one event on each side
-  and refuses a group on the left (`Ordering.single`, #6905); when a group
-  desideratum needs a margin, the group counts from its first member, the same
-  way. Reason: the desiderata order first occurrences.
+  participant for a participant's event. When the ordering reading of ADR-0227
+  lands, a group on the left counts from its first member, the same way.
+  Reason: the desiderata order first occurrences.
 - **Which came first is read by log index, not by time; one entry recording
   both is a tie**, an interval of 0 that names neither end first. Reason: events
   of separate entries are ordered by log index however close their times, and a

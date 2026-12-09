@@ -22,8 +22,14 @@ groups:
       authority over its state. If the records of one actor can change what another
       actor reads, a fault or a hostile peer in a shared deployment can change the case
       history of another party. Then no actor can trust its own copy.
-    verification: Integration tests in `test/demo/` confirm that each actor maintains its own
-      isolated RM/EM/CS state domain without cross-actor interference.
+    verification: >-
+      Unit tests in `test/core/behaviors/status/test_cm_actor_state_domains.py` check
+      the property for two actors that share one storage location.
+      `test_one_actors_protocol_writes_change_nothing_another_actor_reads` seeds a
+      replica of the same case for Alice and for Bob. Bob then moves his RM state,
+      activates an embargo and records public awareness. The test asserts that Bob's
+      replica shows each change and that Alice's replica still reads RM.RECEIVED,
+      EM.NONE and pxa.
     stories:
     - story_2026_061
   - id: CM-01-002
@@ -36,8 +42,14 @@ groups:
       for each actor in each case lets an actor be at different RM stages in different
       cases. It also stops the progress of one actor from counting as the progress of
       another actor.
-    verification: Integration tests in `test/demo/` confirm that each actor's RM state for a
-      case is tracked independently in its own `ParticipantStatus` records.
+    verification: >-
+      Unit tests in `test/core/behaviors/status/test_cm_actor_state_domains.py` write RM
+      moves through the production status writer.
+      `test_an_actors_rm_move_in_one_case_leaves_its_rm_in_another_case` moves Alice to
+      RM.ACCEPTED in one case and asserts that she is still RM.RECEIVED in her other
+      case, on a different participant record.
+      `test_one_actors_rm_move_leaves_another_actors_rm_in_the_same_case` moves Alice
+      and asserts that Bob's RM state in the same case is unchanged.
     stories:
     - story_2026_031
 - id: CM-02
@@ -66,8 +78,21 @@ groups:
       two participants that disagree have no rule to decide which copy is correct, and
       the copies become different. When the CASE_MANAGER is that source, every replica
       gets the same state (ADR-0108).
-    verification: Integration tests in `test/demo/` confirm that participants fetch canonical
-      state from the CASE_MANAGER rather than from each other.
+    verification: >-
+      Unit tests in `test/core/behaviors/case/nodes/test_guarded_commit_tree.py` check
+      the commit side of the CASE_MANAGER's authority.
+      `test_guarded_commit_tree_calls_commit_for_case_manager` and
+      `test_guarded_commit_tree_skips_commit_for_non_manager` patch the commit node and
+      assert that the commit node runs for the CASE_MANAGER's run of the guarded commit
+      tree and not for a non-manager's; they see no committed entry.
+      `test_guarded_commit_tree_entry_references_correct_case_id` runs the tree
+      unpatched and asserts that each committed `CaseLedgerEntry` names the case.
+      `test_a_peers_ledger_entry_is_refused_and_the_managers_applied` in
+      `test/core/use_cases/received/test_case_manager_is_the_source_of_truth.py` runs
+      `AddLedgerEntryReceivedUseCase` at a participant replica. It asserts that a ledger
+      entry announced by a peer, a vendor or the Case Owner, is refused and leaves the
+      replica's ledger unchanged, and that the same entry announced by the CASE_MANAGER
+      is applied.
     stories:
     - story_2026_059
   - id: CM-02-003
@@ -125,9 +150,39 @@ groups:
       who is responsible for the case. In CVD, the Case Owner makes these decisions. If
       any participant can start them through the CASE_MANAGER, a participant can close
       the case, change the embargo, admit a party that nobody checked, or take the case.
-    verification: Integration tests in `test/demo/` confirm that case closure, embargo approval,
-      participant invitation approval, and ownership transfer are only executed when triggered
-      by the Case Owner.
+    verification: >-
+      Unit tests deliver owner-only decisions to the CASE_MANAGER from an actor that is
+      not the Case Owner. In `test/core/use_cases/received/test_sender_entitlement.py`,
+      `test_recommendation_accept_from_non_owner_is_refused` and
+      `test_recommendation_reject_from_non_owner_is_refused` send the decision on a
+      participant invitation from a participant. Both assert that it is refused and that
+      only a refusal notice goes out; only the Reject test also asserts that no ledger
+      entry is committed. `test_owner_embargo_decision_from_a_non_owner_is_refused`
+      covers embargo activation and the rejection of a proposal, and
+      `test_embargo_termination_from_a_non_owner_is_refused` covers termination of the
+      active embargo. Each asserts that the activity is refused, that the EM state,
+      active embargo and consent rows are unchanged, and that no ledger entry is
+      committed. In `test/core/use_cases/received/actor/test_ownership.py`,
+      `test_proposal_from_a_non_owner_cannot_win_ownership` sends an ownership-transfer
+      proposal from an actor off the roster, so the participant rule alone can refuse
+      it; `test_offer_from_a_participant_that_is_not_case_owner_is_refused` sends it
+      from a participant and asserts that it is refused and that the owner, roles and
+      ledger are unchanged.
+      `test_offer_from_a_participant_that_is_not_the_owner_is_refused` in
+      `test/core/use_cases/received/actor/test_role_offer_routing.py` asserts that a
+      role offer from a participant is refused and commits no entry. For case closure,
+      which is the Case Owner's Leave, `test_non_owner_leave_does_not_close_case_actor`
+      in `test/core/use_cases/received/test_close_case_role_semantics.py` asserts that
+      the CASE_MANAGER is not CLOSED after a non-owner's Leave, and
+      `test_a_non_owner_leave_closes_only_its_sender_not_the_case` in the same file
+      asserts that the Leave is admitted as the sender's departure only: the owner, the
+      CASE_MANAGER and another participant are unchanged, the case is not fully closed,
+      and the ledger holds only the sender's own `close_case` entry and status entries.
+      `test_a_non_owner_cannot_close_the_case_by_a_status_write` in
+      `test/core/use_cases/received/test_non_owner_cannot_close_case.py` asserts that a
+      participant's `RM.CLOSED` status written onto the CASE_MANAGER's or the Case
+      Owner's record is refused for the sender's standing, leaves the record unchanged,
+      commits nothing and queues only the refusal notice.
     scope:
     - production
     stories:
@@ -182,9 +237,25 @@ groups:
     adr:
     - ADR-0041
     verification: >-
-      Integration tests in `test/demo/` confirm that the report-receiving actor is the
-      case's `attributed_to` when a `VulnerabilityCase` is created from an
-      `Offer(VulnerabilityReport)`.
+      Unit tests in `test/core/behaviors/case/test_case_proposal_received_tree.py` check
+      the CASE_MANAGER's path. `TestCP09001CaseAttributedToOwner` runs a case proposal
+      to a stored case and asserts that the case's `attributed_to` is the proposing
+      actor, which received the report, and not the CASE_MANAGER; its tests also assert
+      that this actor's record holds CASE_OWNER and that the `Create` carries the
+      owner-attributed case.
+      `test_the_case_manager_path_attributes_the_case_to_the_offer_receiver` in
+      `test/core/use_cases/received/test_case_attributed_to_offer_receiver.py` drives
+      the path end to end: the Offer's receiver handles the `Offer(VulnerabilityReport)`
+      in `SubmitReportReceivedUseCase`, its queued `Create(CaseProposal)` is parsed from
+      the sealed body and delivered to `CreateCaseProposalReceivedUseCase`, and the
+      stored case, the case when its `Create` was queued, and the sealed `Create` are
+      each attributed to the Offer's receiver.
+      `test_the_receivers_own_create_case_attributes_the_case_to_it` in the same file
+      drives the receiver's create-case trigger on the report it received and asserts
+      that the case is attributed to the receiver. `test_create_case_node` in
+      `test/core/behaviors/report/nodes/test_case_creation.py` asserts that
+      `CreateCaseNode` attributes the case to the actor that runs it; no production tree
+      composes that node.
     stories:
     - story_2022_012
     - story_2022_013
@@ -507,8 +578,15 @@ groups:
       change for different reasons and at different times. Three interacting machines
       let an implementation validate each one on its own. The interactions between them
       stay explicit and do not hide in one combined state.
-    verification: Integration tests in `test/demo/` confirm that RM, EM, and CS state machines
-      are each instantiated and advance independently.
+    verification: >-
+      Unit tests in `test/core/models/test_cm_case_state_model.py` check the three
+      machines on one case.
+      `test_each_of_the_three_machines_moves_without_moving_the_others` applies one RM,
+      one EM and one PXA move in turn and asserts that only that machine's state
+      changes. `test_each_machine_refuses_a_move_its_own_table_lacks` asserts that each
+      machine refuses a transition it does not have.
+      `test_the_machines_interact_through_the_case` asserts that a PXA move to public
+      awareness makes the case not embargo-eligible.
     stories:
     - story_2022_107
   - id: CM-03-002
@@ -610,8 +688,14 @@ groups:
       of its sender. A record on any other participant would give one participant the
       progress of another. Other messages move the receiver's own state instead
       (SM-10-001). RSH-08-003 says which receiver writes the record directly.
-    verification: Integration tests in `test/demo/` confirm that processing an RM status message
-      updates the sender's `CaseParticipant` with a new `ParticipantStatus.rm` entry.
+    verification: >-
+      Unit tests in `test/core/behaviors/status/test_cm04_participant_transitions.py`
+      send `Add(ParticipantStatus)` to the CASE_MANAGER through the received use case.
+      `test_the_senders_participant_records_the_declared_rm` asserts that the reporter's
+      own record gets the declared RM state and that no other record changes.
+      `test_an_rm_declared_on_another_participants_record_is_not_recorded` asserts that
+      the Case Owner's RM status aimed at the reporter's record is refused and changes
+      no record.
     relationships:
     - rel_type: refines
       spec_id: SM-10-001
@@ -629,8 +713,14 @@ groups:
       VFD state is participant-specific (CM-03-005). A VFD message reports the fix
       readiness or deployment of the sender. A record on any other participant would
       claim a fix that this participant did not make.
-    verification: Integration tests in `test/demo/` confirm that processing a VFD status message
-      updates the sender's `ParticipantStatus.vf` or `ParticipantStatus.d`.
+    verification: >-
+      Unit tests in `test/core/behaviors/status/test_cm04_participant_transitions.py`
+      send `Add(ParticipantStatus)` to the CASE_MANAGER through the received use case.
+      `test_a_vendors_fix_readiness_is_recorded_on_the_vendor` asserts that a VF value
+      lands on the vendor's record, and
+      `test_a_deployers_deployment_is_recorded_on_the_deployer` asserts that a D value
+      lands on the deployer's record. Each test also asserts that no other participant's
+      record changes.
     relationships:
     - rel_type: refines
       spec_id: SM-10-001
@@ -685,9 +775,19 @@ groups:
       at the same time. This is important because each of these events can end an
       embargo early. Only the CASE_MANAGER writes canonical case state (ADR-0108).
     verification: >-
-      Integration tests in `test/demo/` confirm that the CASE_MANAGER's adoption of a
-      PXA transition (public disclosure, exploit publication, or attack observation)
-      updates `CaseStatus.pxa.state`.
+      A parametrized unit test in
+      `test/core/behaviors/status/test_cm04_participant_transitions.py`,
+      `test_the_case_status_records_the_adopted_pxa`, sends the Case Owner's status that
+      reports public disclosure, exploit publication or attack observation to the
+      CASE_MANAGER. It asserts that the CASE_MANAGER's `CaseStatus` records the reported
+      PXA state and that an `add_case_status_to_case` entry is committed to the ledger.
+      In `test/core/use_cases/received/test_cm04_replica_pxa_from_ledger.py`,
+      `test_a_replica_takes_the_adopted_pxa_from_the_ledger` asserts, for each of P, X
+      and A, that a bystander replica keeps its PXA until the CASE_MANAGER's ledger
+      broadcast is delivered, then holds the reported state in the same `CaseStatus` the
+      CASE_MANAGER committed. `test_a_replica_takes_no_pxa_from_a_participants_report`
+      asserts that the replica refuses a copy of the owner's report sent to it directly,
+      leaves its `CaseStatus` unchanged, and takes the state from the ledger entry only.
     adr:
     - ADR-0108
     relationships:
@@ -812,9 +912,13 @@ groups:
     rationale: >-
       Non-owner participants do not advance the shared EM state; their individual acceptance
       updates only their own consent record.
-    verification: Integration tests in `test/demo/` confirm that an embargo-accept from a
-      non-owner participant updates only that participant's
-      consent row for the accepted embargo, not `CaseStatus.em.state`.
+    verification: >-
+      An integration test in
+      `test/core/use_cases/received/test_cm_embargo_acceptance.py`,
+      `test_a_non_owner_acceptance_moves_only_its_own_consent_row`, delivers a
+      non-owner's Accept of a revision to the CASE_MANAGER. It asserts that the sender's
+      row for that embargo becomes AGREED, that no other consent row changes, and that
+      the embargo register and the case's EM state are unchanged.
     stories:
     - story_2022_023
     - story_2022_027
@@ -1183,9 +1287,23 @@ groups:
       of the CASE_MANAGER's own `update_case_owner` act, which no received use case
       handles, so it is reported "no use case found" (SE-05-002, ADR-0140).
     verification: >-
-      Integration tests in `test/demo/` confirm that after the CASE_MANAGER updates
-      canonical case state it fans out `Add(CaseLedgerEntry)` to every active
-      participant and to no inert participant.
+      `test_each_participant_gets_its_own_announce` in
+      `test/core/behaviors/case/nodes/test_broadcast_case_update.py` runs the
+      CASE_MANAGER's broadcast node with the recipient list and the `Announce` build
+      both stubbed. It asserts that the node requests one `Announce` of the case per
+      recipient, each addressed to that recipient alone under a distinct derived id, and
+      that the outbox holds those ids. The selection of active participants is checked
+      by `test_case_content_reaches_only_active_open_participants` in
+      `test/core/participants/test_recipients.py`, which asserts that case content goes
+      to active, open participants and not to inert or closed ones.
+      `test_a_case_update_reaches_every_active_participant_and_no_other` in
+      `test/core/use_cases/received/test_case_update_reaches_every_active_participant.py`
+      delivers an `Add(Note)`, and an engagement that moves the sender's RM state, to
+      the CASE_MANAGER of a per-actor-store network, with nothing stubbed. The roster
+      holds three active signatories, a closed signatory, a joined non-signatory and an
+      unjoined invitee. The test asserts that every committed `Add(CaseLedgerEntry)`,
+      and for the engagement the `Announce(VulnerabilityCase)`, reaches each active
+      participant and none of the inactive ones.
     relationships:
     - rel_type: implements
       spec_id: VP-02-019
@@ -1209,8 +1327,17 @@ groups:
       participant, any peer can make that replica diverge from the canonical case.
     adr:
     - ADR-0108
-    verification: Integration tests in `test/demo/` confirm that a state update message from a
-      non-CASE_MANAGER participant is not treated as authoritative case state.
+    verification: >-
+      Unit tests deliver case updates to a participant's replica. In
+      `test/core/behaviors/sync/test_add_log_entry_tree.py`,
+      `test_case_actor_spoofed_sender_fails` sends a chain-consistent `CaseLedgerEntry`
+      from an actor that is not the CASE_MANAGER and asserts that the tree fails and
+      stores nothing. `test_case_actor_legit_sender_accepted` sends the same entry from
+      the CASE_MANAGER and asserts that it is stored.
+      `test_replica_refuses_an_announce_not_from_the_case_manager` in
+      `test/core/use_cases/received/test_participant_removal.py` asserts that a replica
+      refuses an `Announce` of an admitted act from the Case Owner and that its state
+      does not change.
     relationships:
     - rel_type: derives_from
       spec_id: CM-02-002
@@ -1261,9 +1388,17 @@ groups:
       The author already has the note. A copy back to the author adds traffic and a
       duplicate that the author must ignore.
     verification: >-
-      Integration tests in `test/demo/` confirm that adding a note to a case causes the
-      CASE_MANAGER to broadcast the note to every active participant except the note
-      author.
+      An integration test in
+      `test/core/use_cases/received/test_ledger_replay_convergence.py`,
+      `test_add_note_trigger_makes_one_add_note_to_case_entry`, runs the add-note
+      trigger for a participant and delivers its `Add(Note)` to the CASE_MANAGER. It
+      asserts that the CASE_MANAGER commits one `add_note_to_case` entry and that
+      another active participant receives it once and holds the note. The test conflicts
+      with the statement's exclusion of the author: it asserts that the author also
+      receives the entry, and checks only that the note is not attached to the author's
+      case twice. #7180 tracks the conflict. `TestAddNoteToCaseTriggerBT` in
+      `test/core/behaviors/note/test_add_note_trigger_tree.py` asserts only that the
+      trigger tree queues its activity.
     relationships:
     - rel_type: uses_definition
       spec_id: CM-10-004
@@ -1363,67 +1498,43 @@ groups:
   - id: CM-09-001
     priority: SHOULD
     kind: protocol
-    statement: The system SHOULD support a `RedactedVulnerabilityCase` type for sharing case information with invited-but-not-yet-accepted
-      participants
+    statement: >-
+      The stub Invite SHOULD give an invitee that has not yet accepted the case's
+      preview (`CasePreview`, CM-11-013) as its view of the case. The preview names the
+      case by its real `id`. It marks each value it withholds with `Redacted`, or
+      leaves the value out (MV-12-004).
+    note: >-
+      The redacted view is the preview, not a separate case type. Hiding the case's
+      identity from an invitee until it accepts is an open idea (#6981), not a
+      requirement.
     rationale: >-
       An invitee has not yet agreed to the embargo. Thus, it must learn only enough
       about the case to decide whether to join. A redacted view gives it this
       information and does not disclose case details that it has no obligation to
-      protect yet.
+      protect yet. The prototype's invite process gives this view now. Whether to hide
+      the case's identity as well is still an open question, so the rule does not
+      require it.
+    verification: >-
+      `test_rm_invite_stub_marks_the_case_content_it_withholds` in
+      `test/wire/as2/factories/test_case_factories.py` builds the case stub from a case
+      that holds content, reports, notes and references, and requires each to travel
+      as one `Redacted` marker, with a field the case holds no value for left out.
+      `test_stub_invite_names_the_case_in_object_and_the_invitee_in_target` in
+      `test/wire/as2/test_case_joining_wire.py` asserts that the stub Invite's
+      `object` names the case by its own `id` and carries a `CasePreview` preview.
     scope:
+    - prototype
     - production
-    stories:
-    - story_2022_023
-  - id: CM-09-002
-    priority: MUST
-    kind: protocol
-    statement: >-
-      The ID of a `RedactedVulnerabilityCase` MUST be cryptographically unrelated to the
-      full `VulnerabilityCase` ID. The prototype case stub (CM-11-013) is not a
-      `RedactedVulnerabilityCase`, and this requirement does not apply to it.
-    rationale: Prevents an attacker who obtains a redacted case ID from inferring the full case ID
-    verification: Inspection of `vultron/core/` confirms that `RedactedVulnerabilityCase` ID
-      generation does not derive from or encode the full `VulnerabilityCase` ID.
-    scope:
-    - production
-    adr:
-    - ADR-0213
-    stories:
-    - story_2022_033
-    - story_2022_024
-    see_also:
-    - spec_id: CM-11-013
-      reason: 'context for the reader'
-  - id: CM-09-003
-    priority: MUST
-    kind: protocol
-    statement: Each invitee MUST receive a distinct `RedactedVulnerabilityCase` ID
-    rationale: Prevents cross-correlation of redacted IDs to infer participant list size or identities
-    verification: Inspection of `vultron/core/` confirms that each invitee's
-      `RedactedVulnerabilityCase` is generated with a unique ID distinct from every other
-      invitee's redacted case ID.
-    scope:
-    - production
-    stories:
-    - story_2022_033
-    - story_2022_024
-  - id: CM-09-004
-    priority: MAY
-    kind: project
-    statement: >-
-      For the prototype, the stub Invite MAY carry the case stub of CM-11-013, which
-      names the full case ID, deferring the redacted view to a later phase.
-    rationale: >-
-      The redacted view (CM-09-001) is a production feature that the prototype does not
-      have. The stub Invite of the prototype carries the case stub of CM-11-013, so
-      invitations work from start to end without the redacted view. The cost is that the
-      invitee sees the full case ID. CM-09-002 forbids this only for a
-      `RedactedVulnerabilityCase`.
     relationships:
     - rel_type: uses_definition
       spec_id: CM-11-013
+    see_also:
+    - spec_id: MV-12-004
+      reason: How a sender marks or leaves out a value a preview withholds.
     adr:
-    - ADR-0213
+    - ADR-0217
+    stories:
+    - story_2022_023
 - id: CM-10
   title: Per-Participant Embargo Acceptance
   specs:
@@ -2922,9 +3033,15 @@ groups:
       supplies a bounded protocol default for that case, so the only condition on
       initialization is
       embargo-eligibility (EP-04-008).
-    verification: Integration tests in `test/demo/` confirm that a default embargo is initialized
-      during case creation at RM.RECEIVED both when an actor default embargo policy is configured
-      and when none is, and that no embargo is initialized when the case is not embargo-eligible.
+    verification: >-
+      Unit tests in `test/core/behaviors/case/test_cm12_case_creation_timing.py` create
+      a case with and without an actor default embargo policy.
+      `test_an_eligible_case_starts_under_the_default_embargo` asserts that, when the
+      `Create` is queued, the case is EM.ACTIVE under an embargo whose end comes from
+      the actor default or else the protocol default, that the owner is at RM.RECEIVED
+      and is a signatory, and that the `Create` carries the embargo.
+      `test_an_ineligible_case_starts_with_no_embargo` asserts that a case created with
+      a public exploit has no embargo under either default.
     relationships:
     - rel_type: refines
       spec_id: DUR-07-002
@@ -3132,9 +3249,18 @@ groups:
     rationale: The Case Owner initiated the embargo by accepting the default policy on
       behalf of the case. Requiring a separate accept step would leave the Case Owner as
       a non-signatory on their own active embargo.
-    verification: Integration tests in `test/demo/` confirm that the Case Owner is
-      seeded as a signatory on the default embargo immediately after it reaches
-      `EM.ACTIVE` during case initialization.
+    verification: >-
+      Unit tests in `test/core/services/embargo_lifecycle/test_creation.py` run the
+      creation-time embargo write.
+      `test_a_non_participant_proposer_still_has_the_owner_seeded` asserts that the
+      owner gets an AGREED row and is a signatory of the active embargo.
+      `test_an_owner_already_signatory_stays_signatory` asserts that the seed is
+      idempotent. `test_a_declined_owner_is_not_agreed_by_the_seed` asserts that an
+      owner who has declined keeps its DECLINED row and is not a signatory. In
+      `test/core/behaviors/case/nodes/test_embargo_resolution.py`,
+      `test_a_failed_owner_seed_leaves_the_case_at_none` and
+      `test_a_rerun_after_a_failed_owner_seed_seeds_the_owner` assert that a failed seed
+      leaves no active embargo and that a rerun seeds the owner.
     relationships:
     - rel_type: uses_definition
       spec_id: CM-14-001
@@ -3154,9 +3280,16 @@ groups:
       embargo acceptance before sharing case content would create a paradoxical deadlock: the reporter has the information
       that the embargo is meant to protect, yet cannot receive case updates until they accept the embargo. Seeding them as
       signatory reflects their implicit consent, expressed by submitting the report.'
-    verification: Integration tests in `test/demo/` confirm that the reporter is seeded as
-      a signatory on any active embargo when added as a `CaseParticipant` during case
-      initialization.
+    verification: >-
+      Unit tests in `test/core/behaviors/case/test_case_proposal_received_tree.py` run
+      case creation from a proposal that names a reporter.
+      `test_contested_creation_leaves_vendor_and_reporter_as_signatories` asserts that,
+      while a revision is pending, the reporter and the owner are both signatories of
+      the active embargo. `test_reporter_seeded_as_signatory` asserts the same for the
+      reporter on an uncontested creation.
+      `test_seeded_embargo_records_the_owners_consent` in
+      `test/demo/test_seeding_active_embargo.py` checks only the owner's consent, not
+      the reporter's.
     relationships:
     - rel_type: uses_definition
       spec_id: CM-14-001
@@ -3506,9 +3639,15 @@ groups:
     rationale: All case-scoped protocol messages MUST route through the CASE_MANAGER so the event can be recorded in the canonical
       case ledger before any downstream action is taken (ADR-0021, PCR-08-001).
     verification: >-
-      Integration tests in `test/demo/` confirm that an actor-suggestion
-      `Offer(Actor)[target=VulnerabilityCase]` is sent to the CASE_MANAGER's inbox, not
-      directly to the Case Owner.
+      `test_a_coordinators_suggestion_goes_to_the_case_manager_inbox` in
+      `test/core/use_cases/received/actor/test_cm20_coordinator_participant.py` runs the
+      suggest-actor trigger for a participant. It asserts that the sent `Offer` has `to`
+      set to the CASE_MANAGER alone, with the Case Owner in no address field (its object
+      and `target` are not checked), and that the Case Owner gets it only as the
+      CASE_MANAGER's forward. In `test/core/use_cases/received/actor/test_suggest.py`,
+      `test_suggestion_from_non_participant_is_refused` and
+      `test_suggestion_from_participant_is_forwarded` check the CASE_MANAGER's receipt
+      of the Offer.
     relationships:
     - rel_type: refines
       spec_id: PCR-08-001
@@ -3527,9 +3666,14 @@ groups:
       participant (CM-10-004) BEFORE taking any downstream action.
     rationale: Ledger entries record events that have already occurred; pre-committing a decision before communicating it
       is not permitted (CLP-10-006 commit ordering).
-    verification: Integration tests in `test/demo/` confirm that the CASE_MANAGER commits a
-      `CaseLedgerEntry` and fans it out to participants before taking any downstream action on a
-      received `Offer(Actor)`.
+    verification: >-
+      An integration test in
+      `test/core/use_cases/received/actor/test_cm20_coordinator_participant.py`,
+      `test_the_received_offer_is_ledgered_and_fanned_out_before_it_is_forwarded`,
+      delivers a participant's `Offer(Actor)` to the CASE_MANAGER. It asserts that the
+      first new ledger entry records the received Offer, that the entry's
+      `Add(CaseLedgerEntry)` goes to every active participant and not to an inert
+      invitee, and that every fan-out is queued before the forward to the Case Owner.
     relationships:
     - rel_type: refines
       spec_id: CLP-10-006
@@ -3673,9 +3817,26 @@ groups:
       (CLP-10-006). Thus every replica sees the cause before its effects. The
       recommender waits for an answer to its Offer, and `in_reply_to` tells it which
       suggestion the answer closes.
-    verification: Integration tests in `test/demo/` confirm that after the Case Owner accepts a
-      participant recommendation, the CASE_MANAGER commits a ledger entry, fans it out, sends
-      `AcceptActorRecommendation`, and sends `Invite` to the suggested actor.
+    verification: >-
+      Unit tests in `test/core/use_cases/received/actor/test_offer_case_participant.py`
+      deliver the Case Owner's `Accept(Offer(CaseParticipant))` to the CASE_MANAGER.
+      `test_first_accept_still_invites` asserts that a ledger entry is committed.
+      `test_recommender_notified_via_core_state` in class
+      `TestAcceptOfferCaseParticipantReceivedUseCase` (not the Reject class's test of
+      the same name) asserts that an activity goes to the recommender.
+      `test_the_deferred_answer_embeds_the_recommendation_as_received` asserts that this
+      answer embeds the recommender's Offer as it arrived, and
+      `test_the_invite_credits_the_owner_and_answers_its_accept` asserts the stub Invite
+      the CASE_MANAGER sends. `test_the_guards_run_before_the_commit_and_either_emit` in
+      `test/core/behaviors/case/test_suggest_actor_tree.py` asserts that the guards come
+      before the commit and both emits.
+      `test_the_owners_accept_is_recorded_fanned_out_and_answered` in
+      `test/core/use_cases/received/actor/test_recommendation_answer_fanout.py` delivers
+      the Case Owner's Accept on a ledger network with three participants besides the
+      CASE_MANAGER. It asserts that the first entry committed records that Accept and is
+      queued as `Add(CaseLedgerEntry)` to every participant, that the Accept the use
+      case queues to the recommender has `inReplyTo` set to the recommendation's id and
+      embeds that Offer, and that one Invite goes to the suggested actor.
     relationships:
     - rel_type: uses_definition
       spec_id: CM-17-001
@@ -3728,9 +3889,22 @@ groups:
       `Reject` tells the recommender which of its suggestions the Case Owner declined.
       Without the answer, the recommender cannot tell a refusal from a decision that is
       not made yet.
-    verification: Integration tests in `test/demo/` confirm that after the Case Owner rejects a
-      participant recommendation, the CASE_MANAGER commits a ledger entry, fans it out, and sends
-      `RejectActorRecommendation` to the recommender.
+    verification: >-
+      Unit tests in `test/core/use_cases/received/actor/test_offer_case_participant.py`
+      deliver the Case Owner's `Reject(Offer(CaseParticipant))` to the CASE_MANAGER.
+      `test_step_3_the_owners_reject_is_recorded_then_its_answer` asserts that the use
+      case commits a ledger entry before it queues anything and that the answer is
+      queued before its own entry is committed. The Reject class's
+      `test_recommender_notified_via_core_state` asserts that an activity goes to the
+      recommender, and its `test_refuses_a_recommendation_it_never_recorded` and
+      `test_refuses_an_offer_that_names_no_recommendation` assert refusals.
+      `test_the_owners_reject_is_recorded_fanned_out_and_answered` in
+      `test/core/use_cases/received/actor/test_recommendation_answer_fanout.py` delivers
+      the Reject on a ledger network with three participants besides the CASE_MANAGER.
+      It asserts that the first entry committed records the owner's Reject and is queued
+      as `Add(CaseLedgerEntry)` to every participant, that the `Reject` the use case
+      queues to the recommender has `inReplyTo` set to the recommendation's id and
+      embeds that Offer, and that nothing is queued to the suggested actor.
     stories:
     - story_2022_054
   - id: CM-16-008
@@ -3747,9 +3921,18 @@ groups:
       CASE_MANAGER records it but does not forward a second Offer. This keeps one
       pending decision for each actor (CM-16-017).
     verification: >-
-      Integration tests in `test/demo/` confirm that a duplicate
-      `Offer(Actor)[target=VulnerabilityCase]` for Actor X arriving while a prior
-      decision is pending is recorded in the case ledger.
+      `test_a_duplicate_recommendation_is_recorded_in_the_ledger` in
+      `test/core/behaviors/case/test_suggest_actor_tree.py` delivers two `Offer(Actor)`
+      for the same actor from two participants to the CASE_MANAGER. It asserts that both
+      are applied, that only one `Offer(CaseParticipant)` goes to the Case Owner, so the
+      second was handled as a duplicate of a pending decision, and that the
+      CASE_MANAGER's ledger holds one `offer_actor_to_case` entry for the second
+      recommendation. Unit tests in the same file check the detection of the pending
+      decision. `test_success_when_a_request_for_the_actor_is_unanswered` asserts that
+      the pending-Offer lookup finds an unanswered `Offer(CaseParticipant)` in the
+      ledger, and `test_another_pending_offer_is_a_duplicate_beside_this_ones_own` and
+      `test_the_offer_this_recommendation_forwarded_is_not_its_duplicate` assert that
+      only another pending Offer counts as a duplicate.
     stories:
     - story_2022_053
     - story_2026_069
@@ -3767,10 +3950,23 @@ groups:
       When the CASE_MANAGER has invited Actor X, the goal of the second recommender is
       complete. Thus the second recommender gets the answer that it would get after the
       Case Owner accepted.
-    verification: Integration tests in `test/demo/` confirm that when Actor X is already invited
-      or a participant, a second `Offer(Actor X)` is recorded and
-      `AcceptActorRecommendation`
-      is sent to the second recommender.
+    verification: >-
+      `test_an_already_seated_actor_is_accepted_embedding_the_offer_as_received` in
+      `test/core/use_cases/received/actor/test_suggest.py` delivers an `Offer(Actor)`
+      for an actor already seated. It asserts that an `Accept` that embeds the
+      recommender's Offer as received goes to the recommender.
+      `test_the_in_flight_and_participant_arms_emit_no_invite` in
+      `test/core/behaviors/case/test_suggest_actor_tree.py` asserts, by tree structure,
+      that the invite-in-flight and already-participant arms each send the recommender's
+      Accept and no Invite.
+      `test_a_repeat_recommendation_is_recorded_fanned_out_and_accepted` in
+      `test/core/use_cases/received/actor/test_recommendation_answer_fanout.py` runs
+      once with an Invite in flight and once with the actor already seated, on a ledger
+      network with three participants besides the CASE_MANAGER. In each case it asserts
+      that the second recommendation is committed as its own `offer_actor_to_case` entry
+      and queued as `Add(CaseLedgerEntry)` to every participant, that the Accept queued
+      to the second recommender has `inReplyTo` naming that recommendation, and that no
+      new Offer goes to the Case Owner and no new Invite to the actor.
     stories:
     - story_2022_013
     - story_2022_053
@@ -3983,9 +4179,13 @@ groups:
       not yet entitled to (CM-10-004, CM-17-010). The object's form lets a
       receiver tell this Invite from the full-case Invite (CM-11-013).
     verification: >-
-      Integration tests in `test/demo/` confirm that the stub Invite emitted by the
-      CASE_MANAGER names the invitee as its `target` and carries the case's previewed
-      reference as its `object`.
+      Unit tests in `test/wire/as2/factories/test_case_factories.py` check the factory
+      that builds the stub Invite. `test_rm_invite_to_case_target_is_the_invitee`
+      asserts that the `target` is the invitee, and
+      `test_rm_invite_to_case_object_is_the_previewed_case_reference` asserts that the
+      `object` is the case named by its id with a `CasePreview`.
+      `TestFindCaseInviteForActor` in `test/demo/test_rcv_demo.py` checks only that the
+      demo's polling helper finds an Invite of that shape.
     relationships:
     - rel_type: uses_definition
       spec_id: CM-11-013
@@ -4121,12 +4321,19 @@ groups:
       which the CASE_MANAGER queues last, arrives when the participant can answer it
       (CM-11-010).
     verification: >-
-      Integration tests in `test/demo/` confirm that
-      `Accept(Invite(VulnerabilityCase preview)[target=Actor])` triggers the
-      CASE_MANAGER's
-      sequence in order: ledger
-      commit and fan-out, the CM-11-001 record update, full case snapshot and ledger
-      replay, and the full-case Invite.
+      `test_accept_invite_backfills_canonical_ledger_from_genesis` in
+      `test/core/use_cases/received/actor/test_invite.py` delivers an inert invitee's
+      Accept to the CASE_MANAGER. It asserts that the invitee's record is joined, that
+      the ledger is sent to it in log-index order with the Accept's own entry included,
+      and that the full-case Invite entry comes last. Its case holds only the
+      CASE_MANAGER and the invitee, so no other active participant exists and the
+      fan-out of step (1) to every active participant is not observed.
+      `test_case_announce_and_backfill_precede_the_first_committing_effect` in
+      `test/core/behaviors/case/test_accept_invite_tree.py` asserts that the tree orders
+      `Announce(VulnerabilityCase)`, then the backfill, then the full-case Invite.
+      `test_backfill_sends_the_whole_ledger_in_order_and_keeps_no_state` in
+      `test/core/behaviors/case/nodes/test_invite_ledger_backfill.py` asserts the
+      backfill's order.
     adr:
     - ADR-0213
     - ADR-0121
@@ -5257,8 +5464,13 @@ groups:
       It is not conferred merely for being invited as a facilitation participant,
       so a Coordinator invited as a regular participant holds neither `CASE_OWNER`
       nor `CASE_MANAGER`.'
-    verification: Integration tests in `test/demo/` confirm that a Coordinator actor admitted to
-      a case holds `CVDRole.COORDINATOR` in their `CaseParticipant.case_roles`.
+    verification: >-
+      A parametrized integration test in
+      `test/core/use_cases/received/actor/test_cm20_coordinator_participant.py`,
+      `test_a_coordinator_admitted_as_a_participant_is_a_coordinator_only`, admits a
+      Coordinator by the Case Owner's Invite and by an approved suggestion. On each path
+      it asserts that the joined record's `case_roles` holds COORDINATOR and neither
+      CASE_MANAGER nor CASE_OWNER.
     stories:
     - story_2022_063
     - story_2022_052
@@ -5274,8 +5486,11 @@ groups:
       function in the case, not its organizational identity. A Coordinator invited to
       facilitate holds the `COORDINATOR` role, so role checks find it as one.
     verification: >-
-      Integration tests in `test/demo/` confirm that a Coordinator admitted via
-      `Offer(Actor)[target=VulnerabilityCase]` is assigned `CVDRole.COORDINATOR`.
+      The approved-suggestion case of
+      `test_a_coordinator_admitted_as_a_participant_is_a_coordinator_only` in
+      `test/core/use_cases/received/actor/test_cm20_coordinator_participant.py` sends an
+      `Offer(Actor)` for a Coordinator, has the Case Owner accept it and the Coordinator
+      join. It asserts that the Coordinator's record holds COORDINATOR.
     relationships:
     - rel_type: refines
       spec_id: CM-20-001
@@ -5374,8 +5589,12 @@ groups:
       sends `Offer(Actor)[target=VulnerabilityCase]` to the CASE_MANAGER, which records
       and forwards it to the Case Owner for approval.'
     verification: >-
-      Integration tests in `test/demo/` confirm that a Coordinator participant's
-      actor-suggestion message routes through the CASE_MANAGER.
+      `test_a_coordinators_suggestion_goes_to_the_case_manager_inbox` in
+      `test/core/use_cases/received/actor/test_cm20_coordinator_participant.py` runs the
+      suggest-actor trigger for a participant that holds COORDINATOR without
+      CASE_MANAGER. It asserts that the sent `Offer` has `to` set to the CASE_MANAGER
+      alone (its object and `target` are not checked), that no Invite is queued, and
+      that the CASE_MANAGER forwards it to the Case Owner.
     relationships:
     - rel_type: refines
       spec_id: CM-16-001
@@ -5464,8 +5683,16 @@ groups:
       conflicting authority: both could terminate embargoes, authorise
       invitations, and mutate case state independently.  The invariant must
       be enforced at the data-layer level, not just assumed by convention.
-    verification: Integration tests in `test/demo/` confirm that at no point does a case have
-      more than one participant holding `CVDRole.CASE_OWNER`.
+    verification: >-
+      `test_at_most_one_case_owner_after_transfer` in
+      `test/core/behaviors/case/nodes/test_actor_and_announce_nodes.py` runs the
+      ownership transfer node and asserts that exactly one participant, the new owner,
+      holds CASE_OWNER. `test_a_replica_holds_the_managers_owner_after_a_transfer` in
+      `test/core/use_cases/received/test_ownership_transfer_replay.py` asserts that a
+      replica holds the same owner as the CASE_MANAGER after the ledger replay.
+      `test_a_former_owner_off_the_roster_is_not_made_case_owner` in
+      `test/core/behaviors/case/test_case_proposal_admission.py` asserts that a
+      redelivered proposal does not make the former owner a CASE_OWNER again.
     stories:
     - story_2022_046
     - story_2022_050
@@ -5502,9 +5729,15 @@ groups:
       new owner whose CASE_OWNER-gated acts are refused, such as embargo teardown and
       case closure.
     verification: >-
-      Integration tests in `test/demo/` confirm that processing
-      `Accept(Offer(VulnerabilityCase))` adds `CVDRole.CASE_OWNER` to the accepting
-      actor's `case_roles`.
+      `test_grants_case_owner_role_to_participant` in
+      `test/core/behaviors/case/nodes/test_actor_and_announce_nodes.py` runs the
+      ownership transfer node and asserts that the new owner's record gains CASE_OWNER.
+      `test_ownership_transfer_moves_the_owner_of_a_proposal_created_case` in
+      `test/core/behaviors/case/test_case_proposal_received_tree.py` asserts that a
+      transfer on a proposal-created case moves `attributed_to` and CASE_OWNER to the
+      new owner. `test_accept_case_ownership_transfer_updates_attributed_to` in
+      `test/core/use_cases/received/actor/test_ownership.py` delivers the transferee's
+      Accept and asserts that the case's owner moves and the Accept is ledgered.
     stories:
     - story_2022_050
     - story_2022_048
@@ -5542,9 +5775,19 @@ groups:
       Stripping only `CASE_OWNER` (and not other roles) preserves their
       standing as a Coordinator, Vendor, or other role while satisfying the
       at-most-one invariant (CM-21-001).
-    verification: Integration tests in `test/demo/` confirm that processing
-      `Accept(Offer(VulnerabilityCase))` removes `CVDRole.CASE_OWNER` from the previous owner's
-      `CaseParticipant.case_roles`.
+    verification: >-
+      `test_strips_case_owner_role_from_previous_owner` in
+      `test/core/behaviors/case/nodes/test_actor_and_announce_nodes.py` runs the
+      ownership transfer node and asserts that the previous owner's record loses
+      CASE_OWNER. `test_strips_the_role_from_an_old_owner_held_only_inline` checks the
+      same for a record held only inline.
+      `test_ownership_transfer_moves_the_owner_of_a_proposal_created_case` in
+      `test/core/behaviors/case/test_case_proposal_received_tree.py` asserts that only
+      the new owner holds CASE_OWNER after the transfer. These run the transfer node
+      directly. `test_the_previous_owner_remains_a_participant` in
+      `test/core/use_cases/received/actor/test_cm21_ownership_transfer_keeps_owner.py`
+      delivers the transferee's `Accept(Offer(VulnerabilityCase))` to the CASE_MANAGER
+      and asserts that the previous owner's record no longer holds CASE_OWNER.
     relationships:
     - rel_type: implements
       spec_id: CM-21-001
@@ -5594,9 +5837,17 @@ groups:
       be the transferee: its Offer would have itself as its only recipient, which
       BT-17-008 forbids, the same ground on which CM-33-003 refuses a role offer to it.
     verification: >-
-      A test marked `CM-21-005` asserts that the owner's proposal is addressed to
-      the CASE_MANAGER only. Integration tests in `test/demo/` confirm the proposal is
-      addressed to the CASE_MANAGER's inbox.
+      `test_offer_is_the_owners_proposal_to_the_case_manager` in
+      `test/core/use_cases/triggers/test_actor_triggers.py` runs the owner's
+      ownership-transfer trigger. It asserts that the owner sends its own
+      `Offer(VulnerabilityCase)`, with the transferee as `target`, addressed `to` the
+      CASE_MANAGER only and with no `cc`. `test_emit_offer_to_is_case_actor_id` in
+      `test/core/behaviors/case/nodes/test_actor_and_announce_nodes.py` asserts that the
+      emit node addresses the CASE_MANAGER, and
+      `test_emit_offer_with_no_case_manager_sends_nothing` runs the emit node with no
+      case in the store and asserts that it fails as an internal error naming
+      CASE_MANAGER and queues nothing; the node is not run on a held case that has no
+      CASE_MANAGER.
     relationships:
     - rel_type: refines
       spec_id: PCR-08-001
@@ -5751,8 +6002,18 @@ groups:
       (CM-21-007).  Addressing the Accept to the offerer's inbox means the use
       case only runs there; the CASE_MANAGER never learns of the completed transfer
       and cannot broadcast it.
-    verification: Integration tests in `test/demo/` confirm that an ownership-transfer
-      `Accept(Offer(VulnerabilityCase))` is addressed to the CASE_MANAGER's inbox.
+    verification: >-
+      `test_emit_accept_to_is_case_actor_id` in
+      `test/core/behaviors/case/nodes/test_actor_and_announce_nodes.py` runs the
+      transferee's Accept emit node with a mock factory. It asserts that the `to` the
+      node passes is exactly the CASE_MANAGER, so neither the offerer nor anyone else is
+      addressed. `test_ownership_accept_names_the_case_manager_not_the_offerer` in
+      `test/core/use_cases/triggers/test_no_direct_peer_delivery.py` runs the
+      transferee's real accept trigger through the trigger dispatcher with the real
+      factory, once on the Offer the CASE_MANAGER makes for the owner and once on the
+      owner's own Offer. It asserts that the queued activity and its sealed body are
+      `Accept(Offer(VulnerabilityCase))` naming the CASE_MANAGER alone in `to`, `cc`,
+      `bto` and `bcc`, with the offering owner in none of them.
     relationships:
     - rel_type: refines
       spec_id: PCR-08-001
@@ -5826,9 +6087,11 @@ groups:
       Stripping only `CASE_OWNER` (and not other roles) preserves the previous owner's
       standing as a Coordinator, Vendor, or other role while satisfying the at-most-one
       `CASE_OWNER` invariant (CM-21-001).
-    verification: Integration tests in `test/demo/` confirm that after an ownership transfer the
-      previous owner retains their non-`CASE_OWNER` roles (e.g., `CVDRole.COORDINATOR`) in their
-      `CaseParticipant.case_roles`.
+    verification: >-
+      `test_strips_case_owner_role_from_previous_owner` in
+      `test/core/behaviors/case/nodes/test_actor_and_announce_nodes.py` runs the
+      ownership transfer node for a previous owner that holds CASE_OWNER and
+      COORDINATOR. It asserts that the record loses CASE_OWNER and keeps COORDINATOR.
     relationships:
     - rel_type: extends
       spec_id: CM-21-003
@@ -5845,8 +6108,13 @@ groups:
       Ownership transfer is not case departure. The previous owner has institutional
       knowledge of the case and continues to participate; only their administrative
       authority is transferred.
-    verification: Integration tests in `test/demo/` confirm that after an ownership transfer the
-      previous owner remains in the case participants list.
+    verification: >-
+      An integration test in
+      `test/core/use_cases/received/actor/test_cm21_ownership_transfer_keeps_owner.py`,
+      `test_the_previous_owner_remains_a_participant`, delivers the owner's proposal and
+      the transferee's Accept to the CASE_MANAGER. It asserts that the old owner keeps
+      the same record on the roster, joined, not removed and not RM.CLOSED, and that it
+      is still an active participant and a recipient of case content.
     relationships:
     - rel_type: extends
       spec_id: CM-21-003
@@ -6632,10 +6900,23 @@ groups:
       prevents false departures that lost messages cause. A participant cannot silently
       reach `RM.CLOSED` at its peers unless the CASE_MANAGER commits and broadcasts a
       ledger entry (ADR-0108). See ADR-0050.
-    verification: Integration tests in `test/demo/` confirm that RM closure flows through
-      `Leave(VulnerabilityCase)` -> CASE_MANAGER ledger commit -> broadcast, and that
-      `Add(ParticipantStatus)` whose status carries `rmState=CLOSED` is not used as a
-      closure trigger.
+    verification: >-
+      Unit tests check that closure is driven by the Leave. In
+      `test/core/use_cases/received/test_close_case_role_semantics.py`,
+      `test_closed_owner_receives_its_own_closure_and_nothing_after` delivers the
+      owner's Leave and asserts that the ledger holds `close_case`, then the owner's
+      status entries, then the CASE_MANAGER's.
+      `test_close_case_alone_does_not_record_the_closure` in
+      `test/demo/test_case_closure.py` asserts that the closure checker reports a leaver
+      with a `close_case` entry and no CLOSED status entry as still open.
+      `test_close_report_on_an_open_case_is_refused` in
+      `test/core/use_cases/received/test_close_report_on_case.py` asserts that a report
+      closure is refused and changes no RM state. No test checks the prohibition.
+      `test_a_status_reaching_closed_records_its_vf_advance` in
+      `test/core/behaviors/status/test_participant_status_acceptance.py` conflicts with
+      the statement: it runs the CASE_MANAGER's received tree on a participant's status
+      with `rmState=CLOSED` and asserts that the participant's latest status reads
+      RM.CLOSED. #7180 tracks the conflict.
     adr:
     - ADR-0050
     - ADR-0108
@@ -6939,12 +7220,16 @@ groups:
       event.  Treating a non-owner Leave identically to an owner Leave would
       prematurely close the case and violate the Case Owner's authority over the
       case lifecycle.  See ADR-0050.
-    verification: Integration tests in `test/demo/` confirm that a non-owner
-      `Leave(VulnerabilityCase)` advances only that participant's RM state to RM.CLOSED.
-      Unit tests confirm that the
-      `close_case` entry precedes one status entry per RM transition, that a replica
-      applying them writes no step of its own, and that a leaver at RM.RECEIVED or
-      RM.START (S -> R -> C) is recorded the same way.
+    verification: >-
+      Unit tests in `test/core/use_cases/received/test_close_case_role_semantics.py`
+      deliver a non-owner's Leave to the CASE_MANAGER.
+      `test_non_owner_leave_advances_only_leaving_participant` asserts that the leaver
+      reaches RM.CLOSED, and `test_non_owner_leave_does_not_close_owner` and
+      `test_non_owner_leave_does_not_close_case_actor` assert that the owner and the
+      CASE_MANAGER stay open. `test_non_owner_leave_from_valid_commits_two_steps`
+      asserts that the ledger holds `close_case`, then one status entry per RM step, V
+      to D and D to C. `test_replica_closes_the_leaver_from_the_ledger` asserts that a
+      replica closes the leaver by replaying the ledger.
     relationships:
     - rel_type: refines
       spec_id: CM-23-001
@@ -7164,9 +7449,15 @@ groups:
       timestamped protocol-significant history of case initialization, consistent
       with CM-02-009 (CASE_MANAGER applies its own timestamp to every state-changing
       event).  See ADR-0051.
-    verification: Integration tests in `test/demo/` confirm that the CASE_MANAGER emits
-      `CaseLedgerEntry` records for its own `RM.RECEIVED`, `RM.VALID`, and `RM.ACCEPTED`
-      transitions during case initialization.
+    verification: >-
+      Unit tests in `test/core/behaviors/case/test_case_proposal_received_tree.py` run
+      case creation from a proposal. `test_bootstrap_statuses_produce_ledger_entries`
+      asserts that the CASE_MANAGER's participant record is created with RM.RECEIVED in
+      its `add_case_participant_to_case` entry and that RM.VALID and then RM.ACCEPTED
+      follow as status entries. `test_exactly_one_creation_entry_per_participant`
+      asserts that the ledger holds one `add_case_participant_to_case` entry for each
+      participant record, in roster order, and exactly two status entries. It counts the
+      status entries; it does not check their position or whose status they carry.
     relationships:
     - rel_type: refines
       spec_id: CM-23-005
@@ -8223,9 +8514,17 @@ groups:
       participant is not a delegation that the CASE_MANAGER authorized. Thus the
       receiver can reject it or route it incorrectly. For example, a Coordinator refuses
       an ownership-transfer Offer whose `actor` names the Finder.
-    verification: Integration tests in `test/demo/` confirm that a delegated Activity emitted by
-      the CASE_MANAGER on behalf of a participant carries the CASE_MANAGER's actor ID in the `actor`
-      field.
+    verification: >-
+      Unit tests check the `actor` of activities the CASE_MANAGER sends for a
+      participant. `test_actor_is_the_doing_actor` in
+      `test/core/behaviors/test_delegated_authorship.py` asserts that the shared
+      authorship helper sets `actor` to the CASE_MANAGER and not the requester.
+      `test_one_invite_per_recipient_as_the_manager_attributed_to_the_proposer` in
+      `test/core/behaviors/embargo/nodes/test_relay.py` asserts that each relayed
+      embargo Invite has the CASE_MANAGER as `actor` and the proposer as
+      `attributed_to`. `test_proposal_makes_one_offer_minted_by_the_case_manager` in
+      `test/core/use_cases/received/actor/test_ownership.py` asserts the same for the
+      ownership-transfer Offer made from the owner's proposal.
     stories:
     - story_2022_089
     - story_2022_036
@@ -8742,9 +9041,14 @@ groups:
       establishes OBSERVER as the correct fallback when no other role applies,
       rather than leaving CVDRole.OTHER as an unspecified catch-all.
       See ADR-0057.
-    verification: Integration tests in `test/demo/` confirm that an Observer participant holds a
-      `CaseParticipant` record, runs the standard RM lifecycle, and satisfies the
-      embargo-consent gate before receiving case content.
+    verification: >-
+      `test_an_observer_has_a_record_the_rm_lifecycle_and_the_consent_gate` in
+      `test/core/use_cases/received/actor/test_cm25_observer_participant.py` invites an
+      Observer under an active embargo. It asserts that the Observer has a record at
+      RM.RECEIVED, is not active and is not among the case-content recipients while its
+      consent row is INVITED. After its Accept the row is AGREED and the Observer is a
+      case-content recipient, and its own RM.VALID and RM.ACCEPTED reports land on its
+      record. The test reads the recipient set, not what is delivered.
     relationships:
     - rel_type: uses_definition
       spec_id: MV-10-005
@@ -8764,8 +9068,26 @@ groups:
       record created with the stub Invite (CM-11-026) carries the roles that
       Invite names. A missing or empty list would create an
       Observer participant with no role — indistinguishable from a defect.
-    verification: Integration tests in `test/demo/` confirm that an Observer is admitted to a
-      case only via the standard `Invite`/`Accept` flow defined in CM-17.
+    verification: >-
+      `test_an_observer_joins_through_the_stub_invite_and_its_accept` in
+      `test/core/use_cases/received/actor/test_cm25_observer_participant.py` admits an
+      Observer by the owner's Invite and by an approved suggestion. On each path it
+      asserts that the stub Invite seats the Observer inert and that its Accept makes
+      the same record active.
+      `test/core/use_cases/received/actor/test_cm25_observer_admission_routes.py`
+      delivers to the CASE_MANAGER the other messages that could seat an Observer.
+      `test_an_accept_of_an_invite_never_sent_does_not_admit_an_observer` asserts that
+      an Accept of an Observer Invite the CASE_MANAGER never sent is refused, seats
+      nobody, commits nothing and queues only refusal notices.
+      `test_a_join_from_an_actor_never_invited_does_not_admit_it` sends
+      `Join(VulnerabilityCase)` from an actor that was never invited, through the inbox
+      dispatcher, and asserts that the Join is refused because the sender is not a
+      participant, seats nobody, commits nothing and queues only refusal notices
+      (CLP-05-006). `test_an_add_of_an_observer_record_does_not_admit_it` sends an
+      `Add(CaseParticipant)` of an Observer record from the Case Owner, from a
+      participant and from the Observer itself, through the inbox dispatcher, and
+      asserts that the Add is refused as unhandled, that no record is stored, nothing is
+      committed and nothing is queued.
     adr:
     - ADR-0057
     - ADR-0213
@@ -8787,8 +9109,11 @@ groups:
       reduced delivery tier for Observers is deferred: `notes/selective-disclosure.md`
       describes the potential future mechanism but it is not yet implemented.
     verification: >-
-      Integration tests in `test/demo/` confirm that an active Observer receives full
-      case content with no additional content restrictions.
+      `test_an_active_observer_is_sent_what_an_active_vendor_is_sent` in
+      `test/core/use_cases/received/actor/test_cm25_observer_participant.py` admits an
+      Observer and a Vendor the same way. It asserts that both are sent the same kinds
+      of content: the full case, every entry of the ledger and the full-case Invite,
+      with the same case fields.
     relationships:
     - rel_type: uses_definition
       spec_id: CM-10-004
@@ -8834,9 +9159,9 @@ groups:
       authority to advance the VFD dimension on behalf of a product or service.
     note: >-
       This restriction is scoped to sole-OBSERVER participants. When
-      CVDRole.OBSERVER is combined with any role that carries VFD obligations
+      CVDRole.OBSERVER is combined with any role that permits VFD transitions
       (CVDRole.VENDOR, CVDRole.DEPLOYER), the union-of-permissions rule (CM-26-001)
-      applies: the VFD obligations of the co-role supersede this restriction.
+      applies: the co-role's permission supersedes this restriction.
       Code checking this exclusion MUST test `case_roles == [CVDRole.OBSERVER]`
       (or equivalent sole-role check), NOT merely `CVDRole.OBSERVER in case_roles`.
     rationale: >-
@@ -8859,8 +9184,12 @@ groups:
       participant with an empty role list. Role checks cannot tell that record from a
       record that lost its roles. An Invite that names other roles would give the
       Observer obligations or authority that it was not invited to hold.
-    verification: Integration tests in `test/demo/` confirm that the `Invite` activity for an
-      Observer embeds `case_roles=[CVDRole.OBSERVER]`.
+    verification: >-
+      `test_the_case_managers_invite_for_an_observer_names_observer_only` in
+      `test/core/use_cases/received/actor/test_cm25_observer_participant.py` admits an
+      Observer by the owner's Invite and by an approved suggestion. On each path it
+      asserts that the CASE_MANAGER's stub Invite carries the roles OBSERVER and no
+      other.
     relationships:
     - rel_type: extends
       spec_id: CM-25-002
@@ -8909,25 +9238,45 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      Each actor MUST judge a participant's permitted and obligated actions by the
-      **union** of what its case roles permit. A `MUST NOT` attached to one role gives
-      way when another of its `case_roles` carries a `MAY`, `SHOULD` or `MUST` for the
-      same action class.
+      Each actor MUST decide which of a participant's actions it accepts by the
+      **union** of what that participant's case roles permit. A `MUST NOT` attached to
+      one role gives way when another of its `case_roles` carries a `MAY`, `SHOULD` or
+      `MUST` for the same action class.
     note: >-
       Example: CVDRole.OBSERVER MUST NOT emit VFD transitions (CM-25-005), but
       CVDRole.DEPLOYER SHOULD emit the D transition when a fix is deployed.
-      A participant holding both roles SHOULD emit VFD/D transitions, because
+      VFD/D transitions from a participant holding both roles are accepted, because
       DEPLOYER's SHOULD overrides OBSERVER's MUST NOT.
     rationale: >-
-      CVD roles represent orthogonal functions a participant may perform. When a
-      participant holds more than one function (e.g., a security researcher who
-      is also a Deployer for an affected product), restricting them based on their
-      least-capable role would incorrectly limit their protocol participation.
-      The union model prevents role restrictions from blocking obligations that
-      exist under a co-role.
-    verification: Integration tests in `test/demo/` confirm that a participant holding both
-      `CVDRole.OBSERVER` and `CVDRole.DEPLOYER` is permitted to emit VFD transitions because the
-      DEPLOYER obligation supersedes the OBSERVER restriction.
+      CVD roles are orthogonal functions. A participant that holds several, such as a
+      Finder that is also a Deployer, would be wrongly limited if judged by its
+      least-capable role, so one role's restriction does not refuse an action a co-role
+      permits. The rule covers only which actions are accepted, by other actors or by
+      the participant's own guard before it sends: an actor cannot see from outside
+      that a participant failed to do something, so each role's duties are the
+      participant's own.
+    verification: >-
+      `test_role_stacking_is_a_union` in `test/core/participants/test_role_predicate.py`
+      gives a participant two roles and asserts that the role predicate reports each of
+      them. `test_a_d_value_needs_the_deployer_role` in
+      `test/core/behaviors/status/test_participant_status_acceptance.py` asserts that a
+      D value from a participant that holds VENDOR only is refused, and that the same
+      value from one that holds VENDOR and DEPLOYER is admitted.
+      `TestRoleUnionAtTheCaseManager` in the same file runs the received
+      `Add(ParticipantStatus)` tree at the CASE_MANAGER:
+      `test_a_vendor_co_role_admits_an_observers_fix_readiness` asserts that a VF value
+      is refused from a participant holding OBSERVER only and admitted from one holding
+      OBSERVER and VENDOR, and `test_a_deployer_co_role_admits_an_observers_deployment`
+      asserts the same for a D value with OBSERVER and DEPLOYER. In
+      `test/core/use_cases/triggers/case/test_add_participant_status.py::TestSoleObserverVfdGuard`,
+      which runs the add-status trigger in the actor's own participant replica,
+      `test_observer_vendor_vf_transition_admitted_end_to_end` asserts that an OBSERVER
+      and VENDOR actor's v→V is written, and
+      `test_observer_deployer_d_transition_admitted_end_to_end` asserts that a sole
+      Observer's d→D is refused and the same actor's d→D as OBSERVER and DEPLOYER is
+      written. `test_not_sole_observer_success_for_observer_plus_vendor` in
+      `test/core/behaviors/case/nodes/test_vfd_role_guards.py` asserts that the
+      sole-Observer v→V guard passes for OBSERVER and VENDOR.
     adr:
     - ADR-0057
     stories:
@@ -9036,11 +9385,16 @@ groups:
       `end_time`, from the CM-18-023 fallback path and an explicit value alike.
       An explicit `Invite.end_time` that outlives the
       embargo is still clamped.
-    verification: Integration tests in `test/demo/` confirm that when `Invite.end_time` is
-      present it is used as the authoritative invitation expiry, and that the effective
-      deadline is clamped down to the embargo's `end_time` where it would otherwise
-      overshoot
-      it.
+    verification: >-
+      `test_the_invites_end_time_is_the_deadline_over_the_local_window` in
+      `test/wire/as2/test_invite_rsvp_deadline_precedence.py` builds an
+      `Invite(EmbargoEvent)` whose `end_time` is earlier or later than the receiver's
+      local window. It asserts that the received deadline is that `end_time`. In
+      `test/wire/as2/test_extractor.py`,
+      `test_explicit_deadline_after_embargo_end_is_clamped_down` asserts that an
+      `end_time` past the embargo's end is clamped to it, and
+      `test_extract_event_honours_custom_default_rsvp_window` asserts that the local
+      window applies when no `end_time` is present.
     relationships:
     - rel_type: supersedes
       spec_id: CM-18-023

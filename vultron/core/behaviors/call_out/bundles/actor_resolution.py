@@ -40,7 +40,8 @@ References
 ----------
 - ADR-0024: ``docs/adr/0024-coordination-agent-taxonomy.md``
 - ADR-0025: ``docs/adr/0025-call-out-point-abstraction-layer.md``
-- ADR-0183: ``docs/adr/0183-a-call-out-backend-answers-yes-no-or-error-and-the-seam-turns-the-answer-into-tree-behaviour.md``
+- ADR-0183:
+  ``docs/adr/0183-a-call-out-backend-answers-yes-no-or-error-and-the-seam-turns-the-answer-into-tree-behaviour.md``
 - Spec: ``specs/actor-knowledge-model.yaml`` AKM-05
 """
 

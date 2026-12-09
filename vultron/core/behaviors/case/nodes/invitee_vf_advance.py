@@ -25,22 +25,17 @@ Split from ``invite_inert_participant.py`` (BTND-07-004).
 
 from py_trees.common import Status
 
-from vultron.core.behaviors.act_key_ports import (
-    act_key_ports,
-    act_key_remappings,
-    act_value,
+from vultron.core.behaviors.case.nodes.invitee_record_reader import (
+    InviteeRecordReader,
 )
-from vultron.core.behaviors.act_keys import CASE_ID, INVITEE_ID
 from vultron.core.behaviors.case.nodes.participant.status_subjects import (
     STATUS_SUBJECTS_PORT,
     status_subjects_output,
 )
 from vultron.core.behaviors.helpers import (
-    DataLayerActionWithPorts,
     PortInformation,
 )
 from vultron.core.behaviors.node_logger import fail_with_fault
-from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.states.cs import CS_vf
 from vultron.enums.roles import CVDRole
 
@@ -48,13 +43,9 @@ from vultron.enums.roles import CVDRole
 INVITEE_VF_STATUS_SUBJECTS_KEY = "invitee_vf_status_subjects"
 
 
-class _InviteeKeysReader(DataLayerActionWithPorts):
+class _InviteeKeysReader(InviteeRecordReader):
     """Reads the case and the invitee from the keys its composite seeds."""
 
-    INPUT_PORTS: dict[str, PortInformation] = {
-        **DataLayerActionWithPorts.INPUT_PORTS,
-        **act_key_ports(CASE_ID, INVITEE_ID),
-    }
     OUTPUT_PORTS: dict[str, PortInformation] = {
         "invitee_vf_status_id": PortInformation(data_type=str, required=False),
     }
@@ -62,19 +53,9 @@ class _InviteeKeysReader(DataLayerActionWithPorts):
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
         return {
-            **act_key_remappings(CASE_ID, INVITEE_ID),
+            **super()._domain_port_remappings(),
             "invitee_vf_status_id": "/invitee_vf_status_id",
         }
-
-    def initialise(self) -> None:
-        super().initialise()
-        self._case_id: str = act_value(self, CASE_ID, str)
-        self._invitee_id: str = act_value(self, INVITEE_ID, str)
-
-    def _participant_id(self) -> str:
-        return (
-            f"{self._case_id}/participants/{self._invitee_id.split('/')[-1]}"
-        )
 
 
 class _DecideInviteeVFAdvanceNode(_InviteeKeysReader):
@@ -109,13 +90,14 @@ class _DecideInviteeVFAdvanceNode(_InviteeKeysReader):
         # as this Accept's (the blackboard is process-global).
         self._set_output("invitee_vf_status_id", "")
 
-        participant_id = self._participant_id()
-        participant = self.datalayer.read(participant_id)
-        if not isinstance(participant, CaseParticipant):
+        participant = self._invitee_record()
+        if participant is None:
             self.logger.warning(
-                "%s: invitee participant '%s' not found — skipping VF advance",
+                "%s: invitee '%s' has no participant record in case '%s'"
+                " — skipping VF advance",
                 self.name,
-                participant_id,
+                self._invitee_id,
+                self._case_id,
             )
             return self._skip()
 

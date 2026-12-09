@@ -307,6 +307,7 @@ class TestClosedSenderIsRefusedBeforeTheRule:
     """
 
     @pytest.mark.spec("CM-23-018")
+    @pytest.mark.spec("RSH-06-006")
     @pytest.mark.parametrize(
         "case", cases_declaring(*_HANDLERS, sender_closed=True)
     )

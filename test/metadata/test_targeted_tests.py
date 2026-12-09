@@ -5,6 +5,7 @@ PAD-18-009, PAD-18-011, PAD-18-012, PAD-18-013, PAD-18-015, PAD-18-019.
 """
 
 import argparse
+import dataclasses
 import json
 import shlex
 import subprocess
@@ -18,10 +19,11 @@ from _pytest.monkeypatch import MonkeyPatch
 
 from test.support.git_repo import git, init_git_repo
 from vultron.metadata.planning import targeted_tests
-from vultron.metadata.planning.heavy_lock import under_heavy_lock
+from vultron.metadata.planning.heavy_lock import HEAVY_LOCK, under_heavy_lock
 from vultron.metadata.planning.targeted_tests import (
     GATE_CEILING,
     GATE_MARKERS,
+    GATE_SLOT_WAIT,
     NO_TEST_GATE,
     build_index,
     gate_argv,
@@ -36,13 +38,17 @@ from vultron.metadata.planning.targeted_tests.selection import Selection
 from vultron.metadata.specs.backstop import (
     HUB_THRESHOLD,
     FileChange,
+    _symbols,
     index_test_file,
     module_name,
 )
 from vultron.metadata.specs.backstop._model import TestFile
 
 #: What every printed gate command starts with: the lock, then the ceiling.
-_GATE_PREFIX = under_heavy_lock(GATE_CEILING)
+#: Index into an empty on-disk cache, never the host's (#7036).
+pytestmark = pytest.mark.usefixtures("empty_text_cache")
+
+_GATE_PREFIX = under_heavy_lock(GATE_CEILING, wait=GATE_SLOT_WAIT)
 
 SOURCE = """\
 def changed_fn():
@@ -802,6 +808,56 @@ def test_pytest_argv_runs_under_the_wall_clock_ceiling(
     assert argv[: len(_GATE_PREFIX)] == list(_GATE_PREFIX)
 
 
+@pytest.mark.spec("PAD-18-036")
+@pytest.mark.parametrize("changed", [["vultron/a/mod.py"], ["uv.lock"]])
+def test_pytest_argv_bounds_the_slot_wait_and_not_the_run(
+    changed: list[str],
+) -> None:
+    """The gate gives up on a busy host after :data:`GATE_SLOT_WAIT` (#7176).
+
+    The limit is the wrapper's ``--wait``, before the ceiling, so it bounds
+    the wait alone: a run that got its slot is ended only by the ceiling.
+    """
+    argv = pytest_argv(_select(changed, [_change()]))
+    after_lock = argv[len(HEAVY_LOCK) :]
+    assert after_lock[:3] == ["--wait", str(GATE_SLOT_WAIT), "--"]
+    assert after_lock[3 : 3 + len(GATE_CEILING)] == list(GATE_CEILING)
+
+
+#: The skill files that tell an agent what the gate's slot wait is, and what
+#: to do when it runs out.
+_SLOT_WAIT_DOCS = (
+    ".agents/skills/run-tests/SKILL.md",
+    ".agents/skills/create-pr/SKILL.md",
+    ".agents/skills/build/SKILL.md",
+)
+
+
+@pytest.mark.spec("PAD-18-036")
+@pytest.mark.parametrize("rel_path", _SLOT_WAIT_DOCS)
+def test_the_skills_state_the_gate_slot_wait_it_has(rel_path: str) -> None:
+    # The skills write the wait out; a changed GATE_SLOT_WAIT must not leave
+    # them naming the old one.
+    text = (Path(__file__).parents[2] / rel_path).read_text(encoding="utf-8")
+    assert f"{GATE_SLOT_WAIT} s" in text
+    assert "run-heavy: gave up after" in text
+
+
+@pytest.mark.spec("PAD-18-036")
+@pytest.mark.parametrize(
+    "rel_path",
+    [
+        ".agents/skills/run-tests/SKILL.md",
+        "docs/developer/how-to/run-tests.md",
+    ],
+)
+def test_the_gave_up_line_shown_carries_the_gate_slot_wait(
+    rel_path: str,
+) -> None:
+    text = (Path(__file__).parents[2] / rel_path).read_text(encoding="utf-8")
+    assert f"run-heavy: gave up after {GATE_SLOT_WAIT}s" in text
+
+
 # ---------------------------------------------------------------------------
 # Conflict-merge gate (PAD-18-015)
 # ---------------------------------------------------------------------------
@@ -1293,3 +1349,49 @@ def test_cli_paths_with_overlap_is_a_usage_error(
     with pytest.raises(SystemExit) as exc:
         _main(monkeypatch, "--overlap", "--paths", "vultron/a/mod.py")
     assert exc.value.code == 2
+
+
+# --- The index of a test file is kept on disk (#7036) -----------------------
+
+
+_INDEXED_SOURCE = (
+    "import vultron.a.mod\n"
+    "from vultron.b import f, g\n"
+    "from test.support import helper\n"
+    "import pytest\n\n\n"
+    "@pytest.mark.spec('PAD-18-026')\n"
+    "def test_x() -> None:\n    pass\n"
+)
+
+
+def test_a_cached_index_entry_reads_back_as_the_parse(
+    empty_text_cache: Path, monkeypatch: MonkeyPatch
+) -> None:
+    """The second read comes from disk, and is the first read at its path."""
+    first = index_test_file("test/test_one.py", _INDEXED_SOURCE)
+    assert first is not None
+    assert first.spec_ids == {"PAD-18-026"}
+    assert ("vultron.b", "g") in first.names
+    assert any(empty_text_cache.rglob("*")), "nothing was kept on disk"
+
+    def refuse(source: str) -> None:
+        raise AssertionError("parsed again despite a cache entry")
+
+    monkeypatch.setattr(_symbols, "_index_source", refuse)
+    again = index_test_file("test/test_two.py", _INDEXED_SOURCE)
+
+    assert again is not None
+    assert again.path == "test/test_two.py"
+    assert dataclasses.replace(again, path=first.path) == first
+
+
+def test_a_file_that_does_not_parse_indexes_as_none_from_the_cache_too(
+    empty_text_cache: Path, monkeypatch: MonkeyPatch
+) -> None:
+    assert index_test_file("test/test_bad.py", "def (:\n") is None
+
+    def refuse(source: str) -> None:
+        raise AssertionError("parsed again despite a cache entry")
+
+    monkeypatch.setattr(_symbols, "_index_source", refuse)
+    assert index_test_file("test/test_bad.py", "def (:\n") is None

@@ -91,27 +91,13 @@ Generated spec requirements: `datalayer.yaml` DL-01 through DL-03.
 An ADR answers what we decided and why, given what we knew at the time — an
 answer that cannot go stale, because the past does not change (ADR-0127). Specs
 and notes describe the current codebase and carry a currency obligation an ADR
-does not. Consequences:
-
-- **A refactor is never responsible for updating an ADR.** When an ADR names a
-  function or path later renamed or deleted, the decision still stands; only its
-  description of the code has aged. Nothing fails on a stale symbol in an ADR
-  body, deliberately.
-- **A constraint future code must obey does not live in an ADR body.** Put it in
-  a spec requirement when testable, or a `notes/` file when design insight, and
-  cite the ADR as provenance (MS-11-004).
-- **A spec or note must not resolve its meaning by pointing into an ADR body.**
-  Cite the ADR for *why*; state the rule where the reader already is
-  (MS-11-011). MS-11-007 forbids citing any numbered part of a record (a
-  detail, rule, step, option, part, invariant or section number), and
-  `test/metadata/test_no_decision_record_part_citations.py` fails one under
-  `specs/` or `notes/`.
-
-What stays in the body: the reasoning, the rejected options, and how the code
-looked then, written to read as of its time, with removed symbols annotated in
-the ADR-0063 style rather than deleted. What does not: project tracking and
-drift-prone detail (counts, metrics, `file.py:line`). The editing mechanics are
-the Edit Tiers below.
+does not. The consequences are set out in `docs/adr/index.md` § "Revising vs.
+amending an ADR": a refactor never obliges an ADR edit; a constraint future code
+must obey lives in a spec or note that cites the ADR (MS-11-004); a spec or note
+does not resolve its meaning by pointing into an ADR body (MS-11-007, MS-11-011);
+an aged code reference in a body is not a defect, no scrub is owed, and the
+reference check is forward-only (MS-15-006, MS-15-007). The editing mechanics
+are the Edit Tiers below.
 
 ### An ADR records what stays invariant
 
@@ -121,19 +107,6 @@ changeable policy in the specs and notes that cite the ADR. ADR-0134 states that
 checks protecting implementers apply to the implementer-facing kinds; which kind
 each check covers today is in SR-05-004/005, SR-11-003/004 and MS-12-006,
 because the story gate is expected to widen (#4528).
-
-### An aged code reference in an ADR body is not a defect, and there is no scrub
-
-The corpus's existing stale code references are **not** a backlog: each is an
-accurate account of the code as it then stood. No issue owns scrubbing them and
-no advisory counts them, since a count would re-describe the same sentences as
-debt and invite the scrub back. Enforcement is **forward-only**: the
-`adr-added-reference-check` hook fails a backticked path or symbol that an ADR
-edit *adds* and that resolves nowhere (MS-15-006); a reference already on the
-base never fails, so no refactor can trip it. A record that annotates a removed
-name opts out with `lint_suppress: [phantom_symbol_ref]` or `[phantom_path_ref]`
-(MS-15-007). A merge-blocking check keyed on code changes is rejected; it would
-reinstate the refactor obligation.
 
 ### Routine context routes through records by title and edge
 

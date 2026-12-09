@@ -49,7 +49,9 @@ points at. Most tasks need 1–3.
 
 Always-relevant notes for implementation work:
 
-- `notes/architecture-hexagonal.md` — layer rules and import constraints
+- `notes/architecture-hexagonal.md` — adapter categories and the review checklist
+  (layer rules: ARCH-01 to ARCH-08; layer model:
+  `docs/reference/code/hexagonal_architecture.md`)
 - `notes/codebase-structure.md` — common pitfalls and file organization
 - `notes/triggers-test-coverage.md` — **always read when the task adds or
   touches any `SvcXxxUseCase` class**; documents which trigger use-cases

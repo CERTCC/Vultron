@@ -324,7 +324,9 @@ class _OwnerDirectInvite:
             _open_revision(self.manager_dl, self.case.id_)
 
     def trigger(
-        self, roles: Sequence[CVDRole] | None = (CVDRole.VENDOR,)
+        self,
+        roles: Sequence[CVDRole] | None = (CVDRole.VENDOR,),
+        stub_summary: str | None = None,
     ) -> dict[str, Any]:
         """Run the owner's trigger; return the activity it captured."""
         request = InviteActorToCaseTriggerRequest(
@@ -332,6 +334,7 @@ class _OwnerDirectInvite:
             case_id=self.case.id_,
             invitee_id=self.invitee.id_,
             roles=list(roles) if roles is not None else None,
+            stub_summary=stub_summary,
         )
         result = run_in_act(
             SvcInviteActorToCaseUseCase(
@@ -445,6 +448,42 @@ class TestSvcInviteActorToCaseUseCase:
         assert "attributedTo" not in activity
         assert "inReplyTo" not in activity
         assert "cc" not in activity
+
+    @pytest.mark.spec("CM-17-020")
+    @pytest.mark.spec("PCR-03-002")
+    def test_the_owners_chosen_summary_rides_on_the_request(self) -> None:
+        """The preview shows the summary the request names, and the owner's
+        stored case is unchanged: its copy is a replica it does not write.
+
+        The owner's copy holds no summary of its own, as a replica that was
+        never seeded holds none: the Invite is built all the same.
+        """
+        harness = _OwnerDirectInvite()
+        unseeded = harness.owner_dl.read_case(harness.case.id_)
+        assert unseeded is not None
+        harness.owner_dl.save(
+            unseeded.model_copy(update={"stub_summary": None})
+        )
+        before = harness.owner_dl.read_case(harness.case.id_)
+        assert before is not None
+        assert before.stub_summary is None
+
+        activity = harness.trigger(stub_summary="A flaw in a widget")
+
+        assert activity["object"]["preview"]["summary"] == "A flaw in a widget"
+        assert harness.owner_dl.read_case(harness.case.id_) == before
+
+    @pytest.mark.spec("CM-17-020")
+    def test_without_a_chosen_summary_the_preview_shows_the_cases(
+        self,
+    ) -> None:
+        harness = _OwnerDirectInvite()
+
+        activity = harness.trigger()
+
+        assert activity["object"]["preview"]["summary"] == (
+            "Security issue — details shared after acceptance"
+        )
 
     @pytest.mark.spec("CM-17-007")
     def test_invite_sends_no_recommend_actor_offer(self) -> None:
@@ -1179,9 +1218,9 @@ class TestOwnerHoldingTheCaseManagerRoleInvitesDirectly:
     """An Owner that is the CASE_MANAGER sends the stub Invite itself (AC-4)."""
 
     @staticmethod
-    def _invite(
-        roles: list[CVDRole], actor_config: ActorConfig | None = None
-    ) -> tuple[dict[str, Any], SqliteDataLayer, as_Service, as_Service]:
+    def _owner_manager() -> tuple[
+        SqliteDataLayer, as_Service, as_Service, str
+    ]:
         owner, dl = _make_actor_dl("OwnerManager")
         invitee, _ = _make_actor_dl("Invitee")
         dl.create(invitee)
@@ -1189,10 +1228,16 @@ class TestOwnerHoldingTheCaseManagerRoleInvitesDirectly:
         record = cast(Any, dl.read(case.actor_participant_index[owner.id_]))
         record.case_roles = [CVDRole.CASE_OWNER, CVDRole.CASE_MANAGER]
         dl.save(record)
+        return dl, owner, invitee, case.id_
+
+    @staticmethod
+    def _invite(
+        roles: list[CVDRole], actor_config: ActorConfig | None = None
+    ) -> tuple[dict[str, Any], SqliteDataLayer, as_Service, as_Service]:
+        cls = TestOwnerHoldingTheCaseManagerRoleInvitesDirectly
+        dl, owner, invitee, case_id = cls._owner_manager()
         return (
-            TestOwnerHoldingTheCaseManagerRoleInvitesDirectly._run(
-                dl, owner, invitee, case.id_, roles, actor_config
-            ),
+            cls._run(dl, owner, invitee, case_id, roles, actor_config),
             dl,
             owner,
             invitee,
@@ -1206,6 +1251,7 @@ class TestOwnerHoldingTheCaseManagerRoleInvitesDirectly:
         case_id: str,
         roles: list[CVDRole],
         actor_config: ActorConfig | None = None,
+        stub_summary: str | None = None,
     ) -> dict[str, Any]:
         result = run_in_act(
             SvcInviteActorToCaseUseCase(
@@ -1215,6 +1261,7 @@ class TestOwnerHoldingTheCaseManagerRoleInvitesDirectly:
                     case_id=case_id,
                     invitee_id=invitee.id_,
                     roles=roles,
+                    stub_summary=stub_summary,
                 ),
                 trigger_activity=TriggerActivityAdapter(dl),
                 sync_port=SyncActivityAdapter(dl),
@@ -1224,6 +1271,35 @@ class TestOwnerHoldingTheCaseManagerRoleInvitesDirectly:
             )
         )
         return activity_of(result)
+
+    @pytest.mark.spec("CM-17-017", "CM-17-010")
+    def test_its_stub_shows_the_cases_summary_not_the_requests(
+        self,
+    ) -> None:
+        """Its stub Invite is built from its own case, whose summary it sets
+        with set-stub-summary, so its arm does not read a summary the request
+        names: the preview shows the case's, and the case is unchanged."""
+        dl, owner, invitee, case_id = self._owner_manager()
+        before = dl.read_case(case_id)
+        assert before is not None
+        assert before.stub_summary is not None
+        assert before.stub_summary != "A flaw in a widget"
+
+        activity = self._run(
+            dl,
+            owner,
+            invitee,
+            case_id,
+            [CVDRole.VENDOR],
+            stub_summary="A flaw in a widget",
+        )
+
+        assert activity["object"]["preview"]["summary"] == (
+            before.stub_summary
+        )
+        after = dl.read_case(case_id)
+        assert after is not None
+        assert after.stub_summary == before.stub_summary
 
     @pytest.mark.spec("CM-11-014", "CM-28-012")
     def test_the_stub_takes_the_owners_configured_rsvp_window(self) -> None:

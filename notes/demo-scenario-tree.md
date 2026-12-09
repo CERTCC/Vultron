@@ -1,30 +1,15 @@
 ---
-title: Demo Scenario Tree — Names, Index, Prefix Check, Composition, Starting Points
+title: Demo Scenario Tree — Names, Index, Prefix Check, Composition
 status: active
-kind: plan
-tracks:
-  - "#4747"
-  - "#5303"
-  - "#5344"
-  - "#5345"
-  - "#5346"
-  - "#5347"
-  - "#5348"
-  - "#5349"
-  - "#5613"
-  - "#5652"
-  - "#6025"
-  - "#6026"
-  - "#6028"
-  - "#6194"
+kind: guidance
 description: >
-  Design for the remaining scenario-tree work (#4726): the letter-grammar names
-  and how a rename keeps old URLs, the generated tree index the demo UI reads,
-  the byte-identical shared-prefix check over recordings, how integration tests
-  start from named points on the tree, how a branching story is written as
-  composition on one fixed cast, and the Task order. The branch-point table and
-  the story-derived path declarations are built; their rules live in
-  demo-scenario-registry.md.
+  Rules for the built scenario tree (#4726): the letter-grammar names and how a
+  rename keeps old URLs, the generated tree index the demo UI reads, the
+  byte-identical shared-prefix check over recordings, and how a branching story
+  is written as composition on one fixed cast, with the base-versus-head verdict
+  check that guards it. The branch-point table and the story-derived path
+  declarations live in demo-scenario-registry.md; the unbuilt test starting
+  points and open branches are in demo-scenario-tree-plan.md.
 related_specs:
   - specs/demo-ci.yaml
   - specs/multi-actor-demo.yaml
@@ -33,6 +18,7 @@ related_specs:
 related_notes:
   - notes/architecture-ratchet-corpus.md
   - notes/demo-scenario-registry.md
+  - notes/demo-scenario-tree-plan.md
   - notes/demo-interactive-ui.md
   - notes/demo-scenario-authoring.md
   - notes/demo-future-ideas.md
@@ -43,19 +29,17 @@ relevant_packages:
   - vultron/demo/scenario
   - vultron/demo/recordings
   - vultron/metadata/demo_scenarios
-  - test/architecture
-  - test/core/use_cases/received
-  - ui/src/data
 ---
 
-# Demo Scenario Tree — Names, Index, Prefix Check, Composition, Starting Points
+# Demo Scenario Tree — Names, Index, Prefix Check, Composition
 
 Vocabulary: the **Demo** section of `CONTEXT.md` (scenario tree, branch point,
 choice, ending, scenario, recording). Decision records: ADR-0098 and ADR-0104,
 both amended 2026-10-15; ADR-0098 amended again 2026-10-30. Requirements:
 DEMOCI-11-013 through DEMOCI-11-025, DEMOCI-11-034, DEMOCI-11-035, and
 DEMOCI-11-054 through DEMOCI-11-072.
-Parent Epic: #4747.
+The unbuilt work on the tree (test starting points, open branches) is in
+[demo-scenario-tree-plan.md](demo-scenario-tree-plan.md).
 
 ---
 
@@ -69,16 +53,8 @@ ending (DEMOCI-11-013, DEMOCI-11-014). The declaration rules are in
 [demo-scenario-registry.md](demo-scenario-registry.md) § "The path and the
 branch-point table". Read the tree there, not from a copy here.
 
-- **Open consideration: silence scenarios** (#2053, #2056) may need a
-  non-trigger wait or a demo-only clock trigger to show a timeout running out.
-  Decide that when one of them is designed, and amend DEMOCI-11-013 then.
-- **Future scenarios fit as new choices.** Two-reporter, split and merge
-  scenarios (#3671, #4243, #4244) add actors and cases mid-path, which is why
-  recordings are keyed by actor and case.
-- **Open consideration: Vendor self-report** (#2591, #3667). The root branch
-  point is the Reporter's, so a Vendor that finds the vul itself is not one of
-  its choices. It is either a second root or the Vendor acting as the Reporter;
-  decide when that scenario is designed. Its name begins with `v` either way.
+- **Recordings are keyed by actor and case**, because later scenarios add actors
+  and cases mid-path.
 - **Siblings share bytes, not only logic.** The steps before a branch point
   are one copy of the code for all its siblings, so their recordings agree
   byte for byte up to it (§ "Shared-prefix check"). The shared-prefix test
@@ -89,13 +65,8 @@ branch-point table". Read the tree there, not from a copy here.
   recording beside stale siblings fails the pairwise check even when nothing
   drifted. The daily freshness check runs `export-demo-recordings` with no
   `--scenario` (`demo-recordings.yml`), so that is the form whose output is
-  committed. A per-scenario run now gives the same bytes as the whole-tree
-  one, so it is usable for looking: what made the two disagree was a
-  scenario's position in the process, and both causes are closed — a
-  pending-assertion lookup read the stepping clock, and the store that holds
-  those entries is process-global and was not dropped between runs, so the
-  first scenario of a process stamped `rcv-embargo`'s
-  `activate_embargo_on_case` entry 80 ms later than any later one (#5591).
+  committed. A per-scenario run gives the same bytes as the whole-tree one, so
+  it is usable for looking (#5591).
   **Anything else that survives a scenario run brings the dependence back**:
   a process-global store a run writes must be dropped in
   `vultron.demo.recordings.runner.scenario_nodes`, beside the DataLayer, the
@@ -124,7 +95,7 @@ instructions and docs instead (#4736).
 
 ## Tree index
 
-Built: `uv run export-demo-tree` writes `ui/src/data/scenario_tree.json`
+`uv run export-demo-tree` writes `ui/src/data/scenario_tree.json`
 (DEMOCI-11-016); its shape is in the exporter's docstring
 (`vultron/metadata/demo_scenarios/export_tree.py`). Two rules for work on it:
 
@@ -522,48 +493,3 @@ vendor-first half, whose Reporter tells a Vendor.
   rendering and the hand-written narrative stay: the narrative is written without
   the code so that it can contradict it, and a rendering of the code can only
   agree (#2204).
-
-## Test starting points
-
-The multi-actor integration tests start from the same tree (TB-15). A **named
-starting point** is a declared step on a scenario path: the point the runner
-marks for the shared-prefix check (DEMOCI-11-017), so the harness that builds a
-point stops a run there.
-
-- **Build once, copy per test.** Once per session the harness runs a path up to
-  the point, in-process, and saves each actor's store; every test loads its own
-  copy (TB-15-001, TB-15-002). Sibling tests that replay the same prefix pay for
-  it again and test it again, on every CI run.
-- **Seed it like the recordings.** Build with the recordings' seeded id source
-  and clock (#3901), so every copy is identical across runs (TB-15-003).
-- **Each step is tested once.** The test that moves the case from one starting
-  point to the next is the only one that runs that step; every other test runs
-  only its own acts (TB-15-002).
-- **The rebuild check follows the same rule.** It proves a point rebuilds from
-  its ledger when the point is built, then replays only each test's own entries
-  onto the rebuilt point (TB-15-004, TB-15-005).
-- **Finer states are declared steps, not new branch points.** Embargo
-  negotiation states the tests need ("Vendor1 proposed a revision", "the
-  CASE_MANAGER agreed") are steps on the embargo paths. They add no choice and
-  no scenario, so the branch-point table stays the tree's only choices
-  (DEMOCI-11-013).
-- **A state no story reaches** (a diverged replica, a forced commit failure)
-  loads the nearest point and applies the test's own change, rather than building
-  a case outside the ledger (TB-15-006).
-- **The copy is a SQLite `backup`, not `clone_for_actor`.** `clone_for_actor`
-  opens a different actor's empty store. Every in-memory store is named
-  `<base>-<slug>` from the configured base and the actor slug (`vultron-<slug>`
-  by default), so a saved point needs a name of its own, copied into each test's
-  freshly named store (#5345).
-- **Make one act cheap first.** In #5344's profile one received act reread the
-  case 90 times (743 reads of 73 records); that per-act cost is paid on every
-  step, starting points or not. `_pending_announce_index` already reads only
-  the outbox rows queued since its last snapshot (#4906).
-
-## Task order
-
-1. Test starting points: #5344 (one act cheap) and #5345 (the harness, which
-   stops a run at a step mark), then the pilot #5346, then the migrations
-   #5347 and #5348, and last #5349.
-2. The clock-reading read path that keeps a shared stretch from being
-   byte-stable: #5652. The plot manifest it follows is committed.

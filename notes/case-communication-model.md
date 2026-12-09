@@ -146,8 +146,8 @@ end to a closed signatory (CM-31-009). The first two admit it on "entitled apart
 its closure", which never widens entitlement. The published `activeParticipants` follows
 the same meaning. Reason: while "active" included closed participants, a rule that said
 only "active" let a closed participant be offered the case (CM-21-021, #5189).
-Until #5661 lands, CM-10-004 and the code still carry the broad meaning and the
-combined test.
+CM-10-004 and `VulnerabilityCase.is_active_participant()` still use the broad
+meaning, so the recipients module adds "and not closed"; #5661 narrows them.
 
 ## Who Is Sent Case Content Is Derived, Not Reported
 
@@ -177,18 +177,6 @@ One"):
 
 Neither consults a URL shape or hosting location: a `.../actors/case-actor` URL has no
 protocol meaning (CM-02-013, ADR-0088).
-
----
-
-## Automatic CaseLedgerEntry + Broadcast Cascade
-
-Every CASE_MANAGER received-side handler that accepts a participant message fires the
-cascade itself: guarded commit, then `FanOutLogEntryNode`
-(`core/behaviors/sync/nodes/fanout.py`) queues the `Announce` in the CASE_MANAGER
-outbox, and each participant's `AddLedgerEntryReceivedUseCase` updates its replica.
-The `/actors/{actor_id}/demo/sync-log-entry` endpoint
-(`routers/demo_triggers/actions.py`) is a test scaffold only; never part of the
-normal flow.
 
 ---
 
@@ -430,9 +418,10 @@ something else checks who sent it.
 - **The declaration is the whole rule** (HP-01-008, ADR-0129): composed of entitlement
   kinds, possibly any-of, with standing per addressee. A tree adds no narrower sender
   check. Positions within one exchange (invitee, addressee, author) are kinds, never
-  `CVDRole` values (HP-01-009). The occasion table will derive its "Sent by" and "Send
-  to" columns from these declarations
-  ([message-occasion-table](message-occasion-table.md), #4438).
+  `CVDRole` values (HP-01-009). The occasion table derives its "Sent by" and "Send
+  to" columns from these declarations (MSM-08-005,
+  `vultron/metadata/msm/_mapping/wording.py`;
+  [message-occasion-table](message-occasion-table.md)).
 
 ---
 

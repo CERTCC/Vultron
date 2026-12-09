@@ -44,12 +44,36 @@ class ChanceReading(NamedTuple):
     ``given`` event, the query's scope: ``1`` when ``given`` is empty, and
     ``1`` or ``0`` once the history has settled it.  ``outcome`` is the
     expected outcome, in which a walk that never enters the scope counts as
-    meeting the query (:func:`expected_outcome`).
+    meeting the query (:func:`expected_outcome`).  ``settled`` is what the
+    history to that point has already decided (:func:`_settled_by_history`):
+    ``True`` once it meets every ordering, ``False`` once it breaks one, and
+    ``None`` while it has decided neither.  Events cannot be undone, so a
+    settled ordering stays settled at every point after it.
     """
 
     value: Fraction | None
     entered: Fraction
     outcome: Fraction
+    settled: bool | None
+
+
+def _settled_by_history[E: Hashable](
+    query: OrderingQuery[E], seen: frozenset[E], broken: frozenset[int]
+) -> bool | None:
+    """What a history with *seen* watched events and *broken* orderings has
+    already decided about *query*.
+
+    ``False`` once it breaks some ordering: the ordering's ``after`` came
+    while no event of its left side had (ADR-0227).  ``True`` once every
+    ordering's left side has occurred, so none can break any more.
+    ``None`` otherwise.  It reads the orderings as the walk does
+    (:func:`.reachable_ends`), so it agrees with the score.
+    """
+    if broken:
+        return False
+    if all(ordering.firsts & seen for ordering in query.orderings):
+        return True
+    return None
 
 
 def expected_outcome(entered: Fraction, value: Fraction | None) -> Fraction:
@@ -62,6 +86,18 @@ def expected_outcome(entered: Fraction, value: Fraction | None) -> Fraction:
     """
     held = Fraction(1) if value is None else value
     return (1 - entered) + entered * held
+
+
+def conditional_value(entered: Fraction, outcome: Fraction) -> Fraction | None:
+    """The conditional value an *outcome* of :func:`expected_outcome` holds.
+
+    The inverse of :func:`expected_outcome`: the chance the query holds
+    among the walks that enter its scope, with the never-entered share
+    ``1 − entered`` taken out of *outcome*; ``None`` when *entered* is ``0``.
+    """
+    if entered == 0:
+        return None
+    return 1 - (1 - outcome) / entered
 
 
 class ChanceValues[S: Hashable, E: Hashable]:
@@ -82,7 +118,7 @@ class ChanceValues[S: Hashable, E: Hashable]:
     ) -> None:
         self._model = model
         self._query = query
-        every = frozenset(range(len(query.orderings)))
+        every = query.every
 
         def scores(seen: frozenset[E], met: frozenset[int]) -> tuple[int, int]:
             scoped = query.given <= seen
@@ -119,11 +155,15 @@ class ChanceValues[S: Hashable, E: Hashable]:
         Raises:
             WalkNeverEndsError: the walk from *prefix* can circulate forever.
         """
-        held, entered = self._absorption.value(
-            self._absorption.walk.node(prefix)
-        )
+        node = self._absorption.walk.node(prefix)
+        held, entered = self._absorption.value(node)
         value = None if entered == 0 else held / entered
-        return ChanceReading(value, entered, expected_outcome(entered, value))
+        return ChanceReading(
+            value,
+            entered,
+            expected_outcome(entered, value),
+            _settled_by_history(self._query, node.seen, node.broken),
+        )
 
     def change(
         self, prefix: WalkPrefix[S, E], step_ref: StepRef[S, E]
@@ -225,9 +265,7 @@ def implies[S: Hashable, E: Hashable](
     joined = OrderingQuery(
         stronger.orderings + weaker.orderings, stronger.given | weaker.given
     )
-    needed = frozenset(range(len(stronger.orderings)))
-    every = frozenset(range(len(joined.orderings)))
     return not any(
-        joined.given <= seen and needed <= met and met != every
+        joined.given <= seen and stronger.every <= met and met != joined.every
         for seen, met in reachable_ends(model, joined)
     )

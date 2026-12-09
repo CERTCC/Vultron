@@ -99,12 +99,24 @@ def _case_with_vendor() -> Ledger:
     return ledger
 
 
-def _readings(ledger: Ledger, **kwargs: timedelta) -> list[EmbargoOutlive]:
-    return path_preferences(ledger.history(), **kwargs).case.outlive
+def _readings(
+    ledger: Ledger,
+    *,
+    outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
+) -> list[EmbargoOutlive]:
+    history = ledger.history()
+    preferences = path_preferences(
+        history, outlive_allowance=outlive_allowance
+    )
+    return preferences.case.outlive
 
 
-def _only(ledger: Ledger, **kwargs: timedelta) -> EmbargoOutlive:
-    (reading,) = _readings(ledger, **kwargs)
+def _only(
+    ledger: Ledger,
+    *,
+    outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
+) -> EmbargoOutlive:
+    (reading,) = _readings(ledger, outlive_allowance=outlive_allowance)
     return reading
 
 

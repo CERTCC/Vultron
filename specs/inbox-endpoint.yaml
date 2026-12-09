@@ -890,19 +890,26 @@ groups:
     kind: protocol
     statement: >-
       The inbox endpoint MUST NOT write anything to the receiving actor's store for an
-      Activity that IE-11-001 refuses.
+      Activity that IE-11-001 or IE-11-005 refuses.
     rationale: >-
       A record of a misaddressed Activity would make the store hold an activity that
       its owner was not meant to receive. The store would then no longer answer
-      "whose replica is this?" with certainty (ADR-0073).
+      "whose replica is this?" with certainty (ADR-0073). A record of an Activity
+      addressed to everyone would keep a confidentiality failure as if it were case
+      traffic.
     verification: >-
       `test_a_misaddressed_activity_writes_nothing_to_the_receivers_store` in
       `test/adapters/driving/fastapi/routers/test_actors.py` posts an Activity
       addressed only to another actor and asserts that the receiving actor's records,
       inbox queue and outbox are unchanged.
+      `test_a_public_activity_writes_nothing_to_the_receivers_store` in
+      `test/adapters/driving/fastapi/routers/test_inbox_public_addressing.py` asserts
+      the same for an Activity that names the public collection in `cc`.
     relationships:
     - rel_type: extends
       spec_id: IE-11-001
+    - rel_type: extends
+      spec_id: IE-11-005
     adr:
     - ADR-0068
     - ADR-0073
@@ -915,9 +922,10 @@ groups:
     statement: >-
       The inbox endpoint MUST accept Activities whose addressing fields
       (to, cc, bto, bcc) are all absent or unresolvable (Liberal Accept).
-      An address is unresolvable if it cannot be confirmed to refer to a
-      specific individual actor — for example, a collection URI such as
-      ``{case_id}/participants``.
+      The one exception is an Activity addressed to the public collection,
+      which IE-11-005 refuses. An address is unresolvable if it cannot be
+      confirmed to refer to a specific individual actor — for example, a
+      collection URI such as ``{case_id}/participants``.
     rationale: >-
       Requiring explicit addressing would break flows where Activities are sent
       without formal addressing (e.g., internal relay, legacy senders). The
@@ -926,9 +934,14 @@ groups:
       ``{case_id}/participants``) cannot be resolved to individual actors at
       inbox processing time and must therefore be accepted.
     verification: >-
-      Integration tests in `test/demo/` confirm that Activities with absent
-      addressing fields and those referencing unresolvable collection URIs are
-      both accepted with HTTP 202.
+      `test/adapters/driving/fastapi/routers/test_inbox_liberal_accept.py` posts signed
+      activities to the inbox endpoint and asserts HTTP 202 for each:
+      `test_an_activity_with_no_addressing_is_accepted` has no `to`, `cc`, `bto` or
+      `bcc`; `test_an_activity_addressed_only_to_a_collection_is_accepted` names a
+      case's participants collection in one field at a time; and
+      `test_an_activity_naming_the_collection_in_every_field_is_accepted` names it in
+      all four. `test_the_control_naming_only_another_actor_is_refused` asserts HTTP 400
+      for the same post addressed to another actor, so the 202s come from the addresses.
     adr:
     - ADR-0068
     stories:
@@ -960,3 +973,46 @@ groups:
     - story_2022_040
     - story_2022_042
     - story_2022_044
+
+  - id: IE-11-005
+    priority: MUST
+    kind: protocol
+    statement: >-
+      The inbox endpoint MUST refuse any Activity that names the public collection
+      in `to`, `cc`, `bto`, `bcc` or `audience`, giving public addressing as the
+      reason. ActivityStreams spells the public collection three ways:
+      `https://www.w3.org/ns/activitystreams#Public`, `as:Public` and `Public`.
+    note: >-
+      The check reads the received Activity's own audience properties, as IE-11-001
+      does. It does not read those of an object or activity the Activity embeds: the
+      delivery the receiver judges is the outer one.
+    rationale: >-
+      Case traffic is point to point and is often under embargo, so a case message
+      addressed to everyone is a confidentiality failure. Every field counts, because
+      the public collection in any of them makes the message public. The parse edge
+      reads the short spellings as URIs (MV-05-001), so the reason names the real
+      problem, not a URI fault. A Vultron sender never addresses the collection
+      (OX-08-005).
+    verification: >-
+      `test/adapters/driving/fastapi/routers/test_inbox_public_addressing.py` posts
+      signed activities that name the receiving actor in `to`.
+      `test_an_activity_naming_the_public_collection_is_refused` adds each of the
+      three spellings to each of the five fields in turn and asserts HTTP 400 with a
+      reason that names the public collection and the field and does not name a URI;
+      `test_the_refusal_names_every_field_holding_the_public_collection` asserts that
+      the reason names each such field; and
+      `test_the_control_without_the_public_collection_is_accepted` asserts HTTP 202
+      for the same post without it. `TestPublicAddressingFields` in
+      `test/adapters/driving/fastapi/routers/actors/test_inbox.py` asserts that the
+      collection named as an object's `id` or a Link's `href` counts too, and
+      `test_a_parsed_link_or_collection_naming_the_collection_counts` asserts it for
+      a body read through the parse edge.
+      `test_the_public_collection_is_read_in_each_as2_spelling` in
+      `test/wire/as2/test_reference_fields_are_uris.py`
+      asserts that each spelling passes the parse edge's URI check.
+    relationships:
+    - rel_type: supersedes
+      spec_id: IE-11-002
+    stories:
+    - story_2022_040
+    - story_2022_091

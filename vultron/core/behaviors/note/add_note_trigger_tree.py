@@ -16,26 +16,24 @@
 """
 Trigger-side behavior tree for the add-note-to-case workflow.
 
-The tree runs three steps in sequence:
+The tree runs two steps in sequence:
 
 1. **CreateNoteNode** — calls ``TriggerActivityPort.create_note()`` via the
    blackboard factory, persists the note, and writes ``note_id``/``note_dict``
    to *result_out*.
-2. **AttachNoteFromResultNode** — reads ``note_id`` from *result_out* and
-   appends it to the case's ``notes`` list (idempotent).
-3. **sender_side_bt** — resolves the Case Manager, constructs the one
+2. **sender_side_bt** — resolves the Case Manager, constructs the one
    outbound ``Add(Note)`` (the case is its ``target`` and the note travels
    inline as its ``object``; no ``Create(Note)`` is sent), and queues it in
    the actor's outbox (PCR-08-001).  The Case Manager attaches the note and
    commits one ``add_note_to_case`` entry from it.
 
-At the CASE_MANAGER, :func:`case_manager_add_note_trigger_bt` replaces all
-three: the note is committed as the CASE_MANAGER's own ``add_note_to_case``
-entry and attached, with no ``Add(Note)`` sent to itself (HP-08-006).
+The tree leaves the actor's copy of the case alone: its ``notes`` list gains
+the note only when the CASE_MANAGER's ``add_note_to_case`` entry is applied to
+it, as every other replica's does (PCR-03-002, PCR-03-005).
 
-This refactoring satisfies #712 AC-2: all protocol-significant domain work
-(note creation, persistence, case attachment) is performed inside the BT so
-it is visible to BT analysis and auditing tools.
+At the CASE_MANAGER, :func:`case_manager_add_note_trigger_bt` replaces both:
+the note is committed as the CASE_MANAGER's own ``add_note_to_case`` entry and
+attached, with no ``Add(Note)`` sent to itself (HP-08-006).
 """
 
 from collections.abc import Callable
@@ -47,10 +45,7 @@ from vultron.core.behaviors.note.case_manager_note import (
     CaseManagerNote,
     CommitRequestedCaseManagerNoteNode,
 )
-from vultron.core.behaviors.note.nodes import (
-    AttachNoteFromResultNode,
-    CreateNoteNode,
-)
+from vultron.core.behaviors.note.nodes import CreateNoteNode
 from vultron.core.behaviors.sender.send_tree import sender_side_bt
 
 
@@ -81,7 +76,6 @@ def add_note_to_case_trigger_bt(
         A ``py_trees.composites.Sequence`` that:
 
         - Creates and persists the note (via TriggerActivityPort).
-        - Attaches the note to the local case copy.
         - Resolves the Case Manager, builds the outbound ``Add(Note)``
           carrying the note inline, and queues it in the actor's outbox.
     """
@@ -96,7 +90,6 @@ def add_note_to_case_trigger_bt(
                 result_out=result_out,
                 in_reply_to=in_reply_to,
             ),
-            AttachNoteFromResultNode(case_id=case_id, result_out=result_out),
             sender_side_bt(case_id=case_id, activity_builder=activity_builder),
         ],
     )

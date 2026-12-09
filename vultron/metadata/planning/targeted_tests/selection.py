@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from vultron.metadata.git_runner import GitRunner
 from vultron.metadata.planning.heavy_lock import under_heavy_lock
@@ -12,6 +12,7 @@ from vultron.metadata.planning.targeted_tests.index import (
     _is_test_file,
     _no_history,
     _tests_for,
+    build_index,
 )
 from vultron.metadata.specs.backstop import (
     TEST_PREFIX,
@@ -19,6 +20,7 @@ from vultron.metadata.specs.backstop import (
     TestFile,
     base_changed_paths,
     changed_paths,
+    collect_git_changes,
 )
 
 #: Repository-root files that configure every test run (PAD-18-012).
@@ -51,15 +53,26 @@ GATE_CEILING = ("timeout", "-k", "30", "1800")
 GATE_MARKERS = "not ci_only"
 
 
-#: The gate command: in one of the host's heavy-check slots, then under
-#: :data:`GATE_CEILING`, so time spent waiting for a slot is not charged
-#: to the run (#5947).
+#: How long the gate waits for a heavy-check slot, in seconds (PAD-18-036).
+#: When it runs out, the wrapper prints ``run-heavy: gave up after 300s`` and
+#: exits :data:`~vultron.metadata.planning.heavy_lock.WAIT_EXPIRED` without
+#: running a test. A gate that never started has found nothing, and CI's
+#: required run tests the same files sooner than a long queue would, so the
+#: pipeline skills push without it. It bounds the wait only; the run, once it
+#: holds a slot, is bounded by :data:`GATE_CEILING` alone.
+GATE_SLOT_WAIT = 300
+
+
+#: The gate command: in one of the host's heavy-check slots, waiting at most
+#: :data:`GATE_SLOT_WAIT` for one, then under :data:`GATE_CEILING`, so time
+#: spent waiting for a slot is not charged to the run (#5947).
 PYTEST_BASE = under_heavy_lock(
     (
         *GATE_CEILING,
         *("uv", "run", "pytest", "-n", "auto", "--tb=short"),
         *("-m", GATE_MARKERS),
-    )
+    ),
+    wait=GATE_SLOT_WAIT,
 )
 
 
@@ -177,14 +190,43 @@ def select_tests(
     return selection
 
 
+def source_at(git: GitRunner, commit: str) -> Callable[[str], str | None]:
+    """A reader of a file's source at *commit*; ``None`` when it is absent."""
+
+    def read(path: str) -> str | None:
+        if not git(["ls-tree", "--name-only", commit, "--", path]).strip():
+            return None
+        return git(["show", f"{commit}:{path}"])
+
+    return read
+
+
+def branch_selection(git: GitRunner, root: Path, start: str) -> Selection:
+    """The targeted set for the branch diff from *start*, its merge base.
+
+    The diff is the merge base against the working tree, so uncommitted and
+    untracked work counts. One *start* serves every read, so a fetch between
+    them cannot split the diff across two starting points. ``targeted-tests``
+    prints this set, and ``pyright-changed`` type-checks the test files in it
+    beside the changed files (PAD-18-026).
+    """
+    return select_tests(
+        changed_paths(git, start),
+        collect_git_changes(git, root, start),
+        build_index(root),
+        lambda p: (root / p).is_file(),
+        source_at(git, start),
+    )
+
+
 def pytest_argv(selection: Selection) -> list[str]:
     """The pytest command for *selection*, integration marker enabled.
 
     ``-m`` :data:`GATE_MARKERS` replaces the default in ``addopts``: pytest
     keeps the last ``-m``, so integration-marked tests among the selected
     files are not deselected (PAD-18-011), and ``ci_only`` ones are, as CI
-    runs them (#6855). It runs in a heavy-check slot, then under
-    :data:`GATE_CEILING`.
+    runs them (#6855). It runs in a heavy-check slot, waiting at most
+    :data:`GATE_SLOT_WAIT` for one, then under :data:`GATE_CEILING`.
 
     Raises:
         ValueError: when *selection* names no test. A path-free command runs

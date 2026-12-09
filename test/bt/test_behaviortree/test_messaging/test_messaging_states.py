@@ -86,7 +86,8 @@ class MyTestCase(unittest.TestCase):
             assert e in actual
 
     def test_report_management_message_types(self) -> None:
-        """Check that all expected report management message types are in the list of report management message types
+        """Check that all expected report management message types are in the list of
+        report management message types
 
         Returns:
 
@@ -105,7 +106,8 @@ class MyTestCase(unittest.TestCase):
         self._check_expected_in_list(rm_types, RM_MESSAGE_TYPES)
 
     def test_embargo_management_message_types(self) -> None:
-        """Check that all expected embargo management message types are in the list of embargo management message types
+        """Check that all expected embargo management message types are in the list of
+        embargo management message types
 
         Returns:
 
@@ -125,7 +127,8 @@ class MyTestCase(unittest.TestCase):
         self._check_expected_in_list(em_types, EM_MESSAGE_TYPES)
 
     def test_case_state_message_types(self) -> None:
-        """Check that all expected case state message types are in the list of case state message types
+        """Check that all expected case state message types are in the list of case
+        state message types
 
         Returns:
 
@@ -144,7 +147,8 @@ class MyTestCase(unittest.TestCase):
         self._check_expected_in_list(cs_types, CS_MESSAGE_TYPES)
 
     def test_general_information_message_types(self) -> None:
-        """Check that all expected general information message types are in the list of general information message types
+        """Check that all expected general information message types are in the list of
+        general information message types
 
         Returns:
 

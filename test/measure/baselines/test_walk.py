@@ -140,7 +140,7 @@ def _met(model: _Graph, query: OrderingQuery[str]) -> bool:
     return value == 1
 
 
-@pytest.mark.spec("CEH-09-001")
+@pytest.mark.spec("CEH-10-001")
 @pytest.mark.parametrize(
     ("steps", "met"),
     [
@@ -171,7 +171,7 @@ def _credits(model: _Graph) -> int:
     )
 
 
-@pytest.mark.spec("CEH-09-002")
+@pytest.mark.spec("CEH-10-002")
 @pytest.mark.parametrize(
     ("steps", "credits"),
     [
@@ -190,7 +190,7 @@ def test_a_group_on_the_left_orders_its_first_member(
     assert _credits(model) == credits
 
 
-@pytest.mark.spec("CEH-09-002")
+@pytest.mark.spec("CEH-10-002")
 def test_a_group_is_not_the_conjunction_of_its_members() -> None:
     # A mitigation first and a fix after p meets the group, and breaks the
     # conjunction f ≺ p ∧ m ≺ p, which asks that no member follow p.
@@ -200,20 +200,20 @@ def test_a_group_is_not_the_conjunction_of_its_members() -> None:
     assert not _met(model, conjunction)
 
 
-@pytest.mark.spec("CEH-09-002")
+@pytest.mark.spec("CEH-10-002")
 def test_a_group_member_tied_with_the_later_event_meets_it() -> None:
     model = _history(frozenset({"m", "p"}))
     assert _met(model, ordering(_FIX_OR_MITIGATION, "p"))
 
 
-@pytest.mark.spec("CEH-09-002")
+@pytest.mark.spec("CEH-10-002")
 def test_a_group_watches_every_member() -> None:
     query = ordering(_FIX_OR_MITIGATION, "p")
     assert query.watched == {"f", "m", "p"}
     assert query.orderings[0].firsts == {"f", "m"}
 
 
-@pytest.mark.spec("CEH-09-002")
+@pytest.mark.spec("CEH-10-002")
 @pytest.mark.parametrize("members", [frozenset(), frozenset({"f"})])
 def test_a_group_of_fewer_than_two_events_is_refused(
     members: frozenset[str],
@@ -222,7 +222,7 @@ def test_a_group_of_fewer_than_two_events_is_refused(
         FirstOf(members)
 
 
-@pytest.mark.spec("CEH-09-002")
+@pytest.mark.spec("CEH-10-002")
 def test_one_event_on_each_side_is_read_only_from_a_single_ordering() -> None:
     assert Ordering("f", "p").single == ("f", "p")
     with pytest.raises(ValueError, match="first of a group"):
@@ -453,16 +453,63 @@ def test_a_reading_gives_the_scope_chance_and_the_expected_outcome() -> None:
     # the expected outcome is 1 - entered: 2/3 from s, 1/3 from t.
     values = ChanceValues(_LOOP, ordering("x", "y", given=["y"]))
     start = values.reading(WalkPrefix("s"))
-    assert start == ChanceReading(Fraction(0), Fraction(1, 3), Fraction(2, 3))
+    assert start == ChanceReading(
+        Fraction(0), Fraction(1, 3), Fraction(2, 3), None
+    )
     mid = values.reading(replay(_LOOP, ["go"]))
-    assert mid == ChanceReading(Fraction(0), Fraction(2, 3), Fraction(1, 3))
+    assert mid == ChanceReading(
+        Fraction(0), Fraction(2, 3), Fraction(1, 3), None
+    )
     assert values.at(WalkPrefix("s")) == start.value
+
+
+def test_a_reading_says_what_the_history_has_already_settled() -> None:
+    """x before y is met once x occurs first, broken once y does, and
+    undecided while neither has; events cannot be undone, so either
+    verdict holds at every later point."""
+    values = ChanceValues(_LOOP, ordering("x", "y"))
+    assert values.reading(WalkPrefix("s")).settled is None
+    assert values.reading(replay(_LOOP, ["go"])).settled is None
+    assert values.reading(replay(_LOOP, ["x"])).settled is True
+    assert values.reading(replay(_LOOP, ["go", "y"])).settled is False
+
+
+@pytest.mark.parametrize(("before", "after"), [("a", "b"), ("b", "a")])
+def test_a_reading_settles_events_of_one_step_as_met(
+    before: str, after: str
+) -> None:
+    """Events of one step are simultaneous, so neither came first: the
+    history meets either order (ADR-0227), as the walk scores it."""
+    model = _Graph("s", {"s": (("a", "end", frozenset({"b"})),)})
+    values = ChanceValues(model, ordering(before, after))
+    assert values.reading(replay(model, ["a"])).settled is True
+
+
+def test_a_reading_of_several_orderings_is_settled_only_by_all_of_them() -> (
+    None
+):
+    """Met needs every ordering met; one broken ordering breaks them all."""
+    query = OrderingQuery(
+        (Ordering("x", "y"), Ordering("go", "y")), frozenset()
+    )
+    values = ChanceValues(_LOOP, query)
+    # go is met before y; x is still to come, so neither verdict yet.
+    assert values.reading(replay(_LOOP, ["go"])).settled is None
+    # y came before x: x ≺ y is broken, though go ≺ y is met.
+    assert values.reading(replay(_LOOP, ["go", "y"])).settled is False
+    both = OrderingQuery((Ordering("go", "y"), Ordering("go", "x")))
+    assert (
+        ChanceValues(_LOOP, both)
+        .reading(replay(_LOOP, ["go", "back", "x"]))
+        .settled
+        is True
+    )
 
 
 def test_a_scope_the_walk_can_no_longer_enter_counts_as_met() -> None:
     values = ChanceValues(_LOOP, ordering("x", "y", given=["y"]))
     ended = values.reading(replay(_LOOP, ["x"]))
-    assert ended == ChanceReading(None, Fraction(0), Fraction(1))
+    assert ended == ChanceReading(None, Fraction(0), Fraction(1), True)
     unscoped = ChanceValues(_LOOP, ordering("x", "y"))
     assert unscoped.reading(WalkPrefix("s")).entered == 1
 

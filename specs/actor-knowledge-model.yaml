@@ -91,6 +91,22 @@ groups:
       it. It asserts that each activity sent to the bystander carries its `object`
       inline unless the bystander already holds it, and that the bystander then holds
       the note without fetching it.
+      `test/core/use_cases/received/test_case_manager_sends_what_it_introduces.py`
+      repeats the check for three more flows.
+      `test_a_proposal_fan_out_carries_the_embargo_to_a_bystander` covers the
+      embargo-proposal fan-out and the relayed Invite,
+      `test_a_status_fan_out_carries_the_status_to_a_bystander` covers a
+      participant-status fan-out, and
+      `test_a_newcomer_is_sent_everything_it_needs_to_join` covers a newcomer's whole
+      joining: the stub Invite and its case preview, the `Announce` of the case, the
+      full-case Invite and the answer to it. Each test reads every body the CASE_MANAGER
+      queued for the recipient before any is delivered. It asserts that each carries its
+      `object` inline, with at least one field beyond its `id` and `type`, unless the
+      recipient holds it, so an absent object or a bare `{id, type}` stub fails. It
+      asserts that each `CaseLedgerEntry` carries its act inline under the same rule,
+      with that act's own `object` inline or held. Each body is
+      then applied and the recipient holds the object without a fetch. `inReplyTo` and
+      `ledgerPosition` references are provenance and are not checked.
     stories:
     - story_2022_053
   - id: AKM-02-002
@@ -280,8 +296,22 @@ groups:
       apply the change. Inline or by reference leaves the form to the implementation
       (AKM-05-003), except where a rule fixes it, as CBT-01-002 does for the
       bootstrap.
-    verification: Integration tests in `test/demo/` confirm that outbound initiating activities carry the domain
-      object they act on in their `object` field.
+    verification: >-
+      `test_the_activity_is_sealed_complete` in
+      `test/adapters/driven/trigger_activity_adapter/test_sealed_body_audit.py` runs one
+      recipe for each trigger-port method that builds an outbound activity, reads the
+      sealed body, and asserts that each activity of an initiating type carries as its
+      `object` an inline object dict with a non-empty `type`, not a bare id string.
+      `test_every_port_activity_method_has_a_recipe` in the same file fails when a port
+      method has no recipe, so a new outbound activity cannot skip the check.
+      `test_the_initiating_activity_carries_the_object_it_acts_on` in
+      `test/adapters/driven/trigger_activity_adapter/test_sealed_body_object_identity.py`
+      runs the same recipes and asserts that each initiating activity's `object` has the
+      type of the domain object the recipe acts on and is that object: the same id where
+      the world holds it, the same identifying fields where the recipe builds it, and
+      for an offered `Add` or `Update` the inner object too. So an inline `Link` or a
+      different object fails, and so does a recipe that seals an initiating activity
+      with no expectation.
     stories:
     - story_2022_053
   - id: AKM-03-003

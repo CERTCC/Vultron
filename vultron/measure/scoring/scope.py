@@ -177,6 +177,8 @@ def walk_score(
                 vendors=vendors,
                 weight=term_weight,
                 met=reading.outcome,
+                entered=reading.entered,
+                settled=reading.settled,
             )
         )
         count = len(desideratum.query.orderings)

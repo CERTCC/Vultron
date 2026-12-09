@@ -34,7 +34,9 @@ Output contract (stable; pipeline skills parse it):
   not ci_only'`` default in ``addopts``, so integration-marked tests among
   the selected files still run (PAD-18-011) and the tests that cannot fit
   their time or memory budget are left to CI (#6855), and it always carries
-  the selected paths. When the set
+  the selected paths. It waits at most :data:`GATE_SLOT_WAIT` seconds for
+  a heavy-check slot, then exits 75 with a ``run-heavy: gave up after``
+  line and no test run (PAD-18-036). When the set
   is empty it prints :data:`NO_TEST_GATE`, an ``echo`` that exits 0, never a
   path-free ``pytest`` (PAD-18-003). ``--json`` prints ``{"tests",
   "unbounded", "unmapped", "pytest"}``, its ``pytest`` the same command.
@@ -137,20 +139,25 @@ from vultron.metadata.planning.targeted_tests.index import (
 from vultron.metadata.planning.targeted_tests.selection import (
     GATE_CEILING,
     GATE_MARKERS,
+    GATE_SLOT_WAIT,
     NO_TEST_GATE,
     branch_overlap,
+    branch_selection,
     gate_argv,
     overlap,
     pytest_argv,
     select_tests,
     shared_infrastructure,
+    source_at,
 )
 
 __all__ = [
     "GATE_CEILING",
     "GATE_MARKERS",
+    "GATE_SLOT_WAIT",
     "NO_TEST_GATE",
     "branch_overlap",
+    "branch_selection",
     "build_index",
     "follow_reexports",
     "gate_argv",
@@ -159,5 +166,6 @@ __all__ = [
     "pytest_argv",
     "select_tests",
     "shared_infrastructure",
+    "source_at",
     "widen_index",
 ]

@@ -95,8 +95,9 @@ class ApplyEmbargoChangeFromLedgerNode(_LedgerEffectNode):
 
     Subclasses implement :meth:`_change`.  SUCCESS when the change is applied
     and saved, when it is already in place (a re-applied entry), or when this
-    replica holds no copy of the case (Regime 2, ADR-0087).  FAILURE when the entry is malformed, or when the apply
-    function refuses it; the refused entry's ``Add`` is held,
+    replica holds no copy of the case (Regime 2, ADR-0087).  FAILURE when the entry is
+    malformed, or when the apply function refuses it; the refused entry's ``Add`` is
+    held,
     :attr:`refused_into_gap` is set, and the CASE_MANAGER is sent the
     divergence fault (SYNC-16-001).
     """

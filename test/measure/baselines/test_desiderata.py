@@ -501,7 +501,7 @@ def test_a_desideratum_orders_the_case_state_events_its_ordering_names(
     assert ordered_cs_events(_by_notation(notation)) == events
 
 
-@pytest.mark.spec("CEH-09-004")
+@pytest.mark.spec("CEH-10-004")
 def test_a_tie_in_the_walk_meets_both_orders() -> None:
     """A one-vendor step that emits two events, such as public awareness and
     the threat-signal exit it forces, meets each order of the two in the

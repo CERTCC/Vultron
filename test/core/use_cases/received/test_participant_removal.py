@@ -453,6 +453,7 @@ def test_replica_skips_a_redelivered_announce(removal: _RemovalCase) -> None:
 
 @pytest.mark.spec("HP-01-006")
 @pytest.mark.spec("PCR-03-001")
+@pytest.mark.spec("CM-06-002")
 def test_replica_refuses_an_announce_not_from_the_case_manager() -> None:
     """Only the case's CASE_MANAGER announces an admitted act."""
     replica = _vendor_replica()

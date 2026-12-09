@@ -58,7 +58,7 @@ Loose readings, and whether each can miss or invent a violation:
 - **An unmarked field that reuses a cited term with another meaning
   passes** (misses): the check sees that the term exists, not what the field
   means by it.  A review of each such field against the term's definition
-  is the only guard (``notes/as2-vocabulary-alignment.md``).
+  is the only guard.
 
 A VM-10-012 violation is never a ratchet entry: the generator refuses it too,
 so :func:`load_ratchets` refuses an entry for it.

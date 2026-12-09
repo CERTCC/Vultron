@@ -21,7 +21,7 @@ related_specs:
 related_notes:
   - notes/selective-disclosure.md
   - notes/csaf-report-content.md
-  - notes/vulnerability-items.md
+  - notes/case-products.md
   - notes/core-wire-rendering-port.md
   - notes/wire-core-boundary.md
 relevant_packages:

@@ -32,6 +32,7 @@ from vultron.metadata.planning.pyright_changed import (
     PYRIGHT_ARGV,
     PyrightScope,
     PyrightScopeError,
+    pyright_argv,
     select_files,
 )
 
@@ -245,3 +246,58 @@ def test_an_unknown_base_is_reported_not_passed(
     """A base it cannot diff against must not read as "nothing changed"."""
     assert pyright_changed.main(["--base", "no-such-branch"]) == 2
     assert "pyright-changed:" in capsys.readouterr().err
+
+
+@pytest.mark.spec("PAD-18-026")
+def test_an_unchanged_test_importing_a_changed_module_is_not_selected(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The slice is the branch's own files; CI checks their importers (#7207)."""
+    (tmp_path / "pyrightconfig.json").write_text(
+        json.dumps({"include": ["vultron", "test"]}), encoding="utf-8"
+    )
+    files = {
+        "vultron/__init__.py": "",
+        "vultron/mod.py": "def f(x: int) -> int:\n    return x\n",
+        "test/__init__.py": "",
+        "test/test_mod.py": (
+            "from vultron.mod import f\n\n\n"
+            "def test_f() -> None:\n    assert f(1) == 1\n"
+        ),
+    }
+    for path, text in files.items():
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text(text, encoding="utf-8")
+    commit_base(tmp_path)
+    git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(tmp_path, "checkout", "-q", "-b", "work")
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "vultron/mod.py").write_text(
+        "def f(x: str) -> str:\n    return x\n", encoding="utf-8"
+    )
+
+    assert pyright_changed.main(["--list"]) == 0
+    assert capsys.readouterr().out.split() == ["vultron/mod.py"]
+
+
+@pytest.mark.spec("PAD-18-026")
+def test_a_large_slice_runs_pyright_without_a_heavy_check_slot() -> None:
+    """No slice waits in the host's slot queue (#7207)."""
+    files = [f"test/test_{i}.py" for i in range(1000)]
+    assert pyright_argv(files) == [*PYRIGHT_ARGV, *files]
+
+
+@pytest.mark.spec("PAD-18-026")
+def test_the_command_runs_a_large_selection_without_a_slot(
+    branch: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``main`` itself adds no slot wrapper around a large selection (#7207)."""
+    files = [f"src/m{i:03}.py" for i in range(150)]
+    _touch(branch, *files)
+    calls = _record_calls(monkeypatch)
+
+    pyright_changed.main([])
+
+    assert calls == [([*PYRIGHT_ARGV, *files], branch)]

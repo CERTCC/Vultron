@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -82,7 +83,7 @@ def _ran_out(code: int | None, seconds: float, timeout: int) -> bool:
 
 #: What the wrapper prints when ``--wait`` runs out, so a check that exits
 #: :data:`WAIT_EXPIRED` on its own is not mistaken for one that never ran.
-_WAIT_EXPIRED_LINE = "run-heavy: gave up after"
+_WAIT_EXPIRED_LINE = re.compile(r"^run-heavy: gave up after (\d+)s\b", re.M)
 
 
 class CheckStatus(StrEnum):
@@ -425,11 +426,10 @@ def _run_one(
 _SIGNAL_EXIT = 128
 
 
-def _wrapper_gave_up(log: Path) -> bool:
-    text = log.read_text(encoding="utf-8", errors="replace")
-    return any(
-        line.startswith(_WAIT_EXPIRED_LINE) for line in text.splitlines()
-    )
+def _slot_wait(log: Path) -> int | None:
+    """The wait a wrapper in *log* gave up after, its own or ours (#7036)."""
+    found = _WAIT_EXPIRED_LINE.search(log.read_text("utf-8", errors="replace"))
+    return None if found is None else int(found.group(1))
 
 
 def _said_nothing(log: Path) -> bool:
@@ -456,9 +456,9 @@ def verdict(
             f"timed out ({ceiling}s); rerun it with a longer --timeout or "
             "with nothing else running"
         )
-    if code == WAIT_EXPIRED and _wrapper_gave_up(log):
+    if code == WAIT_EXPIRED and (waited := _slot_wait(log)) is not None:
         return CheckStatus.NO_VERDICT, (
-            f"not run: waited {LOCK_WAIT}s for a heavy-check slot; rerun "
+            f"not run: waited {waited}s for a heavy-check slot; rerun "
             "it once the checks the log names end"
         )
     if (code < 0 or code >= _SIGNAL_EXIT) and _said_nothing(log):

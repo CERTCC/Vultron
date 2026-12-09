@@ -53,11 +53,15 @@ from vultron.shadow.dashboard.view.labels import (
     actor_label,
 )
 
-#: The statuses a tally counts only when a desideratum has one: a source
-#: that observes every event, and a vendor its walk reads, show no empty
-#: count for them.
+#: The statuses a tally counts only when a desideratum has one: a case
+#: whose path leaves every desideratum to answer, a source that observes
+#: every event, and a vendor its walk reads show no empty count for them.
 _COUNTED_WHEN_SEEN = frozenset(
-    {DesideratumStatus.UNKNOWN, DesideratumStatus.UNSCORED}
+    {
+        DesideratumStatus.NO_LONGER_APPLIES,
+        DesideratumStatus.UNKNOWN,
+        DesideratumStatus.UNSCORED,
+    }
 )
 
 
@@ -90,8 +94,8 @@ def public_badges(
 
 
 def _tally(desiderata: Sequence[DesideratumStanding]) -> str:
-    """Each status's count; unknown or unscored only when a desideratum is
-    (:data:`_COUNTED_WHEN_SEEN`)."""
+    """Each status's count; no longer applies, unknown or unscored only when
+    a desideratum is (:data:`_COUNTED_WHEN_SEEN`)."""
     counts = Counter(d.status for d in desiderata)
     return "  ".join(
         f"{DESIDERATUM_BADGES[status].split()[0]} {counts[status]}"

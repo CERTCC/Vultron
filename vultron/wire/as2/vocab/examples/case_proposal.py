@@ -23,6 +23,10 @@ from datetime import timedelta
 from vultron.core.models.actor import VultronOrganization, hosted_endpoints
 from vultron.core.models.embargo_policy import EmbargoPolicy
 from vultron.enums.roles import CVDRole
+from vultron.wire.as2.factories import (
+    accept_case_proposal_activity,
+    reject_case_proposal_activity,
+)
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
     as_Create,
@@ -30,13 +34,21 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
 )
 from vultron.wire.as2.vocab.examples._base import (
     _VENDOR,
+    EXAMPLE_TIMESTAMP,
     _example_stamp,
+    example_uuid,
     gen_report,
 )
 from vultron.wire.as2.vocab.objects.case_proposal import as_CaseProposal
 
 # URI of the hypothetical case-actor service used in these examples.
 _CASE_ACTOR_URI = "https://example.org/case-actors/alpha"
+
+# Stated, not drawn per example scope: the example answers carry this
+# proposal and name this Create, so a reader can follow each link to the
+# ``Create(CaseProposal)`` example (RF-08-001).
+_PROPOSAL_ID = f"urn:uuid:{example_uuid('case_proposal')}"
+_CREATE_PROPOSAL_ID = f"urn:uuid:{example_uuid('create_case_proposal')}"
 
 
 def make_case_proposal() -> as_CaseProposal:
@@ -53,6 +65,7 @@ def make_case_proposal() -> as_CaseProposal:
     """
     report = gen_report()
     return as_CaseProposal(
+        id_=_PROPOSAL_ID,
         attributed_to=_VENDOR.id_,
         object_=report,
         target=_CASE_ACTOR_URI,
@@ -91,10 +104,10 @@ def create_case_proposal() -> as_Create:
     profile inline, not its URI, so its embargo policy travels with the
     proposal (CP-01-010).
     """
-    proposal = make_case_proposal()
     return as_Create(
+        id_=_CREATE_PROPOSAL_ID,
         actor=vendor_profile(),
-        object_=proposal,
+        object_=make_case_proposal(),
         to=[_CASE_ACTOR_URI],
         **_example_stamp(),
     )
@@ -105,14 +118,16 @@ def accept_case_proposal() -> as_Accept:
 
     Sent by the case-actor service to the vendor's inbox to acknowledge
     acceptance of the proposal.  ``Create(VulnerabilityCase)`` follows
-    separately (CP-05-003).
+    separately (CP-05-003).  It carries the proposal of
+    :func:`create_case_proposal` and names that ``Create`` in ``inReplyTo``
+    (RF-08-001).
     """
-    proposal = make_case_proposal()
-    return as_Accept(
-        actor=_CASE_ACTOR_URI,
-        object_=proposal,
-        to=[_VENDOR.id_],
-        **_example_stamp(),
+    return accept_case_proposal_activity(
+        _CASE_ACTOR_URI,
+        make_case_proposal(),
+        [_VENDOR.id_],
+        in_reply_to=create_case_proposal().id_,
+        at=EXAMPLE_TIMESTAMP,
     )
 
 
@@ -120,12 +135,13 @@ def reject_case_proposal() -> as_Reject:
     """Build ``Reject(CaseProposal)`` — CP-03-003.
 
     Sent by the case-actor service to the vendor's inbox to decline the
-    proposal (CP-05-004).
+    proposal (CP-05-004).  Like :func:`accept_case_proposal`, it names the
+    example ``Create(CaseProposal)`` in ``inReplyTo`` (RF-08-001).
     """
-    proposal = make_case_proposal()
-    return as_Reject(
-        actor=_CASE_ACTOR_URI,
-        object_=proposal,
-        to=[_VENDOR.id_],
-        **_example_stamp(),
+    return reject_case_proposal_activity(
+        _CASE_ACTOR_URI,
+        make_case_proposal(),
+        [_VENDOR.id_],
+        in_reply_to=create_case_proposal().id_,
+        at=EXAMPLE_TIMESTAMP,
     )

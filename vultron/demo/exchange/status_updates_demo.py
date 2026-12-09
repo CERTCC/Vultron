@@ -28,7 +28,8 @@ record of the status it adopted, and a receiver refuses it from anyone else
 (RSH-04-001, RSH-04-005).
 
 Each demo starts from an initialized case with a single REPORTER
-participant, seated through its stub Invite, so the status update workflows can be demonstrated in isolation.
+participant, seated through its stub Invite, so the status update workflows can be
+demonstrated in isolation.
 
 This corresponds to the workflow documented in:
     docs/howto/activitypub/activities/status_updates.md

@@ -26,12 +26,33 @@ tracks:
   - "#5683"
   - "#2619"
   - "#3794"
+  - "#5416"
+  - "#2959"
+  - "#6278"
+  - "#5413"
+  - "#5411"
+  - "#5410"
+  - "#5407"
+  - "#3937"
+  - "#3188"
+  - "#2578"
+  - "#6644"
+  - "#3796"
+  - "#3329"
+  - "#5295"
+  - "#7114"
+  - "#6970"
+  - "#6969"
+  - "#6968"
+  - "#6721"
+  - "#6461"
 description: >
   The year goal (Vultron piloted on CERT/CC's own case work and available for
   others to try) and the 2026Q4 objectives with their finish lines: Interconnect,
   Self-serve start, Spec Draft 1 and Measuring CVD, plus the Health budget. Each
   objective is a `2026Q4 · <name>` milestone; which Epics serve it are listed
-  here, and their order is the Now tier's position on Project #24.
+  here, and their order is the Now tier's position on Project #24. The main
+  milestones have closed; the stretch milestones run to the quarter's end.
 related_notes:
   - notes/planning-rules.md
 ---
@@ -138,3 +159,16 @@ Among the Health Epics in Now, #5830 comes first: its recalibrated estimates fee
 the staggering rule's "closest to done" judgment. #5683's child #5168 (outbound
 `@context`) blocks the signing work in #1156 (#5382), so it lands ahead of its
 Epic.
+
+## Stretch Milestones (to the quarter's end)
+
+The five main milestones have closed. Work continues to 2026-12-30 under one
+`2026Q4 · <name> (stretch)` milestone per objective, and this note stays current
+until the 2027Q1 roadmap takes over the year goal:
+
+- **Spec Draft 2 (stretch)**: Epics #6278, #5413, #5411, #5410, #5407, #3937,
+  #3188 and #2578.
+- **Interconnect (stretch)**: Epics #5416 and #2959.
+- **Health (stretch)**: Epics #6644, #3796 and #3329.
+- **Self-serve (stretch)**: Epic #5295.
+- **Measuring CVD (stretch)**: Epics #7114, #6970, #6969, #6968, #6721 and #6461.

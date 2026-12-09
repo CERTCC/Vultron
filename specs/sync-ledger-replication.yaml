@@ -210,8 +210,16 @@ groups:
       canonical entries, their ledgers could fork, and no rule could say which fork is
       the case history.
     verification: >-
-      Integration tests in `test/demo/` confirm that all canonical log entry writes
-      pass through the CASE_MANAGER's single authoritative write path.
+      Tests in `test/core/behaviors/sync/test_ledger_commit_authority.py` drive the
+      received pipeline against SQLite stores.
+      `test_only_the_case_manager_commits_a_participant_assertion` delivers a
+      participant's `Add(Note)` to the CASE_MANAGER and to a replica, and asserts that
+      only the CASE_MANAGER's store gains a ledger entry.
+      `test_a_participant_announced_entry_is_not_written_by_the_case_manager` and
+      `test_a_replica_writes_only_the_case_managers_entries` deliver an
+      `Add(CaseLedgerEntry)` that a participant forged. They assert that the delivery is
+      refused and no entry is stored, and that the same entry from the CASE_MANAGER
+      lands at the replica.
     stories:
     - story_2026_023
     - story_2022_106
@@ -267,8 +275,19 @@ groups:
       belong to one peer, so the CASE_MANAGER can track each peer's replication state
       (SYNC-04-001).
     verification: >-
-      Integration tests in `test/demo/` confirm that each Add(CaseLedgerEntry)
-      identifies the sender, recipient, entry hash, and predecessor hash.
+      `test_a_delivered_ledger_add_names_sender_recipient_and_both_hashes` in
+      `test/core/use_cases/received/test_ledger_add_delivery.py` has a CASE_MANAGER
+      commit several entries and runs its outbox handler, with the real HTTP delivery
+      adapter, over each `Add(CaseLedgerEntry)` it queued for one participant. It
+      asserts that each POSTed body names the CASE_MANAGER as `actor`, names that
+      participant alone in `to`, and is posted to that participant's inbox. Its
+      `entryHash` must equal the CASE_MANAGER's stored entry at that index, and its
+      `prevLogHash` must be the case's genesis hash for the first entry and the previous
+      entry's `entryHash` after that. `test_add_log_entry_kwargs_forwarded` and
+      `test_add_log_entry_object_is_entry` in
+      `test/wire/as2/factories/test_sync_factories.py` assert that the
+      `Add(CaseLedgerEntry)` factory names the sender as `actor` and puts the entry it
+      is given in `object`.
     stories:
     - story_2026_045
     - story_2022_089
@@ -286,9 +305,23 @@ groups:
       goes only to active participants, so an inert participant receives no ledger
       entries (CM-10-004, ADR-0114).
     verification: >-
-      Integration tests in `test/demo/` confirm that replication originates from the
-      actor holding the CASE_MANAGER role, is addressed to each active participant
-      individually, and is not addressed to an inert participant.
+      Unit tests drive the CASE_MANAGER's commit and fan-out nodes with a mock sync
+      port. `test_fanout_log_entry_node_sends_to_active_participants` in
+      `test/core/behaviors/sync/nodes/test_replay.py` and
+      `test_commit_tree_persists_entry_and_fans_out` in
+      `test/core/behaviors/sync/test_commit_tree.py` assert that the
+      `Add(CaseLedgerEntry)` is sent once, addressed only to the other participant.
+      `test_ledger_fanout_reaches_only_active_participants` in
+      `test/core/behaviors/sync/nodes/test_active_participant_fanout.py` asserts that
+      the fan-out's recipient list holds only the consenting participant and leaves out
+      inert ones (an unanswered stub Invite, a participant that has not consented to the
+      active embargo); it does not send the announcement.
+      `test_owner_invite_dispatched_by_inbox_fans_out_every_commit` in
+      `test/adapters/driving/fastapi/test_inbox_commit_fan_out.py` asserts that every
+      entry an inbox-dispatched Invite commits is announced to the finder.
+      `test_sync_single_peer_happy_path_replication` in
+      `test/demo/test_sync_ledger_replication.py` asserts, across two running apps, that
+      the peer replica stores the committed entry.
     adr:
     - ADR-0213
     stories:
@@ -311,8 +344,26 @@ groups:
       The inline form and the by-reference form give the recipient the same entry, so
       the protocol allows either.
     verification: >-
-      Integration tests in `test/demo/` confirm that Add(CaseLedgerEntry) carries
-      the CaseLedgerEntry with entry_hash and prev_log_hash.
+      `test_a_delivered_ledger_add_carries_every_field_its_hash_covers` in
+      `test/core/use_cases/received/test_ledger_add_delivery.py` delivers each
+      `Add(CaseLedgerEntry)` a CASE_MANAGER queued, through its outbox handler and the
+      real HTTP delivery adapter. It asserts that the POSTed `object` is the
+      `CaseLedgerEntry` itself, inline. The recipient's parse and extraction must read
+      from it an entry equal to the CASE_MANAGER's stored one, whose stated `entryHash`
+      its delivered fields reproduce. The same body with `prevLogHash` dropped, or
+      `receivedAt` changed, must no longer reproduce it.
+      `test_add_log_entry_object_is_entry` in
+      `test/wire/as2/factories/test_sync_factories.py` asserts that the factory puts the
+      entry itself in `object`.
+      `test_handle_outbox_item_preserves_inline_case_ledger_entry_fields` in
+      `test/adapters/driving/fastapi/test_outbox_handle_item_delivery.py` and
+      `test_the_sync_adapter_seals_the_announce_it_queues` in
+      `test/adapters/driving/fastapi/test_outbox_sealed_body_delivery.py` assert that
+      the sent body carries the entry inline, with its type, id, context, `logIndex`,
+      `logObjectId` and `semanticType`. `test_inline_case_ledger_entry_round_trip` in
+      `test/core/use_cases/received/test_sync.py` parses such a body and asserts that
+      the receiver reads it as an entry announcement for the entry's case. The tests
+      cover the inline form, the one the implementation sends.
     stories:
     - story_2026_045
   - id: SYNC-02-005
@@ -455,9 +506,20 @@ groups:
       CASE_MANAGER never wrote. The rejection tells the CASE_MANAGER where the
       replica's chain ends, so it can send the missing entries.
     verification: >-
-      Integration tests in `test/demo/` confirm that a receiver rejects any
-      replication message whose predecessor hash does not match its current log
-      tail hash.
+      `test_hash_mismatch_sends_reject_and_does_not_store` in
+      `test/core/behaviors/sync/test_add_log_entry_tree.py` runs the receive tree on an
+      entry whose `prev_log_hash` does not match the stored tail. It asserts that the
+      tree fails, sends one Reject and stores no entry. Use-case tests in
+      `test/core/use_cases/received/test_sync.py` deliver the same mismatch. They assert
+      that the entry is not stored and the delivery is refused
+      (`test_rejects_entry_with_wrong_prev_hash`, `test_hash_mismatch_is_refused`), and
+      that the queued Reject is addressed to the sender and states the local tail
+      (`test_mismatch_reject_addressed_to_sender`,
+      `test_mismatch_reject_carries_tail_hash`).
+      `test_sync_predecessor_mismatch_reject_and_replay` in
+      `test/demo/test_sync_ledger_replication.py` delivers an out-of-chain entry to a
+      running peer app. It asserts that the peer emits a Reject with its last accepted
+      hash and does not store the entry.
     stories:
     - story_2026_045
   - id: SYNC-03-002
@@ -470,9 +532,20 @@ groups:
       after it fills the gap with the fewest messages. Sending from any other point
       either skips entries the replica needs or sends entries it already has.
     verification: >-
-      Integration tests in `test/demo/` confirm that after a rejection the sender
-      retries replication starting from the entry following the receiver's last
-      accepted hash.
+      `test_reject_tree_updates_replication_state_and_replays_entries` in
+      `test/core/behaviors/sync/test_reject_tree.py` runs the CASE_MANAGER's Reject tree
+      on a Reject that names entry 0 as last accepted. It asserts that exactly entry 1
+      is sent again, to the rejecting peer.
+      `test_reject_tree_replays_all_entries_when_hash_not_found` in the same file
+      asserts that an unknown last accepted hash replays every entry.
+      `test_replay_missing_entries_node_replays_from_divergence` in
+      `test/core/behaviors/sync/nodes/test_replay.py` asserts the same at node level.
+      `test_replay_triggered_when_the_case_manager_is_resolvable` in
+      `test/core/use_cases/received/test_reject_sync.py` asserts, through the use case,
+      that one replay `Add` is queued with the CASE_MANAGER as its actor.
+      `test_sync_predecessor_mismatch_reject_and_replay` in
+      `test/demo/test_sync_ledger_replication.py` asserts, across two running apps, that
+      the replay gives the peer the entries after its last accepted hash.
     stories:
     - story_2026_047
   - id: SYNC-03-003
@@ -486,9 +559,17 @@ groups:
       entry more than once. A duplicate in the log would break the gapless index and
       the hash chain, and its effects would apply twice (ID-02-001).
     verification: >-
-      Integration tests in `test/demo/` confirm that delivering the same log entry
-      multiple times produces exactly one entry in the receiver's log with no
-      duplicates.
+      Tests deliver an entry again and count the entries in the receiver's log.
+      `test_idempotent_second_accept` and `test_already_stored_entry_is_skipped` in
+      `test/core/use_cases/received/test_sync.py` deliver an entry the replica already
+      holds. They assert that the delivery is skipped and the case still holds one
+      entry. `test_sync_duplicate_delivery_idempotency` in
+      `test/demo/test_sync_ledger_replication.py` delivers the same
+      `Add(CaseLedgerEntry)` twice through a running peer app's inbox. It asserts that
+      the entry is saved once and the replica holds exactly one copy.
+      `test_commit_tree_reuses_equivalent_entry` in
+      `test/core/behaviors/sync/test_commit_tree.py` asserts the same on the
+      CASE_MANAGER's side: a second commit of the same act stores no second entry.
     stories:
     - story_2026_014
   - id: SYNC-03-005
@@ -844,9 +925,20 @@ groups:
       tell a peer that is behind from one that is current. It also cannot decide where
       a replay starts or whether the replay cooldown applies (SYNC-15-008).
     verification: >-
-      Integration tests in `test/demo/` confirm that the replication leader maintains
-      a per-peer state record containing at minimum the last acknowledged log
-      entry hash for each peer.
+      `test_update_replication_state_node_creates_state_for_peer` and
+      `test_update_replication_state_node_upserts_existing_state` in
+      `test/core/behaviors/sync/nodes/test_chain.py` assert that a peer's Reject creates
+      a replication-state record that holds the peer's last acknowledged hash, and that
+      a later Reject updates that one record. `test_updates_replication_state` in
+      `test/core/use_cases/received/test_reject_sync.py` and
+      `test_reject_tree_updates_replication_state_and_replays_entries` in
+      `test/core/behaviors/sync/test_reject_tree.py` assert the same through the use
+      case and the tree. `test_peers_are_tracked_independently` in
+      `test/core/behaviors/sync/nodes/test_replay_guard.py` asserts that a replay
+      recorded for one peer does not stop the replay guard admitting another peer's
+      replay from the same position. `test_sync_predecessor_mismatch_reject_and_replay`
+      in `test/demo/test_sync_ledger_replication.py` asserts, across two running apps,
+      that the CASE_MANAGER stores the peer's last acknowledged hash.
     stories:
     - story_2026_047
   - id: SYNC-04-002
@@ -875,8 +967,22 @@ groups:
       add load to that peer when it can least take it. Exponential backoff keeps
       retries frequent for a short fault and rare for a long one.
     verification: >-
-      Integration tests in `test/demo/` confirm that the replication sender retries
-      failed deliveries with exponential backoff between attempts.
+      `test_a_failing_ledger_add_delivery_backs_off_exponentially` in
+      `test/core/use_cases/received/test_ledger_add_delivery.py` runs a CASE_MANAGER's
+      outbox handler, with the real HTTP delivery adapter at its default settings, over
+      a queued `Add(CaseLedgerEntry)` whose every POST fails. With jitter set to zero,
+      it asserts that the adapter sends the same sealed body after each failure. The
+      waits between attempts must be the initial delay times the backoff multiplier to
+      the power of the attempt number, so each wait is longer than the last, and the
+      handler must raise once the retries run out.
+      `test_a_ledger_add_delivered_after_failures_stops_retrying` in the same file
+      asserts that a POST which succeeds on the third attempt ends the retries after two
+      growing waits. `test_exponential_backoff_delay_sequence` in
+      `test/adapters/driven/test_delivery_backoff.py`, and
+      `test_a_success_after_failures_returns_its_value_and_attempt` and
+      `test_a_retry_without_a_hook_still_backs_off_and_succeeds` in
+      `test/adapters/driven/test_http_retry.py`, assert the adapter's delay sequence and
+      the shared retry helper's cap and first-success return.
     stories:
     - story_2026_019
   - id: SYNC-05-002
@@ -981,9 +1087,13 @@ groups:
       leader without consensus overhead. This is the expected topology for the
       prototype phase.
     verification: >-
-      Integration tests in `test/demo/` confirm that in a single-node deployment the
-      CASE_MANAGER actor is the sole permanent replication leader and no
-      leader-election procedure is triggered.
+      `test_the_single_node_case_manager_is_the_leader_with_no_election` in
+      `test/core/behaviors/sync/test_ledger_commit_authority.py` builds a bridge with no
+      leadership guard, as a single-node deployment does. It asserts that the bridge
+      uses the always-leader default, and that three commits land at indices 0, 1 and 2
+      with no election first. `test_write_authority_is_the_leaders` in the same file
+      asserts that a bridge whose guard says it is not the leader commits nothing, so
+      the leader default is what grants the write.
     stories:
     - story_2022_046
     - story_2022_106
@@ -1036,9 +1146,13 @@ groups:
       replay. An entry treated as committed before that could vanish while other
       actors already rely on it.
     verification: >-
-      Integration tests in `test/demo/` confirm that a log entry counts as committed
-      only after it has been durably written with its content hash recorded in the
-      authoritative log.
+      Tests in `test/core/behaviors/sync/test_ledger_commit_authority.py` run the
+      CASE_MANAGER's commit with a spy sync port.
+      `test_an_entry_is_announced_only_once_stored_with_its_hash` reads the store when
+      the fan-out runs, which treats the entry as committed. It asserts that the entry
+      is already stored, with an `entry_hash` that its content reproduces.
+      `test_an_entry_that_could_not_be_written_is_never_announced` makes the store write
+      fail. It asserts that the commit fails, leaves no entry and sends no announcement.
     stories:
     - story_2026_063
   - id: SYNC-09-005
@@ -1272,8 +1386,18 @@ groups:
       the peer already holds, and could reset the replay cooldown. An acknowledged
       entry stays in the peer's append-only ledger, so a lower position is never true.
     verification: >-
-      Integration tests in `test/demo/` confirm that participants never acknowledge a
-      log position lower than one previously acknowledged.
+      Tests in `test/core/use_cases/received/test_replica_projection.py` record each
+      position a replica states and check the sequence.
+      `test_a_replicas_stated_position_never_moves_back` delivers the entries, a repeat
+      of every entry and then a stale case copy. It asserts that the replica's stamped
+      position, its case `ledger_position` and each `Read(<case>/ledger)` it sends are
+      in nondecreasing order, and that the stale copy is skipped.
+      `test_a_replica_seeded_by_a_copy_never_states_less_than_the_copy` is a strict
+      xfail tracked by #7029. It checks that no position a replica states after a
+      seeding copy is below the copy's position, and it fails today: a replica seeded by
+      a copy states the copy's position in its `Read`, then stamps its empty chain's
+      index -1 on its next activity. Thus a copy-seeded replica can regress its stated
+      position today.
     stories:
     - story_2026_045
   - id: SYNC-08-005
@@ -1289,8 +1413,10 @@ groups:
       SYNC-14 until its predecessor arrives. See ADR-0037
       (docs/adr/0037-buffer-out-of-order-ledger-entries.md).
     verification: >-
-      Integration tests in `test/demo/` confirm that an entry whose predecessor hash
-      does not match the current chain tail is rejected.
+      `test_hash_mismatch_sends_reject_and_does_not_store` in
+      `test/core/behaviors/sync/test_add_log_entry_tree.py` runs the receive tree on an
+      entry whose `prev_log_hash` does not match the stored tail. It asserts that the
+      tree fails, sends one Reject and stores no entry.
     adr:
     - ADR-0037
     stories:
@@ -1324,8 +1450,9 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      After actor process restart or recovery, an actor with case state in scope MUST re-establish
-      case-ledger freshness with the CASE_MANAGER before taking new protocol-significant case actions
+      After a restart or recovery, an actor holding case state MUST re-establish
+      ledger freshness with the CASE_MANAGER before any action the catch-up gate holds
+      (SYNC-10-004).
     rationale: >-
       After a restart, an actor can have missed entries while it was down. If it acts
       on that old view, it can propose or answer from a case state that the missed
@@ -1336,6 +1463,9 @@ groups:
       confirms that the gate blocks when the committed prefix has a gap (simulating
       post-restart state where the DataLayer has entries 0 and 2 but is missing
       entry 1). The behavior tree returns FAILURE and no new entry is persisted.
+    relationships:
+    - rel_type: uses_definition
+      spec_id: SYNC-10-004
     stories:
     - story_2026_053
     adr:
@@ -1344,9 +1474,9 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      While catch-up freshness is not established, the actor MUST block or defer new
-      protocol-significant case actions and surface an explicit stale-or-catching-up
-      condition
+      While catch-up freshness is not established, the actor MUST block or defer each
+      action the catch-up gate holds (SYNC-10-004) and surface an explicit
+      stale-or-catching-up condition
     rationale: >-
       An action taken from a stale view can conflict with entries the actor has not
       seen, and blocking the action prevents this. A visible stale condition tells an
@@ -1358,6 +1488,9 @@ groups:
       sequence) when the ledger has a gap, and that the WARNING emitted by
       `CheckLedgerFreshnessNode` surfaces the stale-or-catching-up condition
       (SYNC-10-002).
+    relationships:
+    - rel_type: uses_definition
+      spec_id: SYNC-10-004
     stories:
     - story_2026_053
     adr:
@@ -1382,18 +1515,49 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      The catch-up gate MUST block protocol-significant case actions while the actor's
-      canonical log prefix, from genesis through its currently acknowledged tip, has
-      any gap.
+      The catch-up gate MUST block two kinds of action while the actor's canonical log
+      prefix, from genesis through its currently acknowledged tip, has any gap. They
+      are the CASE_MANAGER's own ledger commits and a participant's Accept,
+      TentativeReject or Reject of a full-case Invite. That reply also waits for the
+      Invite's ledger floor (CM-11-012). The gate holds no other participant activity.
+    note: >-
+      The case-closure commits skip the gate, so that a gap cannot block closing the
+      case (CM-23-002).
     rationale: >-
-      A gap means that a committed effect is missing from the replica's case state. An
-      action based on that state can contradict the missing entry. The hash chain shows
-      a gap directly, so the gate can test for it without a request to the
-      CASE_MANAGER.
+      A judgment must be based on the case it was asked about, and a gap means that a
+      committed entry is missing from that case. Another participant activity, such as
+      an `Add(Note)`, goes out at once and states the position it has reached
+      (SYNC-18-001): a participant can send a note based on entry 4 while it waits for
+      entries through 8. The hash chain shows a gap directly, so the gate needs no
+      request to the CASE_MANAGER.
     verification: >-
-      Integration tests in `test/demo/` confirm that the catch-up gate blocks protocol
-      actions when any gap exists in the canonical log prefix between genesis and the
-      actor's acknowledged tip.
+      Unit tests in `test/core/behaviors/sync/nodes/test_conditions.py` run the ledger
+      freshness check, which the catch-up gate also reads. `test_gap_in_ledger_is_stale`
+      and `test_hash_mismatch_is_stale` assert that a missing index or a broken link
+      fails the check, and `test_contiguous_chain_is_fresh` asserts that a chain
+      contiguous from genesis passes. Integration tests in
+      `test/core/use_cases/received/test_replica_ledger_gaps.py` give an actor a stored
+      prefix that lacks entry 1 but holds entry 2.
+      `test_a_gapped_case_manager_commits_no_received_assertion` asserts that the
+      CASE_MANAGER refuses a participant's note at the freshness check, commits no entry
+      and queues nothing. `test_a_gapped_case_manager_refuses_its_own_note` asserts the
+      same for its own add-note trigger.
+      `test_a_replica_with_a_real_gap_refuses_the_full_case_invite_reply` asserts that a
+      participant whose tail is past the Invite's floor is still refused its full-case
+      Invite reply and sends nothing.
+      `test_reply_fails_closed_until_the_ledger_reaches_the_floor` in
+      `test/core/use_cases/triggers/test_full_case_invite_triggers.py` asserts the same
+      for a ledger short of the Invite's position. Back in
+      `test/core/use_cases/received/test_replica_ledger_gaps.py`,
+      `test_a_gapped_participant_sends_its_note_at_once` asserts that a participant
+      whose stored prefix lacks entry 1 still sends its `Add(Note)`, stating its own
+      tail.
+    see_also:
+    - spec_id: CM-11-012
+      reason: The Invite reply waits for the Invite's ledger floor as well as for a
+        contiguous prefix; CM-11-012 is the CASE_MANAGER's refusal of a reply behind it.
+    adr:
+    - ADR-0121
     stories:
     - story_2026_053
   - id: SYNC-10-005
@@ -1409,9 +1573,16 @@ groups:
       almost every action. A contiguous prefix is enough to make the actor's own view
       consistent, and the later entries reach it in time.
     verification: >-
-      A unit test in `test/core/behaviors/sync/nodes/test_conditions.py` runs
+      `test_empty_ledger_is_fresh` in
+      `test/core/behaviors/sync/nodes/test_conditions.py` runs
       `CheckLedgerFreshnessNode` over a local ledger that holds no entry, a prefix
       behind any CASE_MANAGER tip, and asserts that the gate succeeds.
+      `test_a_lagging_contiguous_prefix_passes_the_gate` in
+      `test/core/use_cases/received/test_replica_ledger_gaps.py` gives a participant
+      entries 0 and 1 of a CASE_MANAGER ledger whose tip is entry 3, and delivers entry
+      3's `Add`, which the participant holds as a forward gap: its own store shows that
+      the CASE_MANAGER is ahead. It asserts that the participant's full-case Invite
+      reply is still sent, stating its own tip, behind the CASE_MANAGER's.
     stories:
     - story_2026_005
 - id: SYNC-11
@@ -1532,9 +1703,20 @@ groups:
       the already-stored check (SYNC-12-003) would skip that effect on every later
       delivery. The replica would keep a case state that its ledger does not explain.
     verification: >-
-      Integration tests in `test/demo/` confirm that domain effects (embargo teardown,
-      participant-status update, note attachment, invite-accept) are applied before a
-      CaseLedgerEntry is persisted.
+      Tests in `test/core/behaviors/sync/test_add_log_entry_tree.py` run the
+      participant's receive tree with one effect node forced to FAILURE. They assert
+      that the entry is not persisted, for embargo teardown, participant status, note
+      attachment and invite-accept (`test_apply_embargo_failure_blocks_persist`,
+      `test_apply_participant_status_failure_blocks_persist`,
+      `test_apply_note_failure_blocks_persist`,
+      `test_apply_invite_accept_failure_blocks_persist`). Tests in the same file assert
+      that an entry that applies leaves its effect in the replica
+      (`test_participant_reaches_em_exited_on_termination_entry`,
+      `test_participant_attaches_note_on_add_note_entry`,
+      `test_participant_status_applied_on_matching_entry`).
+      `test_a_drained_entry_has_its_effect_applied_before_it_is_stored` in
+      `test/adapters/driving/fastapi/test_held_entry_effects.py` records each effect run
+      and asserts that the effect ran while the entry was not yet stored.
     stories:
     - story_2026_058
   - id: SYNC-12-004
@@ -1568,9 +1750,20 @@ groups:
       If a stored entry could have missing effects, nothing would ever apply them, and
       the replica would differ from the CASE_MANAGER permanently.
     verification: >-
-      Integration tests in `test/demo/` confirm that any CaseLedgerEntry found in the
-      local ledger corresponds to one whose domain effects were all successfully applied
-      before persistence.
+      Tests in `test/core/behaviors/sync/test_add_log_entry_tree.py` check the
+      implication from both sides. `test_apply_embargo_failure_blocks_persist`,
+      `test_apply_participant_status_failure_blocks_persist`,
+      `test_apply_note_failure_blocks_persist` and
+      `test_apply_invite_accept_failure_blocks_persist` force one effect node to FAILURE
+      and assert that the entry is not stored.
+      `test_participant_reaches_em_exited_on_termination_entry`,
+      `test_participant_status_applied_on_matching_entry` and
+      `test_participant_updates_attributed_to_on_ownership_transfer` assert that a tree
+      run that succeeds leaves the entry's effect in the replica (EM `EXITED`, the
+      participant status, the new `attributed_to`); they do not read back the stored
+      entry. `test_an_unreadable_status_fails_so_the_entry_is_not_persisted` in
+      `test/core/behaviors/sync/nodes/test_case_status_effect.py` asserts that a status
+      effect that cannot apply fails its node and changes nothing.
     stories:
     - story_2026_058
   - id: SYNC-12-003
@@ -1586,8 +1779,21 @@ groups:
       entry were applied once, before the entry was stored (SYNC-12-001). Applying them
       again would repeat state changes such as a status update or an embargo teardown.
     verification: >-
-      Integration tests in `test/demo/` confirm that a duplicate Add(CaseLedgerEntry)
-      for an already-stored entry triggers neither effect application nor a second persist.
+      `test_already_stored_entry_early_exits_successfully` in
+      `test/core/behaviors/sync/test_add_log_entry_tree.py` delivers an entry the
+      replica already holds. It asserts that the tree succeeds and the embargo-teardown
+      effect node does not run.
+      `test_case_actor_round_trip_logs_delivery_without_repersisting` and
+      `test_the_same_entries_applied_again_leave_one_identical_record` in the same file
+      assert that a redelivery stores no second entry and leaves the participant record
+      unchanged. `test_a_repeat_of_an_archived_ledger_add_reaches_the_stored_gate` in
+      `test/adapters/driving/fastapi/test_ingress_received_evidence.py` asserts that
+      ingress routes a repeat of an archived `Add` with its entry inline, so the
+      already-stored check can answer it. Effect-node tests, such as
+      `test_apply_note_idempotent` in
+      `test/core/behaviors/sync/nodes/test_note_effect.py`, assert that an effect
+      applied twice does not duplicate its result (the note appears on the case once);
+      they do not check the skip.
     stories:
     - story_2026_014
 - id: SYNC-13
@@ -1648,9 +1854,16 @@ groups:
     rationale: The CASE_MANAGER's single authoritative write path is the enforcement mechanism for the ledger's
       append-only integrity and the write-ownership guarantee required by SYNC-12.
     verification: >-
-      Integration tests in `test/demo/` confirm that CaseLedgerEntry creation for the
-      primary case is confined to the CASE_MANAGER's authoritative write path and no other
-      component creates such records.
+      Tests in `test/core/behaviors/sync/test_ledger_commit_authority.py` drive the
+      received pipeline against SQLite stores.
+      `test_only_the_case_manager_commits_a_participant_assertion` delivers a
+      participant's `Add(Note)` to the CASE_MANAGER and to a replica, and asserts that
+      only the CASE_MANAGER writes an entry.
+      `test_a_replica_writes_only_the_case_managers_entries` asserts that a replica
+      refuses an entry a participant authored and stores the same entry from the
+      CASE_MANAGER. `test_case_actor_round_trip_logs_delivery_without_repersisting` in
+      `test/core/behaviors/sync/test_add_log_entry_tree.py` asserts that a replica that
+      receives an entry it holds writes no entry of its own.
     relationships:
     - rel_type: refines
       spec_id: SYNC-01-004
@@ -1667,8 +1880,29 @@ groups:
     rationale: Channelling all replica writes through the receive behavior tree ensures that effects are applied in
       the correct order and that the already-stored gate (SYNC-12-003) is the sole idempotency mechanism.
     verification: >-
-      Integration tests in `test/demo/` confirm that participant replicas only acquire
-      CaseLedgerEntry records through the Add(CaseLedgerEntry) receive behavior tree.
+      `test_only_the_case_manager_commits_a_participant_assertion` in
+      `test/core/behaviors/sync/test_ledger_commit_authority.py` delivers a
+      participant's `Add(Note)` directly to a replica and to the CASE_MANAGER. It
+      asserts that the replica refuses it and writes no ledger entry, while the
+      CASE_MANAGER commits one. In
+      `test/core/use_cases/received/test_replica_ledger_gaps.py`,
+      `test_a_received_case_activity_gives_a_replica_no_entry` delivers a participant's
+      `Add(Note)` and its P report to a replica, which refuses both.
+      `test_an_applied_case_activity_gives_a_replica_no_entry` has the replica apply the
+      CASE_MANAGER's relayed embargo-revision `Invite`.
+      `test_a_case_copy_gives_a_replica_no_entry` has the replica apply the
+      CASE_MANAGER's `Announce(VulnerabilityCase)`.
+      `test_a_replicas_own_trigger_writes_no_entry` runs the replica's own add-note and
+      add-participant-status triggers. Each asserts that the replica's store gains no
+      ledger entry for any case, and that the CASE_MANAGER's `Add(CaseLedgerEntry)` then
+      gives it one. `test_case_actor_spoofed_sender_fails` in
+      `test/core/behaviors/sync/test_add_log_entry_tree.py` and
+      `test_announce_from_non_case_actor_is_refused` in
+      `test/core/use_cases/received/test_sync.py` assert that a ledger `Add` from an
+      actor that is not the CASE_MANAGER stores no entry, and
+      `test_ledger_context_composes_the_in_case_guard` in
+      `test/core/behaviors/test_sender_guard.py` asserts that a ledger activity gets the
+      in-case sender guard.
     stories:
     - story_2026_057
   - id: SYNC-13-003
@@ -1713,9 +1947,14 @@ groups:
       On first delivery the receiver has no stored record of the entry, so routing
       cannot depend on one.
     verification: >-
-      Integration tests in `test/demo/` confirm that an inbound
-      Add(CaseLedgerEntry) is routed to ADD_CASE_LEDGER_ENTRY_TO_LEDGER on first
-      delivery, without a DataLayer lookup.
+      `test_semantic_type_is_correct` and `test_inline_case_ledger_entry_round_trip` in
+      `test/core/use_cases/received/test_sync.py` build the received event from an
+      `Add(CaseLedgerEntry)` whose entry the receiver does not hold; the second parses
+      an inline wire body. Both assert that the event is classified as
+      `ADD_CASE_LEDGER_ENTRY_TO_LEDGER` and carries the entry.
+      `test_handle_outbox_item_preserves_inline_case_ledger_entry_fields` in
+      `test/adapters/driving/fastapi/test_outbox_handle_item_delivery.py` asserts that
+      the body the sender delivers carries the entry inline.
     stories:
     - story_2026_014
   - id: SYNC-13-009
@@ -1840,9 +2079,18 @@ groups:
     adr:
     - ADR-0037
     verification: >-
-      Integration tests in `test/demo/` confirm that holding a forward-gap entry causes
-      a Reject(CaseLedgerEntry) carrying the last accepted hash to be sent to the
-      CASE_MANAGER.
+      `test_check_hash_or_reject_on_mismatch_is_selector_with_condition_and_action` in
+      `test/core/behaviors/sync/nodes/test_receive.py` asserts the shape of the mismatch
+      branch: the forward-gap hold sits under a failure-is-success decorator and the
+      Reject node follows it, so the Reject is sent whether or not the `Add` is held.
+      `test_a_held_forward_gap_sends_the_reject_that_recovers_a_lost_entry` in
+      `test/core/use_cases/received/test_replica_ledger_gaps.py` loses the
+      CASE_MANAGER's `Add` of entry 1 to a participant, then delivers entries 0 and 2.
+      It asserts that entry 2's `Add` is held, not stored. It asserts that the
+      participant sends the CASE_MANAGER one `Reject(CaseLedgerEntry)` whose
+      `ledgerPosition` states entry 0's hash. It asserts that the CASE_MANAGER answers
+      that Reject by sending entry 1 again, after which the participant's chain runs 0,
+      1, 2.
     stories:
     - story_2026_045
     relationships:
@@ -1864,9 +2112,18 @@ groups:
     adr:
     - ADR-0037
     verification: >-
-      Integration tests in `test/demo/` confirm that committing a CaseLedgerEntry
-      triggers a cascading drain of held entries whose prev_log_hash chains from the new
-      tail.
+      Use-case tests in `test/core/use_cases/received/test_sync.py` deliver a chain out
+      of order and replay each held `Add` that a commit releases.
+      `test_single_gap_then_predecessor_clicks_into_place` and
+      `test_entry_that_closes_a_gap_is_applied` assert that an entry held for its
+      predecessor is applied after the predecessor commits.
+      `test_multi_gap_cascade_drains_all_successors` asserts that closing one gap drains
+      three held successors in turn, and
+      `test_reversed_delivery_converges_to_contiguous_prefix` asserts that a fully
+      reversed chain ends with every entry stored.
+      `test_out_of_order_pair_converges_through_the_replay` in
+      `test/adapters/driving/fastapi/test_ledger_replay_pipeline.py` asserts the same
+      for two entries through the inbox pipeline.
     stories:
     - story_2026_048
   - id: SYNC-14-004
@@ -1882,8 +2139,12 @@ groups:
     adr:
     - ADR-0037
     verification: >-
-      Integration tests in `test/demo/` confirm that the drain path applies domain effects
-      before persisting each drained entry, satisfying the effects-before-persist invariant.
+      `test_a_drained_entry_has_its_effect_applied_before_it_is_stored` in
+      `test/adapters/driving/fastapi/test_held_entry_effects.py` delivers entry 1 before
+      entry 0 through the replica's inbox, so entry 1 is held, and records each effect
+      run. It asserts that delivering entry 0 drains entry 1, that entry 1's effect ran
+      once while entry 1 was not yet stored, and that both entries and both notes end up
+      in the replica.
     relationships:
     - rel_type: refines
       spec_id: SYNC-12-001
@@ -2253,9 +2514,18 @@ groups:
         The genesis Reject that SYNC-15-001 mandates is the highest-volume source of
         no-progress replays
     verification: >-
-      Integration tests in `test/demo/` confirm that the CASE_MANAGER applies a cooldown
-      to replays for a peer whose acknowledged position has not advanced, preventing
-      amplification loops.
+      `test_repeated_reject_at_same_hash_does_not_replay_unboundedly` in
+      `test/core/behaviors/sync/test_reject_tree.py` sends ten Rejects at the same hash
+      for a 25-entry ledger and asserts that only the first one replays. Tests in
+      `test/core/behaviors/sync/nodes/test_replay_guard.py` assert that the replay guard
+      suppresses a repeat at the same position
+      (`test_repeat_claim_at_same_hash_is_suppressed`), admits it again after the
+      cooldown (`test_suppression_lapses_after_cooldown`), and, after a second replay at
+      an unchanged position, waits twice the base cooldown before admitting another
+      (`test_unchanged_position_cooldown_doubles_per_replay`).
+      `test_second_lagging_position_inside_the_cooldown_replays_nothing` in
+      `test/core/behaviors/sync/test_position_statements.py` asserts that the bound also
+      covers a `Read` position statement.
     stories:
     - story_2026_051
   - id: SYNC-15-008
@@ -2334,9 +2604,23 @@ groups:
     adr:
     - ADR-0059
     verification: >-
-      Integration tests in `test/demo/` confirm that a ledger entry received before the
-      VulnerabilityCase is seeded is held in the non-ledger holding area and
-      drained once the case seed anchors the genesis hash.
+      `test_pre_genesis_entry_is_held_not_dropped` in
+      `test/core/use_cases/received/test_sync.py` delivers the genesis entry's `Add`
+      before the case is seeded. It asserts that the entry is not stored, that the `Add`
+      is held and that a Reject is still queued. `test_pre_genesis_entry_is_deferred` in
+      the same file asserts that the delivery is reported as deferred, and
+      `test_pre_genesis_entry_with_bad_hash_is_not_held` asserts that a tampered entry
+      is refused, not held.
+      `test_every_entry_for_a_case_not_held_is_held_by_its_prev_log_hash` in
+      `test/core/use_cases/received/test_replica_ledger_gaps.py` delivers a three-entry
+      chain, out of order, to a participant that does not hold the case. It asserts that
+      no entry is stored and that every entry, the genesis entry included, is held under
+      the key built from its own `prev_log_hash`, whatever its `log_index`.
+      `test_a_ledger_add_for_an_unknown_case_is_not_deferred` in
+      `test/core/behaviors/inbox/nodes/test_defer_check_node.py` and
+      `test_a_ledger_add_is_exempt_but_bootstraps_nothing` in
+      `test/core/models/events/test_case_context.py` assert that the inbox does not
+      defer such an `Add` itself, so the ledger's holding area keeps it.
     relationships:
     - rel_type: uses_definition
       spec_id: SYNC-14-001
@@ -2372,9 +2656,21 @@ groups:
     adr:
     - ADR-0059
     verification: >-
-      Integration tests in `test/demo/` confirm that seeding the VulnerabilityCase
-      triggers a cascading drain of pre-genesis held entries in hash-chain order via the
-      apply-then-persist path.
+      `test_pre_genesis_entries_converge_through_the_replay` in
+      `test/adapters/driving/fastapi/test_ledger_replay_pipeline.py` delivers two
+      chained entries through the replica's inbox before the case, then the
+      CASE_MANAGER's case `Announce`. It asserts that both entries end up stored.
+      `test_pre_genesis_entries_converge_on_the_report_receivers_introduction` in the
+      same file asserts the same when a `Create` seeds the case.
+      `test_pre_genesis_announce_is_replayed_when_case_is_announced` in
+      `test/core/use_cases/received/actor/test_announce.py` asserts that the seed
+      replays the held genesis `Add` once, by its own id, without applying it in the
+      seeding delivery, and that the replayed delivery stores the entry.
+      `test_report_receiver_drains_the_held_entries_and_introduces` and
+      `test_redelivery_drains_entries_the_first_delivery_left_held` in
+      `test/core/behaviors/case/test_create_case_received_tree.py` assert that a
+      `Create` seed replays the held genesis entry's `Add`, including on a redelivery
+      after a failed first drain.
     relationships:
     - rel_type: uses_definition
       spec_id: SYNC-14-003
