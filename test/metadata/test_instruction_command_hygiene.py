@@ -32,7 +32,7 @@ The correct form redirects, captures ``$?`` immediately, prints it last, and
 re-raises it::
 
     uv run pytest --tb=short > /tmp/x.log 2>&1; rc=$?
-    tail -5 /tmp/x.log; echo "exit: $rc"; (exit $rc)
+    tail -5 /tmp/x.log; printf '\\nexit: %s\\n' "$rc"; (exit $rc)
 
 ``(exit $rc)`` is load-bearing: without it the statement still exits 0, so the
 code is visible to a human reader but invisible to ``&&``, to ``set -e``, to a CI
@@ -166,7 +166,7 @@ def test_masking_pipe_regex_matches_the_forms_that_regressed() -> None:
         assert _MASKING_PIPE.search(command), f"detector missed: {command}"
 
     should_not_match = (
-        'uv run pytest --tb=short > /tmp/x.log 2>&1; rc=$?; tail -5 /tmp/x.log; echo "exit: $rc"; (exit $rc)',
+        "uv run pytest --tb=short > /tmp/x.log 2>&1; rc=$?; tail -5 /tmp/x.log; printf '\\nexit: %s\\n' \"$rc\"; (exit $rc)",
         "uv run ruff check && uv run pyright-changed",
         "uv run ruff format",
         # grep's own status is the intended signal here, not a masked gate.
@@ -199,7 +199,7 @@ def test_instruction_file_has_no_masking_gate_command(rel_path: str) -> None:
         + "\n".join(f"  line {lineno}: {text}" for lineno, text in hits)
         + "\n\nA pipeline exits with its last stage's status, so a killed run "
         "reads as success. Use:\n"
-        '  <gate> > /tmp/x.log 2>&1; rc=$?; tail -5 /tmp/x.log; echo "exit: $rc"; (exit $rc)\n'
+        "  <gate> > /tmp/x.log 2>&1; rc=$?; tail -5 /tmp/x.log; printf '\\nexit: %s\\n' \"$rc\"; (exit $rc)\n"
         "See .agents/skills/run-tests/SKILL.md § Constraints."
     )
 
