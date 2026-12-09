@@ -281,8 +281,9 @@ groups:
       met once its first event has come, before its second or with it. It is
       broken once its second event has come while its first has not
       (CEH-10-001). Otherwise the ends the vendor's walk can still reach
-      decide it. It no longer applies when no end enters its scope. It is broken when some end enters its scope and
-      no end meets it. Otherwise it is in play.
+      decide it. It no longer applies when no end enters its scope. It is
+      broken when some end enters its scope and no end meets it. Otherwise it
+      is in play.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-005
