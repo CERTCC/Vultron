@@ -13,12 +13,14 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Tests for the StatusAuthorizationCallOutBundle (issue #1843, ADR-0046, ADR-0076).
 
-Covers the status-authorization call-out bundle, whose one field is the
-adoption gate; adoption also authorizes the embargo teardown (ADR-0166):
+Covers the status-authorization call-out bundle, whose two fields are the
+evidence verification and the adoption gate; adoption also authorizes the
+embargo teardown (ADR-0166):
 
-- Core bundle dataclass + DETERMINISTIC singleton (RequireCaseOwnerApprovalNode).
+- Core bundle dataclass + DETERMINISTIC singleton (RequireCaseOwnerApprovalNode
+  for the adoption gate; the verification answers verified, RSH-07-010).
 - Core PERMISSIVE singleton (AlwaysSucceed — explicit override only).
-- Demo STOCHASTIC singleton (AlmostAlwaysSucceed, p=0.90).
+- Demo STOCHASTIC singleton (p=0.90 for both fields).
 - Core / demo package re-exports (BT-23-005).
 - The tree builder accepts the ``call_out`` bundle in its signature and
   defaults to the core DETERMINISTIC singleton (RSH-01 injection seam), and
@@ -49,8 +51,11 @@ from vultron.core.behaviors.call_out.bundles.status_authorization import (
 
 
 @pytest.mark.spec("RSH-01-002")
-def test_bundle_is_frozen_dataclass_with_only_the_adoption_gate() -> None:
-    """Bundle is a frozen dataclass exposing only the adoption gate factory.
+def test_bundle_is_frozen_dataclass_with_the_verification_and_the_gate() -> (
+    None
+):
+    """Bundle is a frozen dataclass exposing the evidence verification and
+    the adoption gate factories.
 
     Adoption also authorizes the embargo teardown, so the bundle has no
     teardown gate (ADR-0166).
@@ -59,7 +64,10 @@ def test_bundle_is_frozen_dataclass_with_only_the_adoption_gate() -> None:
     field_names = {
         f.name for f in dataclasses.fields(StatusAuthorizationCallOutBundle)
     }
-    assert field_names == {"status_adoption_gate_factory"}
+    assert field_names == {
+        "verify_public_state_evidence_factory",
+        "status_adoption_gate_factory",
+    }
     # frozen=True → mutating a field raises FrozenInstanceError.
     with pytest.raises((dataclasses.FrozenInstanceError, AttributeError)):
         STATUS_AUTHORIZATION_DETERMINISTIC.status_adoption_gate_factory = None  # type: ignore[misc]
@@ -88,23 +96,70 @@ def test_deterministic_adoption_gate_requires_case_owner_approval() -> None:
         RequireCaseOwnerApprovalNode,
     )
 
-    for f in dataclasses.fields(STATUS_AUTHORIZATION_DETERMINISTIC):
-        factory = getattr(STATUS_AUTHORIZATION_DETERMINISTIC, f.name)
-        node = factory("probe")
-        assert isinstance(unwrap_call_out(node), RequireCaseOwnerApprovalNode)
-        node.tick_once()
-        assert node.status == Status.FAILURE
+    node = STATUS_AUTHORIZATION_DETERMINISTIC.status_adoption_gate_factory(
+        "probe"
+    )
+    assert isinstance(unwrap_call_out(node), RequireCaseOwnerApprovalNode)
+    node.tick_once()
+    assert node.status == Status.FAILURE
+
+
+_CORE_BUNDLES = {
+    "DETERMINISTIC": STATUS_AUTHORIZATION_DETERMINISTIC,
+    "PERMISSIVE": STATUS_AUTHORIZATION_PERMISSIVE,
+    "default": StatusAuthorizationCallOutBundle(),
+}
+
+
+@pytest.mark.spec("RSH-07-010")
+@pytest.mark.spec("BT-18-001")
+@pytest.mark.parametrize(
+    "bundle", _CORE_BUNDLES.values(), ids=_CORE_BUNDLES.keys()
+)
+def test_every_core_bundle_answers_the_evidence_verified(
+    bundle: StatusAuthorizationCallOutBundle,
+) -> None:
+    """The verification is an Evaluator call-out bound to its capability,
+    and every core bundle's default answers verified: the prototype's
+    placeholder for a real check of the evidence (RSH-07-010)."""
+    from vultron.core.behaviors.call_out.capabilities.status_authorization import (
+        VerifyPublicStateEvidenceCapability,
+    )
+    from vultron.core.behaviors.call_out.capability import CapabilityShape
+    from vultron.core.behaviors.call_out.nodes import AlwaysSucceed
+
+    node = bundle.verify_public_state_evidence_factory("probe")
+    inner = unwrap_call_out(node)
+    assert isinstance(inner, AlwaysSucceed)
+    assert isinstance(inner, VerifyPublicStateEvidenceCapability)
+    assert inner.shape is CapabilityShape.EVALUATOR
+    assert tick_call_out(inner) == Status.SUCCESS
+
+
+@pytest.mark.spec("BT-18-001")
+def test_the_verification_reads_the_case_and_the_status_and_writes_nothing() -> (
+    None
+):
+    """Its blackboard contract: the case and the received status's id in,
+    the verdict alone out."""
+    from vultron.core.behaviors.call_out.capabilities.status_authorization import (
+        VerifyPublicStateEvidenceCapability,
+    )
+
+    capability = VerifyPublicStateEvidenceCapability
+    assert set(capability.INPUT_PORTS) == {"case_id", "object_id"}
+    assert capability.contract.outputs == {}
 
 
 @pytest.mark.spec("RSH-07-003")
 def test_permissive_adoption_gate_always_succeeds() -> None:
     """PERMISSIVE: the adoption gate builds a node that ticks SUCCESS (explicit override)."""
-    for f in dataclasses.fields(STATUS_AUTHORIZATION_PERMISSIVE):
-        factory = getattr(STATUS_AUTHORIZATION_PERMISSIVE, f.name)
-        node = factory("probe")
-        assert isinstance(node, py_trees.behaviour.Behaviour)
-        node.tick_once()
-        assert node.status == Status.SUCCESS
+    node = STATUS_AUTHORIZATION_PERMISSIVE.status_adoption_gate_factory(
+        "probe"
+    )
+    assert isinstance(node, py_trees.behaviour.Behaviour)
+    node.tick_once()
+    assert node.status == Status.SUCCESS
 
 
 def test_permissive_is_instance_of_bundle() -> None:
@@ -173,6 +228,23 @@ def test_stochastic_adoption_gate_uses_probabilistic_backend() -> None:
         inner = unwrap_call_out(node)
         assert isinstance(inner, AlmostAlwaysSucceed)
         assert inner.success_rate == 9.0 / 10.0
+
+
+@pytest.mark.spec("BT-23-009")
+def test_stochastic_verification_uses_its_named_fuzzer_node() -> None:
+    from vultron.demo.fuzzer.bundles.status_authorization import (
+        STATUS_AUTHORIZATION_STOCHASTIC,
+    )
+    from vultron.demo.fuzzer.status_authorization import (
+        VerifyPublicStateEvidence,
+    )
+
+    node = (
+        STATUS_AUTHORIZATION_STOCHASTIC.verify_public_state_evidence_factory(
+            "probe"
+        )
+    )
+    assert isinstance(unwrap_call_out(node), VerifyPublicStateEvidence)
 
 
 # ---------------------------------------------------------------------------
