@@ -24,8 +24,11 @@ authorization is asked (RSH-07-009, RSH-07-010):
 
     CaseOwnerAuthorization (Sequence)
     ├─ PublicStateClaimsSupportedNode   # Every new P, X or A has evidence
-    ├─ PublicStateClaimsVerifiedNode    # ... and it is verified (placeholder)
-    └─ CaseOwnerApprovesStatusUpdate    # The call-out
+    ├─ VerifyPublicStateEvidence        # ... verified to support it (call-out)
+    └─ CaseOwnerApprovesStatusUpdate    # The authorization call-out
+
+The verification is the bundle's ``verify_public_state_evidence_factory``
+Evaluator call-out, whose default answers verified (RSH-07-010).
 
 A declined claim is not refused: the status is on the participant's record,
 its entry is committed, and its evidence is still lifted (CM-34-013).  Only
@@ -128,43 +131,6 @@ class PublicStateClaimsSupportedNode(_ReceivedClaimConditionNode):
         )
 
 
-class PublicStateClaimsVerifiedNode(_ReceivedClaimConditionNode):
-    """SUCCESS when the evidence of every P, X or A the received status newly
-    claims is verified to support the claim (RSH-07-009, RSH-07-010).
-
-    It runs after :class:`PublicStateClaimsSupportedNode`, so every new
-    claim it sees links evidence.  Evidence that is present but does not
-    support its claim, such as a link to a search engine's home page for
-    "the vul is public", declines the claim like no evidence does.
-    ``FAILURE`` withholds the adoption, never the record of the status
-    (RSH-09-017).
-
-    The prototype's verification is a placeholder:
-    :meth:`claims_verified` answers verified for every claim, so a claim
-    that links evidence is adopted (RSH-07-010).  It is the seam a real
-    check of the evidence replaces.
-    """
-
-    def claims_verified(self, case_id: str, status_id: str) -> bool:
-        """Whether the evidence of *status_id*'s new claims supports them.
-
-        The placeholder answers ``True``: the prototype does not yet read
-        the evidence (RSH-07-010).
-        """
-        return True
-
-    def update(self) -> Status:
-        case_id = act_value(self, CASE_ID, str)
-        status_id = act_value(self, OBJECT_ID, str)
-        if self.claims_verified(case_id, status_id):
-            return Status.SUCCESS
-        return self._withhold(
-            case_id,
-            f"status '{status_id}' claims P, X or A with evidence that is"
-            " not verified to support it (RSH-07-009)",
-        )
-
-
 class TeardownOrSkip(py_trees.decorators.FailureIsSuccess):
     """Keep the adopting act when the P, X or A teardown fails, and say so.
 
@@ -231,7 +197,6 @@ def adopt_or_withhold(
 
 __all__ = [
     "PublicStateClaimsSupportedNode",
-    "PublicStateClaimsVerifiedNode",
     "TeardownOrSkip",
     "adopt_or_withhold",
 ]

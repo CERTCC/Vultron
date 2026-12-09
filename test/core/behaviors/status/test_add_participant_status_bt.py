@@ -3014,6 +3014,7 @@ class TestPublicStateClaimSupport:
         *,
         bases: list | None = None,
         supported: bool = False,
+        call_out: StatusAuthorizationCallOutBundle | None = None,
     ) -> tuple[SqliteDataLayer, BTExecutionResult]:
         from vultron.core.behaviors.call_out.bundles.status_authorization import (
             STATUS_AUTHORIZATION_PERMISSIVE,
@@ -3030,7 +3031,7 @@ class TestPublicStateClaimSupport:
         result = _run_at_case_manager(
             dl,
             make_payload(activity),
-            call_out=STATUS_AUTHORIZATION_PERMISSIVE,
+            call_out=call_out or STATUS_AUTHORIZATION_PERMISSIVE,
         )
         return dl, result
 
@@ -3087,8 +3088,8 @@ class TestPublicStateClaimSupport:
         reported: CS_pxa,
         adopted: CS_pxa,
     ) -> None:
-        """Present evidence passes the verification placeholder, which
-        answers verified, so the claim is adopted (RSH-07-010)."""
+        """Present evidence passes the verification call-out, whose
+        default answers verified, so the claim is adopted (RSH-07-010)."""
         dl, result = self._run_reporter_claim(
             make_payload, reported, supported=True
         )
@@ -3110,27 +3111,29 @@ class TestPublicStateClaimSupport:
         self,
         make_payload: Callable[..., Any],
         reported: CS_pxa,
-        monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
-        """Evidence present but not verified: a double of the verification
-        answers "not verified", so the claim is recorded and its entry
-        committed, but the case status and the embargo are unchanged."""
-        from vultron.core.behaviors.status.nodes.adoption import (
-            PublicStateClaimsVerifiedNode,
+        """Evidence present but not verified: a bundle whose verification
+        call-out answers *no* declines the claim, so it is recorded and its
+        entry committed, but the case status and the embargo are unchanged,
+        though the adoption call-out would approve it."""
+        from vultron.core.behaviors.call_out.capabilities.status_authorization import (
+            VerifyPublicStateEvidenceCapability,
+        )
+        from vultron.core.behaviors.call_out.nodes import (
+            AlwaysSucceed,
+            always_fail_as,
         )
 
-        def _not_verified(
-            self: PublicStateClaimsVerifiedNode, case_id: str, status_id: str
-        ) -> bool:
-            return False
-
-        monkeypatch.setattr(
-            PublicStateClaimsVerifiedNode, "claims_verified", _not_verified
+        not_verified = StatusAuthorizationCallOutBundle(
+            verify_public_state_evidence_factory=always_fail_as(
+                VerifyPublicStateEvidenceCapability
+            ),
+            status_adoption_gate_factory=AlwaysSucceed,
         )
         with caplog.at_level(logging.INFO):
             dl, result = self._run_reporter_claim(
-                make_payload, reported, supported=True
+                make_payload, reported, supported=True, call_out=not_verified
             )
 
         assert result.status == Status.SUCCESS, result.feedback_message
@@ -3144,21 +3147,10 @@ class TestPublicStateClaimSupport:
         assert isinstance(case, VulnerabilityCase)
         assert case.em_state == EM.ACTIVE
         assert case.active_embargo_id is not None
-        assert any(
-            "not verified to support it" in r.getMessage()
-            for r in caplog.records
+        # The presence rule passed: the verification declined it.
+        assert not any(
+            "no supporting evidence" in r.getMessage() for r in caplog.records
         )
-
-    @pytest.mark.spec("RSH-07-010")
-    def test_the_verification_placeholder_answers_verified(self) -> None:
-        """The prototype's verification is a placeholder for a real check
-        of the evidence, and it answers verified."""
-        from vultron.core.behaviors.status.nodes.adoption import (
-            PublicStateClaimsVerifiedNode,
-        )
-
-        node = PublicStateClaimsVerifiedNode()
-        assert node.claims_verified(CASE_ID, "any-status") is True
 
     @pytest.mark.spec("RSH-07-010")
     @pytest.mark.executes_as(CASE_MANAGER_ID)
@@ -3259,11 +3251,10 @@ class TestPublicStateClaimSupport:
         self, make_payload: Callable[..., Any]
     ) -> None:
         """The gate's second child asks the presence rule, then the
-        verification, then the call-out, so no backend the call-out is
-        configured with can skip either."""
+        verification call-out, then the adoption call-out, so no backend
+        the adoption call-out is configured with can skip either."""
         from vultron.core.behaviors.status.nodes.adoption import (
             PublicStateClaimsSupportedNode,
-            PublicStateClaimsVerifiedNode,
         )
 
         tree = add_participant_status_tree(
@@ -3291,14 +3282,9 @@ class TestPublicStateClaimSupport:
             for n in authorization.iterate()
             if isinstance(n, PublicStateClaimsSupportedNode)
         )
-        verification = next(
-            n
-            for n in authorization.iterate()
-            if isinstance(n, PublicStateClaimsVerifiedNode)
-        )
         assert (
             order.index(presence.name)
-            < order.index(verification.name)
+            < order.index("VerifyPublicStateEvidence")
             < order.index("CaseOwnerApprovesStatusUpdate")
         )
 

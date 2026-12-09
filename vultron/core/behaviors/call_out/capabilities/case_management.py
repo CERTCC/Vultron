@@ -25,6 +25,7 @@ from typing import Final
 
 from py_trees.ports import PortInformation
 
+from vultron.core.behaviors.call_out.answer import REFUSAL_REASON_KEY
 from vultron.core.behaviors.call_out.capability import (
     EvaluatorCapability,
 )
@@ -58,7 +59,42 @@ class EvaluateCaseProposalCapability(EvaluatorCapability):
     }
 
 
-class AdmitCaseContentOfferCapability(EvaluatorCapability):
+class AdmitToCaseCapability(EvaluatorCapability):
+    """The shared shape of a "should I admit this thing into the case?" decision.
+
+    A base, not a capability: it names no call-out point of its own, so
+    :func:`~vultron.core.behaviors.call_out.capabilities.capability_declarations`
+    does not list it and no backend binds to it.  A declaration that asks
+    the CASE_MANAGER whether to let a received thing, such as a
+    participant's offer or claim, into the case subclasses it, and keeps its
+    own name, docstring and blackboard contract (BT-18-001).
+
+    The shape it fixes: an Evaluator whose verdict is the decision, so it
+    declares no output ports, and whose *no* gives only its reason, at
+    ``call_out_refusal_reason``, with no refusal ports (BT-18-007).  The
+    backend reads the received thing from the caller's DataLayer.  What
+    *no* leads to, and the default a bundle gives, are each subclass's own.
+    """
+
+    _is_shape_base = True
+
+    @classmethod
+    def _check_shape(cls) -> None:
+        super()._check_shape()
+        if cls.OUTPUT_PORTS or cls.REFUSAL_PORTS:
+            raise TypeError(
+                f"{cls.__name__} is an admit-to-case decision, whose verdict "
+                "is the decision: it declares no output or refusal ports "
+                "(BT-18-007)."
+            )
+        if cls.REFUSAL_REASON_KEY != REFUSAL_REASON_KEY:
+            raise TypeError(
+                f"{cls.__name__} is an admit-to-case decision, whose *no* "
+                f"gives its reason at {REFUSAL_REASON_KEY!r} (BT-18-007)."
+            )
+
+
+class AdmitCaseContentOfferCapability(AdmitToCaseCapability):
     """Decide whether to admit a participant's content offer at once (CM-34-010).
 
     The CASE_MANAGER's own policy for an offer of a new vulnerability item,
@@ -78,5 +114,6 @@ class AdmitCaseContentOfferCapability(EvaluatorCapability):
 __all__ = [
     "CASE_PROPOSAL_DECLINE_REASON_KEY",
     "AdmitCaseContentOfferCapability",
+    "AdmitToCaseCapability",
     "EvaluateCaseProposalCapability",
 ]

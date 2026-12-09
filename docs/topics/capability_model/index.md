@@ -30,6 +30,7 @@ The protocol coordinates the case; the judgment, the data, and the side effects 
 | prioritize cases | [EvaluateCasePriority](#report-prioritization), the natural home for a Stakeholder-Specific Vulnerability Categorization (SSVC) decision | Evaluator |
 | decide which cases to host for others | [EvaluateCaseProposal](#case-admission) | Evaluator |
 | decide which participant claims about a case to admit without review | [AdmitCaseContentOffer](#case-admission) | Evaluator |
+| check that a participant's evidence shows its vulnerability is public, exploited or attacked | [VerifyPublicStateEvidence](#status-authorization) | Evaluator |
 | set or accept embargo terms | [SelectEmbargoOfferTerms, EvaluateEmbargoProposal](#embargo-management) | Evaluator |
 | assign Common Vulnerabilities and Exposures (CVE) IDs | [IdAssigned, InScope, AssignId](#cve-vulnerability-id-assignment) | Retriever, Evaluator, Composer |
 | develop or deploy fixes | [CreateFix](#fix-development), [DeployFix](#fix-and-mitigation-deployment) | Composer, Evaluator |
@@ -281,6 +282,22 @@ An offer the case cannot take is declined before the call-out is asked, so an au
 from vultron.metadata.docs.capability_catalog import render_capability_table
 
 print(render_capability_table("case_management"))
+```
+
+### Status Authorization
+
+*See also: [Case Authority and Trust](../case_lifecycle/case_authority_and_trust.md)*
+
+`VerifyPublicStateEvidence` checks that the evidence a participant links for a claim of P, X or A supports the claim ([RSH-07-009](../../reference/vultron-spec/requirements/message-processing.md#rsh-07-009)).
+The CASE_MANAGER asks it after it has checked that the evidence is present, and before it asks for the Case Owner's authorization.
+Answering *no* declines the claim: the claim stays on the participant's record, but the case status and the embargo do not change.
+The default answers *yes*, so in the prototype a claim that links evidence goes on to the authorization ([RSH-07-010](../../reference/specs/project.md#rsh-07-010)).
+Build this one if you want a claim's evidence read before the claim can end an embargo.
+
+```python exec="true" idprefix=""
+from vultron.metadata.docs.capability_catalog import render_capability_table
+
+print(render_capability_table("status_authorization"))
 ```
 
 ### Embargo Management

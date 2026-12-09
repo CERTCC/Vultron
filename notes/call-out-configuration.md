@@ -106,8 +106,9 @@ was reasoned.
 | `StatusAdoptionGate` (`CaseOwnerApprovesStatusUpdate`) | `status_adoption_gate_factory` | `RequireCaseOwnerApprovalNode` (RSH-07-001) |
 
 The call-out is asked only for a claim that links its evidence and whose
-evidence is verified: the presence rule and the verification placeholder ahead
-of it are tree structure, not a backend, so no bundle drops them (RSH-07-010).
+evidence is verified. The presence rule ahead of it is tree structure, not a
+backend, so no bundle drops it (RSH-07-010). The verification between them is
+its own call-out, below.
 
 There is no teardown gate. Adopting a P, X or A value also authorizes the
 embargo teardown it calls for, which runs in the same act (ADR-0210). Do not add
@@ -129,6 +130,15 @@ unconditional-`FAILURE` default (#2885).
 
 Do not "harden" these when auditing for `AlwaysSucceed` on an
 authorization-flavored gate:
+
+- **`VerifyPublicStateEvidence`** (`verify_public_state_evidence_factory`,
+  RSH-07-009) — its *yes* adopts nothing alone: the adoption gate after it still
+  decides, so a permissive answer here grants no party a unilateral change. It
+  defaults to `always_succeed_as(VerifyPublicStateEvidenceCapability)` in every
+  core bundle, the prototype's placeholder for a real check of the evidence.
+  Reason: the maintainer on #7195, "I want our default in the prototype to be
+  'verified returns true'", and on #7212, "make sure the verifier is an
+  evaluator callout shape".
 
 - **`EmbargoExitPolicyGuard`** (`embargo_exit_policy_guard_factory`,
   `embargo/terminate_active_embargo_tree.py`) — authorizes exit, but it is a
@@ -202,17 +212,19 @@ change.
 
 ## Production-Only Domains: STOCHASTIC Bundle Without Fuzzer Nodes
 
-A domain with no legacy simulator counterpart (e.g.
-`StatusAuthorizationCallOutBundle`, ADR-0210) has no named fuzzer classes. Its
-STOCHASTIC singleton uses the generic `WeightedBehavior` subclass nearest the
-DETERMINISTIC ceiling:
+A call-out with no legacy simulator counterpart and no capability declaration
+(e.g. `StatusAuthorizationCallOutBundle.status_adoption_gate_factory`, ADR-0210)
+has no named fuzzer class. Its STOCHASTIC field uses the generic
+`WeightedBehavior` subclass nearest the DETERMINISTIC ceiling:
 
 - ceiling `AlwaysSucceed` → `AlmostAlwaysSucceed` (p = 0.90)
 - ceiling `AlwaysFail` → `AlmostAlwaysFail`
 
 p = 0.90 matches the other Evaluator call-outs and still occasionally exercises
 the reject path during fuzz runs, which a literal `AlwaysSucceed` mirror would
-not. Domains with named simulator nodes wire those classes directly.
+not. A field that answers a declared capability wires its named simulator node
+instead, as the same bundle's `verify_public_state_evidence_factory` does
+(`test_defaults_write_declared_outputs.py`).
 
 ---
 
@@ -274,7 +286,12 @@ returns is described for readers in `docs/topics/capability_model/index.md`
 § "The four shapes"; the rules below are the ones that page does not state.
 
 - **Evaluator** — SSVC decision points (decision point + enumerated answers) are
-  a natural input/output schema.
+  a natural input/output schema. A "should I admit this thing into the case?"
+  decision subclasses `AdmitToCaseCapability` (`capabilities/case_management.py`),
+  which fixes verdict-only, reason-only *no*; what *no* leads to and the default
+  stay the subclass's (`AdmitCaseContentOffer` holds, `VerifyPublicStateEvidence`
+  declines). Reason: the maintainer on #7212, "i want the implementation to be
+  DRY, and this seems like it's a pretty common shape".
 - **Retriever** — the call-out seam provides no cache: where it lives, how long
   an entry stays fresh and what clears it are the implementation's choice
   (BT-18-029). A stale answer is the implementation's wrong answer, like any
