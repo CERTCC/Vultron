@@ -421,6 +421,29 @@ def weight(desideratum: Desideratum) -> Fraction:
     return 1 - baseline(desideratum)
 
 
+def ordered_events(
+    desideratum: Desideratum,
+) -> tuple[tuple[Event, ...], Event]:
+    """Each ordering's one first event, and the one event they all precede.
+
+    A desideratum orders one event before another, or, as the completion
+    goal does, several events before one shared event (ADR-0229).
+
+    Raises:
+        ValueError: an ordering's first side is a group, or the orderings
+            precede different events, which one shared event cannot hold.
+    """
+    pairs = [ordering.single for ordering in desideratum.query.orderings]
+    afters = {after for _, after in pairs}
+    if len(afters) != 1:
+        raise ValueError(
+            f"{desideratum.notation} orders its events before"
+            f" {len(afters)} different events, not one"
+        )
+    (after,) = afters
+    return tuple(before for before, _ in pairs), after
+
+
 @cache
 def _desiderata_by_notation() -> dict[str, Desideratum]:
     found: dict[str, Desideratum] = {}

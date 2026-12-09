@@ -28,7 +28,12 @@ from typing import NamedTuple
 
 from vultron.measure.advice import CaseGoals, Controller, controller
 from vultron.measure.advice.judgment import Option
-from vultron.measure.baselines import Desideratum, Event, VendorDesideratum
+from vultron.measure.baselines import (
+    Desideratum,
+    Event,
+    VendorDesideratum,
+    ordered_events,
+)
 from vultron.shadow.dashboard.view.desiderata import (
     DESIDERATUM_EVENT_LABELS,
     ordering_code,
@@ -52,16 +57,14 @@ def is_shared(desideratum: Desideratum) -> bool:
 
 def goal_label(desideratum: Desideratum) -> str:
     """*desideratum* in words: ``Fix Ready before Public Awareness``."""
-    (ordering,) = desideratum.query.orderings
-    before, after = ordering.single
-    return ordering_label(before.kind, after.kind)
+    befores, after = ordered_events(desideratum)
+    return ordering_label((b.kind for b in befores), after.kind)
 
 
 def goal_code(desideratum: Desideratum) -> str:
     """*desideratum* in event letters: ``F ≺ P``."""
-    (ordering,) = desideratum.query.orderings
-    before, after = ordering.single
-    return ordering_code(before.kind, after.kind)
+    befores, after = ordered_events(desideratum)
+    return ordering_code((b.kind for b in befores), after.kind)
 
 
 class Names(NamedTuple):

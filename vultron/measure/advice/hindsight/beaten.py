@@ -51,7 +51,7 @@ from collections.abc import Iterable, Mapping
 from enum import StrEnum
 from typing import NamedTuple
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from vultron.measure.advice.case import AllowedOption
 from vultron.measure.advice.goals import GoalJudgment, Mark, Zone, zone
@@ -60,7 +60,7 @@ from vultron.measure.advice.judgment import (
     Option,
     judge_options,
 )
-from vultron.measure.baselines import EventKind
+from vultron.measure.baselines import EventKind, ordered_events
 from vultron.measure.baselines.values import CasePrefix
 from vultron.measure.standing import (
     CasePoint,
@@ -84,8 +84,9 @@ class GoalChange(BaseModel):
 
     Fields:
         desideratum: The desideratum's notation.
-        first: The event the desideratum wants first.
-        second: The event it wants after *first*.
+        first: The events the desideratum wants first: one, or several
+            before one shared event, as the completion goal orders them.
+        second: The event it wants after each of *first*.
         vendor: The vendor it is judged for, by participant.
         before: Its state where the case stood, before the step.
         after: Its state after the step.
@@ -101,7 +102,7 @@ class GoalChange(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     desideratum: NonEmptyString
-    first: EventKind
+    first: tuple[EventKind, ...] = Field(min_length=1)
     second: EventKind
     vendor: NonEmptyString
     before: DesideratumStatus
@@ -130,15 +131,13 @@ class GoalChange(BaseModel):
 
         Raises:
             KeyError: *vendors* names no participant for *goal*'s vendor.
-            ValueError: *goal*'s desideratum orders more than one pair of
-                events, or the first of a group, which no scope desideratum
-                does.
+            ValueError: as for
+                :func:`~vultron.measure.baselines.ordered_events`.
         """
-        (ordering,) = goal.key.desideratum.query.orderings
-        first, second = ordering.single
+        first, second = ordered_events(goal.key.desideratum)
         return cls(
             desideratum=goal.key.desideratum.notation,
-            first=first.kind,
+            first=tuple(f.kind for f in first),
             second=second.kind,
             vendor=vendors[goal.key.vendor],
             before=goal.before,

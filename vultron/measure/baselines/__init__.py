@@ -89,6 +89,7 @@ from vultron.measure.baselines.desiderata import (
     completion_query,
     desideratum_by_notation,
     ordered_cs_events,
+    ordered_events,
 )
 from vultron.measure.baselines.equivalence import (
     CONTESTED,
@@ -223,6 +224,7 @@ __all__ = [
     "implies",
     "model_size",
     "ordered_cs_events",
+    "ordered_events",
     "ordering",
     "outcome_change",
     "path_violations",

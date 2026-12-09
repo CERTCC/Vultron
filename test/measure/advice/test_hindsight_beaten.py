@@ -304,7 +304,7 @@ def test_a_goal_change_holds_zones_only_in_play() -> None:
 def test_a_beaten_verdict_names_its_options_and_only_it() -> None:
     change = GoalChange(
         desideratum="D ≺ P",
-        first=EventKind.D,
+        first=(EventKind.D,),
         second=EventKind.P,
         vendor=_VENDOR,
         before=_S.IN_PLAY,

@@ -34,6 +34,7 @@ from vultron.measure.baselines import (
     EventKind,
     Theme,
     ordered_cs_events,
+    ordered_events,
     scope_desiderata,
 )
 from vultron.measure.scoring import ScopeScore, TermScore, UnscoredScope
@@ -144,21 +145,13 @@ def _standing(
     the one event every ordering shares.
 
     Raises:
-        ValueError: an ordering's left side is a group, or the orderings
-            name different second events, which one ``after`` cannot hold.
+        ValueError: as for :func:`~vultron.measure.baselines.ordered_events`.
     """
-    pairs = [ordering.single for ordering in desideratum.query.orderings]
-    afters = {after for _, after in pairs}
-    if len(afters) != 1:
-        raise ValueError(
-            f"{desideratum.notation} orders its events before"
-            f" {len(afters)} different events, not one"
-        )
-    (after,) = afters
+    befores, after = ordered_events(desideratum)
     return DesideratumStanding(
         notation=desideratum.notation,
         theme=desideratum.theme,
-        before=tuple(before.kind for before, _ in pairs),
+        before=tuple(before.kind for before in befores),
         after=after.kind,
         status=status,
     )
