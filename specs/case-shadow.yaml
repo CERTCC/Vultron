@@ -536,15 +536,12 @@ groups:
       spec_id: SHD-03-010
     rationale: >-
       The advice informs the decider: an option that takes nothing away
-      comes first, a real trade-off is shown with what it gives up, and a
-      beaten option says what beats it. A desideratum that no longer
-      applies is not a loss. A move inside a zone shows only as its mark and
-      is neither gain nor harm, so the no-harm test reads zones, as the
-      comparison does (SHD-03-010). Meeting and breaking are for good;
-      improving the odds and raising the risk move a desideratum to a higher
-      or a lower zone, which a later step can undo, and the no-harm test
-      excludes raised risk as it excludes breaking (#7265). A neutral option
-      changes nothing the advice judges, though it still changes the case.
+      comes first, a real trade-off shows what it gives up, and a beaten
+      option says what beats it. A desideratum that no longer applies is no
+      loss. Meeting and breaking are for good; improving the odds and raising
+      the risk are zone moves a later step can undo, and the no-harm test
+      excludes both breaking and raised risk (#7265). A move inside a zone
+      shows only as its mark, as the comparison reads zones (SHD-03-010).
     verification: >-
       `test/measure/advice/test_judgment.py::test_the_advice_puts_no_harm_options_first_then_trade_offs_then_beaten_ones`
       asserts the order and what each beaten option names, and
@@ -2741,12 +2738,11 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      A beaten or not-beaten mark MUST list the desiderata its step gained
-      and lost, with their state changes, and name what a trade traded for
-      what. Gained is met or improved odds, a move to a higher zone, and lost
-      is broken or raised risk, a move to a lower zone. Each listed
-      desideratum MUST name its move: meets, improves odds, raises risk or
-      breaks. A trade is a step that gained and lost.
+      A beaten or not-beaten mark MUST list each desideratum its step gained
+      or lost, with its move and state change, and what a trade traded.
+      Gained is meets or improves odds, a move to a
+      higher zone, and lost is breaks or raises risk, a move to a lower zone.
+      A trade is a step that gained and lost.
     relationships:
     - rel_type: uses_definition
       spec_id: SHD-03-011
