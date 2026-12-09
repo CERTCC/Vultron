@@ -48,7 +48,6 @@ from pydantic import (
     AfterValidator,
     BaseModel,
     ConfigDict,
-    Field,
     field_validator,
     model_validator,
 )
@@ -70,6 +69,7 @@ from vultron.core.states.rm import (
     rm_transition_trigger,
 )
 from vultron.enums.roles import CVDRole
+from vultron.measure.action_rules.blind_spots import OpenBlindSpot
 from vultron.measure.action_rules.goals import TERMS_DECISIONS, PathPreference
 from vultron.measure.baselines import Desideratum, scope_desiderata
 from vultron.measure.preferences import TermsDecision
@@ -531,9 +531,9 @@ class AuthoredRule(BaseModel):
             terms check marks (:data:`.goals.TERMS_DECISIONS`).
         source: The ``CS_ACTION_RULES`` pair it carries over; ``None`` for a
             new rule.
-        blind_spot: The issue that tracks a chance-model blind spot the rule
-            stands on, so a rule disagreement it gives carries it
-            (SHD-05-014).
+        blind_spot: The open issue of a chance-model blind spot the rule
+            stands on (SHD-05-014): its disagreements carry it, and its
+            failed expectations pass the suite (SHD-05-042).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -545,7 +545,7 @@ class AuthoredRule(BaseModel):
     desiderata: tuple[NonEmptyString, ...] = ()
     preference: PathPreference | None = None
     source: SourcePair | None
-    blind_spot: int | None = Field(default=None, gt=0)
+    blind_spot: OpenBlindSpot | None = None
 
     @field_validator("roles", mode="after")
     @classmethod

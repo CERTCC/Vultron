@@ -179,7 +179,7 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   Every view judges the options on the desiderata of the whole case, so the picker changes only the options that the page lists.
   A Vendor is named by its participant, and the coordinator by each participant with the Case Owner or Case Manager role.
 - The options come in four groups.
-  **No harm** holds the options that meet or raise a desideratum, break none, and drop none to a lower zone.
+  **No harm** holds the options that meet a desideratum or raise one to a higher zone, break none, and drop none to a lower zone.
   **Trade-offs** holds the options that gain on some desiderata and give up others.
   **Neutral** holds the options that leave every desideratum in its state and zone.
   **Beaten** holds the options that another open option beats, and each one names that option and the desiderata on which it does better.
@@ -196,6 +196,12 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   In a participant's view, the list says whether each event is up to this participant, another participant, or nobody.
   Below the list, an entry asks another participant to take an action, with the desiderata at stake and for whom.
   An ask has no score.
+- **Next actions** has one group for each participant, with its options and then the good practices that apply to it, as one list.
+  A good practice is an authored action rule whose action changes no state that the chance model holds, such as monitoring for attacks, as [Recommended Action Rules for CVD](../topics/other_uses/action_rules.md#good-practices-and-expectations) describes.
+  A good practice applies when its pattern matches a Vendor's position and its roles include one of the participant's roles.
+  A Vendor's list reads its own position; any other participant's list reads every Vendor's position, and the **Vendor** column names the Vendor.
+  The list leaves out the events that no participant chooses, such as an exploit going public, and a good practice that reads an event the source cannot observe.
+  A good practice never removes an option from the list.
 - **Action rules** lists, for each Vendor, the authored action rules that match the Vendor's position, as [Recommended Action Rules for CVD](../topics/other_uses/action_rules.md) numbers them.
   Each rule is compared with the band its option has for that Vendor, under **Option** and **Who**: an agreement (✅) when the option is harm-free for it, a rule disagreement (⚠️) when the option is unhelpful for it.
   A misplaced rule (⚠️) names an action whose option the state machines do not allow there, or that the rule's roles may not take.

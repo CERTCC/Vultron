@@ -66,6 +66,7 @@ class LedgerEntryContext:
         replaces_embargo_id: str | None = None,
         exit_cause: dict[str, JsonValue] | None = None,
         bases: Iterable[PublicStateBasis] = (),
+        reference_id: str | None = None,
     ) -> CaseEvent:
         """Build the event of *kind* this entry records."""
         labels = set(gaps)
@@ -89,6 +90,7 @@ class LedgerEntryContext:
             replaces_embargo_id=replaces_embargo_id,
             exit_cause=exit_cause,
             bases=list(bases),
+            reference_id=reference_id,
         )
 
     def public_state_event(

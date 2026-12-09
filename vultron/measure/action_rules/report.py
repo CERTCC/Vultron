@@ -21,7 +21,7 @@ no consent state (SHD-06-007), and for a rule that names the terms goal,
 since they hold no dates (SHD-06-008).  An outcome the rule gets on every history
 that reaches a position is written as patterns in the authored rules'
 pattern language, grouped as the generated rules are
-(:func:`~vultron.measure.action_rules.generated.group_positions`).  Where
+(:func:`~vultron.measure.action_rules.grouping.group_positions`).  Where
 the outcome depends on which desiderata a history leaves open, the report
 states a conditional outcome: each outcome with the desiderata whose state
 gives it, rather than picking one history (#6676, D6; SHD-05-029).
@@ -43,13 +43,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from vultron.measure.action_rules.authored import authored_rules
 from vultron.measure.action_rules.compare import compare_point
 from vultron.measure.action_rules.generated import (
-    PositionKey,
     history_branches,
     history_condition,
-    patterns_for,
     position_key,
     walk_positions,
 )
+from vultron.measure.action_rules.grouping import PositionKey, patterns_for
 from vultron.measure.action_rules.model import (
     AuthoredRule,
     OptionName,

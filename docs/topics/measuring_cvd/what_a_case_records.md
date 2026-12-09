@@ -115,6 +115,7 @@ The Case Owner is the participant that created the case, or that later received 
 | Invited to an embargo | The participant, per embargo | The CASE_MANAGER's `Update(EmbargoConsent)` that sets the participant's consent row to `INVITED`, with the RSVP deadline of the Invite |
 | Consent given, refused, or timed out | The participant, per embargo | The participant's `Accept` or `Reject` of the embargo Invite, or the CASE_MANAGER's `Update(EmbargoConsent)` |
 | A note added or removed | The case | The `Add` or `Remove` of the note |
+| A case reference added | The case | The CASE_MANAGER's own `Add(CaseReference)`, written when it admits a participant's offer of the reference, or when it lifts the evidence of a public-state basis into the case (CM-34-005, CM-34-013) |
 | Case closed | The case | The Case Owner's `Leave(VulnerabilityCase)` |
 | Case ownership transferred | The case | The transfer offer, the answer to the offer, and the CASE_MANAGER's `Update(VulnerabilityCase)` that names the new owner |
 
@@ -206,6 +207,38 @@ Observed attacks ($\evA$) are observed, not published, so a basis for A carries 
 
 The basis does not split $\evP$ or $\evX$ into one event for each cause.
 It records what each participant said about the event, and the Case Manager or Case Owner decides what those observations mean.
+
+### Mitigations, detections, and published fixes
+
+A case reference links to a resource, such as an advisory, a patch, or a note of the case.
+The reference carries tags that say what kind of resource it is, such as `mitigation`, `signature`, or `patch`.
+The reference also states its visibility: `private`, `public_not_disclosing`, or `public_disclosing` (CM-05-022).
+A public resource is `public_disclosing` when an adversary could reproduce the vul from it in short order.
+A mitigation that a participant writes as the text of a case note is a `private` reference to that note (CM-05-027).
+
+The case reads five facts from the references that the CASE_MANAGER admits ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)).
+Each fact belongs to the case, and each occurs at most once.
+
+| Fact | The entry that records it |
+|---|---|
+| Mitigation available ($\evM$) | The first admitted reference tagged `mitigation`, with any visibility (CEH-04-029) |
+| Detection available ($\evDt$) | The first admitted reference tagged `signature`, with any visibility (CEH-04-029) |
+| Mitigation published ($\evMpub$) | The first admitted reference tagged `mitigation` that is public, disclosing or not (CEH-04-030) |
+| Detection published ($\evDtpub$) | The first admitted reference tagged `signature` that is public, disclosing or not (CEH-04-030) |
+| Fix published ($\evFpub$) | The later of the first admitted public reference tagged `patch` and the case status that makes the case public (CEH-04-031) |
+
+A published fact also makes its available fact true.
+When the first public reference of a tag has no earlier reference of that tag, the same entry records the available fact and then the published fact (CEH-04-032).
+
+A published mitigation or detection does not make the case public, so $\evMpub$ and $\evDtpub$ can come before $\evP$.
+A fix published needs both the fix and the vul to be public.
+Thus a silent patch, which is public but does not disclose the vul, becomes $\evFpub$ only at the entry where the case becomes public.
+A public exploit with the public unaware is a state that public awareness must follow, so the adoption of $\evX$ also makes the case public for $\evFpub$.
+A reference never changes the public state of the case itself.
+Only the case status that the CASE_MANAGER adopts does that.
+
+An offer of a reference, and the answer to the offer, carry the reference but record no fact (CEH-04-014).
+A reference that the CASE_MANAGER declines never joins the case.
 
 ---
 
@@ -424,6 +457,8 @@ For embargo times, the measure connects the embargo register and the consent row
     Each event carries the labels of the data gaps on this page that affect its time, and a deadline when the ledger records one that bounds the time.
     An embargo proposal event names its proposer and carries the proposed end time and the proposer's ledger position (CEH-04-024, CEH-04-026).
     An embargo start event carries the end time of the embargo that started (CEH-04-027).
+    Each mitigation, detection, or fix-published event names the case reference that it was read from (CEH-04-033).
+    A fix published at the entry that makes the case public names the earlier `patch` reference, and carries the data-gap labels of that adoption (CEH-03-012, CEH-03-014).
     A proposal that is rejected or canceled gives one rejection or cancellation event, which names the actor that rejected or canceled it (CEH-04-025).
     When only a later copy of the case shows the proposal closed, as in a merged ledger that lacks the step, the event names the actor that sent that copy instead.
     A relayed copy of a rejection or a cancellation gives no second event.

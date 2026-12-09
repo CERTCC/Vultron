@@ -302,11 +302,40 @@ groups:
       asserts each state, the mixed "meet or never enter" case among them,
       `test/measure/standing/test_standing.py::test_a_fix_ready_before_any_embargo_meets_its_exit_desideratum`
       asserts that a settled ordering is met with its scope still open, and
-      `test/measure/standing/test_standing.py::test_a_report_closed_as_invalid_leaves_its_valid_desiderata_behind`
-      asserts that a desideratum that no longer applies still scores as met,
-      and
       `test/measure/standing/test_standing.py::test_publication_after_an_invalid_close_breaks_what_it_came_before`
-      asserts that a history-broken desideratum outside its scope is broken.
+      asserts that a history-broken desideratum is broken and that a
+      desideratum that no longer applies still scores as met.
+    stories:
+    - story_2026_103
+  - id: SHD-03-025
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0182
+    statement: >-
+      The report-handling desiderata `Va_i ≺ P`, `Ac_i ≺ P`, `Ac_i ≺ X` and
+      `Ac_i ≺ A` MUST be measured with no scope, for every vendor, each scored
+      alone. This holds whether or not the vendor's report reaches Valid, and it
+      holds alike in their baselines, weights and statuses and in the case
+      score.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-006
+    rationale: >-
+      The aim is a process in which only valid reports enter and all are
+      handled, so an invalid report that misses these shows the process let it
+      in, and judging it invalid took effort a valid case could have had
+      (maintainer, 2026-12-09,
+      https://github.com/CERTCC/Vultron/issues/7204#issuecomment-7558995464).
+      A never-entered scope still counts as met (ADR-0182); these four have
+      none.
+    verification: >-
+      The marked tests check that the four carry no scope and have the
+      recomputed baselines. They check that an invalid close breaks all four
+      and that the case score then counts none of them as met, also after a
+      later publication. They also check that the status and the case score
+      agree on all four over each committed recording and over the broken and
+      in-play readings that no recording reaches.
     stories:
     - story_2026_103
   - id: SHD-03-007
@@ -497,8 +526,9 @@ groups:
       with the no-harm options before the trade-offs and the trade-offs
       before the neutral options. Each beaten option
       follows, with every option that beats it and the desiderata on which
-      that option does better. A no-harm option meets or raises a
-      desideratum of the case, breaks none and moves none to a lower zone.
+      that option does better. A no-harm option meets a desideratum of the
+      case or moves one to a higher zone, breaks none and moves none to a
+      lower zone.
       A neutral option moves no desideratum to another state or zone,
       whatever its marks, and is not a no-harm option.
     relationships:
@@ -508,9 +538,9 @@ groups:
       The advice informs the decider: an option that takes nothing away
       comes first, a real trade-off is shown with what it gives up, and a
       beaten option says what beats it. A desideratum that no longer
-      applies is not a loss. A fall inside a zone keeps its mark but is no
-      harm, so the no-harm test reads zones, as the comparison does
-      (SHD-03-010). A neutral option changes nothing the advice judges,
+      applies is not a loss. A move inside a zone keeps its mark but is
+      neither gain nor harm, so the no-harm test reads zones, as the
+      comparison does (SHD-03-010). A neutral option changes nothing the advice judges,
       though it still changes the case.
     verification: >-
       `test/measure/advice/test_judgment.py::test_the_advice_puts_no_harm_options_first_then_trade_offs_then_beaten_ones`
@@ -1120,9 +1150,11 @@ groups:
       shown, with the issue that tracks the blind spot, so the analyst sees
       that it is known and why.
     verification: >-
-      A test pins the embargo-extension disagreement of #6492: an authored rule
-      that serves `D ≺ P` by an extension, citing #6492, against the unhelpful
-      band case advice gives it, and asserts the disagreement carries #6492.
+      `test/measure/action_rules/test_compare.py::test_the_extension_disagreement_carries_its_blind_spot_issue`
+      pins the embargo-extension disagreement: an authored rule that serves
+      `D ≺ P` by an extension, citing the open issue #7245 for that blind
+      spot, against the unhelpful band case advice gives it, and asserts the
+      disagreement carries that issue.
     stories:
     - story_2026_106
   - id: SHD-05-015
@@ -1618,6 +1650,105 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: SHD-05-010
+  - id: SHD-05-040
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      Each authored action rule MUST be either a good practice or an expectation.
+      A good practice's action changes no state that the chance model holds at any
+      position its pattern matches. An expectation's action changes such a state at
+      every position its pattern matches.
+    rationale: >-
+      One list holds what a participant could do next, and a person's claims about
+      state-changing actions are checked against the advice. The chance model holds
+      RM, the fix path, the public state and EM, but no consent state, so a consent
+      answer and a counter-proposal while one is open are good practices. A
+      publication changes state only before P, so a rule matching both sides is split
+      at P. A forced step still changes state (SHD-05-030).
+    verification: >-
+      `test/measure/action_rules/test_kinds.py::test_every_authored_rule_is_a_good_practice_or_an_expectation`
+      asserts the split,
+      `test/measure/action_rules/test_kinds.py::test_no_good_practice_changes_a_state_the_chance_model_holds`
+      asserts against the chance model that no good practice is one of its steps at
+      any valid position it matches, and
+      `test/measure/action_rules/test_kinds.py::test_a_rule_that_would_be_both_kinds_is_refused`
+      asserts a rule of both kinds is refused.
+  - id: SHD-05-041
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      Each expectation MUST be checked at every valid position of one vendor that
+      its pattern matches. The check passes where the expectation's option meets,
+      or moves to a higher zone, each desideratum the rule names that is in play
+      before the option.
+    rationale: >-
+      The check reads the goal-by-goal judgement by zones, as the no-harm test
+      does (SHD-03-011): a "+" inside a zone raises nothing. No option can move a
+      named desideratum already met, broken or no longer applying, so it is shown
+      and not checked. Where the step is forced, the option is not allowed or has
+      no chance-model step, or the rule names no desideratum or the terms goal,
+      the check is not made and says why.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-040
+    verification: >-
+      `test/measure/action_rules/test_expectations.py::test_each_expectation_is_checked_at_every_valid_position_it_matches`
+      asserts one result per matched position,
+      `test/measure/action_rules/test_expectations.py::test_a_rise_inside_a_zone_does_not_pass_and_a_higher_zone_does`
+      and
+      `test/measure/action_rules/test_expectations.py::test_a_named_desideratum_already_settled_is_shown_and_not_checked`
+      assert what is checked, and
+      `test/measure/action_rules/test_pages.py::test_the_page_lists_each_expectations_result_at_every_matched_position`
+      asserts the generated page lists every result.
+  - id: SHD-05-042
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      A failed expectation MUST fail the test suite unless its rule cites an open
+      issue for the chance model's blind spot there.
+    rationale: >-
+      A failure marks a wrong expectation or a blind spot of the chance model, and
+      only a person can say which. Failing the suite makes a change that breaks a
+      sound expectation visible in its own pull request. A rule cites an issue only
+      from the list of open blind-spot issues, so a failure never rests on a closed
+      one. The embargo rules cite #7245: the chance model cannot see that an embargo
+      protects the fix deployed before public (spike #6492).
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-041
+    verification: >-
+      `test/measure/action_rules/test_expectations.py::test_no_expectation_fails_without_citing_an_open_blind_spot`
+      asserts the suite's uncited failures are none,
+      `test/measure/action_rules/test_expectations.py::test_a_failure_that_cites_an_open_issue_passes_and_is_listed`
+      asserts a cited failure is listed and passes while the same failure uncited
+      fails, and
+      `test/measure/action_rules/test_kinds.py::test_a_rule_cites_only_an_open_blind_spot_issue`
+      asserts a closed issue is refused.
+  - id: SHD-05-043
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      The generated page MUST list each failed expectation that cites a blind-spot
+      issue, with that issue.
+    rationale: >-
+      A cited failure does not fail the suite, so the page is where a person sees
+      it and judges whether the blind spot still explains it.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-042
+    verification: >-
+      `test/measure/action_rules/test_pages.py::test_the_page_lists_each_expectations_result_at_every_matched_position`
+      asserts each failure is flagged on the page with the issue it cites, and
+      `test/measure/action_rules/test_expectations.py::test_a_failure_that_cites_an_open_issue_passes_and_is_listed`
+      asserts a cited failure is among the listed results.
 - id: SHD-06
   title: Action Rules on the Page
   specs:
@@ -1673,8 +1804,8 @@ groups:
       misplaced rule marks an authoring error. Either one, left unflagged, reads
       as advice that agrees with the bands.
     verification: >-
-      A dashboard test opens a case at the #6492 extension position and asserts
-      the page flags the rule disagreement. A second opens a case at a position
+      A dashboard test opens a case at the embargo-extension position and
+      asserts the page flags the rule disagreement. A second opens a case at a position
       where a known rule names an action whose option the state machines do not allow,
       and asserts the page flags the misplaced rule.
     stories:
@@ -1806,6 +1937,53 @@ groups:
       opens a case where the Case Owner rejects the only proposal while a vendor's
       fix is not ready, and asserts the page flags the rule disagreement with its
       mark.
+  - id: SHD-06-010
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      The case shadow tool MUST show each participant's open options and matching
+      good practices as one list. A good practice matches when its pattern matches
+      a vendor's position and its roles include one of the participant's roles.
+    rationale: >-
+      One list of what a participant could do next, not two. A good practice or an
+      expectation suggests and never forbids, so every option the participant can
+      take stays. A vendor's good practices read its own position; any other
+      participant's read each vendor's position, and each entry names that vendor.
+      An event that no participant chooses is not an option to take, and a good
+      practice that reads an unobservable event is undecided, so it is not listed
+      (CRD-02-005).
+    relationships:
+    - rel_type: depends_on
+      spec_id: SHD-05-040
+    verification: >-
+      `test/shadow/dashboard/view/test_next_actions.py::test_the_list_holds_every_option_then_the_matching_good_practices`
+      asserts every option stays, in order, before the matching good practices,
+      `test/shadow/dashboard/view/test_next_actions.py::test_no_expectation_is_listed_and_no_rule_drops_an_option`
+      asserts no expectation is listed,
+      `test/measure/action_rules/test_kinds.py::test_a_practice_that_reads_an_unobservable_event_is_not_listed`
+      asserts an unobservable letter keeps a practice off the list, and
+      `test/shadow/dashboard/page/test_next_actions.py::test_each_participant_shows_its_options_and_good_practices_as_one_list`
+      asserts the page shows each participant's list.
+  - id: SHD-06-011
+    priority: MUST_NOT
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      A good practice or an expectation MUST NOT remove an option from a
+      participant's list of next actions.
+    rationale: >-
+      A good practice or an expectation suggests and never forbids, so a person can
+      take any open option.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-06-010
+    verification: >-
+      `test/shadow/dashboard/view/test_next_actions.py::test_no_expectation_is_listed_and_no_rule_drops_an_option`
+      passes every authored rule as a practice and asserts every option stays, in
+      order.
 - id: SHD-07
   title: Desiderata Margins
   specs:

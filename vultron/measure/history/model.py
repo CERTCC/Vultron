@@ -46,6 +46,7 @@ from vultron.core.models.public_state_basis import PublicStateBasis
 from vultron.core.states.rm import RM
 from vultron.measure.history.kinds import (
     CONSENT_KINDS,
+    DEFENSIVE_KINDS,
     EMBARGO_KINDS,
     END_TIME_KINDS,
     PROPOSAL_CLOSED_KINDS,
@@ -145,6 +146,10 @@ class CaseEvent(BaseModel):
             that raised it states for its flag, as stated and in order; empty
             when that status states none (CEH-04-021).  Empty on every other
             kind.
+        reference_id: For a defensive fact, the admitted case reference it
+            was read from (CEH-04-033).  A fix published at the entry that
+            makes the case public names the earlier ``patch`` reference.
+            Required there and absent on every other kind.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -166,6 +171,7 @@ class CaseEvent(BaseModel):
     replaces_embargo_id: NonEmptyString | None = None
     exit_cause: dict[str, JsonValue] | None = None
     bases: list[PublicStateBasis] = Field(default_factory=list)
+    reference_id: NonEmptyString | None = None
 
     #: Every time serializes in the one fixed form (CS-13-007, ADR-0167).
     _serialize_times = timestamp_serializer(
@@ -193,7 +199,7 @@ class CaseEvent(BaseModel):
         """Refuse a field missing for, or foreign to, the event's kind."""
         problems = [
             *self._subject_problems(),
-            *self._embargo_problems(),
+            *self._kind_field_problems(),
             *self._basis_problems(),
         ]
         if len(set(self.gaps)) != len(self.gaps):
@@ -221,11 +227,12 @@ class CaseEvent(BaseModel):
             return [f"a {self.kind} event carries a basis for another flag"]
         return []
 
-    def _embargo_problems(self) -> list[str]:
-        """The embargo fields appear exactly on the kinds that carry them."""
+    def _kind_field_problems(self) -> list[str]:
+        """The kind-bound fields appear exactly on the kinds that carry
+        them."""
         kind = self.kind
         problems: list[str] = []
-        for rule in _EMBARGO_FIELD_RULES:
+        for rule in _KIND_FIELD_RULES:
             present = getattr(self, rule.name) is not None
             if kind in rule.kinds:
                 if rule.missing and not present:
@@ -237,7 +244,8 @@ class CaseEvent(BaseModel):
 
 @dataclass(frozen=True)
 class _FieldRule:
-    """Which kinds of event carry an embargo field, and the problems named.
+    """Which kinds of event carry a kind-bound field, and the problems
+    named.
 
     *missing* is the problem of a kind in *kinds* that lacks the field, or
     ``""`` when the field is optional there; *foreign* is that of any other
@@ -250,9 +258,10 @@ class _FieldRule:
     foreign: str
 
 
-#: The embargo fields of a :class:`CaseEvent`, each on the kinds it belongs
-#: to (CEH-04-009, CEH-04-017, CEH-04-024 to CEH-04-027).
-_EMBARGO_FIELD_RULES: tuple[_FieldRule, ...] = (
+#: The kind-bound fields of a :class:`CaseEvent`, each on the kinds it
+#: belongs to (CEH-04-009, CEH-04-017, CEH-04-024 to CEH-04-027,
+#: CEH-04-033).
+_KIND_FIELD_RULES: tuple[_FieldRule, ...] = (
     _FieldRule(
         "embargo_id",
         CONSENT_KINDS | EMBARGO_KINDS,
@@ -300,6 +309,12 @@ _EMBARGO_FIELD_RULES: tuple[_FieldRule, ...] = (
         frozenset({EventKind.CONSENT_INVITED}),
         "an invitation must carry its RSVP deadline",
         "only an invitation carries an RSVP deadline",
+    ),
+    _FieldRule(
+        "reference_id",
+        DEFENSIVE_KINDS,
+        "a {kind} event must name the case reference it was read from",
+        "only a defensive fact names a case reference",
     ),
 )
 

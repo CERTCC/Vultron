@@ -23,6 +23,7 @@ related_specs:
   - specs/case-event-history.yaml
   - specs/case-management.yaml
   - specs/case-shadow.yaml
+  - specs/cs-behavior.yaml
   - specs/received-status-handling.yaml
 related_notes:
   - notes/case-event-history.md
@@ -47,8 +48,9 @@ one member of a group. A margin or a standing reads one event on each side
 through `Ordering.single`, which refuses a group, so #6909's group desiderata
 must teach those two a group before they enter a scope; a margin then counts
 from the group's first member. A case reference's three-valued `visibility` and
-its link to a case Note are built (CM-05-022, CM-05-023, CM-05-027, CM-05-028).
-The rest is not built yet.
+its link to a case Note are built (CM-05-022, CM-05-023, CM-05-027, CM-05-028),
+and so are the five facts in the event history (CEH-04-029 to CEH-04-034). The
+rest is not built yet.
 
 ## Rulings and Their Reasons
 
@@ -94,6 +96,10 @@ The rest is not built yet.
   published occurs at the later of the first public patch reference and P. Reason:
   a fix published is the vul and its fix both public, so a silent patch counts
   once the vul is public (ADR-0228).
+- **A public exploit makes the case public for fix published.** The history emits
+  fix published at the adoption of X when no P came first. Reason: `pX` is
+  ephemeral and its next event must be P (CSB-17-012), and the history already
+  places the event a transient state forces (CEH-05-009).
 - **Fix published is a fact, not a state.** Reason: a state changes the core states,
   invariants, oracle and every chance model together; #6911 weighs it later.
 

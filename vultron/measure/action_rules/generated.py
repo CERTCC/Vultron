@@ -25,13 +25,8 @@ exploit is not a publication (#6676, D10).  A pattern may also
 cover combinations of states no walk reaches, since no position stands
 there, but never a valid position where the option gets another band or none.
 
-The grouping is greedy and deterministic: each position not yet covered, in
-walk order, seeds the pattern of its own states, which widens one CS letter,
-then one RM state, then one EM state at a time, in their enum orders,
-wherever it still covers no other position; a pattern the others cover is
-then dropped.  A part that does not reach every state is cut to the states
-of the positions the pattern covers.  The same advice always gives the same
-rules.
+The grouping (:mod:`~vultron.measure.action_rules.grouping`) is greedy and
+deterministic, so the same advice always gives the same rules.
 
 An option case advice gives no band, such as a PEC option (#6677) or a chance
 event, has no generated rule (SHD-05-017).
@@ -45,17 +40,20 @@ from typing import Literal, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from vultron.core.states.cs import CS
-from vultron.core.states.em import EM, EM_TRIGGER_ROLES, EM_Trigger
-from vultron.core.states.rm import RM
+from vultron.core.states.em import EM_TRIGGER_ROLES, EM_Trigger
 from vultron.enums.roles import CVDRole
+from vultron.measure.action_rules.grouping import (
+    PositionKey,
+    distinct_keys,
+    key_of,
+    patterns_for,
+)
 from vultron.measure.action_rules.model import (
     ANY_ROLE,
     Machine,
     OptionName,
     RulePattern,
     case_advice_desiderata,
-    cs_pattern_matches,
     machine_of,
     trigger_of,
 )
@@ -171,129 +169,14 @@ def option_role(option: str) -> CVDRole | Literal["any"]:
     return CVDRole.VENDOR
 
 
-class PositionKey(NamedTuple):
-    """One vendor's RM, CS and EM states: a position with no PEC part."""
-
-    rm: RM
-    cs: CS
-    em: EM
-
-
-class _Cube(NamedTuple):
-    """A pattern while it grows: a set of states for each part, and the CS
-    letters."""
-
-    rm: frozenset[RM]
-    letters: tuple[str, ...]
-    em: frozenset[EM]
-
-    def covers(self, key: PositionKey) -> bool:
-        return (
-            key.rm in self.rm
-            and key.em in self.em
-            and cs_pattern_matches("".join(self.letters), key.cs)
-        )
-
-    def pattern(self) -> RulePattern:
-        return RulePattern(
-            cs="".join(self.letters),
-            rm=None if self.rm == frozenset(RM) else self.rm,
-            em=None if self.em == frozenset(EM) else self.em,
-        )
-
-
-def _seed(key: PositionKey) -> _Cube:
-    return _Cube(frozenset({key.rm}), tuple(key.cs.name), frozenset({key.em}))
-
-
-def _widen(cube: _Cube, others: Sequence[PositionKey]) -> _Cube:
-    """*cube* widened part by part while it covers none of *others*."""
-
-    def clear(candidate: _Cube) -> bool:
-        return not any(candidate.covers(k) for k in others)
-
-    for index in range(len(cube.letters)):
-        letters = list(cube.letters)
-        letters[index] = "."
-        candidate = cube._replace(letters=tuple(letters))
-        if clear(candidate):
-            cube = candidate
-    for rm in RM:
-        candidate = cube._replace(rm=cube.rm | {rm})
-        if clear(candidate):
-            cube = candidate
-    for em in EM:
-        candidate = cube._replace(em=cube.em | {em})
-        if clear(candidate):
-            cube = candidate
-    return cube
-
-
-def _trim(cube: _Cube, targets: Sequence[PositionKey]) -> _Cube:
-    """*cube* with each RM and EM set that is not every state cut to the
-    states of the positions it covers, so it names no state only a
-    combination no walk reaches would use."""
-    covered = [k for k in targets if cube.covers(k)]
-    rm = (
-        cube.rm
-        if cube.rm == frozenset(RM)
-        else frozenset(k.rm for k in covered)
-    )
-    em = (
-        cube.em
-        if cube.em == frozenset(EM)
-        else frozenset(k.em for k in covered)
-    )
-    return cube._replace(rm=rm, em=em)
-
-
-def group_positions(
-    targets: Sequence[PositionKey], others: Sequence[PositionKey]
-) -> tuple[RulePattern, ...]:
-    """Patterns whose union holds every one of *targets* and none of
-    *others*, greedily, in *targets*' order.
-
-    Raises:
-        ValueError: A position is both a target and one of *others*.
-    """
-    shared = set(targets) & set(others)
-    if shared:
-        raise ValueError(
-            f"{len(shared)} positions are both targets and others; no"
-            " pattern can hold one and not the other"
-        )
-    cubes: list[_Cube] = []
-    uncovered = list(targets)
-    while uncovered:
-        cube = _trim(_widen(_seed(uncovered[0]), others), targets)
-        cubes.append(cube)
-        uncovered = [k for k in uncovered if not cube.covers(k)]
-    kept = list(cubes)
-    for cube in reversed(cubes):
-        rest = [c for c in kept if c is not cube]
-        if all(any(c.covers(k) for c in rest) for k in targets):
-            kept = rest
-    return tuple(c.pattern() for c in kept)
-
-
 def position_key(point: VendorPoint) -> PositionKey:
     """*point*'s position: its RM, CS and EM states, without its history."""
-    p = point.position
-    return PositionKey(p.rm, p.cs, p.em)
+    return key_of(point.position)
 
 
 def walk_positions(points: Iterable[VendorPoint]) -> list[PositionKey]:
     """Each position of *points* once, in walk order."""
-    return list(dict.fromkeys(position_key(p) for p in points))
-
-
-def patterns_for(
-    targets: Sequence[PositionKey], every: Sequence[PositionKey]
-) -> tuple[RulePattern, ...]:
-    """Patterns holding every one of *targets* and no other position of
-    *every* (:func:`group_positions`)."""
-    held = set(targets)
-    return group_positions(targets, [k for k in every if k not in held])
+    return distinct_keys(p.position for p in points)
 
 
 class _Variant(NamedTuple):

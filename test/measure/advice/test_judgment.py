@@ -224,7 +224,8 @@ def test_options_judged_on_different_desiderata_do_not_compare() -> None:
     ("goals", "no_harm"),
     [
         ((_met(_K1), _same(_K2)), True),
-        ((_in_play(_K1, Fraction(51, 100)), _same(_K2)), True),
+        ((_in_play(_K1, Fraction(51, 100)), _same(_K2)), False),
+        ((_in_play(_K1, Fraction(7, 10), Fraction(6, 10)), _same(_K2)), True),
         ((_met(_K1), _gone(_K2)), True),
         ((_met(_K1), _in_play(_K2, Fraction(49, 100))), True),
         ((_met(_K1), _in_play(_K2, Fraction(8, 10), Fraction(9, 10))), True),
@@ -238,9 +239,27 @@ def test_options_judged_on_different_desiderata_do_not_compare() -> None:
 def test_a_no_harm_option_meets_or_raises_one_and_breaks_or_drops_none_a_zone(
     goals: tuple[GoalJudgment, ...], no_harm: bool
 ) -> None:
-    """A desideratum that no longer applies is no loss, and no gain.  A fall
-    inside its zone is no harm; a fall to a lower zone is."""
+    """A desideratum that no longer applies is no loss, and no gain.  A move
+    inside its zone is neither gain nor harm; a move to another zone is."""
     assert is_no_harm(_option(0, *goals)) is no_harm
+
+
+@pytest.mark.spec("SHD-03-011")
+def test_an_unbeaten_option_whose_only_gain_is_inside_a_zone_is_not_no_harm() -> (
+    None
+):
+    """An option that nothing beats and that is not neutral, since it moves a
+    desideratum to no longer applies, but whose only rise stays inside its
+    zone, gains nothing: it is a trade-off, not a no-harm option."""
+    lifts = _in_play(_K1, Fraction(51, 100))
+    option = _option(0, lifts, _gone(_K2))
+    assert lifts.mark is Mark.UP
+    assert option.gains == (lifts,)
+    assert option.advances == ()
+    assert not is_neutral(option)
+    assert not is_no_harm(option)
+    (placed,) = advise_judgments([option])
+    assert placed.group is Group.TRADE_OFF
 
 
 @pytest.mark.spec("SHD-03-011")

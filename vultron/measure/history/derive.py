@@ -31,6 +31,9 @@ entry is read is one event at that ledger entry, whichever step moved it
 (CEH-04-025).
 An embargo invitation comes from a carried consent row that newly reads
 ``INVITED`` with an RSVP deadline (CEH-04-017).
+The defensive facts come from admitted ``Add(CaseReference)`` entries and,
+for a fix published, the case status that makes the case public
+(:mod:`~vultron.measure.history.defense`, CEH-04-029 to CEH-04-032).
 ``notes/case-event-history.md`` gives the reasoning.
 
 An inert participant — one the CASE_MANAGER seated when it sent a stub Invite
@@ -59,6 +62,7 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.core.states.rm import RM, RMDeclaration, classify_rm_declaration
+from vultron.measure.history.defense import DefensiveFacts
 from vultron.measure.history.entry import (
     LedgerEntryContext as _Entry,
     creation_end_of,
@@ -93,9 +97,9 @@ from vultron.measure.history.model import (
     UnreadableEntry,
 )
 from vultron.measure.history.observing import ObservationKeeper, read_bases
-from vultron.measure.history.public_state import THREAT_SIGNALS, SignalReport
 from vultron.measure.history.reached import ReachedState
 from vultron.measure.history.register import RebuiltRegister
+from vultron.measure.history.reports import SignalReportKeeper
 from vultron.measure.history.snapshot import (
     ParticipantRecord,
     entry_times,
@@ -147,12 +151,9 @@ class _Deriver:
     exited: set[str] = field(default_factory=set)
     closed: bool = False
     #: The first status reporting each public-state signal (ADR-0226).
-    signal_reports: dict[CSEvent, SignalReport] = field(default_factory=dict)
+    reports: SignalReportKeeper = field(default_factory=SignalReportKeeper)
     #: The commit stamp of the last stamped entry, read or unreadable.
     last_committed_at: datetime | None = None
-    #: The signals the entry being read reports first, with the participant
-    #: whose status reports each; :meth:`_keep_reports` dates them.
-    pending_reports: dict[CSEvent, str | None] = field(default_factory=dict)
     #: Each embargo register entry's status as the ledger's steps leave it.
     register: RebuiltRegister = field(default_factory=RebuiltRegister)
     #: The proposed embargoes whose opening Invite named no proposer.
@@ -163,6 +164,8 @@ class _Deriver:
     )
     #: Every public-state observation a status made (CEH-04-022).
     observed: ObservationKeeper = field(default_factory=ObservationKeeper)
+    #: The defensive facts reached (ADR-0228).
+    defense: DefensiveFacts = field(default_factory=DefensiveFacts)
 
     # -- one entry -----------------------------------------------------
 
@@ -245,20 +248,11 @@ class _Deriver:
         with its default embargo does.
         """
         embargo_id = context.in_force_before or self.active_embargo
-        for signal, participant in self.pending_reports.items():
-            self.signal_reports[signal] = SignalReport(
-                signal=signal,
-                participant=participant,
-                semantic_type=context.semantic_type,
-                log_index=context.log_index,
-                committed_at=context.committed_at,
-                claimed_at=context.claimed_at,
-                embargo_id=embargo_id,
-                embargo_end_time=None
-                if embargo_id is None
-                else self.end_times.get(embargo_id),
-            )
-        self.pending_reports.clear()
+        self.reports.keep(
+            context,
+            embargo_id,
+            None if embargo_id is None else self.end_times.get(embargo_id),
+        )
 
     def _context(
         self, entry: Mapping[str, Any], log_index: int, creation: bool
@@ -409,6 +403,14 @@ class _Deriver:
             return
         self.closed = True
         self.events.append(context.event(EventKind.CASE_CLOSED))
+
+    def _on_reference_added(self, context: _Entry, reference: object) -> None:
+        """An admitted case reference: the defensive facts it records
+        (CEH-04-029 to CEH-04-032)."""
+        events, problems = self.defense.reference(context, reference)
+        for problem in problems:
+            self._unreadable(context.log_index, problem)
+        self.events.extend(events)
 
     def _on_stub_accept(self, context: _Entry, invite: object) -> None:
         invitee = case_invitee(invite) or context.actor
@@ -925,6 +927,7 @@ class _Deriver:
                 PXA_FLAGS,
                 bases=bases,
             )
+            self._made_public(context)
         self.observed.observe(
             context,
             actor_uri(
@@ -934,6 +937,14 @@ class _Deriver:
             self.observed.newly_raised(None, raised),
         )
 
+    def _made_public(self, context: _Entry) -> None:
+        """Release a waiting fix published once P, or X, is raised
+        (CEH-04-031)."""
+        public, exploit, _ = self.pxa
+        if public or exploit:
+            signal = CSEvent.P if public else CSEvent.X
+            self.events.extend(self.defense.made_public(context, signal))
+
     def _report_signals(
         self,
         context: _Entry,
@@ -941,42 +952,16 @@ class _Deriver:
         case_status: Mapping[str, Any],
     ) -> list[CSEvent]:
         """Keep the first status reporting each raised public-state flag,
-        and return the flags *case_status* raises.
-
-        A participant's status reports the signals its case status raises,
-        and is ledgered on receipt; a case status reports them too, so a
-        case that adopts a signal no participant reported starts there
-        (ADR-0226).  An unreadable spelling reports nothing.  A participant
-        status's is reported unreadable here, since nothing else reads a
-        case status embedded in one; a case status's own reading reports
-        its own (:meth:`_flag_change`).
-        """
-        raw = dimension_state([dict(case_status)], Dimension.PXA)
-        if raw is None:
-            return []
-        named = read_flags(raw, PXA_FLAGS)
-        if named is None:
-            if participant is not None:
-                self._unreadable(
-                    context.log_index,
-                    f"a participant status reports an unreadable "
-                    f"{Dimension.PXA.value} state {raw!r}",
-                )
-            return []
-        raised_flags = [
-            signal
-            for (_, signal), raised in zip(PXA_FLAGS, named, strict=True)
-            if raised
-        ]
-        for signal in raised_flags:
-            if signal not in self.signal_reports:
-                self.pending_reports.setdefault(signal, participant)
-        return raised_flags
+        and return the flags *case_status* raises (CEH-04-019)."""
+        raised, problem = self.reports.report(participant, case_status)
+        if problem is not None:
+            self._unreadable(context.log_index, problem)
+        return raised
 
 
 _Handler = Callable[[_Deriver, _Entry, object], None]
 
-#: The acts each semantic type names (CEH-04-005, CEH-04-010).
+#: The acts each semantic type names (CEH-04-005, CEH-04-010, CEH-04-029).
 _ACT_HANDLERS: dict[MessageSemantics, _Handler] = {
     MessageSemantics.CREATE_EMBARGO_EVENT: _Deriver._on_embargo_terms,
     MessageSemantics.INVITE_TO_EMBARGO_ON_CASE: _Deriver._on_proposal,
@@ -989,6 +974,7 @@ _ACT_HANDLERS: dict[MessageSemantics, _Handler] = {
     MessageSemantics.ACCEPT_INVITE_TO_EMBARGO_ON_CASE: _Deriver._on_embargo_reply,
     MessageSemantics.REJECT_INVITE_TO_EMBARGO_ON_CASE: _Deriver._on_embargo_reply,
     MessageSemantics.CLOSE_CASE: _Deriver._on_close,
+    MessageSemantics.ADD_CASE_REFERENCE_TO_CASE: _Deriver._on_reference_added,
 }
 
 
@@ -1050,11 +1036,7 @@ def derive_case_steps(
         events=deriver.events,
         excluded=deriver.excluded,
         unreadable_entries=deriver.unreadable,
-        signal_reports=[
-            deriver.signal_reports[signal]
-            for signal in THREAT_SIGNALS
-            if signal in deriver.signal_reports
-        ],
+        signal_reports=deriver.reports.first_reports(),
         observations=deriver.observed.observations,
         participant_roles=recorder.roles,
         last_committed_at=deriver.last_committed_at,

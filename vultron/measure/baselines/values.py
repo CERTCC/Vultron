@@ -35,12 +35,13 @@ the embargo) moves every vendor's values.  A projected step
 that emits none of the projection's events is no step there, so it is left out
 of the projected history.
 
-A value is conditional on the desideratum's scope, such as a report reaching
-Valid, and is ``None`` once no walk can enter it.  :func:`scope_chances`
-gives the chance the scope is entered, and :func:`expected_outcomes` combines
-the two, counting a scope never entered as met; :func:`outcome_change` is a
-step's change in it, ``0`` for a desideratum whose scope the step takes out
-of reach.  Case advice reads that change.
+A value is conditional on the desideratum's scope, such as an embargo
+ending on its own terms, and is ``None`` once no walk can enter it.
+:func:`scope_chances` gives the chance the scope is entered, and
+:func:`expected_outcomes` combines the two, counting a scope never entered
+as met; :func:`outcome_change` is a step's change in it, ``0`` for a
+desideratum whose scope the step takes out of reach.  Case advice reads that
+change.
 
 At the model's start, every value equals the desideratum's :func:`.baseline`.
 The solved tables are kept for the life of the process, so repeated lookups
@@ -199,9 +200,9 @@ def desiderata_values(prefix: CasePrefix) -> Values:
     The vendors are those of ``prefix.state``.  A value is the chance that
     the desideratum holds for that vendor if the case is left to chance from
     *prefix*, among the walks that meet its scope; it is ``None`` when no
-    walk from there meets the scope, such as a validation-scoped desideratum
-    once the report is invalid.  At a state with no allowed step, each value
-    is the case's own outcome.
+    walk from there meets the scope, such as ``F_i ≺ ExOwn`` once the vul
+    is public and no embargo can end on its own terms.  At a state with no
+    allowed step, each value is the case's own outcome.
 
     The history is taken as given, not replayed against the state: a caller
     that holds only the steps uses :func:`.replay` or
@@ -235,8 +236,8 @@ def expected_outcomes(prefix: CasePrefix) -> Outcomes:
     The chance the scope is never entered, counted as met, plus the chance
     it is entered times the conditional value (:func:`.expected_outcome`):
     a case is not marked down for not taking a path that would have put a
-    desideratum in scope.  So a validation-scoped desideratum of a report
-    that can no longer be validated reads ``1``, where
+    desideratum in scope.  So ``F_i ≺ ExOwn`` in a case whose embargo can
+    no longer end on its own terms reads ``1``, where
     :func:`desiderata_values` reads ``None``.  This is the reading an option's
     advice is scored on; call it rather than combining
     :func:`scope_chances` and :func:`desiderata_values` by hand.

@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from vultron.core.models.case_reference import CVE_REFERENCE_TAG_RELS
 from vultron.measure.history import CaseEventHistory, case_event_history
 from vultron.measure.ledger import (
     CaseLedger,
@@ -532,4 +533,75 @@ def exit_embargo(
         "Update",
         CM,
         ended_embargo(embargo_id, cause if cause is not None else _OTHER),
+    )
+
+
+def case_reference(
+    reference_id: str,
+    *tags: str,
+    visibility: str = "private",
+    href: str | None = None,
+) -> dict[str, Any]:
+    """A ``CaseReference`` whose Link carries each CVE tag in *tags* as its
+    ``rel`` (ADR-0187) and states *visibility* (CM-05-022)."""
+    return {
+        "id": reference_id,
+        "type": "CaseReference",
+        "url": {
+            "type": "Link",
+            "href": href or f"https://example.org/{reference_id}",
+            "rel": [CVE_REFERENCE_TAG_RELS[tag] for tag in tags],
+        },
+        "visibility": visibility,
+        "published": stamp(0),
+        "updated": stamp(0),
+    }
+
+
+def add_reference(ledger: Ledger, reference: dict[str, Any]) -> int:
+    """The CASE_MANAGER's ``Add(CaseReference, target=<case>)``, admitting
+    *reference* (CM-34-005)."""
+    return ledger.add(
+        "add_case_reference_to_case", "Add", CM, reference, target=CASE
+    )
+
+
+def offer_reference(
+    ledger: Ledger, offerer: str, reference: dict[str, Any]
+) -> dict[str, Any]:
+    """*offerer*'s ``Offer(Add(CaseReference))`` entry (CM-34-003); returns
+    the offer, which the CASE_MANAGER's answer carries."""
+    offer: dict[str, Any] = {
+        "id": f"urn:uuid:offer-{reference['id']}",
+        "type": "Offer",
+        "actor": offerer,
+        "object": {
+            "id": f"urn:uuid:add-{reference['id']}",
+            "type": "Add",
+            "actor": offerer,
+            "object": reference,
+            "target": CASE,
+        },
+    }
+    ledger.add(
+        "offer_case_reference_to_case",
+        "Offer",
+        offerer,
+        offer["object"],
+    )
+    return offer
+
+
+def answer_reference_offer(
+    ledger: Ledger, offer: dict[str, Any], *, admit: bool
+) -> int:
+    """The CASE_MANAGER's ``Accept`` or ``Reject`` of a reference offer
+    (CM-34-004), carrying the offer."""
+    verb = "accept" if admit else "reject"
+    return ledger.add(
+        f"{verb}_case_reference_offer",
+        verb.capitalize(),
+        CM,
+        offer,
+        inReplyTo=offer["id"],
     )

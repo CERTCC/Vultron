@@ -48,14 +48,12 @@ from vultron.measure.action_rules import (
     MatchStatus,
     OptionVerdict,
     PositionKey,
-    RulePattern,
     VendorScore,
     case_advice_desiderata,
     case_points,
     conditional_verdicts,
     conditionals_from,
     generated_rules,
-    group_positions,
     machine_of,
     point_at,
     point_prefix,
@@ -357,48 +355,6 @@ def test_no_generated_rule_names_an_option_case_advice_does_not_band() -> None:
 
 def test_generated_rules_are_the_same_on_every_build() -> None:
     assert rules_from(vendor_points()) == generated_rules()
-
-
-def test_grouping_covers_the_targets_and_none_of_the_others() -> None:
-    targets = [
-        PositionKey(RM.ACCEPTED, CS.VFdpxa, EM.ACTIVE),
-        PositionKey(RM.ACCEPTED, CS.VFdPxa, EM.NONE),
-    ]
-    others = [
-        PositionKey(RM.ACCEPTED, CS.Vfdpxa, EM.ACTIVE),
-        PositionKey(RM.DEFERRED, CS.VFdpxa, EM.ACTIVE),
-    ]
-    patterns = group_positions(targets, others)
-    assert patterns
-    for key in targets:
-        assert any(_covers(p, key) for p in patterns)
-    for key in others:
-        assert not any(_covers(p, key) for p in patterns)
-
-
-def test_a_part_that_does_not_reach_every_state_names_only_covered_ones() -> (
-    None
-):
-    targets = [PositionKey(RM.ACCEPTED, CS.VFdpxa, EM.ACTIVE)]
-    others = [PositionKey(RM.DEFERRED, CS.VFdpxa, EM.ACTIVE)]
-    (pattern,) = group_positions(targets, others)
-    assert pattern.rm == {RM.ACCEPTED}
-    assert pattern.em is None
-    assert pattern.cs == "......"
-
-
-def test_a_position_both_target_and_other_is_refused() -> None:
-    key = PositionKey(RM.ACCEPTED, CS.VFdpxa, EM.ACTIVE)
-    with pytest.raises(ValueError, match="both targets and others"):
-        group_positions([key], [key])
-
-
-def _covers(pattern: RulePattern, key: PositionKey) -> bool:
-    return (
-        pattern.matches_cs(key.cs)
-        and (pattern.rm is None or key.rm in pattern.rm)
-        and (pattern.em is None or key.em in pattern.em)
-    )
 
 
 @pytest.mark.spec("SHD-05-005")
