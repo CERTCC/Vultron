@@ -135,7 +135,7 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   These are the desiderata of every theme in the catalog of [What Makes a Case Go Well](../topics/measuring_cvd/what_makes_a_case_go_well.md#the-catalog), the twelve of the 2021 report among them.
   Each group of equivalent desiderata shows once, under its first: Embargo Start before Public Awareness also stands for Embargo Start before Exploit Public and before Attacks Observed.
   A desideratum that applies only on some paths shows as no longer applies (➖) when the case can no longer take such a path, unless its events have already met or broken it.
-  The case score still counts it as met.
+  The case score counts such a desideratum as met, even once its events have broken it.
   For example, Report Acceptance before Public Awareness applies only to a report that reaches Valid, so it no longer applies to a report that the Vendor closes before it reaches Valid, until public awareness breaks it.
   Every Vendor's fix before public awareness is each Vendor's Fix Ready before Public Awareness row.
   The table leaves out the contested desideratum that every Vendor is aware before any fix is ready, because case advice does not use it.
