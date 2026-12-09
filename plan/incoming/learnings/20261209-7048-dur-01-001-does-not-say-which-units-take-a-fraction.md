@@ -15,7 +15,8 @@ and on which units? ISO 8601 allows a fraction on the lowest-order component
 of any unit, with a point or a comma. The grammar #7048 built accepts a
 fraction on seconds only, written with a point. `P1.5D`, `PT1.5H`, `PT1.5M`
 and `PT1,5S` are refused (DUR-04-002). The other reading would accept a
-fraction on any last unit.
+fraction on any last unit. A related reading: a fraction finer than a
+microsecond is rounded to the nearest one, so `PT0.0000004S` reads as zero.
 
 **Evidence.** The seconds-only reading matches the `_GRAMMAR` pattern in
 `test/wire/as2/vocab/test_dur_duration_grammar.py`, which #5993 wrote from

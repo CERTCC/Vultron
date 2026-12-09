@@ -550,7 +550,6 @@ print(requirement_callout(
     "CSB-14-004",
     "DUR-03-001",
     "DUR-03-002",
-    "DUR-03-003",
     "DUR-07-002",
     "EMB-01-004",
     "EMB-01-005",

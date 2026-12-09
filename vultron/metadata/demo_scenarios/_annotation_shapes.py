@@ -31,6 +31,7 @@ import annotated_types
 from pydantic import AfterValidator, BeforeValidator
 from pydantic.fields import FieldInfo
 
+from vultron.core.models._helpers import Duration
 from vultron.core.models.base.language_map import absent_as_empty
 from vultron.primitives import NonEmptyString, NormalisedActorId, UniqueBy
 
@@ -141,6 +142,9 @@ def scalar_shape(annotation: object) -> dict[str, Any] | None:
         # An actor id in its canonical spelling refuses a trailing slash
         # (OID-01-006), so the UI refuses one too (#5919).
         return {"kind": "string", "nonEmpty": True, "noTrailingSlash": True}
+    if annotation == Duration:
+        # The restricted-grammar duration type: a duration, as ``timedelta``.
+        return {"kind": "duration"}
     simple: dict[object, dict[str, Any]] = {
         str: {"kind": "string", "nonEmpty": False},
         bool: {"kind": "boolean"},

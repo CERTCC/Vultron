@@ -99,6 +99,9 @@ _GRAMMAR = re.compile(
         timedelta(days=1, hours=2, minutes=3, seconds=4),
         timedelta(seconds=1.5),
         timedelta(0),
+        # A year or more, which pydantic's own writer folds into ``P1Y``.
+        timedelta(days=365),
+        timedelta(days=400),
     ],
     ids=str,
 )
@@ -314,6 +317,11 @@ def test_an_out_of_range_duration_is_refused(field: str, value: str) -> None:
         ("PT", "DUR-04-003"),
         ("P1DT", "DUR-04-002"),
         ("-P1D", "DUR-04-002"),
+        # A unit letter with no number before it is malformed, not a unit.
+        ("PXM", "DUR-04-002"),
+        ("PMT1H", "DUR-04-002"),
+        # A digit outside ASCII is outside the grammar.
+        ("P\u0661D", "DUR-04-002"),
     ],
 )
 def test_each_field_refuses_with_the_same_reason(
@@ -337,3 +345,63 @@ def test_a_preview_keeps_a_redacted_duration_as_a_marker() -> None:
     )
 
     assert isinstance(shown.duration, Redacted)
+
+
+@pytest.mark.spec("DUR-03-003")
+@pytest.mark.parametrize("field", _FIELDS)
+def test_a_zero_length_duration_is_written_pt0s(field: str) -> None:
+    """Every field writes a zero length one way, ``PT0S``, so equal values
+    compare equal as strings."""
+    assert _dump(field, timedelta(0)) == "PT0S"
+
+
+@pytest.mark.spec("DUR-04-001")
+@pytest.mark.spec("MV-12-001")
+def test_a_preview_reads_each_policy_duration_as_the_policy_does() -> None:
+    """A preview of a policy refuses a calendar unit in any of its
+    durations, as the policy does (ADR-0217)."""
+    with pytest.raises(ValidationError, match="DUR-02-002"):
+        loose_form(EmbargoPolicy).model_validate({"preferredDuration": "P1Y"})
+
+
+@pytest.mark.spec("DUR-05-002")
+def test_a_preview_writes_each_policy_duration_in_the_grammar() -> None:
+    """A preview of a policy writes its durations as the policy does, in
+    whole days, and keeps a withheld one as a marker."""
+    shown = loose_form(EmbargoPolicy).model_validate(
+        {
+            "preferredDuration": timedelta(days=400),
+            "minimumDuration": {"type": "Redacted"},
+        }
+    )
+
+    written = json.loads(shown.model_dump_json(by_alias=True))
+
+    assert written["preferredDuration"] == "P400D"
+    assert written["minimumDuration"]["type"] == "Redacted"
+
+
+@pytest.mark.spec("DUR-01-001")
+@pytest.mark.parametrize("field", _FIELDS)
+def test_a_fraction_finer_than_a_microsecond_is_rounded(field: str) -> None:
+    """A ``timedelta`` holds microseconds, so a finer fraction of a second
+    is rounded to the nearest one.  The built reading of a fraction is
+    queued with the maintainer (PR #7185), so this pins what is built."""
+    assert _PARSE[field]("PT1.0000019S") == timedelta(
+        seconds=1, microseconds=2
+    )
+    assert _PARSE[field]("PT0.0000004S") == timedelta(0)
+
+
+@pytest.mark.spec("DUR-04-002")
+def test_a_refusal_echoes_a_long_value_only_in_part() -> None:
+    """A refusal names the value, but a huge one is cut short, so it is not
+    copied whole into the response and the log."""
+    value = "PT" + "9" * 5000 + "S"
+
+    with pytest.raises(ValidationError, match="DUR-04-002") as caught:
+        _PARSE["core-object"](value)
+
+    reason = str(caught.value)
+    assert "PT999" in reason
+    assert len(reason) < 1000

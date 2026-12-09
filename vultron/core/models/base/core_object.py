@@ -20,7 +20,7 @@ ARCH-25-004 (ADR-0099): the core classes *are* the AS2 objects.
 
 import json
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import (
     Annotated,
     Any,
@@ -51,12 +51,12 @@ from pydantic.functional_validators import ModelWrapValidatorHandler
 
 from vultron.core.models._helpers import (
     INBOUND_CONTEXT_KEY,
+    Duration,
     absent_times_as_none,
     as_utc,
     blank_times_as_none,
     format_timestamp,
     own_annotations,
-    parse_duration,
     refuse_absent_id,
     refuse_absent_published,
 )
@@ -170,7 +170,7 @@ class CoreObject(CoreRecord):
     context: CoreObjectOrIriValues = None
     tag: CoreObjectOrIriValues = None
     in_reply_to: CoreObjectOrIriValues = None
-    duration: timedelta | None = None
+    duration: Duration | None = None
     start_time: datetime | None = None
     end_time: datetime | None = None
 
@@ -182,9 +182,8 @@ class CoreObject(CoreRecord):
     # an actor profile (exempt, ``_received_without_published``), the bare
     # reference the extractor wraps an unmodelled object in (no whole object),
     # a case preview (a projection of the object it names), an embargo consent
-    # row (copied,
-    # never stamped, CM-23-044), and an attachment read before the act that
-    # authors it opens.
+    # row (copied, never stamped, CM-23-044), and an attachment read before
+    # the act that authors it opens.
     published: datetime | None
     updated: datetime | None
     #: Set on a kind received without a ``published``, which every subclass
@@ -381,17 +380,6 @@ class CoreObject(CoreRecord):
         sender's claim is carried as received.
         """
         return as_utc(value)
-
-    @field_validator("duration", mode="before")
-    @classmethod
-    def _parse_duration(cls, value: object) -> timedelta | None:
-        """Read ``duration`` by the restricted ISO 8601 grammar (DUR-04).
-
-        The core twin of ``as_Object.validate_duration``: pydantic's own
-        reader takes ``P1Y`` as 365 days and ``1D`` with no ``P``, lengths no
-        sender stated, so both read through the one shared parser.
-        """
-        return parse_duration(value)
 
     @field_serializer(
         "start_time", "end_time", "published", "updated", when_used="json"

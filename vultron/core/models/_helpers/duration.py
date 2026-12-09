@@ -13,31 +13,40 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""The one reader of a duration: the restricted ISO 8601 grammar (DUR-01,
-DUR-02, DUR-04).
+"""The one reader and writer of a duration: the restricted ISO 8601 grammar
+(DUR-01, DUR-02, DUR-04, DUR-05).
 
 Every duration field a message can carry reads its value here: an embargo
 policy's durations, the AS2 ``duration`` of a core object and of a wire
 object, and the ``duration`` of an object a preview shows.  So each field
-refuses the same strings, for the same reason.
+refuses the same strings, for the same reason, and writes only strings the
+grammar reads.
 """
 
 import re
 from datetime import timedelta
-from typing import cast
+from typing import Annotated, cast
 
 import isodate
+from pydantic import BeforeValidator, PlainSerializer
+from pydantic_core import PydanticSerializationUnexpectedValue
 
 #: ``P[n]DT[n]H[n]M[n]S`` (DUR-01-001): whole days, then a ``T`` and whole
 #: hours, whole minutes and seconds with an optional decimal fraction, each
 #: optional on its own.  ``_read`` refuses a match that states no unit, or a
-#: ``T`` with none after it.
+#: ``T`` with none after it.  The digits are ASCII: ``\d`` would admit any
+#: Unicode decimal digit.
 _GRAMMAR = re.compile(
-    r"P(?:\d+D)?(?P<time>T(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?)?"
+    r"P(?:[0-9]+D)?(?P<time>T(?:[0-9]+H)?(?:[0-9]+M)?(?:[0-9]+(?:\.[0-9]+)?S)?)?"
 )
 
-#: A year, a week, or a month in the date part (before any ``T``).
-_CALENDAR_UNIT = re.compile(r"^[^T]*[YWM]")
+#: A number of years, weeks, or months in the date part (before any ``T``).
+#: A letter with no number before it is not a unit, just malformed.
+_CALENDAR_UNIT = re.compile(r"P[^T]*[0-9][YWM]")
+
+#: The longest echo of a refused value a reason carries, so a huge string is
+#: not copied whole into the response and the log.
+_ECHO_LIMIT = 80
 
 
 class MalformedDurationError(ValueError):
@@ -45,18 +54,20 @@ class MalformedDurationError(ValueError):
 
     Raised from a ``mode="before"`` validator, so a :class:`ValueError`
     subclass: pydantic converts only ``ValueError`` and ``AssertionError``
-    into a ``ValidationError``, and a validator inside a union must raise one
-    for pydantic to try the next member (a preview's ``Redacted`` marker).
+    into a ``ValidationError``, which a request reports as 422, not 500.
     """
 
 
 def _refuse(value: object, rule: str, why: str) -> MalformedDurationError:
-    return MalformedDurationError(f"{why} ({rule}): {value!r}")
+    shown = repr(value)
+    if len(shown) > _ECHO_LIMIT:
+        shown = f"{shown[: _ECHO_LIMIT - 3]}..."
+    return MalformedDurationError(f"{why} ({rule}): {shown}")
 
 
 def _read(text: str) -> timedelta:
     """The length *text* states, or raise naming the rule it breaks."""
-    if text.startswith("P") and _CALENDAR_UNIT.match(text):
+    if _CALENDAR_UNIT.match(text):
         raise _refuse(
             text,
             "DUR-02-002",
@@ -120,3 +131,45 @@ def parse_duration(value: object) -> timedelta | None:
         "DUR-01-002",
         "A duration must be an ISO 8601 string, not a number or other value",
     )
+
+
+def format_duration(value: timedelta | None) -> str | None:
+    """Write *value* in the grammar :func:`parse_duration` reads.
+
+    The one writer of a duration field's JSON form (DUR-05-002), so every
+    field writes what every field reads.  ``isodate`` writes it
+    (IMPLTS-02-003) in whole days, never years or months, which pydantic's
+    own writer folds 365 days into.  A zero length is written ``PT0S``
+    (DUR-03-003), where ``isodate`` would write ``P0D``.
+    """
+    if value is None:
+        return None
+    if value == timedelta(0):
+        return "PT0S"
+    return cast(str, isodate.duration_isoformat(value))
+
+
+def _write_field(value: object) -> str | None:
+    """:func:`format_duration` for a :data:`Duration` field.
+
+    Declines any value that is not a ``timedelta``, so in a union (a
+    preview's ``Redactable[Duration]``) pydantic writes a marker by its own
+    member, not as a duration.
+    """
+    if value is not None and not isinstance(value, timedelta):
+        raise PydanticSerializationUnexpectedValue(
+            f"not a duration: {type(value).__name__}"
+        )
+    return format_duration(value)
+
+
+#: The type of a duration field: read by :func:`parse_duration` and written
+#: by :func:`format_duration`, so every field that declares it reads and
+#: writes the one grammar (DUR-01, DUR-04, DUR-05-002).  A ``type`` alias, not
+#: a bare ``Annotated``, so a field's annotation keeps the name and a preview's
+#: loose form, derived from it, reads and writes as the full class does.
+type Duration = Annotated[
+    timedelta,
+    BeforeValidator(parse_duration),
+    PlainSerializer(_write_field, when_used="json"),
+]
