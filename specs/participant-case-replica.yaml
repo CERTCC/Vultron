@@ -75,6 +75,28 @@ groups:
       records, and assert that the report's Offer provenance still reaches the canonical
       ledger entry, carried by the `Create(CaseProposal)` alone. The CaseActor thus
       needs nothing from the receiver's store, which a separate host would not give it.
+      An integration test,
+      `test/core/use_cases/received/test_flows_run_the_same_on_one_host_or_many.py::test_a_flow_ends_the_same_on_one_host_or_one_host_per_actor`,
+      runs each flow twice, one store per actor: once with every actor under one
+      authority, so a tree could open a sibling's store, and once with an authority per
+      actor, as on separate hosts. Each flow is the Owner's trigger, then every message
+      the actors send each other, delivered until none is left; two of the invite-actor
+      flows go on with the invitee, on a store of its own, accepting or declining the
+      Invite. The flows are every case-changing trigger the PCR-03-002 tests run for a
+      Case Owner that asks the CASE_MANAGER, and the invitee's two answers. A spy on
+      `SqliteDataLayer.clone_for_actor`, through which every sibling store is opened,
+      must record no store opened for another actor in either run; it is the check
+      that fails for a flow that reads a sibling's store. Within each run it asserts
+      that every replica the CASE_MANAGER still sends the case to holds exactly the
+      CASE_MANAGER's case file and the same ledger chain, entry by entry. It also
+      asserts that each flow ends the same in both runs: the same delivery outcomes,
+      and the same roster, RM, consent, embargo, note, report and ledger facts at every
+      actor. The second run refuses only a store opened with `require_same_authority`,
+      and the flows open none for a sibling, so that comparison guards that one seam.
+      `test_the_host_per_actor_deployment_refuses_a_sibling_store` in
+      the same file asserts that the second deployment refuses to open another actor's
+      store. Report validation, which sets up the CaseActor, is not run in both
+      deployments.
     adr:
     - ADR-0073
     stories:
@@ -96,7 +118,15 @@ groups:
       CASE_MANAGER's own store, sends a proposal whose inline profile carries no policy,
       and asserts that the case's embargo takes the protocol default: the CASE_MANAGER
       reads the Case Owner's information from the message, not from a store the message
-      did not carry.
+      did not carry. `test_a_flow_ends_the_same_on_one_host_or_one_host_per_actor` in
+      `test/core/use_cases/received/test_flows_run_the_same_on_one_host_or_many.py`
+      records every call to `SqliteDataLayer.clone_for_actor` that opens a store for
+      another actor, the one way a tree opens a sibling's store, across every Case
+      Owner and invitee flow it runs, each run with all actors co-located and with an
+      actor per host. It asserts that no such store is opened, and that every replica
+      the CASE_MANAGER still sends the case to ends holding exactly the CASE_MANAGER's
+      case file and ledger chain. What reaches a replica therefore reaches it as a
+      delivered message.
     relationships:
     - rel_type: implements
       spec_id: PCR-01-003
@@ -342,15 +372,24 @@ groups:
       other replicas never learn of the change and the owner's copy then disagrees with
       the canonical case.
     verification: >-
-      An integration test,
-      `test/core/use_cases/received/test_replica_writes_through_the_case_manager.py::test_the_owner_asks_the_case_manager_and_leaves_its_own_copy_alone`,
-      runs six case-changing triggers of a Case Owner that is not the CASE_MANAGER
-      (add note, add participant status, add report, remove participant, revise embargo,
-      terminate embargo), one store per actor, and asserts that the Owner's case file
-      is unchanged and that everything the trigger sent is addressed to the
-      CASE_MANAGER alone.
-      `test_the_owners_stub_summary_trigger_is_refused_and_writes_nothing` in the same
-      file runs the demo set-stub-summary trigger as that Owner and asserts that it is
+      Integration tests run each case-changing trigger a Case Owner that is not the
+      CASE_MANAGER can run on the case, one store per actor.
+      `test/core/use_cases/received/test_replica_writes_through_the_case_manager.py::test_the_owner_asks_the_case_manager_and_leaves_its_own_copy_alone`
+      runs add note, add participant status, add report, remove participant, revise
+      embargo and terminate embargo.
+      `test/core/use_cases/received/test_owner_triggers_write_through_the_case_manager.py::test_the_owners_other_triggers_ask_the_case_manager_and_leave_its_copy_alone`
+      runs propose, accept and reject embargo, invite actor, reinstate participant, add
+      object, offer participant role, engage, defer, accept and reject an actor
+      recommendation, offer and withdraw an ownership transfer, leave the case, an
+      on-behalf status, a product status, and offers of a vulnerability item, a case
+      reference, an item update, a product and a product update. Each asserts that the
+      Owner's case file is unchanged and that the trigger sent something, all of it
+      addressed to the CASE_MANAGER alone.
+      `test_the_owners_refused_triggers_write_nothing` in the second file runs
+      withdraw-embargo, suggest-actor and the accept and reject of a content offer,
+      which the case owner may not run, and
+      `test_the_owners_stub_summary_trigger_is_refused_and_writes_nothing` in the first
+      file runs the demo set-stub-summary trigger. Each asserts that the trigger is
       refused, and that the Owner's case file and outbox are unchanged.
     stories:
     - story_2026_002

@@ -22,7 +22,8 @@ CASE_MANAGER's state, from the ``Add(CaseLedgerEntry)`` broadcast alone
 """
 
 import json
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
+from datetime import datetime
 from typing import Any, cast
 
 from test.support.embargo_entry_commits import commit_embargo_entries
@@ -102,10 +103,14 @@ from vultron.core.states.participant_embargo_consent import (
 )
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
-from vultron.wire.as2.factories import add_status_to_participant_activity
+from vultron.wire.as2.factories import (
+    add_note_to_case_activity,
+    add_status_to_participant_activity,
+)
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
+from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.case_participant import (
     as_CaseParticipant,
 )
@@ -140,6 +145,36 @@ def _as_json(body: dict[str, Any]) -> str:
     return json.dumps(body, sort_keys=True)
 
 
+def outbound_body(activity: as_Activity) -> dict[str, Any]:
+    """*activity* as its sender's outbox would send it."""
+    return cast(dict[str, Any], json.loads(dump_outbound_body(activity)))
+
+
+def carries(
+    body: dict[str, Any], activity_type: str, object_type: str
+) -> bool:
+    """Whether *body* is an *activity_type* whose ``object`` is an inline
+    *object_type*."""
+    carried = body.get("object")
+    return (
+        body.get("type") == activity_type
+        and isinstance(carried, dict)
+        and carried.get("type") == object_type
+    )
+
+
+def ledger_chain(dl: SqliteDataLayer, case_id: str) -> list[tuple[int, str]]:
+    """*dl*'s ledger for *case_id* as ``(log_index, entry_hash)`` pairs."""
+    return [(e.log_index, e.entry_hash) for e in ledger_entries(dl, case_id)]
+
+
+def _require_queued(ids: Collection[str], queued: Collection[str]) -> None:
+    """Fail when an id in *ids* names no queued item, so a mistyped id
+    cannot leave a delivery or a loss silently empty."""
+    missing = [i for i in ids if i not in queued]
+    assert not missing, f"not queued: {missing}"
+
+
 def commit_entries_in_act(
     datalayer: SqliteDataLayer,
     case_id: str,
@@ -148,6 +183,32 @@ def commit_entries_in_act(
     """Commit *entries* as the CASE_MANAGER's one act, as the node planning
     them would: a trial, a work-list loop of commits, then a save."""
     return commit_embargo_entries(datalayer, MANAGER, case_id, entries)
+
+
+def note_add(
+    case_id: str,
+    suffix: str,
+    *,
+    actor: str,
+    to: Sequence[str] = (MANAGER,),
+    at: datetime | None = None,
+) -> as_Activity:
+    """*actor*'s ``Add(Note)`` of a note ``notes/<suffix>`` to the case,
+    addressed to *to*, authored at *at* (now by default)."""
+    note = make(
+        as_Note,
+        id_=f"https://example.org/notes/{suffix}",
+        content=f"Note {suffix}",
+        attributed_to=actor,
+        context=case_id,
+    )
+    return add_note_to_case_activity(
+        note,
+        target=case_id,
+        actor=actor,
+        to=list(to),
+        at=at if at is not None else authored_at(),
+    )
 
 
 class LedgerNetwork:
@@ -484,14 +545,23 @@ class LedgerNetwork:
         return items
 
     def lose(
-        self, sender: str, *, to: str, type_: ActivityTypes = None
+        self,
+        sender: str,
+        *,
+        to: str,
+        type_: ActivityTypes = None,
+        ids: Collection[str] | None = None,
     ) -> None:
-        """Drop every item *sender* queued for *to*: lost in transit.
+        """Drop the items *sender* queued for *to*: lost in transit.
 
-        Every other pending item stays queued, in its order.
+        *ids*, when given, limits the loss to those queued items.  Every
+        other pending item stays queued, in its order.
         """
         dl = self.stores[sender]
-        lost = {a.id_ for a in self.queued(sender, to=to, type_=type_)}
+        queued = {a.id_ for a in self.queued(sender, to=to, type_=type_)}
+        if ids is not None:
+            _require_queued(ids, queued)
+        lost = queued if ids is None else set(ids)
         kept: list[str] = []
         while (activity_id := dl.outbox_pop()) is not None:
             if activity_id not in lost:
@@ -500,19 +570,57 @@ class LedgerNetwork:
             dl.outbox_append(activity_id)
 
     def deliver(
-        self, sender: str, *, to: str, type_: ActivityTypes = None
+        self,
+        sender: str,
+        *,
+        to: str,
+        type_: ActivityTypes = None,
+        ids: Sequence[str] | None = None,
     ) -> list[Any]:
-        """Deliver every not-yet-delivered item *sender* queued for *to*."""
+        """Deliver every not-yet-delivered item *sender* queued for *to*.
+
+        *ids*, when given, delivers only those queued items, in that order.
+        """
+        queued = {
+            activity.id_: activity
+            for activity in self.queued(sender, to=to, type_=type_)
+        }
+        if ids is not None:
+            _require_queued(ids, queued)
+        chosen = list(queued) if ids is None else list(ids)
         verdicts = []
-        for activity in self.queued(sender, to=to, type_=type_):
-            key = (to, activity.id_)
+        for activity_id in chosen:
+            key = (to, activity_id)
             if key in self._delivered:
                 continue
             self._delivered.add(key)
-            body = read_sealed_body_dict(self.stores[sender], activity.id_)
-            assert body is not None, f"'{activity.id_}' was never sealed"
-            verdicts.append((activity.type_, self.receive(to, body)))
+            body = read_sealed_body_dict(self.stores[sender], activity_id)
+            assert body is not None, f"'{activity_id}' was never sealed"
+            verdicts.append(
+                (queued[activity_id].type_, self.receive(to, body))
+            )
         return verdicts
+
+    def deliver_applied(
+        self,
+        sender: str,
+        *,
+        to: str,
+        type_: ActivityTypes = None,
+        ids: Sequence[str] | None = None,
+    ) -> list[str]:
+        """Deliver as :meth:`deliver` does, and require that *to* applies
+        each item; return the activity types delivered, in order."""
+        delivered = []
+        for activity_type, verdict in self.deliver(
+            sender, to=to, type_=type_, ids=ids
+        ):
+            assert verdict.disposition is HandlerDisposition.APPLIED, (
+                activity_type,
+                verdict.reason,
+            )
+            delivered.append(activity_type)
+        return delivered
 
     def replay_ledger(self, replica: str) -> list[str]:
         """Hand *replica* the CASE_MANAGER's ledger broadcast, and only that.
