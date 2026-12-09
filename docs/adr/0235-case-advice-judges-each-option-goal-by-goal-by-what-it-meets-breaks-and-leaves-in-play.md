@@ -126,8 +126,10 @@ Chosen option: "Judge each option desideratum by desideratum, with a state and a
    A participant's view lists only the options that the participant controls, with "ask that participant to take that action" entries where another participant must act.
    For example, when vendors A and B have their fix ready and vendor C does not, C's view lists "create the fix" and the views of A and B do not, and the whole-case view shows that vendor C can create a fix.
    Each outcome records whom it concerns: one vendor, or every vendor for a desideratum of only shared events, such as public before exploit.
-   A view shows a shared desideratum once when every vendor's copy of it reads alike.
-   Each copy is read on that vendor's own projection of the case, so copies can differ, and a view then shows each vendor's copy, so that no vendor's reading is hidden.
+   A view shows a shared desideratum in one row for each reading among the vendors' copies, so it shows the desideratum once when every vendor reads it alike.
+   Each copy is read on that vendor's own projection of the case, so copies can differ.
+   Each row says how many vendors share its reading and names them, so a case with many vendors reads as "73 vendors see this as good, 23 see it as bad", not as a row for each vendor.
+   The rows come best reading first.
 8. **A hindsight mark grades a step by the options open before it.**
    The step is **not beaten** when no open option beat it, or **beaten** when one did, and the mark names that option and the desiderata on which it would have done better.
    Every mark says what the step gained, lost and traded.

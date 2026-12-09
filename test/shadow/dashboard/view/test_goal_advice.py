@@ -12,6 +12,7 @@ from fractions import Fraction
 
 import pytest
 
+from test.measure.advice.cases import CASES
 from test.measure.history.builders import (
     CM,
     OWNER,
@@ -31,10 +32,12 @@ from vultron.measure.advice import (
     Concern,
     GoalJudgment,
     Group,
+    OptionJudgment,
     case_goals,
     vendor_controller,
 )
 from vultron.measure.baselines import (
+    Desideratum,
     Event,
     EventKind,
     VendorDesideratum,
@@ -178,43 +181,102 @@ def test_the_exact_likelihoods_are_shown_only_on_request(
             Fraction(str(row["Chance value"]))
 
 
-@pytest.mark.spec("SHD-03-010", "SHD-03-022")
-def test_copies_of_a_shared_desideratum_that_differ_keep_a_row_each() -> None:
-    """Alike copies are one row; the rows go met, in play, lost, then
-    unknown; copies that differ keep a row each."""
+def _shared_and_own() -> tuple[Desideratum, Desideratum, Desideratum]:
     (shared,) = [d for d in scope_desiderata() if gv.goal_code(d) == "P ≺ X"]
     (own,) = [d for d in scope_desiderata() if gv.goal_code(d) == "F ≺ P"]
     (deployed,) = [d for d in scope_desiderata() if gv.goal_code(d) == "D ≺ P"]
-    half, third = Fraction(1, 2), Fraction(1, 3)
+    return shared, own, deployed
+
+
+def _in_play(
+    desideratum: Desideratum, vendor: int, likelihood: Fraction
+) -> GoalJudgment:
+    return GoalJudgment(
+        VendorDesideratum(desideratum, vendor),
+        _S.IN_PLAY,
+        _S.IN_PLAY,
+        likelihood,
+        likelihood,
+    )
+
+
+@pytest.mark.spec("SHD-03-010", "SHD-03-022")
+def test_copies_of_a_shared_desideratum_that_differ_keep_a_row_each() -> None:
+    """Alike copies are one row for every vendor; the rows go met, in
+    play, lost, then unknown; copies that differ get a row per reading,
+    each naming the vendors that share it, best reading first."""
+    shared, own, deployed = _shared_and_own()
+    half, tenth = Fraction(1, 2), Fraction(1, 10)
     alike = (
-        GoalJudgment(
-            VendorDesideratum(shared, 1), _S.IN_PLAY, _S.IN_PLAY, half, half
-        ),
-        GoalJudgment(
-            VendorDesideratum(shared, 2), _S.IN_PLAY, _S.IN_PLAY, half, half
-        ),
+        _in_play(shared, 1, half),
+        _in_play(shared, 2, half),
         GoalJudgment(VendorDesideratum(own, 1), _S.MET, _S.IN_PLAY),
         GoalJudgment(VendorDesideratum(own, 2), _S.UNKNOWN, _S.UNKNOWN),
         GoalJudgment(VendorDesideratum(deployed, 1), _S.BROKEN, _S.IN_PLAY),
     )
     shown = gv.shown_goals(alike)
-    assert [(s.goal.key, s.every_vendor) for s in shown] == [
-        (VendorDesideratum(own, 1), False),
-        (VendorDesideratum(shared, 1), True),
-        (VendorDesideratum(deployed, 1), False),
-        (VendorDesideratum(own, 2), False),
+    assert [(s.goal.key, s.vendors, s.every_vendor) for s in shown] == [
+        (VendorDesideratum(own, 1), (1,), False),
+        (VendorDesideratum(shared, 1), (1, 2), True),
+        (VendorDesideratum(deployed, 1), (1,), False),
+        (VendorDesideratum(own, 2), (2,), False),
     ]
+    # Vendor 2 reads it unlikely; vendors 1 and 3 read it a toss-up.
     differ = (
-        alike[0],
-        GoalJudgment(
-            VendorDesideratum(shared, 2), _S.IN_PLAY, _S.IN_PLAY, third, half
+        _in_play(shared, 1, half),
+        _in_play(shared, 2, tenth),
+        _in_play(shared, 3, half),
+    )
+    assert [(s.vendors, s.every_vendor) for s in gv.shown_goals(differ)] == [
+        ((1, 3), False),
+        ((2,), False),
+    ]
+
+
+@pytest.mark.spec("SHD-03-022", "SHD-03-023")
+def test_a_reading_counts_exact_numbers_only_when_they_are_shown() -> None:
+    """Two toss-ups with different exact likelihoods read alike, unless
+    the exact numbers are shown."""
+    shared, _, _ = _shared_and_own()
+    copies = (
+        _in_play(shared, 1, Fraction(1, 2)),
+        _in_play(shared, 2, Fraction(2, 5)),
+    )
+    assert [s.vendors for s in gv.shown_goals(copies)] == [(1, 2)]
+    assert [s.vendors for s in gv.shown_goals(copies, exact=True)] == [
+        (1,),
+        (2,),
+    ]
+
+
+@pytest.mark.spec("SHD-03-022")
+def test_a_reading_row_counts_its_vendors_and_names_the_first_few() -> None:
+    """A row of a shared desideratum says how many vendors share its
+    reading, and names them up to the limit."""
+    shared, _, _ = _shared_and_own()
+    count = gv.NAMED_VENDORS + 3
+    vendors = tuple(f"urn:uuid:v{n}" for n in range(1, count + 2))
+    names = {v: f"Vendor {n}" for n, v in enumerate(vendors, start=1)}
+    goals = CaseGoals("urn:uuid:case-1", vendors=vendors)
+    (case,) = [c for c in CASES if c.name == "ready-unready embargo"]
+    judgment = OptionJudgment(
+        case.options[0],
+        (
+            *(
+                _in_play(shared, n, Fraction(1, 2))
+                for n in range(1, count + 1)
+            ),
+            _in_play(shared, count + 1, Fraction(1, 10)),
         ),
     )
-    assert [
-        (s.goal.key.vendor, s.every_vendor) for s in gv.shown_goals(differ)
-    ] == [
-        (1, False),
-        (2, False),
+    rows = gv.goal_rows(judgment, gv.Names(goals, names))
+    assert [(r["For"], r["Vendors"]) for r in rows] == [
+        (
+            ", ".join(f"Vendor {n}" for n in range(1, gv.NAMED_VENDORS + 1))
+            + " and 3 more",
+            count,
+        ),
+        (f"Vendor {count + 1}", 1),
     ]
 
 

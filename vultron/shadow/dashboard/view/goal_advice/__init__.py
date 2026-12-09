@@ -27,8 +27,8 @@ participant to take that action" entry in a participant's view
 (SHD-03-012, SHD-03-018).
 
 Each controller of the joint model is named by the participants that hold
-it (SHD-03-021), and a desideratum of only shared events is shown once
-(SHD-03-022).  Exact likelihoods are shown only on request (SHD-03-023).
+it (SHD-03-021), and a desideratum of only shared events is shown in one
+row per reading (SHD-03-022).  Exact likelihoods are shown only on request (SHD-03-023).
 Nothing here judges, orders or scores an option: the rows keep the
 advice's order.
 """
@@ -63,6 +63,7 @@ from vultron.shadow.dashboard.view.goal_advice.text import (
     GROUP_EMPTY,
     GROUP_NOTES,
     GROUP_TITLES,
+    NAMED_VENDORS,
     NO_CASE_OPTIONS,
     NO_OPTIONS,
     NOBODY_LABEL,
@@ -79,6 +80,7 @@ __all__ = [
     "GROUP_EMPTY",
     "GROUP_NOTES",
     "GROUP_TITLES",
+    "NAMED_VENDORS",
     "NOBODY_LABEL",
     "NOTHING_NEEDED",
     "NO_CASE_OPTIONS",

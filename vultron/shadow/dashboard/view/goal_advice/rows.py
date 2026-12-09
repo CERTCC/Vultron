@@ -50,48 +50,60 @@ from vultron.shadow.dashboard.view.labels import Row
 
 
 class ShownGoal(NamedTuple):
-    """One row of an option's desiderata: one vendor's judgment, or a shared
-    desideratum's once for every vendor.
+    """One row of an option's desiderata: one vendor's judgment, or the
+    vendors whose copies of a shared desideratum read alike.
 
     Fields:
-        goal: The judgment the row shows.
+        goal: The judgment the row shows, the first of its copies.
+        vendors: The vendors the row stands for, by number: the goal's own
+            vendor, or each vendor whose copy reads as *goal* does.
         every_vendor: Whether it stands for every vendor's copy of a
             shared desideratum, all of which agree.
     """
 
     goal: GoalJudgment
+    vendors: tuple[int, ...]
     every_vendor: bool = False
 
 
-def _reading(goal: GoalJudgment) -> tuple[object, ...]:
-    return (goal.state, goal.before, goal.likelihood, goal.chance)
+def _reading(goal: GoalJudgment, exact: bool) -> tuple[object, ...]:
+    """What a row shows of *goal*: its state, zone, mark and change, and
+    its exact numbers when *exact*."""
+    shown = (goal.state, goal.zone, goal.mark, goal.move)
+    return (*shown, goal.likelihood, goal.chance) if exact else shown
 
 
-def shown_goals(goals: Sequence[GoalJudgment]) -> tuple[ShownGoal, ...]:
+def shown_goals(
+    goals: Sequence[GoalJudgment], exact: bool = False
+) -> tuple[ShownGoal, ...]:
     """*goals* as the page lists them: a desideratum of only shared events
-    once, when every vendor's copy of it reads alike, and best state first
-    (SHD-03-010, SHD-03-022).
+    in one row per reading, and best state first (SHD-03-010, SHD-03-022).
 
     Every vendor's copy of a shared desideratum is the same ordering of the
     same events, read on that vendor's projection of the case.  The copies
-    that read alike are one row; copies that differ keep a row each, so no
-    vendor's reading is hidden.  Unknown and not-scored desiderata, which
-    have no rank, come last.  The order is stable inside a rank.
+    that read alike, by what the row shows (and the exact numbers when
+    *exact*), are one row for all of those vendors; a case whose vendors
+    all agree has one row.  Unknown and not-scored desiderata, which have
+    no rank, come last.  The order is stable inside a rank.
     """
-    copies: dict[Desideratum, list[GoalJudgment]] = {}
+    readings: dict[Desideratum, dict[tuple[object, ...], list[GoalJudgment]]]
+    readings = {}
     for goal in goals:
         if is_shared(goal.key.desideratum):
-            copies.setdefault(goal.key.desideratum, []).append(goal)
+            alike = readings.setdefault(goal.key.desideratum, {})
+            alike.setdefault(_reading(goal, exact), []).append(goal)
     rows: list[ShownGoal] = []
     for goal in goals:
-        shared = copies.get(goal.key.desideratum)
+        shared = readings.get(goal.key.desideratum)
         if shared is None:
-            rows.append(ShownGoal(goal))
-        elif len({_reading(g) for g in shared}) == 1:
-            if goal is shared[0]:
-                rows.append(ShownGoal(goal, every_vendor=True))
-        else:
-            rows.append(ShownGoal(goal))
+            rows.append(ShownGoal(goal, (goal.key.vendor,)))
+            continue
+        copies = shared[_reading(goal, exact)]
+        if goal is copies[0]:
+            vendors = tuple(g.key.vendor for g in copies)
+            rows.append(
+                ShownGoal(goal, vendors, every_vendor=len(shared) == 1)
+            )
     return tuple(
         sorted(
             rows,
@@ -113,7 +125,7 @@ def goal_rows(
     does to it.  *exact* adds each in-play desideratum's likelihood and
     chance value as fractions (SHD-03-023)."""
     rows: list[Row] = []
-    for shown in shown_goals(judgment.goals):
+    for shown in shown_goals(judgment.goals, exact):
         goal = shown.goal
         # The state leads: the rows are sorted by it, and the Desiderata
         # table already leads with "Desideratum".
@@ -122,7 +134,8 @@ def goal_rows(
             "Desideratum": goal_label(goal.key.desideratum),
             "For": EVERY_VENDOR
             if shown.every_vendor
-            else names.vendor(goal.key.vendor),
+            else names.vendors(shown.vendors),
+            "Vendors": len(shown.vendors),
             "Events": goal_code(goal.key.desideratum),
             "Zone": "" if goal.zone is None else goal.zone.value,
             "Mark": "" if goal.mark is None else goal.mark.value,

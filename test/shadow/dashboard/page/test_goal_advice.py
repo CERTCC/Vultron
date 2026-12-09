@@ -108,6 +108,7 @@ def test_the_groups_come_in_order_each_option_with_its_tables(
         "State",
         "Desideratum",
         "For",
+        "Vendors",
         "Events",
         "Zone",
         "Mark",

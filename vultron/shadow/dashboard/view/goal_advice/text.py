@@ -41,6 +41,10 @@ GOALS_NOTE = (
 #: Who a desideratum of only shared events is for.
 EVERY_VENDOR = "every vendor"
 
+#: How many vendors a row of a shared desideratum names before it says
+#: how many more share its reading; the row's count names them all.
+NAMED_VENDORS = 5
+
 #: Who must act for an event that no participant chooses.
 NOBODY_LABEL = "nobody (chance)"
 
@@ -98,6 +102,7 @@ __all__ = [
     "GROUP_EMPTY",
     "GROUP_NOTES",
     "GROUP_TITLES",
+    "NAMED_VENDORS",
     "NOBODY_LABEL",
     "NOTHING_NEEDED",
     "NO_CASE_OPTIONS",

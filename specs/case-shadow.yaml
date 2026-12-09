@@ -647,22 +647,32 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      The case shadow tool MUST show a shared desideratum in one row when all
-      vendors' readings agree, and in a row per vendor otherwise.
+      The case shadow tool MUST show a shared desideratum in one row for
+      each distinct reading among the vendors' copies. Each row MUST give
+      how many vendors share that reading, and name them, or the first of
+      them when they are many.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-007
     rationale: >-
       A shared desideratum orders only shared events, such as public
       awareness before an exploit. It concerns every vendor, so one row says
-      it once. Each vendor's copy is read on that vendor's own projection of
-      the case (SHD-03-001), so copies can differ, and a row for each then
-      hides no vendor's reading.
+      it once when all vendors agree. Each vendor's copy is read on that
+      vendor's own projection of the case (SHD-03-001), so copies can
+      differ. One row per reading hides no vendor's reading, and a case of
+      many vendors reads as how many see it one way and how many another,
+      not as a row for each vendor. A reading is what the row shows: the
+      state, zone, mark and change, and the exact numbers when shown.
     verification: >-
       `test/shadow/dashboard/view/test_goal_advice.py::test_each_option_lists_each_desideratum_best_state_first_a_shared_one_once`
-      asserts one row for each shared desideratum of a real case, and
+      asserts one row for each shared desideratum of a real case,
       `test/shadow/dashboard/view/test_goal_advice.py::test_copies_of_a_shared_desideratum_that_differ_keep_a_row_each`
-      asserts a row for each vendor when the copies differ.
+      asserts a row per reading, best first, when two vendors share a
+      reading and a third differs,
+      `test/shadow/dashboard/view/test_goal_advice.py::test_a_reading_counts_exact_numbers_only_when_they_are_shown`
+      asserts what a reading compares, and
+      `test/shadow/dashboard/view/test_goal_advice.py::test_a_reading_row_counts_its_vendors_and_names_the_first_few`
+      asserts each row's count and names.
     stories:
     - story_2026_103
   - id: SHD-03-023

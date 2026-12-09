@@ -187,7 +187,9 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
 - Open an option to see one row for each desideratum: its state, and its zone (likely, toss-up, or unlikely) and its mark against the chance value (=, +, −, ++, or −−) when it is in play.
   The rows start with the best state: met, then in play, then broken and no longer applies, then unknown and not scored.
   **Change** says whether the option meets, raises, breaks, or lowers the desideratum.
-  A desideratum of only shared events, such as Public Awareness before Exploit Public, shows once, for every Vendor.
+  A desideratum of only shared events, such as Public Awareness before Exploit Public, shows one row for each reading among the Vendors.
+  When every Vendor reads it alike, the row is for every Vendor.
+  Otherwise each row names the Vendors that share its reading, and **Vendors** says how many they are.
   Tick **Show exact likelihoods** to add each in-play desideratum's likelihood and its chance value as exact fractions.
 - **What has to go right** lists, for each desideratum that the option leaves in play, the events still needed and who must act.
   In the whole case, the list is sorted by who must act, and events that nobody chooses come last.

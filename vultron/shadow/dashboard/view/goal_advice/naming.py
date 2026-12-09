@@ -36,6 +36,7 @@ from vultron.shadow.dashboard.view.desiderata import (
 )
 from vultron.shadow.dashboard.view.goal_advice.text import (
     EVERY_VENDOR,
+    NAMED_VENDORS,
     NOBODY_LABEL,
 )
 from vultron.shadow.dashboard.view.labels import actor_label
@@ -90,6 +91,14 @@ class Names(NamedTuple):
     def vendor(self, number: int) -> str:
         """Vendor *number* by the participant that is it."""
         return self.participant(self.goals.vendors[number - 1])
+
+    def vendors(self, numbers: Sequence[int]) -> str:
+        """The vendors *numbers* by their participants, the first
+        :data:`NAMED_VENDORS` of them and how many more: ``Vendor A,
+        Vendor B and 3 more``."""
+        named = ", ".join(self.vendor(n) for n in numbers[:NAMED_VENDORS])
+        more = len(numbers) - NAMED_VENDORS
+        return f"{named} and {more} more" if more > 0 else named
 
     def event(self, event: Event) -> str:
         """*event* in words, with its vendor: ``Fix Ready (Vendor)``."""
