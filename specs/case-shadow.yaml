@@ -312,8 +312,9 @@ groups:
     statement: >-
       The report-handling desiderata `Va_i ≺ P`, `Ac_i ≺ P`, `Ac_i ≺ X` and
       `Ac_i ≺ A` MUST be measured with no scope, for every vendor, each scored
-      alone, whether or not its report reaches Valid, in their baselines,
-      their weights, their statuses and the case score alike.
+      alone. This holds whether or not the vendor's report reaches Valid, and it
+      holds alike in their baselines, weights and statuses and in the case
+      score.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-006
@@ -326,19 +327,12 @@ groups:
       A never-entered scope still counts as met (ADR-0182); these four have
       none.
     verification: >-
-      `test/measure/baselines/test_desiderata.py::test_the_report_handling_desiderata_hold_for_every_report`
-      asserts that the four carry no scope and their baselines,
-      `test/measure/standing/test_standing.py::test_a_report_closed_as_invalid_breaks_its_report_handling_desiderata`
-      asserts that an invalid close breaks all four and scores none of them,
-      `test/measure/scoring/test_scope.py::test_publication_after_an_invalid_close_scores_the_report_handling_as_broken`
-      asserts that the case score counts all four as not met after an
-      invalid close and publication, and
-      `test/measure/standing/test_standing.py::test_the_report_handling_status_and_score_agree_on_every_recording`
-      asserts that the status and the score agree on all four over each
-      committed recording, and
-      `test/measure/standing/test_standing.py::test_the_report_handling_status_and_score_agree_off_the_valid_path`
-      asserts the same over the broken and in-play readings no recording
-      reaches.
+      The marked tests check that the four carry no scope and have the
+      recomputed baselines. They check that an invalid close breaks all four
+      and that the case score then counts none of them as met, also after a
+      later publication. They also check that the status and the case score
+      agree on all four over each committed recording and over the broken and
+      in-play readings that no recording reaches.
     stories:
     - story_2026_103
   - id: SHD-03-007
