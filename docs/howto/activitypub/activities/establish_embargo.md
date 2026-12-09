@@ -104,7 +104,7 @@ The receiver uses the EM state of the case (MSM-02).
 4. When you judge that the proposal has carried, send Embargo Proposal Acceptance (EA), `Update(EmbargoEvent{status: ACTIVE})`, as Case Owner, with the proposed `EmbargoEvent` as its `object`, its `status` set to `ACTIVE`, and the case as its `context`.
    Keep the terms of the `EmbargoEvent` as proposed, because the CASE_MANAGER refuses an `Update` that changes a term.
    Name the proposer's own `Invite(EmbargoEvent)` in `inReplyTo`, not the Invite that the CASE_MANAGER relayed to you.
-   The CASE_MANAGER refuses an `Update` whose `inReplyTo` is missing or names no Invite of the proposal (MSM-07-040).
+   The CASE_MANAGER refuses an `Update` whose `inReplyTo` is missing or does not name the proposal (MSM-07-040).
    The case moves to `EM.ACTIVE`.
    Your own consent to the terms is recorded at the same time.
    If you refused the terms in step 3, accept them first with `Accept(Invite(EmbargoEvent))`.

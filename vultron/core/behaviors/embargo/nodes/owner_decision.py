@@ -192,9 +192,9 @@ class OwnerDecisionNamesProposalNode(DataLayerConditionWithPorts):
         if self._named in names:
             return Status.SUCCESS
         held = (
-            f"the Invites that proposed it are {', '.join(sorted(names))}"
+            f"the ids that name it are {', '.join(sorted(names))}"
             if names
-            else "this CASE_MANAGER holds no Invite that proposed it"
+            else "this CASE_MANAGER holds nothing that names it"
         )
         return self._refuse(f"names '{self._named}' in inReplyTo, and {held}")
 
@@ -203,8 +203,8 @@ class OwnerDecisionNamesProposalNode(DataLayerConditionWithPorts):
         return fail_with_reason(
             self,
             f"the decision on embargo '{self._embargo_id}' of case"
-            f" '{self._case_id}' {named}: a decision names, in inReplyTo, an"
-            " Invite that proposed the embargo it decides (MSM-07-040)",
+            f" '{self._case_id}' {named}: a decision names, in inReplyTo, the"
+            " proposal it decides (MSM-07-040)",
         )
 
 

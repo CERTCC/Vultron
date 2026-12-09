@@ -276,12 +276,12 @@ def test_a_proposal_of_which_no_invite_is_held_cannot_be_named(
     factory: Callable[..., as_Activity],
     use_case: Callable[..., Any],
 ) -> None:
-    """With no Invite of the proposal held, any name is refused, not ours.
+    """With nothing held that names the proposal, any name is refused.
 
-    An owner that reported to itself is sent no Invite of the creation-time
-    revision (EP-04-027), so the CASE_MANAGER can hold none.  The decision
-    names nothing the CASE_MANAGER can match, so it is refused with a
-    notice, as any other unmatched name is.
+    The store here holds the open proposal but neither an index entry nor
+    a committed Invite of it.  The decision names nothing the CASE_MANAGER
+    can match, so it is refused with a notice, as any other unmatched name
+    is, and the run does not fail as internal.
     """
     dl, _case_obj, embargo = _store()
     case = _case(dl)
@@ -293,7 +293,7 @@ def test_a_proposal_of_which_no_invite_is_held_cannot_be_named(
     )
 
     assert result.disposition is HandlerDisposition.REFUSED, result.reason
-    assert "holds no Invite that proposed it" in (result.reason or "")
+    assert "holds nothing that names it" in (result.reason or "")
     assert _case(dl).proposed_embargo_ids == [embargo.id_]
     assert _ledger(dl) == []
     assert_only_refusal_notice(dl, refused_id, _OWNER)
