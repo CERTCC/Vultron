@@ -97,13 +97,13 @@ from vultron.measure.advice.judgment import (
     advise_judgments,
     beats,
     better_on,
+    case_desiderata,
     controller,
     is_no_harm,
     judge_option,
     judge_options,
     needed_events,
     vendor_controller,
-    view_desiderata,
 )
 from vultron.measure.advice.shifts import (
     CHANCE_EVENTS,
@@ -191,6 +191,6 @@ __all__ = [
     "scope_shift",
     "unbanded_reason",
     "vendor_controller",
-    "view_desiderata",
+    "case_desiderata",
     "zone",
 ]

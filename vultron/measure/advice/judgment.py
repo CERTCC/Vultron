@@ -13,13 +13,14 @@
 
 """Case advice that judges each open option goal by goal (ADR-0235).
 
-:func:`judge_options` reads, for each open option and each desideratum in
-view, the :class:`~vultron.measure.advice.goals.GoalJudgment` after it,
-and compares the options desideratum by desideratum:
+:func:`judge_options` reads, for each open option and each desideratum of
+the case, the :class:`~vultron.measure.advice.goals.GoalJudgment` after it,
+and compares the options desideratum by desideratum.  Every view judges the
+whole case's desiderata; a view picks only whose options are listed:
 
 * option X **beats** option Y when it ranks at least as high as Y on every
-  desideratum in view and higher on one (:func:`beats`, SHD-03-010);
-* a **no-harm** option meets or raises at least one desideratum in view
+  desideratum of the case and higher on one (:func:`beats`, SHD-03-010);
+* a **no-harm** option meets or raises at least one desideratum of the case
   and breaks or lowers none (:func:`is_no_harm`, SHD-03-011);
 * the advice shows the options that no option beats first, no-harm
   options before trade-offs, and names for each beaten option the options
@@ -222,12 +223,12 @@ def needed_events(
 
 
 class OptionJudgment(NamedTuple):
-    """One open option, judged on each desideratum in view.
+    """One open option, judged on each desideratum of the case.
 
     Fields:
         option: The option.
-        goals: Its judgment on each desideratum in view, in the view's
-            order.
+        goals: Its judgment on each desideratum of the case, in
+            :func:`case_desiderata` order.
         needed: For each desideratum it leaves in play, the events still
             needed, in the order of *goals*.
     """
@@ -291,7 +292,7 @@ def better_on(
 def beats(x: OptionJudgment, y: OptionJudgment) -> bool:
     """Whether *x* beats *y* (SHD-03-010).
 
-    *x* ranks at least as high as *y* on every desideratum in view and
+    *x* ranks at least as high as *y* on every desideratum judged and
     higher on one.  Two options that are each higher on some desideratum
     do not beat each other: they are a trade-off.  An unknown or
     not-scored desideratum is left out.
@@ -311,7 +312,7 @@ def beats(x: OptionJudgment, y: OptionJudgment) -> bool:
 
 
 def is_no_harm(judgment: OptionJudgment) -> bool:
-    """Whether the option meets or raises a desideratum in view and breaks
+    """Whether the option meets or raises a desideratum it is judged on and breaks
     or lowers none (SHD-03-011)."""
     return bool(judgment.gains) and not judgment.gives_up
 
@@ -360,8 +361,8 @@ class CaseJudgment(NamedTuple):
     """The goal-by-goal advice over one case's open options (ADR-0235).
 
     Fields:
-        view: The desiderata in view, each with its vendor, in the order every
-            option's goals list them.
+        desiderata: Every desideratum of the case, each with its vendor, in
+            the order every option's goals list them.
         viewer: The participant whose view the needed events are sorted
             for; ``None`` for the whole case.
         options: Each option's place, no-harm options first, then the other
@@ -369,7 +370,7 @@ class CaseJudgment(NamedTuple):
             options were given inside each group.
     """
 
-    view: tuple[VendorDesideratum, ...]
+    desiderata: tuple[VendorDesideratum, ...]
     viewer: Controller | None
     options: tuple[AdvisedJudgment, ...]
 
@@ -417,41 +418,41 @@ def advise_judgments(
     )
 
 
-def view_desiderata(
-    vendor_count: int, vendors: Iterable[int] | None = None
-) -> tuple[VendorDesideratum, ...]:
-    """The desiderata in view: each scope desideratum of each of *vendors*.
+def case_desiderata(vendor_count: int) -> tuple[VendorDesideratum, ...]:
+    """Every desideratum the case is judged on: each scope desideratum of
+    each vendor, vendor 1 first
+    (:func:`~vultron.measure.baselines.scope_desiderata`).
 
-    *vendors* ``None`` is every vendor of a case of *vendor_count*, vendor 1
-    first (:func:`~vultron.measure.baselines.scope_desiderata`).
+    Every view judges the whole case's desiderata; a view picks only whose
+    options are listed.
 
     Raises:
-        ValueError: a vendor of *vendors* is not one of the case's.
+        ValueError: *vendor_count* is less than one.
     """
-    numbers = range(1, vendor_count + 1) if vendors is None else vendors
-    found = []
-    for number in numbers:
-        if not 1 <= number <= vendor_count:
-            raise ValueError(
-                f"vendor {number} is not one of the case's {vendor_count}"
-            )
-        found += [VendorDesideratum(d, number) for d in scope_desiderata()]
-    return tuple(found)
+    if vendor_count < 1:
+        raise ValueError(
+            f"a case needs at least one vendor, not {vendor_count}"
+        )
+    return tuple(
+        VendorDesideratum(d, number)
+        for number in range(1, vendor_count + 1)
+        for d in scope_desiderata()
+    )
 
 
 def judge_option(
     prefix: CasePrefix,
     option: Option,
-    view: Sequence[VendorDesideratum],
+    desiderata: Sequence[VendorDesideratum],
     unobservable: frozenset[CSEvent] = frozenset(),
 ) -> OptionJudgment:
-    """*option*, judged on each desideratum of *view* (SHD-03-007).
+    """*option*, judged on each of *desiderata* (SHD-03-007).
 
     Each state is the classifier's at *prefix* extended by *option*.
 
     Raises:
-        ValueError: *option* is not a step from ``prefix.state``, or *view*
-            names a vendor the case does not hold.
+        ValueError: *option* is not a step from ``prefix.state``, or
+            *desiderata* names a vendor the case does not hold.
     """
     if option not in case_model(len(prefix.state.vendors)).steps(prefix.state):
         raise ValueError(f"{option.event} is not a step from the case's state")
@@ -460,7 +461,7 @@ def judge_option(
     after_readings = desiderata_readings(after)
     goals = []
     needed: list[NeededEvent] = []
-    for key in view:
+    for key in desiderata:
         if key not in before_readings:
             raise ValueError(
                 f"vendor {key.vendor} is not a vendor of the case"
@@ -481,29 +482,39 @@ def judge_options(
     prefix: CasePrefix,
     options: Iterable[Option] | None = None,
     *,
-    vendors: Iterable[int] | None = None,
     viewer: Controller | None = None,
     unobservable: frozenset[CSEvent] = frozenset(),
 ) -> CaseJudgment:
     """The goal-by-goal advice over *options* from *prefix* (ADR-0235).
 
+    Every option is judged on every desideratum of the case
+    (:func:`case_desiderata`), whoever's view it is.
+
     Args:
         prefix: Where the case stands in its joint model.
-        options: The options to judge and compare; every open option
-            (:func:`~vultron.measure.advice.open_options`) when ``None``.
-        vendors: The vendors whose desiderata are in view; every vendor
-            when ``None`` (:func:`view_desiderata`).
-        viewer: The participant whose view the needed events and asks are
-            sorted for; ``None`` for the whole case.
+        options: The options to judge and compare.  When ``None``, every
+            open option (:func:`~vultron.measure.advice.open_options`) that
+            *viewer* controls, or every open option in the whole case's view.
+        viewer: The participant whose view it is: the needed events are
+            sorted for it, and the asks come from it.  ``None`` is the whole
+            case's view.
         unobservable: The case-state events the case's source cannot
             observe: each desideratum that orders one is unknown
             (CRD-02-005), shown and left out of every comparison.
 
     Raises:
-        ValueError: an option is not a step from ``prefix.state``, or a
-            vendor of *vendors* is not one of the case's.
+        ValueError: an option is not a step from ``prefix.state``.
     """
-    found = open_options(prefix) if options is None else tuple(options)
-    view = view_desiderata(len(prefix.state.vendors), vendors)
-    judgments = [judge_option(prefix, m, view, unobservable) for m in found]
-    return CaseJudgment(view, viewer, advise_judgments(judgments))
+    if options is not None:
+        found = tuple(options)
+    else:
+        found = tuple(
+            m
+            for m in open_options(prefix)
+            if viewer is None or controller(m.event) == viewer
+        )
+    desiderata = case_desiderata(len(prefix.state.vendors))
+    judgments = [
+        judge_option(prefix, m, desiderata, unobservable) for m in found
+    ]
+    return CaseJudgment(desiderata, viewer, advise_judgments(judgments))

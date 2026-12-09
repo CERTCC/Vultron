@@ -42,9 +42,14 @@ _TINY = Fraction(1, 1000)
 
 
 def _reading(
-    value: Fraction | None, entered: Fraction = Fraction(1)
+    value: Fraction | None,
+    entered: Fraction = Fraction(1),
+    settled: bool | None = None,
 ) -> ChanceReading:
-    return ChanceReading(value, entered, expected_outcome(entered, value))
+    """A reading; *settled* is what the history has already decided."""
+    return ChanceReading(
+        value, entered, expected_outcome(entered, value), settled
+    )
 
 
 @pytest.mark.spec("SHD-03-008")
@@ -99,8 +104,22 @@ def test_a_mark_is_equal_only_for_no_change_and_jumps_only_across_the_toss_up(
 @pytest.mark.parametrize(
     ("before", "after", "state"),
     [
-        (_reading(Fraction(1, 2)), _reading(Fraction(1)), _S.MET),
+        (
+            _reading(Fraction(1, 2)),
+            _reading(Fraction(1), settled=True),
+            _S.MET,
+        ),
+        (
+            _reading(Fraction(1, 2)),
+            _reading(Fraction(0), settled=False),
+            _S.BROKEN,
+        ),
         (_reading(Fraction(1, 2)), _reading(Fraction(0)), _S.BROKEN),
+        (
+            _reading(Fraction(1, 2), Fraction(1, 2)),
+            _reading(None, Fraction(0), settled=True),
+            _S.MET,
+        ),
         (_reading(Fraction(1, 2)), _reading(Fraction(3, 4)), _S.IN_PLAY),
         (
             _reading(Fraction(1, 2), Fraction(1, 2)),

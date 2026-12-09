@@ -38,12 +38,13 @@ from vultron.measure.advice.judgment import (
     advise_judgments,
     beats,
     better_on,
+    case_desiderata,
     controller,
     is_no_harm,
     judge_option,
     judge_options,
+    needed_events,
     vendor_controller,
-    view_desiderata,
 )
 from vultron.measure.baselines import (
     ORIGINAL,
@@ -111,7 +112,7 @@ def test_each_option_gives_each_desideratum_in_view_one_of_the_six_states(
     assert {a.option for a in judgment.options} == set(case.options)
     for advised in judgment.options:
         goals = advised.judgment.goals
-        assert [g.key for g in goals] == list(judgment.view)
+        assert [g.key for g in goals] == list(judgment.desiderata)
         for goal in goals:
             assert goal.state in DesideratumStatus
             in_play = goal.state is _S.IN_PLAY
@@ -349,24 +350,43 @@ def test_an_ask_names_the_other_participant_and_its_stakes_and_no_score() -> (
     assert judgment.asks(None) == ()
 
 
-def test_the_view_holds_each_scope_desideratum_of_each_vendor_in_view() -> (
-    None
-):
-    every = view_desiderata(2)
+@pytest.mark.spec("SHD-03-007")
+def test_every_view_judges_every_desideratum_of_the_case() -> None:
+    every = case_desiderata(2)
     assert every == tuple(
         VendorDesideratum(d, v) for v in (1, 2) for d in scope_desiderata()
     )
-    assert view_desiderata(2, [2]) == every[len(scope_desiderata()) :]
-    judgment = judge_options(_CASE.prefix, _CASE.options[:1], vendors=[2])
-    assert {k.vendor for k in judgment.view} == {2}
-    with pytest.raises(ValueError, match="vendor 3"):
-        view_desiderata(2, [3])
+    for viewer in (None, vendor_controller(1), vendor_controller(2)):
+        judgment = judge_options(_CASE.prefix, viewer=viewer)
+        assert judgment.desiderata == every
+        assert all(
+            [g.key for g in a.judgment.goals] == list(every)
+            for a in judgment.options
+        )
+    with pytest.raises(ValueError, match="at least one vendor"):
+        case_desiderata(0)
+
+
+def test_a_participants_view_lists_only_its_own_options() -> None:
+    """Vendor 2 has no fix yet, so its list holds the fix; vendor 1's, whose
+    fix is ready, does not.  The whole case's view lists both."""
+    fix = Event(_K.F, 2)
+    own = judge_options(_CASE.prefix, viewer=vendor_controller(2))
+    other = judge_options(_CASE.prefix, viewer=vendor_controller(1))
+    case = judge_options(_CASE.prefix)
+    assert fix in {a.option.event for a in own.options}
+    assert fix not in {a.option.event for a in other.options}
+    assert fix in {a.option.event for a in case.options}
+    assert all(
+        controller(a.option.event) == vendor_controller(2) for a in own.options
+    )
+    assert {a.option for a in case.options} == set(_CASE.options)
 
 
 def test_an_option_that_is_no_step_from_the_case_is_refused() -> None:
     other = _case("unready-unready no-embargo").options[0]
     with pytest.raises(ValueError, match="not a step"):
-        judge_option(_CASE.prefix, other, view_desiderata(2))
+        judge_option(_CASE.prefix, other, case_desiderata(2))
 
 
 def test_an_option_the_advice_did_not_judge_has_no_place() -> None:
@@ -382,7 +402,7 @@ def test_a_controller_names_its_kind_and_its_vendor() -> None:
 
 
 def test_an_option_judged_for_a_vendor_the_case_lacks_is_refused() -> None:
-    (key,) = view_desiderata(3, [3])[:1]
+    key = case_desiderata(3)[-1]
     with pytest.raises(ValueError, match="vendor 3 is not a vendor"):
         judge_option(_CASE.prefix, _CASE.options[0], [key])
 
@@ -401,3 +421,14 @@ def test_only_a_vendor_controller_names_a_vendor(
 ) -> None:
     with pytest.raises(ValueError, match="vendor"):
         Controller(kind, number)
+
+
+def test_a_desideratum_whose_first_event_has_happened_needs_nothing() -> None:
+    """Vendor 1's fix is in the history, so ``F ≺ P`` for vendor 1 needs no
+    event, whatever state the classifier gives it."""
+    fix = VendorDesideratum(_named(r"$\evF \prec \evP$"), 1)
+    assert needed_events(fix, _CASE.prefix) == ()
+    later = VendorDesideratum(_named(r"$\evF \prec \evP$"), 2)
+    assert [n.event for n in needed_events(later, _CASE.prefix)] == [
+        Event(_K.F, 2)
+    ]

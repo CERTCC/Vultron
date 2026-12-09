@@ -22,7 +22,7 @@ Read [Option Bands Against Pathology Cases](option_bands.md) first: this page us
 
 ## The comparison
 
-For each open option and each desideratum in view, the advice gives the state of the desideratum after the option.
+For each open option and each desideratum of the case, the advice gives the state of the desideratum after the option.
 The state is one of six: met, broken, in play, no longer applies, unknown, or not scored.
 A desideratum in play also gets a likelihood zone and a move mark.
 
@@ -35,7 +35,7 @@ An option **gains** on a desideratum that it meets or raises, and **loses** on o
 A desideratum that no longer applies is neither a gain nor a loss.
 
 Options are compared desideratum by desideratum, in this order: met, likely, toss-up, unlikely, then broken and no longer applies, which are equal.
-Option X **beats** option Y when X is at least as good as Y on every desideratum in view and better on one.
+Option X **beats** option Y when X is at least as good as Y on every desideratum of the case and better on one.
 A **no-harm option** gains on at least one desideratum and loses on none.
 The advice shows the options that no option beats first, the no-harm options before the trade-offs.
 Then it shows each beaten option, with the options that beat it.

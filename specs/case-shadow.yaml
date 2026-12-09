@@ -312,19 +312,21 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      Case advice MUST give each open option, for each desideratum in
-      view, the desideratum's state after the option.
+      Case advice MUST give each open option, for each desideratum of the
+      case, the desideratum's state after the option.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-005
     rationale: >-
       An analyst sees, desideratum by desideratum, what each option
-      secures, breaks and leaves at risk. An unknown desideratum stays
+      secures, breaks and leaves at risk for the case. One participant's
+      view lists only its own options, and judges them on the same
+      desiderata as the whole case's view. An unknown desideratum stays
       unknown after every option, and a desideratum with no reading is not
       scored.
     verification: >-
       `test/measure/advice/test_judgment.py::test_each_option_gives_each_desideratum_in_view_one_of_the_six_states`
-      asserts one state per option and desideratum in view, with a zone
+      asserts one state per option and desideratum of the case, with a zone
       and a mark exactly when it is in play, and
       `test/measure/advice/test_goals.py::test_a_desideratum_with_no_reading_is_not_scored_and_has_no_rank`
       asserts the not-scored state.
@@ -446,7 +448,7 @@ groups:
       Case advice MUST compare options desideratum by desideratum, in the
       order met, likely, toss-up, unlikely, then broken and no longer
       applies ranked equal. Option X beats option Y when X ranks at least
-      as high as Y on every desideratum in view and higher on one.
+      as high as Y on every desideratum of the case and higher on one.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-007
@@ -492,7 +494,7 @@ groups:
       with the no-harm options before the trade-offs. Each beaten option
       follows, with every option that beats it and the desiderata on which
       that option does better. A no-harm option meets or raises a
-      desideratum in view and breaks or lowers none.
+      desideratum of the case and breaks or lowers none.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-010
