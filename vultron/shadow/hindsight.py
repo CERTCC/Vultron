@@ -19,8 +19,9 @@ the case advice open before its entry (#6672).
 step took an option with a band is also graded goal by goal from the same
 point: beaten or not beaten by the options open there, with what it gained
 and lost, and what a trade traded (ADR-0235).  The advice and the point are
-read once per entry, by :func:`~vultron.shadow.analysis.ledger_point_advice` or a caller's reader
-that keeps what it worked out.  Nothing here is written anywhere (SHD-01-003).
+read once per entry, by :func:`~vultron.shadow.analysis.ledger_point_advice`
+or a caller's reader that keeps what it worked out.  Nothing here is written
+anywhere (SHD-01-003).
 """
 
 from __future__ import annotations

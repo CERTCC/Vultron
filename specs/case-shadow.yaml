@@ -2430,10 +2430,9 @@ groups:
     - ADR-0235
     statement: >-
       A beaten or not-beaten mark MUST list the desiderata its step gained
-      and lost, each with its state change. Gained is met or raised to a
-      higher zone, and lost is broken or moved to a lower zone. A step that
-      gained and lost MUST be marked a trade that names what it traded for
-      what.
+      and lost, with their state changes, and name what a trade traded for
+      what. Gained is met or raised to a higher zone, and lost is broken or
+      moved to a lower zone. A trade is a step that gained and lost.
     relationships:
     - rel_type: uses_definition
       spec_id: SHD-03-011
