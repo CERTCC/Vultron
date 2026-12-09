@@ -162,6 +162,7 @@ class PublicStateObservation(BaseModel):
 
     signal: CSEvent
     reporter: NonEmptyString | None = None
+    on_case_status: bool
     basis: PublicStateBasis | None = None
     semantic_type: MessageSemantics
     log_index: int = Field(ge=0)

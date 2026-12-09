@@ -11,14 +11,16 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Hindsight marks that grade nothing because no participant chose the
-step: chance (#6672).
+"""Hindsight marks that grade nothing because no participant of the case
+chose the step under an embargo it agreed to: chance (#6672, ADR-0236).
 
 An exploit made public or attacks observed (X, A) are chance whatever the
 advice, and so is the public becoming aware of the vul (P), unless the
 embargo ended on its own terms at or before that entry (the user's rulings
 D10 and D18).  Only the first publication makes the case public; a later one
-changes no state (D1).
+changes no state (D1).  A P that its publisher's own status states it
+published deliberately is graded by its own rules
+(``test_hindsight_publication.py``); these cases state none.
 """
 
 import pytest
@@ -140,7 +142,8 @@ def test_public_awareness_a_public_exploit_forced_is_chance(
 
 def test_the_vul_becoming_public_with_no_known_publisher_is_chance() -> None:
     """With no public exploit and no embargo that ended on its own terms
-    before it, the ledger cannot tell a publication from a leak (#6732)."""
+    before it, and no publisher stating it published deliberately, the
+    ledger cannot tell a publication from a leak."""
 
     no_advice_wanted = _no_advice_wanted("a chance event reads no advice")
     mark = hindsight_mark(3, _BEFORE, _PUBLIC, no_advice_wanted)

@@ -39,7 +39,10 @@ class HindsightMark(StrEnum):
     SUB_OPTIMAL = "sub-optimal"
     NEUTRAL = "neutral"
     BAD = "bad"
-    #: Grades nothing: an event no participant chooses.
+    #: Grades nothing: an event no participant of the case chose under an
+    #: embargo it agreed to.  Either no participant chose it (an exploit
+    #: made public, attacks observed, a leak), or the participant that
+    #: published had not agreed to the embargo in force (ADR-0236).
     CHANCE = "chance"
     #: Grades nothing: a state change the case advice does not grade, such
     #: as a consent answer, or one with no case advice open before it.
@@ -99,9 +102,27 @@ NO_KNOWN_PUBLISHER = (
     " publication from a leak."
 )
 """Why the public becoming aware of the vul is chance unless an embargo
-ended on its own terms at or before it."""
+ended on its own terms at or before it, when no participant's own status
+states that it published deliberately."""
 
-UNLISTED_CHANCE = "No participant chooses this event."
+BOUND_PUBLISHER = (
+    "The participant that made the vul public stated that it did so"
+    " deliberately, while an embargo it had agreed to was in force."
+)
+"""Why a participant's own deliberate publication, while it is a signatory
+of the embargo in force or has lapsed from it, is bad (ADR-0236)."""
+
+UNBOUND_PUBLISHER = (
+    "The participant that made the vul public stated that it did so"
+    " deliberately, but it had not agreed to the embargo in force."
+)
+"""Why a participant's own deliberate publication, during an embargo it had
+neither agreed to nor lapsed from, is chance (ADR-0236)."""
+
+UNLISTED_CHANCE = (
+    "No participant of the case chooses this event under an embargo it"
+    " agreed to."
+)
 """Why an X or A change the case advice lists no option for grades
 nothing."""
 
@@ -238,6 +259,7 @@ class NarrativeMark(BaseModel):
 
 
 __all__ = [
+    "BOUND_PUBLISHER",
     "CONSENT_ONLY",
     "DID_AS_WELL",
     "FORCED_BY_EXPLOIT",
@@ -248,6 +270,7 @@ __all__ = [
     "NO_STATE_CHANGE",
     "REGISTER_PROBLEM",
     "SHADED",
+    "UNBOUND_PUBLISHER",
     "UNLISTED_CHANCE",
     "HindsightMark",
     "NarrativeMark",

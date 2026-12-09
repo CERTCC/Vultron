@@ -214,7 +214,8 @@ def test_every_basis_and_every_flag_raised_with_none_is_an_observation() -> (
 ):
     """The vendor says it published, the Case Owner saw it, and the
     adoption carries the vendor's basis named by actor id: all three are
-    kept, side by side, with the embargo in force."""
+    kept, side by side, with the embargo in force, and only the adoption is
+    marked as a case status's (ADR-0236)."""
     ledger = _case_with_vendor()
     own = _report(ledger, "Pxa", [basis("P", "SENDER")])
     seen = _report(ledger, "Pxa", None, actor=OWNER)
@@ -225,11 +226,12 @@ def test_every_basis_and_every_flag_raised_with_none_is_an_observation() -> (
     )
     observations = ledger.history().observations
     assert [
-        (o.log_index, o.reporter, o.made_public_by) for o in observations
+        (o.log_index, o.reporter, o.made_public_by, o.on_case_status)
+        for o in observations
     ] == [
-        (own, VENDOR, MadePublicBy.SENDER),
-        (seen, OWNER, MadePublicBy.UNKNOWN),
-        (adoption, CM, MadePublicBy.PARTICIPANT),
+        (own, VENDOR, MadePublicBy.SENDER, False),
+        (seen, OWNER, MadePublicBy.UNKNOWN, False),
+        (adoption, CM, MadePublicBy.PARTICIPANT, True),
     ]
     assert observations[1].basis is None
     assert {o.embargo_id for o in observations} == {EMBARGO}
@@ -281,6 +283,7 @@ def test_an_observation_refuses_a_basis_for_another_flag() -> None:
     with pytest.raises(ValidationError, match="another basis"):
         PublicStateObservation(
             signal=CSEvent.X,
+            on_case_status=True,
             basis=PublicStateBasis(signal=ThreatSignal.P),
             semantic_type=MessageSemantics.ADD_CASE_STATUS_TO_CASE,
             log_index=1,
@@ -289,6 +292,7 @@ def test_an_observation_refuses_a_basis_for_another_flag() -> None:
     with pytest.raises(ValidationError, match="not a public-state signal"):
         PublicStateObservation(
             signal=CSEvent.F,
+            on_case_status=True,
             semantic_type=MessageSemantics.ADD_CASE_STATUS_TO_CASE,
             log_index=1,
             committed_at=datetime.fromisoformat(stamp(1)),

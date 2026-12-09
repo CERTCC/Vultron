@@ -141,7 +141,7 @@ Do not edit by hand: change the case advice and the authored action rules, then 
 | Rule 49 | DEPLOYER | Deploy fix (cs.fix_is_deployed) | agreement | `.FdP.a` · RM DEFERRED, ACCEPTED<br/>`.FdPx.` · RM DEFERRED, ACCEPTED |
 | Rule 49 | DEPLOYER | Deploy fix (cs.fix_is_deployed) | ⚠️ rule disagreement | `.FdPXA` · RM DEFERRED, ACCEPTED |
 | Rule 50 | any | Publish exploit code (cs.exploit_made_public) | unscored rule: not measured: the rule names no desideratum; its reason: Defense, Detection; usually a step of negative value: it costs F≺X and D≺X | `.f.PxA` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED, CLOSED |
-| Rule 51 | any | Publish exploit code (cs.exploit_made_public) | unscored rule: No participant chooses this event; the chance value already counts it. | `.FdPxa` |
+| Rule 51 | any | Publish exploit code (cs.exploit_made_public) | unscored rule: No participant of the case chooses this event under an embargo it agreed to; the chance value already counts it. | `.FdPxa` |
 | Rule 52 | REPORTER, DEPLOYER, COORDINATOR | Notify vendor (cs.vendor_becomes_aware) | agreement | `...px.` · RM START |
 | Rule 53 | REPORTER, DEPLOYER, COORDINATOR | Notify vendor (cs.vendor_becomes_aware) | unscored rule: not measured: this step happens anyway | `...P..` · RM START |
 | Rule 54 | any | Escalate deployment priority | unscored rule: the action changes no state here | `.FdP..` |

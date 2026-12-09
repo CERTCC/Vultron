@@ -470,11 +470,12 @@ def test_the_advice_for_a_prefix_reads_its_entries_alone() -> None:
 
 def test_the_case_made_public_before_its_embargo_ended_is_chance() -> None:
     """The user's rulings for #6672: P means the public is aware, not that
-    anyone published, and the ledger cannot tell a publication from a leak
-    (#6732).  This case goes public while its embargo is still in force, so
-    its line is chance; only after an embargo that ended on its own terms
-    is the vul becoming public graded as a publication
-    (``test/measure/advice/test_hindsight.py``)."""
+    anyone published.  This case goes public while its embargo is still in
+    force, and its publisher states no "how", so the ledger cannot tell a
+    publication from a leak and its line is chance; only after an embargo
+    that ended on its own terms, or by a publisher's own deliberate
+    statement (``test/measure/advice/test_hindsight_publication.py``), is
+    the vul becoming public graded as a publication."""
     reading = _rv()
     narrative = analyse(reading).narrative
     marks = narrative_marks(reading)

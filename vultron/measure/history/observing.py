@@ -105,9 +105,12 @@ class ObservationKeeper:
         reporter: str | None,
         bases: list[PublicStateBasis],
         newly_raised: list[CSEvent],
+        *,
+        on_case_status: bool = False,
     ) -> None:
-        """Keep each basis a status states, and each flag it newly raises
-        with none stated, as an observation (CEH-04-022)."""
+        """Keep each basis a participant's own status states, and each flag
+        it newly raises with none stated, as an observation (CEH-04-022);
+        a case status's with *on_case_status*."""
         for signal in THREAT_SIGNALS:
             stated = bases_stated_for(bases, signal)
             if not stated and signal not in newly_raised:
@@ -125,6 +128,7 @@ class ObservationKeeper:
                     PublicStateObservation(
                         signal=signal,
                         reporter=reporter,
+                        on_case_status=on_case_status,
                         basis=basis,
                         semantic_type=entry.semantic_type,
                         log_index=entry.log_index,
@@ -133,3 +137,15 @@ class ObservationKeeper:
                         embargo_id=entry.in_force_before,
                     )
                 )
+
+    def observe_case_status(
+        self,
+        entry: ObservedEntry,
+        reporter: str | None,
+        bases: list[PublicStateBasis],
+        newly_raised: list[CSEvent],
+    ) -> None:
+        """Keep a case status's observations, as :meth:`observe` does: its
+        *reporter* is its author, the CASE_MANAGER, relaying what it
+        adopted (RSH-09-018)."""
+        self.observe(entry, reporter, bases, newly_raised, on_case_status=True)
