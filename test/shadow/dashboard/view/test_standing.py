@@ -136,19 +136,15 @@ def _vendor_after(*steps: Event) -> ParticipantStanding:
 def test_a_tally_counts_desiderata_that_no_longer_apply_only_when_one_does() -> (
     None
 ):
-    """A report closed as invalid leaves its valid-report desiderata behind,
-    so the tally counts them; a report still to be judged shows no such
-    count."""
+    """A vul public before any embargo leaves ``F_i ≺ Ex_own`` behind, as no
+    embargo can then end on its own terms, so the tally counts it; a case
+    with no public awareness yet shows no such count."""
     gone = view.DESIDERATUM_BADGES[DesideratumStatus.NO_LONGER_APPLIES]
     icon = gone.split()[0]
-    closed = _vendor_after(
-        Event(EventKind.V, 1),
-        Event(EventKind.INVALIDATED, 1),
-        Event(EventKind.CLOSED, 1),
-    )
+    public = _vendor_after(Event(EventKind.V, 1), Event(EventKind.P))
     aware = _vendor_after(Event(EventKind.V, 1))
-    (closed_row, aware_row) = view.participant_rows([closed, aware], NAMES)
-    assert f"{icon} 4" in str(closed_row["Desiderata"])
+    (public_row, aware_row) = view.participant_rows([public, aware], NAMES)
+    assert f"{icon} 1" in str(public_row["Desiderata"])
     assert icon not in str(aware_row["Desiderata"])
     in_play = view.DESIDERATUM_BADGES[DesideratumStatus.IN_PLAY].split()[0]
     assert f"{in_play} " in str(aware_row["Desiderata"])

@@ -80,9 +80,9 @@ def expected_outcome(entered: Fraction, value: Fraction | None) -> Fraction:
     """``(1 − entered) · 1 + entered · value``: a scope never entered counts as met.
 
     A case is not marked down for not taking a path that would have put it
-    in scope: a validation-scoped desideratum of a report never validated
-    counts as met.  A ``None`` value means the scope is unreachable, so it
-    reads as ``1``.
+    in scope: a desideratum scoped to an embargo that ends on its own terms
+    counts as met in a case whose embargo never does.  A ``None`` value
+    means the scope is unreachable, so it reads as ``1``.
     """
     held = Fraction(1) if value is None else value
     return (1 - entered) + entered * held
