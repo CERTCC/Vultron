@@ -40,7 +40,7 @@ from pydantic import (
     model_validator,
 )
 
-from vultron.measure.baselines import Theme
+from vultron.measure.baselines import ChanceReading, Theme, conditional_value
 from vultron.measure.sequences import CaseStatePrefix
 from vultron.primitives import NonEmptyString
 
@@ -61,6 +61,13 @@ class TermScore(BaseModel):
             (:func:`~vultron.measure.baselines.expected_outcome`): 1 once
             the record meets it or leaves its scope for good, 0 once the
             record fails it.
+        entered: The chance, from where the case stands, that the walk
+            enters its scope: 1 for a desideratum with no scope, 0 once no
+            end the walk can reach enters it.
+        settled: What the record has already decided: ``True`` once it
+            meets the desideratum's ordering, ``False`` once it breaks it,
+            ``None`` while it has decided neither
+            (:class:`~vultron.measure.baselines.ChanceReading`).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -70,6 +77,8 @@ class TermScore(BaseModel):
     vendors: tuple[NonEmptyString, ...] = ()
     weight: Fraction
     met: Fraction
+    entered: Fraction
+    settled: bool | None
 
     @model_validator(mode="after")
     def _is_a_weighted_chance(self) -> TermScore:
@@ -78,9 +87,44 @@ class TermScore(BaseModel):
             problems.append(f"weight {self.weight} is not in [0, 1]")
         if not 0 <= self.met <= 1:
             problems.append(f"probability {self.met} is not in [0, 1]")
+        if not 0 <= self.entered <= 1:
+            problems.append(
+                f"chance of entering the scope {self.entered} is not in [0, 1]"
+            )
+        elif self.met < 1 - self.entered:
+            problems.append(
+                f"probability {self.met} is less than the chance"
+                f" {1 - self.entered} that the scope is never entered,"
+                " which counts as met"
+            )
+        if self.settled is True and self.met != 1:
+            problems.append(
+                f"probability {self.met} is not 1, though the record meets it"
+            )
+        if self.settled is False and self.met != 1 - self.entered:
+            problems.append(
+                f"probability {self.met} is not {1 - self.entered}, the chance"
+                " the scope is never entered, though the record breaks it"
+            )
         if problems:
             raise ValueError("; ".join(problems))
         return self
+
+    @property
+    def reading(self) -> ChanceReading:
+        """The walk's reading the term was scored from.
+
+        Its conditional value is the chance the desideratum is met among
+        the ends that enter its scope, ``None`` when none does: the expected
+        outcome :attr:`met` with the never-entered share taken out
+        (:func:`~vultron.measure.baselines.conditional_value`).
+        """
+        return ChanceReading(
+            value=conditional_value(self.entered, self.met),
+            entered=self.entered,
+            outcome=self.met,
+            settled=self.settled,
+        )
 
     @computed_field
     @property

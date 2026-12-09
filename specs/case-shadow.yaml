@@ -252,6 +252,60 @@ groups:
       asserts the page shows it and no caption says "darkest".
     stories:
     - story_2026_103
+  - id: SHD-03-005
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      The case shadow tool MUST mark each desideratum of a vendor's scope with
+      one of six states. The states are met, broken, in play, no longer
+      applies, unknown and not scored.
+    rationale: >-
+      A case's standing and case advice use one list of states, so "met"
+      means the same thing on every page (ADR-0235).
+    verification: >-
+      `test/measure/standing/test_standing.py::test_the_status_has_exactly_the_six_states_of_adr_0235`
+      asserts the six states, and
+      `test/shadow/dashboard/view/test_labels.py::test_every_state_and_status_has_a_badge`
+      asserts the shadow shows a badge for each.
+    stories:
+    - story_2026_103
+  - id: SHD-03-006
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      A scored desideratum's state MUST be read from its history first. It is
+      met once its first event has come before its second. It is broken once
+      its second event has come first or with the first. Otherwise the ends
+      the vendor's walk can still reach decide it. It no longer applies when
+      no end enters its scope. It is broken when some end enters its scope and
+      no end meets it. Otherwise it is in play.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-005
+    rationale: >-
+      An event cannot be undone, so an ordering the history has settled holds
+      in every future, whatever their scope (maintainer, 2026-12-09, #7131):
+      once the vul is public, nothing that had to come first can. A
+      desideratum neither event has settled, whose scope the case can no
+      longer enter, is neither met nor broken. A case score still counts it
+      as met (ADR-0182), a scoring rule, not a state. Ties are read as the
+      walk reads them, so the status agrees with the score.
+    verification: >-
+      `test/measure/standing/test_standing.py::test_a_desideratums_state_is_read_from_its_history_then_its_ends`
+      asserts each state, the mixed "meet or never enter" case among them,
+      `test/measure/standing/test_standing.py::test_a_fix_ready_before_any_embargo_meets_its_exit_desideratum`
+      asserts that a settled ordering is met with its scope still open, and
+      `test/measure/standing/test_standing.py::test_a_report_closed_as_invalid_leaves_its_valid_desiderata_behind`
+      asserts that a desideratum that no longer applies still scores as met,
+      and
+      `test/measure/standing/test_standing.py::test_publication_after_an_invalid_close_breaks_what_it_came_before`
+      asserts that a history-broken desideratum outside its scope is broken.
+    stories:
+    - story_2026_103
 - id: SHD-04
   title: Live Vultron Case Reader
   specs:

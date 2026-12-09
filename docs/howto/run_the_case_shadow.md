@@ -125,8 +125,8 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
 - The top row shows the case's embargo state and its public state: whether the public is aware, whether an exploit is public, and whether attacks are observed.
   Below it, each of the two states is marked on a small map of its state machine, so you can see where the case could go next.
 - **Participants** lists each participant with its roles and its report state.
-  For a Vendor, it also shows the [Vendor Fix Path](../reference/glossary.md#cs-model-details) (vendor aware, fix ready, fix deployed) and a count of the desiderata met (✅), broken (❌), and still open (⏳).
-  The count also shows the desiderata it cannot know (❔) when the source cannot observe an event, and those it cannot score (▫️) when the Vendor's case stands in no state of the chance model.
+  For a Vendor, it also shows the [Vendor Fix Path](../reference/glossary.md#cs-model-details) (vendor aware, fix ready, fix deployed) and a count of the desiderata met (✅), broken (❌), and in play (⏳).
+  The count also shows the desiderata that no longer apply (➖) when the case's path leaves them without a case to answer, those it cannot know (❔) when the source cannot observe an event, and those it cannot score (▫️) when the Vendor's case stands in no state of the chance model.
   For a Vendor with desiderata it cannot score, **Not scored because** names the rule of the chance model that the Vendor's case breaks.
   Below the table, one tab for each participant marks its report state and its vendor fix path on the maps of their state machines.
   Hover over a state or an arrow on a map to read it in words.
@@ -134,8 +134,9 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
 - **Desiderata** lists in words each [desideratum](../topics/measuring_cvd/what_makes_a_case_go_well.md#a-desideratum) that case advice weighs, with a status column and a margin column for each Vendor.
   These are the desiderata of every theme in the catalog of [What Makes a Case Go Well](../topics/measuring_cvd/what_makes_a_case_go_well.md#the-catalog), the twelve of the 2021 report among them.
   Each group of equivalent desiderata shows once, under its first: Embargo Start before Public Awareness also stands for Embargo Start before Exploit Public and before Attacks Observed.
-  A desideratum that applies only on some paths shows as met when the case can no longer take such a path, as the case score counts it.
-  For example, Report Acceptance before Public Awareness applies only to a report that reaches Valid, so it shows as met for a report that the Vendor closes before it reaches Valid.
+  A desideratum that applies only on some paths shows as no longer applies (➖) when the case can no longer take such a path, unless its events have already met or broken it.
+  The case score counts such a desideratum as met, even once its events have broken it.
+  For example, Report Acceptance before Public Awareness applies only to a report that reaches Valid, so it no longer applies to a report that the Vendor closes before it reaches Valid, until public awareness breaks it.
   Every Vendor's fix before public awareness is each Vendor's Fix Ready before Public Awareness row.
   The table leaves out the contested desideratum that every Vendor is aware before any fix is ready, because case advice does not use it.
   The margin column shows how long from the desideratum's first event to its second, by each ledger entry's commit stamp, as [Margins and Intervals](../topics/measuring_cvd/margins_and_intervals.md) defines the margin.
