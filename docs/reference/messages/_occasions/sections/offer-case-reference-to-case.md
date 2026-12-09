@@ -2,7 +2,7 @@
 
 ## Offer case reference to case { #offer-case-reference-to-case }
 
-Offers the act itself: an `Add` carrying the reference object, with its id and its `url` Link, and the case as the `Add`'s target.
+Offers the act itself: an `Add` carrying the reference object, with its id, its `url` Link and its resource's `visibility`, and the case as the `Add`'s target.
 
 === "Details"
 
@@ -12,7 +12,7 @@ Offers the act itself: an `Add` carrying the reference object, with its id and i
     - **Sent by:** an active participant
     - **Mapping status:** [none](../../index.md#mapping-status)
 
-    The CASE_MANAGER records the offer and decides it: it answers with an `Accept` when it admits the offer and a `Reject` when it declines it. An offer from a sender that is not an active participant is refused: an inert or removed participant is told why, and anyone else gets no answer.
+    The CASE_MANAGER records the offer and decides it: it answers with an `Accept` when it admits the offer and a `Reject` when it declines it. An offer from a sender that is not an active participant is refused: an inert or removed participant is told why, and anyone else gets no answer. An admitted reference keeps its visibility as offered. Its Link may name a Note of the case.
 
 === "Example activity"
 

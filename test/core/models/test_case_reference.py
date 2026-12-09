@@ -25,6 +25,7 @@ from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAGS,
     CaseReference,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.registry import CORE_VOCABULARY
 
@@ -34,7 +35,11 @@ _VENDOR_ADVISORY = f"{CASE_REFERENCE_REL_NAMESPACE}vendor-advisory"
 
 
 def _ref(**link: object) -> CaseReference:
-    return make(CaseReference, url={"href": _HREF, **link})
+    return make(
+        CaseReference,
+        url={"href": _HREF, **link},
+        visibility="public_not_disclosing",
+    )
 
 
 def _errors(exc: ValidationError) -> list[tuple[tuple[int | str, ...], str]]:
@@ -60,7 +65,12 @@ class TestCaseReferenceIsAnObject:
 
     def test_name_optional(self) -> None:
         assert _ref().name is None
-        named = make(CaseReference, url={"href": _HREF}, name="Advisory")
+        named = make(
+            CaseReference,
+            url={"href": _HREF},
+            name="Advisory",
+            visibility="public_not_disclosing",
+        )
         assert named.name == "Advisory"
 
 
@@ -70,23 +80,31 @@ class TestUrlIsALink:
     @pytest.mark.spec("CM-05-005")
     def test_url_required(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
-            make(CaseReference)
+            make(CaseReference, visibility="public_not_disclosing")
         assert _errors(exc_info.value) == [(("url",), "missing")]
 
     @pytest.mark.spec("CM-05-005")
     def test_href_required(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
-            make(CaseReference, url={"name": "No target"})
+            make(
+                CaseReference,
+                url={"name": "No target"},
+                visibility="public_not_disclosing",
+            )
         assert _errors(exc_info.value) == [(("url", "href"), "missing")]
 
     def test_href_must_be_non_empty(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
-            make(CaseReference, url={"href": ""})
+            make(
+                CaseReference,
+                url={"href": ""},
+                visibility="public_not_disclosing",
+            )
         assert _errors(exc_info.value) == [(("url", "href"), "value_error")]
 
     def test_bare_string_url_refused(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
-            make(CaseReference, url=_HREF)
+            make(CaseReference, url=_HREF, visibility="public_not_disclosing")
         assert _errors(exc_info.value) == [(("url",), "model_type")]
 
     @pytest.mark.spec("CM-05-004")
@@ -123,7 +141,11 @@ class TestUrlIsALink:
 
     def test_link_refuses_other_keys(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
-            make(CaseReference, url={"href": _HREF, "width": 3})
+            make(
+                CaseReference,
+                url={"href": _HREF, "width": 3},
+                visibility="public_not_disclosing",
+            )
         assert _errors(exc_info.value) == [
             (("url", "width"), "extra_forbidden")
         ]
@@ -253,10 +275,85 @@ class TestTagsFieldIsGone:
         with pytest.raises(ValidationError) as exc_info:
             CaseReference.model_validate(
                 with_times(
-                    CaseReference, {"url": {"href": _HREF}, "tags": ["patch"]}
+                    CaseReference,
+                    {
+                        "url": {"href": _HREF},
+                        "tags": ["patch"],
+                        "visibility": "public_not_disclosing",
+                    },
                 )
             )
         assert _errors(exc_info.value) == [(("tags",), "extra_forbidden")]
+
+
+class TestVisibility:
+    """A reference states its resource's visibility in one field (ADR-0228)."""
+
+    @pytest.mark.spec("CM-05-022")
+    @pytest.mark.parametrize("visibility", list(CaseReferenceVisibility))
+    def test_visibility_is_kept_as_stated(
+        self, visibility: CaseReferenceVisibility
+    ) -> None:
+        ref = make(CaseReference, url={"href": _HREF}, visibility=visibility)
+        dumped = ref.model_dump(by_alias=True, mode="json")
+        assert dumped["visibility"] == visibility.value
+        assert CaseReference.model_validate(dumped).visibility is visibility
+
+    @pytest.mark.spec("CM-05-022")
+    def test_the_three_values_are_spelled_as_the_wire_states_them(
+        self,
+    ) -> None:
+        assert [e.value for e in CaseReferenceVisibility] == [
+            "private",
+            "public_not_disclosing",
+            "public_disclosing",
+        ]
+
+    @pytest.mark.spec("CM-05-022")
+    @pytest.mark.parametrize(
+        ("visibility", "public"),
+        [
+            (CaseReferenceVisibility.PRIVATE, False),
+            (CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING, True),
+            (CaseReferenceVisibility.PUBLIC_DISCLOSING, True),
+        ],
+    )
+    def test_only_private_is_not_public(
+        self, visibility: CaseReferenceVisibility, public: bool
+    ) -> None:
+        assert visibility.is_public is public
+
+    @pytest.mark.spec("CM-05-023")
+    def test_a_reference_without_visibility_is_refused(self) -> None:
+        with pytest.raises(ValidationError) as exc_info:
+            make(CaseReference, url={"href": _HREF})
+        assert _errors(exc_info.value) == [(("visibility",), "missing")]
+
+    @pytest.mark.spec("CM-05-023")
+    @pytest.mark.parametrize("value", ["public", "maybe", True, ""])
+    def test_a_value_outside_the_three_is_refused(self, value: object) -> None:
+        with pytest.raises(ValidationError) as exc_info:
+            make(CaseReference, url={"href": _HREF}, visibility=value)
+        assert _errors(exc_info.value) == [(("visibility",), "enum")]
+
+    @pytest.mark.spec("CM-05-022")
+    def test_the_old_two_markers_are_refused(self) -> None:
+        with pytest.raises(ValidationError) as exc_info:
+            CaseReference.model_validate(
+                with_times(
+                    CaseReference,
+                    {
+                        "url": {"href": _HREF},
+                        "visibility": "private",
+                        "public": True,
+                        "disclosesVul": False,
+                    },
+                )
+            )
+        assert sorted(_errors(exc_info.value)) == [
+            (("disclosesVul",), "extra_forbidden"),
+            (("public",), "extra_forbidden"),
+        ]
 
 
 class TestWireAlias:

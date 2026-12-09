@@ -11,7 +11,7 @@ description: >
 related_specs:
   - specs/architecture.yaml (ARCH-10-001, ARCH-12-001, ARCH-12-003, ARCH-15-001,
     ARCH-15-002, ARCH-15-004, ARCH-18-005, ARCH-20-008, ARCH-21-001 through ARCH-21-004,
-    ARCH-25-002, ARCH-25-003)
+    ARCH-21-010, ARCH-25-002, ARCH-25-003)
   - specs/case-management.yaml (CM-01-001, CM-18-005, CM-23-001, CM-27-001
     through CM-27-003, CM-31-001)
   - specs/case-ledger-processing.yaml (CLP-07-002)
@@ -142,6 +142,8 @@ case.case_participants.append(wire_obj)                 # accepted
 The two remedies close different doors:
 
 - `validate_assignment=True` closes assignment. It does nothing for `append`.
+  A refused assignment keeps the field's earlier value, because Pydantic alone
+  leaves the refused value in place (ARCH-21-010, `ValidatedAssignmentMixin`).
 - `append` is closed by prohibition plus canonical mutators plus a ratchet
   (CM-27-001): `add_case_status()` (CM-27-003), `add_participant_status()`
   (PRM-03-003), `add_participant()`. The roster has no deleting mutator: removal

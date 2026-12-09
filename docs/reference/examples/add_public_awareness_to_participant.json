@@ -50,7 +50,8 @@
                 ]
               },
               "published": "2026-06-01T19:12:00.000000+00:00",
-              "updated": "2026-06-01T19:12:00.000000+00:00"
+              "updated": "2026-06-01T19:12:00.000000+00:00",
+              "visibility": "public_not_disclosing"
             }
           ]
         }
@@ -68,7 +69,7 @@
       "verificationMethod": "https://vultron.example/organizations/finder#main-key",
       "proofPurpose": "assertionMethod",
       "created": "2026-06-01T19:12:00.000000+00:00",
-      "proofValue": "z2Co2kP6HRdhS38xM8XskaXZ5PqWo2M5s9oPdbaXHQCvGtdFRYNAQDAKedBLSyJokxxmgqPKLpwydat9VkzArxDKw"
+      "proofValue": "z5j9LRRF3SiVVAsMxQ3NUwMVRrRwa7uiysHVDxHsrn8DtPhLeKqxMN7dPR5kKswPeqbwXThuhgxxwJ6pL28e6zRET"
     }
   },
   "proof": {
@@ -82,6 +83,6 @@
     "verificationMethod": "https://vultron.example/organizations/finder#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z37uY4mtGxsteFZYChCjnZ4xrqeeXHCJhofvM7gk8QBfk4oCDKcCVnxRkeUzKGXrqSfofZ3faTYozsJUFZvTf8BCm"
+    "proofValue": "z48FSURYjEuuvVCtb4ZQRjs7b6kwdYqDzKMA8AAP47KKBMGcwqRtDdGKcz7B7BGE9tYsjYnWXFUGrtFgyMLVddQ3z"
   }
 }

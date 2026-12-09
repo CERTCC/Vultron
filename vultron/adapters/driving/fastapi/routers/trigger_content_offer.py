@@ -281,10 +281,13 @@ def trigger_add_product_status(
     summary="Offer the case a new case reference.",
     description=(
         "Queues Offer(Add(CaseReference)[target=VulnerabilityCase]), the "
-        "proposed reference with its id and its url Link, addressed to the "
-        "case's CASE_MANAGER alone (CM-34-003, PCR-08-001).  The CASE_MANAGER"
+        "proposed reference with its id, its url Link and its resource's "
+        "visibility, addressed to the case's CASE_MANAGER alone (CM-34-003, "
+        "PCR-08-001).  The body states ``visibility``: ``private``, "
+        "``public_not_disclosing`` or ``public_disclosing``.  The CASE_MANAGER"
         " admits or declines it.  Returns 422 and queues nothing when the "
-        "actor is not an active participant of the case (CM-34-009)."
+        "body states no valid ``visibility`` (CM-05-023), or when the actor is "
+        "not an active participant of the case (CM-34-009)."
     ),
     operation_id="actors_trigger_offer_case_reference_to_case",
     response_model=ActivityResult,
@@ -308,6 +311,7 @@ def trigger_offer_case_reference_to_case(
             case_id=body.case_id,
             url=body.url,
             name=body.name,
+            visibility=body.visibility,
         ),
         dispatcher=dispatcher,
         dl=actor_dl,
