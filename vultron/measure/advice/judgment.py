@@ -27,10 +27,11 @@ whole case's desiderata; a view picks only whose options are listed:
   that beat it and the desiderata on which they do better
   (:attr:`CaseJudgment.options`, SHD-03-011).
 
-Each option also says what has to go right (:class:`NeededEvent`,
-SHD-03-012): for each desideratum it leaves in play, the event still
-needed, with who controls it, and an :class:`Ask` for each one another
-participant controls.  An ask carries its stakes and no score.
+Each option also says what has to go right
+(:class:`~vultron.measure.advice.needed.NeededEvent`, SHD-03-012): for each
+desideratum it leaves in play, the event still needed, with who controls it
+(:mod:`.needed`), and an :class:`~vultron.measure.advice.needed.Ask` for each
+one another participant controls.  An ask carries its stakes and no score.
 
 This module sits beside the bands of ADR-0200 (:mod:`.bands`), which stay
 until the new comparison is checked; it reads the joint walk itself, not
@@ -40,7 +41,6 @@ the outcome shifts.  It writes nothing (CEH-01-002).
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
 from enum import StrEnum
 from typing import NamedTuple
 
@@ -51,10 +51,17 @@ from vultron.measure.advice.goals import (
     GoalJudgment,
     judge_goal,
 )
-from vultron.measure.advice.shifts import CHANCE_EVENTS, open_options
+from vultron.measure.advice.needed import (
+    Ask,
+    Concern,
+    Controller,
+    NeededEvent,
+    controller,
+    needed_events,
+)
+from vultron.measure.advice.shifts import open_options
 from vultron.measure.baselines import (
     Event,
-    EventKind,
     JointState,
     Step,
     VendorDesideratum,
@@ -66,160 +73,6 @@ from vultron.measure.baselines.values import CasePrefix, case_model
 
 type Option = Step[JointState, Event]
 """An open option: one step of the case's joint model."""
-
-
-class ControllerKind(StrEnum):
-    """The three kinds of controller of an event (SHD-03-012)."""
-
-    #: A vendor's own report handling, fix and deployment.
-    VENDOR = "vendor"
-    #: A step the case's coordinator takes: a notice to a vendor,
-    #: publication, or a step of the embargo.
-    COORDINATOR = "coordinator"
-    #: An event that no participant chooses (:data:`.CHANCE_EVENTS`).
-    NOBODY = "nobody"
-
-
-@dataclass(frozen=True)
-class Controller:
-    """Who controls an event: one vendor, the coordinator, or nobody.
-
-    *vendor* is set exactly for a vendor, numbered as in
-    :attr:`.JointState.vendors`.
-    """
-
-    kind: ControllerKind
-    vendor: int | None = None
-
-    def __post_init__(self) -> None:
-        """Refuse a vendor number on any controller but a vendor
-        (ARCH-10-001).
-
-        Raises:
-            ValueError: a vendor has no number of 1 up, or another
-                controller has one.
-        """
-        if self.kind is ControllerKind.VENDOR:
-            if self.vendor is None or self.vendor < 1:
-                raise ValueError("a vendor controller names its vendor from 1")
-        elif self.vendor is not None:
-            raise ValueError(f"the {self.kind} names no vendor")
-
-    @property
-    def is_participant(self) -> bool:
-        """Whether a participant controls the event, so it can be asked."""
-        return self.kind is not ControllerKind.NOBODY
-
-    def __str__(self) -> str:
-        if self.vendor is None:
-            return self.kind.value
-        return f"{self.kind.value} {self.vendor}"
-
-
-COORDINATOR = Controller(ControllerKind.COORDINATOR)
-"""The case's coordinator."""
-
-NOBODY = Controller(ControllerKind.NOBODY)
-"""No participant: a chance event."""
-
-
-def vendor_controller(number: int) -> Controller:
-    """Vendor *number*, numbered as in :attr:`.JointState.vendors`."""
-    return Controller(ControllerKind.VENDOR, number)
-
-
-def controller(event: Event) -> Controller:
-    """Who controls *event* in the case's joint model.
-
-    Nobody controls a chance event.  A vendor controls its own events but
-    its notice, ``V``, which reaches it from the coordinator; the
-    coordinator controls publication and every embargo step.
-    """
-    if event.kind in CHANCE_EVENTS:
-        return NOBODY
-    if event.vendor is not None and event.kind is not EventKind.V:
-        return vendor_controller(event.vendor)
-    return COORDINATOR
-
-
-class Concern(StrEnum):
-    """Who controls a needed event, as the participant in view sees it."""
-
-    IN_VIEW = "the participant in view"
-    OTHER = "another participant"
-    NOBODY = "nobody"
-
-
-class NeededEvent(NamedTuple):
-    """One event an in-play desideratum still needs, to be met.
-
-    Fields:
-        goal: The desideratum and its vendor.
-        event: The event that has to happen.
-        ahead_of: The event it has to happen before.
-        controller: Who controls *event*.
-    """
-
-    goal: VendorDesideratum
-    event: Event
-    ahead_of: Event
-    controller: Controller
-
-    def concern(self, viewer: Controller | None) -> Concern:
-        """Whom *event* is up to, seen by *viewer*.
-
-        In the whole case's view, *viewer* ``None``, every participant is
-        in view, so no event is another participant's.
-        """
-        if not self.controller.is_participant:
-            return Concern.NOBODY
-        if viewer is None or viewer == self.controller:
-            return Concern.IN_VIEW
-        return Concern.OTHER
-
-
-class Ask(NamedTuple):
-    """An "ask that participant to take that action" entry (SHD-03-012).
-
-    Fields:
-        participant: The participant to ask.
-        event: The action to ask for.
-        stakes: The desiderata the action would meet or raise, each with the
-            vendor it is for.  The ask has no score of its own.
-    """
-
-    participant: Controller
-    event: Event
-    stakes: tuple[VendorDesideratum, ...]
-
-
-def _for_vendor(event: Event, number: int) -> Event:
-    """A desideratum's vendor-1 *event* as vendor *number*'s."""
-    return event if event.vendor is None else event._replace(vendor=number)
-
-
-def _seen(prefix: CasePrefix) -> frozenset[Event]:
-    return frozenset(e for step in prefix.history for e in step)
-
-
-def needed_events(
-    goal: VendorDesideratum, after: CasePrefix
-) -> tuple[NeededEvent, ...]:
-    """What *goal*'s ordering still needs from *after*, where an option
-    leaves it in play.
-
-    Its first event, unless the history already holds it, has to happen
-    ahead of its second.  A desideratum whose first event has happened is
-    in play only until its scope is settled, and needs nothing.
-    """
-    found = []
-    for ordering in goal.desideratum.query.orderings:
-        first = _for_vendor(ordering.before, goal.vendor)
-        if first in _seen(after):
-            continue
-        second = _for_vendor(ordering.after, goal.vendor)
-        found.append(NeededEvent(goal, first, second, controller(first)))
-    return tuple(found)
 
 
 class OptionJudgment(NamedTuple):

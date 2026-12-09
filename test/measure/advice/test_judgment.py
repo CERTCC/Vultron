@@ -25,24 +25,26 @@ from test.measure.advice.cases import CASES, Case
 from test.measure.advice.pathologies import ALL_CASES
 from vultron.measure.advice.goals import GoalJudgment
 from vultron.measure.advice.judgment import (
-    COORDINATOR,
-    NOBODY,
-    Ask,
-    Concern,
-    Controller,
-    ControllerKind,
     Group,
-    NeededEvent,
     Option,
     OptionJudgment,
     advise_judgments,
     beats,
     better_on,
     case_desiderata,
-    controller,
     is_no_harm,
     judge_option,
     judge_options,
+)
+from vultron.measure.advice.needed import (
+    COORDINATOR,
+    NOBODY,
+    Ask,
+    Concern,
+    Controller,
+    ControllerKind,
+    NeededEvent,
+    controller,
     needed_events,
     vendor_controller,
 )

@@ -39,14 +39,16 @@ from vultron.measure.advice.goals import (
     GoalJudgment,
 )
 from vultron.measure.advice.judgment import (
-    COORDINATOR,
     CaseJudgment,
     Group,
     OptionJudgment,
     beats,
-    controller,
     is_no_harm,
     judge_options,
+)
+from vultron.measure.advice.needed import (
+    COORDINATOR,
+    controller,
 )
 from vultron.measure.baselines import EventKind, Theme
 from vultron.measure.standing import DesideratumStatus
