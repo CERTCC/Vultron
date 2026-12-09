@@ -33,7 +33,8 @@ marker outside a preview is refused (MV-12-002).  :data:`Redactable` is how a
 preview's field admits one.
 """
 
-from typing import Literal
+from collections.abc import Callable, Mapping
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -80,3 +81,30 @@ class Redacted(ValidatedAssignmentMixin, BaseModel):
 #: field ``name: Redactable[NonEmptyString] | None`` holds a name, a marker, or
 #: nothing.
 type Redactable[T] = T | Redacted
+
+
+def is_marker(value: object) -> bool:
+    """Whether *value* is a marker, built or as the wire writes it."""
+    return isinstance(value, Redacted) or (
+        isinstance(value, Mapping) and value.get("type") == REDACTED_TYPE
+    )
+
+
+def around_markers(value: object, apply: Callable[[Any], Any]) -> object:
+    """*apply* to *value*, a marker in it, or the absence of it, kept as is.
+
+    A full class's reading or writing rule knows nothing of markers.  A
+    marker in place of the whole value, or of one list item, is passed by,
+    and the rule is applied to the items shown, which keep their places.
+    When the rule changes how many items there are, it is applied to the
+    whole list, markers and all, and decides.
+    """
+    if value is None or is_marker(value):
+        return value
+    if isinstance(value, list) and any(is_marker(item) for item in value):
+        shown = [item for item in value if not is_marker(item)]
+        applied = apply(shown)
+        if isinstance(applied, list) and len(applied) == len(shown):
+            read = iter(applied)
+            return [item if is_marker(item) else next(read) for item in value]
+    return apply(value)
