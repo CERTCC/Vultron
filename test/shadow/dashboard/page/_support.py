@@ -1,10 +1,9 @@
 """What the page tests share: the fake case's page script, the page run
-over one ledger file, the tables a page draws and the shades in their
-styles, what its scoreboard shows and its point picker."""
+over one ledger file, the tables a page draws, what its scoreboard shows
+and its point picker."""
 
 from __future__ import annotations
 
-import re
 from typing import TYPE_CHECKING, Any
 
 from streamlit.testing.v1 import AppTest
@@ -49,35 +48,6 @@ COLUMNS = {
         "Desiderata",
         "Not scored because",
         "Actor",
-    ],
-    "Harm-free": [
-        "Layer",
-        "Mark",
-        "Who",
-        "Machine",
-        "Option",
-        "From → to",
-        "Yours",
-        "Harms by vendor",
-    ],
-    "Trade-off": [
-        "Layer",
-        "Mark",
-        "Who",
-        "Machine",
-        "Option",
-        "From → to",
-        "Yours",
-        "Harms by vendor",
-        "Dominated by",
-    ],
-    "Unhelpful": ["Who", "Machine", "Option", "From → to", "Harms by vendor"],
-    "Options with no band": [
-        "Who",
-        "Machine",
-        "Option",
-        "From → to",
-        "Why no band",
     ],
     "Case narrative": [
         "#",
@@ -130,11 +100,8 @@ COLUMNS = {
     "Not observable": ["Fact", "Why", "Reads as unknown"],
 }
 
-#: A background colour in a cell's or a legend's style.
-BACKGROUND = re.compile(r"background-color: (#[0-9a-f]{6})")
-
 #: The tables a scoreboard draws, which follow the picked point.
-SCOREBOARD = ("Participants", "Harm-free", "Trade-off", "Options with no band")
+SCOREBOARD = ("Participants",)
 
 
 def page_frame(at: AppTest, heading: str) -> Dataframe:
@@ -163,8 +130,8 @@ def page_table(at: AppTest, heading: str) -> DataFrame:
 
 def scoreboard(at: AppTest) -> dict[str, object]:
     """What the page's scoreboard shows: its metrics, its captions, its
-    state maps and participant tabs, its Markdown (map titles, band titles
-    and legend strips) and each of its tables, ``None`` for one it draws
+    state maps and participant tabs, its Markdown (map titles and the
+    goal-by-goal advice) and each of its tables, ``None`` for one it draws
     empty."""
     shown: dict[str, object] = {
         "metrics": texts(at.metric),

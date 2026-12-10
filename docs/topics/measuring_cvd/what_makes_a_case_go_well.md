@@ -97,6 +97,15 @@ Almost every desideratum puts a protection before one of these exposure events.
 The protection can be a fix, a vendor that knows of the vul, a warning to the public, or an embargo.
 The few desiderata with no exposure event on the right order two steps of a vendor's own work, or a fix before the end of the embargo that protects it.
 
+Each exposure event exposes some vendor's users, and each kind of desideratum protects a known group of them:
+
+- A desideratum about one vendor, such as $\evF_i \prec \evP$, protects that vendor's users.
+- A desideratum of only case-wide events, such as $\evP \prec \evX$ or an embargo desideratum, protects every vendor's users.
+- $\evAc_i \prec \evF_i$ and $\evF_i \prec \evExOwn$, which name no exposure event, protect that vendor's users indirectly, through its fix.
+
+No desideratum protects the reporter.
+[Whom each desideratum protects](case_advice.md#whom-each-desideratum-protects) shows how case advice groups the desiderata by whom they concern, which is also whom they protect.
+
 ---
 
 ## Five themes
@@ -175,7 +184,7 @@ Most of the preferences grow out of the criteria for reward functions over RM an
 A path preference is not an order of two events, so it has a count, a ratio or a mark of its own instead of a chance baseline.
 [Chance Values for Path Preferences](path_preference_chance.md) gives the chance value of each count or ratio that the walk can give.
 
-The embargo-outlive goal is a path preference because the chance models hold no time, so case advice does not band it.
+The embargo-outlive goal is a path preference because the chance models hold no time, so case advice does not judge it against chance.
 It is read from the ledger as it happened, not through the step of the chance models that ends the embargo at once.
 A case lags the world: a participant's status that reports public awareness is recorded on receipt, but adopting it into the case waits for the Case Owner's authorization by default.
 So the measure starts at the commit stamp of the first status that reports the signal, and a log from an implementation that waits shows the wait.

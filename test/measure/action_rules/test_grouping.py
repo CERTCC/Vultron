@@ -12,7 +12,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 
-"""Positions of one vendor grouped into patterns (SHD-05-015)."""
+"""Positions of one vendor grouped into patterns (SHD-06-004)."""
 
 from __future__ import annotations
 

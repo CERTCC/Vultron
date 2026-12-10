@@ -28,13 +28,7 @@ import pytest
 from pydantic import ValidationError
 
 from test.measure.advice.cases import CASES, Case
-from test.measure.advice.hindsight_cases import (
-    _BEFORE,
-    _FIXED,
-    _TOP_HARM_FREE,
-    _VENDOR,
-    _advice,
-)
+from test.measure.advice.hindsight_cases import _VENDOR
 from test.measure.history.builders import (
     VENDOR,
     Ledger,
@@ -44,9 +38,7 @@ from test.measure.history.builders import (
 from vultron.core.states.cs import CS
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.demo.recordings.layout import recording_path
-from vultron.measure.advice import case_advice, hindsight_mark
-from vultron.measure.advice.case import AllowedOption
-from vultron.measure.advice.goals import GoalJudgment, Mark, Zone
+from vultron.measure.advice.goals import GoalJudgment, Mark, Move, Zone
 from vultron.measure.advice.hindsight import (
     BeatingOption,
     GoalChange,
@@ -55,6 +47,7 @@ from vultron.measure.advice.hindsight import (
     judged_point,
     point_goals,
     step_goals,
+    ungraded_reason,
 )
 from vultron.measure.advice.judgment import (
     CaseJudgment,
@@ -77,6 +70,7 @@ from vultron.measure.baselines import (
 )
 from vultron.measure.ledger import CaseLedger, read_case_ledgers
 from vultron.measure.standing import (
+    AllowedOption,
     CasePoint,
     CSOption,
     DesideratumStatus,
@@ -192,10 +186,10 @@ def _judged(*options: tuple[GoalJudgment, ...]) -> CaseJudgment:
 
 @pytest.mark.spec("SHD-09-026")
 def test_every_verdict_lists_what_the_step_gained_and_lost() -> None:
-    """Met and raised to a higher zone are gained; broken and moved to a
-    lower zone are lost; a rise or fall inside a zone, a desideratum left
-    with no case to answer, and one not moved are neither.  A step that
-    gained and lost is a trade."""
+    """Met and improved odds are gained; broken and raised risk are lost;
+    a rise or fall inside a zone, a desideratum left with no case to
+    answer, and one not moved are neither.  A step that gained and lost is
+    a trade."""
     judgment = _judged(_EVERY_MOVE, _EVERY_MOVE)
     goals = step_goals(judgment, _NO_EMBARGO.options[0], _VENDORS)
     assert goals.verdict is Verdict.NOT_BEATEN
@@ -207,25 +201,41 @@ def test_every_verdict_lists_what_the_step_gained_and_lost() -> None:
     assert keyed(goals.gained) == [notation[0], notation[1]]
     assert keyed(goals.lost) == [notation[2], notation[3]]
     assert goals.trade
-    met, raised = goals.gained
+    met, improved = goals.gained
     assert (met.before, met.after, met.after_zone) == (
         _S.IN_PLAY,
         _S.MET,
         None,
     )
-    assert (raised.before_zone, raised.after_zone, raised.mark) == (
+    assert (improved.before_zone, improved.after_zone, improved.mark) == (
         Zone.UNLIKELY,
         Zone.TOSS_UP,
         Mark.UP,
     )
-    broken, dropped = goals.lost
+    broken, risked = goals.lost
     assert (broken.after, broken.mark) == (_S.BROKEN, None)
-    assert (dropped.before_zone, dropped.after_zone, dropped.mark) == (
+    assert (risked.before_zone, risked.after_zone, risked.mark) == (
         Zone.TOSS_UP,
         Zone.UNLIKELY,
         Mark.DOWN,
     )
     assert {c.vendor for c in goals.gained} == {_VENDOR}
+    assert [c.move for c in goals.gained + goals.lost] == [
+        Move.MEETS,
+        Move.IMPROVES_ODDS,
+        Move.BREAKS,
+        Move.RAISES_RISK,
+    ]
+
+
+@pytest.mark.spec("SHD-09-026")
+def test_a_change_names_the_same_move_as_its_judgment() -> None:
+    """A change built from a judgment reads the same move from its own
+    states and zones, for every kind of move: none for a rise or fall inside
+    a zone, a desideratum that no longer applies, or one not moved."""
+    changes = [GoalChange.of(g, _VENDORS) for g in _EVERY_MOVE]
+    assert [c.move for c in changes] == [g.move for g in _EVERY_MOVE]
+    assert None in {g.move for g in _EVERY_MOVE}
 
 
 @pytest.mark.spec("SHD-09-026")
@@ -252,15 +262,15 @@ def test_a_step_is_a_trade_only_when_it_both_gained_and_lost() -> None:
 
 @pytest.mark.spec("SHD-09-026")
 def test_a_rise_or_fall_inside_a_zone_is_neither_gained_nor_lost() -> None:
-    """An in-zone ``+`` and an in-zone ``−`` raise and lower their
-    desiderata (the advice's gains and gives-up hold them), but move no
-    zone, so neither is gained or lost, and the step is no trade."""
+    """An in-zone ``+`` and an in-zone ``−`` show only as their marks: they
+    are in neither the advice's gains nor its gives-up, so neither is gained
+    or lost, and the step is no trade."""
     unmoved = tuple(_in_play(k, _HALF, _HALF) for k in _KEYS[:4])
     in_zone = unmoved + _EVERY_MOVE[4:]
     taken = OptionJudgment(_NO_EMBARGO.options[0], in_zone)
     assert [g.mark for g in in_zone[4:6]] == [Mark.UP, Mark.DOWN]
-    assert [g.key for g in taken.gains] == [_KEYS[4]]
-    assert [g.key for g in taken.gives_up] == [_KEYS[5]]
+    assert [g.move for g in in_zone[4:6]] == [None, None]
+    assert (taken.gains, taken.gives_up) == ((), ())
     goals = step_goals(
         _judged(in_zone, in_zone), _NO_EMBARGO.options[0], _VENDORS
     )
@@ -344,6 +354,13 @@ def _cut_ledger(scenario: str, entries: int, tmp_path: Path) -> CaseLedger:
     return ledger
 
 
+def _graded_options(point: CasePoint) -> list[AllowedOption]:
+    """The options open at *point* that are graded goal by goal."""
+    return [
+        m.option for m in point.record.options if ungraded_reason(m) is None
+    ]
+
+
 @pytest.mark.spec("SHD-09-002")
 def test_a_step_is_judged_against_every_option_open_at_its_point(
     tmp_path: Path,
@@ -355,8 +372,7 @@ def test_a_step_is_judged_against_every_option_open_at_its_point(
     judged = judged_point(point)
     assert point.prefix is not None
     assert judged is not None
-    advice = case_advice(point.record)
-    listed = [m.option for m in reversed(advice.options)]
+    listed = _graded_options(point)
     judgment = judge_options(point.prefix)
     first: dict[Option, AllowedOption] = {}
     for m in listed:
@@ -417,11 +433,10 @@ def test_a_listed_option_with_no_joint_step_names_no_beating_option(
     point = case_point(_cut_ledger("rv", 18, tmp_path))
     judged = judged_point(point)
     assert judged is not None
-    advice = case_advice(point.record)
     beaten = next(
-        m.option
-        for m in advice.options
-        if point_goals(judged, m.option, []).beaten_by
+        option
+        for option in _graded_options(point)
+        if point_goals(judged, option, []).beaten_by
     )
     stranger = CSOption(
         participant="https://example.org/actors/stranger",
@@ -431,20 +446,6 @@ def test_a_listed_option_with_no_joint_step_names_no_beating_option(
     )
     goals = point_goals(judged, beaten, [stranger])
     assert all(b.option is None for b in goals.beaten_by)
-
-
-def test_a_banded_step_with_no_joint_point_is_refused() -> None:
-    """A grader given a point reader that has no point for a banded option
-    refuses it: only an option scored from a joint point has a band."""
-    with pytest.raises(ValueError, match="joint point"):
-        hindsight_mark(
-            7,
-            _BEFORE,
-            _FIXED,
-            lambda: _advice(_TOP_HARM_FREE),
-            _VENDOR,
-            point_before=lambda: None,
-        )
 
 
 def test_a_case_point_holds_the_record_its_standing_reads(

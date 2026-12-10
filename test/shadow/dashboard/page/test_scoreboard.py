@@ -21,11 +21,9 @@ from test.shadow.dashboard._support import (
 )
 from test.shadow.dashboard.page._support import page_over_file, page_table
 from vultron.demo.recordings.layout import RECORDINGS_DIR
-from vultron.measure.advice import Band
 from vultron.measure.baselines import scope_desiderata
 from vultron.shadow.dashboard import minimap
 from vultron.shadow.dashboard.view import (
-    BAND_EMPTY,
     DESIDERATA_NOTE,
     EM_BADGES,
     MARGIN_NOTE,
@@ -85,21 +83,8 @@ def test_a_recorded_case_shows_its_states_desiderata_and_options(
     assert MARGIN_NOTE in texts(at.caption)
     # A ledger the protocol wrote records P with X: no missing entry.
     assert MISSING_ENTRIES_NOTE not in texts(at.error)
-    options = page_table(at, "Harm-free")
-    assert len(options) > 0
-    assert set(options["Machine"]) <= {"RM", "CS", "EM"}
-    assert set(page_table(at, "Options with no band")["Machine"]) <= {
-        "RM",
-        "CS",
-        "EM",
-    }
-    # No option of this recording trades off or is unhelpful: each band says
-    # so, the unhelpful one inside its closed group.
-    assert BAND_EMPTY[Band.TRADE_OFF] in texts(at.caption)
-    (unhelpful,) = [
-        e for e in at.expander if str(e.label).startswith("Unhelpful")
-    ]
-    assert texts(unhelpful.caption) == [BAND_EMPTY[Band.UNHELPFUL]]
+    # The open options are judged goal by goal, in one section.
+    assert "Case advice, goal by goal" in texts(at.subheader)
     # The recording ends on the CASE_MANAGER's closure: nothing follows.
     assert not any("moved on" in c for c in texts(at.caption))
 

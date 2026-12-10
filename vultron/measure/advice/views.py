@@ -17,7 +17,7 @@
 case's desiderata, and names the participants of the case who hold each
 controller of the joint model: each vendor by its number, and the
 coordinator by each participant with a coordinator's role
-(:data:`~vultron.measure.advice.case.COORDINATOR_ROLES`).  A participant that
+(:data:`COORDINATOR_ROLES`).  A participant that
 holds both, as a vendor that coordinates its own case does, holds both.
 :meth:`CaseGoals.view` then picks whose options are listed: the whole
 case's, or one participant's (SHD-03-019).  It writes nothing
@@ -30,7 +30,7 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import NamedTuple
 
-from vultron.measure.advice.case import _coordinators
+from vultron.enums.roles import CVDRole
 from vultron.measure.advice.judgment import (
     CaseJudgment,
     OptionJudgment,
@@ -42,14 +42,28 @@ from vultron.measure.advice.needed import (
     Controller,
     vendor_controller,
 )
-from vultron.measure.advice.shifts import open_options
+from vultron.measure.advice.options import open_options
 from vultron.measure.baselines import VendorDesideratum
 from vultron.measure.history import CaseEventHistory
 from vultron.measure.scoring import NotAJointStateError
 from vultron.measure.standing import StandingRecord, standing_prefix
 
+COORDINATOR_ROLES: frozenset[CVDRole] = frozenset(
+    {CVDRole.CASE_OWNER, CVDRole.CASE_MANAGER}
+)
+"""The roles that hold the coordinator's controller of the joint model."""
+
 NO_VENDOR = "The case has no vendor, so no option can be judged."
 """Why a case with no vendor has no option judged."""
+
+
+def _coordinators(record: StandingRecord) -> frozenset[str]:
+    """The participants of *record* with a coordinator's role."""
+    return frozenset(
+        p.participant
+        for p in record.participants
+        if COORDINATOR_ROLES.intersection(p.cvd_roles)
+    )
 
 
 class CaseGoals(NamedTuple):

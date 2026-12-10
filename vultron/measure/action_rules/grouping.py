@@ -12,7 +12,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 """Positions of one vendor grouped into patterns of the authored rules'
-pattern language (SHD-05-015).
+pattern language (SHD-06-004).
 
 :func:`group_positions` finds patterns that hold every target position and
 no other.  The grouping is greedy and deterministic: each position not yet
@@ -23,8 +23,7 @@ cover is then dropped.  A part that does not reach every state is cut to the
 states of the positions the pattern covers.  The same targets always give the
 same patterns.
 
-The generated rules and the expectations page both state their positions
-this way.
+The expectations page states its positions this way.
 """
 
 from __future__ import annotations

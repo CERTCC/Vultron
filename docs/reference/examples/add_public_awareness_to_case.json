@@ -27,7 +27,8 @@
       {
         "signal": "P",
         "madePublicBy": "OUTSIDE",
-        "summary": "A news site wrote about the vulnerability.",
+        "madePublicHow": "UNINTENTIONAL",
+        "summary": "A news site reported details that a researcher outside the case pushed to a public repository by mistake.",
         "evidence": [
           {
             "id": "https://vultron.example/cases/1/evidence/1",
@@ -58,7 +59,7 @@
       "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
       "proofPurpose": "assertionMethod",
       "created": "2026-06-01T19:12:00.000000+00:00",
-      "proofValue": "z3vCDGeXKLAfZ6oXhBZ7dJGbUVpLkeVfXdgA7dXQpDotCFDtsd21uTFG8vi3oLtPgXuxUbkfSehQG3gcx2aw9puBZ"
+      "proofValue": "z4fMdp4hbNzw2X6wAVgZ91y5Vo5vZUAaGSQERzYd53CmUV85binzyFpMRo6uSm1M7RBenhUSRxYBcnHbgjTGWkb95"
     }
   },
   "proof": {
@@ -72,6 +73,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "zzv2SWqPVo8EAUqpvgviDUVArVW78ssdJcU76fCAwRShMBMmk5tfbZ2DEmcxwa4EYr4KqxrPsSLgFAMAdnc8v4Wj"
+    "proofValue": "z5p5muwFHcLqAadyHynppXgvKahhWyAFGRh6YuHR9Q7KTpTZXBNePgpTgRo3ixsxnoitr7g9Ddbd1wdp8BwcLPTdu"
   }
 }

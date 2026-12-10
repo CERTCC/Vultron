@@ -26,23 +26,22 @@ from vultron.core.scoring.potential_actions import Actions
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
 from vultron.measure.action_rules import (
+    ACTION_OPTIONS,
     MatchStatus,
     Position,
     RulePattern,
     authored_rules,
     case_advice_desiderata,
-    conditional_verdicts,
+    covered_rules,
     expectation_results,
     expectations,
-    generated_rules,
     rule_kind,
 )
 from vultron.measure.action_rules.blind_spots import EMBARGO_BLIND_SPOT
 from vultron.measure.action_rules.pages import (
     AUTHORED_TABLE,
-    COMPARISON,
+    COVERED_TABLE,
     EXPECTATIONS,
-    GENERATED_RULES,
     NO_MATCHED_POSITION,
     ROOT,
     WRITE_COMMAND,
@@ -50,11 +49,10 @@ from vultron.measure.action_rules.pages import (
     main,
     stale_fragments,
 )
-from vultron.measure.action_rules.report import comparison_report
 
 pytestmark = ACTION_RULES_GROUP
 
-_PAGE = ROOT / "docs/topics/measuring_cvd/action_rule_comparison.md"
+_PAGE = ROOT / "docs/topics/measuring_cvd/expectations_and_good_practices.md"
 _OTHER_USES = ROOT / "docs/topics/other_uses/action_rules.md"
 
 
@@ -80,7 +78,7 @@ def test_the_command_writes_every_fragment(
 ) -> None:
     assert main(["--write", "--root", str(tmp_path)]) == 0
     out = capsys.readouterr().out
-    for path in (GENERATED_RULES, COMPARISON, EXPECTATIONS, AUTHORED_TABLE):
+    for path in (EXPECTATIONS, AUTHORED_TABLE, COVERED_TABLE):
         assert (tmp_path / path).read_text(encoding="utf-8") == (
             built_fragments()[path]
         )
@@ -94,13 +92,14 @@ def test_the_check_names_a_stale_or_missing_fragment(
 ) -> None:
     main(["--write", "--root", str(tmp_path)])
     capsys.readouterr()
-    (tmp_path / COMPARISON).write_text("edited by hand\n", encoding="utf-8")
+    (tmp_path / EXPECTATIONS).write_text("edited by hand\n", encoding="utf-8")
     (tmp_path / AUTHORED_TABLE).unlink()
+    (tmp_path / COVERED_TABLE).write_text("edited by hand\n", encoding="utf-8")
     assert main(["--check", "--root", str(tmp_path)]) == 1
     err = capsys.readouterr().err
-    assert f"stale: {COMPARISON}; run {WRITE_COMMAND}" in err
+    assert f"stale: {EXPECTATIONS}; run {WRITE_COMMAND}" in err
     assert f"stale: {AUTHORED_TABLE}" in err
-    assert str(GENERATED_RULES) not in err
+    assert f"stale: {COVERED_TABLE}" in err
 
 
 @pytest.mark.spec("SHD-05-009")
@@ -111,60 +110,45 @@ def test_the_committed_fragments_are_current() -> None:
 
 
 @pytest.mark.spec("SHD-06-004")
-def test_the_page_lists_every_generated_rule_and_conditional_verdict() -> None:
-    text = built_fragments()[GENERATED_RULES]
-    rules = _rows(text, "Generated rules")
-    assert len(rules) == len(generated_rules())
-    for row, rule in zip(rules, generated_rules(), strict=True):
-        assert row[0] == f"`{rule.option}`"
-        assert row[2] == str(rule.band)
-        assert (row[3] != "") == rule.forced
-    conditionals = _rows(text, "Conditional verdicts")
-    assert [r[3] for r in conditionals] == [
-        c.caveat for c in conditional_verdicts()
-    ]
-
-
-@pytest.mark.spec("SHD-06-004")
-def test_the_page_states_each_rules_results_and_flags_disagreements() -> None:
-    text = built_fragments()[COMPARISON]
-    report = comparison_report()
-    every = _rows(text, "Every result, rule by rule")
-    expected = sum(len(r.spans) + len(r.conditionals) for r in report.rules)
-    assert len(every) == expected
-    flagged = _rows(text, "Rule disagreements and misplaced rules")
-    assert flagged
-    assert all(r[3].startswith("⚠️") for r in flagged)
-    assert any(f"blind spot #{EMBARGO_BLIND_SPOT}" in r[3] for r in flagged)
-    unclaimed = _rows(text, "Unclaimed options")
-    assert [r[0] for r in unclaimed] == [
-        f"`{u.option}`" for u in report.unclaimed
-    ]
-
-
-@pytest.mark.spec("SHD-06-007")
-def test_the_page_shows_each_rule_with_a_pec_part_as_undecided() -> None:
-    rows = _rows(built_fragments()[COMPARISON], "Every result, rule by rule")
-    numbers = [
-        n
-        for n, rule in enumerate(authored_rules(), start=1)
-        if rule.pattern.reads_consent
-    ]
-    assert numbers
-    for number in numbers:
-        results = {r[3] for r in rows if r[0] == f"Rule {number}"}
-        assert results == {"undecided"}
-
-
-@pytest.mark.spec("SHD-06-004")
-def test_the_page_is_in_the_nav_and_includes_its_fragments() -> None:
+def test_the_pages_are_in_the_nav_and_include_their_fragments() -> None:
+    """The expectations page includes the expectations fragment, and the
+    other-uses page the authored and covered tables."""
     nav = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
-    assert "'topics/measuring_cvd/action_rule_comparison.md'" in nav
+    assert "'topics/measuring_cvd/expectations_and_good_practices.md'" in nav
     page = _PAGE.read_text(encoding="utf-8")
-    for fragment in (GENERATED_RULES, COMPARISON):
-        assert f'{{% include-markdown "./{fragment.name}" %}}' in page
+    assert f'{{% include-markdown "./{EXPECTATIONS.name}" %}}' in page
     other = _OTHER_USES.read_text(encoding="utf-8")
     assert f'{{% include-markdown "./{AUTHORED_TABLE.name}" %}}' in other
+    assert f'{{% include-markdown "./{COVERED_TABLE.name}" %}}' in other
+
+
+@pytest.mark.spec("SHD-05-006")
+def test_the_covered_table_holds_each_covered_rule_and_its_desiderata() -> (
+    None
+):
+    rows = _rows(built_fragments()[COVERED_TABLE])
+    covered = covered_rules()
+    assert len(rows) == len(covered)
+    catalog = case_advice_desiderata()
+    for row, entry in zip(rows, covered, strict=True):
+        rule = entry.rule
+        assert _pattern_of(row[0].split("<br/>")[0]) == rule.pattern.cs
+        for state in rule.pattern.rm or ():
+            assert state.name in row[0]
+        assert _pattern_of(row[1]) == entry.source.pattern
+        assert row[2] == rule.roles_label
+        assert (
+            row[3] == entry.source.action.name.replace("_", " ").capitalize()
+        )
+        assert row[4] == rule.reason
+        if rule.option is not None:
+            assert row[5] == f"`{rule.option}`"
+        else:
+            assert isinstance(rule.action, Actions)
+            assert row[5] == f"`{ACTION_OPTIONS[rule.action]}`, the first time"
+        assert row[6] == ", ".join(
+            catalog[d].notation for d in entry.desiderata
+        )
 
 
 @pytest.mark.spec("SHD-06-005")

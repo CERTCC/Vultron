@@ -80,10 +80,12 @@ _PARTICIPANT_PXA_NOTES = (
     "may state a `publicStateBasis`, the sender's observations of why P, X "
     "or A holds, several for one flag if it has them: for P and X, who made "
     "it public (`madePublicBy`: `SENDER`, `PARTICIPANT` with its "
-    "`participant` id, `OUTSIDE` or `UNKNOWN`), and for each a `summary` and "
-    "`evidence` as case references. Each is recorded as received, and a "
-    "raised flag with no basis reads as made public by an unknown party "
-    "(SDO-03-011, SDO-03-014, RSH-09-015). A sender other than the Case "
+    "`participant` id, `OUTSIDE` or `UNKNOWN`) and how (`madePublicHow`: "
+    "`DELIBERATE`, `UNINTENTIONAL` or `UNKNOWN`), and for each a `summary` "
+    "and `evidence` as case references. Each is recorded as received, and a "
+    "raised flag with no basis reads as made public by an unknown party, in "
+    "a way not known (SDO-03-011, SDO-03-014, SDO-03-016, RSH-09-015, "
+    "RSH-09-019). A sender other than the Case "
     "Owner should link evidence for each flag it raises: the Case Owner "
     "declines to adopt a claim with none, or whose evidence is not "
     "verified to support it (RSH-07-008 to RSH-07-010)."
@@ -114,7 +116,8 @@ _CASE_PXA_NOTES = (
     "observed attacks in its own participant status instead. The case "
     "status carries the `publicStateBasis` of the report it adopted, as "
     "received, except that a basis whose `madePublicBy` is `SENDER` names "
-    "the reporter as a `PARTICIPANT` by actor id (RSH-09-018)."
+    "the reporter as a `PARTICIPANT` by actor id, its `madePublicHow` kept "
+    "as stated (RSH-09-018, RSH-09-021)."
 )
 
 

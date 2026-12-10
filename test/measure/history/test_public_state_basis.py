@@ -40,6 +40,7 @@ from vultron.core.models.embargo_termination import ThreatSignal
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.public_state_basis import (
     MadePublicBy,
+    MadePublicHow,
     PublicStateBasis,
 )
 from vultron.core.states.cs_invariants import CSEvent
@@ -113,6 +114,66 @@ def test_a_public_state_event_carries_the_bases_its_status_stated() -> None:
 
 
 @pytest.mark.spec("CEH-04-021")
+@pytest.mark.spec("CEH-04-022")
+@pytest.mark.spec("RSH-09-019")
+def test_the_how_a_basis_states_is_carried_as_stated() -> None:
+    """The vendor says it published on purpose; the adoption relays that
+    with the vendor named, beside an outsider's leak and a P with no "how".
+    Events and observations carry each "how" as stated, none read as not
+    known, and none judged (ADR-0236)."""
+    ledger = _case_with_vendor()
+    own = _report(ledger, "Pxa", [basis("P", "SENDER", how="DELIBERATE")])
+    adoption = publish(
+        ledger,
+        "PXa",
+        bases=[
+            basis("P", "PARTICIPANT", participant=VENDOR, how="DELIBERATE"),
+            basis("P", "OUTSIDE", how="UNINTENTIONAL"),
+            basis("X"),
+        ],
+    )
+    history = ledger.history()
+    (p,) = history.of_kind(CSEvent.P)
+    (x,) = history.of_kind(CSEvent.X)
+    assert [b.made_public_how for b in p.bases] == [
+        MadePublicHow.DELIBERATE,
+        MadePublicHow.UNINTENTIONAL,
+    ]
+    assert [b.made_public_how for b in x.bases] == [None]
+    assert [
+        (o.log_index, o.signal, o.made_public_by, o.made_public_how)
+        for o in history.observations
+    ] == [
+        (own, CSEvent.P, MadePublicBy.SENDER, MadePublicHow.DELIBERATE),
+        (
+            adoption,
+            CSEvent.P,
+            MadePublicBy.PARTICIPANT,
+            MadePublicHow.DELIBERATE,
+        ),
+        (
+            adoption,
+            CSEvent.P,
+            MadePublicBy.OUTSIDE,
+            MadePublicHow.UNINTENTIONAL,
+        ),
+        (adoption, CSEvent.X, MadePublicBy.UNKNOWN, MadePublicHow.UNKNOWN),
+    ]
+
+
+@pytest.mark.spec("CEH-04-022")
+@pytest.mark.spec("RSH-09-019")
+def test_a_flag_raised_with_no_basis_reads_as_made_public_in_a_way_not_known() -> (
+    None
+):
+    ledger = _case_with_vendor()
+    _report(ledger, "Pxa")
+    (observation,) = ledger.history().observations
+    assert observation.basis is None
+    assert observation.made_public_how is MadePublicHow.UNKNOWN
+
+
+@pytest.mark.spec("CEH-04-021")
 def test_a_public_state_event_whose_status_stated_none_records_none() -> None:
     ledger = _case_with_vendor()
     publish(ledger, "pxA")
@@ -153,7 +214,8 @@ def test_every_basis_and_every_flag_raised_with_none_is_an_observation() -> (
 ):
     """The vendor says it published, the Case Owner saw it, and the
     adoption carries the vendor's basis named by actor id: all three are
-    kept, side by side, with the embargo in force."""
+    kept, side by side, with the embargo in force, and only the adoption is
+    not its reporter's own account (ADR-0236)."""
     ledger = _case_with_vendor()
     own = _report(ledger, "Pxa", [basis("P", "SENDER")])
     seen = _report(ledger, "Pxa", None, actor=OWNER)
@@ -164,15 +226,39 @@ def test_every_basis_and_every_flag_raised_with_none_is_an_observation() -> (
     )
     observations = ledger.history().observations
     assert [
-        (o.log_index, o.reporter, o.made_public_by) for o in observations
+        (o.log_index, o.reporter, o.made_public_by, o.own_account)
+        for o in observations
     ] == [
-        (own, VENDOR, MadePublicBy.SENDER),
-        (seen, OWNER, MadePublicBy.UNKNOWN),
-        (adoption, CM, MadePublicBy.PARTICIPANT),
+        (own, VENDOR, MadePublicBy.SENDER, True),
+        (seen, OWNER, MadePublicBy.UNKNOWN, True),
+        (adoption, CM, MadePublicBy.PARTICIPANT, False),
     ]
     assert observations[1].basis is None
     assert {o.embargo_id for o in observations} == {EMBARGO}
     assert {o.signal for o in observations} == {CSEvent.P}
+
+
+@pytest.mark.spec("CEH-04-022")
+def test_a_case_status_basis_does_not_hide_its_authors_own_account() -> None:
+    """The CASE_MANAGER's case status states a basis, then its own
+    participant status states the same one: both are kept, since only the
+    second is its own account (ADR-0236)."""
+    ledger = _case_with_vendor()
+    stated = [basis("P", "SENDER", how="DELIBERATE")]
+    adoption = publish(ledger, "Pxa", bases=stated)
+    own = ledger.add_status(
+        CM,
+        status(
+            "cm-own",
+            CM,
+            "ACCEPTED",
+            case_status=case_status("cm-own-cs", "Pxa", bases=stated),
+        ),
+    )
+    assert [
+        (o.log_index, o.reporter, o.own_account)
+        for o in ledger.history().observations
+    ] == [(adoption, CM, False), (own, CM, True)]
 
 
 @pytest.mark.spec("CEH-04-022")
@@ -210,6 +296,7 @@ def test_an_attacks_observation_states_no_who() -> None:
     _report(ledger, "pxA", [basis("A", evidence=("https://ids.example",))])
     (observation,) = ledger.history().observations
     assert observation.made_public_by is None
+    assert observation.made_public_how is None
     assert observation.basis is not None
     assert observation.basis.evidence[0].url.href == "https://ids.example"
 
@@ -219,6 +306,7 @@ def test_an_observation_refuses_a_basis_for_another_flag() -> None:
     with pytest.raises(ValidationError, match="another basis"):
         PublicStateObservation(
             signal=CSEvent.X,
+            own_account=False,
             basis=PublicStateBasis(signal=ThreatSignal.P),
             semantic_type=MessageSemantics.ADD_CASE_STATUS_TO_CASE,
             log_index=1,
@@ -227,6 +315,7 @@ def test_an_observation_refuses_a_basis_for_another_flag() -> None:
     with pytest.raises(ValidationError, match="not a public-state signal"):
         PublicStateObservation(
             signal=CSEvent.F,
+            own_account=False,
             semantic_type=MessageSemantics.ADD_CASE_STATUS_TO_CASE,
             log_index=1,
             committed_at=datetime.fromisoformat(stamp(1)),

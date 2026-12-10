@@ -5,9 +5,11 @@ stakeholder_type: [project-contributor]
 # Ontology
 
 The Vultron repository carries a set of [Web Ontology Language (OWL)](https://www.w3.org/TR/owl2-overview/){:target="_blank"} files under `ontology/`.
-They were written while translating the formal Vultron protocol message types onto the ActivityStreams 2.0 (AS2) vocabulary, so they are an artifact of that translation rather than a component of the protocol.
-They are unmaintained, no part of the prototype reads them, and no published Vultron artifact depends on them.
-This page records that disposition: the files stay in the repository at `ontology/`, and they are not published on this site.
+They were written while translating the formal Vultron protocol message types onto the ActivityStreams 2.0 (AS2) vocabulary.
+No part of the prototype reads them, and no published Vultron artifact depends on them.
+[ADR-0238](../../adr/0238-the-ontology-is-the-map-between-vultrons-protocol-and-outside-systems-generated-from-the-code-where-the-code-defines-it.md) makes the ontology a maintained product again: the map between Vultron's protocol and outside systems, generated from the code where the code defines it.
+These files are reference input for that rewrite, and the files the rewrite generates replace them.
+Until the generated files exist, the files stay in the repository at `ontology/` and are not published on this site.
 
 {% include-markdown "../../includes/not_normative.md" %}
 
@@ -29,7 +31,7 @@ The directory also holds the W3C ActivityStreams vocabulary that the Vultron fil
 The Vultron files declare namespaces under `http://www.cert.org/ns/`, such as `http://www.cert.org/ns/vultron_protocol#`.
 That prefix does not resolve.
 It also differs from the namespace the JavaScript Object Notation for Linked Data (JSON-LD) vocabulary declares, `https://certcc.github.io/Vultron/ns#`.
-The two declarations are unreconciled.
+ADR-0238 retires the `http://www.cert.org/ns/` namespaces: the rewritten ontology uses `https://certcc.github.io/Vultron/ns#`.
 
 ## What carries the mapping
 

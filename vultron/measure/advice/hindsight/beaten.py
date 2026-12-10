@@ -23,10 +23,13 @@ beats it is named with the desiderata on which it does better
 what the step did to each desideratum of the case, with the judgment's own
 moves (SHD-09-026):
 
-* **gained**: the desiderata it met or raised to a higher zone
-  (:attr:`~vultron.measure.advice.OptionJudgment.advances`);
-* **lost**: the desiderata it broke or moved to a lower zone
-  (:attr:`~vultron.measure.advice.OptionJudgment.harms`).
+* **gained**: the desiderata it met or improved the odds of, a move to a
+  higher zone (:attr:`~vultron.measure.advice.OptionJudgment.gains`);
+* **lost**: the desiderata it broke or raised the risk to, a move to a
+  lower zone (:attr:`~vultron.measure.advice.OptionJudgment.gives_up`).
+
+Each change carries its move (:class:`~vultron.measure.advice.Move`), so a
+reader tells a desideratum lost for good from one whose odds only fell.
 
 A step that both gained and lost is a **trade** (:attr:`StepGoals.trade`): it
 traded what it lost for what it gained.  A rise or fall inside a zone keeps
@@ -36,12 +39,10 @@ desideratum the step leaves with no case to answer, which is no loss.
 
 The options compared are every open option of the case's joint model, as
 the case advice judges them (:func:`judged_point`), not only the steps that the
-listed options of the band advice make: a beating option that no listed
+standing record's listed options make: a beating option that no listed
 option makes is named by its joint event, such as ``F_2``.
 
-These verdicts sit beside the band-based grades of :mod:`.grade`, which stay
-until the new comparison is checked.  Nothing here writes anything
-(CEH-01-002).
+Nothing here writes anything (CEH-01-002).
 """
 
 from __future__ import annotations
@@ -52,8 +53,13 @@ from typing import NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from vultron.measure.advice.case import AllowedOption
-from vultron.measure.advice.goals import GoalJudgment, Mark, Zone, zone
+from vultron.measure.advice.goals import (
+    GoalJudgment,
+    Mark,
+    Move,
+    Zone,
+    goal_move,
+)
 from vultron.measure.advice.judgment import (
     CaseJudgment,
     Option,
@@ -62,6 +68,7 @@ from vultron.measure.advice.judgment import (
 from vultron.measure.baselines import EventKind, ordered_events
 from vultron.measure.baselines.values import CasePrefix
 from vultron.measure.standing import (
+    AllowedOption,
     CasePoint,
     DesideratumStatus,
     NoJointStep,
@@ -141,9 +148,19 @@ class GoalChange(BaseModel):
             vendor=vendors[goal.key.vendor],
             before=goal.before,
             after=goal.state,
-            before_zone=None if goal.chance is None else zone(goal.chance),
+            before_zone=goal.chance_zone,
             after_zone=goal.zone,
             mark=goal.mark,
+        )
+
+    @property
+    def move(self) -> Move | None:
+        """Whether the step met, improved the odds of, raised the risk to
+        or broke it, read from its states and zones
+        (:func:`~vultron.measure.advice.goals.goal_move`); ``None`` for a
+        move inside a zone, or none."""
+        return goal_move(
+            self.before, self.after, self.before_zone, self.after_zone
         )
 
 
@@ -179,8 +196,8 @@ class StepGoals(BaseModel):
         verdict: Beaten or not beaten.
         beaten_by: Each open option that beat it, in the advice's order;
             empty exactly when it is not beaten.
-        gained: The desiderata it met or raised to a higher zone.
-        lost: The desiderata it broke or moved to a lower zone.
+        gained: The desiderata it met or improved the odds of.
+        lost: The desiderata it broke or raised the risk to.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -248,8 +265,8 @@ def step_goals(
     return StepGoals(
         verdict=Verdict.BEATEN if beaten_by else Verdict.NOT_BEATEN,
         beaten_by=beaten_by,
-        gained=changes(taken.advances),
-        lost=changes(taken.harms),
+        gained=changes(taken.gains),
+        lost=changes(taken.gives_up),
     )
 
 
@@ -315,8 +332,8 @@ def point_goals(
     Args:
         judged: Where the case stood just before the entry, with its open
             options judged (:func:`judged_point`).
-        taken: The option of the case advice the entry made.
-        listed: The options of the case advice there, which name the
+        taken: The open option the entry made.
+        listed: The open options the standing record lists there, which name the
             options that beat the step: the first that makes each joint
             step names it.
 

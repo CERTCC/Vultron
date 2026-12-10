@@ -166,90 +166,53 @@ groups:
     priority: MUST
     kind: project
     adr:
-    - ADR-0200
+    - ADR-0235
     statement: >-
-      The case shadow tool's case advice MUST give each open option one outcome shift
-      for each vendor of the case, notified or not, each read from that vendor's
-      own projection of the case onto each desideratum's chance model, so that
-      the advice never joins several vendors' sequences into one (CEH-05-006).
+      The case shadow tool's case advice MUST count a vendor not yet notified as
+      a vendor of the case, with desiderata of its own, and read each vendor's
+      desiderata on that vendor's own projection of the case, so that each
+      option is judged on every vendor's desiderata, notified or not, and the
+      advice never joins several vendors' sequences into one (CEH-05-006).
     rationale: >-
-      A vendor's scope is the unit of case advice. Each vendor's values come from
-      its own projection, so the advice reads several vendors as the
-      event-history layer exposes them. A vendor not yet notified is a scope
-      too: the spike of #6450 shows that a score over the notified vendors alone
-      marks a notice as a loss.
+      Each vendor's desiderata are its own, and each is read on that vendor's
+      own projection of the case (ADR-0235). A vendor not yet notified has them
+      too: the spike of #6450 shows that a measure over the notified vendors
+      alone marks a notice as a loss.
     see_also:
     - spec_id: CEH-05-006
       reason: >-
         The same boundary at the event-history layer; the advice keeps it, but
         it is not a case of that rule.
     verification: >-
-      `test/measure/advice/test_shifts.py::test_notifying_a_vendor_raises_only_that_vendors_end_part`
-      asserts a notice changes only the notified vendor's scope, and
-      `test/measure/advice/test_shifts.py::test_a_vendors_own_fix_changes_no_other_vendors_scope`
-      asserts a vendor's own fix leaves every other vendor's scope unchanged.
+      `test/measure/standing/test_advice.py::test_a_vendor_not_yet_notified_is_a_vendor_of_the_joint_model`
+      asserts a vendor not yet notified is a vendor of the joint model,
+      `test/measure/advice/test_judgment.py::test_every_view_judges_every_desideratum_of_the_case`
+      asserts every view judges each vendor's desiderata, and
+      `test/measure/advice/test_judgment.py::test_a_vendors_own_fix_changes_no_other_vendors_reading`
+      asserts a vendor's own fix or deployment leaves every other vendor's
+      reading as it was.
     stories:
     - story_2026_103
   - id: SHD-03-002
     priority: MUST_NOT
     kind: project
     adr:
-    - ADR-0200
+    - ADR-0235
     statement: >-
       The case shadow tool's case advice MUST NOT put the open options in order by one
-      score that combines the vendors' scores.
+      score that combines the desiderata or the vendors.
     rationale: >-
-      In the spike of #6450, each of five scalar aggregates (median, mean,
-      maximin, mean then spread, Nash product) fails pathology cases that the
-      bands pass: a scalar names no vendor's harm, and four of the five rank an
-      embargo option above notifying a vendor.
+      Case advice compares options desideratum by desideratum (SHD-03-010), so a
+      trade-off stays visible. In the spike of #6450, each of five scalar
+      aggregates (median, mean, maximin, mean then spread, Nash product) fails
+      pathology cases: a scalar names no vendor's harm, and four of the five rank
+      an embargo option above notifying a vendor.
     verification: >-
-      `test/measure/advice/test_bands.py::test_the_advice_gives_no_combined_score`
-      asserts an option's advice holds no case score, and
-      `test/measure/advice/test_bands.py::test_a_higher_vendor_sum_does_not_put_an_option_first`
-      asserts a harm-free option comes before a trade-off option with a higher sum.
-    stories:
-    - story_2026_103
-  - id: SHD-03-003
-    priority: MUST
-    kind: project
-    adr:
-    - ADR-0200
-    statement: >-
-      Each shaded option band of the case shadow tool's case advice MUST show a colour
-      legend strip drawn from that band's own colour map, with one cell per
-      layer in the shade that layer's rows take, labelled from better (layer 1)
-      to dominated (deeper layers).
-    rationale: >-
-      Layers in different bands are not comparable, so each band has its own
-      legend. A legend in its rows' exact shades shows the analyst which end of
-      the gradient is better without asking them to remember it.
-    verification: >-
-      `test/shadow/dashboard/view/test_bands.py::test_a_bands_legend_holds_each_layers_shade_in_its_own_map`
-      asserts each shaded band's legend is one shade per layer in its own map,
-      holding every row's shade, and
-      `test/shadow/dashboard/page/test_advice.py::test_each_shaded_band_shows_a_legend_in_its_rows_shades`
-      asserts the page draws exactly one legend per shaded band, labelled at
-      both ends, whose cells are that band's row shades.
-    stories:
-    - story_2026_103
-  - id: SHD-03-004
-    priority: MUST
-    kind: project
-    adr:
-    - ADR-0200
-    statement: >-
-      The case shadow tool's case advice help text MUST tell the analyst,
-      without naming a colour, to prefer the harm-free band and that, inside a
-      band, the options at the legend's better end are dominated by no other option.
-    rationale: >-
-      The help text reads the bands and the legend as one piece of advice, in
-      terms of dominance rather than a colour the analyst must match by eye.
-    verification: >-
-      `test/measure/advice/test_case.py::test_the_record_says_how_to_show_each_band`
-      pins the help text, and
-      `test/shadow/dashboard/page/test_advice.py::test_each_shaded_band_shows_a_legend_in_its_rows_shades`
-      asserts the page shows it and no caption says "darkest".
+      `test/measure/advice/test_judgment.py::test_options_each_higher_on_some_desideratum_are_a_trade_off`
+      asserts that of two options each higher on some desideratum neither beats
+      the other, and
+      `test/measure/advice/test_judgment.py::test_an_ask_names_the_other_participant_and_its_stakes_and_no_score`
+      asserts an ask carries no score.
     stories:
     - story_2026_103
   - id: SHD-03-005
@@ -535,18 +498,21 @@ groups:
     - rel_type: refines
       spec_id: SHD-03-010
     rationale: >-
-      The advice informs the decider: an option that takes nothing away
-      comes first, a real trade-off is shown with what it gives up, and a
-      beaten option says what beats it. A desideratum that no longer
-      applies is not a loss. A move inside a zone keeps its mark but is
-      neither gain nor harm, so the no-harm test reads zones, as the
-      comparison does (SHD-03-010). A neutral option changes nothing the advice judges,
-      though it still changes the case.
+      An option that takes nothing away comes first, a trade-off shows what
+      it gives up, and a beaten option names what beats it. A desideratum
+      that no longer applies is no loss. Meets and breaks are for good;
+      improves odds and raises risk are zone moves a later step can undo,
+      and no-harm excludes breaks and raised risk alike (#7265). A move
+      inside a zone shows only as its mark, as the comparison reads zones
+      (SHD-03-010). A neutral option changes nothing the advice judges, but
+      changes the case.
     verification: >-
       `test/measure/advice/test_judgment.py::test_the_advice_puts_no_harm_options_first_then_trade_offs_then_beaten_ones`
       asserts the order and what each beaten option names, and
-      `test/measure/advice/test_judgment.py::test_a_no_harm_option_meets_or_raises_one_and_breaks_or_drops_none_a_zone`
-      asserts the no-harm test, and
+      `test/measure/advice/test_judgment.py::test_a_no_harm_option_meets_or_improves_one_and_breaks_or_risks_none`
+      asserts the no-harm test,
+      `test/measure/advice/test_judgment.py::test_an_option_that_raises_the_risk_to_any_goal_is_not_no_harm`
+      asserts that raised risk keeps an option out of the no-harm group, and
       `test/measure/advice/test_judgment.py::test_an_option_that_nothing_beats_and_that_moves_no_desideratum_is_neutral`
       asserts the neutral group.
     stories:
@@ -579,8 +545,8 @@ groups:
     statement: >-
       Each needed event that another participant controls MUST give an
       "ask that participant to take that action" entry. The entry carries
-      the desiderata that the action would meet or raise, for whom, and no
-      score.
+      the desiderata that the action would meet or improve the odds of, for
+      whom, and no score.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-012
@@ -757,8 +723,8 @@ groups:
       comparison fails. Each record names the requirement that the failure
       challenges.
     rationale: >-
-      The bands stay until the new comparison is checked against the same
-      cases. A recorded failure either shows a wrong expectation or
+      The comparison is checked against the pathology cases of #6450. A
+      recorded failure either shows a wrong expectation or
       challenges a rule, so a change that moves a result shows in its own
       pull request.
     verification: >-
@@ -875,14 +841,14 @@ groups:
     priority: MUST
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
       An action rule MUST read one vendor's position. The position is the vendor's
       RM, CS and PEC states and the case's EM state.
     rationale: >-
-      Case advice scores each option for one vendor's scope, read from that
-      vendor's own projection (SHD-03-001). A rule that reads the same position
-      can be checked against that advice. A rule over CS alone cannot say that an
+      Case advice judges each option on each vendor's desiderata (SHD-03-001).
+      A rule that reads one vendor's position can be checked against that
+      judgement. A rule over CS alone cannot say that an
       option suits an RM or EM state. The PEC states are the vendor's consent to
       the embargo in force and to an open proposal.
     verification: >-
@@ -897,7 +863,7 @@ groups:
     priority: MUST
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
       An action rule for a role other than the vendor MUST match once for each
       vendor whose position matches it, and name that vendor.
@@ -915,7 +881,7 @@ groups:
     priority: MUST
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
       The case shadow tool MUST treat a rule as undecided where it constrains a
       part of the position that the case reading does not hold.
@@ -934,7 +900,7 @@ groups:
     priority: MUST
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
       Each action rule MUST name its roles, one action and its reason, and the
       desiderata the action serves where its reason is one. Its roles are a set
@@ -944,9 +910,9 @@ groups:
       A rule always has a reason, but not every reason is a desideratum:
       situation awareness, detection, defense and housekeeping are reasons that
       order no events (user decision on #6676, D10 and D11). A reason that
-      names desiderata lets the comparison check the rule against the advice.
-      A rule whose reason names none is still a suggestion; the comparison
-      shows it with its reason and no number (SHD-05-028). Any role constrains
+      names desiderata lets the expectation check test the rule against the
+      goal-by-goal judgement (SHD-05-041). A rule whose reason names none is
+      still a suggestion, and the check does not check it. Any role constrains
       no role, as the EM trigger roles table's empty entry does.
     verification: >-
       A test constructs a rule with no role and no any-role mark, with an empty
@@ -961,15 +927,15 @@ groups:
     priority: MUST
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
       An action rule whose action makes one option at every position it matches
       MUST name its action as case advice names that option, by its state
       machine and its trigger.
     rationale: >-
-      The comparison joins a rule and the advice for the same option on one name.
-      A second name for an option would leave the two unjoined, and the rule would
-      read as unscored.
+      The expectation check and the terms check find a rule's option among the
+      open options by one name. A second name for an option would leave the rule
+      unjoined, and it would never be checked.
     verification: >-
       A test asserts that the action name of each authored rule whose action
       makes one option at every position it matches is the name of an option
@@ -980,263 +946,98 @@ groups:
     priority: MUST
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
-      The source pairs of the carried-over rules MUST equal the pairs of
-      `CS_ACTION_RULES`, less the pair that initiates the Vulnerabilities
-      Equities Process.
+      Each pattern and action pair of `CS_ACTION_RULES`, less the pair that
+      initiates the Vulnerabilities Equities Process, MUST be carried over by
+      an authored rule or recorded in code as covered by the desiderata that
+      its removed rules name.
     rationale: >-
-      The CS action rules are held equal to the legacy test oracle over the 32
-      valid compound states (CSB-17-001). An authored table that drops or adds
-      a source pair would give advice that the oracle no longer checks. The
-      Vulnerabilities Equities Process is a US government policy, not a step of
-      the protocol, so its rule does not carry over.
+      The legacy oracle checks the CS action rules (CSB-17-001), so a pair
+      neither carried over nor recorded would be advice that nothing checks.
+      An expectation that a desideratum ordering already states tells a
+      reader nothing new, so it is removed and recorded, and the docs show
+      the record (#7287). The Vulnerabilities Equities Process is a US
+      government policy, not a step of the protocol, so its rule does not
+      carry over.
     verification: >-
-      A test compares the set of source pairs that the carried-over authored
-      rules record with the set of pattern and action pairs that
-      `CS_ACTION_RULES` holds, less `INITIATE_VEP_USGOV` at `vfdpx.`, and
-      asserts they are equal, and that no two authored rules hold the same
-      source, pattern, roles and action.
-    stories:
-    - story_2026_106
-  - id: SHD-05-007
-    priority: MUST
-    kind: project
-    adr:
-    - ADR-0216
-    statement: >-
-      Each generated action rule MUST take its verdict from case advice as the
-      option's band for one vendor. The band is read at a position with the
-      desiderata still open there. It is harm-free when the vendor's deciding
-      part is positive, and unhelpful otherwise.
-    rationale: >-
-      The generated rules are the evidence that an authored rule is checked
-      against. A second scorer could drift from the advice. The deciding part is
-      the vendor's end part, or its embargo part when the end part is zero, as
-      the bands use, and the band combines no vendors' scores (SHD-03-002).
-      A desideratum already met or broken changes by nothing, so one option can
-      get two bands at one position from two histories (#6676, D6).
-    verification: >-
-      A test asserts that the generated verdict at each valid position of one
-      vendor, for each set of desiderata a history can leave open there, equals
-      the band that case advice gives the option in a case where that vendor is
-      the only scope, reached by such a history.
+      `test/measure/action_rules/test_covered.py::test_each_source_pair_is_carried_over_or_covered_less_the_vep_pair`
+      asserts that the source pairs the authored rules record, together with
+      the pairs the covered rules record, equal the pattern and action pairs
+      that `CS_ACTION_RULES` holds, less `INITIATE_VEP_USGOV` at `vfdpx.`;
+      `test/measure/action_rules/test_model.py::test_no_two_authored_rules_hold_the_same_source_pattern_roles_and_action`
+      asserts that no two authored rules hold the same source, pattern, roles
+      and action, and
+      `test/measure/action_rules/test_covered.py::test_a_covered_rule_is_a_carried_over_expectation_with_desiderata`
+      that a covered rule names a desideratum and records its source pair.
     stories:
     - story_2026_106
   - id: SHD-05-008
     priority: MUST
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
-      This codebase MUST provide one command that rebuilds the generated action
-      rules and their docs page.
+      This codebase MUST provide one command that rebuilds the authored rules
+      table, the covered rules table and the expectations page from the
+      authored and covered rules.
     rationale: >-
-      A person who edits the rules by hand could hide a blind spot of the
-      chance model. One command makes the generated rules follow the advice.
+      A person who edits the pages by hand could hide a failed expectation. One
+      command makes the pages follow the rules and the goal-by-goal judgement.
     verification: >-
       A test runs the command into a temporary directory and asserts it writes
-      the generated rules and the docs page.
+      each fragment.
     stories:
     - story_2026_106
   - id: SHD-05-009
     priority: MUST
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
-      A check MUST fail when the committed generated action rules or their docs
-      page differ from what the command builds from the current case advice.
+      A check MUST fail when the committed authored rules table, covered rules
+      table or expectations page differ from what the command builds from the
+      current rules and case advice.
     relationships:
     - rel_type: depends_on
       spec_id: SHD-05-008
     rationale: >-
-      A change to case advice that leaves the generated rules unchanged would
-      compare the authored rules with advice that no longer holds.
+      A change to the rules or to case advice that leaves the pages unchanged
+      would show results that no longer hold.
     verification: >-
-      A currency test builds the generated rules and the page and asserts they
-      equal the committed files.
-    stories:
-    - story_2026_106
-  - id: SHD-05-010
-    priority: MUST
-    kind: project
-    adr:
-    - ADR-0216
-    statement: >-
-      The comparison MUST give one result for each authored rule that matches a
-      position. The result is agreement, rule disagreement, misplaced rule or
-      unscored rule.
-    rationale: >-
-      An agreement is an authored claim on an option that is harm-free for the
-      vendor, and a rule disagreement one on an option that is unhelpful for it.
-      A misplaced rule names an action whose option the state machines do not
-      allow there, or that the rule's role may not take. An unscored rule names
-      an action with no band. Each result tells the analyst something different,
-      so none may fold into another.
-    verification: >-
-      A test builds one position for each of the four results, and a second
-      misplaced rule whose role may not take its action, and asserts the
-      comparison gives that result there.
-    stories:
-    - story_2026_106
-  - id: SHD-05-011
-    priority: MUST
-    kind: project
-    adr:
-    - ADR-0216
-    statement: >-
-      The comparison MUST join an authored rule to case advice on the option name
-      and on the participant the option is for.
-    rationale: >-
-      An option name carries no participant. For an RM or CS option the
-      participant is the matched vendor whose state the option changes; for an
-      EM option it is the participant in the rule's role that case advice lists
-      as able to take it. Without the participant, a rule about one vendor could
-      join the advice for another.
-    verification: >-
-      A test gives a case with two vendors the same option for each, with
-      different bands, and asserts each rule joins the band of its own vendor.
-      A second test gives an EM-option rule a case in which two participants may
-      take the option, and asserts the rule joins the advice of the participant in
-      its role.
-    stories:
-    - story_2026_106
-  - id: SHD-05-012
-    priority: MUST
-    kind: project
-    adr:
-    - ADR-0216
-    statement: >-
-      Each agreement and each rule disagreement MUST carry the deciding part of
-      the vendor's shift and the change in each desideratum the rule names.
-    rationale: >-
-      The verdict is a band from all of the vendor's desiderata. A rule that
-      names an end desideratum can agree with an option whose band comes from its
-      embargo part only, and these two values let the analyst see that.
-    verification: >-
-      A test asserts that an agreement and a rule disagreement each carry the
-      deciding part and one change for each desideratum its rule names.
+      A currency test builds the fragments and asserts they equal the committed
+      files.
     stories:
     - story_2026_106
   - id: SHD-05-013
     priority: MUST_NOT
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
-      The comparison MUST NOT change an authored action rule or a generated
+      The expectation check and the terms check MUST NOT change an authored
       action rule.
     rationale: >-
-      Neither the rules nor the chance model is ground truth. A rule
-      disagreement marks a wrong rule or a blind spot of the model, and only a
-      person can tell which, so a comparison that resolved it would hide one
-      of the two.
+      Neither the rules nor the chance model is ground truth. A failed
+      expectation or a rule disagreement marks a wrong rule or a blind spot of
+      the model, and only a person can tell which, so a check that resolved it
+      would hide one of the two.
     verification: >-
-      A test runs the comparison over a table with a known rule disagreement and
-      asserts both tables are unchanged afterwards.
-    stories:
-    - story_2026_106
-  - id: SHD-05-014
-    priority: MUST
-    kind: project
-    adr:
-    - ADR-0216
-    statement: >-
-      Each rule disagreement of an authored rule that cites a chance-model blind
-      spot MUST carry the issue that the rule cites.
-    rationale: >-
-      A person who judges a disagreement a blind spot of the model keeps it
-      shown, with the issue that tracks the blind spot, so the analyst sees
-      that it is known and why.
-    verification: >-
-      `test/measure/action_rules/test_compare.py::test_the_extension_disagreement_carries_its_blind_spot_issue`
-      pins the embargo-extension disagreement: an authored rule that serves
-      `D ≺ P` by an extension, citing the open issue #7245 for that blind
-      spot, against the unhelpful band case advice gives it, and asserts the
-      disagreement carries that issue.
-    stories:
-    - story_2026_106
-  - id: SHD-05-015
-    priority: MUST
-    kind: project
-    adr:
-    - ADR-0216
-    statement: >-
-      The generated action rules MUST group, for each option, the valid positions
-      of one vendor where the option always gets the same band. Always means for
-      every set of desiderata a history can leave open there. Each group is
-      written as one or more patterns in the pattern language of the authored
-      rules.
-    relationships:
-    - rel_type: depends_on
-      spec_id: SHD-05-007
-    rationale: >-
-      A generated rule states case advice in the language a person writes rules
-      in, so the two can be read side by side and compared position by
-      position. A pattern that covered a position of the other band would state
-      advice that case advice does not give. A position where the band depends
-      on the history is not in any group; SHD-05-029 states it as a
-      conditional verdict.
-    verification: >-
-      A test expands each generated rule's patterns into positions and asserts,
-      for each option and band, that the union equals the set of valid positions
-      of one vendor at which case advice gives the option that band for every
-      set of desiderata a history can leave open there.
-    stories:
-    - story_2026_106
-  - id: SHD-05-016
-    priority: MUST
-    kind: project
-    adr:
-    - ADR-0216
-    statement: >-
-      Each generated action rule MUST carry the role that case advice gives its
-      option. For an RM or CS option, that role is the vendor. For an EM option, it is
-      the role that `EM_TRIGGER_ROLES` gives the trigger, or any role when that table
-      names none.
-    rationale: >-
-      An RM or CS option names the vendor whose state it changes, and an EM
-      option the participant who may take it. A generated rule with another role
-      would not join the authored rules for the same participant.
-    verification: >-
-      A test asserts that each generated rule for an RM or CS option names the
-      vendor role, and that each generated rule for an EM option names the role
-      `EM_TRIGGER_ROLES` gives its trigger.
-    stories:
-    - story_2026_106
-  - id: SHD-05-017
-    priority: MUST_NOT
-    kind: project
-    adr:
-    - ADR-0216
-    statement: >-
-      The command of SHD-05-008 MUST NOT generate a rule for an option that case
-      advice does not score.
-    relationships:
-    - rel_type: depends_on
-      spec_id: SHD-05-008
-    rationale: >-
-      An option with no band has no verdict to group, such as a PEC option while
-      case advice has no PEC options (#6677). An authored rule for such an option is an
-      unscored rule, never an agreement.
-    verification: >-
-      A test asserts that the option of each generated rule is an option that
-      case advice lists with a band, and that no generated rule names a PEC
-      option.
+      A test runs both checks over the authored table, with a failed expectation
+      among the results, and asserts the table is unchanged afterwards.
     stories:
     - story_2026_106
   - id: SHD-05-018
     priority: MUST
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
       An action rule whose action does not make one option at every position it
       matches MUST name the action by its member of `Actions`.
     rationale: >-
-      A CVD action such as monitoring for attacks makes no option and has no
-      band, and a publication makes an option only where its event has not yet happened
+      A CVD action such as monitoring for attacks makes no option, and a
+      publication makes an option only where its event has not yet happened
       (SHD-05-024), so the legacy action name is the one name that holds at every
       position.
     verification: >-
@@ -1250,7 +1051,7 @@ groups:
     priority: MUST
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
       This codebase MUST hold one mapping that gives the option name for each
       member of `Actions` that changes state.
@@ -1269,7 +1070,7 @@ groups:
     priority: MUST
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
       An action rule whose PEC part reads an open proposal MUST match once for
       each open proposal that its pattern matches, and name that proposal.
@@ -1282,29 +1083,11 @@ groups:
       matching proposal.
     stories:
     - story_2026_106
-  - id: SHD-05-021
-    priority: MUST
-    kind: project
-    adr:
-    - ADR-0216
-    statement: >-
-      The comparison MUST give an unclaimed-option result for each harm-free
-      verdict at a position that no authored rule matching there names.
-    rationale: >-
-      A harm-free option that no rule names is advice the authored table misses.
-      An unhelpful option that no rule names needs no result, because no rule
-      claims it and case advice does not recommend it.
-    verification: >-
-      A test builds a position with a harm-free option that no rule names and an
-      unhelpful option that no rule names, and asserts one unclaimed-option result
-      for the first and no result for the second.
-    stories:
-    - story_2026_106
   - id: SHD-05-022
     priority: MUST
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
       Each carried-over authored rule MUST record the `CS_ACTION_RULES` pattern
       and action that it came from.
@@ -1321,7 +1104,7 @@ groups:
     priority: MUST_NOT
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
       A carried-over authored rule MUST NOT match a position whose CS state its
       source pattern does not match.
@@ -1342,10 +1125,11 @@ groups:
     priority: MUST
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
-      The comparison MUST treat an action at a position where the CS event it
-      causes has already happened as an action that changes no state.
+      The case shadow tool MUST treat an action at a position where the CS
+      event it causes has already happened as an action that changes no
+      state.
     rationale: >-
       Publication is any publication, such as an advisory, exploit details, a
       detection or a mitigation, and it is always a valid action. Only the
@@ -1353,35 +1137,17 @@ groups:
       publication is valid and changes no state. Calling it a misplaced rule
       would read a valid action as an authoring error.
     verification: >-
-      A test compares a publish-vulnerability rule at a position where P has
-      happened and asserts an unscored-rule result, not a misplaced rule, and
-      at a position where P has not happened asserts that the rule joins the
+      A test resolves a publish-vulnerability rule at a position where P has
+      happened and asserts it changes no state, not a misplaced rule, and at a
+      position where P has not happened asserts that it is the
       `cs.public_becomes_aware` option.
-    stories:
-    - story_2026_106
-  - id: SHD-05-025
-    priority: MUST_NOT
-    kind: project
-    adr:
-    - ADR-0216
-    statement: >-
-      The case shadow tool MUST NOT drop an option from the options it shows because
-      of an authored action rule.
-    rationale: >-
-      An action rule suggests an action and never forbids one. An option that
-      no rule names stays open, and an option that a rule shows to be costly, such as
-      publishing before the vendor is aware, is shown with its cost.
-    verification: >-
-      A test builds the options the page shows at each position of a recorded
-      case with and without the authored table, and asserts the two sets are
-      equal.
     stories:
     - story_2026_106
   - id: SHD-05-026
     priority: MUST
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
       A carried-over authored rule whose action makes an EM option MUST match
       only EM states from which that option exists.
@@ -1403,7 +1169,7 @@ groups:
     priority: MUST
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
       A carried-over close-case rule MUST name `rm.close` and match only a
       participant whose RM state is not CLOSED.
@@ -1417,76 +1183,27 @@ groups:
       ACCEPTED, and matches no position whose RM state is CLOSED.
     stories:
     - story_2026_106
-  - id: SHD-05-028
-    priority: MUST
-    kind: project
-    adr:
-    - ADR-0216
-    statement: >-
-      The comparison MUST give an unscored-rule result, with the rule's reason,
-      for a matching rule that names no desideratum.
-    rationale: >-
-      A rule whose reason is not a desideratum, such as monitoring for attacks
-      or closing a finished case, claims no outcome a band could check. Shown
-      as a rule disagreement, it would read as a wrong rule; shown with its
-      reason and no number, it reads as the suggestion it is (user decision on
-      #6676, D10, D16).
-    verification: >-
-      A test compares a rule that names a scored option and no desideratum at a
-      position where that option is unhelpful, and asserts an unscored-rule
-      result that carries the rule's reason.
-    stories:
-    - story_2026_106
-  - id: SHD-05-029
-    priority: MUST
-    kind: project
-    adr:
-    - ADR-0216
-    statement: >-
-      The generated action rules MUST state each band of a conditional verdict
-      with the desiderata whose state gives it. A conditional verdict is an option
-      at one valid position of one vendor that gets different bands for
-      different sets of open desiderata.
-    relationships:
-    - rel_type: depends_on
-      spec_id: SHD-05-007
-    rationale: >-
-      A case-free table cannot pick one history, and a blank line hides the
-      advice. A report accepted and then deferred and one deferred straight
-      away stand at the same position, but accepting the report helps only the
-      second, whose acceptance desiderata are still open (user decision on
-      #6676, D6).
-    verification: >-
-      A test asserts that each conditional verdict names at least two bands,
-      each with the desiderata open where it holds, that those sets differ,
-      and that `rm.accept` at RM DEFERRED, `Vfdpxa`, EM NONE is harm-free
-      while the acceptance desiderata are open and unhelpful once they are
-      met.
-    stories:
-    - story_2026_106
   - id: SHD-05-030
     priority: MUST_NOT
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
-      The comparison MUST NOT join an authored rule to case advice at a position
-      where the state model forces the CS event of the rule's action next.
+      The case shadow tool MUST NOT check an authored rule at a position where
+      the state model forces the CS event of the rule's action next.
     rationale: >-
       A forced step comes next whatever anyone does: at `vfdP..` the vendor
       becomes aware, and beside a public exploit the public does (CSB-17). No
-      band can say whether a rule serves it, so joined it would read as a
-      rule disagreement that says nothing about the rule. A public exploit is
-      no publication either (#6676, D10). The comparison shows such a rule as
-      not measured: the step happens anyway (#6676, D19).
+      judgement can say whether a rule serves it, so a check there would read
+      as a failure that says nothing about the rule. A public exploit is no
+      publication either (#6676, D10). Such a rule is shown as not measured:
+      the step happens anyway (#6676, D19).
     verification: >-
-      A test compares a publish-vulnerability rule at a position whose
-      exploit is public and whose public is not yet aware, and rules for the
-      vendor's awareness at `vfdP..`, and asserts an unscored-rule result that
-      says the step happens anyway; a second test asserts that no authored
-      rule gets a band on a forced step at any valid position of one vendor;
-      a third asserts that the generated rules mark each verdict on a forced
-      event as forced.
+      A test resolves a publish-vulnerability rule at a position whose exploit
+      is public and whose public is not yet aware, and rules for the vendor's
+      awareness at `vfdP..`, and asserts each is joined to no option because
+      the step is forced; a second test asserts that the expectation check
+      gives an authored rule the forced-step reason.
     stories:
     - story_2026_106
   - id: SHD-05-031
@@ -1501,10 +1218,10 @@ groups:
       Ending the embargo then serves the goal that the embargo does not outlive P,
       X or A (ADR-0226).
     verification: >-
-      `test/measure/action_rules/test_compare.py::test_the_end_the_embargo_rules_name_the_outlive_goal`
-      asserts each such rule's reason names the goal, and
-      `test/measure/action_rules/test_compare.py::test_the_end_the_embargo_rule_is_unscored_with_the_goal`
-      that the comparison shows that reason.
+      `test/measure/action_rules/test_expectations.py::test_the_end_the_embargo_rules_name_the_outlive_goal`
+      asserts each such rule's reason names the goal and no desideratum, and
+      `test/measure/action_rules/test_expectations.py::test_the_end_the_embargo_rule_is_not_checked_on_a_desideratum`
+      that the expectation check does not check it on a desideratum.
     relationships:
     - rel_type: refines
       spec_id: SHD-05-004
@@ -1518,16 +1235,16 @@ groups:
       a desideratum.
     rationale: >-
       The outlive goal is a path preference read from the ledger, not a case-advice
-      desideratum, so the comparison still gives these rules an unscored-rule
-      result (SHD-05-028).
+      desideratum, so the expectation check does not check these rules
+      (SHD-05-041).
     verification: >-
-      `test/measure/action_rules/test_compare.py::test_the_end_the_embargo_rules_name_the_outlive_goal`
-      asserts each such rule names no desideratum, and
-      `test/measure/action_rules/test_compare.py::test_the_end_the_embargo_rule_is_unscored_with_the_goal`
-      that the comparison gives it an unscored-rule result.
+      `test/measure/action_rules/test_expectations.py::test_the_end_the_embargo_rules_name_the_outlive_goal`
+      asserts each such rule's reason names the goal and no desideratum, and
+      `test/measure/action_rules/test_expectations.py::test_the_end_the_embargo_rule_is_not_checked_on_a_desideratum`
+      that the expectation check does not check it on a desideratum.
     relationships:
     - rel_type: refines
-      spec_id: SHD-05-028
+      spec_id: SHD-05-004
   - id: SHD-05-033
     priority: MAY
     kind: project
@@ -1539,7 +1256,7 @@ groups:
     rationale: >-
       Some goals a rule serves are read from the ledger, not from the chance model:
       the terms goal judges an embargo decision by its dates (ADR-0230). A rule that
-      names one claims an outcome a measure can check, as ADR-0216 asks.
+      names one claims an outcome a measure can check.
     verification: >-
       `test/measure/action_rules/test_terms_goal.py::test_a_rule_may_name_the_terms_goal_in_place_of_desiderata`
       builds a rule naming the terms goal, and
@@ -1555,7 +1272,7 @@ groups:
     adr:
     - ADR-0230
     statement: >-
-      The comparison MUST judge a rule that names the terms goal on the terms mark
+      The terms check MUST judge a rule that names the terms goal on the terms mark
       of each decision the rule names made from the point.
     rationale: >-
       The terms check marks a decision when it is made, from the case's own dates.
@@ -1577,7 +1294,7 @@ groups:
       The carried-over Case Owner reject rules MUST name the terms goal.
     rationale: >-
       Their reason, that rejection is rarely the advised answer, names no
-      case-advice desideratum, so the comparison could not check them (ADR-0216).
+      case-advice desideratum, so the chance model cannot check them.
       The terms check marks each rejection of a proposal.
     verification: >-
       `test/measure/action_rules/test_terms_goal.py::test_the_case_owner_reject_rules_name_the_terms_goal`
@@ -1636,12 +1353,12 @@ groups:
     adr:
     - ADR-0230
     statement: >-
-      The comparison MUST give a terms-goal rule an agreement on a good mark, a rule
+      The terms check MUST give a terms-goal rule an agreement on a good mark, a rule
       disagreement on a bad one, and else an unscored-rule result.
     rationale: >-
       A good mark agrees with the rule's claim and a bad one contradicts it. With no
       mark, or no decision made from the point, nothing checks the claim, so the
-      rule reads as the suggestion it is (SHD-05-028).
+      rule reads as the suggestion it is.
     verification: >-
       `test/measure/action_rules/test_terms_goal.py::test_a_rejection_gives_the_result_its_terms_mark_gives`
       asserts an agreement and a rule disagreement, and
@@ -1649,7 +1366,7 @@ groups:
       an unscored-rule result that names the rule giving no mark.
     relationships:
     - rel_type: refines
-      spec_id: SHD-05-010
+      spec_id: SHD-05-034
   - id: SHD-05-040
     priority: MUST
     kind: project
@@ -1687,7 +1404,7 @@ groups:
       before the option.
     rationale: >-
       The check reads the goal-by-goal judgement by zones, as the no-harm test
-      does (SHD-03-011): a "+" inside a zone raises nothing. No option can move a
+      does (SHD-03-011): a "+" inside a zone improves no odds. No option can move a
       named desideratum already met, broken or no longer applying, so it is shown
       and not checked. Where the step is forced, the option is not allowed or has
       no chance-model step, or the rule names no desideratum or the terms goal,
@@ -1703,7 +1420,7 @@ groups:
       `test/measure/action_rules/test_expectations.py::test_a_named_desideratum_already_settled_is_shown_and_not_checked`
       assert what is checked, and
       `test/measure/action_rules/test_pages.py::test_the_page_lists_each_expectations_result_at_every_matched_position`
-      asserts the generated page lists every result.
+      asserts the expectations page lists every result.
   - id: SHD-05-042
     priority: MUST
     kind: project
@@ -1736,7 +1453,7 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      The generated page MUST list each failed expectation that cites a blind-spot
+      The expectations page MUST list each failed expectation that cites a blind-spot
       issue, with that issue.
     rationale: >-
       A cited failure does not fail the suite, so the page is where a person sees
@@ -1749,93 +1466,92 @@ groups:
       asserts each failure is flagged on the page with the issue it cites, and
       `test/measure/action_rules/test_expectations.py::test_a_failure_that_cites_an_open_issue_passes_and_is_listed`
       asserts a cited failure is among the listed results.
+  - id: SHD-05-044
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      The option of each rule recorded as covered MUST meet, or move to a
+      higher zone, each desideratum the rule names at one valid position of
+      one vendor at least, and fail the expectation check at none.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-006
+    - rel_type: depends_on
+      spec_id: SHD-05-041
+    rationale: >-
+      The check keeps running on the record, so a change to case advice that
+      breaks the claim fails the suite, and the rule goes back into the
+      authored table. Whether a rule also adds a role, a condition or a
+      reason that the orderings lack is a person's judgement, so the code
+      checks only the desiderata. A rule that cites an open blind-spot issue
+      is never covered: its failure is a known gap, not a repetition.
+    verification: >-
+      `test/measure/action_rules/test_covered.py::test_each_covered_rule_is_covered_by_the_desiderata_it_names`
+      asserts each covered rule's results meet, or move to a higher zone,
+      each named desideratum somewhere and fail nowhere;
+      `test/measure/action_rules/test_covered.py::test_a_rule_that_fails_or_never_shows_a_desideratum_is_not_covered`
+      asserts a failure at a blind spot, and a named desideratum that no
+      position checks, each make a rule not covered;
+      `test/measure/action_rules/test_covered.py::test_a_covered_rule_that_fails_one_position_is_not_covered`
+      asserts one plain failure does, and
+      `test/measure/action_rules/test_covered.py::test_a_covered_rule_is_a_carried_over_expectation_with_desiderata`
+      asserts a rule citing a blind-spot issue is refused.
 - id: SHD-06
   title: Action Rules on the Page
   specs:
-  - id: SHD-06-001
-    priority: MUST
-    kind: project
-    adr:
-    - ADR-0216
-    statement: >-
-      The case shadow tool MUST show the authored rules that match each vendor's
-      position beside the option bands. The position is the one at the point the
-      analyst looks at.
-    rationale: >-
-      The analyst reads a person's claim beside the model's evidence. A rule that
-      is not on the page cannot be checked against the bands it sits next to.
-    verification: >-
-      A dashboard test opens a case at a point where a known rule matches and
-      asserts the page shows that rule, for its vendor, beside the bands.
-    stories:
-    - story_2026_106
-  - id: SHD-06-002
-    priority: MUST
-    kind: project
-    adr:
-    - ADR-0216
-    statement: >-
-      The case shadow tool MUST compare each rule it shows with the band of the
-      option its action makes for the matched vendor, read from the case's own
-      outcome shifts.
-    relationships:
-    - rel_type: depends_on
-      spec_id: SHD-05-007
-    rationale: >-
-      A live case can have vendors that an option helps and vendors that it
-      harms. Comparing with the matched vendor's own band shows a trade-off option as an
-      agreement for one vendor and a rule disagreement for another.
-    verification: >-
-      A dashboard test opens a two-vendor case with a trade-off option that a rule
-      claims for both vendors, and asserts one agreement and one rule
-      disagreement.
-    stories:
-    - story_2026_106
   - id: SHD-06-003
     priority: MUST
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0230
     statement: >-
       The case shadow tool MUST flag each rule disagreement and each misplaced
       rule it shows.
+    relationships:
+    - rel_type: extends
+      spec_id: SHD-06-009
     rationale: >-
-      A disagreement marks a wrong rule or a blind spot of the model, and a
-      misplaced rule marks an authoring error. Either one, left unflagged, reads
-      as advice that agrees with the bands.
+      A rule disagreement and a misplaced rule each say the authored table may be
+      wrong, so the analyst must see them without reading every row.
     verification: >-
-      A dashboard test opens a case at the embargo-extension position and
-      asserts the page flags the rule disagreement. A second opens a case at a position
-      where a known rule names an action whose option the state machines do not allow,
-      and asserts the page flags the misplaced rule.
+      `test/shadow/dashboard/page/test_action_rules.py::test_rejecting_the_only_proposal_before_a_fix_is_flagged`
+      asserts the page flags the rule disagreement,
+      `test/shadow/dashboard/page/test_action_rules.py::test_a_misplaced_rule_is_flagged_on_the_page`
+      asserts it flags a misplaced rule, and
+      `test/shadow/dashboard/view/test_action_rules.py::test_a_rule_disagreement_and_a_misplaced_rule_are_flagged`
+      asserts both kinds are flagged.
     stories:
     - story_2026_106
   - id: SHD-06-004
     priority: MUST
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
-      The measuring-CVD docs MUST hold a generated page that lists the generated
-      action rules and the comparison's result at every valid position of one
-      vendor.
+      The measuring-CVD docs MUST hold a generated expectations page that lists
+      each expectation's result at every valid position of one vendor that its
+      pattern matches, each group of positions written as patterns in the
+      pattern language of the authored rules.
     rationale: >-
-      The page states case advice as rules that a person can review one by one,
-      and shows every disagreement in one place, not only the ones a live case
-      reaches. The command of SHD-05-008 builds it.
+      The page states the expectations as checks a person can review one by
+      one, and shows every failed expectation in one place, not only the ones a
+      live case reaches. The command of SHD-05-008 builds it.
     verification: >-
-      A test asserts that the page the command builds holds a result row for
-      each open option at each valid position of one vendor, and one entry for
-      each generated rule. The currency test of SHD-05-009 asserts the committed
-      page equals the one the command builds, and a test asserts the page is in
-      the `mkdocs.yml` nav.
+      `test/measure/action_rules/test_pages.py::test_the_page_lists_each_expectations_result_at_every_matched_position`
+      asserts each result is in a row whose patterns hold its position,
+      `test/measure/action_rules/test_grouping.py` asserts the patterns hold
+      every target position and no other, the currency test of SHD-05-009
+      asserts the committed page equals the one the command builds, and a test
+      asserts the page is in the `mkdocs.yml` nav.
     stories:
     - story_2026_106
   - id: SHD-06-005
     priority: MUST
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0235
     statement: >-
       The command of SHD-05-008 MUST generate the rules table of
       `docs/topics/other_uses/action_rules.md` from the carried-over authored
@@ -1860,42 +1576,22 @@ groups:
     priority: MUST
     kind: project
     adr:
-    - ADR-0216
+    - ADR-0230
     statement: >-
-      The case shadow tool MUST show each undecided rule as undecided and each
-      unscored rule with no number.
+      The case shadow tool MUST show each undecided terms-goal rule as undecided
+      and each unscored one with why it has no mark.
     rationale: >-
-      An undecided rule constrains a part the reading does not hold, so
-      showing it as matched or dropping it would read an unknown as known
-      (SHD-05-003). An unscored rule has no band, so a number beside it would
-      read as an agreement.
-    verification: >-
-      A dashboard test opens a reading that holds no consent state, with a rule
-      that has a PEC part, and asserts the page shows the rule as undecided. A
-      second test opens a case where a rule whose action changes no state
-      matches, and asserts the page shows it with no number and not as an
+      An undecided rule reads what the reading does not hold, so showing it as
+      matched or dropping it would read an unknown as known (SHD-06-008). An
+      unscored rule has no terms mark, so a mark beside it would read as an
       agreement.
-    stories:
-    - story_2026_106
-  - id: SHD-06-007
-    priority: MUST
-    kind: project
-    adr:
-    - ADR-0216
-    statement: >-
-      The generated page MUST show an authored rule with a PEC part as
-      undecided.
-    relationships:
-    - rel_type: depends_on
-      spec_id: SHD-06-004
-    rationale: >-
-      The chance model holds no PEC state, so the page's positions hold none,
-      and a rule that constrains PEC is neither matched nor unmatched there
-      (SHD-05-003).
     verification: >-
-      A test builds the page with an authored rule that has a PEC part and
-      asserts the page shows that rule as undecided at each position its other
-      parts match.
+      `test/shadow/dashboard/view/test_action_rules.py::test_a_rule_with_no_terms_reading_is_undecided`
+      and
+      `test/shadow/dashboard/view/test_action_rules.py::test_a_rule_whose_decision_was_not_made_has_no_mark_and_says_why`
+      assert the rows, and
+      `test/shadow/dashboard/page/test_action_rules.py::test_a_rule_with_no_mark_is_shown_apart`
+      asserts the page lists an undecided rule apart, with why it has no mark.
     stories:
     - story_2026_106
   - id: SHD-06-008
@@ -1904,26 +1600,24 @@ groups:
     adr:
     - ADR-0230
     statement: >-
-      The generated page MUST show a rule that names the terms goal as undecided.
-    relationships:
-    - rel_type: depends_on
-      spec_id: SHD-06-004
+      A terms-goal rule MUST be undecided where the case reading holds no dates.
     rationale: >-
       A position of the chance model holds no dates, as it holds no consent state
-      (SHD-06-007), so no terms mark can judge the rule there. Placement is
+      (SHD-05-003), so no terms mark can judge the rule there. Placement is
       judged first, so a misplaced terms-goal rule stays misplaced.
     verification: >-
-      `test/measure/action_rules/test_terms_goal.py::test_a_terms_goal_rule_is_undecided_on_the_generated_page`
-      asserts each terms-goal rule is undecided at every point of the one-vendor
-      model, and gives no result there.
+      `test/measure/action_rules/test_terms_goal.py::test_a_terms_goal_rule_is_undecided_where_no_dates_are_read`
+      asserts that at each point of the one-vendor model every terms-goal rule
+      that matches is undecided or misplaced, that no other result is given,
+      and that each terms-goal rule is undecided at some point.
   - id: SHD-06-009
     priority: MUST
     kind: project
     adr:
     - ADR-0230
     statement: >-
-      The case shadow tool MUST show each matching terms-goal rule beside the option
-      bands, with the terms mark that judges it.
+      The case shadow tool MUST show each matching terms-goal rule beside the
+      goal-by-goal case advice, with the terms mark that judges it.
     relationships:
     - rel_type: depends_on
       spec_id: SHD-05-034
@@ -1935,8 +1629,7 @@ groups:
     verification: >-
       `test/shadow/dashboard/page/test_action_rules.py::test_rejecting_the_only_proposal_before_a_fix_is_flagged`
       opens a case where the Case Owner rejects the only proposal while a vendor's
-      fix is not ready, and asserts the page flags the rule disagreement with its
-      mark.
+      fix is not ready, and asserts the page shows the rule with its mark.
   - id: SHD-06-010
     priority: MUST
     kind: project
@@ -2271,14 +1964,16 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      A hindsight mark MUST grade its entry's step against the case advice open
-      just before that entry.
+      A hindsight mark MUST grade its entry's step against the options open just
+      before that entry.
     rationale: >-
-      The participants chose from the options open then. Advice read after the
+      The participants chose from the options open then. Options read after the
       entry would grade the step against options it created or closed.
     verification: >-
-      `test/shadow/test_analysis.py::test_each_line_is_graded_by_the_advice_for_the_entries_before_it`
-      asserts each line's advice reads only the entries before it.
+      `test/shadow/test_analysis.py::test_each_line_is_graded_by_the_point_before_its_entry`
+      asserts each line's point reads only the entries before it, and
+      `test/measure/advice/test_hindsight.py::test_a_step_is_graded_against_the_open_options_only`
+      asserts the step is judged against the open options there.
     stories:
     - story_2026_105
   - id: SHD-09-003
@@ -2299,87 +1994,6 @@ groups:
       asserts a later state's option never grades the entry.
     stories:
     - story_2026_105
-  - id: SHD-09-004
-    priority: MUST
-    kind: project
-    statement: >-
-      A step that takes a layer-1 option of the first shaded band holding any
-      option MUST be marked best. The harm-free band comes before the trade-off
-      band.
-    rationale: >-
-      No open option beats a layer-1 option of the best band open. When no
-      harm-free option is open, a top trade-off option was the best choice.
-    relationships:
-    - rel_type: uses_definition
-      spec_id: SHD-03-002
-    verification: >-
-      `test/measure/advice/test_hindsight.py::test_a_layer_1_option_of_the_first_band_with_options_is_best`
-      asserts a layer-1 harm-free option is best, and
-      `test/measure/advice/test_hindsight.py::test_a_trade_off_option_with_no_harm_free_option_open_is_best`
-      asserts a layer-1 trade-off option is best when no harm-free option is
-      open.
-    stories:
-    - story_2026_105
-  - id: SHD-09-005
-    priority: MUST
-    kind: project
-    statement: >-
-      A step that takes a harm-free option that is not best MUST be marked
-      good.
-    rationale: >-
-      The option harmed no vendor, but an open option beat it.
-    verification: >-
-      `test/measure/advice/test_hindsight.py::test_a_harm_free_option_that_is_not_best_is_good`
-      asserts a deeper-layer harm-free option is good.
-    stories:
-    - story_2026_105
-  - id: SHD-09-006
-    priority: MUST
-    kind: project
-    statement: >-
-      A step that takes a trade-off option that is not best MUST be marked
-      sub-optimal.
-    rationale: >-
-      The option raised one vendor at another's cost while a better option was
-      open.
-    verification: >-
-      `test/measure/advice/test_hindsight.py::test_a_layer_1_trade_off_option_beside_a_harm_free_one_is_sub_optimal`
-      asserts a layer-1 trade-off option beside a harm-free option is
-      sub-optimal.
-    stories:
-    - story_2026_105
-  - id: SHD-09-007
-    priority: MUST
-    kind: project
-    statement: >-
-      A sub-optimal mark whose option a harm-free option dominated MUST say that
-      a harm-free option did as well.
-    rationale: >-
-      This is the case an Auditor looks for: a step that harmed a vendor while
-      an option that harmed none was open.
-    relationships:
-    - rel_type: refines
-      spec_id: SHD-09-006
-    verification: >-
-      `test/measure/advice/test_hindsight.py::test_a_sub_optimal_option_a_harm_free_option_dominated_says_one_did_as_well`
-      asserts the note, and
-      `test/shadow/dashboard/view/test_marks.py::test_a_sub_optimal_line_a_harm_free_option_dominated_says_so`
-      asserts the page shows it.
-    stories:
-    - story_2026_105
-  - id: SHD-09-008
-    priority: MUST
-    kind: project
-    statement: >-
-      A step that takes an unhelpful option that changes no vendor's values MUST
-      be marked neutral.
-    rationale: >-
-      The option neither helped nor harmed any vendor.
-    verification: >-
-      `test/measure/advice/test_hindsight.py::test_an_unhelpful_option_with_every_part_zero_is_neutral`
-      asserts the neutral mark.
-    stories:
-    - story_2026_105
   - id: SHD-09-009
     priority: MUST
     kind: project
@@ -2387,8 +2001,8 @@ groups:
       A step that takes an option that keeps every state MUST be marked
       neutral.
     rationale: >-
-      An option such as a second embargo proposal moves no state, so it shifts
-      no outcome.
+      An option such as a second embargo proposal moves no state: it is advice,
+      not a step.
     verification: >-
       `test/measure/advice/test_hindsight.py::test_an_option_that_keeps_every_state_is_neutral`
       asserts the neutral mark.
@@ -2401,25 +2015,12 @@ groups:
       An entry that changes no state and no participant's embargo consent MUST
       be marked neutral.
     rationale: >-
-      An entry such as a note moves no state, so its shift is zero.
+      An entry such as a note moves no state, so no option graded it.
     verification: >-
-      `test/measure/advice/test_hindsight.py::test_a_step_that_changes_no_state_is_neutral_and_reads_no_advice`
+      `test/measure/advice/test_hindsight.py::test_a_step_that_changes_no_state_is_neutral_and_reads_no_point`
       asserts the neutral mark and its note, and
       `test/measure/advice/test_hindsight_chance.py::test_a_later_publication_changes_no_state_and_is_neutral`
       asserts a second publication is neutral.
-    stories:
-    - story_2026_105
-  - id: SHD-09-011
-    priority: MUST
-    kind: project
-    statement: >-
-      A step that takes an unhelpful option that leaves a vendor below the
-      chance value MUST be marked bad.
-    rationale: >-
-      The option harmed a vendor and helped none.
-    verification: >-
-      `test/measure/advice/test_hindsight.py::test_an_unhelpful_option_with_a_vendors_part_negative_is_bad`
-      asserts the bad mark.
     stories:
     - story_2026_105
   - id: SHD-09-012
@@ -2428,13 +2029,16 @@ groups:
     statement: >-
       An entry that makes an exploit public or attacks observed MUST be marked
       chance, whatever case advice is open before it.
+    adr:
+    - ADR-0236
     rationale: >-
-      No participant chooses these events, so grading them would blame a
-      participant for what happened to the case.
+      Chance marks an event no participant of the case chose under an embargo
+      it agreed to. No participant chooses these events, so grading them would
+      blame a participant for what happened to the case.
     verification: >-
       `test/measure/advice/test_hindsight_chance.py::test_an_exploit_made_public_is_chance`
       and
-      `test/measure/advice/test_hindsight_chance.py::test_attacks_the_advice_lists_no_option_for_are_still_chance`
+      `test/measure/advice/test_hindsight_chance.py::test_attacks_no_open_option_makes_are_still_chance`
       assert both events are chance, and
       `test/measure/advice/test_hindsight_chance.py::test_chance_is_chance_whatever_advice_is_open`
       asserts they are chance with open advice, with none and after a gap.
@@ -2459,21 +2063,35 @@ groups:
   - id: SHD-09-014
     priority: MUST
     kind: project
+    adr:
+    - ADR-0236
     statement: >-
-      An entry that makes the public aware of the vul MUST be marked chance. The
-      exception is an entry at or after an embargo's end on its own terms, unless
-      SHD-09-013 applies.
+      An entry that makes the public aware of the vul MUST be marked chance
+      when no participant's own status states that it made the vul public
+      deliberately (SHD-09-027). The exception is an entry at or after an
+      embargo's end on its own terms, unless SHD-09-013 applies.
     see_also:
     - spec_id: SHD-09-013
       reason: >-
         Awareness that a public exploit forced stays chance after any embargo
         end.
+    - spec_id: SHD-09-027
+      reason: >-
+        A publisher's own deliberate publication is graded by its own rules.
     rationale: >-
       The ledger records that the case became public, not whether a
-      participant published or the vul leaked. An embargo that ended at its
-      end time, or because a fix was ready or deployed, makes a publication
-      the expected next step.
+      participant published or the vul leaked. A publisher that states
+      nothing, or states an unintentional or not-known "how", and another
+      participant's or an outsider's account leave only the order of events
+      to go by. An embargo that ended at its end
+      time, or because a fix was ready or deployed, makes a publication the
+      expected next step.
     verification: >-
+      `test/measure/advice/test_hindsight_publication.py::test_any_other_publication_keeps_the_order_rule`
+      asserts an unintentional, not-known, absent and outside "how" or "who",
+      and no basis, keep the chance mark during an embargo,
+      `test/measure/advice/test_hindsight_publication.py::test_another_participants_account_leaves_the_step_chance`
+      asserts another participant's account keeps it,
       `test/measure/advice/test_hindsight_chance.py::test_the_vul_becoming_public_with_no_known_publisher_is_chance`,
       `test/measure/advice/test_hindsight_chance.py::test_publication_with_no_embargo_is_chance`
       and
@@ -2486,10 +2104,13 @@ groups:
   - id: SHD-09-015
     priority: MUST
     kind: project
+    adr:
+    - ADR-0236
     statement: >-
       An entry at or after an embargo's end on its own terms MUST grade public
       awareness as a participant's publication, by the rules for any other
-      step. SHD-09-013 takes precedence.
+      step, when no participant's own status states that it made the vul
+      public deliberately (SHD-09-027). SHD-09-013 takes precedence.
     rationale: >-
       After such an end, publishing is a step the participants choose, so the
       mark says whether the case advice favoured it then.
@@ -2501,6 +2122,9 @@ groups:
       reason: >-
         Awareness that a public exploit forced stays chance after any embargo
         end.
+    - spec_id: SHD-09-027
+      reason: >-
+        A publisher's own deliberate publication is graded by its own rules.
     verification: >-
       `test/measure/advice/test_hindsight_chance.py::test_public_awareness_a_public_exploit_forced_is_chance`
       asserts forced awareness stays chance after an own-terms end,
@@ -2508,7 +2132,9 @@ groups:
       asserts the publication is graded after an end at its end time and after
       a fix was ready, and
       `test/measure/advice/test_hindsight_chance.py::test_the_vul_becoming_public_where_the_embargo_ended_is_graded_so`
-      asserts the same when the end and the publication share one entry.
+      asserts the same when the end and the publication share one entry, and
+      `test/measure/advice/test_hindsight_publication.py::test_an_unintentional_publication_after_an_own_terms_end_is_graded`
+      asserts an unintentional publication after such an end is graded.
     stories:
     - story_2026_105
   - id: SHD-09-016
@@ -2521,7 +2147,7 @@ groups:
       The case advice weighs no consent, such as an answer to an embargo
       invitation, so it has no option to grade the entry by.
     verification: >-
-      `test/measure/advice/test_hindsight.py::test_a_step_that_changes_only_consent_is_not_graded_and_reads_no_advice`
+      `test/measure/advice/test_hindsight.py::test_a_step_that_changes_only_consent_is_not_graded_and_reads_no_point`
       asserts the mark and its note, and
       `test/measure/advice/test_hindsight.py::test_a_consent_change_beside_a_graded_change_is_graded_by_the_other`
       asserts a consent change beside another change is graded by the other.
@@ -2531,7 +2157,7 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      An entry whose change no single option of the case advice makes MUST be
+      An entry whose change no single option open before it makes MUST be
       marked not graded, unless SHD-09-012, SHD-09-013 or SHD-09-014 marks it
       chance.
     rationale: >-
@@ -2547,7 +2173,7 @@ groups:
       reason: >-
         A chance rule that takes precedence over this one.
     verification: >-
-      `test/measure/advice/test_hindsight.py::test_a_change_no_listed_option_makes_is_not_graded`
+      `test/measure/advice/test_hindsight.py::test_a_change_no_open_option_makes_is_not_graded`
       asserts the mark and its note.
     stories:
     - story_2026_105
@@ -2555,18 +2181,19 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      A step that takes an option with no band MUST be marked not graded,
-      unless SHD-09-009 marks it neutral or SHD-09-012, SHD-09-013 or
-      SHD-09-014 marks it chance.
+      A step that takes an option the chance model holds no step for MUST be
+      marked not graded, saying why, unless SHD-09-009 marks it neutral or
+      SHD-09-012, SHD-09-013 or SHD-09-014 marks it chance.
     rationale: >-
-      An option with no band has no place in the bands to grade it from.
+      An option the chance model holds no step for cannot be judged goal by
+      goal.
     see_also:
     - spec_id: SHD-09-009
       reason: >-
-        An option that keeps every state has no band but is neutral.
+        An option that keeps every state has no step but is neutral.
     - spec_id: SHD-09-012
       reason: >-
-        A chance event has no band but is chance.
+        A chance event is no participant's choice but is chance.
     - spec_id: SHD-09-013
       reason: >-
         A chance rule that takes precedence over this one.
@@ -2574,8 +2201,8 @@ groups:
       reason: >-
         A chance rule that takes precedence over this one.
     verification: >-
-      `test/measure/advice/test_hindsight.py::test_an_option_with_no_band_is_not_graded_and_says_why`
-      asserts the mark.
+      `test/measure/advice/test_hindsight.py::test_an_option_the_chance_model_holds_no_step_for_is_not_graded`
+      asserts the mark and its note.
     stories:
     - story_2026_105
   - id: SHD-09-019
@@ -2631,38 +2258,19 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      A chance or not-graded line MUST say why it grades nothing.
+      A chance, not-graded or neutral line MUST say why it grades nothing.
     rationale: >-
-      A line that grades nothing gives the Auditor no option to read, so the
+      A line that grades nothing gives the Auditor no verdict to read, so the
       reason is all it tells.
     verification: >-
       `test/measure/advice/test_hindsight.py::test_a_mark_that_does_not_fit_its_kind_is_refused`
-      asserts a mark with no option and no reason is refused,
-      `test/measure/advice/test_hindsight.py::test_an_option_with_no_band_is_not_graded_and_says_why`
-      asserts a no-band line names why the option has no band,
+      asserts a mark that grades nothing and gives no reason is refused,
+      `test/measure/advice/test_hindsight.py::test_every_kind_of_line_gets_a_mark_with_its_reason`
+      asserts each kind of line gives its reason,
       `test/shadow/dashboard/view/test_marks.py::test_a_line_that_is_not_graded_says_why`
       asserts the page shows the reason, and
-      `test/shadow/dashboard/page/test_narrative.py::test_each_narrative_line_carries_its_hindsight_mark_in_its_shade`
+      `test/shadow/dashboard/page/test_narrative.py::test_each_narrative_line_carries_its_hindsight_mark`
       asserts every chance and not-graded line of a recorded case has a note.
-    stories:
-    - story_2026_105
-  - id: SHD-09-022
-    priority: MUST
-    kind: project
-    statement: >-
-      A best, good or sub-optimal mark MUST take the shade its option's layer
-      has on its band's legend.
-    rationale: >-
-      The shade ties the mark to the band legend of SHD-03-003, so the Auditor
-      reads a line's layer as the bands show it.
-    relationships:
-    - rel_type: uses_definition
-      spec_id: SHD-03-003
-    verification: >-
-      `test/shadow/dashboard/view/test_marks.py::test_a_shaded_mark_takes_its_layers_shade_on_its_bands_legend`
-      asserts the shade, and
-      `test/shadow/dashboard/page/test_narrative.py::test_each_narrative_line_carries_its_hindsight_mark_in_its_shade`
-      asserts only those marks' cells are shaded, each from a band legend.
     stories:
     - story_2026_105
   - id: SHD-09-023
@@ -2671,11 +2279,11 @@ groups:
     statement: >-
       Each hindsight mark MUST have an icon of its own shape.
     rationale: >-
-      An analyst who cannot tell the shades apart can still tell the marks
-      apart.
+      A mark reads by its shape alone, so an analyst who cannot tell colours
+      apart can still tell the marks apart.
     verification: >-
       `test/shadow/dashboard/view/test_marks.py::test_every_hindsight_mark_has_an_icon_of_its_own_shape`
-      asserts seven distinct icons.
+      asserts six distinct icons.
     stories:
     - story_2026_105
   - id: SHD-09-024
@@ -2684,10 +2292,10 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      A step that takes an option with a band MUST also be marked beaten or
-      not beaten. It is beaten when an option open just before its entry
-      beats it, by the comparison of SHD-03-010 over every desideratum of
-      the case.
+      A step that takes an open option that the chance model judges MUST be
+      marked beaten or not beaten. It is beaten when an option open just
+      before its entry beats it, by the comparison of SHD-03-010 over every
+      desideratum of the case.
     relationships:
     - rel_type: uses_definition
       spec_id: SHD-03-010
@@ -2704,8 +2312,9 @@ groups:
       `test/measure/advice/test_hindsight_beaten.py::test_a_step_no_open_option_beats_is_not_beaten_in_every_case`
       asserts the verdict follows the advice's beats relation in every
       synthetic case, and
-      `test/shadow/test_analysis.py::test_every_line_whose_option_has_a_band_is_graded_goal_by_goal`
-      asserts every such line of a recorded case has a verdict.
+      `test/shadow/test_analysis.py::test_every_graded_line_of_a_recorded_case_is_beaten_or_not_beaten`
+      asserts every such line of a recorded case has a verdict, and both
+      verdicts occur.
     stories:
     - story_2026_105
   - id: SHD-09-025
@@ -2736,10 +2345,11 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      A beaten or not-beaten mark MUST list the desiderata its step gained
-      and lost, with their state changes, and name what a trade traded for
-      what. Gained is met or raised to a higher zone, and lost is broken or
-      moved to a lower zone. A trade is a step that gained and lost.
+      A beaten or not-beaten mark MUST list each desideratum its step gained
+      or lost, with its move and state change. For a trade, the mark names
+      what the step traded for what. Gained is meets or improves odds, a
+      move to a higher zone, and lost is breaks or raises risk, a move to a
+      lower zone. A trade is a step that gained and lost.
     relationships:
     - rel_type: uses_definition
       spec_id: SHD-03-011
@@ -2749,7 +2359,9 @@ groups:
       its mark but is neither a gain nor a harm (SHD-03-011), and a
       desideratum that no longer applies is neither. A trade is a step that
       gave up some desiderata to gain others, so its mark says what was
-      traded for what (#7156).
+      traded for what (#7156). Naming the move tells a goal lost for good,
+      broken, from one whose odds only fell, raised risk, which a later step
+      can undo (#7265).
     verification: >-
       `test/measure/advice/test_hindsight_beaten.py::test_every_verdict_lists_what_the_step_gained_and_lost`
       asserts each kind of move and its state change,
@@ -2758,9 +2370,155 @@ groups:
       `test/measure/advice/test_hindsight_beaten.py::test_a_rise_or_fall_inside_a_zone_is_neither_gained_nor_lost`
       asserts an in-zone move is in neither list,
       `test/shadow/dashboard/view/test_marks.py::test_a_not_beaten_line_lists_what_its_step_gained_and_lost`
-      asserts the page lists them, and
+      asserts the page lists them,
+      `test/shadow/dashboard/view/test_marks.py::test_a_goal_change_reads_as_its_desideratum_vendor_and_states`
+      asserts each change names its move, and
       `test/shadow/dashboard/view/test_marks.py::test_a_trade_says_what_it_traded_for_what`
       asserts the page names a trade.
+    stories:
+    - story_2026_105
+  - id: SHD-09-027
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0236
+    statement: >-
+      The entry that makes the public aware of the vul MUST be graded as a
+      participant's publication when that participant's own status, at or
+      before the entry, states that it made the vul public itself,
+      deliberately. Only a status the participant sent counts, never the case
+      status the CASE_MANAGER adopts, and the first such statement is the
+      publication. SHD-09-012 and SHD-09-013 take precedence.
+    see_also:
+    - spec_id: SHD-09-012
+      reason: >-
+        An entry that also makes an exploit public or attacks observed stays
+        chance.
+    - spec_id: SHD-09-013
+      reason: >-
+        Awareness that a public exploit forced stays chance.
+    rationale: >-
+      "Who" and "how" are the publisher's own observation of its act, recorded
+      as stated (RSH-09-016). The adopted case status names the sender as
+      another participant and is the CASE_MANAGER's (RSH-09-018), and one
+      participant's account of another must not mark the other's step
+      (CEH-08-009): "public before embargo, here's the evidence, and what who
+      said about it" is fine, blame is not (maintainer, 2026-12-08, #7109).
+    verification: >-
+      `test/measure/advice/test_hindsight_publication.py::test_another_participants_account_leaves_the_step_chance`
+      asserts another participant naming the publisher leaves the step chance,
+      `test/measure/advice/test_hindsight_publication.py::test_a_status_another_actor_sent_is_not_the_named_participants_account`
+      asserts a status another actor sent naming the publisher grades nothing,
+      `test/measure/advice/test_hindsight_publication.py::test_the_adopted_case_status_is_never_the_publishers_own_account`
+      asserts a sender basis on the adopted case status grades nothing,
+      `test/measure/advice/test_hindsight_publication.py::test_the_first_publishers_own_account_is_the_one_graded`
+      asserts the first statement is the publication, and
+      `test/measure/advice/test_hindsight_publication.py::test_an_account_after_the_step_is_not_its_publication`
+      asserts a statement after the entry is not.
+    stories:
+    - story_2026_105
+  - id: SHD-09-028
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0236
+    statement: >-
+      A publication graded by SHD-09-027 MUST be marked bad, on a line saying
+      why, when, before the publisher's statement, an embargo was in force
+      that the publisher was a signatory of or had lapsed from. The line names
+      the publisher's own option of the case advice that makes the
+      publication, when the advice lists one, and no option otherwise.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-09-027
+    rationale: >-
+      A participant that publishes on purpose while bound by an embargo it
+      agreed to broke that agreement: "deliberate participant choice to
+      publish while an embargo is in force (and that they were consenting to)
+      is a bad choice" (maintainer, #6732 planning, 2026-12-08). A revision
+      continues the embargo it replaces (CEH-08-007), so a participant lapsed
+      from it is still bound. The consent is read at the statement, the
+      publication's own record.
+    verification: >-
+      `test/measure/advice/test_hindsight_publication.py::test_a_signatorys_deliberate_publication_is_bad`
+      and
+      `test/measure/advice/test_hindsight_publication.py::test_a_deliberate_publication_lapsed_from_the_embargo_is_bad`
+      assert the bad mark for a signatory and for a lapsed publisher,
+      `test/measure/advice/test_hindsight_publication.py::test_a_bound_publication_is_bad_as_its_open_publication_option`
+      asserts it names the publisher's open publication option,
+      `test/measure/advice/test_hindsight_publication.py::test_a_bound_publication_with_no_option_to_name_is_still_bad`
+      asserts a line with no such option or no point is still bad and names
+      no option,
+      `test/measure/advice/test_hindsight_publication.py::test_only_a_breach_is_bad`
+      asserts no other line is bad,
+      `test/measure/advice/test_hindsight_publication.py::test_a_bound_reporters_publication_is_bad_and_names_no_other_option`
+      and
+      `test/measure/advice/test_hindsight_publication.py::test_a_bound_publication_with_only_another_participants_option_names_none`
+      assert a bound Reporter's publication is bad and no other participant's
+      option names the step,
+      `test/measure/advice/test_hindsight_publication.py::test_a_looping_revision_chain_is_refused`
+      asserts a standing that cannot be read is refused,
+      `test/measure/advice/test_hindsight_publication.py::test_consent_is_read_at_the_publishers_statement`
+      asserts consent is read at the publisher's statement, and
+      `test/measure/advice/test_hindsight_publication.py::test_a_case_readings_publication_line_reads_its_publishers_account`
+      asserts a read case's narrative line is marked so.
+    stories:
+    - story_2026_105
+  - id: SHD-09-029
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0236
+    statement: >-
+      A publication graded by SHD-09-027 MUST be marked chance, on a line
+      saying that the publisher had not agreed to the embargo in force, when,
+      before the publisher's statement, an embargo was in force that the
+      publisher was neither a signatory of nor lapsed from.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-09-027
+    rationale: >-
+      "If they had not consented to it it's neutral or chance" (maintainer,
+      #6732 planning, 2026-12-08); neutral would claim the step changed
+      nothing. The publication was not part of the plan the signatories
+      agreed. A participant that declined a revision has withdrawn, so it has
+      not lapsed (CM-18-016).
+    verification: >-
+      `test/measure/advice/test_hindsight_publication.py::test_a_deliberate_publication_by_a_publisher_not_bound_is_chance`
+      asserts the chance mark and its line for a publisher that never answered
+      and one that declined, and
+      `test/measure/advice/test_hindsight_publication.py::test_declining_a_revision_withdraws_from_the_embargo`
+      asserts a declined revision leaves it unbound.
+    stories:
+    - story_2026_105
+  - id: SHD-09-030
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0236
+    statement: >-
+      A publication graded by SHD-09-027 MUST be graded by the rules for any
+      other step when no embargo was in force before the publisher's
+      statement, as after an embargo's end on its own terms, with only the
+      publisher's own options of the case advice naming it.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-09-027
+    rationale: >-
+      It is a participant's choice and no agreement bears on it, so the mark
+      says whether the case advice favoured it then. Another participant's
+      option would credit that participant with the publisher's act
+      (CEH-08-009).
+    verification: >-
+      `test/measure/advice/test_hindsight_publication.py::test_a_deliberate_publication_with_no_embargo_is_graded`
+      and
+      `test/measure/advice/test_hindsight_publication.py::test_a_deliberate_publication_after_an_own_terms_end_is_graded`
+      assert the publication option is graded with no embargo ever and after
+      an end at its end time, and
+      `test/measure/advice/test_hindsight_publication.py::test_an_unbound_publication_is_graded_as_the_publishers_step`
+      asserts the publisher's own option names it, and
+      `test/measure/advice/test_hindsight_publication.py::test_an_unbound_publication_is_never_named_by_another_participants_option`
+      asserts another participant's option never does.
     stories:
     - story_2026_105
 - id: SHD-10
@@ -2780,8 +2538,8 @@ groups:
       `test/shadow/dashboard/page/test_points.py::test_picking_a_narrative_line_shows_the_case_just_after_it`
       asserts the scoreboard at a picked line equals that of a reading cut
       after it,
-      `test/shadow/dashboard/page/test_points.py::test_the_state_maps_and_band_legends_follow_the_picked_point`
-      asserts the state maps and band legends follow the pick,
+      `test/shadow/dashboard/page/test_points.py::test_the_state_maps_follow_the_picked_point`
+      asserts the state maps follow the pick,
       `test/shadow/dashboard/page/test_preferences.py::test_the_path_preferences_follow_the_picked_point`
       asserts the path preferences follow it, and
       `test/shadow/test_analysis.py::test_a_point_reads_its_prefix_and_keeps_the_whole_readings_names`

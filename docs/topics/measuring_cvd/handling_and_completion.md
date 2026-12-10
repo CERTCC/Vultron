@@ -65,7 +65,7 @@ The planning interview for issue [#6450](https://github.com/CERTCC/Vultron/issue
 - Its chance baseline is near 1 ([Every baseline](judging_against_chance.md#every-baseline)), so it holds almost always by chance, and its weight tells little.
 
 The desideratum remains in the catalog because the research may still use it.
-It is outside every vendor's scope, so no score and no case advice uses it ([ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
+It is outside every vendor's scope, so no score uses it ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)), and case advice leaves it out ([ADR-0235](../../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md)).
 Issue [#6501](https://github.com/CERTCC/Vultron/issues/6501) proposes an optional dependency graph between participants, which could replace it.
 
 ### A close after the work is done

@@ -20,9 +20,10 @@ whole case's desiderata; a view picks only whose options are listed:
 
 * option X **beats** option Y when it ranks at least as high as Y on every
   desideratum of the case and higher on one (:func:`beats`, SHD-03-010);
-* a **no-harm** option meets at least one desideratum of the case or moves
-  one to a higher zone, breaks none and moves none to a lower zone
-  (:func:`is_no_harm`, SHD-03-011);
+* a **no-harm** option meets at least one desideratum of the case or
+  improves its odds, a move to a higher zone, and breaks none and raises
+  the risk to none, a move to a lower zone (:func:`is_no_harm`,
+  SHD-03-011);
 * the advice shows the options that no option beats first, no-harm
   options before trade-offs and trade-offs before neutral options, which
   change nothing the advice judges, and names for each beaten option the options
@@ -35,9 +36,7 @@ desideratum it leaves in play, the event still needed, with who controls it
 (:mod:`.needed`), and an :class:`~vultron.measure.advice.needed.Ask` for each
 one another participant controls.  An ask carries its stakes and no score.
 
-This module sits beside the bands of ADR-0200 (:mod:`.bands`), which stay
-until the new comparison is checked; it reads the joint walk itself, not
-the outcome shifts.  It writes nothing (CEH-01-002).
+It reads the joint walk itself, and writes nothing (CEH-01-002).
 """
 
 from __future__ import annotations
@@ -47,12 +46,7 @@ from enum import StrEnum
 from typing import NamedTuple
 
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.measure.advice.goals import (
-    GAINING_MOVES,
-    LOSING_MOVES,
-    GoalJudgment,
-    judge_goal,
-)
+from vultron.measure.advice.goals import GoalJudgment, judge_goal
 from vultron.measure.advice.needed import (
     Ask,
     Concern,
@@ -63,7 +57,7 @@ from vultron.measure.advice.needed import (
     holds,
     needed_events,
 )
-from vultron.measure.advice.shifts import open_options
+from vultron.measure.advice.options import open_options
 from vultron.measure.baselines import (
     Event,
     JointState,
@@ -96,24 +90,20 @@ class OptionJudgment(NamedTuple):
 
     @property
     def gains(self) -> tuple[GoalJudgment, ...]:
-        """The desiderata it meets or raises."""
-        return tuple(g for g in self.goals if g.move in GAINING_MOVES)
+        """The desiderata it meets or improves the odds of
+        (:attr:`.GoalJudgment.advances`).
 
-    @property
-    def advances(self) -> tuple[GoalJudgment, ...]:
-        """The desiderata it meets or moves to a higher zone
-        (:attr:`.GoalJudgment.advances`)."""
+        A rise inside a zone shows only as its ``+`` mark.
+        """
         return tuple(g for g in self.goals if g.advances)
 
     @property
     def gives_up(self) -> tuple[GoalJudgment, ...]:
-        """The desiderata it breaks or lowers."""
-        return tuple(g for g in self.goals if g.move in LOSING_MOVES)
+        """The desiderata it breaks or raises the risk to
+        (:attr:`.GoalJudgment.harms`).
 
-    @property
-    def harms(self) -> tuple[GoalJudgment, ...]:
-        """The desiderata it breaks or moves to a lower zone
-        (:attr:`.GoalJudgment.harms`)."""
+        A fall inside a zone shows only as its ``−`` mark.
+        """
         return tuple(g for g in self.goals if g.harms)
 
     def needed_by(
@@ -181,13 +171,13 @@ def beats(x: OptionJudgment, y: OptionJudgment) -> bool:
 
 
 def is_no_harm(judgment: OptionJudgment) -> bool:
-    """Whether the option meets a desideratum of the case or moves one to a
-    higher zone, breaks none and moves none to a lower zone (SHD-03-011).
+    """Whether the option meets a desideratum of the case or improves its
+    odds, and breaks none and raises the risk to none (SHD-03-011).
 
     A move inside a zone keeps its ``+`` or ``−`` mark but is neither gain
     nor harm, so the no-harm test reads zones, as :func:`beats` does.
     """
-    return bool(judgment.advances) and not judgment.harms
+    return bool(judgment.gains) and not judgment.gives_up
 
 
 def is_neutral(judgment: OptionJudgment) -> bool:

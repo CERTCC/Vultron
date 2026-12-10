@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Each authored rule's number: its place in the table, from 1, as the docs
-and the pages give it (ADR-0216)."""
+and the pages give it (ADR-0235)."""
 
 from __future__ import annotations
 
@@ -37,8 +37,8 @@ class RuleNumbers:
 
     :func:`rule_number` scans the table and compares whole rules, which a
     pass over every point repeats thousands of times.  This looks a rule up
-    by identity instead: give it the rule objects the table holds, as a
-    comparison's results do.  Two equal rules in the table keep their own
+    by identity instead: give it the rule objects the table holds, as the
+    check results do.  Two equal rules in the table keep their own
     numbers.
     """
 

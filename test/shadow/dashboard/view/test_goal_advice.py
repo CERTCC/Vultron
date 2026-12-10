@@ -27,11 +27,13 @@ from test.measure.history.builders import (
 from vultron.measure.advice import (
     COORDINATOR,
     GROUP_ORDER,
+    LOSING_MOVES,
     NOBODY,
     CaseGoals,
     Concern,
     GoalJudgment,
     Group,
+    Move,
     OptionJudgment,
     case_goals,
     vendor_controller,
@@ -48,6 +50,7 @@ from vultron.measure.history import derive_case
 from vultron.measure.standing import DesideratumStatus, case_standing
 from vultron.shadow.dashboard.view import goal_advice as gv
 from vultron.shadow.dashboard.view.desiderata import DESIDERATUM_BADGES
+from vultron.shadow.dashboard.view.goal_advice.text import GIVE_UP_LEADS
 
 NAMES = {OWNER: "Owner", VENDOR: "Vendor A", VENDOR_2: "Vendor B"}
 _S = DesideratumStatus
@@ -394,11 +397,18 @@ def test_a_view_with_no_option_says_whose() -> None:
     assert gv.no_options_text(VENDOR) == gv.NO_OPTIONS
 
 
+def test_the_gives_up_line_has_a_lead_for_every_losing_move() -> None:
+    """Every move an option gives up by leads its part of the "gives up"
+    line, so no desideratum it gives up drops out of the text."""
+    assert set(GIVE_UP_LEADS) == LOSING_MOVES
+
+
 def test_each_option_sums_up_what_it_gains_and_gives_up(
     two_vendors: CaseGoals,
 ) -> None:
     """The summary counts a shared desideratum once, and the "gives up"
-    text names each desideratum it breaks or lowers."""
+    text names the desiderata it breaks, then those it raises the risk to,
+    each list led by its move."""
     named = gv.Names(two_vendors, NAMES)
     groups = gv.goal_group_views(two_vendors, None, NAMES)
     view = two_vendors.view()
@@ -412,14 +422,59 @@ def test_each_option_sums_up_what_it_gains_and_gives_up(
             assert option.summary == (
                 f"gains {len(gains)}, gives up {len({named.goals_text((k,)) for k in losses})}"
             )
-            assert option.gives_up == named.goals_text(losses)
-    (publish,) = [
-        o
-        for g in groups
-        for o in g.options
-        if o.label == "Owner: Public Awareness"
-    ]
+            led = [
+                f"{lead} {named.goals_text(keys)}"
+                for move, lead in (
+                    (Move.BREAKS, "breaks"),
+                    (Move.RAISES_RISK, "raises risk to"),
+                )
+                if (
+                    keys := [
+                        g.key for g in judgment.gives_up if g.move is move
+                    ]
+                )
+            ]
+            assert option.gives_up == "; ".join(led)
+    publish = _option(groups, "Owner: Public Awareness")
+    assert publish.gives_up.startswith(
+        "breaks Fix Deployed before Public Awareness (Vendor A); "
+    )
     assert "Fix Ready before Public Awareness (Vendor B)" in publish.gives_up
+    proposal = _option(groups, "Owner: Embargo Proposal")
+    assert proposal.gives_up == (
+        "raises risk to Fix Ready before Embargo Exit on Its Own Terms"
+        " (Vendor B)"
+    )
+
+
+def test_a_row_says_its_move_and_an_in_zone_move_shows_only_its_mark(
+    two_vendors: CaseGoals,
+) -> None:
+    """A row's change says "meets" or "breaks" for good, and "improves
+    odds" or "raises risk" for a move to another zone.  A rise or fall
+    inside a zone shows only as its mark: the row's change is empty, and
+    the option neither gains nor gives it up."""
+    groups = gv.goal_group_views(two_vendors, None, NAMES)
+    changes = {
+        row["Change"] for g in groups for o in g.options for row in o.goals
+    }
+    assert changes == {"", "meets", "breaks", "improves odds", "raises risk"}
+    proposal = _option(groups, "Owner: Embargo Proposal")
+    (inside,) = [
+        row
+        for row in proposal.goals
+        if row["Desideratum"]
+        == "Embargo Exit on Its Own Terms before Public Awareness"
+    ]
+    assert (inside["Zone"], inside["Mark"], inside["Change"]) == (
+        "unlikely",
+        "+",
+        "",
+    )
+    assert proposal.summary == "gains 1, gives up 1"
+    assert "Embargo Exit on Its Own Terms before Public" not in (
+        proposal.gives_up
+    )
 
 
 def test_a_goal_of_several_orderings_names_each_first_event() -> None:

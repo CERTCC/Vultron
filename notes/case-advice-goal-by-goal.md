@@ -7,18 +7,21 @@ tracks:
   - "#7154"   # the judgement and the pathology results
   - "#7155"   # the shadow page with the one picker for whose options
   - "#7156"   # hindsight marks: beaten or not beaten
+  - "#7265"   # breaks / raises risk and meets / improves odds wording
   - "#7157"   # one list: options, good practices, expectations
   - "#7131"   # the shared desideratum states
   - "#7132"   # the reader pages
-  - "#7125"   # remove the bands once the new comparison is checked
+  - "#7125"   # retire the superseded design once the new comparison is checked
   - "#7114"   # epic: options beside the good outcomes they leave in reach
   - "#7204"   # every report held to the report-handling desiderata
+  - "#7290"   # a rule asserts a goal whose premise the chance model leaves out
 description: >
   How this codebase builds the case advice of ADR-0235: the rulings that the
   record leaves to the implementation (the likelihood of a desideratum whose
   scope some futures never enter, exact zone and mark arithmetic, how a failed
-  expectation reaches CI), the order the Tasks land in, and where each Task
-  writes its requirements.
+  expectation reaches CI, a desideratum asserted under a premise the chance
+  model leaves out), the order the Tasks land in, and where each Task writes
+  its requirements.
 related_specs:
   - specs/case-shadow.yaml
 related_notes:
@@ -28,6 +31,7 @@ related_adrs:
   - docs/adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md
   - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
   - docs/adr/0190-shadow-mode-is-a-standalone-read-only-advisor-that-translates-a-case-on-request.md
+  - docs/adr/0240-an-authored-rule-asserts-a-goal-whose-premise-the-chance-model-leaves-out-and-is-not-checked-on-it.md
 ---
 
 # Goal-by-Goal Case Advice: Implementation Plan
@@ -76,9 +80,10 @@ the option. It does not write a second one.
 An expectation that fails at a position its pattern matches fails the test
 suite, unless the expectation cites an open issue for the chance model's blind
 spot there (SHD-05-042). A rule cites only an issue in `OPEN_BLIND_SPOTS`
-(`vultron/measure/action_rules/model.py`); closing the issue means removing it
+(`vultron/measure/action_rules/blind_spots.py`); closing the issue means removing it
 there, which fails every rule that still cites it. An embargo's protection of
-the fix desiderata is one such blind spot, tracked by #7245. Every result,
+the fix desiderata is not one: the walk leaves its premise out by design, so the
+rules assert it (see below). Every result,
 cited or not, is listed on the generated page, and that page keeps the currency
 check that SHD-05-009 gives the comparison page today.
 
@@ -114,23 +119,44 @@ matches; a forced step is a state change even though no one chose it.
 
 A hindsight mark's *beaten* or *not beaten* compares the step with every open
 option of the case's joint model (`judge_options` at the point before the
-entry), not only the steps the band advice's listed options make. A beating
+entry), not only the steps that the listed options make. A beating
 option is named by the first listed option that makes the same joint step, and
 by its joint event, such as `F_2`, when none does.
 
 Reason: the case advice of ADR-0235 judges the joint model's open options, so
 the mark and the advice page compare the same set (SHD-09-024, #7156).
 
-### Gained and lost split the step's moves by zone; a trade has both
+### Gained and lost are the step's four moves; a trade has both
 
-A hindsight mark lists as **gained** the desiderata met or raised to a higher
-zone, and as **lost** those broken or moved to a lower zone. A step with both
-is a **trade**, and its mark says what it traded for what. A desideratum that
-no longer applies, or moves inside its zone, is in neither list.
+A hindsight mark lists as **gained** the desiderata the step meets or improves
+the odds of, and as **lost** those it breaks or raises the risk to, each named
+by its move (`GoalJudgment.move`). The advice's `gains` and `gives_up` read the
+same move, so one zone test serves the row, the lists and the no-harm group. A
+step with both is a **trade**, and its mark says what it traded for what. A
+desideratum that no longer applies, or moves inside its zone, is in neither
+list: an in-zone move shows only as its mark.
 
-Reason: a change inside a zone keeps its mark but is neither a gain nor a
-harm, as for the no-harm test (SHD-03-011); the maintainer's ruling on
-"traded" (SHD-09-026, #7156).
+Reason: meets and breaks are for good, while improved odds and raised risk are
+zone moves a later step can undo, and a reader must tell them apart; the
+maintainer's framing of harm as "makes broken" and raised risk as a zone move
+toward broken (SHD-03-011, SHD-09-026, #7265).
+
+### A desideratum whose premise the chance model leaves out is asserted
+
+A rule names each desideratum as checked or as asserted under a premise from one
+fixed list (ADR-0240). An asserted desideratum is not checked at any position;
+the page and the option list show it as taken as given, with its premise in full
+words, never a short label. The list starts with two premises: an embargo makes
+publication less likely than no embargo would, and more time lets a vendor deploy
+a fix before the embargo ends. The four embargo rules that name `D≺P` assert it;
+the proposal and acceptance of an embargo stay checked on `E≺P`.
+
+Reason: the walk gives public awareness one weight with or without an embargo and
+has no clock, so no check of these claims can pass, and a check that cannot pass
+says nothing about the rule. The first premise needs no value: publication has
+a participant source and an outside source, an embargo lowers only the first, so
+the total falls (ADR-0240). A blind-spot citation is kept for a gap that work
+could close (spike #6492, maintainer 2026-12-10).
 
 ## Order of Work
 
@@ -145,14 +171,9 @@ harm, as for the no-harm test (SHD-03-011); the maintainer's ruling on
 3. The shadow page (#7155), the hindsight marks (#7156), and the one list of
    options, good practices and expectations (#7157). These read the judgement
    and do not depend on one another.
-4. #7125 removes the bands, layers and generated action rules, and repoints
-   the specs, notes, pages and glossary. It keeps
-   `vultron/measure/action_rules/grouping.py`, which the expectations page
-   reads to state its positions as patterns. #7132 writes the reader pages.
-
-ADR-0235 keeps the band code in place, passing its tests, until #7125 removes
-it. A Task in steps 2 and 3 adds the new advice beside the
-bands and does not edit them.
+4. #7125 removes the superseded advice and repoints the specs, notes,
+   pages and glossary to ADR-0235. `vultron/measure/action_rules/grouping.py`
+   stays: the expectations page reads it to state its positions as patterns.
 
 ## Requirements
 
@@ -160,5 +181,4 @@ Each Task adds the `specs/case-shadow.yaml` items for the rules it builds in
 the same PR as the code. Each item has `adr: [ADR-0235]` and a `verification:`
 that names the test it adds. Spec items written ahead of the code would need
 `verification_debt` markers, and the growth guard refuses new ones
-(MS-10-016). The SHD-03, SHD-05 and SHD-06 items that describe bands stay
-until #7125 retires them.
+(MS-10-016).

@@ -87,7 +87,7 @@ DESIDERATUM_BADGES: Mapping[DesideratumStatus, str] = {
 #: vendor's ``F ≺ P`` row, so it needs no note.
 DESIDERATA_NOTE = (
     "The table leaves out V_i ≺ F_j (every vendor aware before any fix is"
-    " ready): case advice does not use it (ADR-0200)."
+    " ready): case advice does not use it (ADR-0235)."
 )
 
 

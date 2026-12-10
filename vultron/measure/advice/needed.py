@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import NamedTuple
 
-from vultron.measure.advice.shifts import CHANCE_EVENTS
+from vultron.measure.advice.options import CHANCE_EVENTS
 from vultron.measure.baselines import Event, EventKind, VendorDesideratum
 from vultron.measure.baselines.values import CasePrefix
 
@@ -168,8 +168,8 @@ class Ask(NamedTuple):
     Fields:
         participant: The participant to ask.
         event: The action to ask for.
-        stakes: The desiderata the action would meet or raise, each with the
-            vendor it is for.  The ask has no score of its own.
+        stakes: The desiderata the action would meet or improve the odds of,
+            each with the vendor it is for.  The ask has no score of its own.
     """
 
     participant: Controller

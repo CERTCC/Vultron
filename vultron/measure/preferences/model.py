@@ -22,7 +22,7 @@ for the case, because the embargo belongs to the case
 (:class:`CasePathCounts`).  How long an embargo outlived public awareness, a
 public exploit or observed attacks is read for the case too
 (:class:`EmbargoOutlive`): a path preference, since the chance models hold no
-time, so case advice does not band it (ADR-0226).
+time, so case advice does not judge it (ADR-0226).
 """
 
 from __future__ import annotations

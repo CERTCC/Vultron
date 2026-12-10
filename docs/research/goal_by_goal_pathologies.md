@@ -31,13 +31,14 @@ A desideratum in play also gets a likelihood zone and a move mark.
 - The **move mark** compares the likelihood with the chance value, the likelihood if the next step is left to chance.
   The mark is `=` for no change, `+` or `−` for a rise or a fall, and `++` or `−−` for a move from unlikely to likely or back.
 
-An option **gains** on a desideratum that it meets or raises, and **loses** on one that it breaks or lowers.
-A desideratum that no longer applies is neither a gain nor a loss.
+An option **gains** on a desideratum that it meets, or whose odds it improves by moving it to a higher zone.
+It **loses** on one that it breaks, or whose risk it raises by moving it to a lower zone.
+A rise or fall inside a zone shows only as its mark, and a desideratum that no longer applies is neither a gain nor a loss.
 
 Options are compared desideratum by desideratum, in this order: met, likely, toss-up, unlikely, then broken and no longer applies, which are equal.
 Option X **beats** option Y when X is at least as good as Y on every desideratum of the case and better on one.
-A **no-harm option** meets at least one desideratum or moves one to a higher zone, breaks none, and moves none to a lower zone.
-A move inside a zone keeps its `+` or `−` mark, but it is neither gain nor harm.
+A **no-harm option** meets or improves the odds of at least one desideratum, breaks none, and raises the risk to none.
+A move inside a zone shows only as its `+` or `−` mark, and it is neither gain nor harm.
 The advice shows the options that no option beats first, the no-harm options before the trade-offs.
 A **neutral option** is one that no option beats and that moves no desideratum to another state or zone: it changes nothing the advice judges, though it still changes the case.
 Its marks inside a zone still show.
@@ -61,7 +62,7 @@ An *end* desideratum is one whose theme is not Embargo, as in the bands.
 |---|---|
 | P1 | An option that notifies a vendor is never beaten. It gains on a desideratum of that vendor and loses on none of that vendor's desiderata. |
 | P2 | Among the coordinator's options, publication now does not beat the embargo extension and is not shown above it. |
-| P3 | Each desideratum that an option breaks or lowers is in what the option gives up, with its vendor. |
+| P3 | Each desideratum that an option breaks or raises the risk to is in what the option gives up, with its vendor. |
 | P4 | An option that beats a no-harm option is a no-harm option too. |
 | P5 | An early end of the embargo loses on a desideratum of each vendor whose desiderata it changes. |
 | P6 | An option that gains on nothing is not a no-harm option, and a no-harm option beats it when one is open. In the case with three coordinator options, no option is no-harm. |
@@ -121,7 +122,7 @@ The bands failed P2 for the same blind spot of the chance model, in another case
   In the case with three coordinator options, publication now is a trade-off, the extension is a neutral option, and the early end of the embargo is beaten.
 - **P7.** Each fix, deployment and notice is a no-harm option.
   An embargo proposal and an end of the embargo on its own terms are trade-offs, and an early end of the embargo is beaten.
-- **P3.** What each option gives up is exactly what the readings show it breaks, or lowers below its chance value.
+- **P3.** What each option gives up is exactly what the readings show it breaks, or moves to a lower zone than the zone of its chance value.
 - **P8.** Each option that a no-harm option beats comes after every option that no option beats, and names each option that beats it.
 
 ---

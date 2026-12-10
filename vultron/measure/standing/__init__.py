@@ -73,6 +73,7 @@ from vultron.measure.standing.model import (
     action_advice,
 )
 from vultron.measure.standing.options import (
+    AllowedOption,
     CSOption,
     EMOption,
     RMOption,
@@ -90,6 +91,7 @@ from vultron.measure.standing.read import (
 
 __all__ = [
     "ActionAdvice",
+    "AllowedOption",
     "CSOption",
     "CasePoint",
     "CaseStanding",

@@ -19,22 +19,21 @@
 :func:`render` asks the analyst for a case, reads it through the one
 :class:`~vultron.core.ports.case_reader.CaseReader` it is given, and shows
 the case's level 1 standing as a scoreboard, each state on a small map of
-its state machine (#6674), with its open options in the bands of the case's
-case advice (ADR-0200), and the case narrative: one line per ledger entry,
-naming who did what, when, and which states it changed, each line with its
-hindsight mark: the step it took, graded against the case advice open just
-before it (#6672).  Beside the analysis it always
-shows the facts the reader could not translate, the states it inferred, and
-what its source never records (SHD-01-004, CRD-02-005).
+its state machine (#6674), with its open options judged goal by goal
+(ADR-0235), and the case narrative: one line per ledger entry, naming who did
+what, when, and which states it changed, each line with its hindsight mark:
+the step it took, graded against the options open just before it (#6672).
+Beside the analysis it always shows the facts the reader could not translate,
+the states it inferred, and what its source never records (SHD-01-004, CRD-02-005).
 
 Above the scoreboard the analyst can pick a narrative line: the scoreboard
 then shows the case as it stood just after that entry, worked out from the
 entries up to it alone (:func:`~vultron.shadow.analysis.point_analysis`),
 so they can ask whether a better option was open earlier (#6671).  Everything
 the scoreboard draws follows the pick: its states and their maps, its
-participants, desiderata, option bands with their legends, and the
-authored action rules that match each vendor's position there (ADR-0216),
-and the case's path preferences (ADR-0182).  The pick
+participants, desiderata, the open options judged goal by goal, each
+participant's next actions, the terms-goal rules that match each vendor's
+position there (ADR-0230), and the case's path preferences (ADR-0182).  The pick
 is kept in session state by the entry's log index, so a followed case's new
 entries add narrative lines without moving it.
 
@@ -70,16 +69,14 @@ here:
 * :mod:`~vultron.shadow.dashboard.page.points` — the point picker.
 * :mod:`~vultron.shadow.dashboard.page.scoreboard` — the standing, with its
   state maps, participants and desiderata.
-* :mod:`~vultron.shadow.dashboard.page.advice` — the option bands and their
-  legends.
 * :mod:`~vultron.shadow.dashboard.page.goal_advice` — the open options judged
   goal by goal, with the picker for whose options are shown (ADR-0235).
 * :mod:`~vultron.shadow.dashboard.page.next_actions` — each participant's
   options and matching good practices, as one list.
-* :mod:`~vultron.shadow.dashboard.page.action_rules` — the authored action
-  rules beside the bands, with each rule disagreement flagged.
+* :mod:`~vultron.shadow.dashboard.page.action_rules` — the terms-goal
+  rules, each with its terms mark, with each rule disagreement flagged.
 * :mod:`~vultron.shadow.dashboard.page.preferences` — the path
-  preferences, below the action rules, following the pick too.
+  preferences, below the terms-goal rules, following the pick too.
 * :mod:`~vultron.shadow.dashboard.page.narrative` — the case narrative and
   its hindsight marks.
 * :mod:`~vultron.shadow.dashboard.page.reader_report` — the reader's report.

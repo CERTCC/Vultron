@@ -5,7 +5,6 @@ the scoreboard at a picked narrative line is the case just after it
 
 from __future__ import annotations
 
-from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -18,7 +17,6 @@ from test.shadow.dashboard._support import (
     texts,
 )
 from test.shadow.dashboard.page._support import (
-    BACKGROUND,
     FAKE_PAGE,
     page_over_file,
     page_table,
@@ -26,17 +24,15 @@ from test.shadow.dashboard.page._support import (
     scoreboard,
 )
 from test.support.ledger_stream import recording_rows
-from vultron.measure.advice import case_advice
 from vultron.measure.baselines import scope_desiderata
 from vultron.measure.standing import DesideratumStatus
 from vultron.shadow.analysis import point_analysis
-from vultron.shadow.dashboard import minimap, view
+from vultron.shadow.dashboard import minimap
 from vultron.shadow.dashboard.page import END_UNCONFIRMED_NOTE, POINT_KEY
 from vultron.shadow.dashboard.view import (
     DESIDERATA_NOTE,
     DESIDERATUM_BADGES,
     LATEST_POINT,
-    LEGEND_BETTER,
     MARGIN_NOTE,
     margin_cell,
 )
@@ -55,7 +51,7 @@ def _cut_page(tmp_path: Path, recording: Path, count: int) -> AppTest:
 def test_picking_a_narrative_line_shows_the_case_just_after_it(
     recordings_app: AppTest, tmp_path: Path, log_index: int
 ) -> None:
-    """#6671 AC-1: the states, desiderata and option bands at line N are the
+    """#6671 AC-1: the states, desiderata and case advice at line N are the
     ones a reading of entries up to N alone shows; the narrative stays
     whole."""
     at = recordings_app.run()
@@ -89,7 +85,7 @@ def test_the_full_desiderata_table_follows_the_picked_point(
     recordings_app: AppTest,
 ) -> None:
     """#6669 with #6671: at a picked point the desiderata table still holds
-    every desideratum case advice sums, under its caption, and an embargo
+    every desideratum case advice judges, under its caption, and an embargo
     desideratum reads as it stood then: ExOwn ≺ P is open just after entry
     #30 of this recording and broken at its end."""
     log_index = 30
@@ -124,27 +120,12 @@ def test_the_full_desiderata_table_follows_the_picked_point(
     assert now_table["Vendor margin"] != table["Vendor margin"]
 
 
-def _legend_cells(at: AppTest) -> dict[str, list[str]]:
-    """Each shaded band's legend cells, by the band's title."""
-    markdowns = texts(at.markdown)
-    return {
-        title.strip("*"): BACKGROUND.findall(legend)
-        for title, legend in pairwise(markdowns)
-        if LEGEND_BETTER in legend
-    }
-
-
-def test_the_state_maps_and_band_legends_follow_the_picked_point(
+def test_the_state_maps_follow_the_picked_point(
     recordings_app: AppTest,
 ) -> None:
-    """#6674: the EM and public-state maps, each participant's RM and fix
-    path maps, and #6673's band legends are drawn from the picked point's
-    standing, not from where the case stands now.
-
-    At entry #57 of this recording the harm-free band has two layers and
-    the trade-off band has options, where at its end the harm-free band has
-    one layer and the trade-off band none.
-    """
+    """#6674: the EM and public-state maps and each participant's RM and fix
+    path maps are drawn from the picked point's standing, not from where the
+    case stands now."""
     log_index = 57
     at = recordings_app.run()
     at.selectbox[0].select("rcvv-embargo/case-actor.jsonl").run()
@@ -168,17 +149,6 @@ def test_the_state_maps_and_band_legends_follow_the_picked_point(
     assert at_point["maps"] == [m.dot for m in expected]
     assert at_point["maps"] != now["maps"]
     assert at_point["tabs"] == [p.tab for p in participants]
-    legends = {
-        band.title: [s.background for s in band.legend]
-        for band in view.band_views(
-            case_advice(standing), analysis.actor_names
-        )
-        if band.rows and band.shaded
-    }
-    assert set(legends) == {"Harm-free", "Trade-off"}
-    assert _legend_cells(at) == legends
-    point_picker(at).select(LATEST_POINT).run()
-    assert _legend_cells(at) != legends
 
 
 def test_picking_now_shows_where_the_case_stands_again(

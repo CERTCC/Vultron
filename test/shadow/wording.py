@@ -1,5 +1,5 @@
 """What the case shadow tool's words are checked against (#6888): a word
-naming a move, an issue number, and the seven hindsight mark icons."""
+naming a move, an issue number, and the six hindsight mark icons."""
 
 from __future__ import annotations
 
@@ -13,4 +13,4 @@ MOVE_WORD = re.compile(r"\bmov(e|es|ed|ing)\b", re.IGNORECASE)
 ISSUE_NUMBER = re.compile(r"(?<![\w#])#\d{3,5}\b")
 
 #: The icon of every hindsight mark a narrative line may carry.
-MARK_ICONS = frozenset({"⭐", "👍", "⚠️", "➖", "👎", "🎲", "🔘"})
+MARK_ICONS = frozenset({"⭐", "⚠️", "👎", "➖", "🎲", "🔘"})

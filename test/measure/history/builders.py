@@ -149,16 +149,19 @@ def basis(
     made_public_by: str | None = None,
     *,
     participant: str | None = None,
+    how: str | None = None,
     evidence: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """A ``publicStateBasis`` item as a ledger carries it: *signal*, its
-    "who", the participant it names, and an evidence reference for each
-    link in *evidence*."""
+    "who", the participant it names, its "how", and an evidence reference
+    for each link in *evidence*."""
     out: dict[str, Any] = {"signal": signal}
     if made_public_by is not None:
         out["madePublicBy"] = made_public_by
     if participant is not None:
         out["participant"] = participant
+    if how is not None:
+        out["madePublicHow"] = how
     if evidence:
         out["evidence"] = [
             {
@@ -452,9 +455,9 @@ def two_vendors_ledger() -> Ledger:
     """No embargo; a vendor with its fix ready and the report accepted, and
     a second vendor that has accepted its report and has no fix.
 
-    Its open options fall in every advice band: the fix is harm-free, the
-    publication a trade-off a harm-free option dominates, and the first
-    vendor's deferral unhelpful (``test/measure/advice/test_case.py``).
+    Its open options include the first vendor's fix and the publication,
+    which case advice judges goal by goal
+    (``test/measure/advice/test_views.py``).
     """
     ledger = Ledger()
     ledger.genesis(
