@@ -63,15 +63,29 @@ def _labels(graph: Graph, machine: Node, predicate: Node) -> set[str]:
 
 
 def _read_back_rows(graph: Graph, machine: Node) -> set[_Triple]:
-    """Each transition of *machine*, by the labels the graph states."""
-    return {
-        (
-            _label(graph, _only(graph, row, VULTRON.fromState)),
-            _label(graph, _only(graph, row, VULTRON.onTrigger)),
-            _label(graph, _only(graph, row, VULTRON.toState)),
+    """Each transition of *machine*, by the labels the graph states.
+
+    Each transition's states and trigger must be terms *machine* declares,
+    so a transition pointing at a term of another machine, or at no term,
+    fails here rather than reading back by label alone.
+    """
+    states = set(graph.objects(machine, VULTRON.hasState))
+    triggers = set(graph.objects(machine, VULTRON.hasTrigger))
+    rows: set[_Triple] = set()
+    for row in graph.objects(machine, VULTRON.hasTransition):
+        source = _only(graph, row, VULTRON.fromState)
+        trigger = _only(graph, row, VULTRON.onTrigger)
+        dest = _only(graph, row, VULTRON.toState)
+        assert {source, dest} <= states, (row, source, dest)
+        assert trigger in triggers, (row, trigger)
+        rows.add(
+            (
+                _label(graph, source),
+                _label(graph, trigger),
+                _label(graph, dest),
+            )
         )
-        for row in graph.objects(machine, VULTRON.hasTransition)
-    }
+    return rows
 
 
 def _table_rows(table: MachineTable) -> set[_Triple]:
@@ -186,13 +200,19 @@ def test_a_row_added_to_a_table_is_in_the_layer_with_no_generator_edit() -> (
     assert rows == _table_rows(rm) | {("VALID", "close", "CLOSED")}
 
 
-def test_a_table_holding_a_row_twice_is_refused() -> None:
+def test_a_table_holding_a_row_three_times_is_refused_naming_it_once() -> None:
     em = machine_table(ProtocolMachine.EM)
-    doubled = em.model_copy(
-        update={"transitions": (*em.transitions, em.transitions[0])}
+    first = em.transitions[0]
+    tripled = em.model_copy(
+        update={"transitions": (*em.transitions, first, first)}
     )
-    with pytest.raises(ValueError, match="more than once"):
-        build_state_machine_graph([doubled])
+    with pytest.raises(
+        ValueError, match="cannot state these tables"
+    ) as refused:
+        build_state_machine_graph([tripled])
+    message = str(refused.value)
+    assert message.count("NONE -propose-> PROPOSED") == 1
+    assert "3 times" in message
 
 
 class _HyphenState(StrEnum):
@@ -202,11 +222,13 @@ class _HyphenState(StrEnum):
 
 class _HyphenTrigger(StrEnum):
     STEP = "step"
+    HOP_OVER = "hop-over"
 
 
-def test_a_label_that_cannot_stand_in_an_iri_part_is_refused() -> None:
-    """A ``-`` in a label would make the parts of an IRI ambiguous."""
-    table = MachineTable(
+def _hyphen_table() -> MachineTable:
+    """A table whose state ``half-done`` and trigger ``hop-over`` cannot
+    stand in an IRI part."""
+    return MachineTable(
         machine=ProtocolMachine.RM,
         scope=StateScope.PARTICIPANT,
         state_enum=_HyphenState,
@@ -221,8 +243,57 @@ def test_a_label_that_cannot_stand_in_an_iri_part_is_refused() -> None:
             ),
         ),
     )
+
+
+def test_a_state_or_trigger_label_that_cannot_stand_in_an_iri_is_refused() -> (
+    None
+):
+    """A ``-`` in a label would make the parts of an IRI ambiguous."""
+    with pytest.raises(
+        ValueError, match="cannot state these tables"
+    ) as refused:
+        build_state_machine_graph([_hyphen_table()])
+    assert "'half-done'" in str(refused.value)
+    assert "'hop-over'" in str(refused.value)
+
+
+def test_every_problem_in_every_table_is_reported_at_once() -> None:
+    """EH-07-001: a bad label in one table does not hide a repeated row in
+    the next."""
+    em = machine_table(ProtocolMachine.EM)
+    doubled = em.model_copy(
+        update={"transitions": (*em.transitions, em.transitions[0])}
+    )
+    with pytest.raises(
+        ValueError, match="cannot state these tables"
+    ) as refused:
+        build_state_machine_graph([_hyphen_table(), doubled])
+    message = str(refused.value)
+    assert "'half-done'" in message
+    assert "'hop-over'" in message
+    assert "EM: the row NONE -propose-> PROPOSED is in the table 2 times" in (
+        message
+    )
+
+
+def test_enum_label_refuses_a_label_that_cannot_stand_in_an_iri() -> None:
     with pytest.raises(ValueError, match="half-done"):
-        build_state_machine_graph([table])
+        enum_label(_HyphenState.HALF_DONE)
+
+
+def test_labels_that_differ_only_in_case_are_distinct_terms(
+    graph: Graph,
+) -> None:
+    """The scheme relies on case-sensitive IRIs: ``d`` and ``D`` are two
+    states of the D machine, ``pXa`` and ``PXa`` two of PXA."""
+    for machine, lower, upper in (("D", "d", "D"), ("PXA", "pXa", "PXa")):
+        low, up = (
+            VULTRON[f"{machine}-state-{lower}"],
+            VULTRON[f"{machine}-state-{upper}"],
+        )
+        assert low != up
+        assert _label(graph, low) == lower
+        assert _label(graph, up) == upper
 
 
 def test_every_term_the_layer_mints_names_its_machine(graph: Graph) -> None:

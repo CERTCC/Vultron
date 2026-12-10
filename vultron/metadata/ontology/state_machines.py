@@ -36,15 +36,24 @@ reader never parses an IRI.  A label that holds anything but letters,
 digits and ``_`` is refused, so ``-`` separates the parts of every IRI
 without ambiguity, and every IRI is a Turtle prefixed name.
 
+Some IRIs differ only in letter case, because the code's labels do: the D
+machine's ``vultron:D-state-d`` and ``vultron:D-state-D``, and PXA's
+``vultron:PXA-state-pXa`` and ``vultron:PXA-state-PXa``.  IRIs are
+case-sensitive (RFC 3987), so these are distinct terms; a tool that folds
+case cannot hold this layer.
+
 A transition is named by its source, trigger and destination, so two rows
 that share a source and a trigger, as the EM table's do (ADR-0130), are two
 transitions.  A table that holds one row twice is refused, not merged.
+Every refused label and repeated row, in every table, is reported in one
+error (EH-07-001).
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections import Counter
+from collections.abc import Sequence
 from enum import Enum, StrEnum
 
 from rdflib import Graph, Literal, URIRef
@@ -56,7 +65,7 @@ from vultron.core.states.machine_tables import (
     ProtocolMachine,
     machine_tables,
 )
-from vultron.metadata.ontology.layer import GeneratedLayer
+from vultron.metadata.ontology.layer import GeneratedLayer, declare_term
 from vultron.metadata.ontology.turtle import VULTRON, new_graph
 
 #: The classes this layer declares, with their comments.
@@ -123,6 +132,11 @@ _DATATYPE_PROPERTIES: dict[str, str] = {
 _LABEL = re.compile(r"[A-Za-z0-9_]+")
 
 
+def _label_of(member: Enum) -> str:
+    """The label the code serializes *member* as, unchecked."""
+    return str(member.value) if isinstance(member, StrEnum) else member.name
+
+
 def enum_label(member: Enum) -> str:
     """The label the code serializes *member* as.
 
@@ -133,13 +147,17 @@ def enum_label(member: Enum) -> str:
         ValueError: When the label holds a character other than a letter,
             a digit or ``_``, which an IRI part of this layer cannot hold.
     """
-    label = str(member.value) if isinstance(member, StrEnum) else member.name
+    label = _label_of(member)
     if not _LABEL.fullmatch(label):
-        raise ValueError(
-            f"{member!r} serializes as {label!r}; a state or trigger label in"
-            " the state-machine layer holds only letters, digits and '_'"
-        )
+        raise ValueError(_label_problem(member, label))
     return label
+
+
+def _label_problem(member: Enum, label: str) -> str:
+    return (
+        f"{member!r} serializes as {label!r}; a state or trigger label in"
+        " the state-machine layer holds only letters, digits and '_'"
+    )
 
 
 def machine_iri(machine: ProtocolMachine) -> URIRef:
@@ -169,19 +187,13 @@ def transition_iri(machine: ProtocolMachine, row: MachineTransition) -> URIRef:
 def _declare_vocabulary(graph: Graph) -> None:
     """The classes and properties the layer's statements use."""
     for name, comment in _CLASSES.items():
-        graph.add((VULTRON[name], RDF.type, OWL.Class))
-        graph.add((VULTRON[name], RDFS.label, Literal(name)))
-        graph.add((VULTRON[name], RDFS.comment, Literal(comment)))
+        declare_term(graph, name, OWL.Class, comment)
     for name, (domain, range_, comment) in _OBJECT_PROPERTIES.items():
-        graph.add((VULTRON[name], RDF.type, OWL.ObjectProperty))
-        graph.add((VULTRON[name], RDFS.label, Literal(name)))
-        graph.add((VULTRON[name], RDFS.comment, Literal(comment)))
-        graph.add((VULTRON[name], RDFS.domain, VULTRON[domain]))
-        graph.add((VULTRON[name], RDFS.range, VULTRON[range_]))
+        term = declare_term(graph, name, OWL.ObjectProperty, comment)
+        graph.add((term, RDFS.domain, VULTRON[domain]))
+        graph.add((term, RDFS.range, VULTRON[range_]))
     for name, comment in _DATATYPE_PROPERTIES.items():
-        graph.add((VULTRON[name], RDF.type, OWL.DatatypeProperty))
-        graph.add((VULTRON[name], RDFS.label, Literal(name)))
-        graph.add((VULTRON[name], RDFS.comment, Literal(comment)))
+        declare_term(graph, name, OWL.DatatypeProperty, comment)
     graph.add((VULTRON.stateScope, RDFS.domain, VULTRON.StateMachine))
 
 
@@ -194,9 +206,7 @@ def _individual(graph: Graph, term: URIRef, kind: str, label: str) -> None:
 def _add_machine(graph: Graph, table: MachineTable) -> None:
     """Add one machine, its states, its triggers and its transitions.
 
-    Raises:
-        ValueError: When the table holds one row twice, which would merge
-            into one transition here.
+    The table has passed :func:`_table_problems`.
     """
     machine = table.machine
     term = machine_iri(machine)
@@ -232,11 +242,6 @@ def _add_machine(graph: Graph, table: MachineTable) -> None:
             (trigger_term, VULTRON.enumLabel, Literal(enum_label(trigger)))
         )
         graph.add((term, VULTRON.hasTrigger, trigger_term))
-    if repeated := _repeated_rows(table.transitions):
-        raise ValueError(
-            f"the {machine} table holds a row more than once: "
-            + "; ".join(repeated)
-        )
     for row in table.transitions:
         row_term = transition_iri(machine, row)
         source, trigger, dest = (
@@ -260,22 +265,29 @@ def _add_machine(graph: Graph, table: MachineTable) -> None:
         graph.add((term, VULTRON.hasTransition, row_term))
 
 
-def _repeated_rows(rows: Iterable[MachineTransition]) -> list[str]:
-    """Each row that appears more than once, described once."""
-    seen: set[MachineTransition] = set()
-    repeated: list[str] = []
-    for row in rows:
-        if row in seen:
-            repeated.append(
-                f"{enum_label(row.source)} -{enum_label(row.trigger)}->"
-                f" {enum_label(row.dest)}"
-            )
-        seen.add(row)
-    return repeated
+def _table_problems(table: MachineTable) -> list[str]:
+    """Every reason *table* cannot be stated: each state or trigger whose
+    label cannot stand in an IRI part, and each row it holds more than once,
+    named once however often it repeats."""
+    machine = table.machine
+    problems = [
+        f"{machine}: {_label_problem(member, label)}"
+        for member in (*table.states, *table.triggers)
+        if not _LABEL.fullmatch(label := _label_of(member))
+    ]
+    counts = Counter(table.transitions)
+    problems.extend(
+        f"{machine}: the row {_label_of(row.source)}"
+        f" -{_label_of(row.trigger)}-> {_label_of(row.dest)}"
+        f" is in the table {count} times"
+        for row, count in counts.items()
+        if count > 1
+    )
+    return problems
 
 
 def build_state_machine_graph(
-    tables: Iterable[MachineTable] | None = None,
+    tables: Sequence[MachineTable] | None = None,
 ) -> Graph:
     """The state-machine layer's triples.
 
@@ -285,11 +297,18 @@ def build_state_machine_graph(
 
     Raises:
         ValueError: When a state or trigger label cannot stand in an IRI
-            part (:func:`enum_label`), or a table holds a row twice.
+            part (:func:`enum_label`), or a table holds a row more than
+            once.  The error lists every such problem in every table.
     """
+    tables = machine_tables() if tables is None else tables
+    if problems := [p for table in tables for p in _table_problems(table)]:
+        raise ValueError(
+            "the state-machine layer cannot state these tables: "
+            + "; ".join(problems)
+        )
     graph = new_graph()
     _declare_vocabulary(graph)
-    for table in machine_tables() if tables is None else tables:
+    for table in tables:
         _add_machine(graph, table)
     return graph
 
