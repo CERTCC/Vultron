@@ -305,7 +305,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0228 Mitigations, Detections and Published Fixes Are Case Facts Read From Tagged Case References](0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md) *(revision 2)* *(provisional)*
 - [ADR-0230 An Embargo Proposal and Its Answer Are Judged by Their Terms](0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md) *(revision 2)* *(provisional)*
 - [ADR-0232 Every Message Is Point to Point](0232-every-message-is-point-to-point.md) *(provisional)*
-- [ADR-0235 Case Advice Judges Each Option Goal by Goal, by What It Meets, Breaks and Leaves in Play](0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md) *(revision 2)* *(provisional)* — supersedes 0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md, 0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
+- [ADR-0235 Case Advice Judges Each Option Goal by Goal, by What It Meets, Breaks and Leaves in Play](0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md) *(revision 2)* *(provisional)* — partially superseded by 0240-an-authored-rule-asserts-a-goal-whose-premise-the-chance-model-leaves-out-and-is-not-checked-on-it.md; supersedes 0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md, 0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
 - [ADR-0236 A Public-State Basis States Whether It Was Made Public on Purpose, and a Publisher's Own Deliberate Publication Is Graded as Its Choice](0236-a-public-state-basis-states-whether-it-was-made-public-on-purpose-and-a-publishers-own-deliberate-publication-is-graded-as-its-choice.md) *(provisional)*
 
 ## Proposed ADRs
@@ -320,6 +320,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0233 Each Model Compiles Its Validation Once, and a Field Typed as It Reuses That Code](0233-each-model-compiles-its-validation-once-and-a-field-typed-as-it-reuses-that-code.md)
 - [ADR-0234 Every Desideratum Takes Chance From the Current Model, the 2021 Twelve Included](0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md) — partially supersedes 0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
 - [ADR-0237 A Test's Spec Marker Is the Only Link from a Requirement to Its Tests](0237-a-tests-spec-marker-is-the-only-link-from-a-requirement-to-its-tests.md)
+- [ADR-0240 An Authored Rule Asserts a Goal Whose Premise the Chance Model Leaves Out, and Is Not Checked on It](0240-an-authored-rule-asserts-a-goal-whose-premise-the-chance-model-leaves-out-and-is-not-checked-on-it.md) — partially supersedes 0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md
 
 ## Rejected ADRs
 

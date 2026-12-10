@@ -18,8 +18,9 @@ description: >
   How this codebase builds the case advice of ADR-0235: the rulings that the
   record leaves to the implementation (the likelihood of a desideratum whose
   scope some futures never enter, exact zone and mark arithmetic, how a failed
-  expectation reaches CI), the order the Tasks land in, and where each Task
-  writes its requirements.
+  expectation reaches CI, a desideratum asserted under a premise the chance
+  model leaves out), the order the Tasks land in, and where each Task writes
+  its requirements.
 related_specs:
   - specs/case-shadow.yaml
 related_notes:
@@ -29,6 +30,7 @@ related_adrs:
   - docs/adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md
   - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
   - docs/adr/0190-shadow-mode-is-a-standalone-read-only-advisor-that-translates-a-case-on-request.md
+  - docs/adr/0240-an-authored-rule-asserts-a-goal-whose-premise-the-chance-model-leaves-out-and-is-not-checked-on-it.md
 ---
 
 # Goal-by-Goal Case Advice: Implementation Plan
@@ -79,7 +81,8 @@ suite, unless the expectation cites an open issue for the chance model's blind
 spot there (SHD-05-042). A rule cites only an issue in `OPEN_BLIND_SPOTS`
 (`vultron/measure/action_rules/blind_spots.py`); closing the issue means removing it
 there, which fails every rule that still cites it. An embargo's protection of
-the fix desiderata is one such blind spot, tracked by #7245. Every result,
+the fix desiderata is not one: the walk leaves its premise out by design, so the
+rules assert it (see below). Every result,
 cited or not, is listed on the generated page, and that page keeps the currency
 check that SHD-05-009 gives the comparison page today.
 
@@ -136,6 +139,21 @@ Reason: meets and breaks are for good, while improved odds and raised risk are
 zone moves a later step can undo, and a reader must tell them apart; the
 maintainer's framing of harm as "makes broken" and raised risk as a zone move
 toward broken (SHD-03-011, SHD-09-026, #7265).
+
+### A desideratum whose premise the chance model leaves out is asserted
+
+A rule names each desideratum as checked or as asserted under a premise from one
+fixed list (ADR-0240). An asserted desideratum is not checked at any position;
+the page and the option list show it as taken as given, with its premise in full
+words, never a short label. The list starts with two premises: an embargo makes
+publication less likely than no embargo would, and more time lets a vendor deploy
+a fix before the embargo ends. The four embargo rules that name `D≺P` assert it;
+the proposal and acceptance of an embargo stay checked on `E≺P`.
+
+Reason: the walk gives public awareness one weight with or without an embargo and
+has no clock, so no check of these claims can pass, and a check that cannot pass
+says nothing about the rule. A blind-spot citation is kept for a gap that work
+could close (spike #6492, maintainer 2026-12-10).
 
 ## Order of Work
 
