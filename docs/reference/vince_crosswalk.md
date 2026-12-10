@@ -201,6 +201,7 @@ The reader declares them in every case reading, and the analysis reads each one 
 | CERT/CC's own RM steps after the case opens, other than closure | The case activity log holds them. | 🔒 |
 | A message, a task or a publish event in the case activity log | The case activity log holds them. | 🔒 |
 | When `due_date` was set or changed | VINCE dates each edit of the case details, but it does not record which fields the edit changed. | ❌ |
+| The date the vulnerability became public, as CERT/CC records it | VINCE keeps it as the case's public date, but the API's case record leaves it out. | 🔒 |
 
 ---
 

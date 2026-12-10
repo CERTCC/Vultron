@@ -105,6 +105,15 @@ VINCE_UNOBSERVABLE: tuple[UnobservableFact, ...] = (
             " record which fields the edit changed."
         ),
     ),
+    UnobservableFact(
+        fact=(
+            "The date the vulnerability became public, as CERT/CC records it"
+        ),
+        why=(
+            "VINCE keeps it as the case's public date, but the API's case"
+            " record leaves it out."
+        ),
+    ),
 )
 
 #: The case ``status`` values a row names: ``Active`` adds no entry and
