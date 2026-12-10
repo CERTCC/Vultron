@@ -383,9 +383,10 @@ broken too when no future meets it and some future still enters its scope.
 
 **No longer applies** (desideratum):
 A desideratum that neither of its events has settled and that the case's path has
-left without a case to answer, such as an acceptance desideratum after a vendor
-closes the report as not valid while the vul is not yet public: neither met nor
-broken. Comparing options, it counts as not in play; it is never a loss.
+left without a case to answer, such as `F_i ≺ ExOwn` once the vul is public, as
+no embargo can then end on its own terms: neither met nor broken. A report closed
+as not valid breaks its validation and acceptance desiderata (SHD-03-025).
+Comparing options, it counts as not in play; it is never a loss.
 *Avoid*: moot, irrelevant, out of reach, counts as met
 
 **Likelihood zone**:

@@ -46,11 +46,11 @@ The main pages come first, in the order in which each page builds on the page be
 3. Judging a Case Against Chance, which compares a case with chance.
 4. Margins and Intervals, which measures how long one event came before another.
 5. The five theme pages, one for each theme of the catalog.
-6. Case Advice, and Expectations and Good Practices, which Task [#7132](https://github.com/CERTCC/Vultron/issues/7132){:target="_blank"} will add.
-   Until then, the section keeps two spike pages and its page on action rules, which the list below gives before Open Questions.
-7. Open Questions, which lists what the measures still leave open.
+6. Case Advice, which judges each open option goal by goal.
+7. Expectations and Good Practices, which checks the authored action rules against case advice.
+8. Open Questions, which lists what the measures still leave open.
 
-The Origins group comes after the main pages.
+Two spike records about chance values come after the main pages, and the Origins group comes after them.
 The record of the spike that tested option bands is on the Research tab, at [Option Bands Against Pathology Cases](../../research/option_bands.md).
 
 <!-- BEGIN GENERATED SECTION CONTENTS — do not edit; change the mkdocs.yml nav or a listed page's description: frontmatter, then run `uv run docs-site --write` -->
@@ -64,10 +64,12 @@ The record of the spike that tested option bands is on the Research tab, at [Opt
 - [Warning Before Harm](warning_before_harm.md) — The Warning theme: the desiderata that put public awareness before a public exploit and attacks, and a public exploit before attacks.
 - [Embargo](embargo_desiderata.md) — The Embargo theme: the desiderata that put an embargo's start, and its end on its own terms, before public awareness, a public exploit, or attacks, and every fix before that end.
 - [Handling and Completion](handling_and_completion.md) — The Handling theme: the desiderata about how a vendor handles its report, accepting it before its fix is ready, and learning of the vul before another vendor's fix is ready.
+- [Case Advice](case_advice.md) — How case advice judges each open option desideratum by desideratum: the state, likelihood zone and move mark of each desideratum, how options are compared, what has to go right, whose options a view lists, whom each desideratum protects, and the hindsight marks.
+- [Expectations and Good Practices](expectations_and_good_practices.md) — How an authored action rule becomes a good practice or an expectation, how case advice checks each expectation at every position of one vendor, what a failed expectation means, and the result of each expectation.
+- [Open Questions](open_questions.md) — What measuring CVD still leaves open, from transition probabilities and the order of histories to fairness across vendors.
 - [Chance Values for Path Preferences](path_preference_chance.md) — A spike that adds embargo Invites, their answers, and joining to the indifference walk, and finds which path preferences get a chance value.
 - [Can a Chance Model See an Embargo's Protection?](embargo_protection_chance.md) — A spike that asks if a chance model can show that an active embargo protects the fix desiderata, and finds that a chance baseline cannot.
-- [Action Rules Against Case Advice](action_rule_comparison.md) — The action rules that case advice gives one vendor, and where the authored action rules agree or disagree with them.
-- [Open Questions](open_questions.md) — What measuring CVD still leaves open, from transition probabilities and the order of histories to fairness across vendors.
+- [Superseded: Action Rules Against Option Bands](action_rules_against_option_bands.md) — The superseded comparison of the authored action rules with the action rules generated from option bands, kept as history until the bands are removed.
 - [Origins: the 2021 Model](origins/index.md) — The 2021 model as its report wrote it: six events, the histories they allow, and a skill measure against chance, with the 2022 reward criteria.
 
 <!-- END GENERATED SECTION CONTENTS -->

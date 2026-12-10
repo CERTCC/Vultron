@@ -77,7 +77,7 @@ the option. It does not write a second one.
 An expectation that fails at a position its pattern matches fails the test
 suite, unless the expectation cites an open issue for the chance model's blind
 spot there (SHD-05-042). A rule cites only an issue in `OPEN_BLIND_SPOTS`
-(`vultron/measure/action_rules/model.py`); closing the issue means removing it
+(`vultron/measure/action_rules/blind_spots.py`); closing the issue means removing it
 there, which fails every rule that still cites it. An embargo's protection of
 the fix desiderata is one such blind spot, tracked by #7245. Every result,
 cited or not, is listed on the generated page, and that page keeps the currency
@@ -153,7 +153,10 @@ toward broken (SHD-03-011, SHD-09-026, #7265).
 4. #7125 removes the bands, layers and generated action rules, and repoints
    the specs, notes, pages and glossary. It keeps
    `vultron/measure/action_rules/grouping.py`, which the expectations page
-   reads to state its positions as patterns. #7132 writes the reader pages.
+   reads to state its positions as patterns. #7132 writes the reader pages and
+   keeps the band comparison on
+   `docs/topics/measuring_cvd/action_rules_against_option_bands.md`, which
+   #7125 removes with the bands.
 
 ADR-0235 keeps the band code in place, passing its tests, until #7125 removes
 it. A Task in steps 2 and 3 adds the new advice beside the

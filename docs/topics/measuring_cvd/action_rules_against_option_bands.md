@@ -1,23 +1,30 @@
 ---
 stakeholder_type: [process-researcher]
 level: 500
-page_type: reference
+page_type: explanation
 subject: neutral
 description: >
-  The action rules that case advice gives one vendor, and where the authored action rules agree or disagree with them.
+  The superseded comparison of the authored action rules with the action rules generated from option bands, kept as history until the bands are removed.
 ---
 
-# Action Rules Against Case Advice
+# Action Rules Against Option Bands
 
 {% include-markdown "../../includes/not_normative.md" %}
+
+!!! note "Superseded"
+
+    This page keeps a superseded comparison as history.
+    [ADR-0235](../../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md) replaces the option bands with the goal-by-goal judgment of [Case Advice](case_advice.md).
+    It makes each authored rule a good practice or an expectation, as [Expectations and Good Practices](expectations_and_good_practices.md) explains.
+    The bands, the generated rules and this page stay until Task [#7125](https://github.com/CERTCC/Vultron/issues/7125){:target="_blank"} removes them.
 
 This page compares two kinds of advice for the Coordinated Vulnerability Disclosure (CVD) process.
 An **authored action rule** suggests an action to a role at a position, and says why.
 [Recommended Action Rules for CVD](../other_uses/action_rules.md) lists them.
-**Case advice** puts each open option in an option band by its outcome shift for each vendor ([ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
-The authored rules are a person's claim, and case advice is the evidence of the chance model.
-Neither one is ground truth.
-A disagreement marks a wrong rule or a blind spot in the chance model, and only a person can say which ([ADR-0216](../../adr/archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)).
+The superseded case advice put each open option in an option band by its outcome shift for each vendor ([ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
+A disagreement between the two marked a wrong rule or a blind spot in the chance model, and only a person could say which ([ADR-0216](../../adr/archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)).
+
+The rest of this page describes the superseded comparison in the present tense, as the code still computes it.
 
 Read [Option Bands Against Pathology Cases](../../research/option_bands.md) first: it defines the bands, the outcome shift, and the desiderata this page names.
 
@@ -72,31 +79,9 @@ The comparison resolves nothing, and it changes neither the authored rules nor t
 
 {% include-markdown "./_action_rule_comparison.md" %}
 
-## The expectations
-
-Each authored rule is a good practice or an expectation ([ADR-0235](../../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md)).
-An expectation claims that its option meets, or improves the odds of, each desideratum that the rule names.
-The goal-by-goal advice checks this claim at every position that the expectation's pattern matches, and the bands are not used.
-[Recommended Action Rules for CVD](../other_uses/action_rules.md#good-practices-and-expectations) defines the two kinds.
-
-At each position, an expectation has one of these results:
-
-- **Met or improved odds**: the option meets, or moves to a higher likelihood zone, each named desideratum that is in play at the position.
-- **Failed**: the option does not meet a named desideratum that is in play, or move it to a higher zone.
-  A failure fails the test suite.
-- **Failed at a blind spot**: the same, but the rule cites an open issue for a blind spot of the chance model.
-  The test suite passes, and the failure stays on this page.
-- **Not checked**: the step is forced, the chance model holds no step for the option, the rule names no desideratum, or each named desideratum is already met or broken.
-- **Undecided**: the pattern reads a state that the position does not hold.
-
-A named desideratum that is already met or broken shows as settled.
-Where two histories that reach one position give two results, the row says "by history" and gives both.
-
-{% include-markdown "./_action_rule_expectations.md" %}
-
 ## Rebuilding this page
 
 The tables on this page come from the current case advice and the authored rules.
-The command `uv run action-rules-docs --write` rebuilds them, together with the authored-rules table on [Recommended Action Rules for CVD](../other_uses/action_rules.md).
+The command `uv run action-rules-docs --write` rebuilds them.
 A test fails when a committed table differs from what the command builds.
 Nobody edits the tables by hand.
