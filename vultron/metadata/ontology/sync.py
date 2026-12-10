@@ -44,7 +44,9 @@ from rdflib.namespace import OWL, RDF, RDFS
 from vultron.metadata.base import repo_root
 from vultron.metadata.generated_files import stale_paths, write_generated
 from vultron.metadata.ontology import (
+    case_state_events,
     formal_protocol,
+    objects,
     occasions,
     semantic_types,
     state_machines,
@@ -70,6 +72,8 @@ GENERATED_LAYERS: tuple[GeneratedLayer, ...] = (
     semantic_types.LAYER,
     occasions.LAYER,
     state_machines.LAYER,
+    objects.LAYER,
+    case_state_events.LAYER,
     formal_protocol.LAYER,
 )
 

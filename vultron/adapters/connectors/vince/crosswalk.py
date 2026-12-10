@@ -47,14 +47,21 @@ INFERRED_ROWS: MappingProxyType[str, str] = MappingProxyType(
             "A reporter accepts its own report when it submits it."
         ),
         "VINCE-RM-04": (
-            "VINCE lists the vendor on the case. The notification itself is"
-            " not in the VINCE API."
+            "VINCE adds a vendor to the case when CERT/CC first notifies it "
+            "through VINCE, so the time is that notification. The "
+            "notification record itself is not in the VINCE API."
         ),
         "VINCE-RM-05": (
             "The vendor marked a vul Affected. VINCE does not record that the"
-            " vendor accepted the report."
+            " vendor accepted the report. The time is when the vul first got "
+            "a status, from the vendor or a coordinator, so the vendor may "
+            "have said Affected later."
         ),
-        "VINCE-RM-06": "The vendor marked every vul Not Affected.",
+        "VINCE-RM-06": (
+            "The vendor marked every vul Not Affected. The time is when the "
+            "last of those vuls first got a status, from the vendor or a "
+            "coordinator, so the vendor may have said Not Affected later."
+        ),
         "VINCE-RM-07": (
             "Unknown can mean the vendor said Unknown or did not share its"
             " status. The VINCE API does not tell the two apart."
@@ -85,8 +92,9 @@ VINCE_UNOBSERVABLE: tuple[UnobservableFact, ...] = (
     UnobservableFact(
         fact="A vendor was notified, a vendor viewed the case",
         why=(
-            "VINCE records these in its case activity log, which only the"
-            " coordinator web pages show."
+            "VINCE keeps each vendor's first contact date, each notification"
+            " it sends, and when the vendor first viewed the case, but only"
+            " the coordinator web pages show them."
         ),
     ),
     UnobservableFact(
@@ -99,7 +107,19 @@ VINCE_UNOBSERVABLE: tuple[UnobservableFact, ...] = (
     ),
     UnobservableFact(
         fact="When due_date was set or changed",
-        why="VINCE stores only the case's last modified time.",
+        why=(
+            "VINCE dates each edit of the case details, but it does not"
+            " record which fields the edit changed."
+        ),
+    ),
+    UnobservableFact(
+        fact=(
+            "The date the vulnerability became public, as CERT/CC records it"
+        ),
+        why=(
+            "VINCE keeps it as the case's public date, but the API's case"
+            " record leaves it out."
+        ),
     ),
 )
 

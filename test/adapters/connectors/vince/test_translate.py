@@ -36,11 +36,17 @@ from test.adapters.connectors.vince._support import (
     AT_DUE_DATE,
     CASES,
     COMM_URL,
+    IN_API_CELL,
     INACTIVE,
+    KEPT_NOT_SERVED,
+    NOT_KEPT,
+    SERVED,
+    TYPE_CELL,
     UNKNOWN,
     actors_by_name,
     crosswalk_caveats,
     crosswalk_rows,
+    crosswalk_unobservable,
     cve_of,
     projected,
     reads,
@@ -363,9 +369,21 @@ def test_every_inference_names_a_crosswalk_row_and_its_caveat(
 @pytest.mark.spec("CRD-03-005")
 def test_the_inferred_rows_are_the_crosswalk_s_inferred_rows() -> None:
     rows, caveats = crosswalk_rows(), crosswalk_caveats()
-    inferred = {row for row, cells in rows.items() if cells[3] == "Inferred"}
+    inferred = {
+        row for row, cells in rows.items() if cells[TYPE_CELL] == "Inferred"
+    }
     assert set(INFERRED_ROWS) == inferred
-    assert dict(INFERRED_ROWS) == {row: caveats[row] for row in inferred}
+    assert set(caveats) == inferred, "only an Inferred row has a caveat"
+    assert dict(INFERRED_ROWS) == caveats
+
+
+@pytest.mark.spec("CRD-03-005")
+def test_every_crosswalk_row_carries_an_in_api_mark() -> None:
+    """Each row has a legend mark, and an inference is never served."""
+    for row, cells in crosswalk_rows().items():
+        assert cells[IN_API_CELL] in {SERVED, KEPT_NOT_SERVED, NOT_KEPT}, row
+        if cells[TYPE_CELL] == "Inferred":
+            assert cells[IN_API_CELL] != SERVED, row
 
 
 @pytest.mark.spec("CRD-03-005")
@@ -453,12 +471,15 @@ def test_every_reading_carries_the_vince_unobservable_declaration(
 
 @pytest.mark.spec("CRD-02-004")
 def test_the_declaration_is_the_crosswalk_s_unobservable_table() -> None:
-    from test.adapters.connectors.vince._support import CROSSWALK
+    """Both ways: a fact on only one side fails."""
+    page = [(fact, why) for fact, why, _ in crosswalk_unobservable()]
+    assert page == [(f.fact, f.why) for f in VINCE_UNOBSERVABLE]
 
-    text = CROSSWALK.read_text(encoding="utf-8").replace("`", "")
-    table = text[text.index("## Unobservable") :].split("\n---")[0]
-    for fact in VINCE_UNOBSERVABLE:
-        assert f"| {fact.fact} | {fact.why} |" in table
+
+@pytest.mark.spec("CRD-02-004")
+def test_an_unobservable_fact_is_never_served_by_the_api() -> None:
+    for fact, _, mark in crosswalk_unobservable():
+        assert mark in {KEPT_NOT_SERVED, NOT_KEPT}, fact
 
 
 @pytest.mark.spec("CRD-02-005")

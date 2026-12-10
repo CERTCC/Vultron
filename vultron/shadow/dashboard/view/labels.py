@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from vultron.core.states.cs_invariants import CSEvent
+from vultron.core.states.cs_invariants import CS_EVENT_NAMES, CSEvent
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
 from vultron.measure.ledger import UNNAMED_ACTOR, display_label
@@ -34,14 +34,7 @@ from vultron.measure.standing import AllowedOption
 Row = dict[str, str | int]
 
 #: Each case-state event's name, as the CS model pages spell it.
-EVENT_LABELS: Mapping[CSEvent, str] = {
-    CSEvent.V: "Vendor Awareness",
-    CSEvent.F: "Fix Ready",
-    CSEvent.D: "Fix Deployed",
-    CSEvent.P: "Public Awareness",
-    CSEvent.X: "Exploit Public",
-    CSEvent.A: "Attacks Observed",
-}
+EVENT_LABELS: Mapping[CSEvent, str] = CS_EVENT_NAMES
 
 
 #: A report-management state as an icon and a word.
