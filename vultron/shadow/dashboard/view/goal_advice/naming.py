@@ -24,11 +24,12 @@ it, and a desideratum of only shared events is for every vendor.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import NamedTuple
+from typing import NamedTuple, TypeGuard
 
 from vultron.measure.advice import CaseGoals, Controller, option_controller
 from vultron.measure.advice.invite_goals import (
     INVITE_ANSWERED,
+    INVITE_GOAL_NOTATION,
     INVITE_TIMED_OUT,
     GoalEvent,
     GoalKey,
@@ -36,11 +37,11 @@ from vultron.measure.advice.invite_goals import (
     InviteGoal,
 )
 from vultron.measure.advice.judgment import Option
-from vultron.measure.baselines import Desideratum, sides
+from vultron.measure.baselines import Desideratum, VendorDesideratum, sides
 from vultron.measure.standing import PECOption
 from vultron.shadow.dashboard.view.desiderata import (
     DESIDERATUM_EVENT_LABELS,
-    INVITE_EVENT_LABELS,
+    event_kind_label,
     ordering_code,
     ordering_label,
 )
@@ -84,16 +85,16 @@ def key_label(key: GoalKey) -> str:
 
 def key_code(key: GoalKey) -> str:
     """*key*'s goal in event letters (:func:`goal_code`): an Invite goal is
-    ``Ia ≺ It``."""
+    :data:`~vultron.measure.advice.invite_goals.INVITE_GOAL_NOTATION`."""
     if isinstance(key, InviteGoal):
-        return ordering_code([INVITE_ANSWERED], INVITE_TIMED_OUT)
+        return INVITE_GOAL_NOTATION
     return goal_code(key.desideratum)
 
 
-def is_shared_key(key: GoalKey) -> bool:
+def is_shared_key(key: GoalKey) -> TypeGuard[VendorDesideratum]:
     """Whether *key* is a desideratum of only shared events
     (:func:`is_shared`); an Invite goal concerns its invitee alone."""
-    return not isinstance(key, InviteGoal) and is_shared(key.desideratum)
+    return isinstance(key, VendorDesideratum) and is_shared(key.desideratum)
 
 
 class Names(NamedTuple):
@@ -138,10 +139,9 @@ class Names(NamedTuple):
         """*event* in words, with its vendor: ``Fix Ready (Vendor)``, or
         with its participant for an Invite goal's: ``Invite Answered
         (Reporter)``."""
+        label = event_kind_label(event.kind)
         if isinstance(event, InviteEvent):
-            label = INVITE_EVENT_LABELS[event.kind]
             return f"{label} ({self.participant(event.participant)})"
-        label = DESIDERATUM_EVENT_LABELS[event.kind]
         if event.vendor is None:
             return label
         return f"{label} ({self.vendor(event.vendor)})"

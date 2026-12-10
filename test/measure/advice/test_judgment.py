@@ -22,6 +22,7 @@ from fractions import Fraction
 import pytest
 
 from test.measure.advice.cases import ALL_CASES, CASES, Case, step_of
+from test.measure.advice.goal_pathologies import vendor_key
 from vultron.measure.advice.goals import GoalJudgment, Mark, Move
 from vultron.measure.advice.judgment import (
     Group,
@@ -180,7 +181,7 @@ def test_judgment_reads_unobservable_desiderata_as_unknown_after_every_option() 
     judgment = judge_options(_CASE.prefix, unobservable=frozenset({CSEvent.A}))
     for advised in judgment.options:
         for goal in advised.judgment.goals:
-            orders_a = "evA$" in goal.key.desideratum.notation
+            orders_a = "evA$" in vendor_key(goal.key).desideratum.notation
             assert (goal.state is _S.UNKNOWN) == orders_a
 
 
@@ -417,7 +418,7 @@ def test_an_ask_names_the_other_participant_and_its_stakes_and_no_score() -> (
     }
     fix = asks[(vendor_controller(2), Event(_K.F, 2))]
     assert VendorDesideratum(_named(r"$\evF \prec \evP$"), 2) in fix.stakes
-    assert all(key.vendor == 2 for key in fix.stakes)
+    assert all(vendor_key(key).vendor == 2 for key in fix.stakes)
     assert (COORDINATOR, Event(_K.P)) in asks
     assert all(a.participant != NOBODY for a in asks.values())
     assert all(a.participant != vendor_controller(1) for a in asks.values())

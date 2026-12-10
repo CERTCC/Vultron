@@ -272,6 +272,7 @@ Each desideratum records whom it concerns.
 
 So grouping the case's desiderata by whom they concern also groups them by who is protected.
 The column "For" on each row gives that group: one vendor, the vendors that share a reading, or every vendor.
+For the goal of an embargo Invite, it names the invitee.
 
 Two kinds of desideratum protect users indirectly.
 Neither $\evAc_i \prec \evF_i$ nor $\evF_i \prec \evExOwn$ names an exposure event.
@@ -280,7 +281,6 @@ Each one is about one vendor, and it protects that vendor's users through that v
 
 No desideratum protects the reporter.
 The goal of an embargo Invite concerns its invitee, a reporter or a coordinator included, and it is about that participant's own conduct: its answer before the Invite's deadline.
-The column "For" on its row names the invitee.
 The grouping never weights one vendor's users above another's.
 [Whom does a desideratum protect?](open_questions.md#whom-does-a-desideratum-protect) says when a separate grouping by who is protected would be added.
 

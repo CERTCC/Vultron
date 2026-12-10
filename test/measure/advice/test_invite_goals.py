@@ -18,6 +18,7 @@ from __future__ import annotations
 from fractions import Fraction
 
 import pytest
+from pydantic import ValidationError
 
 from test.measure.history.builders import (
     EMBARGO_2,
@@ -52,17 +53,24 @@ from vultron.measure.advice import (
     judge_invite,
     judge_option,
 )
+from vultron.measure.advice.hindsight import GoalChange
 from vultron.measure.advice.invite_goals import (
+    INVITE_GOAL_NOTATION,
     invite_status,
     invite_status_after,
 )
 from vultron.measure.baselines import (
     SEATED_INVITEE_MODEL,
     STUB_INVITEE_MODEL,
+    Event,
     EventKind,
+    JointState,
+    VendorDesideratum,
     path_counts,
 )
-from vultron.measure.baselines.values import CasePrefix
+from vultron.measure.baselines.consent import ConsentKind
+from vultron.measure.baselines.values import CasePrefix, case_model
+from vultron.measure.baselines.walk import Step
 from vultron.measure.history import (
     CaseEvent,
     CaseEventHistory,
@@ -84,6 +92,7 @@ from vultron.measure.standing import (
     standing_prefix,
 )
 from vultron.shadow.dashboard.view import goal_advice as gv
+from vultron.shadow.dashboard.view.marks import goal_text
 
 _S = DesideratumStatus
 _PEC = EmbargoConsentState
@@ -173,9 +182,12 @@ def _row(kind: RecordKind, index: int, embargo: str = "e1") -> CaseEvent:
     return _event(kind, index, **fields)
 
 
+@pytest.mark.spec("SHD-03-030")
 def test_each_invite_ends_once_by_its_first_answer_or_timeout() -> None:
     """A late answer after a timeout ends nothing; an Invite after a
-    timeout opens a new one, and one still waiting is open (EMB-17-003)."""
+    timeout opens a new one, and one still waiting is open (EMB-17-003).
+    The close's sweep, before the Invite's deadline, times it out
+    uncounted (CM-23-014)."""
     history = CaseEventHistory(
         case_id="urn:uuid:case-1",
         source=LedgerSource.COMPLETE_COPY,
@@ -189,12 +201,16 @@ def test_each_invite_ends_once_by_its_first_answer_or_timeout() -> None:
             _row(RecordKind.CONSENT_AGREED, 6, "e2"),
             _row(RecordKind.CONSENT_INVITED, 7, "e2"),
             _row(RecordKind.CONSENT_INVITED, 8, "e2"),
+            _row(RecordKind.CONSENT_INVITED, 9, "e3"),
+            _event(RecordKind.CASE_CLOSED, 10),
+            _row(RecordKind.CONSENT_TIMED_OUT, 11, "e3"),
         ],
     )
     assert case_invites(history) == (
         EmbargoInvite(VENDOR, "e1", 1, InviteEnd.ANSWERED),
         EmbargoInvite(VENDOR, "e2", 4, InviteEnd.TIMED_OUT),
         EmbargoInvite(VENDOR, "e2", 7),
+        EmbargoInvite(VENDOR, "e3", 9, InviteEnd.CLOSED_OUT),
     )
 
 
@@ -447,6 +463,7 @@ def test_the_shadow_shows_a_reporters_invite_goal_in_its_own_view(
         ]
         assert len(rows) == 1
         assert rows[0]["Events"] == "Ia ≺ It"
+        assert rows[0]["Vendors"] == ""
         assert rows[0]["Change"] == "meets"
     (decline,) = [o for o in options if "Decline" in o.label]
     assert len(decline.beaten_by) == 1
@@ -461,3 +478,66 @@ def test_the_shadow_shows_a_reporters_invite_goal_in_its_own_view(
         )
         for a in asks
     )
+
+
+def _settled_revision() -> Step[JointState, Event]:
+    """A settled revision in the one-vendor joint model: one step for its
+    activation and its rejection alike."""
+    model = case_model(1)
+    seen: set[JointState] = set()
+    frontier = [model.initial]
+    while frontier:
+        state = frontier.pop()
+        for step in model.steps(state):
+            if step.event.kind is EventKind.REVISION_SETTLED:
+                return step
+            if step.state not in seen:
+                seen.add(step.state)
+                frontier.append(step.state)
+    raise AssertionError("the joint model settles no revision")
+
+
+@pytest.mark.spec("SHD-03-030")
+def test_a_settled_revision_leaves_an_open_invite_in_play() -> None:
+    """The joint model cannot tell an activated revision from a rejected
+    one, so the Invite stays open; an exit ends it uncounted."""
+    key = InviteGoal(REPORTER, "e1", 3)
+    settled = _settled_revision()
+    assert settled.state.em is EM.ACTIVE
+    assert invite_status_after(key, _S.IN_PLAY, settled) is _S.IN_PLAY
+    model = case_model(1)
+    (exit_,) = [
+        s
+        for s in model.steps(settled.state)
+        if s.event.kind is EventKind.EXIT_OTHER
+    ]
+    assert exit_.state.em is EM.EXITED
+    assert invite_status_after(key, _S.IN_PLAY, exit_) is _S.NO_LONGER_APPLIES
+
+
+# --- the hindsight mark's words ---
+
+
+@pytest.mark.spec("SHD-09-025")
+def test_a_hindsight_change_names_an_invite_goal_and_its_embargo(
+    invited: CaseGoals,
+) -> None:
+    key = _key(invited, REPORTER)
+    agree = _answer(invited, REPORTER, PEC_Trigger.AGREE)
+    change = GoalChange.of(_on(agree, key), {1: VENDOR})
+    assert change.desideratum == INVITE_GOAL_NOTATION
+    assert (change.first, change.second) == (
+        (ConsentKind.ANSWERED,),
+        ConsentKind.TIMED_OUT,
+    )
+    assert (change.participant, change.embargo_id) == (REPORTER, EMBARGO_2)
+    assert change.move is Move.MEETS
+    assert goal_text(change, NAMES) == (
+        f"Invite Answered before Invite Timed Out: {EMBARGO_2} for Reporter"
+    )
+    vendor_goal = next(
+        g for g in agree.goals if isinstance(g.key, VendorDesideratum)
+    )
+    assert GoalChange.of(vendor_goal, {1: VENDOR}).embargo_id is None
+    with pytest.raises(ValidationError, match="names its embargo"):
+        GoalChange.model_validate(change.model_dump() | {"embargo_id": None})

@@ -119,6 +119,9 @@ class GoalChange(BaseModel):
             exactly when *after* is in play.
         premise: The premise under which the step is taken as given to
             advance it (:attr:`.GoalJudgment.premise`, ADR-0240), or ``None``.
+        embargo_id: The embargo an Invite goal's Invite asks about, which
+            tells two Invites of one participant apart; set exactly for an
+            Invite goal, whose *second* is the Invite's timeout.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -133,6 +136,16 @@ class GoalChange(BaseModel):
     after_zone: Zone | None = None
     mark: Mark | None = None
     premise: Premise | None = None
+    embargo_id: NonEmptyString | None = None
+
+    @model_validator(mode="after")
+    def _embargo_only_for_an_invite(self) -> GoalChange:
+        invite = self.second is INVITE_TIMED_OUT
+        if invite != (self.embargo_id is not None):
+            raise ValueError(
+                "an Invite goal names its embargo, and no other goal does"
+            )
+        return self
 
     @model_validator(mode="after")
     def _zones_only_in_play(self) -> GoalChange:
@@ -169,12 +182,14 @@ class GoalChange(BaseModel):
             kinds: tuple[GoalEventKind, ...] = (INVITE_ANSWERED,)
             last: GoalEventKind = INVITE_TIMED_OUT
             participant = key.participant
+            embargo: str | None = key.embargo_id
         else:
             first, second = sides(key.desideratum)
             notation = key.desideratum.notation
             kinds = tuple(event.kind for event in first)
             last = second.kind
             participant = vendors[key.vendor]
+            embargo = None
         return cls(
             desideratum=notation,
             first=kinds,
@@ -186,6 +201,7 @@ class GoalChange(BaseModel):
             after_zone=goal.zone,
             mark=goal.mark,
             premise=goal.premise,
+            embargo_id=embargo,
         )
 
     @property

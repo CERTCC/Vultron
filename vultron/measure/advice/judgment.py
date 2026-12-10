@@ -152,10 +152,11 @@ def _ranks(judgment: OptionJudgment) -> dict[GoalKey, CompareRank]:
 
 
 def better_on(x: OptionJudgment, y: OptionJudgment) -> tuple[GoalKey, ...]:
-    """The desiderata on which *x* ranks above *y*.
+    """The goals on which *x* ranks above *y*: desiderata of a vendor and
+    Invite goals of an invitee alike.
 
-    Only a desideratum ranked in both counts: an unknown or not-scored one
-    changes no comparison.
+    Only a goal ranked in both counts: an unknown or not-scored one changes
+    no comparison.
     """
     ys = _ranks(y)
     return tuple(
@@ -228,7 +229,7 @@ GROUP_ORDER: tuple[Group, ...] = (
 
 
 class BeatenBy(NamedTuple):
-    """One option that beats another, and where it does better."""
+    """One option that beats another, and the goals where it does better."""
 
     option: Option
     better_on: tuple[GoalKey, ...]

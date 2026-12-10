@@ -251,6 +251,7 @@ A vendor's scope holds every desideratum of every theme, with each group of equi
 It leaves out $\evV_i \prec \evF_j$, which is contested ([Handling and Completion](handling_and_completion.md)).
 It also leaves out the four fix-first desiderata, such as $\evF \prec \evM$, which are contested ([Defense Ready Before Exposure](defense_before_exposure.md#fix-first)).
 A participant with no vendor path, such as a deployer that is not also a vendor, has no scope of its own yet.
+Its only goals in case advice are those of its embargo Invites: the answer comes before the Invite's timeout ([Path preferences](#path-preferences)).
 
 ---
 

@@ -238,7 +238,7 @@ The spike first made this recommendation for the band design of [ADR-0200](../..
 
 ### Answered Invites become a goal for each invitee
 
-Case advice gives each embargo Invite one goal of its invitee, a reporter and a coordinator included: the answer comes before the Invite's timeout (#7043).
+Case advice gives each embargo Invite one goal of its invitee, a reporter and a coordinator included: the answer comes before the Invite's timeout ([#7043](https://github.com/CERTCC/Vultron/issues/7043){:target="_blank"}).
 The goal works like a desideratum:
 
 - An answer makes the goal met.
@@ -255,8 +255,7 @@ This goal does not choose between them.
 Case advice takes an accept as given to advance the embargo goals as well, so for the invitee an accept ranks above a reject, and a reject above leaving the Invite open ([Case Advice](case_advice.md)).
 
 The ratio of Invites answered, for each participant, stays the summary of these goals.
-Which answer is better is a question for [case advice](case_advice.md), which judges each answer by what it does to the embargo.
-Issue [#7043](https://github.com/CERTCC/Vultron/issues/7043) tracks the amendment of ADR-0235 that adds this goal.
+[ADR-0235](../../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md) rule 1 lists this goal in the catalog of case advice.
 
 ### Few revisions do not become a goal
 

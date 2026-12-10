@@ -36,11 +36,11 @@ from vultron.measure.advice import (
     given_text,
 )
 from vultron.measure.advice.invite_goals import InviteGoal
-from vultron.measure.baselines import Desideratum, VendorDesideratum
+from vultron.measure.baselines import Desideratum
 from vultron.shadow.dashboard.view.desiderata import DESIDERATUM_BADGES
 from vultron.shadow.dashboard.view.goal_advice.naming import (
     Names,
-    is_shared,
+    is_shared_key,
     key_code,
     key_label,
 )
@@ -77,6 +77,11 @@ def _reading(goal: GoalJudgment, exact: bool) -> tuple[object, ...]:
     return (*shown, goal.likelihood, goal.chance) if exact else shown
 
 
+type _Copies = list[tuple[GoalJudgment, int]]
+"""The copies of a shared desideratum that read alike, each with its
+vendor number."""
+
+
 def shown_goals(
     goals: Sequence[GoalJudgment], exact: bool = False
 ) -> tuple[ShownGoal, ...]:
@@ -90,13 +95,14 @@ def shown_goals(
     all agree has one row.  Unknown and not-scored desiderata, which have
     no rank, come last.  The order is stable inside a rank.
     """
-    readings: dict[Desideratum, dict[tuple[object, ...], list[GoalJudgment]]]
-    readings = {}
+    readings: dict[Desideratum, dict[tuple[object, ...], _Copies]] = {}
     for goal in goals:
         key = goal.key
-        if isinstance(key, VendorDesideratum) and is_shared(key.desideratum):
+        if is_shared_key(key):
             alike = readings.setdefault(key.desideratum, {})
-            alike.setdefault(_reading(goal, exact), []).append(goal)
+            alike.setdefault(_reading(goal, exact), []).append(
+                (goal, key.vendor)
+            )
     rows: list[ShownGoal] = []
     for goal in goals:
         key = goal.key
@@ -108,8 +114,8 @@ def shown_goals(
             rows.append(ShownGoal(goal, (key.vendor,)))
             continue
         copies = shared[_reading(goal, exact)]
-        if goal is copies[0]:
-            vendors = tuple(_vendor_of(g) for g in copies)
+        if goal is copies[0][0]:
+            vendors = tuple(vendor for _, vendor in copies)
             rows.append(
                 ShownGoal(goal, vendors, every_vendor=len(shared) == 1)
             )
@@ -119,12 +125,6 @@ def shown_goals(
             key=lambda r: 1 if r.goal.rank is None else -int(r.goal.rank),
         )
     )
-
-
-def _vendor_of(goal: GoalJudgment) -> int:
-    """The vendor number of a copy of a shared desideratum."""
-    assert isinstance(goal.key, VendorDesideratum), "a copy is a vendor's"
-    return goal.key.vendor
 
 
 def _for_text(shown: ShownGoal, names: Names) -> str:
@@ -168,7 +168,7 @@ def goal_rows(
             "State": DESIDERATUM_BADGES[goal.state],
             "Desideratum": key_label(goal.key),
             "For": _for_text(shown, names),
-            "Vendors": len(shown.vendors),
+            "Vendors": len(shown.vendors) if shown.vendors else "",
             "Events": key_code(goal.key),
             "Zone": "" if goal.zone is None else goal.zone.value,
             "Mark": "" if goal.mark is None else goal.mark.value,
@@ -183,11 +183,7 @@ def goal_rows(
 
 def _needed_key(needed: NeededEvent) -> tuple[object, ...]:
     goal = needed.goal
-    who = (
-        goal.desideratum
-        if isinstance(goal, VendorDesideratum) and is_shared(goal.desideratum)
-        else goal
-    )
+    who = goal.desideratum if is_shared_key(goal) else goal
     return (who, needed.event, needed.ahead_of)
 
 
