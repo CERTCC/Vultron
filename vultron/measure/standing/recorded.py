@@ -35,7 +35,7 @@ from vultron.measure.history import (
     close_of,
     scope_of,
 )
-from vultron.measure.scoring import exit_end
+from vultron.measure.scoring import RECORDED_DEFENSE_EVENTS, exit_end
 
 
 class RecordedEnd(NamedTuple):
@@ -70,6 +70,10 @@ _RECORDED: dict[EventKind, RecordedEnd] = {
     EventKind.EXIT_OTHER: RecordedEnd(
         RecordKind.EMBARGO_EXIT, EmbargoEnd.OTHER
     ),
+    **{
+        kind: RecordedEnd(record)
+        for record, kind in RECORDED_DEFENSE_EVENTS.items()
+    },
 }
 
 

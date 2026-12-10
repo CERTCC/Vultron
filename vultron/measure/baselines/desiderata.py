@@ -15,9 +15,12 @@
 
 Each ordering desideratum of the catalog on
 ``docs/topics/measuring_cvd/what_makes_a_case_go_well.md`` is one
-:class:`Desideratum`: its ordering, :class:`Theme`, scoping events, the model
-it takes chance from and the :class:`Origin` that first listed it.  Chance
-comes from the current model for every desideratum, the 2021 twelve included
+:class:`~vultron.measure.baselines.catalog.Desideratum`, the shape
+:mod:`~vultron.measure.baselines.catalog` defines: its orderings, theme,
+scoping events, the model it takes chance from and the origin that first
+listed it.  :mod:`~vultron.measure.baselines.completion` holds the vendor's
+completion goal, which this module lists with the rest.  Chance comes from
+the current model for every desideratum, the 2021 twelve included
 (ADR-0234, amending ADR-0182):
 
 * a desideratum about one vendor, the case's shared events or the embargo
@@ -29,16 +32,17 @@ The six-event case-state model of the 2021 report gives no desideratum its
 baseline; :mod:`~vultron.measure.baselines.report_2021` keeps the report's
 baselines for the pages that show the report as written.
 
-:func:`baseline` computes a desideratum's chance frequency exactly;
-:mod:`~vultron.measure.baselines.equivalence` finds which desiderata imply
-which, and lists the scope's desiderata each counted once.
+:func:`baseline` computes a desideratum's chance frequency exactly.
+:mod:`~vultron.measure.baselines.implication_search` finds the pairs in which one
+desideratum implies another, and
+:mod:`~vultron.measure.baselines.vendor_scope` lists a vendor's scope.
 """
 
 from collections.abc import Hashable, Iterable, Mapping
 from fractions import Fraction
 from functools import cache
 from types import MappingProxyType
-from typing import assert_never
+from typing import NamedTuple, assert_never
 
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines.catalog import (
@@ -47,43 +51,32 @@ from vultron.measure.baselines.catalog import (
     Origin,
     Query,
     Theme,
-    fits_vendor,
     process_models_desideratum as _extended,
 )
 from vultron.measure.baselines.completion import (
     DEPLOYER_OWN_COMPLETION,
-    DEPLOYER_OWN_COMPLETION_EVENTS,
     PUBLIC_COMPLETION,
-    PUBLIC_COMPLETION_EVENTS,
-    VENDOR_LEARNED_FIRST,
     VENDOR_OWN_COMPLETION,
-    VENDOR_OWN_COMPLETION_EVENTS,
-    completion_query,
 )
+from vultron.measure.baselines.defenses import (
+    EVERY_DEFENSE,
+    Defense,
+    defenses_for,
+)
+from vultron.measure.baselines.events import Event, EventKind
 from vultron.measure.baselines.joint import (
     ONE_VENDOR_MODEL,
     TWO_VENDOR_MODEL,
-    Event,
-    EventKind,
     JointModel,
     JointState,
 )
 from vultron.measure.baselines.walk import (
     ChanceValues,
+    FirstOf,
     Ordering,
     OrderingQuery,
     WalkPrefix,
-    frequency,
 )
-
-NEAR_EQUAL_RATIO = Fraction(9, 10)
-"""A pair is flagged when the stronger desideratum keeps this share of the weaker's chance.
-
-When one desideratum implies another, the ratio of their baselines is the
-chance that a history meeting the weaker also meets the stronger.  At or above
-this share, the score's ``1 - f_d`` weights count nearly the same
-histories, and so nearly the same skill, twice.
-"""
 
 
 def _vendor(kind: EventKind, number: int = 1) -> Event:
@@ -94,8 +87,16 @@ def _case(kind: EventKind) -> Event:
     return Event(kind)
 
 
-def _one(before: Event, after: Event, given: Iterable[Event] = ()) -> Query:
+def _one(
+    before: Event | FirstOf[Event],
+    after: Event,
+    given: Iterable[Event] = (),
+) -> Query:
     return OrderingQuery((Ordering(before, after),), frozenset(given))
+
+
+def _first_of(*members: Event) -> FirstOf[Event]:
+    return FirstOf(frozenset(members))
 
 
 _K = EventKind
@@ -103,7 +104,9 @@ _V, _F, _D = _vendor(_K.V), _vendor(_K.F), _vendor(_K.D)
 _VA, _AC = _vendor(_K.VALIDATED), _vendor(_K.ACCEPTED)
 _P, _X, _A = _case(_K.P), _case(_K.X), _case(_K.A)
 _E, _EX_OWN = _case(_K.EMBARGO_START), _case(_K.EXIT_OWN_TERMS)
-_EX, _C = _case(_K.EXIT), _vendor(_K.CLOSED)
+_M, _M_PUB = _case(_K.MITIGATION), _case(_K.MITIGATION_PUBLISHED)
+_DT, _DT_PUB = _case(_K.DETECTION), _case(_K.DETECTION_PUBLISHED)
+_F_PUB = _case(_K.FIX_PUBLISHED)
 
 _CS_TO_JOINT: dict[CSEvent, Event] = {
     CSEvent.V: _V,
@@ -217,7 +220,60 @@ EXTENDED: tuple[Desideratum, ...] = (
     DEPLOYER_OWN_COMPLETION,
     PUBLIC_COMPLETION,
 )
-"""The desiderata the process models added, in catalog order."""
+"""The desiderata the process models added, in catalog order, the
+vendor's completion goal (ADR-0229) last."""
+
+
+def _defensive(notation: str, query: Query) -> Desideratum:
+    """A desideratum over the defensive facts (:attr:`Origin.DEFENSIVE_FACTS`)."""
+    return Desideratum(
+        notation,
+        Theme.DEFENSE,
+        ModelName.ONE_VENDOR,
+        query,
+        Origin.DEFENSIVE_FACTS,
+    )
+
+
+_F_OR_M = _first_of(_F, _M)
+_F_PUB_OR_M_PUB = _first_of(_F_PUB, _M_PUB)
+
+DEFENSIVE: tuple[Desideratum, ...] = (
+    _defensive(r"$(\evF \lor \evM) \prec \evP$", _one(_F_OR_M, _P)),
+    _defensive(r"$(\evF \lor \evM) \prec \evX$", _one(_F_OR_M, _X)),
+    _defensive(r"$(\evF \lor \evM) \prec \evA$", _one(_F_OR_M, _A)),
+    _defensive(
+        r"$(\evFpub \lor \evMpub) \prec \evX$", _one(_F_PUB_OR_M_PUB, _X)
+    ),
+    _defensive(
+        r"$(\evFpub \lor \evMpub) \prec \evA$", _one(_F_PUB_OR_M_PUB, _A)
+    ),
+    _defensive(r"$\evDtpub \prec \evA$", _one(_DT_PUB, _A)),
+    _defensive(r"$\evF \prec \evM$", _one(_F, _M)),
+    _defensive(r"$\evF \prec \evDt$", _one(_F, _DT)),
+    _defensive(r"$\evFpub \prec \evMpub$", _one(_F_PUB, _M_PUB)),
+    _defensive(r"$\evFpub \prec \evDtpub$", _one(_F_PUB, _DT_PUB)),
+)
+"""The desiderata over the defensive facts of ADR-0228, in catalog order.
+
+Mitigation, detection and the published facts are optional events, which
+a complete history may never hold (:class:`~.joint.Defenses`), so each is
+read as ``¬(b ≺ a)`` (ADR-0227):
+
+* **Fallbacks**: a fix or a mitigation before each exposure, and a
+  published fix or a published mitigation before a public exploit and
+  attacks.  Each counts beside the fix desideratum it falls back from,
+  never in its place, so a fix first earns both and a mitigation alone
+  earns only the fallback.
+* **Detection**: a published detection before attacks.
+* **Fix first**: a fix before a mitigation and before a detection, and a
+  published fix before a published mitigation and a published detection.
+  A case that never needs a mitigation meets ``F ≺ M``.
+"""
+
+CATALOG: tuple[Desideratum, ...] = (*ORIGINAL, *EXTENDED, *DEFENSIVE)
+"""Every desideratum, in catalog order: the twelve, the process models'
+and the defensive ones."""
 
 
 _CS_KINDS: Mapping[EventKind, CSEvent] = MappingProxyType(
@@ -240,34 +296,97 @@ def ordered_cs_events(desideratum: Desideratum) -> frozenset[CSEvent]:
     )
 
 
-def _joint_model(model: ModelName) -> JointModel:
-    """The joint model *model* names."""
+_KIND_ORDER: Mapping[EventKind, int] = MappingProxyType(
+    {kind: i for i, kind in enumerate(EventKind)}
+)
+
+
+class Sides(NamedTuple):
+    """A desideratum's two sides: the events of its left side, and its right.
+
+    For one ordering, ``before`` holds one event, or each member of a group
+    in the order :class:`~.joint.EventKind` lists their kinds, so
+    ``(F ∨ M)`` reads ``F`` first; the group orders whichever of them comes
+    first (CEH-10-002), and ``each`` is ``False``.  For several orderings
+    that share one ``after``, as the completion goal orders each completion
+    event before the close (ADR-0229), ``before`` holds each ordering's one
+    left-side event in the order of the orderings, and ``each`` is
+    ``True``: every one of them comes ahead of ``after``.
+    """
+
+    before: tuple[Event, ...]
+    after: Event
+    each: bool
+
+
+def sides(desideratum: Desideratum) -> Sides:
+    """*desideratum*'s :class:`Sides`.
+
+    Raises:
+        ValueError: *desideratum* orders no pair, or several whose second
+            events differ or whose left side is a group, which no
+            desideratum of the catalog does.
+    """
+    orderings = desideratum.query.orderings
+    if len(orderings) == 1:
+        (ordering,) = orderings
+        before = sorted(
+            ordering.firsts,
+            key=lambda e: (_KIND_ORDER[e.kind], e.vendor or 0),
+        )
+        return Sides(tuple(before), ordering.after, each=False)
+    afters = {o.after for o in orderings}
+    firsts = [o.before for o in orderings if not isinstance(o.before, FirstOf)]
+    if len(afters) != 1 or len(firsts) != len(orderings):
+        raise ValueError(
+            f"{desideratum.notation} orders {len(orderings)} pairs that"
+            " share no one second event of single first events"
+        )
+    (after,) = afters
+    return Sides(tuple(firsts), after, each=True)
+
+
+@cache
+def joint_model(
+    model: ModelName, defenses: frozenset[Defense] = EVERY_DEFENSE
+) -> JointModel:
+    """The joint model *model* names, with the optional steps of *defenses*.
+
+    With every defense it is :data:`ONE_VENDOR_MODEL` or
+    :data:`TWO_VENDOR_MODEL`; with fewer, the same model less the steps of
+    the others, which gives every query that watches none of their events
+    the same value (:func:`~vultron.measure.baselines.defenses.defenses_for`).
+    """
     match model:
         case ModelName.ONE_VENDOR:
-            return ONE_VENDOR_MODEL
+            vendors = 1
         case ModelName.TWO_VENDOR:
-            return TWO_VENDOR_MODEL
+            vendors = 2
         case _:
             assert_never(model)
+    if defenses == EVERY_DEFENSE:
+        return ONE_VENDOR_MODEL if vendors == 1 else TWO_VENDOR_MODEL
+    return JointModel(vendors, defenses)
+
+
+def solved_over(model: ModelName, query: Query) -> JointModel:
+    """The model *query* is solved over: *model* with the defenses it watches.
+
+    Its value there is its value in the whole model, over fewer states.
+    """
+    return joint_model(model, defenses_for(query.watched))
 
 
 @cache
 def joint_values(
     model: ModelName, query: Query
 ) -> ChanceValues[JointState, Event]:
-    """The solved table of *query* over the model *model* names, shared."""
-    return ChanceValues(_joint_model(model), query)
+    """The solved table of *query* over the model *model* names, shared.
 
-
-@cache
-def frequency_in(model: ModelName, query: Query) -> Fraction:
-    """*query*'s chance frequency in *model*, keeping only the number.
-
-    :func:`~vultron.measure.baselines.equivalence.implications` asks many
-    scoped queries once each, from the start
-    only, so their solved tables are not kept.
+    Solved over :func:`solved_over`, which gives the same values as the
+    whole model from any point of it.
     """
-    return frequency(_joint_model(model), query)
+    return ChanceValues(solved_over(model, query), query)
 
 
 def _at_start[S: Hashable, E: Hashable](
@@ -306,33 +425,10 @@ def weight(desideratum: Desideratum) -> Fraction:
     return 1 - baseline(desideratum)
 
 
-def ordered_events(
-    desideratum: Desideratum,
-) -> tuple[tuple[Event, ...], Event]:
-    """Each ordering's one first event, and the one event they all precede.
-
-    A desideratum orders one event before another, or, as the completion
-    goal does, several events before one shared event (ADR-0229).
-
-    Raises:
-        ValueError: an ordering's first side is a group, or the orderings
-            precede different events, which one shared event cannot hold.
-    """
-    pairs = [ordering.single for ordering in desideratum.query.orderings]
-    afters = {after for _, after in pairs}
-    if len(afters) != 1:
-        raise ValueError(
-            f"{desideratum.notation} orders its events before"
-            f" {len(afters)} different events, not one"
-        )
-    (after,) = afters
-    return tuple(before for before, _ in pairs), after
-
-
 @cache
 def _desiderata_by_notation() -> dict[str, Desideratum]:
     found: dict[str, Desideratum] = {}
-    for desideratum in (*ORIGINAL, *EXTENDED):
+    for desideratum in CATALOG:
         if desideratum.notation in found:
             raise ValueError(f"two desiderata print as {desideratum.notation}")
         found[desideratum.notation] = desideratum
@@ -340,8 +436,8 @@ def _desiderata_by_notation() -> dict[str, Desideratum]:
 
 
 def desideratum_by_notation(notation: str) -> Desideratum:
-    """The desideratum of :data:`ORIGINAL` or :data:`EXTENDED` the Measuring
-    CVD pages print as *notation*.
+    """The desideratum of :data:`CATALOG` the Measuring CVD pages print as
+    *notation*.
 
     Raises:
         ValueError: No desideratum prints as *notation*.
@@ -350,33 +446,3 @@ def desideratum_by_notation(notation: str) -> Desideratum:
         return _desiderata_by_notation()[notation]
     except KeyError:
         raise ValueError(f"no desideratum prints as {notation}") from None
-
-
-__all__ = [
-    "DEPLOYER_OWN_COMPLETION",
-    "DEPLOYER_OWN_COMPLETION_EVENTS",
-    "EXTENDED",
-    "JOINT_TO_CS",
-    "NEAR_EQUAL_RATIO",
-    "ORIGINAL",
-    "PUBLIC_COMPLETION",
-    "PUBLIC_COMPLETION_EVENTS",
-    "VENDOR_LEARNED_FIRST",
-    "VENDOR_OWN_COMPLETION",
-    "VENDOR_OWN_COMPLETION_EVENTS",
-    "V_I_BEFORE_F_J",
-    "Desideratum",
-    "ModelName",
-    "Origin",
-    "Query",
-    "Theme",
-    "baseline",
-    "completion_query",
-    "desideratum_by_notation",
-    "fits_vendor",
-    "frequency_in",
-    "joint_values",
-    "ordered_cs_events",
-    "ordered_events",
-    "weight",
-]

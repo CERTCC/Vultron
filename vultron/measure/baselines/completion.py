@@ -26,7 +26,7 @@ from vultron.measure.baselines.catalog import (
     Theme,
     process_models_desideratum as _extended,
 )
-from vultron.measure.baselines.joint import Event, EventKind
+from vultron.measure.baselines.events import Event, EventKind
 from vultron.measure.baselines.walk import Ordering, OrderingQuery
 
 _K = EventKind

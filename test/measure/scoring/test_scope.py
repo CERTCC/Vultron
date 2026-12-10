@@ -40,6 +40,7 @@ from vultron.core.models.events.base import MessageSemantics
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.demo.recordings.layout import RECORDINGS_DIR
 from vultron.measure.baselines import (
+    CATALOG,
     CONTESTED,
     DEPLOYER_OWN_COMPLETION,
     EXTENDED,
@@ -58,10 +59,10 @@ from vultron.measure.baselines import (
     baseline,
     desideratum_by_notation,
     expected_outcome,
-    implications,
     replay,
 )
 from vultron.measure.baselines.desiderata import joint_values
+from vultron.measure.baselines.implication_search import count_once
 from vultron.measure.history import (
     CaseEvent,
     CaseEventHistory,
@@ -193,18 +194,13 @@ def test_every_one_vendor_desideratum_is_scored_once() -> None:
     scopes = scope_parts()
     listed = [d for part in scopes for d in part]
     assert len(set(listed)) == len(listed)
-    equivalent = {
-        frozenset((i.stronger, i.weaker))
-        for i in implications()
-        if i.equivalent
-    }
     assert [d for d in scopes.end if d in ORIGINAL] == list(ORIGINAL)
-    for d in (*ORIGINAL, *EXTENDED):
+    for d in CATALOG:
         if d in _LEFT_OUT:
             assert d not in listed, d.notation
             continue
         assert d in listed or any(
-            frozenset((d, kept)) in equivalent for kept in listed
+            count_once((kept, d)) == (kept,) for kept in listed
         ), d.notation
     assert [d.notation for d in scopes.embargo] == [
         r"$\evE \prec \evP$",
@@ -271,8 +267,8 @@ def test_a_recorded_vendors_score_includes_its_report_handling_desiderata() -> (
     fix_first = _term(extended.embargo, r"\evF_i \prec \evExOwn")
     assert fix_first.met == 1
     assert fix_first.weight == _F_BEFORE_EX_OWN_WEIGHT
-    twelve = {d.notation for d in ORIGINAL} | _COMPLETION
-    handling = [t for t in extended.end.terms if t.notation not in twelve]
+    added = {d.notation for d in EXTENDED} - _COMPLETION
+    handling = [t for t in extended.end.terms if t.notation in added]
     assert all(t.met == 1 for t in handling)
     assert sum((t.weight for t in handling), Fraction(0)) == _RCV_END
     # The vendor closes at 34, after its fix (26), P (28) and the embargo's
@@ -373,8 +369,8 @@ def test_a_scope_the_case_may_never_enter_counts_as_met_when_not_entered() -> (
     end = _extended(vendor).end
     completion = _term(end, r"\evEx \prec \evC_i")
     assert (completion.met, completion.settled) == (0, None)
-    twelve = {d.notation for d in ORIGINAL} | _COMPLETION
-    handling = [t for t in end.terms if t.notation not in twelve]
+    added = {d.notation for d in EXTENDED} - _COMPLETION
+    handling = [t for t in end.terms if t.notation in added]
     assert handling
     assert all(t.met == 1 for t in handling)
     originals = {d.notation for d in ORIGINAL}
@@ -449,9 +445,11 @@ def test_publication_after_an_invalid_close_scores_the_report_handling_as_broken
 
 
 def test_a_part_whose_events_have_all_happened_has_one_score() -> None:
-    """``rcv`` ends at ``VFP``: its embargo part is settled, and its end
-    part is open only in the twelve's orderings of ``D``, ``X`` and ``A``
-    that have not happened."""
+    """``rcv`` ends at ``VFP`` with no defensive fact: its embargo part is
+    settled, and its end part is open only in the twelve's orderings of
+    ``D``, ``X`` and ``A`` that have not happened, and in the defensive
+    desiderata over the published facts, which have not happened either.
+    The fix came first, so each fallback it puts first is met."""
     (vendor,) = _recording("rcv").vendors
     extended = _extended(vendor)
     embargo = extended.embargo
@@ -461,7 +459,16 @@ def test_a_part_whose_events_have_all_happened_has_one_score() -> None:
         r"$\evD \prec \evX$",
         r"$\evD \prec \evA$",
         r"$\evX \prec \evA$",
+        r"$(\evFpub \lor \evMpub) \prec \evX$",
+        r"$(\evFpub \lor \evMpub) \prec \evA$",
+        r"$\evDtpub \prec \evA$",
     }
+    for fix_first in (
+        r"$(\evF \lor \evM) \prec \evP$",
+        r"$(\evF \lor \evM) \prec \evX$",
+        r"$(\evF \lor \evM) \prec \evA$",
+    ):
+        assert _term(extended.end, fix_first).met == 1
     end = extended.end
     assert end.worst < end.expected < end.best
 

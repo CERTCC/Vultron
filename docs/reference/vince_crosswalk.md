@@ -37,12 +37,23 @@ The analysis reads an unobservable fact as unknown, never as false.
 
 ## How to read the tables
 
-Each table has five columns.
+Each table has seven columns.
 **Row** is the stable identifier.
 **VINCE source** gives the API path and field, relative to the case's API base `case/<vuid>/`.
 **Vultron counterpart** gives what the reader writes.
 **Type** gives the type of mapping.
 **Time** gives the VINCE field that dates the entry.
+**Caveat** gives the text the reader attaches to an inference, so only an Inferred row has one.
+**In API** tells where the fact that the Vultron counterpart states is kept.
+
+| In API | Meaning |
+|---|---|
+| ✅ | The VINCE API serves the fact. |
+| 🔒 | VINCE keeps the fact, but the VINCE API does not serve it. |
+| ❌ | VINCE does not keep the fact. |
+
+A row whose Type is Inferred is never ✅ for the fact it infers: the 🔒 and ❌ marks tell which inferences could become Mechanical if VINCE served more of its data.
+A row whose Type is None is ✅ when the API serves the field, even though Vultron has no counterpart for it.
 
 | Type | Meaning |
 |---|---|
@@ -62,13 +73,12 @@ No row sets a case-wide RM state.
 
 ## The case
 
-| Row | VINCE source | Vultron counterpart | Type | Time |
-|---|---|---|---|---|
-| VINCE-CA-01 | `vuid`, `title`, `summary` | The `VulnerabilityCase`, its name and its summary | Mechanical | `created` |
-| VINCE-CA-02 | The case's VINCE web address (URL) | A [case reference](glossary.md#domain-model-cvd-coordination) whose link relation is `issue-tracking`, whose link is the VINCE case URL, and whose visibility is `private` | Mechanical | `created` |
-| VINCE-CA-03 | `status` = `Inactive` | CERT/CC's RM state goes to Closed | Inferred | `modified` |
+| Row | VINCE source | Vultron counterpart | Type | Time | Caveat | In API |
+|---|---|---|---|---|---|---|
+| VINCE-CA-01 | `vuid`, `title`, `summary` | The `VulnerabilityCase`, its name and its summary | Mechanical | `created` | | ✅ |
+| VINCE-CA-02 | The case's VINCE web address (URL) | A [case reference](glossary.md#domain-model-cvd-coordination) whose link relation is `issue-tracking`, whose link is the VINCE case URL, and whose visibility is `private` | Mechanical | `created` | | ✅ |
+| VINCE-CA-03 | `status` = `Inactive` | CERT/CC's RM state goes to Closed | Inferred | `modified` | VINCE marks the case Inactive. The time is the case's last change, which may be later than the closure. | 🔒 |
 
-The caveat for VINCE-CA-03 is: "VINCE marks the case Inactive. The time is the case's last change, which may be later than the closure."
 A `status` of `Active` adds no entry.
 Any other `status` value is untranslated, with the reason *unknown value*.
 An `Inactive` case whose `modified` is earlier than CERT/CC's last RM step is untranslated, with the reason *rule conflict*.
@@ -77,15 +87,14 @@ An `Inactive` case whose `modified` is earlier than CERT/CC's last RM step is un
 
 ## Participants and roles
 
-| Row | VINCE source | Vultron counterpart | Type | Time |
-|---|---|---|---|---|
-| VINCE-PA-01 | The case itself | CERT/CC is a [participant](glossary.md#cvd-roles-and-participants) with the roles Coordinator, Case Owner and Case Manager | Mechanical | `created` |
-| VINCE-PA-02 | `vendors/`: one item per vendor | A participant with the role Vendor | Mechanical | `date_added` |
-| VINCE-PA-03 | `report/`, contact fields present | A participant with the role Reporter, identified by the shared contact | Mechanical | `date_submitted` |
-| VINCE-PA-04 | `report/`, contact fields absent | A participant with the role Reporter, identified by an identity minted from the case and labeled "withheld" | Inferred | `date_submitted` |
+| Row | VINCE source | Vultron counterpart | Type | Time | Caveat | In API |
+|---|---|---|---|---|---|---|
+| VINCE-PA-01 | The case itself | CERT/CC is a [participant](glossary.md#cvd-roles-and-participants) with the roles Coordinator, Case Owner and Case Manager | Mechanical | `created` | | ✅ |
+| VINCE-PA-02 | `vendors/`: one item per vendor | A participant with the role Vendor | Mechanical | `date_added` | | ✅ |
+| VINCE-PA-03 | `report/`, contact fields present | A participant with the role Reporter, identified by the shared contact | Mechanical | `date_submitted` | | ✅ |
+| VINCE-PA-04 | `report/`, contact fields absent | A participant with the role Reporter, identified by an identity minted from the case and labeled "withheld" | Inferred | `date_submitted` | The reporter withheld their contact details. The identity is a placeholder. | 🔒 |
 
 VINCE leaves out the contact fields when the reporter did not agree to share them.
-The caveat for VINCE-PA-04 is: "The reporter withheld their contact details. The identity is a placeholder."
 A vendor listed more than once on the case is seated once, and each further listing is untranslated, with the reason *rule conflict*.
 
 ---
@@ -95,24 +104,15 @@ A vendor listed more than once on the case is seated once, and each further list
 Each row sets the RM state of one participant.
 A step that skips a state passes through it at the same time, for example Received to Valid to Accepted.
 
-| Row | VINCE source | Vultron counterpart | Type | Time |
-|---|---|---|---|---|
-| VINCE-RM-01 | `report/date_submitted` | CERT/CC's RM state goes to Received | Mechanical | `date_submitted` |
-| VINCE-RM-02 | The case's `created` | CERT/CC's RM state goes to Accepted | Inferred | `created` |
-| VINCE-RM-03 | `report/date_submitted` | The Reporter's RM state goes to Accepted | Inferred | `date_submitted` |
-| VINCE-RM-04 | `vendors/`: the vendor is on the case | That vendor's RM state goes to Received | Inferred | `date_added` |
-| VINCE-RM-05 | `vendors/vuls/`: `status` = `Affected` for any vul | That vendor's RM state goes to Accepted | Inferred | Earliest `statement_date` with `Affected` |
-| VINCE-RM-06 | `vendors/vuls/`: `status` = `Not Affected` for every vul | That vendor's RM state goes to Invalid | Inferred | Latest `statement_date` |
-| VINCE-RM-07 | `vendors/vuls/`: any other mix, or `Unknown` | That vendor's RM state stays Received | Inferred | None |
-
-The caveats are:
-
-- VINCE-RM-02: "VINCE opens a case when CERT/CC accepts the report. VINCE does not record the acceptance."
-- VINCE-RM-03: "A reporter accepts its own report when it submits it."
-- VINCE-RM-04: "VINCE lists the vendor on the case. The notification itself is not in the VINCE API."
-- VINCE-RM-05: "The vendor marked a vul Affected. VINCE does not record that the vendor accepted the report."
-- VINCE-RM-06: "The vendor marked every vul Not Affected."
-- VINCE-RM-07: "`Unknown` can mean the vendor said Unknown or did not share its status. The VINCE API does not tell the two apart."
+| Row | VINCE source | Vultron counterpart | Type | Time | Caveat | In API |
+|---|---|---|---|---|---|---|
+| VINCE-RM-01 | `report/date_submitted` | CERT/CC's RM state goes to Received | Mechanical | `date_submitted` | | ✅ |
+| VINCE-RM-02 | The case's `created` | CERT/CC's RM state goes to Accepted | Inferred | `created` | VINCE opens a case when CERT/CC accepts the report. VINCE does not record the acceptance. | ❌ |
+| VINCE-RM-03 | `report/date_submitted` | The Reporter's RM state goes to Accepted | Inferred | `date_submitted` | A reporter accepts its own report when it submits it. | ❌ |
+| VINCE-RM-04 | `vendors/`: the vendor is on the case | That vendor's RM state goes to Received | Inferred | `date_added` | VINCE adds a vendor to the case when CERT/CC first notifies it through VINCE, so the time is that notification. The notification record itself is not in the VINCE API. | 🔒 |
+| VINCE-RM-05 | `vendors/vuls/`: `status` = `Affected` for any vul | That vendor's RM state goes to Accepted | Inferred | Earliest `statement_date` with `Affected` | The vendor marked a vul Affected. VINCE does not record that the vendor accepted the report. The time is when the vul first got a status, from the vendor or a coordinator, so the vendor may have said Affected later. | ❌ |
+| VINCE-RM-06 | `vendors/vuls/`: `status` = `Not Affected` for every vul | That vendor's RM state goes to Invalid | Inferred | Latest `statement_date` | The vendor marked every vul Not Affected. The time is when the last of those vuls first got a status, from the vendor or a coordinator, so the vendor may have said Not Affected later. | ❌ |
+| VINCE-RM-07 | `vendors/vuls/`: any other mix, or `Unknown` | That vendor's RM state stays Received | Inferred | None | `Unknown` can mean the vendor said Unknown or did not share its status. The VINCE API does not tell the two apart. | 🔒 |
 
 VINCE-RM-07 writes no entry of its own.
 Its inference names the Received entry that VINCE-RM-04 wrote for the same vendor.
@@ -129,17 +129,11 @@ The reader still enters the report and seats the Reporter, but it writes no Rece
 VINCE has no concept of [embargo consent](glossary.md#embargo-and-timing).
 The coordinator sets a planned publication date, and nobody records an agreement to it.
 
-| Row | VINCE source | Vultron counterpart | Type | Time |
-|---|---|---|---|---|
-| VINCE-EM-01 | The case's `due_date` | An active embargo, proposed by CERT/CC, that ends at `due_date` | Inferred | `created` |
-| VINCE-EM-02 | The case's `due_date`, for each vendor at Received or later | That vendor accepted the embargo | Inferred | The later of `created` and the vendor's `date_added` |
-| VINCE-EM-03 | The case's `due_date`, when the time of reading is at or after it | The embargo ended at `due_date` | Inferred | `due_date` |
-
-The caveats are:
-
-- VINCE-EM-01: "VINCE records a planned publication date. VINCE does not record when the date was set."
-- VINCE-EM-02: "VINCE does not track embargo consent. Vultron infers the vendor's agreement from its place on the case."
-- VINCE-EM-03: "VINCE does not record an embargo's end. Vultron infers that it ended at `due_date`, judged against the time of reading."
+| Row | VINCE source | Vultron counterpart | Type | Time | Caveat | In API |
+|---|---|---|---|---|---|---|
+| VINCE-EM-01 | The case's `due_date` | An active embargo, proposed by CERT/CC, that ends at `due_date` | Inferred | `created` | VINCE records a planned publication date. VINCE does not record when the date was set. | ❌ |
+| VINCE-EM-02 | The case's `due_date`, for each vendor at Received or later | That vendor accepted the embargo | Inferred | The later of `created` and the vendor's `date_added` | VINCE does not track embargo consent. Vultron infers the vendor's agreement from its place on the case. | ❌ |
+| VINCE-EM-03 | The case's `due_date`, when the time of reading is at or after it | The embargo ended at `due_date` | Inferred | `due_date` | VINCE does not record an embargo's end. Vultron infers that it ended at `due_date`, judged against the time of reading. | ❌ |
 
 The time of reading is when the reader fetched the case.
 The reader reads the clock once for each case it reads, before its first request to VINCE, and compares that time with `due_date`.
@@ -156,12 +150,12 @@ The first source is the reporter's own answers on the report form, which are tru
 The second source is CERT/CC's vulnerability note.
 Each vendor's vendor awareness (V) follows from that vendor's RM state Received.
 
-| Row | VINCE source | Vultron counterpart | Type | Time |
-|---|---|---|---|---|
-| VINCE-CS-01 | `report/vul_public` = true | P, stated by the Reporter | Mechanical | `date_submitted` |
-| VINCE-CS-02 | `report/exploit_references` not empty | X, stated by the Reporter | Mechanical | `date_submitted` |
-| VINCE-CS-03 | `report/vul_exploited` = true | A, stated by the Reporter | Mechanical | `date_submitted` |
-| VINCE-CS-04 | `note/published` = true | CERT/CC's participant status states P. CERT/CC is the Case Manager, so the case status states P too | Derived | `note/datefirstpublished` |
+| Row | VINCE source | Vultron counterpart | Type | Time | Caveat | In API |
+|---|---|---|---|---|---|---|
+| VINCE-CS-01 | `report/vul_public` = true | P, stated by the Reporter | Mechanical | `date_submitted` | | ✅ |
+| VINCE-CS-02 | `report/exploit_references` not empty | X, stated by the Reporter | Mechanical | `date_submitted` | | ✅ |
+| VINCE-CS-03 | `report/vul_exploited` = true | A, stated by the Reporter | Mechanical | `date_submitted` | | ✅ |
+| VINCE-CS-04 | `note/published` = true | CERT/CC's participant status states P. CERT/CC is the Case Manager, so the case status states P too | Derived | `note/datefirstpublished` | | ✅ |
 
 Fix ready (F) and fix deployed (D) have no source in the VINCE API.
 They are unobservable.
@@ -172,12 +166,12 @@ A published note whose `datefirstpublished` is earlier than the case's `created`
 
 ## Content
 
-| Row | VINCE source | Vultron counterpart | Type | Time |
-|---|---|---|---|---|
-| VINCE-CT-01 | `vuls/`: one item per vul, with `name`, `cve` and `description` | A [vulnerability item](glossary.md#domain-model-cvd-coordination), with its Common Vulnerabilities and Exposures (CVE) ID as an `ids` entry of system `CVE` when `cve` is present | Mechanical | `date_added` |
-| VINCE-CT-02 | `posts/`: one item per post | A case note, credited to the participant whose organization is the post author's `org` | Mechanical | `created` |
-| VINCE-CT-03 | `report/`: the vendor, product and vulnerability description fields | The content of the report | Mechanical | `date_submitted` |
-| VINCE-CT-04 | `posts/pinned`, `note/revision`, `note/dateupdated` | None | None | None |
+| Row | VINCE source | Vultron counterpart | Type | Time | Caveat | In API |
+|---|---|---|---|---|---|---|
+| VINCE-CT-01 | `vuls/`: one item per vul, with `name`, `cve` and `description` | A [vulnerability item](glossary.md#domain-model-cvd-coordination), with its Common Vulnerabilities and Exposures (CVE) ID as an `ids` entry of system `CVE` when `cve` is present | Mechanical | `date_added` | | ✅ |
+| VINCE-CT-02 | `posts/`: one item per post | A case note, credited to the participant whose organization is the post author's `org` | Mechanical | `created` | | ✅ |
+| VINCE-CT-03 | `report/`: the vendor, product and vulnerability description fields | The content of the report | Mechanical | `date_submitted` | | ✅ |
+| VINCE-CT-04 | `posts/pinned`, `note/revision`, `note/dateupdated` | None | None | None | | ✅ |
 
 A post whose author's organization matches no participant is untranslated, with the reason *no counterpart*.
 Each participant claims one organization name for its posts: CERT/CC claims `CERT/CC`, each vendor claims its VINCE name, and a Reporter that shared its contact claims its `contact_org`.
@@ -200,13 +194,14 @@ VINCE builds that document from the same records the rows above read, so it adds
 The VINCE API serves no record of these facts, for any case.
 The reader declares them in every case reading, and the analysis reads each one as unknown.
 
-| Fact | Why it is unobservable |
-|---|---|
-| Fix ready (F), fix deployed (D) | No VINCE field records them. |
-| A vendor was notified, a vendor viewed the case | VINCE records these in its case activity log, which only the coordinator web pages show. |
-| CERT/CC's own RM steps after the case opens, other than closure | The case activity log holds them. |
-| A message, a task or a publish event in the case activity log | The case activity log holds them. |
-| When `due_date` was set or changed | VINCE stores only the case's last `modified` time. |
+| Fact | Why it is unobservable | In API |
+|---|---|---|
+| Fix ready (F), fix deployed (D) | No VINCE field records them. | ❌ |
+| A vendor was notified, a vendor viewed the case | VINCE keeps each vendor's first contact date, each notification it sends, and when the vendor first viewed the case, but only the coordinator web pages show them. | 🔒 |
+| CERT/CC's own RM steps after the case opens, other than closure | The case activity log holds them. | 🔒 |
+| A message, a task or a publish event in the case activity log | The case activity log holds them. | 🔒 |
+| When `due_date` was set or changed | VINCE dates each edit of the case details, but it does not record which fields the edit changed. | ❌ |
+| The date the vulnerability became public, as CERT/CC records it | VINCE keeps it as the case's public date, but the API's case record leaves it out. | 🔒 |
 
 ---
 

@@ -31,14 +31,13 @@ from typing import NamedTuple
 
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines.case_state import CASE_STATE_MODEL
+from vultron.measure.baselines.catalog import Desideratum, Query
 from vultron.measure.baselines.desiderata import (
     JOINT_TO_CS,
     ORIGINAL,
-    Desideratum,
-    Query,
     baseline,
 )
-from vultron.measure.baselines.joint import Event
+from vultron.measure.baselines.events import Event
 from vultron.measure.baselines.walk import (
     FirstOf,
     Ordering,

@@ -52,6 +52,7 @@ from vultron.core.states.em import EM, EM_Trigger
 from vultron.core.states.rm import RM, is_valid_rm_transition
 from vultron.demo.recordings.layout import RECORDINGS_DIR, recording_path
 from vultron.measure.baselines import (
+    EXTENDED,
     ORIGINAL,
     PUBLIC_COMPLETION,
     ChanceReading,
@@ -398,9 +399,9 @@ def test_a_finished_case_settles_its_report_handling_desiderata() -> None:
     has nothing left to decide about the report."""
     record = case_standing(_ledger(recording_path("rv")))
     (vendor,) = [p for p in record.participants if p.sequence is not None]
-    extended = [
-        s for s in vendor.desiderata if s.notation not in _ORIGINAL_NOTATIONS
-    ]
+    # The defensive facts may still come, so only the extended ones settle.
+    added = frozenset(d.notation for d in EXTENDED)
+    extended = [s for s in vendor.desiderata if s.notation in added]
     assert extended
     assert {s.status for s in extended} <= _SETTLED
 

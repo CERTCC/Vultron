@@ -53,25 +53,27 @@ the vendors' events are never combined into one sequence (CEH-05-006).
 """
 
 from collections.abc import Iterable, Sequence
-from fractions import Fraction
 from functools import cache
 from typing import NamedTuple
 
 from vultron.measure.baselines import (
     Desideratum,
     Event,
-    JointModel,
     ModelName,
     OrderingQuery,
     Theme,
     WalkPrefix,
     case_model,
     join_queries,
-    reachable_ends,
     scope_desiderata,
 )
 from vultron.measure.baselines.desiderata import joint_values, weight
 from vultron.measure.baselines.values import CasePrefix
+from vultron.measure.baselines.walk import (
+    Bounds,
+    WeightedQuery,
+    outcome_bounds,
+)
 from vultron.measure.scoring.model import (
     ScopeScore,
     TermScore,
@@ -132,33 +134,17 @@ def _history(
 
 
 @cache
-def _ends(
-    model: JointModel, query: OrderingQuery[Event], prefix: CasePrefix
-) -> frozenset[tuple[frozenset[Event], frozenset[int]]]:
-    return reachable_ends(model, query, prefix)
+def _bounds(desiderata: tuple[Desideratum, ...], prefix: CasePrefix) -> Bounds:
+    """The best and worst sum of *desiderata*'s weights at the ends the
+    one-vendor walk can reach from *prefix*, a scope never entered
+    counting as met (ADR-0182)."""
+    terms = [WeightedQuery(weight(d), d.query) for d in desiderata]
+    return outcome_bounds(case_model(1), terms, prefix)
 
 
 def _joined(desiderata: Sequence[Desideratum]) -> OrderingQuery[Event]:
     """Every ordering and scope of *desiderata*, as one query."""
     return join_queries(d.query for d in desiderata)
-
-
-class _Span(NamedTuple):
-    """One term's weight, and where its query sits in the joined query."""
-
-    weight: Fraction
-    query: OrderingQuery[Event]
-    orderings: range
-    scope: range
-
-    def counts(self, seen: frozenset[Event], met: frozenset[int]) -> bool:
-        """Whether an end with *seen* and *met* adds the weight: it meets
-        every ordering, or it is outside the scope (ADR-0182)."""
-        if not self.query.given <= seen:
-            return True
-        if not all(i in met for i in self.scope):
-            return True
-        return all(i in met for i in self.orderings)
 
 
 def walk_score(
@@ -178,12 +164,8 @@ def walk_score(
     """
     if not desiderata:
         raise ValueError("a walk score needs at least one desideratum")
-    joined = _joined(desiderata)
     scored: list[TermScore] = []
-    spans: list[_Span] = []
-    start, scope_start = 0, len(joined.orderings)
     for desideratum in desiderata:
-        term_weight = weight(desideratum)
         reading = joint_values(
             ModelName.ONE_VENDOR, desideratum.query
         ).reading(prefix)
@@ -192,34 +174,14 @@ def walk_score(
                 notation=desideratum.notation,
                 theme=desideratum.theme,
                 vendors=vendors,
-                weight=term_weight,
+                weight=weight(desideratum),
                 met=reading.outcome,
                 entered=reading.entered,
                 settled=reading.settled,
             )
         )
-        query = desideratum.query
-        count, scope_count = len(query.orderings), len(query.given_orderings)
-        spans.append(
-            _Span(
-                term_weight,
-                query,
-                range(start, start + count),
-                range(scope_start, scope_start + scope_count),
-            )
-        )
-        start += count
-        scope_start += scope_count
-    outcomes = [
-        sum(
-            (span.weight for span in spans if span.counts(seen, met)),
-            Fraction(0),
-        )
-        for seen, met in _ends(case_model(1), joined, prefix)
-    ]
-    return WalkScore(
-        terms=tuple(scored), best=max(outcomes), worst=min(outcomes)
-    )
+    bounds = _bounds(tuple(desiderata), prefix)
+    return WalkScore(terms=tuple(scored), best=bounds.best, worst=bounds.worst)
 
 
 def _walk(

@@ -49,6 +49,9 @@ A negative margin means that the desideratum failed, and its size says how badly
 The desideratum keeps only the sign of the margin.
 Thus every desideratum has a margin, and the margin adds detail to the desideratum without replacing it.
 
+When the first side is a group, such as $(\evF \lor \evM) \prec \evP$, the margin counts from the member that came first.
+When the source cannot observe a member of the group, the margin is unknown, because that member might have come before the others.
+
 Some desiderata order several events before one event.
 For example, the completion goal's $\evP, \evEx \prec \evC_i$ orders public awareness and the end of the embargo before the Vendor's close ([Handling and Completion](handling_and_completion.md)).
 The margin of such a desideratum is the margin of the ordering that binds it, which is the smallest margin, the one closest to failing.

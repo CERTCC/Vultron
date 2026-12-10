@@ -230,6 +230,11 @@ def desideratum_margin(
     *participant*; the margin carries those of its events.  The
     interval is on commit stamps (CEH-07-007).
 
+    A group on the left counts from its first member (CEH-10-002).  When
+    the source cannot observe a member, the margin is unknown, as the
+    standing is: that member may have come first (CRD-02-005).  Otherwise
+    it counts from the member the history records first.
+
     A desideratum of several orderings, as the completion goal orders each
     completion event before the close (ADR-0229), has the margin of its
     binding ordering: the smallest signed margin among those measured, so
@@ -243,8 +248,7 @@ def desideratum_margin(
 
     Raises:
         ValueError: *desideratum* orders an event the history does not
-            record, a left side is a group rather than one event, or the
-            interval query refuses its ends or *as_of*.
+            record, or the interval query refuses its ends or *as_of*.
     """
     notation = desideratum.notation
     if _left_scope(events, desideratum, participant):
@@ -252,12 +256,12 @@ def desideratum_margin(
     margins: list[DesideratumMargin] = []
     ends: set[EventKind] = set()
     for ordering in desideratum.query.orderings:
-        before, after = ordering.single
-        ends |= {before.kind, after.kind}
+        members = _kinds(ordering.firsts)
+        ends |= {*members, ordering.after.kind}
         margin = event_margin(
             events,
-            before.kind,
-            after.kind,
+            _first_member(events, members, participant, unobservable),
+            ordering.after.kind,
             participant,
             notation=notation,
             as_of=as_of,
@@ -281,15 +285,22 @@ def _left_scope(
     second event is recorded, and its first is not recorded before it, or,
     for a strict ordering, is not recorded in an earlier entry."""
     for ordering in desideratum.query.given_orderings:
-        before, after = ordering.single
         late = first_recorded_end(
-            events, recorded_end(after.kind), participant
+            events, recorded_end(ordering.after.kind), participant
         )
         if late is None:
             continue
-        early = first_recorded_end(
-            events, recorded_end(before.kind), participant
-        )
+        found = [
+            index
+            for kind in _kinds(ordering.firsts)
+            if (
+                index := first_recorded_end(
+                    events, recorded_end(kind), participant
+                )
+            )
+            is not None
+        ]
+        early = min(found, default=None)
         if (
             early is None
             or early > late
@@ -297,6 +308,12 @@ def _left_scope(
         ):
             return True
     return False
+
+
+def _kinds(firsts: AbstractSet[Event]) -> list[EventKind]:
+    """The kinds of a left side's events, in the order its sides list them
+    (:class:`~vultron.measure.baselines.Sides`)."""
+    return sorted({e.kind for e in firsts}, key=list(EventKind).index)
 
 
 def _binding(
@@ -317,6 +334,37 @@ def _binding(
         measured,
         key=lambda m: timedelta.max if m.length is None else m.length,
     )
+
+
+def _first_member(
+    events: Sequence[CaseEvent],
+    members: Sequence[EventKind],
+    participant: str,
+    unobservable: AbstractSet[CaseEventKind],
+) -> EventKind:
+    """The member of a desideratum's left side its margin counts from.
+
+    The first member the source cannot observe, so the margin is unknown
+    as the desideratum's standing is: an unseen member may have come
+    before every recorded one (CRD-02-005).  Otherwise the one the history
+    records first, or else the first member.  One event is its own first
+    member.
+
+    Raises:
+        ValueError: a member is an event the history does not record.
+    """
+    ends = [(kind, recorded_end(kind)) for kind in members]
+    hidden = [kind for kind, end in ends if end.kind in unobservable]
+    if hidden:
+        return hidden[0]
+    recorded = [
+        (index, kind)
+        for kind, end in ends
+        if (index := first_recorded_end(events, end, participant)) is not None
+    ]
+    if recorded:
+        return min(recorded, key=lambda found: found[0])[1]
+    return members[0]
 
 
 def _implying_event(history: CaseEventHistory, log_index: int) -> CaseEvent:

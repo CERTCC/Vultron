@@ -15,10 +15,17 @@
 
 :func:`open_options` lists every step a participant can take in the case's
 joint model: every allowed step but the events no participant chooses
-(:data:`CHANCE_EVENTS`), which the chance value already counts.
+(:data:`CHANCE_EVENTS`), which the chance value already counts, and the
+optional defensive facts (:data:`UNOFFERED_EVENTS`).
 """
 
-from vultron.measure.baselines import Event, EventKind, JointState, Step
+from vultron.measure.baselines import (
+    OPTIONAL_EVENTS,
+    Event,
+    EventKind,
+    JointState,
+    Step,
+)
 from vultron.measure.baselines.values import CasePrefix, case_model
 from vultron.measure.standing.options import CSOption
 
@@ -26,6 +33,16 @@ CHANCE_EVENTS: frozenset[EventKind] = frozenset({EventKind.X, EventKind.A})
 """Events that no participant chooses, so no open option is one of them.
 
 Public awareness is left in: publication is a participant's option.
+"""
+
+
+UNOFFERED_EVENTS: frozenset[EventKind] = CHANCE_EVENTS | OPTIONAL_EVENTS
+"""Events no open option is: the :data:`CHANCE_EVENTS`, and the optional
+defensive facts (ADR-0228).
+
+A participant does publish a mitigation, a detection or a fix, by offering
+a case reference, but case advice does not yet weigh that act as an
+option, so the walk takes these steps only as chance does.
 """
 
 
@@ -42,17 +59,18 @@ def open_options(prefix: CasePrefix) -> tuple[Step[JointState, Event], ...]:
     """Every step a participant can take from *prefix*.
 
     The allowed steps of the case's joint model, less those of the
-    :data:`CHANCE_EVENTS`.
+    :data:`UNOFFERED_EVENTS`.
 
     Raises:
         ValueError: ``prefix.state`` holds no vendor.
     """
     steps = case_model(len(prefix.state.vendors)).steps(prefix.state)
-    return tuple(s for s in steps if s.event.kind not in CHANCE_EVENTS)
+    return tuple(s for s in steps if s.event.kind not in UNOFFERED_EVENTS)
 
 
 __all__ = [
     "CHANCE_EVENTS",
+    "UNOFFERED_EVENTS",
     "is_chance_option",
     "open_options",
 ]

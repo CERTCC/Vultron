@@ -32,6 +32,7 @@ from vultron.measure.baselines.walk.solver import (
     _Absorption,
     _advance,
     _AugmentedWalk,
+    _OutcomeWalk,
     _reachable,
 )
 
@@ -295,6 +296,34 @@ def reachable_ends[S: Hashable, E: Hashable](
     )
 
 
+def reachable_outcomes[S: Hashable, E: Hashable](
+    model: ChanceModel[S, E],
+    query: OrderingQuery[E],
+    prefix: WalkPrefix[S, E] | None = None,
+) -> frozenset[tuple[frozenset[E], frozenset[int]]]:
+    """What decides *query* at each end the walk can still reach.
+
+    As :func:`reachable_ends`, but each end names only the ``given`` events
+    it saw, beside the tracked orderings it met (the scope's included,
+    :attr:`.OrderingQuery.tracked`), so :meth:`.OrderingQuery.entered`
+    reads it as it reads an end of :func:`reachable_ends`.  A query of many orderings has far
+    fewer such outcomes than ends that each remember every watched event,
+    so a caller that reads only the scope and the orderings met searches
+    over far fewer states.
+    """
+    walk = _OutcomeWalk(model, query)
+    start = (
+        walk.node(WalkPrefix(model.initial))
+        if prefix is None
+        else walk.node(prefix)
+    )
+    return frozenset(
+        (node.given_seen, walk.met(node))
+        for node in _reachable(start, walk.successors)
+        if not walk.successors(node)
+    )
+
+
 def implies[S: Hashable, E: Hashable](
     model: ChanceModel[S, E],
     stronger: OrderingQuery[E],
@@ -304,15 +333,15 @@ def implies[S: Hashable, E: Hashable](
 
     Both are judged among walks in the scope of both.  This is a search
     for one reachable end that meets *stronger* and fails *weaker*
-    (:func:`reachable_ends`); it holds exactly when the chance frequency of
-    *stronger* and of the two together are equal.
+    (:func:`reachable_outcomes`); it holds exactly when the chance frequency
+    of *stronger* and of the two together are equal.
     """
     joined = join_queries((stronger, weaker))
     return not any(
         joined.entered(seen, met)
         and stronger.every <= met
         and not joined.every <= met
-        for seen, met in reachable_ends(model, joined)
+        for seen, met in reachable_outcomes(model, joined)
     )
 
 

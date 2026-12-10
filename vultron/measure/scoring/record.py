@@ -28,8 +28,9 @@ for each vendor, as the events of
   ``P`` sits no later than ``X``, because ``pX`` forces ``P`` (CSB-17-003).
 * **Where does the case stand?**  :meth:`CaseRecord.state` gives the joint
   state the walk goes on from: each vendor's report-management state, fix
-  path and deployment, the case's public state, and its embargo state with
-  the cause of its exit.  Public awareness, a public exploit or observed
+  path and deployment, the case's public state, its embargo state with
+  the cause of its exit, and its defensive facts
+  (:func:`recorded_defenses`).  Public awareness, a public exploit or observed
   attacks end an embargo in force at once, as a threat signal, even before
   the ledger records the exit.  That fold is only the walk's state: how long
   the embargo really outlived the signal is the outlive path preference,
@@ -48,7 +49,8 @@ embargo proposal, so a case with none in force is read as ``EM.NONE``.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from types import MappingProxyType
 from typing import NamedTuple
 
 from vultron.core.models.embargo_termination import TerminationCauseKind
@@ -65,17 +67,20 @@ from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
 from vultron.measure.baselines import (
     RM_EVENTS,
+    Defenses,
     EmbargoEnd,
     Event,
     EventKind,
     JointState,
     VendorPath,
+    defenses_of,
     path_violations,
 )
 from vultron.measure.history import (
     RM_EVENT_KINDS,
     CaseEvent,
     CaseEventHistory,
+    CaseEventKind,
     EventKind as RecordKind,
     holds_deployer_role,
     roles_at,
@@ -98,6 +103,33 @@ _EXIT_EVENT: dict[EmbargoEnd, EventKind] = {
 
 _VENDOR_PATH = frozenset({CSEvent.V, CSEvent.F, CSEvent.D})
 """The case-state events that belong to a vendor; the others are the case's."""
+
+RECORDED_DEFENSE_EVENTS: Mapping[CaseEventKind, EventKind] = MappingProxyType(
+    {
+        RecordKind.MITIGATION_AVAILABLE: EventKind.MITIGATION,
+        RecordKind.MITIGATION_PUBLISHED: EventKind.MITIGATION_PUBLISHED,
+        RecordKind.DETECTION_AVAILABLE: EventKind.DETECTION,
+        RecordKind.DETECTION_PUBLISHED: EventKind.DETECTION_PUBLISHED,
+        RecordKind.FIX_PUBLISHED: EventKind.FIX_PUBLISHED,
+    }
+)
+"""Each defensive fact the history records (CEH-04-029 to CEH-04-031), as
+the joint models' optional event."""
+
+
+def _defense_positions(history: CaseEventHistory) -> dict[EventKind, int]:
+    """The first log index of each defensive fact *history* records."""
+    found: dict[EventKind, int] = {}
+    for event in history.events:
+        kind = RECORDED_DEFENSE_EVENTS.get(event.kind)
+        if kind is not None:
+            _first(found, kind, event.log_index)
+    return found
+
+
+def recorded_defenses(history: CaseEventHistory) -> Defenses:
+    """The defensive facts *history* records (:func:`defenses_of`)."""
+    return defenses_of(_defense_positions(history).keys())
 
 
 class NotAJointStateError(ValueError):
@@ -323,7 +355,7 @@ class CaseRecord:
     ) -> None:
         self.case_id = history.case_id
         case = _read_case(history)
-        self._case = case.positions
+        self._case = {**case.positions, **_defense_positions(history)}
         self._vendors: dict[str, dict[EventKind, int]] = {}
         self._paths: dict[str, VendorPath] = {}
         for sequence in sequences:
@@ -334,6 +366,7 @@ class CaseRecord:
             )
         self._pxa = _public_state(self._case)
         self._em, self._end = case.em, case.end
+        self._defenses = defenses_of(self._case.keys())
         self._problems = case.problems
 
     @property
@@ -377,4 +410,6 @@ class CaseRecord:
         problems += joint_state_problems(paths)
         if problems:
             raise NotAJointStateError(problems)
-        return JointState(paths, self._pxa, self._em, self._end)
+        return JointState(
+            paths, self._pxa, self._em, self._end, self._defenses
+        )

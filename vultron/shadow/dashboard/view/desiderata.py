@@ -25,7 +25,7 @@ here.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from datetime import timedelta
 
 from vultron.core.states.cs_invariants import CSEvent
@@ -69,6 +69,11 @@ DESIDERATUM_EVENT_LABELS: Mapping[EventKind, str] = {
     EventKind.EXIT_OWN_TERMS: "Embargo Exit on Its Own Terms",
     EventKind.EXIT_THREAT: "Embargo Exit on a Threat Signal",
     EventKind.EXIT_OTHER: "Other Early Embargo Exit",
+    EventKind.MITIGATION: "Mitigation Available",
+    EventKind.MITIGATION_PUBLISHED: "Mitigation Published",
+    EventKind.DETECTION: "Detection Available",
+    EventKind.DETECTION_PUBLISHED: "Detection Published",
+    EventKind.FIX_PUBLISHED: "Fix Published",
 }
 
 #: A desideratum's status as an icon and a word.
@@ -216,29 +221,44 @@ def margin_cell(margin: DesideratumMargin) -> str:
     return cell
 
 
-def ordering_label(before: Iterable[EventKind], after: EventKind) -> str:
-    """An ordering of each event of *before* ahead of *after*, in words:
-    ``Fix Ready before Public Awareness``, or, for several first events as
-    the completion goal orders, ``Fix Ready, Public Awareness, Embargo Exit
-    before Report Closure``."""
-    befores = ", ".join(DESIDERATUM_EVENT_LABELS[kind] for kind in before)
-    return f"{befores} before {DESIDERATUM_EVENT_LABELS[after]}"
+def ordering_label(
+    before: Sequence[EventKind], after: EventKind, *, each: bool
+) -> str:
+    """A desideratum over *before* and *after*, in words: ``Fix Ready
+    before Public Awareness``; for a group, ``Fix Ready or Mitigation
+    Available before Public Awareness``; and with *each*, every event of
+    *before* ahead of *after*, as the completion goal orders them: ``Fix
+    Ready, Deployment before Report Closure``."""
+    joiner = ", " if each else " or "
+    first = joiner.join(DESIDERATUM_EVENT_LABELS[kind] for kind in before)
+    return f"{first} before {DESIDERATUM_EVENT_LABELS[after]}"
 
 
-def ordering_code(before: Iterable[EventKind], after: EventKind) -> str:
-    """An ordering in event letters: ``F ≺ P``, or ``F, P, Ex ≺ C``."""
-    befores = ", ".join(kind.value for kind in before)
-    return f"{befores} ≺ {after.value}"
+def ordering_code(
+    before: Sequence[EventKind], after: EventKind, *, each: bool
+) -> str:
+    """An ordering in event letters: ``F ≺ P``; ``(F ∨ M) ≺ P`` for a
+    group; and ``F, D ≺ C`` with *each*."""
+    if each:
+        return f"{', '.join(kind.value for kind in before)} ≺ {after.value}"
+    first = " ∨ ".join(kind.value for kind in before)
+    if len(before) > 1:
+        first = f"({first})"
+    return f"{first} ≺ {after.value}"
 
 
 def desideratum_label(desideratum: DesideratumStanding) -> str:
     """The desideratum in words: ``Fix Ready before Public Awareness``."""
-    return ordering_label(desideratum.before, desideratum.after)
+    return ordering_label(
+        desideratum.before, desideratum.after, each=desideratum.each
+    )
 
 
 def desideratum_code(desideratum: DesideratumStanding) -> str:
     """The desideratum in event letters: ``F ≺ P``."""
-    return ordering_code(desideratum.before, desideratum.after)
+    return ordering_code(
+        desideratum.before, desideratum.after, each=desideratum.each
+    )
 
 
 def _margin_column(column: str) -> str:

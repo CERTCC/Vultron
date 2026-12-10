@@ -21,7 +21,7 @@ completion goal.  Both build on the types here, which name no desideratum.
 from enum import StrEnum
 from typing import NamedTuple
 
-from vultron.measure.baselines.joint import Event
+from vultron.measure.baselines.events import Event
 from vultron.measure.baselines.walk import OrderingQuery
 
 
@@ -44,12 +44,14 @@ class Theme(StrEnum):
     first.  The measures group desiderata by theme alone: the end and
     embargo parts of a score and the docs catalog read it, and no measure
     groups them by :class:`Origin`.  A vendor's scope is every theme, less
-    the :data:`~vultron.measure.baselines.equivalence.CONTESTED`
+    the :data:`~vultron.measure.baselines.vendor_scope.CONTESTED`
     desiderata, with equivalent desiderata counted once
-    (:func:`~vultron.measure.baselines.equivalence.scope_desiderata`).
+    (:func:`~vultron.measure.baselines.vendor_scope.scope_desiderata`).
     """
 
-    #: A fix is ready or deployed before the exposure.
+    #: A defense is in place before the exposure: a fix ready or deployed,
+    #: a mitigation, a detection, or one of them published; or a fix comes
+    #: before a lesser defense.
     DEFENSE = "Defense"
     #: A vendor knows of the vul, or has accepted its report, before the
     #: exposure.
@@ -77,6 +79,9 @@ class Origin(StrEnum):
     REPORT_2021 = "2021 report"
     #: The desiderata the process models added, over the joint models.
     PROCESS_MODELS = "process models"
+    #: The desiderata over the defensive case facts of ADR-0228:
+    #: mitigations, detections and published fixes.
+    DEFENSIVE_FACTS = "defensive facts"
 
 
 class Desideratum(NamedTuple):

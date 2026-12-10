@@ -36,13 +36,13 @@ from functools import cache
 from pathlib import Path
 
 from vultron.measure import fragments
-from vultron.measure.baselines.desiderata import Desideratum, Theme
-from vultron.measure.baselines.equivalence import CONTESTED
+from vultron.measure.baselines.catalog import Desideratum, Theme
 from vultron.measure.baselines.render import (
     by_theme,
     markdown_table,
     measured_over,
 )
+from vultron.measure.baselines.vendor_scope import CONTESTED
 
 WRITE_COMMAND = "uv run desiderata-docs --write"
 """The command that rebuilds every fragment."""

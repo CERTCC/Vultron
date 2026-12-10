@@ -32,7 +32,7 @@ from vultron.measure.baselines import (
     Desideratum,
     Event,
     VendorDesideratum,
-    ordered_events,
+    sides,
 )
 from vultron.shadow.dashboard.view.desiderata import (
     DESIDERATUM_EVENT_LABELS,
@@ -57,14 +57,15 @@ def is_shared(desideratum: Desideratum) -> bool:
 
 def goal_label(desideratum: Desideratum) -> str:
     """*desideratum* in words: ``Fix Ready before Public Awareness``."""
-    befores, after = ordered_events(desideratum)
-    return ordering_label((b.kind for b in befores), after.kind)
+    before, after, each = sides(desideratum)
+    return ordering_label([e.kind for e in before], after.kind, each=each)
 
 
 def goal_code(desideratum: Desideratum) -> str:
-    """*desideratum* in event letters: ``F ≺ P``."""
-    befores, after = ordered_events(desideratum)
-    return ordering_code((b.kind for b in befores), after.kind)
+    """*desideratum* in event letters: ``F ≺ P``, ``(F ∨ M) ≺ P``, or
+    ``F, D ≺ C``."""
+    before, after, each = sides(desideratum)
+    return ordering_code([e.kind for e in before], after.kind, each=each)
 
 
 class Names(NamedTuple):

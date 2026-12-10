@@ -20,10 +20,12 @@ from pathlib import Path
 import pytest
 
 import vultron.measure.baselines as baselines_package
-import vultron.measure.baselines.equivalence as equivalence_module
+import vultron.measure.baselines.implication_search as search_module
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines import (
+    CATALOG,
     CONTESTED,
+    DEFENSIVE,
     DEPLOYER_OWN_COMPLETION,
     EXTENDED,
     NEAR_EQUAL_RATIO,
@@ -43,8 +45,9 @@ from vultron.measure.baselines import (
     ordered_cs_events,
     scope_desiderata,
 )
-from vultron.measure.baselines.desiderata import weight
-from vultron.measure.baselines.equivalence import (
+from vultron.measure.baselines.defenses import defenses_for
+from vultron.measure.baselines.desiderata import joint_model, weight
+from vultron.measure.baselines.implication_search import (
     Implication,
     _candidates,
     count_once,
@@ -247,7 +250,8 @@ def test_an_original_desideratum_is_the_stronger_side_like_any_other() -> None:
             i.weaker_frequency,
         )
         for i in implications()
-        if i.stronger in ORIGINAL
+        # The defensive pairs are pinned in test_defensive.py.
+        if i.stronger in ORIGINAL and i.weaker not in DEFENSIVE
     }
     assert found == _ORIGINAL_STRONGER
 
@@ -262,9 +266,11 @@ def test_each_listed_implication_holds_by_its_frequencies() -> None:
             strong.orderings + weak.orderings, strong.given | weak.given
         )
         alone = OrderingQuery(strong.orderings, strong.given | weak.given)
-        assert frequency(ONE_VENDOR_MODEL, both) == frequency(
-            ONE_VENDOR_MODEL, alone
+        # Over only the defenses either watches, as the search solves it.
+        model = joint_model(
+            ModelName.ONE_VENDOR, defenses_for(strong.watched | weak.watched)
         )
+        assert frequency(model, both) == frequency(model, alone)
 
 
 def test_a_non_implication_is_not_listed() -> None:
@@ -328,7 +334,7 @@ def test_a_vendors_scope_is_the_catalog_less_the_contested_and_repeats() -> (
     assert scope[: len(ORIGINAL)] == ORIGINAL
     assert scope == count_once(
         d
-        for d in (*ORIGINAL, *EXTENDED)
+        for d in CATALOG
         if d not in CONTESTED and d is not DEPLOYER_OWN_COMPLETION
     )
     assert not CONTESTED & set(scope)
@@ -344,6 +350,13 @@ def test_a_vendors_scope_is_the_catalog_less_the_contested_and_repeats() -> (
         r"$\evAc_i \prec \evF_i$",
         r"$\evF_i \prec \evC_i$",
         r"$\evP, \evEx \prec \evC_i$",
+        # The defensive six outside the contested fix-first four (#7281).
+        r"$(\evF \lor \evM) \prec \evP$",
+        r"$(\evF \lor \evM) \prec \evX$",
+        r"$(\evF \lor \evM) \prec \evA$",
+        r"$(\evFpub \lor \evMpub) \prec \evX$",
+        r"$(\evFpub \lor \evMpub) \prec \evA$",
+        r"$\evDtpub \prec \evA$",
     ]
     deploying = scope_desiderata(deployer=True)
     assert [d is DEPLOYER_OWN_COMPLETION for d in deploying] == [
@@ -424,10 +437,8 @@ def test_a_pair_whose_weaker_never_holds_in_scope_is_left_out(
 ) -> None:
     # No share is defined when the weaker never holds; such a pair is skipped
     # rather than divided by zero.
-    monkeypatch.setattr(
-        equivalence_module, "frequency_in", lambda *_: Fraction(0)
-    )
-    assert equivalence_module.implications.__wrapped__() == ()
+    monkeypatch.setattr(search_module, "_frequency", lambda *_: Fraction(0))
+    assert search_module.implications.__wrapped__() == ()
 
 
 def test_an_equivalent_pair_is_listed_once() -> None:
@@ -455,9 +466,9 @@ def test_a_pair_whose_weaker_always_holds_in_scope_is_left_out() -> None:
 
 def test_the_tables_print_every_desideratum() -> None:
     table = baseline_table()
-    for d in (*ORIGINAL, *EXTENDED):
+    for d in CATALOG:
         assert d.notation in table
-    assert table.count("\n") == len(ORIGINAL) + len(EXTENDED) + 2
+    assert table.count("\n") == len(CATALOG) + 2
     assert original_baseline_table().count("\n") == 12 + 2
     assert implication_table().count("\n") == len(implications()) + 2
 
@@ -473,7 +484,7 @@ def test_the_baseline_table_prints_one_list_by_theme() -> None:
     ]
     themes = [d.theme for d in by_theme()]
     assert themes == sorted(themes, key=list(Theme).index)
-    assert len(by_theme()) == len(ORIGINAL) + len(EXTENDED)
+    assert len(by_theme()) == len(CATALOG)
     # F ≺ P and F_i ≺ P order the same events in the same model, so the
     # table shows one baseline for both (ADR-0234).
     table = baseline_table()

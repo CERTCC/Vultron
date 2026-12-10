@@ -159,8 +159,12 @@ def test_rejecting_the_only_proposal_before_a_fix_is_flagged(
     ledger.write_reader_file(tmp_path / _REJECTED_FILE)
     at = page_over_file(tmp_path, _REJECTED_FILE)
     assert not at.exception
+    # Publishing now, before any fix or mitigation, breaks (F ∨ M) ≺ P, so
+    # the publication rules disagree here; the rejection's is gone (#6909).
     assert _DISAGREEMENT not in {
-        r["Result"] for r in _rule_tables(at)["checked"]
+        r["Result"]
+        for r in _rule_tables(at)["checked"]
+        if r["Option"] == "em.reject"
     }
     # A rerun reads the ledger directory again.
     with config_override(VULTRON_SHADOW__LEDGER_DIR=str(tmp_path)):

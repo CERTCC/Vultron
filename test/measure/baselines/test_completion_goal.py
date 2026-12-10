@@ -25,6 +25,7 @@ from fractions import Fraction
 
 import pytest
 
+import vultron.measure.baselines.implication_search as search_module
 from test.measure.baselines.walk_steps import active_start
 from vultron.measure.baselines import (
     DEPLOYER_OWN_COMPLETION,
@@ -46,13 +47,17 @@ from vultron.measure.baselines import (
     WalkPrefix,
     baseline,
     desiderata_readings,
+    implications,
     implies,
     join_queries,
     outcome_change,
     scope_desiderata,
     vendor_desiderata,
 )
-from vultron.measure.baselines.desiderata import joint_values
+from vultron.measure.baselines.catalog import Query
+from vultron.measure.baselines.defenses import defenses_for
+from vultron.measure.baselines.desiderata import joint_model, joint_values
+from vultron.measure.baselines.implication_search import _candidates
 from vultron.measure.baselines.walk import (
     ChanceValues,
     Ordering,
@@ -61,6 +66,7 @@ from vultron.measure.baselines.walk import (
     find_step,
     frequency,
     left_scope,
+    reachable_ends,
     settled_by_history,
 )
 from vultron.measure.scoring import scope_parts
@@ -277,12 +283,74 @@ def test_a_query_implies_itself_with_a_scope_of_orderings() -> None:
     assert implies(ONE_VENDOR_MODEL, query, query)
 
 
+def _implies_by_every_end(stronger: Query, weaker: Query) -> bool:
+    """Whether *stronger* implies *weaker*, read from every end the full
+    walk reaches, each remembering every watched event: the search the
+    witness walks and the outcome walk stand in for."""
+    model = joint_model(
+        ModelName.ONE_VENDOR, defenses_for(stronger.watched | weaker.watched)
+    )
+    joined = join_queries((stronger, weaker))
+    return not any(
+        joined.entered(seen, met)
+        and stronger.every <= met
+        and not joined.every <= met
+        for seen, met in reachable_ends(model, joined)
+    )
+
+
+@pytest.mark.spec("CEH-10-006")
+@pytest.mark.parametrize(
+    "completion",
+    [VENDOR_OWN_COMPLETION, DEPLOYER_OWN_COMPLETION, PUBLIC_COMPLETION],
+    ids=["own", "deployer-own", "public"],
+)
+def test_the_implication_search_reads_a_completion_goals_scope(
+    completion: Desideratum,
+) -> None:
+    """The search's witness walks and its outcome walk read the scope of
+    orderings and the orderings scoped to their left side as the full
+    walk does, so no pair with a completion desideratum is refuted or
+    found falsely."""
+    for _, query in _candidates():
+        for stronger, weaker in (
+            (completion.query, query),
+            (query, completion.query),
+        ):
+            assert search_module._implies(
+                stronger, weaker
+            ) == _implies_by_every_end(stronger, weaker), (stronger, weaker)
+
+
+def test_the_only_implication_of_a_completion_goal_is_its_own_parts() -> None:
+    """A deploying vendor's own goal holds a non-deploying one's, and the
+    public part, scoped to the vendor learning first, is implied by none
+    and implies none, so the scope keeps both parts."""
+    completion = {
+        VENDOR_OWN_COMPLETION,
+        DEPLOYER_OWN_COMPLETION,
+        PUBLIC_COMPLETION,
+    }
+    pairs = {
+        (i.stronger, i.weaker, i.equivalent)
+        for i in implications()
+        if {i.stronger, i.weaker} & completion
+    }
+    assert pairs == {(DEPLOYER_OWN_COMPLETION, VENDOR_OWN_COMPLETION, False)}
+    for deployer, own in (
+        (False, VENDOR_OWN_COMPLETION),
+        (True, DEPLOYER_OWN_COMPLETION),
+    ):
+        held = [d for d in scope_desiderata(deployer) if d in completion]
+        assert held == [own, PUBLIC_COMPLETION]
+
+
 # ---------------------------------------------------------------------------
 # The vendor's goal (AC-1)
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.spec("CEH-12-004")
+@pytest.mark.spec("CEH-13-004")
 @pytest.mark.parametrize(
     ("deployer", "own"),
     [(False, VENDOR_OWN_COMPLETION), (True, DEPLOYER_OWN_COMPLETION)],
@@ -338,7 +406,7 @@ def test_the_completion_events_are_split_by_whether_they_need_the_vendor() -> (
     assert Ordering(_V, _P, strict=True) == VENDOR_LEARNED_FIRST
 
 
-@pytest.mark.spec("CEH-12-003")
+@pytest.mark.spec("CEH-13-003")
 def test_neither_a_public_exploit_nor_attacks_is_a_completion_event() -> None:
     events = {*DEPLOYER_OWN_COMPLETION_EVENTS, *PUBLIC_COMPLETION_EVENTS}
     assert not {_X, _A} & events
@@ -481,7 +549,7 @@ def test_a_vendor_path_does_not_deploy_by_default() -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.spec("CEH-12-004")
+@pytest.mark.spec("CEH-13-004")
 def test_closing_while_a_completion_event_is_possible_has_a_negative_shift() -> (
     None
 ):
@@ -493,7 +561,7 @@ def test_closing_while_a_completion_event_is_possible_has_a_negative_shift() -> 
     assert changes[_PUBLIC] < 0
 
 
-@pytest.mark.spec("CEH-12-004")
+@pytest.mark.spec("CEH-13-004")
 def test_closing_once_every_completion_event_has_occurred_shifts_nothing() -> (
     None
 ):

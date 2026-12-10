@@ -34,8 +34,8 @@ from vultron.measure.baselines import (
     EventKind,
     Theme,
     ordered_cs_events,
-    ordered_events,
     scope_desiderata,
+    sides,
 )
 from vultron.measure.scoring import ScopeScore, TermScore, UnscoredScope
 from vultron.primitives import NonEmptyString
@@ -77,11 +77,16 @@ class DesideratumStanding(BaseModel):
             first of a group of equivalent desiderata stands for the group
             (ADR-0200).
         theme: The protection it puts before an exposure.
-        before: The events the desideratum wants no later than *after*:
-            one for most, and each completion event for the completion
-            goal (ADR-0229), which orders every one of them before the
-            close.
+        before: The event the desideratum wants first, or each member of
+            the group it wants first, in event-kind order: ``(F, M)`` for
+            ``(F ∨ M) ≺ P``, met when either comes first (CEH-10-002); or,
+            when *each* is set, every event it wants no later than *after*,
+            as the completion goal orders each completion event before the
+            close (ADR-0229).
         after: The event it wants after *before*.
+        each: Whether every event of *before* must come no later than
+            *after*, not only the first of them
+            (:class:`~vultron.measure.baselines.Sides`).
         status: Met, broken, in play, no longer applies, unknown when it
             orders an event the source cannot observe, or unscored when no
             walk reads it.
@@ -93,6 +98,7 @@ class DesideratumStanding(BaseModel):
     theme: Theme
     before: tuple[EventKind, ...] = Field(min_length=1)
     after: EventKind
+    each: bool
     status: DesideratumStatus
 
 
@@ -141,18 +147,18 @@ def _terms(scope: ScopeScore | UnscoredScope) -> dict[str, TermScore]:
 def _standing(
     desideratum: Desideratum, status: DesideratumStatus
 ) -> DesideratumStanding:
-    """*desideratum*'s standing: each ordering's one first event, before
-    the one event every ordering shares.
+    """*desideratum*'s standing, read from its sides.
 
     Raises:
-        ValueError: as for :func:`~vultron.measure.baselines.ordered_events`.
+        ValueError: as for :func:`~vultron.measure.baselines.sides`.
     """
-    befores, after = ordered_events(desideratum)
+    before, after, each = sides(desideratum)
     return DesideratumStanding(
         notation=desideratum.notation,
         theme=desideratum.theme,
-        before=tuple(before.kind for before in befores),
+        before=tuple(event.kind for event in before),
         after=after.kind,
+        each=each,
         status=status,
     )
 
@@ -177,9 +183,8 @@ def desiderata_standing(
 
     Raises:
         ValueError: *scope* holds no term for a desideratum of the scope, so
-            it was not scored from the same list, or a desideratum's left
-            side is a group, or its orderings name different second
-            events, which a standing's one ``after`` cannot name.
+            it was not scored from the same list, or a desideratum's sides
+            cannot be read (:func:`~vultron.measure.baselines.sides`).
     """
     terms = _terms(scope)
     standings = []

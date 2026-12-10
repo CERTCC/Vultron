@@ -105,13 +105,27 @@ def test_the_pick_changes_the_options_and_not_the_desiderata(
     assert fix not in _labels(vendor_a)
     assert all(label.startswith("Vendor A: ") for label in _labels(vendor_a))
     assert set(_labels(vendor_a)) < set(_labels(case))
-    rows = {
-        tuple((r["Desideratum"], r["For"]) for r in o.goals)
+    # Each option reads alike in every view.  Which vendors share a row can
+    # differ between options: a published fix needs the vendor's own fix
+    # in its projection, so an option may move one vendor's reading of
+    # (Fpub ∨ Mpub) ≺ X and not another's (#6909).
+    by_option = {
+        o.label: frozenset((r["Desideratum"], r["For"]) for r in o.goals)
+        for g in case
+        for o in g.options
+    }
+    for groups in (vendor_a, vendor_b):
+        for g in groups:
+            for o in g.options:
+                rows = frozenset((r["Desideratum"], r["For"]) for r in o.goals)
+                assert rows == by_option[o.label]
+    judged = {
+        frozenset(r["Desideratum"] for r in o.goals)
         for groups in (case, vendor_a, vendor_b)
         for g in groups
         for o in g.options
     }
-    assert len({frozenset(r) for r in rows}) == 1
+    assert len(judged) == 1
 
 
 @pytest.mark.spec("SHD-03-011")

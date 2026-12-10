@@ -43,7 +43,13 @@ from rdflib.namespace import OWL, RDF, RDFS
 
 from vultron.metadata.base import repo_root
 from vultron.metadata.generated_files import stale_paths, write_generated
-from vultron.metadata.ontology import semantic_types, wire_terms
+from vultron.metadata.ontology import (
+    case_state_events,
+    objects,
+    semantic_types,
+    state_machines,
+    wire_terms,
+)
 from vultron.metadata.ontology.layer import (
     ONTOLOGY_DIRECTORY,
     ONTOLOGY_IRI,
@@ -56,10 +62,15 @@ from vultron.metadata.ontology.turtle import new_graph, render_turtle
 
 #: Every generated layer, in the order the entry file names them.  A new
 #: layer is a module that defines a :class:`GeneratedLayer` and one entry
-#: here; nothing else needs an edit.
+#: here.  When it reads code outside the ``ontology-sync`` hook's ``files:``
+#: pattern in ``.pre-commit-config.yaml``, add that path there too, or a
+#: change to its source never runs the hook's check.
 GENERATED_LAYERS: tuple[GeneratedLayer, ...] = (
     wire_terms.LAYER,
     semantic_types.LAYER,
+    state_machines.LAYER,
+    objects.LAYER,
+    case_state_events.LAYER,
 )
 
 #: The entry file: imports every layer.

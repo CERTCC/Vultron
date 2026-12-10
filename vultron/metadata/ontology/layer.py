@@ -130,6 +130,18 @@ class GeneratedLayer:
         )
 
 
+def declare_term(
+    graph: Graph, name: str, kind: URIRef, comment: str
+) -> URIRef:
+    """Declare the Vultron term *name* as a *kind* (such as ``owl:Class``),
+    labelled with its name and described by *comment*; return the term."""
+    term = VULTRON[name]
+    graph.add((term, RDF.type, kind))
+    graph.add((term, RDFS.label, Literal(name)))
+    graph.add((term, RDFS.comment, Literal(comment)))
+    return term
+
+
 def declared_terms(graph: Graph) -> set[URIRef]:
     """Every Vultron term *graph* declares: each subject in the Vultron
     namespace that has a type.
@@ -149,6 +161,7 @@ __all__ = [
     "ONTOLOGY_DIRECTORY",
     "ONTOLOGY_IRI",
     "WRITE_COMMAND",
+    "declare_term",
     "declared_terms",
     "generated_header",
 ]

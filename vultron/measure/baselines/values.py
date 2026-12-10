@@ -54,18 +54,16 @@ from functools import cache, lru_cache
 from types import MappingProxyType
 from typing import NamedTuple
 
-from vultron.measure.baselines.desiderata import (
-    EXTENDED,
-    ORIGINAL,
+from vultron.measure.baselines.catalog import (
     Desideratum,
     ModelName,
     fits_vendor,
-    joint_values,
 )
+from vultron.measure.baselines.desiderata import CATALOG, joint_values
+from vultron.measure.baselines.events import Event
 from vultron.measure.baselines.joint import (
     ONE_VENDOR_MODEL,
     TWO_VENDOR_MODEL,
-    Event,
     JointModel,
     JointState,
 )
@@ -113,9 +111,9 @@ def vendor_desiderata(
 ) -> tuple[VendorDesideratum, ...]:
     """Every desideratum for each vendor of a case with *vendor_count* vendors.
 
-    Each vendor has every original and extended desideratum that fits it,
-    the two-vendor one once for each other vendor; in a one-vendor case it
-    has none.  *deployers* numbers the vendors that also deploy, whose own
+    Each vendor has every desideratum of the catalog that fits it, the
+    two-vendor one once for each other vendor; in a one-vendor case it has
+    none.  *deployers* numbers the vendors that also deploy, whose own
     completion goal holds their deployment (:func:`.fits_vendor`).
 
     Raises:
@@ -125,7 +123,7 @@ def vendor_desiderata(
     vendors = range(1, vendor_count + 1)
     found: list[VendorDesideratum] = []
     for vendor in vendors:
-        for desideratum in (*ORIGINAL, *EXTENDED):
+        for desideratum in CATALOG:
             if not fits_vendor(desideratum, vendor in deployers):
                 continue
             if desideratum.model is not ModelName.TWO_VENDOR:

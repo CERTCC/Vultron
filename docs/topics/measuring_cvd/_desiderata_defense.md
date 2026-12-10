@@ -12,3 +12,13 @@ Do not edit by hand: change the catalog, then re-run the command.
 | $\evF \prec \evX$ | every case | one vendor | 2021 report |
 | $\evF \prec \evA$ | every case | one vendor | 2021 report |
 | $\evF_i \prec \evP$ | every vendor, each scored alone | one vendor | process models |
+| $(\evF \lor \evM) \prec \evP$ | every case | one vendor | defensive facts |
+| $(\evF \lor \evM) \prec \evX$ | every case | one vendor | defensive facts |
+| $(\evF \lor \evM) \prec \evA$ | every case | one vendor | defensive facts |
+| $(\evFpub \lor \evMpub) \prec \evX$ | every case | one vendor | defensive facts |
+| $(\evFpub \lor \evMpub) \prec \evA$ | every case | one vendor | defensive facts |
+| $\evDtpub \prec \evA$ | every case | one vendor | defensive facts |
+| $\evF \prec \evM$ (contested, outside every scope) | every case | one vendor | defensive facts |
+| $\evF \prec \evDt$ (contested, outside every scope) | every case | one vendor | defensive facts |
+| $\evFpub \prec \evMpub$ (contested, outside every scope) | every case | one vendor | defensive facts |
+| $\evFpub \prec \evDtpub$ (contested, outside every scope) | every case | one vendor | defensive facts |

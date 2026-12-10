@@ -105,7 +105,7 @@ def goal_text(change: GoalChange, names: Mapping[str, str]) -> str:
     """The desideratum *change* is about, and its vendor, in words: ``Fix
     Ready before Public Awareness for Vendor``."""
     return (
-        f"{ordering_label(change.first, change.second)} for"
+        f"{ordering_label(change.first, change.second, each=change.each)} for"
         f" {actor_label(change.vendor, names)}"
     )
 

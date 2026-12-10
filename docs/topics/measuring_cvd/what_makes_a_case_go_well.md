@@ -56,8 +56,8 @@ For example, public awareness ends an active embargo at once, so the embargo's e
 The ledger orders the events of separate entries by their log index, however close their times are.
 How soon one event follows another is a separate measure, a path preference with an allowance, such as the embargo-outlive goal below.
 
-The left side of a desideratum can be a group, such as $(\evF \lor M) \prec \evP$, "a fix or a mitigation before public awareness".
-Here $M$ stands for a mitigation, an event that the catalog does not have yet ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)).
+The left side of a desideratum can be a group, such as $(\evF \lor \evM) \prec \evP$, "a fix or a mitigation before public awareness".
+Here $\evM$ is mitigation available, one of the defensive facts that a case reads from its tagged case references ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)).
 A group orders its first member.
 So the desideratum is met unless $\evP$ occurs while no member of the group has occurred yet.
 A history that has only the mitigation still meets it.
@@ -98,8 +98,8 @@ The process models contain rules of two kinds:
 
 Three events expose the users of vulnerable software: public awareness ($\evP$), a public exploit ($\evX$), and observed attacks ($\evA$).
 Almost every desideratum puts a protection before one of these exposure events.
-The protection can be a fix, a vendor that knows of the vul, a warning to the public, or an embargo.
-The few desiderata with no exposure event on the right order two steps of a vendor's own work, or a fix before the end of the embargo that protects it.
+The protection can be a fix, a mitigation, a detection, a vendor that knows of the vul, a warning to the public, or an embargo.
+The few desiderata with no exposure event on the right order two steps of a vendor's own work, a fix before the end of the embargo that protects it, or a fix before a lesser defense.
 
 Each exposure event exposes some vendor's users, and each kind of desideratum protects a known group of them:
 
@@ -119,7 +119,7 @@ The themes group the desiderata, and the measures read the theme: a score's end 
 
 | Theme | What comes first | Page |
 |---|---|---|
-| Defense | A fix is ready, or deployed, before the exposure | [Defense Ready Before Exposure](defense_before_exposure.md) |
+| Defense | A fix is ready, or deployed, or a mitigation or detection is in place, before the exposure; and a fix comes before a mitigation or a detection | [Defense Ready Before Exposure](defense_before_exposure.md) |
 | Awareness | A vendor knows of the vul, decides that the report is valid, or accepts the report, before the exposure | [Awareness Before Exposure](awareness_before_exposure.md) |
 | Warning | The public learns of the vul before an exploit or attacks, or an exploit is public before attacks | [Warning Before Harm](warning_before_harm.md) |
 | Embargo | An embargo starts, or ends on its own terms, before the exposure, and every fix is ready before that end | [Embargo](embargo_desiderata.md) |
@@ -139,6 +139,11 @@ The 2021 report gave the first of them: a fix is deployed only after it is ready
 | Fix ready ($\evF_i$) | Vendor awareness ($\evV_i$), and the report Accepted, Deferred, or Closed; in the chance model, a report that has passed through Accepted | The vendor fix path; CSB-18-001 and its rationale |
 | Report acceptance ($\evAc_i$) | Report receipt ($\evR_i$), which is vendor awareness for a vendor | The RM model; [Vendor Notification](../process_models/model_interactions/rm_em_cs.md#vendor-notification) |
 | Embargo start ($\evE$) | No public awareness, public exploit, or observed attacks yet | CSB-18-002, CSB-18-003, CSB-18-004 |
+| Fix published ($\evFpub$) | A fix ready from some vendor ($\evF_i$) and public awareness ($\evP$) | CEH-04-031 |
+| Mitigation published ($\evMpub$), detection published ($\evDtpub$) | Mitigation available ($\evM$), detection available ($\evDt$), which the same entry makes true when none came before | CEH-04-032 |
+
+A mitigation, a detection and a published fix are optional: a complete case may never hold them.
+A case that never needed a mitigation is not a case that failed to get one, so a desideratum reads an optional event that never occurs as later than every event that does.
 
 Two events also force another event at once in the Case State (CS) model.
 A public exploit makes the public aware, and public awareness makes every vendor aware.
@@ -248,6 +253,7 @@ The case does not record which vendors the vul affects, so the path preference f
 A scope for scoring is one vendor ([ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
 A vendor's scope holds every desideratum of every theme, with each group of equivalent desiderata counted once.
 It leaves out $\evV_i \prec \evF_j$, which is contested ([Handling and Completion](handling_and_completion.md)).
+It also leaves out the four fix-first desiderata, such as $\evF \prec \evM$, which are contested ([Defense Ready Before Exposure](defense_before_exposure.md#fix-first)).
 A participant with no vendor path, such as a deployer that is not also a vendor, has no scope of its own yet.
 
 ---
@@ -257,7 +263,7 @@ A participant with no vendor path, such as a deployer that is not also a vendor,
 The catalog lists every desideratum, grouped by theme.
 The code builds the table from its list of desiderata (`uv run desiderata-docs --write`), so the page and the measures cannot disagree.
 The column "Model" names the chance model that the desideratum's baseline comes from, as [Where each desideratum's chance comes from](judging_against_chance.md#where-each-desideratums-chance-comes-from) explains.
-The column "Origin" names the report that first listed the desideratum.
+The column "Origin" names the source that first listed the desideratum: the 2021 report, the process models, or the defensive facts of ADR-0228.
 
 {% include-markdown "./_desiderata_catalog.md" %}
 
@@ -275,7 +281,7 @@ A two-party case is a special case of the same model, not a different model.
 
 | Theme | In a two-party case |
 |---|---|
-| Defense | No change. $\evF_i \prec \evP$ becomes $\evF \prec \evP$ for the one vendor. |
+| Defense | No change. $\evF_i \prec \evP$ becomes $\evF \prec \evP$ for the one vendor, and the defensive desiderata name that vendor's fix. |
 | Awareness | No change. Vendor $i$ is always the one vendor. |
 | Warning | No change. |
 | Embargo | No change. Vendor $i$ is always the one vendor. |
