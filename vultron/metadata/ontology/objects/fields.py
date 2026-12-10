@@ -36,6 +36,10 @@ from vultron.metadata.ontology.objects.ranges import _Members, _Range
 from vultron.metadata.ontology.turtle import AS, VULTRON
 from vultron.metadata.wire_context import sync
 from vultron.metadata.wire_context.pin import THIRD_PARTY_JSONLD_DIR, load_pin
+from vultron.metadata.wire_context.term_definition import (
+    ID_KEYWORD,
+    TYPE_KEYWORD,
+)
 
 
 @dataclass(frozen=True)
@@ -62,7 +66,7 @@ def as2_terms() -> dict[str, _AS2Term]:
     terms: dict[str, _AS2Term] = {}
     for name, definition in document["@context"].items():
         expanded = (
-            definition.get("@id")
+            definition.get(ID_KEYWORD)
             if isinstance(definition, dict)
             else definition
         )
@@ -74,7 +78,7 @@ def as2_terms() -> dict[str, _AS2Term]:
         options = definition if isinstance(definition, dict) else {}
         terms[name] = _AS2Term(
             iri=AS[local],
-            reference=options.get("@type") == "@id",
+            reference=options.get(TYPE_KEYWORD) == ID_KEYWORD,
             language=options.get("@container") == "@language",
         )
     return terms

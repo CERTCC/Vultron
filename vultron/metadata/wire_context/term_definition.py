@@ -25,9 +25,15 @@ from vultron.core.models.base import (
     VultronPropertyDeclaration,
 )
 
+#: The JSON-LD keywords a term definition is written with.  Named once
+#: here, in a context-document writer, so a reader of a context (the
+#: ontology's AS2 term reader) names them without spelling them (MV-11-002).
+ID_KEYWORD = "@id"
+TYPE_KEYWORD = "@type"
+
 #: The keyword a scalar kind's term carries, and its value (VM-10-010).
 _SCALAR_TYPES: dict[PropertyValueKind, str] = {
-    PropertyValueKind.IRI: "@id",
+    PropertyValueKind.IRI: ID_KEYWORD,
     PropertyValueKind.JSON: "@json",
 }
 
@@ -64,9 +70,9 @@ def _term_definition(
     """
     iri = f"vultron:{name}"
     kind = declaration.kind
-    term: dict[str, str] = {"@id": iri}
+    term: dict[str, str] = {ID_KEYWORD: iri}
     if (values := value_kind(declaration)) in _SCALAR_TYPES:
-        term["@type"] = _SCALAR_TYPES[values]
+        term[TYPE_KEYWORD] = _SCALAR_TYPES[values]
     if kind in _CONTAINERS:
         term["@container"] = _CONTAINERS[kind]
     return iri if len(term) == 1 else term
