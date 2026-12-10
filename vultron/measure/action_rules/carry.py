@@ -28,7 +28,9 @@ from vultron.measure.action_rules.model import (
     Roles,
     RulePattern,
     SourcePair,
+    defense_goals,
 )
+from vultron.measure.action_rules.options import ACTION_OPTIONS
 
 
 def carry(
@@ -63,23 +65,44 @@ def carry(
     )
 
 
+def carry_defense(
+    source: str,
+    source_action: Actions,
+    *,
+    reason: str = "Defense",
+    em: frozenset[EM] | None = None,
+) -> AuthoredRule:
+    """The pair *source*, *source_action*, a publication of a mitigation or a
+    detection, naming the desiderata its defense option's fact serves
+    (ADR-0228, :func:`~.model.defense_goals`)."""
+    served = defense_goals(ACTION_OPTIONS[source_action])
+    return carry(
+        source, source_action, reason=reason, em=em, desiderata=served
+    )
+
+
 def split_at_p(
-    source: str, source_action: Actions, *, reason: str
+    source: str,
+    source_action: Actions,
+    *,
+    reason: str,
+    desiderata: tuple[str, ...] = (),
 ) -> tuple[AuthoredRule, AuthoredRule]:
     """The publication pair *source*, *source_action* as two rules: before P,
-    where the publication is ``cs.public_becomes_aware`` and the rule an
-    expectation, and once P has happened, where it changes no state and the
-    rule is a good practice (SHD-05-040)."""
+    where the publication is ``cs.public_becomes_aware``, the rule an
+    expectation naming *desiderata*, and once P has happened, where it
+    changes no state and the rule is a good practice (SHD-05-040)."""
     before, after = (
         carry(
             source,
             source_action,
             cs=source[:3] + public + source[4:],
             reason=reason,
+            desiderata=served,
         )
-        for public in ("p", "P")
+        for public, served in (("p", desiderata), ("P", ()))
     )
     return before, after
 
 
-__all__ = ["carry", "split_at_p"]
+__all__ = ["carry", "carry_defense", "split_at_p"]

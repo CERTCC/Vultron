@@ -52,12 +52,19 @@ from functools import cache
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from vultron.measure.action_rules.kinds import expectations, resolve_action
+from vultron.measure.action_rules.kinds import (
+    NO_STATE_CHANGE,
+    expectations,
+    resolve_action,
+)
 from vultron.measure.action_rules.model import (
     AuthoredRule,
     MatchStatus,
     Position,
     case_advice_desiderata,
+)
+from vultron.measure.action_rules.options import (
+    DEFENSE_OPTION_EVENTS,
 )
 from vultron.measure.action_rules.results import CONSENT_UNDECIDED
 from vultron.measure.action_rules.walk import (
@@ -80,13 +87,18 @@ from vultron.measure.advice import (
     judge_option,
 )
 from vultron.measure.advice.judgment import Option
-from vultron.measure.baselines import VendorDesideratum
+from vultron.measure.baselines import VendorDesideratum, defense_events
 from vultron.measure.standing import (
     CaseConsent,
     DesideratumStatus,
     PECOption,
 )
-from vultron.measure.standing.joint import CasePrefix, NoJointStep, joint_step
+from vultron.measure.standing.joint import (
+    CasePrefix,
+    NoJointStep,
+    defense_step,
+    joint_step,
+)
 from vultron.primitives import NonEmptyString
 
 NO_DESIDERATUM = "the rule names no desideratum"
@@ -293,16 +305,36 @@ def walk_step(
     *prefix*, with the consent rows *consent*: its joint step, or the
     vendor's answer to its open Invite itself.
 
+    A defense option is the step that causes its defensive fact, which the
+    state machines never refuse: an optional step needs only the joint
+    model (ADR-0228).
+
     Raises:
         OptionNotAllowed: the walk allows no such option.
         NoJointStep: the chance model holds no step for it.
     """
+    fact = DEFENSE_OPTION_EVENTS.get(option)
+    if fact is not None:
+        return defense_step(prefix, fact)
     for allowed in walk_options(prefix, consent):
         if allowed.name == option:
             if isinstance(allowed, PECOption):
                 return allowed
             return joint_step(prefix, dict(WALK_NUMBERS), allowed)
     raise OptionNotAllowed(f"the state machines allow no {option} here")
+
+
+def _resolve_at(
+    rule: AuthoredRule, prefix: CasePrefix, position: Position
+) -> tuple[str | None, str | None]:
+    """The option *rule*'s action is at *position*, *prefix*'s, or ``None``
+    and why (:func:`~.kinds.resolve_action`): a defense option whose fact
+    *prefix* already holds changes no state there (SHD-05-024)."""
+    option, why = resolve_action(rule, position)
+    fact = None if option is None else DEFENSE_OPTION_EVENTS.get(option)
+    if fact is not None and fact in defense_events(prefix.state.defenses):
+        return None, NO_STATE_CHANGE
+    return option, why
 
 
 def check_expectation(
@@ -336,7 +368,7 @@ def check_expectation(
 
     if match.status is MatchStatus.UNDECIDED:
         return unjudged(Outcome.UNDECIDED, CONSENT_UNDECIDED)
-    option, why = resolve_action(rule, position)
+    option, why = _resolve_at(rule, prefix, position)
     if option is None:
         assert why is not None, "an action with no option says why"
         return unjudged(Outcome.NOT_CHECKED, why)

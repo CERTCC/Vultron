@@ -134,7 +134,9 @@ def test_a_step_no_open_option_beats_is_not_beaten_in_every_case() -> None:
 @pytest.mark.spec("SHD-09-025")
 def test_a_beaten_step_names_each_option_that_beats_it_and_where() -> None:
     """A deferral beside a ready fix: each option that beats it is named,
-    with its own state change on each desideratum it does better on."""
+    with its own state change on each desideratum it does better on.  A
+    published mitigation or detection meets a defensive desideratum and
+    breaks none, so it beats the deferral too (ADR-0228)."""
     judgment = judge_options(_NO_EMBARGO.prefix)
     defer = _NO_EMBARGO.option(EventKind.DEFERRED, 1)
     goals = step_goals(judgment, defer, _VENDOR_NAMES)
@@ -143,7 +145,12 @@ def test_a_beaten_step_names_each_option_that_beats_it_and_where() -> None:
     assert [b.event for b in goals.beaten_by] == [
         str(step_of(b.option).event) for b in advised.beaten_by
     ]
-    assert [b.event for b in goals.beaten_by] == ["D_1", "F_2"]
+    assert [b.event for b in goals.beaten_by] == [
+        "D_1",
+        "F_2",
+        "Mpub",
+        "Dtpub",
+    ]
     for beating, by in zip(goals.beaten_by, advised.beaten_by, strict=True):
         winner = judgment.of(by.option).judgment
         expected = [

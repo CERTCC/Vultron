@@ -21,8 +21,13 @@ from typing import Any, cast
 
 import pytest
 
-from test.ci._workflows import REPO_ROOT, WORKFLOWS_DIR, load_workflow
+from test.ci._workflows import REPO_ROOT
 from test.conftest import INTEGRATION_TIMEOUT_SECONDS
+from test.support.budget_runs import (
+    SELECT_PLACEHOLDER,
+    ci_test_step,
+    run_budget_session,
+)
 from test.support.budgets import (
     CI_ONLY_MARKER,
     INTEGRATION_TIME_BUDGET_SECONDS,
@@ -34,7 +39,6 @@ from test.support.budgets import (
     report_lines,
     write_records,
 )
-from test.support.child_env import child_env
 from vultron.metadata.planning.targeted_tests import GATE_MARKERS
 
 pytest_plugins = ["pytester"]
@@ -220,11 +224,10 @@ def test_the_report_measures_each_test_of_a_run(
             block[::4096] = b"x" * len(block[::4096])
         """
     )
-    monkeypatch.setenv("PYTHONPATH", child_env()["PYTHONPATH"])
     json_path = pytester.path / "b.json"
-    result = pytester.runpytest_subprocess(
-        "-p",
-        "test.support.budgets",
+    result = run_budget_session(
+        pytester,
+        monkeypatch,
         "--budget-report",
         f"--budget-json={json_path}",
         "-p",
@@ -313,10 +316,7 @@ def test_a_ci_only_test_without_one_reason_fails_naming_it(
     pytester.makepyfile(
         test_bare=f"import pytest\n\n{mark}\ndef test_x() -> None:\n    pass\n"
     )
-    monkeypatch.setenv("PYTHONPATH", child_env()["PYTHONPATH"])
-    result = pytester.runpytest_subprocess(
-        "-p", "test.support.budgets", "-m", "", "-n", workers
-    )
+    result = run_budget_session(pytester, monkeypatch, "-m", "", "-n", workers)
     result.assert_outcomes(errors=1)
     result.stdout.fnmatch_lines(["*ci_only takes one argument*test_x*"])
 
@@ -349,9 +349,8 @@ def test_a_run_whose_every_selected_test_is_ci_only_passes(
             "def test_x() -> None:\n    pass\n"
         )
     )
-    monkeypatch.setenv("PYTHONPATH", child_env()["PYTHONPATH"])
-    result = pytester.runpytest_subprocess(
-        "-p", "test.support.budgets", "-m", GATE_MARKERS, "-n", workers
+    result = run_budget_session(
+        pytester, monkeypatch, "-m", GATE_MARKERS, "-n", workers
     )
     assert result.ret == pytest.ExitCode.OK
     result.stdout.fnmatch_lines(
@@ -437,13 +436,8 @@ def _addopts_markers() -> str:
 
 def _ci_part_markers() -> str:
     """The ``-m`` expression of CI's test parts (``python-app.yml``)."""
-    workflow = load_workflow(WORKFLOWS_DIR / "python-app.yml")
-    (run,) = [
-        str(step["run"])
-        for step in workflow["jobs"]["test"]["steps"]
-        if "pytest" in str(step.get("run", ""))
-    ]
-    argv = shlex.split(run.replace("${{ matrix.select }}", ""))
+    run = str(ci_test_step()["run"])
+    argv = shlex.split(run.replace(SELECT_PLACEHOLDER, ""))
     return argv[argv.index("-m") + 1]
 
 
