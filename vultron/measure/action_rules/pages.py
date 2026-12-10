@@ -13,8 +13,8 @@
 """The action rules' generated docs: one command builds them all
 (SHD-05-008; ADR-0235).
 
-``uv run action-rules-docs --write`` rebuilds two Markdown fragments from
-the current case advice and the authored table:
+``uv run action-rules-docs --write`` rebuilds three Markdown fragments from
+the current case advice, the authored table and the covered rules:
 
 * :data:`EXPECTATIONS` — each expectation's result at every valid position
   of one vendor its pattern matches, checked against the goal-by-goal
@@ -22,7 +22,10 @@ the current case advice and the authored table:
   ``expectations_and_good_practices.md``;
 * :data:`AUTHORED_TABLE` — the rules table of
   ``docs/topics/other_uses/action_rules.md``, one row for each carried-over
-  authored rule, with its kind (SHD-05-040).
+  authored rule, with its kind (SHD-05-040);
+* :data:`COVERED_TABLE` — the covered-rules table of the same page, one row
+  for each carried-over rule that the desiderata it names already state,
+  with those desiderata (:mod:`.covered`, SHD-05-006).
 
 ``--check`` exits 1 when a committed fragment differs from what the command
 builds (SHD-05-009); both come from :mod:`vultron.measure.fragments`.
@@ -39,6 +42,7 @@ from pathlib import Path
 
 from vultron.measure import fragments
 from vultron.measure.action_rules.authored import authored_rules
+from vultron.measure.action_rules.covered import CoveredRule, covered_rules
 from vultron.measure.action_rules.expectations import (
     ExpectationResult,
     Outcome,
@@ -75,6 +79,9 @@ EXPECTATIONS = Path("docs/topics/measuring_cvd/_action_rule_expectations.md")
 
 AUTHORED_TABLE = Path("docs/topics/other_uses/_action_rules_table.md")
 """The rules table of the other-uses action rules page."""
+
+COVERED_TABLE = Path("docs/topics/other_uses/_action_rules_covered.md")
+"""The covered-rules table of the other-uses action rules page."""
 
 
 def _header(sources: str) -> str:
@@ -280,6 +287,34 @@ def authored_table_markdown(rules: Sequence[AuthoredRule]) -> str:
     return f"{_header('authored action rules')}\n{_table(header, rows)}\n"
 
 
+def covered_table_markdown(covered: Sequence[CoveredRule]) -> str:
+    """One row for each of *covered*: its pattern, its source pattern,
+    roles, action, reason, option and the desiderata that cover it
+    (SHD-05-006)."""
+    rows = [
+        (
+            _authored_pattern(c.rule),
+            _latex_cs(c.source.pattern),
+            c.rule.roles_label,
+            _carried_words(c.rule),
+            c.rule.reason,
+            _option(c.rule),
+            _desiderata(c.rule),
+        )
+        for c in covered
+    ]
+    header = (
+        "Pattern",
+        "Carried over from",
+        "Roles",
+        "Action",
+        "Reason",
+        "Option",
+        "Covered by",
+    )
+    return f"{_header('covered action rules')}\n{_table(header, rows)}\n"
+
+
 @cache
 def built_fragments() -> Mapping[Path, str]:
     """Each fragment, by its path from the repository root, as the command
@@ -290,6 +325,7 @@ def built_fragments() -> Mapping[Path, str]:
             expectation_results(), rules, _walk_keys()
         ),
         AUTHORED_TABLE: authored_table_markdown(rules),
+        COVERED_TABLE: covered_table_markdown(covered_rules()),
     }
 
 
@@ -311,11 +347,13 @@ def main(argv: list[str] | None = None) -> int:
 
 __all__ = [
     "AUTHORED_TABLE",
+    "COVERED_TABLE",
     "EXPECTATIONS",
     "NO_MATCHED_POSITION",
     "ROOT",
     "WRITE_COMMAND",
     "authored_table_markdown",
+    "covered_table_markdown",
     "built_fragments",
     "expectations_markdown",
     "main",

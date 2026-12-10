@@ -66,7 +66,8 @@ A good practice never removes an option from the list, and an expectation never 
 ## Expectations
 
 An expectation claims that, at the positions its pattern matches, its option meets or improves the odds of each desideratum that the rule names.
-Creating a fix, publishing before the public is aware, and accepting an embargo are expectations.
+Proposing an embargo, publishing before the public is aware, and closing the case are expectations.
+An expectation that only repeats a desideratum is not in the authored table: [Rules the desiderata already state](../other_uses/action_rules.md#rules-the-desiderata-already-state) lists each one, and the same check runs on it.
 
 A test checks the claim at every valid position of one vendor that the pattern matches.
 The check uses the goal-by-goal judgment of case advice:
