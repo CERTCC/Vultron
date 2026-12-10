@@ -157,6 +157,30 @@ def test_the_rendered_report_has_a_section_per_kind(ontology: Graph) -> None:
     assert "None." in render_report(Graph())
 
 
+def test_an_em_move_sharing_a_formal_moves_ends_is_not_reported(
+    ontology: Graph,
+) -> None:
+    """The known limitation: RM and EM moves match on source and
+    destination alone, so a multi-proposal move is not reported."""
+    reported = _names(ontology, ItemKind.TRANSITION)
+    for name in (
+        "EM-transition-PROPOSED-reject-PROPOSED",
+        "EM-transition-REVISE-accept-REVISE",
+        "EM-transition-REVISE-reject-REVISE",
+    ):
+        assert (VULTRON[name], RDF.type, VULTRON.MachineTransition) in ontology
+        assert name not in reported
+    assert "EM-transition-PROPOSED-accept-REVISE" in reported
+
+
+def test_the_rendered_report_states_its_known_limitation(
+    ontology: Graph,
+) -> None:
+    text = render_report(ontology)
+    assert "name no trigger" in text
+    assert "is therefore not listed here" in text
+
+
 def test_the_report_command_writes_to_standard_output(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

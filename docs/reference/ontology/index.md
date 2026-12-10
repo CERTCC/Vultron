@@ -32,6 +32,8 @@ A hand edit fails that check.
 `uv run --group ontology ontology --report [PATH]` writes a list of each occasion, semantic type, state and transition that has no formal counterpart, grouped by kind.
 The list shows where the implementation goes beyond the formal protocol.
 An item in it is not a defect, so the command never fails on what it lists.
+The formal RM and EM models name no trigger, so an RM or EM transition counts as formal when a formal move has the same source and destination.
+The list therefore leaves out an EM transition that has a formal move's source and destination but another trigger.
 
 ## The 2024 files
 

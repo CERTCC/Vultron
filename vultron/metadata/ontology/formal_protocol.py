@@ -39,7 +39,10 @@ counterparts, derived from the same sources:
 A PEC state or transition has no formal counterpart: no formal model
 holds the PEC machine's states.  The formal RM and EM models name no
 trigger, so an RM or EM transition matches by its source and destination
-alone.
+alone.  This is exact for RM.  For EM, three multi-proposal moves
+(``reject`` from PROPOSED to PROPOSED, and ``accept`` and ``reject`` from
+REVISE to REVISE) match the formal ``propose`` self-loops, so the report
+(:mod:`vultron.metadata.ontology.formal_report`) does not list them.
 """
 
 #  Copyright (c) 2026 Carnegie Mellon University and Contributors.

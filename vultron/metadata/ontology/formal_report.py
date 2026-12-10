@@ -9,8 +9,16 @@ dispatcher fallbacks are left out, because they route an activity the
 registry does not recognize and are not protocol messages (MSM-06-002).
 
 The report informs a choice to add formality later.  An item in it is not
-a defect, so writing it never fails, and nothing checks it against a
-committed copy.
+a defect, so the report never fails on what it lists, and nothing checks
+it against a committed copy.
+
+Known limitation: the formal RM and EM models name no trigger, so an RM or
+EM transition counts as formal when a formal move has its source and
+destination, whatever its trigger.  An EM transition that shares a formal
+move's source and destination but not its trigger is not reported: the
+multi-proposal moves ``reject`` from PROPOSED to PROPOSED, and ``accept``
+and ``reject`` from REVISE to REVISE, match the formal ``propose``
+self-loops.  The report's text states this limitation too.
 
 Run it as ``uv run --group ontology ontology --report [PATH]``.
 """
@@ -121,12 +129,13 @@ def _terms(graph: Graph, kind: ItemKind) -> set[URIRef]:
         ValueError: When a blank node is declared a *kind*; every item the
             layers declare is a named term.
     """
-    terms = set(graph.subjects(RDF.type, VULTRON[kind.value]))
-    if blank := [t for t in terms if not isinstance(t, URIRef)]:
+    subjects = set(graph.subjects(RDF.type, VULTRON[kind.value]))
+    terms = {t for t in subjects if isinstance(t, URIRef)}
+    if blank := len(subjects) - len(terms):
         raise ValueError(
-            f"{len(blank)} unnamed {kind.value} node(s); every item is a term"
+            f"{blank} unnamed {kind.value} node(s); every item is a term"
         )
-    return {t for t in terms if isinstance(t, URIRef)}
+    return terms
 
 
 def items_beyond_formal(graph: Graph) -> dict[ItemKind, list[ReportItem]]:
@@ -135,6 +144,11 @@ def items_beyond_formal(graph: Graph) -> dict[ItemKind, list[ReportItem]]:
 
     Args:
         graph: The whole generated ontology: every layer's triples.
+
+    Raises:
+        ValueError: When an item has no ``rdfs:label``, or a blank node is
+            declared an item.
+        TypeError: When an occasion names no semantic type.
     """
     report: dict[ItemKind, list[ReportItem]] = {}
     for kind in ItemKind:
@@ -166,6 +180,11 @@ def render_report(graph: Graph) -> str:
         "An item here is not a defect: the list informs a choice to add"
         " formality later.",
         f"The ontology it reads is the one `{WRITE_COMMAND}` writes.",
+        "The formal RM and EM models name no trigger, so an RM or EM"
+        " transition counts as formal when a formal move has its source and"
+        " destination.",
+        "An EM transition with a formal move's source and destination but"
+        " another trigger is therefore not listed here.",
     ]
     for kind, items in items_beyond_formal(graph).items():
         lines += ["", f"## {kind.heading} ({len(items)})", ""]
