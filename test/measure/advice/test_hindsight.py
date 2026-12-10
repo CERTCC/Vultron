@@ -170,7 +170,7 @@ def test_a_step_that_changes_no_state_is_neutral_and_reads_no_point() -> None:
     assert mark.option is None
 
 
-@pytest.mark.spec("SHD-09-016")
+@pytest.mark.spec("SHD-09-031")
 def test_a_step_that_changes_only_consent_is_not_graded_and_reads_no_point() -> (
     None
 ):

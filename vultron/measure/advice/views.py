@@ -18,8 +18,9 @@ case's desiderata, and names the participants of the case who hold each
 controller of the joint model: each vendor by its number, and the
 coordinator by each participant with a coordinator's role
 (:data:`COORDINATOR_ROLES`).  A participant that
-holds both, as a vendor that coordinates its own case does, holds both.
-:meth:`CaseGoals.view` then picks whose options are listed: the whole
+holds both, as a vendor that coordinates its own case does, holds both, and
+every participant holds its own controller, for its answers to its embargo
+Invites (#6677).  :meth:`CaseGoals.view` then picks whose options are listed: the whole
 case's, or one participant's (SHD-03-019).  It writes nothing
 (CEH-01-002).
 """
@@ -40,13 +41,19 @@ from vultron.measure.advice.judgment import (
 from vultron.measure.advice.needed import (
     COORDINATOR,
     Controller,
+    participant_controller,
     vendor_controller,
 )
 from vultron.measure.advice.options import open_options
 from vultron.measure.baselines import VendorDesideratum
 from vultron.measure.history import CaseEventHistory
 from vultron.measure.scoring import NotAJointStateError
-from vultron.measure.standing import StandingRecord, standing_prefix
+from vultron.measure.standing import (
+    CaseConsent,
+    StandingRecord,
+    case_consent,
+    standing_prefix,
+)
 
 COORDINATOR_ROLES: frozenset[CVDRole] = frozenset(
     {CVDRole.CASE_OWNER, CVDRole.CASE_MANAGER}
@@ -76,10 +83,13 @@ class CaseGoals(NamedTuple):
             number (:func:`~vultron.measure.advice.case_desiderata`).
         judgments: Every open option of the case, judged on *desiderata*.
         seats: The controllers each participant of the case holds, in the
-            record's participant order; empty for a participant with no
-            option in the joint model, such as a reporter.
+            record's participant order: its own, for its answers to its
+            embargo Invites, and a vendor's or the coordinator's where it
+            holds one.
         vendors: The participant that is each vendor, vendor 1 first.
         unjudged: Why no option is judged, or ``None``.
+        consent: The consent rows the options were judged with
+            (:func:`~vultron.measure.standing.case_consent`).
     """
 
     case_id: str
@@ -88,6 +98,7 @@ class CaseGoals(NamedTuple):
     seats: Mapping[str, frozenset[Controller]] = MappingProxyType({})
     vendors: tuple[str, ...] = ()
     unjudged: str | None = None
+    consent: CaseConsent = CaseConsent()
 
     def view(self, participant: str | None = None) -> CaseJudgment:
         """The advice over *participant*'s options, or over every option
@@ -117,7 +128,7 @@ def _seats(record: StandingRecord) -> dict[str, frozenset[Controller]]:
     coordinators = _coordinators(record)
     seats: dict[str, frozenset[Controller]] = {}
     for p in record.participants:
-        held: set[Controller] = set()
+        held: set[Controller] = {participant_controller(p.participant)}
         if p.participant in numbers:
             held.add(vendor_controller(numbers[p.participant]))
         if p.participant in coordinators:
@@ -131,9 +142,11 @@ def case_goals(record: StandingRecord, history: CaseEventHistory) -> CaseGoals:
     (ADR-0235).
 
     Each option is judged once, from where the case stands
-    (:func:`~vultron.measure.standing.standing_prefix`), and a desideratum
-    that orders an event the record's source cannot observe is unknown
-    (CRD-02-005).
+    (:func:`~vultron.measure.standing.standing_prefix`), with the case's
+    consent rows (:func:`~vultron.measure.standing.case_consent`): each
+    participant's answers to its open embargo Invites are options too
+    (#6677).  A desideratum that orders an event the record's source cannot
+    observe is unknown (CRD-02-005).
 
     Args:
         record: The case's standing record, with no gap.
@@ -160,7 +173,13 @@ def case_goals(record: StandingRecord, history: CaseEventHistory) -> CaseGoals:
             record.case_id, seats=seats, vendors=vendors, unjudged=NO_VENDOR
         )
     assert record.case is not None, "a record with no gap has a case"
+    consent = case_consent(history)
     desiderata, judgments = judge_each(
-        prefix, open_options(prefix), record.case.unobservable
+        prefix,
+        open_options(prefix, consent),
+        record.case.unobservable,
+        consent,
     )
-    return CaseGoals(record.case_id, desiderata, judgments, seats, vendors)
+    return CaseGoals(
+        record.case_id, desiderata, judgments, seats, vendors, None, consent
+    )

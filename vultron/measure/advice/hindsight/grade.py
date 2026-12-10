@@ -21,6 +21,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import NamedTuple
 
+from vultron.core.states.participant_embargo_consent import PEC_Trigger
 from vultron.measure.advice.hindsight.beaten import (
     JudgedPoint,
     judged_point,
@@ -60,9 +61,19 @@ from vultron.measure.advice.hindsight.taken import (
     taken_option,
 )
 from vultron.measure.advice.options import is_chance_option
-from vultron.measure.history import CaseEventHistory, ReachedState
+from vultron.measure.history import (
+    CaseEventHistory,
+    CaseEventKind,
+    EventKind as HistoryKind,
+    ReachedState,
+)
 from vultron.measure.history.kinds import CONSENT_KINDS
-from vultron.measure.standing import CasePoint, ScoredOption, StandingGap
+from vultron.measure.standing import (
+    CasePoint,
+    PECOption,
+    ScoredOption,
+    StandingGap,
+)
 
 
 class PointBefore(NamedTuple):
@@ -223,15 +234,90 @@ def _publication_rule(
     return None, publication
 
 
-def _weighed_unchanged(log_index: int, changes_consent: bool) -> NarrativeMark:
-    """The mark of an entry that changes no state the advice weighs: not
-    graded when it changes a consent, which the advice does not weigh, and
-    otherwise neutral."""
-    if changes_consent:
-        mark, note = HindsightMark.NOT_GRADED, CONSENT_ONLY
-    else:
-        mark, note = HindsightMark.NEUTRAL, NO_STATE_CHANGE
-    return NarrativeMark(log_index=log_index, mark=mark, note=note)
+class RecordedAnswer(NamedTuple):
+    """A participant's answer to an embargo Invite, as an entry records it:
+    whose row, for which embargo, and whether it agreed or declined."""
+
+    participant: str
+    embargo_id: str
+    trigger: PEC_Trigger
+
+
+#: The consent events that record an answer, and the answer each is.
+_ANSWER_TRIGGERS: dict[CaseEventKind, PEC_Trigger] = {
+    HistoryKind.CONSENT_AGREED: PEC_Trigger.AGREE,
+    HistoryKind.CONSENT_DECLINED: PEC_Trigger.DECLINE,
+}
+
+
+def recorded_answers(
+    history: CaseEventHistory, log_index: int
+) -> tuple[RecordedAnswer, ...]:
+    """Each consent answer the entry at *log_index* records, in history
+    order (CEH-04-008)."""
+    return tuple(
+        RecordedAnswer(event.participant, event.embargo_id, trigger)
+        for event in history.events
+        if event.log_index == log_index
+        and (trigger := _ANSWER_TRIGGERS.get(event.kind)) is not None
+        and event.participant is not None
+        and event.embargo_id is not None
+    )
+
+
+def _open_answer(
+    answers: tuple[RecordedAnswer, ...],
+    actor: str | None,
+    judged: JudgedPoint,
+) -> PECOption | None:
+    """The one open answer of *judged* that *answers* records, given by its
+    own participant, the entry's *actor*; ``None`` when the entry records
+    no single such answer."""
+    if len(answers) != 1:
+        return None
+    (recorded,) = answers
+    if recorded.participant != actor:
+        return None
+    for option in judged.consent.answers():
+        if (option.participant, option.embargo_id, option.trigger) == recorded:
+            return option
+    return None
+
+
+def _consent_mark(
+    log_index: int,
+    answers: tuple[RecordedAnswer, ...],
+    actor: str | None,
+    point_before: Callable[[], PointBefore | None],
+) -> NarrativeMark:
+    """The mark of an entry that changes only embargo consent: graded goal
+    by goal when it is its participant's own answer to an Invite open before
+    it (#6677), and otherwise not graded."""
+
+    def not_graded(note: str) -> NarrativeMark:
+        return NarrativeMark(
+            log_index=log_index, mark=HindsightMark.NOT_GRADED, note=note
+        )
+
+    if not answers:
+        return not_graded(CONSENT_ONLY)
+    point = point_before()
+    if point is not None and point.gap is not None:
+        return not_graded(advice_gap(point.gap))
+    if point is None or point.judged is None:
+        return not_graded(NO_ADVICE)
+    judged = point.judged
+    taken = _open_answer(answers, actor, judged)
+    if taken is None:
+        return not_graded(CONSENT_ONLY)
+    listed = (s.option for s in point.options if ungraded_reason(s) is None)
+    goals = point_goals(judged, taken, listed)
+    return NarrativeMark(
+        log_index=log_index,
+        mark=VERDICT_MARKS[goals.verdict],
+        option=taken,
+        goals=goals,
+    )
 
 
 def consent_entries(history: CaseEventHistory) -> frozenset[int]:
@@ -254,6 +340,7 @@ def hindsight_mark(
     *,
     ended_on_own_terms: bool = False,
     changes_consent: bool = False,
+    answers: tuple[RecordedAnswer, ...] = (),
     publication: OwnPublication | None = None,
 ) -> NarrativeMark:
     """The hindsight mark of the entry at *log_index* (#6672, #6888,
@@ -281,8 +368,14 @@ def hindsight_mark(
             exploit before it, is graded as a participant's publication.
         changes_consent: Whether the entry changes a participant's embargo
             consent (:func:`consent_entries`).  An entry that changes no
-            other state is then not graded, since the case advice weighs
-            no consent, rather than neutral.
+            other state is then graded as its participant's answer to an
+            open Invite, or not graded, rather than neutral.
+        answers: The consent answers the entry records
+            (:func:`recorded_answers`).  An entry that changes only
+            consent, and records one answer that its own sender, *actor*,
+            gives to an Invite open before it, is graded goal by goal by
+            the options open there; any other consent-only entry is not
+            graded (#6677).
         publication: A participant's own statement, at or before the
             entry, that it made the vul public deliberately, with how the
             embargo in force then stood to it
@@ -304,7 +397,9 @@ def hindsight_mark(
 
     machine = first_changed(before, after)
     if machine is None:
-        return _weighed_unchanged(log_index, changes_consent)
+        if changes_consent:
+            return _consent_mark(log_index, answers, actor, point_before)
+        return with_no_option(HindsightMark.NEUTRAL, NO_STATE_CHANGE)
     public = machine is Machine.PUBLIC
     unchosen, graded_publication = (
         _publication_rule(before, after, ended_on_own_terms, publication)
@@ -349,7 +444,9 @@ def hindsight_mark(
 
 __all__ = [
     "PointBefore",
+    "RecordedAnswer",
     "consent_entries",
     "hindsight_mark",
+    "recorded_answers",
     "ungraded_reason",
 ]

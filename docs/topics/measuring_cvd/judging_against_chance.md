@@ -83,6 +83,8 @@ No other rule reads them, so the other events occur in the same order with the s
 For the same reason, a desideratum is solved over only the defensive facts that it names, which gives it the same value over fewer states.
 
 The models do not hold embargo consent or joining, because no desideratum names those events.
+To judge an answer to an embargo Invite, [case advice](case_advice.md) adds only the Case Owner's consent to a proposal, and only while that consent is open or declined.
+Every baseline on this page stays the same.
 [Chance Values for Path Preferences](path_preference_chance.md) adds them for the path preferences, and the extension changes no baseline on this page.
 
 Every desideratum is scored on the vendor's one-vendor walk, so the completions that a desideratum is judged over ([Scoring a case in progress](#scoring-a-case-in-progress)) are the ends that the walk can still reach.

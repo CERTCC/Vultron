@@ -33,6 +33,7 @@ from functools import cache
 
 from vultron.core.states.em import EM
 from vultron.measure.advice import open_options
+from vultron.measure.advice.options import Option as OpenOption
 from vultron.measure.baselines import (
     Event,
     EventKind,
@@ -41,9 +42,22 @@ from vultron.measure.baselines import (
     WalkPrefix,
 )
 from vultron.measure.baselines.values import CasePrefix, case_model
+from vultron.measure.standing import PECOption
 
 type Option = Step[JointState, Event]
 """One step of a case's joint model: an option."""
+
+
+def step_of(option: OpenOption) -> Option:
+    """*option* as the joint step it is: a case judged with no consent rows
+    lists no answer to an embargo Invite.
+
+    Raises:
+        AssertionError: *option* is an answer, not a joint step.
+    """
+    assert not isinstance(option, PECOption), f"{option.name} is no step"
+    return option
+
 
 _K = EventKind
 

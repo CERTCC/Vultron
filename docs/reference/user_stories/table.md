@@ -220,9 +220,9 @@
 | [2026_100](story_2026_100.md) | {% include-markdown "./story_2026_100.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [1](traceability.md#story_2026_100) |
 | [2026_101](story_2026_101.md) | {% include-markdown "./story_2026_101.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [6](traceability.md#story_2026_101) |
 | [2026_102](story_2026_102.md) | {% include-markdown "./story_2026_102.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [15](traceability.md#story_2026_102) |
-| [2026_103](story_2026_103.md) | {% include-markdown "./story_2026_103.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [23](traceability.md#story_2026_103) |
+| [2026_103](story_2026_103.md) | {% include-markdown "./story_2026_103.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [27](traceability.md#story_2026_103) |
 | [2026_104](story_2026_104.md) | {% include-markdown "./story_2026_104.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [11](traceability.md#story_2026_104) |
-| [2026_105](story_2026_105.md) | {% include-markdown "./story_2026_105.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [38](traceability.md#story_2026_105) |
+| [2026_105](story_2026_105.md) | {% include-markdown "./story_2026_105.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [39](traceability.md#story_2026_105) |
 | [2026_106](story_2026_106.md) | {% include-markdown "./story_2026_106.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [21](traceability.md#story_2026_106) |
 | [2026_107](story_2026_107.md) | {% include-markdown "./story_2026_107.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [5](traceability.md#story_2026_107) |
 | [2026_108](story_2026_108.md) | {% include-markdown "./story_2026_108.md" start="<!-- story-start -->" end="<!-- story-end -->" trailing-newlines=false %} | [3](traceability.md#story_2026_108) |

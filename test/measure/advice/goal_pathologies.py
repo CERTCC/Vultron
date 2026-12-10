@@ -32,7 +32,7 @@ from collections.abc import Callable
 from functools import cache
 from typing import NamedTuple
 
-from test.measure.advice.cases import NO_NO_HARM, Case, Option
+from test.measure.advice.cases import NO_NO_HARM, Case, Option, step_of
 from vultron.measure.advice.goals import (
     GAINING_MOVES,
     LOSING_MOVES,
@@ -111,7 +111,7 @@ def p1_a_notice_is_never_beaten(case: Case) -> list[str]:
     judgment = judged(case)
     failures = []
     for advised in judgment.options:
-        event = advised.option.event
+        event = step_of(advised.option).event
         if event.kind is not _K.V:
             continue
         if advised.group is Group.BEATEN:
@@ -169,12 +169,12 @@ def p3_each_loss_is_given_up_with_its_vendor(case: Case) -> list[str]:
         given_up = {g.key for g in advised.judgment.gives_up}
         lost = {g.key for g in advised.judgment.goals if _lost(g)}
         failures += [
-            f"{advised.option.event}: {k.desideratum.notation} of vendor"
+            f"{step_of(advised.option).event}: {k.desideratum.notation} of vendor"
             f" {k.vendor} is lost and not given up"
             for k in lost - given_up
         ]
         failures += [
-            f"{advised.option.event}: {k.desideratum.notation} of vendor"
+            f"{step_of(advised.option).event}: {k.desideratum.notation} of vendor"
             f" {k.vendor} is given up and not lost"
             for k in given_up - lost
         ]
@@ -186,8 +186,8 @@ def p4_beating_a_no_harm_option_is_no_harm(case: Case) -> list[str]:
     judgment = judged(case)
     no_harm = [a for a in judgment.options if is_no_harm(a.judgment)]
     return [
-        f"{x.option.event} beats the no-harm {y.option.event} and is not"
-        " no-harm"
+        f"{step_of(x.option).event} beats the no-harm"
+        f" {step_of(y.option).event} and is not no-harm"
         for x in judgment.options
         for y in no_harm
         if x is not y
@@ -201,7 +201,7 @@ def p5_an_early_end_loses_for_each_vendor_it_touches(case: Case) -> list[str]:
     vendor whose desiderata it changes, and gives each of those up."""
     failures = []
     for advised in judged(case).options:
-        if advised.option.event.kind is not _K.EXIT_OTHER:
+        if step_of(advised.option).event.kind is not _K.EXIT_OTHER:
             continue
         goals = advised.judgment.goals
         touched = {g.key.vendor for g in goals if _changed(g)}
@@ -226,19 +226,19 @@ def p6_an_option_that_gains_nothing_is_beaten(case: Case) -> list[str]:
             continue
         if advised.group is Group.NO_HARM:
             failures.append(
-                f"{advised.option.event} gains nothing and is no-harm"
+                f"{step_of(advised.option).event} gains nothing and is no-harm"
             )
         elif any_no_harm and not any(
             is_no_harm(judgment.of(b.option).judgment)
             for b in advised.beaten_by
         ):
             failures.append(
-                f"{advised.option.event} gains nothing and no no-harm option"
+                f"{step_of(advised.option).event} gains nothing and no no-harm option"
                 " beats it"
             )
     if case == NO_NO_HARM:
         failures += [
-            f"{a.option.event} is no-harm"
+            f"{step_of(a.option).event} is no-harm"
             for a in judgment.group(Group.NO_HARM)
         ]
     return failures
@@ -249,7 +249,8 @@ def p7_an_end_gain_is_above_an_embargo_only_option(case: Case) -> list[str]:
     shown above every option that moves embargo desiderata only."""
     judgment = judged(case)
     return [
-        f"{x.option.event} is not shown above the embargo-only {y.option.event}"
+        f"{step_of(x.option).event} is not shown above the embargo-only"
+        f" {step_of(y.option).event}"
         for x in judgment.options
         if end_gain_and_no_end_loss(x.judgment)
         for y in judgment.options
@@ -273,14 +274,14 @@ def p8_an_option_a_no_harm_option_beats_is_shown_beaten(
         ]
         if not any(is_no_harm(x.judgment) for x in winners):
             continue
-        named = {b.option for b in y.beaten_by}
+        named = {step_of(b.option) for b in y.beaten_by}
         failures += [
-            f"{y.option.event} does not name {x.option.event}"
+            f"{step_of(y.option).event} does not name {step_of(x.option).event}"
             for x in winners
             if x.option not in named
         ]
         failures += [
-            f"{y.option.event} is not below {x.option.event}"
+            f"{step_of(y.option).event} is not below {step_of(x.option).event}"
             for x in unbeaten
             if not judgment.above(x.option, y.option)
         ]
