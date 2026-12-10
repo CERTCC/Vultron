@@ -144,8 +144,9 @@ class as_Base(BaseModel):
         """Share this model's compiled code with every field typed as it.
 
         The wire counterpart of ``CoreRecord.__get_pydantic_core_schema__``
-        (ARCH-26-001/002/003, ADR-0233).  An override must return
-        ``handler(source)`` to keep the sharing.
+        (ARCH-26-001/002/003, ADR-0233).  An override keeps the
+        sharing by returning ``super().__get_pydantic_core_schema__(source,
+        handler)``; returning ``handler(source)`` alone compiles copies again.
         """
         return shared_model_core_schema(cls, source, handler)
 

@@ -194,9 +194,10 @@ A field typed as a `CoreRecord` or `as_Base` model calls that model's own
 compiled validator and serializer, so an `after` or `wrap` model validator (or a
 `wrap` model serializer) costs one compiled copy per model, not one per enclosing
 class: the roots' `__get_pydantic_core_schema__` shares it
-(`vultron/core/models/base/shared_schema.py`, ARCH-26-001). A class overriding
-`__get_pydantic_core_schema__` returns `handler(source)` for its own source to
-keep the sharing; calling `super()` warns (deprecated since pydantic 2.11). A
+(`vultron/core/models/base/shared_schema.py`, ARCH-26-001). A subclass overriding
+`__get_pydantic_core_schema__` returns
+`super().__get_pydantic_core_schema__(source, handler)` to keep the sharing:
+`handler(source)` alone is pydantic's own path and compiles the copies again. A
 model inheriting neither root gets no sharing.
 
 ## Rejecting as a Unit Does Not License Reporting One Reason (#2112)

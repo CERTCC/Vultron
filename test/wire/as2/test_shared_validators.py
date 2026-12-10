@@ -26,9 +26,10 @@ sharing roots and once on a twin whose hook builds the schema natively, and
 compares the two.
 """
 
+import pickle
 from collections import Counter
 from collections.abc import Iterator
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 
 import pytest
 from pydantic import (
@@ -36,19 +37,25 @@ from pydantic import (
     ConfigDict,
     Field,
     GetCoreSchemaHandler,
+    ModelWrapValidatorHandler,
     SerializerFunctionWrapHandler,
     ValidationError,
+    field_validator,
     model_serializer,
     model_validator,
 )
-from pydantic_core import CoreSchema
+from pydantic_core import CoreSchema, PydanticSerializationError
 
 from test.wire.as2.vocab._activity_build_driver import activity_classes
 from vultron.core.models.base import CoreRecord
-from vultron.core.models.base.shared_schema import shared_root_ref
+from vultron.core.models.base.shared_schema import (
+    FUNCTION_ROOTS,
+    _literal_fields,
+    blocks_reuse,
+    shared_root_ref,
+)
 from vultron.wire.as2.vocab.base.base import as_Base
 
-_FUNCTION_ROOTS = {"function-after", "function-wrap"}
 _SHARING_ROOTS = (CoreRecord, as_Base)
 
 
@@ -92,11 +99,8 @@ def _copies(cls: type[BaseModel]) -> list[str]:
             continue
         if _is_shared_field(node):
             continue
-        wrapped = parent is not None and parent.get("type") in _FUNCTION_ROOTS
-        wrap_serializer = (node.get("serialization") or {}).get(
-            "type"
-        ) == "function-wrap"
-        if wrapped or wrap_serializer:
+        wrapped = parent is not None and parent.get("type") in FUNCTION_ROOTS
+        if wrapped or blocks_reuse(cast(CoreSchema, node)):
             found.append(nested.__name__)
     return sorted(set(found))
 
@@ -153,15 +157,46 @@ class _Family:
             extra_one: int = 0
             extra_two: int = 0
 
+            @field_validator("kind")
+            @classmethod
+            def _same_kind(cls, kind: str) -> str:
+                # A discriminator with a field validator still discriminates.
+                return kind
+
             @model_validator(mode="after")
             def _count(self) -> Wide:
                 calls["Wide"] += 1
                 return self
 
+        class Wrapped(root):
+            value: int = 0
+
+            @model_validator(mode="wrap")
+            @classmethod
+            def _count(
+                cls, data: object, handler: ModelWrapValidatorHandler[Wrapped]
+            ) -> Wrapped:
+                calls["Wrapped"] += 1
+                made = handler(data)
+                if made.value < 0:
+                    raise ValueError("value must not be negative")
+                return made
+
+        class Dumped(root):
+            value: int = 0
+
+            @model_serializer(mode="wrap")
+            def _mark(
+                self, handler: SerializerFunctionWrapHandler
+            ) -> dict[str, Any]:
+                return {**handler(self), "dumped": True}
+
         class Middle(root):
             leaf: Leaf
             leaves: list[Leaf] = Field(default_factory=list)
             either: Leaf | Wide | None = None
+            wrapped: Wrapped | None = None
+            dumped: Dumped | None = None
 
             @model_validator(mode="after")
             def _count(self) -> Middle:
@@ -178,6 +213,7 @@ class _Family:
             leaf: Leaf | None = None
 
         self.Leaf, self.Wide, self.Middle = Leaf, Wide, Middle
+        self.Wrapped, self.Dumped = Wrapped, Dumped
         self.Top, self.Other = Top, Other
 
 
@@ -222,6 +258,8 @@ _INPUTS = [
     {"middle": {"leaf": {}}, "tagged": {"kind": "wide", "extra_two": 3}},
     {"middle": {"leaf": {}}, "tagged": {"kind": "other"}},
     {"middle": "not a mapping"},
+    {"middle": {"leaf": {}, "wrapped": {"value": 1}, "dumped": {"value": 2}}},
+    {"middle": {"leaf": {}, "wrapped": {"value": -1}}},
 ]
 
 
@@ -286,6 +324,21 @@ def test_an_after_validator_runs_once_per_instance_however_deep(
 
 
 @pytest.mark.spec("ARCH-26-003")
+def test_a_wrap_validator_runs_once_per_instance_however_deep(
+    shared: _Family,
+) -> None:
+    shared.calls.clear()
+    shared.Wrapped.model_validate({"value": 1})
+    assert shared.calls == Counter({"Wrapped": 1})
+
+    shared.calls.clear()
+    shared.Top.model_validate(
+        {"middle": {"leaf": {}, "wrapped": {"value": 1}}}
+    )
+    assert shared.calls == Counter({"Leaf": 1, "Middle": 1, "Wrapped": 1})
+
+
+@pytest.mark.spec("ARCH-26-003")
 def test_assigning_a_field_of_a_shared_model_runs_its_validator_once(
     shared: _Family,
 ) -> None:
@@ -299,6 +352,7 @@ def test_assigning_a_field_of_a_shared_model_runs_its_validator_once(
 
 
 @pytest.mark.spec("ARCH-26-001")
+@pytest.mark.spec("ARCH-26-003")
 @pytest.mark.parametrize("data", _INPUTS)
 @pytest.mark.parametrize(
     "options",
@@ -325,12 +379,18 @@ def test_a_shared_field_reads_attributes_as_a_copy_does(
         def __init__(self, **values: object) -> None:
             self.__dict__.update(values)
 
-    data = _Source(leaf=_Source(value=3, kind="leaf", note=None))
-    made = {
-        family.Leaf: family.Middle.model_validate(data, from_attributes=True)
+    data = _Source(
+        id_="urn:uuid:0",
+        type_=None,
+        name=None,
+        leaf=_Source(id_="urn:uuid:1", value=3, kind="leaf", note=None),
+    )
+    made = [
+        _outcome(family.Middle, data, from_attributes=True)
         for family in (shared, native)
-    }
-    assert [m.leaf.value for m in made.values()] == [3, 3]
+    ]
+    assert made[0] == made[1]
+    assert isinstance(made[0], tuple)
 
 
 @pytest.mark.spec("ARCH-26-001")
@@ -347,6 +407,7 @@ def test_a_shared_field_takes_a_model_instance_as_a_copy_does(
     assert runs[0] == runs[1]
 
 
+@pytest.mark.spec("ARCH-26-002")
 @pytest.mark.parametrize("mode", ["validation", "serialization"])
 @pytest.mark.parametrize("by_alias", [True, False])
 def test_a_shared_field_keeps_the_models_json_schema(
@@ -375,9 +436,74 @@ def test_a_forced_rebuild_of_an_enclosing_class_fails_loudly() -> None:
         model_config = ConfigDict(extra="forbid")
         leaf: _Leaf
 
+    held = _Holder.model_validate({"leaf": {}})
     _Holder.model_rebuild(force=True)
     with pytest.raises(RuntimeError, match="ADR-0233"):
         _Holder.model_validate({"leaf": {}})
+    with pytest.raises(PydanticSerializationError, match="ADR-0233"):
+        held.model_dump()
+
+
+class _PickledLeaf(CoreRecord):
+    @model_validator(mode="after")
+    def _keep(self) -> _PickledLeaf:
+        return self
+
+
+class _PickledHolder(CoreRecord):
+    leaf: _PickledLeaf
+
+
+def test_an_unpickled_validator_fails_loudly() -> None:
+    """Unpickling compiles without shared code too, so it refuses as well."""
+    pickled = pickle.dumps(_PickledHolder.__pydantic_validator__)
+    validator = pickle.loads(pickled)  # noqa: S301 - bytes made just above
+    with pytest.raises(RuntimeError, match="ADR-0233"):
+        validator.validate_python({"leaf": {}})
+
+
+@pytest.mark.spec("ARCH-26-002")
+def test_a_model_with_only_a_wrap_serializer_is_shared(
+    shared: _Family, native: _Family
+) -> None:
+    assert "Dumped" in _shared_fields(shared.Middle)
+    assert "Dumped" in _copies(native.Middle)
+    middle = shared.Middle.model_validate({"leaf": {}, "dumped": {"value": 2}})
+    dumped = middle.dumped
+    assert dumped is not None
+    assert middle.model_dump()["dumped"] == dumped.model_dump()
+    assert dumped.model_dump()["dumped"] is True
+
+
+def test_a_model_without_model_fields_carries_no_discriminator_fields() -> (
+    None
+):
+    own = {
+        "definitions": [
+            {"type": "model", "ref": "r", "schema": {"type": "any"}}
+        ]
+    }
+    assert _literal_fields(own, "r") == {}
+
+
+class _Unresolvable(CoreRecord):
+    missing: _NeverDefined  # noqa: F821  # pyright: ignore[reportUndefinedVariable]
+
+    @model_validator(mode="after")
+    def _keep(self) -> _Unresolvable:
+        return self
+
+
+def test_a_field_typed_as_a_model_that_cannot_build_leaves_it_to_pydantic() -> (
+    None
+):
+    """An unresolvable nested model stays unbuilt, and so does its holder."""
+
+    class _Holder(CoreRecord):
+        held: _Unresolvable
+
+    assert not _Unresolvable.__pydantic_complete__
+    assert not _Holder.__pydantic_complete__
 
 
 class _DeferredLeaf(CoreRecord):
@@ -423,8 +549,16 @@ def test_a_field_typed_as_an_unbuilt_deferred_model_builds_and_shares_it() -> (
     assert _Holder.model_validate({"leaf": {"value": 2}}).leaf.value == 2
 
 
-def test_two_deferred_models_naming_each_other_build_once_each() -> None:
+def test_two_deferred_models_naming_each_other_build_and_validate() -> None:
+    """The first one used shares the second's code.
+
+    The second, built from within the first's build, compiles the first as
+    pydantic does: the first is not built yet, and building it again from
+    within would recurse.
+    """
     made = _DeferredOther.model_validate({"peer": {"other": {"peer": None}}})
     assert isinstance(made.peer, _DeferredPeer)
     assert isinstance(made.peer.other, _DeferredOther)
     assert _DeferredPeer.__pydantic_complete__
+    assert _shared_fields(_DeferredOther) == ["_DeferredPeer"]
+    assert _copies(_DeferredOther) == []

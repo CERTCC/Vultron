@@ -41,8 +41,22 @@ the two Vultron roots, :class:`~vultron.core.models.base.CoreRecord` and
   not yet built (``defer_build``, #6958) is built first, so the order in
   which classes are first used does not decide whether they share.
 
-A class that overrides ``__get_pydantic_core_schema__`` must return
-``handler(source)`` (or this function's result) to keep the sharing.
+A subclass that overrides ``__get_pydantic_core_schema__`` keeps the sharing
+by returning ``super().__get_pydantic_core_schema__(source, handler)``, which
+is this hook.  Returning ``handler(source)`` alone is pydantic's own path, so
+the class's own schema and every field typed as it compile a copy again.
+
+The hook relies on pydantic behaviour that is not public API, which a
+pydantic upgrade must re-check (ADR-0233):
+
+- pydantic-core reuses a complete class's ``__pydantic_validator__`` and
+  ``__pydantic_serializer__`` for a ``model`` schema naming it, and refuses
+  only a function root (``prebuilt.rs``);
+- a ``definition-ref`` carrying metadata is kept, not inlined, when pydantic
+  cleans a schema;
+- ``pydantic_js_functions`` metadata replaces a node's JSON schema;
+- ``model_rebuild(_parent_namespace_depth=0)`` resolves names from the
+  namespace stored at class creation.
 """
 
 from contextvars import ContextVar
@@ -64,7 +78,7 @@ _BUILDING: ContextVar[frozenset[type[BaseModel]]] = ContextVar(
 )
 
 #: Root schema types pydantic-core refuses to reuse a compiled model under.
-_FUNCTION_ROOTS = frozenset({"function-after", "function-wrap"})
+FUNCTION_ROOTS = frozenset({"function-after", "function-wrap"})
 
 
 def blocks_reuse(schema: CoreSchema) -> bool:
@@ -73,7 +87,7 @@ def blocks_reuse(schema: CoreSchema) -> bool:
     True for an ``after`` or ``wrap`` model-validator root, and for a ``model``
     root carrying a ``wrap`` model serializer.
     """
-    if schema["type"] in _FUNCTION_ROOTS:
+    if schema["type"] in FUNCTION_ROOTS:
         return True
     serialization = cast(dict[str, Any], schema).get("serialization")
     return bool(serialization) and serialization.get("type") == "function-wrap"
@@ -105,11 +119,13 @@ _FUNCTION_WRAPPERS = frozenset(
 )
 
 
-def _unwrap(schema: dict[str, Any], target: str) -> dict[str, Any] | None:
-    """The first *target*-typed schema under *schema*'s function wrappers."""
-    while schema.get("type") in _FUNCTION_WRAPPERS:
+def _unwrap(schema: dict[str, Any]) -> dict[str, Any]:
+    """*schema* under its function wrappers and its default."""
+    while schema.get("type") in _FUNCTION_WRAPPERS or schema.get("type") == (
+        "default"
+    ):
         schema = schema["schema"]
-    return schema if schema.get("type") == target else None
+    return schema
 
 
 def _literal_fields(own: dict[str, Any], ref: str) -> dict[str, Any]:
@@ -120,23 +136,16 @@ def _literal_fields(own: dict[str, Any], ref: str) -> dict[str, Any]:
     that can be one.  A literal schema holds no reference, so carrying it
     pulls none of the model's definitions into the enclosing class.
     """
-    definition = next(
-        (d for d in own["definitions"] if d.get("ref") == ref), None
-    )
-    model = None if definition is None else _unwrap(definition, "model")
-    fields = (
-        None if model is None else _unwrap(model["schema"], "model-fields")
-    )
-    if fields is None:
+    definitions = {d["ref"]: d for d in own["definitions"] if "ref" in d}
+    model = _unwrap(definitions[ref])
+    fields = _unwrap(model["schema"]) if model.get("type") == "model" else {}
+    if fields.get("type") != "model-fields":
         return {}
-    kept: dict[str, Any] = {}
-    for name, field in fields["fields"].items():
-        inner = field["schema"]
-        if inner.get("type") == "default":
-            inner = inner["schema"]
-        if inner.get("type") == "literal":
-            kept[name] = field
-    return kept
+    return {
+        name: field
+        for name, field in fields["fields"].items()
+        if _unwrap(field["schema"]).get("type") == "literal"
+    }
 
 
 def _refuse_unshared(value: object, *_: object) -> object:
@@ -154,6 +163,21 @@ def _refuse_unshared(value: object, *_: object) -> object:
     )
 
 
+class _OwnJsonSchema:
+    """A field's JSON schema: the model's own, its definitions then its reference.
+
+    A class rather than a closure, so a validator holding it still pickles.
+    """
+
+    def __init__(self, cls: type[BaseModel]) -> None:
+        self.cls = cls
+
+    def __call__(
+        self, _schema: CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        return handler(cast(CoreSchema, self.cls.__pydantic_core_schema__))
+
+
 def _field_schema(cls: type[BaseModel], ref: str) -> CoreSchema:
     """A field schema that resolves to *cls*'s own compiled code.
 
@@ -166,13 +190,6 @@ def _field_schema(cls: type[BaseModel], ref: str) -> CoreSchema:
     several fields of the type.
     """
     own = cast(dict[str, Any], cls.__pydantic_core_schema__)
-
-    def json_schema(
-        _schema: CoreSchema, handler: GetJsonSchemaHandler
-    ) -> JsonSchemaValue:
-        # The model's own schema: its definitions, then the reference to it.
-        return handler(cast(CoreSchema, own))
-
     inner = core_schema.with_info_before_validator_function(
         _refuse_unshared,
         core_schema.model_fields_schema(_literal_fields(own, ref)),
@@ -184,7 +201,7 @@ def _field_schema(cls: type[BaseModel], ref: str) -> CoreSchema:
         cls,
         inner,
         ref=ref,
-        metadata={"pydantic_js_functions": [json_schema]},
+        metadata={"pydantic_js_functions": [_OwnJsonSchema(cls)]},
     )
 
 

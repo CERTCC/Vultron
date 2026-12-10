@@ -149,8 +149,9 @@ class CoreRecord(ValidatedAssignmentMixin):
         A field typed as a core model calls the model's own validator and
         serializer, even when an ``after`` or ``wrap`` model validator would
         otherwise make pydantic compile a copy into each enclosing class
-        (ARCH-26-001/002/003, ADR-0233).  An override must return
-        ``handler(source)`` to keep the sharing.
+        (ARCH-26-001/002/003, ADR-0233).  An override keeps the
+        sharing by returning ``super().__get_pydantic_core_schema__(source,
+        handler)``; returning ``handler(source)`` alone compiles copies again.
         """
         return shared_model_core_schema(cls, source, handler)
 
