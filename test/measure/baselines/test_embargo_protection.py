@@ -40,10 +40,10 @@ from vultron.measure.baselines.desiderata import (
     ModelName,
     baseline,
     desideratum_by_notation,
+    joint_model,
 )
 from vultron.measure.baselines.joint import (
     ONE_VENDOR_MODEL,
-    TWO_VENDOR_MODEL,
     Event,
     EventKind,
     JointModel,
@@ -201,9 +201,14 @@ def test_no_embargo_step_changes_a_case_state_ordering(
 
 
 def test_no_embargo_step_changes_d_before_p_for_two_vendors() -> None:
-    """The two-vendor model gives each embargo step a change of zero in ``D_1 ≺ P``."""
+    """The two-vendor model gives each embargo step a change of zero in
+    ``D_1 ≺ P``.  The query watches no defensive fact, so it is solved over
+    the model without them, as the catalog solves it."""
     changes = _embargo_changes(
-        TWO_VENDOR_MODEL, ordering(_D, _P), CSEvent.D, CSEvent.P
+        joint_model(ModelName.TWO_VENDOR, frozenset()),
+        ordering(_D, _P),
+        CSEvent.D,
+        CSEvent.P,
     )
     assert changes
     assert set(changes) == {0}

@@ -45,8 +45,10 @@ from vultron.measure.baselines.desiderata import (
     Implication,
     _candidates,
     count_once,
+    joint_model,
     weight,
 )
+from vultron.measure.baselines.joint import defenses_for
 from vultron.measure.baselines.render import (
     _exact,
     baseline_table,
@@ -261,9 +263,11 @@ def test_each_listed_implication_holds_by_its_frequencies() -> None:
             strong.orderings + weak.orderings, strong.given | weak.given
         )
         alone = OrderingQuery(strong.orderings, strong.given | weak.given)
-        assert frequency(ONE_VENDOR_MODEL, both) == frequency(
-            ONE_VENDOR_MODEL, alone
+        # Over only the defenses either watches, as the search solves it.
+        model = joint_model(
+            ModelName.ONE_VENDOR, defenses_for(strong.watched | weak.watched)
         )
+        assert frequency(model, both) == frequency(model, alone)
 
 
 def test_a_non_implication_is_not_listed() -> None:
