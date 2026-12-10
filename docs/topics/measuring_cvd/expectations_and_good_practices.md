@@ -114,6 +114,9 @@ A rule that still cites it is then refused when the authored table loads, so the
 The embargo rules cite one blind spot.
 The chance model cannot see that an active embargo protects a fix deployed before the vul is public ([#7245](https://github.com/CERTCC/Vultron/issues/7245){:target="_blank"}).
 [Can a Chance Model See an Embargo's Protection?](embargo_protection_chance.md) gives the reasons.
+The claim of these rules is still sound, for this reason:
+
+{% include-markdown "../../includes/embargo_lowers_public_awareness.md" %}
 
 ---
 
