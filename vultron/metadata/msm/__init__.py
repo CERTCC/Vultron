@@ -8,6 +8,7 @@ Public API for the ``vultron.metadata.msm`` package:
 - :data:`ROW_SPECS` — one mapping row per entry, derived from the occasions on
   ``SEMANTIC_REGISTRY`` (ADR-0128); nothing in it is typed by hand.
 - :data:`SEMANTICS_TO_ROW` — O(1) lookup from ``MessageSemantics`` → ``RowSpec``.
+- :func:`entry_shorthands` — the shorthands an entry's occasions carry.
 - :func:`mapping_status`, :func:`sent_by`, :func:`send_to`,
   :func:`section_heading` — the derivations (MSM-08-005, MSM-08-006,
   MSM-08-008, MSM-08-009).
@@ -38,6 +39,7 @@ from vultron.metadata.msm._mapping import (
     MappingStatus,
     OccasionTable,
     RowSpec,
+    entry_shorthands,
     load_occasion_table,
     mapping_status,
     section_heading,
@@ -53,6 +55,7 @@ __all__ = [
     "SEMANTICS_TO_ROW",
     "EXEMPTED_SEMANTICS",
     "mapping_status",
+    "entry_shorthands",
     "sent_by",
     "send_to",
     "section_heading",

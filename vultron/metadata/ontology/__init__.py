@@ -29,8 +29,10 @@ committed file differs from a fresh generation.  The package splits:
 - :mod:`~vultron.metadata.ontology.drift` — the drift check: every file
   under ``ontology/`` parses, and no hand-written file or SSSOM mapping set
   names a Vultron term no generated layer declares;
+- :mod:`~vultron.metadata.ontology.formal_report` — the report of what the
+  layers declare with no formal-protocol counterpart;
 - :mod:`~vultron.metadata.ontology.cli` — ``uv run --group ontology
-  ontology --check|--write``.
+  ontology --check|--write|--report``.
 
 These modules are the only ones under ``vultron/`` that may import
 ``rdflib`` (IMPLTS-06-003).  It is in the ``ontology`` dependency group,

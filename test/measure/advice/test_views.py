@@ -18,6 +18,8 @@ and the cases with nothing to judge.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 import pytest
 
 from test.measure.history.builders import (
@@ -35,14 +37,17 @@ from vultron.measure.advice import (
     COORDINATOR,
     NO_VENDOR,
     NOBODY,
+    AdvisedJudgment,
     CaseGoals,
     Concern,
     NeededEvent,
     case_goals,
     compare_judgments,
-    controller,
     holds,
     judge_options,
+    option_controller,
+    option_label,
+    participant_controller,
     vendor_controller,
     view_judgments,
     views,
@@ -58,6 +63,7 @@ from vultron.measure.history import derive_case
 from vultron.measure.scoring import NotAJointStateError
 from vultron.measure.standing import (
     DesideratumStatus,
+    PECOption,
     StandingGap,
     StandingRecord,
     case_standing,
@@ -83,14 +89,25 @@ def test_each_participant_holds_its_vendor_and_the_coordinator_its_role(
     two_vendors: CaseGoals,
 ) -> None:
     assert dict(two_vendors.seats) == {
-        OWNER: frozenset({COORDINATOR}),
-        VENDOR: frozenset({vendor_controller(1)}),
-        VENDOR_2: frozenset({vendor_controller(2)}),
+        OWNER: frozenset({participant_controller(OWNER), COORDINATOR}),
+        VENDOR: frozenset(
+            {participant_controller(VENDOR), vendor_controller(1)}
+        ),
+        VENDOR_2: frozenset(
+            {participant_controller(VENDOR_2), vendor_controller(2)}
+        ),
     }
     assert two_vendors.vendors == (VENDOR, VENDOR_2)
     assert two_vendors.holders(COORDINATOR) == (OWNER,)
     assert two_vendors.holders(vendor_controller(2)) == (VENDOR_2,)
     assert two_vendors.holders(NOBODY) == ()
+
+
+def _events(options: Iterable[AdvisedJudgment]) -> set[Event]:
+    """The joint-model events of *options*; an answer to an Invite has none."""
+    return {
+        a.option.event for a in options if not isinstance(a.option, PECOption)
+    }
 
 
 @pytest.mark.spec("SHD-03-019", "SHD-03-020")
@@ -104,16 +121,16 @@ def test_the_whole_case_lists_every_open_option_and_a_participant_its_own(
     own = two_vendors.view(VENDOR_2)
     other = two_vendors.view(VENDOR)
     fix = Event(EventKind.F, 2)
-    assert fix in {a.option.event for a in case.options}
-    assert fix in {a.option.event for a in own.options}
-    assert fix not in {a.option.event for a in other.options}
-    assert {a.option for a in case.options} == {
-        j.option for j in two_vendors.judgments
-    }
+    assert fix in _events(case.options)
+    assert fix in _events(own.options)
+    assert fix not in _events(other.options)
+    assert sorted(option_label(a.option) for a in case.options) == sorted(
+        option_label(j.option) for j in two_vendors.judgments
+    )
     for actor, judgment in ((VENDOR, other), (VENDOR_2, own)):
         assert judgment.options
         assert all(
-            controller(a.option.event) in two_vendors.seats[actor]
+            option_controller(a.option) in two_vendors.seats[actor]
             for a in judgment.options
         )
 
@@ -147,11 +164,15 @@ def test_a_vendor_that_coordinates_holds_both_and_asks_only_others() -> None:
     as its own, and is never asked to act in its own view."""
     goals = _goals(coordinating_vendor_ledger())
     assert goals.seats[VENDOR] == frozenset(
-        {COORDINATOR, vendor_controller(1)}
+        {participant_controller(VENDOR), COORDINATOR, vendor_controller(1)}
     )
     assert goals.holders(COORDINATOR) == (VENDOR,)
     view = goals.view(VENDOR)
-    kinds = {controller(a.option.event) for a in view.options}
+    kinds = {
+        option_controller(a.option)
+        for a in view.options
+        if not isinstance(a.option, PECOption)
+    }
     assert kinds == {COORDINATOR, vendor_controller(1)}
     asked = {
         ask.participant for a in view.options for ask in view.asks(a.option)
@@ -164,11 +185,15 @@ def test_a_vendor_that_coordinates_holds_both_and_asks_only_others() -> None:
 
 
 def test_a_participant_with_no_controller_lists_no_option() -> None:
+    """A reporter holds only its own controller, for its answers to its
+    embargo Invites, and with none open it lists no option."""
     ledger = Ledger()
     ledger.standard_genesis()
     seat_vendor(ledger, VENDOR, "Vf")
     goals = _goals(ledger)
-    assert goals.seats[REPORTER] == frozenset()
+    assert goals.seats[REPORTER] == frozenset(
+        {participant_controller(REPORTER)}
+    )
     assert goals.view(REPORTER).options == ()
     assert goals.view().options
 

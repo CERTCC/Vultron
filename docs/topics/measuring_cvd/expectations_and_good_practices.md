@@ -28,7 +28,7 @@ Read these pages first:
 
 The kind of a rule depends on what its action changes.
 The chance model holds the vendor's report management (RM) state, its fix path, the public state of the case, and the case's embargo management (EM) state.
-It holds no state for a vendor's consent to an embargo.
+At a proposal, it also holds the Case Owner's consent to that proposal, because the CASE_MANAGER does not start an embargo that the Case Owner declined.
 
 - A **good practice** is a rule whose action changes no state that the chance model holds, at every position that its pattern matches.
 - An **expectation** is a rule whose action changes a state that the chance model holds, at every position that its pattern matches.
@@ -50,7 +50,7 @@ Good practices include:
 - monitoring for attacks;
 - a publication after the public is aware, because only the first publication makes the case public;
 - a detection published after the vul is public;
-- an answer to an embargo Invite, because the chance model holds no consent state;
+- an answer to an embargo revision, because the embargo in force stays whatever the Case Owner answers;
 - a proposal of shorter terms while a proposal is open, because it keeps the EM state.
 
 Each good practice has a role that takes it, a reason, and a pattern over one vendor's position.
@@ -88,8 +88,9 @@ A **pattern** names a set of states for each part, or matches any state.
 Its CS part, such as `VFdp..`, matches the six letters `vfdpxa` one by one, and a dot matches either letter.
 A part that the case reading does not hold is undecided.
 When every other part matches, the pattern neither matches nor fails to match there.
-The positions of the chance model hold no consent state, so an expectation with a PEC part would be undecided at every position.
-No expectation in the authored table has a PEC part.
+The joint positions of the chance model hold no consent state, so an expectation with a PEC part is undecided at each of them.
+Such an expectation is checked instead where the vendor holds every role and has an open Invite to the proposal.
+The vendor is then the Case Owner too, so its answer decides whether the embargo can start.
 
 ---
 

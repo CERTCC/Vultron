@@ -43,9 +43,9 @@ REJECT_REASON = (
 #: and the expectations check does not check them.
 OUTLIVE_GOAL = "the goal: the embargo does not outlive P, X or A"
 
-#: What a participant's consent-answer rule adds: case advice weighs no
-#: consent state, so the rule is unscored.
-UNSCORED_ANSWER = "unscored, since case advice does not score a consent answer"
+#: What a participant's consent-answer rule adds: case advice judges the
+#: answer by what it does to the embargo (#6677).
+CONSENT_ANSWER = "case advice judges the answer by what it does to the embargo"
 
 
 def shorten_reason(what: str) -> str:
@@ -61,14 +61,14 @@ def decline_reason(what: str) -> str:
     """The vendor's ``pec.decline`` rule's reason for the *what* it declines.
 
     A consent answer decides only whether that vendor is bound, so the
-    reason is not the Case Owner's reject reason and names no terms goal;
-    the rule stays unscored until case advice scores consent options, which
-    #6677 tracks (SHD-05-038).  The reason names no issue itself: the case
+    reason is not the Case Owner's reject reason and names no terms goal
+    (SHD-05-037, SHD-05-038); case advice judges the answer by what it does
+    to the embargo (#6677).  The reason names no issue itself: the case
     shadow tool shows it, and its words name none (#6888).
     """
     return (
         f"Coordination: decline the {what}, so this vendor is not bound by"
-        " it; unscored until case advice scores consent options"
+        f" it; {CONSENT_ANSWER}"
     )
 
 
@@ -77,7 +77,7 @@ __all__ = [
     "R16_REASON",
     "REJECT_REASON",
     "TERMS_ADVICE",
-    "UNSCORED_ANSWER",
+    "CONSENT_ANSWER",
     "decline_reason",
     "shorten_reason",
 ]

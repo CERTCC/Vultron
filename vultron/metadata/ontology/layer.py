@@ -142,6 +142,36 @@ def declare_term(
     return term
 
 
+def declare_property(
+    graph: Graph,
+    name: str,
+    kind: URIRef,
+    comment: str,
+    *,
+    domain: str | None = None,
+    range_: str | None = None,
+) -> URIRef:
+    """Declare the Vultron property *name* as a *kind* (``owl:ObjectProperty``
+    or ``owl:DatatypeProperty``), with the Vultron class *domain* and the
+    Vultron class *range_* when given; return the property."""
+    term = declare_term(graph, name, kind, comment)
+    if domain is not None:
+        graph.add((term, RDFS.domain, VULTRON[domain]))
+    if range_ is not None:
+        graph.add((term, RDFS.range, VULTRON[range_]))
+    return term
+
+
+def declare_individual(
+    graph: Graph, term: URIRef, kind: str, label: str
+) -> None:
+    """Declare *term* a named individual of the Vultron class *kind*,
+    labelled *label*."""
+    graph.add((term, RDF.type, OWL.NamedIndividual))
+    graph.add((term, RDF.type, VULTRON[kind]))
+    graph.add((term, RDFS.label, Literal(label)))
+
+
 def declared_terms(graph: Graph) -> set[URIRef]:
     """Every Vultron term *graph* declares: each subject in the Vultron
     namespace that has a type.
@@ -161,6 +191,8 @@ __all__ = [
     "ONTOLOGY_DIRECTORY",
     "ONTOLOGY_IRI",
     "WRITE_COMMAND",
+    "declare_individual",
+    "declare_property",
     "declare_term",
     "declared_terms",
     "generated_header",

@@ -280,6 +280,18 @@ def is_valid_transition(src: str, dst: str, allow_null: bool = False) -> None:
     _validate_transition_rules(src, dst)
 
 
+def transition_allowed(src: str, dst: str) -> bool:
+    """Whether the case-state model allows the move from *src* to *dst*:
+    :func:`is_valid_transition` as a yes-or-no answer, for a caller that
+    reads the model rather than validating a move.
+    """
+    try:
+        is_valid_transition(src, dst)
+    except TransitionValidationError:
+        return False
+    return True
+
+
 def _ensure_transition_state(state: str) -> None:
     try:
         is_valid_state(state)

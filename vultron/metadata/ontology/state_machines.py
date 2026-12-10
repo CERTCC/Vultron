@@ -57,7 +57,7 @@ from collections.abc import Sequence
 from enum import Enum, StrEnum
 
 from rdflib import Graph, Literal, URIRef
-from rdflib.namespace import OWL, RDF, RDFS
+from rdflib.namespace import OWL, RDFS
 
 from vultron.core.states.machine_tables import (
     MachineTable,
@@ -65,7 +65,12 @@ from vultron.core.states.machine_tables import (
     ProtocolMachine,
     machine_tables,
 )
-from vultron.metadata.ontology.layer import GeneratedLayer, declare_term
+from vultron.metadata.ontology.layer import (
+    GeneratedLayer,
+    declare_individual,
+    declare_property,
+    declare_term,
+)
 from vultron.metadata.ontology.turtle import VULTRON, new_graph
 
 #: The classes this layer declares, with their comments.
@@ -116,15 +121,18 @@ _OBJECT_PROPERTIES: dict[str, tuple[str, str, str]] = {
     ),
 }
 
-#: The datatype properties this layer declares: ``(comment)`` by name.
-_DATATYPE_PROPERTIES: dict[str, str] = {
+#: The datatype properties this layer declares: ``(domain, comment)`` by
+#: name; a ``None`` domain is left open.
+_DATATYPE_PROPERTIES: dict[str, tuple[str | None, str]] = {
     "stateScope": (
+        "StateMachine",
         "Whose state the machine holds: 'participant', one participant's"
-        " own state, or 'case', the case's one shared state (SM-10)."
+        " own state, or 'case', the case's one shared state (SM-10).",
     ),
     "enumLabel": (
+        None,
         "The label the core gives a state or trigger: the string the code"
-        " serializes it as."
+        " serializes it as.",
     ),
 }
 
@@ -189,18 +197,18 @@ def _declare_vocabulary(graph: Graph) -> None:
     for name, comment in _CLASSES.items():
         declare_term(graph, name, OWL.Class, comment)
     for name, (domain, range_, comment) in _OBJECT_PROPERTIES.items():
-        term = declare_term(graph, name, OWL.ObjectProperty, comment)
-        graph.add((term, RDFS.domain, VULTRON[domain]))
-        graph.add((term, RDFS.range, VULTRON[range_]))
-    for name, comment in _DATATYPE_PROPERTIES.items():
-        declare_term(graph, name, OWL.DatatypeProperty, comment)
-    graph.add((VULTRON.stateScope, RDFS.domain, VULTRON.StateMachine))
-
-
-def _individual(graph: Graph, term: URIRef, kind: str, label: str) -> None:
-    graph.add((term, RDF.type, OWL.NamedIndividual))
-    graph.add((term, RDF.type, VULTRON[kind]))
-    graph.add((term, RDFS.label, Literal(label)))
+        declare_property(
+            graph,
+            name,
+            OWL.ObjectProperty,
+            comment,
+            domain=domain,
+            range_=range_,
+        )
+    for name, (domain, comment) in _DATATYPE_PROPERTIES.items():
+        declare_property(
+            graph, name, OWL.DatatypeProperty, comment, domain=domain
+        )
 
 
 def _add_machine(graph: Graph, table: MachineTable) -> None:
@@ -210,7 +218,7 @@ def _add_machine(graph: Graph, table: MachineTable) -> None:
     """
     machine = table.machine
     term = machine_iri(machine)
-    _individual(graph, term, "StateMachine", f"{machine} state machine")
+    declare_individual(graph, term, "StateMachine", f"{machine} state machine")
     graph.add(
         (
             term,
@@ -225,14 +233,14 @@ def _add_machine(graph: Graph, table: MachineTable) -> None:
     graph.add((term, VULTRON.stateScope, Literal(str(table.scope))))
     for state in table.states:
         state_term = state_iri(machine, state)
-        _individual(
+        declare_individual(
             graph, state_term, "MachineState", f"{machine} {enum_label(state)}"
         )
         graph.add((state_term, VULTRON.enumLabel, Literal(enum_label(state))))
         graph.add((term, VULTRON.hasState, state_term))
     for trigger in table.triggers:
         trigger_term = trigger_iri(machine, trigger)
-        _individual(
+        declare_individual(
             graph,
             trigger_term,
             "MachineTrigger",
@@ -249,7 +257,7 @@ def _add_machine(graph: Graph, table: MachineTable) -> None:
             enum_label(row.trigger),
             enum_label(row.dest),
         )
-        _individual(
+        declare_individual(
             graph,
             row_term,
             "MachineTransition",

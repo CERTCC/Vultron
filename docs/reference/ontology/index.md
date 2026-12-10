@@ -21,13 +21,21 @@ Until every generated layer exists, the ontology is not published on this site.
 | `vultron.ttl` | The entry file: imports every generated layer, so opening it in the [Protégé](https://protege.stanford.edu/){:target="_blank"} ontology editor loads the whole ontology |
 | `vultron-wire-terms.ttl` | Every Vultron type and property term the JavaScript Object Notation for Linked Data (JSON-LD) context declares, and nothing else |
 | `vultron-semantic-types.ttl` | Each semantic type the semantic registry recognizes, with the AS2 activity pattern that carries it |
+| `vultron-occasions.ttl` | Each occasion the semantic registry declares, with the semantic type whose activity it conveys |
 | `vultron-state-machines.ttl` | The states, triggers and allowed transitions of the six protocol state machines: Report Management (RM), Embargo Management (EM), Participant Embargo Consent (PEC), and the case state's vendor fix path (VF), deployer fix path (D) and public state (PXA), from the core transition tables |
 | `vultron-objects.ttl` | Each core domain object, with the property and the range of each field it adds to the AS2 object, and the range of each Vultron property that an actor adds to its AS2 class |
 | `vultron-case-state-events.ttl` | Each case-state event, with its name and the letter the case-state model writes it with |
+| `vultron-formal-protocol.ttl` | The formal protocol's messages and its RM, EM and case-state (CS) states and transitions, and the link from each occasion, semantic type, state and transition to its formal counterparts |
 | `catalog-v001.xml` | The Protégé catalog: resolves each import to its file in this directory |
 
 `uv run --group ontology ontology --write` regenerates them, and `uv run --group ontology ontology --check` fails when a committed file differs from a fresh generation.
 A hand edit fails that check.
+
+`uv run --group ontology ontology --report [PATH]` writes a list of each occasion, semantic type, state and transition that has no formal counterpart, grouped by kind.
+The list shows where the implementation goes beyond the formal protocol.
+An item in it is not a defect, so the command never fails on what it lists.
+The formal RM and EM models name no trigger, so an RM or EM transition counts as formal when a formal move has the same source and destination.
+The list therefore leaves out an EM transition that has a formal move's source and destination but another trigger.
 
 ## The drift check
 
