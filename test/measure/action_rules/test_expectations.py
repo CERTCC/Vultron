@@ -70,7 +70,12 @@ from vultron.measure.action_rules.expectations import (
     TERMS_GOAL_CHECK,
     verdict,
 )
-from vultron.measure.action_rules.walk import walk_position, walk_prefixes
+from vultron.measure.action_rules.walk import (
+    consent_walk_points,
+    walk_consent,
+    walk_position,
+    walk_prefixes,
+)
 from vultron.measure.advice import Mark, Move
 from vultron.measure.baselines import (
     ONE_VENDOR_MODEL,
@@ -113,21 +118,25 @@ def test_no_expectation_fails_without_citing_an_open_blind_spot() -> None:
 
 
 @pytest.mark.spec("SHD-05-041")
+@pytest.mark.spec("SHD-05-045")
 def test_each_expectation_is_checked_at_every_valid_position_it_matches() -> (
     None
 ):
+    """A rule with a PEC part is read where the vendor is invited to answer
+    (#6677); every other rule at each joint position."""
     results = expectation_results()
+    plain = [(p, None) for p in walk_prefixes()]
+    asked = list(consent_walk_points())
     for rule in expectations():
         mine = [r for r in results if r.rule is rule]
+        points = asked if rule.pattern.reads_consent else plain
+        positions = [walk_position(p, c) for p, c in points]
         matched = [
             p
-            for p in walk_prefixes()
-            if rule.pattern.match(walk_position(p)).status
-            is not MatchStatus.UNMATCHED
+            for p in positions
+            if rule.pattern.match(p).status is not MatchStatus.UNMATCHED
         ]
-        assert [r.position for r in mine] == [
-            walk_position(p) for p in matched
-        ]
+        assert [r.position for r in mine] == matched
 
 
 _DEFENSIVE_PUBLICATIONS = (*MITIGATION_PUBLICATIONS, *DETECTION_PUBLICATIONS)
@@ -309,6 +318,24 @@ def test_a_rise_inside_a_zone_does_not_pass_and_a_higher_zone_does() -> None:
     assert verdict(uncited, [inside]) is Outcome.FAILED
     with pytest.raises(ValueError, match="no named desideratum"):
         verdict(rule, [_goal(None, DesideratumStatus.MET)])
+
+
+@pytest.mark.spec("SHD-05-045")
+def test_consent_points_are_only_at_a_proposal_and_hold_the_owners_row() -> (
+    None
+):
+    """The chance model holds the Case Owner's row only for a proposal of
+    an embargo not yet started (SHD-03-027), so every consent point is at EM
+    ``PROPOSED`` with the vendor invited, and asking for one elsewhere is
+    refused."""
+    points = consent_walk_points()
+    assert points
+    assert {prefix.state.em for prefix, _ in points} == {EM.PROPOSED}
+    for _, consent in points:
+        assert consent.owner_row() is EmbargoConsentState.INVITED
+    for em in EM.REVISE, EM.ACTIVE:
+        with pytest.raises(ValueError, match="only at EM"):
+            walk_consent(em)
 
 
 @pytest.mark.spec("SHD-05-003", "SHD-05-041")

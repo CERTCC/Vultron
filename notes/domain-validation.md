@@ -11,7 +11,7 @@ description: >
 related_specs:
   - specs/architecture.yaml (ARCH-10-001, ARCH-12-001, ARCH-12-003, ARCH-15-001,
     ARCH-15-002, ARCH-15-004, ARCH-18-005, ARCH-20-008, ARCH-21-001 through ARCH-21-004,
-    ARCH-21-010, ARCH-25-002, ARCH-25-003)
+    ARCH-21-010, ARCH-25-002, ARCH-25-003, ARCH-26-001)
   - specs/case-management.yaml (CM-01-001, CM-18-005, CM-23-001, CM-27-001
     through CM-27-003, CM-31-001)
   - specs/case-ledger-processing.yaml (CLP-07-002)
@@ -187,6 +187,18 @@ def _set_role(cls, data: Any) -> Any:
 Writing through `self.__dict__["field"]` stops the recursion but leaves the value
 unvalidated; do not. Wire validators are exempt only because the wire branch
 never enables the flag.
+
+### An `after` or `wrap` model validator is safe to add
+
+A field typed as a `CoreRecord` or `as_Base` model calls that model's own
+compiled validator and serializer, so an `after` or `wrap` model validator (or a
+`wrap` model serializer) costs one compiled copy per model, not one per enclosing
+class: the roots' `__get_pydantic_core_schema__` shares it
+(`vultron/core/models/base/shared_schema.py`, ARCH-26-001). A subclass overriding
+`__get_pydantic_core_schema__` returns
+`super().__get_pydantic_core_schema__(source, handler)` to keep the sharing:
+`handler(source)` alone is pydantic's own path and compiles the copies again. A
+model inheriting neither root gets no sharing.
 
 ## Rejecting as a Unit Does Not License Reporting One Reason (#2112)
 

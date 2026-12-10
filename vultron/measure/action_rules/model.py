@@ -30,8 +30,8 @@ An option is named as case advice names it: its machine and its trigger
 (``rm.close``, ``cs.fix_is_ready``, ``em.propose``; SHD-05-005).  A
 publication of a mitigation or a detection is named by the defensive fact's
 trigger (``defense.publish_mitigation``; ADR-0228).  PEC options
-(``pec.agree``) are named the same way, but case advice does not score them
-yet (#6677).  An action that is an option at some positions only, such as a
+(``pec.agree``) are named the same way, and case advice scores them too
+(#6677).  An action that is an option at some positions only, such as a
 publication, is named by its member of
 :class:`~vultron.core.scoring.potential_actions.Actions`, and
 :data:`ACTION_OPTIONS` gives the option it is where its event has not happened
@@ -115,9 +115,10 @@ class Machine(StrEnum):
 
 
 SCORED_MACHINES: frozenset[Machine] = frozenset(
-    {Machine.RM, Machine.CS, Machine.EM, Machine.DEFENSE}
+    {Machine.RM, Machine.CS, Machine.EM, Machine.PEC, Machine.DEFENSE}
 )
-"""The machines whose options case advice scores; PEC options wait for #6677."""
+"""The machines whose options case advice scores, PEC answers too (#6677)
+and the defensive publications (ADR-0228)."""
 
 
 @cache

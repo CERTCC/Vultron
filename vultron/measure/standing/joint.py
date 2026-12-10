@@ -82,7 +82,11 @@ from vultron.measure.scoring import (
     recorded_vendor_path,
 )
 from vultron.measure.sequences import CaseStateSequence, Placement
-from vultron.measure.standing.options import CSOption, EMOption, RMOption
+from vultron.measure.standing.options import (
+    EMOption,
+    RMOption,
+    StepOption,
+)
 
 type CasePrefix = WalkPrefix[JointState, Event]
 
@@ -352,7 +356,7 @@ def defense_step(
 def joint_step(
     prefix: CasePrefix,
     numbers: dict[str, int],
-    option: RMOption | CSOption | EMOption,
+    option: StepOption,
 ) -> Step[JointState, Event]:
     """The joint step *option* names from *prefix*'s state.
 

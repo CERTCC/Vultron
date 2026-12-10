@@ -27,7 +27,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from test.measure.advice.cases import CASES, Case
+from test.measure.advice.cases import CASES, Case, step_of
 from test.measure.advice.hindsight_cases import _VENDOR
 from test.measure.history.builders import (
     VENDOR,
@@ -68,10 +68,10 @@ from vultron.measure.baselines import (
 )
 from vultron.measure.ledger import CaseLedger, read_case_ledgers
 from vultron.measure.standing import (
-    AllowedOption,
     CasePoint,
     CSOption,
     DesideratumStatus,
+    StepOption,
     case_point,
     case_standing,
     joint_step,
@@ -141,7 +141,7 @@ def test_a_beaten_step_names_each_option_that_beats_it_and_where() -> None:
     advised = judgment.of(defer)
     assert goals.verdict is Verdict.BEATEN
     assert [b.event for b in goals.beaten_by] == [
-        str(b.option.event) for b in advised.beaten_by
+        str(step_of(b.option).event) for b in advised.beaten_by
     ]
     assert [b.event for b in goals.beaten_by] == [
         "D_1",
@@ -359,7 +359,7 @@ def _cut_ledger(scenario: str, entries: int, tmp_path: Path) -> CaseLedger:
     return ledger
 
 
-def _graded_options(point: CasePoint) -> list[AllowedOption]:
+def _graded_options(point: CasePoint) -> list[StepOption]:
     """The options open at *point* that are graded goal by goal."""
     return [
         m.option for m in point.record.options if ungraded_reason(m) is None
@@ -379,7 +379,7 @@ def test_a_step_is_judged_against_every_option_open_at_its_point(
     assert judged is not None
     listed = _graded_options(point)
     judgment = judge_options(point.prefix)
-    first: dict[Option, AllowedOption] = {}
+    first: dict[Option, StepOption] = {}
     for m in listed:
         first.setdefault(joint_step(point.prefix, point.numbers, m), m)
     verdicts = set()
@@ -393,7 +393,7 @@ def test_a_step_is_judged_against_every_option_open_at_its_point(
         for beating, by in zip(
             goals.beaten_by, advised.beaten_by, strict=True
         ):
-            assert beating.event == str(by.option.event)
+            assert beating.event == str(step_of(by.option).event)
             assert beating.option == first.get(by.option)
     assert verdicts == set(Verdict)
 

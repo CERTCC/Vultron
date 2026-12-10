@@ -732,3 +732,15 @@ def test_a_split_at_p_names_its_desiderata_only_before_p() -> None:
     )
     assert (before.pattern.cs, before.desiderata) == ("...p.A", ("P≺X",))
     assert (after.pattern.cs, after.desiderata) == ("...P.A", ())
+
+
+def test_equal_rules_hash_alike_and_a_changed_rule_differs() -> None:
+    """A frozen rule's hash follows its fields, so the cached rule kind of a
+    rule is the kind of every rule equal to it."""
+    rule = authored_rules()[0]
+    copy = rule.model_copy()
+    assert copy == rule
+    assert hash(copy) == hash(rule)
+    changed = rule.model_copy(update={"reason": rule.reason + "; changed"})
+    assert changed != rule
+    assert hash(changed) != hash(rule)

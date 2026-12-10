@@ -51,7 +51,7 @@ from vultron.measure.action_rules import (
     walk_prefixes,
 )
 from vultron.measure.action_rules.pages import authored_table_markdown
-from vultron.measure.action_rules.reasons import REJECT_REASON
+from vultron.measure.action_rules.reasons import CONSENT_ANSWER, REJECT_REASON
 from vultron.measure.action_rules.walk import every_role_options
 from vultron.measure.preferences import (
     TermsDecision,
@@ -229,14 +229,14 @@ def test_the_propose_shorter_rules_name_the_terms_goal() -> None:
 
 @pytest.mark.spec("SHD-05-037")
 @pytest.mark.spec("SHD-05-038")
-def test_the_vendor_decline_rule_has_its_own_unscored_reason() -> None:
+def test_the_vendor_decline_rule_has_its_own_reason() -> None:
     declines = _embargo_rules("pec.decline")
     assert len(declines) == 2
     for rule in declines:
         assert rule.preference is None
         assert REJECT_REASON not in rule.reason
         assert TERMS_GOAL not in rule.reason
-        assert "until case advice scores consent options" in rule.reason
+        assert rule.reason.endswith(CONSENT_ANSWER)
 
 
 def test_the_case_owner_accept_rules_keep_their_desiderata() -> None:

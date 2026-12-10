@@ -66,6 +66,7 @@ from vultron.measure.action_rules.walk import (
     walk_prefixes,
 )
 from vultron.measure.baselines import Event, EventKind
+from vultron.measure.standing import PECOption
 from vultron.measure.standing.joint import CasePrefix, NoJointStep
 
 pytestmark = ACTION_RULES_GROUP
@@ -213,6 +214,23 @@ def test_a_rule_that_would_be_both_kinds_is_refused() -> None:
             ),
             CS.Vfdpxa,
             EM.PROPOSED,
+            True,
+        ),
+        (
+            "pec.agree",
+            RulePattern(proposal=frozenset({EmbargoConsentState.INVITED})),
+            CS.Vfdpxa,
+            EM.NONE,
+            False,
+        ),
+        (
+            "pec.agree",
+            RulePattern(
+                em=frozenset({EM.REVISE}),
+                proposal=frozenset({EmbargoConsentState.INVITED}),
+            ),
+            CS.Vfdpxa,
+            EM.REVISE,
             False,
         ),
         (
@@ -232,8 +250,10 @@ def test_an_action_changes_state_only_where_the_chance_model_holds_it(
     em: EM,
     expected: bool,
 ) -> None:
-    """The chance model holds RM, CS and EM, but no consent state, and a
-    counter-proposal while one is open keeps the EM state."""
+    """The chance model holds RM, CS and EM, and the Case Owner's row only
+    for a proposal of an embargo not yet started (#6677): an answer to a
+    revision changes nothing it holds.  A counter-proposal while one is open
+    keeps the EM state."""
     rule = make_rule(pattern=pattern, action=action, desiderata=())
     assert changes_state(rule, cs, em) is expected
 
@@ -267,8 +287,19 @@ def test_the_matching_practices_follow_the_position_and_the_roles() -> None:
 
 @pytest.mark.spec("SHD-06-010")
 def test_a_practice_whose_pattern_is_undecided_is_not_listed() -> None:
-    """A consent practice reads PEC, so a reading with no consent state
-    lists it neither way; one that holds the vendor's invitation does."""
+    """A practice that reads PEC is listed neither way over a reading with
+    no consent state, and listed over one that holds the vendor's
+    invitation.  The authored consent answers are expectations now (#6677),
+    so the practice here is built for the test."""
+    practice = make_rule(
+        pattern=RulePattern(
+            em=frozenset({EM.PROPOSED}),
+            proposal=frozenset({EmbargoConsentState.INVITED}),
+        ),
+        action=Actions.MONITOR_FOR_ATTACKS,
+        desiderata=(),
+    )
+    assert rule_kind(practice) is RuleKind.GOOD_PRACTICE
     proposed = Position(
         vendor="v", rm=RM.ACCEPTED, cs=CS.Vfdpxa, em=EM.PROPOSED
     )
@@ -284,16 +315,13 @@ def test_a_practice_whose_pattern_is_undecided_is_not_listed() -> None:
         }
     )
     roles = {CVDRole.VENDOR}
+    assert matching_practices(proposed, roles, [practice]) == ()
+    assert matching_practices(invited, roles, [practice]) == (practice,)
     assert not [
         r
-        for r in matching_practices(proposed, roles)
-        if r.pattern.reads_consent
-    ]
-    assert [
-        r.action
         for r in matching_practices(invited, roles)
         if r.pattern.reads_consent
-    ] == ["pec.agree", "pec.decline"]
+    ]
 
 
 @pytest.mark.spec("SHD-06-010")
@@ -361,6 +389,7 @@ def test_a_defensive_publication_after_p_still_causes_its_own_fact() -> None:
         None,
     )
     step = walk_step(_walk_prefix_at(CS.VfdPxa), "defense.publish_mitigation")
+    assert not isinstance(step, PECOption)
     assert step.event == Event(EventKind.MITIGATION_PUBLISHED)
     assert Event(EventKind.MITIGATION) in step.events
 
@@ -384,6 +413,7 @@ def test_a_later_publication_of_the_same_kind_changes_no_state() -> None:
     assert result.outcome is Outcome.NOT_CHECKED
     assert result.reason == NO_STATE_CHANGE
     detection = walk_step(published, "defense.publish_detection")
+    assert not isinstance(detection, PECOption)
     assert detection.event == Event(EventKind.DETECTION_PUBLISHED)
 
 

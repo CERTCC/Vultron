@@ -23,11 +23,12 @@ SHD-05-040).
   goal-by-goal judgement (:mod:`.expectations`, SHD-05-041).
 
 The chance model holds each vendor's RM state and fix path, the case's
-``pxa`` public state and its EM state (ADR-0182).  It holds no consent
-state, so a PEC option changes nothing it holds until case advice scores
-consent options (#6677; :data:`~.model.SCORED_MACHINES`).  An EM option
-that keeps the EM state, such as a counter-proposal while one is open,
-changes nothing it holds either.
+``pxa`` public state and its EM state (ADR-0182), and, for case advice, the
+Case Owner's consent row for a proposal (#6677;
+:data:`~.model.SCORED_MACHINES`): a PEC option changes state only at EM
+``PROPOSED``.
+An EM option that keeps the EM state, such as a counter-proposal while one
+is open, changes nothing it holds.
 
 The kind is read from the rule alone, from every CS and EM state its
 pattern can match, never from a walk: a rule is one kind or the other.  A
@@ -38,9 +39,10 @@ a rule's action is at one position.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Hashable, Iterable, Sequence
 from enum import StrEnum
 from functools import cache
+from typing import cast
 
 from vultron.core.states.cs import CS
 from vultron.core.states.cs_invariants import (
@@ -62,6 +64,7 @@ from vultron.measure.action_rules.model import (
     machine_of,
     trigger_of,
 )
+from vultron.measure.baselines.answers import HOLDING_EM
 
 NO_STATE_CHANGE = "the action changes no state here"
 """Why a rule whose action changes no state at a position has no option."""
@@ -132,8 +135,10 @@ def changes_state(rule: AuthoredRule, cs: CS, em: EM) -> bool:
     option changes state where one of its transitions from *em* leaves *em*;
     an RM option always does, and so does a defense option: no pattern reads
     a defensive fact, and a position the walk reaches holds none
-    (:func:`~.walk.walk_prefixes`).  A PEC option, and an action of
-    ``Actions`` that is no option, never does.
+    (:func:`~.walk.walk_prefixes`).  A PEC option changes state only at EM
+    ``PROPOSED``, where the chance model holds the Case Owner's row
+    (:data:`~vultron.measure.baselines.answers.HOLDING_EM`, SHD-03-027).  An
+    action of ``Actions`` that is no option never does.
     """
     option = action_option(rule)
     if option is None:
@@ -146,6 +151,8 @@ def changes_state(rule: AuthoredRule, cs: CS, em: EM) -> bool:
         return any(source is em and dest is not em for source, dest in moves)
     if machine in (Machine.RM, Machine.DEFENSE):
         return True
+    if machine is Machine.PEC:
+        return em is HOLDING_EM
     event = CS_OPTION_EVENTS[option]
     named = isinstance(rule.action, str)
     return named or event not in cs_happened_events(cs)
@@ -160,11 +167,21 @@ def _pattern_states(rule: AuthoredRule) -> Iterable[tuple[CS, EM]]:
 def rule_kind(rule: AuthoredRule) -> RuleKind:
     """Whether *rule* is a good practice or an expectation (SHD-05-040).
 
+    The kind is read from the frozen rule alone, so it is cached: a list of
+    next actions asks it of every practice at every position.
+
     Raises:
         ValueError: *rule*'s action changes a state the chance model holds
             at some state its pattern matches and none at another; split
             the rule by its CS part.
     """
+    # A frozen model hashes its fields, though the type checker cannot see it.
+    return _rule_kind(cast(Hashable, rule))
+
+
+@cache
+def _rule_kind(key: Hashable) -> RuleKind:
+    rule = cast(AuthoredRule, key)
     found = {changes_state(rule, cs, em) for cs, em in _pattern_states(rule)}
     if found == {True, False}:
         raise ValueError(

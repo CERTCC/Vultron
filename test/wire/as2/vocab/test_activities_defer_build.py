@@ -13,10 +13,10 @@
 
 """Wire activity classes build their pydantic schemas on first use (#6958).
 
-Each class in ``vultron/wire/as2/vocab/activities/`` compiles a schema that
-copies much of the nested vocabulary.  Built at import, they cost every
-process about 400 MiB before it parsed a message.  ``DeferredBuild`` sets
-``defer_build``, so a class is built the first time it is used.
+A process uses few of the classes in ``vultron/wire/as2/vocab/activities/``,
+so building them all at import costs memory it does not need.
+``DeferredBuild`` sets ``defer_build``, so a class is built the first time
+it is used.
 """
 
 import json

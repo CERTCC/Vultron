@@ -37,6 +37,7 @@ from dataclasses import dataclass
 from enum import IntEnum, StrEnum
 from fractions import Fraction
 
+from vultron.measure.advice.premises import Premise
 from vultron.measure.baselines import ChanceReading, VendorDesideratum
 from vultron.measure.standing import DesideratumStatus, desideratum_status
 
@@ -131,6 +132,11 @@ _STATE_RANK: dict[DesideratumStatus, GoalRank] = {
 }
 
 
+type CompareRank = tuple[GoalRank, bool]
+"""A desideratum's :class:`GoalRank` after an option, and whether the option
+is taken as given to advance it (:attr:`GoalJudgment.compared`)."""
+
+
 class Move(StrEnum):
     """What an option does to one desideratum, against where it stood.
 
@@ -197,6 +203,9 @@ class GoalJudgment:
         chance: The same chance if the next step is left to chance from
             where the case stands, the chance value; set exactly when
             *state* is in play.
+        premise: The premise under which the option is taken as given to
+            advance it, where the walk cannot show that (ADR-0240,
+            :mod:`.premises`); set only when *state* is in play.
     """
 
     key: VendorDesideratum
@@ -204,6 +213,7 @@ class GoalJudgment:
     before: DesideratumStatus
     likelihood: Fraction | None = None
     chance: Fraction | None = None
+    premise: Premise | None = None
 
     def __post_init__(self) -> None:
         """Refuse a likelihood or chance value that its state does not
@@ -217,6 +227,11 @@ class GoalJudgment:
             if self.likelihood is not None or self.chance is not None:
                 raise ValueError(
                     f"a desideratum that is {self.state} has no likelihood"
+                )
+            if self.premise is not None:
+                raise ValueError(
+                    f"a desideratum that is {self.state} is taken as given"
+                    " under no premise: only an in-play one has odds left"
                 )
             return
         if self.likelihood is None or self.chance is None:
@@ -253,6 +268,14 @@ class GoalJudgment:
         return _STATE_RANK.get(self.state)
 
     @property
+    def compared(self) -> CompareRank | None:
+        """What options are compared by: its :attr:`rank`, and above it in
+        that rank whether it is taken as given under a :attr:`premise`
+        (ADR-0240)."""
+        found = self.rank
+        return None if found is None else (found, self.premise is not None)
+
+    @property
     def move(self) -> Move | None:
         """Whether the option meets, improves the odds of, raises the risk
         to or breaks it (:func:`goal_move`); ``None`` when it does none of
@@ -261,30 +284,37 @@ class GoalJudgment:
 
     @property
     def moves(self) -> bool:
-        """Whether the option moves it to another state or zone
-        (SHD-03-011).
+        """Whether the option moves it to another state or zone, or is taken
+        as given to advance it under a :attr:`premise` (SHD-03-011).
 
         A change inside its zone is marked ``+`` or ``−`` but moves it
         nowhere.
         """
-        return self.state is not self.before or self.move is not None
+        return (
+            self.state is not self.before
+            or self.move is not None
+            or self.premise is not None
+        )
 
     @property
     def advances(self) -> bool:
-        """Whether the option meets it or improves its odds (:attr:`move`).
+        """Whether the option meets it or improves its odds (:attr:`move`),
+        or is taken as given to under a :attr:`premise`.
 
         A rise inside its zone is marked ``+`` but advances it nowhere.
         """
-        return self.move in GAINING_MOVES
+        return self.premise is not None or self.move in GAINING_MOVES
 
     @property
     def harms(self) -> bool:
         """Whether the option breaks it or raises the risk to it
-        (:attr:`move`, SHD-03-011).
+        (:attr:`move`, SHD-03-011); never when it is taken as given to
+        advance it under a :attr:`premise`, even where the walk reads a
+        fall (:func:`.premises.asserted_goals`).
 
         A fall inside its zone is marked ``−`` but is no harm.
         """
-        return self.move in LOSING_MOVES
+        return self.premise is None and self.move in LOSING_MOVES
 
 
 def judge_goal(

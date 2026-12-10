@@ -45,8 +45,14 @@ from rdflib.namespace import OWL, RDF, RDFS
 from rdflib.term import Node
 
 from vultron import semantic_registry
+from vultron.core.models.events.base import MessageSemantics
 from vultron.enums.object_types import VultronActorType
-from vultron.metadata.ontology.layer import GeneratedLayer, declare_term
+from vultron.metadata.ontology.layer import (
+    GeneratedLayer,
+    declare_individual,
+    declare_property,
+    declare_term,
+)
 from vultron.metadata.ontology.turtle import AS, VULTRON, new_graph
 from vultron.metadata.wire_context import sync
 from vultron.semantic_registry._entry import DISPATCHER_FALLBACKS
@@ -274,9 +280,21 @@ def _declare_vocabulary(graph: Graph) -> None:
         (VULTRON.DispatcherFallback, RDFS.subClassOf, VULTRON.SemanticType)
     )
     for name, (kind, comment) in _PROPERTIES.items():
-        declare_term(graph, name, kind, comment)
-    graph.add((VULTRON.pattern, RDFS.domain, VULTRON.SemanticType))
-    graph.add((VULTRON.pattern, RDFS.range, VULTRON.ActivityPattern))
+        if name != "pattern":
+            declare_term(graph, name, kind, comment)
+    declare_property(
+        graph,
+        "pattern",
+        *_PROPERTIES["pattern"],
+        domain="SemanticType",
+        range_="ActivityPattern",
+    )
+
+
+def semantic_type_iri(semantics: MessageSemantics) -> URIRef:
+    """The term of *semantics*: ``vultron:<value>``, such as
+    ``vultron:create_report``."""
+    return VULTRON[str(semantics.value)]
 
 
 def build_semantic_type_graph() -> Graph:
@@ -294,10 +312,10 @@ def build_semantic_type_graph() -> Graph:
     _declare_vocabulary(graph)
     writer = _PatternWriter(graph)
     for entry in semantic_registry.SEMANTIC_REGISTRY:
-        semantic_type = VULTRON[str(entry.semantics.value)]
-        graph.add((semantic_type, RDF.type, OWL.NamedIndividual))
-        graph.add((semantic_type, RDF.type, VULTRON.SemanticType))
-        graph.add((semantic_type, RDFS.label, Literal(entry.semantics.name)))
+        semantic_type = semantic_type_iri(entry.semantics)
+        declare_individual(
+            graph, semantic_type, "SemanticType", entry.semantics.name
+        )
         if entry.semantics in DISPATCHER_FALLBACKS:
             graph.add((semantic_type, RDF.type, VULTRON.DispatcherFallback))
         if entry.pattern is None:
@@ -334,4 +352,4 @@ LAYER = GeneratedLayer(
     build=build_semantic_type_graph,
 )
 
-__all__ = ["LAYER", "build_semantic_type_graph"]
+__all__ = ["LAYER", "build_semantic_type_graph", "semantic_type_iri"]

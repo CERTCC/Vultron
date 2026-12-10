@@ -36,7 +36,8 @@ desideratum it leaves in play, the event still needed, with who controls it
 (:mod:`.needed`), and an :class:`~vultron.measure.advice.needed.Ask` for each
 one another participant controls.  An ask carries its stakes and no score.
 
-It reads the joint walk itself, and writes nothing (CEH-01-002).
+An option is a joint-model step or an answer to an open Invite (SHD-03-026),
+with premises taken as given (:mod:`.premises`).  It writes nothing.
 """
 
 from __future__ import annotations
@@ -46,31 +47,34 @@ from enum import StrEnum
 from typing import NamedTuple
 
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.measure.advice.goals import GoalJudgment, judge_goal
+from vultron.measure.advice.goals import CompareRank, GoalJudgment, judge_goal
 from vultron.measure.advice.needed import (
     Ask,
     Concern,
     Controller,
     NeededEvent,
     Viewer,
-    controller,
     holds,
     needed_events,
+    option_controller,
 )
-from vultron.measure.advice.options import open_options
+from vultron.measure.advice.options import (
+    Option,
+    open_options,
+    option_after,
+    option_label,
+    owner_row,
+)
+from vultron.measure.advice.premises import asserted_goals
 from vultron.measure.baselines import (
     Event,
-    JointState,
-    Step,
     VendorDesideratum,
     desiderata_readings,
     ordered_cs_events,
     scope_desiderata,
 )
-from vultron.measure.baselines.values import CasePrefix, case_model
-
-type Option = Step[JointState, Event]
-"""An open option: one step of the case's joint model."""
+from vultron.measure.baselines.values import CasePrefix
+from vultron.measure.standing.consent import CaseConsent
 
 
 class OptionJudgment(NamedTuple):
@@ -130,8 +134,8 @@ class OptionJudgment(NamedTuple):
         )
 
 
-def _ranks(judgment: OptionJudgment) -> dict[VendorDesideratum, int]:
-    return {g.key: g.rank for g in judgment.goals if g.rank is not None}
+def _ranks(judgment: OptionJudgment) -> dict[VendorDesideratum, CompareRank]:
+    return {g.key: c for g in judgment.goals if (c := g.compared) is not None}
 
 
 def better_on(
@@ -175,14 +179,15 @@ def is_no_harm(judgment: OptionJudgment) -> bool:
     odds, and breaks none and raises the risk to none (SHD-03-011).
 
     A move inside a zone keeps its ``+`` or ``−`` mark but is neither gain
-    nor harm, so the no-harm test reads zones, as :func:`beats` does.
+    nor harm, so the no-harm test reads zones, as :func:`beats` does; a
+    desideratum taken as given under a premise is a gain (ADR-0240).
     """
     return bool(judgment.gains) and not judgment.gives_up
 
 
 def is_neutral(judgment: OptionJudgment) -> bool:
-    """Whether the option moves no desideratum of the case to another state
-    or zone (:attr:`.GoalJudgment.moves`, SHD-03-011).
+    """Whether the option moves no desideratum to another state or zone, nor
+    is taken as given to advance one (:attr:`.GoalJudgment.moves`, SHD-03-011).
 
     It changes nothing the advice judges; it may still change the case, and
     a ``+`` or ``−`` mark inside a zone still shows.
@@ -266,7 +271,7 @@ class CaseJudgment(NamedTuple):
         for found in self.options:
             if found.option == option:
                 return found
-        raise KeyError(f"{option.event} is not a judged option")
+        raise KeyError(f"{option_label(option)} is not a judged option")
 
     def group(self, group: Group) -> tuple[AdvisedJudgment, ...]:
         """The options of *group*, in the advice's order."""
@@ -351,20 +356,21 @@ def judge_option(
     option: Option,
     desiderata: Sequence[VendorDesideratum],
     unobservable: frozenset[CSEvent] = frozenset(),
+    consent: CaseConsent | None = None,
 ) -> OptionJudgment:
     """*option*, judged on each of *desiderata* (SHD-03-007).
 
-    Each state is the classifier's at *prefix* extended by *option*.
+    Each state is the classifier's at *prefix* extended by *option*, with
+    the Case Owner's row from *consent* held (:func:`~.options.owner_row`).
 
     Raises:
-        ValueError: *option* is not a step from ``prefix.state``, or
+        ValueError: *option* is not open from ``prefix.state``, or
             *desiderata* names a vendor the case does not hold.
     """
-    if option not in case_model(len(prefix.state.vendors)).steps(prefix.state):
-        raise ValueError(f"{option.event} is not a step from the case's state")
-    after = prefix.then(option)
-    before_readings = desiderata_readings(prefix)
-    after_readings = desiderata_readings(after)
+    after, after_row = option_after(prefix, option, consent)
+    before_row = owner_row(prefix, consent)
+    before_readings = desiderata_readings(prefix, before_row)
+    after_readings = desiderata_readings(after, after_row)
     goals = []
     needed: list[NeededEvent] = []
     for key in desiderata:
@@ -381,13 +387,14 @@ def judge_option(
         goals.append(goal)
         if goal.zone is not None:
             needed += needed_events(key, after)
-    return OptionJudgment(option, tuple(goals), tuple(needed))
+    judged = asserted_goals(option, goals, frees_start=after_row != before_row)
+    return OptionJudgment(option, judged, tuple(needed))
 
 
 def controls(viewer: Viewer | None, option: Option) -> bool:
     """Whether *viewer* controls *option*; the whole case's view, *viewer*
     ``None``, controls every one (SHD-03-019)."""
-    return holds(viewer, controller(option.event))
+    return holds(viewer, option_controller(option))
 
 
 def compare_judgments(
@@ -405,7 +412,7 @@ def compare_judgments(
     for judgment in found:
         if [g.key for g in judgment.goals] != keys:
             raise ValueError(
-                f"{judgment.option.event} is not judged on the case's"
+                f"{option_label(judgment.option)} is not judged on the case's"
                 " desiderata"
             )
     return CaseJudgment(tuple(keys), viewer, advise_judgments(found))
@@ -436,16 +443,18 @@ def judge_each(
     prefix: CasePrefix,
     options: Iterable[Option],
     unobservable: frozenset[CSEvent] = frozenset(),
+    consent: CaseConsent | None = None,
 ) -> tuple[tuple[VendorDesideratum, ...], tuple[OptionJudgment, ...]]:
     """Every desideratum of the case, and each of *options* judged on them
-    from *prefix* (:func:`judge_option`).
+    from *prefix* with *consent* (:func:`judge_option`).
 
     Raises:
-        ValueError: an option is not a step from ``prefix.state``.
+        ValueError: an option is not open from ``prefix.state``.
     """
     desiderata = case_desiderata(len(prefix.state.vendors))
     return desiderata, tuple(
-        judge_option(prefix, m, desiderata, unobservable) for m in options
+        judge_option(prefix, m, desiderata, unobservable, consent)
+        for m in options
     )
 
 
@@ -455,6 +464,7 @@ def judge_options(
     *,
     viewer: Viewer | None = None,
     unobservable: frozenset[CSEvent] = frozenset(),
+    consent: CaseConsent | None = None,
 ) -> CaseJudgment:
     """The goal-by-goal advice over *options* from *prefix* (ADR-0235).
 
@@ -472,12 +482,19 @@ def judge_options(
         unobservable: The case-state events the case's source cannot
             observe: each desideratum that orders one is unknown
             (CRD-02-005), shown and left out of every comparison.
+        consent: The case's consent rows: each answer to an open Invite is
+            an option, and the Case Owner's row for a proposal is held by
+            the chance model (:func:`judge_option`); ``None`` for none.
 
     Raises:
-        ValueError: an option is not a step from ``prefix.state``.
+        ValueError: an option is not open from ``prefix.state``.
     """
     if options is not None:
         found = tuple(options)
     else:
-        found = tuple(m for m in open_options(prefix) if controls(viewer, m))
-    return compare_judgments(*judge_each(prefix, found, unobservable), viewer)
+        found = tuple(
+            m for m in open_options(prefix, consent) if controls(viewer, m)
+        )
+    return compare_judgments(
+        *judge_each(prefix, found, unobservable, consent), viewer
+    )

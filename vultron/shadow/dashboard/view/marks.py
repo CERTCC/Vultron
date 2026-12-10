@@ -30,6 +30,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from vultron.core.states.cs_invariants import CSEvent
+from vultron.measure.advice import given_text
 from vultron.measure.advice.hindsight import (
     BeatingOption,
     GoalChange,
@@ -128,6 +129,8 @@ def goal_change_text(change: GoalChange, names: Mapping[str, str]) -> str:
         moved += f", {change.mark}"
     if change.move is not None:
         moved = f"{change.move}: {moved}"
+    if change.premise is not None:
+        moved += f"; {given_text(change.premise)}"
     return f"{goal_text(change, names)} ({moved})"
 
 

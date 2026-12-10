@@ -82,11 +82,13 @@ CHANCE_EVENT = (
 open option names it."""
 
 CONSENT_ONLY = (
-    "The entry changes only a participant's embargo consent, which the case"
-    " advice does not weigh."
+    "The entry changes only embargo consent, and no participant's answer to"
+    " an open embargo Invite makes the change."
 )
-"""Why an entry that records a participant's consent to an embargo, such as
-its answer to an invitation, and changes no other state is not graded."""
+"""Why an entry that changes only embargo consent, and is not one
+participant's own answer to an Invite open before it, is not graded: an
+invitation, a timeout, a carried-over row, or an answer no Invite asked
+for (#6677)."""
 
 NO_ADVICE = "No case advice is open before the case's first entry."
 """Why the first entry is not graded."""

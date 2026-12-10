@@ -47,6 +47,13 @@ An event that no participant chooses, such as a public exploit, is not an open o
 Publishing a mitigation and publishing a detection are open options: each causes its own published fact, and the fact that it is available in the same step when it was not, and neither makes the case public ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)).
 Once a mitigation is published, a later publication of a mitigation changes no state, so it is no longer an open option; the same holds for a detection.
 The other defensive facts are not open options: a mitigation or a detection that becomes available only to the participants, and a published fix, which a public patch makes once a fix is ready and the public is aware.
+A participant's answer to an embargo Invite that it has not answered is also an open option: it can agree or decline.
+The answer changes a desideratum only through the embargo.
+The CASE_MANAGER does not start an embargo that the Case Owner declined, so the Case Owner's answer to a proposal changes the chance that the embargo starts.
+Any other participant's answer moves nothing in the joint model.
+An agreement still binds the participant not to publish, and an embargo makes publication less likely ([ADR-0240](../../adr/0240-an-authored-rule-asserts-a-goal-whose-premise-the-chance-model-leaves-out-and-is-not-checked-on-it.md)).
+So every agreement is taken as given to improve the odds of the embargo before public awareness and of the fix deployed before it, and the advice shows the premise in full words.
+A decline binds no one, so an agreement beats a decline.
 The desiderata are the whole catalog: each vendor's desiderata of every theme, with each group of equivalent desiderata counted once.
 The contested $\evV_i \prec \evF_j$ is outside every scope ([Handling and Completion](handling_and_completion.md)).
 
@@ -321,6 +328,7 @@ The case shadow tool gives each line of the case narrative one mark.
 The step is **not beaten** when no open option beat it.
 It is **beaten** when an open option beat it, and the mark names each such option, with that option's change on each desideratum on which it does better.
 The comparison is the one on this page, over every desideratum of the case and every open option of the case's joint model.
+A participant's own answer to an open embargo Invite is graded in the same way, against the options open before it.
 
 Every beaten or not-beaten mark says what the step gained and what it lost, each desideratum with its change:
 
@@ -340,7 +348,7 @@ Some lines grade no option:
   With no embargo in force, such a publication is graded by the publisher's own options only: one that no open option of the publisher makes is not graded.
   Public awareness with or after a public exploit is chance, whatever any participant states.
   Public awareness after an embargo that ended on its own terms, with no exploit public before it, is graded as a participant's publication.
-- **Not graded** marks a change that the advice does not grade, and it gives the reason, such as a change to a participant's embargo consent alone.
+- **Not graded** marks a change that the advice does not grade, and it gives the reason, such as a change to a participant's embargo consent alone that is not that participant's own answer to an open Invite.
 - **Neutral** marks a line whose entry changes no state, such as a note, or an option that keeps every state.
 
 [Run the Case Shadow](../../howto/run_the_case_shadow.md) lists every mark that the tool shows.
