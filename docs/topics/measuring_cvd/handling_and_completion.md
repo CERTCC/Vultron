@@ -99,6 +99,9 @@ A service-level expectation can judge a case that is left open ([#6717](https://
 A public exploit and observed attacks are not completion events.
 A close before an exploit or attacks is a good close, because an attack after the close is not a fault of the closer.
 
+The action rules that close the case claim that they break this goal nowhere they match, rather than claiming that they serve it, because a close after the work is done earns nothing in itself.
+[Expectations and Good Practices](expectations_and_good_practices.md) explains how case advice checks that claim.
+
 A vendor's own deployment counts only when the vendor is also a deployer.
 The history records a vendor's deployment only while the vendor also holds the Deployer role, or no role at all.
 In the chance walk, every history reaches deployment, so a vendor that deploys nothing would break a goal that held deployment with every close.
