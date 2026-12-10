@@ -100,6 +100,10 @@ A rise inside a likelihood zone shows only as its `+` mark and does not count: t
 A failed expectation marks a wrong expectation or a blind spot of the chance model, and only a person can say which.
 A failure fails the test suite, unless the rule cites an open issue for the blind spot.
 The embargo rules cite one: the chance model cannot see that an embargo protects a fix deployed before the vul is public.
+The claim of these rules is still sound, for this reason:
+
+{% include-markdown "../../includes/embargo_lowers_public_awareness.md" %}
+
 [Expectations and Good Practices](../measuring_cvd/expectations_and_good_practices.md#the-results) lists the result of each expectation at every position that its pattern matches.
 
 A rule that matches positions of both kinds is split.

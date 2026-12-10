@@ -157,6 +157,14 @@ Thus no walk over orderings can show that an extension helps, kept or not.
 
 ---
 
+## Why the protection is real
+
+The walk cannot show the protection, but the protection does not depend on the walk.
+
+{% include-markdown "../../includes/embargo_lowers_public_awareness.md" %}
+
+---
+
 ## What the walk can show
 
 The kept reading shows the protection without a new number and without a new baseline.
