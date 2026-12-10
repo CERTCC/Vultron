@@ -306,10 +306,10 @@ def reachable_outcomes[S: Hashable, E: Hashable](
     As :func:`reachable_ends`, but each end names only the ``given`` events
     it saw, beside the tracked orderings it met (the scope's included,
     :attr:`.OrderingQuery.tracked`), so :meth:`.OrderingQuery.entered`
-    reads it as it reads an end of :func:`reachable_ends`.  A query of many orderings has far
-    fewer such outcomes than ends that each remember every watched event,
-    so a caller that reads only the scope and the orderings met searches
-    over far fewer states.
+    reads it as it reads an end of :func:`reachable_ends`.  A query of
+    many orderings has far fewer such outcomes than ends that each
+    remember every watched event, so a caller that reads only the scope
+    and the orderings met searches over far fewer states.
     """
     walk = _OutcomeWalk(model, query)
     start = (
