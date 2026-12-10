@@ -1,9 +1,13 @@
 ---
-source: embargo-ending-basis-deliberate-publication
-timestamp: '2026-12-09T23:40:14.366524+00:00'
+source: NOTES-embargo-ending-basis--deliberate-publication-and-leaks
+timestamp: '2026-12-10T00:12:31.767980+00:00'
 title: 'embargo-ending-basis: Deliberate Publication and Leaks (ADR-0236), delivered
   by #7170'
 type: note
+---
+
+Archived: the grading this section planned landed in PR #7282 (#7170). Superseded by SHD-09-027 to SHD-09-030 and the amended SHD-09-014 and SHD-09-015 in specs/case-shadow.yaml, and by ADR-0236.
+
 ---
 
 ## Deliberate Publication and Leaks (ADR-0236)
