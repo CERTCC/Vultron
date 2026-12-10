@@ -148,6 +148,9 @@ mydb.json
 /package-lock.json
 /ontology/*.properties
 catalog-*.xml
+# The ontology's catalog is generated and committed (ADR-0238); Protégé
+# rewrites it on save, and `ontology --check` then reports the change.
+!/ontology/catalog-v001.xml
 /wip_notes
 /wip_outputs
 devlogs
