@@ -124,8 +124,9 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
   the vendor: the history places an implied awareness at the P that forces it
   (CEH-05-009). This part is in effect the combination "vendor aware before
   public" (V ≺ P) and "public awareness and embargo exit before the vendor's
-  close"; stating such combinations as goals of their own is Idea #7314 (Epic
-  #7293).
+  close", with the first as the scope of the second: a case that breaks V ≺ P
+  reads "no longer applies", not broken. Stating such combinations as goals of
+  their own is Idea #7314 (Epic #7293).
 - **The walk's embargo exit stands for every embargo active while the vendor took
   part.** An embargo that starts after the close starts before P, which the walk
   always reaches, so that close is already broken by P. The path preference reads
