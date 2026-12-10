@@ -10,10 +10,10 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The verdicts of a limit and of an ordering, from a signed margin
-(ADR-0239, CEH-11).
+"""The verdicts of a limit and of an ordering, from a signed margin, and of
+a by-close check, from where its events are in the log (ADR-0239, CEH-11).
 
-Both read the margin :func:`~vultron.measure.standing.event_margin` gives,
+The first two read the margin :func:`~vultron.measure.standing.event_margin` gives,
 the signed interval from an entry's first event to its second, which the
 interval query measures (CEH-07).  The interval query judges nothing; these
 rules are the only place a margin meets a limit (CEH-07-010).
@@ -48,8 +48,9 @@ class Verdict(StrEnum):
     #: from being recorded).
     DOES_NOT_APPLY = "does not apply"
     #: The case cannot say: an end is unobservable, a time is missing on the
-    #: chosen clock, or a close stopped the case recording before the limit
-    #: decided it.
+    #: chosen clock, a close stopped the case recording before the limit
+    #: decided it, or a case-level event cannot be credited to one of
+    #: several participants of the entry's role.
     UNKNOWN = "unknown"
 
 
@@ -125,6 +126,35 @@ def ordering_verdict(
     return Verdict.MET
 
 
+def by_close_verdict(
+    *,
+    once_at: int | None,
+    once_cut_off: bool,
+    then_at: int | None,
+    close_at: int | None,
+    attributable: bool,
+) -> Verdict:
+    """A by-close check's verdict from the log indices of its events
+    (CEH-11-011).
+
+    * *once* not recorded: does not apply when *once_cut_off*, a close
+      having stopped it from being recorded, else open.
+    * *then* is case-level and the case has several participants of the
+      entry's role, so it names none of them (not *attributable*): unknown.
+    * *then* recorded at or before the close that stops it, in either order
+      with *once*: met.
+    * Not recorded by that close: missed.
+    * Neither, with no close yet: open.
+    """
+    if once_at is None:
+        return Verdict.DOES_NOT_APPLY if once_cut_off else Verdict.OPEN
+    if not attributable:
+        return Verdict.UNKNOWN
+    if then_at is not None and (close_at is None or then_at <= close_at):
+        return Verdict.MET
+    return Verdict.OPEN if close_at is None else Verdict.MISSED
+
+
 def _length(margin: DesideratumMargin) -> timedelta:
     """*margin*'s length; a measured margin always has one."""
     if margin.length is None:  # pragma: no cover - its validator forces one
@@ -132,4 +162,9 @@ def _length(margin: DesideratumMargin) -> timedelta:
     return margin.length
 
 
-__all__ = ["Verdict", "limit_verdict", "ordering_verdict"]
+__all__ = [
+    "Verdict",
+    "by_close_verdict",
+    "limit_verdict",
+    "ordering_verdict",
+]

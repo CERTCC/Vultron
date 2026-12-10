@@ -94,6 +94,7 @@ from vultron.measure.standing.read import (
 )
 from vultron.measure.standing.recorded import (
     RECORDED_KINDS,
+    close_index,
     cut_off,
     first_recorded,
     recorded_kind,
@@ -127,6 +128,7 @@ __all__ = [
     "cs_options",
     "desiderata_margins",
     "desiderata_standing",
+    "close_index",
     "cut_off",
     "desideratum_margin",
     "event_margin",

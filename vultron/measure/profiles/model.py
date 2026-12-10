@@ -13,9 +13,10 @@
 """A benchmark profile and its entries, as data (ADR-0239, CEH-11).
 
 A :class:`Profile` is a named list of :class:`ProfileEntry` values.  Each
-entry states its scope (an :class:`OrderingCheck` over a desideratum or a
-:class:`LimitCheck` on the interval between two kinds of case event, the
-role it applies to, and its conditions), each :class:`Source` it rests on
+entry states its scope (an :class:`OrderingCheck` over a desideratum, a
+:class:`LimitCheck` on the interval between two kinds of case event, or a
+:class:`ByCloseCheck` that one event is on the record by the case's close
+once another is; the role it applies to, and its conditions), each :class:`Source` it rests on
 with that text's :class:`LegalForce`, its limit, the clock it reads, and the
 :class:`Assumption` values a case cannot check.  An entry that needs an event
 no case holds names it with an :class:`UnrecordedEvent` and gives no
@@ -278,6 +279,45 @@ class LimitCheck(BaseModel):
         return self.at_most is None or length <= self.at_most
 
 
+class ByCloseCheck(BaseModel):
+    """An entry that judges whether, once *once* is recorded for the
+    participant, *then* is on the record by the case's close, in either
+    order (CEH-11-011).  Unlike an ordering, a close with *once* recorded
+    and *then* not is a miss.
+
+    Fields:
+        once: The event that brings the obligation, such as the vendor's
+            fix being ready.
+        then: The event that must be on the record by the close, such as
+            the fix being published.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    type: Literal["by_close"] = "by_close"
+    once: EventKind | RecordKind
+    then: EventKind | RecordKind
+
+    @field_validator("once", "then")
+    @classmethod
+    def _recorded(
+        cls, value: EventKind | RecordKind
+    ) -> EventKind | RecordKind:
+        """Refuse an ordered kind the history never holds."""
+        if isinstance(value, EventKind):
+            return _recordable(value)
+        return value
+
+    @model_validator(mode="after")
+    def _two_kinds(self) -> ByCloseCheck:
+        """Refuse one kind of recorded event at both ends."""
+        if _one_recorded_kind(self.once, self.then):
+            raise ValueError(
+                "a by-close check reads two different kinds of recorded event"
+            )
+        return self
+
+
 def history_kind(end: EventKind | RecordKind) -> CaseEventKind:
     """The kind of case event *end* reads as in the history."""
     if isinstance(end, EventKind):
@@ -293,7 +333,9 @@ def _one_recorded_kind(start: End, end: End) -> bool:
     return history_kind(start) == history_kind(end)
 
 
-type Check = Annotated[OrderingCheck | LimitCheck, Field(discriminator="type")]
+type Check = Annotated[
+    OrderingCheck | LimitCheck | ByCloseCheck, Field(discriminator="type")
+]
 """What an entry judges."""
 
 
@@ -421,6 +463,7 @@ class Profile(BaseModel):
 
 __all__ = [
     "Assumption",
+    "ByCloseCheck",
     "Check",
     "End",
     "LegalForce",

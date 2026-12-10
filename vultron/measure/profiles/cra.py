@@ -27,9 +27,11 @@ and end at a report to an authority, neither of which a case holds, so each
 is an entry with no verdict that names what is missing (CEH-11-007).  An
 obligation the CRA states with no number, such as "without delay", is an
 entry with no verdict too: the profile states no number its source does not
-(CEH-11-010).  The facts a CRA obligation turns on that no case holds, such
-as the vendor being a manufacturer, are each entry's assumptions
-(CEH-11-009).
+(CEH-11-010).  Annex I, Part II, point (4) sets no number either, but asks
+whether a fixed vulnerability is published at all, which a case can show:
+the fix published is in the case by its close (CEH-11-011).  The facts a
+CRA obligation turns on that no case holds, such as the vendor being a
+manufacturer, are each entry's assumptions (CEH-11-009).
 """
 
 from __future__ import annotations
@@ -217,6 +219,23 @@ CRA: Profile = Profile.model_validate(
                 "assumes": [_MANUFACTURER],
             },
             {
+                "key": "publish-once-fixed",
+                "summary": (
+                    "Once a security update is available, the vendor "
+                    "publicly discloses information about the fixed "
+                    "vulnerability."
+                ),
+                "role": "vendor",
+                "sources": [_source("Annex I, Part II, point (4)", _BINDING)],
+                "reading": True,
+                "check": {
+                    "type": "by_close",
+                    "once": "F",
+                    "then": "fix_published",
+                },
+                "assumes": _PRODUCT,
+            },
+            {
                 "key": "fix-without-delay",
                 "summary": (
                     "The vendor addresses and remediates the vulnerability "
@@ -229,23 +248,6 @@ CRA: Profile = Profile.model_validate(
                     "start": "V",
                     "end": "F",
                     "clock": "claimed",
-                },
-                "assumes": _PRODUCT,
-            },
-            {
-                "key": "publish-once-fixed",
-                "summary": (
-                    "Once a security update is available, the vendor "
-                    "publicly discloses information about the fixed "
-                    "vulnerability."
-                ),
-                "role": "vendor",
-                "sources": [_source("Annex I, Part II, point (4)", _BINDING)],
-                "reading": True,
-                "check": {
-                    "type": "limit",
-                    "start": "F",
-                    "end": "fix_published",
                 },
                 "assumes": _PRODUCT,
             },

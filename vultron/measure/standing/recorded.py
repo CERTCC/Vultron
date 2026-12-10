@@ -133,25 +133,41 @@ def with_cause(
     ]
 
 
+def close_index(
+    events: Sequence[CaseEvent],
+    kind: EventKind | RecordKind,
+    participant: str,
+) -> int | None:
+    """The log index of the first close in *events* that stops an event of
+    *kind* from being recorded, or ``None``: *participant*'s report close or
+    the case close for one of the participant's own events, the case close
+    alone for a case event (CEH-07-003).
+
+    Raises:
+        ValueError: *kind* is an event the history does not record.
+    """
+    close = close_of(events, interval_end(recorded_end(kind), participant))
+    return None if close is None else close.log_index
+
+
 def cut_off(
     events: Sequence[CaseEvent],
     kind: EventKind | RecordKind,
     participant: str,
 ) -> bool:
     """Whether a close in *events* stops an event of *kind* from being
-    recorded: *participant*'s report close or the case close for one of the
-    participant's own events, the case close alone for a case event
-    (CEH-07-003).
+    recorded (:func:`close_index`).
 
     Raises:
         ValueError: *kind* is an event the history does not record.
     """
-    end = interval_end(recorded_end(kind), participant)
-    return close_of(events, end) is not None
+    return close_index(events, kind, participant) is not None
 
 
 def first_recorded(
-    events: Sequence[CaseEvent], kind: EventKind, participant: str
+    events: Sequence[CaseEvent],
+    kind: EventKind | RecordKind,
+    participant: str,
 ) -> int | None:
     """The log index of the first recorded event *kind* reads as, scoped to
     *participant* when it is one of the participant's own events, or
@@ -181,6 +197,7 @@ def first_recorded_end(
 __all__ = [
     "RECORDED_KINDS",
     "RecordedEnd",
+    "close_index",
     "cut_off",
     "first_recorded",
     "first_recorded_end",

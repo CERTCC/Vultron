@@ -13,8 +13,9 @@
 """Benchmark profiles: lists of rules from one source over case events, and
 their verdicts for a case (ADR-0239, CEH-11).
 
-A profile is data (:mod:`.model`).  Its entries judge an ordering desideratum
-or a limit on the interval between two kinds of case event, and each gives a
+A profile is data (:mod:`.model`).  Its entries judge an ordering desideratum,
+a limit on the interval between two kinds of case event, or whether one event
+is on the record by the case's close once another is, and each gives a
 participant's case one :class:`~.verdicts.Verdict` (:mod:`.evaluate`).  An
 entry that needs an event no case holds names it and gives no verdict, as does
 a limit its sources set no number for.  A verdict says the case evidence is
@@ -33,6 +34,7 @@ from vultron.measure.profiles.evaluate import (
 )
 from vultron.measure.profiles.model import (
     Assumption,
+    ByCloseCheck,
     Check,
     End,
     LegalForce,
@@ -46,6 +48,7 @@ from vultron.measure.profiles.model import (
 )
 from vultron.measure.profiles.verdicts import (
     Verdict,
+    by_close_verdict,
     limit_verdict,
     ordering_verdict,
 )
@@ -53,6 +56,7 @@ from vultron.measure.profiles.verdicts import (
 __all__ = [
     "CRA",
     "Assumption",
+    "ByCloseCheck",
     "Check",
     "End",
     "EntryVerdict",
@@ -66,6 +70,7 @@ __all__ = [
     "Source",
     "UnrecordedEvent",
     "Verdict",
+    "by_close_verdict",
     "evaluate_profile",
     "held_roles",
     "limit_verdict",

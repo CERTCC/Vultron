@@ -35,16 +35,23 @@ from pathlib import Path
 from vultron.measure import fragments
 from vultron.measure.baselines import EventKind
 from vultron.measure.baselines.render import markdown_table
-from vultron.measure.history import EventKind as RecordKind, IntervalClock
+from vultron.measure.history import (
+    EventKind as RecordKind,
+    EventScope,
+    IntervalClock,
+    scope_of,
+)
 from vultron.measure.profiles.cra import CRA
 from vultron.measure.profiles.model import (
     Assumption,
+    ByCloseCheck,
     End,
     LimitCheck,
     OrderingCheck,
     Profile,
     ProfileEntry,
     UnrecordedEvent,
+    history_kind,
 )
 
 WRITE_COMMAND = "uv run profile-docs --write"
@@ -180,6 +187,8 @@ def judged(entry: ProfileEntry) -> str:
             f"{_bounds(check).capitalize()} from {event_words(check.start)} "
             f"to {event_words(check.end)}, {_CLOCKS[check.clock]}."
         )
+    elif isinstance(check, ByCloseCheck):
+        text = _by_close_words(check)
     else:
         text = "No ordering or limit over case events states it."
     if entry.all_conditions:
@@ -188,6 +197,21 @@ def judged(entry: ProfileEntry) -> str:
         text += f" Applies once the case has the {noun} {events}."
     if entry.reading:
         text += " This check is the profile's reading of the cited text."
+    return text
+
+
+def _by_close_words(check: ByCloseCheck) -> str:
+    """What *check* judges, in words."""
+    once, then = event_words(check.once), event_words(check.then)
+    text = (
+        f"Once {once} is in the case, {then} is in it by the case's close, "
+        "in either order. A case that closes without it misses."
+    )
+    if scope_of(history_kind(check.then)) is EventScope.CASE:
+        text += (
+            f" Unknown in a case with several participants of its role, "
+            f"since {then} names none of them."
+        )
     return text
 
 

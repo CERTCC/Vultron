@@ -24,19 +24,23 @@ from test.measure.profiles._cases import (
     at,
     attacks,
     aware,
+    case_closed,
     deferred,
     deployed,
     embargo_exit,
     embargo_start,
+    event,
     fix,
     history,
     public,
 )
 from vultron.core.models.embargo_termination import TerminationCauseKind
-from vultron.measure.history import CaseEvent
+from vultron.measure.history import CaseEvent, EventKind as RecordKind
 from vultron.measure.profiles import (
     CRA,
+    ByCloseCheck,
     LegalForce,
+    LimitCheck,
     OrderingCheck,
     ProfileEntry,
     Verdict,
@@ -53,10 +57,11 @@ JUDGED = (
     "embargo-ends-after-fix",
     "embargo-ends-before-public",
 )
+#: The CRA entry judged by whether an event is on the record by the close.
+BY_CLOSE = ("publish-once-fixed",)
 #: The CRA entries whose text sets no time limit.
 UNLIMITED = (
     "fix-without-delay",
-    "publish-once-fixed",
     "disseminate-without-delay",
 )
 #: The CRA entries that need an event no case holds.
@@ -91,7 +96,12 @@ def _verdicts(*events: CaseEvent) -> dict[str, Verdict | None]:
 
 
 def test_the_profile_lists_every_judged_and_unjudged_entry() -> None:
-    assert [e.key for e in CRA.entries] == [*JUDGED, *UNLIMITED, *UNJUDGED]
+    assert [e.key for e in CRA.entries] == [
+        *JUDGED,
+        *BY_CLOSE,
+        *UNLIMITED,
+        *UNJUDGED,
+    ]
 
 
 @pytest.mark.spec("CEH-11-001")
@@ -220,7 +230,7 @@ def test_each_entry_cites_its_texts_with_their_legal_force(
         assert re.fullmatch(_CITATIONS[source.legal_force], source.citation)
 
 
-@pytest.mark.parametrize("key", JUDGED)
+@pytest.mark.parametrize("key", [*JUDGED, *BY_CLOSE])
 def test_every_ordering_is_the_profiles_reading(key: str) -> None:
     """The CRA states no ordering of case events, so each ordering entry is
     marked as the profile's reading of its text."""
@@ -260,23 +270,74 @@ def test_an_obligation_with_no_time_limit_gives_no_verdict(
     assert (found.verdict, found.unlimited, found.needs) == (None, True, ())
 
 
+_PUBLISHED = event(
+    RecordKind.FIX_PUBLISHED, 8, reference_id="https://example.org/advisory"
+)
+
+
+@pytest.mark.spec("CEH-11-011")
+@pytest.mark.parametrize(
+    ("events", "roles", "expected"),
+    [
+        pytest.param(
+            (*_WELL, _PUBLISHED, case_closed(9)), None, Verdict.MET, id="met"
+        ),
+        pytest.param(
+            (*_WELL, case_closed(8)), None, Verdict.MISSED, id="missed"
+        ),
+        pytest.param(_WELL, None, Verdict.OPEN, id="open"),
+        pytest.param(
+            (aware(1), case_closed(2)),
+            None,
+            Verdict.DOES_NOT_APPLY,
+            id="closed-without-a-fix",
+        ),
+        pytest.param(
+            (*_WELL, _PUBLISHED, case_closed(9)),
+            {VENDOR: ("VENDOR",), OTHER_VENDOR: ("VENDOR",)},
+            Verdict.UNKNOWN,
+            id="several-vendors",
+        ),
+    ],
+)
+def test_annex_i_part_ii_point_4_asks_for_a_publication_by_the_close(
+    events: tuple[CaseEvent, ...],
+    roles: dict[str, tuple[str, ...]] | None,
+    expected: Verdict,
+) -> None:
+    """Point (4) sets no number but asks whether the fixed vulnerability is
+    published at all, which the case's fix published shows; it names no
+    vendor, so a case with several cannot credit it (#6909)."""
+    entry = CRA.entry("publish-once-fixed")
+    assert isinstance(entry.check, ByCloseCheck)
+    assert [s.legal_force for s in entry.sources] == [
+        LegalForce.BINDING_PROVISION
+    ]
+    assert entry.reading
+    reading = evaluate_profile(
+        CRA, history(*events, roles=roles), VENDOR, as_of=at(50)
+    )
+    assert reading.verdict("publish-once-fixed").verdict is expected
+
+
 def test_the_deadlines_read_the_vendors_claimed_time() -> None:
     """The CRA clock starts at the vendor's own awareness, not at the
     case's first report of attacks, and reads the claimed time, not the
     CASE_MANAGER's commit stamp (I-51; Commission guidance 213-214)."""
     for key in ("early-warning", "vulnerability-notification", "final-report"):
         check = CRA.entry(key).check
-        assert check is not None
-        assert not isinstance(check, OrderingCheck)
+        assert isinstance(check, LimitCheck)
         assert check.clock == "claimed"
         assert "the vendor's own awareness" in check.start.name
 
 
 def test_every_judged_entry_is_an_ordering_and_applies_to_vendors() -> None:
     """No CRA deadline ends on an event a case holds, so the judged entries
-    are orderings; all of them are the maker's."""
+    are orderings and one by-close check; all of them are the maker's."""
     for key in JUDGED:
         assert isinstance(CRA.entry(key).check, OrderingCheck)
+    for key in BY_CLOSE:
+        assert isinstance(CRA.entry(key).check, ByCloseCheck)
     assert {e.role for e in CRA.entries} == {"vendor"}
 
 

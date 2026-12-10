@@ -30,21 +30,27 @@ from vultron.enums.roles import CVDRole, cvd_roles_named
 from vultron.measure.history import (
     CaseEventHistory,
     CaseEventKind,
+    EventScope,
+    scope_of,
 )
 from vultron.measure.profiles.model import (
+    ByCloseCheck,
     LimitCheck,
     OrderingCheck,
     Profile,
     ProfileEntry,
     UnrecordedEvent,
+    history_kind,
 )
 from vultron.measure.profiles.verdicts import (
     Verdict,
+    by_close_verdict,
     limit_verdict,
     ordering_verdict,
 )
 from vultron.measure.standing import (
     DesideratumMargin,
+    close_index,
     cut_off,
     desideratum_margin,
     event_margin,
@@ -65,8 +71,8 @@ class EntryVerdict(BaseModel):
         needs: Each event the entry needs that no case holds.
         unlimited: Whether its sources set no number for its limit.
         margin: The signed margin the verdict was read from; ``None`` when
-            no margin was read: no verdict, or one decided by role or
-            condition alone.
+            no margin was read: no verdict, one decided by role or
+            condition alone, or a by-close check's, read from the log.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -131,6 +137,40 @@ def held_roles(history: CaseEventHistory, participant: str) -> set[CVDRole]:
         if record.participant == participant and record.joined
         for role in cvd_roles_named(record.roles)
     }
+
+
+def _role_holders(history: CaseEventHistory, role: CVDRole) -> int:
+    """How many participants hold *role* in *history* after joining."""
+    return sum(
+        role in held_roles(history, participant)
+        for participant in {r.participant for r in history.participant_roles}
+    )
+
+
+def _by_close(
+    history: CaseEventHistory,
+    entry: ProfileEntry,
+    check: ByCloseCheck,
+    participant: str,
+    unobservable: AbstractSet[CaseEventKind],
+) -> Verdict:
+    """*check*'s verdict for *participant*'s case (CEH-11-011).
+
+    A case-level *then* names no participant, so it is credited to
+    *participant* only when no other participant holds the entry's role.
+    """
+    kinds = {history_kind(check.once), history_kind(check.then)}
+    if kinds & unobservable:
+        return Verdict.UNKNOWN
+    events = history.events
+    shared = scope_of(history_kind(check.then)) is EventScope.CASE
+    return by_close_verdict(
+        once_at=first_recorded(events, check.once, participant),
+        once_cut_off=cut_off(events, check.once, participant),
+        then_at=first_recorded(events, check.then, participant),
+        close_at=close_index(events, check.then, participant),
+        attributable=not shared or _role_holders(history, entry.role) <= 1,
+    )
 
 
 def _unmet_condition(
@@ -207,6 +247,13 @@ def _judge(
             margin,
             check,
             start_cut_off=cut_off(history.events, start, participant),
+        )
+    elif isinstance(check, ByCloseCheck):
+        return EntryVerdict(
+            key=entry.key,
+            verdict=_by_close(
+                history, entry, check, participant, unobservable
+            ),
         )
     else:  # pragma: no cover - an entry with no check needs an event
         raise TypeError(f"entry {entry.key} has nothing to judge")

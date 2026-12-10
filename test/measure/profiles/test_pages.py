@@ -21,7 +21,7 @@ import pytest
 
 from test.measure.profiles._cases import PROGRAM
 from vultron.measure.baselines import EventKind
-from vultron.measure.profiles import CRA
+from vultron.measure.profiles import CRA, ByCloseCheck
 from vultron.measure.profiles.pages import (
     EVENT_WORDS,
     FRAGMENTS,
@@ -175,6 +175,19 @@ def test_each_kind_of_bound_is_written_in_words(key: str, words: str) -> None:
     """A second profile may set a lower bound or both, which no CRA entry
     does."""
     assert judged(PROGRAM.entry(key)).startswith(words)
+
+
+def test_a_by_close_check_is_written_in_words() -> None:
+    """A participant's own second event needs no word on crediting it; a
+    case-level one, such as a fix published, does."""
+    entry = PROGRAM.entry("time-to-fix").model_copy(
+        update={"check": ByCloseCheck(once=EventKind.F, then=EventKind.D)}
+    )
+    assert judged(entry) == (
+        "Once fix ready is in the case, fix deployed is in it by the case's "
+        "close, in either order. A case that closes without it misses."
+    )
+    assert "names none of them" in judged(CRA.entry("publish-once-fixed"))
 
 
 def test_an_entry_that_assumes_nothing_says_so() -> None:

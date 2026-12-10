@@ -18,6 +18,7 @@ from datetime import timedelta
 import pytest
 
 from test.measure.profiles._cases import (
+    OTHER_VENDOR,
     PROGRAM,
     REPORTER,
     VENDOR,
@@ -38,6 +39,7 @@ from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines import EventKind
 from vultron.measure.history import (
     CaseEvent,
+    CaseEventKind,
     EventKind as RecordKind,
     ParticipantRoles,
 )
@@ -574,3 +576,130 @@ def test_an_ordering_reads_the_recorded_events_as_the_margin_does() -> None:
     )
     assert found.margin == expected
     assert found.verdict is Verdict.MET
+
+
+# --- A by-close check: the fix is published by the case's close. ----------
+
+#: A test-only profile with one by-close entry, as the EU CRA Profile's
+#: Annex I, Part II, point (4) entry reads.
+BY_CLOSE = Profile.model_validate(
+    {
+        "key": "by-close",
+        "title": "A by-close check",
+        "source": "A test-only policy",
+        "entries": [
+            {
+                "key": "publish-once-fixed",
+                "summary": "Once the fix is ready, the vendor publishes it.",
+                "role": "vendor",
+                "sources": [
+                    {
+                        "citation": "Policy 5",
+                        "legal_force": "binding provision",
+                    }
+                ],
+                "check": {
+                    "type": "by_close",
+                    "once": "F",
+                    "then": "fix_published",
+                },
+            }
+        ],
+    }
+)
+
+
+def _published(log_index: int) -> CaseEvent:
+    return event(
+        RecordKind.FIX_PUBLISHED,
+        log_index,
+        reference_id="https://example.org/patch",
+    )
+
+
+def _by_close(
+    *events: CaseEvent,
+    roles: dict[str, tuple[str, ...]] | None = None,
+    unobservable: frozenset = frozenset(),
+) -> EntryVerdict:
+    return evaluate_profile(
+        BY_CLOSE,
+        history(*events, roles=roles),
+        VENDOR,
+        as_of=at(50),
+        unobservable=unobservable,
+    ).verdict("publish-once-fixed")
+
+
+@pytest.mark.spec("CEH-11-011")
+@pytest.mark.parametrize(
+    ("events", "expected"),
+    [
+        pytest.param(
+            (fix(1), _published(2), case_closed(3)),
+            Verdict.MET,
+            id="published-by-close",
+        ),
+        pytest.param(
+            (fix(1), _published(2)), Verdict.MET, id="published-case-open"
+        ),
+        pytest.param(
+            (public(1), _published(2), fix(3)),
+            Verdict.MET,
+            id="published-before-the-fix-and-after-public",
+        ),
+        pytest.param(
+            (fix(1), case_closed(2)), Verdict.MISSED, id="closed-unpublished"
+        ),
+        pytest.param(
+            (fix(1), case_closed(2), _published(3)),
+            Verdict.MISSED,
+            id="published-after-close",
+        ),
+        pytest.param((fix(1),), Verdict.OPEN, id="fixed-case-open"),
+        pytest.param(
+            (fix(1), report_closed(2)),
+            Verdict.OPEN,
+            id="report-closed-does-not-stop-a-case-event",
+        ),
+        pytest.param((), Verdict.OPEN, id="no-fix-case-open"),
+        pytest.param(
+            (case_closed(1),), Verdict.DOES_NOT_APPLY, id="closed-without-fix"
+        ),
+        pytest.param(
+            (report_closed(1),),
+            Verdict.DOES_NOT_APPLY,
+            id="report-closed-without-fix",
+        ),
+    ],
+)
+def test_a_by_close_check_gives_each_verdict(
+    events: tuple[CaseEvent, ...], expected: Verdict
+) -> None:
+    """Met once the publication is on the record by the close, in either
+    order with the fix; missed when the case closes with the fix and no
+    publication, the opposite of an ordering at close (CEH-10-001); open
+    while the case runs; does not apply once a close stops the fix."""
+    found = _by_close(*events)
+    assert (found.verdict, found.margin) == (expected, None)
+
+
+@pytest.mark.spec("CEH-11-011")
+def test_a_case_level_event_is_unknown_with_several_vendors() -> None:
+    """A fix published names no vendor, so with two vendors in the case it
+    is credited to neither (#6909); with one, it is."""
+    two = {VENDOR: ("VENDOR",), OTHER_VENDOR: ("VENDOR",)}
+    events = (fix(1), fix(2, OTHER_VENDOR), _published(3), case_closed(4))
+    assert _by_close(*events, roles=two).verdict is Verdict.UNKNOWN
+    assert _by_close(*events).verdict is Verdict.MET
+    unfixed = _by_close(fix(1, OTHER_VENDOR), case_closed(2), roles=two)
+    assert unfixed.verdict is Verdict.DOES_NOT_APPLY
+
+
+@pytest.mark.spec("CEH-11-011")
+@pytest.mark.parametrize("unseen", [CSEvent.F, RecordKind.FIX_PUBLISHED])
+def test_a_by_close_check_reading_an_unobservable_event_is_unknown(
+    unseen: CaseEventKind,
+) -> None:
+    found = _by_close(fix(1), case_closed(2), unobservable=frozenset({unseen}))
+    assert found.verdict is Verdict.UNKNOWN

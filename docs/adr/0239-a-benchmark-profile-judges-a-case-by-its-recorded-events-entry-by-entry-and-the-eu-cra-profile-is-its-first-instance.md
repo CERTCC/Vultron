@@ -148,3 +148,12 @@ A generated docs fragment lists the EU CRA Profile's entries, and a test fails w
 - The case shadow tool and case scores do not read profiles yet.
 
 Generated spec requirements: `case-event-history.yaml` CEH-11.
+
+## Clarification (2026-12-10)
+
+An entry may also judge whether, once one event is in the case, another is in it by the case's close, in either order (CEH-11-011).
+It is met when the second event is in the case by the close, missed when the case closes with the first event and without the second, and open while the case runs.
+At the close it is the opposite of an ordering, which a close that stops its second event meets.
+A case-level second event names no participant, so in a case with several participants of the entry's role the verdict is unknown.
+The EU CRA Profile reads Annex I, Part II, point (4) this way: once the vendor's fix is ready, the fix published is in the case by its close (maintainer, #7226).
+That text sets no number for how soon, but the case can show whether the publication happened at all.
