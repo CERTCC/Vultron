@@ -71,6 +71,11 @@ from vultron.core.models.base import (
 from vultron.metadata.base import repo_root
 from vultron.metadata.generated_block import splice_between
 from vultron.metadata.generated_files import stale_paths, write_generated
+from vultron.metadata.wire_context.model_shape import (
+    full_form,
+    qualified_name,
+    serializes_its_fields,
+)
 from vultron.metadata.wire_context.term_definition import (  # noqa: F401
     _term_definition,
     value_kind,
@@ -279,7 +284,7 @@ def field_declaration(
     A malformed marker raises with the class and field it sits on, so the
     generator and the term check both name where to fix it.
     """
-    where = f"{cls.__module__}.{cls.__qualname__}.{name}"
+    where = f"{qualified_name(cls)}.{name}"
     try:
         return declared_vultron_property(info)
     except TypeError as error:
@@ -301,7 +306,7 @@ def vultron_property_declarations() -> dict[str, VultronPropertyDeclaration]:
     declared: dict[str, tuple[VultronPropertyDeclaration, str]] = {}
     for cls in wire_field_classes():
         for name, info in serialized_fields(cls):
-            where = f"{cls.__module__}.{cls.__qualname__}.{name}"
+            where = f"{qualified_name(cls)}.{name}"
             declaration = field_declaration(cls, name, info)
             if declaration is None:
                 continue
@@ -341,17 +346,6 @@ def _nested_models(annotation: object) -> Iterator[type[BaseModel]]:
         yield from _nested_models(argument)
 
 
-def _serializes_its_fields(cls: type[BaseModel]) -> bool:
-    """Whether *cls*'s fields reach the wire as its own keys.
-
-    A model with a plain whole-model serializer replaces its fields with one
-    value: a case status's ``emState`` dimension serializes as the bare state
-    name, so its ``state`` field is never a wire key.
-    """
-    serializers = cls.__pydantic_decorators__.model_serializers.values()
-    return all(s.info.mode != "plain" for s in serializers)
-
-
 def wire_field_classes() -> list[type[BaseModel]]:
     """Every class whose fields travel on the wire, nested models included.
 
@@ -360,7 +354,7 @@ def wire_field_classes() -> list[type[BaseModel]]:
     ``EmbargoEvent`` in a case's register, a ``LedgerPosition`` or an
     embargo termination's cause count (VM-10-007), however deep.  An excluded field is not
     followed, since nothing under it is sent, and a model that serializes as
-    one value is left out (:func:`_serializes_its_fields`).  Nor is a field
+    one value is left out (:func:`serializes_its_fields`).  Nor is a field
     whose Vultron property is a JSON literal (``"@type": "@json"``): a
     JSON-LD reader expands none of its keys, so they need no term, as a
     product's CSAF structures do not (ADR-0225).  Ordered by
@@ -369,11 +363,8 @@ def wire_field_classes() -> list[type[BaseModel]]:
     seen: set[type[BaseModel]] = set()
     pending = list(_wire_object_classes())
     while pending:
-        # A preview's loose form has its full class's fields and terms
-        # (ADR-0217), so it is judged as that class.
-        popped = pending.pop()
-        cls = getattr(popped, "full_form", None) or popped
-        if cls in seen or not _serializes_its_fields(cls):
+        cls = full_form(pending.pop())
+        if cls in seen or not serializes_its_fields(cls):
             continue
         seen.add(cls)
         for name, info in serialized_fields(cls):
@@ -386,7 +377,7 @@ def wire_field_classes() -> list[type[BaseModel]]:
                     else info.return_type
                 )
             )
-    return sorted(seen, key=lambda c: f"{c.__module__}.{c.__qualname__}")
+    return sorted(seen, key=qualified_name)
 
 
 def _is_json_literal(cls: type[BaseModel], name: str, info: WireField) -> bool:

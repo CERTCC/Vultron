@@ -315,15 +315,17 @@ repos:
         # the Protégé catalog in memory and compares them byte for byte
         # (ADR-0238). `--group ontology`: rdflib is not a default group
         # (IMPLTS-06-003). Inputs: the wire vocabulary and core models (the
-        # wire terms), the semantic registry and the activity patterns (the
-        # semantic types), the core state modules (the state machines), the
-        # generators and what they read, the generated files, and uv.lock,
-        # which pins the rdflib that writes them.
+        # wire terms and the objects), the semantic registry and the activity
+        # patterns (the semantic types), the core states and enums (the state
+        # machines, the objects' enumerated ranges and the case-state events),
+        # the pinned AS2 context (the objects' AS2 properties), the generators
+        # and what they read, the generated files, and uv.lock, which pins the
+        # rdflib that writes them.
         # test_committed_ontology_is_not_stale is the backstop for a deletion
         # and for CI.
         entry: uv run --group ontology ontology --check
         language: system
-        files: ^(vultron/wire/as2/vocab/.*\.py|vultron/core/models/.*\.py|vultron/semantic_registry/.*\.py|vultron/wire/as2/extractor/.*\.py|vultron/enums/object_types\.py|vultron/wire/as2/enums\.py|vultron/core/states/.*\.py|vultron/metadata/ontology/.*\.py|vultron/metadata/wire_context/sync\.py|vultron/metadata/generated_files\.py|ontology/(vultron[^/]*\.ttl|catalog-v001\.xml)|uv\.lock)$
+        files: ^(vultron/wire/as2/vocab/.*\.py|vultron/core/models/.*\.py|vultron/core/states/.*\.py|vultron/semantic_registry/.*\.py|vultron/wire/as2/extractor/.*\.py|vultron/enums/.*\.py|vultron/wire/as2/enums\.py|vultron/metadata/ontology/.*\.py|vultron/metadata/wire_context/(sync|term_definition|pin|model_shape)\.py|vultron/metadata/generated_files\.py|third_party/jsonld/(activitystreams\.jsonld|pin\.json)|ontology/(vultron[^/]*\.ttl|catalog-v001\.xml)|uv\.lock)$
         pass_filenames: false
 
       - id: csaf-models-sync
