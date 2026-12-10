@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Synthetic joint states for the option-band spike (#6450).
+"""Synthetic joint states for the pathology cases of #6450.
 
 Each :class:`Case` is a point in a case of two to four vendors, reached by a
 history of joint-model steps, with mixed vendor readiness, with or without
@@ -42,22 +42,10 @@ from vultron.measure.baselines import (
 )
 from vultron.measure.baselines.values import CasePrefix, case_model
 
-_K = EventKind
+type Option = Step[JointState, Event]
+"""One step of a case's joint model: an option."""
 
-COORDINATOR: frozenset[EventKind] = frozenset(
-    {
-        _K.V,
-        _K.P,
-        _K.EMBARGO_PROPOSED,
-        _K.EMBARGO_START,
-        _K.REVISION_PROPOSED,
-        _K.REVISION_SETTLED,
-        _K.EXIT_OWN_TERMS,
-        _K.EXIT_OTHER,
-    }
-)
-"""The kinds of option a coordinator makes: notify a vendor, publish, or act on
-the embargo."""
+_K = EventKind
 
 _READINESS: dict[str, tuple[EventKind, ...]] = {
     "unaware": (),
@@ -104,10 +92,6 @@ class Case:
         if self.only is None:
             return found
         return tuple(m for m in found if m.event.kind in self.only)
-
-    def yours(self, option: Step[JointState, Event]) -> bool:
-        """Whether the coordinator makes *option*."""
-        return option.event.kind in COORDINATOR
 
     def __str__(self) -> str:
         return self.name
@@ -157,10 +141,14 @@ CASES: tuple[Case, ...] = tuple(
 """The cases every pathology runs over: two to four vendors, mixed readiness,
 with and without an active embargo."""
 
-NO_HARM_FREE = Case(
+NO_NO_HARM = Case(
     "ready-unready embargo, three coordinator options",
     ("ready", "unready"),
     True,
     frozenset({_K.P, _K.REVISION_PROPOSED, _K.EXIT_OTHER}),
 )
-"""A view of the case in which no shown option should be harm-free (P6)."""
+"""A view of the case in which no shown option should be a no-harm option
+(P6)."""
+
+ALL_CASES: tuple[Case, ...] = (*CASES, NO_NO_HARM)
+"""Every case a pathology runs over."""

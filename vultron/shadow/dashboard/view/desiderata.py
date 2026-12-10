@@ -87,7 +87,7 @@ DESIDERATUM_BADGES: Mapping[DesideratumStatus, str] = {
 #: vendor's ``F ≺ P`` row, so it needs no note.
 DESIDERATA_NOTE = (
     "The table leaves out V_i ≺ F_j (every vendor aware before any fix is"
-    " ready): case advice does not use it (ADR-0200)."
+    " ready): case advice does not use it (ADR-0235)."
 )
 
 
@@ -216,17 +216,28 @@ def margin_cell(margin: DesideratumMargin) -> str:
     return cell
 
 
+def ordering_label(before: EventKind, after: EventKind) -> str:
+    """A desideratum over *before* and *after*, in words: ``Fix Ready
+    before Public Awareness``."""
+    return (
+        f"{DESIDERATUM_EVENT_LABELS[before]} before"
+        f" {DESIDERATUM_EVENT_LABELS[after]}"
+    )
+
+
+def ordering_code(before: EventKind, after: EventKind) -> str:
+    """An ordering in event letters: ``F ≺ P``."""
+    return f"{before.value} ≺ {after.value}"
+
+
 def desideratum_label(desideratum: DesideratumStanding) -> str:
     """The desideratum in words: ``Fix Ready before Public Awareness``."""
-    return (
-        f"{DESIDERATUM_EVENT_LABELS[desideratum.before]} before"
-        f" {DESIDERATUM_EVENT_LABELS[desideratum.after]}"
-    )
+    return ordering_label(desideratum.before, desideratum.after)
 
 
 def desideratum_code(desideratum: DesideratumStanding) -> str:
     """The desideratum in event letters: ``F ≺ P``."""
-    return f"{desideratum.before.value} ≺ {desideratum.after.value}"
+    return ordering_code(desideratum.before, desideratum.after)
 
 
 def _margin_column(column: str) -> str:
@@ -344,8 +355,10 @@ __all__ = [
     "desiderata_rows",
     "desideratum_code",
     "desideratum_label",
+    "ordering_label",
     "duration_text",
     "margin_cell",
     "missing_entry_text",
+    "ordering_code",
     "signed_text",
 ]

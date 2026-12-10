@@ -15,7 +15,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, NamedTuple
 
 import pytest
 from pydantic import ValidationError
@@ -33,30 +33,33 @@ from vultron.measure.action_rules import (
     FLAGGED,
     NO_TERMS_DECISION,
     TERMS_GOAL,
-    TERMS_UNDECIDED,
+    VENDOR,
     AuthoredRule,
+    MatchStatus,
     PathPreference,
+    PointComparison,
+    Position,
     ResultKind,
     RulePattern,
     RuleResult,
     TermsReading,
-    VendorPoint,
     authored_rules,
-    compare_point,
-    compare_points,
+    check_position,
     made_from,
-    point_at,
-    undecided_reason,
-    vendor_points,
+    walk_options,
+    walk_position,
+    walk_prefixes,
 )
 from vultron.measure.action_rules.pages import authored_table_markdown
 from vultron.measure.action_rules.reasons import REJECT_REASON
+from vultron.measure.action_rules.walk import every_role_options
 from vultron.measure.preferences import (
     TermsDecision,
     TermsMark,
     TermsRule,
     path_preferences,
 )
+from vultron.measure.standing import AllowedOption
 
 pytestmark = ACTION_RULES_GROUP
 
@@ -96,15 +99,38 @@ def _only_proposal(*, ready: bool) -> tuple[TermsHistory, int]:
     return case, proposed
 
 
+_EVERY_ROLE = {VENDOR: frozenset(CVDRole)}
+"""The one vendor holds every role, as in the one-vendor walk."""
+
+
+class _At(NamedTuple):
+    """One vendor's position and the options the state machines allow it."""
+
+    position: Position
+    options: tuple[AllowedOption, ...]
+
+
+def _at(rm: RM, cs: CS, em: EM) -> _At:
+    """The one vendor at *rm*, *cs* and *em*, holding every role."""
+    position = Position(vendor=VENDOR, rm=rm, cs=cs, em=em)
+    return _At(position, every_role_options(position))
+
+
+def _check(
+    at: _At,
+    rules: list[AuthoredRule],
+    terms: TermsReading | None = None,
+) -> PointComparison:
+    return check_position(at.position, at.options, _EVERY_ROLE, rules, terms)
+
+
 #: A vendor that accepted the report, before any fix, with an embargo
 #: proposed: where the Case Owner's reject rules match.
-_PROPOSED = point_at(RM.ACCEPTED, CS.Vfdpxa, EM.PROPOSED)
+_PROPOSED = _at(RM.ACCEPTED, CS.Vfdpxa, EM.PROPOSED)
 
 
 def _results(rule: AuthoredRule, terms: TermsReading) -> list[RuleResult]:
-    return [
-        r for r in compare_point(_PROPOSED, [rule], terms).results if r.rule
-    ]
+    return list(_check(_PROPOSED, [rule], terms).results)
 
 
 # --- SHD-05-033: a rule may name a path preference ---
@@ -219,7 +245,7 @@ def test_the_case_owner_accept_rules_keep_their_desiderata() -> None:
     assert all(r.preference is None and r.desiderata for r in accepts)
 
 
-# --- SHD-05-034: the comparison judges the rule on the terms mark ---
+# --- SHD-05-034: the terms check judges the rule on the terms mark ---
 
 
 @pytest.mark.spec("SHD-05-034")
@@ -245,7 +271,6 @@ def test_a_rejection_gives_the_result_its_terms_mark_gives(
     assert result.terms_mark.mark is mark
     assert result.terms_mark.rule is TermsRule.REJECT_ONLY_PROPOSAL
     assert result.proposal == E1
-    assert result.band is None
     assert result.reason is None
 
 
@@ -259,9 +284,8 @@ def test_a_decision_with_no_mark_is_unscored_and_says_why() -> None:
     proposed = case.propose(E2, day(200))
     case.reject(E2)
     rule = _terms_rule(pattern=RulePattern(em=frozenset({EM.REVISE})))
-    point = point_at(RM.ACCEPTED, CS.Vfdpxa, EM.REVISE)
-    comparison = compare_point(point, [rule], _reading(case, proposed))
-    (result,) = [r for r in comparison.results if r.rule == rule]
+    point = _at(RM.ACCEPTED, CS.Vfdpxa, EM.REVISE)
+    (result,) = _check(point, [rule], _reading(case, proposed)).results
     assert result.kind is ResultKind.UNSCORED_RULE
     assert result.terms_mark is not None
     assert (
@@ -308,9 +332,8 @@ def test_propose_shorter_terms_is_judged_on_each_shorter_proposal() -> None:
         roles="any",
         pattern=RulePattern(em=frozenset({EM.REVISE})),
     )
-    point = point_at(RM.ACCEPTED, CS.Vfdpxa, EM.REVISE)
-    results = compare_point(point, [rule], _reading(case, revision)).results
-    judged = [r for r in results if r.rule == rule]
+    point = _at(RM.ACCEPTED, CS.Vfdpxa, EM.REVISE)
+    judged = list(_check(point, [rule], _reading(case, revision)).results)
     assert [r.proposal for r in judged] == [E3]
     # An extension of the embargo in force, before any fix: no mark.
     assert judged[0].kind is ResultKind.UNSCORED_RULE
@@ -341,32 +364,36 @@ def test_a_decision_is_made_from_the_point_its_view_names() -> None:
     assert _reading(case, rejected).open_proposals()[0].embargo_id == E2
 
 
-# --- SHD-06-008: the generated page holds no dates ---
+# --- SHD-06-008: a position with no dates leaves the rule undecided ---
 
 
 @pytest.mark.spec("SHD-06-008")
-def test_a_terms_goal_rule_is_undecided_on_the_generated_page() -> None:
+def test_a_terms_goal_rule_is_undecided_where_no_dates_are_read() -> None:
+    """A position of the one-vendor walk holds no dates, so each terms-goal
+    rule that matches there is undecided unless it is misplaced, and every
+    other rule is passed over."""
     rules = authored_rules()
     goals = [r for r in rules if r.preference is _TERMS]
     assert goals
     seen_undecided = set()
-    for comparison in compare_points(vendor_points(), rules):
-        assert not [r for r in comparison.results if r.rule in goals]
-        seen_undecided |= {id(r) for r in comparison.undecided if r in goals}
+    for prefix in walk_prefixes():
+        position = walk_position(prefix)
+        comparison = check_position(
+            position, walk_options(prefix), _EVERY_ROLE, rules
+        )
+        assert all(
+            r.kind is ResultKind.MISPLACED_RULE for r in comparison.results
+        )
+        misplaced = [id(r.rule) for r in comparison.results]
+        undecided = [id(r) for r in comparison.undecided]
+        matched = [
+            id(r)
+            for r in goals
+            if r.pattern.match(position).status is MatchStatus.MATCHED
+        ]
+        assert sorted(misplaced + undecided) == sorted(matched)
+        seen_undecided |= set(undecided)
     assert seen_undecided == {id(r) for r in goals}
-    assert {undecided_reason(r) for r in goals} == {TERMS_UNDECIDED}
-
-
-@pytest.mark.spec("SHD-06-008")
-def test_an_undecided_terms_goal_rule_still_claims_its_option() -> None:
-    """Its pattern matched, so no harm-free em.reject reads as unclaimed."""
-    comparison = compare_point(_PROPOSED, [_terms_rule()])
-    assert comparison.undecided
-    assert "em.reject" not in {
-        r.option
-        for r in comparison.results
-        if r.kind is ResultKind.UNCLAIMED_OPTION
-    }
 
 
 def test_the_authored_table_names_the_terms_goal() -> None:
@@ -384,7 +411,7 @@ def test_a_terms_mark_gives_the_result_its_kind() -> None:
         RuleResult.model_validate(
             dict(result) | {"kind": ResultKind.AGREEMENT}
         )
-    with pytest.raises(ValidationError, match="carry a band or a terms mark"):
+    with pytest.raises(ValidationError, match="carry a terms mark"):
         RuleResult.model_validate(dict(result) | {"terms_mark": None})
 
 
@@ -417,18 +444,18 @@ def test_an_acceptance_made_from_the_point_is_judged_and_closes_its_proposal() -
     ("roles", "point"),
     [
         (frozenset({CVDRole.REPORTER}), _PROPOSED),
-        (_OWNER, VendorPoint(position=_PROPOSED.position)),
+        (_OWNER, _At(_PROPOSED.position, ())),
     ],
     ids=["role-refused", "no-allowed-option"],
 )
 def test_a_misplaced_terms_goal_rule_is_misplaced_with_no_reading(
-    roles: frozenset[CVDRole], point: VendorPoint
+    roles: frozenset[CVDRole], point: _At
 ) -> None:
     """The placement checks come before the missing dates: a rule its roles
     may not make, or one the machines allow no option for, is misplaced,
     not undecided."""
     rule = _terms_rule(roles=roles)
-    comparison = compare_point(point, [rule])
+    comparison = _check(point, [rule])
     assert comparison.undecided == ()
-    (result,) = [r for r in comparison.results if r.rule == rule]
+    (result,) = comparison.results
     assert result.kind is ResultKind.MISPLACED_RULE

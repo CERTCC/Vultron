@@ -20,8 +20,9 @@ whole case's desiderata; a view picks only whose options are listed:
 
 * option X **beats** option Y when it ranks at least as high as Y on every
   desideratum of the case and higher on one (:func:`beats`, SHD-03-010);
-* a **no-harm** option meets or raises at least one desideratum of the case,
-  breaks none and moves none to a lower zone (:func:`is_no_harm`,
+* a **no-harm** option meets at least one desideratum of the case or
+  improves its odds, a move to a higher zone, and breaks none and raises
+  the risk to none, a move to a lower zone (:func:`is_no_harm`,
   SHD-03-011);
 * the advice shows the options that no option beats first, no-harm
   options before trade-offs and trade-offs before neutral options, which
@@ -35,9 +36,7 @@ desideratum it leaves in play, the event still needed, with who controls it
 (:mod:`.needed`), and an :class:`~vultron.measure.advice.needed.Ask` for each
 one another participant controls.  An ask carries its stakes and no score.
 
-This module sits beside the bands of ADR-0200 (:mod:`.bands`), which stay
-until the new comparison is checked; it reads the joint walk itself, not
-the outcome shifts.  It writes nothing (CEH-01-002).
+It reads the joint walk itself, and writes nothing (CEH-01-002).
 """
 
 from __future__ import annotations
@@ -47,21 +46,18 @@ from enum import StrEnum
 from typing import NamedTuple
 
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.measure.advice.goals import (
-    GAINING_MOVES,
-    LOSING_MOVES,
-    GoalJudgment,
-    judge_goal,
-)
+from vultron.measure.advice.goals import GoalJudgment, judge_goal
 from vultron.measure.advice.needed import (
     Ask,
     Concern,
     Controller,
     NeededEvent,
+    Viewer,
     controller,
+    holds,
     needed_events,
 )
-from vultron.measure.advice.shifts import open_options
+from vultron.measure.advice.options import open_options
 from vultron.measure.baselines import (
     Event,
     JointState,
@@ -94,27 +90,29 @@ class OptionJudgment(NamedTuple):
 
     @property
     def gains(self) -> tuple[GoalJudgment, ...]:
-        """The desiderata it meets or raises."""
-        return tuple(g for g in self.goals if g.move in GAINING_MOVES)
+        """The desiderata it meets or improves the odds of
+        (:attr:`.GoalJudgment.advances`).
+
+        A rise inside a zone shows only as its ``+`` mark.
+        """
+        return tuple(g for g in self.goals if g.advances)
 
     @property
     def gives_up(self) -> tuple[GoalJudgment, ...]:
-        """The desiderata it breaks or lowers."""
-        return tuple(g for g in self.goals if g.move in LOSING_MOVES)
+        """The desiderata it breaks or raises the risk to
+        (:attr:`.GoalJudgment.harms`).
 
-    @property
-    def harms(self) -> tuple[GoalJudgment, ...]:
-        """The desiderata it breaks or moves to a lower zone
-        (:attr:`.GoalJudgment.harms`)."""
+        A fall inside a zone shows only as its ``−`` mark.
+        """
         return tuple(g for g in self.goals if g.harms)
 
     def needed_by(
-        self, concern: Concern, viewer: Controller | None
+        self, concern: Concern, viewer: Viewer | None
     ) -> tuple[NeededEvent, ...]:
         """The needed events that are up to *concern*, seen by *viewer*."""
         return tuple(n for n in self.needed if n.concern(viewer) is concern)
 
-    def asks(self, viewer: Controller | None) -> tuple[Ask, ...]:
+    def asks(self, viewer: Viewer | None) -> tuple[Ask, ...]:
         """One :class:`Ask` for each event another participant controls.
 
         Each names the participant and the action once, with every
@@ -173,13 +171,13 @@ def beats(x: OptionJudgment, y: OptionJudgment) -> bool:
 
 
 def is_no_harm(judgment: OptionJudgment) -> bool:
-    """Whether the option meets or raises a desideratum of the case, breaks
-    none and moves none to a lower zone (SHD-03-011).
+    """Whether the option meets a desideratum of the case or improves its
+    odds, and breaks none and raises the risk to none (SHD-03-011).
 
-    A fall inside a zone keeps its ``−`` mark but is no harm, so the no-harm
-    test reads zones, as :func:`beats` does.
+    A move inside a zone keeps its ``+`` or ``−`` mark but is neither gain
+    nor harm, so the no-harm test reads zones, as :func:`beats` does.
     """
-    return bool(judgment.gains) and not judgment.harms
+    return bool(judgment.gains) and not judgment.gives_up
 
 
 def is_neutral(judgment: OptionJudgment) -> bool:
@@ -247,16 +245,16 @@ class CaseJudgment(NamedTuple):
     Fields:
         desiderata: Every desideratum of the case, each with its vendor, in
             the order every option's goals list them.
-        viewer: The participant whose view it is: its options are listed,
-            the needed events are sorted for it and the asks come from it;
-            ``None`` for the whole case.
+        viewer: The participant whose view it is, by the controllers it
+            holds: its options are listed, the needed events are sorted for
+            it and the asks come from it; ``None`` for the whole case.
         options: Each option's place, no-harm options first, then the
             trade-offs, then the neutral options, then the beaten ones; in
             the order the options were given inside each group.
     """
 
     desiderata: tuple[VendorDesideratum, ...]
-    viewer: Controller | None
+    viewer: Viewer | None
     options: tuple[AdvisedJudgment, ...]
 
     def of(self, option: Option) -> AdvisedJudgment:
@@ -386,11 +384,76 @@ def judge_option(
     return OptionJudgment(option, tuple(goals), tuple(needed))
 
 
+def controls(viewer: Viewer | None, option: Option) -> bool:
+    """Whether *viewer* controls *option*; the whole case's view, *viewer*
+    ``None``, controls every one (SHD-03-019)."""
+    return holds(viewer, controller(option.event))
+
+
+def compare_judgments(
+    desiderata: Sequence[VendorDesideratum],
+    judgments: Iterable[OptionJudgment],
+    viewer: Viewer | None = None,
+) -> CaseJudgment:
+    """*viewer*'s advice over *judgments*, each in its group (SHD-03-011).
+
+    Raises:
+        ValueError: a judgment is not on *desiderata*.
+    """
+    keys = list(desiderata)
+    found = list(judgments)
+    for judgment in found:
+        if [g.key for g in judgment.goals] != keys:
+            raise ValueError(
+                f"{judgment.option.event} is not judged on the case's"
+                " desiderata"
+            )
+    return CaseJudgment(tuple(keys), viewer, advise_judgments(found))
+
+
+def view_judgments(
+    desiderata: Sequence[VendorDesideratum],
+    judgments: Iterable[OptionJudgment],
+    viewer: Viewer | None = None,
+) -> CaseJudgment:
+    """*viewer*'s advice over those of *judgments* it controls
+    (SHD-03-019), compared among themselves (:func:`compare_judgments`).
+
+    The options are judged once, on the whole case's *desiderata*, for
+    every view: a view picks only whose options are listed.
+
+    Raises:
+        ValueError: a judgment is not on *desiderata*.
+    """
+    return compare_judgments(
+        desiderata,
+        (j for j in judgments if controls(viewer, j.option)),
+        viewer,
+    )
+
+
+def judge_each(
+    prefix: CasePrefix,
+    options: Iterable[Option],
+    unobservable: frozenset[CSEvent] = frozenset(),
+) -> tuple[tuple[VendorDesideratum, ...], tuple[OptionJudgment, ...]]:
+    """Every desideratum of the case, and each of *options* judged on them
+    from *prefix* (:func:`judge_option`).
+
+    Raises:
+        ValueError: an option is not a step from ``prefix.state``.
+    """
+    desiderata = case_desiderata(len(prefix.state.vendors))
+    return desiderata, tuple(
+        judge_option(prefix, m, desiderata, unobservable) for m in options
+    )
+
+
 def judge_options(
     prefix: CasePrefix,
     options: Iterable[Option] | None = None,
     *,
-    viewer: Controller | None = None,
+    viewer: Viewer | None = None,
     unobservable: frozenset[CSEvent] = frozenset(),
 ) -> CaseJudgment:
     """The goal-by-goal advice over *options* from *prefix* (ADR-0235).
@@ -403,9 +466,9 @@ def judge_options(
         options: The options to judge and compare.  When ``None``, every
             open option (:func:`~vultron.measure.advice.open_options`) that
             *viewer* controls, or every open option in the whole case's view.
-        viewer: The participant whose view it is: the needed events are
-            sorted for it, and the asks come from it.  ``None`` is the whole
-            case's view.
+        viewer: The participant whose view it is, by the controllers it
+            holds: the needed events are sorted for it, and the asks come
+            from it.  ``None`` is the whole case's view.
         unobservable: The case-state events the case's source cannot
             observe: each desideratum that orders one is unknown
             (CRD-02-005), shown and left out of every comparison.
@@ -416,13 +479,5 @@ def judge_options(
     if options is not None:
         found = tuple(options)
     else:
-        found = tuple(
-            m
-            for m in open_options(prefix)
-            if viewer is None or controller(m.event) == viewer
-        )
-    desiderata = case_desiderata(len(prefix.state.vendors))
-    judgments = [
-        judge_option(prefix, m, desiderata, unobservable) for m in found
-    ]
-    return CaseJudgment(desiderata, viewer, advise_judgments(judgments))
+        found = tuple(m for m in open_options(prefix) if controls(viewer, m))
+    return compare_judgments(*judge_each(prefix, found, unobservable), viewer)

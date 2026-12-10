@@ -521,66 +521,66 @@ def test_a_desideratums_state_is_read_from_its_history_then_its_ends(
     assert desideratum_status(reading) is status
 
 
-@pytest.mark.spec("SHD-03-006")
-def test_a_report_closed_as_invalid_leaves_its_valid_desiderata_behind() -> (
+#: The report-handling desiderata every report is held to, valid or not
+#: (SHD-03-025).
+_REPORT_HANDLING = (
+    r"$\evAc_i \prec \evP$",
+    r"$\evAc_i \prec \evX$",
+    r"$\evAc_i \prec \evA$",
+    r"$\evVa_i \prec \evP$",
+)
+
+_INVALID_CLOSED = [
+    Event(EventKind.V, 1),
+    Event(EventKind.INVALIDATED, 1),
+    Event(EventKind.CLOSED, 1),
+]
+
+
+@pytest.mark.spec("SHD-03-025")
+def test_a_report_closed_as_invalid_breaks_its_report_handling_desiderata() -> (
     None
 ):
-    """A report invalidated and closed can no longer reach Valid, so the
-    desiderata scoped to valid reports no longer apply, while the score
-    still counts each as met (ADR-0182).  ``F_i ≺ Ex_own`` is broken: an
+    """A report invalidated and closed is never validated or accepted, and
+    every end of the walk makes the vul public, so each report-handling
+    desideratum is broken and scores nothing: every report is held to them
+    (maintainer, 2026-12-09, #7204).  ``F_i ≺ Ex_own`` is broken too: an
     embargo could still exit on its own terms, and no fix will be ready."""
-    scope = _scored(
-        [
-            Event(EventKind.V, 1),
-            Event(EventKind.INVALIDATED, 1),
-            Event(EventKind.CLOSED, 1),
-        ]
-    )
+    scope = _scored(_INVALID_CLOSED)
     statuses = {s.notation: s.status for s in desiderata_standing(scope)}
     terms = {t.notation: t for t in (*scope.end.terms, *scope.embargo.terms)}
-    for notation in (
-        r"$\evAc_i \prec \evP$",
-        r"$\evAc_i \prec \evX$",
-        r"$\evAc_i \prec \evA$",
-        r"$\evVa_i \prec \evP$",
-    ):
-        assert statuses[notation] is DesideratumStatus.NO_LONGER_APPLIES
-        assert terms[notation].met == 1
+    for notation in _REPORT_HANDLING:
+        assert statuses[notation] is DesideratumStatus.BROKEN
+        assert (terms[notation].entered, terms[notation].met) == (1, 0)
     held = terms[r"$\evF_i \prec \evExOwn$"]
     assert 0 < held.entered < 1
     assert statuses[r"$\evF_i \prec \evExOwn$"] is DesideratumStatus.BROKEN
 
 
 @pytest.mark.spec("SHD-03-006")
+@pytest.mark.spec("SHD-03-025")
 def test_publication_after_an_invalid_close_breaks_what_it_came_before() -> (
     None
 ):
     """Once the vul is public, no event that had to come before public
     awareness can still come first, so ``Va_i ≺ P`` and ``Ac_i ≺ P`` are
-    broken, though the report can never reach Valid (maintainer,
-    2026-12-09).  Their score still counts the scope never entered as met
-    (ADR-0182).  ``Ac_i ≺ X`` is not yet settled, so it no longer applies,
-    and so does ``F_i ≺ Ex_own``, as no embargo can start once public."""
-    scope = _scored(
-        [
-            Event(EventKind.V, 1),
-            Event(EventKind.INVALIDATED, 1),
-            Event(EventKind.CLOSED, 1),
-            Event(EventKind.P),
-        ]
-    )
+    settled as broken, and with no Valid scope the score loses them too
+    (#7204).  ``F_i ≺ Ex_own`` no longer applies, as no embargo can start
+    once public, and its score still counts that scope never entered as
+    met (ADR-0182)."""
+    scope = _scored([*_INVALID_CLOSED, Event(EventKind.P)])
     statuses = {s.notation: s.status for s in desiderata_standing(scope)}
     terms = {t.notation: t for t in (*scope.end.terms, *scope.embargo.terms)}
     for notation in (r"$\evVa_i \prec \evP$", r"$\evAc_i \prec \evP$"):
         assert statuses[notation] is DesideratumStatus.BROKEN
-        assert terms[notation].entered == 0
-        assert terms[notation].met == 1
-    for notation in (
-        r"$\evAc_i \prec \evX$",
-        r"$\evAc_i \prec \evA$",
-        r"$\evF_i \prec \evExOwn$",
-    ):
-        assert statuses[notation] is DesideratumStatus.NO_LONGER_APPLIES
+        assert terms[notation].settled is False
+        assert (terms[notation].entered, terms[notation].met) == (1, 0)
+    for notation in (r"$\evAc_i \prec \evX$", r"$\evAc_i \prec \evA$"):
+        assert statuses[notation] is DesideratumStatus.BROKEN
+        assert terms[notation].met == 0
+    exit_first = r"$\evF_i \prec \evExOwn$"
+    assert statuses[exit_first] is DesideratumStatus.NO_LONGER_APPLIES
+    assert (terms[exit_first].entered, terms[exit_first].met) == (0, 1)
 
 
 @pytest.mark.spec("SHD-03-006")
@@ -609,19 +609,86 @@ def test_a_fix_ready_before_any_embargo_meets_its_exit_desideratum() -> None:
 
 
 @pytest.mark.spec("SHD-03-006")
+@pytest.mark.spec("SHD-03-025")
 def test_publication_before_validation_breaks_the_acceptance_desiderata() -> (
     None
 ):
     """P before the vendor validates breaks ``Ac_i ≺ P`` and ``Va_i ≺ P``,
-    though the report may never reach Valid, and the score still counts
-    each by its chance of entering that scope (ADR-0182)."""
+    and the score loses each in full, as every report is held to them
+    (#7204).  ``Ac_i ≺ X`` and ``Ac_i ≺ A`` are still in play."""
     scope = _scored([Event(EventKind.V, 1), Event(EventKind.P)])
     statuses = {s.notation: s.status for s in desiderata_standing(scope)}
     terms = {t.notation: t for t in (*scope.end.terms, *scope.embargo.terms)}
     for notation in (r"$\evAc_i \prec \evP$", r"$\evVa_i \prec \evP$"):
         assert statuses[notation] is DesideratumStatus.BROKEN
-        assert 0 < terms[notation].entered < 1
-        assert terms[notation].met == 1 - terms[notation].entered
+        assert (terms[notation].entered, terms[notation].met) == (1, 0)
+    for notation in (r"$\evAc_i \prec \evX$", r"$\evAc_i \prec \evA$"):
+        assert statuses[notation] is DesideratumStatus.IN_PLAY
+        assert 0 < terms[notation].met < 1
+
+
+def _assert_report_handling_agrees(
+    scope: ScopeScore, statuses: dict[str, DesideratumStatus]
+) -> set[DesideratumStatus]:
+    """Each report-handling desideratum is held for certain (its scope is
+    entered), and its status reads as its case-score term: met scores in
+    full, broken scores nothing, in play scores in between.  Returns the
+    statuses seen."""
+    terms = {t.notation: t for t in scope.end.terms}
+    seen: set[DesideratumStatus] = set()
+    for notation in _REPORT_HANDLING:
+        term, status = terms[notation], statuses[notation]
+        assert term.entered == 1, notation
+        assert status is _status_from_score(term), notation
+        if status is DesideratumStatus.MET:
+            assert term.met == 1, notation
+        elif status is DesideratumStatus.BROKEN:
+            assert term.met == 0, notation
+        else:
+            assert status is DesideratumStatus.IN_PLAY, notation
+            assert 0 < term.met < 1, notation
+        seen.add(status)
+    return seen
+
+
+@pytest.mark.spec("SHD-03-025")
+@pytest.mark.parametrize("scenario", _SCENARIOS)
+def test_the_report_handling_status_and_score_agree_on_every_recording(
+    scenario: str,
+) -> None:
+    """#7204 AC-4: over each committed recording, the status and the case
+    score agree on every report-handling desideratum of every scored
+    vendor.  rcv-reject's only vendor refuses its invitation, so it scores
+    no vendor; every other recording scores at least one."""
+    record = case_standing(_ledger(recording_path(scenario)))
+    scored = [
+        p for p in record.participants if isinstance(p.scope, ScopeScore)
+    ]
+    assert bool(scored) == (scenario != "rcv-reject")
+    for standing in scored:
+        assert isinstance(standing.scope, ScopeScore)
+        statuses = {s.notation: s.status for s in standing.desiderata}
+        _assert_report_handling_agrees(standing.scope, statuses)
+
+
+@pytest.mark.spec("SHD-03-025")
+def test_the_report_handling_status_and_score_agree_off_the_valid_path() -> (
+    None
+):
+    """Every committed recording reaches Valid, so these histories cover the
+    broken and in-play readings the recordings never reach: an invalid
+    close, an invalid close then publication, and publication before
+    validation."""
+    seen: set[DesideratumStatus] = set()
+    for steps in (
+        _INVALID_CLOSED,
+        [*_INVALID_CLOSED, Event(EventKind.P)],
+        [Event(EventKind.V, 1), Event(EventKind.P)],
+    ):
+        scope = _scored(steps)
+        statuses = {s.notation: s.status for s in desiderata_standing(scope)}
+        seen |= _assert_report_handling_agrees(scope, statuses)
+    assert seen == {DesideratumStatus.BROKEN, DesideratumStatus.IN_PLAY}
 
 
 def test_a_vendors_options_are_the_state_machines_from_its_states(

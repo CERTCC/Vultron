@@ -121,7 +121,7 @@ Stored in `VulnerabilityCase.case_statuses`.
 |---|---|
 | `em` | `EmDimension` — the Embargo Management (EM) state (None / Proposed / Active / Revise / eXited). On a case's status this is a read-only copy the case stamps from its `embargo_register`, so it never disagrees with the register (ADR-0212). Assigning it, or its `state`, raises (SDO-03-006) |
 | `pxa` | `PxaDimension` — the Publication/eXploit/Active-attacks (PXA) state |
-| `public_state_basis` | `PublicStateBasis` list, wire `publicStateBasis` — why the status raises P, X or A, as its sender observed it: any number of bases per flag, each with who made it public (for P and X), an optional `summary` and evidence as `CaseReference`s (SDO-03-011, ADR-0226). Defined in `vultron/core/models/public_state_basis.py` |
+| `public_state_basis` | `PublicStateBasis` list, wire `publicStateBasis` — why the status raises P, X or A, as its sender observed it: any number of bases per flag, each with, for P and X, who made it public (ADR-0226) and how: deliberately, unintentionally or not known (ADR-0236), an optional `summary` and evidence as `CaseReference`s (SDO-03-011). Defined in `vultron/core/models/public_state_basis.py` |
 | `context` | The URI of the case this status belongs to |
 | `attributed_to` | The actor who reported this status (optional) |
 

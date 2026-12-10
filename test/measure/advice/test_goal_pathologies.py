@@ -30,12 +30,11 @@ from pathlib import Path
 
 import pytest
 
-from test.measure.advice.cases import CASES
+from test.measure.advice.cases import ALL_CASES, CASES
 from test.measure.advice.goal_pathologies import (
     GOAL_PATHOLOGIES,
     GoalPathology,
 )
-from test.measure.advice.pathologies import ALL_CASES
 from vultron.measure.advice.goals import GoalJudgment
 from vultron.measure.advice.judgment import (
     Group,
@@ -144,32 +143,35 @@ def _in_play(index: int, likelihood: Fraction) -> GoalJudgment:
 
 @pytest.mark.spec("SHD-03-011")
 def test_p4_holds_in_a_case_built_for_it() -> None:
-    """P4 holds where an option meets one desideratum and lowers another
-    inside its zone.
+    """P4 holds where an option meets one desideratum and lets another fall
+    inside its zone, and beats an option that improves the odds of the
+    first.
 
     The comparison and the no-harm test both read zones (SHD-03-010,
-    SHD-03-011), so the fall inside a zone is no harm: the option is no-harm,
-    and the no-harm option it beats is shown below it.
+    SHD-03-011), so the fall inside a zone shows only as its mark and is not
+    given up: the option is no-harm,
+    and the no-harm option it beats is shown below it.  A rise inside a zone
+    would be no gain, so the beaten option's rise crosses into likely.
     """
     met = DesideratumStatus.MET
     options = CASES[0].options
-    raises = OptionJudgment(
-        options[0], (_in_play(0, Fraction(6, 10)), _in_play(1, Fraction(1, 2)))
+    improves = OptionJudgment(
+        options[0], (_in_play(0, Fraction(7, 10)), _in_play(1, Fraction(1, 2)))
     )
-    meets_and_lowers = OptionJudgment(
+    meets_and_falls_in_zone = OptionJudgment(
         options[1],
         (
             GoalJudgment(_key(0), met, DesideratumStatus.IN_PLAY),
             _in_play(1, Fraction(4, 10)),
         ),
     )
-    assert beats(meets_and_lowers, raises)
-    assert is_no_harm(raises)
-    assert is_no_harm(meets_and_lowers)
-    assert meets_and_lowers.gives_up == (meets_and_lowers.goals[1],)
+    assert beats(meets_and_falls_in_zone, improves)
+    assert is_no_harm(improves)
+    assert is_no_harm(meets_and_falls_in_zone)
+    assert meets_and_falls_in_zone.gives_up == ()
     placed = {
         a.judgment: a.group
-        for a in advise_judgments([raises, meets_and_lowers])
+        for a in advise_judgments([improves, meets_and_falls_in_zone])
     }
-    assert placed[raises] is Group.BEATEN
-    assert placed[meets_and_lowers] is Group.NO_HARM
+    assert placed[improves] is Group.BEATEN
+    assert placed[meets_and_falls_in_zone] is Group.NO_HARM

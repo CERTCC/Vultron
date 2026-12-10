@@ -225,7 +225,7 @@ It shrinks as events happen, and it closes when the history is complete.
 The expected score is a forecast under the chance baseline, not a prediction of what the participants will do.
 
 A score counts a desideratum as met in every completion that never enters its scope.
-A report that is never validated does not lose the desiderata for valid reports, because not taking a path that needs a desideratum is not failing it.
+A case whose embargo never ends on its own terms does not lose $\evF_i \prec \evExOwn$, because not taking a path that needs a desideratum is not failing it.
 This is a scoring rule, not a status: a desideratum whose scope no completion enters is No longer applies, unless the record has already met or broken it ([Desideratum status](#desideratum-status)).
 
 A sequence that cannot start a valid history gets no score.
@@ -235,7 +235,7 @@ A case whose ledger has holes never reaches the scorer: the [event history](../.
 ### Desideratum status
 
 For each vendor, the measures mark each desideratum of the vendor's scope with a status.
-Case advice uses the same six statuses for the state of a desideratum after an option ([ADR-0235](../../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md)).
+[Case advice](case_advice.md) uses the same six statuses for the state of a desideratum after an option ([ADR-0235](../../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md)).
 
 | Status | Meaning |
 |---|---|
@@ -248,7 +248,7 @@ Case advice uses the same six statuses for the state of a desideratum after an o
 
 The completions are the ends that the vendor's one-vendor walk can still reach ([Where each desideratum's chance comes from](#where-each-desideratums-chance-comes-from)).
 An event cannot be undone, so a desideratum that the record has met stays met, and one that it has broken stays broken, even when most completions never enter its scope.
-For example, once the vul is public, Report Validation before Public Awareness is broken, even for a report that the vendor closed as not valid.
+For example, once the vul is public, Report Validation before Public Awareness is broken, and a later validation does not change that.
 A desideratum with no scope has every completion in its scope, so it is met, broken or in play.
 
 ### The end part and the embargo part

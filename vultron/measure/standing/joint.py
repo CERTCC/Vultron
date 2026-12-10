@@ -113,6 +113,12 @@ def vendor_numbers(
     return {participant: n for n, participant in enumerate(order, start=1)}
 
 
+def vendors_by_number(numbers: dict[str, int]) -> dict[int, str]:
+    """Each vendor's participant, by its number in the joint model: the
+    inverse of :func:`vendor_numbers`."""
+    return {n: participant for participant, n in numbers.items()}
+
+
 #: The history kind of each report-management option, by the state it enters.
 _RM_OF_KIND: dict[HistoryKind, RM] = {
     kind: rm for rm, kind in RM_EVENT_KINDS.items()

@@ -34,7 +34,9 @@ ledger through the layers below it and adds no rule of its own.
   read from the interval query (CEH-07): how long, never whether that was
   good.
 * :mod:`~vultron.measure.standing.read` — :func:`case_standing`, each
-  allowed option with each vendor's change in expected outcome (#6449).
+  allowed option with each vendor's change in expected outcome (#6449),
+  and :func:`standing_prefix`, the joint-model point its options are
+  scored from.
 """
 
 from vultron.measure.standing.desiderata import (
@@ -49,6 +51,7 @@ from vultron.measure.standing.joint import (
     embargo_end,
     joint_step,
     vendor_numbers,
+    vendors_by_number,
 )
 from vultron.measure.standing.margins import (
     DesideratumMargin,
@@ -70,6 +73,7 @@ from vultron.measure.standing.model import (
     action_advice,
 )
 from vultron.measure.standing.options import (
+    AllowedOption,
     CSOption,
     EMOption,
     RMOption,
@@ -77,11 +81,19 @@ from vultron.measure.standing.options import (
     em_options,
     rm_options,
 )
-from vultron.measure.standing.read import case_standing, scored_option
+from vultron.measure.standing.read import (
+    CasePoint,
+    case_point,
+    case_standing,
+    scored_option,
+    standing_prefix,
+)
 
 __all__ = [
     "ActionAdvice",
+    "AllowedOption",
     "CSOption",
+    "CasePoint",
     "CaseStanding",
     "DesideratumChange",
     "DesideratumMargin",
@@ -97,6 +109,7 @@ __all__ = [
     "StandingGap",
     "StandingRecord",
     "action_advice",
+    "case_point",
     "case_prefix",
     "embargo_end",
     "case_standing",
@@ -111,5 +124,7 @@ __all__ = [
     "rm_options",
     "scored_option",
     "scored_vendors",
+    "standing_prefix",
     "vendor_numbers",
+    "vendors_by_number",
 ]

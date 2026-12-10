@@ -16,33 +16,40 @@
 fails when the committed ones are stale (#6676 AC-5)."""
 
 import re
+from enum import StrEnum
 from pathlib import Path
 
 import pytest
 
 from test.measure.action_rules.builders import ACTION_RULES_GROUP
 from vultron.core.scoring.potential_actions import Actions
+from vultron.core.states.em import EM
+from vultron.core.states.rm import RM
 from vultron.measure.action_rules import (
+    MatchStatus,
+    Position,
+    RulePattern,
     authored_rules,
     case_advice_desiderata,
-    conditional_verdicts,
-    generated_rules,
+    expectation_results,
+    expectations,
+    rule_kind,
 )
+from vultron.measure.action_rules.blind_spots import EMBARGO_BLIND_SPOT
 from vultron.measure.action_rules.pages import (
     AUTHORED_TABLE,
-    COMPARISON,
-    GENERATED_RULES,
+    EXPECTATIONS,
+    NO_MATCHED_POSITION,
     ROOT,
     WRITE_COMMAND,
     built_fragments,
     main,
     stale_fragments,
 )
-from vultron.measure.action_rules.report import comparison_report
 
 pytestmark = ACTION_RULES_GROUP
 
-_PAGE = ROOT / "docs/topics/measuring_cvd/action_rule_comparison.md"
+_PAGE = ROOT / "docs/topics/measuring_cvd/expectations_and_good_practices.md"
 _OTHER_USES = ROOT / "docs/topics/other_uses/action_rules.md"
 
 
@@ -68,7 +75,7 @@ def test_the_command_writes_every_fragment(
 ) -> None:
     assert main(["--write", "--root", str(tmp_path)]) == 0
     out = capsys.readouterr().out
-    for path in (GENERATED_RULES, COMPARISON, AUTHORED_TABLE):
+    for path in (EXPECTATIONS, AUTHORED_TABLE):
         assert (tmp_path / path).read_text(encoding="utf-8") == (
             built_fragments()[path]
         )
@@ -82,13 +89,12 @@ def test_the_check_names_a_stale_or_missing_fragment(
 ) -> None:
     main(["--write", "--root", str(tmp_path)])
     capsys.readouterr()
-    (tmp_path / COMPARISON).write_text("edited by hand\n", encoding="utf-8")
+    (tmp_path / EXPECTATIONS).write_text("edited by hand\n", encoding="utf-8")
     (tmp_path / AUTHORED_TABLE).unlink()
     assert main(["--check", "--root", str(tmp_path)]) == 1
     err = capsys.readouterr().err
-    assert f"stale: {COMPARISON}; run {WRITE_COMMAND}" in err
+    assert f"stale: {EXPECTATIONS}; run {WRITE_COMMAND}" in err
     assert f"stale: {AUTHORED_TABLE}" in err
-    assert str(GENERATED_RULES) not in err
 
 
 @pytest.mark.spec("SHD-05-009")
@@ -99,58 +105,13 @@ def test_the_committed_fragments_are_current() -> None:
 
 
 @pytest.mark.spec("SHD-06-004")
-def test_the_page_lists_every_generated_rule_and_conditional_verdict() -> None:
-    text = built_fragments()[GENERATED_RULES]
-    rules = _rows(text, "Generated rules")
-    assert len(rules) == len(generated_rules())
-    for row, rule in zip(rules, generated_rules(), strict=True):
-        assert row[0] == f"`{rule.option}`"
-        assert row[2] == str(rule.band)
-        assert (row[3] != "") == rule.forced
-    conditionals = _rows(text, "Conditional verdicts")
-    assert [r[3] for r in conditionals] == [
-        c.caveat for c in conditional_verdicts()
-    ]
-
-
-@pytest.mark.spec("SHD-06-004")
-def test_the_page_states_each_rules_results_and_flags_disagreements() -> None:
-    text = built_fragments()[COMPARISON]
-    report = comparison_report()
-    every = _rows(text, "Every result, rule by rule")
-    expected = sum(len(r.spans) + len(r.conditionals) for r in report.rules)
-    assert len(every) == expected
-    flagged = _rows(text, "Rule disagreements and misplaced rules")
-    assert flagged
-    assert all(r[3].startswith("⚠️") for r in flagged)
-    assert any("blind spot #6492" in r[3] for r in flagged)
-    unclaimed = _rows(text, "Unclaimed options")
-    assert [r[0] for r in unclaimed] == [
-        f"`{u.option}`" for u in report.unclaimed
-    ]
-
-
-@pytest.mark.spec("SHD-06-007")
-def test_the_page_shows_each_rule_with_a_pec_part_as_undecided() -> None:
-    rows = _rows(built_fragments()[COMPARISON], "Every result, rule by rule")
-    numbers = [
-        n
-        for n, rule in enumerate(authored_rules(), start=1)
-        if rule.pattern.reads_consent
-    ]
-    assert numbers
-    for number in numbers:
-        results = {r[3] for r in rows if r[0] == f"Rule {number}"}
-        assert results == {"undecided"}
-
-
-@pytest.mark.spec("SHD-06-004")
-def test_the_page_is_in_the_nav_and_includes_its_fragments() -> None:
+def test_the_pages_are_in_the_nav_and_include_their_fragments() -> None:
+    """The expectations page includes the expectations fragment, and the
+    other-uses page the authored table."""
     nav = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
-    assert "'topics/measuring_cvd/action_rule_comparison.md'" in nav
+    assert "'topics/measuring_cvd/expectations_and_good_practices.md'" in nav
     page = _PAGE.read_text(encoding="utf-8")
-    for fragment in (GENERATED_RULES, COMPARISON):
-        assert f'{{% include-markdown "./{fragment.name}" %}}' in page
+    assert f'{{% include-markdown "./{EXPECTATIONS.name}" %}}' in page
     other = _OTHER_USES.read_text(encoding="utf-8")
     assert f'{{% include-markdown "./{AUTHORED_TABLE.name}" %}}' in other
 
@@ -188,3 +149,63 @@ def test_a_pattern_with_other_parts_shows_them_beside_its_cs_part() -> None:
     (first, *_) = rows
     assert first[1].startswith("$")
     assert "<br/>EM ACTIVE, REVISE" in first[1]
+
+
+def _covered(cell: str, position: Position) -> bool:
+    """Whether a Where cell's patterns hold *position*."""
+    for part in cell.split("<br/>"):
+        cs, *rest = part.split(" · ")
+        pattern = RulePattern(
+            cs=cs.strip("`"),
+            rm=_states(RM, rest, "RM"),
+            em=_states(EM, rest, "EM"),
+        )
+        if pattern.match(position).status is MatchStatus.MATCHED:
+            return True
+    return False
+
+
+def _states[S: StrEnum](
+    enum: type[S], parts: list[str], title: str
+) -> frozenset[S] | None:
+    for part in parts:
+        if part.startswith(f"{title} "):
+            names = part.removeprefix(f"{title} ").split(", ")
+            return frozenset(enum[n] for n in names)
+    return None
+
+
+@pytest.mark.spec("SHD-05-041")
+@pytest.mark.spec("SHD-05-043")
+def test_the_page_lists_each_expectations_result_at_every_matched_position() -> (
+    None
+):
+    """Every expectation has rows; each of its results is in a row whose
+    patterns hold the result's position, and each failure is flagged and
+    names the blind-spot issue its rule cites (SHD-05-042)."""
+    text = built_fragments()[EXPECTATIONS]
+    rows = _rows(text, "Every expectation, rule by rule")
+    rules = authored_rules()
+    for rule in expectations():
+        label = f"Rule {rules.index(rule) + 1}"
+        mine = [r for r in rows if r[0] == label]
+        assert mine, label
+        results = [r for r in expectation_results() if r.rule is rule]
+        if not results:
+            assert [r[4] for r in mine] == [NO_MATCHED_POSITION]
+        for result in results:
+            assert any(
+                result.label in row[4] and _covered(row[5], result.position)
+                for row in mine
+            ), (label, result.position, result.label)
+    failed = _rows(text, "Failed expectations")
+    assert failed
+    assert all(r[4].startswith("⚠️") for r in failed)
+    assert all(f"#{EMBARGO_BLIND_SPOT}" in r[4] for r in failed)
+
+
+@pytest.mark.spec("SHD-05-040")
+def test_the_authored_table_gives_each_rules_kind() -> None:
+    rows = _rows(built_fragments()[AUTHORED_TABLE])
+    carried = [r for r in authored_rules() if r.source is not None]
+    assert [row[-1] for row in rows] == [str(rule_kind(r)) for r in carried]

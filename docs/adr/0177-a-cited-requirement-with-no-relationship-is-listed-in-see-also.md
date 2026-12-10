@@ -1,5 +1,5 @@
 ---
-status: accepted-provisional
+status: accepted
 date: 2026-11-05
 created: 2026-11-05
 updated: 2026-11-05

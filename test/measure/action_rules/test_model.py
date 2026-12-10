@@ -12,7 +12,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 
-"""The action-rule model and the authored table (ADR-0216, SHD-05-001 to SHD-05-006)."""
+"""The action-rule model and the authored table (ADR-0235, SHD-05-001 to SHD-05-006)."""
 
 from typing import Any
 
@@ -24,6 +24,7 @@ from test.measure.action_rules.builders import (
     make_rule,
     rule_fields,
 )
+from test.measure.history.builders import VENDOR, two_vendors_ledger
 from vultron.core.scoring.potential_actions import Actions
 from vultron.core.states.cs import CS
 from vultron.core.states.cs_actions import CS_ACTION_RULES, CSPattern
@@ -54,6 +55,8 @@ from vultron.measure.action_rules import (
     rule_number,
     trigger_of,
 )
+from vultron.measure.action_rules.walk import case_positions
+from vultron.measure.standing import case_standing
 
 pytestmark = ACTION_RULES_GROUP
 
@@ -649,3 +652,21 @@ def test_a_numbered_table_numbers_each_rule_object_once() -> None:
         ValueError, match="the rule is not one of the numbered table's rules"
     ):
         numbered(make_rule())
+
+
+@pytest.mark.spec("SHD-05-002")
+def test_a_coordinator_rule_matches_once_naming_the_matching_vendor() -> None:
+    """Of a live case's two vendors only the first has its fix ready, so a
+    coordinator rule over ``VF....`` matches once, naming that vendor."""
+    rule = make_rule(
+        roles=frozenset({CVDRole.COORDINATOR}),
+        pattern=RulePattern(cs="VF...."),
+        action=Actions.ENCOURAGE_VENDOR_TO_DEPLOY_FIX,
+    )
+    record = case_standing(two_vendors_ledger().case_ledger())
+    matched = [
+        p.vendor
+        for p in case_positions(record)
+        if rule.pattern.match(p).status is MatchStatus.MATCHED
+    ]
+    assert matched == [VENDOR]
