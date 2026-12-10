@@ -3337,9 +3337,9 @@ groups:
       embargo exit do not, but the close does, so in a history in which the public
       learns before the vendor they come before the close by necessity; the scope
       (CEH-10-006) keeps that necessity from scoring as skill, so a notice to an
-      unaware vendor costs neither desideratum anything. A pure vendor's own events leave out its
-      deployment: no walk ends before the model's D, and the history reads no
-      deployment for it (CEH-04-004).
+      unaware vendor costs neither desideratum anything. A pure vendor's own
+      events leave out its deployment: no walk ends before the model's D, and the
+      history reads no deployment for it (CEH-04-004).
     verification: >-
       `test/measure/baselines/test_completion_goal.py::test_the_vendors_goal_is_two_end_desiderata_with_one_vendor_baselines`,
       `test/measure/baselines/test_completion_goal.py::test_a_notice_leaves_each_completion_value_at_its_chance_value`,
