@@ -3,11 +3,13 @@ status: proposed
 status_override: >-
   Moved back to proposed by the maintainer in #6812: the ADR was written early, and the
   statechart format it picks is still undecided (#6351), so it is held until that
-  question is taken up.
+  question is taken up. Part (a) — occasions declaring their transitions (MSM-08-012,
+  MSM-08-013) — is tested against the core transition tables and does not wait on #6351.
+  Extended by the maintainer on 2026-12-10 (#5260, PR #7299).
 date: 2026-10-27
 created: 2026-10-27
-updated: 2026-10-27
-revision: 1
+updated: 2026-12-10
+revision: 2
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; ADR-0060, ADR-0122, ADR-0128, ADR-0130; specs/state-machine.yaml

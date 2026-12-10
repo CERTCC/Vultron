@@ -3088,6 +3088,7 @@ groups:
       trigger enum and moves a row of that machine's core transition table, which the
       statechart is generated from (SM-11-001), and that an occasion with an RM, EM or
       CS shorthand other than an acknowledgment or an error declares a transition.
+      `test/test_semantic_registry_occasion_transitions.py`
     adr:
     - ADR-0162
   - id: MSM-08-013
@@ -3106,6 +3107,7 @@ groups:
       A unit test asserts that no occasion declares the case's state for RM, VF, D or
       PEC (a PEC row belongs to one participant), and none declares a participant's
       state for EM or PXA. SM-10-003 scopes RM and VFD; SM-10-004 scopes EM and PXA.
+      `test/test_semantic_registry_occasion_transitions.py`
     relationships:
     - rel_type: extends
       spec_id: MSM-08-012
