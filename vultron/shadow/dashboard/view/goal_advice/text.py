@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from vultron.measure.advice import Concern, Group
+from vultron.measure.advice import Concern, Group, Move
 
 #: The picker's label.
 WHOSE_OPTIONS = "Whose options"
@@ -59,8 +59,8 @@ GROUP_TITLES: Mapping[Group, str] = {
 #: What each group means, under its heading.
 GROUP_NOTES: Mapping[Group, str] = {
     Group.NO_HARM: (
-        "Meets or raises a desideratum, breaks none and drops none to a"
-        " lower zone."
+        "Meets a desideratum or improves its odds, breaks none and raises"
+        " the risk to none."
     ),
     Group.TRADE_OFF: "Gains on some desiderata and gives up others.",
     Group.NEUTRAL: (
@@ -68,6 +68,14 @@ GROUP_NOTES: Mapping[Group, str] = {
         " changes the case."
     ),
     Group.BEATEN: "Another open option does at least as well on every desideratum.",
+}
+
+#: The words that lead each kind of loss on an option's "gives up" line:
+#: breaking a desideratum is for good, raising the risk to one moves it to a
+#: lower likelihood zone, toward broken.
+GIVE_UP_LEADS: Mapping[Move, str] = {
+    Move.BREAKS: "breaks",
+    Move.RAISES_RISK: "raises risk to",
 }
 
 #: What each group says when it holds no option.
@@ -98,6 +106,7 @@ __all__ = [
     "CONCERN_LABELS",
     "EVERY_VENDOR",
     "EXACT_LIKELIHOODS",
+    "GIVE_UP_LEADS",
     "GOALS_NOTE",
     "GROUP_EMPTY",
     "GROUP_NOTES",

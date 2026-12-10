@@ -57,6 +57,7 @@ _F_BEFORE_P = desideratum_by_notation(r"$\evF_i \prec \evP$")
 _V_BEFORE_F_J = desideratum_by_notation(r"$\evV_i \prec \evF_j$")
 _V_BEFORE_P = desideratum_by_notation(r"$\evV \prec \evP$")
 _E_BEFORE_P = desideratum_by_notation(r"$\evE \prec \evP$")
+_F_BEFORE_EX_OWN = desideratum_by_notation(r"$\evF_i \prec \evExOwn$")
 
 
 def _walk(
@@ -164,17 +165,18 @@ def test_an_ended_case_has_its_own_outcomes() -> None:
     values = desiderata_values(prefix)
     assert values[VendorDesideratum(_V_BEFORE_P, 1)] == 1
     assert values[VendorDesideratum(_F_BEFORE_P, 1)] == 0
-    # Scoped to vendors whose report reaches Valid, which this one never did.
+    # Every report is held to acceptance before P, and this one never was.
     accepted_first = desideratum_by_notation(r"$\evAc_i \prec \evP$")
-    assert values[VendorDesideratum(accepted_first, 1)] is None
+    assert values[VendorDesideratum(accepted_first, 1)] == 0
+    # No embargo ever ended on its own terms, so that scope was never entered.
+    assert values[VendorDesideratum(_F_BEFORE_EX_OWN, 1)] is None
     assert set(values.values()) <= {0, 1, None}
 
 
 def test_a_change_is_none_where_the_scope_can_no_longer_be_met() -> None:
     prefix = _walk(ONE_VENDOR_MODEL, _UNVALIDATED_TO_THE_END[:-1])
     change = expected_change(prefix, Event(_K.A))
-    accepted_first = desideratum_by_notation(r"$\evAc_i \prec \evP$")
-    assert change[VendorDesideratum(accepted_first, 1)] is None
+    assert change[VendorDesideratum(_F_BEFORE_EX_OWN, 1)] is None
 
 
 def test_a_step_the_case_does_not_allow_is_refused() -> None:
@@ -283,20 +285,21 @@ def test_accepting_an_embargo_is_valued_by_the_step_it_takes() -> None:
     assert any(value for value in change.values())
 
 
-_VA_BEFORE_P = desideratum_by_notation(r"$\evVa_i \prec \evP$")
-_INVALID = [Event(_K.V, 1), Event(_K.INVALIDATED, 1)]
+# An embargo is proposed, so it can still start and end on its own terms.
+_PROPOSED = [Event(_K.V, 1), Event(_K.EMBARGO_PROPOSED)]
 
 
-def test_an_invalid_reports_scope_is_a_coin_toss_from_there() -> None:
-    # From RM Invalid the vendor's report leaves only by Va or C, each 1/2
-    # whenever the vendor moves; no case event blocks either.  So the
-    # validation scope is entered with chance 1/2.
-    prefix = replay(ONE_VENDOR_MODEL, _INVALID)
-    key = VendorDesideratum(_VA_BEFORE_P, 1)
+def test_an_open_scopes_outcome_combines_its_chance_and_its_value() -> None:
+    # From a proposed embargo the walk may or may not see the embargo end on
+    # its own terms, so that scope is entered with a chance strictly between
+    # 0 and 1, and the outcome counts the rest as met.
+    prefix = replay(ONE_VENDOR_MODEL, _PROPOSED)
+    key = VendorDesideratum(_F_BEFORE_EX_OWN, 1)
     value = desiderata_values(prefix)[key]
+    entered = scope_chances(prefix)[key]
     assert value is not None
-    assert scope_chances(prefix)[key] == Fraction(1, 2)
-    assert expected_outcomes(prefix)[key] == Fraction(1, 2) + value / 2
+    assert entered == Fraction(8, 115)
+    assert expected_outcomes(prefix)[key] == (1 - entered) + entered * value
     # An unscoped desideratum is entered for certain, its outcome its value.
     unscoped = VendorDesideratum(_F_BEFORE_P, 1)
     assert scope_chances(prefix)[unscoped] == 1
@@ -309,7 +312,7 @@ def test_an_invalid_reports_scope_is_a_coin_toss_from_there() -> None:
 def test_the_readings_hold_the_value_the_scope_chance_and_the_outcome() -> (
     None
 ):
-    prefix = replay(ONE_VENDOR_MODEL, _INVALID)
+    prefix = replay(ONE_VENDOR_MODEL, _PROPOSED)
     readings = desiderata_readings(prefix)
     values, entered = desiderata_values(prefix), scope_chances(prefix)
     outcomes = expected_outcomes(prefix)
@@ -323,44 +326,48 @@ def test_the_readings_hold_the_value_the_scope_chance_and_the_outcome() -> (
 
 
 def test_a_scope_no_walk_can_enter_counts_as_met() -> None:
-    prefix = replay(ONE_VENDOR_MODEL, [*_INVALID, Event(_K.CLOSED, 1)])
+    prefix = replay(ONE_VENDOR_MODEL, [*_PROPOSED, Event(_K.P)])
     for key, value in desiderata_values(prefix).items():
         if value is None:
             assert scope_chances(prefix)[key] == 0, key
             assert expected_outcomes(prefix)[key] == 1, key
     assert (
-        desiderata_values(prefix)[VendorDesideratum(_VA_BEFORE_P, 1)] is None
+        desiderata_values(prefix)[VendorDesideratum(_F_BEFORE_EX_OWN, 1)]
+        is None
     )
 
 
-def test_closing_an_invalid_report_adds_no_change_for_the_scope_it_closes() -> (
+def test_a_step_that_takes_a_scope_out_of_reach_changes_it_by_nothing() -> (
     None
 ):
-    """From RM Invalid the validation scope is entered with chance 1/2 (the
-    coin toss above).  Closing takes it to 0, so ``Va_i ≺ P`` reads as met
-    after the step, as a case score counts it; but the step is what took the
-    scope out of reach, so its change is 0, not ``1 − before``."""
-    prefix = replay(ONE_VENDOR_MODEL, _INVALID)
-    key = VendorDesideratum(_VA_BEFORE_P, 1)
-    after = replay(ONE_VENDOR_MODEL, [*_INVALID, Event(_K.CLOSED, 1)])
-    assert scope_chances(prefix)[key] == Fraction(1, 2)
+    """From a proposed embargo the exit scope is entered with chance 8/115.
+    Publication cancels the embargo and takes the scope to 0, so
+    ``F_i ≺ ExOwn`` reads as met after the step, as a case score counts it;
+    but the step is what took the scope out of reach, so its change is 0,
+    not ``1 − before``."""
+    prefix = replay(ONE_VENDOR_MODEL, _PROPOSED)
+    key = VendorDesideratum(_F_BEFORE_EX_OWN, 1)
+    after = replay(ONE_VENDOR_MODEL, [*_PROPOSED, Event(_K.P)])
+    assert scope_chances(prefix)[key] == Fraction(8, 115)
     assert scope_chances(after)[key] == 0
     assert expected_outcomes(after)[key] == 1
     assert expected_outcomes(prefix)[key] < 1
-    change = outcome_change(prefix, Event(_K.CLOSED, 1))
+    change = outcome_change(prefix, Event(_K.P))
     assert change[key] == 0
     assert set(change) == set(expected_outcomes(prefix))
     # The conditional change is undefined there: the scope is now unreachable.
-    assert expected_change(prefix, Event(_K.CLOSED, 1))[key] is None
+    assert expected_change(prefix, Event(_K.P))[key] is None
 
 
 def test_a_step_that_keeps_a_scope_in_reach_changes_by_its_outcomes() -> None:
-    """Validating keeps the scope in reach (it enters it), so the change is
-    the plain difference of expected outcomes."""
-    prefix = replay(ONE_VENDOR_MODEL, _INVALID)
-    key = VendorDesideratum(_VA_BEFORE_P, 1)
-    step_ref = Event(_K.VALIDATED, 1)
-    after = replay(ONE_VENDOR_MODEL, [*_INVALID, step_ref])
+    """An embargo that ends on its own terms enters the exit scope, so the
+    change is the plain difference of expected outcomes."""
+    active = [*_PROPOSED, Event(_K.EMBARGO_START)]
+    prefix = _walk(ONE_VENDOR_MODEL, active)
+    key = VendorDesideratum(_F_BEFORE_EX_OWN, 1)
+    step_ref = Event(_K.EXIT_OWN_TERMS)
+    after = _walk(ONE_VENDOR_MODEL, [*active, step_ref])
+    assert 0 < scope_chances(prefix)[key] < 1
     assert scope_chances(after)[key] == 1
     assert (
         outcome_change(prefix, step_ref)[key]

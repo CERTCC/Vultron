@@ -117,8 +117,8 @@ class OrderingQuery[E: Hashable](NamedTuple):
 
     A desideratum is one ordering; a conjunction of desiderata (used to test
     whether one implies another) is several.  ``given`` scopes a desideratum
-    to the cases it is measured over, such as vendors whose report reaches
-    Valid.
+    to the cases it is measured over, such as cases whose embargo ends on
+    its own terms.
     """
 
     orderings: tuple[Ordering[E], ...]

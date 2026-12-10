@@ -43,9 +43,9 @@ the desideratum's solved table
 (:meth:`~vultron.measure.baselines.ChanceValues.reading`).  Each term adds
 its weight ``1 - f_d`` times its expected outcome
 (:func:`~vultron.measure.baselines.expected_outcome`), in which a scope the
-case never enters counts as met: a report that never reaches Valid does not
-lose the desiderata scoped to Valid reports, because not taking a path that
-needs a desideratum is not failing it.  The best and worst count it the same
+case never enters counts as met: a case whose embargo never ends on its own
+terms does not lose ``F_i ≺ ExOwn``, because not taking a path that needs a
+desideratum is not failing it.  The best and worst count it the same
 way, at each end the walk can still reach.
 
 Every walk reads one vendor and the case's events, never another vendor's:

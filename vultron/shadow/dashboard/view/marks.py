@@ -117,15 +117,19 @@ def goal_text(change: GoalChange, names: Mapping[str, str]) -> str:
 
 
 def goal_change_text(change: GoalChange, names: Mapping[str, str]) -> str:
-    """One desideratum's state change, in words: ``Fix Ready before Public
-    Awareness for Vendor (in play → met)``.  An in-play desideratum
-    adds its move mark: ``(in play, toss-up → in play, likely, +)``."""
+    """One desideratum's state change, in words, led by its move when it
+    has one: ``Fix Ready before Public Awareness for Vendor (meets: in play
+    → met)``.  An in-play desideratum adds its move mark: ``(improves odds:
+    in play, toss-up → in play, likely, +)``; a move inside a zone shows
+    only as its mark: ``(in play, toss-up → in play, toss-up, +)``."""
     moved = (
         f"{_state_text(change.before, change.before_zone)} →"
         f" {_state_text(change.after, change.after_zone)}"
     )
     if change.mark is not None:
         moved += f", {change.mark}"
+    if change.move is not None:
+        moved = f"{change.move}: {moved}"
     return f"{goal_text(change, names)} ({moved})"
 
 

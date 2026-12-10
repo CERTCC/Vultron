@@ -23,11 +23,13 @@ beats it is named with the desiderata on which it does better
 what the step did to each desideratum of the case, with the judgment's own
 moves (SHD-09-026):
 
-* **gained**: the desiderata it met or raised to a higher zone: the
-  :attr:`~vultron.measure.advice.OptionJudgment.gains` that move to another
-  state or zone (:attr:`~vultron.measure.advice.goals.GoalJudgment.moves`);
-* **lost**: the desiderata it broke or moved to a lower zone
-  (:attr:`~vultron.measure.advice.OptionJudgment.harms`).
+* **gained**: the desiderata it met or improved the odds of, a move to a
+  higher zone (:attr:`~vultron.measure.advice.OptionJudgment.gains`);
+* **lost**: the desiderata it broke or raised the risk to, a move to a
+  lower zone (:attr:`~vultron.measure.advice.OptionJudgment.gives_up`).
+
+Each change carries its move (:class:`~vultron.measure.advice.Move`), so a
+reader tells a desideratum lost for good from one whose odds only fell.
 
 A step that both gained and lost is a **trade** (:attr:`StepGoals.trade`): it
 traded what it lost for what it gained.  A rise or fall inside a zone keeps
@@ -54,7 +56,13 @@ from typing import NamedTuple
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from vultron.measure.advice.case import AllowedOption
-from vultron.measure.advice.goals import GoalJudgment, Mark, Zone, zone
+from vultron.measure.advice.goals import (
+    GoalJudgment,
+    Mark,
+    Move,
+    Zone,
+    goal_move,
+)
 from vultron.measure.advice.judgment import (
     CaseJudgment,
     Option,
@@ -142,9 +150,19 @@ class GoalChange(BaseModel):
             vendor=vendors[goal.key.vendor],
             before=goal.before,
             after=goal.state,
-            before_zone=None if goal.chance is None else zone(goal.chance),
+            before_zone=goal.chance_zone,
             after_zone=goal.zone,
             mark=goal.mark,
+        )
+
+    @property
+    def move(self) -> Move | None:
+        """Whether the step met, improved the odds of, raised the risk to
+        or broke it, read from its states and zones
+        (:func:`~vultron.measure.advice.goals.goal_move`); ``None`` for a
+        move inside a zone, or none."""
+        return goal_move(
+            self.before, self.after, self.before_zone, self.after_zone
         )
 
 
@@ -180,8 +198,8 @@ class StepGoals(BaseModel):
         verdict: Beaten or not beaten.
         beaten_by: Each open option that beat it, in the advice's order;
             empty exactly when it is not beaten.
-        gained: The desiderata it met or raised to a higher zone.
-        lost: The desiderata it broke or moved to a lower zone.
+        gained: The desiderata it met or improved the odds of.
+        lost: The desiderata it broke or raised the risk to.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -249,8 +267,8 @@ def step_goals(
     return StepGoals(
         verdict=Verdict.BEATEN if beaten_by else Verdict.NOT_BEATEN,
         beaten_by=beaten_by,
-        gained=changes(g for g in taken.gains if g.moves),
-        lost=changes(taken.harms),
+        gained=changes(taken.gains),
+        lost=changes(taken.gives_up),
     )
 
 

@@ -34,6 +34,7 @@ to synchronize state transitions across CVD stakeholders.
     | Reason         | The rationale for taking the action                                                                                             |
     | Desiderata     | The desiderata the action serves, where the reason is one, or the goal the reason names in their place                          |
     | Option         | The option the action makes, if any                                                                                             |
+    | Kind           | A good practice or an expectation (see [Good practices and expectations](#good-practices-and-expectations))                     |
 
 This rule structure follows a common user story pattern:
 
@@ -55,6 +56,8 @@ An action causes its case-state event only the first time, so a publication afte
 The original rule that starts the Vulnerabilities Equities Process (VEP) of the US government is left out, because it is not a step of the protocol.
 A rule suggests an action and never forbids one.
 
+The column "Kind" says whether each rule is a good practice or an expectation.
+
 The command `uv run action-rules-docs --write` generates the table from the authored rules, and a test fails when the table is stale.
 [Action Rules Against Case Advice](../measuring_cvd/action_rule_comparison.md) compares each rule with case advice at every position of one vendor.
 
@@ -71,6 +74,37 @@ The command `uv run action-rules-docs --write` generates the table from the auth
     [Vultron Process Models](../process_models/index.md)
     and
     [Behavior Logic](../behavior_logic/index.md).
+
+## Good practices and expectations
+
+Each authored rule is one of two kinds ([ADR-0235](../../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md)).
+The kind depends on whether the rule's action changes a state that the chance model holds.
+The chance model holds the vendor's RM state, its fix path, the public state of the case, and the EM state.
+It holds no state for a vendor's consent to an embargo.
+
+A **good practice** is a rule whose action changes no state that the chance model holds, at every position that its pattern matches.
+Monitoring for attacks is a good practice.
+A publication after the public is aware is a good practice, because only the first publication causes P.
+An answer to an embargo Invite is a good practice, because the chance model holds no consent state.
+A proposal of shorter terms while a proposal is open is a good practice, because it keeps the EM state.
+A good practice has a role, a reason and a pattern.
+The case shadow tool shows the good practices that match a vendor's position in one list with the open options of each participant.
+
+An **expectation** is a rule whose action changes a state that the chance model holds, at every position that its pattern matches.
+Creating a fix, publishing before the public is aware, and accepting an embargo are expectations.
+An expectation claims that its option meets, or improves the odds of, each desideratum that the rule names.
+A test checks this claim at every position of one vendor that the pattern matches, with the goal-by-goal advice of ADR-0235.
+The test checks only the named desiderata that are in play at that position: a desideratum that is already met or broken cannot change.
+A rise inside a likelihood zone shows only as its `+` mark and does not count: the option must meet the desideratum or move it to a higher zone.
+
+A failed expectation marks a wrong expectation or a blind spot of the chance model, and only a person can say which.
+A failure fails the test suite, unless the rule cites an open issue for the blind spot.
+The embargo rules cite one: the chance model cannot see that an embargo protects a fix deployed before the vul is public.
+[Action Rules Against Case Advice](../measuring_cvd/action_rule_comparison.md#the-expectations) lists the result of each expectation at every position that its pattern matches.
+
+A rule that matches positions of both kinds is split.
+For example, a publication rule that matches positions before and after P becomes two rules, one of each kind.
+A good practice or an expectation suggests an action and never forbids one, and neither removes an option from the list.
 
 ## Action rules are not algorithms
 

@@ -44,6 +44,7 @@ from collections import deque
 from collections.abc import Iterable, Mapping, Sequence
 from fractions import Fraction
 from functools import cache
+from types import MappingProxyType
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -265,26 +266,44 @@ def case_points(record: StandingRecord) -> tuple[VendorPoint, ...]:
     consent state, so a rule with a PEC part is undecided at every point
     (ADR-0216, SHD-05-003).  Empty for a record with a gap.
     """
-    if record.case is None:
-        return ()
     roles = {
         p.participant: frozenset(p.cvd_roles) for p in record.participants
     }
     points = []
+    for position in case_positions(record):
+        verdicts = vendor_verdicts(
+            record.options, position.vendor, roles, position.cs
+        )
+        standing = record.for_participant(position.vendor)
+        assert standing is not None, "every vendor is a participant"
+        if standing.case_state is None:
+            verdicts += _unnotified_awareness(position, verdicts)
+        points.append(VendorPoint(position=position, verdicts=verdicts))
+    return tuple(points)
+
+
+def case_positions(record: StandingRecord) -> tuple[Position, ...]:
+    """Each vendor's position in the case *record* reads, in vendor order.
+
+    A vendor not yet notified stands at no fix and no deployment beside the
+    case's public state.  The record holds no consent state, so each
+    position holds none (SHD-05-003).  Empty for a record with a gap.
+    """
+    if record.case is None:
+        return ()
+    positions = []
     for vendor in record.vendors:
         standing = record.for_participant(vendor)
         assert standing is not None, "every vendor is a participant"
         state = standing.case_state or cs_from_dimensions(
             CS_vf.vf, CS_d.d, record.case.pxa
         )
-        position = Position(
-            vendor=vendor, rm=standing.rm, cs=state, em=record.case.em
+        positions.append(
+            Position(
+                vendor=vendor, rm=standing.rm, cs=state, em=record.case.em
+            )
         )
-        verdicts = vendor_verdicts(record.options, vendor, roles, state)
-        if standing.case_state is None:
-            verdicts += _unnotified_awareness(position, verdicts)
-        points.append(VendorPoint(position=position, verdicts=verdicts))
-    return tuple(points)
+    return tuple(positions)
 
 
 def _unnotified_awareness(
@@ -368,23 +387,61 @@ def _first_prefixes() -> Mapping[_PointKey, CasePrefix]:
     return found
 
 
-def _point(prefix: CasePrefix) -> VendorPoint:
+def walk_position(prefix: CasePrefix) -> Position:
+    """The one vendor's position at *prefix*, a walk of the one-vendor
+    model.
+
+    Raises:
+        ValueError: *prefix* holds more than one vendor.
+    """
     state = prefix.state
     (path,) = state.vendors
     cs = cs_from_dimensions(path.vf, path.d, state.pxa)
-    every_role = frozenset(CVDRole)
-    options: Sequence[AllowedOption] = (
-        *rm_options(VENDOR, path.rm, path.vf, path.d),
-        *cs_options(VENDOR, cs, path.rm),
-        *em_options(VENDOR, every_role, state.em, state.pxa),
+    return Position(vendor=VENDOR, rm=path.rm, cs=cs, em=state.em)
+
+
+def walk_options(prefix: CasePrefix) -> tuple[AllowedOption, ...]:
+    """Every option the state machines allow the one vendor at *prefix*,
+    RM first, then CS, then EM.  The vendor holds every role, so every EM
+    option is listed for it.
+
+    Raises:
+        ValueError: *prefix* holds more than one vendor.
+    """
+    position = walk_position(prefix)
+    (path,) = prefix.state.vendors
+    return (
+        *rm_options(VENDOR, position.rm, path.vf, path.d),
+        *cs_options(VENDOR, position.cs, position.rm),
+        *em_options(VENDOR, frozenset(CVDRole), position.em, prefix.state.pxa),
     )
-    numbers = {VENDOR: 1}
-    scored = [scored_option(prefix, numbers, option) for option in options]
+
+
+#: The vendor numbers of the one-vendor model's walks.
+WALK_NUMBERS: Mapping[str, int] = MappingProxyType({VENDOR: 1})
+
+
+def _point(prefix: CasePrefix) -> VendorPoint:
+    position = walk_position(prefix)
+    numbers = dict(WALK_NUMBERS)
+    scored = [
+        scored_option(prefix, numbers, option)
+        for option in walk_options(prefix)
+    ]
+    roles = {VENDOR: frozenset(CVDRole)}
     return VendorPoint(
-        position=Position(vendor=VENDOR, rm=path.rm, cs=cs, em=state.em),
-        verdicts=vendor_verdicts(scored, VENDOR, {VENDOR: every_role}, cs),
+        position=position,
+        verdicts=vendor_verdicts(scored, VENDOR, roles, position.cs),
         open_desiderata=open_desiderata(prefix),
     )
+
+
+@cache
+def walk_prefixes() -> tuple[CasePrefix, ...]:
+    """The walk each point of :func:`vendor_points` is read at, in the same
+    order, unscored: every valid position of one vendor, once for each set of
+    desiderata a history can leave open there."""
+    return tuple(_first_prefixes().values())
 
 
 @cache
@@ -399,7 +456,7 @@ def vendor_points() -> tuple[VendorPoint, ...]:
     case has recorded none (:func:`_first_prefixes`).  In the order a
     breadth-first walk first reaches each.
     """
-    return tuple(_point(p) for p in _first_prefixes().values())
+    return tuple(_point(p) for p in walk_prefixes())
 
 
 def point_at(

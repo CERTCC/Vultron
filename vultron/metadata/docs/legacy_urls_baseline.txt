@@ -898,6 +898,7 @@ topics/future_work/open_questions.md
 topics/future_work/reward_functions.md
 topics/index.md
 topics/measuring_cvd/_action_rule_comparison.md
+topics/measuring_cvd/_action_rule_expectations.md
 topics/measuring_cvd/_case_events.md
 topics/measuring_cvd/_generated_action_rules.md
 topics/measuring_cvd/_history_constraints.md

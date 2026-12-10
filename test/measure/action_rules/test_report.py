@@ -20,7 +20,11 @@ from functools import cache
 import pytest
 from pydantic import ValidationError
 
-from test.measure.action_rules.builders import ACTION_RULES_GROUP
+from test.measure.action_rules.builders import (
+    ACTION_RULES_GROUP,
+    extension_rule,
+    is_extension,
+)
 from vultron.core.states.cs import CS
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
@@ -33,6 +37,7 @@ from vultron.measure.action_rules import (
     rule_number,
     vendor_points,
 )
+from vultron.measure.action_rules.blind_spots import EMBARGO_BLIND_SPOT
 from vultron.measure.action_rules.report import (
     NO_RESULT,
     UNDECIDED,
@@ -140,11 +145,11 @@ def test_the_report_states_every_rules_result_at_every_valid_position() -> (
 
 
 def test_the_extension_rule_disagrees_and_cites_its_blind_spot() -> None:
-    (report,) = [r for r in _report().rules if r.rule.blind_spot == 6492]
+    (report,) = [r for r in _report().rules if is_extension(r.rule)]
     assert report.flagged
     stated = _stated(report, _EXTENSION)
     assert [o.kind for o in stated] == [ResultKind.RULE_DISAGREEMENT]
-    assert "#6492" in next(iter(stated)).label
+    assert f"#{EMBARGO_BLIND_SPOT}" in next(iter(stated)).label
 
 
 @pytest.mark.spec("SHD-05-029")
@@ -246,9 +251,9 @@ def test_a_conditional_outcome_needs_two_branches() -> None:
 
 
 def test_the_report_over_given_points_and_rules_reads_only_them() -> None:
-    """Given the extension position's points and the #6492 rule alone, the
+    """Given the extension position's points and the extension rule alone, the
     report states that rule's disagreement there and nothing else."""
-    (rule,) = [r for r in authored_rules() if r.blind_spot == 6492]
+    rule = extension_rule()
     points = [p for p in vendor_points() if _key(p) == _EXTENSION]
     report = comparison_report(points, [rule])
     (only,) = report.rules

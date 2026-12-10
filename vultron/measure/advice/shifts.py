@@ -52,12 +52,22 @@ from vultron.measure.baselines import (
 from vultron.measure.baselines.desiderata import weight
 from vultron.measure.baselines.values import CasePrefix, case_model
 from vultron.measure.baselines.walk import StepRef
+from vultron.measure.standing.options import CSOption
 
 CHANCE_EVENTS: frozenset[EventKind] = frozenset({EventKind.X, EventKind.A})
 """Events that no participant chooses, so no open option is one of them.
 
 Public awareness is left in: publication is a participant's option.
 """
+
+
+def is_chance_option(option: object) -> bool:
+    """Whether *option* is an event that no participant chooses: a public
+    exploit or observed attacks (:data:`CHANCE_EVENTS`)."""
+    return (
+        isinstance(option, CSOption)
+        and EventKind(option.event) in CHANCE_EVENTS
+    )
 
 
 class ScopeParts(NamedTuple):

@@ -28,7 +28,7 @@ from vultron.measure.advice import (
     HindsightMark,
     NarrativeMark,
 )
-from vultron.measure.advice.goals import Mark, Zone
+from vultron.measure.advice.goals import Mark, Move, Zone
 from vultron.measure.advice.hindsight import (
     CONSENT_ONLY,
     DID_AS_WELL,
@@ -197,6 +197,18 @@ _RAISED = _change(
     after_zone=Zone.LIKELY,
     mark=Mark.JUMP_UP,
 )
+_RISKED = _change(
+    DesideratumStatus.IN_PLAY,
+    before_zone=Zone.LIKELY,
+    after_zone=Zone.TOSS_UP,
+    mark=Mark.DOWN,
+)
+_INSIDE = _change(
+    DesideratumStatus.IN_PLAY,
+    before_zone=Zone.TOSS_UP,
+    after_zone=Zone.TOSS_UP,
+    mark=Mark.UP,
+)
 _EXPOSED = GoalChange(
     desideratum=r"$\evP \prec \evX$",
     first=(EventKind.P,),
@@ -209,12 +221,35 @@ _EXPOSED = GoalChange(
 
 @pytest.mark.spec("SHD-09-026")
 def test_a_goal_change_reads_as_its_desideratum_vendor_and_states() -> None:
+    """Each change leads with its move: "meets" and "breaks" for good,
+    "improves odds" and "raises risk" for a move to another zone.  A move
+    inside a zone shows only as its mark."""
+    changes = (_MET, _RAISED, _RISKED, _EXPOSED, _INSIDE)
+    assert [c.move for c in changes] == [
+        Move.MEETS,
+        Move.IMPROVES_ODDS,
+        Move.RAISES_RISK,
+        Move.BREAKS,
+        None,
+    ]
     assert view.goal_change_text(_MET, NAMES) == (
-        "Fix Ready before Public Awareness for Vendor (in play → met)"
+        "Fix Ready before Public Awareness for Vendor (meets: in play → met)"
     )
     assert view.goal_change_text(_RAISED, NAMES) == (
         "Fix Ready before Public Awareness for Vendor"
-        " (in play, unlikely → in play, likely, ++)"
+        " (improves odds: in play, unlikely → in play, likely, ++)"
+    )
+    assert view.goal_change_text(_RISKED, NAMES) == (
+        "Fix Ready before Public Awareness for Vendor"
+        " (raises risk: in play, likely → in play, toss-up, −)"
+    )
+    assert view.goal_change_text(_EXPOSED, NAMES) == (
+        "Public Awareness before Exploit Public for Vendor"
+        " (breaks: in play → broken)"
+    )
+    assert view.goal_change_text(_INSIDE, NAMES) == (
+        "Fix Ready before Public Awareness for Vendor"
+        " (in play, toss-up → in play, toss-up, +)"
     )
 
 
@@ -232,8 +267,9 @@ def test_a_not_beaten_line_lists_what_its_step_gained_and_lost() -> None:
     (row,) = marks.marked_narrative_rows([narrative_line()], NAMES, [mark])
     assert row[view.GOALS_COLUMN] == (
         "not beaten. gained: Fix Ready before Public Awareness for Vendor"
-        " (in play → met); Fix Ready before Public Awareness for Vendor"
-        " (in play, unlikely → in play, likely, ++). lost: nothing"
+        " (meets: in play → met); Fix Ready before Public Awareness for"
+        " Vendor (improves odds: in play, unlikely → in play, likely, ++)."
+        " lost: nothing"
     )
 
 
@@ -253,10 +289,10 @@ def test_a_trade_says_what_it_traded_for_what() -> None:
     )
     assert view.goals_note(mark, NAMES) == (
         "not beaten. gained: Fix Ready before Public Awareness for Vendor"
-        " (in play → met). lost: Public Awareness before Exploit Public for"
-        " Vendor (in play → broken). a trade: traded Public Awareness before"
-        " Exploit Public for Vendor for Fix Ready before Public Awareness for"
-        " Vendor"
+        " (meets: in play → met). lost: Public Awareness before Exploit"
+        " Public for Vendor (breaks: in play → broken). a trade: traded Public"
+        " Awareness before Exploit Public for Vendor for Fix Ready before"
+        " Public Awareness for Vendor"
     )
 
 
@@ -279,9 +315,9 @@ def test_a_beaten_line_names_each_option_that_beat_it_and_where() -> None:
     )
     assert view.goals_note(mark, NAMES) == (
         "beaten by CS Public becomes aware, better on Fix Ready before"
-        " Public Awareness for Vendor (in play → met) | F_1, better on Fix"
-        " Ready before Public Awareness for Vendor (in play, unlikely → in"
-        " play, likely, ++). gained: nothing. lost: nothing"
+        " Public Awareness for Vendor (meets: in play → met) | F_1, better on"
+        " Fix Ready before Public Awareness for Vendor (improves odds: in"
+        " play, unlikely → in play, likely, ++). gained: nothing. lost: nothing"
     )
 
 

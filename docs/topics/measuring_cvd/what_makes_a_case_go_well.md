@@ -226,11 +226,12 @@ The case cannot observe information shared by other routes, so a measure of the 
 Each desideratum is measured over a set of cases or vendors, its scope.
 A desideratum over only the case's events, such as $\evP \prec \evX$, is measured over every case.
 A desideratum about one vendor is measured for every vendor, each scored alone.
-A desideratum about a report's validation or acceptance is measured only for the vendors whose report reaches Valid.
+A desideratum about a report's validation or acceptance is measured for every vendor, whether or not its report reaches Valid.
 
-The case does not record which vendors the vul affects.
-A vendor that the vul does not affect decides that the report is invalid, and a measure cannot tell this decision from a wrong decision about a real vul.
-Thus a desideratum scoped to valid reports measures the timing of the decisions, and the path preference for correct validation measures whether they were right.
+The goal is a process in which only valid reports enter, and in which every report is handled.
+Thus a report that the vendor decides is invalid misses these desiderata, and the loss shows that the process let an invalid report in.
+The decision that a report is invalid uses effort that a valid case could have had, so the loss is a real cost of the process, not a mistake of the measure.
+The case does not record which vendors the vul affects, so the path preference for correct validation measures whether each decision was right.
 
 A scope for scoring is one vendor ([ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
 A vendor's scope holds every desideratum of every theme, with each group of equivalent desiderata counted once.

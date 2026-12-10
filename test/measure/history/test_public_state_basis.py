@@ -40,6 +40,7 @@ from vultron.core.models.embargo_termination import ThreatSignal
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.public_state_basis import (
     MadePublicBy,
+    MadePublicHow,
     PublicStateBasis,
 )
 from vultron.core.states.cs_invariants import CSEvent
@@ -110,6 +111,66 @@ def test_a_public_state_event_carries_the_bases_its_status_stated() -> None:
     ]
     assert p.bases[1].evidence[0].url.href == "https://news.example/a"
     assert [b.made_public_by for b in x.bases] == [MadePublicBy.UNKNOWN]
+
+
+@pytest.mark.spec("CEH-04-021")
+@pytest.mark.spec("CEH-04-022")
+@pytest.mark.spec("RSH-09-019")
+def test_the_how_a_basis_states_is_carried_as_stated() -> None:
+    """The vendor says it published on purpose; the adoption relays that
+    with the vendor named, beside an outsider's leak and a P with no "how".
+    Events and observations carry each "how" as stated, none read as not
+    known, and no measure judges it (ADR-0236)."""
+    ledger = _case_with_vendor()
+    own = _report(ledger, "Pxa", [basis("P", "SENDER", how="DELIBERATE")])
+    adoption = publish(
+        ledger,
+        "PXa",
+        bases=[
+            basis("P", "PARTICIPANT", participant=VENDOR, how="DELIBERATE"),
+            basis("P", "OUTSIDE", how="UNINTENTIONAL"),
+            basis("X"),
+        ],
+    )
+    history = ledger.history()
+    (p,) = history.of_kind(CSEvent.P)
+    (x,) = history.of_kind(CSEvent.X)
+    assert [b.made_public_how for b in p.bases] == [
+        MadePublicHow.DELIBERATE,
+        MadePublicHow.UNINTENTIONAL,
+    ]
+    assert [b.made_public_how for b in x.bases] == [None]
+    assert [
+        (o.log_index, o.signal, o.made_public_by, o.made_public_how)
+        for o in history.observations
+    ] == [
+        (own, CSEvent.P, MadePublicBy.SENDER, MadePublicHow.DELIBERATE),
+        (
+            adoption,
+            CSEvent.P,
+            MadePublicBy.PARTICIPANT,
+            MadePublicHow.DELIBERATE,
+        ),
+        (
+            adoption,
+            CSEvent.P,
+            MadePublicBy.OUTSIDE,
+            MadePublicHow.UNINTENTIONAL,
+        ),
+        (adoption, CSEvent.X, MadePublicBy.UNKNOWN, MadePublicHow.UNKNOWN),
+    ]
+
+
+@pytest.mark.spec("CEH-04-022")
+@pytest.mark.spec("RSH-09-019")
+def test_a_flag_raised_with_no_basis_reads_as_made_public_in_a_way_not_known() -> (
+    None
+):
+    ledger = _case_with_vendor()
+    _report(ledger, "Pxa")
+    (observation,) = ledger.history().observations
+    assert observation.basis is None
+    assert observation.made_public_how is MadePublicHow.UNKNOWN
 
 
 @pytest.mark.spec("CEH-04-021")
@@ -210,6 +271,7 @@ def test_an_attacks_observation_states_no_who() -> None:
     _report(ledger, "pxA", [basis("A", evidence=("https://ids.example",))])
     (observation,) = ledger.history().observations
     assert observation.made_public_by is None
+    assert observation.made_public_how is None
     assert observation.basis is not None
     assert observation.basis.evidence[0].url.href == "https://ids.example"
 
