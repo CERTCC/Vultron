@@ -201,7 +201,7 @@ A case that closes without the second event misses it.
 The interval query itself still compares no interval with a limit.
 
 A profile states only the limits that its source sets, and a CVD program that sets its own numbers writes its own profile.
-The EU CRA Profile, for the EU Cyber Resilience Act, is the one profile so far.
+The [EU CRA Profile](../../reference/cra_crosswalk/profile.md), for the EU Cyber Resilience Act, is the one profile so far.
 Its numbered deadlines end at reports to authorities, which no case records, so those entries give no verdict and name the missing event.
 
 ---

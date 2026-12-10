@@ -476,7 +476,7 @@ they file are Ideas under Epic #7268.
   with F, its "fix published" (CEH-04-031) is in the history by close, in any order
   with P; a missing one at close is a miss. Maintainer, 2026-12-10: "I think the fix
   published mapping is correct". The fact is case-level and names no vendor, so a
-  case with several vendors cannot be judged per vendor until it does (#6909).
+  case with several vendors cannot be judged per vendor until it does (#7300).
 - **I-25: the final report's 14 days start at the later of F (or mitigation available)
   and the vendor's awareness of A.** No source addresses F ≺ A by more than 14 days.
   Reason (maintainer, 2026-12-10): "if you didn't know attacks were happening until >14
@@ -484,8 +484,9 @@ they file are Ideas under Epic #7268.
   requirement".
 - **I-22: an upper limit on F to publication belongs to a CVD program's own profile.**
   The desiderata keep rewarding any positive margin. The CRA gives no number, and the
-  CRA profile invents none (#7248), so it has no entry; a program states its limit in
-  a profile of its own.
+  EU CRA Profile invents none (ADR-0239): its Annex I Part II(4) interval entry runs
+  from F to fix published with no bound and gives no verdict. A program states its
+  limit in a profile of its own.
 - **An entry's legal force uses CRA terms: binding provision, recital, or Commission
   guidance.** A binding provision is an article or annex of the CRA or of DR 2026/881;
   a recital explains and binds no one; guidance is the Commission's reading. Reason
@@ -495,7 +496,8 @@ they file are Ideas under Epic #7268.
 - **"Fix before public" rests on recital 76.** Annex I Part II(4) orders a publication
   after the fix, not the fix before public awareness, and P is one case-wide event that
   any party can cause, so the entry cites the recital and says the link is the
-  crosswalk's reading. Queued for the maintainer in the #7226 PR; #7267 cites point (4).
+  crosswalk's reading. Maintainer, 2026-12-10, kept the entry on recital 76 ("1.");
+  the EU CRA Profile cites the recital too.
 - **I-55: CRA duties sit beside case advice, as a profile.** An action rule names a
   possibility; the profile (#7248) holds obligations.
 - **Stewards: Vendor or Coordinator.** I-1 maps a steward to `VENDOR`; the pages

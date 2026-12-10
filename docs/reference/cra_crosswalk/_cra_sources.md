@@ -9,5 +9,6 @@
     That proposal, [COM(2025) 837](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:52025PC0837){:target="_blank"}, does not amend the CRA, and in its own words it "leaves unchanged the underlying legal requirements for incident reporting".
     It amends NIS2 by adding a single entry point for incident reporting, which "builds on" the SRP at ENISA's option, "without prejudice to Article 16" of the CRA, and by counting a severe incident notified under CRA Article 14(3) as NIS2 reporting too.
     It does not amend NIS2 Article 12, which sets up the CSIRTs designated as coordinators.
-    It is still a proposal in the legislative procedure, which the [opinion of the European Economic and Social Committee](https://dm-publicapi.eesc.europa.eu/v1/documents/EESC-2025-03929-00-00-AC-TRA-EN.docx/pdf){:target="_blank"} of 18 March 2026 reviews.
+    This crosswalk did not check where the proposal stands in the legislative procedure.
+    The [opinion of the European Economic and Social Committee](https://dm-publicapi.eesc.europa.eu/v1/documents/EESC-2025-03929-00-00-AC-TRA-EN.docx/pdf){:target="_blank"} of 18 March 2026 reviews it.
     This crosswalk is not legal advice.

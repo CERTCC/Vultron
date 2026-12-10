@@ -102,7 +102,7 @@ So no measure can say whether a case's reports met their deadlines.
 **Evidence.**
 No requirement in the Vultron specification and no code in the reference implementation tracks a deadline for a report to an authority.
 The [EU CRA Profile](profile.md#reporting-obligations) has an entry for each of the three reports, and none can be judged.
-Issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} builds the profile with a check of an interval against a limit, so only the end events are missing.
+The profile already checks an interval against a limit ([ADR-0239](../../adr/0239-a-benchmark-profile-judges-a-case-by-its-recorded-events-entry-by-entry-and-the-eu-cra-profile-is-its-first-instance.md)), so only the end events are missing.
 
 **Proposed change.**
 Vultron could let a participant record, in the case, that it sent a report to an authority: which authority, which kind of report, and when it sent it.
@@ -166,8 +166,8 @@ The comparison found these gaps too, and other work already covers them:
 | Gap | Where it is decided or tracked |
 |---|---|
 | The CRA counts a mitigation as well as a fix (CRA Art. 14(2)(c); Delegated Regulation 2026/881 Art. 3(a)), and the case records only Fix Readiness. | [ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md) makes mitigation available and fix published into case facts, read from tagged case references, and the case event history records them ([#6908](https://github.com/CERTCC/Vultron/issues/6908){:target="_blank"}). Issue [#6909](https://github.com/CERTCC/Vultron/issues/6909){:target="_blank"} orders them in the desiderata. |
-| The CRA has a vendor publish information about each fixed vulnerability once its update exists, and the desiderata do not record a vendor's own publication. | The [EU CRA Profile](profile.md#publication-after-a-fix) judges it from ADR-0228's "fix published" fact, which the case already records. A case with several vendors needs the fact to name the vendor that published. A CVD program that wants a time limit states it in a profile of its own. |
-| CRA obligations look like action rules, but they are obligations, not possibilities. | Issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} builds the profile beside case advice, not inside it. |
+| The CRA has a vendor publish information about each fixed vulnerability once its update exists, and the desiderata do not record a vendor's own publication. | The [EU CRA Profile](profile.md#publication-after-a-fix) judges it from ADR-0228's "fix published" fact, which the case already records. A case with several vendors needs the fact to name the vendor that published (Idea [#7300](https://github.com/CERTCC/Vultron/issues/7300){:target="_blank"}). A CVD program that wants a time limit states it in a profile of its own. |
+| CRA obligations look like action rules, but they are obligations, not possibilities. | The EU CRA Profile is its own set of entries beside case advice, not inside it ([ADR-0239](../../adr/0239-a-benchmark-profile-judges-a-case-by-its-recorded-events-entry-by-entry-and-the-eu-cra-profile-is-its-first-instance.md)). |
 | The CRA allows a fix for the latest version only (CRA Art. 13(10)), and Fix Readiness is one event for each vendor. | Concern [#5140](https://github.com/CERTCC/Vultron/issues/5140){:target="_blank"} tracks fix tracking for each product. |
 | The CRA names the Traffic Light Protocol (TLP) and the Permissible Actions Protocol (PAP) as handling restrictions (Delegated Regulation 2026/881 Art. 3). | Concern [#5133](https://github.com/CERTCC/Vultron/issues/5133){:target="_blank"} tracks whether and how TLP labels could appear in Vultron, and nothing tracks PAP. |
 
