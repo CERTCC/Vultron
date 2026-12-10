@@ -42,8 +42,8 @@ from vultron.measure.action_rules.model import (
     Position,
     case_advice_desiderata,
 )
-from vultron.measure.baselines import ONE_VENDOR_MODEL, Event, WalkPrefix
-from vultron.measure.baselines.walk import settled_by_history
+from vultron.measure.baselines import ONE_VENDOR_MODEL, WalkPrefix
+from vultron.measure.baselines.walk import left_scope, settled_by_history
 from vultron.measure.standing import (
     AllowedOption,
     StandingRecord,
@@ -91,8 +91,10 @@ def open_desiderata(prefix: CasePrefix) -> tuple[str, ...]:
     ordering scoped to the histories holding its left side stays open after
     ``b`` until the left side occurs (ADR-0229), and a desideratum of
     several orderings is open while the history settles none of them
-    broken and not all of them met
-    (:func:`~vultron.measure.baselines.walk.settled_by_history`).  Every
+    broken and not all of them met.  A desideratum whose scope of orderings
+    the history has left is not open either: no option can bring it back
+    (:func:`~vultron.measure.baselines.walk.settled_by_history`,
+    :func:`~vultron.measure.baselines.walk.left_scope`).  Every
     ordering names the walk's own events, vendor 1's and the case's, so
     each is read against the walk's history.  In catalog order.
     """
@@ -100,6 +102,7 @@ def open_desiderata(prefix: CasePrefix) -> tuple[str, ...]:
         name
         for name, desideratum in case_advice_desiderata().items()
         if settled_by_history(desideratum.query, prefix.history) is None
+        and not left_scope(desideratum.query, prefix.history)
     )
 
 

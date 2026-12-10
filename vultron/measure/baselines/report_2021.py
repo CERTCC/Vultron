@@ -58,15 +58,19 @@ def case_state_query(query: Query) -> OrderingQuery[CSEvent]:
         KeyError: *query* names an event the six-event model does not have.
     """
     return OrderingQuery(
-        tuple(
-            Ordering(
-                _case_state_side(o.before),
-                JOINT_TO_CS[o.after],
-                o.if_before_occurs,
-            )
-            for o in query.orderings
-        ),
+        tuple(_case_state_ordering(o) for o in query.orderings),
         frozenset(JOINT_TO_CS[e] for e in query.given),
+        tuple(_case_state_ordering(o) for o in query.given_orderings),
+    )
+
+
+def _case_state_ordering(ordering: Ordering[Event]) -> Ordering[CSEvent]:
+    """*ordering* over the six-event model's events, its flags kept."""
+    return Ordering(
+        _case_state_side(ordering.before),
+        JOINT_TO_CS[ordering.after],
+        ordering.if_before_occurs,
+        ordering.strict,
     )
 
 

@@ -41,7 +41,7 @@ It reads the joint walk itself, and writes nothing (CEH-01-002).
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Sequence, Set as AbstractSet
 from enum import StrEnum
 from typing import NamedTuple
 
@@ -67,7 +67,7 @@ from vultron.measure.baselines import (
     ordered_cs_events,
     scope_desiderata,
 )
-from vultron.measure.baselines.values import CasePrefix, case_model
+from vultron.measure.baselines.values import CasePrefix, case_model, deployers
 
 type Option = Step[JointState, Event]
 """An open option: one step of the case's joint model."""
@@ -324,10 +324,14 @@ def advise_judgments(
     )
 
 
-def case_desiderata(vendor_count: int) -> tuple[VendorDesideratum, ...]:
+def case_desiderata(
+    vendor_count: int, deployers: AbstractSet[int] = frozenset()
+) -> tuple[VendorDesideratum, ...]:
     """Every desideratum the case is judged on: each scope desideratum of
     each vendor, vendor 1 first
-    (:func:`~vultron.measure.baselines.scope_desiderata`).
+    (:func:`~vultron.measure.baselines.scope_desiderata`).  *deployers*
+    numbers the vendors that also deploy, whose scope holds the deploying
+    vendor's completion goal.
 
     Every view judges the whole case's desiderata; a view picks only whose
     options are listed.
@@ -342,7 +346,7 @@ def case_desiderata(vendor_count: int) -> tuple[VendorDesideratum, ...]:
     return tuple(
         VendorDesideratum(d, number)
         for number in range(1, vendor_count + 1)
-        for d in scope_desiderata()
+        for d in scope_desiderata(number in deployers)
     )
 
 
@@ -443,7 +447,9 @@ def judge_each(
     Raises:
         ValueError: an option is not a step from ``prefix.state``.
     """
-    desiderata = case_desiderata(len(prefix.state.vendors))
+    desiderata = case_desiderata(
+        len(prefix.state.vendors), deployers(prefix.state)
+    )
     return desiderata, tuple(
         judge_option(prefix, m, desiderata, unobservable) for m in options
     )

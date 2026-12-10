@@ -51,7 +51,7 @@ def is_shared(desideratum: Desideratum) -> bool:
     """Whether *desideratum* orders and scopes only shared events, such as
     public awareness before an exploit: it concerns every vendor."""
     query = desideratum.query
-    events = [e for o in query.orderings for e in (*o.firsts, o.after)]
+    events = [e for o in query.tracked for e in (*o.firsts, o.after)]
     return all(e.vendor is None for e in (*events, *query.given))
 
 

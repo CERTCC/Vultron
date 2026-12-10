@@ -77,6 +77,7 @@ from vultron.measure.scoring import (
     NotAJointStateError,
     joint_state_problems,
     recorded_vendor_path,
+    vendor_deploys,
 )
 from vultron.measure.sequences import CaseStateSequence, Placement
 from vultron.measure.standing.options import CSOption, EMOption, RMOption
@@ -252,7 +253,14 @@ def _vendor_paths(
         # reaches the same public state, and it places the case's.
         public = cs_dimensions(replay_cs_history(sequence.kinds))[2]
     paths.extend(
-        VendorPath(RM.START, CS_vf.vf, CS_d.d, accepted=False) for _ in unaware
+        VendorPath(
+            RM.START,
+            CS_vf.vf,
+            CS_d.d,
+            accepted=False,
+            deployer=vendor_deploys(history, vendor),
+        )
+        for vendor in unaware
     )
     if public is None:
         raise ValueError(

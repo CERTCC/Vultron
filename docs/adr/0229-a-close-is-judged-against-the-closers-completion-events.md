@@ -3,7 +3,7 @@ status: accepted-provisional
 date: 2026-12-03
 created: 2026-12-03
 updated: 2026-12-10
-revision: 3
+revision: 4
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the planning interview of Issue #6716; ADR-0182; ADR-0200;
@@ -55,12 +55,17 @@ The decision has five parts.
    ADR-0227 places an event that never occurs after every event that does, and leaves it to a desideratum's scope to exclude such an event where that matters; this scope does that, and the reading stays the one reading of the catalog.
    So a completion event that never occurs cannot break the goal, and a report that is never closed breaks nothing.
    For the vendor, the goal is an end desideratum in ADR-0200's sense, not an embargo desideratum, because what it orders is the close.
+   It is two desiderata.
+   The vendor's own completion events need the vendor to know of the vul, and one desideratum orders them before the close.
+   Public awareness and the embargo exit do not, but the close does: a vendor that does not know of the vul cannot close, so where the public learns first, the close comes after public awareness by necessity.
+   The second desideratum orders those two events before the close, and its scope is the cases in which the vendor learned of the vul before the public did.
+   A case outside that scope reads "no longer applies", so telling an unaware vendor of the vul does not lower the goal against chance.
 2. **The completion events depend on the closer's role.**
    A participant is done when its own work is done, and it does not wait for other participants.
    The Case Owner, and a Coordinator, wait for every participant.
    Nothing is recorded after the Case Owner's close (CM-23-013), so no completion event can follow it in the case history.
    That order is a conformance ordering, and the goal cannot find a Case Owner's close that came too early; a Coordinator's close, which other entries can follow, is judged.
-   A participant that holds more than one role takes the union of their sets.
+   A participant that holds more than one role takes the union of their sets, so a vendor's own deployment counts only when it is also a deployer.
    The current sets are in the specs and notes that cite this record.
 3. **The end of an active embargo is a completion event for every participant.**
    A participant that closes while an embargo is active is out of the loop when the terms change, even if its fix is ready.
@@ -85,6 +90,7 @@ The decision has five parts.
 - Good, because case advice can show that a close is too early: a close before a completion event that is still possible breaks the completion goal.
 - Good, because a close after the work is done is neutral, which matches "it is acceptable to close now".
 - Good, because a zero-day case, in which the public is aware first, is not penalized for a long life after P.
+- Good, because a notice to an unaware vendor, which comes before everything else that vendor can do, changes neither part of its goal.
 - Neutral, because a case that is never closed is not found by this goal; a service-level expectation can find it (#6717).
 - Bad, because a deployment that the case does not record cannot break the goal, so a close before an unseen deployment looks complete.
 - Bad, because the action-rule comparison gets a second kind of claim, beside "serves", that its results must handle.

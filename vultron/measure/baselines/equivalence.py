@@ -33,10 +33,11 @@ from vultron.measure.baselines.desiderata import (
     Desideratum,
     ModelName,
     Query,
+    fits_vendor,
     frequency_in,
 )
-from vultron.measure.baselines.joint import ONE_VENDOR_MODEL, Event
-from vultron.measure.baselines.walk import OrderingQuery, implies
+from vultron.measure.baselines.joint import ONE_VENDOR_MODEL
+from vultron.measure.baselines.walk import implies, join_queries
 
 
 def _in_one_vendor_model(desideratum: Desideratum) -> Query | None:
@@ -72,8 +73,14 @@ class Implication(NamedTuple):
         return self.share >= NEAR_EQUAL_RATIO
 
 
-def _scoped(query: Query, given: frozenset[Event]) -> Query:
-    return OrderingQuery(query.orderings, query.given | given)
+def _scoped(query: Query, scope: Query) -> Query:
+    """*query*, measured over the scope of *scope* too."""
+    return query._replace(
+        given=query.given | scope.given,
+        given_orderings=tuple(
+            dict.fromkeys(query.given_orderings + scope.given_orderings)
+        ),
+    )
 
 
 def _candidates() -> list[tuple[Desideratum, Query]]:
@@ -115,14 +122,14 @@ def implications() -> tuple[Implication, ...]:
             equivalent = implies(ONE_VENDOR_MODEL, weak_query, strong_query)
             if equivalent and order[weak] < order[strong]:
                 continue
-            given = strong_query.given | weak_query.given
+            scope = join_queries((strong_query, weak_query))
             weak_f = frequency_in(
-                ModelName.ONE_VENDOR, _scoped(weak_query, given)
+                ModelName.ONE_VENDOR, _scoped(weak_query, scope)
             )
             if weak_f in (0, 1):
                 continue
             strong_f = frequency_in(
-                ModelName.ONE_VENDOR, _scoped(strong_query, given)
+                ModelName.ONE_VENDOR, _scoped(strong_query, scope)
             )
             found.append(
                 Implication(strong, weak, strong_f, weak_f, equivalent)
@@ -169,7 +176,7 @@ ready, and whether that is desirable is still open (#6502).
 
 
 @cache
-def scope_desiderata() -> tuple[Desideratum, ...]:
+def scope_desiderata(deployer: bool = False) -> tuple[Desideratum, ...]:
     """The desiderata of a vendor's scope, in catalog order, each group of
     equivalent ones once (ADR-0200).
 
@@ -177,10 +184,25 @@ def scope_desiderata() -> tuple[Desideratum, ...]:
     each one equivalent to one before it (:func:`count_once`): ``E ≺ P``
     stands for the three ``E`` desiderata, ``Ex_own ≺ P`` for the three
     ``Ex_own`` ones, and the twelve's ``F ≺ P`` for ``F_i ≺ P``, the same
-    ordering for each vendor.  This is the one list of the desiderata the
+    ordering for each vendor.  *deployer* is whether the vendor also
+    deploys: it keeps the desiderata that fit it
+    (:func:`~vultron.measure.baselines.desiderata.fits_vendor`), so a
+    deploying vendor's own completion goal holds its deployment.  This is
+    the one list of the desiderata the
     measures score: case advice sums it, a vendor's case score scores it,
     and the case shadow tool's Desiderata table shows it, so a desideratum
     added to the catalog reaches all three at once.  Computed on first use:
     finding the equivalent pairs walks the model.
     """
-    return count_once(d for d in (*ORIGINAL, *EXTENDED) if d not in CONTESTED)
+    return count_once(
+        d
+        for d in (*ORIGINAL, *EXTENDED)
+        if d not in CONTESTED and fits_vendor(d, deployer)
+    )
+
+
+def every_scope_desideratum() -> frozenset[Desideratum]:
+    """Every desideratum of some vendor's scope, deploying or not."""
+    return frozenset(scope_desiderata(False)) | frozenset(
+        scope_desiderata(True)
+    )

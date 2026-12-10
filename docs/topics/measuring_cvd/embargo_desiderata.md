@@ -103,6 +103,7 @@ The theme does not make $\evEx \prec \evC_i$ a desideratum on its own.
 Alone, it would reward a bad pattern: a participant publishes early, the embargo ends, and then the participant closes its report.
 
 The embargo exit is instead one of the closer's completion events ([A close after the work is done](handling_and_completion.md#a-close-after-the-work-is-done)).
+For a vendor, it is part of $\evP, \evEx \prec \evC_i$, which applies only when the vendor learned of the vul before the public did.
 A close after the exit earns nothing in itself; it only avoids a break.
 A participant that publishes early still makes the case fail $\evExOwn \prec \evP$.
 A close while the embargo is active breaks the completion goal, even when the participant announced it, because the participant is out of the loop if the terms change.

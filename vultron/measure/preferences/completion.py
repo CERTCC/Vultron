@@ -40,11 +40,17 @@ A later case state implies the earlier ones it needs, observed or not: a
 fix ready implies that its vendor was aware (:data:`_IMPLIED`), so the
 awareness is read at the fix's entry unless the history records it
 earlier.  A deployment implies a fix, but not whose, since a Deployer
-deploys a vendor's fix; every set that holds a fix holds the deployment
-too, so the deployment breaks the close where the fix would.
+deploys a vendor's fix, so the judgment draws no implication from it.
 
-For the vendor, the goal is also a desideratum of the case-advice list
-(:data:`~vultron.measure.baselines.VENDOR_COMPLETION`); this reading judges
+A vendor's own deployment counts only when it also holds the Deployer
+role: the history records a deployment only for a participant that holds
+that role or none (CEH-04-004).
+
+For the vendor, the goal is also two desiderata of the case-advice list
+(:data:`~vultron.measure.baselines.VENDOR_OWN_COMPLETION`, or
+:data:`~vultron.measure.baselines.DEPLOYER_OWN_COMPLETION` for a vendor
+that also deploys, and
+:data:`~vultron.measure.baselines.PUBLIC_COMPLETION`); this reading judges
 every close the history records, for any closer but the Case Owner.
 """
 
@@ -105,7 +111,6 @@ ROLE_COMPLETION: Mapping[str, frozenset[tuple[CompletionEventKind, Whose]]] = (
             CVDRole.VENDOR.name: frozenset(
                 {
                     (CompletionEventKind.FIX_READY, Whose.OWN),
-                    (CompletionEventKind.DEPLOYED, Whose.OWN),
                     (CompletionEventKind.PUBLIC_AWARENESS, Whose.EVERY),
                 }
             ),

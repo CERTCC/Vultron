@@ -24,10 +24,12 @@ import vultron.measure.baselines.equivalence as equivalence_module
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines import (
     CONTESTED,
+    DEPLOYER_OWN_COMPLETION,
     EXTENDED,
     NEAR_EQUAL_RATIO,
     ONE_VENDOR_MODEL,
     ORIGINAL,
+    VENDOR_OWN_COMPLETION,
     Desideratum,
     Event,
     EventKind,
@@ -325,7 +327,9 @@ def test_a_vendors_scope_is_the_catalog_less_the_contested_and_repeats() -> (
     scope = scope_desiderata()
     assert scope[: len(ORIGINAL)] == ORIGINAL
     assert scope == count_once(
-        d for d in (*ORIGINAL, *EXTENDED) if d not in CONTESTED
+        d
+        for d in (*ORIGINAL, *EXTENDED)
+        if d not in CONTESTED and d is not DEPLOYER_OWN_COMPLETION
     )
     assert not CONTESTED & set(scope)
     # The same scope the multi-party group's removal gave (#6990 AC-2).
@@ -338,7 +342,12 @@ def test_a_vendors_scope_is_the_catalog_less_the_contested_and_repeats() -> (
         r"$\evAc_i \prec \evA$",
         r"$\evVa_i \prec \evP$",
         r"$\evAc_i \prec \evF_i$",
-        r"$\evF_i, \evP, \evEx \prec \evC_i$",
+        r"$\evF_i \prec \evC_i$",
+        r"$\evP, \evEx \prec \evC_i$",
+    ]
+    deploying = scope_desiderata(deployer=True)
+    assert [d is DEPLOYER_OWN_COMPLETION for d in deploying] == [
+        d is VENDOR_OWN_COMPLETION for d in scope
     ]
 
 

@@ -463,11 +463,13 @@ def desiderata_margins(
     as_of: datetime,
     unobservable: AbstractSet[CaseEventKind] = frozenset(),
     missing: Sequence[MissingEntry] = (),
+    deployer: bool = False,
 ) -> tuple[DesideratumMargin, ...]:
     """*participant*'s margin for each desideratum of a vendor's scope, in
     the order of :func:`~vultron.measure.baselines.scope_desiderata`, the
     order of the vendor's desiderata standing; *missing* is
-    :func:`missing_entries`' answer for *participant*."""
+    :func:`missing_entries`' answer for *participant*, and *deployer*
+    whether it also deploys."""
     return tuple(
         desideratum_margin(
             events,
@@ -477,7 +479,7 @@ def desiderata_margins(
             unobservable=unobservable,
             missing=missing,
         )
-        for desideratum in scope_desiderata()
+        for desideratum in scope_desiderata(deployer)
     )
 
 

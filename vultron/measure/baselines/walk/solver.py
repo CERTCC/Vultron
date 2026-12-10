@@ -41,6 +41,8 @@ class _Node[S: Hashable, E: Hashable](NamedTuple):
 
     An ordering ``a ≺ b`` is broken once ``b`` occurs while ``a`` has not
     (ADR-0227), and stays broken; every ordering not broken at an end is met.
+    ``broken`` indexes the query's tracked orderings
+    (:attr:`~.OrderingQuery.tracked`), its scope's included.
     """
 
     state: S
@@ -60,7 +62,7 @@ def _advance[E: Hashable](
         return seen, broken
     newly_broken = {
         index
-        for index, ordering in enumerate(query.orderings)
+        for index, ordering in enumerate(query.tracked)
         if ordering.broken_by(seen, watched_now)
     }
     return seen | watched_now, broken | newly_broken
@@ -171,8 +173,9 @@ class _AugmentedWalk[S: Hashable, E: Hashable]:
         )
 
     def met(self, node: _Node[S, E]) -> frozenset[int]:
-        """The orderings not broken at *node*: at an end, the orderings met."""
-        return self._query.every - node.broken
+        """The tracked orderings not broken at *node*: at an end, those met."""
+        tracked = frozenset(range(len(self._query.tracked)))
+        return tracked - node.broken
 
     def node(self, prefix: WalkPrefix[S, E]) -> _Node[S, E]:
         """The augmented node a walk is at after *prefix*."""

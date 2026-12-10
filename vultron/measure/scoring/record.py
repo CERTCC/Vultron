@@ -77,6 +77,7 @@ from vultron.measure.history import (
     CaseEvent,
     CaseEventHistory,
     EventKind as RecordKind,
+    holds_deployer_role,
 )
 from vultron.measure.sequences import CaseStateSequence, Placement
 
@@ -260,11 +261,30 @@ def recorded_vendor_path(
     there, and a recorded fix the protocol allowed, after a deferral or in a
     batched update that crossed Accepted (CSB-16-001), is walked on as it
     stands rather than refused.  ``Ac_i ≺ F_i`` still reads the recorded
-    positions, so a fix with no recorded acceptance still breaks it.
+    positions, so a fix with no recorded acceptance still breaks it.  It
+    deploys when the history reads its deployment (:func:`vendor_deploys`).
     """
+    participant = sequence.participant
     vf, d, _ = cs_dimensions(replay_cs_history(sequence.kinds))
-    accepted = vf is CS_vf.VF or history.report_accepted(sequence.participant)
-    return VendorPath(rm, vf, d, accepted=accepted)
+    accepted = vf is CS_vf.VF or history.report_accepted(participant)
+    return VendorPath(
+        rm,
+        vf,
+        d,
+        accepted=accepted,
+        deployer=vendor_deploys(history, participant),
+    )
+
+
+def vendor_deploys(history: CaseEventHistory, participant: str) -> bool:
+    """Whether *participant* also deploys: it holds the Deployer role where
+    the history ends, so the history reads its deployment (CEH-04-004) and
+    its own deployment is one of its completion events (ADR-0229)."""
+    roles: tuple[str, ...] = ()
+    for record in history.participant_roles:
+        if record.participant == participant:
+            roles = record.roles
+    return holds_deployer_role(roles)
 
 
 def joint_state_problems(paths: Iterable[VendorPath]) -> list[str]:

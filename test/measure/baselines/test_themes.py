@@ -86,7 +86,9 @@ _THEMES: dict[str, Theme] = {
         for n in (
             r"\evAc_i \prec \evF_i",
             r"\evV_i \prec \evF_j",
-            r"\evF_i, \evP, \evEx \prec \evC_i",
+            r"\evF_i \prec \evC_i",
+            r"\evF_i, \evD_i \prec \evC_i",
+            r"\evP, \evEx \prec \evC_i",
         )
     },
 }

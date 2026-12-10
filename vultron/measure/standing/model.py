@@ -60,6 +60,7 @@ from vultron.measure.history import (
     CaseEventHistory,
     PxaName,
     UnreadableEntry,
+    holds_deployer_role,
 )
 from vultron.measure.ledger import UnusableRow
 from vultron.measure.preferences import PathPreferences
@@ -176,7 +177,11 @@ class ParticipantStanding(BaseModel):
         score."""
         if self.scope is None:
             return ()
-        return desiderata_standing(self.scope, self.case.unobservable)
+        return desiderata_standing(
+            self.scope,
+            self.case.unobservable,
+            deployer=holds_deployer_role(self.roles),
+        )
 
     @computed_field
     @property

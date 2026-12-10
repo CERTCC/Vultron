@@ -50,6 +50,7 @@ from vultron.measure.scoring.record import (
     exit_end,
     joint_state_problems,
     recorded_vendor_path,
+    vendor_deploys,
 )
 from vultron.measure.scoring.scope import (
     ScopeDesiderata,
@@ -75,6 +76,7 @@ __all__ = [
     "recorded_vendor_path",
     "score_case",
     "scope_parts",
+    "vendor_deploys",
     "vendor_scope",
     "walk_score",
 ]

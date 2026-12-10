@@ -59,8 +59,8 @@ from vultron.measure.advice.judgment import (
     judge_options,
 )
 from vultron.measure.baselines import (
-    VENDOR_COMPLETION,
-    VENDOR_COMPLETION_EVENTS,
+    PUBLIC_COMPLETION,
+    PUBLIC_COMPLETION_EVENTS,
     Event,
     EventKind,
     FirstOf,
@@ -460,9 +460,9 @@ def test_a_case_point_holds_the_record_its_standing_reads(
 
 def test_a_goal_change_of_several_orderings_holds_each_first_event() -> None:
     goal = GoalJudgment(
-        VendorDesideratum(VENDOR_COMPLETION, 1), _S.MET, _S.IN_PLAY
+        VendorDesideratum(PUBLIC_COMPLETION, 1), _S.MET, _S.IN_PLAY
     )
     change = GoalChange.of(goal, _VENDOR_NAMES)
-    assert change.first == tuple(e.kind for e in VENDOR_COMPLETION_EVENTS)
+    assert change.first == tuple(e.kind for e in PUBLIC_COMPLETION_EVENTS)
     assert change.second is EventKind.CLOSED
     assert change.vendor == "vendor-1"

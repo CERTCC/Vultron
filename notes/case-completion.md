@@ -37,7 +37,8 @@ relevant_packages:
 # Case Completion: When a Close Is Good
 
 The measures judge a close by what comes after it (ADR-0229, CEH-11). The
-vendor's goal is `VENDOR_COMPLETION` in `vultron/measure/baselines/desiderata.py`;
+vendor's goal is two desiderata in `vultron/measure/baselines/desiderata.py`:
+`VENDOR_OWN_COMPLETION` (or `DEPLOYER_OWN_COMPLETION`) and `PUBLIC_COMPLETION`;
 every other close is judged in `vultron/measure/preferences/completion.py`.
 
 ## Rulings and Their Reasons
@@ -87,7 +88,7 @@ than one role takes the union.
 
 | Closer | Completion events |
 |---|---|
-| Vendor | its fix ready, its fix published, its own deployment, P, embargo exit |
+| Vendor | its fix ready, its fix published, P, embargo exit |
 | Deployer | its own deployment, embargo exit |
 | Reporter or Finder | every vendor aware, P, embargo exit |
 | Coordinator | every completion event in the case |
@@ -107,20 +108,30 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
   events broke it.
 - **The vendor's goal is in ADR-0200's end part**, not its embargo part: what it
   orders is the close, though one of its events is the embargo's exit.
-- **The walk does not score the vendor's deployment.** No walk ends before the
-  model's D, and the history reads a vendor's deployment only while it holds the
-  Deployer role or none (CEH-04-004), so a vendor that deploys nothing would break
-  the goal by every close. The walk scores its fix, P and the embargo exit; the
-  path preference judges a recorded deployment (CEH-11-005).
+- **A vendor's own deployment counts only when it is also a deployer.** Maintainer:
+  "if the vendor is also a deployer, then deployment should count" / "otherwise it
+  should not". Reason: no walk ends before the model's D, and the history reads a
+  vendor's deployment only while it holds the Deployer role or none (CEH-04-004).
+  The walk takes the role from `VendorPath.deployer`; the path preference takes it
+  through the union of roles.
+- **The vendor's goal is two desiderata.** Its own events (fix, deployment) need
+  its awareness; P and the embargo exit do not, but its close does. So the case's
+  part is scoped to "the vendor learned strictly before the public" (CEH-10-006).
+  Reason: without the scope, a public that learns first meets P ≺ C by necessity,
+  and a notice to an unaware vendor lowered the goal (P1). Maintainer: "telling a
+  vendor about a vulnerability should not make that vendor's closing goal look
+  worse". A tie counts as public-first: the history places an implied awareness at
+  the P that forces it (CEH-05-009).
 - **The walk's embargo exit stands for every embargo active while the vendor took
   part.** An embargo that starts after the close starts before P, which the walk
   always reaches, so that close is already broken by P. The path preference reads
   only the embargo in force at the close.
 - **A new completion event is one more scoped ordering** (CEH-10-005), so the
   standing, margin and advice readers take it with no change.
-- **A notice to an unaware vendor lowers its completion goal** against chance,
-  since chance's next step may be P, so the goal-by-goal comparison fails P1 in
-  the four cases with an unaware vendor (`test_goal_pathologies.py`).
+- **A case score still credits a scope never entered as met** (ADR-0182), so a
+  public-first case scores the case's part as met, and an unaware vendor's case
+  score on it falls when the vendor is told. Advice reads conditional values and
+  is not affected; the scoring rule is an open question on PR #7279.
 - **The walk allows A after D because the model's D is local.** If D meant global
   deployment, `D ≺ A` would be enforced by logic and would measure no skill. The
   desiderata page says so.
@@ -137,7 +148,7 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
 IDs are proposals; each Task takes the next free ID in the named group.
 
 The measures' text is in CEH-11 of `specs/case-event-history.yaml`. #6918 adds
-the publication events to `VENDOR_COMPLETION_EVENTS` and `ROLE_COMPLETION`.
+the publication events to `VENDOR_OWN_COMPLETION_EVENTS` and `ROLE_COMPLETION`.
 
 ### The action rules (case-shadow, SHD-05)
 

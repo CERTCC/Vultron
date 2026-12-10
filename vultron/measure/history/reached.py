@@ -134,6 +134,16 @@ def roles_at(
 _MANAGER_ONLY = frozenset({CVDRole.CASE_MANAGER.name})
 
 
+def holds_deployer_role(roles: Iterable[str]) -> bool:
+    """Whether *roles* hold the Deployer role.
+
+    A vendor that holds it also deploys, so its own deployment is one of
+    its completion events (ADR-0229).  A participant with no role at all,
+    whose deployment the history also reads (CEH-04-004), is no vendor.
+    """
+    return CVDRole.DEPLOYER.name in frozenset(roles)
+
+
 def is_owner_or_relay(roles: Iterable[str]) -> bool:
     """Whether *roles* are the Case Owner's, who decides for the case, or a
     CASE_MANAGER-only participant's, who relays: neither is counted in a

@@ -577,16 +577,18 @@ def test_the_completion_goal_needs_its_events_only_until_the_close() -> None:
     never occurring meets it, so nothing is needed (ADR-0229)."""
     from vultron.measure.baselines import (
         ONE_VENDOR_MODEL,
-        VENDOR_COMPLETION,
+        PUBLIC_COMPLETION,
+        VENDOR_OWN_COMPLETION,
         replay,
     )
 
-    goal = VendorDesideratum(VENDOR_COMPLETION, 1)
+    own = VendorDesideratum(VENDOR_OWN_COMPLETION, 1)
+    goal = VendorDesideratum(PUBLIC_COMPLETION, 1)
     accepted = replay(
         ONE_VENDOR_MODEL,
         [Event(_K.V, 1), Event(_K.VALIDATED, 1), Event(_K.ACCEPTED, 1)],
     )
-    needed = needed_events(goal, accepted)
+    needed = needed_events(goal, accepted) + needed_events(own, accepted)
     assert {n.event for n in needed} == {
         Event(_K.F, 1),
         Event(_K.P),

@@ -129,6 +129,9 @@ class Desideratum(NamedTuple):
     the protection it puts first; ``scope`` says which cases or vendors the
     desideratum is measured over, empty when it is every case; ``origin``
     records where it was first listed, for the docs catalog alone.
+    ``deployer`` limits it to the vendors that also deploy (``True``) or to
+    those that do not (``False``); ``None``, most desiderata, is every
+    vendor (:func:`fits_vendor`).
     """
 
     notation: str
@@ -137,6 +140,13 @@ class Desideratum(NamedTuple):
     query: Query
     origin: Origin
     scope: str = ""
+    deployer: bool | None = None
+
+
+def fits_vendor(desideratum: Desideratum, deployer: bool) -> bool:
+    """Whether *desideratum* is one of a vendor's, given whether the vendor
+    also deploys (:attr:`Desideratum.deployer`)."""
+    return desideratum.deployer is None or desideratum.deployer is deployer
 
 
 def _vendor(kind: EventKind, number: int = 1) -> Event:
@@ -223,10 +233,12 @@ def _extended(
     query: Query,
     scope: str = "",
     model: ModelName = ModelName.ONE_VENDOR,
+    *,
+    deployer: bool | None = None,
 ) -> Desideratum:
     """A desideratum the process models added (:attr:`Origin.PROCESS_MODELS`)."""
     return Desideratum(
-        notation, theme, model, query, Origin.PROCESS_MODELS, scope
+        notation, theme, model, query, Origin.PROCESS_MODELS, scope, deployer
     )
 
 
@@ -247,54 +259,114 @@ V_I_BEFORE_F_J = _extended(
 Contested, so outside every scope (#6502).
 """
 
-VENDOR_COMPLETION_EVENTS: tuple[Event, ...] = (_F, _P, _EX)
-"""The vendor's completion events that the one-vendor walk scores (ADR-0229).
+VENDOR_OWN_COMPLETION_EVENTS: tuple[Event, ...] = (_F,)
+"""The vendor's own completion events that the one-vendor walk scores (ADR-0229).
 
-Its fix ready, public awareness and the embargo's exit.  A public exploit
-and observed attacks are not completion events.  Extend this tuple to add
-one.
+Its fix ready.  A vendor that also deploys adds its own deployment
+(:data:`DEPLOYER_OWN_COMPLETION_EVENTS`): the history reads a vendor's
+deployment only while it holds the Deployer role or none (CEH-04-004), and
+no walk ends before the model's ``D``, so a vendor that deploys nothing
+would break a goal holding ``D`` by every close.  #6918 adds its published
+fix.  Each needs the vendor's awareness, so no scope beyond its occurrence
+is needed: a vendor that does not know of the vul cannot reach one.
+"""
 
-The vendor's own deployment is a completion event of its role, but not
-one the walk scores.  No walk ends before the model's ``D``, so a vendor
-that closes before ``D`` would break the goal in every future; and the
-history reads a vendor's deployment only while it holds the Deployer role
-or none (CEH-04-004), so a vendor that deploys nothing, which is most
-vendors, would break it by every close.  The path preferences judge a
-recorded deployment for every closer whose roles include it.
+DEPLOYER_OWN_COMPLETION_EVENTS: tuple[Event, ...] = (
+    *VENDOR_OWN_COMPLETION_EVENTS,
+    _D,
+)
+"""A deploying vendor's own completion events: its fix ready and its deployment."""
+
+PUBLIC_COMPLETION_EVENTS: tuple[Event, ...] = (_P, _EX)
+"""The case's completion events the vendor's walk scores (ADR-0229).
+
+Public awareness and the embargo's exit.  A public exploit and observed
+attacks are not completion events.
 
 The model holds one embargo.  Its exit stands for the exit of every embargo
 active while the vendor was a participant: an embargo that starts after the
 close starts before public awareness, which the walk always reaches, so a
 history in which such an exit follows the close already breaks the goal
 by ``P``.
+
+Neither event needs the vendor's awareness, but the close does: a vendor
+that does not know of the vul cannot close, so in every history in which
+the public learns first, the close comes after public awareness by
+necessity.  :data:`VENDOR_LEARNED_FIRST` scopes the goal to the histories
+in which the vendor learned first, so that necessity earns no credit and
+telling an unaware vendor costs the goal nothing.
+"""
+
+VENDOR_LEARNED_FIRST: Ordering[Event] = Ordering(_V, _P, strict=True)
+"""The vendor learned of the vul in an earlier step than the public did.
+
+Strict, because the history places an implied vendor awareness at the
+public awareness that forces it (CEH-05-009): a vendor whose awareness
+ties with the public's learned with the public or after it.  The walk
+never emits the two in one step.
 """
 
 
-def completion_query(events: Iterable[Event], close: Event) -> Query:
+def completion_query(
+    events: Iterable[Event],
+    close: Event,
+    given_orderings: Iterable[Ordering[Event]] = (),
+) -> Query:
     """The completion goal: no event of *events* comes after *close*.
 
     One ordering ``e ≺ close`` for each completion event, each scoped to
     the histories in which ``e`` occurs (ADR-0229): a close before an
     event that never occurs breaks nothing, and a report never closed
-    meets every ordering.
+    meets every ordering.  *given_orderings* narrows the scope further
+    (:attr:`~.OrderingQuery.given_orderings`).
     """
     return OrderingQuery(
-        tuple(Ordering(e, close, if_before_occurs=True) for e in events)
+        tuple(Ordering(e, close, if_before_occurs=True) for e in events),
+        given_orderings=tuple(given_orderings),
     )
 
 
-VENDOR_COMPLETION = _extended(
-    r"$\evF_i, \evP, \evEx \prec \evC_i$",
-    Theme.HANDLING,
-    completion_query(VENDOR_COMPLETION_EVENTS, _C),
+_OWN_SCOPE = (
     "every vendor, each scored alone; only the completion events its"
-    " history contains",
+    " history contains"
 )
-"""The vendor closes its report only after its completion events (ADR-0229).
 
-Each of :data:`VENDOR_COMPLETION_EVENTS` that the history contains comes no
-later than the vendor's report closure.  An end desideratum (ADR-0200's
-end part), since what it orders is the close.
+VENDOR_OWN_COMPLETION = _extended(
+    r"$\evF_i \prec \evC_i$",
+    Theme.HANDLING,
+    completion_query(VENDOR_OWN_COMPLETION_EVENTS, _C),
+    f"{_OWN_SCOPE}, for a vendor that does not deploy",
+    deployer=False,
+)
+"""A vendor that does not deploy closes its report only after its own
+completion events (ADR-0229).
+
+An end desideratum (ADR-0200's end part), since what it orders is the
+close.  :data:`DEPLOYER_OWN_COMPLETION` takes its place for a vendor that
+also deploys.
+"""
+
+DEPLOYER_OWN_COMPLETION = _extended(
+    r"$\evF_i, \evD_i \prec \evC_i$",
+    Theme.HANDLING,
+    completion_query(DEPLOYER_OWN_COMPLETION_EVENTS, _C),
+    f"{_OWN_SCOPE}, for a vendor that also deploys",
+    deployer=True,
+)
+"""A vendor that also deploys closes only after its fix and its deployment."""
+
+PUBLIC_COMPLETION = _extended(
+    r"$\evP, \evEx \prec \evC_i$",
+    Theme.HANDLING,
+    completion_query(PUBLIC_COMPLETION_EVENTS, _C, (VENDOR_LEARNED_FIRST,)),
+    f"{_OWN_SCOPE}, in cases where the vendor learned of the vul before the"
+    " public",
+)
+"""The vendor closes only after public awareness and the embargo's exit,
+in the cases where it learned of the vul first (ADR-0229).
+
+A history in which the public learned first is outside the scope: neither
+credit nor blame.
 """
 
 EXTENDED: tuple[Desideratum, ...] = (
@@ -329,7 +401,9 @@ EXTENDED: tuple[Desideratum, ...] = (
     _extended(
         r"$\evF_i \prec \evP$", Theme.DEFENSE, _one(_F, _P), _EVERY_VENDOR
     ),
-    VENDOR_COMPLETION,
+    VENDOR_OWN_COMPLETION,
+    DEPLOYER_OWN_COMPLETION,
+    PUBLIC_COMPLETION,
 )
 """The desiderata the process models added, in catalog order."""
 

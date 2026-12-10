@@ -67,6 +67,10 @@ A desideratum can also leave out the histories in which its first event never oc
 The completion goal does this for each completion event ([A close after the work is done](handling_and_completion.md#a-close-after-the-work-is-done)).
 Its $\evP \prec \evC_i$ breaks only when public awareness comes after the close, so a close before an event that never occurs breaks nothing.
 
+A desideratum's scope can also be an order of events.
+The completion goal's $\evP, \evEx \prec \evC_i$ applies only to the cases in which the vendor learned of the vul before the public did, because a vendor that does not know of the vul cannot close.
+In a case where the public learned first, the desideratum no longer applies: it is neither met nor broken.
+
 The measures use this one reading for every desideratum, the twelve of the 2021 report included.
 The chance walk used to read $a \prec b$ as "$a$ strictly before $b$", which a tie or a history with neither event fails.
 For each of the twelve, the two readings give the same baseline, in both the 2021 report's model and the current model.
@@ -275,7 +279,7 @@ A two-party case is a special case of the same model, not a different model.
 | Awareness | No change. Vendor $i$ is always the one vendor. |
 | Warning | No change. |
 | Embargo | No change. Vendor $i$ is always the one vendor. |
-| Handling | $\evAc_i \prec \evF_i$ and $\evF_i, \evP, \evEx \prec \evC_i$ do not change. $\evV_i \prec \evF_j$ becomes $\evV \prec \evF$, which the vendor fix path already enforces. |
+| Handling | $\evAc_i \prec \evF_i$, $\evF_i \prec \evC_i$ and $\evP, \evEx \prec \evC_i$ do not change. $\evV_i \prec \evF_j$ becomes $\evV \prec \evF$, which the vendor fix path already enforces. |
 
 The conformance ordering of embargo agreement before case content is always true for the reporter.
 The case makes the reporter a signatory of any active embargo when the case is created (CM-14-012).

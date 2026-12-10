@@ -193,12 +193,14 @@ def test_each_vendor_has_every_desideratum_and_one_pair_per_other_vendor() -> (
         mine = [k for k in keys if k.vendor == vendor]
         pairs = sorted(k.other for k in mine if k.other is not None)
         assert pairs == [v for v in (1, 2, 3) if v != vendor]
-        assert len(mine) == len(ORIGINAL) + len(EXTENDED) - 1 + 2
+        # Less the two-vendor one, and the own completion goal of a vendor
+        # that also deploys, plus one pair per other vendor.
+        assert len(mine) == len(ORIGINAL) + len(EXTENDED) - 2 + 2
 
 
 def test_a_one_vendor_case_has_no_two_vendor_desideratum() -> None:
     assert all(k.other is None for k in vendor_desiderata(1))
-    assert len(vendor_desiderata(1)) == len(ORIGINAL) + len(EXTENDED) - 1
+    assert len(vendor_desiderata(1)) == len(ORIGINAL) + len(EXTENDED) - 2
 
 
 def test_a_case_needs_a_vendor() -> None:

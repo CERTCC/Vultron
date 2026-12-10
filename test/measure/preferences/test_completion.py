@@ -280,6 +280,30 @@ def test_a_vendor_is_judged_against_its_own_fix_and_deployment_only() -> None:
 
 
 @pytest.mark.spec("CEH-11-002")
+@pytest.mark.parametrize(
+    ("roles", "kinds"),
+    [
+        (("VENDOR",), [_C.FIX_READY]),
+        (("DEPLOYER", "VENDOR"), [_C.FIX_READY, _C.DEPLOYED]),
+    ],
+    ids=["vendor", "vendor-and-deployer"],
+)
+def test_a_vendors_own_deployment_counts_only_when_it_also_deploys(
+    roles: tuple[str, ...], kinds: list[CompletionEventKind]
+) -> None:
+    """A vendor closes before its own fix and deployment.  Only a vendor
+    that is also a deployer is judged against the deployment."""
+    history = _history(
+        _event(1, CSEvent.V, _VENDOR),
+        _closed(2, _VENDOR),
+        _event(3, CSEvent.F, _VENDOR),
+        _event(4, CSEvent.D, _VENDOR),
+        roles={_VENDOR: roles},
+    )
+    assert _broken_by(history, _VENDOR) == kinds
+
+
+@pytest.mark.spec("CEH-11-002")
 def test_a_participant_with_several_roles_takes_the_union() -> None:
     roles = {_VENDOR: ("REPORTER", "VENDOR")}
     history = _history(

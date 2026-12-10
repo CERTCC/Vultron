@@ -70,10 +70,26 @@ Issue [#6501](https://github.com/CERTCC/Vultron/issues/6501) proposes an optiona
 
 ### A close after the work is done
 
-$\evF_i, \evP, \evEx \prec \evC_i$ asks a vendor to close its report only after its fix is ready, the public is aware, and the embargo has ended ([ADR-0229](../../adr/0229-a-close-is-judged-against-the-closers-completion-events.md)).
-These are the vendor's completion events, and the desideratum orders each one before the close.
-A close breaks it when a completion event comes after the close.
+A vendor should close its report only after the work that the close would cut short ([ADR-0229](../../adr/0229-a-close-is-judged-against-the-closers-completion-events.md)).
+These are the vendor's completion events: its fix ready, its own deployment when it is also a deployer, public awareness, and the end of the embargo.
+A close breaks the goal when a completion event comes after the close.
 The time of the close does not matter: a case can stay open long after public awareness, as a zero-day case does, and a close then is not too late.
+
+The goal is two desiderata, because the completion events are of two kinds.
+
+- $\evF_i \prec \evC_i$ orders the vendor's own events before its close.
+  A vendor that also deploys has $\evF_i, \evD_i \prec \evC_i$ in its place.
+  Each of these events needs the vendor to know of the vul, so the desideratum applies to every case.
+- $\evP, \evEx \prec \evC_i$ orders public awareness and the end of the embargo before the close.
+  It applies only to the cases in which the vendor learned of the vul before the public did.
+
+The second desideratum has that scope because neither of its events needs the vendor, but the close does.
+A vendor that does not know of the vul cannot close.
+So in every case where the public learns first, the close comes after public awareness by necessity, and the vendor did nothing to earn it.
+Without the scope, chance would credit that free win to every unaware vendor: telling the vendor of the vul would lower the goal, although telling the vendor comes before everything else the vendor can do.
+With the scope, a case where the public learned first reads "no longer applies" for this desideratum, neither met nor broken, and the notice changes neither desideratum's chance value.
+A vendor awareness that ties with public awareness counts as after it, because the history places an unrecorded vendor awareness at the public awareness that forces it.
+A vendor's fix implies its awareness, so an awareness that the history does not record is read at the fix's entry, or earlier at the public awareness that forces it.
 
 Only the completion events that the history contains, or that an event it contains implies, count.
 A vendor that closes an invalid report has no fix, and no fix comes later, so the close breaks nothing.
@@ -83,18 +99,13 @@ A service-level expectation can judge a case that is left open ([#6717](https://
 A public exploit and observed attacks are not completion events.
 A close before an exploit or attacks is a good close, because an attack after the close is not a fault of the closer.
 
-The vendor's own deployment is a completion event of the vendor, but the chance walk does not score it.
-In the walk, every history reaches deployment, so a vendor that closes before it would always break the desideratum.
-The history records a vendor's deployment only while the vendor also holds the Deployer role, or no role at all, so a vendor that deploys nothing would break it with every close.
-The path preference below judges a recorded deployment instead.
+A vendor's own deployment counts only when the vendor is also a deployer.
+The history records a vendor's deployment only while the vendor also holds the Deployer role, or no role at all.
+In the chance walk, every history reaches deployment, so a vendor that deploys nothing would break a goal that held deployment with every close.
 
 The chance model's $\evD$ is a local deployment: one deployer installs the fix, not every deployer.
 If $\evD$ meant global deployment, no attack could follow it, so $\evD \prec \evA$ would hold by logic and would measure no skill.
 Thus the walk allows attacks after $\evD$.
-
-Notifying a vendor that is not yet aware lowers this desideratum against chance.
-From that point, chance could make the public aware first, before the vendor can close.
-[The goal-by-goal pathology results](../../research/goal_by_goal_pathologies.md) record this.
 
 ---
 
@@ -103,11 +114,11 @@ From that point, chance could make the public aware first, before the vendor can
 ### Each report closure against the closer's completion events
 
 Each participant's close is judged against its own completion events, read from its roles at the close.
-A participant that holds several roles takes the union of their sets.
+A participant that holds several roles takes the union of their sets, so a vendor that is also a deployer adds its own deployment.
 
 | Closer | Completion events |
 |---|---|
-| Vendor | its fix ready, its own deployment, public awareness, the embargo exit |
+| Vendor | its fix ready, public awareness, the embargo exit |
 | Deployer | its own deployment, the embargo exit |
 | Reporter | every vendor aware, public awareness, the embargo exit |
 | Coordinator | every completion event in the case |
@@ -175,7 +186,7 @@ A two-party case has one reporter and one vendor.
 | Measure | In a two-party case |
 |---|---|
 | $\evAc_i \prec \evF_i$, closure, process health | No change |
-| $\evF_i, \evP, \evEx \prec \evC_i$ and each closure | No change: the reporter waits for the one vendor's awareness |
+| $\evF_i \prec \evC_i$, $\evP, \evEx \prec \evC_i$ and each closure | No change: the reporter waits for the one vendor's awareness |
 | $\evV_i \prec \evF_j$ | Becomes $\evV \prec \evF$, which the vendor fix path already enforces |
 
 ---

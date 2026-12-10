@@ -53,14 +53,18 @@ from vultron.core.states.rm import RM, is_valid_rm_transition
 from vultron.demo.recordings.layout import RECORDINGS_DIR, recording_path
 from vultron.measure.baselines import (
     ORIGINAL,
-    VENDOR_COMPLETION,
+    PUBLIC_COMPLETION,
     ChanceReading,
     Event,
     EventKind,
     expected_outcome,
     scope_desiderata,
 )
-from vultron.measure.history import derive_case, read_case_event_histories
+from vultron.measure.history import (
+    derive_case,
+    holds_deployer_role,
+    read_case_event_histories,
+)
 from vultron.measure.history.snapshot import snapshot_records
 from vultron.measure.ledger import (
     CaseLedger,
@@ -113,7 +117,7 @@ _NOT_WALKED = UnscoredScope(reason="the test walks no joint model")
 
 #: The notations of the twelve original desiderata.
 _ORIGINAL_NOTATIONS = frozenset(d.notation for d in ORIGINAL)
-_COMPLETION = VENDOR_COMPLETION.notation
+_COMPLETION = PUBLIC_COMPLETION.notation
 
 
 def _originals(
@@ -314,8 +318,10 @@ def test_every_vendor_is_scored_as_vultron_measure_scores_it(
 def test_a_complete_history_settles_every_desideratum() -> None:
     """``VFDPXA`` meets all twelve, and the report-handling desiderata of a
     vendor that accepts its report at once; ``F_i ≺ Ex_own`` is met too,
-    as the fix came before any embargo exit.  The completion goal waits for
-    the vendor's close, which has not come, so it is still in play."""
+    as the fix came before any embargo exit.  The vendor's own completion
+    goal is met, its fix already ready; the case's completion goal waits
+    for the embargo's exit, which may still follow a close, so it is still
+    in play."""
     statuses = desiderata_standing(_walked("VFDPXA"))
     assert {s.status for s in _originals(statuses)} == {DesideratumStatus.MET}
     by_notation = {s.notation: s.status for s in statuses}
@@ -367,8 +373,9 @@ def test_each_vendor_stands_on_every_desideratum_its_scope_holds(
     for standing in record.participants:
         if standing.sequence is None:
             continue
+        deployer = holds_deployer_role(standing.roles)
         assert [s.notation for s in standing.desiderata] == [
-            d.notation for d in scope_desiderata()
+            d.notation for d in scope_desiderata(deployer)
         ]
         assert isinstance(standing.scope, ScopeScore)
         terms = {
@@ -1139,12 +1146,8 @@ def test_a_standing_names_each_first_event_of_a_shared_second() -> None:
     close, so its standing lists them all as ``before``."""
     from vultron.measure.standing.desiderata import _standing
 
-    standing = _standing(VENDOR_COMPLETION, DesideratumStatus.IN_PLAY)
-    assert standing.before == (
-        EventKind.F,
-        EventKind.P,
-        EventKind.EXIT,
-    )
+    standing = _standing(PUBLIC_COMPLETION, DesideratumStatus.IN_PLAY)
+    assert standing.before == (EventKind.P, EventKind.EXIT)
     assert standing.after is EventKind.CLOSED
 
 
@@ -1152,7 +1155,7 @@ def test_a_standing_refuses_orderings_with_different_second_events() -> None:
     from vultron.measure.baselines import Ordering, OrderingQuery
     from vultron.measure.standing.desiderata import _standing
 
-    two = VENDOR_COMPLETION._replace(
+    two = PUBLIC_COMPLETION._replace(
         query=OrderingQuery(
             (
                 Ordering(Event(EventKind.F, 1), Event(EventKind.P)),

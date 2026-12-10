@@ -160,9 +160,12 @@ def _standing(
 def desiderata_standing(
     scope: ScopeScore | UnscoredScope,
     unobservable: frozenset[CSEvent] = frozenset(),
+    *,
+    deployer: bool = False,
 ) -> tuple[DesideratumStanding, ...]:
     """Each desideratum of a vendor's scope and its status, in the order of
-    :func:`~vultron.measure.baselines.scope_desiderata`.
+    :func:`~vultron.measure.baselines.scope_desiderata`; *deployer* is
+    whether the vendor also deploys, as its score was read.
 
     A desideratum that orders an event in *unobservable* is unknown: the
     sequence reads that event as not yet happened, which the source cannot
@@ -180,7 +183,7 @@ def desiderata_standing(
     """
     terms = _terms(scope)
     standings = []
-    for desideratum in scope_desiderata():
+    for desideratum in scope_desiderata(deployer):
         if ordered_cs_events(desideratum) & unobservable:
             status = DesideratumStatus.UNKNOWN
         elif isinstance(scope, UnscoredScope):
