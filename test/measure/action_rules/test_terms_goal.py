@@ -23,7 +23,6 @@ from pydantic import ValidationError
 from test.measure.action_rules.builders import ACTION_RULES_GROUP, make_rule
 from test.measure.preferences._terms_support import TermsHistory, day
 from vultron.core.states.cs import CS
-from vultron.core.states.cs_invariants import cs_dimensions
 from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -36,6 +35,7 @@ from vultron.measure.action_rules import (
     TERMS_GOAL,
     VENDOR,
     AuthoredRule,
+    MatchStatus,
     PathPreference,
     PointComparison,
     Position,
@@ -52,18 +52,14 @@ from vultron.measure.action_rules import (
 )
 from vultron.measure.action_rules.pages import authored_table_markdown
 from vultron.measure.action_rules.reasons import REJECT_REASON
+from vultron.measure.action_rules.walk import every_role_options
 from vultron.measure.preferences import (
     TermsDecision,
     TermsMark,
     TermsRule,
     path_preferences,
 )
-from vultron.measure.standing import (
-    AllowedOption,
-    cs_options,
-    em_options,
-    rm_options,
-)
+from vultron.measure.standing import AllowedOption
 
 pytestmark = ACTION_RULES_GROUP
 
@@ -116,15 +112,8 @@ class _At(NamedTuple):
 
 def _at(rm: RM, cs: CS, em: EM) -> _At:
     """The one vendor at *rm*, *cs* and *em*, holding every role."""
-    vf, d, pxa = cs_dimensions(cs)
-    return _At(
-        Position(vendor=VENDOR, rm=rm, cs=cs, em=em),
-        (
-            *rm_options(VENDOR, rm, vf, d),
-            *cs_options(VENDOR, cs, rm),
-            *em_options(VENDOR, frozenset(CVDRole), em, pxa),
-        ),
-    )
+    position = Position(vendor=VENDOR, rm=rm, cs=cs, em=em)
+    return _At(position, every_role_options(position))
 
 
 def _check(
@@ -380,25 +369,30 @@ def test_a_decision_is_made_from_the_point_its_view_names() -> None:
 
 @pytest.mark.spec("SHD-06-008")
 def test_a_terms_goal_rule_is_undecided_where_no_dates_are_read() -> None:
-    """A position of the one-vendor walk holds no dates, so every placed
-    terms-goal rule is undecided there, and every other rule is passed
-    over."""
+    """A position of the one-vendor walk holds no dates, so each terms-goal
+    rule that matches there is undecided unless it is misplaced, and every
+    other rule is passed over."""
     rules = authored_rules()
     goals = [r for r in rules if r.preference is _TERMS]
     assert goals
     seen_undecided = set()
     for prefix in walk_prefixes():
+        position = walk_position(prefix)
         comparison = check_position(
-            walk_position(prefix),
-            walk_options(prefix),
-            _EVERY_ROLE,
-            rules,
+            position, walk_options(prefix), _EVERY_ROLE, rules
         )
-        assert all(r.rule in goals for r in comparison.results)
         assert all(
             r.kind is ResultKind.MISPLACED_RULE for r in comparison.results
         )
-        seen_undecided |= {id(r) for r in comparison.undecided if r in goals}
+        misplaced = [id(r.rule) for r in comparison.results]
+        undecided = [id(r) for r in comparison.undecided]
+        matched = [
+            id(r)
+            for r in goals
+            if r.pattern.match(position).status is MatchStatus.MATCHED
+        ]
+        assert sorted(misplaced + undecided) == sorted(matched)
+        seen_undecided |= set(undecided)
     assert seen_undecided == {id(r) for r in goals}
 
 

@@ -34,7 +34,7 @@ from functools import cache
 from types import MappingProxyType
 
 from vultron.core.states.cs import CS, CS_d, CS_vf
-from vultron.core.states.cs_invariants import cs_from_dimensions
+from vultron.core.states.cs_invariants import cs_dimensions, cs_from_dimensions
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
@@ -146,21 +146,26 @@ def walk_position(prefix: CasePrefix) -> Position:
     return Position(vendor=VENDOR, rm=path.rm, cs=cs, em=state.em)
 
 
+def every_role_options(position: Position) -> tuple[AllowedOption, ...]:
+    """Every option the state machines allow *position*'s vendor, RM first,
+    then CS, then EM, for a vendor that holds every role, so every EM option
+    is listed for it."""
+    vf, d, pxa = cs_dimensions(position.cs)
+    vendor = position.vendor
+    return (
+        *rm_options(vendor, position.rm, vf, d),
+        *cs_options(vendor, position.cs, position.rm),
+        *em_options(vendor, frozenset(CVDRole), position.em, pxa),
+    )
+
+
 def walk_options(prefix: CasePrefix) -> tuple[AllowedOption, ...]:
-    """Every option the state machines allow the one vendor at *prefix*,
-    RM first, then CS, then EM.  The vendor holds every role, so every EM
-    option is listed for it.
+    """:func:`every_role_options` for the one vendor at *prefix*.
 
     Raises:
         ValueError: *prefix* holds more than one vendor.
     """
-    position = walk_position(prefix)
-    (path,) = prefix.state.vendors
-    return (
-        *rm_options(VENDOR, position.rm, path.vf, path.d),
-        *cs_options(VENDOR, position.cs, position.rm),
-        *em_options(VENDOR, frozenset(CVDRole), position.em, prefix.state.pxa),
-    )
+    return every_role_options(walk_position(prefix))
 
 
 #: The vendor numbers of the one-vendor model's walks.
@@ -182,6 +187,7 @@ __all__ = [
     "VENDOR",
     "WALK_NUMBERS",
     "case_positions",
+    "every_role_options",
     "open_desiderata",
     "walk_options",
     "walk_position",

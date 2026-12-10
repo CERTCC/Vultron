@@ -74,7 +74,8 @@ class RuleResult(BaseModel):
         kind: The result.
         vendor: The vendor whose position it is.
         rule: The authored rule.
-        proposal: The open proposal a rule with a proposal part matched.
+        proposal: The embargo proposal whose terms mark judges the rule;
+            ``None`` for a result no terms mark gives.
         option: The option the rule's action is here; ``None`` for an action
             that changes no state, or one whose step the state model forces
             next.
@@ -129,8 +130,7 @@ class PointComparison(BaseModel):
     Fields:
         position: The position.
         results: One result for each matching terms-goal rule (once for each
-            open proposal it matches, and for each decision it names made
-            from the point) in rule order.
+            decision it names made from the point) in rule order.
         undecided: Each terms-goal rule undecided here, in rule order
             (SHD-05-003, SHD-06-008).
     """

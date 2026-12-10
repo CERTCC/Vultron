@@ -205,8 +205,8 @@ def taken_option(
     options: Iterable[ScoredOption],
     before: ReachedState,
     after: ReachedState,
-    actor: str | None = None,
-    ungraded: Callable[[ScoredOption], str | None] = lambda _: None,
+    actor: str | None,
+    ungraded: Callable[[ScoredOption], str | None],
     *,
     own_only: bool = False,
 ) -> ScoredOption | None:

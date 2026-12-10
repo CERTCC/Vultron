@@ -1532,8 +1532,9 @@ groups:
       judged first, so a misplaced terms-goal rule stays misplaced.
     verification: >-
       `test/measure/action_rules/test_terms_goal.py::test_a_terms_goal_rule_is_undecided_where_no_dates_are_read`
-      asserts each terms-goal rule is undecided at every point of the one-vendor
-      model, and gives no result there.
+      asserts that at each point of the one-vendor model every terms-goal rule
+      that matches is undecided or misplaced, that no other result is given,
+      and that each terms-goal rule is undecided at some point.
   - id: SHD-06-009
     priority: MUST
     kind: project

@@ -39,7 +39,6 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from vultron.core.states.em import EM_TRIGGER_ROLES, EM_Trigger
 from vultron.core.states.rm import RM_Trigger
 from vultron.enums.roles import CVDRole
-from vultron.measure.action_rules.kinds import resolve_action
 from vultron.measure.action_rules.model import (
     ANY_ROLE,
     AuthoredRule,
@@ -125,15 +124,16 @@ def _rule_results(
     position: Position,
     options: Sequence[AllowedOption],
     roles: _Roles,
-    proposal: str | None,
     terms: TermsReading | None,
 ) -> tuple[RuleResult, ...] | None:
     """*rule*'s results at *position*: one for each decision it names made
     from the point, judged on its terms mark; unscored when the case records
     none.  ``None`` for a placed rule with no *terms*: it is undecided
     (SHD-06-008).  The placement checks come first, so a misplaced rule is
-    misplaced either way."""
-    option, no_state = resolve_action(rule, position)
+    misplaced either way.  A terms-goal rule names an EM option, which no
+    CS event forces, so its action is always that option."""
+    option = rule.option
+    assert option is not None, "a terms-goal rule names an EM option"
 
     def result(kind: ResultKind, **fields: object) -> tuple[RuleResult]:
         return (
@@ -142,18 +142,12 @@ def _rule_results(
                     "kind": kind,
                     "vendor": position.vendor,
                     "rule": rule,
-                    "proposal": proposal,
                     "option": option,
                     **fields,
                 }
             ),
         )
 
-    if option is None:
-        assert no_state is not None, "an action with no option says why"
-        return result(
-            ResultKind.UNSCORED_RULE, reason=f"{no_state}; {_its_reason(rule)}"
-        )
     refusal = _role_refusal(rule, option)
     if refusal is not None:
         return result(ResultKind.MISPLACED_RULE, reason=refusal)
@@ -237,13 +231,10 @@ def check_position(
         )
         if match.status is MatchStatus.UNMATCHED:
             continue
-        for proposal in match.proposals or (None,):
-            found = _rule_results(
-                rule, decision, position, options, roles, proposal, terms
-            )
-            if found is None:
-                undecided.append(rule)
-                break
+        found = _rule_results(rule, decision, position, options, roles, terms)
+        if found is None:
+            undecided.append(rule)
+        else:
             results.extend(found)
     return PointComparison(
         position=position, results=tuple(results), undecided=tuple(undecided)

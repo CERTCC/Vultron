@@ -190,9 +190,9 @@ def test_a_rule_outside_the_numbering_table_is_refused(case: _Case) -> None:
         view.action_rule_rows(comparisons, _NAMES, [])
 
 
-def test_a_result_for_one_open_proposal_names_it() -> None:
-    """A rule with a proposal part matches once for each open proposal, so
-    its row names the proposal (SHD-05-020)."""
+def test_a_result_judged_on_one_proposal_names_it() -> None:
+    """A result judged on one proposal's terms mark names the proposal in
+    its row."""
     rule = _reject(CVDRole.VENDOR)
     result = RuleResult(
         kind=ResultKind.MISPLACED_RULE,

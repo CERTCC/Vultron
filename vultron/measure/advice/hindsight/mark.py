@@ -21,7 +21,9 @@ they speak of options and case advice, and name no issue or future work.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from enum import StrEnum
+from types import MappingProxyType
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -59,10 +61,12 @@ GRADED: frozenset[HindsightMark] = frozenset(
 )
 
 #: Each goal-by-goal verdict's mark.
-VERDICT_MARKS: dict[Verdict, HindsightMark] = {
-    Verdict.NOT_BEATEN: HindsightMark.NOT_BEATEN,
-    Verdict.BEATEN: HindsightMark.BEATEN,
-}
+VERDICT_MARKS: Mapping[Verdict, HindsightMark] = MappingProxyType(
+    {
+        Verdict.NOT_BEATEN: HindsightMark.NOT_BEATEN,
+        Verdict.BEATEN: HindsightMark.BEATEN,
+    }
+)
 
 NO_STATE_CHANGE = "The entry changes no state."
 """Why a note or an invitation to the case grades nothing."""

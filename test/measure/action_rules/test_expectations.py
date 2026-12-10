@@ -350,14 +350,18 @@ def test_the_end_the_embargo_rule_is_not_checked_on_a_desideratum() -> None:
 
 @pytest.mark.spec("SHD-05-013")
 def test_the_checks_change_no_authored_rule() -> None:
-    """The expectation check, with a failure among its results, and the
-    terms check over a live case leave the authored table as it was."""
+    """The expectation check over the authored table, and over a table
+    whose rules lose their blind-spot citations so that it fails, and the
+    terms check over a live case, leave every rule they read as it was."""
     authored = authored_rules()
     before = copy.deepcopy(authored)
+    check_expectations(authored, walk_prefixes())
     uncited = [r.model_copy(update={"blind_spot": None}) for r in authored]
+    uncited_before = copy.deepcopy(uncited)
     assert suite_failures(check_expectations(uncited, walk_prefixes()))
     check_case(case_standing(two_vendors_ledger().case_ledger()), authored)
-    assert authored_rules() == before
+    assert (authored, authored_rules()) == (before, before)
+    assert uncited == uncited_before
 
 
 @pytest.mark.spec("CEH-10-004")
