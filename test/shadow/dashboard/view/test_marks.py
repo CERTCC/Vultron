@@ -285,16 +285,23 @@ def test_a_beaten_line_names_each_option_that_beat_it_and_where() -> None:
 
 
 @pytest.mark.spec("SHD-09-025")
-def test_a_beating_defensive_publication_reads_in_words() -> None:
-    """A published mitigation that beat a step, which no listed option
-    makes, reads as its fact in words, not its code (ADR-0228)."""
+@pytest.mark.parametrize(
+    ("event", "words"),
+    [("Mpub", "Mitigation Published"), ("P", "Public Awareness")],
+)
+def test_a_beating_shared_event_no_listed_option_makes_reads_in_words(
+    event: str, words: str
+) -> None:
+    """A shared event that beat a step, which no listed option makes, such
+    as a published mitigation (ADR-0228), reads as its fact in words, not
+    its code."""
     goals = StepGoals(
         verdict=Verdict.BEATEN,
-        beaten_by=(BeatingOption(event="Mpub", better_on=(_MET,)),),
+        beaten_by=(BeatingOption(event=event, better_on=(_MET,)),),
     )
     mark = _marked(mark=HindsightMark.BEATEN, option=_RM_ACCEPT, goals=goals)
     note = view.goals_note(mark, NAMES)
-    assert note.startswith("beaten by Mitigation Published, better on")
+    assert note.startswith(f"beaten by {words}, better on")
 
 
 def test_a_line_with_no_goal_by_goal_grade_shows_none() -> None:

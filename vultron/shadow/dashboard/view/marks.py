@@ -149,13 +149,15 @@ def trade_text(goals: StepGoals, names: Mapping[str, str]) -> str:
 
 
 def _unlisted_text(event: str) -> str:
-    """A beating option no listed option makes, by its event: a shared
-    event, such as a published mitigation, in words; a vendor's event as
+    """A beating option no listed option makes, by its event: any shared
+    :class:`~vultron.measure.baselines.EventKind`, such as a published
+    mitigation or public awareness, in words; a vendor-indexed event as
     its code, such as ``F_2``."""
     try:
-        return DESIDERATUM_EVENT_LABELS[EventKind(event)]
-    except ValueError, KeyError:
+        kind = EventKind(event)
+    except ValueError:
         return event
+    return DESIDERATUM_EVENT_LABELS[kind]
 
 
 def _beating_text(beating: BeatingOption, names: Mapping[str, str]) -> str:

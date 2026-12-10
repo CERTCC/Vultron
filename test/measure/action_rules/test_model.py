@@ -15,6 +15,7 @@
 """The action-rule model and the authored table (ADR-0235, SHD-05-001 to SHD-05-006;
 the carry-over of each source pair is in test_covered.py)."""
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -56,6 +57,7 @@ from vultron.measure.action_rules import (
     cs_action_pairs,
     defense_goals,
     machine_of,
+    model as action_rules_model,
     rule_label,
     rule_number,
     trigger_of,
@@ -388,6 +390,23 @@ def test_a_defense_option_serves_each_desideratum_its_facts_are_left_of() -> (
     assert defense_goals("defense.publish_detection") == ("Dtpub≺A",)
     with pytest.raises(KeyError):
         defense_goals("cs.public_becomes_aware")
+
+
+def test_a_desideratum_a_defense_fact_leads_twice_is_named_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A desideratum with two orderings that each put the option's fact on
+    the left is one desideratum the option serves, named once, since a rule
+    refuses a desideratum named twice."""
+    first = SimpleNamespace(kind=EventKind.MITIGATION_PUBLISHED)
+    ordering = SimpleNamespace(firsts=(first,))
+    twice = SimpleNamespace(
+        query=SimpleNamespace(orderings=(ordering, ordering))
+    )
+    monkeypatch.setattr(
+        action_rules_model, "case_advice_desiderata", lambda: {"Mpub≺X": twice}
+    )
+    assert defense_goals("defense.publish_mitigation") == ("Mpub≺X",)
 
 
 @pytest.mark.spec("SHD-05-004")

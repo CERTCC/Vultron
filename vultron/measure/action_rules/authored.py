@@ -24,9 +24,8 @@ behind each rule are the user's, rule by rule, on #6676 (D1 to D17 there):
   rule is one expectation, never split at P, and names the desiderata its
   fact serves (:func:`~.model.defense_goals`).  A public exploit makes the
   public aware, but that is not a publication (D10), so every publication
-  rule names its member of
-  ``Actions`` and its kind is read, position by position: whether it
-  is the option ``cs.public_becomes_aware``.
+  rule names its member of ``Actions`` and its kind is read, position by
+  position: whether it is the option ``cs.public_becomes_aware``.
 * A rule suggests and never forbids, so a costly rule, such as publishing
   before the vendor is aware, stays (D2).
 * The Vulnerabilities Equities Process pair does not carry over (D3).
