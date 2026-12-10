@@ -5,7 +5,8 @@ kind: guidance
 description: >
   Rules for working with the CVD case state: where the CS rules, the CVD
   action rules, the authored action rules and the rules the desiderata cover
-  live and the legacy reference model's status, which dimensions are per-participant versus per-case,
+  live and the legacy reference model's status, which dimensions are
+  per-participant versus per-case,
   role-gated VF/D writes, the two v→V drive paths, the d→D causal gate,
   append-only status history, the same-write
   promotion out of an ephemeral state, and why the compound CS enum stays.

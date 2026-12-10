@@ -190,6 +190,18 @@ def test_a_rule_that_fails_or_never_shows_a_desideratum_is_not_covered() -> (
 
 
 @pytest.mark.spec("SHD-05-044")
+def test_a_covered_rule_that_fails_one_position_is_not_covered() -> None:
+    """A covered rule cites no blind spot, so its one way to break the
+    claim is a plain failure: one is enough, whatever else meets."""
+    covered = covered_rules()[0]
+    results = _results_of(covered)
+    met = next(r for r in results if r.outcome is Outcome.MET)
+    failed = met.model_copy(update={"outcome": Outcome.FAILED})
+    assert is_covered(covered.desiderata, results)
+    assert not is_covered(covered.desiderata, [*results, failed])
+
+
+@pytest.mark.spec("SHD-05-044")
 def test_the_covered_results_come_from_the_expectation_check() -> None:
     rules = [c.rule for c in covered_rules()]
     assert covered_results() == check_expectations(rules, walk_prefixes())

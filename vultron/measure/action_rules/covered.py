@@ -49,7 +49,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from vultron.core.scoring.potential_actions import Actions
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
-from vultron.measure.action_rules.authored import NON_VENDOR
+from vultron.measure.action_rules.authored import NON_VENDOR, VENDOR_ROLE
 from vultron.measure.action_rules.carry import carry
 from vultron.measure.action_rules.expectations import (
     ExpectationResult,
@@ -111,7 +111,6 @@ class CoveredRule(BaseModel):
         return self.rule.desiderata
 
 
-_VENDOR = frozenset({CVDRole.VENDOR})
 _DEPLOYER = frozenset({CVDRole.DEPLOYER})
 _FIX_GATE = frozenset({RM.ACCEPTED, RM.DEFERRED})
 
@@ -146,7 +145,7 @@ def covered_rules() -> tuple[CoveredRule, ...]:
                 "Vfd...",
                 a.CREATE_FIX,
                 action="cs.fix_is_ready",
-                roles=_VENDOR,
+                roles=VENDOR_ROLE,
                 cs="Vfdpx.",
                 rm=_FIX_GATE,
                 reason="Defense",
@@ -156,7 +155,7 @@ def covered_rules() -> tuple[CoveredRule, ...]:
                 "Vfd...",
                 a.CREATE_FIX,
                 action="cs.fix_is_ready",
-                roles=_VENDOR,
+                roles=VENDOR_ROLE,
                 cs="VfdP..",
                 rm=_FIX_GATE,
                 reason="Defense",
@@ -167,7 +166,7 @@ def covered_rules() -> tuple[CoveredRule, ...]:
                 "VFd...",
                 a.DEPLOY_FIX,
                 action="cs.fix_is_deployed",
-                roles=_VENDOR,
+                roles=VENDOR_ROLE,
                 cs="VFdpx.",
                 rm=_FIX_GATE,
                 reason="Defense",

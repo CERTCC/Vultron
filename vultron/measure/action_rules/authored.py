@@ -97,7 +97,8 @@ NOT_THE_OWNER: frozenset[CVDRole] = frozenset(
 """The roles that ask the case owner to end an embargo rather than end it."""
 
 _OWNER: frozenset[CVDRole] = frozenset({CVDRole.CASE_OWNER})
-_VENDOR: frozenset[CVDRole] = frozenset({CVDRole.VENDOR})
+VENDOR_ROLE: frozenset[CVDRole] = frozenset({CVDRole.VENDOR})
+"""The vendor alone."""
 
 _IN_FORCE = frozenset(EM_EMBARGO_ACTIVE)
 _NOT_STARTED = frozenset({EM.NONE, EM.PROPOSED})
@@ -211,7 +212,7 @@ def _embargo_options(em: EM) -> list[AuthoredRule]:
             source,
             negotiate,
             action="pec.agree",
-            roles=_VENDOR,
+            roles=VENDOR_ROLE,
             em=at,
             proposal=_INVITED,
             reason=f"Coordination: agree to the {what}; {UNSCORED_ANSWER}",
@@ -221,7 +222,7 @@ def _embargo_options(em: EM) -> list[AuthoredRule]:
             source,
             negotiate,
             action="pec.decline",
-            roles=_VENDOR,
+            roles=VENDOR_ROLE,
             em=at,
             proposal=_INVITED,
             reason=decline_reason(what),
@@ -300,7 +301,7 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             "vfdP..",
             a.PAY_ATTENTION_TO_PUBLIC_REPORTS,
             action="cs.vendor_becomes_aware",
-            roles=_VENDOR,
+            roles=VENDOR_ROLE,
             reason="SA",
             desiderata=("V≺X", "V≺A"),
         ),
