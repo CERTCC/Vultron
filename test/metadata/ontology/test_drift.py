@@ -27,7 +27,6 @@ from rdflib.plugins.parsers.notation3 import BadSyntax
 from vultron.metadata.base import repo_root
 from vultron.metadata.file_loading import MetadataLoadErrors, display_path
 from vultron.metadata.ontology.drift import (
-    _bad_syntax_line,
     declared_vultron_terms,
     generated_paths,
     hand_written_drift,
@@ -36,6 +35,7 @@ from vultron.metadata.ontology.drift import (
     parse_ontology,
     rdf_files,
 )
+from vultron.metadata.ontology.drift.rdf import _bad_syntax_line
 from vultron.metadata.ontology.layer import ONTOLOGY_IRI
 from vultron.metadata.ontology.sync import GENERATED_LAYERS
 from vultron.metadata.ontology.turtle import VULTRON
