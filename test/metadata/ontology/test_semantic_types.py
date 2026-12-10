@@ -104,6 +104,17 @@ def test_the_layer_declares_each_registry_semantic_type(graph: Graph) -> None:
     }
 
 
+def test_every_message_semantics_value_is_a_semantic_type(
+    graph: Graph,
+) -> None:
+    """The registry recognizes every ``MessageSemantics`` value, so the
+    layer declares each one."""
+    declared = set(graph.subjects(RDF.type, VULTRON.SemanticType))
+    assert {VULTRON[str(member.value)] for member in MessageSemantics} == (
+        declared
+    )
+
+
 @pytest.mark.parametrize(
     "entry",
     [e for e in SEMANTIC_REGISTRY if e.pattern is not None],
@@ -176,6 +187,8 @@ def test_a_ledger_position_read_requires_its_ledger_position(
         assert list(graph.objects(node, VULTRON.requiresProperty)) == [
             VULTRON.ledgerPosition
         ]
+        excluded = list(graph.objects(node, VULTRON.objectExcludesProperty))
+        assert excluded == [AS["items"]]
 
 
 def test_a_to_constraint_is_written_like_the_other_fields() -> None:

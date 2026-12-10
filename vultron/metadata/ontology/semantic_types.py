@@ -131,6 +131,11 @@ _PROPERTIES: dict[str, tuple[URIRef, str]] = {
         OWL.ObjectProperty,
         "A wire property the activity must carry for the pattern to match.",
     ),
+    "objectExcludesProperty": (
+        OWL.ObjectProperty,
+        "A property the activity's object must not carry for the pattern"
+        " to match.",
+    ),
 }
 
 #: Every type value a pattern may name that is an ActivityStreams term.
@@ -231,8 +236,10 @@ def _ledger_position_constraint(
     writer: _PatternWriter, node: BNode, pattern: ActivityPattern
 ) -> None:
     """A ``Read`` of a case's ledger is a position statement only when it
-    carries a ``ledgerPosition`` (SYNC-17-001)."""
+    carries a ``ledgerPosition`` (SYNC-17-001), and its ledger lists no
+    ``items``: the ledger is named by its identity alone (ADR-0204)."""
     writer.graph.add((node, VULTRON.requiresProperty, VULTRON.ledgerPosition))
+    writer.graph.add((node, VULTRON.objectExcludesProperty, AS["items"]))
 
 
 def _excluded_objects_constraint(

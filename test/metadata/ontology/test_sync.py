@@ -175,3 +175,14 @@ def test_the_write_command_reports_nothing_to_write(
     monkeypatch.setattr(sync, "write_ontology", lambda: [])
     cli.main(["--write"])
     assert "already in sync" in capsys.readouterr().out
+
+
+def test_the_command_re_raises_a_missing_module_other_than_rdflib(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only a missing rdflib is the group's fix; anything else is a bug."""
+    monkeypatch.setitem(sys.modules, "vultron.metadata.ontology.sync", None)
+    monkeypatch.delattr(ontology_package, "sync")
+    with pytest.raises(ModuleNotFoundError) as raised:
+        cli.main(["--check"])
+    assert raised.value.name == "vultron.metadata.ontology.sync"

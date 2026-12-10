@@ -75,6 +75,45 @@ def test_render_does_not_depend_on_blank_node_labels() -> None:
     assert first == second
 
 
+def _twins(order: list[int]) -> Graph:
+    """Blank nodes with the same content under one subject, added in
+    *order*; canonical labelling must still keep them apart."""
+    graph = new_graph()
+    nodes = [BNode() for _ in order]
+    for index in order:
+        graph.add((VULTRON.subject, VULTRON.part, nodes[index]))
+        graph.add((nodes[index], RDFS.label, Literal("same")))
+    return graph
+
+
+def test_blank_nodes_with_the_same_content_stay_apart_and_stable() -> None:
+    first = render_turtle(_twins([0, 1, 2]), header=[])
+    assert first == render_turtle(_twins([2, 0, 1]), header=[])
+    parsed = Graph().parse(data=first, format="turtle")
+    assert len(list(parsed.objects(VULTRON.subject, VULTRON.part))) == 3
+
+
+def _cycle(reverse: bool) -> Graph:
+    """Two blank nodes that name each other."""
+    graph = new_graph()
+    left, right = BNode(), BNode()
+    triples = [
+        (VULTRON.subject, VULTRON.part, left),
+        (left, VULTRON.next, right),
+        (right, VULTRON.next, left),
+        (right, RDFS.label, Literal("right")),
+    ]
+    for triple in reversed(triples) if reverse else triples:
+        graph.add(triple)
+    return graph
+
+
+def test_a_blank_node_cycle_renders_stably() -> None:
+    first = render_turtle(_cycle(reverse=False), header=[])
+    assert first == render_turtle(_cycle(reverse=True), header=[])
+    assert len(Graph().parse(data=first, format="turtle")) == 4
+
+
 def test_an_empty_header_writes_no_blank_first_line() -> None:
     assert render_turtle(_graph(_TRIPLES), header=[]).startswith("@prefix ")
 

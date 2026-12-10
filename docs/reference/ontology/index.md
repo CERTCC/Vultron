@@ -5,15 +5,27 @@ stakeholder_type: [project-contributor]
 # Ontology
 
 The Vultron repository carries a set of [Web Ontology Language (OWL)](https://www.w3.org/TR/owl2-overview/){:target="_blank"} files under `ontology/`.
-They were written while translating the formal Vultron protocol message types onto the ActivityStreams 2.0 (AS2) vocabulary.
-No part of the prototype reads them, and no published Vultron artifact depends on them.
-[ADR-0238](../../adr/0238-the-ontology-is-the-map-between-vultrons-protocol-and-outside-systems-generated-from-the-code-where-the-code-defines-it.md) makes the ontology a maintained product again: the map between Vultron's protocol and outside systems, generated from the code where the code defines it.
-These files are reference input for that rewrite, and the files the rewrite generates replace them.
-Until the generated files exist, the files stay in the repository at `ontology/` and are not published on this site.
+[ADR-0238](../../adr/0238-the-ontology-is-the-map-between-vultrons-protocol-and-outside-systems-generated-from-the-code-where-the-code-defines-it.md) makes the ontology a maintained product: the map between Vultron's protocol and outside systems, generated from the code where the code defines it.
+The first generated layers exist, and the other layers follow.
+The files written in 2023 and 2024, while the formal message types were translated onto the ActivityStreams 2.0 (AS2) vocabulary, are reference input for the rewrite, and the generated layers replace them.
+No part of the prototype reads either set at runtime.
+Until every generated layer exists, the ontology is not published on this site.
 
 {% include-markdown "../../includes/not_normative.md" %}
 
-## The files
+## The generated files
+
+| File | Subject |
+|---|---|
+| `vultron.ttl` | The entry file: imports every generated layer, so opening it in Protégé loads the whole ontology |
+| `vultron-wire-terms.ttl` | Every Vultron type and property term the JSON-LD context declares, and nothing else |
+| `vultron-semantic-types.ttl` | Each semantic type the semantic registry recognizes, with the AS2 activity pattern that carries it |
+| `catalog-v001.xml` | The Protégé catalog: resolves each import to its file in this directory |
+
+`uv run --group ontology ontology --write` regenerates them, and `uv run --group ontology ontology --check` fails when a committed file differs from a fresh generation.
+Do not edit them by hand.
+
+## The 2024 files
 
 | File | Subject |
 |---|---|
@@ -24,14 +36,14 @@ Until the generated files exist, the files stay in the repository at `ontology/`
 | `rfc2119.ttl` | The requirement keywords of RFC 2119 |
 
 The last two model generic concepts rather than Vultron ones.
-The directory also holds the W3C ActivityStreams vocabulary that the Vultron files import, `vulspolicy.ttl` — an unnamed draft that nothing imports — and the catalog and properties files the Protégé editor writes.
+The directory also holds the W3C ActivityStreams vocabulary that the 2024 files import and `vulspolicy.ttl`, an unnamed draft that nothing imports.
 
 ## Declared namespaces
 
-The Vultron files declare namespaces under `http://www.cert.org/ns/`, such as `http://www.cert.org/ns/vultron_protocol#`.
+The 2024 files declare namespaces under `http://www.cert.org/ns/`, such as `http://www.cert.org/ns/vultron_protocol#`.
 That prefix does not resolve.
 It also differs from the namespace the JavaScript Object Notation for Linked Data (JSON-LD) vocabulary declares, `https://certcc.github.io/Vultron/ns#`.
-ADR-0238 retires the `http://www.cert.org/ns/` namespaces: the rewritten ontology uses `https://certcc.github.io/Vultron/ns#`.
+ADR-0238 retires the `http://www.cert.org/ns/` namespaces: the generated layers use `https://certcc.github.io/Vultron/ns#`.
 
 ## What carries the mapping
 

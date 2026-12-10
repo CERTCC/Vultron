@@ -66,6 +66,8 @@ class CreateReportReceivedUseCase:
 6. A message the CASE_MANAGER sends outside the ledger gets an arrival-order row in
    `docs/topics/case_lifecycle/case_ledger_sync.md` (SYNC-19-001); if it can race its
    entries, add it to `test/core/use_cases/received/test_arrival_order.py`.
+7. Run `uv run --group ontology ontology --write` and commit the regenerated
+   semantic-type layer; `ontology --check` fails until you do (ADR-0238).
 
 ---
 

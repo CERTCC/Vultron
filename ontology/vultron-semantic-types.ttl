@@ -463,6 +463,10 @@ vultron:invite_to_embargo_on_case a owl:NamedIndividual,
             vultron:targetType [ a owl:Class ;
                     owl:unionOf ( as:Application as:Group as:Organization as:Person as:Service ) ] ] .
 
+vultron:objectExcludesProperty a owl:ObjectProperty ;
+    rdfs:label "objectExcludesProperty" ;
+    rdfs:comment "A property the activity's object must not carry for the pattern to match." .
+
 vultron:objectForm a owl:DatatypeProperty ;
     rdfs:label "objectForm" ;
     rdfs:comment "The form a pattern requires of the activity's object: a previewed reference or a whole object (SE-01-009)." .
@@ -591,6 +595,7 @@ vultron:read_case_ledger a owl:NamedIndividual,
     vultron:pattern [ a vultron:ActivityPattern ;
             vultron:activityType as:Read ;
             vultron:contextType vultron:VulnerabilityCase ;
+            vultron:objectExcludesProperty as:items ;
             vultron:objectType as:OrderedCollection ;
             vultron:requiresProperty vultron:ledgerPosition ] .
 

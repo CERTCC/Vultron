@@ -29,13 +29,13 @@ from typing import Any
 import pytest
 import yaml
 
+from test.ci._dockerfile import DOCKERFILE, lineage, stages
 from test.ci._workflows import REPO_ROOT, load_workflow, workflow_files
 from vultron.metadata.ontology import ONTOLOGY_GROUP
 from vultron.metadata.planning.pyright_changed import PYRIGHT_ARGV
 from vultron.metadata.planning.targeted_tests.selection import PYTEST_BASE
 
 _SETUP_ACTION = "./.github/actions/setup-python-uv"
-_DOCKERFILE = REPO_ROOT / "docker" / "Dockerfile"
 _GROUP_ARGS = ["--group", ONTOLOGY_GROUP]
 _RUNS_PYTHON_CHECKS = re.compile(r"\buv run (?:[^\n]*\s)?(?:pytest|pyright)\b")
 
@@ -103,35 +103,63 @@ def test_every_job_that_runs_tests_or_pyright_installs_the_group(
         )
 
 
-def _stage_syncs() -> dict[str, list[list[str]]]:
-    """Each Dockerfile stage's ``uv sync`` commands, as argument lists."""
-    stages: dict[str, list[list[str]]] = {}
-    current = ""
-    text = _DOCKERFILE.read_text().replace("\\\n", " ")
-    for line in text.splitlines():
-        if match := re.match(r"FROM\s+\S+\s+AS\s+(\S+)", line.strip(), re.I):
-            current = match.group(1)
-            stages[current] = []
-        elif line.strip().startswith("RUN") and "uv sync" in line:
-            command = line.split("uv sync", 1)[1].split("&&", 1)[0]
-            stages[current].append(shlex.split(command))
-    return stages
+#: The stage every deployed image builds on (``docker/Dockerfile``).
+_DEPLOYED_BASE = "dependencies"
+
+
+def _syncs(lines: list[str]) -> list[list[str]]:
+    """The arguments of each ``uv sync`` in a stage's instruction lines."""
+    return [
+        shlex.split(line.split("uv sync", 1)[1].split("&&", 1)[0])
+        for line in lines
+        if line.startswith("RUN") and "uv sync" in line
+    ]
+
+
+def _parsed() -> dict[str, tuple[str, list[str]]]:
+    return stages(DOCKERFILE.read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize("stage", ["test", "dev"])
 def test_the_test_and_dev_images_install_the_group(stage: str) -> None:
-    syncs = _stage_syncs()
-    assert stage in syncs, sorted(syncs)
-    assert syncs[stage]
-    assert all(_names_the_group(s) for s in syncs[stage])
+    parsed = _parsed()
+    assert stage in parsed, sorted(parsed)
+    syncs = _syncs(parsed[stage][1])
+    assert syncs
+    assert all(_names_the_group(sync) for sync in syncs)
 
 
 @pytest.mark.spec("IMPLTS-06-003")
-def test_the_deployed_image_runs_a_plain_sync() -> None:
-    """Every deployed stage builds on ``dependencies``, whose sync must not
-    name the group, so rdflib reaches no deployed container."""
-    syncs = _stage_syncs()["dependencies"]
-    assert syncs == [["--frozen"]]
+def test_the_deployed_base_runs_a_plain_sync() -> None:
+    """The stage every deployed image builds on syncs the defaults only."""
+    assert _syncs(_parsed()[_DEPLOYED_BASE][1]) == [["--frozen"]]
+
+
+def _deployed_stages() -> list[str]:
+    parsed = _parsed()
+    return sorted(
+        name for name in parsed if _DEPLOYED_BASE in lineage(parsed, name)
+    )
+
+
+def test_the_deployed_stage_scan_finds_the_deployed_images() -> None:
+    """A scan that finds no stage would pass vacuously (DF-09-009)."""
+    assert {"api-dev", "demo", "docs"} <= set(_deployed_stages())
+
+
+@pytest.mark.spec("IMPLTS-06-003")
+@pytest.mark.parametrize("stage", _deployed_stages())
+def test_no_deployed_image_installs_the_group(stage: str) -> None:
+    """No stage built on the deployed base names the group, in its own
+    instructions or any it inherits, so rdflib reaches no container."""
+    parsed = _parsed()
+    named = [
+        f"{ancestor}: uv sync {' '.join(sync)}"
+        for ancestor in lineage(parsed, stage)
+        for sync in _syncs(parsed[ancestor][1])
+        if _names_the_group(sync)
+    ]
+    assert not named, named
 
 
 def test_the_local_gate_and_pyright_install_the_group() -> None:
