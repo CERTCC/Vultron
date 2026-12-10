@@ -31,10 +31,12 @@ from vultron.core.states.participant_embargo_consent import (
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules import (
+    FORCED_STEP,
     NO_STATE_CHANGE,
     OPEN_BLIND_SPOTS,
     AuthoredRule,
     ConsentReading,
+    Machine,
     MatchStatus,
     Position,
     ProposalConsent,
@@ -45,6 +47,7 @@ from vultron.measure.action_rules import (
     changes_state,
     expectations,
     good_practices,
+    machine_of,
     matching_practices,
     reads_unobservable,
     resolve_action,
@@ -54,7 +57,11 @@ from vultron.measure.action_rules.expectations import (
     OptionNotAllowed,
     walk_step,
 )
-from vultron.measure.action_rules.verdicts import walk_position, walk_prefixes
+from vultron.measure.action_rules.walk import (
+    walk_options,
+    walk_position,
+    walk_prefixes,
+)
 from vultron.measure.standing.joint import CasePrefix, NoJointStep
 
 pytestmark = ACTION_RULES_GROUP
@@ -305,3 +312,84 @@ def test_a_practice_that_reads_an_unobservable_event_is_not_listed() -> None:
     )
     assert not [r for r in hidden if r.action is Actions.MONITOR_FOR_ATTACKS]
     assert hidden
+
+
+# --- SHD-05-024: an event that has happened makes a no-state action ---
+
+_EXTENSION = Position(
+    vendor="https://example.org/actors/vendor",
+    rm=RM.ACCEPTED,
+    cs=CS.VFdpxa,
+    em=EM.ACTIVE,
+)
+
+
+def _at(cs: CS, em: EM = EM.NONE) -> Position:
+    return _EXTENSION.model_copy(update={"cs": cs, "em": em})
+
+
+@pytest.mark.spec("SHD-05-024")
+def test_a_publication_after_p_changes_no_state_and_before_p_is_the_p_option() -> (
+    None
+):
+    rule = make_rule(action=Actions.PUBLISH_VULNERABILITY, desiderata=("P≺X",))
+    assert resolve_action(rule, _at(CS.VFdPxa)) == (None, NO_STATE_CHANGE)
+    assert resolve_action(rule, _EXTENSION) == (
+        "cs.public_becomes_aware",
+        None,
+    )
+
+
+# --- SHD-05-030: a rule joined to a forced step is not measured (D19) ---
+
+
+@pytest.mark.spec("SHD-05-030")
+def test_a_publication_where_an_exploit_forces_awareness_is_not_joined() -> (
+    None
+):
+    rule = make_rule(action=Actions.PUBLISH_VULNERABILITY, desiderata=("P≺A",))
+    assert resolve_action(rule, _at(CS.VFdpXa)) == (None, FORCED_STEP)
+
+
+@pytest.mark.spec("SHD-05-030")
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {
+            "action": "cs.vendor_becomes_aware",
+            "roles": frozenset({CVDRole.VENDOR}),
+        },
+        {
+            "action": Actions.NOTIFY_VENDOR,
+            "roles": frozenset({CVDRole.REPORTER}),
+        },
+        {"action": Actions.PAY_ATTENTION_TO_PUBLIC_REPORTS},
+    ],
+    ids=["named-option", "notify-vendor", "pay-attention"],
+)
+def test_a_rule_joined_to_a_step_the_model_forces_is_not_measured(
+    fields: dict[str, object],
+) -> None:
+    """At ``vfdP..`` the vendor becomes aware next whatever anyone does, so
+    a rule for that step is joined to no option."""
+    rule = make_rule(desiderata=("V≺X",), **fields)
+    position = Position(
+        vendor=_EXTENSION.vendor, rm=RM.START, cs=CS.vfdPxa, em=EM.NONE
+    )
+    assert resolve_action(rule, position) == (None, FORCED_STEP)
+
+
+# --- SHD-05-005: an option a rule names is one the case can open ---
+
+
+@pytest.mark.spec("SHD-05-005")
+def test_each_authored_option_is_an_option_case_advice_can_list() -> None:
+    listed = {o.name for p in walk_prefixes() for o in walk_options(p)}
+    for rule in authored_rules():
+        option = rule.option
+        if option is None:
+            continue
+        if machine_of(option) is Machine.PEC:
+            # Case advice has no PEC options yet (#6677): named by its trigger.
+            continue
+        assert option in listed, rule

@@ -27,7 +27,14 @@ from vultron.core.models.events.status import (
     AddParticipantStatusToParticipantReceivedEvent,
 )
 from vultron.core.models.participant_status import ParticipantStatus
-from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
+from vultron.core.states.cs import (
+    CS_d,
+    CS_pxa,
+    CS_vf,
+    D_Trigger,
+    PXA_Trigger,
+    VF_Trigger,
+)
 from vultron.core.use_cases.received.status import (
     AddCaseStatusToCaseReceivedUseCase,
     AddParticipantStatusToParticipantReceivedUseCase,
@@ -35,11 +42,13 @@ from vultron.core.use_cases.received.status import (
 from vultron.enums.roles import CVDRole
 from vultron.semantic_registry._entry import SemanticEntry
 from vultron.semantic_registry._occasion import (
+    DeclaredTransition,
     FieldValue,
     HowToGuide,
     MessagePage,
     Occasion,
     ProtocolShorthand,
+    WhoseState,
 )
 from vultron.wire.as2.extractor import (
     AddCaseStatusToCasePattern,
@@ -121,6 +130,14 @@ _CASE_PXA_NOTES = (
 )
 
 
+#: The public-state trigger each P/X/A message is named for.
+_PXA_TRIGGER: dict[CS_pxa, PXA_Trigger] = {
+    CS_pxa.Pxa: PXA_Trigger.P,
+    CS_pxa.PXa: PXA_Trigger.X,
+    CS_pxa.pxA: PXA_Trigger.A,
+}
+
+
 @dataclass(frozen=True)
 class _PxaForm:
     """What tells one wire form of the P/X/A messages apart from the other:
@@ -167,7 +184,12 @@ def _pxa_occasion(
     pxa: CS_pxa,
     shorthand: ProtocolShorthand,
 ) -> Occasion:
-    """An occasion for the P/X/A message *pxa* in the wire form *form*."""
+    """An occasion for the P/X/A message *pxa* in the wire form *form*.
+
+    Either form moves the case's public state under the trigger *pxa* is
+    named for (ADR-0162): the CASE_MANAGER's case status records the move,
+    and a participant's observation is adopted into the case's state.
+    """
     return Occasion(
         when=form.when[pxa],
         anchor=anchor,
@@ -184,6 +206,11 @@ def _pxa_occasion(
         howto=form.howto,
         shorthand=shorthand,
         notes=form.notes,
+        transitions=(
+            DeclaredTransition(
+                trigger=_PXA_TRIGGER[pxa], whose=WhoseState.CASE
+            ),
+        ),
     )
 
 
@@ -250,6 +277,11 @@ ENTRIES: list[SemanticEntry] = [
             Occasion(
                 when="a Vendor becomes aware of the vulnerability",
                 anchor="vendor-awareness",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=VF_Trigger.V, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 description=(
                     "Announces that the report has reached the Vendor whose "
@@ -268,6 +300,11 @@ ENTRIES: list[SemanticEntry] = [
             Occasion(
                 when="a Vendor has a fix ready",
                 anchor="fix-readiness",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=VF_Trigger.F, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 description=(
                     "Announces that the Vendor whose status history is the"
@@ -286,6 +323,11 @@ ENTRIES: list[SemanticEntry] = [
             Occasion(
                 when="a Deployer has deployed the fix",
                 anchor="fix-deployed",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=D_Trigger.D, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 description=(
                     "Announces that the Deployer whose status history is "

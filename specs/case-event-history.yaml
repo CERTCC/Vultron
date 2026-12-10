@@ -9,9 +9,9 @@ description: >-
   the per-participant case-state sequences it projects, the data-gap labels it
   carries, and test requirements. The measures computed from the history are research
   material and are not specified here, except the path preferences of CEH-08 and
-  CEH-09 and the reading of an ordering desideratum of CEH-10. Each `verification:`
-  field states the criterion a test must meet; the implementation
-  names the test that meets it.
+  CEH-09, the reading of an ordering desideratum of CEH-10 and the benchmark profiles
+  of CEH-11. Each `verification:` field states the criterion a test must meet; the
+  implementation names the test that meets it.
 scope:
 - prototype
 tags:
@@ -1031,23 +1031,32 @@ groups:
     kind: project
     adr:
     - ADR-0226
+    - ADR-0236
     statement: >-
       The layer MUST keep every public-state observation beside the events. An
       observation is a basis a status states, or a flag a status raises with no basis
-      that its author had not raised before. Each is kept once per author, signal and
-      basis. It carries its author, its entry's log index and clocks, and the embargo in
-      force before that entry.
+      that its author had not raised before. Each is kept once per author, own
+      account or not, signal and basis. It carries its author, whether it is
+      the author's own account (a participant status of the author's, in an
+      entry the author sent), its entry's log index and clocks, and the
+      embargo in force before that entry.
     rationale: >-
       A participant's status is ledgered on receipt, before any adoption, and a
       basis is its sender's observation, kept beside the others (RSH-09-016,
       SDO-03-014). A breach needs the embargo in force when it arrived. A flag
       an author already raised, or a basis its reporter restates, says nothing
-      new. An adopted case status relays the
-      reporter's basis (RSH-09-018), so its author is the CASE_MANAGER relaying it.
+      new. An adopted case status relays the reporter's basis (RSH-09-018), so
+      its author is the CASE_MANAGER, and a status another actor sent naming a
+      participant is not that participant's account: only its own status, in
+      an entry it sent, is (ADR-0236).
     verification: >-
       `test/measure/history/test_public_state_basis.py::test_every_basis_and_every_flag_raised_with_none_is_an_observation`
       asserts a sender's basis, a status raising P with none, and the adoption's
-      basis are all kept with their authors and embargo;
+      basis are all kept with their authors and embargo, and that only the
+      adoption's is not its author's own account;
+      `test/measure/history/test_public_state_basis.py::test_a_case_status_basis_does_not_hide_its_authors_own_account`
+      asserts a case status's basis does not hide the same basis in its
+      author's own status;
       `test/measure/history/test_public_state_basis.py::test_a_flag_already_raised_adds_no_observation_without_a_basis`
       asserts a repeated flag adds nothing while a basis for an unraised flag is
       kept;
@@ -1951,9 +1960,10 @@ groups:
     statement: >-
       The layer MUST NOT judge an interval against a limit.
     rationale: >-
-      Judging an interval acceptable is a service-level expectation, which the user
-      does not yet declare. Shipped values would become the numbers cases are judged
-      by.
+      The query states facts, so one interval serves every reader. Judging an
+      interval acceptable is a benchmark profile's job (CEH-11-003), with limits that the
+      profile's source sets. A limit built into the query would become the number
+      every case is judged by.
     verification: >-
       `test/measure/history/test_intervals.py::test_the_query_takes_no_limit_and_returns_no_verdict`
       asserts the query takes no limit and its result carries no verdict.
@@ -2940,9 +2950,10 @@ groups:
       `test/measure/baselines/test_walk.py::test_the_outcome_bounds_are_the_best_and_worst_end`
       asserts a case score's best and worst equal the best and worst over the
       reachable ends;
-      `test/measure/action_rules/test_generated.py::test_a_desideratum_whose_earlier_event_came_is_no_longer_open`
-      asserts case advice reads a desideratum as settled once its earlier event has
-      occurred, and a group as open until a member or the later event has;
+      `test/measure/action_rules/test_expectations.py::test_a_desideratum_whose_earlier_event_came_is_no_longer_open`
+      asserts the expectation check reads a desideratum as settled once its
+      earlier event has occurred, and a group as open until a member or the
+      later event has;
       `test/measure/advice/test_judgment.py::test_a_group_on_the_left_needs_any_one_of_its_members`
       asserts case advice asks for any one member of a group.
     relationships:
@@ -2953,9 +2964,246 @@ groups:
     adr:
     - ADR-0227
 - id: CEH-11
-  title: Defensive Desiderata
+  title: Benchmark Profiles
   specs:
   - id: CEH-11-001
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0239
+    statement: >-
+      The layer MUST read a benchmark profile against one participant's case
+      event history and give each entry of the profile one verdict.
+    rationale: >-
+      A maker checks its own case against a list of rules, such as the
+      obligations of the EU Cyber Resilience Act, and reads which ones the case
+      met or missed. One verdict per entry lets a reader find each rule's answer
+      without reading the others.
+    verification: >-
+      `test/measure/profiles/test_verdicts.py::test_a_reading_gives_one_verdict_per_entry_with_its_margin`
+      asserts one verdict per entry in the profile's order, and
+      `test/measure/profiles/test_cra.py::test_each_judged_entry_against_a_case_that_goes_well_and_one_that_does_not`
+      judges each CRA ordering entry against two case histories, and
+      `test/measure/profiles/test_cra.py::test_annex_i_part_ii_point_4_asks_for_a_publication_by_the_close`
+      the CRA's presence-by-close entry against several.
+  - id: CEH-11-002
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0239
+    statement: >-
+      A benchmark profile MUST be data that the layer validates, so that a new
+      profile needs no code change.
+    rationale: >-
+      A second list of rules is likely, such as a CVD program's own policy, NIS2
+      or ISO/IEC 29147. If each list were code, each would copy the verdict rules
+      or force a change to them.
+    verification: >-
+      `test/measure/profiles/test_profile.py::test_a_second_profile_is_read_from_data_with_no_code_change`
+      reads a test-only profile from a JSON file and judges a case with it, and
+      `test/measure/profiles/test_profile.py::test_a_profile_round_trips_through_json`
+      that the CRA profile reads back equal from its JSON form.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-11-001
+  - id: CEH-11-003
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0239
+    statement: >-
+      A limit entry MUST judge the signed interval from its start event to its end
+      event against its bounds, on the clock it names.
+    rationale: >-
+      A rule can ask for an event soon after another, such as a fix soon after
+      the vendor learns, or no sooner than a time after it. An upper bound beside a
+      lower bound caps how long publication may trail a fix, which the desiderata
+      alone cannot say. The clock matters, because a vendor's own awareness is the
+      time it claims, not the CASE_MANAGER's commit stamp. An end may be an event a
+      desideratum orders or another kind the history holds, such as a fix
+      published.
+    verification: >-
+      `test/measure/profiles/test_verdicts.py::test_an_upper_bound_gives_each_verdict`,
+      `test/measure/profiles/test_verdicts.py::test_a_lower_bound_gives_each_verdict`
+      and
+      `test/measure/profiles/test_verdicts.py::test_both_bounds_cap_how_long_publication_trails_a_fix`
+      assert met, missed, open, does not apply and unknown for each kind of bound;
+      `test/measure/profiles/test_verdicts.py::test_a_limit_on_claimed_times_reads_the_claimed_times`
+      that a limit reads the clock it names, and
+      `test/measure/profiles/test_verdicts.py::test_a_limit_to_a_kind_of_the_historys_own_is_judged`
+      that a limit may end at a kind of the history's own.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-07-001
+  - id: CEH-11-004
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0239
+    statement: >-
+      An ordering entry MUST be missed only when its desideratum's second event
+      comes before its first, by log order, as CEH-10-001 reads a desideratum.
+    rationale: >-
+      Every measure reads a desideratum one way (CEH-10-004), and a profile's
+      verdict must agree with the desideratum's margin over the same events. A tie
+      in one entry, or the first event without the second, meets it. With neither
+      event, it is open until a close stops the second from being recorded.
+    verification: >-
+      `test/measure/profiles/test_verdicts.py::test_an_ordering_gives_each_verdict`
+      asserts each verdict of an ordering,
+      `test/measure/profiles/test_verdicts.py::test_an_ordering_reads_one_entry_recording_both_as_a_tie_that_meets_it`
+      that a tie meets it,
+      `test/measure/profiles/test_verdicts.py::test_an_ordering_is_met_once_a_close_stops_its_second_event`
+      that a close stopping its second event meets it, and
+      `test/measure/profiles/test_verdicts.py::test_an_ordering_ignores_commit_stamps_that_run_backwards`
+      that log order decides it, and
+      `test/measure/profiles/test_verdicts.py::test_an_ordering_reads_the_recorded_events_as_the_margin_does`
+      that the verdict reads the desideratum's margin.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-10-001
+    - rel_type: depends_on
+      spec_id: CEH-10-004
+  - id: CEH-11-005
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0239
+    statement: >-
+      An entry MUST NOT apply to a participant that does not hold its role, or
+      to a case that does not have its conditions.
+    rationale: >-
+      A rule is the maker's, not every participant's, and some rules apply only
+      in some cases, such as one about an embargo that ends on its own terms. A
+      verdict for a participant or a case that a rule does not cover would count
+      against it unfairly.
+    verification: >-
+      `test/measure/profiles/test_verdicts.py::test_a_participant_without_the_role_has_no_case_to_answer`,
+      `test/measure/profiles/test_verdicts.py::test_an_invitee_that_never_joined_holds_no_role`,
+      `test/measure/profiles/test_cra.py::test_a_reporter_has_no_case_to_answer_even_for_unjudged_duties`
+      and
+      `test/measure/profiles/test_verdicts.py::test_an_entry_does_not_apply_until_its_condition_is_recorded`.
+  - id: CEH-11-006
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0239
+    statement: >-
+      Each profile's docs fragment MUST state that a verdict says the case
+      evidence is consistent with an entry, not that a maker is compliant.
+    rationale: >-
+      A case holds what its participants told the case, not all that a maker did,
+      and a case event can have a cause the entry does not name. A reader
+      who took a verdict as a finding of compliance would trust it too much.
+    verification: >-
+      `test/measure/profiles/test_pages.py::test_the_fragment_says_a_verdict_is_not_compliance`.
+  - id: CEH-11-007
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0239
+    statement: >-
+      An entry that needs an event no case holds MUST give no verdict and name
+      each such event.
+    rationale: >-
+      Some rules end at an event outside the case, such as a report to an
+      authority. Listing them with the missing event shows a reader what the case
+      cannot judge, and gives a proposal the event to ask for.
+    verification: >-
+      `test/measure/profiles/test_cra.py::test_an_entry_needing_an_unrecorded_event_gives_no_verdict`
+      and
+      `test/measure/profiles/test_cra.py::test_each_kind_of_missing_event_is_named`.
+  - id: CEH-11-008
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0239
+    - ADR-0128
+    statement: >-
+      A test MUST fail when a profile's committed docs fragment differs from the
+      fragment built from the profile.
+    rationale: >-
+      The docs are a projection of the profile. A fragment edited by hand, or left
+      behind when the profile changed, would tell a reader something the verdicts
+      do not compute.
+    verification: >-
+      `test/measure/profiles/test_pages.py::test_the_committed_fragments_are_current`
+      and
+      `test/measure/profiles/test_pages.py::test_the_check_fails_when_the_fragment_and_the_profile_differ`.
+  - id: CEH-11-009
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0239
+    statement: >-
+      Each profile's docs fragment MUST list, beside each entry, the facts it
+      assumes that no case holds.
+    rationale: >-
+      A rule can turn on a fact outside the case, such as the vendor being a
+      manufacturer under the law, and a verdict is read as if that fact were true.
+      Showing it lets a reader discard a verdict for a vendor the rule does not
+      bind, rather than read a miss the source never asked for.
+    verification: >-
+      `test/measure/profiles/test_cra.py::test_each_entry_assumes_the_vendor_is_a_party_the_cra_binds`
+      asserts every CRA entry assumes the vendor is a party the CRA binds,
+      `test/measure/profiles/test_cra.py::test_an_assumption_leaves_the_verdict_as_the_events_give_it`
+      that an assumption leaves the verdict as the events give it, and
+      `test/measure/profiles/test_pages.py::test_the_cra_fragment_lists_every_entry_in_plain_words`
+      that the fragment prints each one.
+  - id: CEH-11-010
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0239
+    statement: >-
+      A limit entry whose sources set no number MUST give no verdict and say that
+      its source sets no time limit.
+    rationale: >-
+      A source can ask for an act "without delay" and set no number. Listing the
+      rule keeps it in view, and the profile states no number its source does not,
+      so it never judges a case by a deadline it invented.
+    verification: >-
+      `test/measure/profiles/test_verdicts.py::test_a_limit_its_sources_set_no_number_for_gives_no_verdict`
+      asserts a limit with no bound gives no verdict whatever the case holds, and
+      `test/measure/profiles/test_cra.py::test_an_obligation_with_no_time_limit_gives_no_verdict`
+      that each CRA entry with no number gives none.
+  - id: CEH-11-011
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0239
+    statement: >-
+      A presence-by-close entry MUST be met when its second event is in the case by the
+      case's close once its first is, in either order, and missed when the case
+      closes with the first and without the second.
+    rationale: >-
+      A source can oblige an act once another has happened and set no number,
+      such as the CRA's Annex I, Part II, point (4): once the update exists, the
+      vendor publishes the fixed vulnerability. A case can show whether the act
+      happened at all, so the entry is judged, unlike one with no number for how
+      soon. At the close it is the opposite of an ordering (CEH-10-001): a close
+      with no publication is a miss. A case-level second event names no
+      participant, so with several participants of the entry's role the verdict
+      is unknown.
+    verification: >-
+      `test/measure/profiles/test_verdicts.py::test_a_presence_by_close_check_gives_each_verdict`
+      asserts met, missed (the close with no publication included), open and does
+      not apply,
+      `test/measure/profiles/test_verdicts.py::test_a_case_level_event_is_unknown_with_several_vendors`
+      and
+      `test/measure/profiles/test_verdicts.py::test_a_presence_by_close_check_reading_an_unobservable_event_is_unknown`
+      that it is unknown when the case cannot credit or observe an event, and
+      `test/measure/profiles/test_cra.py::test_annex_i_part_ii_point_4_asks_for_a_publication_by_the_close`
+      judges the CRA entry against case histories.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-11-001
+    - rel_type: depends_on
+      spec_id: CEH-04-031
+- id: CEH-12
+  title: Defensive Desiderata
+  specs:
+  - id: CEH-12-001
     priority: MUST
     kind: project
     statement: >-
@@ -2972,7 +3220,7 @@ groups:
       assert the model offers each of the five events.
     adr:
     - ADR-0228
-  - id: CEH-11-002
+  - id: CEH-12-002
     priority: MUST
     kind: project
     statement: >-
@@ -2994,10 +3242,10 @@ groups:
       asserts a reduced model gives the same value from the start and from a prefix.
     relationships:
     - rel_type: refines
-      spec_id: CEH-11-001
+      spec_id: CEH-12-001
     adr:
     - ADR-0228
-  - id: CEH-11-003
+  - id: CEH-12-003
     priority: MUST
     kind: project
     statement: >-
@@ -3016,13 +3264,13 @@ groups:
       asserts the 2, 1 and 0 credits.
     relationships:
     - rel_type: depends_on
-      spec_id: CEH-11-001
+      spec_id: CEH-12-001
     - rel_type: depends_on
       spec_id: CEH-10-002
     adr:
     - ADR-0228
     - ADR-0227
-  - id: CEH-11-004
+  - id: CEH-12-004
     priority: MUST
     kind: project
     statement: >-
@@ -3036,10 +3284,10 @@ groups:
       asserts its baseline of 1/2.
     relationships:
     - rel_type: depends_on
-      spec_id: CEH-11-001
+      spec_id: CEH-12-001
     adr:
     - ADR-0228
-  - id: CEH-11-005
+  - id: CEH-12-005
     priority: MUST
     kind: project
     statement: >-
@@ -3052,17 +3300,17 @@ groups:
       asserts each baseline.
     relationships:
     - rel_type: depends_on
-      spec_id: CEH-11-001
+      spec_id: CEH-12-001
     - rel_type: depends_on
       spec_id: CEH-10-001
     adr:
     - ADR-0228
     - ADR-0227
-  - id: CEH-11-006
+  - id: CEH-12-006
     priority: MUST
     kind: project
     statement: >-
-      Every defensive desideratum but the fix-first ones of CEH-11-005 MUST be in a
+      Every defensive desideratum but the fix-first ones of CEH-12-005 MUST be in a
       vendor's scope.
     rationale: >-
       A vendor's case score, standing and advice read the defensive desiderata only
@@ -3072,14 +3320,14 @@ groups:
       asserts the scope.
     relationships:
     - rel_type: depends_on
-      spec_id: CEH-11-003
+      spec_id: CEH-12-003
     - rel_type: depends_on
-      spec_id: CEH-11-004
+      spec_id: CEH-12-004
     - rel_type: depends_on
-      spec_id: CEH-11-005
+      spec_id: CEH-12-005
     adr:
     - ADR-0228
-  - id: CEH-11-007
+  - id: CEH-12-007
     priority: MUST
     kind: project
     statement: >-
@@ -3099,10 +3347,10 @@ groups:
       asserts a standing reads a mitigation.
     relationships:
     - rel_type: depends_on
-      spec_id: CEH-11-001
+      spec_id: CEH-12-001
     adr:
     - ADR-0228
-  - id: CEH-11-008
+  - id: CEH-12-008
     priority: MUST
     kind: project
     statement: >-
@@ -3115,10 +3363,10 @@ groups:
       asserts a published step emits the available fact when it was not yet true.
     relationships:
     - rel_type: refines
-      spec_id: CEH-11-001
+      spec_id: CEH-12-001
     adr:
     - ADR-0228
-  - id: CEH-11-009
+  - id: CEH-12-009
     priority: MUST
     kind: project
     statement: >-
@@ -3131,10 +3379,10 @@ groups:
       asserts each is offered from the start.
     relationships:
     - rel_type: refines
-      spec_id: CEH-11-001
+      spec_id: CEH-12-001
     adr:
     - ADR-0228
-  - id: CEH-11-010
+  - id: CEH-12-010
     priority: MUST
     kind: project
     statement: >-
@@ -3147,10 +3395,10 @@ groups:
       asserts Fpub is offered only with a fix and public awareness, and once.
     relationships:
     - rel_type: refines
-      spec_id: CEH-11-001
+      spec_id: CEH-12-001
     adr:
     - ADR-0228
-  - id: CEH-11-011
+  - id: CEH-12-011
     priority: MUST
     kind: project
     statement: >-
@@ -3158,16 +3406,16 @@ groups:
       step exists and the state requires no particular event.
     rationale: >-
       Offered beside the case's own steps only, a defensive step adds states and
-      cannot hold a walk open, which is how CEH-11-002 holds.
+      cannot hold a walk open, which is how CEH-12-002 holds.
     verification: >-
       `test/measure/baselines/test_defensive.py::test_an_optional_event_never_keeps_a_walk_going`
       asserts every state with an optional step has another step and requires none.
     relationships:
     - rel_type: refines
-      spec_id: CEH-11-002
+      spec_id: CEH-12-002
     adr:
     - ADR-0228
-  - id: CEH-11-012
+  - id: CEH-12-012
     priority: MUST
     kind: project
     statement: >-
@@ -3180,17 +3428,17 @@ groups:
       scores a complete walk with a fix and no defensive fact and asserts F ≺ M met.
     relationships:
     - rel_type: depends_on
-      spec_id: CEH-11-005
+      spec_id: CEH-12-005
     - rel_type: depends_on
       spec_id: CEH-10-001
     adr:
     - ADR-0228
     - ADR-0227
-  - id: CEH-11-013
+  - id: CEH-12-013
     priority: MUST
     kind: project
     statement: >-
-      The fix-first desiderata of CEH-11-005 MUST be contested, outside every scope.
+      The fix-first desiderata of CEH-12-005 MUST be contested, outside every scope.
     rationale: >-
       A fix-first desideratum is met when the lesser defense never comes, and the
       chance walk may end without it, more often the sooner it ends. In a vendor's
@@ -3205,10 +3453,10 @@ groups:
       asserts a case score holds none of them.
     relationships:
     - rel_type: depends_on
-      spec_id: CEH-11-005
+      spec_id: CEH-12-005
     adr:
     - ADR-0228
-  - id: CEH-11-014
+  - id: CEH-12-014
     priority: MUST
     kind: project
     statement: >-
@@ -3221,10 +3469,10 @@ groups:
       asserts each pair and that none is an equivalence.
     relationships:
     - rel_type: depends_on
-      spec_id: CEH-11-003
+      spec_id: CEH-12-003
     adr:
     - ADR-0228
-  - id: CEH-11-015
+  - id: CEH-12-015
     priority: MUST
     kind: project
     statement: >-
@@ -3238,10 +3486,10 @@ groups:
       asserts both of a fallback and its original count.
     relationships:
     - rel_type: depends_on
-      spec_id: CEH-11-003
+      spec_id: CEH-12-003
     adr:
     - ADR-0228
-  - id: CEH-11-016
+  - id: CEH-12-016
     priority: MUST
     kind: project
     statement: >-
@@ -3253,6 +3501,6 @@ groups:
       asserts a standing names a group's members.
     relationships:
     - rel_type: depends_on
-      spec_id: CEH-11-003
+      spec_id: CEH-12-003
     adr:
     - ADR-0228

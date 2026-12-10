@@ -36,9 +36,7 @@ desideratum it leaves in play, the event still needed, with who controls it
 (:mod:`.needed`), and an :class:`~vultron.measure.advice.needed.Ask` for each
 one another participant controls.  An ask carries its stakes and no score.
 
-This module sits beside the bands of ADR-0200 (:mod:`.bands`), which stay
-until the new comparison is checked; it reads the joint walk itself, not
-the outcome shifts.  It writes nothing (CEH-01-002).
+It reads the joint walk itself, and writes nothing (CEH-01-002).
 """
 
 from __future__ import annotations
@@ -59,7 +57,7 @@ from vultron.measure.advice.needed import (
     holds,
     needed_events,
 )
-from vultron.measure.advice.shifts import open_options
+from vultron.measure.advice.options import open_options
 from vultron.measure.baselines import (
     Event,
     JointState,

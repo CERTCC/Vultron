@@ -11,16 +11,17 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""When an entry's change is chance: an event no participant chooses
-(#6672).
+"""When an entry's change is chance: an event no participant of the case
+chose under an embargo it agreed to (#6672, ADR-0236).
 
 An exploit made public or attacks observed (X, A) are chance.  So is the
 public becoming aware of the vul (P), which a public exploit forces and a
-leak may cause: the ledger records only that the case became public, never
-whether a participant published.  The one exception is a case whose embargo
-had ended on its own terms at or before that entry
-(:func:`embargo_ended_on_own_terms`), where P is graded as a participant's
-publication.  Telling a publication from a leak is #6732.
+leak may cause, when no participant's own status states that it published
+deliberately (:mod:`.publisher`): with no such statement the ledger says only
+that the case became public, never whether a participant published.  The one
+exception is a case whose embargo had ended on its own terms at or before
+that entry (:func:`embargo_ended_on_own_terms`), where P is graded as a
+participant's publication.
 """
 
 from __future__ import annotations
@@ -72,8 +73,8 @@ def made_public(before: ReachedState, after: ReachedState) -> bool:
 
 def made_chance(before: ReachedState, after: ReachedState) -> bool:
     """Whether the entry made an exploit public or attacks observed: the
-    events no participant chooses
-    (:data:`~vultron.measure.advice.shifts.CHANCE_EVENTS`)."""
+    events no participant chose
+    (:data:`~vultron.measure.advice.options.CHANCE_EVENTS`)."""
     return _entered(
         before,
         after,
@@ -89,7 +90,7 @@ def made_chance(before: ReachedState, after: ReachedState) -> bool:
     )
 
 
-def _forced_by_exploit(before: ReachedState, after: ReachedState) -> bool:
+def forced_by_exploit(before: ReachedState, after: ReachedState) -> bool:
     """Whether the entry made the public aware of a vul whose exploit was
     already public: a public exploit forces public awareness next, so no
     participant chose it, whoever's entry records it."""
@@ -103,12 +104,13 @@ def _forced_by_exploit(before: ReachedState, after: ReachedState) -> bool:
 def unchosen_publicity(
     before: ReachedState, after: ReachedState, ended_on_own_terms: bool
 ) -> str | None:
-    """Why the public becoming aware of the vul at this entry is chance, or
-    ``None`` when it is not: a public exploit forced it, or no embargo that
+    """The order rule: why the public becoming aware of the vul at this
+    entry is chance, or ``None`` when it is not: a public exploit forced
+    it, or no embargo that
     ended on its own terms precedes it, so the ledger cannot say that a
     participant published.  An entry that also made an exploit public or
     attacks observed is left to the chance event it records."""
-    if _forced_by_exploit(before, after):
+    if forced_by_exploit(before, after):
         return FORCED_BY_EXPLOIT
     if (
         made_public(before, after)
@@ -143,6 +145,7 @@ def embargo_ended_on_own_terms(
 
 __all__ = [
     "embargo_ended_on_own_terms",
+    "forced_by_exploit",
     "made_chance",
     "made_public",
     "unchosen_publicity",

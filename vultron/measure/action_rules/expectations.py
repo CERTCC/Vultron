@@ -15,7 +15,7 @@ SHD-05-041).
 
 An expectation (:mod:`.kinds`) claims that, at each position its pattern
 matches, its option meets or improves the odds of the desiderata it names.
-At each valid position of one vendor (:func:`~.verdicts.walk_prefixes`) that
+At each valid position of one vendor (:func:`~.walk.walk_prefixes`) that
 its pattern matches, :func:`check_expectation` judges its option with
 :func:`~vultron.measure.advice.judge_option` on every desideratum of the
 case, and reads each desideratum the rule names:
@@ -38,7 +38,7 @@ for it, where the rule names no desideratum or names the terms goal, or
 where every desideratum it names is settled; and it is **undecided** where
 the pattern is (SHD-05-003).
 
-The check reads the bands nowhere and changes no rule (SHD-05-013).
+The check changes no rule (SHD-05-013).
 """
 
 from __future__ import annotations
@@ -57,7 +57,7 @@ from vultron.measure.action_rules.model import (
     case_advice_desiderata,
 )
 from vultron.measure.action_rules.results import CONSENT_UNDECIDED
-from vultron.measure.action_rules.verdicts import (
+from vultron.measure.action_rules.walk import (
     VENDOR,
     WALK_NUMBERS,
     open_desiderata,
@@ -100,7 +100,7 @@ position is not checked, as a fix from a report never accepted."""
 NOT_ALLOWED = "the state machines allow no such option here"
 """Why an expectation whose option the state machines do not allow at a
 position its pattern matches is not checked: a misplaced rule, which the
-comparison flags (SHD-06-003)."""
+expectations page lists."""
 
 _NUMBER = WALK_NUMBERS[VENDOR]
 """The one vendor's number in the walk."""

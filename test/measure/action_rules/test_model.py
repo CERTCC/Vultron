@@ -12,7 +12,8 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 
-"""The action-rule model and the authored table (ADR-0216, SHD-05-001 to SHD-05-006)."""
+"""The action-rule model and the authored table (ADR-0235, SHD-05-001 to SHD-05-006;
+the carry-over of each source pair is in test_covered.py)."""
 
 from typing import Any
 
@@ -24,9 +25,10 @@ from test.measure.action_rules.builders import (
     make_rule,
     rule_fields,
 )
+from test.measure.history.builders import VENDOR, two_vendors_ledger
 from vultron.core.scoring.potential_actions import Actions
 from vultron.core.states.cs import CS
-from vultron.core.states.cs_actions import CS_ACTION_RULES, CSPattern
+from vultron.core.states.cs_actions import CSPattern
 from vultron.core.states.em import EM, EM_TRANSITIONS, EM_Trigger
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -54,6 +56,8 @@ from vultron.measure.action_rules import (
     rule_number,
     trigger_of,
 )
+from vultron.measure.action_rules.walk import case_positions
+from vultron.measure.standing import case_standing
 
 pytestmark = ACTION_RULES_GROUP
 
@@ -357,21 +361,6 @@ def test_every_carried_action_is_mapped_or_changes_no_state() -> None:
 
 
 @pytest.mark.spec("SHD-05-006")
-def test_the_source_pairs_are_the_cs_action_rules_less_the_vep_pair() -> None:
-    expected = {
-        (rule.pattern, action)
-        for rule in CS_ACTION_RULES
-        for action in rule.actions
-    } - {("vfdpx.", Actions.INITIATE_VEP_USGOV)}
-    carried = {
-        (rule.source.pattern, rule.source.action)
-        for rule in authored_rules()
-        if rule.source is not None
-    }
-    assert carried == expected
-
-
-@pytest.mark.spec("SHD-05-006")
 def test_no_two_authored_rules_hold_the_same_source_pattern_roles_and_action() -> (
     None
 ):
@@ -649,3 +638,21 @@ def test_a_numbered_table_numbers_each_rule_object_once() -> None:
         ValueError, match="the rule is not one of the numbered table's rules"
     ):
         numbered(make_rule())
+
+
+@pytest.mark.spec("SHD-05-002")
+def test_a_coordinator_rule_matches_once_naming_the_matching_vendor() -> None:
+    """Of a live case's two vendors only the first has its fix ready, so a
+    coordinator rule over ``VF....`` matches once, naming that vendor."""
+    rule = make_rule(
+        roles=frozenset({CVDRole.COORDINATOR}),
+        pattern=RulePattern(cs="VF...."),
+        action=Actions.ENCOURAGE_VENDOR_TO_DEPLOY_FIX,
+    )
+    record = case_standing(two_vendors_ledger().case_ledger())
+    matched = [
+        p.vendor
+        for p in case_positions(record)
+        if rule.pattern.match(p).status is MatchStatus.MATCHED
+    ]
+    assert matched == [VENDOR]

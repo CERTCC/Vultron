@@ -11,6 +11,7 @@ tracks:
   - "#6910"   # case advice and the defensive action rules
   - "#6932"   # a public-state claim comes with evidence; unsupported is declined
   - "#7281"   # the fix-first desiderata reward a case that ends sooner
+  - "#7293"   # epic: a benchmark profile sets how strictly each rule reads events
   - "#6969"   # epic: the measures grade a fix above a mitigation above no defense
 description: >
   The plan for ADR-0227 and ADR-0228: every desideratum A ≺ B reads as "B does
@@ -48,9 +49,10 @@ breaks an ordering only when its right side comes first. Case advice asks for an
 one member of a group. A margin or a standing reads a group too: a standing names
 each member, and a margin counts from the member recorded first. A case
 reference's three-valued `visibility` and its link to a case Note are built
-(CM-05-022, CM-05-023, CM-05-027, CM-05-028), and so are the five facts in the
-event history (CEH-04-029 to CEH-04-034). The ten desiderata and their optional
-events are built (#6909, CEH-11); four of them are contested (#7281). Case advice
+(CM-05-022, CM-05-023, CM-05-027, CM-05-028), as are the five facts in the event
+history (CEH-04-029 to CEH-04-034) and the check that a reference agrees with its
+sender's status (CM-34-015 to CM-34-018). The ten desiderata and their optional
+events are built (#6909, CEH-12); four of them are contested (#7281). Case advice
 and the defensive action rules (#6910) are not built yet.
 
 ## Rulings and Their Reasons
@@ -78,8 +80,15 @@ and the defensive action rules (#6910) are not built yet.
 - **Disclosure means an adversary could reproduce the vul in short order.** Knowing
   only that a product has a problem does not, by itself, disclose it. Reason: an
   embargo torn down on a rumor is a cost of its own (ADR-0228).
+- **A reference states its claim explicitly; a combination with no single meaning
+  is invalid at creation, never interpreted.** A `public_not_disclosing` reference
+  tagged `exploit` fails to construct, so the trigger refuses it and the inbox
+  answers 422; the reason tells the sender to mark it `public_disclosing` or drop
+  the tag. `mitigation`, `signature` and `patch` mean one thing at every
+  visibility. Reason: two receivers can read an ambiguous claim two ways, and the
+  maintainer wanted the error at object creation (PR #7275, ADR-0228).
 - **A reference that implies a public state agrees with its sender's own status.**
-  A disclosing reference implies P and a public `exploit` reference implies X;
+  A disclosing reference implies P, and a disclosing `exploit` reference X too;
   the sender's trigger refuses one its status does not assert, and the
   CASE_MANAGER refuses such an offer whole with a refusal notice. Reason: a
   participant's claims do not contradict each other, and the receiver never
@@ -104,11 +113,11 @@ and the defensive action rules (#6910) are not built yet.
 - **An optional defensive event is offered only beside one of the case's own
   steps, never in a state that needs one event.** Reason: a defensive fact may
   never occur, so it never keeps a walk going, and every baseline over the case's
-  own events stays as it was (CEH-11-002, CEH-11-011).
+  own events stays as it was (CEH-12-002, CEH-12-011).
 - **The four fix-first desiderata are contested, outside every scope.** Reason:
   they are met when the lesser defense never comes, and the walk holds it less
   often the sooner it ends, so closing a report never accepted gains on all four
-  and case advice shows it harm-free (CEH-11-013, #7281).
+  and case advice shows it harm-free (CEH-12-013, #7281).
 - **Fix published is a fact, not a state.** Reason: a state changes the core states,
   invariants, oracle and every chance model together; #6911 weighs it later.
 
@@ -123,6 +132,8 @@ and the defensive action rules (#6910) are not built yet.
 ## Open Follow-ups
 
 - #7281: score the fix-first desiderata without rewarding a case that ends sooner.
+  Epic #7293 sets the direction: a benchmark profile states how strictly each rule
+  reads the case's events.
 - #6911: a published vul and a published fix as separate case states.
 - #6912: a publication as an activity of its own, on an existing AS2 verb.
 - #1955: a deployer's status records mitigation deployed, apart from fix deployed,

@@ -455,9 +455,9 @@ def two_vendors_ledger() -> Ledger:
     """No embargo; a vendor with its fix ready and the report accepted, and
     a second vendor that has accepted its report and has no fix.
 
-    Its open options fall in every advice band: the fix is harm-free, the
-    publication a trade-off a harm-free option dominates, and the first
-    vendor's deferral unhelpful (``test/measure/advice/test_case.py``).
+    Its open options include the first vendor's fix and the publication,
+    which case advice judges goal by goal
+    (``test/measure/advice/test_views.py``).
     """
     ledger = Ledger()
     ledger.genesis(

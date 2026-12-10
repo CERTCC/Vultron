@@ -53,7 +53,8 @@ The :data:`FIX_FIRST` desiderata are met when the lesser defense never
 comes, and the chance walk may end without it, more often the sooner it
 ends.  So a move that ends the case sooner, such as closing a report
 never accepted, gains on all four, and case advice would show it as
-harm-free.  They stay out of the scope until that is settled (#7281).
+harm-free.  They stay out of the scope until that is settled (#7281);
+Epic #7293 sets the direction.
 """
 
 

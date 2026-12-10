@@ -11,21 +11,21 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """The action rules' generated docs: one command builds them all
-(SHD-05-008, SHD-06-004, SHD-06-005; ADR-0216).
+(SHD-05-008; ADR-0235).
 
-``uv run action-rules-docs --write`` rebuilds four Markdown fragments from
-the current case advice and the authored table:
+``uv run action-rules-docs --write`` rebuilds three Markdown fragments from
+the current case advice, the authored table and the covered rules:
 
-* :data:`GENERATED_RULES` — the generated action rules and the conditional
-  verdicts, for the measuring-CVD page ``action_rule_comparison.md``;
-* :data:`COMPARISON` — the comparison of the authored rules at every valid
-  position of one vendor, rule by rule, for the same page;
 * :data:`EXPECTATIONS` — each expectation's result at every valid position
   of one vendor its pattern matches, checked against the goal-by-goal
-  judgement (SHD-05-041), for the same page;
+  judgement (SHD-05-041), for the measuring-CVD page
+  ``expectations_and_good_practices.md``;
 * :data:`AUTHORED_TABLE` — the rules table of
   ``docs/topics/other_uses/action_rules.md``, one row for each carried-over
-  authored rule, with its kind (SHD-05-040).
+  authored rule, with its kind (SHD-05-040);
+* :data:`COVERED_TABLE` — the covered-rules table of the same page, one row
+  for each carried-over rule that the desiderata it names already state,
+  with those desiderata (:mod:`.covered`, SHD-05-006).
 
 ``--check`` exits 1 when a committed fragment differs from what the command
 builds (SHD-05-009); both come from :mod:`vultron.measure.fragments`.
@@ -42,16 +42,11 @@ from pathlib import Path
 
 from vultron.measure import fragments
 from vultron.measure.action_rules.authored import authored_rules
+from vultron.measure.action_rules.covered import CoveredRule, covered_rules
 from vultron.measure.action_rules.expectations import (
     ExpectationResult,
     Outcome,
     expectation_results,
-)
-from vultron.measure.action_rules.generated import (
-    ConditionalVerdict,
-    GeneratedRule,
-    conditional_verdicts,
-    generated_rules,
 )
 from vultron.measure.action_rules.grouping import (
     PositionKey,
@@ -68,13 +63,7 @@ from vultron.measure.action_rules.model import (
     case_advice_desiderata,
 )
 from vultron.measure.action_rules.numbering import RuleNumbers, rule_label
-from vultron.measure.action_rules.report import (
-    ComparisonReport,
-    ConditionalOutcome,
-    RuleReport,
-    comparison_report,
-)
-from vultron.measure.action_rules.verdicts import (
+from vultron.measure.action_rules.walk import (
     walk_position,
     walk_prefixes,
 )
@@ -85,17 +74,14 @@ WRITE_COMMAND = "uv run action-rules-docs --write"
 ROOT = fragments.ROOT
 """The repository root, which the fragments' paths are relative to."""
 
-GENERATED_RULES = Path("docs/topics/measuring_cvd/_generated_action_rules.md")
-"""The generated rules and the conditional verdicts."""
-
-COMPARISON = Path("docs/topics/measuring_cvd/_action_rule_comparison.md")
-"""The comparison at every valid position of one vendor."""
-
 EXPECTATIONS = Path("docs/topics/measuring_cvd/_action_rule_expectations.md")
 """Each expectation's result at every valid position of one vendor."""
 
 AUTHORED_TABLE = Path("docs/topics/other_uses/_action_rules_table.md")
 """The rules table of the other-uses action rules page."""
+
+COVERED_TABLE = Path("docs/topics/other_uses/_action_rules_covered.md")
+"""The covered-rules table of the other-uses action rules page."""
 
 
 def _header(sources: str) -> str:
@@ -134,115 +120,6 @@ def _pattern(pattern: RulePattern) -> str:
 
 def _patterns(patterns: Sequence[RulePattern]) -> str:
     return "<br/>".join(_pattern(p) for p in patterns) or _NONE
-
-
-def _position(key: PositionKey) -> str:
-    return f"`{key.cs.name}` · RM {key.rm.name} · EM {key.em.name}"
-
-
-def _role(role: str) -> str:
-    return str(role).upper() if role != "any" else "any"
-
-
-def generated_rules_markdown(
-    rules: Sequence[GeneratedRule], conditionals: Sequence[ConditionalVerdict]
-) -> str:
-    """The generated rules, then the conditional verdicts, as Markdown."""
-    rule_rows = [
-        (
-            f"`{r.option}`",
-            _role(r.role),
-            str(r.band),
-            "forced: happens anyway" if r.forced else "",
-            _patterns(r.patterns),
-        )
-        for r in rules
-    ]
-    conditional_rows = [
-        (f"`{c.option}`", _role(c.role), _position(c.position), c.caveat)
-        for c in conditionals
-    ]
-    return (
-        f"{_header('case advice')}\n"
-        "### Generated rules\n\n"
-        f"{_table(('Option', 'Role', 'Band', 'Forced', 'Positions'), rule_rows)}"
-        "\n\n### Conditional verdicts\n\n"
-        f"{_table(('Option', 'Role', 'Position', 'Band by history'), conditional_rows)}\n"
-    )
-
-
-def _conditional_rows(
-    report: RuleReport, conditionals: Iterable[ConditionalOutcome]
-) -> list[tuple[str, ...]]:
-    return [
-        (
-            rule_label(report.number),
-            report.rule.roles_label,
-            report.rule.action_label,
-            ("⚠️ " if c.flagged else "") + c.caveat,
-            _position(c.position),
-        )
-        for c in conditionals
-    ]
-
-
-def _result_rows(
-    reports: Iterable[RuleReport], flagged_only: bool
-) -> list[tuple[str, ...]]:
-    rows: list[tuple[str, ...]] = []
-    for report in reports:
-        for span in report.spans:
-            if flagged_only and not span.outcome.flagged:
-                continue
-            flag = "⚠️ " if span.outcome.flagged else ""
-            rows.append(
-                (
-                    rule_label(report.number),
-                    report.rule.roles_label,
-                    report.rule.action_label,
-                    flag + span.outcome.label,
-                    _patterns(span.patterns),
-                )
-            )
-        rows.extend(
-            _conditional_rows(
-                report,
-                (
-                    c
-                    for c in report.conditionals
-                    if c.flagged or not flagged_only
-                ),
-            )
-        )
-    return rows
-
-
-def comparison_markdown(report: ComparisonReport) -> str:
-    """The comparison, as Markdown: the flagged results, every result by
-    rule, then the unclaimed options."""
-    header = ("Rule", "Roles", "Action", "Result", "Where")
-    unclaimed_rows = [
-        (
-            f"`{u.option}`",
-            "<br/>".join(
-                [_pattern(p) for p in u.patterns]
-                + [
-                    f"{_position(c.position)}: {c.caveat}"
-                    for c in u.conditionals
-                ]
-            ),
-        )
-        for u in report.unclaimed
-    ]
-    return (
-        f"{_header(_FROM_ADVICE)}\n"
-        "### Rule disagreements and misplaced rules\n\n"
-        f"{_table(header, _result_rows(report.rules, flagged_only=True))}"
-        "\n\n### Every result, rule by rule\n\n"
-        f"{_table(header, _result_rows(report.rules, flagged_only=False))}"
-        "\n\n### Unclaimed options\n\n"
-        f"{_table(('Option', 'Where'), unclaimed_rows)}\n"
-    )
 
 
 #: The outcomes the expectations section lists first: a failure, cited or
@@ -410,20 +287,45 @@ def authored_table_markdown(rules: Sequence[AuthoredRule]) -> str:
     return f"{_header('authored action rules')}\n{_table(header, rows)}\n"
 
 
+def covered_table_markdown(covered: Sequence[CoveredRule]) -> str:
+    """One row for each of *covered*: its pattern, its source pattern,
+    roles, action, reason, option and the desiderata that cover it
+    (SHD-05-006)."""
+    rows = [
+        (
+            _authored_pattern(c.rule),
+            _latex_cs(c.source.pattern),
+            c.rule.roles_label,
+            _carried_words(c.rule),
+            c.rule.reason,
+            _option(c.rule),
+            _desiderata(c.rule),
+        )
+        for c in covered
+    ]
+    header = (
+        "Pattern",
+        "Carried over from",
+        "Roles",
+        "Action",
+        "Reason",
+        "Option",
+        "Covered by",
+    )
+    return f"{_header('covered action rules')}\n{_table(header, rows)}\n"
+
+
 @cache
 def built_fragments() -> Mapping[Path, str]:
     """Each fragment, by its path from the repository root, as the command
     builds it from the current case advice and authored table."""
     rules = authored_rules()
     return {
-        GENERATED_RULES: generated_rules_markdown(
-            generated_rules(), conditional_verdicts()
-        ),
-        COMPARISON: comparison_markdown(comparison_report()),
         EXPECTATIONS: expectations_markdown(
             expectation_results(), rules, _walk_keys()
         ),
         AUTHORED_TABLE: authored_table_markdown(rules),
+        COVERED_TABLE: covered_table_markdown(covered_rules()),
     }
 
 
@@ -445,17 +347,15 @@ def main(argv: list[str] | None = None) -> int:
 
 __all__ = [
     "AUTHORED_TABLE",
-    "COMPARISON",
+    "COVERED_TABLE",
     "EXPECTATIONS",
     "NO_MATCHED_POSITION",
-    "GENERATED_RULES",
     "ROOT",
     "WRITE_COMMAND",
     "authored_table_markdown",
+    "covered_table_markdown",
     "built_fragments",
-    "comparison_markdown",
     "expectations_markdown",
-    "generated_rules_markdown",
     "main",
     "stale_fragments",
 ]

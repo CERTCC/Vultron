@@ -138,8 +138,8 @@ related requirements across files.
 - **`case-shadow.yaml`** - The case shadow tool: a standalone, read-only advisor
   that reads one case on request and shows Vultron's analysis; no delivery or
   write path, nothing left on the host after it exits, loopback-only packaging,
-  case advice, and the live Vultron case reader (SHD-01 to SHD-04; ADR-0190,
-  ADR-0192, ADR-0200)
+  case advice judged goal by goal, and the live Vultron case reader (SHD-01 to
+  SHD-04; ADR-0190, ADR-0192, ADR-0235)
 - **`case-reader.yaml`** - The read-only `CaseReader` port through which an
   outside system's case reaches the core as a translated case ledger, each
   entry citing its source record (CRD-01; ADR-0191)

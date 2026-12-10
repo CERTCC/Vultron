@@ -133,9 +133,11 @@ class PublicStateObservation(BaseModel):
     ``None``: a raised flag with no basis reads as made public by an
     unknown party, in a way not known (RSH-09-015, RSH-09-019).
     :attr:`made_public_by` and :attr:`made_public_how` give that reading of
-    the "who" and the "how", which no measure judges (ADR-0236).  The same
-    basis restated by the same
-    reporter is one observation, kept at its first entry.  It is not an
+    the "who" and the "how", as stated: only the hindsight grade of a
+    participant's own deliberate publication reads them (SHD-09-027,
+    ADR-0236), and it judges neither.  The same basis restated by the same
+    reporter, in its own account or not, is one observation, kept at its
+    first entry.  It is not an
     event (CEH-04-022).
 
     Fields:
@@ -146,6 +148,11 @@ class PublicStateObservation(BaseModel):
             case status the CASE_MANAGER adopts relays the reporter's bases,
             with "the sender" written as the reporter's actor id
             (RSH-09-018), so its observation is the reporter's, relayed.
+        own_account: Whether it is its reporter's own account: a
+            participant status of the reporter's, in an entry the reporter
+            sent.  A case status is never one, since its author is the
+            CASE_MANAGER whatever it relays, and nor is a status another
+            actor sent naming the reporter (CEH-04-022, ADR-0236).
         basis: The basis as stated, or ``None`` when the status raised the
             flag and stated none for it.
         log_index: The entry recording the status.
@@ -162,6 +169,7 @@ class PublicStateObservation(BaseModel):
 
     signal: CSEvent
     reporter: NonEmptyString | None = None
+    own_account: bool
     basis: PublicStateBasis | None = None
     semantic_type: MessageSemantics
     log_index: int = Field(ge=0)
@@ -209,6 +217,6 @@ class PublicStateObservation(BaseModel):
 
         ``None`` for observed attacks (SDO-03-017); ``UNKNOWN`` for P or X
         with no basis, or a basis that states no "how" (RSH-09-019).  As
-        stated otherwise: no measure judges it (ADR-0236).
+        stated otherwise, and never judged (ADR-0236).
         """
         return self._basis_as_read().read_made_public_how()

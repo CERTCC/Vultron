@@ -401,7 +401,7 @@ def _mitigation(log_index: int) -> CaseEvent:
     )
 
 
-@pytest.mark.spec("CEH-11-007")
+@pytest.mark.spec("CEH-12-007")
 @pytest.mark.parametrize(
     ("events", "hours"),
     [
@@ -421,7 +421,7 @@ def test_a_groups_margin_counts_from_the_member_recorded_first(
     )
 
 
-@pytest.mark.spec("CEH-11-007")
+@pytest.mark.spec("CEH-12-007")
 def test_a_group_with_no_member_recorded_is_bounded_from_above() -> None:
     """With P recorded and no member yet, the group is at most broken."""
     bound = _margin([_public(2)], _FALLBACK_P, as_of_hours=7)

@@ -44,6 +44,7 @@ from vultron.adapters.utils import strip_id_prefix
 from vultron.core.models._helpers import URN_UUID_PREFIX
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.case_reference import CVE_REFERENCE_TAG_RELS
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import (
     EmDimension,
@@ -59,6 +60,9 @@ from vultron.wire.as2 import signing
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Create
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
+from vultron.wire.as2.vocab.examples.content_offer import (
+    offer_case_reference_to_case,
+)
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.case_status import (  # noqa: F401
     as_CaseStatus,
@@ -270,6 +274,34 @@ def test_post_well_formed_json_the_inbox_refuses_returns_422(
     detail = resp.json()["detail"]
     assert detail["error"] == "ValidationError"
     assert reason in detail["message"]
+
+
+@pytest.mark.spec("CM-34-015")
+def test_post_offer_of_an_ambiguous_case_reference_returns_422(
+    client_actors: TestClient, created_actors: list[Any]
+) -> None:
+    """A ``public_not_disclosing`` reference tagged ``exploit`` fails to
+    parse at the inbox edge: the sender's delivery is answered 422 with the
+    reason, naming the two explicit forms, and no inbox run starts, so the
+    CASE_MANAGER sends no refusal notice."""
+    actor = created_actors[0]
+    payload = offer_case_reference_to_case().model_dump(
+        mode="json", by_alias=True, exclude_none=True
+    )
+    payload["actor"] = actor.id_
+    payload["object"]["actor"] = actor.id_
+    payload["object"]["object"]["url"]["rel"] = [
+        CVE_REFERENCE_TAG_RELS["exploit"]
+    ]
+    assert payload["object"]["object"]["visibility"] == "public_not_disclosing"
+
+    resp = client_actors.post(
+        _inbox_path(actor.id_), json=signed_body(payload)
+    )
+
+    assert resp.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, resp.text
+    assert "mark it 'public_disclosing'" in resp.text
+    assert "drop the 'exploit' tag" in resp.text
 
 
 @pytest.mark.spec("CLP-15-010")

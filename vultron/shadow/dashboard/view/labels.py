@@ -27,9 +27,10 @@ from vultron.core.states.cs_invariants import CSEvent
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
 from vultron.measure.ledger import UNNAMED_ACTOR, display_label
+from vultron.measure.standing import AllowedOption
 
 #: A row of a table the page shows, column name to cell: text, or a number
-#: that sorts as one, such as an option's layer.
+#: that sorts as one, such as a log index.
 Row = dict[str, str | int]
 
 #: Each case-state event's name, as the CS model pages spell it.
@@ -74,10 +75,17 @@ def actor_label(actor: str, names: Mapping[str, str]) -> str:
     return display_label(actor, "Actor", names) or UNNAMED_ACTOR
 
 
+def option_label(option: AllowedOption) -> tuple[str, str]:
+    """*option*'s machine and its trigger in words: ``("RM", "Accept")``."""
+    machine, _, trigger = option.name.partition(".")
+    return machine.upper(), trigger.replace("_", " ").capitalize()
+
+
 __all__ = [
     "EM_BADGES",
     "EVENT_LABELS",
     "RM_BADGES",
     "Row",
     "actor_label",
+    "option_label",
 ]

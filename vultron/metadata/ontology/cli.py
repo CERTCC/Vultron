@@ -1,0 +1,83 @@
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+"""The ``uv run --group ontology ontology`` command (ADR-0238).
+
+CLI:
+    --check   exit 1 if a generated ontology file under ``ontology/`` is
+              missing or differs from a fresh generation
+    --write   rewrite each stale generated file in place
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+from vultron.metadata.ontology import ONTOLOGY_GROUP
+
+
+def main(argv: list[str] | None = None) -> None:
+    """CLI entry point: ``uv run --group ontology ontology --check|--write``."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument(
+        "--check",
+        action="store_true",
+        help="Exit 1 if a generated ontology file is stale or missing.",
+    )
+    mode.add_argument(
+        "--write",
+        action="store_true",
+        help="Rewrite every stale generated ontology file.",
+    )
+    args = parser.parse_args(argv)
+
+    try:
+        # Imported here, not at the top: a missing rdflib gets the fix
+        # below, not a traceback (IMPLTS-06-003).
+        from vultron.metadata.ontology import sync  # noqa: PLC0415
+    except ModuleNotFoundError as error:
+        if error.name != "rdflib":
+            raise
+        print(
+            "[ERROR] rdflib is not installed. It is in the"
+            f" '{ONTOLOGY_GROUP}' dependency group, which uv does not"
+            f" install by default: run 'uv run --group {ONTOLOGY_GROUP}"
+            " ontology ...' or 'uv sync --dev --group"
+            f" {ONTOLOGY_GROUP}' (IMPLTS-06-003).",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+
+    if args.write:
+        written = sync.write_ontology()
+        if written:
+            print("Wrote " + ", ".join(written))
+        else:
+            print("The generated ontology files are already in sync.")
+        return
+
+    if stale := sync.stale_files():
+        print(
+            f"[ERROR] {', '.join(stale)} differ from a fresh generation —"
+            f" run '{sync.WRITE_COMMAND}' (ADR-0238). A wire term, a"
+            " semantic type or an activity pattern changed without"
+            " regenerating the ontology, or a generated file was edited.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    print("The generated ontology files are in sync.")
+
+
+if __name__ == "__main__":
+    main()

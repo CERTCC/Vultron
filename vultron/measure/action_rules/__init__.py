@@ -10,28 +10,29 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""Action rules across CS, RM, EM and PEC, authored and generated, compared
-(ADR-0216); each authored rule a good practice or an expectation (ADR-0235).
+"""Action rules across CS, RM, EM and PEC: each authored rule a good practice
+or an expectation (ADR-0235), and each terms-goal rule judged on its terms
+mark (ADR-0230).
 
 * :mod:`.model` — one vendor's position, the pattern language, and the
   authored rule with its roles, action and desiderata.
 * :mod:`.authored` — the authored table: each ``CS_ACTION_RULES`` pair
   carried over, narrowed where another machine changes what it is.
+* :mod:`.covered` — the carried-over expectations that the desiderata they
+  name already state, recorded in place of the authored table, and checked.
 * :mod:`.kinds` — each authored rule is a good practice or an expectation
   (ADR-0235), and the good practices that match a position.
+* :mod:`.walk` — the positions a rule is read at: a live case's vendors,
+  and every valid position of one vendor in the one-vendor model.
 * :mod:`.expectations` — each expectation checked against the goal-by-goal
   judgement at every valid position of one vendor its pattern matches.
-* :mod:`.verdicts` — each option's band for one vendor, read from case advice:
-  for a live case's vendors, and for every valid position of one vendor.
-* :mod:`.generated` — those bands grouped into generated rules.
+* :mod:`.grouping` — positions grouped into patterns, as the expectations
+  page states them.
 * :mod:`.goals` — the path preferences a rule may name in place of
   desiderata: the terms goal.
 * :mod:`.terms` — a live case's terms marks at one point, which a
-  terms-goal rule is judged on.
-* :mod:`.compare` — the comparison, position by position; :mod:`.results`
-  its five results.
-* :mod:`.report` — the comparison over every valid position of one vendor,
-  rule by rule, for the generated docs page.
+  terms-goal rule is judged on; :mod:`.terms_check` the judgement,
+  position by position, and :mod:`.results` its results.
 * :mod:`.pages` — the command that rebuilds the generated docs fragments
   (``uv run action-rules-docs``).
 
@@ -46,11 +47,12 @@ from vultron.measure.action_rules.authored import (
     authored_rules,
 )
 from vultron.measure.action_rules.blind_spots import OPEN_BLIND_SPOTS
-from vultron.measure.action_rules.compare import (
-    compare_point,
-    compare_points,
-    rule_option,
-    undecided_reason,
+from vultron.measure.action_rules.covered import (
+    CoveredRule,
+    covered_pairs,
+    covered_results,
+    covered_rules,
+    is_covered,
 )
 from vultron.measure.action_rules.expectations import (
     ExpectationResult,
@@ -60,16 +62,6 @@ from vultron.measure.action_rules.expectations import (
     check_expectations,
     expectation_results,
     suite_failures,
-)
-from vultron.measure.action_rules.generated import (
-    ConditionalBranch,
-    ConditionalVerdict,
-    GeneratedRule,
-    conditional_verdicts,
-    conditionals_from,
-    generated_rules,
-    option_role,
-    rules_from,
 )
 from vultron.measure.action_rules.goals import (
     TERMS_DECISIONS,
@@ -125,54 +117,51 @@ from vultron.measure.action_rules.results import (
     FORCED_STEP,
     NO_STATE_CHANGE,
     NO_TERMS_DECISION,
-    NOT_MEASURED,
     TERMS_UNDECIDED,
-    DesideratumShift,
     PointComparison,
     ResultKind,
     RuleResult,
 )
 from vultron.measure.action_rules.terms import TermsReading, made_from
-from vultron.measure.action_rules.verdicts import (
+from vultron.measure.action_rules.terms_check import (
+    check_case,
+    check_position,
+)
+from vultron.measure.action_rules.walk import (
     VENDOR,
-    OptionVerdict,
-    VendorPoint,
-    VendorScore,
-    case_points,
+    WALK_NUMBERS,
     case_positions,
     open_desiderata,
-    point_at,
-    point_prefix,
-    vendor_points,
-    vendor_score,
-    vendor_verdicts,
+    walk_options,
+    walk_position,
+    walk_prefixes,
 )
 
 __all__ = [
     "ACTION_OPTIONS",
     "ANY_ROLE",
-    "AuthoredRule",
     "CONSENT_UNDECIDED",
-    "ConditionalBranch",
-    "ConditionalVerdict",
-    "ConsentReading",
-    "ExpectationResult",
-    "DesideratumShift",
     "FLAGGED",
     "FORCED_STEP",
-    "GeneratedRule",
-    "Machine",
-    "MatchStatus",
-    "NON_VENDOR",
-    "NOT_MEASURED",
-    "NOT_THE_OWNER",
     "NO_STATE_ACTIONS",
     "NO_STATE_CHANGE",
     "NO_TERMS_DECISION",
-    "NamedGoal",
-    "OPEN_BLIND_SPOTS",
+    "NON_VENDOR",
+    "NOT_THE_OWNER",
     "OUTLIVE_GOAL",
-    "OptionVerdict",
+    "SCORED_MACHINES",
+    "TERMS_DECISIONS",
+    "TERMS_GOAL",
+    "TERMS_UNDECIDED",
+    "VENDOR",
+    "WALK_NUMBERS",
+    "AuthoredRule",
+    "ConsentReading",
+    "CoveredRule",
+    "ExpectationResult",
+    "Machine",
+    "MatchStatus",
+    "NamedGoal",
     "Outcome",
     "PathPreference",
     "PatternMatch",
@@ -185,55 +174,40 @@ __all__ = [
     "RuleNumbers",
     "RulePattern",
     "RuleResult",
-    "SCORED_MACHINES",
     "SourcePair",
-    "TERMS_DECISIONS",
-    "TERMS_GOAL",
-    "TERMS_UNDECIDED",
-    "TermsReading",
-    "VENDOR",
-    "VendorPoint",
-    "VendorScore",
     "authored_rules",
     "case_advice_desiderata",
-    "case_points",
     "case_positions",
     "changes_state",
+    "check_case",
     "check_expectation",
     "check_expectations",
-    "compare_point",
-    "compare_points",
-    "conditional_verdicts",
-    "conditionals_from",
+    "check_position",
+    "covered_pairs",
+    "covered_results",
+    "covered_rules",
     "cs_action_pairs",
     "desideratum_name",
+    "distinct_keys",
     "expectation_results",
     "expectations",
-    "generated_rules",
     "good_practices",
-    "distinct_keys",
     "group_positions",
+    "is_covered",
     "key_of",
-    "patterns_for",
     "machine_of",
-    "made_from",
     "matching_practices",
     "open_desiderata",
     "option_names",
-    "option_role",
-    "point_at",
-    "point_prefix",
-    "resolve_action",
+    "patterns_for",
     "reads_unobservable",
+    "resolve_action",
     "rule_kind",
     "rule_label",
     "rule_number",
-    "rule_option",
-    "rules_from",
     "suite_failures",
     "trigger_of",
-    "undecided_reason",
-    "vendor_points",
-    "vendor_score",
-    "vendor_verdicts",
+    "walk_options",
+    "walk_position",
+    "walk_prefixes",
 ]

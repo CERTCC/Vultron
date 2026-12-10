@@ -27,14 +27,12 @@ from __future__ import annotations
 from collections.abc import Sequence, Set as AbstractSet
 from datetime import datetime, timedelta
 from enum import StrEnum
-from typing import NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines import (
     Desideratum,
-    EmbargoEnd,
     Event,
     EventKind,
     scope_desiderata,
@@ -46,20 +44,20 @@ from vultron.measure.history import (
     CaseEventInterval,
     CaseEventKind,
     EventKind as RecordKind,
-    EventScope,
-    IntervalEnd,
+    IntervalClock,
     IntervalForm,
     IntervalOrder,
     case_event_interval,
-    scope_of,
 )
-from vultron.measure.scoring import (
-    RECORDED_DEFENSE_EVENTS,
-    CaseRecord,
-    exit_end,
-)
+from vultron.measure.scoring import CaseRecord
 from vultron.measure.sequences import case_state_sequences
 from vultron.measure.standing.model import ParticipantStanding
+from vultron.measure.standing.recorded import (
+    first_recorded_end,
+    interval_end,
+    recorded_end,
+    with_cause,
+)
 from vultron.primitives import NonEmptyString
 
 
@@ -103,10 +101,12 @@ class MissingEntry(BaseModel):
 
 
 class DesideratumMargin(BaseModel):
-    """One vendor's margin for one ordering desideratum.
+    """One vendor's margin between two kinds of case event: an ordering
+    desideratum's, or a benchmark profile entry's limit (ADR-0239).
 
     Fields:
-        notation: The desideratum, as the Measuring CVD pages print it.
+        notation: What the margin is of: the desideratum, as the Measuring
+            CVD pages print it, or the profile entry's key.
         form: The signed margin, a bound either way, not seen, or unknown.
         length: The margin, signed by the commit stamps: positive when
             the first event came first, negative when the second did, 0
@@ -158,87 +158,55 @@ _BOUNDS = frozenset({MarginForm.AT_LEAST, MarginForm.AT_MOST})
 _MEASURED = frozenset({MarginForm.MARGIN, *_BOUNDS})
 
 
-class _End(NamedTuple):
-    """The recorded event kind a desideratum's event reads as, and, for an
-    embargo exit by cause, the cause its exit must have."""
-
-    kind: CaseEventKind
-    cause: EmbargoEnd | None = None
-
-
-#: The recorded event kind each event a desideratum can order reads as.
-#: An exit by cause is an embargo exit whose cause the scoring reads the
-#: same way (:func:`~vultron.measure.scoring.exit_end`).  The model's
-#: embargo proposal and revision events are EM steps, which the history's
-#: one proposal event per register entry does not match one to one, so
-#: they have no recorded kind of their own.
-_RECORDED: dict[EventKind, _End] = {
-    **{EventKind(e.value): _End(e) for e in CSEvent},
-    EventKind.INVALIDATED: _End(RecordKind.REPORT_INVALID),
-    EventKind.VALIDATED: _End(RecordKind.REPORT_VALID),
-    EventKind.DEFERRED: _End(RecordKind.REPORT_DEFERRED),
-    EventKind.ACCEPTED: _End(RecordKind.REPORT_ACCEPTED),
-    EventKind.CLOSED: _End(RecordKind.REPORT_CLOSED),
-    EventKind.EMBARGO_START: _End(RecordKind.EMBARGO_START),
-    EventKind.EXIT: _End(RecordKind.EMBARGO_EXIT),
-    EventKind.EXIT_OWN_TERMS: _End(
-        RecordKind.EMBARGO_EXIT, EmbargoEnd.OWN_TERMS
-    ),
-    EventKind.EXIT_THREAT: _End(
-        RecordKind.EMBARGO_EXIT, EmbargoEnd.THREAT_SIGNAL
-    ),
-    EventKind.EXIT_OTHER: _End(RecordKind.EMBARGO_EXIT, EmbargoEnd.OTHER),
-    **{kind: _End(record) for record, kind in RECORDED_DEFENSE_EVENTS.items()},
-}
-
-
 #: The events a ledger the protocol writes records in the entry of the
 #: event that implies them: public awareness with an exploit going public
 #: (CSB-13-001).
 _IMPLIED_IN_ONE_WRITE: tuple[EventKind, ...] = (EventKind.P,)
 
 
-def _recorded(kind: EventKind) -> _End:
-    """The recorded kind *kind* reads as.
+def event_margin(
+    events: Sequence[CaseEvent],
+    before: EventKind | RecordKind,
+    after: EventKind | RecordKind,
+    participant: str,
+    *,
+    notation: str,
+    as_of: datetime,
+    clock: IntervalClock = IntervalClock.COMMITTED,
+    unobservable: AbstractSet[CaseEventKind] = frozenset(),
+) -> DesideratumMargin:
+    """*participant*'s margin from *before* to *after* over *events*, the
+    signed interval ``t(after) − t(before)`` on *clock*.
+
+    The one reading of a signed margin, which a desideratum's margin and a
+    benchmark profile's limit both take (ADR-0239).  *notation* names what the
+    margin is of.  *as_of* is on *clock*; only recorded events count, and
+    an end of a kind in *unobservable* is unknown, seen or not.
 
     Raises:
-        ValueError: *kind* has no recorded kind, so no margin is read for a
-            desideratum that orders it.
+        ValueError: *before* or *after* is an event the history does not
+            record, or the interval query refuses the ends or *as_of*.
     """
-    try:
-        return _RECORDED[kind]
-    except KeyError:
-        raise ValueError(
-            f"the case event history records no event of kind {kind}"
-        ) from None
-
-
-def _interval_end(end: _End, participant: str) -> IntervalEnd:
-    """*end* as an interval end, scoped to *participant* when it is one of
-    the vendor's own events."""
-    own = scope_of(end.kind) is EventScope.PARTICIPANT
-    return IntervalEnd(kind=end.kind, participant=participant if own else None)
-
-
-def _with_cause(
-    events: Sequence[CaseEvent], ends: Sequence[_End]
-) -> Sequence[CaseEvent]:
-    """*events* less each embargo exit of a cause no end of *ends* names.
-
-    An exit by cause is the first embargo exit of that cause, so the exits
-    of the other causes are not occurrences of it.  Without such an end the
-    events are passed whole.  Two exit ends are one recorded end, which the
-    interval query refuses, so no other end loses an exit here.
-    """
-    causes = {end.cause for end in ends if end.cause is not None}
-    if not causes:
-        return events
-    return [
-        event
-        for event in events
-        if event.kind is not RecordKind.EMBARGO_EXIT
-        or exit_end(event) in causes
-    ]
+    first, second = recorded_end(before), recorded_end(after)
+    a, b = (
+        interval_end(first, participant),
+        interval_end(second, participant),
+    )
+    interval = case_event_interval(
+        with_cause(events, (first, second)),
+        a,
+        b,
+        as_of=as_of,
+        clock=clock,
+        unobservable=unobservable,
+    )
+    if interval is None:
+        unseen = {a.kind, b.kind} & unobservable
+        return DesideratumMargin(
+            notation=notation,
+            form=MarginForm.UNKNOWN if unseen else MarginForm.NOT_SEEN,
+        )
+    return _signed(notation, interval)
 
 
 def desideratum_margin(
@@ -273,40 +241,29 @@ def desideratum_margin(
             record, or the interval query refuses its ends or *as_of*.
     """
     members, after = sides(desideratum)
-    second = _recorded(after.kind)
-    first = _first_member(
-        events, [_recorded(m.kind) for m in members], participant, unobservable
+    before = _first_member(
+        events, [m.kind for m in members], participant, unobservable
     )
-    a, b = (
-        _interval_end(first, participant),
-        _interval_end(second, participant),
-    )
-    interval = case_event_interval(
-        _with_cause(events, (first, second)),
-        a,
-        b,
+    margin = event_margin(
+        events,
+        before,
+        after.kind,
+        participant,
+        notation=desideratum.notation,
         as_of=as_of,
         unobservable=unobservable,
     )
-    notation = desideratum.notation
     ends = {*(m.kind for m in members), after.kind}
     own = tuple(entry for entry in missing if entry.kind in ends)
-    if interval is None:
-        unseen = {a.kind, b.kind} & unobservable
-        return DesideratumMargin(
-            notation=notation,
-            form=MarginForm.UNKNOWN if unseen else MarginForm.NOT_SEEN,
-            missing=own,
-        )
-    return _signed(notation, interval).model_copy(update={"missing": own})
+    return margin.model_copy(update={"missing": own})
 
 
 def _first_member(
     events: Sequence[CaseEvent],
-    members: Sequence[_End],
+    members: Sequence[EventKind],
     participant: str,
     unobservable: AbstractSet[CaseEventKind],
-) -> _End:
+) -> EventKind:
     """The member of a desideratum's left side its margin counts from.
 
     The first member the source cannot observe, so the margin is unknown
@@ -314,33 +271,22 @@ def _first_member(
     before every recorded one (CRD-02-005).  Otherwise the one the history
     records first, or else the first member.  One event is its own first
     member.
+
+    Raises:
+        ValueError: a member is an event the history does not record.
     """
-    hidden = [end for end in members if end.kind in unobservable]
+    ends = [(kind, recorded_end(kind)) for kind in members]
+    hidden = [kind for kind, end in ends if end.kind in unobservable]
     if hidden:
         return hidden[0]
     recorded = [
-        (index, end)
-        for end in members
-        if (index := _first_recorded(events, end, participant)) is not None
+        (index, kind)
+        for kind, end in ends
+        if (index := first_recorded_end(events, end, participant)) is not None
     ]
     if recorded:
         return min(recorded, key=lambda found: found[0])[1]
     return members[0]
-
-
-def _first_recorded(
-    events: Sequence[CaseEvent], end: _End, participant: str
-) -> int | None:
-    """The log index of the first event *end* reads as, or ``None``."""
-    scope = _interval_end(end, participant).participant
-    for event in events:
-        if (
-            event.kind == end.kind
-            and event.participant == scope
-            and (end.cause is None or exit_end(event) is end.cause)
-        ):
-            return event.log_index
-    return None
 
 
 def _implying_event(history: CaseEventHistory, log_index: int) -> CaseEvent:
@@ -384,13 +330,13 @@ def missing_entries(
     record = CaseRecord(history, case_state_sequences(history).sequences)
     found: list[MissingEntry] = []
     for kind in _IMPLIED_IN_ONE_WRITE:
-        end = _RECORDED[kind]
+        end = recorded_end(kind)
         if end.kind in unobservable:
             continue
         placed = record.position(Event(kind), (participant,))
         if placed is None:
             continue
-        recorded = _first_recorded(history.events, end, participant)
+        recorded = first_recorded_end(history.events, end, participant)
         if recorded is not None and recorded <= placed:
             continue
         found.append(
@@ -464,6 +410,7 @@ __all__ = [
     "MissingEntry",
     "desiderata_margins",
     "desideratum_margin",
+    "event_margin",
     "missing_entries",
     "scored_vendors",
 ]

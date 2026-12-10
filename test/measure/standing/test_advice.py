@@ -432,6 +432,7 @@ def test_a_scored_option_holds_a_number_or_a_reason() -> None:
     assert ScoredOption(option=advice).advice
 
 
+@pytest.mark.spec("SHD-03-001")
 def test_a_vendor_not_yet_notified_is_a_vendor_of_the_joint_model() -> None:
     """SHD-03-001: a scope is any vendor, notified or not."""
     ledger = _vendor_case()

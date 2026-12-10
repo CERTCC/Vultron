@@ -81,7 +81,7 @@ def _term(ledger: Ledger, notation: str) -> TermScore:
     return term
 
 
-@pytest.mark.spec("CEH-11-007")
+@pytest.mark.spec("CEH-12-007")
 def test_a_recorded_fix_first_earns_the_original_and_its_fallback() -> None:
     """The case records a fix before P and no mitigation ever."""
     ledger = _ledger()
@@ -92,7 +92,7 @@ def test_a_recorded_fix_first_earns_the_original_and_its_fallback() -> None:
     assert _term(ledger, _F_BEFORE_P).met == 1
 
 
-@pytest.mark.spec("CEH-11-013")
+@pytest.mark.spec("CEH-12-013")
 def test_a_recorded_case_scores_no_fix_first_desideratum() -> None:
     """``F ≺ M`` is contested, so no case score holds it (#7281)."""
     (vendor,) = score_case(_ledger().history()).vendors
@@ -100,7 +100,7 @@ def test_a_recorded_case_scores_no_fix_first_desideratum() -> None:
     assert _F_BEFORE_M not in {t.notation for t in vendor.scope.end.terms}
 
 
-@pytest.mark.spec("CEH-11-007")
+@pytest.mark.spec("CEH-12-007")
 def test_the_record_reads_each_defensive_fact_at_its_entry() -> None:
     ledger = _ledger()
     private = add_reference(
@@ -126,7 +126,7 @@ def test_the_record_reads_each_defensive_fact_at_its_entry() -> None:
     )
 
 
-@pytest.mark.spec("CEH-11-007")
+@pytest.mark.spec("CEH-12-007")
 def test_fix_published_is_read_at_its_entry() -> None:
     ledger = _ledger()
     at = add_reference(
@@ -142,8 +142,8 @@ def test_fix_published_is_read_at_its_entry() -> None:
     assert state.defenses.fix_published
 
 
-@pytest.mark.spec("CEH-11-007")
-@pytest.mark.spec("CEH-11-016")
+@pytest.mark.spec("CEH-12-007")
+@pytest.mark.spec("CEH-12-016")
 def test_a_standing_reads_a_group_and_its_defensive_facts() -> None:
     """The case's standing names a group's members, in event-kind order,
     and reads the recorded mitigation: the fix comes only after P, so the

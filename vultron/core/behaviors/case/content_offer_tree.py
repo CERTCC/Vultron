@@ -50,6 +50,7 @@ from vultron.core.behaviors.case.nodes.content_offer import (
     HoldCaseContentOfferNode,
 )
 from vultron.core.behaviors.case.nodes.content_offer_guards import (
+    OfferedReferenceAgreesWithOffererStatusNode,
     OfferFailsCheckNode,
     OfferIsAdmissibleNode,
     OfferIsNotAnsweredNode,
@@ -62,6 +63,7 @@ from vultron.core.behaviors.case.receive_activity_tree import (
 from vultron.core.behaviors.sender_entitlement import SenderRule
 from vultron.core.behaviors.sender_guard import SenderCheckContext
 from vultron.core.models.case_content_offer import CaseContentOfferKind
+from vultron.core.models.case_reference import CaseReference
 from vultron.core.services.content_offer_admission import OFFER_CHECKS
 
 
@@ -164,6 +166,10 @@ def create_case_content_offer_received_tree(
         ├── OfferIsNotAnswered             — an answered offer: SKIPPED
         ├── OfferIsNotARepeat              — sender's own repeat: SKIPPED
         │                                    (new records only)
+        ├── OfferedReferenceAgreesWith     — references only: one implying
+        │   OffererStatus                    a state the sender's status
+        │                                    does not assert is REFUSED,
+        │                                    with the refusal notice
         ├── GuardedCommitCaseLedgerEntryBT — record receipt (CLP-10-006)
         └── <kind>OfferDecision (Selector) — behind the CASE_MANAGER gate
             ├── Sequence(<decline condition>, decline(reason))  — per kind
@@ -197,6 +203,14 @@ def create_case_content_offer_received_tree(
     step and the CASE_MANAGER's trigger ask), so one that is not is held,
     not failed.
 
+    A reference that implies public awareness or a public exploit its
+    sender's recorded status does not assert is refused whole before the
+    commit: nothing is recorded, nothing is answered, and the refusal notice
+    names each missing state (CM-34-017).  An ambiguous reference (a
+    ``public_not_disclosing`` one tagged ``exploit``) never reaches the
+    tree: it fails to parse at the inbox edge (CM-34-015).  An admitted
+    reference changes no case state (RSH-07-001).
+
     Only an active participant of the case may offer it content: the
     declared sender rule's guard refuses anyone else before anything is
     written, with no answer (CM-34-009, HP-01-006, CLP-05-006).
@@ -226,6 +240,15 @@ def create_case_content_offer_received_tree(
         # names a listed record by design, so it has no such repeat.
         precondition_guards.append(
             with_act_keys(OfferIsNotARepeatNode(kind), {CASE_ID: case_id})
+        )
+    if kind.record_class is CaseReference:
+        # A reference implying a public state its sender's status does not
+        # assert is refused whole, with the refusal notice (CM-34-017).
+        precondition_guards.append(
+            with_act_keys(
+                OfferedReferenceAgreesWithOffererStatusNode(),
+                {CASE_ID: case_id},
+            )
         )
     return create_receive_activity_tree(
         name=f"{label}OfferReceivedBT",

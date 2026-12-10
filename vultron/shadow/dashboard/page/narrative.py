@@ -16,8 +16,8 @@
 
 """The case narrative on the page: one line per ledger entry, naming who
 did what, when, and which states it changed, each with its hindsight mark:
-the step it took, graded against the case advice open just before it
-(#6672).
+the step it took, graded goal by goal against the options open just before
+it (#6672, ADR-0235).
 """
 
 from __future__ import annotations
@@ -26,13 +26,10 @@ import streamlit as st
 
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.shadow.analysis import (
-    CaseAnalysis,
-    PointAdvice,
-    ledger_point_advice,
-)
+from vultron.measure.advice.hindsight import PointBefore
+from vultron.shadow.analysis import CaseAnalysis, ledger_point_before
 from vultron.shadow.dashboard import view
-from vultron.shadow.dashboard.page.common import _styled_table
+from vultron.shadow.dashboard.page.common import _table
 from vultron.shadow.hindsight import narrative_marks
 
 #: What the case narrative's table holds.
@@ -45,59 +42,58 @@ NARRATIVE_NOTE = (
 
 #: How the narrative's hindsight marks read (#6672, #6888).
 HINDSIGHT_NOTE = (
-    "Hindsight grades each step by the option it took, against the case"
-    " advice open just before it: ⭐ best, 👍 good, ⚠️ sub-optimal,"
-    " ➖ neutral, 👎 bad. An entry that changes no state is ➖ neutral."
-    " 🎲 chance is an event no participant chooses, and 🔘 not graded a"
-    " state change the case advice does not grade; the Hindsight note says"
-    " why. A best, good or sub-optimal mark takes its layer's shade on its"
-    " option band's legend. Hindsight goals says whether an option open before"
-    " the step beat it, desideratum by desideratum, and what the step gained"
-    " and lost. A step that gained and lost is a trade, and it says what it"
-    " traded for what."
+    "Hindsight grades each step by the option it took, against the options"
+    " open just before it, desideratum by desideratum: ⭐ not beaten when no"
+    " open option beat it, ⚠️ beaten when one did. 👎 bad is a participant's"
+    " own deliberate publication while an embargo it had agreed to was in"
+    " force. ➖ neutral is an entry that changes no state, 🎲 chance an"
+    " event no participant of the case chose under an embargo it agreed to,"
+    " and 🔘 not graded a state change the case advice does not grade; the"
+    " Hindsight note says why. Hindsight goals names each option that beat"
+    " the step and where, and what the step gained and lost. A step that"
+    " gained and lost is a trade, and it says what it traded for what."
 )
 
 #: What the page says while it grades the narrative's steps.
-GRADING_NOTE = "Grading each step against the case advice open before it…"
+GRADING_NOTE = "Grading each step against the options open before it…"
 
-#: How many ledger prefixes' case advice the page keeps across draws.
-_ADVICE_CACHE_ENTRIES = 1024
+#: How many ledger prefixes' points the page keeps across draws.
+_POINT_CACHE_ENTRIES = 1024
 
 
 # A case's first entries are the same in every longer reading of it, so a
 # rerun, a followed case's next reading and another session's reading of the
 # same case work out only the prefixes not seen yet.  The bound keeps a long
-# follow from holding the advice of every prefix it graded.  Each draw asks
+# follow from holding the point of every prefix it graded.  Each draw asks
 # for the prefixes in ledger order, so a case with more entries that change
 # a state than the bound evicts each prefix before its next draw asks again
 # and works every one out anew: about 0.2 s of CPU each.
-@st.cache_data(max_entries=_ADVICE_CACHE_ENTRIES, show_spinner=False)
-def _advice_of(
+@st.cache_data(max_entries=_POINT_CACHE_ENTRIES, show_spinner=False)
+def _point_of(
     entries: tuple[CaseLedgerEntry, ...], unobservable: frozenset[CSEvent]
-) -> PointAdvice | None:
-    """The case advice at the last of *entries*, with the case's point there,
-    kept for the next draw."""
-    return ledger_point_advice(entries, unobservable)
+) -> PointBefore | None:
+    """Where the case stands at the last of *entries*, with its open options
+    judged, kept for the next draw."""
+    return ledger_point_before(entries, unobservable)
 
 
 def _show_narrative(analysis: CaseAnalysis) -> None:
     """The case narrative: one line per ledger entry, in ledger order, each
-    with its hindsight mark in its band's shade."""
+    with its hindsight mark."""
     if not analysis.narrative:
         return
     st.subheader("Case narrative")
     st.caption(NARRATIVE_NOTE)
     st.caption(HINDSIGHT_NOTE)
     with st.spinner(GRADING_NOTE):
-        marks = narrative_marks(analysis.reading, _advice_of)
+        marks = narrative_marks(analysis.reading, _point_of)
     rows = view.marked_narrative_rows(
         analysis.narrative,
         analysis.actor_names,
         marks,
         analysis.reading.unobservable_events,
     )
-    # Only the mark's cell takes its band's shade.
-    _styled_table(rows, view.mark_shades(marks), view.HINDSIGHT_COLUMN)
+    _table(rows, "")
 
 
 __all__ = [

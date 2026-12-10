@@ -17,6 +17,7 @@ valid position of one vendor it matches (ADR-0235, SHD-05-041 to SHD-05-043)."""
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Callable
 
 import pytest
@@ -27,6 +28,8 @@ from test.measure.action_rules.builders import (
     extension_rule,
     make_rule,
 )
+from test.measure.history.builders import two_vendors_ledger
+from vultron.core.scoring.potential_actions import Actions
 from vultron.core.states.cs import CS
 from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
@@ -37,17 +40,24 @@ from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules import (
     CONSENT_UNDECIDED,
     FORCED_STEP,
+    OUTLIVE_GOAL,
     AuthoredRule,
     ExpectationResult,
     MatchStatus,
     NamedGoal,
     Outcome,
     RulePattern,
+    authored_rules,
+    case_advice_desiderata,
+    check_case,
     check_expectation,
     check_expectations,
+    covered_results,
+    covered_rules,
     expectation_results,
     expectations,
     suite_failures,
+    walk,
 )
 from vultron.measure.action_rules.blind_spots import EMBARGO_BLIND_SPOT
 from vultron.measure.action_rules.expectations import (
@@ -58,9 +68,17 @@ from vultron.measure.action_rules.expectations import (
     TERMS_GOAL_CHECK,
     verdict,
 )
-from vultron.measure.action_rules.verdicts import walk_position, walk_prefixes
+from vultron.measure.action_rules.walk import walk_position, walk_prefixes
 from vultron.measure.advice import Mark, Move
-from vultron.measure.standing import DesideratumStatus
+from vultron.measure.baselines import (
+    ONE_VENDOR_MODEL,
+    Event,
+    EventKind,
+    FirstOf,
+    WalkPrefix,
+    ordering,
+)
+from vultron.measure.standing import DesideratumStatus, case_standing
 from vultron.measure.standing.joint import CasePrefix
 
 pytestmark = ACTION_RULES_GROUP
@@ -135,12 +153,14 @@ def test_an_expectation_meets_or_raises_each_named_desideratum_in_play() -> (
     None
 ):
     """Deploying the fix with a report accepted and nothing public raises
-    every deployment desideratum it names."""
-    rule = _expectation(
-        lambda r: (
-            r.action == "cs.fix_is_deployed" and r.roles == {CVDRole.VENDOR}
-        )
-    )
+    every deployment desideratum it names: a rule the desiderata cover, so
+    it is checked from the covered record (SHD-05-044)."""
+    (rule,) = [
+        c.rule
+        for c in covered_rules()
+        if c.rule.action == "cs.fix_is_deployed"
+        and c.rule.roles == {CVDRole.VENDOR}
+    ]
     result = check_expectation(
         rule, _prefix_at(RM.ACCEPTED, CS.VFdpxa, EM.NONE)
     )
@@ -170,6 +190,7 @@ def test_a_named_desideratum_already_settled_is_shown_and_not_checked() -> (
     assert "(settled)" in settled[0].label
 
 
+@pytest.mark.spec("SHD-05-030")
 @pytest.mark.parametrize(
     ("reason", "found"),
     [
@@ -177,16 +198,19 @@ def test_a_named_desideratum_already_settled_is_shown_and_not_checked() -> (
         (NO_DESIDERATUM, lambda r: r.action == "rm.close"),
         (TERMS_GOAL_CHECK, lambda r: r.preference is not None),
         (NO_JOINT_STEP, lambda r: r.action == "cs.fix_is_ready"),
-        (ALL_SETTLED, lambda r: r.action == "cs.fix_is_ready"),
+        (ALL_SETTLED, lambda r: r.action == "em.accept"),
+        (ALL_SETTLED, lambda r: r.action == "cs.fix_is_deployed"),
     ],
 )
 @pytest.mark.spec("SHD-05-041")
 def test_each_unchecked_result_says_why(
     reason: str, found: Callable[[AuthoredRule], bool]
 ) -> None:
+    """Each reason, from the authored expectations or the covered rules,
+    which the same check checks (SHD-05-044)."""
     unchecked = [
         r
-        for r in expectation_results()
+        for r in (*expectation_results(), *covered_results())
         if found(r.rule) and r.outcome is Outcome.NOT_CHECKED
     ]
     assert any(r.reason == reason for r in unchecked)
@@ -241,7 +265,7 @@ def test_a_rise_inside_a_zone_does_not_pass_and_a_higher_zone_does() -> None:
         verdict(rule, [_goal(None, DesideratumStatus.MET)])
 
 
-@pytest.mark.spec("SHD-05-041")
+@pytest.mark.spec("SHD-05-003", "SHD-05-041")
 def test_a_pattern_that_reads_consent_is_undecided_at_a_walk() -> None:
     """A walk of the chance model holds no consent state, so an expectation
     whose pattern reads one is undecided there, says why, and fails no
@@ -279,3 +303,101 @@ def test_a_result_says_why_exactly_when_it_was_not_judged() -> None:
         ExpectationResult(
             rule=uncited, position=position, outcome=Outcome.BLIND_SPOT
         )
+
+
+# --- SHD-05-031: the end-the-embargo rules name the outlive goal ---
+
+
+def _ends_the_embargo(rule: AuthoredRule) -> bool:
+    return rule.source is not None and rule.source.action in (
+        Actions.TERMINATE_ANY_EXISTING_EMBARGO,
+        Actions.INITIATE_EMBARGO_TERMINATION,
+    )
+
+
+@pytest.mark.spec("SHD-05-031")
+@pytest.mark.spec("SHD-05-032")
+def test_the_end_the_embargo_rules_name_the_outlive_goal() -> None:
+    rules = [r for r in authored_rules() if _ends_the_embargo(r)]
+    assert len(rules) == 7
+    for rule in rules:
+        assert rule.reason.endswith(OUTLIVE_GOAL), rule.reason
+        assert rule.desiderata == ()
+
+
+@pytest.mark.spec("SHD-05-031")
+@pytest.mark.spec("SHD-05-032")
+def test_the_end_the_embargo_rule_is_not_checked_on_a_desideratum() -> None:
+    """The one-vendor model ends an embargo at P, X or A at once, so no
+    model position matches the rule; its terms, its CS part and source
+    left out, are checked where the embargo is active: it names the goal
+    and no desideratum, so no desideratum checks it."""
+    (owner_rule,) = [
+        r
+        for r in authored_rules()
+        if _ends_the_embargo(r) and r.pattern.cs == ".....A"
+    ]
+    rule = owner_rule.model_copy(
+        update={
+            "pattern": RulePattern(em=owner_rule.pattern.em),
+            "source": None,
+        }
+    )
+    result = check_expectation(rule, _prefix_at(*_EXTENSION))
+    assert result is not None
+    assert (result.outcome, result.reason) == (
+        Outcome.NOT_CHECKED,
+        NO_DESIDERATUM,
+    )
+    assert rule.reason.endswith(OUTLIVE_GOAL)
+
+
+# --- SHD-05-013: the checks change no rule ---
+
+
+@pytest.mark.spec("SHD-05-013")
+def test_the_checks_change_no_authored_rule() -> None:
+    """The expectation check over the authored table, and over a table
+    whose rules lose their blind-spot citations so that it fails, and the
+    terms check over a live case, leave every rule they read as it was."""
+    authored = authored_rules()
+    before = copy.deepcopy(authored)
+    check_expectations(authored, walk_prefixes())
+    uncited = [r.model_copy(update={"blind_spot": None}) for r in authored]
+    uncited_before = copy.deepcopy(uncited)
+    assert suite_failures(check_expectations(uncited, walk_prefixes()))
+    check_case(case_standing(two_vendors_ledger().case_ledger()), authored)
+    assert (authored, authored_rules()) == (before, before)
+    assert uncited == uncited_before
+
+
+@pytest.mark.spec("CEH-10-004")
+def test_a_desideratum_whose_earlier_event_came_is_no_longer_open(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``a ≺ b`` is met once ``a`` has occurred, so no option changes it;
+    a group on the left stays open until a member or ``b`` occurs
+    (ADR-0227)."""
+    fix, deployed, public = (
+        Event(EventKind.F, 1),
+        Event(EventKind.D, 1),
+        Event(EventKind.P),
+    )
+    template = next(iter(case_advice_desiderata().values()))
+    listed = {
+        "F≺P": template._replace(query=ordering(fix, public)),
+        "(F∨D)≺P": template._replace(
+            query=ordering(FirstOf(frozenset({fix, deployed})), public)
+        ),
+    }
+    monkeypatch.setattr(walk, "case_advice_desiderata", lambda: listed)
+
+    def open_after(*steps: frozenset[Event]) -> tuple[str, ...]:
+        return walk.open_desiderata(
+            WalkPrefix(ONE_VENDOR_MODEL.initial, steps)
+        )
+
+    assert open_after() == ("F≺P", "(F∨D)≺P")
+    assert open_after(frozenset({fix})) == ()
+    assert open_after(frozenset({deployed})) == ("F≺P",)
+    assert open_after(frozenset({public})) == ()

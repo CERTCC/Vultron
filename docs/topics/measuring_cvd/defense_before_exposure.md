@@ -102,7 +102,7 @@ A case meets them in that way only by luck when the fix is slow, which the chanc
 The four are contested, so no vendor's scope holds them yet.
 In the chance walk, a case can end before any mitigation or detection comes, and it does so more often the sooner it ends.
 A move that ends the case sooner then raises the chance of these four, even a move that leaves no fix to come, such as closing a report that was never accepted.
-Case advice would show such a closure as free of harm, so the measures do not score the four until this is settled ([#7281](https://github.com/CERTCC/Vultron/issues/7281)).
+Case advice would show such a closure as free of harm, so the measures do not score the four until this is settled ([#7281](https://github.com/CERTCC/Vultron/issues/7281)); the direction is set under [Epic #7293](https://github.com/CERTCC/Vultron/issues/7293).
 
 ### A desideratum this theme does not hold: deployers who join early
 

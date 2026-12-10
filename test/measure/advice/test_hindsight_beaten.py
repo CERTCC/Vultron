@@ -28,13 +28,7 @@ import pytest
 from pydantic import ValidationError
 
 from test.measure.advice.cases import CASES, Case
-from test.measure.advice.hindsight_cases import (
-    _BEFORE,
-    _FIXED,
-    _TOP_HARM_FREE,
-    _VENDOR,
-    _advice,
-)
+from test.measure.advice.hindsight_cases import _VENDOR
 from test.measure.history.builders import (
     VENDOR,
     Ledger,
@@ -44,8 +38,6 @@ from test.measure.history.builders import (
 from vultron.core.states.cs import CS
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.demo.recordings.layout import recording_path
-from vultron.measure.advice import case_advice, hindsight_mark
-from vultron.measure.advice.case import AllowedOption
 from vultron.measure.advice.goals import GoalJudgment, Mark, Move, Zone
 from vultron.measure.advice.hindsight import (
     BeatingOption,
@@ -55,6 +47,7 @@ from vultron.measure.advice.hindsight import (
     judged_point,
     point_goals,
     step_goals,
+    ungraded_reason,
 )
 from vultron.measure.advice.judgment import (
     CaseJudgment,
@@ -75,6 +68,7 @@ from vultron.measure.baselines import (
 )
 from vultron.measure.ledger import CaseLedger, read_case_ledgers
 from vultron.measure.standing import (
+    AllowedOption,
     CasePoint,
     CSOption,
     DesideratumStatus,
@@ -358,6 +352,13 @@ def _cut_ledger(scenario: str, entries: int, tmp_path: Path) -> CaseLedger:
     return ledger
 
 
+def _graded_options(point: CasePoint) -> list[AllowedOption]:
+    """The options open at *point* that are graded goal by goal."""
+    return [
+        m.option for m in point.record.options if ungraded_reason(m) is None
+    ]
+
+
 @pytest.mark.spec("SHD-09-002")
 def test_a_step_is_judged_against_every_option_open_at_its_point(
     tmp_path: Path,
@@ -369,8 +370,7 @@ def test_a_step_is_judged_against_every_option_open_at_its_point(
     judged = judged_point(point)
     assert point.prefix is not None
     assert judged is not None
-    advice = case_advice(point.record)
-    listed = [m.option for m in reversed(advice.options)]
+    listed = _graded_options(point)
     judgment = judge_options(point.prefix)
     first: dict[Option, AllowedOption] = {}
     for m in listed:
@@ -431,11 +431,10 @@ def test_a_listed_option_with_no_joint_step_names_no_beating_option(
     point = case_point(_cut_ledger("rv", 18, tmp_path))
     judged = judged_point(point)
     assert judged is not None
-    advice = case_advice(point.record)
     beaten = next(
-        m.option
-        for m in advice.options
-        if point_goals(judged, m.option, []).beaten_by
+        option
+        for option in _graded_options(point)
+        if point_goals(judged, option, []).beaten_by
     )
     stranger = CSOption(
         participant="https://example.org/actors/stranger",
@@ -445,20 +444,6 @@ def test_a_listed_option_with_no_joint_step_names_no_beating_option(
     )
     goals = point_goals(judged, beaten, [stranger])
     assert all(b.option is None for b in goals.beaten_by)
-
-
-def test_a_banded_step_with_no_joint_point_is_refused() -> None:
-    """A grader given a point reader that has no point for a banded option
-    refuses it: only an option scored from a joint point has a band."""
-    with pytest.raises(ValueError, match="joint point"):
-        hindsight_mark(
-            7,
-            _BEFORE,
-            _FIXED,
-            lambda: _advice(_TOP_HARM_FREE),
-            _VENDOR,
-            point_before=lambda: None,
-        )
 
 
 def test_a_case_point_holds_the_record_its_standing_reads(

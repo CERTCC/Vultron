@@ -86,8 +86,8 @@ def _named(notation: str) -> Desideratum:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.spec("CEH-11-001")
-@pytest.mark.spec("CEH-11-008")
+@pytest.mark.spec("CEH-12-001")
+@pytest.mark.spec("CEH-12-008")
 @pytest.mark.parametrize(
     ("available", "published"),
     [
@@ -108,8 +108,8 @@ def test_a_published_fact_makes_its_available_fact_true(
     assert {Event(available), Event(published)}.isdisjoint(_steps(public))
 
 
-@pytest.mark.spec("CEH-11-001")
-@pytest.mark.spec("CEH-11-009")
+@pytest.mark.spec("CEH-12-001")
+@pytest.mark.spec("CEH-12-009")
 def test_a_mitigation_or_detection_is_published_before_the_public_is_aware() -> (
     None
 ):
@@ -121,8 +121,8 @@ def test_a_mitigation_or_detection_is_published_before_the_public_is_aware() -> 
     assert ONE_VENDOR_MODEL.initial.pxa is CS_pxa.pxa
 
 
-@pytest.mark.spec("CEH-11-001")
-@pytest.mark.spec("CEH-11-010")
+@pytest.mark.spec("CEH-12-001")
+@pytest.mark.spec("CEH-12-010")
 @pytest.mark.parametrize(
     ("vf", "pxa", "allowed"),
     [
@@ -140,8 +140,8 @@ def test_fix_published_needs_a_fix_and_the_public(
     assert Event(K.FIX_PUBLISHED) not in _steps(_state(vf, pxa, published))
 
 
-@pytest.mark.spec("CEH-11-002")
-@pytest.mark.spec("CEH-11-011")
+@pytest.mark.spec("CEH-12-002")
+@pytest.mark.spec("CEH-12-011")
 def test_an_optional_event_never_keeps_a_walk_going() -> None:
     """A walk ends where the other rules end it, with or without the
     optional events, and an ephemeral state takes only the event it needs."""
@@ -160,7 +160,7 @@ def test_an_optional_event_never_keeps_a_walk_going() -> None:
     assert {s._replace(defenses=NO_DEFENSES) for s in every} == core
 
 
-@pytest.mark.spec("CEH-11-002")
+@pytest.mark.spec("CEH-12-002")
 @pytest.mark.parametrize(
     "notation",
     [r"$\evF \prec \evP$", r"$\evE \prec \evP$", r"$\evAc_i \prec \evX$"],
@@ -172,7 +172,7 @@ def test_the_optional_events_change_no_other_baseline(notation: str) -> None:
     )
 
 
-@pytest.mark.spec("CEH-11-002")
+@pytest.mark.spec("CEH-12-002")
 @pytest.mark.parametrize(
     "desideratum",
     [d for d in CATALOG if d.model is ModelName.ONE_VENDOR],
@@ -187,7 +187,7 @@ def test_every_baseline_is_the_full_models_value(
     assert frequency(ONE_VENDOR_MODEL, query) == baseline(desideratum)
 
 
-@pytest.mark.spec("CEH-11-002")
+@pytest.mark.spec("CEH-12-002")
 def test_a_query_is_solved_over_only_the_defenses_it_watches() -> None:
     """``(F ∨ M) ≺ P`` watches no detection and no published fix, so the
     model without them gives it the same value, from the start and from a
@@ -224,16 +224,16 @@ _BASELINES: dict[str, Fraction] = {
 }
 
 
-@pytest.mark.spec("CEH-11-003")
-@pytest.mark.spec("CEH-11-004")
-@pytest.mark.spec("CEH-11-005")
+@pytest.mark.spec("CEH-12-003")
+@pytest.mark.spec("CEH-12-004")
+@pytest.mark.spec("CEH-12-005")
 def test_the_catalog_holds_the_ten_defensive_desiderata() -> None:
     assert [d.notation for d in DEFENSIVE] == list(_BASELINES)
 
 
-@pytest.mark.spec("CEH-11-003")
-@pytest.mark.spec("CEH-11-004")
-@pytest.mark.spec("CEH-11-005")
+@pytest.mark.spec("CEH-12-003")
+@pytest.mark.spec("CEH-12-004")
+@pytest.mark.spec("CEH-12-005")
 @pytest.mark.parametrize(("notation", "f_d"), _BASELINES.items())
 def test_each_defensive_desideratum_has_an_exact_baseline(
     notation: str, f_d: Fraction
@@ -241,8 +241,8 @@ def test_each_defensive_desideratum_has_an_exact_baseline(
     assert baseline(_named(notation)) == f_d
 
 
-@pytest.mark.spec("CEH-11-006")
-@pytest.mark.spec("CEH-11-013")
+@pytest.mark.spec("CEH-12-006")
+@pytest.mark.spec("CEH-12-013")
 def test_every_defensive_desideratum_but_fix_first_is_in_a_vendors_scope() -> (
     None
 ):
@@ -254,7 +254,7 @@ def test_every_defensive_desideratum_but_fix_first_is_in_a_vendors_scope() -> (
     assert set(FIX_FIRST) <= CONTESTED
 
 
-@pytest.mark.spec("CEH-11-013")
+@pytest.mark.spec("CEH-12-013")
 def test_closing_a_report_never_accepted_gains_on_every_fix_first() -> None:
     """Why the four stay out of the scope: a walk that ends sooner holds the
     lesser defense less often, so closing from RM Received, which leaves no
@@ -293,7 +293,7 @@ _DEFENSIVE_PAIRS = {
 }
 
 
-@pytest.mark.spec("CEH-11-014")
+@pytest.mark.spec("CEH-12-014")
 def test_the_implication_search_reports_each_defensive_pair() -> None:
     defensive = {d.notation for d in DEFENSIVE}
     found = {
@@ -310,7 +310,7 @@ def test_the_implication_search_reports_each_defensive_pair() -> None:
     )
 
 
-@pytest.mark.spec("CEH-11-015")
+@pytest.mark.spec("CEH-12-015")
 def test_counting_once_keeps_a_fallback_beside_its_original() -> None:
     """``F ≺ P`` implies ``(F ∨ M) ≺ P`` and is not the same desideratum,
     so both count; ``F ≺ M`` and ``F ≺ Dt`` share a baseline and order
@@ -332,7 +332,7 @@ def _settled(notation: str, steps: list[Event]) -> bool | None:
 _TO_FIX = [Event(K.V, 1), Event(K.VALIDATED, 1), Event(K.ACCEPTED, 1)]
 
 
-@pytest.mark.spec("CEH-11-003")
+@pytest.mark.spec("CEH-12-003")
 @pytest.mark.parametrize(
     ("steps", "credits"),
     [
@@ -366,7 +366,7 @@ def test_a_fix_first_earns_the_original_and_its_fallback(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.spec("CEH-11-012")
+@pytest.mark.spec("CEH-12-012")
 def test_a_fix_with_no_mitigation_ever_meets_fix_first() -> None:
     """A complete history in which the fix comes and no mitigation, no
     detection and no published fact ever does."""

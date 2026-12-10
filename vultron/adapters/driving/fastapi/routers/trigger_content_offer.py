@@ -286,8 +286,11 @@ def trigger_add_product_status(
         "PCR-08-001).  The body states ``visibility``: ``private``, "
         "``public_not_disclosing`` or ``public_disclosing``.  The CASE_MANAGER"
         " admits or declines it.  Returns 422 and queues nothing when the "
-        "body states no valid ``visibility`` (CM-05-023), or when the actor is "
-        "not an active participant of the case (CM-34-009)."
+        "body states no valid ``visibility`` (CM-05-023), when the actor is "
+        "not an active participant of the case (CM-34-009), or when the "
+        "reference is invalid, such as one ``public_not_disclosing`` and "
+        "tagged ``exploit`` (CM-34-015), or implies a public state the "
+        "actor's own status does not assert (CM-34-016)."
     ),
     operation_id="actors_trigger_offer_case_reference_to_case",
     response_model=ActivityResult,

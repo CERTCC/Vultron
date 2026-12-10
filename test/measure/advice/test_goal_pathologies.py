@@ -30,12 +30,11 @@ from pathlib import Path
 
 import pytest
 
-from test.measure.advice.cases import CASES
+from test.measure.advice.cases import ALL_CASES, CASES
 from test.measure.advice.goal_pathologies import (
     GOAL_PATHOLOGIES,
     GoalPathology,
 )
-from test.measure.advice.pathologies import ALL_CASES
 from vultron.measure.advice.goals import GoalJudgment
 from vultron.measure.advice.judgment import (
     Group,
