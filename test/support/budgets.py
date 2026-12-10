@@ -122,20 +122,23 @@ WORKER_BUDGET_MIB: Final = WORKER_MEMORY_BYTES / (1024 * 1024)
 #: it, the models built at import included (ADR-0233).  The one figure
 #: the report fails a run on, since it does not vary with load.
 #:
-#: Measured 2026-12-10 in a 16-CPU devcontainer, after #6972
-#: (PR #7311), each CI test part's selection (``python-app.yml``) collected
-#: in one process (``-n 0 -m ""``) to run a single test: ``core`` started
-#: at 571 MiB, ``arch`` 568, ``rest`` 510, ``meta`` 443.  The same parts
-#: before #7311, each nested model compiled again in every class that
-#: holds it, started at 796 (``core``), 1,174 (``arch``) and 1,051
-#: (``meta``).  The ceiling leaves the highest part about 130 MiB, room
-#: for a few added types, and stays under every pre-#7311 figure, so that
-#: regression fails every part measured before it.
+#: Measured 2026-12-10, after #6972 (PR #7311).  CI's run on PR #7319,
+#: four xdist workers a part: ``core`` workers started at 568-608 MiB,
+#: ``arch`` 576-578, ``rest`` 522-523, ``meta`` 464-465; one ``core``
+#: worker read 40 MiB above its siblings, so the figure varies a little
+#: by worker.  Each part's selection collected in one process
+#: (``-n 0 -m ""``, one test run) in a 16-CPU devcontainer read close
+#: to CI's: 571, 568, 510, 443.  The same local runs before #7311,
+#: each nested model compiled again in every class that holds it, started
+#: at 796 (``core``), 1,174 (``arch``) and 1,051 (``meta``).  The ceiling
+#: leaves the highest CI worker about 140 MiB, room for a few added types
+#: and the spread between workers, and stays under every pre-#7311
+#: figure, so that regression fails every part measured before it.
 #:
 #: Raise it on purpose, with a new measurement here, when the vocabulary
 #: or a part's tests grow; a rise nobody meant is the regression it is
 #: for.
-WORKER_START_BUDGET_MIB: Final = 700.0
+WORKER_START_BUDGET_MIB: Final = 750.0
 
 #: Marks a test that cannot fit its budget: the default run and the local
 #: gate deselect it, and CI's test parts, which run with ``-m ""``, run it.
