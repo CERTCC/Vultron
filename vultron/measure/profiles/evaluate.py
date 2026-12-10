@@ -182,8 +182,7 @@ def _judge(
             as_of=as_of,
             unobservable=unobservable,
         )
-        (ordering,) = check.ordered.query.orderings
-        _, after = ordering.single
+        _, after = check.ends
         verdict = ordering_verdict(
             margin,
             after_cut_off=cut_off(history.events, after.kind, participant),

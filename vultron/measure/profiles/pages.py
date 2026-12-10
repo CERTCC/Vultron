@@ -170,8 +170,7 @@ def judged(entry: ProfileEntry) -> str:
     conditions, then whether it is the profile's own reading."""
     check = entry.check
     if isinstance(check, OrderingCheck):
-        (ordering,) = check.ordered.query.orderings
-        before, after = ordering.single
+        before, after = check.ends
         text = (
             f"The order: {event_words(before.kind)}, then "
             f"{event_words(after.kind)}."

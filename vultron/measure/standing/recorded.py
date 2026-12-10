@@ -38,7 +38,7 @@ from vultron.measure.history import (
 from vultron.measure.scoring import exit_end
 
 
-class _End(NamedTuple):
+class RecordedEnd(NamedTuple):
     """The recorded event kind a desideratum's event reads as, and, for an
     embargo exit by cause, the cause its exit must have."""
 
@@ -52,22 +52,24 @@ class _End(NamedTuple):
 #: embargo proposal and revision events are EM steps, which the history's
 #: one proposal event per register entry does not match one to one, so
 #: they have no recorded kind of their own.
-_RECORDED: dict[EventKind, _End] = {
-    **{EventKind(e.value): _End(e) for e in CSEvent},
-    EventKind.INVALIDATED: _End(RecordKind.REPORT_INVALID),
-    EventKind.VALIDATED: _End(RecordKind.REPORT_VALID),
-    EventKind.DEFERRED: _End(RecordKind.REPORT_DEFERRED),
-    EventKind.ACCEPTED: _End(RecordKind.REPORT_ACCEPTED),
-    EventKind.CLOSED: _End(RecordKind.REPORT_CLOSED),
-    EventKind.EMBARGO_START: _End(RecordKind.EMBARGO_START),
-    EventKind.EXIT: _End(RecordKind.EMBARGO_EXIT),
-    EventKind.EXIT_OWN_TERMS: _End(
+_RECORDED: dict[EventKind, RecordedEnd] = {
+    **{EventKind(e.value): RecordedEnd(e) for e in CSEvent},
+    EventKind.INVALIDATED: RecordedEnd(RecordKind.REPORT_INVALID),
+    EventKind.VALIDATED: RecordedEnd(RecordKind.REPORT_VALID),
+    EventKind.DEFERRED: RecordedEnd(RecordKind.REPORT_DEFERRED),
+    EventKind.ACCEPTED: RecordedEnd(RecordKind.REPORT_ACCEPTED),
+    EventKind.CLOSED: RecordedEnd(RecordKind.REPORT_CLOSED),
+    EventKind.EMBARGO_START: RecordedEnd(RecordKind.EMBARGO_START),
+    EventKind.EXIT: RecordedEnd(RecordKind.EMBARGO_EXIT),
+    EventKind.EXIT_OWN_TERMS: RecordedEnd(
         RecordKind.EMBARGO_EXIT, EmbargoEnd.OWN_TERMS
     ),
-    EventKind.EXIT_THREAT: _End(
+    EventKind.EXIT_THREAT: RecordedEnd(
         RecordKind.EMBARGO_EXIT, EmbargoEnd.THREAT_SIGNAL
     ),
-    EventKind.EXIT_OTHER: _End(RecordKind.EMBARGO_EXIT, EmbargoEnd.OTHER),
+    EventKind.EXIT_OTHER: RecordedEnd(
+        RecordKind.EMBARGO_EXIT, EmbargoEnd.OTHER
+    ),
 }
 
 
@@ -75,7 +77,7 @@ _RECORDED: dict[EventKind, _End] = {
 RECORDED_KINDS: frozenset[EventKind] = frozenset(_RECORDED)
 
 
-def _recorded(kind: EventKind | RecordKind) -> _End:
+def recorded_end(kind: EventKind | RecordKind) -> RecordedEnd:
     """The recorded kind *kind* reads as: a desideratum's event by the map
     above, a kind of the history's own as itself.
 
@@ -84,7 +86,7 @@ def _recorded(kind: EventKind | RecordKind) -> _End:
             desideratum that orders it.
     """
     if isinstance(kind, RecordKind):
-        return _End(kind)
+        return RecordedEnd(kind)
     try:
         return _RECORDED[kind]
     except KeyError:
@@ -100,18 +102,18 @@ def recorded_kind(kind: EventKind) -> CaseEventKind:
     Raises:
         ValueError: *kind* has no recorded kind.
     """
-    return _recorded(kind).kind
+    return recorded_end(kind).kind
 
 
-def _interval_end(end: _End, participant: str) -> IntervalEnd:
+def interval_end(end: RecordedEnd, participant: str) -> IntervalEnd:
     """*end* as an interval end, scoped to *participant* when it is one of
     the vendor's own events."""
     own = scope_of(end.kind) is EventScope.PARTICIPANT
     return IntervalEnd(kind=end.kind, participant=participant if own else None)
 
 
-def _with_cause(
-    events: Sequence[CaseEvent], ends: Sequence[_End]
+def with_cause(
+    events: Sequence[CaseEvent], ends: Sequence[RecordedEnd]
 ) -> Sequence[CaseEvent]:
     """*events* less each embargo exit of a cause no end of *ends* names.
 
@@ -144,7 +146,7 @@ def cut_off(
     Raises:
         ValueError: *kind* is an event the history does not record.
     """
-    end = _interval_end(_recorded(kind), participant)
+    end = interval_end(recorded_end(kind), participant)
     return close_of(events, end) is not None
 
 
@@ -158,14 +160,14 @@ def first_recorded(
     Raises:
         ValueError: *kind* is an event the history does not record.
     """
-    return _first_recorded(events, _recorded(kind), participant)
+    return first_recorded_end(events, recorded_end(kind), participant)
 
 
-def _first_recorded(
-    events: Sequence[CaseEvent], end: _End, participant: str
+def first_recorded_end(
+    events: Sequence[CaseEvent], end: RecordedEnd, participant: str
 ) -> int | None:
     """The log index of the first event *end* reads as, or ``None``."""
-    scope = _interval_end(end, participant).participant
+    scope = interval_end(end, participant).participant
     for event in events:
         if (
             event.kind == end.kind
@@ -178,7 +180,12 @@ def _first_recorded(
 
 __all__ = [
     "RECORDED_KINDS",
+    "RecordedEnd",
     "cut_off",
     "first_recorded",
+    "first_recorded_end",
+    "interval_end",
+    "recorded_end",
     "recorded_kind",
+    "with_cause",
 ]

@@ -10,7 +10,7 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The duty profiles' generated docs: one command builds them, and a check
+"""The benchmark profiles' generated docs: one command builds them, and a check
 fails when a committed fragment differs from its profile (CEH-11-008,
 ADR-0128)."""
 
@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from test.measure.profiles._cases import PROGRAM
 from vultron.measure.baselines import EventKind
 from vultron.measure.profiles import CRA
 from vultron.measure.profiles.pages import (
@@ -28,7 +29,9 @@ from vultron.measure.profiles.pages import (
     ROOT,
     VERDICT_MEANING,
     WRITE_COMMAND,
+    assumed,
     built_fragments,
+    judged,
     main,
     plain_duration,
     profile_markdown,
@@ -152,6 +155,30 @@ def test_the_cra_fragment_states_its_limits_and_clocks_in_words() -> None:
     )
     quick = rows[CRA.entry("fix-without-delay").summary]
     assert quick.startswith("No time limit from vendor awareness to fix ready")
+
+
+@pytest.mark.parametrize(
+    ("key", "words"),
+    [
+        ("time-to-fix", "At most 10 hours from vendor awareness to fix ready"),
+        (
+            "warning-time",
+            "At least 5 hours from fix ready to public awareness",
+        ),
+        (
+            "publication-window",
+            "Between 1 hour and 10 hours from fix ready to public awareness",
+        ),
+    ],
+)
+def test_each_kind_of_bound_is_written_in_words(key: str, words: str) -> None:
+    """A second profile may set a lower bound or both, which no CRA entry
+    does."""
+    assert judged(PROGRAM.entry(key)).startswith(words)
+
+
+def test_an_entry_that_assumes_nothing_says_so() -> None:
+    assert assumed(PROGRAM.entry("time-to-fix")) == "Nothing."
 
 
 @pytest.mark.spec("CEH-11-006")

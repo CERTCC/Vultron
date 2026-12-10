@@ -45,6 +45,7 @@ from vultron.core.models._helpers import format_duration, parse_duration
 from vultron.enums.roles import CVDRole
 from vultron.measure.baselines import (
     Desideratum,
+    Event,
     EventKind,
     desideratum_by_notation,
 )
@@ -169,10 +170,25 @@ class OrderingCheck(BaseModel):
         return desideratum_by_notation(self.desideratum)
 
     @property
+    def ends(self) -> tuple[Event, Event]:
+        """The desideratum's two ordered events, first then second."""
+        return _ordered_ends(self.ordered)
+
+    @property
     def conditions(self) -> tuple[EventKind, ...]:
         """The events the desideratum's scope needs recorded, such as an
         embargo ending on its own terms for ``F_i ≺ ExOwn``."""
         return tuple(sorted(e.kind for e in self.ordered.query.given))
+
+
+def _ordered_ends(desideratum: Desideratum) -> tuple[Event, Event]:
+    """*desideratum*'s two ordered events, first then second.
+
+    Raises:
+        ValueError: Its left side is a group, which no entry judges.
+    """
+    (ordering,) = desideratum.query.orderings
+    return ordering.single
 
 
 def _ordered_kinds(desideratum: Desideratum) -> tuple[EventKind, ...]:
@@ -182,8 +198,7 @@ def _ordered_kinds(desideratum: Desideratum) -> tuple[EventKind, ...]:
     Raises:
         ValueError: Its left side is a group, which no entry judges.
     """
-    (ordering,) = desideratum.query.orderings
-    before, after = ordering.single
+    before, after = _ordered_ends(desideratum)
     given = (event.kind for event in desideratum.query.given)
     return (before.kind, after.kind, *given)
 

@@ -35,7 +35,7 @@ ledger through the layers below it and adds no rule of its own.
   good.
 * :mod:`~vultron.measure.standing.recorded` — the recorded event each
   desideratum event reads as, its first record and whether a close stops
-  it, for margins and duty profiles.
+  it, for margins and benchmark profiles.
 * :mod:`~vultron.measure.standing.read` — :func:`case_standing`, each
   allowed option with each vendor's change in expected outcome (#6449),
   and :func:`standing_prefix`, the joint-model point its options are
@@ -57,17 +57,13 @@ from vultron.measure.standing.joint import (
     vendors_by_number,
 )
 from vultron.measure.standing.margins import (
-    RECORDED_KINDS,
     DesideratumMargin,
     MarginForm,
     MissingEntry,
-    cut_off,
     desiderata_margins,
     desideratum_margin,
     event_margin,
-    first_recorded,
     missing_entries,
-    recorded_kind,
     scored_vendors,
 )
 from vultron.measure.standing.model import (
@@ -95,6 +91,12 @@ from vultron.measure.standing.read import (
     case_standing,
     scored_option,
     standing_prefix,
+)
+from vultron.measure.standing.recorded import (
+    RECORDED_KINDS,
+    cut_off,
+    first_recorded,
+    recorded_kind,
 )
 
 __all__ = [

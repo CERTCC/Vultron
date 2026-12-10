@@ -18,6 +18,7 @@ from datetime import timedelta
 import pytest
 
 from test.measure.profiles._cases import (
+    PROGRAM,
     REPORTER,
     VENDOR,
     accepted,
@@ -50,81 +51,6 @@ from vultron.measure.profiles import (
     limit_verdict,
 )
 from vultron.measure.standing import DesideratumMargin, MarginForm
-
-#: A test-only profile: a CVD program's own policy, as plain data.
-PROGRAM = Profile.model_validate(
-    {
-        "key": "program",
-        "title": "A CVD program's disclosure policy",
-        "source": "A test-only policy",
-        "entries": [
-            {
-                "key": "time-to-fix",
-                "summary": "The vendor's fix is ready within 10 hours.",
-                "role": "vendor",
-                "sources": [
-                    {
-                        "citation": "Policy 1",
-                        "legal_force": "binding provision",
-                    }
-                ],
-                "check": {
-                    "type": "limit",
-                    "start": "V",
-                    "end": "F",
-                    "at_most": "PT10H",
-                },
-            },
-            {
-                "key": "warning-time",
-                "summary": "Publication follows the fix by 5 hours or more.",
-                "role": "vendor",
-                "sources": [
-                    {"citation": "Policy 2", "legal_force": "recital"}
-                ],
-                "check": {
-                    "type": "limit",
-                    "start": "F",
-                    "end": "P",
-                    "at_least": "PT5H",
-                },
-            },
-            {
-                "key": "publication-window",
-                "summary": "Publication follows the fix by 1 to 10 hours.",
-                "role": "vendor",
-                "sources": [
-                    {
-                        "citation": "Policy 3",
-                        "legal_force": "binding provision",
-                    }
-                ],
-                "check": {
-                    "type": "limit",
-                    "start": "F",
-                    "end": "P",
-                    "at_least": "PT1H",
-                    "at_most": "PT10H",
-                },
-            },
-            {
-                "key": "fix-before-public",
-                "summary": "The fix is ready before the public learns.",
-                "role": "vendor",
-                "sources": [
-                    {
-                        "citation": "Policy 4",
-                        "legal_force": "binding provision",
-                    }
-                ],
-                "check": {
-                    "type": "ordering",
-                    "desideratum": r"$\evF_i \prec \evP$",
-                },
-            },
-        ],
-    }
-)
 
 
 def _verdict(

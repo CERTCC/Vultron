@@ -127,7 +127,7 @@ def ordering_verdict(
 
 def _length(margin: DesideratumMargin) -> timedelta:
     """*margin*'s length; a measured margin always has one."""
-    if margin.length is None:
+    if margin.length is None:  # pragma: no cover - its validator forces one
         raise ValueError(f"a {margin.form} margin has no length")
     return margin.length
 

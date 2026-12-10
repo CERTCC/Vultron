@@ -52,15 +52,10 @@ from vultron.measure.scoring import CaseRecord
 from vultron.measure.sequences import case_state_sequences
 from vultron.measure.standing.model import ParticipantStanding
 from vultron.measure.standing.recorded import (
-    _RECORDED,
-    RECORDED_KINDS,
-    _first_recorded,
-    _interval_end,
-    _recorded,
-    _with_cause,
-    cut_off,
-    first_recorded,
-    recorded_kind,
+    first_recorded_end,
+    interval_end,
+    recorded_end,
+    with_cause,
 )
 from vultron.primitives import NonEmptyString
 
@@ -105,10 +100,12 @@ class MissingEntry(BaseModel):
 
 
 class DesideratumMargin(BaseModel):
-    """One vendor's margin for one ordering desideratum.
+    """One vendor's margin between two kinds of case event: an ordering
+    desideratum's, or a benchmark profile entry's limit (ADR-0239).
 
     Fields:
-        notation: The desideratum, as the Measuring CVD pages print it.
+        notation: What the margin is of: the desideratum, as the Measuring
+            CVD pages print it, or the profile entry's key.
         form: The signed margin, a bound either way, not seen, or unknown.
         length: The margin, signed by the commit stamps: positive when
             the first event came first, negative when the second did, 0
@@ -181,7 +178,7 @@ def event_margin(
     signed interval ``t(after) − t(before)`` on *clock*.
 
     The one reading of a signed margin, which a desideratum's margin and a
-    duty profile's limit both take (ADR-0239).  *notation* names what the
+    benchmark profile's limit both take (ADR-0239).  *notation* names what the
     margin is of.  *as_of* is on *clock*; only recorded events count, and
     an end of a kind in *unobservable* is unknown, seen or not.
 
@@ -189,13 +186,13 @@ def event_margin(
         ValueError: *before* or *after* is an event the history does not
             record, or the interval query refuses the ends or *as_of*.
     """
-    first, second = _recorded(before), _recorded(after)
+    first, second = recorded_end(before), recorded_end(after)
     a, b = (
-        _interval_end(first, participant),
-        _interval_end(second, participant),
+        interval_end(first, participant),
+        interval_end(second, participant),
     )
     interval = case_event_interval(
-        _with_cause(events, (first, second)),
+        with_cause(events, (first, second)),
         a,
         b,
         as_of=as_of,
@@ -295,13 +292,13 @@ def missing_entries(
     record = CaseRecord(history, case_state_sequences(history).sequences)
     found: list[MissingEntry] = []
     for kind in _IMPLIED_IN_ONE_WRITE:
-        end = _RECORDED[kind]
+        end = recorded_end(kind)
         if end.kind in unobservable:
             continue
         placed = record.position(Event(kind), (participant,))
         if placed is None:
             continue
-        recorded = _first_recorded(history.events, end, participant)
+        recorded = first_recorded_end(history.events, end, participant)
         if recorded is not None and recorded <= placed:
             continue
         found.append(
@@ -370,16 +367,12 @@ def desiderata_margins(
 
 
 __all__ = [
-    "RECORDED_KINDS",
     "DesideratumMargin",
     "MarginForm",
     "MissingEntry",
     "desiderata_margins",
-    "cut_off",
     "desideratum_margin",
     "event_margin",
-    "first_recorded",
     "missing_entries",
-    "recorded_kind",
     "scored_vendors",
 ]
