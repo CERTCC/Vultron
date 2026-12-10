@@ -37,7 +37,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from rdflib import Graph, Literal, URIRef
+from rdflib import OWL, RDF, Graph, Literal, URIRef
+from rdflib.exceptions import ParserError
 from rdflib.plugins.parsers.notation3 import BadSyntax
 
 from vultron.metadata.base import repo_root
@@ -66,6 +67,20 @@ from vultron.metadata.ontology.turtle import VULTRON
 #: ``activitystreams2.owl`` is Turtle too, despite its suffix (ADR-0238).
 RDF_SUFFIXES = (".ttl", ".owl")
 
+#: The suffixes of the other RDF serializations.  The check does not read
+#: them, so a file with one is reported as not parsed rather than skipped,
+#: which would leave its terms unchecked.
+OTHER_RDF_SUFFIXES = (
+    ".jsonld",
+    ".n3",
+    ".nq",
+    ".nt",
+    ".owx",
+    ".rdf",
+    ".trig",
+    ".trix",
+)
+
 #: The suffix of an SSSOM mapping set in its TSV form.
 MAPPING_SET_SUFFIX = ".tsv"
 
@@ -83,10 +98,13 @@ SSSOM_BUILT_IN_PREFIXES = frozenset(
 #: The prefix a mapping set binds to the Vultron term namespace.
 VULTRON_PREFIX = "vultron"
 
-#: An IRI near the Vultron term namespace: either scheme, under ``…/ns``.
-#: One that is not in the term namespace is most likely a mistyped term,
-#: such as a ``curie_map`` entry without its ``#``.
-_NEAR_VULTRON = re.compile(r"https?://certcc\.github\.io/Vultron/ns")
+#: An IRI near the Vultron term namespace: either scheme, any case, under
+#: ``…/ns``.  One that is neither in the term namespace nor a known ontology
+#: IRI is most likely a mistyped term or layer, such as a ``curie_map``
+#: entry without its ``#``.
+_NEAR_VULTRON = re.compile(
+    r"https?://certcc\.github\.io/Vultron/ns", re.IGNORECASE
+)
 
 #: What a hand-written file may not do to a term a generated layer declares.
 _REDECLARED = (
@@ -138,30 +156,58 @@ def declared_vultron_terms() -> frozenset[str]:
     )
 
 
-def term_problem(iri: str, known: frozenset[str] | set[str]) -> str | None:
+def generated_ontology_iris() -> frozenset[str]:
+    """The ontology's own IRI (``…/ns``) and each generated layer's."""
+    return frozenset(
+        {ONTOLOGY_IRI} | {str(layer.iri) for layer in GENERATED_LAYERS}
+    )
+
+
+def declared_ontology_iris(graphs: Iterable[Graph]) -> frozenset[str]:
+    """The generated ontology IRIs, and each ``owl:Ontology`` *graphs*
+    declare, such as a hand-written layer's own IRI."""
+    return generated_ontology_iris() | {
+        str(subject)
+        for graph in graphs
+        for subject in graph.subjects(RDF.type, OWL.Ontology)
+        if isinstance(subject, URIRef)
+    }
+
+
+def term_problem(
+    iri: str,
+    known: frozenset[str] | set[str],
+    ontologies: frozenset[str] | None = None,
+) -> str | None:
     """Why the ontology may not name *iri*, or ``None`` when it may.
 
     Refused: a Vultron term no generated layer declares, and an IRI near the
-    term namespace but not in it.  The ontology's own IRI and each layer's
-    (``…/ns``, ``…/ns/ontology/<name>``) are not terms, and are allowed, as
-    an ``owl:imports`` names them.
+    term namespace that is neither in it nor one of *ontologies* (by
+    default :func:`generated_ontology_iris`).  An ontology IRI is not a
+    term, and is allowed, as an ``owl:imports`` names it.
     """
     if is_vultron_term(iri):
         return None if iri in known else "no generated layer declares it"
-    if iri == ONTOLOGY_IRI or iri.startswith(f"{ONTOLOGY_IRI}/ontology/"):
+    if iri in (
+        generated_ontology_iris() if ontologies is None else ontologies
+    ):
         return None
     if _NEAR_VULTRON.match(iri):
-        return f"it is near the Vultron term namespace {VULTRON} but not in it"
+        return (
+            f"it is near the Vultron term namespace {VULTRON} but is neither"
+            " in it nor a declared ontology IRI"
+        )
     return None
 
 
 def rdf_files(root: Path | None = None) -> list[Path]:
     """Every RDF file under ``<root>/ontology/``, at any depth, sorted."""
     directory = (root or repo_root()) / ONTOLOGY_DIRECTORY
+    suffixes = RDF_SUFFIXES + OTHER_RDF_SUFFIXES
     return sorted(
         path
         for path in directory.rglob("*")
-        if path.is_file() and path.suffix in RDF_SUFFIXES
+        if path.is_file() and path.suffix.lower() in suffixes
     )
 
 
@@ -169,10 +215,18 @@ def parse_turtle(path: Path, root: Path | None = None) -> Graph:
     """Parse the Turtle file *path*.
 
     Raises:
-        MetadataLoadError: When the file is not UTF-8 or not valid Turtle,
-            located at ``path:line`` when the parser names the line.
+        MetadataLoadError: When the file is not UTF-8, not valid Turtle
+            (located at ``path:line`` when the parser names the line), or
+            has the suffix of another RDF serialization, which the check
+            does not read.
     """
     shown = display_path(path, root)
+    if path.suffix.lower() not in RDF_SUFFIXES:
+        raise MetadataLoadError(
+            f"the drift check reads only Turtle ({', '.join(RDF_SUFFIXES)}),"
+            f" so the terms of a {path.suffix} file would go unchecked",
+            path=shown,
+        )
     # rdflib drops a byte-order mark from bytes only, not from text.
     text = read_utf8(path, shown).removeprefix("\ufeff")
     graph = Graph()
@@ -181,6 +235,12 @@ def parse_turtle(path: Path, root: Path | None = None) -> Graph:
     except BadSyntax as exc:
         raise MetadataLoadError(
             f"not valid Turtle: {exc}", path=shown, line=_bad_syntax_line(exc)
+        ) from exc
+    except (ValueError, ParserError) as exc:
+        # rdflib raises these for a valid token with a bad value, such as
+        # an invalid language tag, and names no line.
+        raise MetadataLoadError(
+            f"not valid Turtle: {exc}", path=shown
         ) from exc
     return graph
 
@@ -244,6 +304,7 @@ def hand_written_drift(
     base = root or repo_root()
     generated = generated_paths()
     known = {str(term) for term in declared}
+    ontologies = declared_ontology_iris(graphs.values())
     findings: list[DriftFinding] = []
     for path, graph in sorted(graphs.items()):
         shown = display_path(path, base)
@@ -252,7 +313,7 @@ def hand_written_drift(
         problems = {
             iri: problem
             for iri in _named_iris(graph)
-            if (problem := term_problem(iri, known)) is not None
+            if (problem := term_problem(iri, known, ontologies)) is not None
         }
         problems.update(
             (term, _REDECLARED)
@@ -347,12 +408,9 @@ def _row_drift(
     for column in TERM_COLUMNS:
         term = (row.get(column) or "").strip()
         if not term:
-            if column == "object_id":
-                findings.append(
-                    DriftFinding(
-                        location, "(empty)", "the row has no object_id"
-                    )
-                )
+            findings.append(
+                DriftFinding(location, "(empty)", f"the row has no {column}")
+            )
             continue
         iri = _expand(term, curie_map)
         if iri is None:
@@ -378,16 +436,20 @@ def _mapping_set_drift(
 
     Raises:
         MetadataLoadError: When the file is not UTF-8, its metadata is not
-            YAML, or it has no ``object_id`` column.
+            YAML, or it has no ``subject_id`` or ``object_id`` column.
     """
     shown = display_path(path, root)
     text = read_utf8(path, shown).removeprefix("\ufeff")
     metadata, body = _split_mapping_set(text)
     curie_map = _curie_map(metadata, shown)
-    reader = csv.DictReader(body, delimiter="\t")
-    if "object_id" not in (reader.fieldnames or ()):
+    # SSSOM TSV does not quote, so a stray quote is data, not the start of a
+    # field that would swallow the rows after it.
+    reader = csv.DictReader(body, delimiter="\t", quoting=csv.QUOTE_NONE)
+    missing = [c for c in TERM_COLUMNS if c not in (reader.fieldnames or ())]
+    if missing:
         raise MetadataLoadError(
-            "an SSSOM mapping set needs an object_id column",
+            "an SSSOM mapping set needs a subject_id and an object_id"
+            f" column; it has no {' or '.join(missing)}",
             path=shown,
             line=len(metadata) + 1,
         )
@@ -422,11 +484,14 @@ def mapping_set_drift(
 __all__ = [
     "DriftFinding",
     "MAPPING_SET_SUFFIX",
+    "OTHER_RDF_SUFFIXES",
     "RDF_SUFFIXES",
     "SSSOM_BUILT_IN_PREFIXES",
     "TERM_COLUMNS",
     "VULTRON_PREFIX",
+    "declared_ontology_iris",
     "declared_vultron_terms",
+    "generated_ontology_iris",
     "generated_paths",
     "hand_written_drift",
     "is_vultron_term",

@@ -88,6 +88,8 @@ def test_a_file_that_does_not_parse_is_named_with_its_line(
         "system/mid.ttl",
         _PREFIXES + "vultron:A rdfs:label 1 2 .\nvultron:B rdfs:label 'b' .\n",
     )
+    # rdflib raises a ValueError, not BadSyntax, for a bad language tag.
+    _plant(tmp_path, "tag.ttl", _PREFIXES + "vultron:A rdfs:label 'x'@123 .\n")
     with pytest.raises(MetadataLoadErrors) as raised:
         parse_ontology(tmp_path)
     failures = {
@@ -97,8 +99,30 @@ def test_a_file_that_does_not_parse_is_named_with_its_line(
         "ontology/bad.ttl": 3,
         "ontology/system/mid.ttl": 3,
         "ontology/system/worse.owl": 1,
+        "ontology/tag.ttl": None,
     }
     assert "ontology/bad.ttl:3" in str(raised.value)
+
+
+def test_an_upper_case_suffix_is_read_and_another_rdf_format_is_refused(
+    tmp_path: Path,
+) -> None:
+    """No RDF file under ``ontology/`` goes unchecked for its suffix."""
+    _plant(tmp_path, "upper.TTL", _PREFIXES + "vultron:A rdfs:label 'a' .\n")
+    _plant(tmp_path, "other.rdf", "<rdf:RDF/>\n")
+    _plant(tmp_path, "other.jsonld", "{}\n")
+    assert [p.name for p in rdf_files(tmp_path)] == [
+        "other.jsonld",
+        "other.rdf",
+        "upper.TTL",
+    ]
+    with pytest.raises(MetadataLoadErrors) as raised:
+        parse_ontology(tmp_path)
+    assert [f.path for f in raised.value.failures] == [
+        "ontology/other.jsonld",
+        "ontology/other.rdf",
+    ]
+    assert "reads only Turtle" in raised.value.failures[0].detail
 
 
 def test_a_file_that_is_not_utf8_is_named(tmp_path: Path) -> None:
@@ -268,14 +292,62 @@ def test_a_mapping_set_that_cannot_be_read_is_named(
         "c/bad-map.sssom.tsv",
         _mapping_set([], curie_map="# curie_map:\n#   vultron: 3\n"),
     )
+    _plant(
+        tmp_path,
+        "d/list-map.sssom.tsv",
+        _mapping_set([], curie_map="# curie_map: [vultron]\n"),
+    )
+    _plant(tmp_path, "e/no-subject.sssom.tsv", "object_id\tpredicate_id\n")
     with pytest.raises(MetadataLoadErrors) as raised:
         mapping_set_drift(declared, tmp_path)
     assert [f.path for f in raised.value.failures] == [
         "ontology/a/no-object.sssom.tsv",
         "ontology/b/bad-yaml.sssom.tsv",
         "ontology/c/bad-map.sssom.tsv",
+        "ontology/d/list-map.sssom.tsv",
+        "ontology/e/no-subject.sssom.tsv",
     ]
     assert raised.value.failures[0].line == 1
+    assert "curie_map is not a mapping" in raised.value.failures[3].detail
+    assert "no subject_id" in raised.value.failures[4].detail
+
+
+def test_a_stray_quote_in_a_mapping_set_hides_no_row(
+    tmp_path: Path, declared: frozenset[str]
+) -> None:
+    """SSSOM TSV does not quote: a quote must not join the rows after it."""
+    _plant(
+        tmp_path,
+        "vince/quote.sssom.tsv",
+        _mapping_set(
+            [
+                'vince:A\tskos:exactMatch\t"vince:x\tsemapv:ManualMappingCuration',
+                f"vince:B\tskos:exactMatch\tvultron:{_MISSING}\tsemapv:ManualMappingCuration",
+                'vince:C\tskos:exactMatch\tvince:y"\tsemapv:ManualMappingCuration',
+            ]
+        ),
+    )
+    findings = mapping_set_drift(declared, tmp_path)
+    # The quoted CURIE's prefix is '"vince', which no curie_map declares.
+    assert [f.term for f in findings] == ['"vince:x', f"vultron:{_MISSING}"]
+
+
+def test_a_mapping_set_row_with_an_empty_subject_id_fails(
+    tmp_path: Path, declared: frozenset[str], a_declared_term: str
+) -> None:
+    _plant(
+        tmp_path,
+        "vince/empty.sssom.tsv",
+        _mapping_set(
+            [
+                f"\tskos:exactMatch\t{a_declared_term}\tsemapv:ManualMappingCuration"
+            ]
+        ),
+    )
+    findings = mapping_set_drift(declared, tmp_path)
+    assert [(f.term, f.detail) for f in findings] == [
+        ("(empty)", "the row has no subject_id")
+    ]
 
 
 def test_a_syntax_fault_is_located_from_its_offset() -> None:
@@ -338,6 +410,38 @@ def test_a_hand_written_file_naming_a_near_miss_or_datatype_fails(
         near_slash,
         str(VULTRON[f"{_MISSING}Type"]),
     }
+
+
+def test_only_a_declared_ontology_iri_is_exempt(
+    tmp_path: Path, declared: frozenset[str]
+) -> None:
+    """An ``owl:imports`` may name the ontology, a generated layer, or a
+    layer a file declares; a mistyped layer or a wrong-case namespace
+    fails."""
+    curated = f"{ONTOLOGY_IRI}/ontology/curated"
+    typo = f"{ONTOLOGY_IRI}/ontology/wire-term"
+    wrong_case = f"https://certcc.github.io/vultron/ns#{_MISSING}"
+    _plant(
+        tmp_path,
+        "curated.ttl",
+        "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+        "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+        f"<{curated}> a owl:Ontology ;\n"
+        f"    owl:imports <{GENERATED_LAYERS[0].iri}>, <{typo}> ;\n"
+        f"    rdfs:seeAlso <{wrong_case}> .\n",
+    )
+    _plant(
+        tmp_path,
+        "importer.ttl",
+        "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+        f"<urn:x> owl:imports <{curated}> .\n",
+    )
+    findings = hand_written_drift(parse_ontology(tmp_path), declared, tmp_path)
+    assert [(f.location, f.term) for f in findings] == [
+        ("ontology/curated.ttl", typo),
+        ("ontology/curated.ttl", wrong_case),
+    ]
+    assert "declared ontology IRI" in findings[0].detail
 
 
 def test_a_hand_written_file_redeclaring_a_generated_term_fails(
