@@ -228,8 +228,15 @@ class TestRelVocabulary:
 
     @pytest.mark.spec("CM-05-012")
     def test_every_vocabulary_rel_is_accepted(self) -> None:
+        # `private`, because an `exploit` tag on a `public_not_disclosing`
+        # reference is invalid (CM-34-015).
         for rel in CASE_REFERENCE_REL_VOCABULARY:
-            assert _ref(rel=[rel]).url.rel == [rel]
+            reference = make(
+                CaseReference,
+                url={"href": _HREF, "rel": [rel]},
+                visibility="private",
+            )
+            assert reference.url.rel == [rel]
 
     @pytest.mark.spec("CM-05-012")
     def test_several_rels_keep_their_order(self) -> None:
