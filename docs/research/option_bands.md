@@ -216,6 +216,8 @@ Only these two options change band under a threshold of 0.05, and no option chan
 - At 0.05, an embargo end on its own terms becomes harm-free when a vendor has no fix.
 
 Thus a threshold hides a gain or a harm in each case where it changes a band: the small gain of publication now, or the small harm of an embargo end on its own terms.
+Since the defensive desiderata entered the scope ([Defense Ready Before Exposure](../topics/measuring_cvd/defense_before_exposure.md)), publication now raises a ready vendor's end part by more than 0.05, because a fix is published only once the public is aware.
+So at 0.05 only an embargo end on its own terms now changes band.
 The bands keep the strict sign test.
 
 In all nine cases, every aware vendor has accepted its report, so deferring or closing it changes nothing.
