@@ -235,11 +235,21 @@ def test_an_action_changes_state_only_where_the_chance_model_holds_it(
 
 
 @pytest.mark.spec("SHD-05-042")
-def test_a_rule_cites_only_an_open_blind_spot_issue() -> None:
-    (issue, *_) = OPEN_BLIND_SPOTS
-    assert make_rule(blind_spot=issue).blind_spot == issue
+def test_a_rule_cites_only_an_open_blind_spot_issue(
+    open_blind_spot: int,
+) -> None:
+    assert make_rule(blind_spot=open_blind_spot).blind_spot == open_blind_spot
     with pytest.raises(ValidationError, match="not an open blind-spot issue"):
-        make_rule(blind_spot=6492)
+        make_rule(blind_spot=open_blind_spot + 1)
+
+
+@pytest.mark.spec("SHD-05-042")
+def test_no_blind_spot_is_open_so_a_rule_cites_none() -> None:
+    """The embargo's protection is a premise the rules assert, not a blind
+    spot they cite (ADR-0240), so no blind-spot issue is open today."""
+    assert dict(OPEN_BLIND_SPOTS) == {}
+    with pytest.raises(ValidationError, match="none is open"):
+        make_rule(blind_spot=7245)
 
 
 _PUBLIC = Position(vendor="v", rm=RM.ACCEPTED, cs=CS.VfdPxa, em=EM.NONE)

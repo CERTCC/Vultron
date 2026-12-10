@@ -21,34 +21,45 @@ from pathlib import Path
 
 import pytest
 
-from test.measure.action_rules.builders import ACTION_RULES_GROUP
+from test.measure.action_rules.builders import (
+    ACTION_RULES_GROUP,
+    checking,
+    extension_rule,
+)
 from vultron.core.scoring.potential_actions import Actions
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
 from vultron.measure.action_rules import (
     ACTION_OPTIONS,
     MatchStatus,
+    Outcome,
     Position,
     RulePattern,
     authored_rules,
     case_advice_desiderata,
+    check_expectations,
     covered_rules,
     expectation_results,
     expectations,
     rule_kind,
+    walk_position,
+    walk_prefixes,
 )
-from vultron.measure.action_rules.blind_spots import EMBARGO_BLIND_SPOT
+from vultron.measure.action_rules.grouping import distinct_keys
 from vultron.measure.action_rules.pages import (
     AUTHORED_TABLE,
     COVERED_TABLE,
     EXPECTATIONS,
+    NO_FAILED_EXPECTATION,
     NO_MATCHED_POSITION,
     ROOT,
     WRITE_COMMAND,
     built_fragments,
+    expectations_markdown,
     main,
     stale_fragments,
 )
+from vultron.measure.action_rules.premises import PREMISES, TAKEN_AS_GIVEN
 
 pytestmark = ACTION_RULES_GROUP
 
@@ -215,9 +226,9 @@ def _states[S: StrEnum](
 def test_the_page_lists_each_expectations_result_at_every_matched_position() -> (
     None
 ):
-    """Every expectation has rows; each of its results is in a row whose
-    patterns hold the result's position, and each failure is flagged and
-    names the blind-spot issue its rule cites (SHD-05-042)."""
+    """Every expectation has rows, and each of its results is in a row whose
+    patterns hold the result's position; no expectation fails today, and
+    the failures section says so."""
     text = built_fragments()[EXPECTATIONS]
     rows = _rows(text, "Every expectation, rule by rule")
     rules = authored_rules()
@@ -233,10 +244,53 @@ def test_the_page_lists_each_expectations_result_at_every_matched_position() -> 
                 result.label in row[4] and _covered(row[5], result.position)
                 for row in mine
             ), (label, result.position, result.label)
+    failures = text.split("### Failed expectations")[1].split("###")[0]
+    assert failures.strip() == NO_FAILED_EXPECTATION
+
+
+@pytest.mark.spec("SHD-05-043")
+def test_the_page_flags_each_failure_with_the_issue_it_cites(
+    open_blind_spot: int,
+) -> None:
+    """A failure citing an open blind-spot issue is listed among the failed
+    expectations, flagged, with that issue (SHD-05-042)."""
+    rule = checking(extension_rule(), blind_spot=open_blind_spot)
+    results = check_expectations([rule], walk_prefixes())
+    assert any(r.outcome is Outcome.BLIND_SPOT for r in results)
+    every = distinct_keys(walk_position(p) for p in walk_prefixes())
+    text = expectations_markdown(results, [rule], every)
     failed = _rows(text, "Failed expectations")
     assert failed
     assert all(r[4].startswith("⚠️") for r in failed)
-    assert all(f"#{EMBARGO_BLIND_SPOT}" in r[4] for r in failed)
+    assert all(f"#{open_blind_spot}" in r[4] for r in failed)
+
+
+@pytest.mark.spec("SHD-05-048")
+def test_the_page_shows_each_asserted_desideratum_with_its_premises() -> None:
+    """Each asserted desideratum is shown taken as given, with every premise
+    in full words and never its key, on the rules table and the
+    expectations page."""
+    catalog = case_advice_desiderata()
+    asserting = [r for r in authored_rules() if r.asserted]
+    assert asserting
+    fragments = built_fragments()
+    rules = authored_rules()
+    table = {row[0]: row for row in _rows(fragments[AUTHORED_TABLE])}
+    expected = _rows(
+        fragments[EXPECTATIONS], "Every expectation, rule by rule"
+    )
+    for rule in asserting:
+        number = str(rules.index(rule) + 1)
+        cells = [table[number][6]] + [
+            r[3] for r in expected if r[0] == f"Rule {number}"
+        ]
+        for cell in cells:
+            for goal in rule.asserted:
+                notation = catalog[goal.desideratum].notation
+                assert f"{notation} {TAKEN_AS_GIVEN}" in cell, cell
+                for key in goal.premises:
+                    assert PREMISES[key].text in cell
+                    assert key not in cell
 
 
 @pytest.mark.spec("SHD-05-040")

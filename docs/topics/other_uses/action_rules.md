@@ -92,6 +92,7 @@ A test checks the first condition at every position of one vendor, in the same w
 If a change to case advice breaks it, the test fails, and the rule goes back into the table above.
 The second condition is a person's judgment, made rule by rule.
 A rule that cites an open blind-spot issue stays in the table above, because its failure is a known gap of the chance model.
+A rule that takes a desideratum as given also stays in the table above, because no test checks that desideratum.
 
 Each original CS rule is in one of the two tables, or in both when only some of its rules repeat a desideratum.
 The rule that starts the VEP is in neither.
@@ -122,9 +123,33 @@ The test checks only the named desiderata that are in play at that position: a d
 A rise inside a likelihood zone shows only as its `+` mark and does not count: the option must meet the desideratum or move it to a higher zone.
 
 A failed expectation marks a wrong expectation or a blind spot of the chance model, and only a person can say which.
+A blind spot is a gap in the chance model that work could close.
 A failure fails the test suite, unless the rule cites an open issue for the blind spot.
-The embargo rules cite one: the chance model cannot see that an embargo protects a fix deployed before the vul is public.
-The claim of these rules is still sound, for this reason:
+No rule cites a blind spot today.
+
+### Asserted desiderata and their premises
+
+Some claims rest on a premise that the chance model leaves out on purpose ([ADR-0240](../../adr/0240-an-authored-rule-asserts-a-goal-whose-premise-the-chance-model-leaves-out-and-is-not-checked-on-it.md)).
+No check of such a claim can pass, so the rule **asserts** the desideratum instead of naming it for the test.
+Each desideratum that a rule names is either checked or asserted.
+The test does not check an asserted desideratum at any position.
+The rules table and the case shadow tool show an asserted desideratum as taken as given, with its premise in full words.
+The case shadow tool shows it on the option that the rule is about.
+
+A premise comes from one fixed list in the code.
+A rule cannot name a premise that is not on the list.
+Each premise says what CVD practice holds and what the chance model leaves out.
+The list has two premises:
+
+- An embargo makes publication less likely than no embargo would.
+  The chance model holds public awareness as one source, with the same weight with or without an embargo.
+- More time lets a vendor deploy a fix before the embargo ends.
+  The chance model has no clock.
+
+The rules that propose or accept an embargo assert that the fix is deployed before the public is aware ($\evD \prec \evP$), under the first premise.
+The test still checks these rules on the embargo before the public is aware ($\evE \prec \evP$).
+The rules that propose or accept a revision of an embargo assert $\evD \prec \evP$ under both premises.
+The first premise needs no value for any chance, for this reason:
 
 {% include-markdown "../../includes/embargo_lowers_public_awareness.md" %}
 

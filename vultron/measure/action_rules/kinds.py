@@ -62,6 +62,7 @@ from vultron.measure.action_rules.model import (
     machine_of,
     trigger_of,
 )
+from vultron.measure.action_rules.premises import AssertedGoal
 
 NO_STATE_CHANGE = "the action changes no state here"
 """Why a rule whose action changes no state at a position has no option."""
@@ -234,7 +235,42 @@ def matching_practices(
     )
 
 
+def asserted_goals(
+    option: str,
+    positions: Iterable[Position],
+    roles: Iterable[CVDRole],
+    rules: Sequence[AuthoredRule] | None = None,
+    unobservable: frozenset[CSEvent] = frozenset(),
+) -> tuple[AssertedGoal, ...]:
+    """The desiderata asserted by each expectation whose action is *option*
+    at one of *positions* its pattern matches, and that a participant
+    holding *roles* may take, each once, in table order (ADR-0240,
+    SHD-05-048).
+
+    An expectation is never listed itself (SHD-06-010): what it asserts is
+    shown beside the option it would be checked on.  *rules* defaults to the
+    authored table's expectations; a pattern undecided at a position, as for
+    :func:`matching_practices`, asserts nothing there.
+    """
+    held = frozenset(roles)
+    table = expectations() if rules is None else rules
+    found: dict[AssertedGoal, None] = {}
+    for rule in table:
+        if not rule.asserted or reads_unobservable(rule, unobservable):
+            continue
+        if not any(rule.may_take(role) for role in held):
+            continue
+        if any(
+            rule.pattern.match(position).status is MatchStatus.MATCHED
+            and resolve_action(rule, position)[0] == option
+            for position in positions
+        ):
+            found.update(dict.fromkeys(rule.asserted))
+    return tuple(found)
+
+
 __all__ = [
+    "asserted_goals",
     "FORCED_STEP",
     "NO_STATE_CHANGE",
     "RuleKind",

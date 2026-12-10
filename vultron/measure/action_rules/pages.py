@@ -63,6 +63,7 @@ from vultron.measure.action_rules.model import (
     case_advice_desiderata,
 )
 from vultron.measure.action_rules.numbering import RuleNumbers, rule_label
+from vultron.measure.action_rules.premises import taken_as_given
 from vultron.measure.action_rules.walk import (
     walk_position,
     walk_prefixes,
@@ -163,6 +164,10 @@ NO_MATCHED_POSITION = "no valid position of one vendor matches it"
 reaches, such as ending an embargo the model has already ended."""
 
 
+NO_FAILED_EXPECTATION = "No expectation fails at any position it matches."
+"""What the failures section says when no expectation fails."""
+
+
 def expectations_markdown(
     results: Sequence[ExpectationResult],
     rules: Sequence[AuthoredRule],
@@ -206,10 +211,13 @@ def expectations_markdown(
             rows.append(row)
             if flagged:
                 failed_rows.append(row)
+    failures = (
+        _table(header, failed_rows) if failed_rows else NO_FAILED_EXPECTATION
+    )
     return (
         f"{_header(_FROM_ADVICE)}\n"
         "### Failed expectations\n\n"
-        f"{_table(header, failed_rows)}"
+        f"{failures}"
         "\n\n### Every expectation, rule by rule\n\n"
         f"{_table(header, rows)}\n"
     )
@@ -230,11 +238,17 @@ def _authored_pattern(rule: AuthoredRule) -> str:
 
 def _desiderata(rule: AuthoredRule) -> str:
     """The desiderata *rule* names, or the path preference it names in their
-    place (SHD-05-033)."""
+    place (SHD-05-033): the checked ones, then each asserted one, taken as
+    given, with its premises in full words (SHD-05-048)."""
     if rule.preference is not None:
         return f"the {rule.preference} goal"
     catalog = case_advice_desiderata()
-    return ", ".join(catalog[d].notation for d in rule.desiderata) or _NONE
+    parts = [", ".join(catalog[d].notation for d in rule.desiderata)]
+    parts.extend(
+        f"{catalog[a.desideratum].notation} {taken_as_given(a.premise_texts)}"
+        for a in rule.asserted
+    )
+    return "<br/>".join(p for p in parts if p) or _NONE
 
 
 def _option(rule: AuthoredRule) -> str:
@@ -349,6 +363,7 @@ __all__ = [
     "AUTHORED_TABLE",
     "COVERED_TABLE",
     "EXPECTATIONS",
+    "NO_FAILED_EXPECTATION",
     "NO_MATCHED_POSITION",
     "ROOT",
     "WRITE_COMMAND",

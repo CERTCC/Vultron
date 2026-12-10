@@ -15,7 +15,7 @@
 """One list of what a participant could do next: its options, then the
 matching good practices (ADR-0235).
 
-Spec: SHD-06-010, SHD-06-011.
+Spec: SHD-06-010, SHD-06-011, SHD-05-048.
 """
 
 from __future__ import annotations
@@ -30,12 +30,17 @@ from test.measure.history.builders import (
     two_vendors_ledger,
 )
 from vultron.measure.action_rules import (
+    PREMISES,
     MatchStatus,
     case_positions,
     covered_rules,
     expectations,
     good_practices,
     matching_practices,
+)
+from vultron.measure.action_rules.premises import (
+    EMBARGO_LOWERS_PUBLICATION,
+    asserted,
 )
 from vultron.measure.advice.options import is_chance_option
 from vultron.measure.standing import (
@@ -47,6 +52,7 @@ from vultron.shadow.dashboard import view
 from vultron.shadow.dashboard.view.next_actions import (
     GOOD_PRACTICE,
     OPTION,
+    NextAction,
 )
 
 _NAMES = {BUILT_VENDOR: "Vendor One", BUILT_VENDOR_2: "Vendor Two"}
@@ -191,3 +197,45 @@ def test_each_entry_reads_as_one_row(standing: StandingRecord) -> None:
     label = view.next_actions_label("Vendor One", entries)
     options = sum(e.kind == OPTION for e in entries)
     assert label.startswith(f"Vendor One ({options} option")
+
+
+@pytest.mark.spec("SHD-05-048")
+@pytest.mark.parametrize("participant", [BUILT_VENDOR, BUILT_OWNER])
+def test_an_option_shows_what_its_expectations_take_as_given(
+    standing: StandingRecord, participant: str
+) -> None:
+    """With no embargo, proposing one asserts ``D≺P`` under the embargo
+    premise: the option entry carries it, and its row shows it taken as
+    given with the premise in full words, never its key (ADR-0240).  No
+    other option and no good practice carries an assertion."""
+    entries = view.participant_next_actions(standing, participant)
+    (propose,) = [
+        e
+        for e in entries
+        if e.option is not None and e.option.name == "em.propose"
+    ]
+    assert propose.asserted == (asserted("D≺P", EMBARGO_LOWERS_PUBLICATION),)
+    assert all(not e.asserted for e in entries if e is not propose), (
+        "only the embargo proposal asserts a desideratum here"
+    )
+    (row,) = view.next_action_rows([propose], _NAMES)
+    why = row["Why"]
+    assert isinstance(why, str)
+    assert why.startswith("NONE → PROPOSED; D≺P taken as given, because: ")
+    assert PREMISES[EMBARGO_LOWERS_PUBLICATION].text in why
+    assert EMBARGO_LOWERS_PUBLICATION not in why
+
+
+@pytest.mark.spec("SHD-05-048")
+def test_a_good_practice_entry_carries_no_assertion(
+    standing: StandingRecord,
+) -> None:
+    entries = view.participant_next_actions(standing, BUILT_VENDOR)
+    practice = next(e for e in entries if e.kind == GOOD_PRACTICE)
+    with pytest.raises(ValidationError, match="only an option entry"):
+        NextAction(
+            kind=GOOD_PRACTICE,
+            practice=practice.practice,
+            vendor=practice.vendor,
+            asserted=(asserted("D≺P", EMBARGO_LOWERS_PUBLICATION),),
+        )

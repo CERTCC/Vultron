@@ -20,7 +20,9 @@ good practices that match (ADR-0235, SHD-06-010).
 vendor's position and that the participant's roles may take.  It only adds:
 every option it is given stays in the list, in its order, and the good
 practices follow (SHD-06-011).  An expectation is never listed: it checks an
-option, and never adds or removes one.
+option, and never adds or removes one.  An option entry carries what the
+matching expectations assert under a premise the chance model leaves out,
+taken as given with each premise in full words (ADR-0240, SHD-05-048).
 
 :func:`participant_next_actions` reads both from a standing.  A vendor's good
 practices read its own position; any other participant's read each vendor's
@@ -38,8 +40,10 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules import (
+    AssertedGoal,
     AuthoredRule,
     Position,
+    asserted_goals,
     case_positions,
     matching_practices,
 )
@@ -76,6 +80,9 @@ class NextAction(BaseModel):
         practice: The good practice; set exactly for a good practice.
         vendor: The vendor whose position the good practice matched; set
             exactly for a good practice.
+        asserted: What the expectations on the option assert, taken as given
+            under premises the chance model leaves out; only an option has
+            any (ADR-0240).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -84,6 +91,7 @@ class NextAction(BaseModel):
     option: AllowedOption | None = None
     practice: AuthoredRule | None = None
     vendor: NonEmptyString | None = None
+    asserted: tuple[AssertedGoal, ...] = ()
 
     @model_validator(mode="after")
     def _one_of_its_kind(self) -> NextAction:
@@ -100,6 +108,8 @@ class NextAction(BaseModel):
                 "a good practice entry names the vendor it matched, and only"
                 " it does"
             )
+        if self.asserted and not is_option:
+            raise ValueError("only an option entry carries asserted goals")
         return self
 
 
@@ -124,9 +134,12 @@ def practice_entries(
 
 
 def next_actions(
-    options: Iterable[AllowedOption], practices: Iterable[NextAction]
+    options: Iterable[AllowedOption],
+    practices: Iterable[NextAction],
+    asserted: Mapping[str, tuple[AssertedGoal, ...]] | None = None,
 ) -> tuple[NextAction, ...]:
-    """*options*, in order, then *practices*: one list (SHD-06-010).
+    """*options*, in order, then *practices*: one list (SHD-06-010).  Each
+    option carries the goals *asserted* gives its name (SHD-05-048).
 
     Raises:
         ValueError: an entry of *practices* is not a good practice.
@@ -134,8 +147,14 @@ def next_actions(
     entries = tuple(practices)
     if any(e.kind != GOOD_PRACTICE for e in entries):
         raise ValueError("practices holds an entry that is not one")
+    taken = asserted or {}
     return (
-        *(NextAction(kind=OPTION, option=option) for option in options),
+        *(
+            NextAction(
+                kind=OPTION, option=option, asserted=taken.get(option.name, ())
+            )
+            for option in options
+        ),
         *entries,
     )
 
@@ -157,7 +176,8 @@ def participant_next_actions(
 ) -> tuple[NextAction, ...]:
     """*participant*'s list of next actions in *record*: each option the
     record allows it, in the record's order, less the events no participant
-    chooses (a public exploit, observed attacks), then each good practice of
+    chooses (a public exploit, observed attacks), each with what the
+    authored expectations on it assert (SHD-05-048), then each good practice of
     *practices*, by default the authored table's, that matches a position it
     reads and that its roles may take (SHD-06-010).
 
@@ -168,34 +188,46 @@ def participant_next_actions(
     standing = record.for_participant(participant)
     if standing is None or record.case is None:
         return ()
-    options = (
+    options = [
         s.option
         for s in record.options
         if s.option.participant == participant
         and not is_chance_option(s.option)
-    )
+    ]
+    positions = _practice_positions(record, participant)
+    unobservable = record.case.unobservable
     return next_actions(
         options,
         practice_entries(
-            _practice_positions(record, participant),
-            standing.cvd_roles,
-            practices,
-            record.case.unobservable,
+            positions, standing.cvd_roles, practices, unobservable
         ),
+        {
+            o.name: asserted_goals(
+                o.name,
+                positions,
+                standing.cvd_roles,
+                unobservable=unobservable,
+            )
+            for o in options
+        },
     )
 
 
 def next_action_row(entry: NextAction, names: Mapping[str, str]) -> Row:
     """*entry* as a row: its kind, the action, the vendor a good practice
-    matched, and its reason or the option's move."""
+    matched, and its reason or the option's move, followed by each goal
+    the option's expectations assert, taken as given with its premises in
+    full words."""
     if entry.option is not None:
         machine, label = option_label(entry.option)
         option = entry.option
+        why = f"{option.source.name} → {option.destination.name}"
+        taken = "".join(f"; {goal.label}" for goal in entry.asserted)
         return {
             "Kind": OPTION,
             "Action": f"{machine} {label}",
             "Vendor": "",
-            "Why": f"{option.source.name} → {option.destination.name}",
+            "Why": why + taken,
         }
     assert entry.practice is not None, "a good practice entry"
     assert entry.vendor is not None, "a good practice names its vendor"

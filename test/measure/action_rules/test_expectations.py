@@ -25,7 +25,9 @@ from pydantic import ValidationError
 
 from test.measure.action_rules.builders import (
     ACTION_RULES_GROUP,
+    checking,
     extension_rule,
+    is_extension,
     make_rule,
 )
 from test.measure.history.builders import two_vendors_ledger
@@ -59,14 +61,18 @@ from vultron.measure.action_rules import (
     suite_failures,
     walk,
 )
-from vultron.measure.action_rules.blind_spots import EMBARGO_BLIND_SPOT
 from vultron.measure.action_rules.expectations import (
+    ALL_ASSERTED,
     ALL_SETTLED,
     NO_DESIDERATUM,
     NO_JOINT_STEP,
     NOT_ALLOWED,
     TERMS_GOAL_CHECK,
     verdict,
+)
+from vultron.measure.action_rules.premises import (
+    EMBARGO_LOWERS_PUBLICATION,
+    MORE_TIME_TO_DEPLOY,
 )
 from vultron.measure.action_rules.walk import walk_position, walk_prefixes
 from vultron.measure.advice import Mark, Move
@@ -102,12 +108,11 @@ def _prefix_at(rm: RM, cs: CS, em: EM) -> CasePrefix:
 @pytest.mark.spec("SHD-05-042")
 def test_no_expectation_fails_without_citing_an_open_blind_spot() -> None:
     """A failure with no cited blind-spot issue fails the suite; there is
-    none today, and every cited failure is listed."""
+    none today, and no rule of the table cites a blind spot (ADR-0240)."""
     results = expectation_results()
     assert suite_failures(results) == ()
-    cited = [r for r in results if r.outcome is Outcome.BLIND_SPOT]
-    assert cited
-    assert {r.rule.blind_spot for r in cited} == {EMBARGO_BLIND_SPOT}
+    assert not [r for r in results if r.outcome is Outcome.BLIND_SPOT]
+    assert all(r.blind_spot is None for r in authored_rules())
 
 
 @pytest.mark.spec("SHD-05-041")
@@ -130,22 +135,23 @@ def test_each_expectation_is_checked_at_every_valid_position_it_matches() -> (
 
 @pytest.mark.spec("SHD-05-042")
 @pytest.mark.spec("SHD-05-043")
-def test_a_failure_that_cites_an_open_issue_passes_and_is_listed() -> None:
-    """The extension rule fails where the chance model cannot see the
-    embargo's protection: with its cited issue the result is listed and
-    does not fail the suite; with none cited, it fails the suite."""
-    rule = extension_rule()
-    cited = check_expectation(rule, _prefix_at(*_EXTENSION))
-    assert cited is not None
+def test_a_failure_that_cites_an_open_issue_passes_and_is_listed(
+    open_blind_spot: int,
+) -> None:
+    """The extension rule, with ``D≺P`` checked rather than asserted, fails
+    where the chance model cannot see the embargo's protection: citing an
+    open issue, the result is listed and does not fail the suite; with none
+    cited, it fails the suite."""
+    rule = checking(extension_rule(), blind_spot=open_blind_spot)
+    (cited,) = check_expectations([rule], [_prefix_at(*_EXTENSION)])
     assert cited.outcome is Outcome.BLIND_SPOT
     assert not cited.fails_the_suite
     assert [g.desideratum for g in cited.failing] == ["D≺P"]
-    assert f"#{EMBARGO_BLIND_SPOT}" in cited.label
-    assert cited in expectation_results()
-    uncited = rule.model_copy(update={"blind_spot": None})
+    assert f"#{open_blind_spot}" in cited.label
+    uncited = checking(extension_rule())
     (failure,) = check_expectations([uncited], [_prefix_at(*_EXTENSION)])
     assert failure.outcome is Outcome.FAILED
-    assert suite_failures([failure]) == (failure,)
+    assert suite_failures([cited, failure]) == (failure,)
 
 
 @pytest.mark.spec("SHD-05-041")
@@ -198,8 +204,8 @@ def test_a_named_desideratum_already_settled_is_shown_and_not_checked() -> (
         (NO_DESIDERATUM, lambda r: r.action == "rm.close"),
         (TERMS_GOAL_CHECK, lambda r: r.preference is not None),
         (NO_JOINT_STEP, lambda r: r.action == "cs.fix_is_ready"),
-        (ALL_SETTLED, lambda r: r.action == "em.accept"),
         (ALL_SETTLED, lambda r: r.action == "cs.fix_is_deployed"),
+        (ALL_ASSERTED, is_extension),
     ],
 )
 @pytest.mark.spec("SHD-05-041")
@@ -246,10 +252,12 @@ def _goal(
 
 
 @pytest.mark.spec("SHD-05-041")
-def test_a_rise_inside_a_zone_does_not_pass_and_a_higher_zone_does() -> None:
+def test_a_rise_inside_a_zone_does_not_pass_and_a_higher_zone_does(
+    open_blind_spot: int,
+) -> None:
     """The check reads zones, as the no-harm test does: a ``+`` inside a
     zone keeps its mark but does not pass."""
-    rule = extension_rule()
+    rule = checking(extension_rule(), blind_spot=open_blind_spot)
     in_play = DesideratumStatus.IN_PLAY
     zone_rise = _goal(Move.IMPROVES_ODDS, in_play, Mark.UP)
     assert verdict(rule, [zone_rise]) is Outcome.MET
@@ -259,7 +267,7 @@ def test_a_rise_inside_a_zone_does_not_pass_and_a_higher_zone_does() -> None:
     assert verdict(rule, [_goal(None, in_play)]) is Outcome.BLIND_SPOT
     risked = _goal(Move.RAISES_RISK, in_play, Mark.DOWN)
     assert verdict(rule, [risked]) is Outcome.BLIND_SPOT
-    uncited = rule.model_copy(update={"blind_spot": None})
+    uncited = checking(extension_rule())
     assert verdict(uncited, [inside]) is Outcome.FAILED
     with pytest.raises(ValueError, match="no named desideratum"):
         verdict(rule, [_goal(None, DesideratumStatus.MET)])
@@ -298,10 +306,10 @@ def test_a_result_says_why_exactly_when_it_was_not_judged() -> None:
         ExpectationResult(
             rule=rule, position=position, outcome=Outcome.MET, reason="no"
         )
-    uncited = rule.model_copy(update={"blind_spot": None})
+    assert rule.blind_spot is None
     with pytest.raises(ValidationError, match="cites an issue"):
         ExpectationResult(
-            rule=uncited, position=position, outcome=Outcome.BLIND_SPOT
+            rule=rule, position=position, outcome=Outcome.BLIND_SPOT
         )
 
 
@@ -358,12 +366,12 @@ def test_the_end_the_embargo_rule_is_not_checked_on_a_desideratum() -> None:
 @pytest.mark.spec("SHD-05-013")
 def test_the_checks_change_no_authored_rule() -> None:
     """The expectation check over the authored table, and over a table
-    whose rules lose their blind-spot citations so that it fails, and the
+    whose rules check the desiderata they assert so that it fails, and the
     terms check over a live case, leave every rule they read as it was."""
     authored = authored_rules()
     before = copy.deepcopy(authored)
     check_expectations(authored, walk_prefixes())
-    uncited = [r.model_copy(update={"blind_spot": None}) for r in authored]
+    uncited = [checking(r) for r in authored]
     uncited_before = copy.deepcopy(uncited)
     assert suite_failures(check_expectations(uncited, walk_prefixes()))
     check_case(case_standing(two_vendors_ledger().case_ledger()), authored)
@@ -401,3 +409,89 @@ def test_a_desideratum_whose_earlier_event_came_is_no_longer_open(
     assert open_after(frozenset({fix})) == ()
     assert open_after(frozenset({deployed})) == ("F≺P",)
     assert open_after(frozenset({public})) == ()
+
+
+# --- SHD-05-045 to SHD-05-047: a desideratum asserted under a premise ---
+
+
+def _asserting() -> list[AuthoredRule]:
+    return [r for r in expectations() if r.asserted]
+
+
+@pytest.mark.spec("SHD-05-046")
+def test_no_asserted_desideratum_is_checked_at_any_position() -> None:
+    """At every position an asserting expectation's pattern matches, no
+    desideratum it asserts is among the desiderata its result reads; where
+    it checks none, the result is not checked and says that it asserts
+    them (ADR-0240)."""
+    asserting = _asserting()
+    assert asserting
+    results = [r for r in expectation_results() if r.rule.asserted]
+    assert {id(r.rule) for r in results} == {id(r) for r in asserting}
+    for result in results:
+        taken = {a.desideratum for a in result.rule.asserted}
+        assert not taken & {g.desideratum for g in result.goals}, result.label
+        if not result.rule.desiderata and result.option is not None:
+            assert result.outcome is Outcome.NOT_CHECKED
+            assert result.reason == ALL_ASSERTED
+
+
+def _embargo_rule(action: str, em: EM) -> AuthoredRule:
+    return _expectation(lambda r: r.action == action and r.pattern.em == {em})
+
+
+@pytest.mark.spec("SHD-05-047")
+@pytest.mark.parametrize(
+    ("action", "em", "checked", "premises"),
+    [
+        ("em.propose", EM.NONE, ("E≺P",), (EMBARGO_LOWERS_PUBLICATION,)),
+        ("em.accept", EM.PROPOSED, ("E≺P",), (EMBARGO_LOWERS_PUBLICATION,)),
+        (
+            "em.propose",
+            EM.ACTIVE,
+            (),
+            (EMBARGO_LOWERS_PUBLICATION, MORE_TIME_TO_DEPLOY),
+        ),
+        (
+            "em.accept",
+            EM.REVISE,
+            (),
+            (EMBARGO_LOWERS_PUBLICATION, MORE_TIME_TO_DEPLOY),
+        ),
+    ],
+)
+def test_the_embargo_rules_assert_the_fix_deployed_before_public(
+    action: str, em: EM, checked: tuple[str, ...], premises: tuple[str, ...]
+) -> None:
+    """The proposal and acceptance of an embargo assert ``D≺P`` under the
+    first premise and stay checked on ``E≺P``; those of a revision assert
+    it under both.  None of them fails or cites a blind spot."""
+    rule = _embargo_rule(action, em)
+    assert rule.desiderata == checked
+    (goal,) = rule.asserted
+    assert (goal.desideratum, goal.premises) == ("D≺P", premises)
+    assert rule.blind_spot is None
+    results = [r for r in expectation_results() if r.rule is rule]
+    assert results
+    assert all(
+        r.outcome not in (Outcome.FAILED, Outcome.BLIND_SPOT) for r in results
+    )
+    if checked:
+        met = [r for r in results if r.outcome is Outcome.MET]
+        assert met
+        assert all([g.desideratum for g in r.goals] == ["E≺P"] for r in met)
+
+
+@pytest.mark.spec("SHD-05-047")
+def test_each_embargo_rule_checking_its_assertion_fails() -> None:
+    """Checked rather than asserted, ``D≺P`` fails every embargo rule that
+    asserts it somewhere: the chance model cannot judge the premise, so the
+    assertion is what keeps the suite green, not a passing check."""
+    for rule in _asserting():
+        failures = suite_failures(
+            check_expectations([checking(rule)], walk_prefixes())
+        )
+        assert failures, rule.pattern.label
+        assert all(
+            "D≺P" in {g.desideratum for g in f.failing} for f in failures
+        )

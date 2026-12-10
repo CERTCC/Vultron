@@ -199,8 +199,9 @@ Issue [#7115](https://github.com/CERTCC/Vultron/issues/7115) tracks the design o
    No walk over orderings can give an extension a value.
    Issue [#6893](https://github.com/CERTCC/Vultron/issues/6893) asks if the chance model can carry a clock.
 
-The authored rules that start, accept or extend an embargo are expectations that fail at this blind spot of the chance model, as issue [#6492](https://github.com/CERTCC/Vultron/issues/6492) records.
-They cite the open issue [#7245](https://github.com/CERTCC/Vultron/issues/7245), so the test suite lists each failure and still passes ([Expectations and Good Practices](expectations_and_good_practices.md#the-results)).
+The authored rules that start, accept or extend an embargo do not check $\evD \prec \evP$, because the indifference walk cannot judge it, as issue [#6492](https://github.com/CERTCC/Vultron/issues/6492) records.
+These rules assert $\evD \prec \evP$ under a premise that the chance model leaves out, and the pages show that premise in full words ([ADR-0240](../../adr/0240-an-authored-rule-asserts-a-goal-whose-premise-the-chance-model-leaves-out-and-is-not-checked-on-it.md)).
+The rules that start or accept an embargo are still checked on $\evE \prec \evP$ ([Expectations and Good Practices](expectations_and_good_practices.md#a-desideratum-taken-as-given)).
 
 ---
 

@@ -71,6 +71,7 @@ from vultron.core.states.rm import (
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules.blind_spots import OpenBlindSpot
 from vultron.measure.action_rules.goals import TERMS_DECISIONS, PathPreference
+from vultron.measure.action_rules.premises import AssertedGoal
 from vultron.measure.baselines import Desideratum, scope_desiderata
 from vultron.measure.preferences import TermsDecision
 from vultron.measure.standing.model import ActionName
@@ -523,9 +524,14 @@ class AuthoredRule(BaseModel):
         reason: Why a participant would take the action, in words, with any
             condition that is not a pattern part, such as "unless monitoring
             for X".
-        desiderata: The desiderata the action serves, by plain name, from
-            the case-advice list (:func:`case_advice_desiderata`); empty when
-            the reason is not a desideratum.
+        desiderata: The desiderata the action serves that the expectation
+            check checks, by plain name, from the case-advice list
+            (:func:`case_advice_desiderata`); empty when the reason is not a
+            desideratum.
+        asserted: The desiderata the action serves that the rule asserts
+            under a premise the chance model leaves out (ADR-0240,
+            SHD-05-045): never checked, each from the case-advice list and
+            none also in *desiderata*.
         preference: The path preference the reason names in place of
             desiderata (SHD-05-033); the terms goal suits only an option the
             terms check marks (:data:`.goals.TERMS_DECISIONS`).
@@ -543,6 +549,7 @@ class AuthoredRule(BaseModel):
     action: ActionName | OptionName
     reason: NonEmptyString
     desiderata: tuple[NonEmptyString, ...] = ()
+    asserted: tuple[AssertedGoal, ...] = ()
     preference: PathPreference | None = None
     source: SourcePair | None
     blind_spot: OpenBlindSpot | None = None
@@ -557,26 +564,27 @@ class AuthoredRule(BaseModel):
             )
         return roles
 
-    @field_validator("desiderata", mode="after")
-    @classmethod
-    def _from_the_case_advice_list(
-        cls, desiderata: tuple[str, ...]
-    ) -> tuple[str, ...]:
+    @model_validator(mode="after")
+    def _names_from_the_case_advice_list(self) -> AuthoredRule:
+        named = self.named_desiderata
         listed = case_advice_desiderata()
-        unknown = [d for d in desiderata if d not in listed]
+        unknown = [d for d in named if d not in listed]
         if unknown:
             raise ValueError(
                 f"{', '.join(unknown)} is not in the case-advice desiderata"
                 f" list ({', '.join(listed)})"
             )
-        if len(set(desiderata)) != len(desiderata):
-            raise ValueError("a desideratum is named more than once")
-        return desiderata
+        if len(set(named)) != len(named):
+            raise ValueError(
+                "a desideratum is named more than once, or as both checked"
+                " and asserted"
+            )
+        return self
 
     @model_validator(mode="after")
     def _fits_its_source_and_its_option(self) -> AuthoredRule:
         problems = self._outside_source()
-        if self.preference is not None and self.desiderata:
+        if self.preference is not None and self.named_desiderata:
             problems.append("a rule names a path preference or desiderata")
         if self.preference is not None and self.pattern.reads_consent:
             problems.append("a path-preference rule has no PEC part")
@@ -641,8 +649,15 @@ class AuthoredRule(BaseModel):
         return []
 
     @property
+    def named_desiderata(self) -> tuple[str, ...]:
+        """Every desideratum the rule names: the checked ones, then the
+        asserted ones."""
+        return (*self.desiderata, *(a.desideratum for a in self.asserted))
+
+    @property
     def measured(self) -> bool:
-        """Whether the rule names a desideratum the chance model checks."""
+        """Whether the rule names a desideratum the chance model checks; an
+        asserted one is not checked (ADR-0240)."""
         return bool(self.desiderata)
 
     @property

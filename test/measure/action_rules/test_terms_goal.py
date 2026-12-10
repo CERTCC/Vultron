@@ -242,7 +242,7 @@ def test_the_vendor_decline_rule_has_its_own_unscored_reason() -> None:
 def test_the_case_owner_accept_rules_keep_their_desiderata() -> None:
     accepts = _embargo_rules("em.accept")
     assert accepts
-    assert all(r.preference is None and r.desiderata for r in accepts)
+    assert all(r.preference is None and r.named_desiderata for r in accepts)
 
 
 # --- SHD-05-034: the terms check judges the rule on the terms mark ---

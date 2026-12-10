@@ -47,6 +47,11 @@ behind each rule are the user's, rule by rule, on #6676 (D1 to D17 there):
   the terms goal (ADR-0230), so the terms check judges them on its mark;
   the vendor's ``pec.decline`` rule has its own reason and no desideratum
   until case advice judges consent options (#6677).
+* The rules that propose or accept an embargo, or a revision of one, assert
+  ``D≺P`` under the premises of :mod:`.premises` rather than check it: the
+  chance model gives public awareness one weight with or without an embargo
+  and has no clock (ADR-0240).  The proposal and acceptance of an embargo
+  stay checked on ``E≺P``.
 
 "Non-vendor" is :data:`NON_VENDOR`.  The table is built on first use
 (:func:`authored_rules`): checking a desideratum against the case-advice list
@@ -64,11 +69,15 @@ from vultron.core.states.participant_embargo_consent import (
 )
 from vultron.core.states.rm import RM_CLOSABLE
 from vultron.enums.roles import CVDRole
-from vultron.measure.action_rules.blind_spots import EMBARGO_BLIND_SPOT
 from vultron.measure.action_rules.carry import carry, split_at_p
 from vultron.measure.action_rules.goals import PathPreference
 from vultron.measure.action_rules.model import (
     AuthoredRule,
+)
+from vultron.measure.action_rules.premises import (
+    EMBARGO_LOWERS_PUBLICATION,
+    MORE_TIME_TO_DEPLOY,
+    asserted,
 )
 from vultron.measure.action_rules.reasons import (
     OUTLIVE_GOAL,
@@ -145,6 +154,15 @@ def _ask_to_terminate(
     )
 
 
+_PROTECTS_A_FIX = (asserted("D≺P", EMBARGO_LOWERS_PUBLICATION),)
+"""``D≺P``, asserted by the rules that start an embargo (ADR-0240)."""
+
+_GIVES_TIME_TO_DEPLOY = (
+    asserted("D≺P", EMBARGO_LOWERS_PUBLICATION, MORE_TIME_TO_DEPLOY),
+)
+"""``D≺P``, asserted by the rules that extend an embargo (ADR-0240)."""
+
+
 def _embargo_options(em: EM) -> list[AuthoredRule]:
     """``..dpxa`` "negotiate or establish an embargo", split by EM (D4, D14)."""
     source = "..dpxa"
@@ -158,8 +176,8 @@ def _embargo_options(em: EM) -> list[AuthoredRule]:
                 action="em.propose",
                 em=at,
                 reason="Coordination: propose an embargo",
-                desiderata=("E≺P", "D≺P"),
-                blind_spot=EMBARGO_BLIND_SPOT,
+                desiderata=("E≺P",),
+                asserted=_PROTECTS_A_FIX,
             )
         ]
     if em is EM.ACTIVE:
@@ -173,12 +191,13 @@ def _embargo_options(em: EM) -> list[AuthoredRule]:
                     "Coordination: to extend the embargo, propose a revision"
                     " (docs/topics/process_models/em/defaults.md)"
                 ),
-                desiderata=("D≺P",),
-                blind_spot=EMBARGO_BLIND_SPOT,
+                asserted=_GIVES_TIME_TO_DEPLOY,
             )
         ]
     starts = em is EM.PROPOSED
     served = ("E≺P", "D≺P") if starts else ("D≺P",)
+    checked = ("E≺P",) if starts else ()
+    taken = _PROTECTS_A_FIX if starts else _GIVES_TIME_TO_DEPLOY
     what = "proposed embargo" if starts else "proposed revision"
     return [
         carry(
@@ -188,8 +207,8 @@ def _embargo_options(em: EM) -> list[AuthoredRule]:
             roles=_OWNER,
             em=at,
             reason=f"Coordination: accept the {what}; {TERMS_ADVICE}",
-            desiderata=served,
-            blind_spot=EMBARGO_BLIND_SPOT,
+            desiderata=checked,
+            asserted=taken,
         ),
         carry(
             source,

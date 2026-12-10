@@ -36,7 +36,8 @@ cover it, so that:
 The code checks the desiderata half of "covered".  Whether a rule adds a
 role, a condition or a reason is a person's judgement, made rule by rule.
 A rule that cites an open blind-spot issue is never covered: its failure is
-a known gap, not a repetition.
+a known gap, not a repetition.  Nor is a rule that asserts a desideratum
+under a premise (ADR-0240): no check reads it, so none can show it covered.
 """
 
 from __future__ import annotations
@@ -69,7 +70,8 @@ class CoveredRule(BaseModel):
             desiderata are the ones that cover it.
 
     Refused unless *rule* is a carried-over expectation that names a
-    desideratum, and names neither a path preference nor a blind-spot issue.
+    desideratum, and names no path preference, asserted desideratum or
+    blind-spot issue.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -84,6 +86,10 @@ class CoveredRule(BaseModel):
             problems.append("it records no CS_ACTION_RULES pair")
         if not rule.desiderata:
             problems.append("it names no desideratum to be covered by")
+        if rule.asserted:
+            problems.append(
+                "it asserts a desideratum, which no check can show covers it"
+            )
         if rule.preference is not None:
             problems.append("it names a path preference")
         if rule.blind_spot is not None:

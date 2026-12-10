@@ -1407,8 +1407,9 @@ groups:
       does (SHD-03-011): a "+" inside a zone improves no odds. No option can move a
       named desideratum already met, broken or no longer applying, so it is shown
       and not checked. Where the step is forced, the option is not allowed or has
-      no chance-model step, or the rule names no desideratum or the terms goal,
-      the check is not made and says why.
+      no chance-model step, or the rule names no desideratum, names the terms
+      goal or asserts every desideratum it names (SHD-05-046), the check is not
+      made and says why.
     relationships:
     - rel_type: refines
       spec_id: SHD-05-040
@@ -1434,8 +1435,9 @@ groups:
       only a person can say which. Failing the suite makes a change that breaks a
       sound expectation visible in its own pull request. A rule cites an issue only
       from the list of open blind-spot issues, so a failure never rests on a closed
-      one. The embargo rules cite #7245: the chance model cannot see that an embargo
-      protects the fix deployed before public (spike #6492).
+      one. A premise that the chance model leaves out on purpose is not a blind
+      spot, since no work closes it: a rule asserts its desideratum under that
+      premise instead (SHD-05-045, ADR-0240).
     relationships:
     - rel_type: refines
       spec_id: SHD-05-041
@@ -1462,10 +1464,11 @@ groups:
     - rel_type: refines
       spec_id: SHD-05-042
     verification: >-
+      `test/measure/action_rules/test_pages.py::test_the_page_flags_each_failure_with_the_issue_it_cites`
+      asserts each cited failure is flagged among the failed expectations with
+      the issue it cites, and
       `test/measure/action_rules/test_pages.py::test_the_page_lists_each_expectations_result_at_every_matched_position`
-      asserts each failure is flagged on the page with the issue it cites, and
-      `test/measure/action_rules/test_expectations.py::test_a_failure_that_cites_an_open_issue_passes_and_is_listed`
-      asserts a cited failure is among the listed results.
+      asserts the page says when no expectation fails.
   - id: SHD-05-044
     priority: MUST
     kind: project
@@ -1486,7 +1489,8 @@ groups:
       authored table. Whether a rule also adds a role, a condition or a
       reason that the orderings lack is a person's judgement, so the code
       checks only the desiderata. A rule that cites an open blind-spot issue
-      is never covered: its failure is a known gap, not a repetition.
+      is never covered: its failure is a known gap, not a repetition. Nor is
+      a rule that asserts a desideratum (SHD-05-046): no check reads it.
     verification: >-
       `test/measure/action_rules/test_covered.py::test_each_covered_rule_is_covered_by_the_desiderata_it_names`
       asserts each covered rule's results meet, or move to a higher zone,
@@ -1497,7 +1501,125 @@ groups:
       `test/measure/action_rules/test_covered.py::test_a_covered_rule_that_fails_one_position_is_not_covered`
       asserts one plain failure does, and
       `test/measure/action_rules/test_covered.py::test_a_covered_rule_is_a_carried_over_expectation_with_desiderata`
-      asserts a rule citing a blind-spot issue is refused.
+      asserts a rule citing a blind-spot issue or asserting a desideratum is
+      refused.
+  - id: SHD-05-045
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0240
+    statement: >-
+      Each desideratum an authored rule names MUST be either checked or
+      asserted under one or more premises from one fixed list of premises
+      that the chance model leaves out. A rule that names a premise not on
+      the list, a desideratum as both checked and asserted, or an asserted
+      desideratum outside the case-advice desiderata list MUST be refused at
+      construction.
+    rationale: >-
+      Some claims of CVD practice rest on a premise the chance model leaves
+      out by design, so no check of them can pass, and a check that cannot
+      pass says nothing about the rule. One fixed list keeps each premise in
+      one place where a person reviews it, and stops an assertion from being
+      a way to excuse any failure. Each premise states what CVD practice
+      holds and what the chance model leaves out. The list starts with two:
+      an embargo makes publication less likely than no embargo would, and
+      more time lets a vendor deploy a fix before the embargo ends.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-004
+    verification: >-
+      `test/measure/action_rules/test_premises.py::test_the_list_holds_the_two_premises_each_in_plain_words`
+      asserts the list and the words of each premise,
+      `test/measure/action_rules/test_premises.py::test_an_assertion_names_listed_premises_each_once`
+      asserts an unlisted, missing or repeated premise is refused,
+      `test/measure/action_rules/test_premises.py::test_a_rule_names_each_desideratum_once_as_checked_or_asserted`
+      asserts a rule naming a desideratum twice, as both kinds, outside the
+      list, or beside a path preference is refused, and
+      `test/measure/action_rules/test_premises.py::test_each_authored_assertion_names_listed_premises`
+      asserts every assertion of the authored table names listed premises.
+  - id: SHD-05-046
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0240
+    statement: >-
+      The expectation check MUST NOT check an asserted desideratum at any
+      position its rule's pattern matches. Where a rule checks no
+      desideratum and asserts one, the check is not made and says that the
+      rule takes its desiderata as given.
+    rationale: >-
+      An asserted desideratum is a premise, not a result the chance model can
+      test, so the check reads only the checked desiderata. A wrong premise
+      is caught only by a person, so the page and the option list show it
+      (SHD-05-048).
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-041
+    - rel_type: depends_on
+      spec_id: SHD-05-045
+    verification: >-
+      `test/measure/action_rules/test_expectations.py::test_no_asserted_desideratum_is_checked_at_any_position`
+      asserts no result of an asserting rule reads an asserted desideratum,
+      and that a rule asserting all it names is not checked and says so.
+  - id: SHD-05-047
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0240
+    statement: >-
+      The authored rules that propose an embargo at EM NONE and accept it at
+      EM PROPOSED MUST assert `D≺P` under the premise that an embargo makes
+      publication less likely than no embargo would, and stay checked on
+      `E≺P`. The rules that propose a revision at EM ACTIVE and accept it at
+      EM REVISE MUST assert `D≺P` under that premise and the premise that
+      more time lets a vendor deploy a fix before the embargo ends.
+    rationale: >-
+      The chance model gives public awareness one weight with or without an
+      embargo and has no clock, so it cannot show that an embargo, or its
+      extension, makes a fix deployed before public more likely (spike
+      #6492). The effect still follows from the two sources of public
+      awareness, with no value for either (ADR-0240). The check on `E≺P` is
+      one the chance model can judge, so it stays.
+    relationships:
+    - rel_type: depends_on
+      spec_id: SHD-05-046
+    verification: >-
+      `test/measure/action_rules/test_expectations.py::test_the_embargo_rules_assert_the_fix_deployed_before_public`
+      asserts each of the four rules' checked and asserted desiderata and
+      premises, that none fails or cites a blind spot, and that the embargo
+      rules still meet `E≺P` where it is checked, and
+      `test/measure/action_rules/test_expectations.py::test_each_embargo_rule_checking_its_assertion_fails`
+      asserts that each fails the suite when it checks `D≺P` instead.
+  - id: SHD-05-048
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0240
+    statement: >-
+      The generated action-rules pages and each participant's list of next
+      actions MUST show each asserted desideratum as taken as given, with
+      each of its premises in full words and never a short label. On the
+      list, the desideratum is shown on the option entry that an asserting
+      expectation matching the participant's position and roles would check.
+    rationale: >-
+      An asserted desideratum is never tested, so the reader must see the
+      premise to judge it. An expectation is never listed itself
+      (SHD-06-010), so what it asserts goes beside the option it would be
+      checked on, and the list still only adds.
+    relationships:
+    - rel_type: depends_on
+      spec_id: SHD-05-045
+    - rel_type: depends_on
+      spec_id: SHD-06-010
+    verification: >-
+      `test/measure/action_rules/test_pages.py::test_the_page_shows_each_asserted_desideratum_with_its_premises`
+      asserts the rules table and the expectations page show each asserted
+      desideratum taken as given with every premise in full words and no
+      premise key,
+      `test/shadow/dashboard/view/test_next_actions.py::test_an_option_shows_what_its_expectations_take_as_given`
+      asserts the embargo proposal's option entry and row carry it, and
+      `test/shadow/dashboard/view/test_next_actions.py::test_a_good_practice_entry_carries_no_assertion`
+      asserts a good practice entry carries none.
 - id: SHD-06
   title: Action Rules on the Page
   specs:

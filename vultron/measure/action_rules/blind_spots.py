@@ -16,6 +16,11 @@ An authored rule cites one of :data:`OPEN_BLIND_SPOTS`, or none
 (:data:`OpenBlindSpot`).  When an issue here closes, its entry goes, and a
 rule that still cites it is refused, so a failed expectation never rests on
 a closed issue.
+
+A blind spot is a gap in the chance model that work could close.  A premise
+the chance model leaves out on purpose is not one: a rule asserts its
+desideratum under that premise instead (:mod:`.premises`, ADR-0240).  No
+blind spot is open today.
 """
 
 from __future__ import annotations
@@ -26,19 +31,7 @@ from typing import Annotated
 
 from pydantic import AfterValidator, Field
 
-EMBARGO_BLIND_SPOT = 7245
-"""The open issue for the blind spot the embargo rules stand on: the chance
-model cannot see that starting, accepting or extending an embargo protects
-``D≺P`` (spike #6492, SHD-05-042)."""
-
-OPEN_BLIND_SPOTS: Mapping[int, str] = MappingProxyType(
-    {
-        EMBARGO_BLIND_SPOT: (
-            "the chance model cannot see that starting, accepting or"
-            " extending an embargo protects the fix deployed before public"
-        ),
-    }
-)
+OPEN_BLIND_SPOTS: Mapping[int, str] = MappingProxyType({})
 """The open blind-spot issues, and what each blind spot is."""
 
 
@@ -49,9 +42,9 @@ def require_open_blind_spot(issue: int) -> int:
         ValueError: *issue* is not in :data:`OPEN_BLIND_SPOTS`.
     """
     if issue not in OPEN_BLIND_SPOTS:
+        listed = ", ".join(f"#{n}" for n in OPEN_BLIND_SPOTS) or "none is open"
         raise ValueError(
-            f"#{issue} is not an open blind-spot issue"
-            f" ({', '.join(f'#{n}' for n in OPEN_BLIND_SPOTS)}); a rule"
+            f"#{issue} is not an open blind-spot issue ({listed}); a rule"
             " cites a blind spot only while its issue is open"
         )
     return issue
@@ -63,7 +56,6 @@ OpenBlindSpot = Annotated[
 """An issue number that :func:`require_open_blind_spot` admits."""
 
 __all__ = [
-    "EMBARGO_BLIND_SPOT",
     "OPEN_BLIND_SPOTS",
     "OpenBlindSpot",
     "require_open_blind_spot",
