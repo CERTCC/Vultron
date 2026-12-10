@@ -100,7 +100,7 @@ KEEPS_EVERY_STATE = (
 """Why an option that keeps every state has no band."""
 
 CHANCE_EVENT = (
-    "No participant chooses this event; the chance value already counts it."
+    "No participant chose it under an embargo it agreed to; chance counts it."
 )
 """Why a public exploit or observed attacks has no band."""
 

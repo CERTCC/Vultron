@@ -39,7 +39,10 @@ class HindsightMark(StrEnum):
     SUB_OPTIMAL = "sub-optimal"
     NEUTRAL = "neutral"
     BAD = "bad"
-    #: Grades nothing: an event no participant chooses.
+    #: Grades nothing: an event no participant of the case chose under an
+    #: embargo it agreed to.  Either no participant chose it (an exploit
+    #: made public, attacks observed, a leak), or the participant that
+    #: published had not agreed to the embargo in force (ADR-0236).
     CHANCE = "chance"
     #: Grades nothing: a state change the case advice does not grade, such
     #: as a consent answer, or one with no case advice open before it.
@@ -99,9 +102,27 @@ NO_KNOWN_PUBLISHER = (
     " publication from a leak."
 )
 """Why the public becoming aware of the vul is chance unless an embargo
-ended on its own terms at or before it."""
+ended on its own terms at or before it, when no participant's own status
+states that it published deliberately."""
 
-UNLISTED_CHANCE = "No participant chooses this event."
+BOUND_PUBLISHER = (
+    "The participant that made the vul public stated that it did so"
+    " deliberately, while an embargo it had agreed to was in force."
+)
+"""Why a participant's own deliberate publication, while it is a signatory
+of the embargo in force or has lapsed from it, is bad (ADR-0236)."""
+
+UNBOUND_PUBLISHER = (
+    "The participant that made the vul public stated that it did so"
+    " deliberately, but it had not agreed to the embargo in force."
+)
+"""Why a participant's own deliberate publication, during an embargo it had
+neither agreed to nor lapsed from, is chance (ADR-0236)."""
+
+UNLISTED_CHANCE = (
+    "No participant of the case chooses this event under an embargo it"
+    " agreed to."
+)
 """Why an X or A change the case advice lists no option for grades
 nothing."""
 
@@ -157,7 +178,9 @@ class NarrativeMark(BaseModel):
         log_index: The line's entry's log index.
         mark: The mark.
         option: The option of the case advice before the entry that the entry
-            made; ``None`` when it made none.
+            made; ``None`` when it made none, or when a bound publisher's
+            own deliberate publication is bad and the advice lists that
+            publisher no option of its own (ADR-0236).
         band: The option's band, for an option that has one.
         layer: The option's layer, in a harm-free or trade-off band.
         deepest_layer: The deepest layer of the advice the option was
@@ -184,12 +207,21 @@ class NarrativeMark(BaseModel):
     note: NonEmptyString | None = None
     goals: StepGoals | None = None
 
+    def _a_breach(self) -> bool:
+        """Whether the line marks a bound publisher's own deliberate
+        publication bad, which needs no option (ADR-0236)."""
+        return self.mark is HindsightMark.BAD and self.note == BOUND_PUBLISHER
+
     def _option_problems(self) -> list[str]:
         """What is wrong with the line's option, or with its lack of one."""
         if self.option is not None:
             return []
         problems: list[str] = []
-        if self.mark in GRADED and self.mark is not HindsightMark.NEUTRAL:
+        if (
+            self.mark in GRADED
+            and self.mark is not HindsightMark.NEUTRAL
+            and not self._a_breach()
+        ):
             problems.append(f"a {self.mark} mark grades an option")
         if self.note is None:
             problems.append("a line with no option says why")
@@ -238,6 +270,7 @@ class NarrativeMark(BaseModel):
 
 
 __all__ = [
+    "BOUND_PUBLISHER",
     "CONSENT_ONLY",
     "DID_AS_WELL",
     "FORCED_BY_EXPLOIT",
@@ -248,6 +281,7 @@ __all__ = [
     "NO_STATE_CHANGE",
     "REGISTER_PROBLEM",
     "SHADED",
+    "UNBOUND_PUBLISHER",
     "UNLISTED_CHANCE",
     "HindsightMark",
     "NarrativeMark",

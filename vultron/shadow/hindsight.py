@@ -39,6 +39,8 @@ from vultron.measure.advice.hindsight import (
     consent_entries,
     embargo_ended_on_own_terms,
     hindsight_mark,
+    made_public,
+    own_publication,
 )
 from vultron.measure.history import ReachedState, derive_case_steps
 from vultron.measure.ledger import actor_uri, payload_of
@@ -89,6 +91,9 @@ def narrative_marks(
     such as notes, invitations and consent rows, change none, and are
     neutral or not graded whatever the advice (#6888).  A line whose option
     has a band is also graded goal by goal from the same point (ADR-0235).
+    The entry that makes the public aware is graded by its publisher's own
+    deliberate publication, when a participant's own status states one
+    (:func:`~vultron.measure.advice.hindsight.own_publication`, ADR-0236).
     A case's first entries are the same in every longer reading of it, so a
     caller whose *advice_of* keeps its results, as the page's does, works
     out a followed case's new entries alone.
@@ -105,11 +110,12 @@ def narrative_marks(
         advice, point = _readers(
             advice_of, reading.ledger[:count], unobservable
         )
+        before, after = reached[count], reached[count + 1]
         marks.append(
             hindsight_mark(
                 row.log_index,
-                reached[count],
-                reached[count + 1],
+                before,
+                after,
                 advice,
                 actor_uri(payload_of(row.data).get("actor")),
                 ended_on_own_terms=embargo_ended_on_own_terms(
@@ -117,6 +123,9 @@ def narrative_marks(
                 ),
                 changes_consent=row.log_index in consent,
                 point_before=point,
+                publication=own_publication(history, row.log_index)
+                if made_public(before, after)
+                else None,
             )
         )
     return tuple(marks)

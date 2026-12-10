@@ -249,16 +249,29 @@ The tool reads each line from the ledger; nobody writes it by hand.
 | 👍 good | Any other harm-free option. |
 | ⚠️ sub-optimal | Any other trade-off option. |
 | ➖ neutral | An unhelpful option that changes no Vendor's values, an option that keeps every state, such as a second embargo proposal, or an entry that changes no state, such as a note. |
-| 👎 bad | An unhelpful option that leaves a Vendor below the chance value. |
-| 🎲 chance | An event no participant chooses: an exploit made public, attacks observed, or the public becoming aware of the vul, unless the embargo ended on its own terms at or before that entry and no exploit was public before it. |
+| 👎 bad | An unhelpful option that leaves a Vendor below the chance value, or a deliberate publication by a participant bound by the embargo in force. |
+| 🎲 chance | An event no participant of the case chose under an embargo it agreed to: an exploit made public, attacks observed, a public awareness that no participant says it caused on purpose, or a deliberate publication by a participant that had not agreed to the embargo in force. |
 | 🔘 not graded | A state change the case advice does not grade: a change to a participant's consent to an embargo alone, such as its answer to an embargo invitation; a change no single listed option makes; an option with no band; an embargo change that leaves the embargo register with no EM state; or a change with no case advice open before it, at the case's first entry or after a gap in the ledger, such as a missing entry. |
 
 The icons differ in shape, so you can read them without color.
 A best, good or sub-optimal mark also takes the shade its layer has on its band's legend.
-The ledger records that the public became aware of the vul, but not whether a participant published it or it leaked.
+A participant can say, in its own status, that it made the vul public itself, and whether it did so deliberately, unintentionally, or in a way it does not know.
+The tool grades the entry that makes the case public by that statement only when it comes from the publisher's own status and says the publication was deliberate.
+It reads the consent the publisher had given when it sent that status:
+
+- If the publisher had agreed to the embargo in force, or to an earlier version that this embargo revises, the entry is 👎 bad, and its note says that the publisher published deliberately while an embargo it had agreed to was in force.
+  The entry names the publisher's own publication option when the case advice lists one, and no option otherwise, as for a Reporter, which has no option in the case advice.
+- If an embargo was in force that the publisher had not agreed to, the entry is 🎲 chance, and its note says that the publisher had not agreed to the embargo in force.
+- If no embargo was in force, as after an embargo that ended on its own terms, the entry is graded by the case advice like any other step, but only by the publisher's own options.
+
+Another participant's account of who published, a status another actor sent on the publisher's behalf, the status the Case Manager adopts, and a publication stated as unintentional or not known never grade the entry.
+Another participant's option never names the publisher's step.
+The embargo breaches in the path preferences show what each participant said, but one participant's account of another does not mark the other's step.
+
+With no such statement, the ledger records that the public became aware of the vul, but not whether a participant published it or it leaked.
 So the entry that makes the case public is 🎲, except after an embargo that ended on its own terms, at its end time or because a fix was ready or deployed.
 That entry is graded as a participant's publication.
-A public exploit always makes the public aware, so the entry where the public becomes aware after a public exploit, or together with one, is 🎲.
+A public exploit always makes the public aware, so the entry where the public becomes aware after a public exploit, or together with one, is 🎲, whatever any participant states.
 A later publication changes no state, so it is ➖.
 
 **Hindsight goals** compares the step with every option that was open just before the entry, desideratum by desideratum, over every desideratum of the case.

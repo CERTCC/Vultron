@@ -2431,9 +2431,12 @@ groups:
     statement: >-
       An entry that makes an exploit public or attacks observed MUST be marked
       chance, whatever case advice is open before it.
+    adr:
+    - ADR-0236
     rationale: >-
-      No participant chooses these events, so grading them would blame a
-      participant for what happened to the case.
+      Chance marks an event no participant of the case chose under an embargo
+      it agreed to. No participant chooses these events, so grading them would
+      blame a participant for what happened to the case.
     verification: >-
       `test/measure/advice/test_hindsight_chance.py::test_an_exploit_made_public_is_chance`
       and
@@ -2462,21 +2465,35 @@ groups:
   - id: SHD-09-014
     priority: MUST
     kind: project
+    adr:
+    - ADR-0236
     statement: >-
-      An entry that makes the public aware of the vul MUST be marked chance. The
-      exception is an entry at or after an embargo's end on its own terms, unless
-      SHD-09-013 applies.
+      An entry that makes the public aware of the vul MUST be marked chance
+      when no participant's own status states that it made the vul public
+      deliberately (SHD-09-027). The exception is an entry at or after an
+      embargo's end on its own terms, unless SHD-09-013 applies.
     see_also:
     - spec_id: SHD-09-013
       reason: >-
         Awareness that a public exploit forced stays chance after any embargo
         end.
+    - spec_id: SHD-09-027
+      reason: >-
+        A publisher's own deliberate publication is graded by its own rules.
     rationale: >-
       The ledger records that the case became public, not whether a
-      participant published or the vul leaked. An embargo that ended at its
-      end time, or because a fix was ready or deployed, makes a publication
-      the expected next step.
+      participant published or the vul leaked. A publisher that states
+      nothing, or states an unintentional or not-known "how", and another
+      participant's or an outsider's account leave only the order of events
+      to go by. An embargo that ended at its end
+      time, or because a fix was ready or deployed, makes a publication the
+      expected next step.
     verification: >-
+      `test/measure/advice/test_hindsight_publication.py::test_any_other_publication_keeps_the_order_rule`
+      asserts an unintentional, not-known, absent and outside "how" or "who",
+      and no basis, keep the chance mark during an embargo,
+      `test/measure/advice/test_hindsight_publication.py::test_another_participants_account_leaves_the_step_chance`
+      asserts another participant's account keeps it,
       `test/measure/advice/test_hindsight_chance.py::test_the_vul_becoming_public_with_no_known_publisher_is_chance`,
       `test/measure/advice/test_hindsight_chance.py::test_publication_with_no_embargo_is_chance`
       and
@@ -2489,10 +2506,13 @@ groups:
   - id: SHD-09-015
     priority: MUST
     kind: project
+    adr:
+    - ADR-0236
     statement: >-
       An entry at or after an embargo's end on its own terms MUST grade public
       awareness as a participant's publication, by the rules for any other
-      step. SHD-09-013 takes precedence.
+      step, when no participant's own status states that it made the vul
+      public deliberately (SHD-09-027). SHD-09-013 takes precedence.
     rationale: >-
       After such an end, publishing is a step the participants choose, so the
       mark says whether the case advice favoured it then.
@@ -2504,6 +2524,9 @@ groups:
       reason: >-
         Awareness that a public exploit forced stays chance after any embargo
         end.
+    - spec_id: SHD-09-027
+      reason: >-
+        A publisher's own deliberate publication is graded by its own rules.
     verification: >-
       `test/measure/advice/test_hindsight_chance.py::test_public_awareness_a_public_exploit_forced_is_chance`
       asserts forced awareness stays chance after an own-terms end,
@@ -2511,7 +2534,9 @@ groups:
       asserts the publication is graded after an end at its end time and after
       a fix was ready, and
       `test/measure/advice/test_hindsight_chance.py::test_the_vul_becoming_public_where_the_embargo_ended_is_graded_so`
-      asserts the same when the end and the publication share one entry.
+      asserts the same when the end and the publication share one entry, and
+      `test/measure/advice/test_hindsight_publication.py::test_an_unintentional_publication_after_an_own_terms_end_is_graded`
+      asserts an unintentional publication after such an end is graded.
     stories:
     - story_2026_105
   - id: SHD-09-016
@@ -2769,6 +2794,150 @@ groups:
       asserts each change names its move, and
       `test/shadow/dashboard/view/test_marks.py::test_a_trade_says_what_it_traded_for_what`
       asserts the page names a trade.
+    stories:
+    - story_2026_105
+  - id: SHD-09-027
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0236
+    statement: >-
+      The entry that makes the public aware of the vul MUST be graded as a
+      participant's publication when that participant's own status, at or
+      before the entry, states that it made the vul public itself,
+      deliberately. Only a status the participant sent counts, never the case
+      status the CASE_MANAGER adopts, and the first such statement is the
+      publication. SHD-09-012 and SHD-09-013 take precedence.
+    see_also:
+    - spec_id: SHD-09-012
+      reason: >-
+        An entry that also makes an exploit public or attacks observed stays
+        chance.
+    - spec_id: SHD-09-013
+      reason: >-
+        Awareness that a public exploit forced stays chance.
+    rationale: >-
+      "Who" and "how" are the publisher's own observation of its act, recorded
+      as stated (RSH-09-016). The adopted case status names the sender as
+      another participant and is the CASE_MANAGER's (RSH-09-018), and one
+      participant's account of another must not mark the other's step
+      (CEH-08-009): "public before embargo, here's the evidence, and what who
+      said about it" is fine, blame is not (maintainer, 2026-12-08, #7109).
+    verification: >-
+      `test/measure/advice/test_hindsight_publication.py::test_another_participants_account_leaves_the_step_chance`
+      asserts another participant naming the publisher leaves the step chance,
+      `test/measure/advice/test_hindsight_publication.py::test_a_status_another_actor_sent_is_not_the_named_participants_account`
+      asserts a status another actor sent naming the publisher grades nothing,
+      `test/measure/advice/test_hindsight_publication.py::test_the_adopted_case_status_is_never_the_publishers_own_account`
+      asserts a sender basis on the adopted case status grades nothing,
+      `test/measure/advice/test_hindsight_publication.py::test_the_first_publishers_own_account_is_the_one_graded`
+      asserts the first statement is the publication, and
+      `test/measure/advice/test_hindsight_publication.py::test_an_account_after_the_step_is_not_its_publication`
+      asserts a statement after the entry is not.
+    stories:
+    - story_2026_105
+  - id: SHD-09-028
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0236
+    statement: >-
+      A publication graded by SHD-09-027 MUST be marked bad, on a line saying
+      why, when, before the publisher's statement, an embargo was in force
+      that the publisher was a signatory of or had lapsed from. The line names
+      the publisher's own option of the case advice that makes the
+      publication, when the advice lists one, and no option otherwise.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-09-027
+    rationale: >-
+      A participant that publishes on purpose while bound by an embargo it
+      agreed to broke that agreement: "deliberate participant choice to
+      publish while an embargo is in force (and that they were consenting to)
+      is a bad choice" (maintainer, #6732 planning, 2026-12-08). A revision
+      continues the embargo it replaces (CEH-08-007), so a participant lapsed
+      from it is still bound. The consent is read at the statement, the
+      publication's own record.
+    verification: >-
+      `test/measure/advice/test_hindsight_publication.py::test_a_signatorys_deliberate_publication_is_bad`
+      and
+      `test/measure/advice/test_hindsight_publication.py::test_a_deliberate_publication_lapsed_from_the_embargo_is_bad`
+      assert the bad mark for a signatory and for a lapsed publisher,
+      `test/measure/advice/test_hindsight_publication.py::test_a_bound_publication_is_bad_as_the_advices_publication_option`
+      asserts it names the advice's publication option,
+      `test/measure/advice/test_hindsight_publication.py::test_a_bound_publication_with_no_option_to_name_is_still_bad`
+      asserts a line with no such option or no advice is still bad and names
+      no option,
+      `test/measure/advice/test_hindsight_publication.py::test_only_a_breach_is_bad_with_no_option`
+      asserts no other bad line goes without an option,
+      `test/measure/advice/test_hindsight_publication.py::test_a_bound_reporters_publication_is_bad_and_names_no_other_option`
+      and
+      `test/measure/advice/test_hindsight_publication.py::test_a_bound_publication_with_only_another_participants_option_names_none`
+      assert a bound Reporter's publication is bad and no other participant's
+      option names the step,
+      `test/measure/advice/test_hindsight_publication.py::test_a_looping_revision_chain_is_refused`
+      asserts a standing that cannot be read is refused,
+      `test/measure/advice/test_hindsight_publication.py::test_consent_is_read_at_the_publishers_statement`
+      asserts consent is read at the publisher's statement, and
+      `test/measure/advice/test_hindsight_publication.py::test_a_case_readings_publication_line_reads_its_publishers_account`
+      asserts a read case's narrative line is marked so.
+    stories:
+    - story_2026_105
+  - id: SHD-09-029
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0236
+    statement: >-
+      A publication graded by SHD-09-027 MUST be marked chance, on a line
+      saying that the publisher had not agreed to the embargo in force, when,
+      before the publisher's statement, an embargo was in force that the
+      publisher was neither a signatory of nor lapsed from.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-09-027
+    rationale: >-
+      "If they had not consented to it it's neutral or chance" (maintainer,
+      #6732 planning, 2026-12-08); neutral would claim the step changed
+      nothing. The publication was not part of the plan the signatories
+      agreed. A participant that declined a revision has withdrawn, so it has
+      not lapsed (CM-18-016).
+    verification: >-
+      `test/measure/advice/test_hindsight_publication.py::test_a_deliberate_publication_by_a_publisher_not_bound_is_chance`
+      asserts the chance mark and its line for a publisher that never answered
+      and one that declined, and
+      `test/measure/advice/test_hindsight_publication.py::test_declining_a_revision_withdraws_from_the_embargo`
+      asserts a declined revision leaves it unbound.
+    stories:
+    - story_2026_105
+  - id: SHD-09-030
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0236
+    statement: >-
+      A publication graded by SHD-09-027 MUST be graded by the rules for any
+      other step when no embargo was in force before the publisher's
+      statement, as after an embargo's end on its own terms, with only the
+      publisher's own options of the case advice naming it.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-09-027
+    rationale: >-
+      It is a participant's choice and no agreement bears on it, so the mark
+      says whether the case advice favoured it then. Another participant's
+      option would credit that participant with the publisher's act
+      (CEH-08-009).
+    verification: >-
+      `test/measure/advice/test_hindsight_publication.py::test_a_deliberate_publication_with_no_embargo_is_graded`
+      and
+      `test/measure/advice/test_hindsight_publication.py::test_a_deliberate_publication_after_an_own_terms_end_is_graded`
+      assert the publication option is graded with no embargo ever and after
+      an end at its end time, and
+      `test/measure/advice/test_hindsight_publication.py::test_an_unbound_publication_is_graded_as_the_publishers_step`
+      asserts the publisher's own option names it, and
+      `test/measure/advice/test_hindsight_publication.py::test_an_unbound_publication_is_never_named_by_another_participants_option`
+      asserts another participant's option never does.
     stories:
     - story_2026_105
 - id: SHD-10

@@ -12,7 +12,8 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 """Grading the step an entry took by its option's band and layer: the
-entry's hindsight mark (#6672, #6888).
+entry's hindsight mark (#6672, #6888), and a participant's own deliberate
+publication by whether the embargo in force bound it (ADR-0236).
 """
 
 from __future__ import annotations
@@ -33,24 +34,34 @@ from vultron.measure.advice.hindsight.beaten import (
     point_goals,
 )
 from vultron.measure.advice.hindsight.chance import (
+    forced_by_exploit,
     made_chance,
+    made_public,
     unchosen_publicity,
 )
 from vultron.measure.advice.hindsight.mark import (
+    BOUND_PUBLISHER,
     CONSENT_ONLY,
     DID_AS_WELL,
     NO_ADVICE,
     NO_ADVISED_OPTION,
     NO_STATE_CHANGE,
     REGISTER_PROBLEM,
+    UNBOUND_PUBLISHER,
     UNLISTED_CHANCE,
     HindsightMark,
     NarrativeMark,
     advice_gap,
     no_band,
 )
+from vultron.measure.advice.hindsight.publisher import (
+    BOUND,
+    OwnPublication,
+    PublisherStanding,
+)
 from vultron.measure.advice.hindsight.taken import (
     Machine,
+    TakenOption,
     first_changed,
     reached_em,
     taken_option,
@@ -134,6 +145,85 @@ def _unbanded(log_index: int, unbanded: UnbandedOption) -> NarrativeMark:
     )
 
 
+def _taken_mark(
+    log_index: int,
+    taken: TakenOption | None,
+    advice: CaseAdvice,
+    point_before: Callable[[], JudgedPoint | None] | None,
+    chance: bool,
+) -> NarrativeMark:
+    """The mark of the step that took *taken*: graded by its band, or by
+    why it has none; with no option, chance for an X or A change, or not
+    graded."""
+    if isinstance(taken, AdvisedOption):
+        return _graded(log_index, taken, advice, point_before)
+    if isinstance(taken, UnbandedOption):
+        return _unbanded(log_index, taken)
+    return NarrativeMark(
+        log_index=log_index,
+        mark=HindsightMark.CHANCE if chance else HindsightMark.NOT_GRADED,
+        note=UNLISTED_CHANCE if chance else NO_ADVISED_OPTION,
+    )
+
+
+def _broken_embargo(
+    log_index: int,
+    before: ReachedState,
+    after: ReachedState,
+    advice: CaseAdvice | None,
+    publisher: str,
+) -> NarrativeMark:
+    """The mark of a bound publisher's own deliberate publication: bad,
+    whatever the advice (SHD-09-028, ADR-0236).
+
+    The line names the publisher's own option of the advice that makes the
+    publication, when the advice is open and lists it one, and no option
+    otherwise, as for a Reporter, which holds no option of the advice: no
+    other participant's option names the step, so none is blamed for it.
+    """
+    own = (
+        None
+        if advice is None or advice.gap is not None
+        else taken_option(advice, before, after, publisher, own_only=True)
+    )
+    return NarrativeMark(
+        log_index=log_index,
+        mark=HindsightMark.BAD,
+        option=None if own is None else own.option,
+        note=BOUND_PUBLISHER,
+    )
+
+
+def _publication_rule(
+    before: ReachedState,
+    after: ReachedState,
+    ended_on_own_terms: bool,
+    publication: OwnPublication | None,
+) -> tuple[str | None, OwnPublication | None]:
+    """Why a public-state entry is chance, or ``None``, and the publication
+    it is, when it is a participant's own deliberate publication that the
+    advice grades, or ``None``.
+
+    A public exploit forcing P comes first (SHD-09-013), and an entry that
+    also makes an exploit public or attacks observed is left to that chance
+    event.  A participant's own deliberate publication is then graded by
+    its standing (ADR-0236): chance while an embargo it had not agreed to
+    was in force, bad while one bound it, and by the advice with none in
+    force.  Any other P keeps the order rule (:func:`unchosen_publicity`).
+    """
+    deliberate = (
+        publication is not None
+        and made_public(before, after)
+        and not made_chance(before, after)
+        and not forced_by_exploit(before, after)
+    )
+    if publication is None or not deliberate:
+        return unchosen_publicity(before, after, ended_on_own_terms), None
+    if publication.standing is PublisherStanding.NOT_BOUND:
+        return UNBOUND_PUBLISHER, None
+    return None, publication
+
+
 def _weighed_unchanged(log_index: int, changes_consent: bool) -> NarrativeMark:
     """The mark of an entry that changes no state the advice weighs: not
     graded when it changes a consent, which the advice does not weigh, and
@@ -166,6 +256,7 @@ def hindsight_mark(
     ended_on_own_terms: bool = False,
     changes_consent: bool = False,
     point_before: Callable[[], JudgedPoint | None] | None = None,
+    publication: OwnPublication | None = None,
 ) -> NarrativeMark:
     """The hindsight mark of the entry at *log_index* (#6672, #6888).
 
@@ -199,6 +290,16 @@ def hindsight_mark(
             beaten or not beaten by the options open there, with what it
             gained and lost, and what a trade traded (SHD-09-024 to
             SHD-09-026).  It is called only for such a line.
+        publication: A participant's own statement, at or before the
+            entry, that it made the vul public deliberately, with how the
+            embargo in force then stood to it
+            (:func:`~.publisher.own_publication`).  For an entry that makes
+            the public aware, it replaces the order rule: bad while that
+            embargo bound the publisher, whatever the advice, chance while
+            it had not agreed to it, and graded by the publisher's own
+            options with no embargo in force (SHD-09-027 to SHD-09-030).
+            A public exploit forcing the awareness still makes it chance
+            (SHD-09-013).
 
     Raises:
         ValueError: *point_before* gives no joint point for a step whose
@@ -212,13 +313,21 @@ def hindsight_mark(
     if machine is None:
         return _weighed_unchanged(log_index, changes_consent)
     public = machine is Machine.PUBLIC
-    unchosen = (
-        unchosen_publicity(before, after, ended_on_own_terms)
+    unchosen, graded_publication = (
+        _publication_rule(before, after, ended_on_own_terms, publication)
         if public
-        else None
+        else (None, None)
     )
     if unchosen is not None:
         return with_no_option(HindsightMark.CHANCE, unchosen)
+    if graded_publication is not None and graded_publication.standing in BOUND:
+        return _broken_embargo(
+            log_index,
+            before,
+            after,
+            advice_before(),
+            graded_publication.publisher,
+        )
     # X or A is chance whatever the advice; the advice only names its option.
     chance = public and made_chance(before, after)
     advice = advice_before()
@@ -232,14 +341,15 @@ def hindsight_mark(
         )
     if machine is Machine.EMBARGO and reached_em(after) is None:
         return with_no_option(HindsightMark.NOT_GRADED, REGISTER_PROBLEM)
-    taken = taken_option(advice, before, after, actor)
-    if isinstance(taken, AdvisedOption):
-        return _graded(log_index, taken, advice, point_before)
-    if isinstance(taken, UnbandedOption):
-        return _unbanded(log_index, taken)
-    if chance:
-        return with_no_option(HindsightMark.CHANCE, UNLISTED_CHANCE)
-    return with_no_option(HindsightMark.NOT_GRADED, NO_ADVISED_OPTION)
+    taken = (
+        taken_option(advice, before, after, actor)
+        if graded_publication is None
+        # The publisher's own step, named only by its own option (ADR-0236).
+        else taken_option(
+            advice, before, after, graded_publication.publisher, own_only=True
+        )
+    )
+    return _taken_mark(log_index, taken, advice, point_before, chance)
 
 
 __all__ = [

@@ -928,7 +928,7 @@ class _Deriver:
                 bases=bases,
             )
             self._made_public(context)
-        self.observed.observe(
+        self.observed.observe_case_status(
             context,
             actor_uri(
                 first_present(case_status, "attributedTo", "attributed_to")

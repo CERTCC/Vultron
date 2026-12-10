@@ -212,6 +212,8 @@ def taken_option(
     before: ReachedState,
     after: ReachedState,
     actor: str | None = None,
+    *,
+    own_only: bool = False,
 ) -> TakenOption | None:
     """The option of *advice* that the entry from *before* to *after* made.
 
@@ -224,6 +226,9 @@ def taken_option(
     the same, but a participant that moves no vendor's state has no band
     for it.
 
+    With *own_only*, only *actor*'s own options are candidates, so the step
+    is never named by another participant's option.
+
     Returns:
         The option, or ``None`` when no option of *advice* makes the change the
         entry made in that machine.
@@ -232,7 +237,9 @@ def taken_option(
     made = [
         m
         for m in _candidates(advice)
-        if machine_of(m.option) is machine and _made(m.option, before, after)
+        if machine_of(m.option) is machine
+        and _made(m.option, before, after)
+        and (not own_only or m.option.participant == actor)
     ]
     if not made:
         return None
