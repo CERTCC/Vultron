@@ -35,7 +35,7 @@ from vultron.metadata.ontology.drift import (
     parse_ontology,
     rdf_files,
 )
-from vultron.metadata.ontology.drift.rdf import _bad_syntax_line
+from vultron.metadata.ontology.drift.rdf import _bad_syntax_position
 from vultron.metadata.ontology.layer import ONTOLOGY_IRI
 from vultron.metadata.ontology.sync import GENERATED_LAYERS
 from vultron.metadata.ontology.turtle import VULTRON
@@ -103,7 +103,7 @@ def test_a_file_that_does_not_parse_is_named_with_its_line(
         "ontology/system/worse.owl": 1,
         "ontology/tag.ttl": None,
     }
-    assert "ontology/bad.ttl:3" in str(raised.value)
+    assert "ontology/bad.ttl:3:" in str(raised.value)
 
 
 @pytest.mark.spec("VM-11-015")
@@ -160,10 +160,12 @@ def test_no_hand_written_file_names_an_undeclared_vultron_term(
 def test_the_generated_paths_are_every_layer_the_entry_and_the_catalog() -> (
     None
 ):
-    assert {layer.path for layer in GENERATED_LAYERS} < generated_paths()
-    assert {"ontology/vultron.ttl", "ontology/catalog-v001.xml"} < (
-        generated_paths()
-    )
+    # Equality: a path wrongly listed here would exempt a hand-written file.
+    assert generated_paths() == {
+        *(layer.path for layer in GENERATED_LAYERS),
+        "ontology/vultron.ttl",
+        "ontology/catalog-v001.xml",
+    }
 
 
 @pytest.mark.spec("VM-11-016")
@@ -369,7 +371,8 @@ def test_a_mapping_set_row_with_an_empty_subject_id_fails(
 def test_a_syntax_fault_is_located_from_its_offset() -> None:
     """``BadSyntax.lines`` reads past the end of a file whose last statement
     lacks its ``.``; the offset into the parsed text does not."""
-    assert _bad_syntax_line(BadSyntax("", 7, "a\nb\nc", 4, "why")) == 3
+    fault = BadSyntax("", 7, "a\nb\nxyz", 6, "why")
+    assert _bad_syntax_position(fault) == (3, 3)
 
 
 @pytest.mark.spec("VM-11-015")
@@ -378,7 +381,7 @@ def test_a_syntax_fault_without_an_offset_falls_back_to_its_line_count(
 ) -> None:
     fault = BadSyntax("", 4, "a", 0, "why")
     monkeypatch.delattr(fault, "_i")
-    assert _bad_syntax_line(fault) == 5
+    assert _bad_syntax_position(fault) == (5, None)
 
 
 @pytest.mark.spec("VM-11-015")
@@ -396,7 +399,7 @@ def test_a_fault_after_non_ascii_text_is_named_at_its_line(
     )
     with pytest.raises(MetadataLoadErrors) as raised:
         parse_ontology(tmp_path)
-    assert [f.line for f in raised.value.failures] == [6]
+    assert [(f.line, f.column) for f in raised.value.failures] == [(6, 24)]
 
 
 @pytest.mark.spec("VM-11-015")
@@ -478,7 +481,7 @@ def test_a_hand_written_file_redeclaring_a_generated_term_fails(
     )
     findings = hand_written_drift(parse_ontology(tmp_path), declared, tmp_path)
     assert [f.term for f in findings] == [a_declared_term]
-    assert "ADR-0238" in findings[0].detail
+    assert "VM-11-017" in findings[0].detail
 
 
 @pytest.mark.spec("VM-11-018")

@@ -188,7 +188,9 @@ def test_the_report_command_writes_to_standard_output(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     cli.main(["--report"])
-    assert capsys.readouterr().out.startswith("# Implemented Beyond")
+    out = capsys.readouterr().out
+    assert out.startswith("# Implemented Beyond")
+    assert "- `occasion-create-report` — " in out
 
 
 @pytest.mark.spec("VM-11-020")

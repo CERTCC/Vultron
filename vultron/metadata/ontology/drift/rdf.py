@@ -59,7 +59,7 @@ OTHER_RDF_SUFFIXES = (
 #: What a hand-written file may not do to a term a generated layer declares.
 _REDECLARED = (
     "a generated layer declares this term, and a hand-written file only"
-    " relates generated terms, declaring none of them (ADR-0238)"
+    " relates generated terms, declaring none of them (VM-11-017)"
 )
 
 
@@ -79,7 +79,7 @@ def parse_turtle(path: Path, root: Path | None = None) -> Graph:
 
     Raises:
         MetadataLoadError: When the file is not UTF-8, not valid Turtle
-            (located at ``path:line`` when the parser names the line), or
+            (located at ``path:line:col`` when the parser names the position), or
             has the suffix of another RDF serialization, which the check
             does not read.
     """
@@ -96,8 +96,9 @@ def parse_turtle(path: Path, root: Path | None = None) -> Graph:
     try:
         graph.parse(data=text, format="turtle", publicID=path.as_uri())
     except BadSyntax as exc:
+        line, column = _bad_syntax_position(exc)
         raise MetadataLoadError(
-            f"not valid Turtle: {exc}", path=shown, line=_bad_syntax_line(exc)
+            f"not valid Turtle: {exc}", path=shown, line=line, column=column
         ) from exc
     except (ValueError, ParserError) as exc:
         # rdflib raises these for a valid token with a bad value, such as
@@ -108,22 +109,22 @@ def parse_turtle(path: Path, root: Path | None = None) -> Graph:
     return graph
 
 
-def _bad_syntax_line(exc: BadSyntax) -> int:
-    """The 1-based line *exc* failed at.
+def _bad_syntax_position(exc: BadSyntax) -> tuple[int, int | None]:
+    """The 1-based line and column *exc* failed at.
 
     ``BadSyntax.lines`` miscounts a fault at the end of the input (a file
     whose last statement lacks its ``.`` reads two lines past its end), so
-    the line is counted from the parsed text and the fault's offset in it,
-    which the exception keeps only as private attributes.  The text is kept
-    as UTF-8 bytes but the offset counts characters, so the text is decoded
-    before it is cut.
+    the position is counted from the parsed text and the fault's offset in
+    it, which the exception keeps only as private attributes.  The text is
+    kept as UTF-8 bytes but the offset counts characters, so the text is
+    decoded before it is cut.  Without the offset, only the line is known.
     """
     text: object = getattr(exc, "_str", None)
     offset: object = getattr(exc, "_i", None)
     if isinstance(text, bytes) and isinstance(offset, int):
-        decoded = text.decode("utf-8", errors="replace")
-        return decoded[:offset].count("\n") + 1
-    return exc.lines + 1
+        before = text.decode("utf-8", errors="replace")[:offset]
+        return before.count("\n") + 1, offset - (before.rfind("\n") + 1) + 1
+    return exc.lines + 1, None
 
 
 def parse_ontology(root: Path | None = None) -> dict[Path, Graph]:

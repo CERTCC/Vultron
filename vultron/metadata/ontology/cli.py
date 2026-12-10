@@ -93,7 +93,7 @@ def main(argv: list[str] | None = None) -> None:
     if stale := sync.stale_files():
         print(
             f"[ERROR] {', '.join(stale)} differ from a fresh generation —"
-            f" run '{sync.WRITE_COMMAND}' (ADR-0238). Code that a"
+            f" run '{sync.WRITE_COMMAND}' (VM-11-011). Code that a"
             " generated layer reads changed without regenerating the"
             " ontology, or a generated file was edited.",
             file=sys.stderr,
