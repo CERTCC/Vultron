@@ -32,7 +32,7 @@ to synchronize state transitions across CVD stakeholders.
     | Role(s)        | The role(s) capable of performing the action                                                                                    |
     | Action         | A summary of the action to be taken                                                                                             |
     | Reason         | The rationale for taking the action                                                                                             |
-    | Desiderata     | The desiderata the action serves or breaks nowhere, where the reason is one, or the goal the reason names in their place       |
+    | Desiderata     | The desiderata the action serves or breaks nowhere, where the reason is one, or the goal the reason names in their place        |
     | Option         | The option the action makes, if any                                                                                             |
     | Kind           | A good practice or an expectation (see [Good practices and expectations](#good-practices-and-expectations))                     |
 

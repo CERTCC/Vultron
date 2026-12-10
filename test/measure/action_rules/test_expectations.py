@@ -407,6 +407,41 @@ def test_a_result_says_why_exactly_when_it_was_not_judged() -> None:
         )
 
 
+@pytest.mark.spec("SHD-05-047")
+def test_a_result_reads_each_claim_it_held_or_failed() -> None:
+    """A result names each claim it held, or each desideratum whose claim
+    failed, by claim; a met result with no goals reads as met."""
+    rule = make_rule(desiderata=("D≺P",), breaks_none=("F_i≺C_i",))
+    position = walk_position(_prefix_at(*_EXTENSION))
+    in_play = DesideratumStatus.IN_PLAY
+
+    def result(outcome: Outcome, *goals: NamedGoal) -> ExpectationResult:
+        return ExpectationResult(
+            rule=rule, position=position, outcome=outcome, goals=goals
+        )
+
+    served = _goal(Move.MEETS, in_play)
+    unbroken = NamedGoal(
+        desideratum="F_i≺C_i",
+        claim=Claim.BREAKS_NONE,
+        before=in_play,
+        state=DesideratumStatus.MET,
+        move=Move.MEETS,
+    )
+    both = result(Outcome.MET, served, unbroken)
+    assert both.label == "met or improved odds; broke no goal"
+    assert result(Outcome.MET).label == "met or improved odds"
+    broken = unbroken.model_copy(
+        update={"state": DesideratumStatus.BROKEN, "move": Move.BREAKS}
+    )
+    unserved = _goal(None, in_play)
+    failed = result(Outcome.FAILED, unserved, broken)
+    assert failed.label == (
+        "failed: D≺P not met or improved odds;"
+        " F_i≺C_i broken or at higher risk"
+    )
+
+
 # --- SHD-05-031: the end-the-embargo rules name the outlive goal ---
 
 
