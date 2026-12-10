@@ -60,7 +60,9 @@ from vultron.metadata.ontology.turtle import new_graph, render_turtle
 
 #: Every generated layer, in the order the entry file names them.  A new
 #: layer is a module that defines a :class:`GeneratedLayer` and one entry
-#: here; nothing else needs an edit.
+#: here.  When it reads code outside the ``ontology-sync`` hook's ``files:``
+#: pattern in ``.pre-commit-config.yaml``, add that path there too, or a
+#: change to its source never runs the hook's check.
 GENERATED_LAYERS: tuple[GeneratedLayer, ...] = (
     wire_terms.LAYER,
     semantic_types.LAYER,
