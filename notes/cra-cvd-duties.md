@@ -460,9 +460,14 @@ they file are Ideas under Epic #7268.
   <https://github.com/CERTCC/Vultron/issues/7226#issuecomment-7565891379>). Vultron supports
   it by inviting the authority as `OBSERVER` (#7269) or by a call-out that sends a
   notice built from a CSAF projection (#7270).
-- **I-26: a mitigation is not a new proposal.** ADR-0228 already makes mitigation
-  available a case fact (#6908, #6909); a CRA entry that counts "corrective or
-  mitigating" measures reads the earlier of F and that fact.
+- **I-26: a mitigation is not a new proposal.** ADR-0228 makes mitigation available a
+  case fact, which the event history records (CEH-04-029, #6908); a CRA entry that
+  counts "corrective or mitigating" measures reads the earlier of F and that fact.
+- **Annex I Part II(4) is each vendor's publication, not F before P.** For each vendor
+  with F, its "fix published" (CEH-04-031) is in the history by close, in any order
+  with P; a missing one at close is a miss. Maintainer, 2026-12-10: "I think the fix
+  published mapping is correct". The fact is case-level and names no vendor, so a
+  case with several vendors cannot be judged per vendor until it does (#6909).
 - **I-25: the final report's 14 days start at the later of F and the vendor's
   awareness of A.** No source addresses F ≺ A by more than 14 days; the profile states
   this reading so a CVD program can set another.

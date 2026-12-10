@@ -108,7 +108,7 @@ The table gives one row for each area where the two meet.
 | [Reports to authorities](provisions.md#article-14-reporting-by-the-manufacturer) | None | A case could record the reports that a vendor sends to authorities ([proposal 3](proposals.md#3-a-case-records-the-reports-a-vendor-sends-to-authorities)), and a participant could send a notice of the case to an authority ([proposal 2](proposals.md#2-a-participant-sends-a-notice-of-the-case-to-an-authority)). |
 | [Embargo and onward sharing](concept_mapping.md#embargo-and-information-handling) | Partial | A reporting obligation in law leaves the embargo unchanged ([proposal 1](proposals.md#1-a-report-the-law-requires-leaves-the-embargo-unchanged)). |
 | [Deadlines](profile.md) | Partial | The CRA profile lists each CRA deadline, and issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} builds it. No deadline can be judged until the case records the reports ([proposal 3](proposals.md#3-a-case-records-the-reports-a-vendor-sends-to-authorities)). |
-| [Fixes and mitigations](concept_mapping.md#events-and-case-states) | Partial | No new proposal. Mitigation available becomes a case fact under [ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md). |
+| [Fixes and mitigations](concept_mapping.md#events-and-case-states) | Partial | No new proposal. The case already records mitigation available as a case fact under [ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md). |
 
 ---
 

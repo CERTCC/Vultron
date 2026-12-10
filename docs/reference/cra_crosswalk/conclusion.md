@@ -61,7 +61,7 @@ Other work already covers the rest:
 |---|---|
 | [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} | The CRA profile is built in code, as the first instance of a general profile, and this crosswalk's profile page comes from its fragment. |
 | [#6967](https://github.com/CERTCC/Vultron/issues/6967){:target="_blank"} | An idea: a service-level expectation judges an interval against a limit. |
-| [#6908](https://github.com/CERTCC/Vultron/issues/6908){:target="_blank"}, [#6909](https://github.com/CERTCC/Vultron/issues/6909){:target="_blank"} | Mitigation available and fix published become case facts, so a CRA deadline can count a mitigation ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)). |
+| [#6909](https://github.com/CERTCC/Vultron/issues/6909){:target="_blank"} | The desiderata order mitigations, detections and published fixes. The case already records mitigation available and fix published, so a CRA deadline can count a mitigation ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md), built under [#6908](https://github.com/CERTCC/Vultron/issues/6908){:target="_blank"}). |
 | [#5140](https://github.com/CERTCC/Vultron/issues/5140){:target="_blank"} | A concern: fix readiness could be tracked for each product. A case needs that to show a fix for the latest version only (CRA Art. 13(10)). |
 | [#5133](https://github.com/CERTCC/Vultron/issues/5133){:target="_blank"} | A concern: whether and how Traffic Light Protocol (TLP) labels could appear in Vultron. |
 
