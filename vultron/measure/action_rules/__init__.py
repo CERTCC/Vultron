@@ -18,6 +18,8 @@ mark (ADR-0230).
   authored rule with its roles, action and desiderata.
 * :mod:`.authored` — the authored table: each ``CS_ACTION_RULES`` pair
   carried over, narrowed where another machine changes what it is.
+* :mod:`.covered` — the carried-over expectations that the desiderata they
+  name already state, recorded in place of the authored table, and checked.
 * :mod:`.kinds` — each authored rule is a good practice or an expectation
   (ADR-0235), and the good practices that match a position.
 * :mod:`.walk` — the positions a rule is read at: a live case's vendors,
@@ -45,6 +47,13 @@ from vultron.measure.action_rules.authored import (
     authored_rules,
 )
 from vultron.measure.action_rules.blind_spots import OPEN_BLIND_SPOTS
+from vultron.measure.action_rules.covered import (
+    CoveredRule,
+    covered_pairs,
+    covered_results,
+    covered_rules,
+    is_covered,
+)
 from vultron.measure.action_rules.expectations import (
     ExpectationResult,
     NamedGoal,
@@ -148,6 +157,7 @@ __all__ = [
     "WALK_NUMBERS",
     "AuthoredRule",
     "ConsentReading",
+    "CoveredRule",
     "ExpectationResult",
     "Machine",
     "MatchStatus",
@@ -173,6 +183,9 @@ __all__ = [
     "check_expectation",
     "check_expectations",
     "check_position",
+    "covered_pairs",
+    "covered_results",
+    "covered_rules",
     "cs_action_pairs",
     "desideratum_name",
     "distinct_keys",
@@ -180,6 +193,7 @@ __all__ = [
     "expectations",
     "good_practices",
     "group_positions",
+    "is_covered",
     "key_of",
     "machine_of",
     "matching_practices",

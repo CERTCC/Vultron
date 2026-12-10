@@ -21,7 +21,7 @@ Read these pages first:
 
 - [A Random Walk through CVD States](random_walk.md) gives the indifference walk.
 - [Judging a Case Against Chance](judging_against_chance.md) gives the one-vendor model, and [Embargo](embargo_desiderata.md) gives the embargo desiderata.
-- [Option Bands Against Pathology Cases](../../research/option_bands.md) defines an outcome shift, and gives the case that this spike studies.
+- [Option Bands Against Pathology Cases](../../research/option_bands.md) gives the case that this spike studies.
 
 ---
 
@@ -31,18 +31,12 @@ Read these pages first:
 At each step of the walk, each step that the rules allow is equally likely.
 Thus an active embargo does not make public awareness ($\evP$) less likely.
 
-[ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md) puts the options of a case in bands by their outcome shifts.
-This is case advice.
-
-Each option has two parts for each vendor.
-The end part holds the desiderata of every theme but Embargo: the twelve desiderata of the 2021 report, such as $\evD \prec \evP$ and $\evP \prec \evX$, and the other desiderata of those themes, such as $\evAc_i \prec \evP$.
-The embargo part holds the desiderata of the Embargo theme, such as $\evE \prec \evP$.
-The embargo part sets the band only when each end part is zero.
-
-In the option-bands spike, an embargo proposal gets a positive embargo part, so case advice puts it in the harm-free band.
-But an embargo option does not change the twelve desiderata of the 2021 report of the end part.
-In the same spike, a proposed revision of an active embargo has a shift of zero in both parts, for every vendor.
-Thus the bands mark an embargo extension as unhelpful, when a vendor's fix is not ready.
+When this spike ran, case advice compared each option of a case with chance by one shift from chance for each vendor ([ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md), now replaced by [ADR-0235](../../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md)).
+The shift had an end part, for the desiderata of every theme but Embargo, such as $\evD \prec \evP$, and an embargo part, for the desiderata of the Embargo theme, such as $\evE \prec \evP$.
+An embargo proposal raised only the embargo part, because an embargo option does not change the twelve desiderata of the 2021 report.
+A proposed revision of an active embargo changed neither part, for every vendor.
+Thus case advice found that an embargo extension did nothing, when a vendor's fix was not ready.
+[Case Advice](case_advice.md) now judges each option goal by goal, and the same limit holds: chance gives an extension no change in $\evD \prec \evP$.
 An analyst expects the extension to help, because it gives the vendor more time.
 
 The spike asks one question.
@@ -145,7 +139,7 @@ The one-vendor model already follows this principle: no rule that the protocol s
 Every desideratum takes its chance from the one-vendor model or the two-vendor model, and both models have the embargo ([ADR-0234](../../adr/0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md)).
 $\evD \prec \evP$ is one of the twelve desiderata of the 2021 report, and it takes its chance from the one-vendor model, like the other desiderata of the end part.
 Under the indifference walk, an embargo step does not change the twelve, as the section above shows.
-But a slowdown would change the shifts of the twelve and of every other desideratum of the end part.
+But a slowdown would change the chance of the twelve and of every other desideratum of the end part.
 Thus the reasons above apply to each of them.
 
 ### The walk has no clock
@@ -154,6 +148,14 @@ An extension gives the vendor more time.
 The walk counts steps and orders events, but it has no time and no end date.
 In the kept reading, a revision has a change of zero.
 Thus no walk over orderings can show that an extension helps, kept or not.
+
+---
+
+## Why the protection is real
+
+The walk cannot show the protection, but the protection does not depend on the walk.
+
+{% include-markdown "../../includes/embargo_lowers_public_awareness.md" %}
 
 ---
 
@@ -177,29 +179,28 @@ Case advice is a practical guide.
 An analyst can decide only with what is known at the point of the decision.
 Two kinds of information serve that decision:
 
-- **Better than chance.** Does the option make the desiderata likelier than leaving the case to chance? The option bands give this answer.
+- **Better than chance.** Does the option make the desiderata likelier than leaving the case to chance? Case advice gives this answer goal by goal ([ADR-0235](../../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md)).
 - **Outcomes still in reach.** Which preferred outcomes can the case still reach after the option, and how likely are they? The kept reading is one answer of this kind.
 
 Case advice shows both, so that the analyst sees each trade-off.
 When two options are close, prefer the option that keeps more good paths open.
 That option leaves the highest chance to reach the preferred outcomes.
-An option that closes good paths is worse, even when its shift from chance is equal.
+An option that closes good paths is worse, even when its comparison with chance is equal.
 Issue [#7115](https://github.com/CERTCC/Vultron/issues/7115) tracks the design of this display.
 
 1. Keep the indifference walk as the one chance model.
    Do not slow public awareness under an embargo.
-2. Keep the option bands as the comparison with chance.
-   Chance does not see the protection, and the bands do not pretend that it does.
-3. Show the kept reading beside the bands, with its condition, so that the analyst sees what an embargo option serves.
+2. Keep the goal-by-goal comparison with chance.
+   Chance does not see the protection, and case advice does not pretend that it does.
+3. Show the kept reading beside case advice, with its condition, so that the analyst sees what an embargo option serves.
    For example: "If the embargo is started and kept, $\evD \prec \evP$ is 4/9. If the embargo is rejected, it is 1/3."
-   Do not add the kept reading into the shift from chance, because the kept reading assumes that the parties keep the embargo.
+   Do not add the kept reading into the comparison with chance, because the kept reading assumes that the parties keep the embargo.
 4. An extension needs a model with time.
    No walk over orderings can give an extension a value.
    Issue [#6893](https://github.com/CERTCC/Vultron/issues/6893) asks if the chance model can carry a clock.
 
-The authored action rule that proposes an extension to serve $\evD \prec \evP$ keeps its rule disagreement.
-The disagreement shows this limit of the chance model, as issue [#6492](https://github.com/CERTCC/Vultron/issues/6492) records.
-The authored rules that start, accept or extend an embargo are expectations that fail at this blind spot, and they cite the open issue [#7245](https://github.com/CERTCC/Vultron/issues/7245), so the test suite lists each failure and still passes ([Expectations and Good Practices](expectations_and_good_practices.md#the-results)).
+The authored rules that start, accept or extend an embargo are expectations that fail at this blind spot of the chance model, as issue [#6492](https://github.com/CERTCC/Vultron/issues/6492) records.
+They cite the open issue [#7245](https://github.com/CERTCC/Vultron/issues/7245), so the test suite lists each failure and still passes ([Expectations and Good Practices](expectations_and_good_practices.md#the-results)).
 
 ---
 

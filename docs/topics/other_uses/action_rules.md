@@ -46,8 +46,9 @@ This rule structure follows a common user story pattern:
 
 ## CVD Action Suggestion Rules
 
-The table below lists the authored action rules of [ADR-0216](../../adr/archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md).
+The table below lists the authored action rules, which [ADR-0235](../../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md) sorts into good practices and expectations.
 Each rule carries over one pattern and action of the original CS rules, shown in the column "Carried over from".
+A rule that only repeats a desideratum is not in the table: [Rules the desiderata already state](#rules-the-desiderata-already-state) lists it.
 A rule can be narrowed by the vendor's report management (RM) state, the case's embargo management (EM) state, or the vendor's consent to an embargo (PEC), wherever those states change what the rule is.
 A rule names the desiderata that its reason serves, where its reason is one: situation awareness (SA), detection, and defense order no events.
 The Case Owner's rules that reject a proposed embargo or revision, and the rules that propose shorter terms, name the terms goal in place of desiderata: the terms check marks each such decision by its dates ([ADR-0230](../../adr/0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md)).
@@ -75,6 +76,29 @@ The command `uv run action-rules-docs --write` generates the table from the auth
     and
     [Behavior Logic](../behavior_logic/index.md).
 
+## Rules the desiderata already state
+
+Some of the original CS rules say only what a desideratum already says.
+An example is "the vendor deploys its fix", which repeats that the fix is deployed before the public is aware ($\evD \prec \evP$).
+Such a rule is not in the table above.
+The table below lists each one, with the desiderata that already state it.
+
+A rule is listed here when two things are true:
+
+- Its option meets each desideratum that it names, or moves that desideratum to a higher likelihood zone, wherever the test checks it.
+- It adds no role, condition or reason to what the desiderata say.
+
+A test checks the first condition at every position of one vendor, in the same way that it checks an expectation.
+If a change to case advice breaks it, the test fails, and the rule goes back into the table above.
+The second condition is a person's judgment, made rule by rule.
+A rule that cites an open blind-spot issue stays in the table above, because its failure is a known gap of the chance model.
+
+Each original CS rule is in one of the two tables, or in both when only some of its rules repeat a desideratum.
+The rule that starts the VEP is in neither.
+The command `uv run action-rules-docs --write` generates this table too.
+
+{% include-markdown "./_action_rules_covered.md" %}
+
 ## Good practices and expectations
 
 Each authored rule is one of two kinds ([ADR-0235](../../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md)).
@@ -91,7 +115,7 @@ A good practice has a role, a reason and a pattern.
 The case shadow tool shows the good practices that match a vendor's position in one list with the open options of each participant.
 
 An **expectation** is a rule whose action changes a state that the chance model holds, at every position that its pattern matches.
-Creating a fix, publishing before the public is aware, and accepting an embargo are expectations.
+Proposing an embargo, publishing before the public is aware, and closing the case are expectations.
 An expectation claims that its option meets, or improves the odds of, each desideratum that the rule names.
 A test checks this claim at every position of one vendor that the pattern matches, with the goal-by-goal advice of ADR-0235.
 The test checks only the named desiderata that are in play at that position: a desideratum that is already met or broken cannot change.
@@ -100,6 +124,10 @@ A rise inside a likelihood zone shows only as its `+` mark and does not count: t
 A failed expectation marks a wrong expectation or a blind spot of the chance model, and only a person can say which.
 A failure fails the test suite, unless the rule cites an open issue for the blind spot.
 The embargo rules cite one: the chance model cannot see that an embargo protects a fix deployed before the vul is public.
+The claim of these rules is still sound, for this reason:
+
+{% include-markdown "../../includes/embargo_lowers_public_awareness.md" %}
+
 [Expectations and Good Practices](../measuring_cvd/expectations_and_good_practices.md#the-results) lists the result of each expectation at every position that its pattern matches.
 
 A rule that matches positions of both kinds is split.

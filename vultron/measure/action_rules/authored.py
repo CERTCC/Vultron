@@ -14,8 +14,9 @@
 
 Each pattern and action of ``CS_ACTION_RULES`` carries over as one or more
 authored rules, in that table's order, each recording its source pair
-(SHD-05-006, SHD-05-022).  The decisions behind each rule are the user's,
-rule by rule, on #6676 (D1 to D17 there):
+(SHD-05-022), unless a desideratum ordering already states it: such a rule
+is recorded in :mod:`.covered` instead (SHD-05-006, #7287).  The decisions
+behind each rule are the user's, rule by rule, on #6676 (D1 to D17 there):
 
 * A publication is any publication and always a valid action: only the
   first causes P (D1).  A public exploit makes the public aware, but that is
@@ -61,7 +62,7 @@ from vultron.core.states.em import EM, EM_EMBARGO_ACTIVE
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
-from vultron.core.states.rm import RM, RM_CLOSABLE
+from vultron.core.states.rm import RM_CLOSABLE
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules.blind_spots import EMBARGO_BLIND_SPOT
 from vultron.measure.action_rules.carry import carry, split_at_p
@@ -96,13 +97,12 @@ NOT_THE_OWNER: frozenset[CVDRole] = frozenset(
 """The roles that ask the case owner to end an embargo rather than end it."""
 
 _OWNER: frozenset[CVDRole] = frozenset({CVDRole.CASE_OWNER})
-_VENDOR: frozenset[CVDRole] = frozenset({CVDRole.VENDOR})
-_DEPLOYER: frozenset[CVDRole] = frozenset({CVDRole.DEPLOYER})
+VENDOR_ROLE: frozenset[CVDRole] = frozenset({CVDRole.VENDOR})
+"""The vendor alone."""
 
 _IN_FORCE = frozenset(EM_EMBARGO_ACTIVE)
 _NOT_STARTED = frozenset({EM.NONE, EM.PROPOSED})
 _NO_ACTIVE_EMBARGO = frozenset({EM.NONE, EM.EXITED})
-_FIX_GATE = frozenset({RM.ACCEPTED, RM.DEFERRED})
 _CLOSABLE = frozenset(RM_CLOSABLE)
 _INVITED = frozenset({EmbargoConsentState.INVITED})
 
@@ -212,7 +212,7 @@ def _embargo_options(em: EM) -> list[AuthoredRule]:
             source,
             negotiate,
             action="pec.agree",
-            roles=_VENDOR,
+            roles=VENDOR_ROLE,
             em=at,
             proposal=_INVITED,
             reason=f"Coordination: agree to the {what}; {UNSCORED_ANSWER}",
@@ -222,7 +222,7 @@ def _embargo_options(em: EM) -> list[AuthoredRule]:
             source,
             negotiate,
             action="pec.decline",
-            roles=_VENDOR,
+            roles=VENDOR_ROLE,
             em=at,
             proposal=_INVITED,
             reason=decline_reason(what),
@@ -301,7 +301,7 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             "vfdP..",
             a.PAY_ATTENTION_TO_PUBLIC_REPORTS,
             action="cs.vendor_becomes_aware",
-            roles=_VENDOR,
+            roles=VENDOR_ROLE,
             reason="SA",
             desiderata=("V≺X", "V≺A"),
         ),
@@ -378,19 +378,7 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
         # R14 ...PX. (D9)
         carry("...PX.", a.PUBLISH_VULNERABILITY, reason="Defense"),
         carry("...PX.", a.PUBLISH_MITIGATION, reason="Defense"),
-        # R15 ...p.A
-        carry(
-            "...p.A",
-            a.PUBLISH_VULNERABILITY,
-            reason="Defense",
-            desiderata=("P≺X",),
-        ),
-        carry(
-            "...p.A",
-            a.PUBLISH_MITIGATION,
-            reason="Defense",
-            desiderata=("P≺X",),
-        ),
+        # R15 ...p.A: publishing is covered by P≺X (covered.py)
         # R16 vfdp.. (D2: kept, unconditional; its cost shows in the advice)
         carry(
             "vfdp..",
@@ -404,27 +392,8 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             reason=R16_REASON,
             desiderata=("P≺X", "P≺A"),
         ),
-        # R17 Vfd...: no F at VfdpX., where pX forces P
-        carry(
-            "Vfd...",
-            a.CREATE_FIX,
-            action="cs.fix_is_ready",
-            roles=_VENDOR,
-            cs="Vfdpx.",
-            rm=_FIX_GATE,
-            reason="Defense",
-            desiderata=("F≺P", "F≺X", "F≺A", "F_i≺ExOwn"),
-        ),
-        carry(
-            "Vfd...",
-            a.CREATE_FIX,
-            action="cs.fix_is_ready",
-            roles=_VENDOR,
-            cs="VfdP..",
-            rm=_FIX_GATE,
-            reason="Defense",
-            desiderata=("F≺X", "F≺A"),
-        ),
+        # R17 Vfd...: creating the fix is covered by F≺P, F≺X, F≺A and
+        # F_i≺ExOwn (covered.py)
         carry(
             "Vfd...",
             a.ENCOURAGE_VENDOR_TO_CREATE_FIX,
@@ -432,37 +401,8 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             reason="Coordination",
             desiderata=("F≺P", "F≺X", "F≺A"),
         ),
-        # R18 VFd...: no D at VFdpX., where pX forces P
-        carry(
-            "VFd...",
-            a.DEPLOY_FIX,
-            action="cs.fix_is_deployed",
-            roles=_VENDOR,
-            cs="VFdpx.",
-            rm=_FIX_GATE,
-            reason="Defense",
-            desiderata=("D≺P", "D≺X", "D≺A"),
-        ),
-        carry(
-            "VFd...",
-            a.DEPLOY_FIX,
-            action="cs.fix_is_deployed",
-            roles=_DEPLOYER,
-            cs="VFdpx.",
-            rm=_FIX_GATE,
-            reason="Defense",
-            desiderata=("D≺P", "D≺X", "D≺A"),
-        ),
-        carry(
-            "VFd...",
-            a.DEPLOY_FIX,
-            action="cs.fix_is_deployed",
-            roles=_DEPLOYER,
-            cs="VFdP..",
-            rm=_FIX_GATE,
-            reason="Defense",
-            desiderata=("D≺X", "D≺A"),
-        ),
+        # R18 VFd...: deploying the fix is covered by D≺P, D≺X and D≺A
+        # (covered.py)
         # R19 .fdPxA: narrowed to VfdPxA, where vP does not force V (D13)
         carry(
             ".fdPxA",
@@ -482,16 +422,9 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             reason="Defense, Detection, Accelerate deployment",
             desiderata=("X≺A",),
         ),
-        # R21 vfd...: no V at vfdpX., where pX forces P
-        carry(
-            "vfd...",
-            a.NOTIFY_VENDOR,
-            action="cs.vendor_becomes_aware",
-            roles=NON_VENDOR,
-            cs="vfdpx.",
-            reason="Coordination",
-            desiderata=("V≺P", "V≺X", "V≺A"),
-        ),
+        # R21 vfd...: notifying the vendor before anything is public is
+        # covered by V≺P, V≺X and V≺A (covered.py); at vfdP.. the step is
+        # forced
         carry(
             "vfd...",
             a.NOTIFY_VENDOR,
