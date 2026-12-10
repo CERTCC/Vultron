@@ -49,6 +49,7 @@ from vultron.measure.baselines import (
     PUBLIC_COMPLETION,
     VENDOR_OWN_COMPLETION,
     EventKind,
+    Step,
     VendorDesideratum,
     scope_desiderata,
 )
@@ -210,11 +211,13 @@ def test_a_notice_is_neutral_or_better_on_both_completion_parts(
     first, and the vendor's own part needs its awareness anyway."""
     (case,) = [c for c in ALL_CASES if c.name == name]
     notices = [
-        a for a in judged(case).options if a.option.event.kind is EventKind.V
+        (a, a.option)
+        for a in judged(case).options
+        if isinstance(a.option, Step) and a.option.event.kind is EventKind.V
     ]
     assert notices
-    for advised in notices:
-        vendor = advised.option.event.vendor
+    for advised, notice in notices:
+        vendor = notice.event.vendor
         parts = [
             g
             for g in advised.judgment.goals
