@@ -19,25 +19,25 @@ under ``ontology/`` is checked against that set:
 - :func:`parse_ontology` parses every RDF file, and reports each one that
   does not parse as ``path:line`` (MS-17-001);
 - :func:`hand_written_drift` reports each Vultron-namespace IRI that a file
-  no layer generates names and no layer declares;
+  no layer generates names and no layer declares, and each generated term
+  such a file declares again;
 - :func:`mapping_set_drift` reports each Vultron term that a row of an
   outside system's SSSOM mapping set (``ontology/<system>/*.tsv``) names and
   no layer declares.
 
 A check reports every finding, not the first (EH-07-001).  The declared
-terms are built from the code, not read from the committed layer files, so a
-stale layer file cannot hide a removed term; the in-sync check catches the
-stale file itself.
+terms come from :func:`declared_vultron_terms`.
 """
 
 from __future__ import annotations
 
 import csv
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from rdflib import Graph, URIRef
+from rdflib import Graph, Literal, URIRef
 from rdflib.plugins.parsers.notation3 import BadSyntax
 
 from vultron.metadata.base import repo_root
@@ -48,11 +48,16 @@ from vultron.metadata.file_loading import (
     loads_yaml,
     read_utf8,
 )
-from vultron.metadata.ontology.layer import ONTOLOGY_DIRECTORY, ONTOLOGY_IRI
+from vultron.metadata.ontology.layer import (
+    ONTOLOGY_DIRECTORY,
+    ONTOLOGY_IRI,
+    declared_terms,
+)
 from vultron.metadata.ontology.sync import (
     CATALOG_PATH,
     ENTRY_PATH,
     GENERATED_LAYERS,
+    build_layer_graphs,
 )
 from vultron.metadata.ontology.turtle import VULTRON
 
@@ -73,6 +78,20 @@ TERM_COLUMNS = ("subject_id", "object_id")
 #: is the Vultron namespace.
 SSSOM_BUILT_IN_PREFIXES = frozenset(
     {"linkml", "owl", "rdf", "rdfs", "semapv", "skos", "sssom", "xsd"}
+)
+
+#: The prefix a mapping set binds to the Vultron term namespace.
+VULTRON_PREFIX = "vultron"
+
+#: An IRI near the Vultron term namespace: either scheme, under ``…/ns``.
+#: One that is not in the term namespace is most likely a mistyped term,
+#: such as a ``curie_map`` entry without its ``#``.
+_NEAR_VULTRON = re.compile(r"https?://certcc\.github\.io/Vultron/ns")
+
+#: What a hand-written file may not do to a term a generated layer declares.
+_REDECLARED = (
+    "a generated layer declares this term, and a hand-written file only"
+    " relates generated terms, declaring none of them (ADR-0238)"
 )
 
 
@@ -106,6 +125,36 @@ def is_vultron_term(term: str) -> bool:
     return term.startswith(str(VULTRON))
 
 
+def declared_vultron_terms() -> frozenset[str]:
+    """Every Vultron term the generated layers declare, built from the code.
+
+    Built, not read from the committed layer files, so a stale file cannot
+    hide a removed term; the in-sync check catches the stale file.
+    """
+    return frozenset(
+        str(term)
+        for graph in build_layer_graphs().values()
+        for term in declared_terms(graph)
+    )
+
+
+def term_problem(iri: str, known: frozenset[str] | set[str]) -> str | None:
+    """Why the ontology may not name *iri*, or ``None`` when it may.
+
+    Refused: a Vultron term no generated layer declares, and an IRI near the
+    term namespace but not in it.  The ontology's own IRI and each layer's
+    (``…/ns``, ``…/ns/ontology/<name>``) are not terms, and are allowed, as
+    an ``owl:imports`` names them.
+    """
+    if is_vultron_term(iri):
+        return None if iri in known else "no generated layer declares it"
+    if iri == ONTOLOGY_IRI or iri.startswith(f"{ONTOLOGY_IRI}/ontology/"):
+        return None
+    if _NEAR_VULTRON.match(iri):
+        return f"it is near the Vultron term namespace {VULTRON} but not in it"
+    return None
+
+
 def rdf_files(root: Path | None = None) -> list[Path]:
     """Every RDF file under ``<root>/ontology/``, at any depth, sorted."""
     directory = (root or repo_root()) / ONTOLOGY_DIRECTORY
@@ -124,7 +173,8 @@ def parse_turtle(path: Path, root: Path | None = None) -> Graph:
             located at ``path:line`` when the parser names the line.
     """
     shown = display_path(path, root)
-    text = read_utf8(path, shown)
+    # rdflib drops a byte-order mark from bytes only, not from text.
+    text = read_utf8(path, shown).removeprefix("\ufeff")
     graph = Graph()
     try:
         graph.parse(data=text, format="turtle", publicID=path.as_uri())
@@ -141,13 +191,15 @@ def _bad_syntax_line(exc: BadSyntax) -> int:
     ``BadSyntax.lines`` miscounts a fault at the end of the input (a file
     whose last statement lacks its ``.`` reads two lines past its end), so
     the line is counted from the parsed text and the fault's offset in it,
-    which the exception keeps only as private attributes (the text as
-    UTF-8 bytes).
+    which the exception keeps only as private attributes.  The text is kept
+    as UTF-8 bytes but the offset counts characters, so the text is decoded
+    before it is cut.
     """
     text: object = getattr(exc, "_str", None)
     offset: object = getattr(exc, "_i", None)
     if isinstance(text, bytes) and isinstance(offset, int):
-        return text[:offset].count(b"\n") + 1
+        decoded = text.decode("utf-8", errors="replace")
+        return decoded[:offset].count("\n") + 1
     return exc.lines + 1
 
 
@@ -167,33 +219,49 @@ def parse_ontology(root: Path | None = None) -> dict[Path, Graph]:
     return graphs
 
 
+def _named_iris(graph: Graph) -> set[str]:
+    """Every IRI *graph* names: each IRI node, and each literal's datatype."""
+    named: set[str] = set()
+    for triple in graph:
+        for node in triple:
+            if isinstance(node, URIRef):
+                named.add(str(node))
+            elif isinstance(node, Literal) and node.datatype is not None:
+                named.add(str(node.datatype))
+    return named
+
+
 def hand_written_drift(
     graphs: Mapping[Path, Graph],
-    declared: Iterable[URIRef],
+    declared: Iterable[str],
     root: Path | None = None,
 ) -> list[DriftFinding]:
-    """Each Vultron-namespace IRI a hand-written file names, in any triple
-    position, that no generated layer declares.
+    """Each IRI a hand-written file names that :func:`term_problem` refuses,
+    and each generated term the file declares again.
 
     A generated file is skipped: the in-sync check compares it with the code.
     """
     base = root or repo_root()
     generated = generated_paths()
-    known = set(declared)
+    known = {str(term) for term in declared}
     findings: list[DriftFinding] = []
     for path, graph in sorted(graphs.items()):
         shown = display_path(path, base)
         if shown in generated:
             continue
-        named = {
-            node
-            for triple in graph
-            for node in triple
-            if isinstance(node, URIRef) and is_vultron_term(node)
+        problems = {
+            iri: problem
+            for iri in _named_iris(graph)
+            if (problem := term_problem(iri, known)) is not None
         }
+        problems.update(
+            (term, _REDECLARED)
+            for term in map(str, declared_terms(graph))
+            if term in known
+        )
         findings.extend(
-            DriftFinding(shown, str(term), "no generated layer declares it")
-            for term in sorted(named - known)
+            DriftFinding(shown, iri, problem)
+            for iri, problem in sorted(problems.items())
         )
     return findings
 
@@ -201,7 +269,11 @@ def hand_written_drift(
 def mapping_set_files(root: Path | None = None) -> list[Path]:
     """Every SSSOM TSV mapping set under ``<root>/ontology/``, sorted."""
     directory = (root or repo_root()) / ONTOLOGY_DIRECTORY
-    return sorted(directory.rglob(f"*{MAPPING_SET_SUFFIX}"))
+    return sorted(
+        path
+        for path in directory.rglob(f"*{MAPPING_SET_SUFFIX}")
+        if path.is_file()
+    )
 
 
 def _split_mapping_set(text: str) -> tuple[list[str], list[str]]:
@@ -218,16 +290,31 @@ def _curie_map(metadata: list[str], shown: str) -> dict[str, str]:
     """The ``curie_map`` of a mapping set's embedded YAML metadata.
 
     Raises:
-        MetadataLoadError: When the metadata is not YAML, or its
-            ``curie_map`` is not a mapping of prefix to IRI.
+        MetadataLoadError: When the metadata is not a YAML mapping, its
+            ``curie_map`` is not a mapping of prefix to IRI, or it binds
+            :data:`VULTRON_PREFIX` to another namespace, which would take
+            every ``vultron:`` term out of the check.
     """
-    loaded = loads_yaml("\n".join(metadata), Path(shown)) if metadata else {}
-    curie_map = loaded.get("curie_map", {}) if isinstance(loaded, dict) else {}
+    loaded = loads_yaml("\n".join(metadata), Path(shown)) if metadata else None
+    if loaded is None:
+        loaded = {}
+    if not isinstance(loaded, dict):
+        raise MetadataLoadError(
+            "the mapping set's metadata is not a YAML mapping", path=shown
+        )
+    curie_map = loaded.get("curie_map", {})
     if not isinstance(curie_map, dict) or not all(
         isinstance(value, str) for value in curie_map.values()
     ):
         raise MetadataLoadError(
             "the metadata's curie_map is not a mapping of prefix to IRI",
+            path=shown,
+        )
+    bound = curie_map.get(VULTRON_PREFIX, str(VULTRON))
+    if bound != str(VULTRON):
+        raise MetadataLoadError(
+            f"the curie_map binds {VULTRON_PREFIX!r} to {bound}, not to the"
+            f" Vultron term namespace {VULTRON}",
             path=shown,
         )
     return {str(prefix): value for prefix, value in curie_map.items()}
@@ -252,7 +339,7 @@ def _expand(term: str, curie_map: Mapping[str, str]) -> str | None:
 def _row_drift(
     row: Mapping[str, str | None],
     curie_map: Mapping[str, str],
-    known: set[str],
+    known: frozenset[str],
     location: str,
 ) -> list[DriftFinding]:
     """The findings of one mapping-set row."""
@@ -277,30 +364,15 @@ def _row_drift(
                     " so whether it is a Vultron term cannot be told",
                 )
             )
-        elif is_vultron_term(iri):
-            if iri not in known:
-                findings.append(
-                    DriftFinding(
-                        location,
-                        term,
-                        f"{column} {iri} is a Vultron term no generated layer"
-                        " declares",
-                    )
-                )
-        elif iri.startswith(ONTOLOGY_IRI):
+        elif (problem := term_problem(iri, known)) is not None:
             findings.append(
-                DriftFinding(
-                    location,
-                    term,
-                    f"{column} {iri} is under the Vultron namespace's base but"
-                    f" not in the term namespace {VULTRON}",
-                )
+                DriftFinding(location, term, f"{column} {iri}: {problem}")
             )
     return findings
 
 
 def _mapping_set_drift(
-    path: Path, known: set[str], root: Path
+    path: Path, known: frozenset[str], root: Path
 ) -> list[DriftFinding]:
     """The findings of one mapping set.
 
@@ -309,7 +381,8 @@ def _mapping_set_drift(
             YAML, or it has no ``object_id`` column.
     """
     shown = display_path(path, root)
-    metadata, body = _split_mapping_set(read_utf8(path, shown))
+    text = read_utf8(path, shown).removeprefix("\ufeff")
+    metadata, body = _split_mapping_set(text)
     curie_map = _curie_map(metadata, shown)
     reader = csv.DictReader(body, delimiter="\t")
     if "object_id" not in (reader.fieldnames or ()):
@@ -327,16 +400,16 @@ def _mapping_set_drift(
 
 
 def mapping_set_drift(
-    declared: Iterable[URIRef], root: Path | None = None
+    declared: Iterable[str], root: Path | None = None
 ) -> list[DriftFinding]:
-    """Each Vultron term a mapping set's row names that no generated layer
-    declares, and each term whose prefix the set does not declare.
+    """Each term a mapping set's row names that :func:`term_problem`
+    refuses, and each term whose prefix the set does not declare.
 
     Raises:
         MetadataLoadErrors: Naming every mapping set that cannot be read.
     """
     base = root or repo_root()
-    known = {str(term) for term in declared}
+    known = frozenset(str(term) for term in declared)
     findings: list[DriftFinding] = []
     collector = FailureCollector()
     for path in mapping_set_files(base):
@@ -352,6 +425,8 @@ __all__ = [
     "RDF_SUFFIXES",
     "SSSOM_BUILT_IN_PREFIXES",
     "TERM_COLUMNS",
+    "VULTRON_PREFIX",
+    "declared_vultron_terms",
     "generated_paths",
     "hand_written_drift",
     "is_vultron_term",
@@ -360,4 +435,5 @@ __all__ = [
     "parse_ontology",
     "parse_turtle",
     "rdf_files",
+    "term_problem",
 ]

@@ -22,13 +22,13 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from rdflib import URIRef
 from rdflib.plugins.parsers.notation3 import BadSyntax
 
 from vultron.metadata.base import repo_root
 from vultron.metadata.file_loading import MetadataLoadErrors, display_path
 from vultron.metadata.ontology.drift import (
     _bad_syntax_line,
+    declared_vultron_terms,
     generated_paths,
     hand_written_drift,
     mapping_set_drift,
@@ -36,8 +36,8 @@ from vultron.metadata.ontology.drift import (
     parse_ontology,
     rdf_files,
 )
-from vultron.metadata.ontology.layer import declared_terms
-from vultron.metadata.ontology.sync import GENERATED_LAYERS, build_layer_graphs
+from vultron.metadata.ontology.layer import ONTOLOGY_IRI
+from vultron.metadata.ontology.sync import GENERATED_LAYERS
 from vultron.metadata.ontology.turtle import VULTRON
 
 _MISSING = "NoSuchVultronTerm"
@@ -48,19 +48,15 @@ _PREFIXES = (
 
 
 @pytest.fixture(scope="module")
-def declared() -> set[URIRef]:
-    terms = {
-        term
-        for graph in build_layer_graphs().values()
-        for term in declared_terms(graph)
-    }
+def declared() -> frozenset[str]:
+    terms = declared_vultron_terms()
     assert terms, "the generated layers declare no term"
     return terms
 
 
 @pytest.fixture(scope="module")
-def a_declared_term(declared: set[URIRef]) -> str:
-    return str(sorted(declared)[0])
+def a_declared_term(declared: frozenset[str]) -> str:
+    return sorted(declared)[0]
 
 
 def _plant(root: Path, relative: str, text: str) -> Path:
@@ -118,7 +114,7 @@ def test_a_file_that_is_not_utf8_is_named(tmp_path: Path) -> None:
 
 
 def test_no_hand_written_file_names_an_undeclared_vultron_term(
-    declared: set[URIRef],
+    declared: frozenset[str],
 ) -> None:
     graphs = parse_ontology()
     hand_written = {
@@ -141,7 +137,7 @@ def test_the_generated_paths_are_every_layer_the_entry_and_the_catalog() -> (
 
 
 def test_a_hand_written_file_naming_an_undeclared_term_fails(
-    tmp_path: Path, declared: set[URIRef], a_declared_term: str
+    tmp_path: Path, declared: frozenset[str], a_declared_term: str
 ) -> None:
     _plant(
         tmp_path,
@@ -159,7 +155,7 @@ def test_a_hand_written_file_naming_an_undeclared_term_fails(
 
 
 def test_a_hand_written_file_naming_only_declared_terms_passes(
-    tmp_path: Path, declared: set[URIRef], a_declared_term: str
+    tmp_path: Path, declared: frozenset[str], a_declared_term: str
 ) -> None:
     _plant(
         tmp_path,
@@ -172,7 +168,7 @@ def test_a_hand_written_file_naming_only_declared_terms_passes(
 
 
 def test_a_generated_file_is_not_checked_as_hand_written(
-    tmp_path: Path, declared: set[URIRef]
+    tmp_path: Path, declared: frozenset[str]
 ) -> None:
     """The in-sync check, not the drift check, holds a generated file."""
     _plant(
@@ -200,7 +196,7 @@ def _mapping_set(rows: list[str], curie_map: str | None = None) -> str:
 
 
 def test_no_committed_mapping_set_names_an_undeclared_vultron_term(
-    declared: set[URIRef],
+    declared: frozenset[str],
 ) -> None:
     """Passes on no mapping sets: none exist until Epic #7256 adds them.
     The tests below prove the check fires on a planted set."""
@@ -209,7 +205,7 @@ def test_no_committed_mapping_set_names_an_undeclared_vultron_term(
 
 
 def test_a_mapping_set_row_naming_an_undeclared_term_fails(
-    tmp_path: Path, declared: set[URIRef], a_declared_term: str
+    tmp_path: Path, declared: frozenset[str], a_declared_term: str
 ) -> None:
     local = a_declared_term.removeprefix(str(VULTRON))
     _plant(
@@ -243,7 +239,7 @@ def test_a_mapping_set_row_naming_an_undeclared_term_fails(
 
 
 def test_a_vultron_subject_id_is_checked_too(
-    tmp_path: Path, declared: set[URIRef]
+    tmp_path: Path, declared: frozenset[str]
 ) -> None:
     _plant(
         tmp_path,
@@ -259,7 +255,7 @@ def test_a_vultron_subject_id_is_checked_too(
 
 
 def test_a_mapping_set_that_cannot_be_read_is_named(
-    tmp_path: Path, declared: set[URIRef]
+    tmp_path: Path, declared: frozenset[str]
 ) -> None:
     _plant(tmp_path, "a/no-object.sssom.tsv", "subject_id\tpredicate_id\n")
     _plant(
@@ -294,3 +290,138 @@ def test_a_syntax_fault_without_an_offset_falls_back_to_its_line_count(
     fault = BadSyntax("", 4, "a", 0, "why")
     monkeypatch.delattr(fault, "_i")
     assert _bad_syntax_line(fault) == 5
+
+
+def test_a_fault_after_non_ascii_text_is_named_at_its_line(
+    tmp_path: Path,
+) -> None:
+    """rdflib's offset counts characters, not the bytes it keeps."""
+    accented = "".join(
+        f"vultron:A{n} rdfs:label '{'é' * 30}' .\n" for n in range(3)
+    )
+    _plant(
+        tmp_path,
+        "accented.ttl",
+        _PREFIXES + accented + "vultron:B rdfs:label 1 2 .\n",
+    )
+    with pytest.raises(MetadataLoadErrors) as raised:
+        parse_ontology(tmp_path)
+    assert [f.line for f in raised.value.failures] == [6]
+
+
+def test_a_turtle_file_with_a_byte_order_mark_parses(tmp_path: Path) -> None:
+    _plant(
+        tmp_path,
+        "bom.ttl",
+        "\ufeff" + _PREFIXES + "vultron:A rdfs:label 'a' .\n",
+    )
+    assert len(next(iter(parse_ontology(tmp_path).values()))) == 1
+
+
+def test_a_hand_written_file_naming_a_near_miss_or_datatype_fails(
+    tmp_path: Path, declared: frozenset[str], a_declared_term: str
+) -> None:
+    near_http = f"http://certcc.github.io/Vultron/ns#{_MISSING}"
+    near_slash = f"{ONTOLOGY_IRI}/{_MISSING}"
+    _plant(
+        tmp_path,
+        "hand.ttl",
+        _PREFIXES
+        + "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+        + f"<{a_declared_term}> rdfs:seeAlso <{near_http}>, <{near_slash}> .\n"
+        + f"<{a_declared_term}> rdfs:comment 'v'^^vultron:{_MISSING}Type .\n"
+        + f"<urn:x> owl:imports <{ONTOLOGY_IRI}>, <{ONTOLOGY_IRI}/ontology/wire-terms> .\n",
+    )
+    findings = hand_written_drift(parse_ontology(tmp_path), declared, tmp_path)
+    assert {f.term for f in findings} == {
+        near_http,
+        near_slash,
+        str(VULTRON[f"{_MISSING}Type"]),
+    }
+
+
+def test_a_hand_written_file_redeclaring_a_generated_term_fails(
+    tmp_path: Path, declared: frozenset[str], a_declared_term: str
+) -> None:
+    """ADR-0238: a hand-written layer declares no term a generated layer
+    declares; it only relates them."""
+    _plant(
+        tmp_path,
+        "hand.ttl",
+        _PREFIXES + f"<{a_declared_term}> a rdfs:Class .\n",
+    )
+    findings = hand_written_drift(parse_ontology(tmp_path), declared, tmp_path)
+    assert [f.term for f in findings] == [a_declared_term]
+    assert "ADR-0238" in findings[0].detail
+
+
+def test_a_mapping_set_naming_an_http_near_miss_fails(
+    tmp_path: Path, declared: frozenset[str]
+) -> None:
+    near = f"http://certcc.github.io/Vultron/ns#{_MISSING}"
+    _plant(
+        tmp_path,
+        "vince/near.sssom.tsv",
+        _mapping_set(
+            [
+                f"vince:Case\tskos:exactMatch\t{near}\tsemapv:ManualMappingCuration"
+            ]
+        ),
+    )
+    assert [f.term for f in mapping_set_drift(declared, tmp_path)] == [near]
+
+
+def test_a_mapping_set_with_a_byte_order_mark_reads_its_metadata(
+    tmp_path: Path, declared: frozenset[str]
+) -> None:
+    _plant(
+        tmp_path,
+        "vince/bom.sssom.tsv",
+        "\ufeff"
+        + _mapping_set(
+            [
+                f"vince:Gone\tskos:exactMatch\tvultron:{_MISSING}\tsemapv:ManualMappingCuration"
+            ]
+        ),
+    )
+    findings = mapping_set_drift(declared, tmp_path)
+    assert [(f.location, f.term) for f in findings] == [
+        ("ontology/vince/bom.sssom.tsv:6", f"vultron:{_MISSING}")
+    ]
+
+
+def test_a_directory_named_like_a_mapping_set_is_not_read(
+    tmp_path: Path, declared: frozenset[str]
+) -> None:
+    (tmp_path / "ontology" / "vince" / "odd.tsv").mkdir(parents=True)
+    assert mapping_set_files(tmp_path) == []
+    assert mapping_set_drift(declared, tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    ("metadata", "detail"),
+    [
+        ("# - a list\n", "not a YAML mapping"),
+        (
+            "# curie_map:\n#   vultron: http://www.cert.org/ns/vultron#\n",
+            "binds 'vultron'",
+        ),
+    ],
+    ids=["metadata-not-a-mapping", "vultron-prefix-rebound"],
+)
+def test_a_mapping_set_whose_metadata_would_hide_its_terms_is_refused(
+    tmp_path: Path, declared: frozenset[str], metadata: str, detail: str
+) -> None:
+    _plant(
+        tmp_path,
+        "vince/meta.sssom.tsv",
+        _mapping_set(
+            [
+                f"vince:Gone\tskos:exactMatch\tvultron:{_MISSING}\tsemapv:ManualMappingCuration"
+            ],
+            curie_map=metadata,
+        ),
+    )
+    with pytest.raises(MetadataLoadErrors) as raised:
+        mapping_set_drift(declared, tmp_path)
+    assert detail in raised.value.failures[0].detail
