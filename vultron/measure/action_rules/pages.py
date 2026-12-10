@@ -57,6 +57,7 @@ from vultron.measure.action_rules.grouping import (
 from vultron.measure.action_rules.kinds import RuleKind, rule_kind
 from vultron.measure.action_rules.model import (
     AuthoredRule,
+    Claim,
     RulePattern,
     action_words,
     case_advice_desiderata,
@@ -231,12 +232,20 @@ def _authored_pattern(rule: AuthoredRule) -> str:
 
 
 def _desiderata(rule: AuthoredRule) -> str:
-    """The desiderata *rule* names, or the path preference it names in their
-    place (SHD-05-033)."""
+    """The desiderata *rule* names, those it claims to break nowhere after
+    ``breaks no goal:`` (SHD-05-046), or the path preference it names in
+    their place (SHD-05-033)."""
     if rule.preference is not None:
         return f"the {rule.preference} goal"
     catalog = case_advice_desiderata()
-    return ", ".join(catalog[d].notation for d in rule.desiderata) or _NONE
+
+    def notations(names: Sequence[str]) -> str:
+        return ", ".join(catalog[d].notation for d in names)
+
+    parts = [notations(rule.desiderata)] if rule.desiderata else []
+    if rule.breaks_none:
+        parts.append(f"{Claim.BREAKS_NONE}: {notations(rule.breaks_none)}")
+    return "; ".join(parts) or _NONE
 
 
 def _option(rule: AuthoredRule) -> str:

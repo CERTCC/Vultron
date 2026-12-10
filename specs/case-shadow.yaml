@@ -1529,8 +1529,8 @@ groups:
     statement: >-
       Each expectation MUST be checked at every valid position of one vendor that
       its pattern matches. The check passes where the expectation's option meets,
-      or moves to a higher zone, each desideratum the rule names that is in play
-      before the option.
+      or moves to a higher zone, each desideratum the rule claims it serves that
+      is in play before the option.
     rationale: >-
       The check reads the goal-by-goal judgement by zones, as the no-harm test
       does (SHD-03-011): a "+" inside a zone improves no odds. No option can move a
@@ -1650,6 +1650,85 @@ groups:
       matches, and
       `test/measure/action_rules/test_expectations.py::test_consent_points_are_only_at_a_proposal_and_hold_the_owners_row`
       asserts every such position is at EM `PROPOSED` and none is elsewhere.
+  - id: SHD-05-046
+    priority: MAY
+    kind: project
+    adr:
+    - ADR-0229
+    - ADR-0235
+    statement: >-
+      An authored action rule MAY claim that its action breaks a named
+      desideratum nowhere it matches, in place of claiming that the action
+      serves it. A rule makes one claim for each desideratum it names.
+    relationships:
+    - rel_type: extends
+      spec_id: SHD-05-004
+    rationale: >-
+      Some actions, taken at the right time, move no desideratum: a close once
+      the work is done earns nothing, it only avoids a break. A "serves" claim
+      for such an action fails wherever the work is done, so the rule needs a
+      claim that says what it is for: that it does no harm. One claim for each
+      desideratum keeps a result readable: a desideratum cannot pass one claim
+      and fail the other.
+    verification: >-
+      `test/measure/action_rules/test_model.py::test_a_rule_claims_it_breaks_a_desideratum_nowhere_in_place_of_serving_it`
+      asserts a rule naming a desideratum it breaks nowhere is accepted, and
+      `test/measure/action_rules/test_model.py::test_a_rule_makes_one_claim_per_desideratum`
+      asserts a desideratum named as served and as broken nowhere is refused,
+      as is one outside the case-advice desiderata list.
+  - id: SHD-05-047
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0229
+    - ADR-0235
+    statement: >-
+      The expectation check MUST judge a "breaks no goal" claim on the option's
+      move on the named desideratum. The claim holds where the option neither
+      breaks the desideratum nor moves it to a lower zone, and fails where it
+      does.
+    relationships:
+    - rel_type: extends
+      spec_id: SHD-05-041
+    rationale: >-
+      The claim is that the action does no harm, so it is judged as the no-harm
+      test judges a fall (SHD-03-011): a "−" inside a zone raises no risk and
+      does not fail it. A desideratum already met, broken or no longer applying
+      is settled, and is shown and not checked, as for a "serves" claim.
+    verification: >-
+      `test/measure/action_rules/test_close_rules.py::test_a_close_before_a_completion_event_breaks_its_goal`
+      asserts a close before each completion event fails the claim on the
+      desideratum that orders that event,
+      `test/measure/action_rules/test_close_rules.py::test_a_close_after_every_completion_event_breaks_no_goal`
+      asserts a close after them holds it, and
+      `test/measure/action_rules/test_expectations.py::test_a_fall_inside_a_zone_does_not_fail_a_breaks_no_goal_claim`
+      asserts how each move is read.
+  - id: SHD-05-048
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0229
+    statement: >-
+      The carried-over close-case rules MUST claim that they break each
+      desideratum of the vendor's completion goal nowhere they match.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-046
+    - rel_type: depends_on
+      spec_id: CEH-13-004
+    rationale: >-
+      A close is judged against the closer's completion events (CEH-13-001),
+      and the close-case rules match only once the vendor's fix is ready and
+      the public is aware. The rules name each of the goal's two desiderata,
+      so the expectations page shows which one a close breaks. A condition
+      such as "unless monitoring for X or A" stays reason text (SHD-05-027).
+    verification: >-
+      `test/measure/action_rules/test_close_rules.py::test_each_close_rule_claims_it_breaks_the_completion_goal_nowhere`
+      asserts each carried-over close-case rule names both desiderata of the
+      goal as broken nowhere, names none it serves, and keeps its condition in
+      its reason, and
+      `test/measure/action_rules/test_close_rules.py::test_no_close_rule_breaks_the_completion_goal`
+      asserts the check of each holds wherever a desideratum is in play.
 - id: SHD-06
   title: Action Rules on the Page
   specs:

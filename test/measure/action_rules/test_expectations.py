@@ -44,6 +44,7 @@ from vultron.measure.action_rules import (
     MITIGATION_PUBLICATIONS,
     OUTLIVE_GOAL,
     AuthoredRule,
+    Claim,
     ExpectationResult,
     MatchStatus,
     NamedGoal,
@@ -250,7 +251,7 @@ def test_a_named_desideratum_already_settled_is_shown_and_not_checked() -> (
     ("reason", "found"),
     [
         (FORCED_STEP, lambda r: r.pattern.cs == "...pX."),
-        (NO_DESIDERATUM, lambda r: r.action == "rm.close"),
+        (NO_DESIDERATUM, lambda r: r.action == "pec.decline"),
         (TERMS_GOAL_CHECK, lambda r: r.preference is not None),
         (NO_JOINT_STEP, lambda r: r.action == "cs.fix_is_ready"),
         (ALL_SETTLED, lambda r: r.action == "em.accept"),
@@ -318,6 +319,34 @@ def test_a_rise_inside_a_zone_does_not_pass_and_a_higher_zone_does() -> None:
     assert verdict(uncited, [inside]) is Outcome.FAILED
     with pytest.raises(ValueError, match="no named desideratum"):
         verdict(rule, [_goal(None, DesideratumStatus.MET)])
+
+
+@pytest.mark.spec("SHD-05-047")
+def test_a_fall_inside_a_zone_does_not_fail_a_breaks_no_goal_claim() -> None:
+    """A "breaks no goal" claim is read as the no-harm test reads a fall: a
+    ``−`` inside a zone keeps its mark and holds; a lower zone or a break
+    fails, and a gain holds."""
+    rule = make_rule(desiderata=(), breaks_none=("D≺P",))
+    in_play = DesideratumStatus.IN_PLAY
+
+    def claimed(move: Move | None, mark: Mark = Mark.SAME) -> NamedGoal:
+        goal = _goal(move, in_play, mark)
+        return goal.model_copy(update={"claim": Claim.BREAKS_NONE})
+
+    for held in (
+        claimed(None),
+        claimed(None, Mark.DOWN),
+        claimed(Move.MEETS),
+        claimed(Move.IMPROVES_ODDS, Mark.UP),
+    ):
+        assert held.passes
+        assert verdict(rule, [held]) is Outcome.MET
+    for move in (Move.RAISES_RISK, Move.BREAKS):
+        failed = claimed(move, Mark.DOWN)
+        assert not failed.passes
+        assert verdict(rule, [failed]) is Outcome.FAILED
+    served = _goal(None, in_play, Mark.DOWN)
+    assert not served.passes, "the same fall fails a serves claim"
 
 
 @pytest.mark.spec("SHD-05-045")

@@ -33,8 +33,11 @@ behind each rule are the user's, rule by rule, on #6676 (D1 to D17 there):
   state where an ephemeral state forces another event (``pX``) is split so
   it matches only positions where its option exists.
 * Closing the case is ``rm.close`` for a participant whose RM state is not
-  Closed, matched only where ``rm.close`` exists (``RM_CLOSABLE``) (D5); it
-  is housekeeping, with no desideratum (D16).
+  Closed, matched only where ``rm.close`` exists (``RM_CLOSABLE``) (D5).
+  Its reason stays housekeeping (D16), and it claims that it breaks the
+  vendor's completion goal nowhere it matches (:data:`COMPLETION_GOAL`,
+  ADR-0229): a close once the work is done moves no desideratum, so it
+  claims no desideratum it serves.
 * Every rule has a reason; it names desiderata only where its reason is one
   (D10, D11).  The reasons quote the legacy table where it has one.
 * Ending the embargo once the public knows, an exploit is public or attacks
@@ -230,6 +233,14 @@ def _embargo_options(em: EM) -> list[AuthoredRule]:
     ]
 
 
+COMPLETION_GOAL: tuple[str, ...] = ("F_i≺C_i", "P, Ex≺C_i")
+"""The vendor's completion goal, by the plain names of its two desiderata
+(ADR-0229, CEH-13-004): its own completion events before its close, and
+public awareness and the embargo exit before its close in the cases where it
+learned of the vul before the public.  The close rules name each part, so
+the expectations page shows which one a close breaks."""
+
+
 def _close(source: str, unless: str | None) -> AuthoredRule:
     reason = "Housekeeping: no action required"
     if unless is not None:
@@ -240,6 +251,7 @@ def _close(source: str, unless: str | None) -> AuthoredRule:
         action="rm.close",
         rm=_CLOSABLE,
         reason=reason,
+        breaks_none=COMPLETION_GOAL,
     )
 
 
@@ -538,7 +550,8 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             desiderata=("F≺X", "D≺X"),
         ),
         # R34 vfdpx. INITIATE_VEP_USGOV: not carried over (D3)
-        # R35 to R38: housekeeping (D5, D16)
+        # R35 to R38: housekeeping that breaks no completion goal (D5, D16,
+        # ADR-0229)
         _close("VFDPXA", None),
         _close("VFDPxa", "X or A"),
         _close("VFDPXa", "A"),

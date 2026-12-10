@@ -44,6 +44,7 @@ from vultron.measure.action_rules import (
     MITIGATION_PUBLICATIONS,
     NO_STATE_ACTIONS,
     AuthoredRule,
+    Claim,
     ConsentReading,
     Machine,
     MatchStatus,
@@ -63,6 +64,7 @@ from vultron.measure.action_rules import (
     trigger_of,
 )
 from vultron.measure.action_rules.carry import split_at_p
+from vultron.measure.action_rules.goals import PathPreference
 from vultron.measure.action_rules.walk import case_positions
 from vultron.measure.baselines import EventKind
 from vultron.measure.standing import case_standing
@@ -271,8 +273,57 @@ def test_every_authored_rule_has_a_reason_and_listed_desiderata() -> None:
     for rule in authored_rules():
         assert rule.reason
         assert set(rule.desiderata) <= set(listed)
+        assert set(rule.breaks_none) <= set(listed)
     assert any(not r.measured for r in authored_rules())
     assert any(r.measured for r in authored_rules())
+
+
+@pytest.mark.spec("SHD-05-046")
+def test_a_rule_claims_it_breaks_a_desideratum_nowhere_in_place_of_serving_it() -> (
+    None
+):
+    rule = _rule(desiderata=("D≺P",), breaks_none=("F_i≺C_i",))
+    assert rule.claims == (
+        ("D≺P", Claim.SERVES),
+        ("F_i≺C_i", Claim.BREAKS_NONE),
+    )
+    only = _rule(desiderata=(), breaks_none=("P, Ex≺C_i",))
+    assert only.claims == (("P, Ex≺C_i", Claim.BREAKS_NONE),)
+    assert only.measured
+
+
+@pytest.mark.spec("SHD-05-046")
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        (
+            {"desiderata": ("F_i≺C_i",), "breaks_none": ("F_i≺C_i",)},
+            "one claim per desideratum: F_i≺C_i",
+        ),
+        ({"breaks_none": ("C≺F",)}, "C≺F is not in the case-advice"),
+        (
+            {"breaks_none": ("F_i≺C_i", "F_i≺C_i")},
+            "named more than once",
+        ),
+    ],
+    ids=["both-claims", "unlisted", "repeated"],
+)
+def test_a_rule_makes_one_claim_per_desideratum(
+    fields: dict[str, Any], message: str
+) -> None:
+    with pytest.raises(ValidationError, match=message):
+        _rule(**fields)
+
+
+def test_a_path_preference_rule_claims_no_desideratum_broken() -> None:
+    with pytest.raises(ValidationError, match="path preference or"):
+        _rule(
+            desiderata=(),
+            breaks_none=("F_i≺C_i",),
+            preference=PathPreference.TERMS,
+            action="em.propose",
+            pattern=RulePattern(em=frozenset({EM.PROPOSED})),
+        )
 
 
 def _sourced(action: Actions) -> list[AuthoredRule]:
@@ -286,7 +337,6 @@ def _sourced(action: Actions) -> list[AuthoredRule]:
 @pytest.mark.parametrize(
     "action",
     [
-        Actions.CLOSE_CASE,
         Actions.TERMINATE_ANY_EXISTING_EMBARGO,
         Actions.INITIATE_EMBARGO_TERMINATION,
         Actions.MONITOR_FOR_ADDITIONAL_ATTACKS,
@@ -296,7 +346,10 @@ def _sourced(action: Actions) -> list[AuthoredRule]:
 def test_a_rule_whose_reason_orders_no_events_names_no_desideratum(
     action: Actions,
 ) -> None:
-    """The user's review of #6676 (D8, D10 to D13, D16)."""
+    """The user's review of #6676 (D8, D10 to D13).  The close rules'
+    housekeeping reason (D16) names no desideratum served either, but they
+    claim the completion goal broken nowhere (SHD-05-048,
+    ``test_close_rules.py``)."""
     rules = _sourced(action)
     assert rules
     assert all(not r.measured for r in rules)

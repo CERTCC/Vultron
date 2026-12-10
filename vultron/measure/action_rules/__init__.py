@@ -88,6 +88,7 @@ from vultron.measure.action_rules.kinds import (
 from vultron.measure.action_rules.model import (
     ANY_ROLE,
     AuthoredRule,
+    Claim,
     ConsentReading,
     MatchStatus,
     PatternMatch,
@@ -165,6 +166,7 @@ __all__ = [
     "VENDOR",
     "WALK_NUMBERS",
     "AuthoredRule",
+    "Claim",
     "ConsentReading",
     "CoveredRule",
     "ExpectationResult",
