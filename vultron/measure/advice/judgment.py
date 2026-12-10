@@ -186,9 +186,8 @@ def is_no_harm(judgment: OptionJudgment) -> bool:
 
 
 def is_neutral(judgment: OptionJudgment) -> bool:
-    """Whether the option moves no desideratum of the case to another state
-    or zone, and is taken as given to advance none
-    (:attr:`.GoalJudgment.moves`, SHD-03-011).
+    """Whether the option moves no desideratum to another state or zone, nor
+    is taken as given to advance one (:attr:`.GoalJudgment.moves`, SHD-03-011).
 
     It changes nothing the advice judges; it may still change the case, and
     a ``+`` or ``−`` mark inside a zone still shows.
