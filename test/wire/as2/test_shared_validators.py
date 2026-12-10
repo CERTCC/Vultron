@@ -27,6 +27,7 @@ compares the two.
 """
 
 import pickle
+import warnings
 from collections import Counter
 from collections.abc import Iterator
 from typing import Annotated, Any, Literal, cast
@@ -50,7 +51,7 @@ from test.wire.as2.vocab._activity_build_driver import activity_classes
 from vultron.core.models.base import CoreRecord
 from vultron.core.models.base.shared_schema import (
     FUNCTION_ROOTS,
-    _literal_fields,
+    _tag_fields,
     blocks_reuse,
     shared_root_ref,
 )
@@ -151,7 +152,8 @@ class _Family:
                 return {**handler(self), "marked": True}
 
         class Wide(root):
-            kind: Literal["wide"] = "wide"
+            # A union of literals discriminates as one Literal does.
+            kind: Literal["wide"] | Literal["broad"] = "wide"  # noqa: PYI030
             value: int = 0
             note: str | None = None
             extra_one: int = 0
@@ -256,6 +258,7 @@ _INPUTS = [
     {"middle": {"leaf": {"value": "x"}, "either": {"value": "y"}}},
     {"middle": {"leaf": {"unknown": 1}}},
     {"middle": {"leaf": {}}, "tagged": {"kind": "wide", "extra_two": 3}},
+    {"middle": {"leaf": {}}, "tagged": {"kind": "broad", "extra_two": 3}},
     {"middle": {"leaf": {}}, "tagged": {"kind": "other"}},
     {"middle": "not a mapping"},
     {"middle": {"leaf": {}, "wrapped": {"value": 1}, "dumped": {"value": 2}}},
@@ -483,7 +486,86 @@ def test_a_model_without_model_fields_carries_no_discriminator_fields() -> (
             {"type": "model", "ref": "r", "schema": {"type": "any"}}
         ]
     }
-    assert _literal_fields(own, "r") == {}
+    assert _tag_fields(own, "r") == {}
+
+
+def test_the_field_schema_keeps_every_field_that_can_discriminate() -> None:
+    """A ``Literal``, ``None`` or a union of them is kept; anything else not."""
+    literal = {"type": "literal", "expected": ["a"]}
+    fields = {
+        "plain": {"type": "model-field", "schema": literal},
+        "none": {"type": "model-field", "schema": {"type": "none"}},
+        "union": {
+            "type": "model-field",
+            "schema": {
+                "type": "default",
+                "default": "a",
+                "schema": {
+                    "type": "union",
+                    "choices": [literal, ({"type": "none"}, "none")],
+                },
+            },
+        },
+        "mixed": {
+            "type": "model-field",
+            "schema": {"type": "union", "choices": [literal, {"type": "int"}]},
+        },
+        "number": {"type": "model-field", "schema": {"type": "int"}},
+    }
+    own = {
+        "definitions": [
+            {
+                "type": "model",
+                "ref": "r",
+                "schema": {"type": "model-fields", "fields": fields},
+            }
+        ]
+    }
+    assert sorted(_tag_fields(own, "r")) == ["none", "plain", "union"]
+
+
+class _OverridingLeaf(CoreRecord):
+    value: int = 0
+
+    @classmethod
+    def __get_pydantic_core_schema__(
+        cls, source: type[BaseModel], handler: GetCoreSchemaHandler, /
+    ) -> CoreSchema:
+        return super().__get_pydantic_core_schema__(source, handler)
+
+    @model_validator(mode="after")
+    def _keep(self) -> _OverridingLeaf:
+        return self
+
+
+class _BypassingLeaf(CoreRecord):
+    value: int = 0
+
+    @classmethod
+    def __get_pydantic_core_schema__(
+        cls, source: type[BaseModel], handler: GetCoreSchemaHandler, /
+    ) -> CoreSchema:
+        return handler(source)
+
+    @model_validator(mode="after")
+    def _keep(self) -> _BypassingLeaf:
+        return self
+
+
+@pytest.mark.spec("ARCH-26-001")
+def test_an_override_returning_super_keeps_the_sharing() -> None:
+    """The documented override keeps the sharing; ``handler(source)`` loses it."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+
+        class _Holder(CoreRecord):
+            kept: _OverridingLeaf
+            lost: _BypassingLeaf
+
+    assert _shared_fields(_Holder) == ["_OverridingLeaf"]
+    assert _copies(_Holder) == ["_BypassingLeaf"]
+    made = _Holder.model_validate({"kept": {"value": 1}, "lost": {"value": 2}})
+    assert (made.kept.value, made.lost.value) == (1, 2)
 
 
 class _Unresolvable(CoreRecord):
@@ -504,6 +586,46 @@ def test_a_field_typed_as_a_model_that_cannot_build_leaves_it_to_pydantic() -> (
 
     assert not _Unresolvable.__pydantic_complete__
     assert not _Holder.__pydantic_complete__
+
+
+def test_a_nested_model_that_cannot_build_alone_is_left_to_its_holder() -> (
+    None
+):
+    """A name only the holder's build resolves leaves the nested model unbuilt.
+
+    The holder then compiles a copy of it as pydantic does, and validates,
+    dumps and runs its validator as a native holder does.
+    """
+
+    def build(root: type[CoreRecord]) -> tuple[type[CoreRecord], Counter[str]]:
+        calls: Counter[str] = Counter()
+
+        class Leaf(root):
+            # A string: a bare name would close over Later, which resolves.
+            later: "Later | None" = None  # noqa: UP037
+
+            @model_validator(mode="after")
+            def _count(self) -> Leaf:
+                calls["Leaf"] += 1
+                return self
+
+        class Later(root):
+            value: int = 0
+
+        class Holder(root):
+            leaf: Leaf
+
+        assert not Leaf.__pydantic_complete__
+        return Holder, calls
+
+    holder, calls = build(CoreRecord)
+    twin, twin_calls = build(_NativeRecord)
+    assert holder.__pydantic_complete__
+    data = {"leaf": {"later": {"value": 2}}}
+    assert _without_ids(holder.model_validate(data).model_dump()) == (
+        _without_ids(twin.model_validate(data).model_dump())
+    )
+    assert calls == twin_calls == Counter({"Leaf": 1})
 
 
 class _DeferredLeaf(CoreRecord):

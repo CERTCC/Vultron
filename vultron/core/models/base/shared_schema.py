@@ -128,13 +128,32 @@ def _unwrap(schema: dict[str, Any]) -> dict[str, Any]:
     return schema
 
 
-def _literal_fields(own: dict[str, Any], ref: str) -> dict[str, Any]:
-    """The ``Literal``-typed fields of the model *ref* names in *own*.
+def _is_tag(schema: dict[str, Any]) -> bool:
+    """Whether *schema* is one pydantic reads discriminator values from.
+
+    That is a ``Literal``, ``None``, or a union of them, under any function
+    wrappers and a default: the shapes pydantic's discriminated-union
+    inference accepts.  None of them holds a reference.
+    """
+    schema = _unwrap(schema)
+    if schema.get("type") in ("literal", "none"):
+        return True
+    if schema.get("type") == "union":
+        return all(
+            _is_tag(choice[0] if isinstance(choice, tuple) else choice)
+            for choice in schema["choices"]
+        )
+    return False
+
+
+def _tag_fields(own: dict[str, Any], ref: str) -> dict[str, Any]:
+    """The fields of the model *ref* names in *own* that can discriminate.
 
     A discriminated union reads each member's discriminator values from the
     member's ``model-fields`` schema, so the field schema keeps the fields
-    that can be one.  A literal schema holds no reference, so carrying it
-    pulls none of the model's definitions into the enclosing class.
+    that can be one (:func:`_is_tag`).  Such a schema holds no reference, so
+    carrying it pulls none of the model's definitions into the enclosing
+    class.
     """
     definitions = {d["ref"]: d for d in own["definitions"] if "ref" in d}
     model = _unwrap(definitions[ref])
@@ -144,7 +163,7 @@ def _literal_fields(own: dict[str, Any], ref: str) -> dict[str, Any]:
     return {
         name: field
         for name, field in fields["fields"].items()
-        if _unwrap(field["schema"]).get("type") == "literal"
+        if _is_tag(field["schema"])
     }
 
 
@@ -185,14 +204,14 @@ def _field_schema(cls: type[BaseModel], ref: str) -> CoreSchema:
     ``model`` schema naming it before it reads the inner schema, so the inner
     schema is never compiled, and the model's own wrappers run once, inside
     its own code.  The inner schema keeps only what pydantic reads without
-    compiling: the ``Literal`` fields a discriminated union inspects.  The
+    compiling: the fields a discriminated union reads its tags from.  The
     JSON schema is the model's own, and the reference keeps one entry for
     several fields of the type.
     """
     own = cast(dict[str, Any], cls.__pydantic_core_schema__)
     inner = core_schema.with_info_before_validator_function(
         _refuse_unshared,
-        core_schema.model_fields_schema(_literal_fields(own, ref)),
+        core_schema.model_fields_schema(_tag_fields(own, ref)),
         serialization=core_schema.plain_serializer_function_ser_schema(
             _refuse_unshared, info_arg=True
         ),
