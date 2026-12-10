@@ -2,12 +2,12 @@
 status: proposed
 date: 2026-12-03
 created: 2026-12-03
-updated: 2026-12-09
-revision: 2
+updated: 2026-12-10
+revision: 3
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the planning interview of Issue #6716; ADR-0182; ADR-0200;
-  ADR-0216
+  ADR-0216; ADR-0235
 informed: []
 stakeholder_type: [project-contributor]
 ---
@@ -75,15 +75,14 @@ The decision has five parts.
    Attacks after a close would reward a participant that keeps its report open when it has nothing more to do that improves the state of the world, even if others still have work.
    Attacks after the case's deployers deployed add no information: the case cannot know every deployer, so "every deployer in the case deployed" is already a known fact, and it never shows that every deployer installed the fix.
 5. **An action rule may claim that its action breaks no goal.**
-   This extends ADR-0216, whose rules claim only that a move serves the vendor.
-   A close once the work is done changes no desideratum.
-   A "serves" claim takes its verdict from the move's band (SHD-05-007), and a move with a zero shift is unhelpful, so a "serves" claim on such a close is a rule disagreement.
+   This extends the expectations of [ADR-0235](0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md), which claim only that an option meets or improves the odds of the desiderata they name.
+   A close once the work is done moves no desideratum, so an expectation that it serves one still in play fails.
    So a close rule claims that its action breaks the completion goal nowhere it matches.
-   The comparison judges that claim on the named desideratum's own shift, not on the band: a shift of zero or more agrees, and a negative shift is a rule disagreement.
+   The expectation check judges that claim on the named desideratum's own move: the claim holds where the option neither breaks the desideratum nor raises the risk to it, and fails where it does.
 
 ### Consequences
 
-- Good, because move advice can show that a close is too early: a close before a completion event that is still possible has a negative shift.
+- Good, because case advice can show that a close is too early: a close before a completion event that is still possible breaks the completion goal.
 - Good, because a close after the work is done is neutral, which matches "it is acceptable to close now".
 - Good, because a zero-day case, in which the public is aware first, is not penalized for a long life after P.
 - Neutral, because a case that is never closed is not found by this goal; a service-level expectation can find it (#6717).
@@ -99,7 +98,7 @@ A test scores one history of each kind: a close after every completion event (me
 
 ### A close is judged against the closer's completion events
 
-- Good, because it uses the ordering form of every other desideratum, so the chance walk, the baselines and move advice can score it.
+- Good, because it uses the ordering form of every other desideratum, so the chance walk, the baselines and case advice can judge it.
 - Good, because each participant is judged on work it controls.
 - Bad, because it says nothing about a case that is left open.
 
@@ -107,7 +106,7 @@ A test scores one history of each kind: a close after every completion event (me
 
 - Good, because it finds a case that is left open.
 - Bad, because no deadline is correct for every case: a case can live long after P, and the time that a case needs depends on things the case does not record.
-- Bad, because the chance walk has no clock, so move advice cannot score it.
+- Bad, because the chance walk has no clock, so case advice cannot judge it.
 
 ### The case is judged on whether it ends closed
 

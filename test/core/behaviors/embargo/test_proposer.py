@@ -13,7 +13,8 @@
 
 """``embargo_proposal``: who proposed an embargo, and its request (CM-24).
 
-Both are read from the case ledger.
+Both are read from the case ledger, as are the ids that name the proposal
+(``proposal_names_by_embargo``, MSM-07-040).
 """
 
 from typing import Any
@@ -24,6 +25,7 @@ from test.support.act_clock import ACT_AT
 from vultron.core.behaviors.embargo.proposer import (
     EmbargoProposal,
     embargo_proposal,
+    proposal_names_by_embargo,
 )
 from vultron.core.behaviors.sync.nodes.chain import _to_persistable_entry
 from vultron.core.models.case_ledger import HashChainLedgerRecord
@@ -109,3 +111,62 @@ def test_an_embargo_no_invite_carries_has_no_proposer() -> None:
         ),
     ]
     assert embargo_proposal(entries, EMBARGO_ID) is None
+
+
+@pytest.mark.spec("MSM-07-040")
+def test_every_invite_of_the_embargo_names_its_proposal() -> None:
+    """The proposer's Invite and each copy the CASE_MANAGER sent of it.
+
+    Each invitee holds the copy sent to it and names that one, so a relay
+    of a participant's proposal and a copy of the CASE_MANAGER's own each
+    name the proposal.
+    """
+    entries = [
+        _entry(0, "invite_to_embargo_on_case", _invite(VENDOR)),
+        _entry(
+            1,
+            "invite_to_embargo_on_case",
+            _invite(MANAGER, VENDOR, in_reply_to="urn:entry:0"),
+        ),
+        _entry(2, "invite_to_embargo_on_case", _invite(MANAGER)),
+        _entry(
+            3,
+            "invite_to_embargo_on_case",
+            {**_invite(MANAGER), "object": "urn:other-embargo"},
+        ),
+    ]
+    assert proposal_names_by_embargo(entries)[EMBARGO_ID] == {
+        "urn:entry:0",
+        "urn:entry:1",
+        "urn:entry:2",
+    }
+
+
+@pytest.mark.spec("MSM-07-040")
+@pytest.mark.spec("CM-24-020")
+def test_a_delegated_invite_and_its_request_both_name_the_proposal() -> None:
+    """A creation-time revision's relay carries out the case proposal."""
+    entries = [
+        _entry(
+            0,
+            "invite_to_embargo_on_case",
+            _invite(MANAGER, VENDOR, in_reply_to="urn:proposal"),
+        )
+    ]
+    assert proposal_names_by_embargo(entries)[EMBARGO_ID] == {
+        "urn:entry:0",
+        "urn:proposal",
+    }
+
+
+@pytest.mark.spec("MSM-07-040")
+def test_an_embargo_no_invite_carries_has_no_proposal_names() -> None:
+    entries = [
+        _entry(0, "accept_invite_to_embargo_on_case", _invite(VENDOR)),
+        _entry(
+            1,
+            "invite_to_embargo_on_case",
+            {**_invite(VENDOR), "object": "urn:other-embargo"},
+        ),
+    ]
+    assert EMBARGO_ID not in proposal_names_by_embargo(entries)

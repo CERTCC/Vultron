@@ -113,6 +113,17 @@ def authority_roles_named(roles: Iterable[object]) -> list[CVDRole]:
     return named
 
 
+def cvd_roles_named(names: Iterable[str]) -> tuple[CVDRole, ...]:
+    """The CVD roles *names* holds by member name (``"VENDOR"``), in order.
+
+    A case ledger records a participant's roles by member name, and may name
+    one that is no CVD role; such a name is skipped.
+    """
+    return tuple(
+        CVDRole[name] for name in names if name in CVDRole.__members__
+    )
+
+
 def describe_authority_roles(roles: Iterable[object]) -> str | None:
     """The authority roles *roles* names, with the reason none is offered.
 

@@ -30,9 +30,9 @@ types is counted in both of their rows.
 |---|---:|---:|---:|---:|---:|
 | `cvd-practitioner` | 1 | 18 | 26 | 8 | 0 |
 | `platform-developer` | 1 | 12 | 47 | 80 | 1 |
-| `process-researcher` | 1 | 7 | 4 | 24 | 20 |
+| `process-researcher` | 1 | 7 | 4 | 24 | 21 |
 | `project-contributor` | 1 | 1 | 20 | 14 | 0 |
 | `ALL` | 12 | 3 | 0 | 0 | 0 |
 
-Reader-facing pages that declare both keys: 219.
+Reader-facing pages that declare both keys: 220.
 Working-record pages carry no level (DF-11-033) and are not counted.

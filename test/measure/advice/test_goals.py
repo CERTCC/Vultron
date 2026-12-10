@@ -18,6 +18,8 @@ from fractions import Fraction
 import pytest
 
 from vultron.measure.advice.goals import (
+    GAINING_MOVES,
+    LOSING_MOVES,
     GoalJudgment,
     GoalRank,
     Mark,
@@ -228,7 +230,7 @@ def test_the_ranks_put_met_first_and_broken_level_with_no_longer_applies() -> (
                 Fraction(1, 2) + _TINY,
                 Fraction(1, 2),
             ),
-            Move.RAISES,
+            None,
         ),
         (
             GoalJudgment(
@@ -238,7 +240,27 @@ def test_the_ranks_put_met_first_and_broken_level_with_no_longer_applies() -> (
                 Fraction(1, 2) - _TINY,
                 Fraction(1, 2),
             ),
-            Move.LOWERS,
+            None,
+        ),
+        (
+            GoalJudgment(
+                _KEY,
+                _S.IN_PLAY,
+                _S.IN_PLAY,
+                Fraction(2, 3) + _TINY,
+                Fraction(2, 3),
+            ),
+            Move.IMPROVES_ODDS,
+        ),
+        (
+            GoalJudgment(
+                _KEY,
+                _S.IN_PLAY,
+                _S.IN_PLAY,
+                Fraction(1, 3) - _TINY,
+                Fraction(1, 3),
+            ),
+            Move.RAISES_RISK,
         ),
         (
             GoalJudgment(
@@ -248,11 +270,62 @@ def test_the_ranks_put_met_first_and_broken_level_with_no_longer_applies() -> (
         ),
     ],
 )
-def test_an_option_meets_raises_breaks_or_lowers_against_where_the_case_stood(
+def test_an_option_meets_improves_odds_raises_risk_or_breaks_by_zone(
     goal: GoalJudgment, move: Move | None
 ) -> None:
-    """A desideratum that no longer applies is not a loss."""
+    """Meets and breaks are for good; improves odds and raises risk are a
+    move to a higher or lower zone.  A rise or fall inside a zone, however
+    small, is no move: it shows only as its mark.  A desideratum that no
+    longer applies is not a loss."""
     assert goal.move is move
+    assert goal.advances is (move in GAINING_MOVES)
+    assert goal.harms is (move in LOSING_MOVES)
+
+
+@pytest.mark.parametrize(
+    ("goal", "advances"),
+    [
+        (GoalJudgment(_KEY, _S.MET, _S.IN_PLAY), True),
+        (GoalJudgment(_KEY, _S.MET, _S.MET), False),
+        (GoalJudgment(_KEY, _S.BROKEN, _S.IN_PLAY), False),
+        (
+            GoalJudgment(
+                _KEY,
+                _S.IN_PLAY,
+                _S.IN_PLAY,
+                Fraction(1, 2) + _TINY,
+                Fraction(1, 2),
+            ),
+            False,
+        ),
+        (
+            GoalJudgment(
+                _KEY,
+                _S.IN_PLAY,
+                _S.IN_PLAY,
+                Fraction(2, 3) + _TINY,
+                Fraction(2, 3),
+            ),
+            True,
+        ),
+        (
+            GoalJudgment(
+                _KEY,
+                _S.IN_PLAY,
+                _S.IN_PLAY,
+                Fraction(1, 3) - _TINY,
+                Fraction(1, 3),
+            ),
+            False,
+        ),
+    ],
+)
+def test_an_option_advances_a_desideratum_only_by_meeting_it_or_a_higher_zone(
+    goal: GoalJudgment, advances: bool
+) -> None:
+    """A rise inside a zone keeps its ``+`` mark but advances nothing, as a
+    fall inside a zone is no harm."""
+    assert goal.advances is advances
 
 
 def test_an_in_play_state_with_no_future_in_scope_is_refused(

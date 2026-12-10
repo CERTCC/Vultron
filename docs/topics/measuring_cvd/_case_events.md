@@ -14,6 +14,11 @@
 | $\evA$ | Someone observes attacks that use the vul (attacks observed) | The case |
 | $\evE$ | An embargo starts on the case (embargo start) | The case |
 | $\evEx$ | The embargo ends (embargo exit) | The case |
+| $\evM$ | A mitigation becomes available to the participants (mitigation available) | The case |
+| $\evMpub$ | A mitigation becomes public (mitigation published) | The case |
+| $\evDt$ | A detection becomes available to the participants (detection available) | The case |
+| $\evDtpub$ | A detection becomes public (detection published) | The case |
+| $\evFpub$ | The vul and a fix for it are both public (fix published) | The case |
 
 The subscript $i$ names one participant or one vendor, and the subscript $k$ names one deployer.
 Without a subscript, a symbol means the event for any participant, or for the one vendor of a two-party case.

@@ -30,7 +30,10 @@ from test.support.embargo_register import propose, write_consent_rows
 from test.support.future_dates import days_from_now
 from test.support.misrouted_invite import readdressed
 from test.support.objects import authored_at, make
-from test.support.owner_decision import SEEDED_PROPOSAL_ID
+from test.support.owner_decision import (
+    SEEDED_PROPOSAL_ID,
+    index_seeded_proposals,
+)
 from test.support.received import MakePayload, assert_held_only_as_received
 from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
@@ -424,6 +427,7 @@ class TestEmbargoProposalLifecycle:
         seed_case_owner_participant(dl, case, owner_id)
         dl.create(case)
         dl.create(embargo)
+        index_seeded_proposals(dl, case.id_)
 
         activation = activate_embargo_activity(
             embargo,

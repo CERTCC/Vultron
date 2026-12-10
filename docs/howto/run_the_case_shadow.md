@@ -153,35 +153,48 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   At a picked narrative line, the margins are those of the case just after that entry.
   When the ledger records an exploit going public with no public awareness in that entry, the page reports a ledger error, and each margin over public awareness is marked "⚠️ expected entry missing".
   A ledger that Vultron writes always records public awareness with the exploit going public, so this happens only with data that another system wrote.
-- **Case advice** puts each open option in one of three option bands, by the method that [Option Bands Against Pathology Cases](../research/option_bands.md) tests.
-  An option's band is set by its end desiderata, or by its embargo desiderata when it changes no end desideratum.
-  A **Harm-free** option raises at least one Vendor above the chance value and lowers none.
-  A **Trade-off** option raises one Vendor at another's cost.
-  An **Unhelpful** option raises no Vendor; its band is closed until you open it.
-- In the harm-free and trade-off bands, each option's row is shaded by its layer.
-  Above its rows, each band shows a color legend labeled from better (layer 1) to dominated (deeper layers).
-  The legend has one numbered cell per layer, in the shade that layer's rows take.
-  The two bands use different color maps, so compare a row only with its own band's legend.
-  Layer 1 holds the options that no other open option beats, and each option in a deeper layer is beaten by an option in layer 1.
-  A ⭐ marks a top option: a harm-free or trade-off option in layer 1.
-  A 👉 marks a coordinator's option that none of the coordinator's other options beats.
-  Prefer the harm-free band; inside a band, options at the 'better' end are dominated by no other option.
-- **Harms by vendor** lists each Vendor that an option leaves below the chance value, in its end or its embargo desiderata, with how far below.
-  A harm-free option can still harm a Vendor's embargo desiderata when its end desiderata decide its band.
-  A negative value means worse than the chance value, not a broken desideratum.
-  A trade-off option that a harm-free option beats says so under **Dominated by**.
-- **Options with no band** lists each other step a participant can take, with the reason it has no band.
-  The tool never adds the Vendors' values into one score, and never ranks the options by one.
-- **Action rules** lists, for each Vendor, the authored action rules that match the Vendor's position, as [Recommended Action Rules for CVD](../topics/other_uses/action_rules.md) numbers them.
-  Each rule is compared with the band its option has for that Vendor, under **Option** and **Who**: an agreement (✅) when the option is harm-free for it, a rule disagreement (⚠️) when the option is unhelpful for it.
+- **Case advice, goal by goal** judges each open option on each desideratum of the case, as [ADR-0235](../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md) decides and [Case Advice](../topics/measuring_cvd/case_advice.md) explains.
+  The **Whose options** picker chooses the whole case or one participant.
+  The whole case lists every open option, so you can see whether the case needs you to act and who can still act.
+  A participant lists only the options that it controls, so you can see how that participant can help the case.
+  Every view judges the options on the desiderata of the whole case, so the picker changes only the options that the page lists.
+  A Vendor is named by its participant, and the coordinator by each participant with the Case Owner or Case Manager role.
+- The options come in four groups.
+  **No harm** holds the options that meet or improve the odds of a desideratum, break none, and raise the risk to none.
+  **Trade-offs** holds the options that gain on some desiderata and give up others.
+  **Neutral** holds the options that leave every desideratum in its state and zone.
+  **Beaten** holds the options that another open option beats, and each one names that option and the desiderata on which it does better.
+  An option beats another when it is at least as good on every desideratum and better on one.
+  The tool never adds the desiderata into one score, and never ranks the options by one.
+- Open an option to see one row for each desideratum: its state, and its zone (likely, toss-up, or unlikely) and its mark against the chance value (=, +, −, ++, or −−) when it is in play.
+  The rows start with the best state: met, then in play, then broken and no longer applies, then unknown and not scored.
+  **Change** says whether the option meets, improves the odds of, raises the risk to, or breaks the desideratum.
+  Meets and breaks are for good.
+  Improves odds moves the desideratum to a higher likelihood zone, and raises risk moves it to a lower zone, toward broken; a later step can undo either.
+  A rise or fall inside a zone shows only as its `+` or `−` mark, and **Change** is empty.
+  Above the rows, **Gives up** names what the option breaks, and then what it raises the risk to.
+  A desideratum of only shared events, such as Public Awareness before Exploit Public, shows one row for each reading among the Vendors.
+  When every Vendor reads it alike, the row is for every Vendor.
+  Otherwise each row names the Vendors that share its reading, and **Vendors** says how many they are.
+  Tick **Show exact likelihoods** to add each in-play desideratum's likelihood and its chance value as exact fractions.
+- **What has to go right** lists, for each desideratum that the option leaves in play, the events still needed and who must act.
+  In the whole case, the list is sorted by who must act, and events that nobody chooses come last.
+  In a participant's view, the list says whether each event is up to this participant, another participant, or nobody.
+  Below the list, an entry asks another participant to take an action, with the desiderata at stake and for whom.
+  An ask has no score.
+- **Next actions** has one group for each participant, with its options and then the good practices that apply to it, as one list.
+  A good practice is an authored action rule whose action changes no state that the chance model holds, such as monitoring for attacks, as [Recommended Action Rules for CVD](../topics/other_uses/action_rules.md#good-practices-and-expectations) describes.
+  A good practice applies when its pattern matches a Vendor's position and its roles include one of the participant's roles.
+  A Vendor's list reads its own position; any other participant's list reads every Vendor's position, and the **Vendor** column names the Vendor.
+  The list leaves out the events that no participant chooses, such as an exploit going public, and a good practice that reads an event the source cannot observe.
+  A good practice never removes an option from the list.
+- **Terms-goal rules** lists, for each Vendor, the authored action rules that name the terms goal and match the Vendor's position, as [Recommended Action Rules for CVD](../topics/other_uses/action_rules.md) numbers them.
+  Such a rule names an embargo decision, such as the Case Owner's rule to reject a proposed embargo.
+  Each rule is judged on the terms mark of the decision it names made from the point you look at, read from the case's own dates, under **Option** and **Who**: an agreement (✅) when the mark is good, a rule disagreement (⚠️) when it is bad, and the mark in **Note**.
   A misplaced rule (⚠️) names an action whose option the state machines do not allow there, or that the rule's roles may not take.
-  An unclaimed option (💡) is harm-free for the Vendor, and no matching rule names an action that makes it.
-  A rule that names the terms goal, such as the Case Owner's rule to reject a proposed embargo, is compared with the terms mark of the decision made from the point you look at, read from the case's own dates: an agreement when the mark is good, a rule disagreement when it is bad, and the mark in **Note**.
-  A warning above the table counts the flagged rows; neither the rule nor the band is ground truth, so you judge which one is wrong.
-- **Rules with no number**, a closed group below the action rules, lists the rules that no band can check, with the reason: an action that changes no state, a step that happens anyway, a rule that names no desideratum, or a terms-goal rule whose decision gets no mark or is not made from this point.
-  A rule that reads a Vendor's consent to an embargo, which the reading does not hold, shows as undecided (❔).
-  A rule never removes an option from the bands.
-  [Action Rules Against Case Advice](../topics/measuring_cvd/action_rule_comparison.md) gives the same comparison at every position of one Vendor.
+  A warning above the table counts the flagged rows; neither the rule nor the mark is ground truth, so you judge which one is wrong.
+- **Rules with no mark**, a closed group below the terms-goal rules, lists each such rule that has no terms mark, with the reason under **Why no mark**: the terms check gives its decision no mark, or that decision is not made from this point (➖ unscored rule), or the reading holds no dates to judge it by (❔ undecided).
+  The other authored rules are good practices, under **Next actions**, and expectations, which [Expectations and Good Practices](../topics/measuring_cvd/expectations_and_good_practices.md) checks.
 - **Path preferences** shows how the case reached where it stands, as the measures read it; the page works out none of it.
   **Embargo Invites** lists, for each participant, the embargo invitations it answered, those that timed out at their deadline, and those that the Case Owner's close timed out first.
   The answered ratio, for example 33% for one answered and two timed out, leaves out the invitations that the close timed out, because the participant still had time to answer them.
@@ -200,9 +213,8 @@ The tool reads each line from the ledger; nobody writes it by hand.
 
 - **#** is the entry's log index.
 - **Hindsight** marks every line: it grades the step the entry took against the case advice that was open just before it, as the table after this list shows.
-- **Hindsight note** names the option the mark graded, and says why a line is neutral with no option, chance, or not graded.
-  A sub-optimal option that a harm-free option beats says that a harm-free option did as well.
-- **Hindsight goals** judges the step goal by goal, for a line whose option has a band, as the paragraphs after the table describe.
+- **Hindsight note** names the option the mark graded, and says why a line is bad, neutral, chance, or not graded.
+- **Hindsight goals** judges the step goal by goal, for a line marked not beaten or beaten, as the paragraphs after the table describe.
 - **Time** is the time the actor's activity claims, and **Committed** shows the Case Manager's commit stamp only where it differs.
 - **Actor**, **Activity** and **Object** name who acted, the phrase for the entry's semantic type, and what the activity names.
 - **State changes** lists each state the entry changed: a participant's report state (RM) and its fix path and deployment (VFD), and the case's embargo state (EM) and public state (PXA).
@@ -211,39 +223,50 @@ The tool reads each line from the ledger; nobody writes it by hand.
 
 | Mark | The step the entry took |
 |---|---|
-| ⭐ best | A layer-1 option of the first band, harm-free then trade-off, that holds any option, so a trade-off option is best when no harm-free option was open. |
-| 👍 good | Any other harm-free option. |
-| ⚠️ sub-optimal | Any other trade-off option. |
-| ➖ neutral | An unhelpful option that changes no Vendor's values, an option that keeps every state, such as a second embargo proposal, or an entry that changes no state, such as a note. |
-| 👎 bad | An unhelpful option that leaves a Vendor below the chance value. |
-| 🎲 chance | An event no participant chooses: an exploit made public, attacks observed, or the public becoming aware of the vul, unless the embargo ended on its own terms at or before that entry and no exploit was public before it. |
-| 🔘 not graded | A state change the case advice does not grade: a change to a participant's consent to an embargo alone, such as its answer to an embargo invitation; a change no single listed option makes; an option with no band; an embargo change that leaves the embargo register with no EM state; or a change with no case advice open before it, at the case's first entry or after a gap in the ledger, such as a missing entry. |
+| ⭐ not beaten | An option that no option open just before the entry beats, desideratum by desideratum. |
+| ⚠️ beaten | An option that some option open just before the entry beats. |
+| 👎 bad | A deliberate publication by a participant bound by the embargo in force. |
+| ➖ neutral | An option that keeps every state, such as a second embargo proposal, or an entry that changes no state, such as a note. |
+| 🎲 chance | An event no participant of the case chose under an embargo it agreed to: an exploit made public, attacks observed, a public awareness that no participant says it caused on purpose, or a deliberate publication by a participant that had not agreed to the embargo in force. |
+| 🔘 not graded | A state change the case advice does not grade: a change to a participant's consent to an embargo alone, such as its answer to an embargo invitation; a change no single listed option makes; an option the chance model holds no step for; an embargo change that leaves the embargo register with no EM state; or a change with no case advice open before it, at the case's first entry or after a gap in the ledger, such as a missing entry. |
 
 The icons differ in shape, so you can read them without color.
-A best, good or sub-optimal mark also takes the shade its layer has on its band's legend.
-The ledger records that the public became aware of the vul, but not whether a participant published it or it leaked.
+A participant can say, in its own status, that it made the vul public itself, and whether it did so deliberately, unintentionally, or in a way it does not know.
+The tool grades the entry that makes the case public by that statement only when it comes from the publisher's own status and says the publication was deliberate.
+It reads the consent the publisher had given when it sent that status:
+
+- If the publisher had agreed to the embargo in force, or to an earlier version that this embargo revises, the entry is 👎 bad, and its note says that the publisher published deliberately while an embargo it had agreed to was in force.
+  The entry names the publisher's own publication option when the case advice lists one, and no option otherwise, as for a Reporter, which has no option in the case advice.
+- If an embargo was in force that the publisher had not agreed to, the entry is 🎲 chance, and its note says that the publisher had not agreed to the embargo in force.
+- If no embargo was in force, as after an embargo that ended on its own terms, the entry is graded by the case advice like any other step, but only by the publisher's own options.
+
+Another participant's account of who published, a status another actor sent on the publisher's behalf, the status the Case Manager adopts, and a publication stated as unintentional or not known never grade the entry.
+Another participant's option never names the publisher's step.
+The embargo breaches in the path preferences show what each participant said, but one participant's account of another does not mark the other's step.
+
+With no such statement, the ledger records that the public became aware of the vul, but not whether a participant published it or it leaked.
 So the entry that makes the case public is 🎲, except after an embargo that ended on its own terms, at its end time or because a fix was ready or deployed.
 That entry is graded as a participant's publication.
-A public exploit always makes the public aware, so the entry where the public becomes aware after a public exploit, or together with one, is 🎲.
-A later publication changes no state, so it is ➖.
+A public exploit always makes the public aware, so the entry where the public becomes aware after a public exploit, or together with one, is 🎲, whatever any participant states.
+A later publication changes no state, so it is ➖ neutral.
 
 **Hindsight goals** compares the step with every option that was open just before the entry, desideratum by desideratum, over every desideratum of the case.
 The step is **not beaten** when no open option beats it, and **beaten** when one does.
 An option beats the step when it is at least as good on every desideratum and better on one.
 A step that is better on one desideratum and worse on another than some option is a trade-off with that option, so it is not beaten.
 A beaten step names each option that beats it, with that option's state change on each desideratum where it does better.
-Every beaten or not-beaten mark then lists what the step gained and lost, with the state change of each desideratum, such as `in play → met` or `in play, unlikely → in play, toss-up`:
+Every beaten or not-beaten mark then lists what the step gained and lost, with the move and the state change of each desideratum, such as `meets: in play → met` or `improves odds: in play, unlikely → in play, toss-up`:
 
-- **Gained**: the step met the desideratum, or moved it to a higher likelihood zone.
-- **Lost**: the step broke the desideratum, or moved it to a lower likelihood zone.
+- **Gained**: the step met the desideratum (`meets`), or moved it to a higher likelihood zone (`improves odds`).
+- **Lost**: the step broke the desideratum (`breaks`), or moved it to a lower likelihood zone (`raises risk`).
 
 A step that gained some desiderata and lost others is a **trade**, and the mark says what the step traded for what, such as `a trade: traded <lost desiderata> for <gained desiderata>`.
-A change inside the same likelihood zone keeps its `+` or `−` mark, but it is not a gain or a loss, so no list holds it.
+A change inside the same likelihood zone shows only as its `+` or `−` mark: it is not a gain or a loss, so no list holds it.
 A desideratum that no longer applies after the step is not a loss, so no list holds it.
-A 🎲 chance line, a 🔘 not graded line, and a ➖ neutral line whose step took no option with a band, such as a note, keep their marks and reasons and have no **Hindsight goals**.
+A 👎 bad line, a ➖ neutral line, a 🎲 chance line and a 🔘 not graded line keep their marks and reasons and have no **Hindsight goals**.
 
 To see whether a better option was open earlier, pick a narrative line in **Show the case as it stood just after**, above the scoreboard.
-The scoreboard then shows the case as it stood just after that entry: its states and their maps, its participants and their tabs, its desiderata, its option bands with their color legends, its action rules, and its path preferences, worked out from the entries up to that line only.
+The scoreboard then shows the case as it stood just after that entry: its states and their maps, its participants and their tabs, its desiderata, its case advice, its next actions, its terms-goal rules, and its path preferences, worked out from the entries up to that line only.
 A note above the scoreboard names the entry, and the case narrative still lists every entry.
 A point before a missing entry has a standing, even when the whole ledger shows the missing entry instead.
 Pick **Now** to see where the case stands at its last entry again.
@@ -278,7 +301,7 @@ The **Not translated** panel lists each fact the connector read and could not tr
 The **Not observable** panel lists what the outside system never records; read each one as unknown, not as false.
 Its **Reads as unknown** column names the case-state events each fact covers.
 Each desideratum that orders one of those events shows as unknown (❔), never as met or broken.
-Each option whose change in outcome rests on one of those events goes under **Options with no band**, with that reason.
+Case advice leaves each such desideratum out when it compares options, so no option gains or loses on it.
 
 ---
 

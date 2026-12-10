@@ -33,11 +33,11 @@ prefix of the reading: :func:`reading_prefix` keeps the reading's first
 entries, and :func:`analyse_prefix` analyses that, so the standing at a
 point is the standing of a reading that holds only those entries (#6671).
 :func:`point_analysis` is that analysis as the dashboard shows it at a
-picked entry.  :func:`prefix_advice` is the case advice for a prefix
-(:func:`ledger_advice` of its entries), read with the case's point there by
-:func:`ledger_point_advice`.  Grading each narrative line's step
-by the advice open before its entry, its hindsight mark, is
-:mod:`vultron.shadow.hindsight`'s (#6672).
+picked entry, and :func:`analysis_goals` judges an analysis's open options
+goal by goal (ADR-0235).  :func:`ledger_point_before` is where a case stood at
+the last of some of its entries, with its open options judged there.  Grading
+each narrative line's step by the options open before its entry, its
+hindsight mark, is :mod:`vultron.shadow.hindsight`'s (#6672).
 
 A reading is already one case's ledger in log-index order, refused whole
 otherwise (CRD-02-001), so the rows it yields are one complete copy.
@@ -50,19 +50,19 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_reading import CaseReading
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.measure.advice import CaseAdvice, case_advice
-from vultron.measure.advice.hindsight import JudgedPoint, judged_point
+from vultron.measure.advice import CaseGoals, case_goals
+from vultron.measure.advice.hindsight import PointBefore
 from vultron.measure.history import (
     CaseEventHistory,
     NarrativeLine,
     case_narrative,
+    derive_case,
     derive_case_steps,
 )
 from vultron.measure.ledger import (
@@ -348,20 +348,23 @@ def point_analysis(analysis: CaseAnalysis, log_index: int) -> CaseAnalysis:
     return at_point.model_copy(update={"actor_names": analysis.actor_names})
 
 
-class PointAdvice(NamedTuple):
-    """The case advice open at a point, and the case's point it was read
-    from.
+def analysis_goals(analysis: CaseAnalysis) -> CaseGoals | None:
+    """*analysis*'s open options, judged goal by goal (ADR-0235).
 
-    Fields:
-        advice: The case advice (ADR-0200).
-        point: Where the case stood there, with its open options judged
-            goal by goal (ADR-0235,
-            :func:`~vultron.measure.advice.hindsight.judged_point`);
-            ``None`` when the case has no joint point there.
+    Read from the same entries as *analysis*'s standing, so at a picked
+    point the options are those open just after its entry (SHD-10-001).
+
+    Returns:
+        The judgments, or ``None`` when there is no standing or it has a
+        gap, which leaves no point to judge an option from.
     """
-
-    advice: CaseAdvice
-    point: JudgedPoint | None
+    standing = analysis.standing
+    if standing is None or standing.gap is not None:
+        return None
+    ledger = reading_ledger(analysis.reading)
+    assert ledger is not None, "a reading with a standing holds an entry"
+    history, _ = derive_case(ledger)
+    return case_goals(standing, history)
 
 
 def _ledger_point(
@@ -372,78 +375,39 @@ def _ledger_point(
     return None if ledger is None else case_point(ledger, unobservable)
 
 
-def ledger_point_advice(
+def ledger_point_before(
     entries: Sequence[CaseLedgerEntry],
     unobservable: frozenset[CSEvent] = frozenset(),
-) -> PointAdvice | None:
-    """The case advice open at the last of *entries* (ADR-0200), with the
-    case's point there and its options judged goal by goal, all read from
-    one standing, so a caller that keeps the result keeps the judgment.
+) -> PointBefore | None:
+    """Where the case stands at the last of *entries*, with its open options
+    judged goal by goal, all read from one standing, so a caller that keeps
+    the result keeps the judgment (ADR-0235).
 
     *entries* are a reading's ledger, or its first entries, and
     *unobservable* the case-state events the reading declares its source
-    cannot observe: all the advice reads, so a reading's citations and
-    inferences do not change it.  It is the advice of :func:`analyse`'s
-    standing, read without the narrative or the actors' names.  Entries
-    with a hole yield only the hole.
+    cannot observe: all the judgment reads, so a reading's citations and
+    inferences do not change it.  It is :func:`analyse`'s standing, read
+    without the narrative or the actors' names.  Entries with a hole yield
+    only the hole.
 
     Returns:
-        The advice and the point, or ``None`` when there is no entry, which
-        leaves no standing to advise from.
+        The point, or ``None`` when there is no entry, which leaves no
+        standing to judge from.
     """
     point = _ledger_point(entries, unobservable)
-    if point is None:
-        return None
-    return PointAdvice(case_advice(point.record), judged_point(point))
-
-
-def ledger_advice(
-    entries: Sequence[CaseLedgerEntry],
-    unobservable: frozenset[CSEvent] = frozenset(),
-) -> CaseAdvice | None:
-    """The case advice open at the last of *entries*: the advice of
-    :func:`ledger_point_advice`, which says what it reads, without judging
-    the options goal by goal.
-
-    Returns:
-        The advice, or ``None`` when there is no entry, which leaves no
-        standing to advise from.
-    """
-    point = _ledger_point(entries, unobservable)
-    return None if point is None else case_advice(point.record)
-
-
-def prefix_advice(reading: CaseReading, count: int) -> CaseAdvice | None:
-    """The case advice open just after *reading*'s *count*-th entry.
-
-    The advice of :func:`analyse_prefix`'s standing (ADR-0200), so the options
-    open before an entry are ``prefix_advice(reading, i)`` for the entry at
-    position *i* (from 0).  A prefix with a hole yields only the hole.
-
-    Returns:
-        The advice, or ``None`` for the prefix that holds no entry, which
-        has no standing to advise from.
-
-    Raises:
-        ValueError: When *count* is negative or more than the reading's
-            entries.
-    """
-    prefix = reading_prefix(reading, count)
-    return ledger_advice(prefix.ledger, prefix.unobservable_events)
+    return None if point is None else PointBefore.of(point)
 
 
 __all__ = [
     "READING_SOURCE",
     "CaseAnalysis",
-    "PointAdvice",
     "analyse",
+    "analysis_goals",
     "analyse_prefix",
     "count_through",
     "margin_as_of",
-    "ledger_advice",
-    "ledger_point_advice",
+    "ledger_point_before",
     "point_analysis",
-    "prefix_advice",
     "reading_ledger",
     "reading_prefix",
 ]

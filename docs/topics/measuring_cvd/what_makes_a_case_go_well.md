@@ -93,6 +93,15 @@ Almost every desideratum puts a protection before one of these exposure events.
 The protection can be a fix, a vendor that knows of the vul, a warning to the public, or an embargo.
 The few desiderata with no exposure event on the right order two steps of a vendor's own work, or a fix before the end of the embargo that protects it.
 
+Each exposure event exposes some vendor's users, and each kind of desideratum protects a known group of them:
+
+- A desideratum about one vendor, such as $\evF_i \prec \evP$, protects that vendor's users.
+- A desideratum of only case-wide events, such as $\evP \prec \evX$ or an embargo desideratum, protects every vendor's users.
+- $\evAc_i \prec \evF_i$ and $\evF_i \prec \evExOwn$, which name no exposure event, protect that vendor's users indirectly, through its fix.
+
+No desideratum protects the reporter.
+[Whom each desideratum protects](case_advice.md#whom-each-desideratum-protects) shows how case advice groups the desiderata by whom they concern, which is also whom they protect.
+
 ---
 
 ## Five themes
@@ -171,7 +180,7 @@ Most of the preferences grow out of the criteria for reward functions over RM an
 A path preference is not an order of two events, so it has a count, a ratio or a mark of its own instead of a chance baseline.
 [Chance Values for Path Preferences](path_preference_chance.md) gives the chance value of each count or ratio that the walk can give.
 
-The embargo-outlive goal is a path preference because the chance models hold no time, so case advice does not band it.
+The embargo-outlive goal is a path preference because the chance models hold no time, so case advice does not judge it against chance.
 It is read from the ledger as it happened, not through the step of the chance models that ends the embargo at once.
 A case lags the world: a participant's status that reports public awareness is recorded on receipt, but adopting it into the case waits for the Case Owner's authorization by default.
 So the measure starts at the commit stamp of the first status that reports the signal, and a log from an implementation that waits shows the wait.
@@ -221,11 +230,12 @@ The case cannot observe information shared by other routes, so a measure of the 
 Each desideratum is measured over a set of cases or vendors, its scope.
 A desideratum over only the case's events, such as $\evP \prec \evX$, is measured over every case.
 A desideratum about one vendor is measured for every vendor, each scored alone.
-A desideratum about a report's validation or acceptance is measured only for the vendors whose report reaches Valid.
+A desideratum about a report's validation or acceptance is measured for every vendor, whether or not its report reaches Valid.
 
-The case does not record which vendors the vul affects.
-A vendor that the vul does not affect decides that the report is invalid, and a measure cannot tell this decision from a wrong decision about a real vul.
-Thus a desideratum scoped to valid reports measures the timing of the decisions, and the path preference for correct validation measures whether they were right.
+The goal is a process in which only valid reports enter, and in which every report is handled.
+Thus a report that the vendor decides is invalid misses these desiderata, and the loss shows that the process let an invalid report in.
+The decision that a report is invalid uses effort that a valid case could have had, so the loss is a real cost of the process, not a mistake of the measure.
+The case does not record which vendors the vul affects, so the path preference for correct validation measures whether each decision was right.
 
 A scope for scoring is one vendor ([ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
 A vendor's scope holds every desideratum of every theme, with each group of equivalent desiderata counted once.

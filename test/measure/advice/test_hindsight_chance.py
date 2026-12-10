@@ -11,14 +11,16 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Hindsight marks that grade nothing because no participant chose the
-step: chance (#6672).
+"""Hindsight marks that grade nothing because no participant of the case
+chose the step under an embargo it agreed to: chance (#6672, ADR-0236).
 
 An exploit made public or attacks observed (X, A) are chance whatever the
 advice, and so is the public becoming aware of the vul (P), unless the
 embargo ended on its own terms at or before that entry (the user's rulings
 D10 and D18).  Only the first publication makes the case public; a later one
-changes no state (D1).
+changes no state (D1).  A P that its publisher's own status states it
+published deliberately is graded by its own rules
+(``test_hindsight_publication.py``); these cases state none.
 """
 
 import pytest
@@ -29,13 +31,13 @@ from test.measure.advice.hindsight_cases import (
     _OWNER,
     _PUBLIC,
     _PUBLISH,
-    _TOP_HARM_FREE,
     _VENDOR,
-    _advice,
-    _advised,
     _mark,
-    _no_advice_wanted,
+    _no_point_wanted,
+    _point,
+    _scored,
     _state,
+    stub_goals,
 )
 from test.measure.history.builders import (
     CM,
@@ -51,20 +53,17 @@ from test.measure.history.builders import (
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.advice import (
-    CHANCE_EVENT,
-    CaseAdvice,
     HindsightMark,
     NarrativeMark,
-    case_advice,
     hindsight_mark,
 )
-from vultron.measure.advice.case import UnbandedOption
 from vultron.measure.advice.hindsight import (
+    CHANCE_EVENT,
     FORCED_BY_EXPLOIT,
     GRADED,
     NO_KNOWN_PUBLISHER,
     NO_STATE_CHANGE,
-    UNLISTED_CHANCE,
+    PointBefore,
     embargo_ended_on_own_terms,
 )
 from vultron.measure.history import (
@@ -73,38 +72,40 @@ from vultron.measure.history import (
 from vultron.measure.standing import (
     CSOption,
     StandingGap,
-    case_standing,
+    case_point,
 )
 
 
+@pytest.mark.spec("SHD-09-012")
 def test_an_exploit_made_public_is_chance() -> None:
-    advice = _advice(
-        _TOP_HARM_FREE,
-        unbanded=[UnbandedOption(option=_EXPLOIT, reason=CHANCE_EVENT)],
-    )
-    mark = _mark(_state(pxa=CS_pxa.pXa), advice)
+    point = _point(_scored(_PUBLISH), _scored(_EXPLOIT))
+    mark = _mark(_state(pxa=CS_pxa.pXa), point)
     assert mark.mark is HindsightMark.CHANCE
-    assert mark.option == _EXPLOIT
+    assert (mark.option, mark.note) == (_EXPLOIT, CHANCE_EVENT)
 
 
-def test_attacks_the_advice_lists_no_option_for_are_still_chance() -> None:
-    mark = _mark(_state(pxa=CS_pxa.pxA), _advice(_TOP_HARM_FREE))
+@pytest.mark.spec("SHD-09-012")
+def test_attacks_no_open_option_makes_are_still_chance() -> None:
+    mark = _mark(_state(pxa=CS_pxa.pxA), _point(_scored(_PUBLISH)))
     assert mark.mark is HindsightMark.CHANCE
-    assert mark.note == UNLISTED_CHANCE
+    assert mark.note == CHANCE_EVENT
 
 
-def test_making_the_vul_public_is_graded_as_the_option_it_is() -> None:
+@pytest.mark.spec("SHD-09-015")
+def test_making_the_vul_public_is_graded_as_the_option_it_is(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """After an embargo that ended on its own terms, the vul becoming public
     is a participant's publication: the case manager adopting the public
-    state is graded by the advice's option."""
-    advised = _advised(_PUBLISH, [(1, 0), (1, 0)], layer=1, top=True)
-    case_managers = UnbandedOption(
-        option=_PUBLISH.model_copy(update={"participant": _OWNER}),
-        reason="rm.close by the owner changes no vendor's state",
+    state is graded by the open option that makes it."""
+    stub_goals(monkeypatch)
+    case_managers = _scored(
+        _PUBLISH.model_copy(update={"participant": _OWNER}),
+        unscored="rm.close by the owner changes no vendor's state",
     )
-    advice = _advice(advised, unbanded=[case_managers])
-    mark = _mark(_PUBLIC, advice, actor=_OWNER, ended_on_own_terms=True)
-    assert mark.mark is HindsightMark.BEST
+    point = _point(_scored(_PUBLISH), case_managers)
+    mark = _mark(_PUBLIC, point, actor=_OWNER, ended_on_own_terms=True)
+    assert mark.mark is HindsightMark.NOT_BEATEN
     assert mark.option == _PUBLISH
 
 
@@ -126,12 +127,12 @@ def test_public_awareness_a_public_exploit_forced_is_chance(
     even after an embargo that ended on its own terms (SHD-09-013 before
     SHD-09-015)."""
 
-    no_advice_wanted = _no_advice_wanted("a forced event reads no advice")
+    no_point_wanted = _no_point_wanted("a forced event reads no point")
     mark = hindsight_mark(
         3,
         _state(pxa=before),
         _state(pxa=after),
-        no_advice_wanted,
+        no_point_wanted,
         ended_on_own_terms=ended_on_own_terms,
     )
     assert (mark.mark, mark.note) == (HindsightMark.CHANCE, FORCED_BY_EXPLOIT)
@@ -140,10 +141,11 @@ def test_public_awareness_a_public_exploit_forced_is_chance(
 
 def test_the_vul_becoming_public_with_no_known_publisher_is_chance() -> None:
     """With no public exploit and no embargo that ended on its own terms
-    before it, the ledger cannot tell a publication from a leak (#6732)."""
+    before it, and no publisher stating it published deliberately, the
+    ledger cannot tell a publication from a leak."""
 
-    no_advice_wanted = _no_advice_wanted("a chance event reads no advice")
-    mark = hindsight_mark(3, _BEFORE, _PUBLIC, no_advice_wanted)
+    no_point_wanted = _no_point_wanted("a chance event reads no point")
+    mark = hindsight_mark(3, _BEFORE, _PUBLIC, no_point_wanted)
     assert (mark.mark, mark.note) == (
         HindsightMark.CHANCE,
         NO_KNOWN_PUBLISHER,
@@ -174,15 +176,15 @@ def _vendor_case(*, with_embargo: bool = True) -> Ledger:
 
 def _publication_mark(ledger: Ledger) -> NarrativeMark:
     """The mark of the CASE_MANAGER making *ledger*'s case public next,
-    graded by the real advice before it."""
-    advice = case_advice(case_standing(ledger.case_ledger()))
+    graded by the real options before it."""
+    point = PointBefore.of(case_point(ledger.case_ledger()))
     log_index = publish(ledger, "Pxa")
     history, steps = derive_case_steps(ledger.case_ledger())
     return hindsight_mark(
         log_index,
         steps[-2],
         steps[-1],
-        lambda: advice,
+        lambda: point,
         CM,
         ended_on_own_terms=embargo_ended_on_own_terms(history, log_index),
     )
@@ -244,21 +246,13 @@ def test_publication_after_an_early_terminated_embargo_is_chance(
     )
 
 
-_GAPPED = CaseAdvice(
-    case_id="urn:uuid:case-1",
-    end_confirmed=False,
-    gap=StandingGap(missing_log_indices=[2]),
-)
+_GAPPED = _point(gap=StandingGap(missing_log_indices=[2]), judged=None)
 
 
 @pytest.mark.parametrize(
-    "advice",
-    [
-        _advice(_advised(_PUBLISH, [(1, 0), (1, 0)], layer=1, top=True)),
-        None,
-        _GAPPED,
-    ],
-    ids=["open advice", "no advice", "after a hole"],
+    "point",
+    [_point(_scored(_PUBLISH)), None, _GAPPED],
+    ids=["open options", "no point", "after a hole"],
 )
 @pytest.mark.parametrize(
     "after",
@@ -266,14 +260,14 @@ _GAPPED = CaseAdvice(
     ids=["exploit and public awareness at once", "an exploit", "attacks"],
 )
 def test_chance_is_chance_whatever_advice_is_open(
-    advice: CaseAdvice | None, after: CS_pxa
+    point: PointBefore | None, after: CS_pxa
 ) -> None:
     """D10: an exploit made public or attacks observed are chance, and so is
     the public becoming aware in the entry that makes the exploit public,
-    even beside an advised publication; with no advice open, or none after
+    even beside an open publication; with no advice open, or none after
     a hole, they are still chance, not unadvised acts."""
-    mark = _mark(_state(pxa=after), advice)
-    assert (mark.mark, mark.note) == (HindsightMark.CHANCE, UNLISTED_CHANCE)
+    mark = _mark(_state(pxa=after), point)
+    assert (mark.mark, mark.note) == (HindsightMark.CHANCE, CHANCE_EVENT)
     assert mark.option is None
 
 
@@ -283,24 +277,25 @@ def test_chance_is_chance_whatever_advice_is_open(
     ids=["ended on its own terms", "ended early"],
 )
 def test_the_vul_becoming_public_where_the_embargo_ended_is_graded_so(
-    cause: dict[str, str] | None, graded: bool
+    cause: dict[str, str] | None, graded: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """D18's fourth case: the embargo ends on its own terms in the very
     entry that makes the case public, so that entry is graded as the
     publication option; an early end there leaves it chance."""
     ledger = _vendor_case()
     ended = exit_embargo(ledger, cause=cause)
-    advice = _advice(_advised(_PUBLISH, [(1, 0), (1, 0)], layer=1, top=True))
+    stub_goals(monkeypatch)
+    point = _point(_scored(_PUBLISH))
     mark = hindsight_mark(
         ended,
         _BEFORE,
         _PUBLIC,
-        lambda: advice,
+        lambda: point,
         _VENDOR,
         ended_on_own_terms=embargo_ended_on_own_terms(ledger.history(), ended),
     )
     if graded:
-        assert (mark.mark, mark.option) == (HindsightMark.BEST, _PUBLISH)
+        assert (mark.mark, mark.option) == (HindsightMark.NOT_BEATEN, _PUBLISH)
     else:
         assert (mark.mark, mark.note) == (
             HindsightMark.CHANCE,

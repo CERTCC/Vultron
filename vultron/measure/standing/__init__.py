@@ -33,8 +33,13 @@ ledger through the layers below it and adds no rule of its own.
 * :mod:`~vultron.measure.standing.margins` — each desideratum's margin,
   read from the interval query (CEH-07): how long, never whether that was
   good.
+* :mod:`~vultron.measure.standing.recorded` — the recorded event each
+  desideratum event reads as, its first record and whether a close stops
+  it, for margins and benchmark profiles.
 * :mod:`~vultron.measure.standing.read` — :func:`case_standing`, each
-  allowed option with each vendor's change in expected outcome (#6449).
+  allowed option with each vendor's change in expected outcome (#6449),
+  and :func:`standing_prefix`, the joint-model point its options are
+  scored from.
 """
 
 from vultron.measure.standing.desiderata import (
@@ -57,6 +62,7 @@ from vultron.measure.standing.margins import (
     MissingEntry,
     desiderata_margins,
     desideratum_margin,
+    event_margin,
     missing_entries,
     scored_vendors,
 )
@@ -71,6 +77,7 @@ from vultron.measure.standing.model import (
     action_advice,
 )
 from vultron.measure.standing.options import (
+    AllowedOption,
     CSOption,
     EMOption,
     RMOption,
@@ -83,14 +90,24 @@ from vultron.measure.standing.read import (
     case_point,
     case_standing,
     scored_option,
+    standing_prefix,
+)
+from vultron.measure.standing.recorded import (
+    RECORDED_KINDS,
+    close_index,
+    cut_off,
+    first_recorded,
+    recorded_kind,
 )
 
 __all__ = [
     "ActionAdvice",
+    "AllowedOption",
     "CSOption",
     "CasePoint",
     "CaseStanding",
     "DesideratumChange",
+    "RECORDED_KINDS",
     "DesideratumMargin",
     "DesideratumStanding",
     "DesideratumStatus",
@@ -111,14 +128,20 @@ __all__ = [
     "cs_options",
     "desiderata_margins",
     "desiderata_standing",
+    "close_index",
+    "cut_off",
     "desideratum_margin",
+    "event_margin",
+    "first_recorded",
     "desideratum_status",
     "em_options",
     "joint_step",
     "missing_entries",
+    "recorded_kind",
     "rm_options",
     "scored_option",
     "scored_vendors",
+    "standing_prefix",
     "vendor_numbers",
     "vendors_by_number",
 ]

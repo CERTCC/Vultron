@@ -45,7 +45,10 @@ from test.core.use_cases.received.conftest import (
 from test.support.act_runner import run_in_act
 from test.support.embargo_register import propose, write_consent_rows
 from test.support.objects import authored_at, make
-from test.support.owner_decision import seeded_activation
+from test.support.owner_decision import (
+    index_seeded_proposals,
+    seeded_activation,
+)
 from test.support.received import received_event
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -349,6 +352,7 @@ def test_an_em_transition_updates_the_shared_case_status(
     propose(held, embargo)
     dl.save(held)
     write_consent_rows(dl, held)
+    index_seeded_proposals(dl, case_id)
     assert held.current_status.em.state == EM.PROPOSED
 
     activity = seeded_activation(

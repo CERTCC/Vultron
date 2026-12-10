@@ -23,6 +23,7 @@ seed for a key it requires is a composition fault: the shared read
 error naming the key, rather than the node deciding anything without it.
 """
 
+import py_trees
 import pytest
 
 from test.support.act_key_inputs import (
@@ -32,6 +33,8 @@ from test.support.act_key_inputs import (
     unseeded_key_case_ids,
     unseeded_key_cases,
 )
+from test.support.act_runner import in_act
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.act_keys import (
     CASE_ACTOR_ID,
     CASE_ID,
@@ -117,6 +120,7 @@ from vultron.core.behaviors.embargo.nodes.manager_consent import (
 )
 from vultron.core.behaviors.embargo.nodes.owner_decision import (
     IsOpenEmbargoProposalNode,
+    OwnerDecisionNamesProposalNode,
     OwnerMayActivateEmbargoNode,
     RejectEmbargoProposalLifecycleNode,
     SendOwnerEmbargoDecisionNode,
@@ -162,6 +166,7 @@ from vultron.core.services.embargo_availability import EmbargoAvailability
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
+from vultron.errors import VultronWiringError
 
 #: Each moved node, built from configuration alone, and the act keys it
 #: cannot run without.  Its optional keys (``/terminated_at``, ``/embargo``,
@@ -291,6 +296,7 @@ _NODES: list[tuple[NodeBuild, tuple[ActKey, ...]]] = [
         (CASE_ID, EMBARGO_ID, CAUSE_ID),
     ),
     (IsOpenEmbargoProposalNode, (CASE_ID, EMBARGO_ID)),
+    (OwnerDecisionNamesProposalNode, (CASE_ID, EMBARGO_ID)),
     (OwnerMayActivateEmbargoNode, (CASE_ID, EMBARGO_ID)),
     (
         lambda: RejectEmbargoProposalLifecycleNode(result_out={}),
@@ -343,3 +349,32 @@ def test_every_case_manager_commit_reads_its_case_from_the_key() -> None:
         _CommitCaseManagerActivityBase._domain_port_remappings()[CASE_ID.name]
         == CASE_ID.path
     )
+
+
+@pytest.mark.spec("BTND-01-008")
+@pytest.mark.spec("MSM-07-040")
+def test_the_decision_guard_ticked_without_a_received_event_raises() -> None:
+    """The guard reads the decision's ``inReplyTo`` off ``/activity``.
+
+    A run that put no received event there is a composition fault, so the
+    guard raises a wiring error rather than refusing the sender.
+    """
+    with restored_act_keys():
+        storage = py_trees.blackboard.Blackboard.storage
+        storage[CASE_ID.path] = "urn:uuid:case"
+        storage[EMBARGO_ID.path] = "urn:uuid:embargo"
+        storage.pop("/activity", None)
+        client = py_trees.blackboard.Client(name="decision-guard")
+        for name in ("datalayer", "actor_id"):
+            client.register_key(key=name, access=py_trees.common.Access.WRITE)
+        client.datalayer = SqliteDataLayer(
+            "sqlite:///:memory:", actor_id="urn:uuid:manager"
+        )
+        client.actor_id = "urn:uuid:manager"
+        tree = py_trees.trees.BehaviourTree(
+            root=OwnerDecisionNamesProposalNode()
+        )
+        tree.setup()
+
+        with in_act(), pytest.raises(VultronWiringError, match="/activity"):
+            tree.tick()

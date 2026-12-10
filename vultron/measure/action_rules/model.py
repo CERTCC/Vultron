@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """An action rule: a pattern over one vendor's position, roles, an action and
-the desiderata it serves (ADR-0216).
+the desiderata it serves (ADR-0235).
 
 * :class:`Position` is one vendor's position: its RM state, its compound case
   state, the case's EM state, and its consent to the embargo in force and to
@@ -48,7 +48,6 @@ from pydantic import (
     AfterValidator,
     BaseModel,
     ConfigDict,
-    Field,
     field_validator,
     model_validator,
 )
@@ -70,6 +69,7 @@ from vultron.core.states.rm import (
     rm_transition_trigger,
 )
 from vultron.enums.roles import CVDRole
+from vultron.measure.action_rules.blind_spots import OpenBlindSpot
 from vultron.measure.action_rules.goals import TERMS_DECISIONS, PathPreference
 from vultron.measure.baselines import Desideratum, scope_desiderata
 from vultron.measure.preferences import TermsDecision
@@ -191,7 +191,7 @@ ACTION_OPTIONS: Mapping[Actions, str] = MappingProxyType(
 """The option each member of ``Actions`` that changes state is (SHD-05-019).
 
 A publication is any publication; only the first causes P, so where P has
-happened a publication is an action that changes no state (ADR-0216,
+happened a publication is an action that changes no state (ADR-0235,
 SHD-05-024).  The same holds for an action that causes V, F, D or X.
 ``INITIATE_EMBARGO_TERMINATION`` is in :data:`NO_STATE_ACTIONS`: the case
 owner's own termination is a rule that names ``em.terminate``, and anyone
@@ -224,7 +224,7 @@ NO_STATE_ACTIONS: frozenset[Actions] = frozenset(
 
 Two members are in neither this set nor :data:`ACTION_OPTIONS`:
 ``NEGOTIATE_OR_ESTABLISH_DISCLOSURE_EMBARGO``, which the authored rules split
-into the EM and PEC options it is (ADR-0216, SHD-05-006), and ``INITIATE_VEP_USGOV``,
+into the EM and PEC options it is (ADR-0235, SHD-05-006), and ``INITIATE_VEP_USGOV``,
 which is not an option of the protocol and does not carry over."""
 
 
@@ -253,7 +253,7 @@ def case_advice_desiderata() -> Mapping[str, Desideratum]:
 
 
 class MatchStatus(StrEnum):
-    """Whether a rule's pattern matches a position (ADR-0216, SHD-05-003)."""
+    """Whether a rule's pattern matches a position (ADR-0235, SHD-05-003)."""
 
     MATCHED = "matched"
     UNMATCHED = "unmatched"
@@ -316,7 +316,7 @@ class Position(BaseModel):
 def cs_pattern_matches(pattern: str, state: CS) -> bool:
     """Whether the ``vfdpxa`` *pattern* matches *state*
     (:meth:`~vultron.core.states.cs_actions.CSPattern.matches`), kept: the
-    comparison asks it for every rule at every position.
+    expectations check asks it for every rule at every position.
 
     Raises:
         ValueError: *pattern* is malformed.
@@ -505,14 +505,14 @@ def _pec_sources(trigger: str) -> frozenset[EmbargoConsentState]:
 
 
 class AuthoredRule(BaseModel):
-    """One authored action rule: a suggested action, and why (ADR-0216,
+    """One authored action rule: a suggested action, and why (ADR-0235,
     SHD-05-004).
 
     Every rule has a reason.  Where the reason is a desideratum, the rule
     names it, and the rule claims that its action serves it; a reason such
     as situation awareness, detection, defense or housekeeping orders no
-    events, so a rule with that reason names no desideratum, and the
-    comparison shows it with its reason and no number (SHD-05-028).
+    events, so a rule with that reason names no desideratum and is not
+    checked.
 
     Fields:
         pattern: The positions it matches.
@@ -531,9 +531,9 @@ class AuthoredRule(BaseModel):
             terms check marks (:data:`.goals.TERMS_DECISIONS`).
         source: The ``CS_ACTION_RULES`` pair it carries over; ``None`` for a
             new rule.
-        blind_spot: The issue that tracks a chance-model blind spot the rule
-            stands on, so a rule disagreement it gives carries it
-            (SHD-05-014).
+        blind_spot: The open issue of a chance-model blind spot the rule
+            stands on: its failed expectations pass the suite
+            (SHD-05-042).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -545,7 +545,7 @@ class AuthoredRule(BaseModel):
     desiderata: tuple[NonEmptyString, ...] = ()
     preference: PathPreference | None = None
     source: SourcePair | None
-    blind_spot: int | None = Field(default=None, gt=0)
+    blind_spot: OpenBlindSpot | None = None
 
     @field_validator("roles", mode="after")
     @classmethod
@@ -642,7 +642,7 @@ class AuthoredRule(BaseModel):
 
     @property
     def measured(self) -> bool:
-        """Whether the rule names a desideratum, so a band can check it."""
+        """Whether the rule names a desideratum the chance model checks."""
         return bool(self.desiderata)
 
     @property

@@ -51,9 +51,11 @@ from vultron.measure.history.intervals import (
     IntervalOrder,
     UnknownReason,
     case_event_interval,
+    close_of,
 )
 from vultron.measure.history.kinds import (
     CASE_KINDS,
+    DEFENSIVE_KINDS,
     RM_EVENT_KINDS,
     CaseEventKind,
     EventKind,
@@ -95,6 +97,7 @@ from vultron.measure.history.render import (
 __all__ = [
     "BY_NAME",
     "CASE_KINDS",
+    "DEFENSIVE_KINDS",
     "PARTICIPANT_MACHINES",
     "RM_EVENT_KINDS",
     "THREAT_SIGNALS",
@@ -125,6 +128,7 @@ __all__ = [
     "UnreadableEntry",
     "case_event_history",
     "case_event_interval",
+    "close_of",
     "case_history_report",
     "case_narrative",
     "derive_case",

@@ -270,7 +270,7 @@ def _first(events: Sequence[CaseEvent], end: IntervalEnd) -> CaseEvent | None:
     )
 
 
-def _close_of(
+def close_of(
     events: Sequence[CaseEvent], end: IntervalEnd
 ) -> CaseEvent | None:
     """The first close that stops *end* from being recorded (CEH-07-003).
@@ -340,7 +340,7 @@ def case_event_interval(
     if first_a is None and first_b is None:
         return None
     order, start, end, missing = _ordered(a, b, first_a, first_b)
-    close = None if missing is None else _close_of(events, missing)
+    close = None if missing is None else close_of(events, missing)
     stop = end or close
     if end is not None:
         form = IntervalForm.DONE
@@ -467,4 +467,5 @@ __all__ = [
     "IntervalOrder",
     "UnknownReason",
     "case_event_interval",
+    "close_of",
 ]

@@ -14,14 +14,14 @@ description: >
 This page records a spike for people who study the Coordinated Vulnerability Disclosure (CVD) process.
 The spike adds embargo consent and joining to the indifference walk.
 It then asks which path preferences get a chance value from the walk.
-The page gives the models, the chance values, and a recommendation for the option bands of [ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md).
+The page gives the models, the chance values, and a recommendation for case advice.
 
 Read these pages first:
 
 - [A Random Walk through CVD States](random_walk.md) gives the indifference walk.
 - [Judging a Case Against Chance](judging_against_chance.md) gives the one-vendor model and its rules.
 - [Embargo](embargo_desiderata.md#path-preferences) defines each path preference about embargoes and its measure.
-- [Option Bands Against Pathology Cases](../../research/option_bands.md) defines a scope, a chance value, and an outcome shift.
+- [Case Advice](case_advice.md) gives the goal-by-goal comparison of options.
 
 ---
 
@@ -29,8 +29,8 @@ Read these pages first:
 
 A path preference is a preference about the shape of a case history, not about the order of two events.
 [ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md) makes each path preference a count or a ratio.
-ADR-0182 gives a count no chance value, so the count has no outcome shift.
-Thus the option bands cannot see a participant with no vendor path, such as a reporter or a coordinator.
+ADR-0182 gives a count no chance value, so case advice cannot compare a count with chance.
+Every goal of case advice concerns a vendor, so case advice cannot see a participant with no vendor path, such as a reporter or a coordinator.
 
 The spike asks one question for each path preference.
 Can the walk give the preference a chance value, when the walk also models embargo consent and joining?
@@ -222,52 +222,50 @@ The desideratum $\evF_i \prec \evExOwn$ already measures that order, and it has 
 
 ---
 
-## Recommendation for the option bands
+## Recommendation for case advice
 
 The table gives the recommendation for each path preference.
 
-| Path preference | Chance value | Scope in ADR-0200 |
+| Path preference | Chance value | A goal of case advice |
 |---|---|---|
-| Answered Invites | 2/3 for each counted Invite | Yes, for each participant |
+| Answered Invites | 2/3 for each counted Invite | Yes, one for each counted Invite, for its invitee |
 | Few revisions | An expected count | No |
 | Short embargo | None | No |
 | Validation accuracy | Not studied | Not studied |
 
-### Answered Invites become a scope for each participant
+The spike first made this recommendation for the band design of [ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md), as a scope for each participant.
+[ADR-0235](../../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md) replaces that design, so the recommendation is now a goal for each Invite.
 
-Each participant, a reporter and a coordinator included, can get a scope that holds its counted Invites.
-Each counted Invite is one term, with the chance value 2/3.
-The term then works like a desideratum:
+### Answered Invites become a goal for each invitee
 
-- The term's weight is $1 - 2/3 = 1/3$, the weight that ADR-0182 gives a desideratum.
-- An answer sets the term to 1, so its outcome shift is $+1/3$.
-- A timeout at the deadline sets the term to 0, so its outcome shift is $-2/3$.
-- An option that ends the Invite before it is answered or timed out takes the term out of reach. Rule 3 of ADR-0200 gives that option no shift on the term.
+Each counted Invite can be one goal of its invitee, a reporter and a coordinator included: the answer comes before the Invite's timeout.
+The goal then works like a desideratum:
 
-An accept and a reject are both answers, so they get the same shift.
+- An answer makes the goal met.
+- A timeout at the deadline makes the goal broken.
+- An option that ends the Invite before it is answered or timed out leaves the Invite uncounted, so the goal no longer applies.
+- While the Invite is open, the goal is in play, with the chance value 2/3: a toss-up.
+
+An accept and a reject are both answers, so each one meets the goal.
 This preference does not choose between them.
 Which answer is better is a question of embargo consent, which issue [#6677](https://github.com/CERTCC/Vultron/issues/6677) studies.
+Issue [#7043](https://github.com/CERTCC/Vultron/issues/7043) tracks the amendment of ADR-0235 that adds this goal.
 
-The term belongs to the embargo part of the scope, because an Invite is about an embargo.
-Rule 5 of ADR-0200 reads the embargo parts only when every end part is zero.
-Thus an answer can set an option's band only when the option does not change any vendor's end part.
-Issue [#7043](https://github.com/CERTCC/Vultron/issues/7043) tracks the amendment of ADR-0200 that adds this scope.
+### Few revisions do not become a goal
 
-### Few revisions do not become a scope
-
-The revision count has a chance value, but it is not a good scope term, for three reasons:
+The revision count has a chance value, but it is not a good goal, for three reasons:
 
 - The count has no upper limit, so it is not a term that holds or fails. The weight $1 - f_d$ of ADR-0182 does not apply to it.
 - A lower count is not always better. A case can need a revision to give a vendor whose fix is not ready yet more time (VP-14-009).
-- The count belongs to the case, and a scope of ADR-0200 belongs to one participant.
+- The count belongs to the case, and a goal of case advice concerns one vendor, every vendor, or one invitee.
 
 The chance value is still useful as context.
 A reader can compare the observed count of a case with the count that chance gives.
 
-### A short embargo does not become a scope
+### A short embargo does not become a goal
 
-The embargo-duration ratio has no chance value, so it cannot be a scope term.
-Its order part is $\evF_i \prec \evExOwn$, which is already in each vendor's scope.
+The embargo-duration ratio has no chance value, so it cannot be a goal of case advice.
+Its order part is $\evF_i \prec \evExOwn$, which is already a goal of case advice for each vendor.
 
 ---
 
@@ -275,7 +273,7 @@ Its order part is $\evF_i \prec \evExOwn$, which is already in each vendor's sco
 
 A two-party case has one reporter and one vendor.
 The seated invitee of the spike is that reporter.
-Thus the reporter's answered-Invite term has the chance value 2/3, as in a larger case.
+Thus the reporter's answered-Invite goal has the chance value 2/3, as in a larger case.
 The revision count and its chance value do not change.
 
 ---
@@ -283,6 +281,6 @@ The revision count and its chance value do not change.
 ## Further reading
 
 - [Embargo](embargo_desiderata.md#path-preferences) — the measure of each path preference about embargoes, as a count, a ratio or a mark from the event history.
-- [Option Bands Against Pathology Cases](../../research/option_bands.md) — the spike that tests the option bands of ADR-0200.
+- [Case Advice](case_advice.md) — the goal-by-goal comparison that the answered-Invite goal joins.
 - [Judging a Case Against Chance](judging_against_chance.md) — the one-vendor model and the chance values of the desiderata.
 - [A Random Walk through CVD States](random_walk.md) — the principle of indifference and the walk.

@@ -23,6 +23,7 @@ related_specs:
 relevant_packages:
   - vultron/core/states/cs
   - vultron/enums
+  - vultron/measure/profiles
 ---
 
 # EU Cyber Resilience Act: Duties That Touch CVD
@@ -443,14 +444,16 @@ The crosswalk pages are in `docs/reference/cra_crosswalk/`. A change to a CRA cl
 changes the page that makes it, in plain language with no formal notation, and the
 claim keeps its citation to the provision.
 
-- **A CRA profile over Vultron's desiderata and measures**, each named in words ("a fix
-  is ready before the public learns of the vulnerability"). The symbols in I-21 to I-56
-  are shorthand for this note only. Each entry gives its scope (the desideratum or
-  measure, the role, the conditions), its strength (a duty from an article or an
-  expectation from a recital), its time limit, the clock it reads, and a verdict (met,
-  missed, does not apply). I-21 to I-56 below are the candidates. An entry that needs an
-  event the case does not record is a proposal. A verdict means the case evidence is
-  consistent with a duty, not that a maker is compliant.
+- **A CRA profile over Vultron's desiderata and measures**: built as the EU CRA
+  Profile, the `CRA` benchmark profile in `vultron/measure/profiles/cra.py`
+  (ADR-0239, CEH-11). The profile page includes its generated table,
+  `docs/reference/cra_crosswalk/_profile_cra.md` (`uv run profile-docs --write`),
+  rather than restating it. An entry gives one of five verdicts (met, missed, open,
+  does not apply, unknown), or none when it needs an event no case holds or its text
+  sets no time limit. Each entry cites its texts with their legal force (binding
+  provision, recital, Commission guidance) and lists what it assumes. Confirm or drop
+  entries by changing the profile, not the page. The symbols in I-21 to I-56 are
+  shorthand for this note only.
 
 ## Rulings the follow-up work rests on
 
