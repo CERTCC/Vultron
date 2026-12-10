@@ -25,9 +25,8 @@ from enum import StrEnum
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from vultron.measure.advice.bands import Band
-from vultron.measure.advice.case import AllowedOption
 from vultron.measure.advice.hindsight.beaten import StepGoals
-from vultron.measure.standing import StandingGap
+from vultron.measure.standing import AllowedOption, StandingGap
 from vultron.primitives import NonEmptyString
 
 

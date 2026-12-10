@@ -65,7 +65,7 @@ from vultron.measure.action_rules.model import (
     machine_of,
 )
 from vultron.measure.advice.bands import Band, Part, band, deciding_parts
-from vultron.measure.advice.case import AllowedOption, unbanded_reason
+from vultron.measure.advice.case import unbanded_reason
 from vultron.measure.advice.shifts import scope_shift
 from vultron.measure.baselines import (
     ONE_VENDOR_MODEL,
@@ -75,6 +75,7 @@ from vultron.measure.baselines import (
     desideratum_by_notation,
 )
 from vultron.measure.standing import (
+    AllowedOption,
     CSOption,
     ScoredOption,
     StandingRecord,

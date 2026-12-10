@@ -45,7 +45,6 @@ from vultron.core.states.cs import CS
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.demo.recordings.layout import recording_path
 from vultron.measure.advice import case_advice, hindsight_mark
-from vultron.measure.advice.case import AllowedOption
 from vultron.measure.advice.goals import GoalJudgment, Mark, Move, Zone
 from vultron.measure.advice.hindsight import (
     BeatingOption,
@@ -75,6 +74,7 @@ from vultron.measure.baselines import (
 )
 from vultron.measure.ledger import CaseLedger, read_case_ledgers
 from vultron.measure.standing import (
+    AllowedOption,
     CasePoint,
     CSOption,
     DesideratumStatus,

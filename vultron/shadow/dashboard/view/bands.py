@@ -36,7 +36,7 @@ from vultron.measure.advice import (
     CaseAdvice,
     deepest_layer,
 )
-from vultron.measure.advice.case import AllowedOption
+from vultron.measure.standing import AllowedOption
 from vultron.shadow.dashboard.view.labels import Row, actor_label
 from vultron.shadow.dashboard.view.shades import Shade, band_legend_shades
 

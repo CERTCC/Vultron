@@ -41,12 +41,16 @@ from vultron.core.states.embargo_register import (
 from vultron.errors import VultronInvalidStateTransitionError
 from vultron.measure.advice.case import (
     AdvisedOption,
-    AllowedOption,
     CaseAdvice,
     UnbandedOption,
 )
 from vultron.measure.history import ReachedParticipant, ReachedState
-from vultron.measure.standing import CSOption, EMOption, RMOption
+from vultron.measure.standing import (
+    AllowedOption,
+    CSOption,
+    EMOption,
+    RMOption,
+)
 
 #: The case-state events that move the case's public state.
 PUBLIC_EVENTS: frozenset[CSEvent] = frozenset(CS_EVENT_TO_PXA_TRIGGER)

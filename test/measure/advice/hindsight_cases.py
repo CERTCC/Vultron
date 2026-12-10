@@ -41,12 +41,13 @@ from vultron.measure.advice import (
     harms,
     hindsight_mark,
 )
-from vultron.measure.advice.case import AllowedOption, UnbandedOption
+from vultron.measure.advice.case import UnbandedOption
 from vultron.measure.history import (
     ReachedParticipant,
     ReachedState,
 )
 from vultron.measure.standing import (
+    AllowedOption,
     CSOption,
     EMOption,
     RMOption,

@@ -60,16 +60,12 @@ from vultron.measure.baselines import (
     desideratum_by_notation,
 )
 from vultron.measure.standing import (
-    CSOption,
-    EMOption,
-    RMOption,
+    AllowedOption,
     ScoredOption,
     StandingGap,
     StandingRecord,
 )
 from vultron.primitives import NonEmptyString
-
-type AllowedOption = RMOption | CSOption | EMOption
 
 COORDINATOR_ROLES: frozenset[CVDRole] = frozenset(
     {CVDRole.CASE_OWNER, CVDRole.CASE_MANAGER}

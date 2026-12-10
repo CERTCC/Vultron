@@ -33,7 +33,6 @@ from collections.abc import Mapping, Sequence
 
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.advice import BAND_COLOUR_MAPS
-from vultron.measure.advice.case import AllowedOption
 from vultron.measure.advice.hindsight import (
     BeatingOption,
     GoalChange,
@@ -43,6 +42,7 @@ from vultron.measure.advice.hindsight import (
     owns_state,
 )
 from vultron.measure.history import NarrativeLine
+from vultron.measure.standing import AllowedOption
 from vultron.shadow.dashboard.view.bands import option_label
 from vultron.shadow.dashboard.view.desiderata import ordering_label
 from vultron.shadow.dashboard.view.labels import Row, actor_label

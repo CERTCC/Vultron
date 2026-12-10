@@ -55,7 +55,6 @@ from typing import NamedTuple
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from vultron.measure.advice.case import AllowedOption
 from vultron.measure.advice.goals import (
     GoalJudgment,
     Mark,
@@ -71,6 +70,7 @@ from vultron.measure.advice.judgment import (
 from vultron.measure.baselines import EventKind
 from vultron.measure.baselines.values import CasePrefix
 from vultron.measure.standing import (
+    AllowedOption,
     CasePoint,
     DesideratumStatus,
     NoJointStep,
