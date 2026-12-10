@@ -4,7 +4,7 @@ ADR-0230).
 The case is the one whose Case Owner rejects its only proposal before the
 vendor's fix is ready, read just before the rejection.
 
-Spec: SHD-06-008, SHD-06-009, SHD-06-012.
+Spec: SHD-06-003, SHD-06-008, SHD-06-009.
 """
 
 from typing import Any
@@ -81,7 +81,7 @@ def _rows(
 
 
 @pytest.mark.spec("SHD-06-009")
-@pytest.mark.spec("SHD-06-012")
+@pytest.mark.spec("SHD-06-003")
 def test_a_rule_whose_decision_has_a_bad_mark_is_a_flagged_disagreement(
     case: _Case,
 ) -> None:
@@ -93,7 +93,7 @@ def test_a_rule_whose_decision_has_a_bad_mark_is_a_flagged_disagreement(
     assert f"for proposal {EMBARGO_2}" in str(row["Note"])
 
 
-@pytest.mark.spec("SHD-06-012")
+@pytest.mark.spec("SHD-06-003")
 def test_one_flagged_result_reads_in_the_singular(case: _Case) -> None:
     rows = _rows(case.standing, case.rejected, _reject())
     assert rows.flagged == 1
@@ -102,7 +102,7 @@ def test_one_flagged_result_reads_in_the_singular(case: _Case) -> None:
     assert note.startswith("1 flagged result:")
 
 
-@pytest.mark.spec("SHD-06-012")
+@pytest.mark.spec("SHD-06-003")
 def test_a_rule_disagreement_and_a_misplaced_rule_are_flagged(
     case: _Case,
 ) -> None:

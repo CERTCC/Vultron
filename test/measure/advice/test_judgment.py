@@ -54,6 +54,7 @@ from vultron.measure.baselines import (
     Event,
     EventKind,
     VendorDesideratum,
+    desiderata_readings,
     scope_desiderata,
 )
 from vultron.measure.standing import DesideratumStatus
@@ -122,6 +123,27 @@ def test_each_option_gives_each_desideratum_of_the_case_one_of_the_six_states(
             in_play = goal.state is _S.IN_PLAY
             assert (goal.zone is not None) == in_play
             assert (goal.mark is not None) == in_play
+
+
+@pytest.mark.spec("SHD-03-001")
+@pytest.mark.parametrize("case", CASES, ids=str)
+def test_a_vendors_own_fix_changes_no_other_vendors_reading(
+    case: Case,
+) -> None:
+    """Each vendor's desiderata are read on its own projection of the case,
+    so a vendor's own fix or deployment changes its own reading and leaves
+    every other vendor's reading as it was."""
+    desiderata = case_desiderata(len(case.prefix.state.vendors))
+    before = desiderata_readings(case.prefix)
+    own = [m for m in case.options if m.event.kind in (_K.F, _K.D)]
+    assert own
+    for option in own:
+        after = desiderata_readings(case.prefix.then(option))
+        mine = [k for k in desiderata if k.vendor == option.event.vendor]
+        others = [k for k in desiderata if k.vendor != option.event.vendor]
+        assert others
+        assert any(after[k] != before[k] for k in mine), option.event
+        assert [after[k] for k in others] == [before[k] for k in others]
 
 
 @pytest.mark.spec("SHD-03-014")

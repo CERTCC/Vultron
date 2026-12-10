@@ -2948,7 +2948,8 @@ groups:
       score's best and worst read, meet a tie;
       `test/measure/action_rules/test_expectations.py::test_a_desideratum_whose_earlier_event_came_is_no_longer_open`
       asserts the expectation check reads a desideratum as settled once its
-      earlier event has occurred, and a group as open until a member or the later event has;
+      earlier event has occurred, and a group as open until a member or the
+      later event has;
       `test/measure/advice/test_judgment.py::test_a_group_on_the_left_needs_any_one_of_its_members`
       asserts case advice asks for any one member of a group.
     relationships:

@@ -47,21 +47,6 @@ type Option = Step[JointState, Event]
 
 _K = EventKind
 
-COORDINATOR: frozenset[EventKind] = frozenset(
-    {
-        _K.V,
-        _K.P,
-        _K.EMBARGO_PROPOSED,
-        _K.EMBARGO_START,
-        _K.REVISION_PROPOSED,
-        _K.REVISION_SETTLED,
-        _K.EXIT_OWN_TERMS,
-        _K.EXIT_OTHER,
-    }
-)
-"""The kinds of option a coordinator makes: notify a vendor, publish, or act on
-the embargo."""
-
 _READINESS: dict[str, tuple[EventKind, ...]] = {
     "unaware": (),
     "unready": (_K.V, _K.VALIDATED, _K.ACCEPTED),
@@ -107,10 +92,6 @@ class Case:
         if self.only is None:
             return found
         return tuple(m for m in found if m.event.kind in self.only)
-
-    def yours(self, option: Step[JointState, Event]) -> bool:
-        """Whether the coordinator makes *option*."""
-        return option.event.kind in COORDINATOR
 
     def __str__(self) -> str:
         return self.name

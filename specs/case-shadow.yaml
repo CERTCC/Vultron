@@ -169,17 +169,28 @@ groups:
     - ADR-0235
     statement: >-
       The case shadow tool's case advice MUST count a vendor not yet notified as
-      a vendor of the case, with desiderata of its own, so that each option is
-      judged on every vendor's desiderata, notified or not.
+      a vendor of the case, with desiderata of its own, and read each vendor's
+      desiderata on that vendor's own projection of the case, so that each
+      option is judged on every vendor's desiderata, notified or not, and the
+      advice never joins several vendors' sequences into one (CEH-05-006).
     rationale: >-
-      Each vendor's desiderata are its own (ADR-0235). A vendor not yet notified
-      has them too: the spike of #6450 shows that a measure over the notified
-      vendors alone marks a notice as a loss.
+      Each vendor's desiderata are its own, and each is read on that vendor's
+      own projection of the case (ADR-0235). A vendor not yet notified has them
+      too: the spike of #6450 shows that a measure over the notified vendors
+      alone marks a notice as a loss.
+    see_also:
+    - spec_id: CEH-05-006
+      reason: >-
+        The same boundary at the event-history layer; the advice keeps it, but
+        it is not a case of that rule.
     verification: >-
       `test/measure/standing/test_advice.py::test_a_vendor_not_yet_notified_is_a_vendor_of_the_joint_model`
-      asserts a vendor not yet notified is a vendor of the joint model, and
+      asserts a vendor not yet notified is a vendor of the joint model,
       `test/measure/advice/test_judgment.py::test_every_view_judges_every_desideratum_of_the_case`
-      asserts every view judges each vendor's desiderata.
+      asserts every view judges each vendor's desiderata, and
+      `test/measure/advice/test_judgment.py::test_a_vendors_own_fix_changes_no_other_vendors_reading`
+      asserts a vendor's own fix or deployment leaves every other vendor's
+      reading as it was.
     stories:
     - story_2026_103
   - id: SHD-03-002
@@ -1450,6 +1461,29 @@ groups:
 - id: SHD-06
   title: Action Rules on the Page
   specs:
+  - id: SHD-06-003
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The case shadow tool MUST flag each rule disagreement and each misplaced
+      rule it shows.
+    relationships:
+    - rel_type: extends
+      spec_id: SHD-06-009
+    rationale: >-
+      A rule disagreement and a misplaced rule each say the authored table may be
+      wrong, so the analyst must see them without reading every row.
+    verification: >-
+      `test/shadow/dashboard/page/test_action_rules.py::test_rejecting_the_only_proposal_before_a_fix_is_flagged`
+      asserts the page flags the rule disagreement,
+      `test/shadow/dashboard/page/test_action_rules.py::test_a_misplaced_rule_is_flagged_on_the_page`
+      asserts it flags a misplaced rule, and
+      `test/shadow/dashboard/view/test_action_rules.py::test_a_rule_disagreement_and_a_misplaced_rule_are_flagged`
+      asserts both kinds are flagged.
+    stories:
+    - story_2026_106
   - id: SHD-06-004
     priority: MUST
     kind: project
@@ -1603,27 +1637,6 @@ groups:
       `test/shadow/dashboard/view/test_next_actions.py::test_no_expectation_is_listed_and_no_rule_drops_an_option`
       passes every authored rule as a practice and asserts every option stays, in
       order.
-  - id: SHD-06-012
-    priority: MUST
-    kind: project
-    adr:
-    - ADR-0230
-    statement: >-
-      The case shadow tool MUST flag each rule disagreement and each misplaced
-      rule it shows.
-    relationships:
-    - rel_type: refines
-      spec_id: SHD-06-009
-    rationale: >-
-      A rule disagreement and a misplaced rule each say the authored table may be
-      wrong, so the analyst must see them without reading every row.
-    verification: >-
-      `test/shadow/dashboard/page/test_action_rules.py::test_rejecting_the_only_proposal_before_a_fix_is_flagged`
-      asserts the page flags the rule disagreement,
-      `test/shadow/dashboard/page/test_action_rules.py::test_a_misplaced_rule_is_flagged_on_the_page`
-      asserts it flags a misplaced rule, and
-      `test/shadow/dashboard/view/test_action_rules.py::test_a_rule_disagreement_and_a_misplaced_rule_are_flagged`
-      asserts both kinds are flagged.
 - id: SHD-07
   title: Desiderata Margins
   specs:
@@ -2240,9 +2253,9 @@ groups:
     - ADR-0235
     statement: >-
       A step that takes an open option that the chance model judges MUST be
-      marked beaten or not beaten. It is beaten when an option open just before its entry
-      beats it, by the comparison of SHD-03-010 over every desideratum of
-      the case.
+      marked beaten or not beaten. It is beaten when an option open just
+      before its entry beats it, by the comparison of SHD-03-010 over every
+      desideratum of the case.
     relationships:
     - rel_type: uses_definition
       spec_id: SHD-03-010

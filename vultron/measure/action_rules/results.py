@@ -39,7 +39,7 @@ class ResultKind(StrEnum):
 
 
 #: The results the case shadow tool flags: an authoring error, or a
-#: decision its terms mark calls bad (SHD-06-009).
+#: decision its terms mark calls bad (SHD-06-003).
 FLAGGED: frozenset[ResultKind] = frozenset(
     {ResultKind.RULE_DISAGREEMENT, ResultKind.MISPLACED_RULE}
 )

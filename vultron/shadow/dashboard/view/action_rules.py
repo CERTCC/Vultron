@@ -25,7 +25,7 @@ vendor, so it gets one row per vendor.  :func:`action_rule_rows` lays the
 results out as two tables:
 
 * the judged rules: each agreement, rule disagreement and misplaced rule; a
-  rule disagreement and a misplaced rule are flagged (SHD-06-009);
+  rule disagreement and a misplaced rule are flagged (SHD-06-003);
 * the rules with no mark: each unscored rule, with why it has no mark, and
   each undecided rule, shown as undecided (SHD-06-008).
 
@@ -57,7 +57,7 @@ from vultron.measure.standing import StandingRecord
 from vultron.shadow.dashboard.view.labels import Row, actor_label
 
 #: Each result as the page marks it: a rule disagreement and a misplaced
-#: rule are flagged (SHD-06-009).
+#: rule are flagged (SHD-06-003).
 RESULT_FLAGS: Mapping[ResultKind, str] = {
     ResultKind.AGREEMENT: "✅ agreement",
     ResultKind.RULE_DISAGREEMENT: "⚠️ rule disagreement",

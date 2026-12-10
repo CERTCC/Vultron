@@ -5,7 +5,7 @@ A hand-built case where the Case Owner rejects the only proposal before the
 vendor's fix is ready shows the terms-goal reject rule's bad mark, flagged,
 at the point before the rejection, and not where the case stands now.
 
-Spec: SHD-06-008, SHD-06-009, SHD-06-012.
+Spec: SHD-06-003, SHD-06-008, SHD-06-009.
 """
 
 from __future__ import annotations
@@ -87,7 +87,7 @@ _show_action_rules(case_standing(ledger.case_ledger()), {}, rules=rules)
 """
 
 
-@pytest.mark.spec("SHD-06-012")
+@pytest.mark.spec("SHD-06-003")
 def test_a_misplaced_rule_is_flagged_on_the_page() -> None:
     """A rule naming an option its roles may not make here is flagged: a
     Case Owner rejects a proposal, not a Reporter."""
@@ -147,7 +147,7 @@ _REJECTED_FILE = "rejected-only-proposal.jsonl"
 
 
 @pytest.mark.spec("SHD-06-009")
-@pytest.mark.spec("SHD-06-012")
+@pytest.mark.spec("SHD-06-003")
 def test_rejecting_the_only_proposal_before_a_fix_is_flagged(
     tmp_path: Path,
 ) -> None:
