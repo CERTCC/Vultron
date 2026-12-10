@@ -26,10 +26,12 @@ from vultron.measure.baselines import (
     CATALOG,
     CONTESTED,
     DEFENSIVE,
+    DEPLOYER_OWN_COMPLETION,
     EXTENDED,
     NEAR_EQUAL_RATIO,
     ONE_VENDOR_MODEL,
     ORIGINAL,
+    VENDOR_OWN_COMPLETION,
     Desideratum,
     Event,
     EventKind,
@@ -330,7 +332,11 @@ def test_a_vendors_scope_is_the_catalog_less_the_contested_and_repeats() -> (
     with no contested one and each equivalent group under its first."""
     scope = scope_desiderata()
     assert scope[: len(ORIGINAL)] == ORIGINAL
-    assert scope == count_once(d for d in CATALOG if d not in CONTESTED)
+    assert scope == count_once(
+        d
+        for d in CATALOG
+        if d not in CONTESTED and d is not DEPLOYER_OWN_COMPLETION
+    )
     assert not CONTESTED & set(scope)
     # The same scope the multi-party group's removal gave (#6990 AC-2).
     assert [d.notation for d in scope[len(ORIGINAL) :]] == [
@@ -342,6 +348,8 @@ def test_a_vendors_scope_is_the_catalog_less_the_contested_and_repeats() -> (
         r"$\evAc_i \prec \evA$",
         r"$\evVa_i \prec \evP$",
         r"$\evAc_i \prec \evF_i$",
+        r"$\evF_i \prec \evC_i$",
+        r"$\evP, \evEx \prec \evC_i$",
         # The defensive six outside the contested fix-first four (#7281).
         r"$(\evF \lor \evM) \prec \evP$",
         r"$(\evF \lor \evM) \prec \evX$",
@@ -349,6 +357,10 @@ def test_a_vendors_scope_is_the_catalog_less_the_contested_and_repeats() -> (
         r"$(\evFpub \lor \evMpub) \prec \evX$",
         r"$(\evFpub \lor \evMpub) \prec \evA$",
         r"$\evDtpub \prec \evA$",
+    ]
+    deploying = scope_desiderata(deployer=True)
+    assert [d is DEPLOYER_OWN_COMPLETION for d in deploying] == [
+        d is VENDOR_OWN_COMPLETION for d in scope
     ]
 
 

@@ -16,8 +16,8 @@ description: >
   for every participant; a public exploit, observed attacks and global
   deployment do not, and the measures record no attacks after a close. Close
   rules claim that they break no goal. Holds each ruling with its reason, the
-  completion sets, the order of the work and the requirement text each Task
-  adds.
+  completion sets, the order of the remaining work and the requirement text
+  each remaining Task adds.
 related_specs:
   - specs/case-event-history.yaml
   - specs/case-shadow.yaml
@@ -36,8 +36,10 @@ relevant_packages:
 
 # Case Completion: When a Close Is Good
 
-The measures judge a close by what comes after it (ADR-0229). None of this is
-built yet.
+The measures judge a close by what comes after it (ADR-0229, CEH-13). The
+vendor's goal is two desiderata in `vultron/measure/baselines/completion.py`:
+`VENDOR_OWN_COMPLETION` (or `DEPLOYER_OWN_COMPLETION`) and `PUBLIC_COMPLETION`;
+every other close is judged in `vultron/measure/preferences/completion.py`.
 
 ## Rulings and Their Reasons
 
@@ -46,9 +48,9 @@ built yet.
   not come before E" (ADR-0227). The goal's scope is the completion events the
   history contains, so one that never occurs is outside it; the reading is
   unchanged, as ADR-0227 asks of a desideratum whose missing events matter.
-  Reason: a case can live long after P (a zero-day case is aware before the
-  vendor), so the time of the close says nothing; a close before its work is done
-  is the failure to find.
+  Reason: a case can live long after P (the public may learn before the vendor
+  does, Zero Day Vulnerability Type 2, P ≺ V), so the time of the close says
+  nothing; a close before its work is done is the failure to find.
 - **No time limit.** A report that is never closed breaks nothing. Reason: no
   deadline fits every case; a service-level expectation can judge it later
   (#6717).
@@ -86,7 +88,7 @@ than one role takes the union.
 
 | Closer | Completion events |
 |---|---|
-| Vendor | its fix ready, its fix published, its own deployment, P, embargo exit |
+| Vendor | its fix ready, its fix published, P, embargo exit |
 | Deployer | its own deployment, embargo exit |
 | Reporter or Finder | every vendor aware, P, embargo exit |
 | Coordinator | every completion event in the case |
@@ -106,8 +108,37 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
   events broke it.
 - **The vendor's goal is in ADR-0200's end part**, not its embargo part: what it
   orders is the close, though one of its events is the embargo's exit.
-- **The walk takes the model's D as the vendor's own deployment**, as the
-  original twelve take the one D as the case's.
+- **A vendor's own deployment counts only when it is also a deployer.** Maintainer:
+  "if the vendor is also a deployer, then deployment should count" / "otherwise it
+  should not". Reason: no walk ends before the model's D, and the history reads a
+  vendor's deployment only while it holds the Deployer role or none (CEH-04-004).
+  The walk takes the role from `VendorPath.deployer`; the path preference takes it
+  through the union of roles.
+- **The vendor's goal is two desiderata.** Its own events (fix, deployment) need
+  its awareness; P and the embargo exit do not, but its close does. So the case's
+  part is scoped to "the vendor learned strictly before the public" (CEH-10-006).
+  Reason: without the scope, a public that learns before the vendor meets P ≺ C
+  by necessity, and a notice to an unaware vendor lowered the goal (P1).
+  Maintainer: "telling a vendor about a vulnerability should not make that
+  vendor's closing goal look worse". A tie counts as the public learning before
+  the vendor: the history places an implied awareness at the P that forces it
+  (CEH-05-009). This part is in effect the combination "vendor aware before
+  public" (V ≺ P) and "public awareness and embargo exit before the vendor's
+  close", with the first as the scope of the second: a case that breaks V ≺ P
+  reads "no longer applies", not broken. Stating such combinations as goals of
+  their own is Idea #7314 (Epic #7293).
+- **The walk's embargo exit stands for every embargo active while the vendor took
+  part.** An embargo that starts after the close starts before P, which the walk
+  always reaches, so that close is already broken by P. The path preference reads
+  only the embargo in force at the close.
+- **A new completion event is one more scoped ordering** (CEH-10-005), so the
+  standing, margin and advice readers take it with no change. A margin out of the
+  scope of orderings is not seen, as the standing reads "no longer applies".
+- **A case score still credits a scope never entered as met** (ADR-0182), so a
+  case in which the public learned before the vendor scores the case's part as
+  met, and an unaware vendor's case score on it falls when the vendor is told.
+  Advice reads conditional values and is not affected; the scoring rule is
+  Concern #7312.
 - **The walk allows A after D because the model's D is local.** If D meant global
   deployment, `D ≺ A` would be enforced by logic and would measure no skill. The
   desiderata page says so.
@@ -116,28 +147,15 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
 
 ## Order of the Work
 
-1. The completion goal over the core events (#6917) follows the `¬(B ≺ A)`
-   reading (#6905).
-2. The publication events (#6918) follow it and the defensive facts (#6908).
-3. The close rules and the "breaks no goal" claim (#6919) follow step 1.
+1. The publication events (#6918) follow the defensive facts (#6908).
+2. The close rules and the "breaks no goal" claim (#6919).
 
 ## Requirement Text the Work Adds
 
 IDs are proposals; each Task takes the next free ID in the named group.
 
-### The measures (case-event-history)
-
-- The measures MUST judge each report closure against the closer's completion
-  events: the closure breaks the goal when one of them occurs after it. The
-  goal's scope MUST be the completion events the history contains.
-- A participant's completion events MUST be those of its roles in § "Completion
-  Sets", and MUST include the exit of every embargo active while it was a
-  participant.
-- A public exploit, observed attacks and deployment that the case does not record
-  MUST NOT be completion events.
-- For the vendor, the goal MUST be a desideratum in the case-advice list, scored
-  over the one-vendor chance model, in the end part; for every other closer but
-  the Case Owner it MUST be a path preference that records which events broke it.
+The measures' text is in CEH-13 of `specs/case-event-history.yaml`. #6918 adds
+the publication events to `VENDOR_OWN_COMPLETION_EVENTS` and `ROLE_COMPLETION`.
 
 ### The action rules (case-shadow, SHD-05)
 

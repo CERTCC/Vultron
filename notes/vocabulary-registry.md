@@ -198,6 +198,9 @@ adding, renaming or retiring a term:
   is regenerated (ADR-0238). Its object layer also reads every field of the core
   models and the enumerations they hold, so run it after any such field change
   too, not only after a term change.
+- When renaming or retiring a term, also update each hand-written file and each
+  SSSOM mapping set under `ontology/` that names it: `test_drift.py` fails on a
+  Vultron term no generated layer declares (ADR-0238).
 - Annotate a Vultron-specific type `VULTRON`.
   `test_non_as2_wire_types_are_annotated_vultron` checks against the AS2 term set
   from the *defining module*, never from `_vocab_ns` itself, which would blind

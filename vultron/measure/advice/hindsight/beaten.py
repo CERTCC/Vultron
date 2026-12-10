@@ -96,8 +96,12 @@ class GoalChange(BaseModel):
     Fields:
         desideratum: The desideratum's notation.
         first: The event the desideratum wants first, or each member of the
-            group it wants first (CEH-10-002), in event-kind order.
+            group it wants first (CEH-10-002), in event-kind order; or, when
+            *each* is set, every event it wants before *second*, as the
+            completion goal orders them (ADR-0229).
         second: The event it wants after *first*.
+        each: Whether every event of *first* must come before *second*,
+            not only the first of them.
         vendor: The vendor it is judged for, by participant.
         before: Its state where the case stood, before the step.
         after: Its state after the step.
@@ -117,6 +121,7 @@ class GoalChange(BaseModel):
     desideratum: NonEmptyString
     first: tuple[EventKind, ...] = Field(min_length=1)
     second: EventKind
+    each: bool
     vendor: NonEmptyString
     before: DesideratumStatus
     after: DesideratumStatus
@@ -150,13 +155,13 @@ class GoalChange(BaseModel):
 
         Raises:
             KeyError: *vendors* names no participant for *goal*'s vendor.
-            ValueError: *goal*'s desideratum orders more than one pair of
-                events, which no scope desideratum does.
+            ValueError: as for :func:`~vultron.measure.baselines.sides`.
         """
-        first, second = sides(goal.key.desideratum)
+        first, second, each = sides(goal.key.desideratum)
         return cls(
             desideratum=goal.key.desideratum.notation,
             first=tuple(event.kind for event in first),
+            each=each,
             second=second.kind,
             vendor=vendors[goal.key.vendor],
             before=goal.before,

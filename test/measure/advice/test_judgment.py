@@ -573,3 +573,39 @@ def test_a_group_on_the_left_needs_any_one_of_its_members() -> None:
         (Event(_K.F, 2), vendor_controller(2)),
     ]
     assert {n.ahead_of for n in needed} == {Event(_K.P)}
+
+
+def test_the_completion_goal_needs_its_events_only_until_the_close() -> None:
+    """Before the close each completion event still to come is needed ahead
+    of it; once the vendor has closed, each can only break the goal and its
+    never occurring meets it, so nothing is needed (ADR-0229)."""
+    from vultron.measure.baselines import (
+        ONE_VENDOR_MODEL,
+        PUBLIC_COMPLETION,
+        VENDOR_OWN_COMPLETION,
+        replay,
+    )
+
+    own = VendorDesideratum(VENDOR_OWN_COMPLETION, 1)
+    goal = VendorDesideratum(PUBLIC_COMPLETION, 1)
+    accepted = replay(
+        ONE_VENDOR_MODEL,
+        [Event(_K.V, 1), Event(_K.VALIDATED, 1), Event(_K.ACCEPTED, 1)],
+    )
+    needed = needed_events(goal, accepted) + needed_events(own, accepted)
+    assert {n.event for n in needed} == {
+        Event(_K.F, 1),
+        Event(_K.P),
+        Event(_K.EXIT),
+    }
+    assert {n.ahead_of for n in needed} == {Event(_K.CLOSED, 1)}
+    closed = replay(
+        ONE_VENDOR_MODEL,
+        [
+            Event(_K.V, 1),
+            Event(_K.VALIDATED, 1),
+            Event(_K.ACCEPTED, 1),
+            Event(_K.CLOSED, 1),
+        ],
+    )
+    assert needed_events(goal, closed) == ()

@@ -42,7 +42,7 @@ with premises taken as given (:mod:`.premises`).  It writes nothing.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Sequence, Set as AbstractSet
 from enum import StrEnum
 from typing import NamedTuple
 
@@ -73,7 +73,7 @@ from vultron.measure.baselines import (
     ordered_cs_events,
     scope_desiderata,
 )
-from vultron.measure.baselines.values import CasePrefix
+from vultron.measure.baselines.values import CasePrefix, deployers
 from vultron.measure.standing.consent import CaseConsent
 
 
@@ -329,25 +329,24 @@ def advise_judgments(
     )
 
 
-def case_desiderata(vendor_count: int) -> tuple[VendorDesideratum, ...]:
+def case_desiderata(
+    vendor_count: int, deployers: AbstractSet[int] = frozenset()
+) -> tuple[VendorDesideratum, ...]:
     """Every desideratum the case is judged on: each scope desideratum of
-    each vendor, vendor 1 first
-    (:func:`~vultron.measure.baselines.scope_desiderata`).
-
-    Every view judges the whole case's desiderata; a view picks only whose
+    each vendor, vendor 1 first, *deployers* numbering those that also
+    deploy (:func:`~vultron.measure.baselines.scope_desiderata`).  Every
+    view judges the whole case's desiderata; a view picks only whose
     options are listed.
 
     Raises:
         ValueError: *vendor_count* is less than one.
     """
     if vendor_count < 1:
-        raise ValueError(
-            f"a case needs at least one vendor, not {vendor_count}"
-        )
+        raise ValueError(f"a case needs at least one vendor: {vendor_count}")
     return tuple(
         VendorDesideratum(d, number)
         for number in range(1, vendor_count + 1)
-        for d in scope_desiderata()
+        for d in scope_desiderata(number in deployers)
     )
 
 
@@ -451,7 +450,8 @@ def judge_each(
     Raises:
         ValueError: an option is not open from ``prefix.state``.
     """
-    desiderata = case_desiderata(len(prefix.state.vendors))
+    state = prefix.state
+    desiderata = case_desiderata(len(state.vendors), deployers(state))
     return desiderata, tuple(
         judge_option(prefix, m, desiderata, unobservable, consent)
         for m in options

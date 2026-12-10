@@ -19,7 +19,9 @@ embargo starts, their proposers and the proposals never activated its
 embargo proposals, and the case's close its ``CASE_CLOSED`` event.  The
 embargo breaches are read from its public-state observations (ADR-0226),
 and the terms marks by :func:`~vultron.measure.preferences.terms.terms_marks`
-(ADR-0230).
+(ADR-0230).  Each report closure is judged against its closer's completion
+events by :func:`~vultron.measure.preferences.completion.close_completions`
+(ADR-0229).
 ``docs/topics/measuring_cvd/embargo_desiderata.md`` defines the measures.
 """
 
@@ -40,6 +42,7 @@ from vultron.measure.history import (
     SignalReport,
 )
 from vultron.measure.preferences.breach import BREACH_SIGNALS, EmbargoBreach
+from vultron.measure.preferences.completion import close_completions
 from vultron.measure.preferences.model import (
     EMBARGO_OUTLIVE_ALLOWANCE,
     CasePathCounts,
@@ -425,7 +428,8 @@ def path_preferences(
 
     Returns:
         One :class:`ParticipantPathCounts` per participant, in the order the
-        history first names each, and the case's :class:`CasePathCounts`.
+        history first names each, the case's :class:`CasePathCounts`, and
+        each judged report closure.
 
     Raises:
         ValueError: *outlive_allowance* or *extension_threshold* is
@@ -465,6 +469,7 @@ def path_preferences(
                 extension_shares=extension_shares,
             ),
         ),
+        closures=close_completions(history),
     )
     logger.debug(
         "Case %s: path preferences counted for %d participants",

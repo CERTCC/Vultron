@@ -71,6 +71,7 @@ def _frames(at: AppTest, heading: str) -> int:
 
 @pytest.mark.spec("SHD-11-001")
 @pytest.mark.spec("SHD-11-003")
+@pytest.mark.spec("SHD-11-005")
 def test_a_recorded_case_shows_every_path_preference(
     recordings_app: AppTest,
 ) -> None:
@@ -100,6 +101,10 @@ def test_a_recorded_case_shows_every_path_preference(
     assert _table_rows(
         at, "Embargo against public signals"
     ) == view.outlive_rows(case.outlive)
+    assert preferences.closures
+    assert _table_rows(at, "Report closures") == view.closure_rows(
+        preferences.closures, names
+    )
     (breach,) = case.embargo_breaches
     assert markdown_literal(view.breach_line(breach)) in markdown
     assert _table_rows(at, "Breach perspectives") == view.perspective_rows(
@@ -109,6 +114,7 @@ def test_a_recorded_case_shows_every_path_preference(
     for note in (
         view.INVITES_NOTE,
         view.OUTLIVE_NOTE,
+        view.CLOSURES_NOTE,
         view.BREACHES_NOTE,
         view.allowance_line(analysis.outlive_allowance),
     ):
@@ -157,6 +163,9 @@ def test_the_path_preferences_follow_the_picked_point(
     assert view.NO_BREACH in captions
     assert _frames(at, "Breach perspectives") == 0
     assert view.NO_OUTLIVE in captions
+    assert preferences.closures == []
+    assert view.NO_CLOSURE in captions
+    assert view.CLOSURES_NOTE not in captions
 
 
 @pytest.fixture

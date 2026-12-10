@@ -59,6 +59,8 @@ from vultron.measure.advice.judgment import (
     judge_options,
 )
 from vultron.measure.baselines import (
+    PUBLIC_COMPLETION,
+    PUBLIC_COMPLETION_EVENTS,
     Event,
     EventKind,
     FirstOf,
@@ -324,6 +326,7 @@ def test_a_goal_change_holds_zones_only_in_play() -> None:
         "desideratum": "D ≺ P",
         "first": (EventKind.D,),
         "second": EventKind.P,
+        "each": False,
         "vendor": _VENDOR,
         "before": _S.IN_PLAY,
     }
@@ -338,6 +341,7 @@ def test_a_beaten_verdict_names_its_options_and_only_it() -> None:
         desideratum="D ≺ P",
         first=(EventKind.D,),
         second=EventKind.P,
+        each=False,
         vendor=_VENDOR,
         before=_S.IN_PLAY,
         after=_S.MET,
@@ -461,3 +465,13 @@ def test_a_case_point_holds_the_record_its_standing_reads(
     assert isinstance(point, CasePoint)
     assert point.record == case_standing(ledger)
     assert set(point.numbers) == set(point.record.vendors)
+
+
+def test_a_goal_change_of_several_orderings_holds_each_first_event() -> None:
+    goal = GoalJudgment(
+        VendorDesideratum(PUBLIC_COMPLETION, 1), _S.MET, _S.IN_PLAY
+    )
+    change = GoalChange.of(goal, _VENDOR_NAMES)
+    assert change.first == tuple(e.kind for e in PUBLIC_COMPLETION_EVENTS)
+    assert change.second is EventKind.CLOSED
+    assert change.vendor == "vendor-1"

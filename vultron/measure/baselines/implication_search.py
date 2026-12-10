@@ -25,20 +25,18 @@ from fractions import Fraction
 from functools import cache
 from typing import NamedTuple
 
+from vultron.measure.baselines.catalog import Desideratum, ModelName, Query
 from vultron.measure.baselines.defenses import defenses_for
 from vultron.measure.baselines.desiderata import (
     DEFENSIVE,
     EXTENDED,
     ORIGINAL,
-    Desideratum,
-    ModelName,
-    Query,
     joint_model,
     solved_over,
 )
 from vultron.measure.baselines.events import Event
 from vultron.measure.baselines.joint import ONE_VENDOR_MODEL
-from vultron.measure.baselines.walk import OrderingQuery, frequency, implies
+from vultron.measure.baselines.walk import frequency, implies, join_queries
 
 NEAR_EQUAL_RATIO = Fraction(9, 10)
 """A pair is flagged when the stronger desideratum keeps this share of the weaker's chance.
@@ -103,34 +101,55 @@ def _witness_histories() -> tuple[tuple[frozenset[Event], ...], ...]:
     return tuple(found)
 
 
-def _outcome(
-    query: Query, history: tuple[frozenset[Event], ...]
-) -> tuple[frozenset[Event], bool]:
-    """The ``given`` events *history* holds, and whether it meets every
-    ordering of *query* (ADR-0227)."""
+class _Outcome(NamedTuple):
+    """What decides a query on one witness walk: the ``given`` events it
+    holds, whether it kept every scope ordering, and whether it met every
+    ordering (ADR-0227)."""
+
+    given_seen: frozenset[Event]
+    scope_held: bool
+    met: bool
+
+
+def _outcome(query: Query, history: tuple[frozenset[Event], ...]) -> _Outcome:
+    """*query*'s :class:`_Outcome` on *history*, its scope orderings read as
+    the walk reads them (:attr:`~.OrderingQuery.tracked`)."""
     seen: frozenset[Event] = frozenset()
-    met = True
+    broken: set[int] = set()
     for emitted in history:
-        if any(o.broken_by(seen, emitted) for o in query.orderings):
-            met = False
+        broken |= {
+            i
+            for i, o in enumerate(query.tracked)
+            if o.broken_by(seen, emitted)
+        }
         seen |= emitted
-    return seen & query.given, met
+    return _Outcome(
+        seen & query.given,
+        not broken & query.scope_indices,
+        not broken & query.every,
+    )
 
 
 @cache
-def _witness_outcomes(
-    query: Query,
-) -> tuple[tuple[frozenset[Event], bool], ...]:
+def _witness_outcomes(query: Query) -> tuple[_Outcome, ...]:
     return tuple(_outcome(query, h) for h in _witness_histories())
 
 
 def _refuted(stronger: Query, weaker: Query) -> bool:
     """Whether a witness walk meets *stronger* and breaks *weaker* in the
-    pair's scope, which proves *stronger* does not imply *weaker*."""
+    pair's scope, which proves *stronger* does not imply *weaker*.
+
+    The walk is in the pair's scope when it holds every ``given`` event of
+    either and keeps every scope ordering of both.
+    """
     given = stronger.given | weaker.given
     return any(
-        strong_met and not weak_met and given <= strong_seen | weak_seen
-        for (strong_seen, strong_met), (weak_seen, weak_met) in zip(
+        strong.met
+        and not weak.met
+        and strong.scope_held
+        and weak.scope_held
+        and given <= strong.given_seen | weak.given_seen
+        for strong, weak in zip(
             _witness_outcomes(stronger), _witness_outcomes(weaker), strict=True
         )
     )
@@ -162,8 +181,9 @@ def _in_one_vendor_model(desideratum: Desideratum) -> Query | None:
 class Implication(NamedTuple):
     """*stronger* implies *weaker*: every history meeting the one meets the other.
 
-    Both frequencies are taken in the one-vendor model among walks in which
-    every scoping event of either desideratum occurs, so they compare: their
+    Both frequencies are taken in the one-vendor model among walks in the
+    scope of both desiderata, every scoping event of either occurring and
+    every scope ordering of either holding, so they compare: their
     ratio, :attr:`share`, is the chance that a history meeting the weaker also
     meets the stronger.  They differ from the desiderata's own baselines when
     the scopes or the models differ.
@@ -185,8 +205,15 @@ class Implication(NamedTuple):
         return self.share >= NEAR_EQUAL_RATIO
 
 
-def _scoped(query: Query, given: frozenset[Event]) -> Query:
-    return OrderingQuery(query.orderings, query.given | given)
+def _scoped(query: Query, scope: Query) -> Query:
+    """*query*, measured over the scope of *scope* too: its ``given`` events
+    and its scope orderings."""
+    return query._replace(
+        given=query.given | scope.given,
+        given_orderings=tuple(
+            dict.fromkeys(query.given_orderings + scope.given_orderings)
+        ),
+    )
 
 
 def _candidates() -> list[tuple[Desideratum, Query]]:
@@ -203,10 +230,10 @@ def _candidates() -> list[tuple[Desideratum, Query]]:
     return found
 
 
-def _scoped_frequency(query: Query, given: frozenset[Event]) -> Fraction:
+def _scoped_frequency(query: Query, scope: Query) -> Fraction:
     """*query*'s chance frequency in the one-vendor model, among walks in
-    which every event of *given* occurs too."""
-    return _frequency(ModelName.ONE_VENDOR, _scoped(query, given))
+    the scope of *scope* too."""
+    return _frequency(ModelName.ONE_VENDOR, _scoped(query, scope))
 
 
 def _pair(strong: Query, weak: Query) -> tuple[Fraction, Fraction] | None:
@@ -220,11 +247,11 @@ def _pair(strong: Query, weak: Query) -> tuple[Fraction, Fraction] | None:
     (:func:`_implies`).  These are frequencies the search would need anyway,
     and each is solved once.
     """
-    given = strong.given | weak.given
-    weak_f = _scoped_frequency(weak, given)
+    scope = join_queries((strong, weak))
+    weak_f = _scoped_frequency(weak, scope)
     if weak_f in (0, 1):
         return None
-    strong_f = _scoped_frequency(strong, given)
+    strong_f = _scoped_frequency(strong, scope)
     if strong_f > weak_f or not _implies(strong, weak):
         return None
     return strong_f, weak_f
@@ -284,9 +311,9 @@ def _equivalent(first: Query, second: Query) -> bool:
 
     Only a pair as likely as each other in their scope is searched for.
     """
-    given = first.given | second.given
-    frequency = _scoped_frequency(first, given)
-    if frequency in (0, 1) or frequency != _scoped_frequency(second, given):
+    scope = join_queries((first, second))
+    frequency = _scoped_frequency(first, scope)
+    if frequency in (0, 1) or frequency != _scoped_frequency(second, scope):
         return False
     return _implies(first, second)
 
