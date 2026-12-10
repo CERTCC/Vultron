@@ -64,7 +64,7 @@ def test_the_completion_goal_lists_each_completion_event() -> None:
     standing = recording_analysis().standing
     assert standing is not None
     vendor = next(p for p in standing.participants if p.desiderata)
-    (completion,) = [d for d in vendor.desiderata if len(d.before) > 1]
+    (completion,) = [d for d in vendor.desiderata if d.each]
     assert view.desideratum_label(completion) == (
         "Public Awareness, Embargo Exit before Report Closure"
     )

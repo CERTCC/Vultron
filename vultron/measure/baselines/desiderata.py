@@ -323,8 +323,8 @@ def sides(desideratum: Desideratum) -> Sides:
     """*desideratum*'s :class:`Sides`.
 
     Raises:
-        ValueError: *desideratum* orders no pair, or several whose second
-            events differ or whose left side is a group, which no
+        ValueError: *desideratum* orders several pairs whose second events
+            differ, or one of whose left sides is a group, which no
             desideratum of the catalog does.
     """
     orderings = desideratum.query.orderings
@@ -337,10 +337,15 @@ def sides(desideratum: Desideratum) -> Sides:
         return Sides(tuple(before), ordering.after, each=False)
     afters = {o.after for o in orderings}
     firsts = [o.before for o in orderings if not isinstance(o.before, FirstOf)]
-    if len(afters) != 1 or len(firsts) != len(orderings):
+    if len(afters) != 1:
         raise ValueError(
-            f"{desideratum.notation} orders {len(orderings)} pairs that"
-            " share no one second event of single first events"
+            f"{desideratum.notation} orders its events before"
+            f" {len(afters)} different events, not one"
+        )
+    if len(firsts) != len(orderings):
+        raise ValueError(
+            f"{desideratum.notation} orders the first of a group in one of"
+            f" {len(orderings)} orderings"
         )
     (after,) = afters
     return Sides(tuple(firsts), after, each=True)
