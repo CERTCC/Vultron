@@ -3619,9 +3619,9 @@ groups:
       reporter every vendor aware, and a coordinator every completion event of the
       case. A vendor, a reporter and a coordinator also
       have public awareness, and a vendor the case's published fix. Every
-      participant has the exit of the embargo in force at its close, and the
-      case's first published mitigation and first published detection when it
-      published them (CEH-04-035).
+      participant has the exit of the embargo in force at its close. It also has
+      the case's first published mitigation and first published detection when
+      it published them (CEH-04-035).
     rationale: >-
       A participant is done when its own work is done, and does not wait for
       others; a coordinator waits for everyone. A vendor's own deployment counts
