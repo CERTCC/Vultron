@@ -423,16 +423,17 @@ TLP and PAP as the handling restrictions to try before delaying (Art. 3; recital
   - The Commission's page announcing the guidance refers to a "Digital Omnibus
     published in November 2025"; the guidance itself does not mention it (its
     footnote 2 cites only the 2026 work programme, CELEX 52025DC0870). The Digital
-    Omnibus, COM(2025) 837 (2025/0360(COD)), amends Regulations (EU) 2016/679,
-    2018/1724, 2018/1725 and 2023/2854 and Directives 2002/58/EC, (EU) 2022/2555 (NIS2)
-    and (EU) 2022/2557, and repeals four others; it does not amend the CRA (title of the
-    proposal, as restated by the EESC opinion INT/1108, adopted 18 March 2026,
-    <https://dm-publicapi.eesc.europa.eu/v1/documents/EESC-2025-03929-00-00-AC-TRA-EN.docx/pdf>).
-    So as proposed it leaves Article 14 and the SRP unchanged. Its "single entry point"
-    for incident reporting covers NIS2, GDPR, DORA, eIDAS and CER reporting (EESC
-    opinion 1.18). Not checked: whether its NIS2 changes touch Art. 12(1), the CSIRTs
-    designated as coordinators, which the concept mapping rests on; and the proposal's
-    status in the legislative procedure.
+    Omnibus, COM(2025) 837 (2025/0360(COD)), read from the Publications Office copy
+    (cellar ebf17714-c56e-11f0-8da2-01aa75ed71a1), does not amend the CRA: it "leaves
+    unchanged the underlying legal requirements for incident reporting". Its Article 6
+    amends NIS2 only in Art. 23, a new Art. 23a and Art. 30(1). Art. 23a(1) has ENISA
+    build a single entry point for incident reporting and, "without prejudice to
+    Article 16 of Regulation (EU) 2024/2847", lets it build on the SRP. A new Art. 23(12)
+    counts a CRA Art. 14(3) severe-incident notification as NIS2 reporting. NIS2 Art. 12
+    (CSIRTs designated as coordinators) is not amended. The EESC opinion INT/1108
+    (adopted 18 March 2026,
+    <https://dm-publicapi.eesc.europa.eu/v1/documents/EESC-2025-03929-00-00-AC-TRA-EN.docx/pdf>)
+    reviews it. Not checked: where the proposal stands in the legislative procedure.
   - No source read here describes a CSIRT's internal procedure for deciding on a
     delay beyond DR 2026/881.
 
