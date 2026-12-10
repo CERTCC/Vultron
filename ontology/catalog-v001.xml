@@ -4,5 +4,6 @@
     <uri name="https://certcc.github.io/Vultron/ns/ontology/case-state-events" uri="vultron-case-state-events.ttl"/>
     <uri name="https://certcc.github.io/Vultron/ns/ontology/objects" uri="vultron-objects.ttl"/>
     <uri name="https://certcc.github.io/Vultron/ns/ontology/semantic-types" uri="vultron-semantic-types.ttl"/>
+    <uri name="https://certcc.github.io/Vultron/ns/ontology/state-machines" uri="vultron-state-machines.ttl"/>
     <uri name="https://certcc.github.io/Vultron/ns/ontology/wire-terms" uri="vultron-wire-terms.ttl"/>
 </catalog>

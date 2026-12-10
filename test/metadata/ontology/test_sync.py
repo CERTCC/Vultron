@@ -68,6 +68,7 @@ def test_the_generated_files_are_each_layer_the_entry_and_the_catalog(
         "semantic-types",
         "objects",
         "case-state-events",
+        "state-machines",
     } <= {layer.name for layer in GENERATED_LAYERS}
 
 

@@ -11,4 +11,5 @@
     owl:imports <https://certcc.github.io/Vultron/ns/ontology/case-state-events>,
         <https://certcc.github.io/Vultron/ns/ontology/objects>,
         <https://certcc.github.io/Vultron/ns/ontology/semantic-types>,
+        <https://certcc.github.io/Vultron/ns/ontology/state-machines>,
         <https://certcc.github.io/Vultron/ns/ontology/wire-terms> .
