@@ -26,6 +26,9 @@ committed file differs from a fresh generation.  The package splits:
 - :mod:`~vultron.metadata.ontology.sync` — :data:`GENERATED_LAYERS`, the
   entry file ``ontology/vultron.ttl``, the Protégé catalog, and the write
   and in-sync check over all of them;
+- :mod:`~vultron.metadata.ontology.drift` — the drift check: every file
+  under ``ontology/`` parses, and no hand-written file or SSSOM mapping set
+  names a Vultron term no generated layer declares;
 - :mod:`~vultron.metadata.ontology.cli` — ``uv run --group ontology
   ontology --check|--write``.
 

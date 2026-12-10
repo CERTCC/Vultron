@@ -1,0 +1,296 @@
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+"""Tests for the ontology drift check (ADR-0238, #6429).
+
+Each check runs over the committed corpus, and over a planted corpus in a
+temporary root that shows it fails, so none passes on an empty corpus
+(AC-4).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from rdflib import URIRef
+from rdflib.plugins.parsers.notation3 import BadSyntax
+
+from vultron.metadata.base import repo_root
+from vultron.metadata.file_loading import MetadataLoadErrors, display_path
+from vultron.metadata.ontology.drift import (
+    _bad_syntax_line,
+    generated_paths,
+    hand_written_drift,
+    mapping_set_drift,
+    mapping_set_files,
+    parse_ontology,
+    rdf_files,
+)
+from vultron.metadata.ontology.layer import declared_terms
+from vultron.metadata.ontology.sync import GENERATED_LAYERS, build_layer_graphs
+from vultron.metadata.ontology.turtle import VULTRON
+
+_MISSING = "NoSuchVultronTerm"
+_PREFIXES = (
+    f"@prefix vultron: <{VULTRON}> .\n"
+    "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+)
+
+
+@pytest.fixture(scope="module")
+def declared() -> set[URIRef]:
+    terms = {
+        term
+        for graph in build_layer_graphs().values()
+        for term in declared_terms(graph)
+    }
+    assert terms, "the generated layers declare no term"
+    return terms
+
+
+@pytest.fixture(scope="module")
+def a_declared_term(declared: set[URIRef]) -> str:
+    return str(sorted(declared)[0])
+
+
+def _plant(root: Path, relative: str, text: str) -> Path:
+    path = root / "ontology" / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+# --- AC-1: every ontology file parses ---------------------------------------
+
+
+def test_every_committed_ontology_file_parses() -> None:
+    graphs = parse_ontology()
+    assert graphs, "no RDF file under ontology/"
+    assert set(graphs) == set(rdf_files())
+    shown = {path.name for path in graphs}
+    assert {"vultron.ttl", "activitystreams2.owl"} <= shown
+
+
+def test_a_file_that_does_not_parse_is_named_with_its_line(
+    tmp_path: Path,
+) -> None:
+    _plant(tmp_path, "good.ttl", _PREFIXES + "vultron:A rdfs:label 'a' .\n")
+    _plant(tmp_path, "bad.ttl", _PREFIXES + "vultron:A rdfs:label\n")
+    _plant(tmp_path, "system/worse.owl", "this is not turtle .\n")
+    _plant(
+        tmp_path,
+        "system/mid.ttl",
+        _PREFIXES + "vultron:A rdfs:label 1 2 .\nvultron:B rdfs:label 'b' .\n",
+    )
+    with pytest.raises(MetadataLoadErrors) as raised:
+        parse_ontology(tmp_path)
+    failures = {
+        failure.path: failure.line for failure in raised.value.failures
+    }
+    assert failures == {
+        "ontology/bad.ttl": 3,
+        "ontology/system/mid.ttl": 3,
+        "ontology/system/worse.owl": 1,
+    }
+    assert "ontology/bad.ttl:3" in str(raised.value)
+
+
+def test_a_file_that_is_not_utf8_is_named(tmp_path: Path) -> None:
+    path = tmp_path / "ontology" / "latin.ttl"
+    path.parent.mkdir()
+    path.write_bytes(b"# caf\xe9\n")
+    with pytest.raises(MetadataLoadErrors) as raised:
+        parse_ontology(tmp_path)
+    assert [f.path for f in raised.value.failures] == ["ontology/latin.ttl"]
+
+
+# --- AC-2: hand-written files name only declared terms ----------------------
+
+
+def test_no_hand_written_file_names_an_undeclared_vultron_term(
+    declared: set[URIRef],
+) -> None:
+    graphs = parse_ontology()
+    hand_written = {
+        path
+        for path in graphs
+        if display_path(path, repo_root()) not in generated_paths()
+    }
+    assert hand_written, "no hand-written ontology file to check"
+    findings = hand_written_drift(graphs, declared)
+    assert not findings, "\n".join(map(str, findings))
+
+
+def test_the_generated_paths_are_every_layer_the_entry_and_the_catalog() -> (
+    None
+):
+    assert {layer.path for layer in GENERATED_LAYERS} < generated_paths()
+    assert {"ontology/vultron.ttl", "ontology/catalog-v001.xml"} < (
+        generated_paths()
+    )
+
+
+def test_a_hand_written_file_naming_an_undeclared_term_fails(
+    tmp_path: Path, declared: set[URIRef], a_declared_term: str
+) -> None:
+    _plant(
+        tmp_path,
+        "hand.ttl",
+        _PREFIXES
+        + f"<{a_declared_term}> rdfs:seeAlso vultron:{_MISSING} .\n"
+        + "vultron:AlsoMissing a rdfs:Class .\n",
+    )
+    findings = hand_written_drift(parse_ontology(tmp_path), declared, tmp_path)
+    assert [(f.location, f.term) for f in findings] == [
+        ("ontology/hand.ttl", str(VULTRON["AlsoMissing"])),
+        ("ontology/hand.ttl", str(VULTRON[_MISSING])),
+    ]
+    assert _MISSING in str(findings[1])
+
+
+def test_a_hand_written_file_naming_only_declared_terms_passes(
+    tmp_path: Path, declared: set[URIRef], a_declared_term: str
+) -> None:
+    _plant(
+        tmp_path,
+        "hand.ttl",
+        _PREFIXES + f"<{a_declared_term}> rdfs:comment 'curated' .\n",
+    )
+    graphs = parse_ontology(tmp_path)
+    assert graphs
+    assert hand_written_drift(graphs, declared, tmp_path) == []
+
+
+def test_a_generated_file_is_not_checked_as_hand_written(
+    tmp_path: Path, declared: set[URIRef]
+) -> None:
+    """The in-sync check, not the drift check, holds a generated file."""
+    _plant(
+        tmp_path,
+        "vultron.ttl",
+        _PREFIXES + f"vultron:{_MISSING} a rdfs:Class .\n",
+    )
+    graphs = parse_ontology(tmp_path)
+    assert graphs
+    assert hand_written_drift(graphs, declared, tmp_path) == []
+
+
+# --- AC-3: mapping sets name only declared terms ----------------------------
+
+
+def _mapping_set(rows: list[str], curie_map: str | None = None) -> str:
+    metadata = curie_map or (
+        "# curie_map:\n"
+        "#   vultron: https://certcc.github.io/Vultron/ns#\n"
+        "#   vince: https://example.org/vince#\n"
+        "# mapping_set_id: https://example.org/vince.sssom.tsv\n"
+    )
+    header = "subject_id\tpredicate_id\tobject_id\tmapping_justification\n"
+    return metadata + header + "".join(f"{row}\n" for row in rows)
+
+
+def test_no_committed_mapping_set_names_an_undeclared_vultron_term(
+    declared: set[URIRef],
+) -> None:
+    """Passes on no mapping sets: none exist until Epic #7256 adds them.
+    The tests below prove the check fires on a planted set."""
+    findings = mapping_set_drift(declared)
+    assert not findings, "\n".join(map(str, findings))
+
+
+def test_a_mapping_set_row_naming_an_undeclared_term_fails(
+    tmp_path: Path, declared: set[URIRef], a_declared_term: str
+) -> None:
+    local = a_declared_term.removeprefix(str(VULTRON))
+    _plant(
+        tmp_path,
+        "vince/vince.sssom.tsv",
+        _mapping_set(
+            [
+                f"vince:Case\tskos:exactMatch\tvultron:{local}\tsemapv:ManualMappingCuration",
+                f"vince:Gone\tskos:exactMatch\tvultron:{_MISSING}\tsemapv:ManualMappingCuration",
+                f"vince:Full\tskos:closeMatch\t{VULTRON}Unknown\tsemapv:ManualMappingCuration",
+                "vince:Other\tskos:exactMatch\tother:Thing\tsemapv:ManualMappingCuration",
+                "vince:Near\tskos:exactMatch\thttps://certcc.github.io/Vultron/ns/Case\tsemapv:ManualMappingCuration",
+                "vince:None\tskos:exactMatch\t\tsemapv:ManualMappingCuration",
+                "vince:Out\tskos:exactMatch\towl:Thing\tsemapv:ManualMappingCuration",
+            ]
+        ),
+    )
+    assert mapping_set_files(tmp_path)
+    findings = mapping_set_drift(declared, tmp_path)
+    shown = "ontology/vince/vince.sssom.tsv"
+    # Four metadata lines, then the header on line 5: the rows start at 6.
+    assert [(f.location, f.term) for f in findings] == [
+        (f"{shown}:7", f"vultron:{_MISSING}"),
+        (f"{shown}:8", f"{VULTRON}Unknown"),
+        (f"{shown}:9", "other:Thing"),
+        (f"{shown}:10", "https://certcc.github.io/Vultron/ns/Case"),
+        (f"{shown}:11", "(empty)"),
+    ]
+    assert f"vultron:{_MISSING}" in str(findings[0])
+    assert "curie_map does not declare" in findings[2].detail
+
+
+def test_a_vultron_subject_id_is_checked_too(
+    tmp_path: Path, declared: set[URIRef]
+) -> None:
+    _plant(
+        tmp_path,
+        "vince/reverse.sssom.tsv",
+        _mapping_set(
+            [
+                f"vultron:{_MISSING}\tskos:exactMatch\tvince:Case\tsemapv:ManualMappingCuration"
+            ]
+        ),
+    )
+    findings = mapping_set_drift(declared, tmp_path)
+    assert [f.term for f in findings] == [f"vultron:{_MISSING}"]
+
+
+def test_a_mapping_set_that_cannot_be_read_is_named(
+    tmp_path: Path, declared: set[URIRef]
+) -> None:
+    _plant(tmp_path, "a/no-object.sssom.tsv", "subject_id\tpredicate_id\n")
+    _plant(
+        tmp_path,
+        "b/bad-yaml.sssom.tsv",
+        _mapping_set([], curie_map="# curie_map: [unclosed\n"),
+    )
+    _plant(
+        tmp_path,
+        "c/bad-map.sssom.tsv",
+        _mapping_set([], curie_map="# curie_map:\n#   vultron: 3\n"),
+    )
+    with pytest.raises(MetadataLoadErrors) as raised:
+        mapping_set_drift(declared, tmp_path)
+    assert [f.path for f in raised.value.failures] == [
+        "ontology/a/no-object.sssom.tsv",
+        "ontology/b/bad-yaml.sssom.tsv",
+        "ontology/c/bad-map.sssom.tsv",
+    ]
+    assert raised.value.failures[0].line == 1
+
+
+def test_a_syntax_fault_is_located_from_its_offset() -> None:
+    """``BadSyntax.lines`` reads past the end of a file whose last statement
+    lacks its ``.``; the offset into the parsed text does not."""
+    assert _bad_syntax_line(BadSyntax("", 7, "a\nb\nc", 4, "why")) == 3
+
+
+def test_a_syntax_fault_without_an_offset_falls_back_to_its_line_count(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fault = BadSyntax("", 4, "a", 0, "why")
+    monkeypatch.delattr(fault, "_i")
+    assert _bad_syntax_line(fault) == 5
