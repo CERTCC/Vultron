@@ -20,6 +20,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    GetCoreSchemaHandler,
     SerializationInfo,
     SerializerFunctionWrapHandler,
     ValidationInfo,
@@ -27,6 +28,7 @@ from pydantic import (
     model_validator,
 )
 from pydantic.alias_generators import to_camel
+from pydantic_core import CoreSchema
 
 from vultron.core.models._helpers import (
     INBOUND_CONTEXT_KEY,
@@ -49,6 +51,7 @@ from vultron.core.models.base.context import (
     is_default_jsonld_context,
     serialize_with_top_level_context,
 )
+from vultron.core.models.base.shared_schema import shared_model_core_schema
 from vultron.core.models.type_terms import (
     read_type_list_as_own,
     type_terms,
@@ -133,6 +136,19 @@ class as_Base(BaseModel):
     #: Set on a kind received without a ``published``, which every subclass
     #: inherits (``received_without_published``, CLP-15-011).
     _received_without_published: ClassVar[bool] = False
+
+    @classmethod
+    def __get_pydantic_core_schema__(
+        cls, source: type[BaseModel], handler: GetCoreSchemaHandler, /
+    ) -> CoreSchema:
+        """Share this model's compiled code with every field typed as it.
+
+        The wire counterpart of ``CoreRecord.__get_pydantic_core_schema__``
+        (ARCH-26-001/002/003, ADR-0233).  An override keeps the
+        sharing by returning ``super().__get_pydantic_core_schema__(source,
+        handler)``; returning ``handler(source)`` alone compiles copies again.
+        """
+        return shared_model_core_schema(cls, source, handler)
 
     def __init_subclass__(cls, **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)  # type: ignore[arg-type]
