@@ -15,7 +15,7 @@ subject: neutral
 This page gives the conclusions of the comparison between the European Union (EU) Cyber Resilience Act (CRA) and the Vultron Protocol.
 It is for readers who want the result of the crosswalk without its detail, and for readers who want to follow the work that comes next.
 Each follow-up item links to the issue that tracks it.
-The [overview](overview.md), the [provisions](provisions.md), the [concept mapping](concept_mapping.md), the [coverage differences](coverage.md), the [CRA profile](profile.md) and the [proposals](proposals.md) give the detail.
+The [overview](overview.md), the [provisions](provisions.md), the [concept mapping](concept_mapping.md), the [coverage differences](coverage.md), the [EU CRA Profile](profile.md) and the [proposals](proposals.md) give the detail.
 
 {% include-markdown "./_cra_sources.md" %}
 
@@ -34,7 +34,7 @@ No new role is needed: a CRA manufacturer is a Vendor, and a CSIRT designated as
 
 The reporting obligations do not fit the case.
 The early warning, the notification and the final report go to the coordinating CSIRT and ENISA, outside the case, and the case records none of them.
-The case holds the start of each CRA deadline but not its end, so the [CRA profile](profile.md#reporting-obligations) cannot judge them.
+The case holds the start of each CRA deadline but not its end, so the [EU CRA Profile](profile.md#reporting-obligations) cannot judge them.
 
 A report to an authority does not change the embargo of a case.
 It follows the rules of the regulation that requires it, and an authority that joins the case is bound by the embargo like any other participant ([overview](overview.md#a-report-to-an-authority-during-an-embargo)).
@@ -59,7 +59,7 @@ Other work already covers the rest:
 
 | Issue | Change |
 |---|---|
-| [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} | The CRA profile is built in code, as the first instance of a general profile, and this crosswalk's profile page comes from its fragment. |
+| [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} | The EU CRA Profile is built in code, as the first instance of a general profile, and this crosswalk's profile page comes from its fragment. |
 | [#6967](https://github.com/CERTCC/Vultron/issues/6967){:target="_blank"} | An idea: a service-level expectation judges an interval against a limit. |
 | [#6909](https://github.com/CERTCC/Vultron/issues/6909){:target="_blank"} | The desiderata order mitigations, detections and published fixes. The case already records mitigation available and fix published, so a CRA deadline can count a mitigation ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md), built under [#6908](https://github.com/CERTCC/Vultron/issues/6908){:target="_blank"}). |
 | [#5140](https://github.com/CERTCC/Vultron/issues/5140){:target="_blank"} | A concern: fix readiness could be tracked for each product. A case needs that to show a fix for the latest version only (CRA Art. 13(10)). |
@@ -82,5 +82,5 @@ Other work already covers the rest:
 
 - [EU Cyber Resilience Act and Vultron](overview.md) — how a CRA obligation relates to a Vultron case.
 - [Proposals](proposals.md) — the changes that Vultron could make, each with its reason and its cost if nothing changes.
-- [CRA profile](profile.md) — the CRA as a profile over Vultron's desiderata and measures.
+- [EU CRA Profile](profile.md) — the CRA as a profile over Vultron's desiderata and measures.
 - [Epic #7268](https://github.com/CERTCC/Vultron/issues/7268){:target="_blank"} — the follow-up work on the Vultron side.

@@ -16,7 +16,7 @@ subject: neutral
 This page explains how the European Union (EU) Cyber Resilience Act (CRA) and the Vultron Protocol relate to each other.
 It is for readers who take part in Coordinated Vulnerability Disclosure (CVD) under the CRA and want to know which of its obligations a Vultron [case](../glossary.md#core-cvd-concepts) helps with.
 It describes three relations between a CRA obligation and a case, states how a report to an authority meets an embargo, and gives a summary of each area where the two meet.
-The [provisions](provisions.md) page takes each CVD-related provision in turn, and the [concept mapping](concept_mapping.md), [coverage differences](coverage.md), [CRA profile](profile.md) and [proposals](proposals.md) give the detail.
+The [provisions](provisions.md) page takes each CVD-related provision in turn, and the [concept mapping](concept_mapping.md), [coverage differences](coverage.md), [EU CRA Profile](profile.md) and [proposals](proposals.md) give the detail.
 The [conclusions](conclusion.md) page gives the result and the follow-up work.
 
 {% include-markdown "./_cra_sources.md" %}
@@ -107,7 +107,7 @@ The table gives one row for each area where the two meet.
 | [Disclosure after a fix](provisions.md#annex-i-part-ii-vulnerability-handling) | Close | No change proposed. An embargo that ends when the fixes are ready or deployed agrees with the obligation to publish once an update exists. |
 | [Reports to authorities](provisions.md#article-14-reporting-by-the-manufacturer) | None | A case could record the reports that a vendor sends to authorities ([proposal 3](proposals.md#3-a-case-records-the-reports-a-vendor-sends-to-authorities)), and a participant could send a notice of the case to an authority ([proposal 2](proposals.md#2-a-participant-sends-a-notice-of-the-case-to-an-authority)). |
 | [Embargo and onward sharing](concept_mapping.md#embargo-and-information-handling) | Partial | A reporting obligation in law leaves the embargo unchanged ([proposal 1](proposals.md#1-a-report-the-law-requires-leaves-the-embargo-unchanged)). |
-| [Deadlines](profile.md) | Partial | The CRA profile lists each CRA deadline, and issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} builds it. No deadline can be judged until the case records the reports ([proposal 3](proposals.md#3-a-case-records-the-reports-a-vendor-sends-to-authorities)). |
+| [Deadlines](profile.md) | Partial | The EU CRA Profile lists each CRA deadline, and issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} builds it. No deadline can be judged until the case records the reports ([proposal 3](proposals.md#3-a-case-records-the-reports-a-vendor-sends-to-authorities)). |
 | [Fixes and mitigations](concept_mapping.md#events-and-case-states) | Partial | No new proposal. The case already records mitigation available as a case fact under [ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md). |
 
 ---
@@ -117,7 +117,7 @@ The table gives one row for each area where the two meet.
 - [How Vultron Addresses Each Provision](provisions.md) — each CVD-related provision of the CRA, and what a Vultron participant does about it.
 - [Concept mapping](concept_mapping.md) — each CRA concept, its Vultron counterpart, and the granularity of the match.
 - [Coverage differences](coverage.md) — concepts that only the CRA or only Vultron has.
-- [CRA profile](profile.md) — the CRA as a profile over Vultron's desiderata and timing measures.
+- [EU CRA Profile](profile.md) — the CRA as a profile over Vultron's desiderata and timing measures.
 - [Proposals](proposals.md) — the changes that Vultron could make, each with its reason and its cost if nothing changes.
 - [Conclusions](conclusion.md) — what the comparison shows, and the issues that track the follow-up work.
 - [Standards Crosswalks](../iso_crosswalks/index.md) — the other crosswalks of Vultron against related standards.
