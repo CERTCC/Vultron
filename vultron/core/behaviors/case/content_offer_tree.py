@@ -208,8 +208,8 @@ def create_case_content_offer_received_tree(
     commit: nothing is recorded, nothing is answered, and the refusal notice
     names each missing state (CM-34-017).  An ambiguous reference (a
     ``public_not_disclosing`` one tagged ``exploit``) never reaches the
-    tree: it fails to parse at the inbox edge (CM-34-015).  An admitted reference changes no
-    case state (RSH-07-001).
+    tree: it fails to parse at the inbox edge (CM-34-015).  An admitted
+    reference changes no case state (RSH-07-001).
 
     Only an active participant of the case may offer it content: the
     declared sender rule's guard refuses anyone else before anything is
