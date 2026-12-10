@@ -948,21 +948,28 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      The source pairs of the carried-over rules MUST equal the pairs of
-      `CS_ACTION_RULES`, less the pair that initiates the Vulnerabilities
-      Equities Process.
+      Each pattern and action pair of `CS_ACTION_RULES`, less the pair that
+      initiates the Vulnerabilities Equities Process, MUST be carried over by
+      an authored rule or recorded in code as covered by the desiderata that
+      its removed rules name.
     rationale: >-
-      The CS action rules are held equal to the legacy test oracle over the 32
-      valid compound states (CSB-17-001). An authored table that drops or adds
-      a source pair would give advice that the oracle no longer checks. The
-      Vulnerabilities Equities Process is a US government policy, not a step of
-      the protocol, so its rule does not carry over.
+      The legacy oracle checks the CS action rules (CSB-17-001), so a pair
+      neither carried over nor recorded would be advice that nothing checks.
+      An expectation that a desideratum ordering already states tells a
+      reader nothing new, so it is removed and recorded, and the docs show
+      the record (#7287). The Vulnerabilities Equities Process is a US
+      government policy, not a step of the protocol, so its rule does not
+      carry over.
     verification: >-
-      A test compares the set of source pairs that the carried-over authored
-      rules record with the set of pattern and action pairs that
-      `CS_ACTION_RULES` holds, less `INITIATE_VEP_USGOV` at `vfdpx.`, and
-      asserts they are equal, and that no two authored rules hold the same
-      source, pattern, roles and action.
+      `test/measure/action_rules/test_covered.py::test_each_source_pair_is_carried_over_or_covered_less_the_vep_pair`
+      asserts that the source pairs the authored rules record, together with
+      the pairs the covered rules record, equal the pattern and action pairs
+      that `CS_ACTION_RULES` holds, less `INITIATE_VEP_USGOV` at `vfdpx.`;
+      `test/measure/action_rules/test_model.py::test_no_two_authored_rules_hold_the_same_source_pattern_roles_and_action`
+      asserts that no two authored rules hold the same source, pattern, roles
+      and action, and
+      `test/measure/action_rules/test_covered.py::test_a_covered_rule_is_a_carried_over_expectation_with_desiderata`
+      that a covered rule names a desideratum and records its source pair.
     stories:
     - story_2026_106
   - id: SHD-05-008
@@ -972,7 +979,8 @@ groups:
     - ADR-0235
     statement: >-
       This codebase MUST provide one command that rebuilds the authored rules
-      table and the expectations page from the authored rules.
+      table, the covered rules table and the expectations page from the
+      authored and covered rules.
     rationale: >-
       A person who edits the pages by hand could hide a failed expectation. One
       command makes the pages follow the rules and the goal-by-goal judgement.
@@ -987,9 +995,9 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      A check MUST fail when the committed authored rules table or expectations
-      page differ from what the command builds from the current rules and case
-      advice.
+      A check MUST fail when the committed authored rules table, covered rules
+      table or expectations page differ from what the command builds from the
+      current rules and case advice.
     relationships:
     - rel_type: depends_on
       spec_id: SHD-05-008
@@ -1458,6 +1466,36 @@ groups:
       asserts each failure is flagged on the page with the issue it cites, and
       `test/measure/action_rules/test_expectations.py::test_a_failure_that_cites_an_open_issue_passes_and_is_listed`
       asserts a cited failure is among the listed results.
+  - id: SHD-05-044
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      The option of each rule recorded as covered MUST meet, or move to a
+      higher zone, each desideratum the rule names at one valid position of
+      one vendor at least, and fail the expectation check at none.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-006
+    - rel_type: depends_on
+      spec_id: SHD-05-041
+    rationale: >-
+      The check keeps running on the record, so a change to case advice that
+      breaks the claim fails the suite, and the rule goes back into the
+      authored table. Whether a rule also adds a role, a condition or a
+      reason that the orderings lack is a person's judgement, so the code
+      checks only the desiderata. A rule that cites an open blind-spot issue
+      is never covered: its failure is a known gap, not a repetition.
+    verification: >-
+      `test/measure/action_rules/test_covered.py::test_each_covered_rule_is_covered_by_the_desiderata_it_names`
+      asserts each covered rule's results meet, or move to a higher zone,
+      each named desideratum somewhere and fail nowhere;
+      `test/measure/action_rules/test_covered.py::test_a_rule_that_fails_or_never_shows_a_desideratum_is_not_covered`
+      asserts a failure, and a named desideratum that no position checks,
+      each make a rule not covered, and
+      `test/measure/action_rules/test_covered.py::test_a_covered_rule_is_a_carried_over_expectation_with_desiderata`
+      asserts a rule citing a blind-spot issue is refused.
 - id: SHD-06
   title: Action Rules on the Page
   specs:

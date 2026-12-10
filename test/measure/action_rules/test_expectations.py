@@ -52,6 +52,8 @@ from vultron.measure.action_rules import (
     check_case,
     check_expectation,
     check_expectations,
+    covered_results,
+    covered_rules,
     expectation_results,
     expectations,
     suite_failures,
@@ -151,12 +153,14 @@ def test_an_expectation_meets_or_raises_each_named_desideratum_in_play() -> (
     None
 ):
     """Deploying the fix with a report accepted and nothing public raises
-    every deployment desideratum it names."""
-    rule = _expectation(
-        lambda r: (
-            r.action == "cs.fix_is_deployed" and r.roles == {CVDRole.VENDOR}
-        )
-    )
+    every deployment desideratum it names: a rule the desiderata cover, so
+    it is checked from the covered record (SHD-05-044)."""
+    (rule,) = [
+        c.rule
+        for c in covered_rules()
+        if c.rule.action == "cs.fix_is_deployed"
+        and c.rule.roles == {CVDRole.VENDOR}
+    ]
     result = check_expectation(
         rule, _prefix_at(RM.ACCEPTED, CS.VFdpxa, EM.NONE)
     )
@@ -194,16 +198,19 @@ def test_a_named_desideratum_already_settled_is_shown_and_not_checked() -> (
         (NO_DESIDERATUM, lambda r: r.action == "rm.close"),
         (TERMS_GOAL_CHECK, lambda r: r.preference is not None),
         (NO_JOINT_STEP, lambda r: r.action == "cs.fix_is_ready"),
-        (ALL_SETTLED, lambda r: r.action == "cs.fix_is_ready"),
+        (ALL_SETTLED, lambda r: r.action == "em.accept"),
+        (ALL_SETTLED, lambda r: r.action == "cs.fix_is_deployed"),
     ],
 )
 @pytest.mark.spec("SHD-05-041")
 def test_each_unchecked_result_says_why(
     reason: str, found: Callable[[AuthoredRule], bool]
 ) -> None:
+    """Each reason, from the authored expectations or the covered rules,
+    which the same check checks (SHD-05-044)."""
     unchecked = [
         r
-        for r in expectation_results()
+        for r in (*expectation_results(), *covered_results())
         if found(r.rule) and r.outcome is Outcome.NOT_CHECKED
     ]
     assert any(r.reason == reason for r in unchecked)

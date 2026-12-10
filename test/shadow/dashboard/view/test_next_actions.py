@@ -32,6 +32,7 @@ from test.measure.history.builders import (
 from vultron.measure.action_rules import (
     MatchStatus,
     case_positions,
+    covered_rules,
     expectations,
     good_practices,
     matching_practices,
@@ -113,6 +114,20 @@ def test_no_expectation_is_listed_and_no_rule_drops_an_option(
     assert [e.option for e in with_all if e.kind == OPTION] == _own_options(
         standing, BUILT_VENDOR
     )
+
+
+@pytest.mark.spec("SHD-06-010")
+@pytest.mark.parametrize("participant", [BUILT_VENDOR, BUILT_OWNER])
+def test_the_rules_the_desiderata_cover_change_no_next_actions(
+    standing: StandingRecord, participant: str
+) -> None:
+    """The rules removed from the authored table because the desiderata
+    already state them were expectations, so passing them back in as
+    practices leaves each participant's list as it is (#7287)."""
+    every = (*good_practices(), *(c.rule for c in covered_rules()))
+    assert view.participant_next_actions(
+        standing, participant, every
+    ) == view.participant_next_actions(standing, participant)
 
 
 @pytest.mark.spec("SHD-06-010")

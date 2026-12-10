@@ -12,7 +12,8 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 
-"""The action-rule model and the authored table (ADR-0235, SHD-05-001 to SHD-05-006)."""
+"""The action-rule model and the authored table (ADR-0235, SHD-05-001 to SHD-05-006;
+the carry-over of each source pair is in test_covered.py)."""
 
 from typing import Any
 
@@ -27,7 +28,7 @@ from test.measure.action_rules.builders import (
 from test.measure.history.builders import VENDOR, two_vendors_ledger
 from vultron.core.scoring.potential_actions import Actions
 from vultron.core.states.cs import CS
-from vultron.core.states.cs_actions import CS_ACTION_RULES, CSPattern
+from vultron.core.states.cs_actions import CSPattern
 from vultron.core.states.em import EM, EM_TRANSITIONS, EM_Trigger
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -357,21 +358,6 @@ def test_every_carried_action_is_mapped_or_changes_no_state() -> None:
 
 
 # --- SHD-05-006, SHD-05-022: the carry-over ---
-
-
-@pytest.mark.spec("SHD-05-006")
-def test_the_source_pairs_are_the_cs_action_rules_less_the_vep_pair() -> None:
-    expected = {
-        (rule.pattern, action)
-        for rule in CS_ACTION_RULES
-        for action in rule.actions
-    } - {("vfdpx.", Actions.INITIATE_VEP_USGOV)}
-    carried = {
-        (rule.source.pattern, rule.source.action)
-        for rule in authored_rules()
-        if rule.source is not None
-    }
-    assert carried == expected
 
 
 @pytest.mark.spec("SHD-05-006")
