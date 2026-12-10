@@ -33,10 +33,13 @@ A hand edit fails that check.
 
 A test in the unit suite checks the other files in the directory against the generated layers.
 It parses every Turtle file under `ontology/`, and names the file and line of each file that does not parse.
+A file in another RDF format, such as `.rdf` or `.jsonld`, fails, because the check reads only Turtle.
 It fails when a file that the write command does not generate names a term in `https://certcc.github.io/Vultron/ns#` that no generated layer declares.
 It also fails when such a file declares a term again that a generated layer declares.
+It also fails on an IRI that is close to that namespace but not in it, such as one with `http`, a `/` in place of the `#`, or other letter case, unless the IRI names the ontology or one of its layers.
 The same rule applies to each mapping set of an outside system: a tab-separated file under `ontology/<system>/` in the Simple Standard for Sharing Ontological Mappings (SSSOM).
 A mapping onto a term that was renamed or removed then fails.
+A mapping set also fails when it cannot be read, when a row has an empty `subject_id` or `object_id`, or when a row uses a prefix that its `curie_map` does not declare.
 No outside system has a mapping set yet.
 
 ## The 2024 files
