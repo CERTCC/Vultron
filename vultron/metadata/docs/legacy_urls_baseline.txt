@@ -455,6 +455,14 @@ reference/codebase/index.md
 reference/configuration.md
 reference/conformance_matrix.md
 reference/conventions.md
+reference/cra_crosswalk/_cra_sources.md
+reference/cra_crosswalk/concept_mapping.md
+reference/cra_crosswalk/conclusion.md
+reference/cra_crosswalk/coverage.md
+reference/cra_crosswalk/overview.md
+reference/cra_crosswalk/profile.md
+reference/cra_crosswalk/proposals.md
+reference/cra_crosswalk/provisions.md
 reference/csaf_crosswalk/_csaf_version.md
 reference/csaf_crosswalk/concept_mapping.md
 reference/csaf_crosswalk/conclusion.md
