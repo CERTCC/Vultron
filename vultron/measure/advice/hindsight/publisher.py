@@ -77,7 +77,7 @@ BOUND: frozenset[PublisherStanding] = frozenset(
 
 class OwnPublication(BaseModel):
     """A participant's own statement that it made the vul public,
-    deliberately (ADR-0236, part 2).
+    deliberately (SHD-09-027, ADR-0236).
 
     Fields:
         publisher: The participant whose own status states it.

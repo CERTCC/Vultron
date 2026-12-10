@@ -174,7 +174,7 @@ def _broken_embargo(
     publisher: str,
 ) -> NarrativeMark:
     """The mark of a bound publisher's own deliberate publication: bad,
-    whatever the advice (ADR-0236, part 3).
+    whatever the advice (SHD-09-028, ADR-0236).
 
     The line names the publisher's own option of the advice that makes the
     publication, when the advice is open and lists it one, and no option
