@@ -69,8 +69,9 @@ def _settled_by_history[E: Hashable](
     (:attr:`.OrderingQuery.given_orderings`): the history has left the
     scope, so it neither meets nor breaks the query.  ``False`` once it
     breaks some ordering while every scope ordering's left side has
-    occurred (``None`` while a later step may still leave the scope): the ordering's ``after`` came
-    while no event of its left side had (ADR-0227), or, for an ordering
+    occurred (``None`` while a later step may still leave the scope):
+    the ordering's ``after`` came while no event of its left side had
+    (ADR-0227), or, for an ordering
     scoped to histories holding its left side, the left side came after
     ``after`` (ADR-0229).  ``True`` once every ordering's left side, and
     every scope ordering's, has occurred, so none can break any more.
