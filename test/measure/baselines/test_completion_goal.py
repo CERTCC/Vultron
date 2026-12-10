@@ -243,6 +243,19 @@ def test_a_history_outside_the_scope_settles_nothing() -> None:
     assert settled_by_history(query, [frozenset("c")]) is None
 
 
+@pytest.mark.spec("CEH-10-006")
+def test_a_break_before_the_scope_is_entered_settles_nothing_yet() -> None:
+    """A query ordering broken while a scope ordering is still undecided
+    is not yet a break: a later step may leave the scope, and the answer
+    never turns from broken to out of scope."""
+    query = OrderingQuery(
+        (Ordering("c", "d"),), given_orderings=(Ordering("a", "b"),)
+    )
+    assert settled_by_history(query, [frozenset("d")]) is None
+    assert settled_by_history(query, [frozenset("d"), frozenset("b")]) is None
+    assert settled_by_history(query, [frozenset("d"), frozenset("a")]) is False
+
+
 def test_joined_queries_keep_each_scope_after_every_ordering() -> None:
     first = OrderingQuery(
         (Ordering("a", "b"),), given_orderings=(Ordering("x", "y"),)

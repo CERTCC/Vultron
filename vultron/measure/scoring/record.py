@@ -78,6 +78,7 @@ from vultron.measure.history import (
     CaseEventHistory,
     EventKind as RecordKind,
     holds_deployer_role,
+    roles_at,
 )
 from vultron.measure.sequences import CaseStateSequence, Placement
 
@@ -280,11 +281,10 @@ def vendor_deploys(history: CaseEventHistory, participant: str) -> bool:
     """Whether *participant* also deploys: it holds the Deployer role where
     the history ends, so the history reads its deployment (CEH-04-004) and
     its own deployment is one of its completion events (ADR-0229)."""
-    roles: tuple[str, ...] = ()
-    for record in history.participant_roles:
-        if record.participant == participant:
-            roles = record.roles
-    return holds_deployer_role(roles)
+    records = history.participant_roles
+    end = max((record.log_index for record in records), default=0)
+    held = roles_at(records, end).get(participant)
+    return held is not None and holds_deployer_role(held.roles)
 
 
 def joint_state_problems(paths: Iterable[VendorPath]) -> list[str]:

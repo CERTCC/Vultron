@@ -100,7 +100,6 @@ from vultron.measure.baselines.desiderata import (
 from vultron.measure.baselines.equivalence import (
     CONTESTED,
     Implication,
-    every_scope_desideratum,
     implications,
     scope_desiderata,
 )
@@ -226,7 +225,6 @@ __all__ = [
     "desiderata_values",
     "completion_query",
     "desideratum_by_notation",
-    "every_scope_desideratum",
     "fits_vendor",
     "expected_change",
     "expected_counts",

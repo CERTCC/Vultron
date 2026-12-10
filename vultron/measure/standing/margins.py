@@ -236,7 +236,10 @@ def desideratum_margin(
     the completion goal's is the time from its latest completion event to
     the close.  An ordering whose scope is the histories holding its first
     event reads only its second event as not seen, since the first may
-    never occur.  Any unknown ordering makes the margin unknown.
+    never occur.  Any unknown ordering makes the margin unknown.  A
+    desideratum whose scope of orderings the recorded events break, as
+    where the public learned of the vul before the vendor, is not seen:
+    it no longer applies, so it has no margin (CEH-10-006).
 
     Raises:
         ValueError: *desideratum* orders an event the history does not
@@ -244,6 +247,8 @@ def desideratum_margin(
             interval query refuses its ends or *as_of*.
     """
     notation = desideratum.notation
+    if _left_scope(events, desideratum, participant):
+        return DesideratumMargin(notation=notation, form=MarginForm.NOT_SEEN)
     margins: list[DesideratumMargin] = []
     ends: set[EventKind] = set()
     for ordering in desideratum.query.orderings:
@@ -267,6 +272,31 @@ def desideratum_margin(
         margins.append(margin)
     own = tuple(entry for entry in missing if entry.kind in ends)
     return _binding(notation, margins).model_copy(update={"missing": own})
+
+
+def _left_scope(
+    events: Sequence[CaseEvent], desideratum: Desideratum, participant: str
+) -> bool:
+    """Whether *events* break one of *desideratum*'s scope orderings: its
+    second event is recorded, and its first is not recorded before it, or,
+    for a strict ordering, is not recorded in an earlier entry."""
+    for ordering in desideratum.query.given_orderings:
+        before, after = ordering.single
+        late = first_recorded_end(
+            events, recorded_end(after.kind), participant
+        )
+        if late is None:
+            continue
+        early = first_recorded_end(
+            events, recorded_end(before.kind), participant
+        )
+        if (
+            early is None
+            or early > late
+            or (ordering.strict and early == late)
+        ):
+            return True
+    return False
 
 
 def _binding(
@@ -386,7 +416,7 @@ def desiderata_margins(
     as_of: datetime,
     unobservable: AbstractSet[CaseEventKind] = frozenset(),
     missing: Sequence[MissingEntry] = (),
-    deployer: bool = False,
+    deployer: bool,
 ) -> tuple[DesideratumMargin, ...]:
     """*participant*'s margin for each desideratum of a vendor's scope, in
     the order of :func:`~vultron.measure.baselines.scope_desiderata`, the

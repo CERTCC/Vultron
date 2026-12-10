@@ -161,7 +161,7 @@ def desiderata_standing(
     scope: ScopeScore | UnscoredScope,
     unobservable: frozenset[CSEvent] = frozenset(),
     *,
-    deployer: bool = False,
+    deployer: bool,
 ) -> tuple[DesideratumStanding, ...]:
     """Each desideratum of a vendor's scope and its status, in the order of
     :func:`~vultron.measure.baselines.scope_desiderata`; *deployer* is

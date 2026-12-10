@@ -104,3 +104,17 @@ def fits_vendor(desideratum: Desideratum, deployer: bool) -> bool:
     """Whether *desideratum* is one of a vendor's, given whether the vendor
     also deploys (:attr:`Desideratum.deployer`)."""
     return desideratum.deployer is None or desideratum.deployer is deployer
+
+
+def process_models_desideratum(
+    notation: str,
+    theme: Theme,
+    query: Query,
+    scope: str = "",
+    model: ModelName = ModelName.ONE_VENDOR,
+    deployer: bool | None = None,
+) -> Desideratum:
+    """A desideratum the process models added (:attr:`Origin.PROCESS_MODELS`)."""
+    return Desideratum(
+        notation, theme, model, query, Origin.PROCESS_MODELS, scope, deployer
+    )

@@ -199,10 +199,3 @@ def scope_desiderata(deployer: bool = False) -> tuple[Desideratum, ...]:
         for d in (*ORIGINAL, *EXTENDED)
         if d not in CONTESTED and fits_vendor(d, deployer)
     )
-
-
-def every_scope_desideratum() -> frozenset[Desideratum]:
-    """Every desideratum of some vendor's scope, deploying or not."""
-    return frozenset(scope_desiderata(False)) | frozenset(
-        scope_desiderata(True)
-    )

@@ -322,7 +322,7 @@ def test_a_complete_history_settles_every_desideratum() -> None:
     goal is met, its fix already ready; the case's completion goal waits
     for the embargo's exit, which may still follow a close, so it is still
     in play."""
-    statuses = desiderata_standing(_walked("VFDPXA"))
+    statuses = desiderata_standing(_walked("VFDPXA"), deployer=False)
     assert {s.status for s in _originals(statuses)} == {DesideratumStatus.MET}
     by_notation = {s.notation: s.status for s in statuses}
     completion = by_notation.pop(_COMPLETION)
@@ -332,7 +332,7 @@ def test_a_complete_history_settles_every_desideratum() -> None:
 
 
 def test_an_empty_history_leaves_every_desideratum_in_play() -> None:
-    statuses = _originals(desiderata_standing(_walked("")))
+    statuses = _originals(desiderata_standing(_walked(""), deployer=False))
     assert {s.status for s in statuses} == {DesideratumStatus.IN_PLAY}
     assert [(s.before, s.after) for s in statuses][:2] == [
         ((EventKind.D,), EventKind.P),
@@ -345,8 +345,8 @@ def test_a_desideratum_over_an_unobservable_event_is_unknown() -> None:
     """``VFDPXA`` meets or breaks every desideratum; with D unobservable,
     each that orders D is unknown and the rest keep their status."""
     scope = _walked("VFDPXA")
-    seen = desiderata_standing(scope)
-    unseen = desiderata_standing(scope, frozenset({CSEvent.D}))
+    seen = desiderata_standing(scope, deployer=False)
+    unseen = desiderata_standing(scope, frozenset({CSEvent.D}), deployer=False)
     for before, after in zip(seen, unseen, strict=True):
         if EventKind.D in (*after.before, after.after):
             assert after.status is DesideratumStatus.UNKNOWN
@@ -358,9 +358,9 @@ def test_no_unobservable_event_leaves_every_status_as_the_score_reads() -> (
     None
 ):
     scope = _walked("VP")
-    assert desiderata_standing(scope, frozenset()) == desiderata_standing(
-        scope
-    )
+    assert desiderata_standing(
+        scope, frozenset(), deployer=False
+    ) == desiderata_standing(scope, deployer=False)
 
 
 @pytest.mark.parametrize("scenario", _SCENARIOS)
@@ -408,7 +408,7 @@ def test_a_finished_case_settles_its_report_handling_desiderata() -> None:
 def test_an_unwalked_vendor_leaves_every_desideratum_unscored() -> None:
     """The twelve take chance from the walk too (ADR-0234), so no
     desideratum keeps a status the walk did not read."""
-    statuses = desiderata_standing(_NOT_WALKED)
+    statuses = desiderata_standing(_NOT_WALKED, deployer=False)
     assert {s.status for s in statuses} == {DesideratumStatus.UNSCORED}
 
 
@@ -423,7 +423,9 @@ def test_an_extended_desideratum_over_an_unobservable_event_is_unknown() -> (
     assert isinstance(vendor.scope, ScopeScore)
     statuses = {
         s.notation: s.status
-        for s in desiderata_standing(vendor.scope, frozenset({CSEvent.F}))
+        for s in desiderata_standing(
+            vendor.scope, frozenset({CSEvent.F}), deployer=False
+        )
     }
     assert statuses[r"$\evF_i \prec \evExOwn$"] is DesideratumStatus.UNKNOWN
     assert statuses[r"$\evAc_i \prec \evF_i$"] is DesideratumStatus.UNKNOWN
@@ -436,7 +438,9 @@ def test_an_unobservable_event_reads_unknown_even_with_no_walk() -> None:
     a walk reads the vendor, so it wins over unscored."""
     statuses = {
         s.notation: s.status
-        for s in desiderata_standing(_NOT_WALKED, frozenset({CSEvent.F}))
+        for s in desiderata_standing(
+            _NOT_WALKED, frozenset({CSEvent.F}), deployer=False
+        )
     }
     assert statuses[r"$\evF_i \prec \evExOwn$"] is DesideratumStatus.UNKNOWN
     assert statuses[r"$\evAc_i \prec \evF_i$"] is DesideratumStatus.UNKNOWN
@@ -453,13 +457,13 @@ def test_a_score_with_a_part_missing_is_refused() -> None:
         end=vendor.scope.embargo, embargo=vendor.scope.embargo
     )
     with pytest.raises(ValueError, match="has no term for"):
-        desiderata_standing(partial)
+        desiderata_standing(partial, deployer=False)
 
 
 def test_publication_before_the_fix_breaks_what_it_precedes() -> None:
     by_order = {
         ("".join(s.before) + s.after): s.status
-        for s in desiderata_standing(_walked("VP"))
+        for s in desiderata_standing(_walked("VP"), deployer=False)
     }
     assert by_order["VP"] is DesideratumStatus.MET
     assert by_order["FP"] is DesideratumStatus.BROKEN
@@ -559,7 +563,10 @@ def test_a_report_closed_as_invalid_breaks_its_report_handling_desiderata() -> (
     (maintainer, 2026-12-09, #7204).  ``F_i ≺ Ex_own`` is broken too: an
     embargo could still exit on its own terms, and no fix will be ready."""
     scope = _scored(_INVALID_CLOSED)
-    statuses = {s.notation: s.status for s in desiderata_standing(scope)}
+    statuses = {
+        s.notation: s.status
+        for s in desiderata_standing(scope, deployer=False)
+    }
     terms = {t.notation: t for t in (*scope.end.terms, *scope.embargo.terms)}
     for notation in _REPORT_HANDLING:
         assert statuses[notation] is DesideratumStatus.BROKEN
@@ -581,7 +588,10 @@ def test_publication_after_an_invalid_close_breaks_what_it_came_before() -> (
     once public, and its score still counts that scope never entered as
     met (ADR-0182)."""
     scope = _scored([*_INVALID_CLOSED, Event(EventKind.P)])
-    statuses = {s.notation: s.status for s in desiderata_standing(scope)}
+    statuses = {
+        s.notation: s.status
+        for s in desiderata_standing(scope, deployer=False)
+    }
     terms = {t.notation: t for t in (*scope.end.terms, *scope.embargo.terms)}
     for notation in (r"$\evVa_i \prec \evP$", r"$\evAc_i \prec \evP$"):
         assert statuses[notation] is DesideratumStatus.BROKEN
@@ -608,7 +618,10 @@ def test_a_fix_ready_before_any_embargo_meets_its_exit_desideratum() -> None:
             Event(EventKind.F, 1),
         ]
     )
-    statuses = {s.notation: s.status for s in desiderata_standing(scope)}
+    statuses = {
+        s.notation: s.status
+        for s in desiderata_standing(scope, deployer=False)
+    }
     (held,) = (
         t
         for t in scope.embargo.terms
@@ -629,7 +642,10 @@ def test_publication_before_validation_breaks_the_acceptance_desiderata() -> (
     and the score loses each in full, as every report is held to them
     (#7204).  ``Ac_i ≺ X`` and ``Ac_i ≺ A`` are still in play."""
     scope = _scored([Event(EventKind.V, 1), Event(EventKind.P)])
-    statuses = {s.notation: s.status for s in desiderata_standing(scope)}
+    statuses = {
+        s.notation: s.status
+        for s in desiderata_standing(scope, deployer=False)
+    }
     terms = {t.notation: t for t in (*scope.end.terms, *scope.embargo.terms)}
     for notation in (r"$\evAc_i \prec \evP$", r"$\evVa_i \prec \evP$"):
         assert statuses[notation] is DesideratumStatus.BROKEN
@@ -698,7 +714,10 @@ def test_the_report_handling_status_and_score_agree_off_the_valid_path() -> (
         [Event(EventKind.V, 1), Event(EventKind.P)],
     ):
         scope = _scored(steps)
-        statuses = {s.notation: s.status for s in desiderata_standing(scope)}
+        statuses = {
+            s.notation: s.status
+            for s in desiderata_standing(scope, deployer=False)
+        }
         seen |= _assert_report_handling_agrees(scope, statuses)
     assert seen == {DesideratumStatus.BROKEN, DesideratumStatus.IN_PLAY}
 

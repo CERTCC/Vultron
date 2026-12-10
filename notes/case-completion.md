@@ -37,7 +37,7 @@ relevant_packages:
 # Case Completion: When a Close Is Good
 
 The measures judge a close by what comes after it (ADR-0229, CEH-12). The
-vendor's goal is two desiderata in `vultron/measure/baselines/desiderata.py`:
+vendor's goal is two desiderata in `vultron/measure/baselines/completion.py`:
 `VENDOR_OWN_COMPLETION` (or `DEPLOYER_OWN_COMPLETION`) and `PUBLIC_COMPLETION`;
 every other close is judged in `vultron/measure/preferences/completion.py`.
 
@@ -127,7 +127,8 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
   always reaches, so that close is already broken by P. The path preference reads
   only the embargo in force at the close.
 - **A new completion event is one more scoped ordering** (CEH-10-005), so the
-  standing, margin and advice readers take it with no change.
+  standing, margin and advice readers take it with no change. A margin out of the
+  scope of orderings is not seen, as the standing reads "no longer applies".
 - **A case score still credits a scope never entered as met** (ADR-0182), so a
   public-first case scores the case's part as met, and an unaware vendor's case
   score on it falls when the vendor is told. Advice reads conditional values and

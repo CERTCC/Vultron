@@ -153,7 +153,7 @@ def test_an_unwalked_vendor_reads_not_scored_and_its_tally_counts_them() -> (
     rows = view.desiderata_rows(
         [unwalked],
         NAMES,
-        {VENDOR: desiderata_margins([], VENDOR, as_of=_AS_OF)},
+        {VENDOR: desiderata_margins([], VENDOR, as_of=_AS_OF, deployer=False)},
     )
     by_code = {row["Events"]: row["Vendor"] for row in rows}
     assert (

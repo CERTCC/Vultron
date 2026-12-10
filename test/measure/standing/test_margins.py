@@ -21,6 +21,7 @@ from vultron.core.models.embargo_termination import TerminationCauseKind
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines import (
+    DEPLOYER_OWN_COMPLETION,
     PUBLIC_COMPLETION,
     Desideratum,
     Event,
@@ -236,7 +237,7 @@ def test_an_exit_of_another_cause_is_no_exit_on_its_own_terms() -> None:
 
 
 def test_every_desideratum_of_a_vendors_scope_has_a_margin() -> None:
-    margins = desiderata_margins([], VENDOR, as_of=_at(0))
+    margins = desiderata_margins([], VENDOR, as_of=_at(0), deployer=False)
     assert [m.notation for m in margins] == [
         d.notation for d in scope_desiderata()
     ]
@@ -400,11 +401,17 @@ def _close(log_index: int) -> CaseEvent:
     return _event(EventKind.REPORT_CLOSED, log_index, participant=VENDOR)
 
 
+def _vendor_aware(log_index: int) -> CaseEvent:
+    return _event(CSEvent.V, log_index, participant=VENDOR)
+
+
 def test_the_completion_goal_measures_its_latest_event_to_the_close() -> None:
     """The binding ordering is the latest completion event's: the close
     came 2 hours after public awareness, its last completion event."""
     margin = _margin(
-        [_fix(1), _public(3), _close(5)], PUBLIC_COMPLETION, as_of_hours=6
+        [_vendor_aware(0), _fix(1), _public(3), _close(5)],
+        PUBLIC_COMPLETION,
+        as_of_hours=6,
     )
     assert (margin.form, margin.length) == (
         MarginForm.MARGIN,
@@ -412,9 +419,81 @@ def test_the_completion_goal_measures_its_latest_event_to_the_close() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("events", "desideratum"),
+    [
+        pytest.param(
+            [
+                _vendor_aware(0),
+                _public(1),
+                _exit(4, TerminationCauseKind.END_TIME_REACHED),
+            ],
+            PUBLIC_COMPLETION,
+            id="public-then-exit",
+        ),
+        pytest.param(
+            [
+                _vendor_aware(0),
+                _exit(1, TerminationCauseKind.END_TIME_REACHED),
+                _public(4),
+            ],
+            PUBLIC_COMPLETION,
+            id="exit-then-public",
+        ),
+        pytest.param(
+            [_fix(1), _event(CSEvent.D, 4, participant=VENDOR)],
+            DEPLOYER_OWN_COMPLETION,
+            id="fix-then-deployment",
+        ),
+    ],
+)
+def test_the_binding_ordering_is_the_one_with_the_smallest_margin(
+    events: list[CaseEvent], desideratum: Desideratum
+) -> None:
+    """Of two measured orderings before the close, the later first event
+    binds, whichever ordering it belongs to: the close came 2 hours after
+    the event at hour 4 and 5 hours after the one at hour 1."""
+    margin = _margin([*events, _close(6)], desideratum, as_of_hours=7)
+    assert (margin.form, margin.length) == (
+        MarginForm.MARGIN,
+        timedelta(hours=2),
+    )
+
+
+@pytest.mark.spec("CEH-10-006")
+@pytest.mark.parametrize(
+    ("events", "applies"),
+    [
+        pytest.param([_vendor_aware(1), _public(2)], True, id="vendor-first"),
+        pytest.param([_public(1), _vendor_aware(2)], False, id="public-first"),
+        pytest.param([_public(1)], False, id="vendor-never-recorded"),
+    ],
+)
+def test_a_completion_goal_out_of_its_scope_has_no_margin(
+    events: list[CaseEvent], applies: bool
+) -> None:
+    """Where the public learned of the vul no later than the vendor, the
+    public part of the goal no longer applies, so it has no margin to show
+    beside the standing's "no longer applies"."""
+    margin = _margin([*events, _close(4)], PUBLIC_COMPLETION, as_of_hours=5)
+    assert (margin.form is MarginForm.MARGIN) is applies
+    if not applies:
+        assert margin.form is MarginForm.NOT_SEEN
+
+
+def test_a_tie_with_public_awareness_is_out_of_the_scope() -> None:
+    """The scope is strict: a vendor aware in the entry that makes the vul
+    public did not learn first."""
+    events = [_vendor_aware(1), _public(1), _close(4)]
+    margin = _margin(events, PUBLIC_COMPLETION, as_of_hours=5)
+    assert margin.form is MarginForm.NOT_SEEN
+
+
 def test_a_completion_event_after_the_close_gives_a_negative_margin() -> None:
     margin = _margin(
-        [_fix(1), _close(3), _public(7)], PUBLIC_COMPLETION, as_of_hours=8
+        [_vendor_aware(0), _fix(1), _close(3), _public(7)],
+        PUBLIC_COMPLETION,
+        as_of_hours=8,
     )
     assert (margin.form, margin.length) == (
         MarginForm.MARGIN,
@@ -431,7 +510,11 @@ def test_a_close_with_no_completion_event_yet_is_not_seen() -> None:
 
 
 def test_an_open_completion_goal_is_bounded_by_its_latest_event() -> None:
-    margin = _margin([_fix(1), _public(3)], PUBLIC_COMPLETION, as_of_hours=9)
+    margin = _margin(
+        [_vendor_aware(0), _fix(1), _public(3)],
+        PUBLIC_COMPLETION,
+        as_of_hours=9,
+    )
     assert (margin.form, margin.length) == (
         MarginForm.AT_LEAST,
         timedelta(hours=6),

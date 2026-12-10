@@ -48,6 +48,7 @@ from vultron.measure.baselines.catalog import (
     Query,
     Theme,
     fits_vendor,
+    process_models_desideratum as _extended,
 )
 from vultron.measure.baselines.completion import (
     DEPLOYER_OWN_COMPLETION,
@@ -161,19 +162,6 @@ ORIGINAL: tuple[Desideratum, ...] = tuple(
 """The twelve original desiderata, each for vendor 1 of the one-vendor model."""
 
 _EVERY_VENDOR = "every vendor, each scored alone"
-
-
-def _extended(
-    notation: str,
-    theme: Theme,
-    query: Query,
-    scope: str = "",
-    model: ModelName = ModelName.ONE_VENDOR,
-) -> Desideratum:
-    """A desideratum the process models added (:attr:`Origin.PROCESS_MODELS`)."""
-    return Desideratum(
-        notation, theme, model, query, Origin.PROCESS_MODELS, scope
-    )
 
 
 _E_ONLY = (

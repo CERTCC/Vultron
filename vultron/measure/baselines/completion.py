@@ -22,11 +22,9 @@ before the public, so that the close's need for awareness earns no credit.
 from collections.abc import Iterable
 
 from vultron.measure.baselines.catalog import (
-    Desideratum,
-    ModelName,
-    Origin,
     Query,
     Theme,
+    process_models_desideratum as _extended,
 )
 from vultron.measure.baselines.joint import Event, EventKind
 from vultron.measure.baselines.walk import Ordering, OrderingQuery
@@ -34,21 +32,6 @@ from vultron.measure.baselines.walk import Ordering, OrderingQuery
 _K = EventKind
 _V, _F, _D = Event(_K.V, 1), Event(_K.F, 1), Event(_K.D, 1)
 _P, _EX, _C = Event(_K.P), Event(_K.EXIT), Event(_K.CLOSED, 1)
-
-
-def _extended(
-    notation: str, query: Query, scope: str, deployer: bool | None = None
-) -> Desideratum:
-    """A Handling desideratum of the one-vendor model the process models added."""
-    return Desideratum(
-        notation,
-        Theme.HANDLING,
-        ModelName.ONE_VENDOR,
-        query,
-        Origin.PROCESS_MODELS,
-        scope,
-        deployer,
-    )
 
 
 VENDOR_OWN_COMPLETION_EVENTS: tuple[Event, ...] = (_F,)
@@ -125,6 +108,7 @@ _OWN_SCOPE = (
 
 VENDOR_OWN_COMPLETION = _extended(
     r"$\evF_i \prec \evC_i$",
+    Theme.HANDLING,
     completion_query(VENDOR_OWN_COMPLETION_EVENTS, _C),
     f"{_OWN_SCOPE}, for a vendor that does not deploy",
     deployer=False,
@@ -139,6 +123,7 @@ also deploys.
 
 DEPLOYER_OWN_COMPLETION = _extended(
     r"$\evF_i, \evD_i \prec \evC_i$",
+    Theme.HANDLING,
     completion_query(DEPLOYER_OWN_COMPLETION_EVENTS, _C),
     f"{_OWN_SCOPE}, for a vendor that also deploys",
     deployer=True,
@@ -147,6 +132,7 @@ DEPLOYER_OWN_COMPLETION = _extended(
 
 PUBLIC_COMPLETION = _extended(
     r"$\evP, \evEx \prec \evC_i$",
+    Theme.HANDLING,
     completion_query(PUBLIC_COMPLETION_EVENTS, _C, (VENDOR_LEARNED_FIRST,)),
     f"{_OWN_SCOPE}, in cases where the vendor learned of the vul before the"
     " public",

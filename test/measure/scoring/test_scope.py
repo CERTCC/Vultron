@@ -989,7 +989,7 @@ def test_a_public_that_learned_first_leaves_the_case_completion_goal() -> None:
     assert (public.entered, public.settled) == (0, None)
     (status,) = [
         s.status
-        for s in desiderata_standing(_extended(vendor))
+        for s in desiderata_standing(_extended(vendor), deployer=False)
         if s.notation == PUBLIC_COMPLETION.notation
     ]
     assert status is DesideratumStatus.NO_LONGER_APPLIES
