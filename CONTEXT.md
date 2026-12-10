@@ -316,8 +316,9 @@ event no participant of the case chooses under an embargo it agreed to, such as 
 exploit; and not graded, a state change the advice does not grade, such as a consent
 answer, or one with no advice open before it. Every narrative line has a mark. The vul
 becoming public is chance, since the ledger cannot tell a publication from a leak,
-unless the publisher states it, or after an embargo that ended on its own terms, when it
-is graded as a participant's publication.
+unless the publisher states that it published on purpose (bad when it was bound by the
+embargo, still chance when it was not), or after an embargo that ended on its own terms,
+when it is graded as a participant's publication.
 *Avoid*: rating, score, verdict (a mark grades one step, never the case); not a move
 (every line is an activity the ledger records); best, good, sub-optimal (the retired
 band grades); no change (a neutral step changes the case, just not the states the advice
@@ -479,8 +480,9 @@ it makes no option, one option, or several (such as an EM and a PEC option).
 
 **Authored action rule**:
 An action rule a person writes: the claim that its action serves the desiderata it
-names. Each is a good practice, an expectation, or a terms-goal rule that the terms
-check judges (ADR-0230, ADR-0235).
+names. Each is a good practice or an expectation; an expectation that names the terms
+goal is a terms-goal rule, which the terms check judges in place of the expectation
+check (ADR-0230, ADR-0235).
 *Avoid*: manual rule, hand rule
 
 **Rule disagreement**:

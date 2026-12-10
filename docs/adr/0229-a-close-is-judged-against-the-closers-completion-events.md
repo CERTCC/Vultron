@@ -76,7 +76,7 @@ The decision has five parts.
    Attacks after the case's deployers deployed add no information: the case cannot know every deployer, so "every deployer in the case deployed" is already a known fact, and it never shows that every deployer installed the fix.
 5. **An action rule may claim that its action breaks no goal.**
    This extends the expectations of [ADR-0235](0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md), which claim only that an option meets or improves the odds of the desiderata they name.
-   A close once the work is done moves no desideratum, so an expectation that it serves one fails.
+   A close once the work is done moves no desideratum, so an expectation that it serves one still in play fails.
    So a close rule claims that its action breaks the completion goal nowhere it matches.
    The expectation check judges that claim on the named desideratum's own move: the claim holds where the option neither breaks the desideratum nor raises the risk to it, and fails where it does.
 

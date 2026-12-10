@@ -1,9 +1,9 @@
 ---
 status: accepted-provisional
 status_override: >-
-  Revision 3 edited in place (maintainer, #7125: "amend ADR-0226, ADR-0228 and
-  ADR-0230 where a rule depends on authored rules compared with bands"): the
-  terms-goal rules sit beside ADR-0235's goal-by-goal case advice.
+  Revision 3 edited in place for #7125, whose approach asks to "amend ADR-0226,
+  ADR-0228 and ADR-0230 where a rule depends on authored rules compared with
+  bands": the terms-goal rules sit beside ADR-0235's goal-by-goal case advice.
 date: 2026-12-03
 created: 2026-12-03
 updated: 2026-12-10
@@ -117,7 +117,7 @@ A test works through several open proposals: accepting the one that ends earlies
 
 - Good, because it marks the decision itself, at the moment it is made.
 - Good, because it reads only facts the ledger already records.
-- Bad, because it is a second kind of goal beside the case-advice desiderata, which the action-rule comparison must handle.
+- Bad, because it is a second kind of goal beside the case-advice desiderata, which the case shadow tool must check apart from the expectations.
 
 ### The after-the-case duration ratio is the only terms measure
 

@@ -5,9 +5,9 @@ status_override: >-
   asked whether a yes "also approves editing it in place to describe one three-valued field
   instead of 'two fields', with its revision number bumped", the maintainer answered "yes,
   but the middle value needs to be public_not_disclosing or something similar to make it
-  clear which is which" (2026-12-09, PR #7172). Revision 3 edited in place (maintainer,
-  #7125: "amend ADR-0226, ADR-0228 and ADR-0230 where a rule depends on authored rules
-  compared with bands"): case advice judges goal by goal (ADR-0235).
+  clear which is which" (2026-12-09, PR #7172). Revision 3 edited in place for #7125,
+  whose approach asks to "amend ADR-0226, ADR-0228 and ADR-0230 where a rule depends on
+  authored rules compared with bands": case advice judges goal by goal (ADR-0235).
 date: 2026-12-03
 created: 2026-12-03
 updated: 2026-12-10

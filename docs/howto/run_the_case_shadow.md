@@ -193,7 +193,7 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   Each rule is judged on the terms mark of the decision it names made from the point you look at, read from the case's own dates, under **Option** and **Who**: an agreement (✅) when the mark is good, a rule disagreement (⚠️) when it is bad, and the mark in **Note**.
   A misplaced rule (⚠️) names an action whose option the state machines do not allow there, or that the rule's roles may not take.
   A warning above the table counts the flagged rows; neither the rule nor the mark is ground truth, so you judge which one is wrong.
-- **Rules with no mark**, a closed group below the terms-goal rules, lists each such rule that has no terms mark, with the reason under **Why no mark**: its decision is not made from this point (➖ unscored rule), or the reading holds no dates to judge it by (❔ undecided).
+- **Rules with no mark**, a closed group below the terms-goal rules, lists each such rule that has no terms mark, with the reason under **Why no mark**: the terms check gives its decision no mark, or that decision is not made from this point (➖ unscored rule), or the reading holds no dates to judge it by (❔ undecided).
   The other authored rules are good practices, under **Next actions**, and expectations, which [Expectations and Good Practices](../topics/measuring_cvd/expectations_and_good_practices.md) checks.
 - **Path preferences** shows how the case reached where it stands, as the measures read it; the page works out none of it.
   **Embargo Invites** lists, for each participant, the embargo invitations it answered, those that timed out at their deadline, and those that the Case Owner's close timed out first.
@@ -213,7 +213,7 @@ The tool reads each line from the ledger; nobody writes it by hand.
 
 - **#** is the entry's log index.
 - **Hindsight** marks every line: it grades the step the entry took against the case advice that was open just before it, as the table after this list shows.
-- **Hindsight note** names the option the mark graded, and says why a line is neutral, chance, or not graded.
+- **Hindsight note** names the option the mark graded, and says why a line is bad, neutral, chance, or not graded.
 - **Hindsight goals** judges the step goal by goal, for a line marked not beaten or beaten, as the paragraphs after the table describe.
 - **Time** is the time the actor's activity claims, and **Committed** shows the Case Manager's commit stamp only where it differs.
 - **Actor**, **Activity** and **Object** name who acted, the phrase for the entry's semantic type, and what the activity names.
@@ -266,7 +266,7 @@ A desideratum that no longer applies after the step is not a loss, so no list ho
 A 👎 bad line, a ➖ neutral line, a 🎲 chance line and a 🔘 not graded line keep their marks and reasons and have no **Hindsight goals**.
 
 To see whether a better option was open earlier, pick a narrative line in **Show the case as it stood just after**, above the scoreboard.
-The scoreboard then shows the case as it stood just after that entry: its states and their maps, its participants and their tabs, its desiderata, its case advice, its terms-goal rules, and its path preferences, worked out from the entries up to that line only.
+The scoreboard then shows the case as it stood just after that entry: its states and their maps, its participants and their tabs, its desiderata, its case advice, its next actions, its terms-goal rules, and its path preferences, worked out from the entries up to that line only.
 A note above the scoreboard names the entry, and the case narrative still lists every entry.
 A point before a missing entry has a standing, even when the whole ledger shows the missing entry instead.
 Pick **Now** to see where the case stands at its last entry again.

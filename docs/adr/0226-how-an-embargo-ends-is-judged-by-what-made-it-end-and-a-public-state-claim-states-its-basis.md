@@ -9,9 +9,10 @@ status_override: >-
   their observations of the world. Those observations are valid information."
   Revision 6 edited in place (maintainer, 2026-12-08, #6898: "revise in
   place"): a breach is one fact of the case, with each participant's
-  perspective on it. Revision 7 edited in place (maintainer, #7125: "amend
-  ADR-0226, ADR-0228 and ADR-0230 where a rule depends on authored rules
-  compared with bands"): the rules read case advice goal by goal (ADR-0235).
+  perspective on it. Revision 7 edited in place for #7125, whose approach asks
+  to "amend ADR-0226, ADR-0228 and ADR-0230 where a rule depends on authored
+  rules compared with bands": the rules read case advice goal by goal
+  (ADR-0235).
 date: 2026-12-03
 created: 2026-12-03
 updated: 2026-12-10
@@ -128,7 +129,7 @@ The decision has seven parts.
    The allowance is a protocol default of 24 hours, documented as a parameter.
    The goal is a path preference, because the chance models hold no time, so case advice does not judge it against chance.
    The authored action rules that end the embargo once P, X or A is seen name this goal as their reason.
-   The goal is not one of case advice's desiderata, so the expectation check leaves these rules not checked, with that reason.
+   The goal is not one of case advice's desiderata, so these rules name no desideratum, and the expectation check leaves them not checked for that reason.
 7. **Observed attacks should end the embargo, but a case may declare them and keep it.**
    A public vul leaves an embargo nothing to protect, and a public exploit implies public awareness, so a case that declares P or X has no active embargo.
    Attacks can be observed while the vul is not public, so A does not imply P and does not make the embargo moot.

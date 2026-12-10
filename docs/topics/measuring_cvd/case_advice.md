@@ -333,8 +333,9 @@ Some lines grade no option:
 
 - **Bad** marks a participant's own deliberate publication while an embargo it had agreed to was in force ([ADR-0236](../../adr/0236-a-public-state-basis-states-whether-it-was-made-public-on-purpose-and-a-publishers-own-deliberate-publication-is-graded-as-its-choice.md)).
 - **Chance** marks an event that no participant of the case chooses under an embargo it agreed to: an exploit made public, attacks observed, or the public becoming aware of the vul.
-  A publication that its publisher states it made on purpose is chance only when the publisher had not agreed to the embargo in force.
-  With no embargo in force, such a publication is graded as the publisher's own option.
+  A publication that its publisher states it made on purpose is also chance when the publisher had not agreed to the embargo in force.
+  With no embargo in force, such a publication is graded by the publisher's own options only: one that no open option of the publisher makes is not graded.
+  Public awareness with or after a public exploit is chance, whatever any participant states.
   Public awareness after an embargo that ended on its own terms, with no exploit public before it, is graded as a participant's publication.
 - **Not graded** marks a change that the advice does not grade, and it gives the reason, such as a change to a participant's embargo consent alone.
 - **Neutral** marks a line whose entry changes no state, such as a note, or an option that keeps every state.

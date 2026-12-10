@@ -74,7 +74,7 @@ built yet.
   case cannot know every deployer (ADR-0229).
 - **A close rule claims that it breaks no goal.** Reason: a close after the work
   is done moves no desideratum, so an expectation that it meets or improves the
-  odds of one fails (ADR-0235). The new claim is judged on the named
+  odds of one still in play fails (ADR-0235). The new claim is judged on the named
   desideratum's own move: one that neither breaks it nor raises the risk to it
   agrees, and one that does disagrees. It extends the expectation's single
   "serves" claim.
