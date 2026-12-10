@@ -28,7 +28,9 @@ from vultron.measure.action_rules.model import (
     Roles,
     RulePattern,
     SourcePair,
+    defense_goals,
 )
+from vultron.measure.action_rules.options import ACTION_OPTIONS
 
 
 def carry(
@@ -63,6 +65,22 @@ def carry(
     )
 
 
+def carry_defense(
+    source: str,
+    source_action: Actions,
+    *,
+    reason: str = "Defense",
+    em: frozenset[EM] | None = None,
+) -> AuthoredRule:
+    """The pair *source*, *source_action*, a publication of a mitigation or a
+    detection, naming the desiderata its defense option's fact serves
+    (ADR-0228, :func:`~.model.defense_goals`)."""
+    served = defense_goals(ACTION_OPTIONS[source_action])
+    return carry(
+        source, source_action, reason=reason, em=em, desiderata=served
+    )
+
+
 def split_at_p(
     source: str,
     source_action: Actions,
@@ -87,4 +105,4 @@ def split_at_p(
     return before, after
 
 
-__all__ = ["carry", "split_at_p"]
+__all__ = ["carry", "carry_defense", "split_at_p"]

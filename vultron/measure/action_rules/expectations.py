@@ -58,11 +58,13 @@ from vultron.measure.action_rules.kinds import (
     resolve_action,
 )
 from vultron.measure.action_rules.model import (
-    DEFENSE_OPTION_EVENTS,
     AuthoredRule,
     MatchStatus,
     Position,
     case_advice_desiderata,
+)
+from vultron.measure.action_rules.options import (
+    DEFENSE_OPTION_EVENTS,
 )
 from vultron.measure.action_rules.results import CONSENT_UNDECIDED
 from vultron.measure.action_rules.walk import (

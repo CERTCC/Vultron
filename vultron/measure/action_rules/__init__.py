@@ -86,16 +86,9 @@ from vultron.measure.action_rules.kinds import (
     rule_kind,
 )
 from vultron.measure.action_rules.model import (
-    ACTION_OPTIONS,
     ANY_ROLE,
-    DEFENSE_OPTION_EVENTS,
-    DETECTION_PUBLICATIONS,
-    MITIGATION_PUBLICATIONS,
-    NO_STATE_ACTIONS,
-    SCORED_MACHINES,
     AuthoredRule,
     ConsentReading,
-    Machine,
     MatchStatus,
     PatternMatch,
     Position,
@@ -106,14 +99,23 @@ from vultron.measure.action_rules.model import (
     cs_action_pairs,
     defense_goals,
     desideratum_name,
-    machine_of,
-    option_names,
-    trigger_of,
 )
 from vultron.measure.action_rules.numbering import (
     RuleNumbers,
     rule_label,
     rule_number,
+)
+from vultron.measure.action_rules.options import (
+    ACTION_OPTIONS,
+    DEFENSE_OPTION_EVENTS,
+    DETECTION_PUBLICATIONS,
+    MITIGATION_PUBLICATIONS,
+    NO_STATE_ACTIONS,
+    SCORED_MACHINES,
+    Machine,
+    machine_of,
+    option_names,
+    trigger_of,
 )
 from vultron.measure.action_rules.results import (
     CONSENT_UNDECIDED,

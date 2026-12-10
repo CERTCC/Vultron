@@ -56,13 +56,15 @@ from vultron.measure.action_rules.grouping import (
 )
 from vultron.measure.action_rules.kinds import RuleKind, rule_kind
 from vultron.measure.action_rules.model import (
-    ACTION_OPTIONS,
     AuthoredRule,
     RulePattern,
     action_words,
     case_advice_desiderata,
 )
 from vultron.measure.action_rules.numbering import RuleNumbers, rule_label
+from vultron.measure.action_rules.options import (
+    ACTION_OPTIONS,
+)
 from vultron.measure.action_rules.walk import (
     walk_position,
     walk_prefixes,
