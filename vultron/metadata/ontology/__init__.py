@@ -20,8 +20,9 @@ committed file differs from a fresh generation.  The package splits:
   namespaces every layer uses;
 - :mod:`~vultron.metadata.ontology.layer` — :class:`GeneratedLayer`, the
   record one layer registers, and :func:`declared_terms`;
-- one module per layer: :mod:`~vultron.metadata.ontology.wire_terms` and
-  :mod:`~vultron.metadata.ontology.semantic_types`;
+- one module per layer: :mod:`~vultron.metadata.ontology.wire_terms`,
+  :mod:`~vultron.metadata.ontology.semantic_types` and
+  :mod:`~vultron.metadata.ontology.state_machines`;
 - :mod:`~vultron.metadata.ontology.sync` — :data:`GENERATED_LAYERS`, the
   entry file ``ontology/vultron.ttl``, the Protégé catalog, and the write
   and in-sync check over all of them;

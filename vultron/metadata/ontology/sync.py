@@ -43,7 +43,11 @@ from rdflib.namespace import OWL, RDF, RDFS
 
 from vultron.metadata.base import repo_root
 from vultron.metadata.generated_files import stale_paths, write_generated
-from vultron.metadata.ontology import semantic_types, wire_terms
+from vultron.metadata.ontology import (
+    semantic_types,
+    state_machines,
+    wire_terms,
+)
 from vultron.metadata.ontology.layer import (
     ONTOLOGY_DIRECTORY,
     ONTOLOGY_IRI,
@@ -60,6 +64,7 @@ from vultron.metadata.ontology.turtle import new_graph, render_turtle
 GENERATED_LAYERS: tuple[GeneratedLayer, ...] = (
     wire_terms.LAYER,
     semantic_types.LAYER,
+    state_machines.LAYER,
 )
 
 #: The entry file: imports every layer.
