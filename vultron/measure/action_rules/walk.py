@@ -102,7 +102,10 @@ def open_desiderata(prefix: CasePrefix) -> tuple[str, ...]:
         name
         for name, desideratum in case_advice_desiderata().items()
         if settled_by_history(desideratum.query, prefix.history) is None
-        and not left_scope(desideratum.query, prefix.history)
+        and not (
+            desideratum.query.given_orderings
+            and left_scope(desideratum.query, prefix.history)
+        )
     )
 
 
