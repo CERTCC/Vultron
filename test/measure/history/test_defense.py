@@ -676,3 +676,50 @@ def test_only_a_defensive_fact_names_who_offered_its_reference() -> None:
             committed_at=datetime.fromisoformat(stamp(7)),
             offered_by=VENDOR,
         )
+
+
+@pytest.mark.spec("CEH-04-035")
+def test_an_accept_carrying_no_offer_names_no_offerer() -> None:
+    """An ``Accept`` whose object is a bare id, or an offer naming no
+    reference, leaves the admitted reference with no offerer."""
+    ledger = _ledger()
+    reference = case_reference(
+        "urn:uuid:ref-m", "mitigation", visibility="public_not_disclosing"
+    )
+    ledger.add("accept_case_reference_offer", "Accept", CM, "urn:uuid:o-1")
+    ledger.add(
+        "accept_case_reference_offer",
+        "Accept",
+        CM,
+        {"id": "urn:uuid:o-2", "type": "Offer", "actor": VENDOR},
+    )
+    add_reference(ledger, reference)
+
+    history = ledger.history()
+
+    assert [e.offered_by for e in history.of_kind(*DEFENSIVE_KINDS)] == [
+        None,
+        None,
+    ]
+
+
+@pytest.mark.spec("CEH-04-035")
+def test_evidence_the_case_manager_relays_names_no_offerer() -> None:
+    """A case status is the CASE_MANAGER's, so its evidence names no
+    participant that brought it."""
+    ledger = _ledger()
+    reference = case_reference(
+        "urn:uuid:ref-relayed", "signature", visibility="public_disclosing"
+    )
+    publish(
+        ledger,
+        "Pxa",
+        bases=[
+            {"signal": "P", "madePublicBy": "SENDER", "evidence": [reference]}
+        ],
+    )
+    add_reference(ledger, reference)
+
+    (published,) = ledger.history().of_kind(EventKind.DETECTION_PUBLISHED)
+
+    assert published.offered_by is None
