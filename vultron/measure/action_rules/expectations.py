@@ -18,9 +18,9 @@ matches, its option meets or improves the odds of the desiderata it names.
 At each valid position of one vendor (:func:`~.walk.walk_prefixes`) that
 its pattern matches, or, for a rule with a PEC part, each such position
 where the vendor is invited to answer the embargo's terms
-(:func:`~.walk.consent_walk_points`, #6677), :func:`check_expectation` judges its option with
-:func:`~vultron.measure.advice.judge_option` on every desideratum of the
-case, and reads each desideratum the rule names:
+(:func:`~.walk.consent_walk_points`, #6677), :func:`check_expectation`
+judges its option with :func:`~vultron.measure.advice.judge_option` on
+every desideratum of the case, and reads each desideratum the rule names:
 
 * a named desideratum still **in play** where the case stands is checked: the
   option passes it when it meets it or moves it to a higher zone

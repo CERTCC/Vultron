@@ -394,7 +394,7 @@ def test_a_consent_entry_with_two_answers_or_a_closed_row_is_not_graded() -> (
         )
 
 
-@pytest.mark.spec("SHD-09-031")
+@pytest.mark.spec("SHD-09-019")
 def test_an_answer_with_no_advice_before_it_says_why_it_is_not_graded() -> (
     None
 ):

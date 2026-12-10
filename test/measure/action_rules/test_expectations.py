@@ -274,7 +274,6 @@ def test_a_rise_inside_a_zone_does_not_pass_and_a_higher_zone_does() -> None:
         verdict(rule, [_goal(None, DesideratumStatus.MET)])
 
 
-@pytest.mark.spec("SHD-05-003", "SHD-05-041")
 @pytest.mark.spec("SHD-05-045")
 def test_consent_points_are_only_at_a_proposal_and_hold_the_owners_row() -> (
     None
@@ -293,6 +292,7 @@ def test_consent_points_are_only_at_a_proposal_and_hold_the_owners_row() -> (
             walk_consent(em)
 
 
+@pytest.mark.spec("SHD-05-003", "SHD-05-041")
 def test_a_pattern_that_reads_consent_is_undecided_at_a_walk() -> None:
     """A walk of the chance model holds no consent state, so an expectation
     whose pattern reads one is undecided there, says why, and fails no

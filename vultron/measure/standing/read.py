@@ -76,7 +76,10 @@ from vultron.measure.standing.model import (
     StandingGap,
     StandingRecord,
 )
-from vultron.measure.standing.options import CSOption, EMOption, RMOption
+from vultron.measure.standing.options import (
+    CSOption,
+    StepOption,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -146,7 +149,7 @@ def _changes(
 
 
 def _unobservable_reason(
-    option: RMOption | CSOption | EMOption,
+    option: StepOption,
     outcomes: Outcomes,
     unobservable: frozenset[CSEvent],
 ) -> str | None:
@@ -177,9 +180,7 @@ def _unobservable_reason(
     )
 
 
-def _unscored_option(
-    option: RMOption | CSOption | EMOption, reason: str
-) -> ScoredOption:
+def _unscored_option(option: StepOption, reason: str) -> ScoredOption:
     """*option* with *reason* in place of a number, as
     :func:`scored_option` gives it; an option that keeps its state needs no
     reason."""
@@ -191,7 +192,7 @@ def _unscored_option(
 def scored_option(
     prefix: CasePrefix | None,
     numbers: dict[str, int],
-    option: RMOption | CSOption | EMOption,
+    option: StepOption,
     unobservable: frozenset[CSEvent] = frozenset(),
 ) -> ScoredOption:
     """*option* with each vendor's change in expected outcome, if it has one.
@@ -221,7 +222,7 @@ def scored_option(
 
 def _options_of(
     standing: ParticipantStanding,
-) -> tuple[RMOption | CSOption | EMOption, ...]:
+) -> tuple[StepOption, ...]:
     """Every option *standing* allows, RM first, then CS, then EM."""
     return (*standing.rm_options, *standing.cs_options, *standing.em_options)
 

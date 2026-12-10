@@ -22,6 +22,8 @@ and no embargo start while the Case Owner's own row refuses the proposal
 (MSM-07-037, :mod:`vultron.measure.baselines.answers`).
 """
 
+from typing import overload
+
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
@@ -83,6 +85,18 @@ def joint_options(
     """
     model = case_model(len(prefix.state.vendors))
     return answer_model(model).joint_steps(prefix.state, row)
+
+
+@overload
+def open_options(
+    prefix: CasePrefix, consent: None = None
+) -> tuple[Step[JointState, Event], ...]: ...
+
+
+@overload
+def open_options(
+    prefix: CasePrefix, consent: CaseConsent
+) -> tuple[Option, ...]: ...
 
 
 def open_options(

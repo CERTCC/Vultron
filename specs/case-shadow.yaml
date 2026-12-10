@@ -2249,11 +2249,15 @@ groups:
     statement: >-
       An entry that changes only a participant's embargo consent, as that
       participant's own answer to an embargo Invite open before it, MUST be
-      graded against the options open before it.
+      graded against the options open before it. SHD-09-019 takes precedence.
     rationale: >-
       A participant's answer to its own open Invite is an option of the case
       advice (SHD-03-026), so the advice can grade it; any other consent-only
       entry is not graded (SHD-09-031).
+    see_also:
+    - spec_id: SHD-09-019
+      reason: >-
+        The no-advice rule that takes precedence over this one.
     verification: >-
       `test/measure/advice/test_consent_options.py::test_an_owners_own_answer_to_an_open_invite_is_graded`
       asserts the grade of an own answer,
@@ -2279,10 +2283,9 @@ groups:
       or an answer to a row that was not open is no single option of the case
       advice, so there is nothing to grade it by.
     verification: >-
-      `test/measure/advice/test_consent_options.py::test_a_consent_entry_no_open_answer_makes_is_not_graded`,
-      `test/measure/advice/test_consent_options.py::test_a_consent_entry_with_two_answers_or_a_closed_row_is_not_graded`
+      `test/measure/advice/test_consent_options.py::test_a_consent_entry_no_open_answer_makes_is_not_graded`
       and
-      `test/measure/advice/test_consent_options.py::test_an_answer_with_no_advice_before_it_says_why_it_is_not_graded`
+      `test/measure/advice/test_consent_options.py::test_a_consent_entry_with_two_answers_or_a_closed_row_is_not_graded`
       assert each such entry is not graded, with its reason, and
       `test/measure/advice/test_hindsight.py::test_a_step_that_changes_only_consent_is_not_graded_and_reads_no_point`
       asserts an entry recording no answer reads no point.
@@ -2351,7 +2354,8 @@ groups:
       No advice is open before the case's first entry, nor after a gap in the
       ledger, such as a missing entry. A grade there would rest on nothing. An
       entry that changes no such state is neutral or not graded without any
-      advice (SHD-09-010, SHD-09-016).
+      advice (SHD-09-010, SHD-09-031). A participant's own answer to an open
+      Invite is graded (SHD-09-016), so with no advice before it, it is not.
     see_also:
     - spec_id: SHD-09-012
       reason: >-
@@ -2368,7 +2372,10 @@ groups:
       `test/measure/advice/test_hindsight.py::test_an_entry_after_a_missing_entry_has_no_advice_to_be_graded_by`
       assert the mark at the first entry and after a missing entry, and
       `test/measure/advice/test_hindsight.py::test_the_gap_reason_names_every_hole`
-      asserts the note names each gap.
+      asserts the note names each gap, and
+      `test/measure/advice/test_consent_options.py::test_an_answer_with_no_advice_before_it_says_why_it_is_not_graded`
+      asserts an own answer to an Invite after a gap, or with no advice
+      before it, is not graded and says why.
     stories:
     - story_2026_105
   - id: SHD-09-020

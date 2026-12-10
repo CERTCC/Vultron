@@ -314,7 +314,11 @@ class PECOption(BaseModel):
         return self
 
 
-type AllowedOption = RMOption | CSOption | EMOption | PECOption
+type StepOption = RMOption | CSOption | EMOption
+"""An RM, CS or EM option: one the joint model takes as a step
+(:func:`~vultron.measure.standing.joint.joint_step`)."""
+
+type AllowedOption = StepOption | PECOption
 """Any option the state machines allow a participant: an RM, CS, EM or
 PEC option."""
 
