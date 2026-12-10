@@ -103,7 +103,7 @@ def test_a_file_that_does_not_parse_is_named_with_its_line(
         "ontology/system/worse.owl": 1,
         "ontology/tag.ttl": None,
     }
-    assert "ontology/bad.ttl:3:" in str(raised.value)
+    assert "ontology/bad.ttl:3:21 " in str(raised.value)
 
 
 @pytest.mark.spec("VM-11-015")
@@ -373,6 +373,46 @@ def test_a_syntax_fault_is_located_from_its_offset() -> None:
     lacks its ``.``; the offset into the parsed text does not."""
     fault = BadSyntax("", 7, "a\nb\nxyz", 6, "why")
     assert _bad_syntax_position(fault) == (3, 3)
+
+
+@pytest.mark.spec("VM-11-015")
+def test_a_fault_at_the_end_of_the_input_is_placed_after_the_last_text() -> (
+    None
+):
+    """rdflib gives offset -1 for a fault at the end of the input; the
+    position is just past the last non-blank character, never negative."""
+    fault = BadSyntax("", 7, "a .\nb c d\n\n", -1, "why")
+    assert _bad_syntax_position(fault) == (2, 6)
+
+
+@pytest.mark.spec("VM-11-015")
+def test_a_file_ending_without_its_dot_is_named_at_its_end(
+    tmp_path: Path,
+) -> None:
+    _plant(
+        tmp_path, "blank-end.ttl", _PREFIXES + "vultron:A rdfs:label 'a'\n\n"
+    )
+    with pytest.raises(MetadataLoadErrors) as raised:
+        parse_ontology(tmp_path)
+    assert [(f.line, f.column) for f in raised.value.failures] == [(3, 25)]
+
+
+@pytest.mark.spec("VM-11-015")
+def test_a_fault_rdflib_crashes_on_is_named_with_the_other_files(
+    tmp_path: Path,
+) -> None:
+    """rdflib raises IndexError or AttributeError, not BadSyntax, for some
+    bad input; the check still names every failing file (EH-07-001)."""
+    _plant(tmp_path, "no-newline.ttl", _PREFIXES + "vultron:A rdfs:label 'a'")
+    _plant(tmp_path, "variable.ttl", _PREFIXES + "vultron:A rdfs:label ?x .\n")
+    _plant(tmp_path, "bad.ttl", _PREFIXES + "vultron:A rdfs:label\n")
+    with pytest.raises(MetadataLoadErrors) as raised:
+        parse_ontology(tmp_path)
+    assert {f.path for f in raised.value.failures} == {
+        "ontology/no-newline.ttl",
+        "ontology/variable.ttl",
+        "ontology/bad.ttl",
+    }
 
 
 @pytest.mark.spec("VM-11-015")

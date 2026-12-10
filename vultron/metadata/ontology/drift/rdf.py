@@ -106,6 +106,16 @@ def parse_turtle(path: Path, root: Path | None = None) -> Graph:
         raise MetadataLoadError(
             f"not valid Turtle: {exc}", path=shown
         ) from exc
+    except (IndexError, AttributeError) as exc:
+        # rdflib's Turtle parser crashes with these on some bad input, not
+        # BadSyntax: a last statement with no ``.`` and no newline reads
+        # past the text (IndexError), and a ``?x`` variable reaches N3-only
+        # code (AttributeError).  The call is the parse alone, so the file
+        # is named rather than the check stopping (VM-11-015, EH-07-001).
+        raise MetadataLoadError(
+            f"not valid Turtle: rdflib failed with {type(exc).__name__}: {exc}",
+            path=shown,
+        ) from exc
     return graph
 
 
@@ -117,13 +127,16 @@ def _bad_syntax_position(exc: BadSyntax) -> tuple[int, int | None]:
     the position is counted from the parsed text and the fault's offset in
     it, which the exception keeps only as private attributes.  The text is
     kept as UTF-8 bytes but the offset counts characters, so the text is
-    decoded before it is cut.  Without the offset, only the line is known.
+    decoded before it is cut.  A fault at the end of the input has offset
+    ``-1``; it is placed just past the last non-blank character, where the
+    missing token belongs.  Without the offset, only the line is known.
     """
     text: object = getattr(exc, "_str", None)
     offset: object = getattr(exc, "_i", None)
     if isinstance(text, bytes) and isinstance(offset, int):
-        before = text.decode("utf-8", errors="replace")[:offset]
-        return before.count("\n") + 1, offset - (before.rfind("\n") + 1) + 1
+        decoded = text.decode("utf-8", errors="replace")
+        before = decoded.rstrip() if offset < 0 else decoded[:offset]
+        return before.count("\n") + 1, len(before) - before.rfind("\n")
     return exc.lines + 1, None
 
 

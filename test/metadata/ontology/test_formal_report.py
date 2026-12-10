@@ -43,8 +43,6 @@ from vultron.semantic_registry import SEMANTIC_REGISTRY
 from vultron.semantic_registry._entry import SemanticEntry
 from vultron.semantic_registry._occasion import Occasion
 
-pytestmark = pytest.mark.spec("VM-11-019")
-
 
 @pytest.fixture(scope="module")
 def ontology() -> Graph:
@@ -69,6 +67,7 @@ def _name(occasion: Occasion) -> str:
     return occasion_iri(occasion).removeprefix(str(VULTRON))
 
 
+@pytest.mark.spec("VM-11-019")
 def test_an_occasion_without_a_shorthand_is_reported_and_one_with_is_not(
     ontology: Graph,
 ) -> None:
@@ -82,6 +81,7 @@ def test_an_occasion_without_a_shorthand_is_reported_and_one_with_is_not(
     assert _name(with_shorthand) not in reported
 
 
+@pytest.mark.spec("VM-11-019")
 def test_removing_an_occasions_shorthand_puts_it_in_the_report() -> None:
     """AC-3: the report follows the shorthand, not the occasion's name."""
     entry = _entry(MessageSemantics.SUBMIT_REPORT)
@@ -99,6 +99,7 @@ def test_removing_an_occasions_shorthand_puts_it_in_the_report() -> None:
         ) is reported
 
 
+@pytest.mark.spec("VM-11-019")
 def test_the_report_groups_every_kind(ontology: Graph) -> None:
     report = items_beyond_formal(ontology)
     assert list(report) == list(ItemKind)
@@ -114,11 +115,13 @@ def test_the_report_groups_every_kind(ontology: Graph) -> None:
     )
 
 
+@pytest.mark.spec("VM-11-019")
 def test_the_dispatcher_fallbacks_are_not_reported(ontology: Graph) -> None:
     reported = _names(ontology, ItemKind.SEMANTIC_TYPE)
     assert MessageSemantics.UNKNOWN.value not in reported
 
 
+@pytest.mark.spec("VM-11-019")
 def test_an_evolved_occasion_says_so(ontology: Graph) -> None:
     items = items_beyond_formal(ontology)[ItemKind.OCCASION]
     fault = next(
@@ -151,6 +154,7 @@ def test_an_unnamed_item_is_refused() -> None:
         items_beyond_formal(graph)
 
 
+@pytest.mark.spec("VM-11-019")
 def test_the_rendered_report_has_a_section_per_kind(ontology: Graph) -> None:
     text = render_report(ontology)
     for kind in ItemKind:
@@ -159,6 +163,7 @@ def test_the_rendered_report_has_a_section_per_kind(ontology: Graph) -> None:
     assert "None." in render_report(Graph())
 
 
+@pytest.mark.spec("VM-11-019")
 def test_an_em_move_sharing_a_formal_moves_ends_is_not_reported(
     ontology: Graph,
 ) -> None:
@@ -175,6 +180,7 @@ def test_an_em_move_sharing_a_formal_moves_ends_is_not_reported(
     assert "EM-transition-PROPOSED-accept-REVISE" in reported
 
 
+@pytest.mark.spec("VM-11-019")
 def test_the_rendered_report_states_its_known_limitation(
     ontology: Graph,
 ) -> None:
