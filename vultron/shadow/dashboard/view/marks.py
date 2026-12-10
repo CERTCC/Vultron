@@ -18,13 +18,11 @@
 Each narrative row
 (:func:`~vultron.shadow.dashboard.view.narrative.narrative_rows`)
 gains its line's hindsight mark beside its log index, as an icon whose shape
-reads without colour, and a note naming the option the mark graded and what it
-adds.  A best, good or sub-optimal mark also takes the shade its layer has on
-its band's legend in the advice it was graded by (:func:`mark_shades`).  A
-line whose option has a band also says, goal by goal, whether an option open
-before it beat its step, what the step gained and lost, and what a trade
-traded for what (:func:`goals_note`, ADR-0235).  No Streamlit call is made
-here; the page lays the rows out.
+reads without colour, and a note naming the option the mark graded or why the
+line grades nothing.  A graded line also says, goal by goal, which option
+open before it beat its step and where, what the step gained and lost, and
+what a trade traded for what (:func:`goals_note`, ADR-0235).  No Streamlit
+call is made here; the page lays the rows out.
 """
 
 from __future__ import annotations
@@ -32,8 +30,6 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.measure.advice import BAND_COLOUR_MAPS
-from vultron.measure.advice.case import AllowedOption
 from vultron.measure.advice.hindsight import (
     BeatingOption,
     GoalChange,
@@ -43,20 +39,18 @@ from vultron.measure.advice.hindsight import (
     owns_state,
 )
 from vultron.measure.history import NarrativeLine
-from vultron.shadow.dashboard.view.bands import option_label
+from vultron.measure.standing import AllowedOption
 from vultron.shadow.dashboard.view.desiderata import ordering_label
-from vultron.shadow.dashboard.view.labels import Row, actor_label
+from vultron.shadow.dashboard.view.labels import Row, actor_label, option_label
 from vultron.shadow.dashboard.view.narrative import narrative_rows
-from vultron.shadow.dashboard.view.shades import Shade, band_legend_shades
 
 #: Each hindsight mark's icon.  No two share a shape, so a mark reads
-#: without its shade, and every line has one (#6888).
+#: by its shape alone, and every line has one (#6888).
 HINDSIGHT_ICONS: Mapping[HindsightMark, str] = {
-    HindsightMark.BEST: "⭐",
-    HindsightMark.GOOD: "👍",
-    HindsightMark.SUB_OPTIMAL: "⚠️",
-    HindsightMark.NEUTRAL: "➖",
+    HindsightMark.NOT_BEATEN: "⭐",
+    HindsightMark.BEATEN: "⚠️",
     HindsightMark.BAD: "👎",
+    HindsightMark.NEUTRAL: "➖",
     HindsightMark.CHANCE: "🎲",
     HindsightMark.NOT_GRADED: "🔘",
 }
@@ -73,14 +67,14 @@ GOALS_COLUMN = "Hindsight goals"
 
 
 def mark_label(mark: NarrativeMark) -> str:
-    """*mark*'s icon and name: ``⭐ best``."""
+    """*mark*'s icon and name: ``⭐ not beaten``."""
     return f"{HINDSIGHT_ICONS[mark.mark]} {mark.mark}"
 
 
 def mark_note(mark: NarrativeMark, names: Mapping[str, str]) -> str:
     """The option *mark* graded, by machine and trigger, with the participant
-    whose state it changes, then what the mark adds, such as that a harm-free
-    option did as well, or why the line grades nothing.
+    whose state it changes, then why the line grades nothing, for a line
+    that grades nothing.
 
     A public-state or embargo option names no participant: it changes the
     case's state, the same step whoever made it.
@@ -163,8 +157,8 @@ def goals_note(mark: NarrativeMark, names: Mapping[str, str]) -> str:
     """*mark*'s goal-by-goal grade, in words: not beaten, or beaten by each
     option that beat it and where; then what the step gained and lost, each
     with its state change; then, for a trade, what it traded for what
-    (:func:`trade_text`).  Empty for a line with no such grade: chance, not
-    graded, or a line whose option has no band."""
+    (:func:`trade_text`).  Empty for a line that grades nothing: neutral,
+    chance or not graded."""
     goals = mark.goals
     if goals is None:
         return ""
@@ -184,27 +178,6 @@ def goals_note(mark: NarrativeMark, names: Mapping[str, str]) -> str:
     if traded:
         parts.append(traded)
     return ". ".join(parts)
-
-
-def mark_shades(marks: Sequence[NarrativeMark]) -> tuple[Shade | None, ...]:
-    """Each mark's shade, in mark order: for a best, good or sub-optimal
-    mark, the shade its layer has on its band's legend in the advice it was
-    graded by (:func:`~vultron.shadow.dashboard.view.band_legend_shades`);
-    ``None`` for every other mark, which no band shades."""
-    shades: list[Shade | None] = []
-    for mark in marks:
-        if (
-            mark.band is None
-            or mark.layer is None
-            or mark.deepest_layer is None
-        ):
-            shades.append(None)
-            continue
-        legend = band_legend_shades(
-            BAND_COLOUR_MAPS[mark.band], mark.deepest_layer
-        )
-        shades.append(legend[mark.layer - 1])
-    return tuple(shades)
 
 
 def marked_narrative_rows(
@@ -249,7 +222,6 @@ __all__ = [
     "goals_note",
     "mark_label",
     "mark_note",
-    "mark_shades",
     "marked_narrative_rows",
     "trade_text",
 ]

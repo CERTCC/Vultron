@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import NamedTuple
 
-from vultron.measure.advice.shifts import CHANCE_EVENTS
+from vultron.measure.advice.options import CHANCE_EVENTS
 from vultron.measure.baselines import Event, EventKind, VendorDesideratum
 from vultron.measure.baselines.values import CasePrefix
 

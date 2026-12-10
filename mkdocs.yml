@@ -199,7 +199,6 @@ nav:
       - Open Questions: 'topics/measuring_cvd/open_questions.md'
       - Chance Values for Path Preferences: 'topics/measuring_cvd/path_preference_chance.md'
       - Can a Chance Model See an Embargo's Protection?: 'topics/measuring_cvd/embargo_protection_chance.md'
-      - 'Superseded: Action Rules Against Option Bands': 'topics/measuring_cvd/action_rules_against_option_bands.md'
       - 'Origins: the 2021 Model':
         - 'topics/measuring_cvd/origins/index.md'
         - Possible Histories: 'topics/measuring_cvd/possible_histories.md'
@@ -517,8 +516,12 @@ plugins:
         topics/future_work/ontology.md: reference/ontology/index.md
         topics/future_work/reward_functions.md: topics/measuring_cvd/origins/reward_criteria_2022.md
         # Expectations and Good Practices replaced the comparison of action rules
-        # with option bands, which stays as a superseded history page (#7132).
+        # with option bands (#7132), and the superseded history page and its
+        # two generated fragments went with the bands (#7125).
+        topics/measuring_cvd/_action_rule_comparison.md: topics/measuring_cvd/expectations_and_good_practices.md
+        topics/measuring_cvd/_generated_action_rules.md: topics/measuring_cvd/expectations_and_good_practices.md
         topics/measuring_cvd/action_rule_comparison.md: topics/measuring_cvd/expectations_and_good_practices.md
+        topics/measuring_cvd/action_rules_against_option_bands.md: topics/measuring_cvd/expectations_and_good_practices.md
         # The Foundations group became Origins: the 2021 Model (#6993).
         topics/measuring_cvd/foundations/index.md: topics/measuring_cvd/origins/index.md
         topics/measuring_cvd/mod_sim.md: topics/measuring_cvd/origins/reward_criteria_2022.md#modeling-and-simulation

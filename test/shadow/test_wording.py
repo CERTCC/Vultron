@@ -19,14 +19,8 @@ from vultron import shadow
 from vultron.measure import standing
 from vultron.measure.action_rules import authored_rules
 from vultron.measure.action_rules.kinds import NO_STATE_CHANGE
-from vultron.measure.advice import (
-    CHANCE_EVENT,
-    DOMINATED_BY_HARM_FREE,
-    HARM_NOTE,
-    HELP_TEXT,
-    KEEPS_EVERY_STATE,
-    hindsight,
-)
+from vultron.measure.advice import hindsight
+from vultron.measure.advice.hindsight import CHANCE_EVENT, KEEPS_EVERY_STATE
 
 
 def _package_dir(module: object) -> Path:
@@ -62,8 +56,8 @@ def _strings(root: Path) -> list[tuple[str, str]]:
     return found
 
 
-#: The standing model's modules, whose reasons an option with no band carries
-#: onto the page and into a hindsight note.
+#: The standing model's modules, whose reasons an option the chance model
+#: holds no step for carries into a hindsight note.
 _STANDING = _package_dir(standing)
 
 
@@ -95,20 +89,8 @@ def test_no_string_the_tool_shows_names_a_move_or_an_issue(root: Path) -> None:
 
 @pytest.mark.parametrize(
     "reason",
-    [
-        CHANCE_EVENT,
-        DOMINATED_BY_HARM_FREE,
-        HARM_NOTE,
-        HELP_TEXT,
-        KEEPS_EVERY_STATE,
-    ],
-    ids=[
-        "chance event",
-        "dominated by harm-free",
-        "harm note",
-        "help text",
-        "keeps every state",
-    ],
+    [CHANCE_EVENT, KEEPS_EVERY_STATE],
+    ids=["chance event", "keeps every state"],
 )
 def test_no_reason_the_advice_shows_names_a_move_or_an_issue(
     reason: str,
@@ -130,7 +112,7 @@ def test_the_guards_catch_a_move_and_an_issue_number() -> None:
     """The patterns are not vacuous: they catch what they look for, and
     leave an identifier and a colour alone."""
     assert MOVE_WORD.search("💬 not a move")
-    assert MOVE_WORD.search("Moves with no band")
+    assert MOVE_WORD.search("Moves with no step")
     assert ISSUE_NUMBER.search("a publication from a leak (#6732).")
     assert not MOVE_WORD.search("move_label")
     assert not MOVE_WORD.search("Could not remove it")

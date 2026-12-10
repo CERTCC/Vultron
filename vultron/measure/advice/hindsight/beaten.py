@@ -39,12 +39,10 @@ desideratum the step leaves with no case to answer, which is no loss.
 
 The options compared are every open option of the case's joint model, as
 the case advice judges them (:func:`judged_point`), not only the steps that the
-listed options of the band advice make: a beating option that no listed
+standing record's listed options make: a beating option that no listed
 option makes is named by its joint event, such as ``F_2``.
 
-These verdicts sit beside the band-based grades of :mod:`.grade`, which stay
-until the new comparison is checked.  Nothing here writes anything
-(CEH-01-002).
+Nothing here writes anything (CEH-01-002).
 """
 
 from __future__ import annotations
@@ -55,7 +53,6 @@ from typing import NamedTuple
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from vultron.measure.advice.case import AllowedOption
 from vultron.measure.advice.goals import (
     GoalJudgment,
     Mark,
@@ -71,6 +68,7 @@ from vultron.measure.advice.judgment import (
 from vultron.measure.baselines import EventKind
 from vultron.measure.baselines.values import CasePrefix
 from vultron.measure.standing import (
+    AllowedOption,
     CasePoint,
     DesideratumStatus,
     NoJointStep,
@@ -335,8 +333,8 @@ def point_goals(
     Args:
         judged: Where the case stood just before the entry, with its open
             options judged (:func:`judged_point`).
-        taken: The option of the case advice the entry made.
-        listed: The options of the case advice there, which name the
+        taken: The open option the entry made.
+        listed: The open options the standing record lists there, which name the
             options that beat the step: the first that makes each joint
             step names it.
 

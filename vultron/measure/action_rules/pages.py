@@ -11,16 +11,11 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """The action rules' generated docs: one command builds them all
-(SHD-05-008, SHD-06-004, SHD-06-005; ADR-0216).
+(SHD-05-008; ADR-0235).
 
-``uv run action-rules-docs --write`` rebuilds four Markdown fragments from
+``uv run action-rules-docs --write`` rebuilds two Markdown fragments from
 the current case advice and the authored table:
 
-* :data:`GENERATED_RULES` — the generated action rules and the conditional
-  verdicts, for the measuring-CVD superseded-history page
-  ``action_rules_against_option_bands.md``;
-* :data:`COMPARISON` — the comparison of the authored rules at every valid
-  position of one vendor, rule by rule, for the same page;
 * :data:`EXPECTATIONS` — each expectation's result at every valid position
   of one vendor its pattern matches, checked against the goal-by-goal
   judgement (SHD-05-041), for the measuring-CVD page
@@ -49,12 +44,6 @@ from vultron.measure.action_rules.expectations import (
     Outcome,
     expectation_results,
 )
-from vultron.measure.action_rules.generated import (
-    ConditionalVerdict,
-    GeneratedRule,
-    conditional_verdicts,
-    generated_rules,
-)
 from vultron.measure.action_rules.grouping import (
     PositionKey,
     distinct_keys,
@@ -70,13 +59,7 @@ from vultron.measure.action_rules.model import (
     case_advice_desiderata,
 )
 from vultron.measure.action_rules.numbering import RuleNumbers, rule_label
-from vultron.measure.action_rules.report import (
-    ComparisonReport,
-    ConditionalOutcome,
-    RuleReport,
-    comparison_report,
-)
-from vultron.measure.action_rules.verdicts import (
+from vultron.measure.action_rules.walk import (
     walk_position,
     walk_prefixes,
 )
@@ -86,12 +69,6 @@ WRITE_COMMAND = "uv run action-rules-docs --write"
 
 ROOT = fragments.ROOT
 """The repository root, which the fragments' paths are relative to."""
-
-GENERATED_RULES = Path("docs/topics/measuring_cvd/_generated_action_rules.md")
-"""The generated rules and the conditional verdicts."""
-
-COMPARISON = Path("docs/topics/measuring_cvd/_action_rule_comparison.md")
-"""The comparison at every valid position of one vendor."""
 
 EXPECTATIONS = Path("docs/topics/measuring_cvd/_action_rule_expectations.md")
 """Each expectation's result at every valid position of one vendor."""
@@ -136,115 +113,6 @@ def _pattern(pattern: RulePattern) -> str:
 
 def _patterns(patterns: Sequence[RulePattern]) -> str:
     return "<br/>".join(_pattern(p) for p in patterns) or _NONE
-
-
-def _position(key: PositionKey) -> str:
-    return f"`{key.cs.name}` · RM {key.rm.name} · EM {key.em.name}"
-
-
-def _role(role: str) -> str:
-    return str(role).upper() if role != "any" else "any"
-
-
-def generated_rules_markdown(
-    rules: Sequence[GeneratedRule], conditionals: Sequence[ConditionalVerdict]
-) -> str:
-    """The generated rules, then the conditional verdicts, as Markdown."""
-    rule_rows = [
-        (
-            f"`{r.option}`",
-            _role(r.role),
-            str(r.band),
-            "forced: happens anyway" if r.forced else "",
-            _patterns(r.patterns),
-        )
-        for r in rules
-    ]
-    conditional_rows = [
-        (f"`{c.option}`", _role(c.role), _position(c.position), c.caveat)
-        for c in conditionals
-    ]
-    return (
-        f"{_header('case advice')}\n"
-        "### Generated rules\n\n"
-        f"{_table(('Option', 'Role', 'Band', 'Forced', 'Positions'), rule_rows)}"
-        "\n\n### Conditional verdicts\n\n"
-        f"{_table(('Option', 'Role', 'Position', 'Band by history'), conditional_rows)}\n"
-    )
-
-
-def _conditional_rows(
-    report: RuleReport, conditionals: Iterable[ConditionalOutcome]
-) -> list[tuple[str, ...]]:
-    return [
-        (
-            rule_label(report.number),
-            report.rule.roles_label,
-            report.rule.action_label,
-            ("⚠️ " if c.flagged else "") + c.caveat,
-            _position(c.position),
-        )
-        for c in conditionals
-    ]
-
-
-def _result_rows(
-    reports: Iterable[RuleReport], flagged_only: bool
-) -> list[tuple[str, ...]]:
-    rows: list[tuple[str, ...]] = []
-    for report in reports:
-        for span in report.spans:
-            if flagged_only and not span.outcome.flagged:
-                continue
-            flag = "⚠️ " if span.outcome.flagged else ""
-            rows.append(
-                (
-                    rule_label(report.number),
-                    report.rule.roles_label,
-                    report.rule.action_label,
-                    flag + span.outcome.label,
-                    _patterns(span.patterns),
-                )
-            )
-        rows.extend(
-            _conditional_rows(
-                report,
-                (
-                    c
-                    for c in report.conditionals
-                    if c.flagged or not flagged_only
-                ),
-            )
-        )
-    return rows
-
-
-def comparison_markdown(report: ComparisonReport) -> str:
-    """The comparison, as Markdown: the flagged results, every result by
-    rule, then the unclaimed options."""
-    header = ("Rule", "Roles", "Action", "Result", "Where")
-    unclaimed_rows = [
-        (
-            f"`{u.option}`",
-            "<br/>".join(
-                [_pattern(p) for p in u.patterns]
-                + [
-                    f"{_position(c.position)}: {c.caveat}"
-                    for c in u.conditionals
-                ]
-            ),
-        )
-        for u in report.unclaimed
-    ]
-    return (
-        f"{_header(_FROM_ADVICE)}\n"
-        "### Rule disagreements and misplaced rules\n\n"
-        f"{_table(header, _result_rows(report.rules, flagged_only=True))}"
-        "\n\n### Every result, rule by rule\n\n"
-        f"{_table(header, _result_rows(report.rules, flagged_only=False))}"
-        "\n\n### Unclaimed options\n\n"
-        f"{_table(('Option', 'Where'), unclaimed_rows)}\n"
-    )
 
 
 #: The outcomes the expectations section lists first: a failure, cited or
@@ -418,10 +286,6 @@ def built_fragments() -> Mapping[Path, str]:
     builds it from the current case advice and authored table."""
     rules = authored_rules()
     return {
-        GENERATED_RULES: generated_rules_markdown(
-            generated_rules(), conditional_verdicts()
-        ),
-        COMPARISON: comparison_markdown(comparison_report()),
         EXPECTATIONS: expectations_markdown(
             expectation_results(), rules, _walk_keys()
         ),
@@ -447,17 +311,13 @@ def main(argv: list[str] | None = None) -> int:
 
 __all__ = [
     "AUTHORED_TABLE",
-    "COMPARISON",
     "EXPECTATIONS",
     "NO_MATCHED_POSITION",
-    "GENERATED_RULES",
     "ROOT",
     "WRITE_COMMAND",
     "authored_table_markdown",
     "built_fragments",
-    "comparison_markdown",
     "expectations_markdown",
-    "generated_rules_markdown",
     "main",
     "stale_fragments",
 ]

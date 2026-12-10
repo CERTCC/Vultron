@@ -10,7 +10,7 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The reasons the authored action rules give, in words (ADR-0216, D10, D14).
+"""The reasons the authored action rules give, in words (ADR-0235, D10, D14).
 
 A reason that names a path preference names its goal here: the outlive goal
 (ADR-0226) and the terms goal (ADR-0230).
@@ -40,7 +40,7 @@ REJECT_REASON = (
 
 #: The goal the end-the-embargo rules serve (ADR-0226, SHD-05-031).  It is a
 #: path preference, not a case-advice desideratum, so the rules name none
-#: and the comparison gives them an unscored-rule result (SHD-05-028).
+#: and the expectations check does not check them.
 OUTLIVE_GOAL = "the goal: the embargo does not outlive P, X or A"
 
 #: What a participant's consent-answer rule adds: case advice weighs no
