@@ -153,7 +153,9 @@ the proposal and acceptance of an embargo stay checked on `E≺P`.
 
 Reason: the walk gives public awareness one weight with or without an embargo and
 has no clock, so no check of these claims can pass, and a check that cannot pass
-says nothing about the rule. A blind-spot citation is kept for a gap that work
+says nothing about the rule. The first premise needs no value: publication has
+a participant source and an outside source, an embargo lowers only the first, so
+the total falls (ADR-0240). A blind-spot citation is kept for a gap that work
 could close (spike #6492, maintainer 2026-12-10).
 
 ## Order of Work

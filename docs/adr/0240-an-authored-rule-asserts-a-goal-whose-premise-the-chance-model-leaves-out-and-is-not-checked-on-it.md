@@ -38,6 +38,12 @@ Reading the walk only among the futures in which the embargo is kept does not he
 An extension adds time, and the walk has no clock (#6893).
 
 The claim of these rules is a premise of CVD practice, not a result the walk can test.
+It needs no number.
+Public awareness has two sources: a participant publishes, or someone outside the case publishes.
+If the first has chance `p1` and the second `p2`, and they are independent, public awareness has chance `p1 + p2 − p1·p2`.
+An embargo lowers `p1` and leaves `p2` as it is, and a lower `p1` gives a lower total whenever `p2` is less than 1.
+Thus the direction of the claim follows from the structure, whatever the values are.
+The walk cannot show it because it holds public awareness as one source, and no one can measure `p1` or `p2`, so neither is given a value.
 The question: **what does case advice do with an authored rule whose claim rests on a premise that the chance model leaves out?**
 
 ## Decision Drivers
@@ -67,7 +73,7 @@ Chosen option: "An authored rule asserts a desideratum under a named premise tha
    Each premise on the list states, in plain words, what CVD practice holds and what the chance model leaves out.
    A rule cannot name a premise that is not on the list.
    The list starts with two premises:
-   - An embargo makes publication less likely than no embargo would. The chance model gives public awareness the same weight with or without an embargo.
+   - An embargo makes publication less likely than no embargo would: it lowers the chance that a participant publishes and leaves the chance that someone outside the case publishes as it is. The chance model holds public awareness as one source, with the same weight with or without an embargo.
    - More time lets a vendor deploy a fix before the embargo ends. The chance model has no clock.
 3. **The four embargo rules assert `D ≺ P`.**
    The proposal and the acceptance of an embargo assert it under the first premise.
@@ -84,6 +90,7 @@ Chosen option: "An authored rule asserts a desideratum under a named premise tha
 - Good, because chance, the baselines, the zones and the comparison of options stay as ADR-0182 and ADR-0235 decide.
 - Bad, because an asserted desideratum is never tested, so a wrong premise is caught only by a person.
   The fixed list keeps each premise in one place where a person reviews it.
+- Neutral, because a chance model that holds publication by a participant and publication from outside the case as two sources could move the first premise from asserted to checked, with no value given to either source.
 - Neutral, because a clock in the chance model (#6893) could move the second premise from asserted to checked.
 
 ## Validation
