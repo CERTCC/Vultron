@@ -13337,12 +13337,12 @@ groups:
       missing state. The status asserts a state when its most recent reported P/X/A
       value sets it, and a status asserting X asserts P too.
     rationale: >-
-      The CASE_MANAGER would refuse the offer whole (CM-34-017), so the trigger
-      refuses it first (RSH-09). An ambiguous reference is refused whatever the
-      status, because no status can make its claim explicit. A participant's claims do not contradict each other:
-      it claims P in a status first, with the publication as evidence (RSH-07-008). A
-      public exploit makes the vul public (SM-09-003), so X implies P, and an omitted
-      case status keeps the last reported value (RSH-09-003).
+      The CASE_MANAGER would refuse the offer whole (CM-34-017), so the trigger refuses
+      it first (RSH-09). An ambiguous reference is refused whatever the status, because
+      no status can make its claim explicit. A participant's claims do not contradict
+      each other: it claims P in a status first, with the publication as evidence
+      (RSH-07-008). A public exploit makes the vul public (SM-09-003), so X implies P,
+      and an omitted case status keeps the last reported value (RSH-09-003).
     verification: >-
       Tests marked `CM-34-016` in
       `test/core/use_cases/triggers/case/test_reference_status_consistency.py` run
@@ -13370,9 +13370,9 @@ groups:
       notice (CLP-05-001), whose `summary` names the two explicit forms for an
       ambiguous reference and each missing state otherwise.
     rationale: >-
-      The offer contradicts its sender's own status, and the CASE_MANAGER does not
-      guess which of the two is true (ADR-0228). An ambiguous reference is not
-      interpreted either: the sender states which claim it means. Neither half is adopted: refusing
+      The offer contradicts its sender's own status, and the CASE_MANAGER does not guess
+      which of the two is true (ADR-0228). An ambiguous reference is not interpreted
+      either: the sender states which claim it means. Neither half is adopted: refusing
       it whole keeps the record free of the contradiction, and the notice tells the
       sender what to claim first. The check runs as a precondition guard, before the
       offer's receipt is committed, so it is a refusal and not a decline.

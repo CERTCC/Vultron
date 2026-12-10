@@ -91,7 +91,7 @@ The decision has five parts.
 4. **A reference states its claim explicitly, and one that implies a public state agrees with its sender's own status.**
    A `public_disclosing` reference implies public awareness, and a `public_disclosing` reference tagged `exploit` implies a public exploit too.
    A `public_not_disclosing` reference tagged `exploit` has no single meaning: a public exploit for this vul would let an adversary reproduce it, and an exploit that is not for this vul has no place in the case.
-   Such a reference is refused whole, never interpreted by its receiver, and the refusal tells its sender to mark it `public_disclosing` or drop the `exploit` tag.
+   A `public_not_disclosing` reference tagged `exploit` is refused whole, never interpreted by its receiver, and the refusal tells its sender to mark it `public_disclosing` or drop the `exploit` tag.
    A reference that implies a state is valid only when the offerer's own participant status already asserts that state.
    The offerer's trigger refuses to send one that its status does not support.
    The CASE_MANAGER refuses whole an offer whose reference is ambiguous, or implies a state that the sender's recorded status does not assert: it records nothing and sends the sender a refusal notice that names what to state or the missing state.

@@ -125,7 +125,8 @@ Some references imply a public state ([CM-34-015](../../reference/vultron-spec/r
 
 No other reference implies a public state.
 A reference states its claim explicitly, and the receiver never interprets one that has no single meaning.
-A `public_not_disclosing` reference tagged `exploit` is such a reference, because a public exploit for this vulnerability would let an adversary reproduce it.
+A `public_not_disclosing` reference tagged `exploit` is such a reference.
+A public exploit for this vulnerability would let an adversary reproduce it, and an exploit that is not for this vulnerability has no place in the case, so the combination has no single meaning.
 The trigger and the CASE_MANAGER both refuse it, and the reason tells the sender to mark it `public_disclosing` or to drop the `exploit` tag.
 A `mitigation`, `signature` or `patch` tag has one meaning at every visibility, so a hardening advisory, a behavior signature or a silent patch can be `public_not_disclosing`.
 
