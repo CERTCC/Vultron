@@ -20,17 +20,20 @@ process's figure and fails a run in which one exceeds
 """
 
 import shlex
-from typing import Any
 
 import pytest
 
-from test.ci._workflows import WORKFLOWS_DIR, load_workflow
+from test.support.budget_runs import (
+    SELECT_PLACEHOLDER,
+    ci_test_job,
+    ci_test_step,
+    run_budget_session,
+)
 from test.support.budgets import (
     WORKER_START_BUDGET_MIB,
     starts_over_budget,
     worker_start_lines,
 )
-from test.support.child_env import child_env
 
 pytest_plugins = ["pytester"]
 
@@ -56,10 +59,9 @@ def _run(
     pytester.makepyfile(test_light=tests)
     if lowered:
         pytester.makeconftest(_LOWERED_CEILING)
-    monkeypatch.setenv("PYTHONPATH", child_env()["PYTHONPATH"])
-    return pytester.runpytest_subprocess(
-        "-p",
-        "test.support.budgets",
+    return run_budget_session(
+        pytester,
+        monkeypatch,
         "--budget-report",
         "-p",
         "no:cacheprovider",
@@ -117,53 +119,72 @@ def test_the_report_names_each_test_process_starting_peak(
     workers: str,
     processes: list[str],
 ) -> None:
-    """AC-1: under xdist the figures reach the controller from each worker."""
+    """AC-1: under xdist the figures reach the controller from each worker.
+
+    Each process is looked for on its own: the report lists them highest
+    peak first, which no run can predict.
+    """
     result = _run(pytester, monkeypatch, workers, lowered=False)
     assert result.ret == pytest.ExitCode.OK
     result.stdout.fnmatch_lines(
         [
-            f"test process starting peaks (ceiling "
-            f"{WORKER_START_BUDGET_MIB:g} MiB):",
-            *sorted(f"* MiB  {name} (pid *)" for name in processes),
-        ],
-        consecutive=False,
+            f"test process starting peaks (ceiling {WORKER_START_BUDGET_MIB:g} MiB):"
+        ]
     )
+    for name in processes:
+        result.stdout.fnmatch_lines([f"* MiB  {name} (pid *)"])
     assert "OVER START" not in result.stdout.str()
 
 
 @pytest.mark.spec("TB-14-015")
-@pytest.mark.parametrize("workers", ["0", "2"], ids=["one process", "xdist"])
+@pytest.mark.parametrize(
+    ("workers", "processes"),
+    [("0", ["main"]), ("2", ["gw0", "gw1"])],
+    ids=["one process", "xdist"],
+)
 def test_a_start_over_a_lowered_ceiling_fails_the_run_naming_both(
-    pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch, workers: str
+    pytester: pytest.Pytester,
+    monkeypatch: pytest.MonkeyPatch,
+    workers: str,
+    processes: list[str],
 ) -> None:
-    """AC-2: every test passes, and the run still exits non-zero."""
+    """AC-2: every test passes, and the run still exits non-zero, naming
+    every process over the ceiling and the ceiling."""
     result = _run(pytester, monkeypatch, workers, lowered=True)
     result.assert_outcomes(passed=4)
     assert result.ret == pytest.ExitCode.TESTS_FAILED
-    name = "main" if workers == "0" else "gw*"
+    for name in processes:
+        result.stdout.fnmatch_lines(
+            [
+                f"OVER START  {name} (pid *): started at * MiB > 1 MiB "
+                "worker-start ceiling"
+            ]
+        )
     result.stdout.fnmatch_lines(
         [
-            f"OVER START  {name} (pid *): started at * MiB > 1 MiB "
-            "worker-start ceiling",
-            "* started over the 1 MiB ceiling, so this run fails*",
+            f"{len(processes)} test process(es) started over the 1 MiB "
+            "ceiling, so this run fails*"
         ]
     )
 
 
-def test_a_failing_run_over_the_ceiling_keeps_its_own_status(
+def test_an_interrupted_run_over_the_ceiling_keeps_its_own_status(
     pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The ceiling turns a pass into a failure, never one failure into
-    another: an interrupted or erroring run still says what it is."""
+    """The ceiling turns a pass into a failure and leaves any other status
+    alone: an interrupted run still says it was interrupted."""
     result = _run(
         pytester,
         monkeypatch,
         "0",
         lowered=True,
-        tests="def test_x() -> None:\n    assert False\n",
+        tests=(
+            "import pytest\n\n"
+            "def test_x() -> None:\n"
+            '    pytest.exit("stop", returncode=pytest.ExitCode.INTERRUPTED)\n'
+        ),
     )
-    result.assert_outcomes(failed=1)
-    assert result.ret == pytest.ExitCode.TESTS_FAILED
+    assert result.ret == pytest.ExitCode.INTERRUPTED
     result.stdout.fnmatch_lines(["OVER START  main (pid *)*"])
 
 
@@ -176,25 +197,17 @@ def test_a_run_with_no_test_is_not_judged(
     assert "starting peaks" not in result.stdout.str()
 
 
-def _test_job() -> dict[str, Any]:
-    workflow = load_workflow(WORKFLOWS_DIR / "python-app.yml")
-    job: dict[str, Any] = workflow["jobs"]["test"]
-    return job
-
-
 @pytest.mark.spec("TB-14-015")
 def test_every_ci_test_part_passes_budget_report() -> None:
     """Without ``--budget-report`` the collector is not registered, so the
     ceiling is never judged.  Read each part's command as it runs: the one
     pytest step with the part's ``select`` substituted."""
-    job = _test_job()
-    (step,) = [s for s in job["steps"] if "pytest" in str(s.get("run", ""))]
+    step = ci_test_step()
     assert "if" not in step, "a conditional step can skip a part's check"
-    parts = job["strategy"]["matrix"]["include"]
+    parts = ci_test_job()["strategy"]["matrix"]["include"]
     assert parts, "the test job has no parts"
     for part in parts:
-        run = str(step["run"]).replace("${{ matrix.select }}", part["select"])
-        argv = shlex.split(run)
-        assert "--budget-report" in argv, (
+        run = str(step["run"]).replace(SELECT_PLACEHOLDER, part["select"])
+        assert "--budget-report" in shlex.split(run), (
             f"part {part['part']!r} runs without --budget-report: {run}"
         )

@@ -468,11 +468,10 @@ class BudgetCollector:
     def pytest_sessionfinish(self, session: pytest.Session) -> None:
         """Fail a passing run whose test process started over the ceiling.
 
-        Judged where the reports gather: the controller under xdist, the one
-        process without it.  A run already failing keeps its own status.
+        A run that is not passing keeps its own status.  An xdist worker
+        judges only its own start, and the controller reads no status but
+        an interrupt from it, so the controller's verdict is the run's.
         """
-        if hasattr(session.config, "workerinput"):
-            return
         if (
             starts_over_budget(self._starts)
             and session.exitstatus == pytest.ExitCode.OK
@@ -507,11 +506,13 @@ def worker_start_lines(starts: Mapping[str, float]) -> list[str]:
     """
     if not starts:
         return []
+    by_peak = sorted(starts.items(), key=lambda p: p[1], reverse=True)
     over = starts_over_budget(starts)
     lines = [
         f"{_START_OVER_PREFIX}  {process}: started at {peak:.0f} MiB > "
         f"{WORKER_START_BUDGET_MIB:g} MiB worker-start ceiling"
-        for process, peak in sorted(over.items(), key=lambda p: -p[1])
+        for process, peak in by_peak
+        if process in over
     ]
     if over:
         lines.append(
@@ -522,10 +523,7 @@ def worker_start_lines(starts: Mapping[str, float]) -> list[str]:
     lines.append(
         f"test process starting peaks (ceiling {WORKER_START_BUDGET_MIB:g} MiB):"
     )
-    lines.extend(
-        f"  {peak:7.0f} MiB  {process}"
-        for process, peak in sorted(starts.items(), key=lambda p: -p[1])
-    )
+    lines.extend(f"  {peak:7.0f} MiB  {process}" for process, peak in by_peak)
     return lines
 
 
