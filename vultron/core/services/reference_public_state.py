@@ -13,17 +13,23 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Whether a case reference agrees with its sender's own status (ADR-0228).
+"""Whether a case reference states one claim and agrees with its sender's
+own status (ADR-0228).
 
-A reference whose resource is public and discloses the vul implies public
-awareness (P), and a public reference tagged ``exploit`` implies a public
-exploit (X) (CM-34-015).  Such a reference is valid only when its sender's
-own participant status already asserts that state; the reference never
-adopts the state for the case, which only the Case Owner's authorization of
-a status claim does (RSH-07-001).
+A reference's claim is explicit, never interpreted by its receiver
+(CM-34-015).  A reference whose resource is public and discloses the vul
+implies public awareness (P), and a disclosing one tagged ``exploit`` a
+public exploit (X) too.  A ``public_not_disclosing`` reference tagged
+``exploit`` has no single meaning, so it is ambiguous and refused whole: its
+sender marks it ``public_disclosing`` or drops the tag.
+
+A reference that implies a state is valid only when its sender's own
+participant status already asserts that state; the reference never adopts
+the state for the case, which only the Case Owner's authorization of a
+status claim does (RSH-07-001).
 
 The sender's trigger and the CASE_MANAGER ask the same question,
-:func:`reference_status_conflict`, of the sender's participant record as
+:func:`reference_refusal_reason`, of the sender's participant record as
 each store holds it (CM-34-016, CM-34-017).
 """
 
@@ -41,24 +47,52 @@ from vultron.core.models.embargo_termination import (
 )
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.states.cs import CS_pxa
-from vultron.errors import VultronWiringError
+from vultron.errors import VultronValidationError, VultronWiringError
 
 #: The ``rel`` a reference tagged ``exploit`` carries on its Link.
 EXPLOIT_REL = CVE_REFERENCE_TAG_RELS["exploit"]
 
 
+def ambiguity_of(reference: CaseReference) -> str | None:
+    """Why *reference* states no single claim, or ``None`` when it does.
+
+    A ``public_not_disclosing`` reference tagged ``exploit`` is ambiguous: a
+    public exploit for this vul would let an adversary reproduce it, and an
+    exploit that is not for this vul has no place in the case.  The reason
+    names the two explicit forms its sender may state instead (CM-34-015).
+    A ``mitigation``, ``signature`` or ``patch`` tag means one thing at every
+    visibility, so only the ``exploit`` tag is checked.
+    """
+    if (
+        reference.visibility is CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING
+        and EXPLOIT_REL in reference.url.rel
+    ):
+        return (
+            f"case reference '{reference.id_}' is tagged 'exploit' and"
+            " marked 'public_not_disclosing', which states no single claim;"
+            " mark it 'public_disclosing' if it is a public exploit for this"
+            " vul, or drop the 'exploit' tag (CM-34-015, ADR-0228)"
+        )
+    return None
+
+
 def implied_public_signals(reference: CaseReference) -> list[ThreatSignal]:
     """The public states *reference* implies, in ``P``, ``X`` order.
 
-    A ``public_disclosing`` reference implies P; a public reference, whether
-    or not it discloses the vul, tagged ``exploit`` implies X.  A private
-    reference implies nothing, and neither does a ``public_not_disclosing``
-    one with no ``exploit`` tag (CM-34-015).
+    A ``public_disclosing`` reference implies P, and one tagged ``exploit``
+    implies X too.  A private or ``public_not_disclosing`` reference implies
+    nothing (CM-34-015).
+
+    Raises:
+        VultronValidationError: *reference* is ambiguous
+            (:func:`ambiguity_of`), so it implies no reading at all.
     """
-    signals: list[ThreatSignal] = []
-    if reference.visibility is CaseReferenceVisibility.PUBLIC_DISCLOSING:
-        signals.append(ThreatSignal.P)
-    if reference.visibility.is_public and EXPLOIT_REL in reference.url.rel:
+    if (ambiguity := ambiguity_of(reference)) is not None:
+        raise VultronValidationError(ambiguity)
+    if reference.visibility is not CaseReferenceVisibility.PUBLIC_DISCLOSING:
+        return []
+    signals = [ThreatSignal.P]
+    if EXPLOIT_REL in reference.url.rel:
         signals.append(ThreatSignal.X)
     return signals
 
@@ -114,16 +148,19 @@ _SIGNAL_WORDS = {
 }
 
 
-def reference_status_conflict(
+def reference_refusal_reason(
     reference: CaseReference,
     participant: CaseParticipant | None,
     sender_id: str,
 ) -> str | None:
-    """Why *reference* contradicts its sender's status, or ``None``.
+    """Why *reference* may not be offered, or ``None`` when it may.
 
-    The reason names every state the reference implies and the status of
-    *sender_id*, read from *participant*, does not assert (EH-07-001), so
-    the sender learns what to claim first (CM-34-016, CM-34-017).
+    An ambiguous reference is refused with the reason
+    :func:`ambiguity_of` gives, naming what its sender must state.  Any
+    other is refused when it implies a state the status of *sender_id*,
+    read from *participant*, does not assert; the reason names every such
+    state (EH-07-001), so the sender learns what to claim first
+    (CM-34-016, CM-34-017).
 
     Raises:
         VultronWiringError: *participant* is ``None``.  Both callers run
@@ -137,6 +174,8 @@ def reference_status_conflict(
             f" reference '{reference.id_}' against; the active-participant"
             " check (CM-34-009) runs first"
         )
+    if (ambiguity := ambiguity_of(reference)) is not None:
+        return ambiguity
     missing = unasserted_public_signals(reference, participant)
     if not missing:
         return None
@@ -151,9 +190,10 @@ def reference_status_conflict(
 
 __all__ = [
     "EXPLOIT_REL",
+    "ambiguity_of",
     "asserted_public_signals",
     "implied_public_signals",
     "latest_reported_pxa",
-    "reference_status_conflict",
+    "reference_refusal_reason",
     "unasserted_public_signals",
 ]

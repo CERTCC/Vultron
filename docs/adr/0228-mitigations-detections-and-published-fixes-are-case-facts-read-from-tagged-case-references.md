@@ -6,10 +6,19 @@ status_override: >-
   instead of 'two fields', with its revision number bumped", the maintainer answered "yes,
   but the middle value needs to be public_not_disclosing or something similar to make it
   clear which is which" (2026-12-09, PR #7172).
+  Revision 3 edited in place in epoch 2 to settle two lines that disagreed on a
+  `public_not_disclosing` reference tagged `exploit`. The maintainer answered: "it's not
+  clear why you'd want this kind of reference in the case. why is the exploit tool
+  relevant if it's not about this vul? I'm going to go with this guidance which I think
+  is more general: when something could be ambiguous, being explicit about it is better
+  than letting ambiguity resolve by interpretation that could vary from one actor to
+  another. So I'd just say that the references have to be declarative, which might mean
+  that we require the clarity to be present, not merely that it's "if absent, assume
+  X"." (2026-12-10, PR #7275).
 date: 2026-12-03
 created: 2026-12-03
-updated: 2026-12-09
-revision: 2
+updated: 2026-12-10
+revision: 3
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the planning interview of Issue #6714; ADR-0174; ADR-0182;
@@ -79,11 +88,13 @@ The decision has five parts.
    Fix published is a part of public awareness, the vul and its fix both public: it occurs at the later of the first admitted public reference tagged `patch` and public awareness, so a silent patch becomes fix published when the vul becomes public.
    A published fact also makes its available fact true, at the same entry when none came before.
    Public awareness itself comes only from the case status the CASE_MANAGER adopts, never from a reference.
-4. **A reference that implies a public state agrees with its sender's own status.**
-   A `public_disclosing` reference implies public awareness, and a public reference tagged `exploit` implies a public exploit.
-   Such a reference is valid only when the offerer's own participant status already asserts that state.
+4. **A reference states its claim explicitly, and one that implies a public state agrees with its sender's own status.**
+   A `public_disclosing` reference implies public awareness, and a `public_disclosing` reference tagged `exploit` implies a public exploit too.
+   A `public_not_disclosing` reference tagged `exploit` has no single meaning: a public exploit for this vul would let an adversary reproduce it, and an exploit that is not for this vul has no place in the case.
+   Such a reference is refused whole, never interpreted by its receiver, and the refusal tells its sender to mark it `public_disclosing` or drop the `exploit` tag.
+   A reference that implies a state is valid only when the offerer's own participant status already asserts that state.
    The offerer's trigger refuses to send one that its status does not support.
-   The CASE_MANAGER refuses whole an offer whose reference implies a state that the sender's recorded status does not assert: it records nothing and sends the sender a refusal notice that names the missing state.
+   The CASE_MANAGER refuses whole an offer whose reference is ambiguous, or implies a state that the sender's recorded status does not assert: it records nothing and sends the sender a refusal notice that names what to state or the missing state.
    A reference never adopts a state for the case.
    The case becomes public, or its exploit public, only through a participant's status claim and the Case Owner's authorization of it (RSH-07-001), with the publication as the evidence of the claim's basis ([ADR-0226](0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)).
    A `public_not_disclosing` reference implies no state.
@@ -100,6 +111,7 @@ The decision has five parts.
 - Good, because fix published becomes a fact apart from public awareness.
 - Good, because an embargo ends on a published defense only through a public-state claim the Case Owner authorized, never on a reference alone.
 - Good, because a participant cannot offer a disclosing or exploit reference that contradicts its own status, and the sender and the receiver check the same rule.
+- Good, because no receiver interprets an ambiguous reference, so two actors cannot read the same reference two ways.
 - Neutral, because a case whose participants offer no tagged references measures the same as today, with no defensive fact.
 - Bad, because a case reference gains a required field, which changes the stored model and the wire format.
 - Bad, because whether a publication would let an adversary reproduce the vul is a judgment the offerer makes, and two participants can judge the same resource differently.

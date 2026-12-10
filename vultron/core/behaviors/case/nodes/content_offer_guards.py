@@ -25,9 +25,9 @@
   with that check's reason (CM-34-004, CM-36-006).
 - :class:`OfferIsAdmissibleNode` — the offer may be admitted, so an
   automatic admission goes ahead rather than failing the run (CM-34-010).
-- :class:`OfferedReferenceAgreesWithOffererStatusNode` — a reference offer
-  implies no public state its sender's recorded status does not assert; one
-  that does is refused whole, before the commit (CM-34-017).
+- :class:`OfferedReferenceIsConsistentNode` — a reference offer states
+  one claim and implies no public state its sender's recorded status does
+  not assert; any other is refused whole, before the commit (CM-34-017).
 
 Each reads the case from ``/case_id`` (BTND-01-008); the decision nodes
 they gate are in :mod:`vultron.core.behaviors.case.nodes.content_offer`.
@@ -73,7 +73,7 @@ from vultron.core.services.content_offer_admission import (
     require_admissible,
 )
 from vultron.core.services.reference_public_state import (
-    reference_status_conflict,
+    reference_refusal_reason,
 )
 from vultron.errors import (
     VultronInvalidStateTransitionError,
@@ -285,20 +285,23 @@ class OfferIsAdmissibleNode(
         return Status.SUCCESS
 
 
-class OfferedReferenceAgreesWithOffererStatusNode(
+class OfferedReferenceIsConsistentNode(
     DeclaredRefusalMixin,
     _OfferKeysMixin,
     ReceivedRequestInputMixin,
     DataLayerActionWithPorts,
 ):
-    """Guard: the offered reference agrees with its sender's status (CM-34-017).
+    """Guard: the offered reference states one claim and agrees with its
+    sender's status (CM-34-017).
 
-    A reference that implies public awareness or a public exploit
-    (CM-34-015) is valid only when its sender's recorded participant status
-    already asserts that state (ADR-0228).  A precondition guard, so a
-    refusal ends the tree before the commit: nothing is recorded, no
-    ``Accept`` or ``Reject`` is sent, and the factory's refusal notice
-    carries this guard's reason, naming each missing state, to the sender
+    A ``public_not_disclosing`` reference tagged ``exploit`` states no
+    single claim, so it is refused, never interpreted (CM-34-015).  A
+    reference that implies public awareness or a public exploit is valid
+    only when its sender's recorded participant status already asserts that
+    state (ADR-0228).  A precondition guard, so a refusal ends the tree
+    before the commit: nothing is recorded, no ``Accept`` or ``Reject`` is
+    sent, and the factory's refusal notice carries this guard's reason,
+    naming what the sender must state or each missing state, to the sender
     (CLP-02-005, CLP-05-001).  The reference never changes the case's state
     either way: only an authorized status claim does (RSH-07-001).
 
@@ -310,10 +313,10 @@ class OfferedReferenceAgreesWithOffererStatusNode(
     takes the action base for the port it reads through.
 
     Returns:
-        SUCCESS when the reference implies no state its sender's status
-        does not assert.
+        SUCCESS when the reference states one claim and implies no state
+        its sender's status does not assert.
 
-        FAILURE, a declared refusal, when it does.
+        FAILURE, a declared refusal, otherwise.
     """
 
     def __init__(self, name: str | None = None) -> None:
@@ -339,22 +342,22 @@ class OfferedReferenceAgreesWithOffererStatusNode(
                 f"{self.name}: offer '{self.offer_id}' carries a"
                 f" {type(reference).__name__}, not a case reference"
             )
-        conflict = reference_status_conflict(
+        reason = reference_refusal_reason(
             reference,
             listed_participant_record(case, self.datalayer, sender_id),
             sender_id,
         )
-        if conflict is None:
+        if reason is None:
             return Status.SUCCESS
         # A fact at DEBUG; the received runner logs the refusal (SL-03-003).
-        fail_with_reason(self, conflict)
-        return self._refuse(conflict)
+        fail_with_reason(self, reason)
+        return self._refuse(reason)
 
 
 __all__ = [
     "OfferFailsCheckNode",
     "OfferIsAdmissibleNode",
-    "OfferedReferenceAgreesWithOffererStatusNode",
+    "OfferedReferenceIsConsistentNode",
     "OfferIsNotAnsweredNode",
     "OfferIsNotARepeatNode",
 ]

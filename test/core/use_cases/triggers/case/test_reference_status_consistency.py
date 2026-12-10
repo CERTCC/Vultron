@@ -10,16 +10,17 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""A reference that implies a public state agrees with its sender's status.
+"""A reference states one claim and agrees with its sender's status.
 
-A ``public_disclosing`` reference implies public awareness (P), and a public
-reference tagged ``exploit`` implies a public exploit (X) (CM-34-015).  The
-offerer's trigger refuses to send one its own status does not support
-(CM-34-016), and the CASE_MANAGER refuses such an offer whole, recording
-nothing and answering only with the refusal notice that names the missing
-state (CM-34-017).  An admitted reference changes no case state: the case
-becomes public only through an authorized status claim (RSH-07-001,
-ADR-0228).
+A ``public_disclosing`` reference implies public awareness (P), and one
+tagged ``exploit`` a public exploit (X) too; a ``public_not_disclosing``
+reference tagged ``exploit`` states no single claim (CM-34-015).  The
+offerer's trigger refuses to send an ambiguous reference or one its own
+status does not support (CM-34-016), and the CASE_MANAGER refuses such an
+offer whole, recording nothing and answering only with the refusal notice
+that names what to state or the missing state (CM-34-017).  An admitted
+reference changes no case state: the case becomes public only through an
+authorized status claim (RSH-07-001, ADR-0228).
 """
 
 import pytest
@@ -63,7 +64,7 @@ from vultron.core.services.case_content import attach_case_content
 from vultron.core.services.reference_public_state import (
     asserted_public_signals,
     implied_public_signals,
-    reference_status_conflict,
+    reference_refusal_reason,
 )
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
@@ -73,6 +74,8 @@ from vultron.errors import VultronValidationError, VultronWiringError
 
 _EXPLOIT = CVE_REFERENCE_TAG_RELS["exploit"]
 _PATCH = CVE_REFERENCE_TAG_RELS["patch"]
+_MITIGATION = CVE_REFERENCE_TAG_RELS["mitigation"]
+_SIGNATURE = CVE_REFERENCE_TAG_RELS["signature"]
 
 _PRIVATE = CaseReferenceVisibility.PRIVATE
 _NOT_DISCLOSING = CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING
@@ -87,12 +90,6 @@ _CONFLICTS = [
     pytest.param(_DISCLOSING, [], None, ["P"], id="disclosing-no-status"),
     pytest.param(_DISCLOSING, [], CS_pxa.pxa, ["P"], id="disclosing-at-pxa"),
     pytest.param(_DISCLOSING, [], CS_pxa.pxA, ["P"], id="disclosing-at-pxA"),
-    pytest.param(
-        _NOT_DISCLOSING, [_EXPLOIT], None, ["X"], id="exploit-no-status"
-    ),
-    pytest.param(
-        _NOT_DISCLOSING, [_EXPLOIT], CS_pxa.Pxa, ["X"], id="exploit-at-Pxa"
-    ),
     pytest.param(
         _DISCLOSING, [_EXPLOIT], None, ["P", "X"], id="disclosing-exploit"
     ),
@@ -111,14 +108,31 @@ _AGREEMENTS = [
     pytest.param(_DISCLOSING, [], CS_pxa.Pxa, id="disclosing-at-Pxa"),
     # A status asserting X asserts P too (SM-09-003).
     pytest.param(_DISCLOSING, [], CS_pxa.pXa, id="disclosing-at-pXa"),
-    pytest.param(_NOT_DISCLOSING, [_EXPLOIT], CS_pxa.PXa, id="exploit-at-PXa"),
+    pytest.param(
+        _DISCLOSING, [_EXPLOIT], CS_pxa.pXa, id="disclosing-exploit-at-pXa"
+    ),
     pytest.param(
         _DISCLOSING, [_EXPLOIT], CS_pxa.PXA, id="disclosing-exploit-at-PXA"
     ),
     # A private exploit is held by the participants, not public.
     pytest.param(_PRIVATE, [_EXPLOIT], None, id="private-exploit"),
     pytest.param(_NOT_DISCLOSING, [_PATCH], None, id="silent-patch"),
+    pytest.param(
+        _NOT_DISCLOSING, [_MITIGATION], None, id="hardening-advisory"
+    ),
+    pytest.param(_NOT_DISCLOSING, [_SIGNATURE], None, id="behavior-signature"),
 ]
+
+#: The words the refusal of an ambiguous reference names: the two explicit
+#: forms its sender may state instead.
+_AMBIGUITY_REMEDIES = ("mark it 'public_disclosing'", "drop the 'exploit' tag")
+
+#: The offerer's reported P/X/A when it offers an ambiguous reference: no
+#: status, one asserting nothing, and one asserting every public state, so
+#: the refusal is shown not to depend on the status.
+_ANY_STATUS = pytest.mark.parametrize(
+    "pxa", [None, CS_pxa.pxa, CS_pxa.PXA], ids=str
+)
 
 
 def _stores(pxa: CS_pxa | None) -> tuple[SqliteDataLayer, SqliteDataLayer]:
@@ -288,9 +302,7 @@ def test_a_missing_participant_record_is_a_wiring_fault() -> None:
     """Both callers check the sender's standing first, so no record is a
     composition fault, never a status that asserts nothing."""
     with pytest.raises(VultronWiringError, match="no participant record"):
-        reference_status_conflict(
-            _reference(_DISCLOSING, []), None, OFFERER_ID
-        )
+        reference_refusal_reason(_reference(_DISCLOSING, []), None, OFFERER_ID)
 
 
 @pytest.mark.spec("CM-34-017")
@@ -309,6 +321,62 @@ def test_the_case_manager_holds_an_offer_its_senders_status_supports(
     assert result.disposition is HandlerDisposition.APPLIED
     assert semantic_types(manager) == [REFERENCE.offer_type]
     assert answers(manager) == []
+
+
+@pytest.mark.spec("CM-34-016")
+@_ANY_STATUS
+def test_the_trigger_refuses_an_ambiguous_reference(
+    pxa: CS_pxa | None,
+) -> None:
+    """A ``public_not_disclosing`` reference tagged ``exploit`` is refused
+    whatever its sender's status, and the reason names what to state
+    instead (CM-34-015)."""
+    offerer, _ = _stores(pxa)
+
+    with pytest.raises(VultronValidationError) as exc_info:
+        _trigger(offerer, _NOT_DISCLOSING, [_EXPLOIT])
+
+    message = str(exc_info.value)
+    for remedy in _AMBIGUITY_REMEDIES:
+        assert remedy in message, message
+    assert offerer.outbox_list() == []
+
+
+@pytest.mark.spec("CM-34-017")
+@_ANY_STATUS
+def test_the_case_manager_refuses_whole_an_ambiguous_offer(
+    pxa: CS_pxa | None,
+) -> None:
+    """No ledger entry, no ``Accept`` or ``Reject``, and one refusal notice
+    naming the two explicit forms, whatever the sender's status."""
+    _, manager = _stores(pxa)
+    offer = offer_of(REFERENCE, record=_reference(_NOT_DISCLOSING, [_EXPLOIT]))
+
+    result = deliver(manager, REFERENCE, offer)
+
+    assert result.disposition is HandlerDisposition.REFUSED
+    assert semantic_types(manager) == []
+    assert listed(manager, REFERENCE) == []
+    (notice,) = answers(manager)
+    for remedy in _AMBIGUITY_REMEDIES:
+        assert_refusal_notice(
+            manager,
+            manager=CASE_MANAGER_ID,
+            refused_id=offer.id_,
+            asserter=OFFERER_ID,
+            reason=remedy,
+            case_id=CASE_ID,
+        )
+    for state in _MISSING.values():
+        assert state not in notice["summary"]
+
+
+@pytest.mark.spec("CM-34-015")
+def test_an_ambiguous_reference_implies_no_reading() -> None:
+    """Asked what an ambiguous reference implies, the reading raises rather
+    than pick one of its meanings."""
+    with pytest.raises(VultronValidationError, match="no single claim"):
+        implied_public_signals(_reference(_NOT_DISCLOSING, [_EXPLOIT]))
 
 
 @pytest.mark.spec("CM-34-018")
@@ -358,9 +426,12 @@ def test_admitting_a_disclosing_reference_changes_no_case_state() -> None:
     [
         (_PRIVATE, [], []),
         (_PRIVATE, [_EXPLOIT], []),
+        (_NOT_DISCLOSING, [], []),
         (_NOT_DISCLOSING, [_PATCH], []),
-        (_NOT_DISCLOSING, [_EXPLOIT], [ThreatSignal.X]),
+        (_NOT_DISCLOSING, [_MITIGATION], []),
+        (_NOT_DISCLOSING, [_SIGNATURE], []),
         (_DISCLOSING, [], [ThreatSignal.P]),
+        (_DISCLOSING, [_MITIGATION], [ThreatSignal.P]),
         (_DISCLOSING, [_EXPLOIT], [ThreatSignal.P, ThreatSignal.X]),
     ],
     ids=str,

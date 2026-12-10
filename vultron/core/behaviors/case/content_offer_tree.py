@@ -50,7 +50,7 @@ from vultron.core.behaviors.case.nodes.content_offer import (
     HoldCaseContentOfferNode,
 )
 from vultron.core.behaviors.case.nodes.content_offer_guards import (
-    OfferedReferenceAgreesWithOffererStatusNode,
+    OfferedReferenceIsConsistentNode,
     OfferFailsCheckNode,
     OfferIsAdmissibleNode,
     OfferIsNotAnsweredNode,
@@ -166,10 +166,11 @@ def create_case_content_offer_received_tree(
         ├── OfferIsNotAnswered             — an answered offer: SKIPPED
         ├── OfferIsNotARepeat              — sender's own repeat: SKIPPED
         │                                    (new records only)
-        ├── OfferedReferenceAgreesWith     — references only: one implying
-        │   OffererStatus                    a state the sender's status
-        │                                    does not assert is REFUSED,
-        │                                    with the refusal notice
+        ├── OfferedReferenceIsConsistent   — references only: an ambiguous
+        │                                    one, or one implying a state
+        │                                    the sender's status does not
+        │                                    assert, is REFUSED, with the
+        │                                    refusal notice
         ├── GuardedCommitCaseLedgerEntryBT — record receipt (CLP-10-006)
         └── <kind>OfferDecision (Selector) — behind the CASE_MANAGER gate
             ├── Sequence(<decline condition>, decline(reason))  — per kind
@@ -203,10 +204,12 @@ def create_case_content_offer_received_tree(
     step and the CASE_MANAGER's trigger ask), so one that is not is held,
     not failed.
 
-    A reference that implies public awareness or a public exploit its
-    sender's recorded status does not assert is refused whole before the
-    commit: nothing is recorded, nothing is answered, and the refusal notice
-    names each missing state (CM-34-017).  An admitted reference changes no
+    A reference that states no single claim (a ``public_not_disclosing``
+    one tagged ``exploit``), or that implies public awareness or a public
+    exploit its sender's recorded status does not assert, is refused whole
+    before the commit: nothing is recorded, nothing is answered, and the
+    refusal notice names what the sender must state or each missing state
+    (CM-34-015, CM-34-017).  An admitted reference changes no
     case state (RSH-07-001).
 
     Only an active participant of the case may offer it content: the
@@ -240,11 +243,12 @@ def create_case_content_offer_received_tree(
             with_act_keys(OfferIsNotARepeatNode(kind), {CASE_ID: case_id})
         )
     if kind.record_class is CaseReference:
-        # A reference implying a public state its sender's status does not
-        # assert is refused whole, with the refusal notice (CM-34-017).
+        # An ambiguous reference, or one implying a public state its
+        # sender's status does not assert, is refused whole, with the
+        # refusal notice (CM-34-015, CM-34-017).
         precondition_guards.append(
             with_act_keys(
-                OfferedReferenceAgreesWithOffererStatusNode(),
+                OfferedReferenceIsConsistentNode(),
                 {CASE_ID: case_id},
             )
         )
