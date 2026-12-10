@@ -42,9 +42,11 @@ from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules.model import (
     ANY_ROLE,
     AuthoredRule,
-    Machine,
     MatchStatus,
     Position,
+)
+from vultron.measure.action_rules.options import (
+    Machine,
     machine_of,
     trigger_of,
 )

@@ -342,6 +342,25 @@ def case_prefix(
     )
 
 
+def defense_step(
+    prefix: CasePrefix, kind: EventKind
+) -> Step[JointState, Event]:
+    """The joint step from *prefix*'s state that causes the optional
+    defensive fact *kind* (ADR-0228).
+
+    Raises:
+        NoJointStep: the case's joint model holds no such step from here:
+            the fact is already published, or the state requires one event
+            next (CEH-12-011).
+    """
+    state = prefix.state
+    wanted = Event(kind)
+    for step in case_model(len(state.vendors)).steps(state):
+        if step.event == wanted:
+            return step
+    raise NoJointStep(f"the case's joint model allows no {kind} from here")
+
+
 def joint_step(
     prefix: CasePrefix,
     numbers: dict[str, int],

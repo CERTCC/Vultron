@@ -21,6 +21,7 @@ import pytest
 from pydantic import ValidationError
 
 from test.measure.action_rules.builders import ACTION_RULES_GROUP, make_rule
+from test.measure.advice.cases import then_event
 from vultron.core.scoring.potential_actions import Actions
 from vultron.core.states.cs import CS
 from vultron.core.states.cs_invariants import CSEvent
@@ -55,6 +56,8 @@ from vultron.measure.action_rules import (
 )
 from vultron.measure.action_rules.expectations import (
     OptionNotAllowed,
+    Outcome,
+    check_expectation,
     walk_step,
 )
 from vultron.measure.action_rules.walk import (
@@ -62,6 +65,8 @@ from vultron.measure.action_rules.walk import (
     walk_position,
     walk_prefixes,
 )
+from vultron.measure.baselines import Event, EventKind
+from vultron.measure.standing import PECOption
 from vultron.measure.standing.joint import CasePrefix, NoJointStep
 
 pytestmark = ACTION_RULES_GROUP
@@ -365,6 +370,51 @@ def test_a_publication_after_p_changes_no_state_and_before_p_is_the_p_option() -
         "cs.public_becomes_aware",
         None,
     )
+
+
+def _walk_prefix_at(cs: CS) -> CasePrefix:
+    (found, *_) = [p for p in walk_prefixes() if walk_position(p).cs is cs]
+    return found
+
+
+@pytest.mark.spec("SHD-05-024")
+def test_a_defensive_publication_after_p_still_causes_its_own_fact() -> None:
+    """SHD-05-024 holds per fact: once P has happened, publishing a
+    mitigation is still the option that causes mitigation published."""
+    rule = make_rule(
+        action=Actions.PUBLISH_MITIGATION, desiderata=("(F∨M)≺X",)
+    )
+    assert resolve_action(rule, _at(CS.VfdPxa)) == (
+        "defense.publish_mitigation",
+        None,
+    )
+    step = walk_step(_walk_prefix_at(CS.VfdPxa), "defense.publish_mitigation")
+    assert not isinstance(step, PECOption)
+    assert step.event == Event(EventKind.MITIGATION_PUBLISHED)
+    assert Event(EventKind.MITIGATION) in step.events
+
+
+@pytest.mark.spec("SHD-05-024")
+def test_a_later_publication_of_the_same_kind_changes_no_state() -> None:
+    """Once a mitigation is published, publishing one again changes no
+    state, while a detection's first publication still does."""
+    published = then_event(
+        _walk_prefix_at(CS.VfdPxa), EventKind.MITIGATION_PUBLISHED
+    )
+    with pytest.raises(NoJointStep):
+        walk_step(published, "defense.publish_mitigation")
+    again = make_rule(
+        action=Actions.PUBLISH_MITIGATION,
+        pattern=RulePattern(cs="VfdP.."),
+        desiderata=("(F∨M)≺X",),
+    )
+    result = check_expectation(again, published)
+    assert result is not None
+    assert result.outcome is Outcome.NOT_CHECKED
+    assert result.reason == NO_STATE_CHANGE
+    detection = walk_step(published, "defense.publish_detection")
+    assert not isinstance(detection, PECOption)
+    assert detection.event == Event(EventKind.DETECTION_PUBLISHED)
 
 
 # --- SHD-05-030: a rule joined to a forced step is not measured (D19) ---

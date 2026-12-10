@@ -28,6 +28,7 @@ Read these pages first:
 
 The kind of a rule depends on what its action changes.
 The chance model holds the vendor's report management (RM) state, its fix path, the public state of the case, and the case's embargo management (EM) state.
+It also holds the case's defensive facts: whether a mitigation or a detection is available or published, and whether a fix is published.
 At a proposal, it also holds the Case Owner's consent to that proposal, because the CASE_MANAGER does not start an embargo that the Case Owner declined.
 
 - A **good practice** is a rule whose action changes no state that the chance model holds, at every position that its pattern matches.
@@ -48,8 +49,7 @@ A good practice is an action that the model cannot see, because it changes nothi
 Good practices include:
 
 - monitoring for attacks;
-- a publication after the public is aware, because only the first publication makes the case public;
-- a detection published after the vul is public;
+- a publication of the vul after the public is aware, because only the first publication makes the case public;
 - an answer to an embargo revision, because the embargo in force stays whatever the Case Owner answers;
 - a proposal of shorter terms while a proposal is open, because it keeps the EM state.
 
@@ -66,7 +66,10 @@ A good practice never removes an option from the list, and an expectation never 
 ## Expectations
 
 An expectation claims that, at the positions its pattern matches, its option meets or improves the odds of each desideratum that the rule names.
-Proposing an embargo, publishing before the public is aware, and closing the case are expectations.
+Proposing an embargo, publishing before the public is aware, publishing a mitigation or a detection, and closing the case are expectations.
+A published mitigation or detection is a fact of its own, not public awareness.
+A pattern does not read a defensive fact, and the check reads each position where the case holds none.
+So the check judges each publication by the fact it causes: a mitigation by the desiderata that put a fix or a mitigation before an exposure, and a detection by $\evDtpub \prec \evA$.
 An expectation that only repeats a desideratum is not in the authored table: [Rules the desiderata already state](../other_uses/action_rules.md#rules-the-desiderata-already-state) lists each one, and the same check runs on it.
 
 A test checks the claim at every valid position of one vendor that the pattern matches.
@@ -131,6 +134,7 @@ At each position that its pattern matches, an expectation has one of these resul
 - **Failed at a blind spot**: the same, but the rule cites an open issue for a blind spot of the chance model.
   The test suite passes, and the failure stays on this page.
 - **Not checked**: the step happens anyway, the action changes no state here, the state machines allow no such option here, the chance model holds no step for the option, the rule names no desideratum, the rule names the terms goal, or each named desideratum is already settled.
+  The chance model holds no step for a publication of a mitigation or a detection where the state requires one event next, as beside a public exploit with an unaware public, or where the case has no other step.
 - **Undecided**: the pattern reads a state that the position does not hold.
 - **No valid position of one vendor matches it**: the pattern matches no position of the one-vendor model, so nothing is checked.
 

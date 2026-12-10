@@ -54,7 +54,11 @@ from vultron.measure.baselines import (
     scope_desiderata,
     sides,
 )
-from vultron.measure.baselines.defenses import defenses_for
+from vultron.measure.baselines.defenses import (
+    defense_events,
+    defenses_for,
+    defenses_of,
+)
 from vultron.measure.baselines.desiderata import joint_model
 from vultron.measure.baselines.implication_search import count_once
 
@@ -435,3 +439,22 @@ def test_several_orderings_with_a_group_on_the_left_have_no_sides() -> None:
     )
     with pytest.raises(ValueError, match="first of a group"):
         sides(grouped)
+
+
+@pytest.mark.parametrize(
+    "seen",
+    [
+        frozenset(),
+        frozenset({K.MITIGATION}),
+        frozenset({K.MITIGATION, K.MITIGATION_PUBLISHED}),
+        frozenset({K.DETECTION, K.DETECTION_PUBLISHED, K.FIX_PUBLISHED}),
+        OPTIONAL_EVENTS,
+    ],
+    ids=["none", "m", "mpub", "dtpub-fpub", "all"],
+)
+def test_the_events_a_case_has_had_are_the_inverse_of_its_facts(
+    seen: frozenset[EventKind],
+) -> None:
+    """A published fact has had its available fact too (CEH-12-008)."""
+    assert defense_events(defenses_of(seen)) == seen
+    assert defense_events(NO_DEFENSES) == frozenset()
