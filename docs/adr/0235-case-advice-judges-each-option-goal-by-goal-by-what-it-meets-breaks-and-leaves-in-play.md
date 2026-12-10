@@ -6,15 +6,15 @@ status_override: >-
   options (#7155).
 date: 2026-12-08
 created: 2026-12-08
-updated: 2026-12-09
-revision: 2
+updated: 2026-12-10
+revision: 3
 amended: "2026-12-09"
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the grill-with-docs interview on case advice of 2026-12-08;
   Epic #7114, Idea #7115, Idea #7116; #6450 (pathology spike); #6492 and draft
   PR #7111 (embargo protection); draft PR #7108 (measuring-CVD spine); ADR-0060;
-  ADR-0182; ADR-0190; docs/topics/measuring_cvd/
+  ADR-0182; ADR-0190; ADR-0234; docs/topics/measuring_cvd/
 informed: Vultron implementers
 supersedes:
   - 0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md
@@ -88,7 +88,7 @@ Chosen option: "Judge each option desideratum by desideratum, with a state and a
    The desiderata are the whole catalog that case advice uses, not only the original twelve: each vendor's desiderata of every theme, each group of equivalent desiderata once.
    `V_i ≺ F_j` stays out (#6502).
 2. **An in-play desideratum has a likelihood zone.**
-   The likelihood is the chance that the desideratum ends up met from the state after the option, taken from the chance model of ADR-0182.
+   The likelihood is the chance that the desideratum ends up met from the state after the option, taken from the chance model of ADR-0182, which every desideratum takes from the current model (ADR-0234).
    In that model, every allowed next step is equally likely: the acts of every participant and the events that no participant chooses, such as a public exploit.
    - **Likely**: more than 2/3.
    - **Toss-up**: from 1/3 to 2/3, both ends included.
@@ -144,7 +144,7 @@ Chosen option: "Judge each option desideratum by desideratum, with a state and a
    The step is **not beaten** when no open option beat it, or **beaten** when one did, and the mark names that option and the desiderata on which it would have done better.
    Every mark says what the step gained, the desiderata it met or improved the odds of, and what it lost, the desiderata it broke or raised the risk to, each with its move.
    A step that did both is a trade, whose mark says what it traded for what.
-   *Chance* (an event that no participant chooses), *not graded* (with a reason), and *no change* stay as they are.
+   *Chance* (an event that no participant chooses), *not graded* (with a reason), and *neutral* stay as they are.
 9. **One list of what a participant could do next.**
    The list holds the open options and the good practices.
    A **good practice** is an action that changes no state that the chance model holds, such as monitoring for attacks or publishing a detection after the vul is public.
@@ -215,5 +215,5 @@ A result that overturns a rule above changes this record.
 
 Decided by the maintainer in the interview on case advice of 2026-12-08, and the one picker of rule 7 on 2026-12-09 (#7155).
 This record supersedes [ADR-0200](archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md) and [ADR-0216](archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md).
-The chance model is [ADR-0182](0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md), and the shadow is [ADR-0190](0190-shadow-mode-is-a-standalone-read-only-advisor-that-translates-a-case-on-request.md).
+The chance model is [ADR-0182](0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md), with every desideratum taking its chance from the current model ([ADR-0234](0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md)), and the shadow is [ADR-0190](0190-shadow-mode-is-a-standalone-read-only-advisor-that-translates-a-case-on-request.md).
 The work is under Epic #7114, starting from Idea #7115.

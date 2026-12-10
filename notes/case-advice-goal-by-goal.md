@@ -11,7 +11,7 @@ tracks:
   - "#7157"   # one list: options, good practices, expectations
   - "#7131"   # the shared desideratum states
   - "#7132"   # the reader pages
-  - "#7125"   # remove the bands once the new comparison is checked
+  - "#7125"   # retire the superseded design once the new comparison is checked
   - "#7114"   # epic: options beside the good outcomes they leave in reach
   - "#7204"   # every report held to the report-handling desiderata
   - "#7290"   # a rule asserts a goal whose premise the chance model leaves out
@@ -119,7 +119,7 @@ matches; a forced step is a state change even though no one chose it.
 
 A hindsight mark's *beaten* or *not beaten* compares the step with every open
 option of the case's joint model (`judge_options` at the point before the
-entry), not only the steps the band advice's listed options make. A beating
+entry), not only the steps that the listed options make. A beating
 option is named by the first listed option that makes the same joint step, and
 by its joint event, such as `F_2`, when none does.
 
@@ -171,17 +171,9 @@ could close (spike #6492, maintainer 2026-12-10).
 3. The shadow page (#7155), the hindsight marks (#7156), and the one list of
    options, good practices and expectations (#7157). These read the judgement
    and do not depend on one another.
-4. #7125 removes the bands, layers and generated action rules, and repoints
-   the specs, notes, pages and glossary. It keeps
-   `vultron/measure/action_rules/grouping.py`, which the expectations page
-   reads to state its positions as patterns. #7132 writes the reader pages and
-   keeps the band comparison on
-   `docs/topics/measuring_cvd/action_rules_against_option_bands.md`, which
-   #7125 removes with the bands.
-
-ADR-0235 keeps the band code in place, passing its tests, until #7125 removes
-it. A Task in steps 2 and 3 adds the new advice beside the
-bands and does not edit them.
+4. #7125 removes the superseded advice and repoints the specs, notes,
+   pages and glossary to ADR-0235. `vultron/measure/action_rules/grouping.py`
+   stays: the expectations page reads it to state its positions as patterns.
 
 ## Requirements
 
@@ -189,5 +181,4 @@ Each Task adds the `specs/case-shadow.yaml` items for the rules it builds in
 the same PR as the code. Each item has `adr: [ADR-0235]` and a `verification:`
 that names the test it adds. Spec items written ahead of the code would need
 `verification_debt` markers, and the growth guard refuses new ones
-(MS-10-016). The SHD-03, SHD-05 and SHD-06 items that describe bands stay
-until #7125 retires them.
+(MS-10-016).

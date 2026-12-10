@@ -247,7 +247,7 @@ adr/0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-i
 adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md
 adr/0236-a-public-state-basis-states-whether-it-was-made-public-on-purpose-and-a-publishers-own-deliberate-publication-is-graded-as-its-choice.md
 adr/0237-a-tests-spec-marker-is-the-only-link-from-a-requirement-to-its-tests.md
-adr/0240-an-authored-rule-asserts-a-goal-whose-premise-the-chance-model-leaves-out-and-is-not-checked-on-it.md
+adr/0238-the-ontology-is-the-map-between-vultrons-protocol-and-outside-systems-generated-from-the-code-where-the-code-defines-it.md
 adr/_adr-template.md
 adr/archived/0015-create-case-at-report-receipt.md
 adr/archived/0017-domain-wire-object-separation.md
@@ -358,7 +358,6 @@ howto/run_the_case_shadow.md
 howto/wire_capability.md
 includes/curr_ver.md
 includes/do_not_start_here.md
-includes/embargo_lowers_public_awareness.md
 includes/lookup_link.md
 includes/normative.md
 includes/not_normative.md

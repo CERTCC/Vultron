@@ -9,15 +9,18 @@ status_override: >-
   their observations of the world. Those observations are valid information."
   Revision 6 edited in place (maintainer, 2026-12-08, #6898: "revise in
   place"): a breach is one fact of the case, with each participant's
-  perspective on it.
+  perspective on it. Revision 7 edited in place for #7125, whose approach asks
+  to "amend ADR-0226, ADR-0228 and ADR-0230 where a rule depends on authored
+  rules compared with bands": the rules read case advice goal by goal
+  (ADR-0235).
 date: 2026-12-03
 created: 2026-12-03
-updated: 2026-12-08
-revision: 6
+updated: 2026-12-10
+revision: 7
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the planning interview of Issue #6709; ADR-0122; ADR-0182; ADR-0210;
-  ADR-0200; ADR-0216; specs/em-behavior.yaml EMB-13; specs/received-status-handling.yaml
+  ADR-0200; ADR-0216; ADR-0235; specs/em-behavior.yaml EMB-13; specs/received-status-handling.yaml
   RSH-03, RSH-07, RSH-09; specs/case-management.yaml CM-34;
   specs/vultron-protocol-spec.yaml VP-09
 informed: []
@@ -119,14 +122,14 @@ The decision has seven parts.
    The measures record one breach for each such embargo, as a path preference: its signals, when it was first reported, its evidence, and what each status said about it.
    "I posted it" and "I saw it posted" are perspectives on one breach, kept side by side: neither is a breach of its own, and no participant is counted against.
    Breaches are not ordering desiderata, so the chance models do not change.
-   Case advice already counts a publication during an embargo as a bad option, because it fails the own-terms goal.
+   Case advice already shows that a publication during an embargo breaks the own-terms goal.
 6. **The embargo does not outlive public awareness, a public exploit or observed attacks.**
    This goal is read from the ledger as it happened, not through the folded step, so it measures the lag between the signal and the embargo's end in a log from any implementation.
    It is met when the embargo ends within an allowance after the signal, measured on the CASE_MANAGER's commit stamps from the entry that records the first status reporting the signal, which is ledgered on receipt, to the embargo's exit.
    The allowance is a protocol default of 24 hours, documented as a parameter.
-   The goal is a path preference, because the chance models hold no time, so case advice does not band it.
+   The goal is a path preference, because the chance models hold no time, so case advice does not judge it against chance.
    The authored action rules that end the embargo once P, X or A is seen name this goal as their reason.
-   The goal is not one of case advice's desiderata, so the comparison of authored rules with generated rules still shows these rules as unscored.
+   The goal is not one of case advice's desiderata, so these rules name no desideratum, and the expectation check leaves them not checked for that reason.
 7. **Observed attacks should end the embargo, but a case may declare them and keep it.**
    A public vul leaves an embargo nothing to protect, and a public exploit implies public awareness, so a case that declares P or X has no active embargo.
    Attacks can be observed while the vul is not public, so A does not imply P and does not make the embargo moot.
