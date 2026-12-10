@@ -302,7 +302,7 @@ The summary lists every participant that has nothing to score, with the reason: 
     For the case, the counts give the embargo revisions, and whether a negotiated embargo replaced the default embargo.
     They also give the embargo duration against the time until the last fix, or the reason that this ratio is not defined.
     A ledger with a gap in its history gives a record that names the gap and holds no score.
-    The record of the spike that tested option bands, [Option Bands Against Pathology Cases](../../research/option_bands.md), describes the options that the record lists.
+    [Case Advice](case_advice.md) judges the options that the record lists.
 
 ---
 

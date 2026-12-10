@@ -145,12 +145,12 @@ evenness across vendors, not across users (ADR-0182).
 Score every desideratum of a vendor's scope on that vendor's one-vendor walk, in two
 parts: the end part (every theme but Embargo, the original twelve included) and the
 embargo part (the Embargo theme, `F_i ≺ Ex_own` included)
-(`vultron/measure/scoring/scope.py`). Reason: a scope is one vendor and case advice
-compares the end part first (ADR-0200), and a walk that reads one vendor never
-combines the vendors (CEH-05-006). Leave two desiderata out: `F_i ≺ P` is the
-twelve's `F ≺ P`, and `V_i ≺ F_j` is contested (#6502). Read a best and worst summed
-over the two parts (the total) as a bound, not a reachable score: the walks share
-events.
+(`vultron/measure/scoring/scope.py`). Reason: a scope is one vendor and a score
+keeps its end part apart from its embargo part (ADR-0200), and a walk that reads
+one vendor never combines the vendors (CEH-05-006). Leave two desiderata out:
+`F_i ≺ P` is the twelve's `F ≺ P`, and `V_i ≺ F_j` is contested (#6502). Read a best
+and worst summed over the two parts (the total) as a bound, not a reachable score:
+the walks share events.
 
 Count each group of equivalent desiderata once in a part, through `count_once`.
 Reason: `E ≺ P`, `E ≺ X` and `E ≺ A` hold together, and so do the three `Ex_own`
@@ -178,8 +178,8 @@ that show the 2021 report's baselines; no measure takes chance from it (ADR-0234
 
 Never make an active embargo lower the chance of public awareness in the walk. To
 show what an embargo protects, read the same walk among the walks that keep it
-(`given` the own-terms exit), label it with that condition, and show it beside the
-bands; never add it into an option's shift from chance. Reason: a slowdown is a
+(`given` the own-terms exit), label it with that condition, and show it beside
+case advice; never add it into the comparison with chance. Reason: a slowdown is a
 number the state model does not give, and it raises the baseline of `Ex_own ≺ P`,
 so chance takes over the adherence that desideratum measures; the kept reading
 assumes that adherence (#6492,
@@ -213,8 +213,8 @@ A step that takes a desideratum's scope out of reach (the chance it is entered i
 above 0 before the step and 0 after it) changes that desideratum by 0 in
 `outcome_change`; the rule lives there and nowhere else, so every case-advice reader
 gets it. Reason: counting the closed scope as met would credit the option for leaving
-it, so closing a report from RM Received came out harm-free and top (user decision
-on #6369; ADR-0200). Case scoring of a history is unchanged: a scope never entered
+it, so closing a report from RM Received came out as the best option (user decision
+on #6369). Case scoring of a history is unchanged: a scope never entered
 still counts as met there.
 
 Read an in-play desideratum's likelihood from the chance walk alone, and do not add a
@@ -232,29 +232,20 @@ Let a vendor's fix into the walk only once its report has passed through Accepte
 and carry that as a fact of the vendor's path (`VendorPath.accepted`), never as a
 special case in case advice. Reason: CSB-18-001's state check is sound but not
 complete, since a Deferred or Closed report passes it either way; without the history
-rule a closure from RM Received raised the twelve's fix orderings and came out
-harm-free (maintainer, #7113).
+rule a closure from RM Received raised the twelve's fix orderings and came out as
+a gain (maintainer, #7113).
 
-Read a generated action rule's verdict from case advice's own shift, as the option's
-band for one vendor: harm-free when that vendor's deciding part (its end part, or its
-embargo part when the end part is zero) is positive, unhelpful otherwise. Never score
-the option a second time. Compare the verdicts with the authored rules position by
-position, never pattern by pattern; show each rule disagreement and leave both tables
-as they are. Reason: the generated rules are the evidence an authored rule is checked
-against, so a second scorer could drift from the advice, and a disagreement marks a
-wrong rule or a chance-model blind spot only a person can tell apart (ADR-0216).
+Check an expectation at a one-vendor position once for each set of desiderata a
+history can leave open there (`walk_prefixes`), and report a result that differs
+between those sets for each set, never one history's result. Reason: a desideratum
+already met or broken changes by nothing, so accepting a report deferred straight
+away meets what accepting one accepted before does not, at the same states (user
+decision on #6676, D6).
 
-Read a one-vendor position's verdict once for each set of desiderata a history can
-leave open there, and state a band that differs between those sets as a conditional
-verdict, never one history's band. Reason: a desideratum already met or broken changes
-by nothing, so accepting a report deferred straight away is harm-free and accepting one
-accepted before is not, at the same states (user decision on #6676, D6; SHD-05-029).
-
-Give an authored rule joined to a step the position forces next (`vfdP..` forces V,
-`pX` forces P) an unscored result, "not measured: this step happens anyway", never a
-band. Reason: a forced step's shift is zero, so every rule on it would read as a rule
-disagreement that says nothing about the rule (user decision on #6676, D19;
-SHD-05-030).
+Leave an expectation joined to a step the position forces next (`vfdP..` forces V,
+`pX` forces P) not checked, with the reason "this step happens anyway", never judged.
+Reason: the step happens whatever anyone does, so no judgement can say whether the
+rule's action serves it (user decision on #6676, D19; SHD-05-030).
 
 Rebuild the action rules' docs fragments with `uv run action-rules-docs --write`, and
 let the docs build only include them. Reason: building them walks the one-vendor
