@@ -89,7 +89,7 @@ rules for changing the code that implements it.
   pair it carries over. Correct a wrong source pair in `CS_ACTION_RULES` and its
   oracle, never in the authored table, and narrow an authored rule rather than
   widen it. Reason: the oracle checks the source pairs, so the table can only
-  stay true to it from inside them (ADR-0216, SHD-05-006, SHD-05-023).
+  stay true to it from inside them (ADR-0235, SHD-05-006, SHD-05-023).
 
 Do not delete the legacy module (ADR-0060):
 `vultron/core/use_cases/query/action_rules.py` (the `actors_get_action_rules`
@@ -181,7 +181,7 @@ perspective) MUST aggregate over all relevant participants: for example, an
 `EMBARGO_END` trigger MUST NOT fire because one vendor reached `FIX_READY` while
 others have not. Participant-level triggers and nodes evaluate one participant's
 state. An action rule is advice that fires nothing, so it is read per vendor and
-names the vendor it matched, as case advice is (ADR-0216); the aggregation stays
+names the vendor it matched (ADR-0235); the aggregation stays
 with whatever acts on it. No aggregation threshold is specified
 ("all engaged vendors at `FIX_READY`" versus "≥X% of vendors"); do not hard-code
 one in a node. It needs a spec, or a call-out that delegates the judgment.

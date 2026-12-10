@@ -303,7 +303,7 @@ The weight $1 - f_d$ of a [case score](judging_against_chance.md#the-weight-of-a
 So case advice does not use it.
 A CVD case is a cooperative game: an option that serves one participant and harms another is a trade-off, not a gain.
 
-Earlier designs put each option in an option band by one summed outcome shift ([ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)), and compared action rules with rules generated from those bands ([ADR-0216](../../adr/archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)).
+Earlier designs put each option in a band by one summed shift from chance ([ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)), and compared action rules with rules generated from those bands ([ADR-0216](../../adr/archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)).
 ADR-0235 supersedes both.
 [Option Bands Against Pathology Cases](../../research/option_bands.md) keeps the spike record as history.
 [Goal-by-Goal Advice Against the Pathology Cases](../../research/goal_by_goal_pathologies.md) gives the results of the same cases under the comparison on this page.
@@ -331,12 +331,14 @@ A desideratum that no longer applies after the step is not a loss either.
 
 Some lines grade no option:
 
-- **Chance** marks an event that no participant chooses: an exploit made public, attacks observed, or the public becoming aware of the vul.
-  The exception is public awareness after an embargo that ended on its own terms, with no exploit public before it: that line is graded as a participant's publication.
+- **Bad** marks a participant's own deliberate publication while an embargo it had agreed to was in force ([ADR-0236](../../adr/0236-a-public-state-basis-states-whether-it-was-made-public-on-purpose-and-a-publishers-own-deliberate-publication-is-graded-as-its-choice.md)).
+- **Chance** marks an event that no participant of the case chooses under an embargo it agreed to: an exploit made public, attacks observed, or the public becoming aware of the vul.
+  A publication that its publisher states it made on purpose is chance only when the publisher had not agreed to the embargo in force.
+  With no embargo in force, such a publication is graded as the publisher's own option.
+  Public awareness after an embargo that ended on its own terms, with no exploit public before it, is graded as a participant's publication.
 - **Not graded** marks a change that the advice does not grade, and it gives the reason, such as a change to a participant's embargo consent alone.
-- A line whose entry changes no state, such as a note, grades no step.
+- **Neutral** marks a line whose entry changes no state, such as a note, or an option that keeps every state.
 
-Until the option bands are removed, the tool also shows a mark from the superseded bands beside the goal-by-goal grade.
 [Run the Case Shadow](../../howto/run_the_case_shadow.md) lists every mark that the tool shows.
 
 ---

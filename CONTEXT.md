@@ -304,23 +304,24 @@ entry's log index, so a reader can point at one point of the case's history.
 case log (the case ledger is the log the narrative reads)
 
 **Hindsight mark**:
-How good the step a case narrative line's entry took was, judged by the case advice open
-just before that entry: best (layer 1 of the first band, harm-free then trade-off, that
-holds any option), good (harm-free, not best), sub-optimal (trade-off, not best),
-neutral (unhelpful with every shift zero, or an entry that changes no state) or bad
-(unhelpful with some vendor's shift negative). Two marks grade nothing: chance, an event
-no participant chooses, such as a public exploit; and not graded, a state change this
-version of the advice does not grade, such as a consent answer, or one with no advice
-open before it, each with its reason. Every narrative line has a mark. The vul becoming
-public is chance, since the ledger cannot tell a publication from a leak, except after
-an embargo that ended on its own terms, when it is graded as a participant's
-publication. Beside the band grade, a step that took an option with a band is also
-**not beaten** when no option open before it **beats** it, or **beaten** when one does,
-naming that option and where it does better, with what the step gained (met or
-improved odds) and lost (broke or raised risk), each with its move; a step that did
-both is a **trade**, and its mark says what it traded for what (ADR-0235).
+How the step a case narrative line's entry took compares with the case advice open just
+before that entry, goal by goal (ADR-0235): **not beaten** when no option open before it
+**beats** it, or **beaten** when one does, naming that option and where it does better,
+with what the step gained (met or improved odds) and lost (broke or raised risk), each
+with its move; a step that did both is a **trade**, and its mark says what it traded for
+what. **Bad** is a participant's own deliberate publication while an embargo it had
+agreed to was in force (ADR-0236). Three marks grade nothing, each with its reason:
+neutral, an option that keeps every state or an entry that changes no state; chance, an
+event no participant of the case chooses under an embargo it agreed to, such as a public
+exploit; and not graded, a state change the advice does not grade, such as a consent
+answer, or one with no advice open before it. Every narrative line has a mark. The vul
+becoming public is chance, since the ledger cannot tell a publication from a leak,
+unless the publisher states it, or after an embargo that ended on its own terms, when it
+is graded as a participant's publication.
 *Avoid*: rating, score, verdict (a mark grades one step, never the case); not a move
-(every line is an activity the ledger records)
+(every line is an activity the ledger records); best, good, sub-optimal (the retired
+band grades); no change (a neutral step changes the case, just not the states the advice
+judges)
 
 **Margin**:
 The time from the event a desideratum names first to the one it names second, by the
@@ -346,10 +347,11 @@ which direction)
 
 **Case advice**:
 What each participant of a case could do next from one point in its history: the
-open options, each with its outcome shift in every scope, set in option bands. It
-advises and never acts; a hindsight mark grades a step by the case advice open before
-it.
-*Avoid*: move advice, recommendation
+open options, each judged goal by goal on every desideratum of the case, by what it
+meets, breaks and leaves in play (ADR-0235). It advises and never acts; a hindsight
+mark grades a step by the case advice open before it.
+*Avoid*: move advice, recommendation; option band, layer, top option, leading among
+yours, outcome shift (the retired band design of ADR-0200)
 
 **View** (case advice sense):
 Whose options the case advice lists, set by one picker: the whole case, or one
@@ -427,20 +429,21 @@ good: no future can meet a broken desideratum.
 Option X beats option Y when X is at least as good as Y on every desideratum in view
 and better on one, in the order met, likely, toss-up, unlikely, then broken and no
 longer applies. Two options that are each better on some desideratum are a trade-off.
-*Avoid*: dominates, outranks
+*Avoid*: dominates (the retired band order), outranks; trade-off option (a trade-off
+is between two options, never a band)
 
 **No-harm option**:
 An open option that meets or improves the odds of at least one desideratum in view,
 breaks none, and raises the risk to none. A move inside a zone shows only as its + or
 − mark and is neither gain nor harm. The advice lists what any other option gives up:
 what it breaks, then what it raises the risk to.
-*Avoid*: safe option, harm-free option, best option
+*Avoid*: safe option, harm-free option (the retired band), best option
 
 **Neutral option**:
 An open option that no option beats and that moves no desideratum to another state or
 zone. It changes nothing the advice judges, though it still changes the case; its
 marks inside a zone still show.
-*Avoid*: no-change option, idle option
+*Avoid*: no-change option, idle option, unhelpful option (the retired band)
 
 **Good practice**:
 An action that changes no state the chance model holds, such as monitoring for
@@ -460,59 +463,12 @@ chance model (the one-vendor or two-vendor joint model), including events no
 participant chooses, such as the vul becoming public.
 *Avoid*: baseline, do-nothing value (chance can still pick any participant's option)
 
-**Outcome shift**:
-An option's expected outcome minus the chance value, for each scope, in an end part and
-an embargo part. A desideratum whose scope the option takes out of reach adds nothing.
-The embargo parts decide a band only when every end part is zero,
-and dominance only when the end parts are equal.
-*Avoid*: lift, gain, score delta
-
-**Dominates**:
-Option X dominates option Y when X's end parts are at least as good as Y's in every scope
-and better in one, or, with equal end parts, when its embargo parts are. Two options
-that trade off against each other do not dominate each other.
-*Avoid*: beats, outranks
-
 **Open option**:
-An allowed step that a participant chooses in the case's joint model, so it has an
-outcome shift for each scope. A step that keeps every state, a step that changes no
+An allowed step that a participant chooses in the case's joint model, so case advice
+judges it goal by goal. A step that keeps every state, a step that changes no
 vendor's state, and an event no participant chooses, such as a public exploit, are
 allowed steps but not open options.
 *Avoid*: candidate option, move, open move
-
-**Option band**:
-The band an open option falls in, set only by its own outcome shifts, end parts first:
-harm-free, trade-off or unhelpful. Any band can be empty.
-*Avoid*: rank, rating, grade
-
-**Harm-free option**:
-An open option whose deciding parts (end parts, or embargo parts when every end part is
-zero) are positive in at least one scope and negative in none.
-*Avoid*: safe option, good option, leading option, harm-free move
-
-**Trade-off option**:
-An open option whose deciding parts are positive in at least one scope and negative in
-at least one.
-*Avoid*: mixed option, compromise, trade-off move
-
-**Unhelpful option**:
-An open option whose deciding parts are positive in no scope.
-*Avoid*: bad option, harmful option, unhelpful move
-
-**Layer**:
-An option's depth in the dominance order: layer 1 holds the options no open option
-dominates, layer 2 those only layer-1 options dominate, and so on. Inside a band it
-sets the option's shade, layer 1 darkest, never an order.
-*Avoid*: rank, tier
-
-**Top option**:
-A harm-free or trade-off option in layer 1: no open option dominates it.
-*Avoid*: best option, optimal option, recommended option, top move
-
-**Leading among yours**:
-A mark on a coordinator's harm-free or trade-off option that none of the coordinator's
-other open options dominates, shown inside its band.
-*Avoid*: your best option, your strongest option
 
 **Action rule**:
 A pattern over one vendor's position (its RM, CS and PEC states and the case's EM
@@ -523,22 +479,16 @@ it makes no option, one option, or several (such as an EM and a PEC option).
 
 **Authored action rule**:
 An action rule a person writes: the claim that its action serves the desiderata it
-names.
+names. Each is a good practice, an expectation, or a terms-goal rule that the terms
+check judges (ADR-0230, ADR-0235).
 *Avoid*: manual rule, hand rule
 
-**Generated action rule**:
-An action rule read off case advice: the positions of one vendor in which an option gets
-the same band for that vendor, grouped into one or more patterns. It is the evidence,
-rebuilt by a command and not edited by hand.
-*Avoid*: computed rule, learned rule
-
 **Rule disagreement**:
-A position at which an authored action rule claims an action serves the vendor and the
-band of an option it makes, for that vendor, is unhelpful: the band its deciding part
-(the vendor's end part, or its embargo part when the end part is zero) gives in that
-vendor's scope alone. It marks a wrong rule or a chance-model blind spot, and it is
-shown, not resolved.
-*Avoid*: conflict, rule error
+A position at which an authored action rule names the terms goal and the terms check
+marks the decision it names, made from that point, bad. It marks a wrong rule or a
+wrong mark, and it is shown, not resolved (ADR-0230).
+*Avoid*: conflict, rule error; generated action rule (the retired rules read off the
+bands)
 
 **Misplaced rule**:
 A position at which an authored action rule names an action whose option the state
@@ -546,16 +496,11 @@ machines do not allow there, or that the rule's role may not take. It marks an a
 error.
 *Avoid*: invalid rule, broken rule
 
-**Unclaimed option**:
-An option that is harm-free for a vendor at a position where no authored action rule
-names an action that makes it: advice the authored rules miss.
-*Avoid*: missing rule, orphan option, unclaimed move
-
 **Unscored rule**:
-An authored action rule whose action is allowed but has no band, such as a CVD action
-that changes no state, or an action whose options case advice does not score. It is
-shown with no number, never as an agreement.
-*Avoid*: unrated rule
+A terms-goal rule whose action is allowed where the terms check gives the decision it
+names no mark, or where that decision is not made from the point. It is shown apart,
+with no mark, never as an agreement.
+*Avoid*: unrated rule; unclaimed option (the retired band advice the rules missed)
 
 ---
 

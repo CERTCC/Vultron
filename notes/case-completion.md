@@ -73,10 +73,11 @@ built yet.
   the closer has nothing more to do, and the second adds nothing, because the
   case cannot know every deployer (ADR-0229).
 - **A close rule claims that it breaks no goal.** Reason: a close after the work
-  is done shifts nothing, and a "serves" claim takes the band, where a zero
-  shift is unhelpful (SHD-05-007). The new claim is judged on the named
-  desideratum's own shift: zero or more agrees, negative disagrees. It extends
-  ADR-0216's single "serves" claim.
+  is done moves no desideratum, so an expectation that it meets or improves the
+  odds of one fails (ADR-0235). The new claim is judged on the named
+  desideratum's own move: one that neither breaks it nor raises the risk to it
+  agrees, and one that does disagrees. It extends the expectation's single
+  "serves" claim.
 
 ## Completion Sets
 
@@ -142,7 +143,7 @@ IDs are proposals; each Task takes the next free ID in the named group.
 
 - An authored action rule MAY claim that its action breaks a named desideratum
   nowhere it matches, in place of claiming that the action serves it.
-- The comparison MUST judge a "breaks no goal" claim on the option's shift in the
-  named desideratum, not on its band: agreement where the shift is zero or more,
-  rule disagreement where it is negative.
+- The expectation check MUST judge a "breaks no goal" claim on the option's move
+  on the named desideratum: it holds where the option neither breaks the
+  desideratum nor raises the risk to it, and fails where it does.
 - The carried-over close-case rules MUST make that claim for the completion goal.

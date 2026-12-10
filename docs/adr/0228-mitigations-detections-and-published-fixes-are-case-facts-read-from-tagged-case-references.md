@@ -5,15 +5,17 @@ status_override: >-
   asked whether a yes "also approves editing it in place to describe one three-valued field
   instead of 'two fields', with its revision number bumped", the maintainer answered "yes,
   but the middle value needs to be public_not_disclosing or something similar to make it
-  clear which is which" (2026-12-09, PR #7172).
+  clear which is which" (2026-12-09, PR #7172). Revision 3 edited in place (maintainer,
+  #7125: "amend ADR-0226, ADR-0228 and ADR-0230 where a rule depends on authored rules
+  compared with bands"): case advice judges goal by goal (ADR-0235).
 date: 2026-12-03
 created: 2026-12-03
-updated: 2026-12-09
-revision: 2
+updated: 2026-12-10
+revision: 3
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the planning interview of Issue #6714; ADR-0174; ADR-0182;
-  ADR-0200; ADR-0216; specs/case-management.yaml CM-34;
+  ADR-0200; ADR-0216; ADR-0235; specs/case-management.yaml CM-34;
   specs/behavior-tree-integration.yaml BT-20
 informed: []
 stakeholder_type: [project-contributor]
@@ -24,8 +26,8 @@ stakeholder_type: [project-contributor]
 ## Context and Problem Statement
 
 Some authored action rules serve defense: publish a mitigation, publicize it, publish a detection for exploits or attacks ([ADR-0216](archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)).
-The case-state model has no mitigation or detection event, so no desideratum can name one and the comparison shows each of these rules as not measured.
-Move advice reads a published mitigation only as a publication: the first one causes public awareness (P), and a later one changes nothing.
+The case-state model has no mitigation or detection event, so no desideratum can name one and the case shadow tool cannot measure these rules.
+Case advice reads a published mitigation only as a publication: the first one causes public awareness (P), and a later one changes nothing.
 
 Information being public is not the same as a participant deliberately publishing useful information.
 A mitigation also matters before it is public: a workaround that the participants hold during an embargo protects the participants who deploy it.
@@ -95,7 +97,7 @@ The decision has five parts.
 
 ### Consequences
 
-- Good, because the defensive action rules can name a desideratum, and move advice scores the acts that cause the new facts.
+- Good, because the defensive action rules can name a desideratum, and case advice judges the acts that cause the new facts.
 - Good, because a mitigation held during an embargo counts, while its publication stays a separate fact.
 - Good, because fix published becomes a fact apart from public awareness.
 - Good, because an embargo ends on a published defense only through a public-state claim the Case Owner authorized, never on a reference alone.

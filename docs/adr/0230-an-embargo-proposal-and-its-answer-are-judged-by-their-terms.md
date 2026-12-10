@@ -1,13 +1,17 @@
 ---
 status: accepted-provisional
+status_override: >-
+  Revision 3 edited in place (maintainer, #7125: "amend ADR-0226, ADR-0228 and
+  ADR-0230 where a rule depends on authored rules compared with bands"): the
+  terms-goal rules sit beside ADR-0235's goal-by-goal case advice.
 date: 2026-12-03
 created: 2026-12-03
-updated: 2026-12-08
-revision: 2
+updated: 2026-12-10
+revision: 3
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the planning interview of Issue #6715; ADR-0180; ADR-0182;
-  ADR-0216; ADR-0220; specs/vultron-protocol-spec.yaml VP-05, VP-14
+  ADR-0216; ADR-0220; ADR-0235; specs/vultron-protocol-spec.yaml VP-05, VP-14
 informed: []
 stakeholder_type: [project-contributor]
 ---
@@ -25,7 +29,7 @@ Each participant answers its own Invite (`pec.agree` or `pec.decline`), which de
 The CASE_MANAGER relays the proposals and answers and records them, and decides neither.
 
 Whether a rejection is good depends on the proposal's terms: when the embargo would end, compared with the alternatives the case holds.
-The chance models that move advice walks hold the order of events and no time ([ADR-0182](0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)), so every proposal looks the same to them.
+The chance models that case advice walks hold the order of events and no time ([ADR-0182](0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)), so every proposal looks the same to them.
 The measures have one terms measure, the embargo duration divided by the time until the last vendor's fix is ready.
 It is read after the case, and it judges the whole embargo, not one answer.
 
@@ -45,13 +49,13 @@ How do the measures judge the Case Owner's decision on an embargo proposal, and 
 - The case does not record why an extension or a shortening was asked for, so a decision that turns on why, or on how long, must get no mark.
 - An embargo that ends more than one year after it is accepted goes against a stated rule (VP-05-002), which needs no context.
 - Once every fix is ready, an embargo should prepare to end soon (VP-14-008), so a long extension then is bad, but how long is too long differs between communities.
-- Move advice and its chance models stay as they are.
+- Case advice and its chance models stay as they are.
 
 ## Considered Options
 
 - A terms check marks each decision when it is made
 - The after-the-case duration ratio is the only terms measure
-- The chance models gain time, so move advice scores terms
+- The chance models gain time, so case advice scores terms
 
 ## Decision Outcome
 
@@ -59,14 +63,14 @@ Chosen option: "A terms check marks each decision when it is made", because it m
 
 The decision has five parts.
 
-1. **The terms check is a path preference, not a move-advice desideratum.**
+1. **The terms check is a path preference, not a case-advice desideratum.**
    It reads each Case Owner decision on an embargo proposal, and each proposal, in the case event history, with the proposal's end time and the end times it competes with.
    It gives the decision one mark: good, bad or no mark.
    It marks a decision already made, and recommends nothing ahead of time.
-   The chance models hold no time, so move advice does not band it, and its chance models do not change.
+   The chance models hold no time, so case advice does not judge it against chance, and its chance models do not change.
 2. **The decisions it marks are the Case Owner's decision on a proposal or a revision, and a proposal.**
    The Case Owner's decision is `em.accept` or `em.reject`; a proposal is any participant's `em.propose`.
-   A participant's answer to its own Invite (`pec.agree` or `pec.decline`) is not marked by the terms check: it does not decide whether the case has an embargo, and move advice is to score it as a consent move (#6677).
+   A participant's answer to its own Invite (`pec.agree` or `pec.decline`) is not marked by the terms check: it does not decide whether the case has an embargo, and case advice is to score it as a consent option (#6677).
    An extension is a proposal that ends later than its baseline, and a shortening is one that ends earlier; a proposal is judged against the embargo in force at the ledger entry its `ledgerPosition` names (SYNC-18-001), which states what its proposer could see, and the Case Owner's decision against the embargo in force at the decision.
 3. **"Every fix is ready" means every vendor of the case is at `VF`.**
    A vendor is at `VF` only when every planned fix for its affected products is ready ([ADR-0220](0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)), so a partly fixed vendor's fix is not ready yet.
@@ -85,19 +89,19 @@ The decision has five parts.
    VP-05-002 counts the year from acceptance, so for a proposal its own time stands in for the acceptance.
    The current marks, and the threshold's value, are in the specs and notes that cite this record.
 5. **The Case Owner's reject rules and the "propose shorter terms" rule name the terms goal as their reason.**
-   The Case Owner's accept rule keeps its move-advice desiderata, and the vendor's `pec.decline` rule gets its own reason, because the terms check never marks a consent answer.
-   This extends ADR-0216, whose rules name desiderata from the move-advice list: a rule may also name a path preference that the case shadow tool reads from a case's own dates.
-   A position holds no dates, so the generated action-rules page shows a terms-goal rule as undecided.
+   The Case Owner's accept rule keeps its case-advice desiderata, and the vendor's `pec.decline` rule gets its own reason, because the terms check never marks a consent answer.
+   A rule may name, in place of desiderata, a path preference that the case shadow tool reads from a case's own dates; [ADR-0235](0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md) sorts every other authored rule into a good practice or an expectation.
+   A position of the chance model holds no dates, so the terms check leaves a terms-goal rule undecided there.
 
 ### Consequences
 
 - Good, because the Case Owner's reject rules are no longer unscored.
-- Neutral, because a participant's `pec.decline` rule stays unscored until move advice scores consent moves (#6677), with a reason of its own in place of the Case Owner's reject reason.
+- Neutral, because a participant's `pec.decline` rule stays unscored until case advice judges consent options (#6677), with a reason of its own in place of the Case Owner's reject reason.
 - Good, because the mark states the EM docs' advice, so a case that follows the docs scores well.
 - Good, because a decision that turns on context the case does not hold is not faulted.
 - Neutral, because the extension threshold is a parameter whose value is a community's choice, not part of this decision.
-- Neutral, because move advice and its chance models do not change.
-- Bad, because the generated action-rules page cannot score a terms-goal rule, so its mark is seen only on a real case.
+- Neutral, because case advice and its chance models do not change.
+- Bad, because a position of the chance model holds no dates, so a terms-goal rule's mark is seen only on a real case.
 - Bad, because the 90-day justification rule (VP-05-021) is not checked: whether a reason justifies the length is a judgment the measures cannot make.
 
 ## Validation
@@ -113,7 +117,7 @@ A test works through several open proposals: accepting the one that ends earlies
 
 - Good, because it marks the decision itself, at the moment it is made.
 - Good, because it reads only facts the ledger already records.
-- Bad, because it is a second kind of goal beside the move-advice desiderata, which the action-rule comparison must handle.
+- Bad, because it is a second kind of goal beside the case-advice desiderata, which the action-rule comparison must handle.
 
 ### The after-the-case duration ratio is the only terms measure
 
@@ -121,9 +125,9 @@ A test works through several open proposals: accepting the one that ends earlies
 - Bad, because it judges the whole embargo after the case, so no single decision ever gets a mark.
 - Bad, because a rule that names it claims nothing about the move it advises.
 
-### The chance models gain time, so move advice scores terms
+### The chance models gain time, so case advice scores terms
 
-- Good, because move advice would band every decision, and the generated page would score the rules.
+- Good, because case advice would judge every decision against chance, and the rules could be checked at every position.
 - Bad, because the models would need durations and an expected time to fix, which the case does not record and which no single choice fits.
 - Bad, because it is a rewrite of the chance models that every desideratum depends on.
 

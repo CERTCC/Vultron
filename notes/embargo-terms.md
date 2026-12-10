@@ -206,7 +206,7 @@ and answers the check reads (CEH-04-024 to CEH-04-027); the check is
   Owner's reject rules and the "propose shorter terms" rule, an `em.propose` the
   check marks. Their reasons name no case-advice desideratum today. The Case
   Owner's accept rule keeps its case-advice desiderata. Reason: a rule must
-  have a reason a measure can check (ADR-0216).
+  have a reason a measure can check (ADR-0230, ADR-0235).
 - **The vendor's `pec.decline` rule gets its own reason.** It stays unscored
   until case advice scores consent options (#6677). Reason: the reject reason
   will name the terms goal, which a consent answer must not claim, since the

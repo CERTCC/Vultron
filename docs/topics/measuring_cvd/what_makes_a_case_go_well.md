@@ -180,7 +180,7 @@ Most of the preferences grow out of the criteria for reward functions over RM an
 A path preference is not an order of two events, so it has a count, a ratio or a mark of its own instead of a chance baseline.
 [Chance Values for Path Preferences](path_preference_chance.md) gives the chance value of each count or ratio that the walk can give.
 
-The embargo-outlive goal is a path preference because the chance models hold no time, so case advice does not band it.
+The embargo-outlive goal is a path preference because the chance models hold no time, so case advice does not judge it against chance.
 It is read from the ledger as it happened, not through the step of the chance models that ends the embargo at once.
 A case lags the world: a participant's status that reports public awareness is recorded on receipt, but adopting it into the case waits for the Case Owner's authorization by default.
 So the measure starts at the commit stamp of the first status that reports the signal, and a log from an implementation that waits shows the wait.
