@@ -23,9 +23,11 @@ import types as _types
 import typing as _typing
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, GetCoreSchemaHandler
+from pydantic_core import CoreSchema
 
 from vultron.core.models._helpers import new_object_id, own_annotations
+from vultron.core.models.base.shared_schema import shared_model_core_schema
 from vultron.core.models.registry import CORE_TYPE_MAP
 from vultron.primitives import NonEmptyString
 
@@ -137,6 +139,20 @@ class CoreRecord(ValidatedAssignmentMixin):
         serialization_alias="type",
     )
     name: NonEmptyString | None = None
+
+    @classmethod
+    def __get_pydantic_core_schema__(
+        cls, source: type[BaseModel], handler: GetCoreSchemaHandler, /
+    ) -> CoreSchema:
+        """Share this model's compiled code with every field typed as it.
+
+        A field typed as a core model calls the model's own validator and
+        serializer, even when an ``after`` or ``wrap`` model validator would
+        otherwise make pydantic compile a copy into each enclosing class
+        (ARCH-26-001/002/003, ADR-0233).  An override must return
+        ``handler(source)`` to keep the sharing.
+        """
+        return shared_model_core_schema(cls, source, handler)
 
     def __init_subclass__(cls, **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)  # type: ignore[arg-type]
