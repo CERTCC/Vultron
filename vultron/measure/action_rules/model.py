@@ -204,15 +204,17 @@ _PUBLICATIONS = (
     Actions.PUBLICIZE_PUBLISHED_EXPLOITS,
 )
 
-_MITIGATION_PUBLICATIONS = (
+MITIGATION_PUBLICATIONS: tuple[Actions, ...] = (
     Actions.PUBLISH_MITIGATION,
     Actions.PUBLICIZE_MITIGATION,
 )
+"""The members of ``Actions`` that publish a mitigation."""
 
-_DETECTION_PUBLICATIONS = (
+DETECTION_PUBLICATIONS: tuple[Actions, ...] = (
     Actions.PUBLISH_DETECTION_FOR_EXPLOITS,
     Actions.PUBLISH_DETECTION_FOR_ATTACKS,
 )
+"""The members of ``Actions`` that publish a detection."""
 
 ACTION_OPTIONS: Mapping[Actions, str] = MappingProxyType(
     {
@@ -222,11 +224,11 @@ ACTION_OPTIONS: Mapping[Actions, str] = MappingProxyType(
         Actions.DEPLOY_FIX: _cs_option(CSEvent.D),
         **dict.fromkeys(_PUBLICATIONS, _cs_option(CSEvent.P)),
         **dict.fromkeys(
-            _MITIGATION_PUBLICATIONS,
+            MITIGATION_PUBLICATIONS,
             _defense_option(DefenseTrigger.PUBLISH_MITIGATION),
         ),
         **dict.fromkeys(
-            _DETECTION_PUBLICATIONS,
+            DETECTION_PUBLICATIONS,
             _defense_option(DefenseTrigger.PUBLISH_DETECTION),
         ),
         Actions.PUBLISH_EXPLOIT_CODE: _cs_option(CSEvent.X),
@@ -318,8 +320,11 @@ def defense_goals(option: str) -> tuple[str, ...]:
     return tuple(
         name
         for name, desideratum in case_advice_desiderata().items()
-        for ordering in desideratum.query.orderings
-        if any(event.kind in caused for event in ordering.firsts)
+        if any(
+            event.kind in caused
+            for ordering in desideratum.query.orderings
+            for event in ordering.firsts
+        )
     )
 
 

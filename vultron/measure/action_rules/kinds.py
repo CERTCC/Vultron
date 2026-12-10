@@ -90,15 +90,17 @@ def resolve_action(
 
     A rule that names an option is that option.  An action of ``Actions`` is the
     option :data:`~.model.ACTION_OPTIONS` gives it, except where the CS event it
-    causes has already happened (SHD-05-024).  A defense option is never
-    forced, and a position holds no defensive fact, so it is the option at
-    every position: where its fact is already published, the case's joint
-    model holds no step for it (:func:`~.expectations.walk_step`).  Either is joined to no option
+    causes has already happened (SHD-05-024).  Either is joined to no option
     where the state model forces its CS event next, whatever anyone does: the
     step happens anyway, so no judgement can say whether the rule's action
     serves it (#6676, D19; SHD-05-030).  At ``vfdP..`` the vendor becomes
     aware next, notified or not; beside a public exploit the public learns
     of the vul from the exploit, not from a publication.
+
+    A defense option is never forced, and a position holds no defensive
+    fact, so it is the option at every position; where the case already
+    holds its fact, the expectation check reads that from the walk prefix
+    and reports no state change (:mod:`.expectations`).
     """
     option = action_option(rule)
     if option is None:

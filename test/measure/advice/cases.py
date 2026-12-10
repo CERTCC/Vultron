@@ -97,6 +97,13 @@ class Case:
         return self.name
 
 
+def then_event(prefix: CasePrefix, kind: EventKind) -> CasePrefix:
+    """*prefix* extended by its case's one step of the shared event *kind*."""
+    model = case_model(len(prefix.state.vendors))
+    (step,) = [s for s in model.steps(prefix.state) if s.event == Event(kind)]
+    return prefix.then(step)
+
+
 def _events(readiness: Iterable[str], embargo: bool) -> list[Event]:
     events = [
         Event(kind, vendor)

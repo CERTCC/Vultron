@@ -39,7 +39,9 @@ from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules import (
     CONSENT_UNDECIDED,
+    DETECTION_PUBLICATIONS,
     FORCED_STEP,
+    MITIGATION_PUBLICATIONS,
     OUTLIVE_GOAL,
     AuthoredRule,
     ExpectationResult,
@@ -128,12 +130,7 @@ def test_each_expectation_is_checked_at_every_valid_position_it_matches() -> (
         ]
 
 
-_DEFENSIVE_PUBLICATIONS = (
-    Actions.PUBLISH_MITIGATION,
-    Actions.PUBLICIZE_MITIGATION,
-    Actions.PUBLISH_DETECTION_FOR_EXPLOITS,
-    Actions.PUBLISH_DETECTION_FOR_ATTACKS,
-)
+_DEFENSIVE_PUBLICATIONS = (*MITIGATION_PUBLICATIONS, *DETECTION_PUBLICATIONS)
 
 
 @pytest.mark.spec("SHD-05-041")

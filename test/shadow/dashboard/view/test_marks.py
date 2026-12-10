@@ -278,6 +278,19 @@ def test_a_beaten_line_names_each_option_that_beat_it_and_where() -> None:
     )
 
 
+@pytest.mark.spec("SHD-09-025")
+def test_a_beating_defensive_publication_reads_in_words() -> None:
+    """A published mitigation that beat a step, which no listed option
+    makes, reads as its fact in words, not its code (ADR-0228)."""
+    goals = StepGoals(
+        verdict=Verdict.BEATEN,
+        beaten_by=(BeatingOption(event="Mpub", better_on=(_MET,)),),
+    )
+    mark = _marked(mark=HindsightMark.BEATEN, option=_RM_ACCEPT, goals=goals)
+    note = view.goals_note(mark, NAMES)
+    assert note.startswith("beaten by Mitigation Published, better on")
+
+
 def test_a_line_with_no_goal_by_goal_grade_shows_none() -> None:
     mark = _marked(mark=HindsightMark.CHANCE, note="by chance")
     assert view.goals_note(mark, NAMES) == ""

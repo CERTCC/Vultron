@@ -39,6 +39,8 @@ from vultron.measure.action_rules import (
     ACTION_OPTIONS,
     ANY_ROLE,
     DEFENSE_OPTION_EVENTS,
+    DETECTION_PUBLICATIONS,
+    MITIGATION_PUBLICATIONS,
     NO_STATE_ACTIONS,
     AuthoredRule,
     ConsentReading,
@@ -326,16 +328,6 @@ def test_each_authored_action_is_an_option_name_or_an_actions_member() -> None:
             assert isinstance(rule.action, Actions)
 
 
-_MITIGATION_PUBLICATIONS = (
-    Actions.PUBLISH_MITIGATION,
-    Actions.PUBLICIZE_MITIGATION,
-)
-_DETECTION_PUBLICATIONS = (
-    Actions.PUBLISH_DETECTION_FOR_EXPLOITS,
-    Actions.PUBLISH_DETECTION_FOR_ATTACKS,
-)
-
-
 @pytest.mark.spec("SHD-05-019")
 def test_each_mapped_name_is_an_option_and_the_publications_map_to_p() -> None:
     for option in ACTION_OPTIONS.values():
@@ -364,11 +356,11 @@ def test_each_defensive_publication_maps_to_the_option_causing_its_fact() -> (
 ):
     """Publishing a mitigation or a detection causes its own fact, never P
     (ADR-0228, CEH-12-009)."""
-    for action in _MITIGATION_PUBLICATIONS:
+    for action in MITIGATION_PUBLICATIONS:
         option = ACTION_OPTIONS[action]
         assert option == "defense.publish_mitigation"
         assert DEFENSE_OPTION_EVENTS[option] is EventKind.MITIGATION_PUBLISHED
-    for action in _DETECTION_PUBLICATIONS:
+    for action in DETECTION_PUBLICATIONS:
         option = ACTION_OPTIONS[action]
         assert option == "defense.publish_detection"
         assert DEFENSE_OPTION_EVENTS[option] is EventKind.DETECTION_PUBLISHED
@@ -407,7 +399,7 @@ def test_each_defensive_publication_rule_names_what_its_fact_serves() -> None:
         r
         for r in authored_rules()
         if r.carried_action
-        in (*_MITIGATION_PUBLICATIONS, *_DETECTION_PUBLICATIONS)
+        in (*MITIGATION_PUBLICATIONS, *DETECTION_PUBLICATIONS)
     ]
     assert len(rules) == 9
     for rule in rules:

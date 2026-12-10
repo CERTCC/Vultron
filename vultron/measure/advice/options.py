@@ -80,9 +80,8 @@ defensive facts that no :class:`DefenseTrigger` causes (ADR-0228).
 
 A mitigation or detection becoming available among the participants, and
 a fix published, which a public patch makes once a fix is ready and the
-public is aware,
-are not acts that case advice weighs as options, so the walk takes these
-steps only as chance does.
+public is aware, are not acts that case advice weighs as options, so the
+walk takes these steps only as chance does.
 """
 
 

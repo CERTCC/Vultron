@@ -350,7 +350,8 @@ Some lines grade no option:
 ## One list of next actions
 
 The case shadow tool shows, for each participant, one list of what it could do next.
-The list holds the participant's open options, then the good practices that apply to it.
+The list holds the options that the participant's state machines allow it, then the good practices that apply to it.
+Publishing a mitigation or a detection is an open option of the goal-by-goal advice, but no state machine holds it, so this list does not show it.
 A good practice is an action that changes no state that the chance model holds, such as monitoring for attacks.
 A good practice never removes an option from the list.
 

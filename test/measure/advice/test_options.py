@@ -16,7 +16,7 @@ case advice judges (#6450, ADR-0235)."""
 
 import pytest
 
-from test.measure.advice.cases import CASES
+from test.measure.advice.cases import CASES, then_event
 from vultron.measure.advice import CHANCE_EVENTS, open_options
 from vultron.measure.advice.options import (
     DEFENSE_TRIGGER_EVENTS,
@@ -30,12 +30,10 @@ from vultron.measure.baselines import (
     OPTIONAL_EVENTS,
     ORIGINAL,
     Desideratum,
-    Event,
     EventKind,
     Theme,
     scope_desiderata,
 )
-from vultron.measure.baselines.values import CasePrefix
 
 _K = EventKind
 
@@ -79,11 +77,6 @@ def test_no_open_option_is_a_chance_event() -> None:
         assert _K.P in kinds
 
 
-def _then(prefix: CasePrefix, kind: EventKind) -> CasePrefix:
-    (step,) = [m for m in open_options(prefix) if m.event == Event(kind)]
-    return prefix.then(step)
-
-
 @pytest.mark.spec("SHD-05-024")
 def test_publishing_a_mitigation_or_a_detection_is_an_open_option() -> None:
     """Each publication causes its own fact and is offered until that fact
@@ -93,7 +86,7 @@ def test_publishing_a_mitigation_or_a_detection_is_an_open_option() -> None:
         assert kinds >= OFFERED_DEFENSE_EVENTS
         assert not kinds & (OPTIONAL_EVENTS - OFFERED_DEFENSE_EVENTS)
     prefix = CASES[0].prefix
-    mitigated = _then(prefix, _K.MITIGATION_PUBLISHED)
+    mitigated = then_event(prefix, _K.MITIGATION_PUBLISHED)
     assert _K.MITIGATION in {e.kind for e in mitigated.history[-1]}
     after = {m.event.kind for m in open_options(mitigated)}
     assert _K.MITIGATION_PUBLISHED not in after

@@ -21,6 +21,7 @@ import pytest
 from pydantic import ValidationError
 
 from test.measure.action_rules.builders import ACTION_RULES_GROUP, make_rule
+from test.measure.advice.cases import then_event
 from vultron.core.scoring.potential_actions import Actions
 from vultron.core.states.cs import CS
 from vultron.core.states.cs_invariants import CSEvent
@@ -64,7 +65,7 @@ from vultron.measure.action_rules.walk import (
     walk_position,
     walk_prefixes,
 )
-from vultron.measure.baselines import ONE_VENDOR_MODEL, Event, EventKind
+from vultron.measure.baselines import Event, EventKind
 from vultron.measure.standing.joint import CasePrefix, NoJointStep
 
 pytestmark = ACTION_RULES_GROUP
@@ -348,15 +349,6 @@ def _walk_prefix_at(cs: CS) -> CasePrefix:
     return found
 
 
-def _then(prefix: CasePrefix, kind: EventKind) -> CasePrefix:
-    (step,) = [
-        s
-        for s in ONE_VENDOR_MODEL.steps(prefix.state)
-        if s.event == Event(kind)
-    ]
-    return prefix.then(step)
-
-
 @pytest.mark.spec("SHD-05-024")
 def test_a_defensive_publication_after_p_still_causes_its_own_fact() -> None:
     """SHD-05-024 holds per fact: once P has happened, publishing a
@@ -377,7 +369,7 @@ def test_a_defensive_publication_after_p_still_causes_its_own_fact() -> None:
 def test_a_later_publication_of_the_same_kind_changes_no_state() -> None:
     """Once a mitigation is published, publishing one again changes no
     state, while a detection's first publication still does."""
-    published = _then(
+    published = then_event(
         _walk_prefix_at(CS.VfdPxa), EventKind.MITIGATION_PUBLISHED
     )
     with pytest.raises(NoJointStep):
