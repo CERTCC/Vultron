@@ -18,7 +18,8 @@ one vendor, the coordinator, or nobody; :func:`option_controller` says who
 controls an option, a participant's answer to its own embargo Invite
 included, which only that participant gives.  :func:`needed_events` lists, for a
 desideratum an option leaves in play, the events still needed to meet it,
-each with its controller; the members of a group on the left are listed as
+each with its controller, and for an Invite goal its invitee's answer
+(:func:`invite_needed`); the members of a group on the left are listed as
 alternatives, any one of which meets it (CEH-10-002).  :class:`Ask` is an
 "ask that participant to take that action" entry; :mod:`.judgment` builds
 the asks from the needed events.  It writes nothing (CEH-01-002).
@@ -30,8 +31,16 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import NamedTuple
 
+from vultron.measure.advice.invite_goals import (
+    INVITE_ANSWERED,
+    INVITE_TIMED_OUT,
+    GoalEvent,
+    GoalKey,
+    InviteEvent,
+    InviteGoal,
+)
 from vultron.measure.advice.options import CHANCE_EVENTS, Option
-from vultron.measure.baselines import Event, EventKind, VendorDesideratum
+from vultron.measure.baselines import Event, EventKind
 from vultron.measure.baselines.values import CasePrefix
 from vultron.measure.standing import PECOption
 
@@ -172,15 +181,16 @@ class NeededEvent(NamedTuple):
     are alternatives: any one of them happening meets it (CEH-10-002).
 
     Fields:
-        goal: The desideratum and its vendor.
+        goal: The desideratum and its vendor, or the Invite and its
+            invitee.
         event: The event that has to happen, or one alternative to it.
         ahead_of: The event it has to happen before.
         controller: Who controls *event*.
     """
 
-    goal: VendorDesideratum
-    event: Event
-    ahead_of: Event
+    goal: GoalKey
+    event: GoalEvent
+    ahead_of: GoalEvent
     controller: Controller
 
     def concern(self, viewer: Viewer | None) -> Concern:
@@ -202,13 +212,14 @@ class Ask(NamedTuple):
     Fields:
         participant: The participant to ask.
         event: The action to ask for.
-        stakes: The desiderata the action would meet or improve the odds of,
-            each with the vendor it is for.  The ask has no score of its own.
+        stakes: The goals the action would meet or improve the odds of,
+            each with the vendor or the invitee it is for.  The ask has no
+            score of its own.
     """
 
     participant: Controller
-    event: Event
-    stakes: tuple[VendorDesideratum, ...]
+    event: GoalEvent
+    stakes: tuple[GoalKey, ...]
 
 
 def _for_vendor(event: Event, number: int) -> Event:
@@ -220,9 +231,19 @@ def _seen(prefix: CasePrefix) -> frozenset[Event]:
     return frozenset(e for step in prefix.history for e in step)
 
 
-def needed_events(
-    goal: VendorDesideratum, after: CasePrefix
-) -> tuple[NeededEvent, ...]:
+def invite_needed(goal: InviteGoal) -> NeededEvent:
+    """What an Invite goal left in play still needs: its invitee's answer,
+    agree or decline, before the Invite times out.  Only the invitee gives
+    it (:func:`participant_controller`)."""
+    return NeededEvent(
+        goal,
+        InviteEvent(INVITE_ANSWERED, goal.participant),
+        InviteEvent(INVITE_TIMED_OUT, goal.participant),
+        participant_controller(goal.participant),
+    )
+
+
+def needed_events(goal: GoalKey, after: CasePrefix) -> tuple[NeededEvent, ...]:
     """What *goal*'s ordering still needs from *after*, where an option
     leaves it in play.
 
@@ -230,8 +251,11 @@ def needed_events(
     ahead of its second.  A desideratum whose first event has happened is
     in play only until its scope is settled, and needs nothing.  A group on
     the left (ADR-0227) needs any one of its members, so each member is
-    listed as an alternative until one has happened.
+    listed as an alternative until one has happened.  An Invite goal needs
+    its invitee's answer (:func:`invite_needed`).
     """
+    if isinstance(goal, InviteGoal):
+        return (invite_needed(goal),)
     seen = _seen(after)
     found = []
     for ordering in goal.desideratum.query.orderings:

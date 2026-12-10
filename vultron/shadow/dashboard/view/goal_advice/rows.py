@@ -35,13 +35,14 @@ from vultron.measure.advice import (
     OptionJudgment,
     given_text,
 )
-from vultron.measure.baselines import Desideratum
+from vultron.measure.advice.invite_goals import InviteGoal
+from vultron.measure.baselines import Desideratum, VendorDesideratum
 from vultron.shadow.dashboard.view.desiderata import DESIDERATUM_BADGES
 from vultron.shadow.dashboard.view.goal_advice.naming import (
     Names,
-    goal_code,
-    goal_label,
     is_shared,
+    key_code,
+    key_label,
 )
 from vultron.shadow.dashboard.view.goal_advice.text import (
     CONCERN_LABELS,
@@ -51,13 +52,15 @@ from vultron.shadow.dashboard.view.labels import Row
 
 
 class ShownGoal(NamedTuple):
-    """One row of an option's desiderata: one vendor's judgment, or the
-    vendors whose copies of a shared desideratum read alike.
+    """One row of an option's goals: one vendor's judgment, the vendors
+    whose copies of a shared desideratum read alike, or one Invite goal of
+    its invitee.
 
     Fields:
         goal: The judgment the row shows, the first of its copies.
         vendors: The vendors the row stands for, by number: the goal's own
-            vendor, or each vendor whose copy reads as *goal* does.
+            vendor, or each vendor whose copy reads as *goal* does; none
+            for an Invite goal, which concerns its invitee.
         every_vendor: Whether it stands for every vendor's copy of a
             shared desideratum, all of which agree.
     """
@@ -90,18 +93,23 @@ def shown_goals(
     readings: dict[Desideratum, dict[tuple[object, ...], list[GoalJudgment]]]
     readings = {}
     for goal in goals:
-        if is_shared(goal.key.desideratum):
-            alike = readings.setdefault(goal.key.desideratum, {})
+        key = goal.key
+        if isinstance(key, VendorDesideratum) and is_shared(key.desideratum):
+            alike = readings.setdefault(key.desideratum, {})
             alike.setdefault(_reading(goal, exact), []).append(goal)
     rows: list[ShownGoal] = []
     for goal in goals:
-        shared = readings.get(goal.key.desideratum)
+        key = goal.key
+        if isinstance(key, InviteGoal):
+            rows.append(ShownGoal(goal, ()))
+            continue
+        shared = readings.get(key.desideratum)
         if shared is None:
-            rows.append(ShownGoal(goal, (goal.key.vendor,)))
+            rows.append(ShownGoal(goal, (key.vendor,)))
             continue
         copies = shared[_reading(goal, exact)]
         if goal is copies[0]:
-            vendors = tuple(g.key.vendor for g in copies)
+            vendors = tuple(_vendor_of(g) for g in copies)
             rows.append(
                 ShownGoal(goal, vendors, every_vendor=len(shared) == 1)
             )
@@ -111,6 +119,22 @@ def shown_goals(
             key=lambda r: 1 if r.goal.rank is None else -int(r.goal.rank),
         )
     )
+
+
+def _vendor_of(goal: GoalJudgment) -> int:
+    """The vendor number of a copy of a shared desideratum."""
+    assert isinstance(goal.key, VendorDesideratum), "a copy is a vendor's"
+    return goal.key.vendor
+
+
+def _for_text(shown: ShownGoal, names: Names) -> str:
+    """Whom a row stands for: an Invite goal's invitee, every vendor, or
+    the vendors it names."""
+    if isinstance(shown.goal.key, InviteGoal):
+        return names.whom(shown.goal.key)
+    if shown.every_vendor:
+        return EVERY_VENDOR
+    return names.vendors(shown.vendors)
 
 
 def change_text(goal: GoalJudgment) -> str:
@@ -142,12 +166,10 @@ def goal_rows(
         # table already leads with "Desideratum".
         row: Row = {
             "State": DESIDERATUM_BADGES[goal.state],
-            "Desideratum": goal_label(goal.key.desideratum),
-            "For": EVERY_VENDOR
-            if shown.every_vendor
-            else names.vendors(shown.vendors),
+            "Desideratum": key_label(goal.key),
+            "For": _for_text(shown, names),
             "Vendors": len(shown.vendors),
-            "Events": goal_code(goal.key.desideratum),
+            "Events": key_code(goal.key),
             "Zone": "" if goal.zone is None else goal.zone.value,
             "Mark": "" if goal.mark is None else goal.mark.value,
             "Change": change_text(goal),
@@ -161,7 +183,11 @@ def goal_rows(
 
 def _needed_key(needed: NeededEvent) -> tuple[object, ...]:
     goal = needed.goal
-    who = goal.desideratum if is_shared(goal.desideratum) else goal
+    who = (
+        goal.desideratum
+        if isinstance(goal, VendorDesideratum) and is_shared(goal.desideratum)
+        else goal
+    )
     return (who, needed.event, needed.ahead_of)
 
 

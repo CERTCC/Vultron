@@ -82,7 +82,7 @@ _CHANGE = GoalChange(
     desideratum=r"$\evF \prec \evP$",
     first=(EventKind.F,),
     second=EventKind.P,
-    vendor=_VENDOR,
+    participant=_VENDOR,
     before=DesideratumStatus.IN_PLAY,
     after=DesideratumStatus.MET,
 )

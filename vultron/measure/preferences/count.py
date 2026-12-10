@@ -40,6 +40,11 @@ from vultron.measure.history import (
     SignalReport,
 )
 from vultron.measure.preferences.breach import BREACH_SIGNALS, EmbargoBreach
+from vultron.measure.preferences.invites import (
+    InviteEnd,
+    case_close,
+    participant_invites,
+)
 from vultron.measure.preferences.model import (
     EMBARGO_OUTLIVE_ALLOWANCE,
     CasePathCounts,
@@ -58,68 +63,26 @@ from vultron.measure.preferences.terms_model import (
 logger = logging.getLogger(__name__)
 
 _K = EventKind
-_ANSWERS = frozenset({_K.CONSENT_AGREED, _K.CONSENT_DECLINED})
-
-
-def _closed_out(timeout: CaseEvent, close: CaseEvent | None) -> bool:
-    """Whether the Case Owner's close timed *timeout* out before its RSVP
-    deadline (CM-23-014).
-
-    The close's sweep follows the close entry, so a timeout before it is
-    never the close's.  An Invite whose deadline is at or before the close's
-    commit stamp had already lapsed, since expiry is evaluated lazily
-    (CM-28-007), so it timed out at its deadline.  A timeout whose deadline
-    the history lost, as a merge can, is read as the close's when it follows
-    the close: nothing shows the deadline had passed.
-    """
-    return (
-        close is not None
-        and timeout.log_index > close.log_index
-        and (timeout.deadline is None or timeout.deadline > close.committed_at)
-    )
 
 
 def _invitations(
     history: CaseEventHistory, participant: str, close: CaseEvent | None
 ) -> ParticipantPathCounts:
-    """Count *participant*'s embargo Invites by how each first ended.
+    """Count *participant*'s embargo Invites by how each first ended
+    (:func:`~vultron.measure.preferences.invites.participant_invites`).
 
-    An Invite is open from its row's ``CONSENT_INVITED`` event until the
-    row's next answer or timeout, which ends it.  A row invited again after
-    a timeout opens a new Invite (CM-18-003, EMB-17-003).
-
-    Any agreement that ends an open Invite counts as answered: the
-    participant's own reply, and also the Case Owner's agreement when it
-    activates the embargo, and a signatory carried over to a revision that
-    ends no later (CM-10-001).  The history records no actor on a consent
-    event, so those cannot be told from a reply.  An actor field is added
-    only if research needs the stricter count.
+    An Invite still open, or left open by an embargo that is gone, is in no
+    count.
     """
-    open_rows: set[str] = set()
-    answered = timed_out = closed_out = 0
-    for event in history.for_participant(participant):
-        row = event.embargo_id
-        if row is None:
-            continue
-        if event.kind is _K.CONSENT_INVITED:
-            open_rows.add(row)
-            continue
-        if row not in open_rows:
-            continue
-        # Only a consent event carries a row (CEH-04-009): past the
-        # invitation, it is an answer or a timeout, and either ends it.
-        if event.kind in _ANSWERS:
-            answered += 1
-        elif _closed_out(event, close):
-            closed_out += 1
-        else:
-            timed_out += 1
-        open_rows.discard(row)
+    ends = [
+        invite.end
+        for invite in participant_invites(history, participant, close)
+    ]
     return ParticipantPathCounts(
         participant=participant,
-        answered=answered,
-        timed_out=timed_out,
-        timed_out_by_close=closed_out,
+        answered=ends.count(InviteEnd.ANSWERED),
+        timed_out=ends.count(InviteEnd.TIMED_OUT),
+        timed_out_by_close=ends.count(InviteEnd.CLOSED_OUT),
     )
 
 
@@ -435,8 +398,7 @@ def path_preferences(
         raise ValueError(
             f"the outlive allowance {outlive_allowance} is negative"
         )
-    closes = history.of_kind(_K.CASE_CLOSED)
-    close = closes[0] if closes else None
+    close = case_close(history)
     participants = history.participants()
     revisions = _revisions(history)
     counts = PathPreferences(

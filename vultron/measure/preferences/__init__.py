@@ -20,6 +20,9 @@ two events, so it is a count or a ratio, never a score against chance
   for each participant and one for the case.
 * :mod:`~vultron.measure.preferences.count` — :func:`path_preferences`, which
   reads them from a :class:`~vultron.measure.history.CaseEventHistory`.
+* :mod:`~vultron.measure.preferences.invites` — :func:`case_invites`, each
+  embargo Invite with how it first ended, which the answered-Invite ratio
+  counts and case advice judges as a goal of its invitee.
 
 One is judged against a limit: the outlive goal (ADR-0226,
 :class:`EmbargoOutlive`), whether an embargo in force at public awareness, a
@@ -42,6 +45,12 @@ by a quorum of participants, by the shares :class:`ExtensionShares` holds
 
 from vultron.measure.preferences.breach import BREACH_SIGNALS, EmbargoBreach
 from vultron.measure.preferences.count import path_preferences
+from vultron.measure.preferences.invites import (
+    EmbargoInvite,
+    InviteEnd,
+    case_invites,
+    participant_invites,
+)
 from vultron.measure.preferences.model import (
     EMBARGO_OUTLIVE_ALLOWANCE,
     CasePathCounts,
@@ -74,15 +83,19 @@ __all__ = [
     "DurationUndefined",
     "EmbargoBreach",
     "EmbargoDuration",
+    "EmbargoInvite",
     "EmbargoOutlive",
     "EmbargoTermsMark",
     "ExtensionShares",
+    "InviteEnd",
     "ParticipantPathCounts",
     "PathPreferences",
     "TermsDecision",
     "TermsMark",
     "TermsRelation",
     "TermsRule",
+    "case_invites",
+    "participant_invites",
     "path_preferences",
     "terms_marks",
 ]

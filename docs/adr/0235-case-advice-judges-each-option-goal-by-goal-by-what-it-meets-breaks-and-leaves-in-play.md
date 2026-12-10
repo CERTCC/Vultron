@@ -3,12 +3,13 @@ status: accepted-provisional
 status_override: >-
   Decided by the maintainer in the interview on case advice of 2026-12-08;
   rule 7 amended by the maintainer on 2026-12-09 to one picker for whose
-  options (#7155).
+  options (#7155); rules 1 and 7 amended on 2026-12-10 to give each
+  embargo Invite a goal of its invitee (#7043).
 date: 2026-12-08
 created: 2026-12-08
 updated: 2026-12-10
-revision: 3
-amended: "2026-12-09"
+revision: 4
+amended: "2026-12-10"
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the grill-with-docs interview on case advice of 2026-12-08;
@@ -88,6 +89,14 @@ Chosen option: "Judge each option desideratum by desideratum, with a state and a
    The desiderata are the whole catalog that case advice uses, not only the original twelve: each vendor's desiderata of every theme, each group of equivalent desiderata once.
    `V_i ≺ F_j` stays out (#6502).
 
+   The catalog also holds one order goal for each embargo Invite of the case, for its invitee, a reporter and a coordinator included: the answer comes before the Invite's timeout (#7043).
+   An answer, agree or decline, makes it met, and a timeout at the RSVP deadline makes it broken.
+   It no longer applies when the Invite ends uncounted: its embargo is rejected, cancelled, replaced or ended before an answer, or the case's close times it out before its deadline (CM-23-014).
+   While the Invite is open it is in play, with the likelihood 2/3 from every point, so its mark is = unless an option answers it or ends it (`path_preference_chance.md` § "Answered Invites: 2/3").
+   Each Invite ends once, by its first answer or timeout, so a late answer after a timeout does not re-open it (EMB-17-003).
+   Both answers meet the goal, and an agreement is also taken as given to advance the embargo goals, so for an invitee an agreement ranks above a decline, and a decline above leaving the Invite open.
+   The per-participant ratio of Invites answered stays the summary measure of these goals.
+
    The options are the steps that a participant chooses in the case's joint model, and each participant's agreement to or decline of an embargo Invite that it has not answered.
    An answer changes a desideratum only through the embargo: the CASE_MANAGER does not start an embargo that the Case Owner declined (MSM-07-037), so the Case Owner's answer to a proposal can move a desideratum in the walk (#6677). What the walk leaves out, that any participant's agreement makes publication less likely, is taken as given under ADR-0240's first premise.
 2. **An in-play desideratum has a likelihood zone.**
@@ -138,7 +147,7 @@ Chosen option: "Judge each option desideratum by desideratum, with a state and a
    It lists every open option, and the events still needed by who must act, with no ask entries.
    A participant's view lists only the options that the participant controls, with "ask that participant to take that action" entries where another participant must act.
    For example, when vendors A and B have their fix ready and vendor C does not, C's view lists "create the fix" and the views of A and B do not, and the whole-case view shows that vendor C can create a fix.
-   Each outcome records whom it concerns: one vendor, or every vendor for a desideratum of only shared events, such as public before exploit.
+   Each outcome records whom it concerns: one vendor, every vendor for a desideratum of only shared events, such as public before exploit, or one participant for the goal of an embargo Invite.
    A view shows a shared desideratum in one row for each reading among the vendors' copies, so it shows the desideratum once when every vendor reads it alike.
    Each copy is read on that vendor's own projection of the case, so copies can differ.
    Each row says how many vendors share its reading and names them, so a case with many vendors reads as "73 vendors see this as good, 23 see it as bad", not as a row for each vendor.
@@ -179,7 +188,7 @@ Chosen option: "Judge each option desideratum by desideratum, with a state and a
 - Bad, because two likelihoods in the same zone compare as equal, so the comparison does not see a rise from 0.4 to 0.6.
   The move marks still show it.
 - Bad, because the chance model still cannot see that an active embargo protects anything (#6492), and it has no clock, so an embargo extension changes no likelihood (#6893).
-- Neutral, because a participant with no vendor path, such as a reporter, has few desiderata of its own until Epic #6461 gives them chance values.
+- Good, because a participant with no vendor path, such as a reporter, has a goal of its own for each embargo Invite it must answer, so its answers count in the advice (Epic #6461).
 - Neutral, because the case cannot yet say which vendor depends on which, so the advice cannot yet suggest asking an upstream vendor for its fix (#7116).
 
 ## Validation

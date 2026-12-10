@@ -30,7 +30,7 @@ Read these pages first:
 A path preference is a preference about the shape of a case history, not about the order of two events.
 [ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md) makes each path preference a count or a ratio.
 ADR-0182 gives a count no chance value, so case advice cannot compare a count with chance.
-Every goal of case advice concerns a vendor, so case advice cannot see a participant with no vendor path, such as a reporter or a coordinator.
+A vendor's desiderata concern that vendor, so a participant with no vendor path, such as a reporter or a coordinator, needs a goal of its own to have anything at stake in case advice.
 
 The spike asks one question for each path preference.
 Can the walk give the preference a chance value, when the walk also models embargo consent and joining?
@@ -238,16 +238,23 @@ The spike first made this recommendation for the band design of [ADR-0200](../..
 
 ### Answered Invites become a goal for each invitee
 
-Each counted Invite can be one goal of its invitee, a reporter and a coordinator included: the answer comes before the Invite's timeout.
-The goal then works like a desideratum:
+Case advice gives each embargo Invite one goal of its invitee, a reporter and a coordinator included: the answer comes before the Invite's timeout (#7043).
+The goal works like a desideratum:
 
 - An answer makes the goal met.
 - A timeout at the deadline makes the goal broken.
-- An option that ends the Invite before it is answered or timed out leaves the Invite uncounted, so the goal no longer applies.
-- While the Invite is open, the goal is in play, with the chance value 2/3: a toss-up.
+- An end that leaves the Invite uncounted makes the goal no longer apply: its embargo is rejected, canceled, replaced or ended before an answer, or the case's close times it out before its deadline.
+- While the Invite is open, the goal is in play, with the likelihood 2/3: a toss-up.
+
+The likelihood is 2/3 from every point of the case, for the reason above.
+Thus an option that leaves the Invite open marks the goal =.
+Each Invite ends once, by its first answer or timeout, so a late answer does not re-open the goal.
 
 An accept and a reject are both answers, so each one meets the goal.
-This preference does not choose between them.
+This goal does not choose between them.
+Case advice takes an accept as given to advance the embargo goals as well, so for the invitee an accept ranks above a reject, and a reject above leaving the Invite open ([Case Advice](case_advice.md)).
+
+The ratio of Invites answered, for each participant, stays the summary of these goals.
 Which answer is better is a question for [case advice](case_advice.md), which judges each answer by what it does to the embargo.
 Issue [#7043](https://github.com/CERTCC/Vultron/issues/7043) tracks the amendment of ADR-0235 that adds this goal.
 

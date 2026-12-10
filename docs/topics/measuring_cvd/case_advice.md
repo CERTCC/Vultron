@@ -50,9 +50,15 @@ The CASE_MANAGER does not start an embargo that the Case Owner declined, so the 
 Any other participant's answer moves nothing in the joint model.
 An agreement still binds the participant not to publish, and an embargo makes publication less likely ([ADR-0240](../../adr/0240-an-authored-rule-asserts-a-goal-whose-premise-the-chance-model-leaves-out-and-is-not-checked-on-it.md)).
 So every agreement is taken as given to improve the odds of the embargo before public awareness and of the fix deployed before it, and the advice shows the premise in full words.
-A decline binds no one, so an agreement beats a decline.
+A decline binds no one, so an agreement beats a decline; both meet the goal of the Invite they answer (below).
 The desiderata are the whole catalog: each vendor's desiderata of every theme, with each group of equivalent desiderata counted once.
 The contested $\evV_i \prec \evF_j$ is outside every scope ([Handling and Completion](handling_and_completion.md)).
+
+The case's goals also hold one order goal for each embargo Invite, for its invitee, a reporter and a coordinator included: the answer comes before the Invite's timeout.
+An answer, agree or decline, meets it, and a timeout at the RSVP deadline breaks it.
+It no longer applies when the Invite ends uncounted: its embargo is rejected, canceled, replaced or ended before an answer, or the case's close times it out before its deadline.
+While the Invite is open, the goal is in play with the likelihood 2/3, a toss-up, from every point of the case ([Chance Values for Path Preferences](path_preference_chance.md#answered-invites-become-a-goal-for-each-invitee)).
+So both answers meet the goal, the agreement also advances the embargo goals, and for the invitee an agreement ranks above a decline, and a decline above leaving the Invite open.
 
 ---
 
@@ -273,7 +279,8 @@ $\evAc_i \prec \evF_i$ orders two steps of a vendor's own work, and $\evF_i \pre
 Each one is about one vendor, and it protects that vendor's users through that vendor's fix.
 
 No desideratum protects the reporter.
-The planned reporter and coordinator goals of Epic [#6461](https://github.com/CERTCC/Vultron/issues/6461){:target="_blank"}, such as an answer to an embargo Invite before its deadline, are about the participant's own conduct.
+The goal of an embargo Invite concerns its invitee, a reporter or a coordinator included, and it is about that participant's own conduct: its answer before the Invite's deadline.
+The column "For" on its row names the invitee.
 The grouping never weights one vendor's users above another's.
 [Whom does a desideratum protect?](open_questions.md#whom-does-a-desideratum-protect) says when a separate grouping by who is protected would be added.
 
@@ -379,7 +386,7 @@ It is an expectation: a test that its option meets or improves the odds of the d
 - With many vendors, most options are trade-offs, so the options that no option beats can be many.
 - The chance model cannot see that an active embargo protects anything ([#6492](https://github.com/CERTCC/Vultron/issues/6492){:target="_blank"}), and it has no clock, so an embargo extension changes no likelihood ([#6893](https://github.com/CERTCC/Vultron/issues/6893){:target="_blank"}).
   [Can a Chance Model See an Embargo's Protection?](embargo_protection_chance.md) gives the reasons.
-- A participant with no vendor path, such as a reporter, has few desiderata of its own until Epic [#6461](https://github.com/CERTCC/Vultron/issues/6461){:target="_blank"} gives them chance values.
+- A participant with no vendor path, such as a reporter, has only the goals of its embargo Invites: no other path preference of Epic [#6461](https://github.com/CERTCC/Vultron/issues/6461){:target="_blank"} is yet a goal of case advice.
 - The case does not record which vendor depends on which, so the advice cannot yet suggest that a vendor ask an upstream vendor for its fix ([#7116](https://github.com/CERTCC/Vultron/issues/7116){:target="_blank"}).
 
 ---

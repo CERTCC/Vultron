@@ -19,7 +19,8 @@ it beats, whether it is a no-harm option, and what has to go right
 (:func:`judge_options`); :mod:`.options` lists the open options;
 :mod:`.needed` names who controls each event still needed, and each
 option; a participant's answer to its own embargo Invite is an option too
-(#6677); :mod:`.views`
+(#6677), and each embargo Invite is a goal of its invitee
+(:mod:`.invite_goals`, #7043); :mod:`.views`
 judges one case's options once and picks whose are listed in each view
 (:func:`case_goals`); and :mod:`.hindsight` grades the step a ledger entry
 took by the options open before it, as its hindsight mark (#6672).
@@ -39,6 +40,7 @@ from vultron.measure.advice.goals import (
     Zone,
     goal_move,
     judge_goal,
+    judge_invite,
     mark,
     zone,
 )
@@ -46,6 +48,14 @@ from vultron.measure.advice.hindsight import (
     HindsightMark,
     NarrativeMark,
     hindsight_mark,
+)
+from vultron.measure.advice.invite_goals import (
+    INVITE_ANSWER_CHANCE,
+    GoalEvent,
+    GoalKey,
+    InviteEvent,
+    InviteGoal,
+    invite_goals,
 )
 from vultron.measure.advice.judgment import (
     GROUP_ORDER,
@@ -58,6 +68,7 @@ from vultron.measure.advice.judgment import (
     beats,
     better_on,
     case_desiderata,
+    case_goal_keys,
     compare_judgments,
     controls,
     is_neutral,
@@ -78,6 +89,7 @@ from vultron.measure.advice.needed import (
     Viewer,
     controller,
     holds,
+    invite_needed,
     needed_events,
     option_controller,
     participant_controller,
@@ -122,8 +134,13 @@ __all__ = [
     "GAINING_MOVES",
     "GROUP_ORDER",
     "CompareRank",
+    "GoalEvent",
     "GoalJudgment",
+    "GoalKey",
     "GoalRank",
+    "INVITE_ANSWER_CHANCE",
+    "InviteEvent",
+    "InviteGoal",
     "PREMISE_TEXT",
     "Premise",
     "TAKEN_AS_GIVEN",
@@ -148,6 +165,7 @@ __all__ = [
     "beats",
     "better_on",
     "case_desiderata",
+    "case_goal_keys",
     "case_goals",
     "compare_judgments",
     "controller",
@@ -155,11 +173,14 @@ __all__ = [
     "goal_move",
     "hindsight_mark",
     "holds",
+    "invite_goals",
+    "invite_needed",
     "is_chance_option",
     "is_neutral",
     "is_no_harm",
     "judge_each",
     "judge_goal",
+    "judge_invite",
     "judge_option",
     "joint_options",
     "judge_options",

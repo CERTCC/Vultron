@@ -145,7 +145,7 @@ def _change(
         desideratum=r"$\evF \prec \evP$",
         first=(EventKind.F,),
         second=EventKind.P,
-        vendor=VENDOR,
+        participant=VENDOR,
         before=DesideratumStatus.IN_PLAY,
         after=after,
         before_zone=before_zone,
@@ -177,7 +177,7 @@ _EXPOSED = GoalChange(
     desideratum=r"$\evP \prec \evX$",
     first=(EventKind.P,),
     second=EventKind.X,
-    vendor=VENDOR,
+    participant=VENDOR,
     before=DesideratumStatus.IN_PLAY,
     after=DesideratumStatus.BROKEN,
 )

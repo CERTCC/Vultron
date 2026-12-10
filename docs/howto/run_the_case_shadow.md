@@ -177,6 +177,9 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   A desideratum of only shared events, such as Public Awareness before Exploit Public, shows one row for each reading among the Vendors.
   When every Vendor reads it alike, the row is for every Vendor.
   Otherwise each row names the Vendors that share its reading, and **Vendors** says how many they are.
+  Each embargo Invite of the case also has a row, **Invite Answered before Invite Timed Out**, with the embargo, for its invitee, a Reporter or a coordinator included.
+  An answer, agree or decline, meets it, and a timeout at the deadline breaks it; while the Invite is open it is in play, a toss-up.
+  Pick a Reporter to see its own answers and the Invite goals they meet.
   Tick **Show exact likelihoods** to add each in-play desideratum's likelihood and its chance value as exact fractions.
 - **What has to go right** lists, for each desideratum that the option leaves in play, the events still needed and who must act.
   In the whole case, the list is sorted by who must act, and events that nobody chooses come last.

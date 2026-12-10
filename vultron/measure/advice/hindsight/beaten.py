@@ -61,6 +61,13 @@ from vultron.measure.advice.goals import (
     Zone,
     goal_move,
 )
+from vultron.measure.advice.invite_goals import (
+    INVITE_ANSWERED,
+    INVITE_GOAL_NOTATION,
+    INVITE_TIMED_OUT,
+    GoalEventKind,
+    InviteGoal,
+)
 from vultron.measure.advice.judgment import (
     CaseJudgment,
     Option,
@@ -68,7 +75,7 @@ from vultron.measure.advice.judgment import (
 )
 from vultron.measure.advice.options import option_label
 from vultron.measure.advice.premises import Premise
-from vultron.measure.baselines import EventKind, sides
+from vultron.measure.baselines import sides
 from vultron.measure.baselines.values import CasePrefix
 from vultron.measure.standing import (
     AllowedOption,
@@ -91,14 +98,16 @@ class Verdict(StrEnum):
 
 
 class GoalChange(BaseModel):
-    """What one step did to one desideratum, for one vendor.
+    """What one step did to one goal: a desideratum, for one vendor, or an
+    embargo Invite, for its invitee (:class:`~.invite_goals.InviteGoal`).
 
     Fields:
-        desideratum: The desideratum's notation.
-        first: The event the desideratum wants first, or each member of the
+        desideratum: The goal's notation.
+        first: The event the goal wants first, or each member of the
             group it wants first (CEH-10-002), in event-kind order.
         second: The event it wants after *first*.
-        vendor: The vendor it is judged for, by participant.
+        participant: The participant it is judged for: its vendor, or the
+            Invite's invitee.
         before: Its state where the case stood, before the step.
         after: Its state after the step.
         before_zone: The zone of its chance value, the likelihood had the
@@ -115,9 +124,9 @@ class GoalChange(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     desideratum: NonEmptyString
-    first: tuple[EventKind, ...] = Field(min_length=1)
-    second: EventKind
-    vendor: NonEmptyString
+    first: tuple[GoalEventKind, ...] = Field(min_length=1)
+    second: GoalEventKind
+    participant: NonEmptyString
     before: DesideratumStatus
     after: DesideratumStatus
     before_zone: Zone | None = None
@@ -146,19 +155,31 @@ class GoalChange(BaseModel):
 
     @classmethod
     def of(cls, goal: GoalJudgment, vendors: Mapping[int, str]) -> GoalChange:
-        """*goal* with its vendor named by participant.
+        """*goal* with its vendor named by participant, or an Invite goal
+        with its invitee.
 
         Raises:
             KeyError: *vendors* names no participant for *goal*'s vendor.
             ValueError: *goal*'s desideratum orders more than one pair of
                 events, which no scope desideratum does.
         """
-        first, second = sides(goal.key.desideratum)
+        key = goal.key
+        if isinstance(key, InviteGoal):
+            notation = INVITE_GOAL_NOTATION
+            kinds: tuple[GoalEventKind, ...] = (INVITE_ANSWERED,)
+            last: GoalEventKind = INVITE_TIMED_OUT
+            participant = key.participant
+        else:
+            first, second = sides(key.desideratum)
+            notation = key.desideratum.notation
+            kinds = tuple(event.kind for event in first)
+            last = second.kind
+            participant = vendors[key.vendor]
         return cls(
-            desideratum=goal.key.desideratum.notation,
-            first=tuple(event.kind for event in first),
-            second=second.kind,
-            vendor=vendors[goal.key.vendor],
+            desideratum=notation,
+            first=kinds,
+            second=last,
+            participant=participant,
             before=goal.before,
             after=goal.state,
             before_zone=goal.chance_zone,

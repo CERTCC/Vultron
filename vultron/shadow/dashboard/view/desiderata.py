@@ -29,7 +29,13 @@ from collections.abc import Mapping, Sequence
 from datetime import timedelta
 
 from vultron.core.states.cs_invariants import CSEvent
+from vultron.measure.advice.invite_goals import (
+    INVITE_ANSWERED,
+    INVITE_TIMED_OUT,
+    GoalEventKind,
+)
 from vultron.measure.baselines import EventKind
+from vultron.measure.baselines.consent import ConsentKind
 from vultron.measure.history import EventKind as RecordKind
 from vultron.measure.standing import (
     DesideratumMargin,
@@ -74,6 +80,13 @@ DESIDERATUM_EVENT_LABELS: Mapping[EventKind, str] = {
     EventKind.DETECTION: "Detection Available",
     EventKind.DETECTION_PUBLISHED: "Detection Published",
     EventKind.FIX_PUBLISHED: "Fix Published",
+}
+
+#: The two events of an Invite goal in words: the invitee's answer, agree or
+#: decline, and the Invite's timeout at its RSVP deadline (#7043).
+INVITE_EVENT_LABELS: Mapping[ConsentKind, str] = {
+    INVITE_ANSWERED: "Invite Answered",
+    INVITE_TIMED_OUT: "Invite Timed Out",
 }
 
 #: A desideratum's status as an icon and a word.
@@ -221,15 +234,28 @@ def margin_cell(margin: DesideratumMargin) -> str:
     return cell
 
 
-def ordering_label(before: Sequence[EventKind], after: EventKind) -> str:
-    """A desideratum over *before* and *after*, in words: ``Fix Ready
-    before Public Awareness``, or, for a group, ``Fix Ready or Mitigation
-    Available before Public Awareness``."""
-    first = " or ".join(DESIDERATUM_EVENT_LABELS[kind] for kind in before)
-    return f"{first} before {DESIDERATUM_EVENT_LABELS[after]}"
+def event_kind_label(kind: GoalEventKind) -> str:
+    """*kind* in words: a joint-model event's label, or an Invite goal's
+    answer or timeout (:data:`INVITE_EVENT_LABELS`)."""
+    if isinstance(kind, EventKind):
+        return DESIDERATUM_EVENT_LABELS[kind]
+    return INVITE_EVENT_LABELS[kind]
 
 
-def ordering_code(before: Sequence[EventKind], after: EventKind) -> str:
+def ordering_label(
+    before: Sequence[GoalEventKind], after: GoalEventKind
+) -> str:
+    """A goal over *before* and *after*, in words: ``Fix Ready before
+    Public Awareness``, or, for a group, ``Fix Ready or Mitigation Available
+    before Public Awareness``; an Invite goal is ``Invite Answered before
+    Invite Timed Out``."""
+    first = " or ".join(event_kind_label(kind) for kind in before)
+    return f"{first} before {event_kind_label(after)}"
+
+
+def ordering_code(
+    before: Sequence[GoalEventKind], after: GoalEventKind
+) -> str:
     """An ordering in event letters: ``F ≺ P``, or ``(F ∨ M) ≺ P`` for a
     group."""
     first = " ∨ ".join(kind.value for kind in before)
@@ -355,6 +381,8 @@ __all__ = [
     "DESIDERATA_NOTE",
     "DESIDERATUM_BADGES",
     "DESIDERATUM_EVENT_LABELS",
+    "INVITE_EVENT_LABELS",
+    "event_kind_label",
     "MARGIN_NOTE",
     "MISSING_ENTRIES_NOTE",
     "MISSING_ENTRY_MARK",

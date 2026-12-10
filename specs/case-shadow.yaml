@@ -460,6 +460,45 @@ groups:
       assert the premise is shown in full words.
     stories:
     - story_2026_103
+  - id: SHD-03-030
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      Case advice MUST judge each embargo Invite of the case as an order goal
+      of its invitee, a participant with no vendor path included: the answer
+      comes before the Invite's timeout. An answer, agree or decline, MUST
+      make the goal met, a timeout at the RSVP deadline broken, an end that
+      leaves the Invite uncounted no longer applies, and an open Invite in
+      play with the likelihood 2/3. Each Invite MUST end once, by its first
+      answer or timeout.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-007
+    rationale: >-
+      A reporter or a coordinator holds no vendor desideratum, so without a
+      goal of its own it has nothing at stake in case advice (#7043). "It's
+      good for any participant to respond in a timely manner to their
+      embargo invitations (so RSVP regardless of answer is good, but
+      accepting is even better)" (maintainer, 2026-12-10): an answer meets
+      the goal whatever it says, and SHD-03-029 ranks an agreement above a
+      decline. The answered-Invite share is 2/3 from every point in both
+      invitee models (`path_preference_chance.md`), and the uncounted ends
+      are those the answered-Invite ratio leaves out (CM-23-014).
+    verification: >-
+      `test/measure/advice/test_invite_goals.py::test_an_invite_goal_takes_its_state_from_how_the_invite_ended`
+      asserts each of the four states,
+      `test/measure/advice/test_invite_goals.py::test_only_the_invitees_answer_or_a_lost_embargo_moves_it`
+      and
+      `test/measure/advice/test_invite_goals.py::test_an_open_invite_is_in_play_at_two_thirds_marked_equal`
+      assert the states and the likelihood after real options,
+      `test/measure/advice/test_invite_goals.py::test_each_invite_ends_once_by_its_first_answer_or_timeout`
+      asserts a late answer reopens nothing,
+      `test/measure/advice/test_invite_goals.py::test_for_an_invitee_agree_beats_decline_and_any_answer_beats_none`
+      asserts the ranking, and
+      `test/measure/advice/test_invite_goals.py::test_the_shadow_shows_a_reporters_invite_goal_in_its_own_view`
+      asserts the shadow shows a reporter's goal.
   - id: SHD-03-008
     priority: MUST
     kind: project

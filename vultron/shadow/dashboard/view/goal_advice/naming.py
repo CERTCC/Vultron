@@ -27,16 +27,20 @@ from collections.abc import Mapping, Sequence
 from typing import NamedTuple
 
 from vultron.measure.advice import CaseGoals, Controller, option_controller
-from vultron.measure.advice.judgment import Option
-from vultron.measure.baselines import (
-    Desideratum,
-    Event,
-    VendorDesideratum,
-    sides,
+from vultron.measure.advice.invite_goals import (
+    INVITE_ANSWERED,
+    INVITE_TIMED_OUT,
+    GoalEvent,
+    GoalKey,
+    InviteEvent,
+    InviteGoal,
 )
+from vultron.measure.advice.judgment import Option
+from vultron.measure.baselines import Desideratum, sides
 from vultron.measure.standing import PECOption
 from vultron.shadow.dashboard.view.desiderata import (
     DESIDERATUM_EVENT_LABELS,
+    INVITE_EVENT_LABELS,
     ordering_code,
     ordering_label,
 )
@@ -67,6 +71,29 @@ def goal_code(desideratum: Desideratum) -> str:
     """*desideratum* in event letters: ``F ≺ P``, or ``(F ∨ M) ≺ P``."""
     before, after = sides(desideratum)
     return ordering_code([e.kind for e in before], after.kind)
+
+
+def key_label(key: GoalKey) -> str:
+    """*key*'s goal in words (:func:`goal_label`): an Invite goal names
+    its embargo, ``Invite Answered before Invite Timed Out: embargo-1``."""
+    if isinstance(key, InviteGoal):
+        words = ordering_label([INVITE_ANSWERED], INVITE_TIMED_OUT)
+        return f"{words}: {key.embargo_id}"
+    return goal_label(key.desideratum)
+
+
+def key_code(key: GoalKey) -> str:
+    """*key*'s goal in event letters (:func:`goal_code`): an Invite goal is
+    ``Ia ≺ It``."""
+    if isinstance(key, InviteGoal):
+        return ordering_code([INVITE_ANSWERED], INVITE_TIMED_OUT)
+    return goal_code(key.desideratum)
+
+
+def is_shared_key(key: GoalKey) -> bool:
+    """Whether *key* is a desideratum of only shared events
+    (:func:`is_shared`); an Invite goal concerns its invitee alone."""
+    return not isinstance(key, InviteGoal) and is_shared(key.desideratum)
 
 
 class Names(NamedTuple):
@@ -107,8 +134,13 @@ class Names(NamedTuple):
         more = len(numbers) - NAMED_VENDORS
         return f"{named} and {more} more" if more > 0 else named
 
-    def event(self, event: Event) -> str:
-        """*event* in words, with its vendor: ``Fix Ready (Vendor)``."""
+    def event(self, event: GoalEvent) -> str:
+        """*event* in words, with its vendor: ``Fix Ready (Vendor)``, or
+        with its participant for an Invite goal's: ``Invite Answered
+        (Reporter)``."""
+        if isinstance(event, InviteEvent):
+            label = INVITE_EVENT_LABELS[event.kind]
+            return f"{label} ({self.participant(event.participant)})"
         label = DESIDERATUM_EVENT_LABELS[event.kind]
         if event.vendor is None:
             return label
@@ -133,22 +165,32 @@ class Names(NamedTuple):
             what = self.event(event)
         return f"{who}: {what}"
 
-    def whom(self, key: VendorDesideratum) -> str:
-        """Whom *key* is for: its vendor, or :data:`EVERY_VENDOR` for a
-        desideratum of only shared events."""
+    def whom(self, key: GoalKey) -> str:
+        """Whom *key* is for: its vendor, :data:`EVERY_VENDOR` for a
+        desideratum of only shared events, or an Invite goal's invitee."""
+        if isinstance(key, InviteGoal):
+            return self.participant(key.participant)
         if is_shared(key.desideratum):
             return EVERY_VENDOR
         return self.vendor(key.vendor)
 
-    def goals_text(self, keys: Sequence[VendorDesideratum]) -> str:
+    def goals_text(self, keys: Sequence[GoalKey]) -> str:
         """*keys* in words, each with whom it is for, a shared desideratum
         once: ``Fix Ready before Public Awareness (Vendor)``."""
         seen: list[str] = []
         for key in keys:
-            text = f"{goal_label(key.desideratum)} ({self.whom(key)})"
+            text = f"{key_label(key)} ({self.whom(key)})"
             if text not in seen:
                 seen.append(text)
         return "; ".join(seen)
 
 
-__all__ = ["Names", "goal_code", "goal_label", "is_shared"]
+__all__ = [
+    "Names",
+    "goal_code",
+    "goal_label",
+    "is_shared",
+    "is_shared_key",
+    "key_code",
+    "key_label",
+]

@@ -20,7 +20,8 @@ coordinator by each participant with a coordinator's role
 (:data:`COORDINATOR_ROLES`).  A participant that
 holds both, as a vendor that coordinates its own case does, holds both, and
 every participant holds its own controller, for its answers to its embargo
-Invites (#6677).  :meth:`CaseGoals.view` then picks whose options are listed: the whole
+Invites (#6677), and each Invite is a goal of its invitee, judged in every
+view (#7043).  :meth:`CaseGoals.view` then picks whose options are listed: the whole
 case's, or one participant's (SHD-03-019).  It writes nothing
 (CEH-01-002).
 """
@@ -32,6 +33,7 @@ from types import MappingProxyType
 from typing import NamedTuple
 
 from vultron.enums.roles import CVDRole
+from vultron.measure.advice.invite_goals import GoalKey
 from vultron.measure.advice.judgment import (
     CaseJudgment,
     OptionJudgment,
@@ -45,7 +47,6 @@ from vultron.measure.advice.needed import (
     vendor_controller,
 )
 from vultron.measure.advice.options import open_options
-from vultron.measure.baselines import VendorDesideratum
 from vultron.measure.history import CaseEventHistory
 from vultron.measure.scoring import NotAJointStateError
 from vultron.measure.standing import (
@@ -79,8 +80,9 @@ class CaseGoals(NamedTuple):
 
     Fields:
         case_id: The case.
-        desiderata: Every desideratum of the case, each with its vendor
-            number (:func:`~vultron.measure.advice.case_desiderata`).
+        desiderata: Every goal of the case: each desideratum with its
+            vendor number, and each embargo Invite with its invitee
+            (:func:`~vultron.measure.advice.case_goal_keys`).
         judgments: Every open option of the case, judged on *desiderata*.
         seats: The controllers each participant of the case holds, in the
             record's participant order: its own, for its answers to its
@@ -93,7 +95,7 @@ class CaseGoals(NamedTuple):
     """
 
     case_id: str
-    desiderata: tuple[VendorDesideratum, ...] = ()
+    desiderata: tuple[GoalKey, ...] = ()
     judgments: tuple[OptionJudgment, ...] = ()
     seats: Mapping[str, frozenset[Controller]] = MappingProxyType({})
     vendors: tuple[str, ...] = ()

@@ -107,7 +107,7 @@ def goal_text(change: GoalChange, names: Mapping[str, str]) -> str:
     Ready before Public Awareness for Vendor``."""
     return (
         f"{ordering_label(change.first, change.second)} for"
-        f" {actor_label(change.vendor, names)}"
+        f" {actor_label(change.participant, names)}"
     )
 
 

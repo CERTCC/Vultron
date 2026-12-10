@@ -37,6 +37,7 @@ from vultron.measure.advice import (
     Controller,
     ControllerKind,
     GoalJudgment,
+    InviteGoal,
     Mark,
     Move,
     OptionJudgment,
@@ -61,7 +62,7 @@ from vultron.measure.advice.hindsight import (
 )
 from vultron.measure.advice.hindsight.taken import Machine, machine_of
 from vultron.measure.advice.premises import D_BEFORE_P, E_BEFORE_P
-from vultron.measure.baselines import EventKind
+from vultron.measure.baselines import EventKind, VendorDesideratum
 from vultron.measure.history import ReachedState, derive_case
 from vultron.measure.standing import (
     CaseConsent,
@@ -99,7 +100,19 @@ def _answer(
 
 def _goal(judgment: OptionJudgment, notation: str) -> GoalJudgment:
     (found,) = [
-        g for g in judgment.goals if g.key.desideratum.notation == notation
+        g
+        for g in judgment.goals
+        if isinstance(g.key, VendorDesideratum)
+        and g.key.desideratum.notation == notation
+    ]
+    return found
+
+
+def _invited_at(goals: CaseGoals, who: str) -> int:
+    (found,) = [
+        k.invited_at
+        for k in goals.desiderata
+        if isinstance(k, InviteGoal) and k.participant == who
     ]
     return found
 
@@ -269,14 +282,16 @@ def test_any_agreement_beats_a_decline_on_the_embargo_goals(
         assert goal.premise is Premise.EMBARGO_LOWERS_PUBLICATION
         assert goal.advances
         assert not goal.harms
-    assert {g.key.desideratum.notation for g in agree.gains} == {
-        E_BEFORE_P,
-        D_BEFORE_P,
-    }
+    own = InviteGoal(VENDOR, EMBARGO_2, _invited_at(proposed, VENDOR))
+    assert {
+        g.key.desideratum.notation
+        for g in agree.gains
+        if isinstance(g.key, VendorDesideratum)
+    } == {E_BEFORE_P, D_BEFORE_P}
     assert not agree.gives_up
     assert all(g.premise is None for g in decline.goals)
     assert all(g.mark in (None, Mark.SAME) for g in decline.goals)
-    assert not decline.gains
+    assert [g.key for g in decline.gains] == [own]
     assert beats(agree, decline)
     assert not beats(decline, agree)
 

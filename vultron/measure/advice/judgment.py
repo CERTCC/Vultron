@@ -37,7 +37,10 @@ desideratum it leaves in play, the event still needed, with who controls it
 one another participant controls.  An ask carries its stakes and no score.
 
 An option is a joint-model step or an answer to an open Invite (SHD-03-026),
-with premises taken as given (:mod:`.premises`).  It writes nothing.
+with premises taken as given (:mod:`.premises`).  Beside each vendor's
+desiderata, the case's goals hold each embargo Invite as a goal of its
+invitee, a reporter or a coordinator included (:mod:`.invite_goals`,
+SHD-03-030).  It writes nothing.
 """
 
 from __future__ import annotations
@@ -47,7 +50,18 @@ from enum import StrEnum
 from typing import NamedTuple
 
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.measure.advice.goals import CompareRank, GoalJudgment, judge_goal
+from vultron.measure.advice.goals import (
+    CompareRank,
+    GoalJudgment,
+    judge_goal,
+    judge_invite,
+)
+from vultron.measure.advice.invite_goals import (
+    GoalEvent,
+    GoalKey,
+    InviteGoal,
+    invite_goals,
+)
 from vultron.measure.advice.needed import (
     Ask,
     Concern,
@@ -67,7 +81,6 @@ from vultron.measure.advice.options import (
 )
 from vultron.measure.advice.premises import asserted_goals
 from vultron.measure.baselines import (
-    Event,
     VendorDesideratum,
     desiderata_readings,
     ordered_cs_events,
@@ -120,10 +133,10 @@ class OptionJudgment(NamedTuple):
         """One :class:`Ask` for each event another participant controls.
 
         Each names the participant and the action once, with every
-        desideratum it is needed for as its stakes, in the order the
-        needed events first name it.
+        goal it is needed for as its stakes, in the order the needed
+        events first name it.
         """
-        stakes: dict[tuple[Controller, Event], list[VendorDesideratum]] = {}
+        stakes: dict[tuple[Controller, GoalEvent], list[GoalKey]] = {}
         for needed in self.needed_by(Concern.OTHER, viewer):
             found = stakes.setdefault((needed.controller, needed.event), [])
             if needed.goal not in found:
@@ -134,13 +147,11 @@ class OptionJudgment(NamedTuple):
         )
 
 
-def _ranks(judgment: OptionJudgment) -> dict[VendorDesideratum, CompareRank]:
+def _ranks(judgment: OptionJudgment) -> dict[GoalKey, CompareRank]:
     return {g.key: c for g in judgment.goals if (c := g.compared) is not None}
 
 
-def better_on(
-    x: OptionJudgment, y: OptionJudgment
-) -> tuple[VendorDesideratum, ...]:
+def better_on(x: OptionJudgment, y: OptionJudgment) -> tuple[GoalKey, ...]:
     """The desiderata on which *x* ranks above *y*.
 
     Only a desideratum ranked in both counts: an unknown or not-scored one
@@ -220,7 +231,7 @@ class BeatenBy(NamedTuple):
     """One option that beats another, and where it does better."""
 
     option: Option
-    better_on: tuple[VendorDesideratum, ...]
+    better_on: tuple[GoalKey, ...]
 
 
 class AdvisedJudgment(NamedTuple):
@@ -248,8 +259,9 @@ class CaseJudgment(NamedTuple):
     """The goal-by-goal advice over one case's open options (ADR-0235).
 
     Fields:
-        desiderata: Every desideratum of the case, each with its vendor, in
-            the order every option's goals list them.
+        desiderata: Every goal of the case: each desideratum with its
+            vendor, then each embargo Invite with its invitee, in the order
+            every option's goals list them.
         viewer: The participant whose view it is, by the controllers it
             holds: its options are listed, the needed events are sorted for
             it and the asks come from it; ``None`` for the whole case.
@@ -258,7 +270,7 @@ class CaseJudgment(NamedTuple):
             the order the options were given inside each group.
     """
 
-    desiderata: tuple[VendorDesideratum, ...]
+    desiderata: tuple[GoalKey, ...]
     viewer: Viewer | None
     options: tuple[AdvisedJudgment, ...]
 
@@ -351,21 +363,37 @@ def case_desiderata(vendor_count: int) -> tuple[VendorDesideratum, ...]:
     )
 
 
+def case_goal_keys(
+    vendor_count: int, consent: CaseConsent | None = None
+) -> tuple[GoalKey, ...]:
+    """Every goal the case is judged on: each vendor's desiderata
+    (:func:`case_desiderata`), then the goal of each embargo Invite in
+    *consent*, for its invitee (:func:`~.invite_goals.invite_goals`).
+
+    Raises:
+        ValueError: *vendor_count* is less than one.
+    """
+    return (*case_desiderata(vendor_count), *invite_goals(consent))
+
+
 def judge_option(
     prefix: CasePrefix,
     option: Option,
-    desiderata: Sequence[VendorDesideratum],
+    desiderata: Sequence[GoalKey],
     unobservable: frozenset[CSEvent] = frozenset(),
     consent: CaseConsent | None = None,
 ) -> OptionJudgment:
     """*option*, judged on each of *desiderata* (SHD-03-007).
 
-    Each state is the classifier's at *prefix* extended by *option*, with
-    the Case Owner's row from *consent* held (:func:`~.options.owner_row`).
+    Each desideratum's state is the classifier's at *prefix* extended by
+    *option*, with the Case Owner's row from *consent* held
+    (:func:`~.options.owner_row`); each Invite goal's is read from the
+    Invites in *consent* (:func:`~.goals.judge_invite`).
 
     Raises:
-        ValueError: *option* is not open from ``prefix.state``, or
-            *desiderata* names a vendor the case does not hold.
+        ValueError: *option* is not open from ``prefix.state``,
+            *desiderata* names a vendor the case does not hold, or an
+            Invite that *consent* does not.
     """
     after, after_row = option_after(prefix, option, consent)
     before_row = owner_row(prefix, consent)
@@ -374,16 +402,26 @@ def judge_option(
     goals = []
     needed: list[NeededEvent] = []
     for key in desiderata:
-        if key not in before_readings:
+        if isinstance(key, InviteGoal):
+            if consent is None:
+                raise ValueError(
+                    f"{key.participant}'s Invite on {key.embargo_id} is"
+                    " judged with no consent rows"
+                )
+            goal = judge_invite(key, option, consent)
+        elif key not in before_readings:
             raise ValueError(
                 f"vendor {key.vendor} is not a vendor of the case"
             )
-        goal = judge_goal(
-            key,
-            before_readings[key],
-            after_readings[key],
-            unknown=bool(ordered_cs_events(key.desideratum) & unobservable),
-        )
+        else:
+            goal = judge_goal(
+                key,
+                before_readings[key],
+                after_readings[key],
+                unknown=bool(
+                    ordered_cs_events(key.desideratum) & unobservable
+                ),
+            )
         goals.append(goal)
         if goal.zone is not None:
             needed += needed_events(key, after)
@@ -398,7 +436,7 @@ def controls(viewer: Viewer | None, option: Option) -> bool:
 
 
 def compare_judgments(
-    desiderata: Sequence[VendorDesideratum],
+    desiderata: Sequence[GoalKey],
     judgments: Iterable[OptionJudgment],
     viewer: Viewer | None = None,
 ) -> CaseJudgment:
@@ -419,7 +457,7 @@ def compare_judgments(
 
 
 def view_judgments(
-    desiderata: Sequence[VendorDesideratum],
+    desiderata: Sequence[GoalKey],
     judgments: Iterable[OptionJudgment],
     viewer: Viewer | None = None,
 ) -> CaseJudgment:
@@ -444,14 +482,15 @@ def judge_each(
     options: Iterable[Option],
     unobservable: frozenset[CSEvent] = frozenset(),
     consent: CaseConsent | None = None,
-) -> tuple[tuple[VendorDesideratum, ...], tuple[OptionJudgment, ...]]:
-    """Every desideratum of the case, and each of *options* judged on them
-    from *prefix* with *consent* (:func:`judge_option`).
+) -> tuple[tuple[GoalKey, ...], tuple[OptionJudgment, ...]]:
+    """Every goal of the case (:func:`case_goal_keys`), and each of
+    *options* judged on them from *prefix* with *consent*
+    (:func:`judge_option`).
 
     Raises:
         ValueError: an option is not open from ``prefix.state``.
     """
-    desiderata = case_desiderata(len(prefix.state.vendors))
+    desiderata = case_goal_keys(len(prefix.state.vendors), consent)
     return desiderata, tuple(
         judge_option(prefix, m, desiderata, unobservable, consent)
         for m in options
@@ -468,8 +507,8 @@ def judge_options(
 ) -> CaseJudgment:
     """The goal-by-goal advice over *options* from *prefix* (ADR-0235).
 
-    Every option is judged on every desideratum of the case
-    (:func:`case_desiderata`), whoever's view it is.
+    Every option is judged on every goal of the case
+    (:func:`case_goal_keys`), whoever's view it is.
 
     Args:
         prefix: Where the case stands in its joint model.
@@ -483,8 +522,9 @@ def judge_options(
             observe: each desideratum that orders one is unknown
             (CRD-02-005), shown and left out of every comparison.
         consent: The case's consent rows: each answer to an open Invite is
-            an option, and the Case Owner's row for a proposal is held by
-            the chance model (:func:`judge_option`); ``None`` for none.
+            an option, the Case Owner's row for a proposal is held by
+            the chance model (:func:`judge_option`), and each Invite is a
+            goal of its invitee; ``None`` for none.
 
     Raises:
         ValueError: an option is not open from ``prefix.state``.
