@@ -20,7 +20,8 @@ from vultron.core.models.events.embargo import (
     RejectEmbargoProposalOnCaseReceivedEvent,
     WithdrawFromEmbargoOnCaseReceivedEvent,
 )
-from vultron.core.states.em import EM
+from vultron.core.states.em import EM, EM_Trigger
+from vultron.core.states.participant_embargo_consent import PEC_Trigger
 from vultron.core.use_cases.received.embargo import (
     ActivateEmbargoOnCaseReceivedUseCase,
     RejectEmbargoProposalOnCaseReceivedUseCase,
@@ -28,11 +29,13 @@ from vultron.core.use_cases.received.embargo import (
 )
 from vultron.semantic_registry._entry import SemanticEntry
 from vultron.semantic_registry._occasion import (
+    DeclaredTransition,
     HowToGuide,
     MessagePage,
     Occasion,
     ProtocolShorthand,
     StateContext,
+    WhoseState,
 )
 from vultron.wire.as2.extractor import (
     ActivateEmbargoOnCasePattern,
@@ -64,6 +67,14 @@ ENTRIES: list[SemanticEntry] = [
                     "for a case with no active embargo"
                 ),
                 anchor="embargo-proposal-acceptance",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=EM_Trigger.ACCEPT, whose=WhoseState.CASE
+                    ),
+                    DeclaredTransition(
+                        trigger=PEC_Trigger.AGREE, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 description=(
                     "Activates the proposal for the case. Any other open "
@@ -80,6 +91,14 @@ ENTRIES: list[SemanticEntry] = [
                     "with a proposed revision"
                 ),
                 anchor="embargo-revision-acceptance",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=EM_Trigger.ACCEPT, whose=WhoseState.CASE
+                    ),
+                    DeclaredTransition(
+                        trigger=PEC_Trigger.AGREE, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 description=(
                     "Activates the revision for the case. It replaces the "
@@ -110,6 +129,11 @@ ENTRIES: list[SemanticEntry] = [
                     "for a case with no active embargo"
                 ),
                 anchor="reject-embargo-proposal",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=EM_Trigger.REJECT, whose=WhoseState.CASE
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 heading="Reject embargo proposal",
                 description=(
@@ -124,6 +148,11 @@ ENTRIES: list[SemanticEntry] = [
             Occasion(
                 when="the Case Owner decides to reject a proposed revision",
                 anchor="embargo-revision-rejection",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=EM_Trigger.REJECT, whose=WhoseState.CASE
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 description=(
                     "Rejects the revision for the case. The active embargo "
@@ -157,6 +186,11 @@ ENTRIES: list[SemanticEntry] = [
                     "complying with it"
                 ),
                 anchor="embargo-withdrawal",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=PEC_Trigger.DECLINE, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 heading="Withdraw from embargo",
                 description=(

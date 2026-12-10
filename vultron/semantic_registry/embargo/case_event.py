@@ -20,6 +20,7 @@ from vultron.core.models.events.embargo import (
     AnnounceEmbargoTerminationReceivedEvent,
     TerminateEmbargoOnCaseReceivedEvent,
 )
+from vultron.core.states.em import EM_Trigger
 from vultron.core.use_cases.received.embargo import (
     AnnounceEmbargoActivationReceivedUseCase,
     AnnounceEmbargoTerminationReceivedUseCase,
@@ -27,10 +28,12 @@ from vultron.core.use_cases.received.embargo import (
 )
 from vultron.semantic_registry._entry import SemanticEntry
 from vultron.semantic_registry._occasion import (
+    DeclaredTransition,
     HowToGuide,
     MessagePage,
     Occasion,
     ProtocolShorthand,
+    WhoseState,
 )
 from vultron.wire.as2.extractor import (
     AnnounceEmbargoActivationPattern,
@@ -61,6 +64,11 @@ ENTRIES: list[SemanticEntry] = [
             Occasion(
                 when="the Case Owner ends the active embargo early",
                 anchor="embargo-termination",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=EM_Trigger.TERMINATE, whose=WhoseState.CASE
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 description=(
                     "Ends the embargo with immediate effect, with the cause "

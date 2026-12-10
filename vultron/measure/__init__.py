@@ -33,6 +33,10 @@ Layout (notes/case-event-history.md § "Reuse the One JSONL Walker"):
 * :mod:`vultron.measure.action_rules` — the authored action rules over one
   vendor's RM, CS, EM and PEC states: each a good practice or an expectation
   (ADR-0235), and each terms-goal rule judged on its terms mark (ADR-0230).
+* :mod:`vultron.measure.profiles` — benchmark profiles: lists of rules from
+  one source over the desiderata and over limits on intervals between case
+  events, each giving a participant's case one verdict per entry; the EU
+  CRA Profile is the first (ADR-0239).
 
 A later layer that reads a ledger is a sibling subpackage that reads it
 through :mod:`vultron.measure.ledger`.

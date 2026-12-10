@@ -68,6 +68,14 @@ nav:
         - Coverage Differences: 'reference/csaf_crosswalk/coverage.md'
         - Proposals: 'reference/csaf_crosswalk/proposals.md'
         - Conclusions: 'reference/csaf_crosswalk/conclusion.md'
+      - EU Cyber Resilience Act Crosswalk:
+        - EU Cyber Resilience Act and Vultron: 'reference/cra_crosswalk/overview.md'
+        - How Vultron Addresses Each Provision: 'reference/cra_crosswalk/provisions.md'
+        - Concept Mapping: 'reference/cra_crosswalk/concept_mapping.md'
+        - Coverage Differences: 'reference/cra_crosswalk/coverage.md'
+        - EU CRA Profile: 'reference/cra_crosswalk/profile.md'
+        - Proposals: 'reference/cra_crosswalk/proposals.md'
+        - Conclusions: 'reference/cra_crosswalk/conclusion.md'
   - Implement the Protocol:
     - Start Here: 'start/connect-your-tracker.md'
     - Protocol Specification:
@@ -332,6 +340,10 @@ exclude_docs: |
   # vultron/measure/baselines/pages.py), for the measuring-CVD pages to
   # include-markdown; never pages of their own.
   topics/measuring_cvd/_desiderata_*.md
+  # The generated benchmark-profile tables (ADR-0128, ADR-0239,
+  # vultron/measure/profiles/pages.py), for each profile's crosswalk page to
+  # include-markdown; never pages of their own.
+  reference/*/_profile_*.md
   # The drafts register is a source file, not a page, and each draft's status
   # table reaches a reader only through the Revision Log's include line: its
   # frozen-copy link is relative to the Revision Log (DOCBW-08-004/008).
