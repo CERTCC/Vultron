@@ -47,14 +47,21 @@ INFERRED_ROWS: MappingProxyType[str, str] = MappingProxyType(
             "A reporter accepts its own report when it submits it."
         ),
         "VINCE-RM-04": (
-            "VINCE lists the vendor on the case. The notification itself is"
-            " not in the VINCE API."
+            "VINCE adds a vendor to the case when CERT/CC first notifies it "
+            "through VINCE, so the time is that notification. The "
+            "notification record itself is not in the VINCE API."
         ),
         "VINCE-RM-05": (
             "The vendor marked a vul Affected. VINCE does not record that the"
-            " vendor accepted the report."
+            " vendor accepted the report. The time is when the vul first got "
+            "a status, from the vendor or a coordinator, so the vendor may "
+            "have said Affected later."
         ),
-        "VINCE-RM-06": "The vendor marked every vul Not Affected.",
+        "VINCE-RM-06": (
+            "The vendor marked every vul Not Affected. The time is when the "
+            "last of those vuls first got a status, from the vendor or a "
+            "coordinator, so the vendor may have said Not Affected later."
+        ),
         "VINCE-RM-07": (
             "Unknown can mean the vendor said Unknown or did not share its"
             " status. The VINCE API does not tell the two apart."

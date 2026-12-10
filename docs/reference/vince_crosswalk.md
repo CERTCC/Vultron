@@ -109,9 +109,9 @@ A step that skips a state passes through it at the same time, for example Receiv
 | VINCE-RM-01 | `report/date_submitted` | CERT/CC's RM state goes to Received | Mechanical | `date_submitted` | | ✅ |
 | VINCE-RM-02 | The case's `created` | CERT/CC's RM state goes to Accepted | Inferred | `created` | VINCE opens a case when CERT/CC accepts the report. VINCE does not record the acceptance. | ❌ |
 | VINCE-RM-03 | `report/date_submitted` | The Reporter's RM state goes to Accepted | Inferred | `date_submitted` | A reporter accepts its own report when it submits it. | ❌ |
-| VINCE-RM-04 | `vendors/`: the vendor is on the case | That vendor's RM state goes to Received | Inferred | `date_added` | VINCE lists the vendor on the case. The notification itself is not in the VINCE API. | 🔒 |
-| VINCE-RM-05 | `vendors/vuls/`: `status` = `Affected` for any vul | That vendor's RM state goes to Accepted | Inferred | Earliest `statement_date` with `Affected` | The vendor marked a vul Affected. VINCE does not record that the vendor accepted the report. | ❌ |
-| VINCE-RM-06 | `vendors/vuls/`: `status` = `Not Affected` for every vul | That vendor's RM state goes to Invalid | Inferred | Latest `statement_date` | The vendor marked every vul Not Affected. | ❌ |
+| VINCE-RM-04 | `vendors/`: the vendor is on the case | That vendor's RM state goes to Received | Inferred | `date_added` | VINCE adds a vendor to the case when CERT/CC first notifies it through VINCE, so the time is that notification. The notification record itself is not in the VINCE API. | 🔒 |
+| VINCE-RM-05 | `vendors/vuls/`: `status` = `Affected` for any vul | That vendor's RM state goes to Accepted | Inferred | Earliest `statement_date` with `Affected` | The vendor marked a vul Affected. VINCE does not record that the vendor accepted the report. The time is when the vul first got a status, from the vendor or a coordinator, so the vendor may have said Affected later. | ❌ |
+| VINCE-RM-06 | `vendors/vuls/`: `status` = `Not Affected` for every vul | That vendor's RM state goes to Invalid | Inferred | Latest `statement_date` | The vendor marked every vul Not Affected. The time is when the last of those vuls first got a status, from the vendor or a coordinator, so the vendor may have said Not Affected later. | ❌ |
 | VINCE-RM-07 | `vendors/vuls/`: any other mix, or `Unknown` | That vendor's RM state stays Received | Inferred | None | `Unknown` can mean the vendor said Unknown or did not share its status. The VINCE API does not tell the two apart. | 🔒 |
 
 VINCE-RM-07 writes no entry of its own.
