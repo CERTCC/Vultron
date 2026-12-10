@@ -16,7 +16,7 @@ embargo in force bound it (ADR-0236, SHD-09-027 to SHD-09-030).
 Only the publisher's own sent status counts: a ``SENDER`` basis stating
 ``DELIBERATE``.  Another participant's account and the adopted case status
 never mark the step, so no participant's account of another becomes blame
-(CEH-08-009).  Each case is a real ledger, graded by the real advice open
+(CEH-08-009).  Each case is a real ledger, graded by the real options open
 before the CASE_MANAGER adopts the public state.
 """
 
@@ -28,12 +28,13 @@ import pytest
 from test.measure.advice.hindsight_cases import (
     _BEFORE,
     _EMBARGO,
+    _FIX,
     _PUBLIC,
     _PUBLISH,
-    _TOP_HARM_FREE,
     _VENDOR,
-    _advice,
-    _advised,
+    _point,
+    _scored,
+    stub_goals,
 )
 from test.measure.history.builders import (
     CM,
@@ -54,29 +55,28 @@ from test.measure.history.builders import (
 )
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.advice import (
-    CaseAdvice,
     HindsightMark,
     NarrativeMark,
-    case_advice,
     hindsight_mark,
 )
 from vultron.measure.advice.hindsight import (
     BOUND_PUBLISHER,
+    CHANCE_EVENT,
     FORCED_BY_EXPLOIT,
     GRADED,
     NO_ADVICE,
     NO_ADVISED_OPTION,
     NO_KNOWN_PUBLISHER,
     UNBOUND_PUBLISHER,
-    UNLISTED_CHANCE,
     OwnPublication,
+    PointBefore,
     PublisherStanding,
     embargo_ended_on_own_terms,
     own_publication,
 )
 from vultron.measure.advice.hindsight.publisher import standing_of
 from vultron.measure.history import EventKind as HistoryKind, derive_case_steps
-from vultron.measure.standing import CSOption, case_standing
+from vultron.measure.standing import CSOption, case_point
 from vultron.shadow.hindsight import narrative_marks
 from vultron.shadow.readers import VultronCaseReader
 
@@ -143,16 +143,16 @@ def _adoption_mark(
     adopted_bases: list[dict[str, Any]] | None = None,
 ) -> NarrativeMark:
     """The mark of the CASE_MANAGER adopting public state *pxa* next,
-    graded by the real advice before it and the history's own
+    graded by the real options open before it and the history's own
     publication."""
-    advice = case_advice(case_standing(ledger.case_ledger()))
+    point = PointBefore.of(case_point(ledger.case_ledger()))
     log_index = publish(ledger, pxa, bases=adopted_bases)
     history, steps = derive_case_steps(ledger.case_ledger())
     return hindsight_mark(
         log_index,
         steps[-2],
         steps[-1],
-        lambda: advice,
+        lambda: point,
         CM,
         ended_on_own_terms=embargo_ended_on_own_terms(history, log_index),
         publication=own_publication(history, log_index),
@@ -325,13 +325,13 @@ def test_declining_a_revision_withdraws_from_the_embargo() -> None:
     assert (mark.mark, mark.note) == (HindsightMark.CHANCE, UNBOUND_PUBLISHER)
 
 
-# -- with no embargo in force, graded by the advice (AC-4) ----------------
+# -- with no embargo in force, graded goal by goal (AC-4) ----------------
 
 
 @pytest.mark.spec("SHD-09-030")
 def test_a_deliberate_publication_with_no_embargo_is_graded() -> None:
     """The order rule would call this chance; the publisher's own account
-    makes it its choice, graded by the advice."""
+    makes it its choice, graded goal by goal."""
     ledger = _vendor_case(with_embargo=False)
     _states(ledger, "Pxa", [_deliberate()])
     mark = _adoption_mark(ledger)
@@ -399,7 +399,7 @@ def test_an_unintentional_publication_after_an_own_terms_end_is_graded() -> (
     ("before", "pxa", "note"),
     [
         ("pXa", "PXa", FORCED_BY_EXPLOIT),
-        (None, "PXa", UNLISTED_CHANCE),
+        (None, "PXa", CHANCE_EVENT),
     ],
     ids=["after a public exploit", "with the exploit at once"],
 )
@@ -485,18 +485,18 @@ _BOUND = OwnPublication(
 
 @pytest.mark.spec("SHD-09-028")
 @pytest.mark.parametrize(
-    "advice",
-    [_advice(_TOP_HARM_FREE), None],
-    ids=["no publication option listed", "no advice open"],
+    "point",
+    [_point(_scored(_FIX)), None],
+    ids=["no publication option open", "no point"],
 )
 def test_a_bound_publication_with_no_option_to_name_is_still_bad(
-    advice: CaseAdvice | None,
+    point: PointBefore | None,
 ) -> None:
-    """The publisher broke an embargo it agreed to whatever the advice
-    lists: with no option of its own that makes the publication, or no
-    advice open, the line is bad, says why, and names no option."""
+    """The publisher broke an embargo it agreed to whatever the options
+    open: with no option of its own that makes the publication, or no point
+    to read them from, the line is bad, says why, and names no option."""
     mark = hindsight_mark(
-        7, _BEFORE, _PUBLIC, lambda: advice, CM, publication=_BOUND
+        7, _BEFORE, _PUBLIC, lambda: point, CM, publication=_BOUND
     )
     assert (mark.mark, mark.option, mark.note) == (
         HindsightMark.BAD,
@@ -506,24 +506,22 @@ def test_a_bound_publication_with_no_option_to_name_is_still_bad(
 
 
 @pytest.mark.spec("SHD-09-028")
-def test_only_a_breach_is_bad_with_no_option() -> None:
-    """A bad line names its option unless it is a bound publisher's own
-    deliberate publication."""
-    with pytest.raises(ValueError, match="grades an option"):
+def test_only_a_breach_is_bad() -> None:
+    """A bad line is a bound publisher's own deliberate publication."""
+    with pytest.raises(ValueError, match="bound publisher's own"):
         NarrativeMark(log_index=7, mark=HindsightMark.BAD, note=NO_ADVICE)
 
 
 @pytest.mark.spec("SHD-09-028")
-def test_a_bound_publication_is_bad_as_the_advices_publication_option() -> (
-    None
-):
-    """The bad mark names the advice's publication option, whatever band
-    the advice put it in: the publisher broke its agreement."""
-    advice = _advice(_advised(_PUBLISH, [(1, 0), (1, 0)], layer=1, top=True))
+def test_a_bound_publication_is_bad_as_its_open_publication_option() -> None:
+    """The bad mark names the publisher's open publication option, whatever
+    the goal-by-goal judgement would give it: the publisher broke its
+    agreement."""
+    point = _point(_scored(_PUBLISH))
     mark = hindsight_mark(
-        7, _BEFORE, _PUBLIC, lambda: advice, CM, publication=_BOUND
+        7, _BEFORE, _PUBLIC, lambda: point, CM, publication=_BOUND
     )
-    assert (mark.mark, mark.option, mark.band, mark.note) == (
+    assert (mark.mark, mark.option, mark.goals, mark.note) == (
         HindsightMark.BAD,
         _PUBLISH,
         None,
@@ -536,7 +534,7 @@ def test_a_bound_reporters_publication_is_bad_and_names_no_other_option() -> (
     None
 ):
     """The Reporter, a signatory, states its own deliberate publication.
-    The advice lists the Reporter no option, and only its own option may
+    No open option is the Reporter's, and only its own option may
     name the step, never the Vendor's, which would blame one participant
     for another's act: the line is bad and names no option."""
     ledger = _vendor_case()
@@ -559,12 +557,12 @@ def test_a_bound_reporters_publication_is_bad_and_names_no_other_option() -> (
 def test_a_bound_publication_with_only_another_participants_option_names_none() -> (
     None
 ):
-    """The advice lists only the Vendor's publication option, and the
-    Owner, a signatory, published: the line is bad and names no option."""
-    advice = _advice(_advised(_PUBLISH, [(1, 0), (1, 0)], layer=1, top=True))
+    """Only the Vendor's publication option is open, and the Owner, a
+    signatory, published: the line is bad and names no option."""
+    point = _point(_scored(_PUBLISH))
     owner_bound = _BOUND.model_copy(update={"publisher": OWNER})
     mark = hindsight_mark(
-        7, _BEFORE, _PUBLIC, lambda: advice, CM, publication=owner_bound
+        7, _BEFORE, _PUBLIC, lambda: point, CM, publication=owner_bound
     )
     assert (mark.mark, mark.option, mark.note) == (
         HindsightMark.BAD,
@@ -574,36 +572,37 @@ def test_a_bound_publication_with_only_another_participants_option_names_none() 
 
 
 @pytest.mark.spec("SHD-09-030")
-def test_an_unbound_publication_is_graded_as_the_publishers_step() -> None:
-    """With no embargo in force, the step is the publisher's: among
-    options of one band, its own is preferred over the adopter's."""
+def test_an_unbound_publication_is_graded_as_the_publishers_step(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no embargo in force, the step is the publisher's: among the
+    open options that make it, its own is graded, not the adopter's."""
+    graded = stub_goals(monkeypatch)
     owners = _PUBLISH.model_copy(update={"participant": OWNER})
-    advice = _advice(
-        _advised(_PUBLISH, [(1, 0), (1, 0)], layer=1, top=True),
-        _advised(owners, [(1, 0), (1, 0)], layer=1, top=True),
-    )
+    point = _point(_scored(_PUBLISH), _scored(owners))
     free = OwnPublication(
         publisher=OWNER, log_index=6, standing=PublisherStanding.NO_EMBARGO
     )
     mark = hindsight_mark(
-        7, _BEFORE, _PUBLIC, lambda: advice, _VENDOR, publication=free
+        7, _BEFORE, _PUBLIC, lambda: point, _VENDOR, publication=free
     )
-    assert (mark.mark, mark.option) == (HindsightMark.BEST, owners)
+    assert (mark.mark, mark.option) == (HindsightMark.NOT_BEATEN, owners)
+    assert graded == [owners]
 
 
 @pytest.mark.spec("SHD-09-030")
 def test_an_unbound_publication_is_never_named_by_another_participants_option() -> (
     None
 ):
-    """With no embargo in force, the advice lists only the Vendor's
-    publication option and the Owner published: no other participant's
-    option names the Owner's step, so the line grades nothing."""
-    advice = _advice(_advised(_PUBLISH, [(1, 0), (1, 0)], layer=1, top=True))
+    """With no embargo in force, only the Vendor's publication option is
+    open and the Owner published: no other participant's option names the
+    Owner's step, so the line grades nothing."""
+    point = _point(_scored(_PUBLISH))
     free = OwnPublication(
         publisher=OWNER, log_index=6, standing=PublisherStanding.NO_EMBARGO
     )
     mark = hindsight_mark(
-        7, _BEFORE, _PUBLIC, lambda: advice, _VENDOR, publication=free
+        7, _BEFORE, _PUBLIC, lambda: point, _VENDOR, publication=free
     )
     assert (mark.mark, mark.option, mark.note) == (
         HindsightMark.NOT_GRADED,

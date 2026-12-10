@@ -1,15 +1,11 @@
-"""The action rules on the case shadow tool's page, run headless with
-Streamlit's ``AppTest`` (#6676 AC-4).
-
-The rv recording reaches the #6492 extension position (the vendor's report
-accepted, its fix ready, an embargo active) just after entry #16, and ends
-with the embargo exited and the case public: the page's rules follow the
-picked point.
+"""The terms-goal rules on the case shadow tool's page, run headless with
+Streamlit's ``AppTest`` (#6676 AC-4, ADR-0230).
 
 A hand-built case where the Case Owner rejects the only proposal before the
-vendor's fix is ready shows the terms-goal reject rule's bad mark, flagged.
+vendor's fix is ready shows the terms-goal reject rule's bad mark, flagged,
+at the point before the rejection, and not where the case stands now.
 
-Spec: SHD-06-001, SHD-06-003, SHD-06-006, SHD-06-009.
+Spec: SHD-06-008, SHD-06-009.
 """
 
 from __future__ import annotations
@@ -20,31 +16,14 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from test.measure.history.builders import (
-    CM,
-    EMBARGO_2,
-    OWNER,
-    REPORTER,
-    VENDOR,
-    Ledger,
-    embargo,
-    participant,
-    seat_vendor,
-    status,
-)
-from test.shadow.dashboard._support import RV, TIMEOUT, recording_analysis
+from test.measure.history.builders import EMBARGO_2
+from test.shadow.dashboard._support import TIMEOUT, rejected_only_proposal
 from test.shadow.dashboard.page._support import page_over_file, point_picker
 from vultron.config import config_override
 from vultron.measure.action_rules import ResultKind
-from vultron.measure.action_rules.blind_spots import EMBARGO_BLIND_SPOT
-from vultron.shadow.analysis import point_analysis
 from vultron.shadow.dashboard import view
 
-#: Just after this entry of the rv recording the vendor stands at the
-#: #6492 extension position.
-_EXTENSION_ENTRY = 16
-
-#: The columns of the rules the bands check.
+#: The columns of the rules judged on a terms mark.
 _CHECKED = [
     "Vendor",
     "Result",
@@ -53,13 +32,11 @@ _CHECKED = [
     "Action",
     "Option",
     "Who",
-    "Deciding part",
-    "Named desiderata",
     "Note",
 ]
 
 #: The columns of the rules with no number.
-_UNNUMBERED = ["Vendor", "Result", "Rule", "Roles", "Action", "Why no number"]
+_UNNUMBERED = ["Vendor", "Result", "Rule", "Roles", "Action", "Why no mark"]
 
 _DISAGREEMENT = view.RESULT_FLAGS[ResultKind.RULE_DISAGREEMENT]
 _MISPLACED = view.RESULT_FLAGS[ResultKind.MISPLACED_RULE]
@@ -83,97 +60,58 @@ def _rule_tables(at: AppTest) -> dict[str, list[dict[Hashable, object]]]:
     return found
 
 
-def _expected(log_index: int | None) -> view.RuleRows:
-    """The rows the view gives the rv case at *log_index*, or now."""
-    analysis = recording_analysis(RV)
-    if log_index is not None:
-        analysis = point_analysis(analysis, log_index)
-    assert analysis.standing is not None
-    return view.action_rule_rows(
-        view.rule_comparisons(analysis.standing), analysis.actor_names
-    )
-
-
-@pytest.fixture
-def rv_page(recordings_app: AppTest) -> AppTest:
-    """The page over the rv recording, run."""
-    at = recordings_app.run()
-    at.selectbox[0].select("rv/case-actor.jsonl").run()
-    assert not at.exception
-    return at
-
-
-@pytest.mark.spec("SHD-06-001")
-@pytest.mark.spec("SHD-06-003")
-def test_the_rules_follow_the_picked_point_and_flag_the_extension(
-    rv_page: AppTest,
-) -> None:
-    """At the extension position the page shows the matching rules beside
-    the bands and flags the extension rule's disagreement; where the case stands
-    now it shows that point's rules, and the flag is gone."""
-    now = _rule_tables(rv_page)
-    assert "Action rules" in [str(h.value) for h in rv_page.subheader]
-    point_picker(rv_page).select(_EXTENSION_ENTRY).run()
-    assert not rv_page.exception
-    at_point = _rule_tables(rv_page)
-    expected = _expected(_EXTENSION_ENTRY)
-    assert at_point["checked"] == [dict(r) for r in expected.checked]
-    assert at_point["unnumbered"] == [dict(r) for r in expected.unnumbered]
-    (extension,) = [
-        r
-        for r in at_point["checked"]
-        if r["Result"] == _DISAGREEMENT and r["Option"] == "em.propose"
-    ]
-    assert f"cites blind spot #{EMBARGO_BLIND_SPOT}" in str(extension["Note"])
-    assert any(
-        str(w.value).startswith(f"{expected.flagged} flagged")
-        for w in rv_page.warning
-    )
-    assert now != at_point
-    assert now["checked"] == [dict(r) for r in _expected(None).checked]
-    assert _DISAGREEMENT not in {r["Result"] for r in now["checked"]}
-
-
-@pytest.mark.spec("SHD-06-006")
-def test_the_rules_with_no_number_are_shown_apart(rv_page: AppTest) -> None:
-    """An unscored rule is listed with why it has no number, never with a
-    deciding part."""
-    tables = _rule_tables(rv_page)
-    assert tables["unnumbered"]
-    assert {r["Result"] for r in tables["unnumbered"]} <= {
-        view.RESULT_FLAGS[ResultKind.UNSCORED_RULE],
-        view.UNDECIDED_FLAG,
-    }
-    assert all(r["Why no number"] for r in tables["unnumbered"])
-    (expander,) = [
-        e for e in rv_page.expander if str(e.label).startswith("Rules with")
-    ]
-    assert str(expander.label).endswith(f"({len(tables['unnumbered'])})")
-
-
+#: The case just before its only proposal is rejected, checked against a
+#: terms-goal reject rule a Reporter is given, which a Case Owner makes, and
+#: the Case Owner's own, with no terms reading.
 _MISPLACED_PAGE = """
 from test.measure.action_rules.builders import make_rule
-from test.measure.history.builders import two_vendors_ledger
+from test.shadow.dashboard._support import rejected_only_proposal
+from vultron.core.states.em import EM
 from vultron.enums.roles import CVDRole
+from vultron.measure.action_rules import PathPreference, RulePattern
 from vultron.measure.standing import case_standing
 from vultron.shadow.dashboard.page.action_rules import _show_action_rules
 
-rule = make_rule(action="cs.fix_is_ready", roles=frozenset({CVDRole.VENDOR}))
-_show_action_rules(
-    case_standing(two_vendors_ledger().case_ledger()), {}, rules=[rule]
-)
+rules = [
+    make_rule(
+        action="em.reject",
+        roles=frozenset({role}),
+        pattern=RulePattern(em=frozenset({EM.PROPOSED})),
+        desiderata=(),
+        preference=PathPreference.TERMS,
+    )
+    for role in (CVDRole.REPORTER, CVDRole.CASE_OWNER)
+]
+ledger, _ = rejected_only_proposal(rejected=False)
+_show_action_rules(case_standing(ledger.case_ledger()), {}, rules=rules)
 """
 
 
-@pytest.mark.spec("SHD-06-003")
+@pytest.mark.spec("SHD-06-009")
 def test_a_misplaced_rule_is_flagged_on_the_page() -> None:
-    """A rule naming an option its vendor may not make here is flagged: the
-    first vendor's fix is already ready."""
+    """A rule naming an option its roles may not make here is flagged: a
+    Case Owner rejects a proposal, not a Reporter."""
     at = AppTest.from_string(_MISPLACED_PAGE, default_timeout=TIMEOUT).run()
     assert not at.exception
     results = [r["Result"] for r in _rule_tables(at)["checked"]]
-    assert results.count(_MISPLACED) == 1
+    assert results == [_MISPLACED]
     assert any("1 flagged result:" in str(w.value) for w in at.warning)
+
+
+@pytest.mark.spec("SHD-06-006")
+@pytest.mark.spec("SHD-06-008")
+def test_a_rule_with_no_mark_is_shown_apart() -> None:
+    """A placed terms-goal rule with no terms reading is listed apart as
+    undecided, with why it has no mark."""
+    at = AppTest.from_string(_MISPLACED_PAGE, default_timeout=TIMEOUT).run()
+    assert not at.exception
+    (row,) = _rule_tables(at)["unnumbered"]
+    assert row["Result"] == view.UNDECIDED_FLAG
+    assert row["Why no mark"]
+    (expander,) = [
+        e for e in at.expander if str(e.label).startswith("Rules with")
+    ]
+    assert str(expander.label).endswith("(1)")
 
 
 _NO_VENDOR_PAGE = """
@@ -208,55 +146,15 @@ def test_a_case_with_no_vendor_says_so_in_both_tables() -> None:
 _REJECTED_FILE = "rejected-only-proposal.jsonl"
 
 
-def _rejected_only_proposal() -> tuple[Ledger, int]:
-    """A case with no embargo, a vendor whose fix is not ready, a reporter's
-    first proposal, and the Case Owner's rejection of it; the proposal's log
-    index."""
-    ledger = Ledger()
-    ledger.genesis(
-        [
-            participant(
-                CM, [status("cm-r", CM, "RECEIVED")], roles=("CASE_MANAGER",)
-            ),
-            participant(
-                OWNER,
-                [status("owner-r", OWNER, "RECEIVED")],
-                roles=("CASE_OWNER",),
-            ),
-            participant(
-                REPORTER,
-                [status("reporter-a", REPORTER, "ACCEPTED")],
-                roles=("REPORTER",),
-            ),
-        ],
-        with_embargo=False,
-    )
-    seat_vendor(ledger, VENDOR, "Vf")
-    proposed = ledger.add(
-        "invite_to_embargo_on_case",
-        "Invite",
-        REPORTER,
-        embargo(EMBARGO_2, "2026-03-01T00:00:00+00:00"),
-    )
-    ledger.add(
-        "reject_embargo_proposal_on_case",
-        "Update",
-        OWNER,
-        {**embargo(EMBARGO_2), "status": "REJECTED"},
-    )
-    return ledger, proposed
-
-
 @pytest.mark.spec("SHD-06-009")
-@pytest.mark.spec("SHD-06-003")
 def test_rejecting_the_only_proposal_before_a_fix_is_flagged(
     tmp_path: Path,
 ) -> None:
-    """Just before the rejection, the Case Owner's reject rule sits beside
-    the bands with the rejection's bad terms mark, flagged as a rule
-    disagreement; where the case stands now, past the decision, it is
-    gone."""
-    ledger, proposed = _rejected_only_proposal()
+    """Just before the rejection, the Case Owner's reject rule shows the
+    rejection's bad terms mark, flagged as a rule disagreement; where the
+    case stands now, past the decision, it is gone: the rules follow the
+    picked point."""
+    ledger, proposed = rejected_only_proposal()
     ledger.write_reader_file(tmp_path / _REJECTED_FILE)
     at = page_over_file(tmp_path, _REJECTED_FILE)
     assert not at.exception
@@ -276,5 +174,5 @@ def test_rejecting_the_only_proposal_before_a_fix_is_flagged(
     assert view.UNDECIDED_FLAG not in {
         r["Result"]
         for r in tables["unnumbered"]
-        if "terms goal" in str(r["Why no number"])
+        if "terms goal" in str(r["Why no mark"])
     }

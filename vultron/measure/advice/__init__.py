@@ -11,56 +11,19 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Case advice: each open option of a case in a band by its outcome shifts
-(ADR-0200), and judged goal by goal (ADR-0235).
+"""Case advice: each open option of a case judged goal by goal (ADR-0235).
 
-:mod:`.shifts` reads each vendor's outcome shift from the walk of ADR-0182;
-:mod:`.bands` puts the options in bands and layers and marks them; and
-:mod:`.case` reads a case's standing record into the typed
-:class:`CaseAdvice` the case shadow tool shows (ADR-0190); and
-:mod:`.hindsight` grades the step a ledger entry took by the advice open
-before it, as its hindsight mark (#6672).  :mod:`.goals` and
-:mod:`.judgment` judge each open option desideratum by desideratum: its
-state, likelihood zone and move mark on each, which options it beats, whether
-it is a no-harm option, and what has to go right (:func:`judge_options`);
-:mod:`.views` judges one case's options once and picks whose are listed in
-each view (:func:`case_goals`).
-They sit beside the bands, which stay until the new comparison is checked.
+:mod:`.goals` and :mod:`.judgment` judge each open option desideratum by
+desideratum: its state, likelihood zone and move mark on each, which options
+it beats, whether it is a no-harm option, and what has to go right
+(:func:`judge_options`); :mod:`.options` lists the open options;
+:mod:`.needed` names who controls each event still needed; :mod:`.views`
+judges one case's options once and picks whose are listed in each view
+(:func:`case_goals`); and :mod:`.hindsight` grades the step a ledger entry
+took by the options open before it, as its hindsight mark (#6672).
 The advice ranks no option by one case score.
 """
 
-from vultron.measure.advice.bands import (
-    BAND_ORDER,
-    Band,
-    Harm,
-    OptionAdvice,
-    Part,
-    advise,
-    band,
-    deciding_parts,
-    deepest_layer,
-    dominates,
-    harms,
-    layers,
-)
-from vultron.measure.advice.case import (
-    BAND_COLOUR_MAPS,
-    CHANCE_EVENT,
-    COORDINATOR_ROLES,
-    DOMINATED_BY_HARM_FREE,
-    HARM_NOTE,
-    HELP_TEXT,
-    KEEPS_EVERY_STATE,
-    AdvisedOption,
-    BandAdvice,
-    CaseAdvice,
-    ColourMap,
-    UnbandedOption,
-    VendorHarm,
-    VendorShift,
-    case_advice,
-    unbanded_reason,
-)
 from vultron.measure.advice.goals import (
     GAINING_MOVES,
     LIKELY_ABOVE,
@@ -115,101 +78,69 @@ from vultron.measure.advice.needed import (
     needed_events,
     vendor_controller,
 )
-from vultron.measure.advice.shifts import (
+from vultron.measure.advice.options import (
     CHANCE_EVENTS,
-    ScopeParts,
-    ScopeShift,
-    chance_values,
+    is_chance_option,
     open_options,
-    option_shifts,
-    outcome_shift,
-    scope_shift,
 )
-from vultron.measure.advice.views import NO_VENDOR, CaseGoals, case_goals
+from vultron.measure.advice.views import (
+    COORDINATOR_ROLES,
+    NO_VENDOR,
+    CaseGoals,
+    case_goals,
+)
 
 __all__ = [
-    "GAINING_MOVES",
-    "LOSING_MOVES",
-    "BAND_COLOUR_MAPS",
-    "BAND_ORDER",
-    "CHANCE_EVENT",
+    "AdvisedJudgment",
+    "Ask",
+    "BeatenBy",
     "CHANCE_EVENTS",
     "COORDINATOR",
     "COORDINATOR_ROLES",
-    "DOMINATED_BY_HARM_FREE",
-    "GROUP_ORDER",
-    "HARM_NOTE",
-    "HELP_TEXT",
-    "KEEPS_EVERY_STATE",
-    "LIKELY_ABOVE",
-    "NOBODY",
-    "NO_VENDOR",
-    "UNLIKELY_BELOW",
-    "AdvisedJudgment",
-    "AdvisedOption",
-    "Ask",
-    "Band",
-    "BandAdvice",
-    "BeatenBy",
-    "CaseAdvice",
     "CaseGoals",
     "CaseJudgment",
-    "ColourMap",
     "Concern",
     "Controller",
     "ControllerKind",
+    "GAINING_MOVES",
+    "GROUP_ORDER",
     "GoalJudgment",
     "GoalRank",
     "Group",
-    "Harm",
     "HindsightMark",
+    "LIKELY_ABOVE",
+    "LOSING_MOVES",
     "Mark",
     "Move",
+    "NOBODY",
+    "NO_VENDOR",
     "NarrativeMark",
     "NeededEvent",
-    "OptionAdvice",
     "OptionJudgment",
-    "Part",
-    "ScopeParts",
-    "ScopeShift",
-    "UnbandedOption",
-    "VendorHarm",
-    "VendorShift",
+    "UNLIKELY_BELOW",
     "Viewer",
     "Zone",
-    "advise",
     "advise_judgments",
-    "band",
     "beats",
     "better_on",
-    "case_advice",
     "case_desiderata",
     "case_goals",
-    "chance_values",
     "compare_judgments",
     "controller",
     "controls",
-    "deciding_parts",
-    "deepest_layer",
-    "dominates",
     "goal_move",
-    "harms",
     "hindsight_mark",
     "holds",
+    "is_chance_option",
     "is_neutral",
     "is_no_harm",
     "judge_each",
     "judge_goal",
     "judge_option",
     "judge_options",
-    "layers",
     "mark",
     "needed_events",
     "open_options",
-    "option_shifts",
-    "outcome_shift",
-    "scope_shift",
-    "unbanded_reason",
     "vendor_controller",
     "view_judgments",
     "zone",

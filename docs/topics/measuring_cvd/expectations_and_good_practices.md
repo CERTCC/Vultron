@@ -147,7 +147,6 @@ Nobody edits the tables by hand.
 
 An earlier design compared each authored rule with action rules generated from option bands ([ADR-0216](../../adr/archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)).
 ADR-0235 supersedes it: an expectation is now a test against the goal-by-goal judgment, and a good practice joins the list of next actions.
-[Action Rules Against Option Bands](action_rules_against_option_bands.md) keeps the superseded comparison as history, until the bands are removed.
 
 ---
 

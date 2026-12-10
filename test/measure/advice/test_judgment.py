@@ -21,8 +21,7 @@ from fractions import Fraction
 
 import pytest
 
-from test.measure.advice.cases import CASES, Case
-from test.measure.advice.pathologies import ALL_CASES
+from test.measure.advice.cases import ALL_CASES, CASES, Case
 from vultron.measure.advice.goals import GoalJudgment, Mark, Move
 from vultron.measure.advice.judgment import (
     Group,
@@ -106,6 +105,8 @@ def _option(label: int, *goals: GoalJudgment) -> OptionJudgment:
     return OptionJudgment(_LABELS[label], goals)
 
 
+@pytest.mark.spec("SHD-03-002")
+@pytest.mark.spec("SHD-03-001")
 @pytest.mark.spec("SHD-03-007")
 @pytest.mark.parametrize("case", ALL_CASES, ids=str)
 def test_each_option_gives_each_desideratum_of_the_case_one_of_the_six_states(

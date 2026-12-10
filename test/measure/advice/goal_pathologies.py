@@ -13,27 +13,26 @@
 
 """The pathology cases P1 to P8, restated for the goal-by-goal comparison.
 
-The spike of #6450 wrote P1 to P8 for the option bands
-(:mod:`test.measure.advice.pathologies`).  Each is restated here for the
-comparison of :mod:`vultron.measure.advice.judgment`, with the result that
-comparison must give, and runs over the same cases
-(:data:`~test.measure.advice.pathologies.ALL_CASES`).  The bands' outcome
-shifts become each desideratum's move: an option *gains* on a desideratum
-it meets or improves the odds of, and *loses* on one it breaks or raises
-the risk to.  A move inside a zone is neither.  A desideratum
-is an *end* desideratum unless its theme is Embargo, as in the bands.
+The spike of #6450 wrote P1 to P8 for an earlier comparison, which the
+record of that spike keeps (``docs/research/option_bands.md``).  Each is
+restated here for the comparison of :mod:`vultron.measure.advice.judgment`,
+with the result that comparison must give, and runs over the same cases
+(:data:`~test.measure.advice.cases.ALL_CASES`).  An option *gains* on a
+desideratum it meets or improves the odds of, and *loses* on one it breaks
+or raises the risk to.  A move inside a zone is neither.  A desideratum
+is an *end* desideratum unless its theme is Embargo.
 
 A check returns its failures, one line each, and an empty list when the
 comparison gives the result.  ``test_goal_pathologies.py`` records the cases
-each check fails, with the requirement each failure challenges.
+each check fails, with the requirement each failure challenges, and
+``docs/research/goal_by_goal_pathologies.md`` shows the results.
 """
 
 from collections.abc import Callable
 from functools import cache
 from typing import NamedTuple
 
-from test.measure.advice.cases import NO_HARM_FREE, Case
-from test.measure.advice.pathologies import Option
+from test.measure.advice.cases import NO_NO_HARM, Case, Option
 from vultron.measure.advice.goals import (
     GAINING_MOVES,
     LOSING_MOVES,
@@ -217,7 +216,7 @@ def p6_an_option_that_gains_nothing_is_beaten(case: Case) -> list[str]:
     """P6: an option that meets nothing and moves nothing to a higher zone
     (:attr:`~vultron.measure.advice.OptionJudgment.gains`) is not no-harm,
     and a no-harm
-    option, when one is open, beats it.  In :data:`NO_HARM_FREE`, no option is
+    option, when one is open, beats it.  In :data:`NO_NO_HARM`, no option is
     no-harm."""
     judgment = judged(case)
     any_no_harm = any(is_no_harm(a.judgment) for a in judgment.options)
@@ -237,7 +236,7 @@ def p6_an_option_that_gains_nothing_is_beaten(case: Case) -> list[str]:
                 f"{advised.option.event} gains nothing and no no-harm option"
                 " beats it"
             )
-    if case == NO_HARM_FREE:
+    if case == NO_NO_HARM:
         failures += [
             f"{a.option.event} is no-harm"
             for a in judgment.group(Group.NO_HARM)

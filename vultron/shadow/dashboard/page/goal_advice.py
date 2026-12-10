@@ -14,7 +14,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 
-"""The goal-by-goal case advice on the page (ADR-0235), beside the bands.
+"""The goal-by-goal case advice on the page (ADR-0235).
 
 One picker sets whose options are listed: the whole case's or one
 participant's (SHD-03-020).  A check box shows the exact likelihoods

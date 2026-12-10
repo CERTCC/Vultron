@@ -14,11 +14,11 @@
 case-advice desiderata (ADR-0230, SHD-05-033).
 
 A path preference is a goal the measures read from the ledger, not from the
-chance model, so no band checks a rule that names one.  The terms goal is
+chance model, so the chance model checks no rule that names one.  The terms goal is
 the one a rule names here: the terms check marks each proposal, and each
 Case Owner decision on one, good, bad or no mark by its terms
-(:mod:`vultron.measure.preferences.terms`), and the comparison judges a
-terms-goal rule on that mark (SHD-05-034).
+(:mod:`vultron.measure.preferences.terms`), and :mod:`.terms_check` judges
+a terms-goal rule on that mark (SHD-05-034).
 """
 
 from __future__ import annotations

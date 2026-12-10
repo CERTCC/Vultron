@@ -15,9 +15,10 @@
 
 
 """The scoreboard: the case's standing, each state on a small map of its
-state machine (#6674), its participants, desiderata and case advice, each
-participant's next actions (ADR-0235), the action rules beside the bands
-(ADR-0216), and its path preferences (ADR-0182).
+state machine (#6674), its participants, desiderata and case advice judged
+goal by goal, each participant's next actions (ADR-0235), the terms-goal
+rules with their terms marks (ADR-0230), and its path preferences
+(ADR-0182).
 """
 
 from __future__ import annotations
@@ -27,12 +28,10 @@ from collections.abc import Mapping, Sequence
 import streamlit as st
 
 from vultron.measure.action_rules import TermsReading
-from vultron.measure.advice import case_advice
 from vultron.measure.standing import ParticipantStanding
 from vultron.shadow.analysis import CaseAnalysis, analysis_goals
 from vultron.shadow.dashboard import minimap, view
 from vultron.shadow.dashboard.page.action_rules import _show_action_rules
-from vultron.shadow.dashboard.page.advice import _show_advice
 from vultron.shadow.dashboard.page.common import _table
 from vultron.shadow.dashboard.page.goal_advice import _show_goal_advice
 from vultron.shadow.dashboard.page.next_actions import _show_next_actions
@@ -107,7 +106,6 @@ def _show_standing(
         st.error(view.MISSING_ENTRIES_NOTE)
         for entry in analysis.missing:
             st.markdown(f"- {view.missing_entry_text(entry)}")
-    _show_advice(case_advice(standing), names)
     _show_goal_advice(analysis_goals(analysis), names, draw)
     _show_next_actions(standing, names)
     _show_action_rules(standing, names, terms=terms)

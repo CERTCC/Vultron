@@ -30,7 +30,7 @@ from vultron.measure.ledger import UNNAMED_ACTOR, display_label
 from vultron.measure.standing import AllowedOption
 
 #: A row of a table the page shows, column name to cell: text, or a number
-#: that sorts as one, such as an option's layer.
+#: that sorts as one, such as a log index.
 Row = dict[str, str | int]
 
 #: Each case-state event's name, as the CS model pages spell it.

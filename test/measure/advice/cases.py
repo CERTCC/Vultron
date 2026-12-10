@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Synthetic joint states for the option-band spike (#6450).
+"""Synthetic joint states for the pathology cases of #6450.
 
 Each :class:`Case` is a point in a case of two to four vendors, reached by a
 history of joint-model steps, with mixed vendor readiness, with or without
@@ -41,6 +41,9 @@ from vultron.measure.baselines import (
     WalkPrefix,
 )
 from vultron.measure.baselines.values import CasePrefix, case_model
+
+type Option = Step[JointState, Event]
+"""One step of a case's joint model: an option."""
 
 _K = EventKind
 
@@ -157,10 +160,14 @@ CASES: tuple[Case, ...] = tuple(
 """The cases every pathology runs over: two to four vendors, mixed readiness,
 with and without an active embargo."""
 
-NO_HARM_FREE = Case(
+NO_NO_HARM = Case(
     "ready-unready embargo, three coordinator options",
     ("ready", "unready"),
     True,
     frozenset({_K.P, _K.REVISION_PROPOSED, _K.EXIT_OTHER}),
 )
-"""A view of the case in which no shown option should be harm-free (P6)."""
+"""A view of the case in which no shown option should be a no-harm option
+(P6)."""
+
+ALL_CASES: tuple[Case, ...] = (*CASES, NO_NO_HARM)
+"""Every case a pathology runs over."""

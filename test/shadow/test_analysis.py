@@ -8,9 +8,9 @@ The standing at an earlier point is the same computation over a prefix of
 the reading: it equals the standing of a reading that holds only those
 entries, read from a file cut after them (#6671).
 
-Each narrative line's hindsight mark grades its step by the advice for the
-entries before it, worked out only for a line whose entry changes a state
-(#6672).
+Each narrative line's hindsight mark grades its step goal by goal against
+the options open at the entries before it, worked out only for a line whose
+entry changes a state (#6672, ADR-0235).
 
 Spec: CRD-01-003, CRD-02-005 (strict xfail, #6563).
 """
@@ -38,12 +38,14 @@ from vultron.core.models.case_reading import (
 )
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.demo.recordings.layout import RECORDINGS_DIR
-from vultron.measure.advice import HindsightMark, case_advice
+from vultron.measure.advice import HindsightMark
 from vultron.measure.advice.hindsight import (
     CONSENT_ONLY,
+    GRADED,
     NO_ADVICE,
     NO_KNOWN_PUBLISHER,
     NO_STATE_CHANGE,
+    PointBefore,
     Verdict,
 )
 from vultron.measure.baselines import EventKind
@@ -54,18 +56,16 @@ from vultron.measure.standing import (
     DesideratumStatus,
     StandingGap,
     StandingRecord,
+    case_point,
     case_standing,
 )
 from vultron.shadow.analysis import (
-    PointAdvice,
     analyse,
     analyse_prefix,
     analysis_goals,
     count_through,
-    ledger_advice,
-    ledger_point_advice,
+    ledger_point_before,
     point_analysis,
-    prefix_advice,
     reading_ledger,
     reading_prefix,
 )
@@ -267,13 +267,17 @@ def test_the_whole_prefix_is_the_whole_reading() -> None:
     assert analyse_prefix(whole, len(whole.ledger)) == analyse(whole)
 
 
-def test_the_advice_at_a_prefix_is_the_advice_of_its_standing(
+def test_the_point_before_an_entry_is_the_point_of_its_entries_alone(
     tmp_path: Path,
 ) -> None:
+    """The options and the joint point open at a prefix are those of a
+    reading of a file cut after it."""
     whole = VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
-    standing = analyse(_cut_reading(tmp_path, 4)).standing
-    assert standing is not None
-    assert prefix_advice(whole, 4) == case_advice(standing)
+    cut = reading_ledger(_cut_reading(tmp_path, 4))
+    assert cut is not None
+    assert ledger_point_before(whole.ledger[:4]) == PointBefore.of(
+        case_point(cut)
+    )
 
 
 @pytest.mark.spec("SHD-10-001")
@@ -314,10 +318,10 @@ def test_with_no_standing_or_a_gap_no_goal_is_judged() -> None:
     assert analysis_goals(gapped) is None
 
 
-def test_before_the_first_entry_there_is_no_advice() -> None:
+def test_before_the_first_entry_there_is_no_point() -> None:
     whole = VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
     assert analyse_prefix(whole, 0).standing is None
-    assert prefix_advice(whole, 0) is None
+    assert ledger_point_before(whole.ledger[:0]) is None
 
 
 def test_a_prefix_keeps_what_its_entries_carry_and_the_reader_report() -> None:
@@ -384,8 +388,6 @@ def test_a_prefix_longer_than_the_reading_or_negative_is_refused(
     )
     with pytest.raises(ValueError, match=f"cannot hold {count}"):
         reading_prefix(reading, count)
-    with pytest.raises(ValueError, match=f"cannot hold {count}"):
-        prefix_advice(reading, count)
 
 
 def test_the_prefix_through_an_entry_ends_with_it() -> None:
@@ -426,26 +428,27 @@ def _rv() -> CaseReading:
     return VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RV))
 
 
-def test_each_line_is_graded_by_the_advice_for_the_entries_before_it() -> None:
-    """#6672 AC-1: one mark per narrative line, each read from the advice
-    for the ledger prefix before its entry, asked only where the entry
+@pytest.mark.spec("SHD-09-002")
+def test_each_line_is_graded_by_the_point_before_its_entry() -> None:
+    """#6672 AC-1: one mark per narrative line, each read from the options
+    open at the ledger prefix before its entry, asked only where the entry
     changes a state."""
     reading = _rv()
     asked: list[int] = []
 
-    def advice_of(
+    def point_of(
         entries: Sequence[CaseLedgerEntry], unobservable: frozenset[CSEvent]
-    ) -> PointAdvice | None:
+    ) -> PointBefore | None:
         assert entries == reading.ledger[: len(entries)]
         assert unobservable == reading.unobservable_events
         asked.append(len(entries))
-        return ledger_point_advice(entries, unobservable)
+        return ledger_point_before(entries, unobservable)
 
-    marks = narrative_marks(reading, advice_of)
+    marks = narrative_marks(reading, point_of)
     narrative = analyse(reading).narrative
     assert [m.log_index for m in marks] == [n.log_index for n in narrative]
     changed = [i for i, line in enumerate(narrative) if line.changes]
-    # The case's publication is chance whatever the advice, so it asks none.
+    # The case's publication is chance whatever is open, so it asks none.
     unasked_changes = [i for i in changed if i not in asked]
     assert asked == [i for i in changed if i not in unasked_changes]
     assert [marks[i].note for i in unasked_changes] == [NO_KNOWN_PUBLISHER]
@@ -453,19 +456,13 @@ def test_each_line_is_graded_by_the_advice_for_the_entries_before_it() -> None:
     assert all(
         (marks[i].mark, marks[i].note)
         in {
-            (HindsightMark.NEUTRAL, NO_STATE_CHANGE),
+            (HindsightMark.NO_CHANGE, NO_STATE_CHANGE),
             (HindsightMark.NOT_GRADED, CONSENT_ONLY),
         }
         for i in range(len(marks))
         if i not in changed
     )
     assert marks == narrative_marks(reading)
-
-
-def test_the_advice_for_a_prefix_reads_its_entries_alone() -> None:
-    reading = _rv()
-    assert ledger_advice(reading.ledger[:12]) == prefix_advice(reading, 12)
-    assert ledger_advice(()) is None
 
 
 def test_the_case_made_public_before_its_embargo_ended_is_chance() -> None:
@@ -491,10 +488,10 @@ def test_the_case_made_public_before_its_embargo_ended_is_chance() -> None:
 
 
 def test_every_line_of_a_recorded_case_has_a_mark_with_its_reason() -> None:
-    """#6888 AC-1, AC-2: a note is neutral; a consent answer, which changes
-    only a consent state the advice does not weigh, and the first entry
-    that changes a state, with no advice before it, are not graded, each
-    with its reason."""
+    """#6888 AC-1, AC-2: a note is no change; a consent answer, which
+    changes only a consent state the advice does not weigh, and the first
+    entry that changes a state, with no advice before it, are not graded,
+    each with its reason."""
     reading = VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
     narrative = analyse(reading).narrative
     marks = narrative_marks(reading)
@@ -504,7 +501,7 @@ def test_every_line_of_a_recorded_case_has_a_mark_with_its_reason() -> None:
             (mark.mark, mark.note)
         )
     assert by_type["add_note_to_case"] == {
-        (HindsightMark.NEUTRAL, NO_STATE_CHANGE)
+        (HindsightMark.NO_CHANGE, NO_STATE_CHANGE)
     }
     assert by_type["accept_invite_to_embargo_on_case"] == {
         (HindsightMark.NOT_GRADED, CONSENT_ONLY)
@@ -526,16 +523,17 @@ def test_a_reading_with_no_entry_has_no_marks() -> None:
 
 
 @pytest.mark.spec("SHD-09-024")
-def test_every_line_whose_option_has_a_band_is_graded_goal_by_goal() -> None:
-    """ADR-0235: a line whose step took a banded option is beaten or not
-    beaten by the options open before it; a chance, not-graded or no-change
-    line keeps its mark and note and gets no such grade."""
+def test_every_graded_line_of_a_recorded_case_is_beaten_or_not_beaten() -> (
+    None
+):
+    """ADR-0235: a line whose step took an open option is beaten or not
+    beaten by the options open before it, and both verdicts occur in a
+    recorded case; a chance, not-graded or no-change line keeps its mark
+    and note and gets no such grade."""
     reading = VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
     marks = narrative_marks(reading)
-    graded = [m for m in marks if m.band is not None]
-    assert graded
+    graded = [m for m in marks if m.mark in GRADED]
     assert all(m.goals is not None for m in graded)
-    assert all(m.goals is None for m in marks if m.band is None)
+    assert all(m.goals is None for m in marks if m.mark not in GRADED)
     assert {m.goals.verdict for m in graded if m.goals} == set(Verdict)
-    ungraded = {HindsightMark.CHANCE, HindsightMark.NOT_GRADED}
-    assert all(m.band is None for m in marks if m.mark in ungraded)
+    assert {m.mark for m in graded} == GRADED

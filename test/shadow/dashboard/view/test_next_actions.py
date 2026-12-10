@@ -36,7 +36,7 @@ from vultron.measure.action_rules import (
     good_practices,
     matching_practices,
 )
-from vultron.measure.advice.shifts import is_chance_option
+from vultron.measure.advice.options import is_chance_option
 from vultron.measure.standing import (
     StandingGap,
     StandingRecord,

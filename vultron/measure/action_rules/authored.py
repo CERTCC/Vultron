@@ -10,7 +10,7 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The authored action rules: the claim (ADR-0216, SHD-05-006).
+"""The authored action rules (ADR-0235, SHD-05-006).
 
 Each pattern and action of ``CS_ACTION_RULES`` carries over as one or more
 authored rules, in that table's order, each recording its source pair
@@ -20,7 +20,7 @@ rule by rule, on #6676 (D1 to D17 there):
 * A publication is any publication and always a valid action: only the
   first causes P (D1).  A public exploit makes the public aware, but that is
   not a publication (D10), so every publication rule names its member of
-  ``Actions`` and the comparison decides, position by position, whether it
+  ``Actions`` and its kind is read, position by position: whether it
   is the option ``cs.public_becomes_aware``.
 * A rule suggests and never forbids, so a costly rule, such as publishing
   before the vendor is aware, stays (D2).
@@ -43,9 +43,9 @@ rule by rule, on #6676 (D1 to D17 there):
   shortest proposal, propose a revision to extend, propose shorter terms,
   and reject rarely (D14, ``docs/topics/process_models/em/defaults.md``).
   The Case Owner's reject rules and the "propose shorter terms" rules name
-  the terms goal (ADR-0230), so the comparison judges them on the terms
-  check's mark; the vendor's ``pec.decline`` rule has its own reason and
-  stays unscored until case advice scores consent options (#6677).
+  the terms goal (ADR-0230), so the terms check judges them on its mark;
+  the vendor's ``pec.decline`` rule has its own reason and no desideratum
+  until case advice judges consent options (#6677).
 
 "Non-vendor" is :data:`NON_VENDOR`.  The table is built on first use
 (:func:`authored_rules`): checking a desideratum against the case-advice list

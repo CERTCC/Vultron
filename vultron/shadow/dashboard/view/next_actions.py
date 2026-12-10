@@ -43,7 +43,7 @@ from vultron.measure.action_rules import (
     case_positions,
     matching_practices,
 )
-from vultron.measure.advice.shifts import is_chance_option
+from vultron.measure.advice.options import is_chance_option
 from vultron.measure.standing import AllowedOption, StandingRecord
 from vultron.primitives import NonEmptyString
 from vultron.shadow.dashboard.view.labels import Row, actor_label, option_label

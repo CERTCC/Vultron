@@ -92,7 +92,7 @@ def resolve_action(
     option :data:`~.model.ACTION_OPTIONS` gives it, except where the CS event it
     causes has already happened (SHD-05-024).  Either is joined to no option
     where the state model forces its CS event next, whatever anyone does: the
-    step happens anyway, so no band can say whether the rule's action
+    step happens anyway, so no judgement can say whether the rule's action
     serves it (#6676, D19; SHD-05-030).  At ``vfdP..`` the vendor becomes
     aware next, notified or not; beside a public exploit the public learns
     of the vul from the exploit, not from a publication.

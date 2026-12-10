@@ -10,7 +10,7 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The terms marks a live case's comparison judges its terms-goal rules on
+"""The terms marks a live case's terms check judges its terms-goal rules on
 (ADR-0230, SHD-05-034).
 
 A terms-goal rule names a decision the terms check marks: a proposal, or the

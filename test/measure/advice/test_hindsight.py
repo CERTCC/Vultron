@@ -11,12 +11,13 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Hindsight marks: each step graded by the advice open before it (#6672,
-#6888).
+"""Hindsight marks: each step graded by the options open before it (#6672,
+#6888, ADR-0235).
 
-Each mark of the table, the edge-case rules, which option an entry took (the
-machine order, the register trigger, the actor's own option) and the mark
-model's refusals.  The chance marks are in ``test_hindsight_chance.py``.
+Each mark, the edge-case rules, which option an entry took (the machine
+order, the register trigger, the actor's own option) and the mark model's
+refusals.  The chance marks are in ``test_hindsight_chance.py``, and the
+goal-by-goal judgement of a graded step in ``test_hindsight_beaten.py``.
 """
 
 from pathlib import Path
@@ -32,223 +33,202 @@ from test.measure.advice.hindsight_cases import (
     _EMBARGO_2,
     _EXPLOIT,
     _FIX,
+    _OPEN,
     _OWNER,
     _PROPOSE_AGAIN,
     _PUBLISH,
     _START,
-    _TOP_HARM_FREE,
     _VENDOR,
-    _advice,
-    _advised,
     _mark,
-    _no_advice_wanted,
+    _no_point_wanted,
+    _point,
+    _scored,
     _state,
+    stub_goals,
 )
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM, EM_Trigger
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.rm import RM
-from vultron.measure.advice import (
-    CHANCE_EVENT,
-    KEEPS_EVERY_STATE,
-    Band,
-    CaseAdvice,
-    HindsightMark,
-    NarrativeMark,
-    hindsight_mark,
-)
-from vultron.measure.advice.case import UnbandedOption
+from vultron.measure.advice import HindsightMark, NarrativeMark, hindsight_mark
 from vultron.measure.advice.hindsight import (
+    CHANCE_EVENT,
     CONSENT_ONLY,
-    DID_AS_WELL,
+    KEEPS_EVERY_STATE,
     NO_ADVICE,
     NO_ADVISED_OPTION,
     NO_STATE_CHANGE,
     REGISTER_PROBLEM,
+    BeatingOption,
+    GoalChange,
+    StepGoals,
+    Verdict,
     advice_gap,
-    no_band,
+    no_step,
     owns_state,
     register_trigger,
+    ungraded_reason,
 )
+from vultron.measure.baselines import EventKind
 from vultron.measure.history.model import UnreadableEntry
 from vultron.measure.ledger import UnusableRow
 from vultron.measure.standing import (
+    DesideratumStatus,
     EMOption,
     StandingGap,
 )
 
-
-def test_a_layer_1_option_of_the_first_band_with_options_is_best() -> None:
-    advised = _advised(_ACCEPT, [(1, 0), (1, 0)], layer=1, top=True)
-    mark = _mark(_ACCEPTED, _advice(advised, _TOP_HARM_FREE))
-    assert mark.mark is HindsightMark.BEST
-    assert (mark.option, mark.band, mark.layer) == (
-        _ACCEPT,
-        Band.HARM_FREE,
-        1,
-    )
-    assert mark.log_index == 7
-    assert mark.note is None
-
-
-def test_a_harm_free_option_that_is_not_best_is_good() -> None:
-    advised = _advised(_ACCEPT, [(1, 0), (0, 0)], layer=2)
-    best = _advised(_FIX, [(2, 0), (1, 0)], layer=1, top=True)
-    mark = _mark(_ACCEPTED, _advice(advised, best))
-    assert mark.mark is HindsightMark.GOOD
-    assert (mark.layer, mark.deepest_layer) == (2, 2)
-
-
-def test_a_trade_off_option_with_no_harm_free_option_open_is_best() -> None:
-    """The first edge-case rule: the trade-off band is then the first band
-    holding any option, so its layer-1 options are best."""
-    advised = _advised(_ACCEPT, [(1, 0), (-1, 0)], layer=1, top=True)
-    other = _advised(_FIX, [(-1, 0), (1, 0)], layer=1, top=True)
-    advice = _advice(advised, other)
-    assert not advice.band(Band.HARM_FREE).options
-    mark = _mark(_ACCEPTED, advice)
-    assert mark.mark is HindsightMark.BEST
-    assert mark.band is Band.TRADE_OFF
-
-
-def test_a_layer_1_trade_off_option_beside_a_harm_free_one_is_sub_optimal() -> (
-    None
-):
-    """No option dominates it, but the harm-free band holds options: it is top,
-    not best."""
-    advised = _advised(_ACCEPT, [(2, 0), (-1, 0)], layer=1, top=True)
-    mark = _mark(_ACCEPTED, _advice(advised, _TOP_HARM_FREE))
-    assert mark.mark is HindsightMark.SUB_OPTIMAL
-    assert mark.note is None
-
-
-def test_a_sub_optimal_option_a_harm_free_option_dominated_says_one_did_as_well() -> (
-    None
-):
-    """The second edge-case rule."""
-    harm_free = _advised(_FIX, [(1, 0), (0, 0)], layer=1, top=True)
-    advised = _advised(_ACCEPT, [(1, 0), (-1, 0)], layer=2, dominated=True)
-    mark = _mark(_ACCEPTED, _advice(advised, harm_free))
-    assert mark.mark is HindsightMark.SUB_OPTIMAL
-    assert mark.note == DID_AS_WELL
-
-
-def test_an_unhelpful_option_with_every_part_zero_is_neutral() -> None:
-    advised = _advised(_ACCEPT, [(0, 0), (0, 0)], layer=None)
-    mark = _mark(_ACCEPTED, _advice(advised, _TOP_HARM_FREE))
-    assert mark.mark is HindsightMark.NEUTRAL
-    assert (mark.band, mark.layer) == (Band.UNHELPFUL, None)
-
-
-@pytest.mark.parametrize(
-    "parts",
-    [[(-1, 0), (0, 0)], [(0, 0), (0, -1)]],
-    ids=["an end part", "an embargo part"],
+_CHANGE = GoalChange(
+    desideratum=r"$\evF \prec \evP$",
+    first=EventKind.F,
+    second=EventKind.P,
+    vendor=_VENDOR,
+    before=DesideratumStatus.IN_PLAY,
+    after=DesideratumStatus.MET,
 )
-def test_an_unhelpful_option_with_a_vendors_part_negative_is_bad(
-    parts: list[tuple[int, int]],
+_BEATEN = StepGoals(
+    verdict=Verdict.BEATEN,
+    beaten_by=(BeatingOption(event="F_1", option=_FIX, better_on=(_CHANGE,)),),
+)
+
+
+@pytest.mark.spec("SHD-09-024")
+def test_a_step_no_open_option_beats_is_not_beaten(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    advised = _advised(_ACCEPT, parts, layer=None)
-    mark = _mark(_ACCEPTED, _advice(advised, _TOP_HARM_FREE))
-    assert mark.mark is HindsightMark.BAD
-    assert mark.band is Band.UNHELPFUL
+    graded = stub_goals(monkeypatch)
+    mark = _mark(_ACCEPTED, _OPEN)
+    assert mark.mark is HindsightMark.NOT_BEATEN
+    assert mark.option == _ACCEPT
+    assert mark.goals is not None
+    assert mark.goals.verdict is Verdict.NOT_BEATEN
+    assert (mark.log_index, mark.note) == (7, None)
+    assert graded == [_ACCEPT]
 
 
-def test_an_option_that_keeps_every_state_is_neutral() -> None:
+@pytest.mark.spec("SHD-09-024")
+def test_a_step_an_open_option_beats_is_beaten(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stub_goals(monkeypatch, _BEATEN)
+    mark = _mark(_ACCEPTED, _OPEN)
+    assert mark.mark is HindsightMark.BEATEN
+    assert mark.goals == _BEATEN
+
+
+@pytest.mark.spec("SHD-09-002")
+def test_a_step_is_graded_against_the_open_options_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The options that name a beating option are the open ones: neither
+    an option the chance model holds no step for, nor a chance event."""
+    listed: list[object] = []
+
+    def judged(_point: object, _taken: object, options: object) -> StepGoals:
+        listed.extend(options)  # type: ignore[call-overload]
+        return StepGoals(verdict=Verdict.NOT_BEATEN)
+
+    from vultron.measure.advice.hindsight import grade
+
+    monkeypatch.setattr(grade, "point_goals", judged)
+    point = _point(
+        _scored(_ACCEPT),
+        _scored(_FIX, unscored="no vendor"),
+        _scored(_EXPLOIT),
+        _scored(_PUBLISH),
+    )
+    _mark(_ACCEPTED, point)
+    assert listed == [_ACCEPT, _PUBLISH]
+
+
+@pytest.mark.spec("SHD-09-009")
+def test_an_option_that_keeps_every_state_is_no_change() -> None:
     """An advice-only option: a second proposal while one is open changes the
     register, not the EM state."""
-    advice = _advice(
-        _TOP_HARM_FREE,
-        unbanded=[
-            UnbandedOption(option=_PROPOSE_AGAIN, reason=KEEPS_EVERY_STATE)
-        ],
-    )
     after = _state(
         register={
             _EMBARGO: EmbargoRegisterStatus.PROPOSED,
             _EMBARGO_2: EmbargoRegisterStatus.PROPOSED,
         }
     )
-    mark = _mark(after, advice)
-    assert mark.mark is HindsightMark.NEUTRAL
-    assert mark.option == _PROPOSE_AGAIN
-    assert mark.band is None
+    mark = _mark(after, _point(_scored(_FIX), _scored(_PROPOSE_AGAIN)))
+    assert mark.mark is HindsightMark.NO_CHANGE
+    assert (mark.option, mark.note) == (_PROPOSE_AGAIN, KEEPS_EVERY_STATE)
+    assert mark.goals is None
 
 
-def test_a_step_that_changes_no_state_is_neutral_and_reads_no_advice() -> None:
-    """#6888: an entry that changes no state, such as a note, shifts no
-    outcome, so it is neutral, with why on hover."""
-    no_advice_wanted = _no_advice_wanted(
-        "an entry that changes nothing reads no advice"
+@pytest.mark.spec("SHD-09-010")
+def test_a_step_that_changes_no_state_is_no_change_and_reads_no_point() -> (
+    None
+):
+    """#6888: an entry that changes no state, such as a note, grades
+    nothing, with why on hover."""
+    no_point_wanted = _no_point_wanted(
+        "an entry that changes nothing reads no point"
     )
-    mark = hindsight_mark(3, _BEFORE, _BEFORE, no_advice_wanted)
-    assert mark.mark is HindsightMark.NEUTRAL
+    mark = hindsight_mark(3, _BEFORE, _BEFORE, no_point_wanted)
+    assert mark.mark is HindsightMark.NO_CHANGE
     assert mark.note == NO_STATE_CHANGE
     assert mark.option is None
 
 
-def test_a_step_that_changes_only_consent_is_not_graded_and_reads_no_advice() -> (
+@pytest.mark.spec("SHD-09-016")
+def test_a_step_that_changes_only_consent_is_not_graded_and_reads_no_point() -> (
     None
 ):
     """#6888: a consent answer changes a state the advice does not weigh."""
-    no_advice_wanted = _no_advice_wanted(
-        "an entry that changes only consent reads no advice"
+    no_point_wanted = _no_point_wanted(
+        "an entry that changes only consent reads no point"
     )
     mark = hindsight_mark(
-        3, _BEFORE, _BEFORE, no_advice_wanted, changes_consent=True
+        3, _BEFORE, _BEFORE, no_point_wanted, changes_consent=True
     )
     assert (mark.mark, mark.note) == (HindsightMark.NOT_GRADED, CONSENT_ONLY)
     assert mark.option is None
 
 
-def test_a_consent_change_beside_a_graded_change_is_graded_by_the_other() -> (
-    None
-):
+def test_a_consent_change_beside_a_graded_change_is_graded_by_the_other(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Only an entry whose one change is consent is not graded for it."""
-    advised = _advised(_ACCEPT, [(1, 0), (1, 0)], layer=1, top=True)
-    mark = _mark(_ACCEPTED, _advice(advised), changes_consent=True)
-    assert mark.mark is HindsightMark.BEST
+    stub_goals(monkeypatch)
+    mark = _mark(_ACCEPTED, _OPEN, changes_consent=True)
+    assert mark.mark is HindsightMark.NOT_BEATEN
 
 
+@pytest.mark.spec("SHD-09-021")
 def test_every_kind_of_line_gets_a_mark_with_its_reason() -> None:
-    """#6888 AC-2: a note is neutral, a consent answer and the first entry
+    """#6888 AC-2: a note is no change, a consent answer and the first entry
     that changes a state are not graded with their reasons, and a public
     exploit is chance."""
-    no_advice_wanted = _no_advice_wanted("these lines read no advice")
-    note = hindsight_mark(1, _BEFORE, _BEFORE, no_advice_wanted)
+    no_point_wanted = _no_point_wanted("these lines read no point")
+    note = hindsight_mark(1, _BEFORE, _BEFORE, no_point_wanted)
     answer = hindsight_mark(
-        2, _BEFORE, _BEFORE, no_advice_wanted, changes_consent=True
+        2, _BEFORE, _BEFORE, no_point_wanted, changes_consent=True
     )
     first = _mark(_ACCEPTED, None)
-    exploit = _mark(
-        _state(pxa=CS_pxa.pXa),
-        _advice(
-            _TOP_HARM_FREE,
-            unbanded=[UnbandedOption(option=_EXPLOIT, reason=CHANCE_EVENT)],
-        ),
-    )
+    exploit = _mark(_state(pxa=CS_pxa.pXa), _point(_scored(_EXPLOIT)))
     assert [(m.mark, m.note) for m in (note, answer, first, exploit)] == [
-        (HindsightMark.NEUTRAL, NO_STATE_CHANGE),
+        (HindsightMark.NO_CHANGE, NO_STATE_CHANGE),
         (HindsightMark.NOT_GRADED, CONSENT_ONLY),
         (HindsightMark.NOT_GRADED, NO_ADVICE),
         (HindsightMark.CHANCE, CHANCE_EVENT),
     ]
 
 
+@pytest.mark.spec("SHD-09-019")
 def test_the_first_entry_has_no_advice_to_be_graded_by() -> None:
     mark = _mark(_ACCEPTED, None)
     assert (mark.mark, mark.note) == (HindsightMark.NOT_GRADED, NO_ADVICE)
 
 
+@pytest.mark.spec("SHD-09-019")
 def test_an_entry_after_a_missing_entry_has_no_advice_to_be_graded_by() -> (
     None
 ):
     """#6888: the reason says what is missing."""
     gap = StandingGap(missing_log_indices=[2])
-    gapped = CaseAdvice(
-        case_id="urn:uuid:case-1", end_confirmed=False, gap=gap
-    )
-    mark = _mark(_ACCEPTED, gapped)
+    mark = _mark(_ACCEPTED, _point(gap=gap, judged=None))
     assert (mark.mark, mark.note) == (
         HindsightMark.NOT_GRADED,
         advice_gap(gap),
@@ -294,21 +274,48 @@ def test_the_gap_reason_counts_several_unplaced_rows() -> None:
     assert "2 rows naming the case could not be placed" in advice_gap(gap)
 
 
-def test_a_change_no_listed_option_makes_is_not_graded() -> None:
+@pytest.mark.spec("SHD-09-017")
+def test_a_change_no_open_option_makes_is_not_graded() -> None:
     """Report management passing two states in one entry is no one option."""
-    mark = _mark(_state(rm=RM.CLOSED), _advice(_TOP_HARM_FREE))
+    mark = _mark(_state(rm=RM.CLOSED), _OPEN)
     assert (mark.mark, mark.note) == (
         HindsightMark.NOT_GRADED,
         NO_ADVISED_OPTION,
     )
 
 
-def test_an_option_with_no_band_is_not_graded_and_says_why() -> None:
+@pytest.mark.spec("SHD-09-018")
+def test_an_option_the_chance_model_holds_no_step_for_is_not_graded() -> None:
     reason = "the case has no vendor to score an option for"
-    advice = _advice(unbanded=[UnbandedOption(option=_ACCEPT, reason=reason)])
-    mark = _mark(_ACCEPTED, advice)
+    mark = _mark(_ACCEPTED, _point(_scored(_ACCEPT, unscored=reason)))
     assert mark.mark is HindsightMark.NOT_GRADED
-    assert (mark.option, mark.note) == (_ACCEPT, no_band(reason))
+    assert (mark.option, mark.note) == (_ACCEPT, no_step(reason))
+
+
+def test_an_open_option_is_graded_before_one_with_no_step(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two options that make one change: the open one is the step."""
+    graded = stub_goals(monkeypatch)
+    vendors_start = _START.model_copy(update={"participant": _VENDOR})
+    point = _point(
+        _scored(_START, unscored="moves no vendor's state"),
+        _scored(vendors_start),
+    )
+    after = _state(register={_EMBARGO: EmbargoRegisterStatus.ACTIVE})
+    mark = _mark(after, point, actor=_OWNER)
+    assert (mark.mark, mark.option) == (
+        HindsightMark.NOT_BEATEN,
+        vendors_start,
+    )
+    assert graded == [vendors_start]
+
+
+def test_the_ungraded_reasons_of_an_option() -> None:
+    assert ungraded_reason(_scored(_ACCEPT)) is None
+    assert ungraded_reason(_scored(_PROPOSE_AGAIN)) == KEEPS_EVERY_STATE
+    assert ungraded_reason(_scored(_EXPLOIT)) == CHANCE_EVENT
+    assert ungraded_reason(_scored(_FIX, unscored="why")) == "why"
 
 
 _TERMINATE = EMOption(
@@ -319,13 +326,13 @@ _TERMINATE = EMOption(
 )
 
 
-def test_an_entry_that_changes_several_machines_is_graded_by_its_first() -> (
-    None
-):
+@pytest.mark.spec("SHD-09-003")
+def test_an_entry_that_changes_several_machines_is_graded_by_its_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A publication that also ends the embargo is graded as the
     publication: a case-state event drives the embargo, not the reverse."""
-    publish = _advised(_PUBLISH, [(1, 0), (0, 0)], layer=2)
-    terminate = _advised(_TERMINATE, [(2, 0), (1, 0)], layer=1, top=True)
+    stub_goals(monkeypatch)
     before = _state(register={_EMBARGO: EmbargoRegisterStatus.ACTIVE})
     after = _state(
         pxa=CS_pxa.Pxa,
@@ -333,21 +340,21 @@ def test_an_entry_that_changes_several_machines_is_graded_by_its_first() -> (
     )
     mark = _mark(
         after,
-        _advice(publish, terminate),
+        _point(_scored(_PUBLISH), _scored(_TERMINATE)),
         before=before,
         ended_on_own_terms=True,
     )
     assert mark.option == _PUBLISH
-    assert mark.mark is HindsightMark.GOOD
+    assert mark.mark is HindsightMark.NOT_BEATEN
 
 
+@pytest.mark.spec("SHD-09-003")
 def test_a_first_change_no_option_makes_is_never_passed_over() -> None:
     """The case made public with no publication option listed, beside a
     report-management option that is listed: the public state decides, so
     the line is not graded as the later machine's option."""
-    accept = _advised(_ACCEPT, [(1, 0), (1, 0)], layer=1, top=True)
     after = _state(rm=RM.ACCEPTED, pxa=CS_pxa.Pxa)
-    mark = _mark(after, _advice(accept), ended_on_own_terms=True)
+    mark = _mark(after, _point(_scored(_ACCEPT)), ended_on_own_terms=True)
     assert (mark.mark, mark.note) == (
         HindsightMark.NOT_GRADED,
         NO_ADVISED_OPTION,
@@ -355,6 +362,7 @@ def test_a_first_change_no_option_makes_is_never_passed_over() -> None:
     assert mark.option is None
 
 
+@pytest.mark.spec("SHD-09-020")
 def test_an_entry_that_breaks_the_embargo_register_says_so() -> None:
     """Two embargoes in force give no EM state, so no EM option is the step."""
     after = _state(
@@ -364,20 +372,27 @@ def test_an_entry_that_breaks_the_embargo_register_says_so() -> None:
         }
     )
     before = _state(register={_EMBARGO: EmbargoRegisterStatus.ACTIVE})
-    mark = _mark(after, _advice(_TOP_HARM_FREE), before=before)
+    mark = _mark(after, _OPEN, before=before)
     assert (mark.mark, mark.note) == (
         HindsightMark.NOT_GRADED,
         REGISTER_PROBLEM,
     )
 
 
-def test_an_embargo_change_is_graded_as_the_option_its_register_step_names() -> (
-    None
-):
-    advised = _advised(_START, [(1, 0), (1, 0)], layer=1, top=True)
+def test_an_embargo_change_is_graded_as_the_option_its_register_step_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stub_goals(monkeypatch)
     after = _state(register={_EMBARGO: EmbargoRegisterStatus.ACTIVE})
-    mark = _mark(after, _advice(advised), actor=_OWNER)
-    assert (mark.mark, mark.option) == (HindsightMark.BEST, _START)
+    mark = _mark(after, _point(_scored(_START)), actor=_OWNER)
+    assert (mark.mark, mark.option) == (HindsightMark.NOT_BEATEN, _START)
+
+
+def test_a_graded_step_with_no_joint_point_is_refused() -> None:
+    """A point with an open option always has a joint point: an open option
+    is scored from one."""
+    with pytest.raises(ValueError, match="joint point"):
+        _mark(_ACCEPTED, _point(_scored(_ACCEPT), judged=None))
 
 
 @pytest.mark.parametrize(
@@ -416,66 +431,51 @@ def test_only_rm_and_fix_path_options_move_the_participant_they_name() -> None:
     assert not owns_state(_START)
 
 
+_NOT_BEATEN = StepGoals(verdict=Verdict.NOT_BEATEN)
+
+
 @pytest.mark.parametrize(
     "fields",
     [
-        {"mark": HindsightMark.BEST},
-        {"mark": HindsightMark.NEUTRAL},
-        {"mark": HindsightMark.NEUTRAL, "note": DID_AS_WELL},
+        {"mark": HindsightMark.NOT_BEATEN, "goals": _NOT_BEATEN},
+        {"mark": HindsightMark.NOT_BEATEN, "option": _ACCEPT},
         {
-            "mark": HindsightMark.NEUTRAL,
-            "band": Band.UNHELPFUL,
+            "mark": HindsightMark.BEATEN,
+            "option": _ACCEPT,
+            "goals": _NOT_BEATEN,
+        },
+        {
+            "mark": HindsightMark.NOT_BEATEN,
+            "option": _ACCEPT,
+            "goals": _NOT_BEATEN,
             "note": NO_STATE_CHANGE,
         },
-        {"mark": HindsightMark.GOOD, "option": _ACCEPT},
+        {"mark": HindsightMark.NO_CHANGE},
+        {"mark": HindsightMark.NO_CHANGE, "note": KEEPS_EVERY_STATE},
+        {
+            "mark": HindsightMark.NO_CHANGE,
+            "option": _PROPOSE_AGAIN,
+            "note": NO_STATE_CHANGE,
+        },
         {"mark": HindsightMark.CHANCE},
         {"mark": HindsightMark.NOT_GRADED, "option": _ACCEPT},
         {
-            "mark": HindsightMark.NEUTRAL,
-            "option": _ACCEPT,
-            "layer": 1,
-            "deepest_layer": 1,
-        },
-        {
-            "mark": HindsightMark.GOOD,
-            "option": _ACCEPT,
-            "band": Band.HARM_FREE,
-            "layer": 3,
-            "deepest_layer": 2,
-        },
-        {
-            "mark": HindsightMark.GOOD,
-            "option": _ACCEPT,
-            "band": Band.HARM_FREE,
-            "layer": 1,
-        },
-        {
-            "mark": HindsightMark.BEST,
-            "option": _ACCEPT,
-            "band": Band.UNHELPFUL,
-            "layer": 1,
-            "deepest_layer": 1,
-        },
-        {
-            "mark": HindsightMark.BEST,
-            "option": _ACCEPT,
-            "layer": 1,
-            "deepest_layer": 1,
+            "mark": HindsightMark.CHANCE,
+            "note": CHANCE_EVENT,
+            "goals": _NOT_BEATEN,
         },
     ],
     ids=[
-        "a best mark with no option",
-        "a neutral mark with no option that does not say why",
-        "a neutral mark with no option for another reason",
-        "a band with no option",
-        "a good mark with no layer",
+        "a not-beaten mark with no option",
+        "a not-beaten mark with no verdict",
+        "a beaten mark with a not-beaten verdict",
+        "a graded mark with a note",
+        "a no-change mark that does not say why",
+        "a no-change mark with no option for another reason",
+        "a no-change option for another reason",
         "a chance mark that does not say why",
         "a not-graded option that does not say why",
-        "a neutral mark with a layer",
-        "a layer deeper than its advice's deepest",
-        "a layer without its advice's deepest layer",
-        "a best mark in the unhelpful band",
-        "a best mark with no band",
+        "a chance mark with a verdict",
     ],
 )
 def test_a_mark_that_does_not_fit_its_kind_is_refused(fields: dict) -> None:
@@ -483,19 +483,14 @@ def test_a_mark_that_does_not_fit_its_kind_is_refused(fields: dict) -> None:
         NarrativeMark(log_index=0, **fields)
 
 
-def test_of_two_options_that_make_one_change_the_actors_own_is_graded() -> (
-    None
-):
+def test_of_two_options_that_make_one_change_the_actors_own_is_graded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """An embargo step is the same joint step whoever may make it, so
     either option would do; the acting participant's own is the one named."""
-    owners = _advised(_START, [(1, 0), (1, 0)], layer=1, top=True)
-    vendors = _advised(
-        _START.model_copy(update={"participant": _VENDOR}),
-        [(1, 0), (1, 0)],
-        layer=1,
-        top=True,
-    )
+    stub_goals(monkeypatch)
+    vendors = _START.model_copy(update={"participant": _VENDOR})
+    point = _point(_scored(_START), _scored(vendors))
     after = _state(register={_EMBARGO: EmbargoRegisterStatus.ACTIVE})
-    for actor, option in ((_OWNER, owners), (_VENDOR, vendors)):
-        mark = _mark(after, _advice(owners, vendors), actor=actor)
-        assert mark.option == option.option
+    for actor, option in ((_OWNER, _START), (_VENDOR, vendors)):
+        assert _mark(after, point, actor=actor).option == option

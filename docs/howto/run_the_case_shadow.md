@@ -215,7 +215,6 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
 - **Rules with no number**, a closed group below the action rules, lists the rules that no band can check, with the reason: an action that changes no state, a step that happens anyway, a rule that names no desideratum, or a terms-goal rule whose decision gets no mark or is not made from this point.
   A rule that reads a Vendor's consent to an embargo, which the reading does not hold, shows as undecided (❔).
   A rule never removes an option from the bands.
-  [Action Rules Against Option Bands](../topics/measuring_cvd/action_rules_against_option_bands.md) keeps the same comparison at every position of one Vendor, as superseded history.
 - **Path preferences** shows how the case reached where it stands, as the measures read it; the page works out none of it.
   **Embargo Invites** lists, for each participant, the embargo invitations it answered, those that timed out at their deadline, and those that the Case Owner's close timed out first.
   The answered ratio, for example 33% for one answered and two timed out, leaves out the invitations that the close timed out, because the participant still had time to answer them.

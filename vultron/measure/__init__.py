@@ -28,11 +28,11 @@ Layout (notes/case-event-history.md § "Reuse the One JSONL Walker"):
   desideratum (met, broken, in play, no longer applies, unknown or not
   scored, ADR-0235), and the options the state machines allow from there
   (ADR-0190).
-* :mod:`vultron.measure.advice` — case advice: each open option in a band by
-  its outcome shifts (ADR-0200).
-* :mod:`vultron.measure.action_rules` — the action rules over one vendor's
-  RM, CS, EM and PEC states, authored and generated from case advice, and
-  their comparison (ADR-0216).
+* :mod:`vultron.measure.advice` — case advice: each open option judged goal
+  by goal (ADR-0235).
+* :mod:`vultron.measure.action_rules` — the authored action rules over one
+  vendor's RM, CS, EM and PEC states: each a good practice or an expectation
+  (ADR-0235), and each terms-goal rule judged on its terms mark (ADR-0230).
 
 A later layer that reads a ledger is a sibling subpackage that reads it
 through :mod:`vultron.measure.ledger`.
