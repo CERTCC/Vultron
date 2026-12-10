@@ -34,6 +34,7 @@ from test.support.content_offer import (
     entries,
     listed,
     offer_of,
+    record_reported_pxa,
     run_offer_trigger,
     store,
 )
@@ -46,6 +47,7 @@ from vultron.core.models.case_reference import (
     CaseReferenceVisibility,
 )
 from vultron.core.models.note import VultronNote
+from vultron.core.states.cs import CS_pxa
 from vultron.core.use_cases.triggers.requests import (
     OfferCaseReferenceToCaseTriggerRequest,
 )
@@ -106,13 +108,16 @@ def test_the_trigger_offers_the_visibility_and_the_case_manager_records_it(
     """The trigger's Offer, as sent, reaches the CASE_MANAGER, whose change
     entry and stored reference keep the visibility as offered."""
     offerer = store(OFFERER_ID)
+    manager = store(CASE_MANAGER_ID)
+    # A disclosing reference needs a status asserting P (CM-34-016/017).
+    for dl in (offerer, manager):
+        record_reported_pxa(dl, CS_pxa.Pxa)
     run_offer_trigger(offerer, REFERENCE, OFFERER_ID, visibility=visibility)
     (sent,) = queued_bodies(offerer)
     assert _offered_reference(sent)["visibility"] == visibility.value
 
     offer = parse_activity(sent)
     assert isinstance(offer, as_Offer)
-    manager = store(CASE_MANAGER_ID)
     stored = _admitted(manager, offer)
 
     assert stored.visibility is visibility
@@ -156,6 +161,8 @@ def test_the_received_offer_path_records_the_visibility_as_offered(
 ) -> None:
     reference = _reference("marked", visibility=visibility)
     manager = store(CASE_MANAGER_ID)
+    # A disclosing reference needs a status asserting P (CM-34-017).
+    record_reported_pxa(manager, CS_pxa.Pxa)
 
     stored = _admitted(manager, offer_of(REFERENCE, record=reference))
 

@@ -367,7 +367,10 @@ groups:
       when it admits the offer and a `Reject` when it declines it. An offer from a sender
       that is not an active participant is refused: an inert or removed participant is told
       why, and anyone else gets no answer. An admitted reference keeps its visibility as offered.
-      Its Link may name a Note of the case.'
+      Its Link may name a Note of the case. A `public_not_disclosing` reference tagged `exploit`
+      is invalid and fails to parse. One that implies public awareness or a public exploit
+      its sender''s own status does not report is refused whole, with a refusal notice naming
+      each missing state, and an admitted one changes no case state.'
     seen_in: []
     example: offer_case_reference_to_case
     transitions: []

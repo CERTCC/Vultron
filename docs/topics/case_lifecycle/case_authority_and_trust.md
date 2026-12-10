@@ -115,6 +115,34 @@ Evidence for X also supports P, because a public exploit makes the vulnerability
 A flag that the case already holds is not a new claim, so it needs no evidence.
 The Case Owner's own claim is adopted without evidence, because the Case Owner is the authority that would be asked ([RSH-07-006](../../reference/vultron-spec/requirements/message-processing.md#rsh-07-006)).
 
+### A case reference agrees with its sender's status
+
+A case reference states whether its resource is private, public, or public and disclosing the vulnerability ([CM-05-022](../../reference/vultron-spec/requirements/case-management.md#cm-05-022)).
+Some references imply a public state ([CM-34-015](../../reference/vultron-spec/requirements/case-management.md#cm-34-015)):
+
+- A `public_disclosing` reference implies that the public is aware (P).
+- A `public_disclosing` reference tagged `exploit` also implies that an exploit is public (X).
+
+No other reference implies a public state.
+A reference states its claim explicitly, and the receiver never interprets one that has no single meaning.
+A `public_not_disclosing` reference tagged `exploit` is such a reference.
+A public exploit for this vulnerability would let an adversary reproduce it, and an exploit that is not for this vulnerability has no place in the case, so the combination has no single meaning.
+Such a reference is invalid: creating one fails, wherever it is built, so the trigger refuses it and the inbox answers an offer carrying one with a 422 ([CM-34-015](../../reference/vultron-spec/requirements/case-management.md#cm-34-015)).
+The reason tells the sender to mark it `public_disclosing` or to drop the `exploit` tag.
+A `mitigation`, `signature` or `patch` tag has one meaning at every visibility, so a hardening advisory, a behavior signature or a silent patch can be `public_not_disclosing`.
+
+A reference that implies a public state is valid only when its sender's own participant status already reports that state.
+A status that reports X also reports P, because a public exploit makes the vulnerability public.
+
+The sender's offer trigger refuses to send a reference that its status does not support, and names each missing state ([CM-34-016](../../reference/vultron-spec/requirements/case-management.md#cm-34-016)).
+If such an offer arrives anyway, the CASE_MANAGER refuses it whole ([CM-34-017](../../reference/vultron-spec/requirements/case-management.md#cm-34-017)).
+It records nothing, sends no `Accept` or `Reject`, and sends the sender a refusal notice that names each missing state.
+To offer the reference, the sender first reports the state in a status, with the publication as the claim's evidence.
+
+A reference never makes the case public.
+Admitting one changes neither the case's public state nor its embargo ([CM-34-018](../../reference/vultron-spec/requirements/case-management.md#cm-34-018)).
+The public state comes only from a status claim that the Case Owner authorizes, as the previous section describes ([RSH-07-001](../../reference/vultron-spec/requirements/message-processing.md#rsh-07-001), [ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)).
+
 ### Decisions about the case need the Case Owner
 
 Changes to who is in the case, what roles they hold, and whether the case continues are not self-declared.
