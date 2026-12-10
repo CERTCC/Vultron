@@ -81,6 +81,12 @@ from vultron.measure.baselines.walk import Step
 
 _PEC = EmbargoConsentState
 
+HOLDING_EM = EM.PROPOSED
+"""The one EM state at which the walk holds the Case Owner's row: a proposal
+of an embargo not yet started, the only one a declined row refuses
+(MSM-07-037).  At a revision the embargo in force stays whatever the Case
+Owner answers, so no row is held there."""
+
 #: The rows the walk holds: open, or refusing the proposal.
 HELD_ROWS: frozenset[EmbargoConsentState] = frozenset(
     {_PEC.INVITED, _PEC.TIMED_OUT, _PEC.DECLINED}
@@ -109,7 +115,7 @@ def require_held_row(state: JointState, row: EmbargoConsentState) -> None:
             (EM ``PROPOSED``), or *row* is not one the walk holds
             (:data:`HELD_ROWS`).
     """
-    if state.em is not EM.PROPOSED:
+    if state.em is not HOLDING_EM:
         raise ValueError(
             f"the walk holds the Case Owner's row only at EM PROPOSED, not"
             f" {state.em}"
@@ -134,7 +140,7 @@ class AnswerState(NamedTuple):
 def follow(row: EmbargoConsentState | None, after: JointState) -> AnswerState:
     """The answer state a joint step to *after* reaches from a state with
     *row*: the row is kept while EM stays ``PROPOSED``."""
-    return AnswerState(after, row if after.em is EM.PROPOSED else None)
+    return AnswerState(after, row if after.em is HOLDING_EM else None)
 
 
 def _blocked(
@@ -208,6 +214,7 @@ def answer_model(base: JointModel) -> AnswerModel:
 
 __all__ = [
     "HELD_ROWS",
+    "HOLDING_EM",
     "AnswerModel",
     "AnswerState",
     "answer_model",

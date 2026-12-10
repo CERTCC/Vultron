@@ -46,10 +46,6 @@ behind each rule are the user's, rule by rule, on #6676 (D1 to D17 there):
   The Case Owner's reject rules and the "propose shorter terms" rules name
   the terms goal (ADR-0230), so the terms check judges them on its mark;
   the vendor's ``pec.decline`` rule has its own reason and no desideratum.
-  Case advice judges the vendor's answers through the embargo (#6677), and
-  ``pec.agree`` cites the embargo blind spot as ``em.accept`` does: the
-  chance model cannot see that an agreed embargo protects the fix
-  deployed before public (:data:`~.blind_spots.EMBARGO_BLIND_SPOT`).
 
 "Non-vendor" is :data:`NON_VENDOR`.  The table is built on first use
 (:func:`authored_rules`): checking a desideratum against the case-advice list

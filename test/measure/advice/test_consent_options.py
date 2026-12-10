@@ -31,26 +31,36 @@ from vultron.core.states.participant_embargo_consent import (
 )
 from vultron.measure.advice import (
     CaseGoals,
+    Controller,
+    ControllerKind,
+    GoalJudgment,
     Group,
     Mark,
     OptionJudgment,
     case_goals,
+    judge_option,
     option_label,
     participant_controller,
 )
 from vultron.measure.advice.hindsight import (
     CONSENT_ONLY,
+    NO_ADVICE,
     HindsightMark,
+    NarrativeMark,
     PointBefore,
+    RecordedAnswer,
+    advice_gap,
     hindsight_mark,
     recorded_answers,
 )
+from vultron.measure.advice.hindsight.taken import Machine, machine_of
 from vultron.measure.baselines import EventKind
 from vultron.measure.history import ReachedState, derive_case
 from vultron.measure.standing import (
     CaseConsent,
     ConsentRow,
     PECOption,
+    StandingGap,
     case_consent,
     case_point,
 )
@@ -80,7 +90,7 @@ def _answer(
     return found
 
 
-def _goal(judgment: OptionJudgment, notation: str):  # noqa: ANN202
+def _goal(judgment: OptionJudgment, notation: str) -> GoalJudgment:
     (found,) = [
         g for g in judgment.goals if g.key.desideratum.notation == notation
     ]
@@ -342,3 +352,98 @@ def test_a_consent_entry_no_open_answer_makes_is_not_graded() -> None:
             HindsightMark.NOT_GRADED,
             CONSENT_ONLY,
         )
+
+
+def _consent_mark(
+    point: PointBefore | None,
+    actor: str,
+    answers: tuple[RecordedAnswer, ...],
+) -> NarrativeMark:
+    return hindsight_mark(
+        7,
+        ReachedState(),
+        ReachedState(),
+        lambda: point,
+        actor,
+        changes_consent=True,
+        answers=answers,
+    )
+
+
+@pytest.mark.spec("SHD-09-016")
+def test_a_consent_entry_with_two_answers_or_a_closed_row_is_not_graded() -> (
+    None
+):
+    """An entry recording two answers is no single option; an own answer to
+    a row that was not open before it (here, before the Invite) answers no
+    open Invite."""
+    ledger = _proposed_ledger()
+    index = ledger.answer(OWNER, EMBARGO_2, accept=True)
+    before = _point_before(ledger, index)
+    agree = RecordedAnswer(OWNER, EMBARGO_2, PEC_Trigger.AGREE)
+    both = (agree, RecordedAnswer(VENDOR, EMBARGO_2, PEC_Trigger.AGREE))
+    two = _consent_mark(before, OWNER, both)
+    # Before the Case Owner's Invite: the proposal is open, its row is not.
+    uninvited = _point_before(ledger, index - 2)
+    assert uninvited.judged is not None
+    closed = _consent_mark(uninvited, OWNER, (agree,))
+    for mark in two, closed:
+        assert (mark.mark, mark.note) == (
+            HindsightMark.NOT_GRADED,
+            CONSENT_ONLY,
+        )
+
+
+@pytest.mark.spec("SHD-09-016")
+def test_an_answer_with_no_advice_before_it_says_why_it_is_not_graded() -> (
+    None
+):
+    """A gap before the answer names the gap; no point, or no joint point,
+    before it is no advice."""
+    agree = (RecordedAnswer(OWNER, EMBARGO_2, PEC_Trigger.AGREE),)
+    gap = StandingGap(missing_log_indices=[3])
+    gapped = _consent_mark(PointBefore((), gap, None), OWNER, agree)
+    assert (gapped.mark, gapped.note) == (
+        HindsightMark.NOT_GRADED,
+        advice_gap(gap),
+    )
+    for point in None, PointBefore((), None, None):
+        mark = _consent_mark(point, OWNER, agree)
+        assert (mark.mark, mark.note) == (HindsightMark.NOT_GRADED, NO_ADVICE)
+
+
+def test_an_answer_changes_the_consent_machine() -> None:
+    option = PECOption(
+        participant=VENDOR,
+        embargo_id="e1",
+        trigger=PEC_Trigger.AGREE,
+        source=_S.INVITED,
+    )
+    assert machine_of(option) is Machine.CONSENT
+
+
+def test_a_participant_controller_names_its_participant_and_no_other() -> None:
+    with pytest.raises(ValueError, match="participant's controller names"):
+        Controller(ControllerKind.PARTICIPANT)
+    with pytest.raises(ValueError, match="names no participant"):
+        Controller(ControllerKind.NOBODY, participant=VENDOR)
+    assert str(participant_controller(VENDOR)) == VENDOR
+
+
+def test_judging_an_answer_that_is_not_open_is_refused(
+    proposed: CaseGoals,
+) -> None:
+    point = case_point(_proposed_ledger().case_ledger())
+    assert point.prefix is not None
+    stale = PECOption(
+        participant=REPORTER,
+        embargo_id=EMBARGO_2,
+        trigger=PEC_Trigger.AGREE,
+        source=_S.INVITED,
+    )
+    with pytest.raises(ValueError, match="not an open answer here"):
+        judge_option(
+            point.prefix, stale, proposed.desiderata, consent=point.consent
+        )
+    with pytest.raises(ValueError, match="not an open answer here"):
+        judge_option(point.prefix, stale, proposed.desiderata)

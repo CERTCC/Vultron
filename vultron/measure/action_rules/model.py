@@ -28,9 +28,9 @@ the desiderata it serves (ADR-0235).
 
 An option is named as case advice names it: its machine and its trigger
 (``rm.close``, ``cs.fix_is_ready``, ``em.propose``; SHD-05-005).  PEC options
-(``pec.agree``), a participant's answers to its own embargo Invite, are
-named the same way, and case advice scores them too (#6677).  An action
-that is an option at some positions only, such as a publication, is named by its member of
+(``pec.agree``) are named the same way, and case advice scores them too
+(#6677).  An action that is an option at some positions only, such as a
+publication, is named by its member of
 :class:`~vultron.core.scoring.potential_actions.Actions`, and
 :data:`ACTION_OPTIONS` gives the option it is where its event has not happened
 (SHD-05-018, SHD-05-019).
@@ -101,8 +101,7 @@ class Machine(StrEnum):
 SCORED_MACHINES: frozenset[Machine] = frozenset(
     {Machine.RM, Machine.CS, Machine.EM, Machine.PEC}
 )
-"""The machines whose options case advice scores: every one, PEC answers
-included (#6677)."""
+"""The machines whose options case advice scores, PEC answers too (#6677)."""
 
 
 @cache
@@ -547,12 +546,6 @@ class AuthoredRule(BaseModel):
     preference: PathPreference | None = None
     source: SourcePair | None
     blind_spot: OpenBlindSpot | None = None
-
-    def __hash__(self) -> int:
-        """The hash of the field values, as a frozen model's: stated here so
-        the type checker sees a rule is hashable, for the cached
-        :func:`~.kinds.rule_kind`."""
-        return hash(tuple(self.__dict__.values()))
 
     @field_validator("roles", mode="after")
     @classmethod

@@ -21,9 +21,9 @@ Case Owner (CEH-04-028).  :class:`CaseConsent` then gives:
 * the answers open to each participant: agree or decline, on each row the
   case has invited it to answer (:meth:`CaseConsent.answers`);
 * the Case Owner's row for a proposal of an embargo not yet started, as the
-  chance model holds it (:meth:`CaseConsent.owner_row`): an open or a
-  declined row keeps the proposal from starting until it is answered
-  (MSM-07-037, :mod:`vultron.measure.baselines.answers`).
+  chance model holds it (:meth:`CaseConsent.owner_row`): a declined row
+  keeps the proposal from starting, and an open or timed-out one can still
+  be declined (MSM-07-037, :mod:`vultron.measure.baselines.answers`).
 
 A row the history records no event for is ``UNINVITED`` (CM-18-001,
 CM-18-019).  It writes nothing (CEH-01-002).
@@ -96,13 +96,16 @@ class CaseConsent(NamedTuple):
 
     def owner_row(self) -> EmbargoConsentState | None:
         """The Case Owner's row for the open proposals, as the chance model
-        holds it, or ``None`` when no row keeps a proposal from starting.
+        holds it, or ``None`` when some proposal can start whatever its
+        Case Owner answers.
 
-        A proposal can start once a Case Owner's row for it is neither open
-        nor declined (MSM-07-037).  So the row is held only when every Case
-        Owner's row for every open proposal is ``INVITED``, ``TIMED_OUT`` or
-        ``DECLINED``: an open row comes before a declined one, since the walk
-        shares one row among proposals, as it shares one EM state.
+        A declined Case Owner row keeps its proposal from starting
+        (MSM-07-037), and an open or timed-out one can still be declined; a
+        proposal whose row is agreed or uninvited can start.  So the row is
+        held only when every Case Owner's row for every open proposal is
+        ``INVITED``, ``TIMED_OUT`` or ``DECLINED``: an open row comes before
+        a declined one, since the walk shares one row among proposals, as it
+        shares one EM state.
         """
         held = [
             held_row(self.row(owner, proposal))

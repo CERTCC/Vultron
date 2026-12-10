@@ -2488,8 +2488,8 @@ groups:
       The measures MUST NOT give a terms mark to a participant's answer to its own
       Invite, a cancellation, or the embargo the case's creation seated.
     rationale: >-
-      A participant's answer decides only whether it is bound, and case advice is to
-      score it as a consent option (#6677). A cancellation abandons or closes a proposal
+      A participant's answer decides only whether it is bound, and case advice judges
+      it as an option of that participant (SHD-03-026). A cancellation abandons or closes a proposal
       and judges no terms (CEH-04-025). The embargo the case's creation seats is no
       decision on a proposal.
     verification: >-

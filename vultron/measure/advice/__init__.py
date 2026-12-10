@@ -88,6 +88,7 @@ from vultron.measure.advice.options import (
     is_chance_option,
     joint_options,
     open_options,
+    option_after,
     option_label,
     owner_row,
 )
@@ -152,6 +153,7 @@ __all__ = [
     "needed_events",
     "open_options",
     "option_controller",
+    "option_after",
     "option_label",
     "owner_row",
     "participant_controller",

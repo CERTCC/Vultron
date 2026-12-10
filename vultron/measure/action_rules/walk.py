@@ -24,9 +24,9 @@ chance model.
   gives one prefix for each position and each set of desiderata a history
   can leave open there (:func:`open_desiderata`), read at the first walk,
   breadth first, that reaches it (#6676, D6).
-* :func:`consent_walk_points` gives the same prefixes where the embargo has
-  terms to answer (EM ``PROPOSED`` or ``REVISE``), with the vendor invited
-  to answer them: the positions where a rule with a PEC part is read
+* :func:`consent_walk_points` gives the same prefixes where an embargo is
+  proposed and not yet started (EM ``PROPOSED``), with the vendor invited
+  to answer it: the positions where a rule with a PEC part is read
   (#6677).  The vendor holds every role, the Case Owner's included, so the
   chance model holds its row for a proposal of an embargo not yet started
   (:mod:`vultron.measure.baselines.answers`).
@@ -54,6 +54,7 @@ from vultron.measure.action_rules.model import (
     case_advice_desiderata,
 )
 from vultron.measure.baselines import ONE_VENDOR_MODEL, Event, WalkPrefix
+from vultron.measure.baselines.answers import HOLDING_EM
 from vultron.measure.standing import (
     AllowedOption,
     CaseConsent,
@@ -71,12 +72,6 @@ VENDOR = "vendor"
 WALK_PROPOSAL = "walk-proposal"
 """The open proposal of the walk's consent points, by a register entry of
 its own: the walk holds no embargo terms."""
-
-WALK_IN_FORCE = "walk-embargo"
-"""The embargo in force at a walk's consent point with a revision open."""
-
-#: The EM states with terms the vendor can be invited to answer.
-_ASKING = frozenset({EM.PROPOSED, EM.REVISE})
 
 
 def case_positions(record: StandingRecord) -> tuple[Position, ...]:
@@ -218,25 +213,20 @@ def walk_options(
 
 def walk_consent(em: EM) -> CaseConsent:
     """The consent rows of a consent point at EM *em*: the vendor, the Case
-    Owner, invited to the open proposal, and, with a revision open, agreed
-    to the embargo in force it activated (MSM-07-028).
+    Owner, invited to the open proposal.
 
     Raises:
-        ValueError: *em* holds no terms to answer.
+        ValueError: *em* is not the EM state at which the chance model holds
+            the Case Owner's row (:data:`HOLDING_EM`, SHD-03-027).
     """
-    if em not in _ASKING:
-        raise ValueError(f"EM {em} holds no terms to answer")
-    rows = [ConsentRow(VENDOR, WALK_PROPOSAL, EmbargoConsentState.INVITED)]
-    in_force = None
-    if em is EM.REVISE:
-        in_force = WALK_IN_FORCE
-        rows.insert(
-            0, ConsentRow(VENDOR, in_force, EmbargoConsentState.AGREED)
+    if em is not HOLDING_EM:
+        raise ValueError(
+            f"the chance model holds the Case Owner's row only at EM"
+            f" {HOLDING_EM}, not {em}"
         )
     return CaseConsent(
         proposals=(WALK_PROPOSAL,),
-        in_force=in_force,
-        rows=tuple(rows),
+        rows=(ConsentRow(VENDOR, WALK_PROPOSAL, EmbargoConsentState.INVITED),),
         owners=frozenset({VENDOR}),
     )
 
@@ -262,19 +252,18 @@ type ConsentPoint = tuple[CasePrefix, CaseConsent]
 
 @cache
 def consent_walk_points() -> tuple[ConsentPoint, ...]:
-    """Each of :func:`walk_prefixes` where the embargo has terms to answer
-    (EM ``PROPOSED`` or ``REVISE``), with the vendor invited to answer
-    them (:func:`walk_consent`), in the same order (#6677)."""
+    """Each of :func:`walk_prefixes` where an embargo is proposed and not
+    yet started (EM ``PROPOSED``), with the vendor invited to answer it
+    (:func:`walk_consent`), in the same order (#6677)."""
     return tuple(
         (prefix, walk_consent(prefix.state.em))
         for prefix in walk_prefixes()
-        if prefix.state.em in _ASKING
+        if prefix.state.em is HOLDING_EM
     )
 
 
 __all__ = [
     "VENDOR",
-    "WALK_IN_FORCE",
     "WALK_NUMBERS",
     "WALK_PROPOSAL",
     "ConsentPoint",

@@ -219,6 +219,16 @@ def test_a_rule_that_would_be_both_kinds_is_refused() -> None:
             False,
         ),
         (
+            "pec.agree",
+            RulePattern(
+                em=frozenset({EM.REVISE}),
+                proposal=frozenset({EmbargoConsentState.INVITED}),
+            ),
+            CS.Vfdpxa,
+            EM.REVISE,
+            False,
+        ),
+        (
             "rm.close",
             RulePattern(rm=frozenset({RM.ACCEPTED})),
             CS.VFDPXA,
@@ -235,8 +245,9 @@ def test_an_action_changes_state_only_where_the_chance_model_holds_it(
     em: EM,
     expected: bool,
 ) -> None:
-    """The chance model holds RM, CS and EM, and a consent row wherever the
-    case has terms to answer (#6677); a counter-proposal while one is open
+    """The chance model holds RM, CS and EM, and the Case Owner's row only
+    for a proposal of an embargo not yet started (#6677): an answer to a
+    revision changes nothing it holds.  A counter-proposal while one is open
     keeps the EM state."""
     rule = make_rule(pattern=pattern, action=action, desiderata=())
     assert changes_state(rule, cs, em) is expected

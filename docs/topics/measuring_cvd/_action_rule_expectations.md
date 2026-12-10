@@ -17,8 +17,6 @@ Do not edit by hand: change the case advice and the authored action rules, then 
 | Rule 57 | any | Negotiate or establish disclosure embargo (em.propose) | $\evD \prec \evP$ | ⚠️ by history: not checked: every desideratum it names is already settled here; failed at a blind spot (#7245): D≺P not met or improved odds | `.f....` · RM CLOSED · EM ACTIVE |
 | Rule 58 | CASE_OWNER | Negotiate or establish disclosure embargo (em.accept) | $\evD \prec \evP$ | ⚠️ failed at a blind spot (#7245): D≺P not met or improved odds | `..d...` · RM START, RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED · EM REVISE<br/>`.Fd...` · EM REVISE |
 | Rule 58 | CASE_OWNER | Negotiate or establish disclosure embargo (em.accept) | $\evD \prec \evP$ | ⚠️ by history: not checked: every desideratum it names is already settled here; failed at a blind spot (#7245): D≺P not met or improved odds | `.f....` · RM CLOSED · EM REVISE |
-| Rule 61 | VENDOR | Negotiate or establish disclosure embargo (pec.agree) | $\evD \prec \evP$ | ⚠️ failed at a blind spot (#7245): D≺P not met or improved odds | `..d...` · RM START, RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED · EM REVISE<br/>`.Fd...` · EM REVISE |
-| Rule 61 | VENDOR | Negotiate or establish disclosure embargo (pec.agree) | $\evD \prec \evP$ | ⚠️ by history: not checked: every desideratum it names is already settled here; failed at a blind spot (#7245): D≺P not met or improved odds | `.f....` · RM CLOSED · EM REVISE |
 
 ### Every expectation, rule by rule
 
@@ -63,9 +61,6 @@ Do not edit by hand: change the case advice and the authored action rules, then 
 | Rule 58 | CASE_OWNER | Negotiate or establish disclosure embargo (em.accept) | $\evD \prec \evP$ | ⚠️ failed at a blind spot (#7245): D≺P not met or improved odds | `..d...` · RM START, RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED · EM REVISE<br/>`.Fd...` · EM REVISE |
 | Rule 58 | CASE_OWNER | Negotiate or establish disclosure embargo (em.accept) | $\evD \prec \evP$ | ⚠️ by history: not checked: every desideratum it names is already settled here; failed at a blind spot (#7245): D≺P not met or improved odds | `.f....` · RM CLOSED · EM REVISE |
 | Rule 59 | CASE_OWNER | Negotiate or establish disclosure embargo (em.reject) | the terms goal | not checked: the rule names the terms goal, which the terms check judges (SHD-05-034), not the chance model | `..d...` · EM REVISE |
-| Rule 61 | VENDOR | Negotiate or establish disclosure embargo (pec.agree) | $\evD \prec \evP$ | ⚠️ failed at a blind spot (#7245): D≺P not met or improved odds | `..d...` · RM START, RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED · EM REVISE<br/>`.Fd...` · EM REVISE |
-| Rule 61 | VENDOR | Negotiate or establish disclosure embargo (pec.agree) | $\evD \prec \evP$ | ⚠️ by history: not checked: every desideratum it names is already settled here; failed at a blind spot (#7245): D≺P not met or improved odds | `.f....` · RM CLOSED · EM REVISE |
-| Rule 62 | VENDOR | Negotiate or establish disclosure embargo (pec.decline) | — | not checked: the rule names no desideratum | `..d...` · EM REVISE |
 | Rule 64 | any | Publish vulnerability | $\evP \prec \evX$, $\evP \prec \evA$ | met or improved odds | `.f.px.` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED, CLOSED |
 | Rule 64 | any | Publish vulnerability | $\evP \prec \evX$, $\evP \prec \evA$ | not checked: not measured: this step happens anyway | `.f.pX.` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED, CLOSED |
 | Rule 67 | any | Publish vulnerability | $\evP \prec \evX$, $\evP \prec \evA$ | met or improved odds | `.Fdpx.` |

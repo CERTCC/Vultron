@@ -39,11 +39,9 @@ from enum import StrEnum
 from fractions import Fraction
 from functools import cache
 from types import MappingProxyType
-from typing import NamedTuple, assert_never, cast
+from typing import NamedTuple, assert_never
 
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.measure.baselines.answers import AnswerState, answer_model
-from vultron.measure.baselines.consent import WalkEvent
 from vultron.measure.baselines.joint import (
     ONE_VENDOR_MODEL,
     TWO_VENDOR_MODEL,
@@ -303,7 +301,7 @@ def ordered_cs_events(desideratum: Desideratum) -> frozenset[CSEvent]:
     )
 
 
-def _joint_model(model: ModelName) -> JointModel:
+def joint_model(model: ModelName) -> JointModel:
     """The joint model *model* names."""
     match model:
         case ModelName.ONE_VENDOR:
@@ -319,19 +317,7 @@ def joint_values(
     model: ModelName, query: Query
 ) -> ChanceValues[JointState, Event]:
     """The solved table of *query* over the model *model* names, shared."""
-    return ChanceValues(_joint_model(model), query)
-
-
-@cache
-def answer_values(
-    model: ModelName, query: Query
-) -> ChanceValues[AnswerState, WalkEvent]:
-    """The solved table of *query* over the model *model* names, with the
-    Case Owner's open answer to a proposal (:mod:`.answers`), shared."""
-    # The walk's own events extend the joint model's, which the query names:
-    # it reads events and never makes one, so it reads the wider walk as is.
-    walk_query = cast(OrderingQuery[WalkEvent], query)
-    return ChanceValues(answer_model(_joint_model(model)), walk_query)
+    return ChanceValues(joint_model(model), query)
 
 
 @cache
@@ -341,7 +327,7 @@ def _frequency(model: ModelName, query: Query) -> Fraction:
     :func:`implications` asks many scoped queries once each, from the start
     only, so their solved tables are not kept.
     """
-    return frequency(_joint_model(model), query)
+    return frequency(joint_model(model), query)
 
 
 def _at_start[S: Hashable, E: Hashable](

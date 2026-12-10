@@ -52,18 +52,24 @@ from collections.abc import Iterable, Mapping
 from fractions import Fraction
 from functools import cache, lru_cache
 from types import MappingProxyType
-from typing import NamedTuple
+from typing import NamedTuple, cast
 
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
-from vultron.measure.baselines.answers import AnswerState, require_held_row
+from vultron.measure.baselines.answers import (
+    AnswerState,
+    answer_model,
+    require_held_row,
+)
+from vultron.measure.baselines.consent import WalkEvent
 from vultron.measure.baselines.desiderata import (
     EXTENDED,
     ORIGINAL,
     Desideratum,
     ModelName,
-    answer_values,
+    Query,
+    joint_model,
     joint_values,
 )
 from vultron.measure.baselines.joint import (
@@ -75,6 +81,8 @@ from vultron.measure.baselines.joint import (
 )
 from vultron.measure.baselines.walk import (
     ChanceReading,
+    ChanceValues,
+    OrderingQuery,
     StepRef,
     WalkPrefix,
     difference,
@@ -83,6 +91,19 @@ from vultron.measure.baselines.walk import (
 
 type CasePrefix = WalkPrefix[JointState, Event]
 """Where a case stands in its joint model: its state and the steps that reached it."""
+
+
+@cache
+def answer_values(
+    model: ModelName, query: Query
+) -> ChanceValues[AnswerState, WalkEvent]:
+    """The solved table of *query* over the model *model* names, with the
+    Case Owner's open answer to a proposal (:mod:`.answers`), shared."""
+    # The walk's own events extend the joint model's, which the query names:
+    # it reads events and never makes one, so it reads the wider walk as is.
+    walk_query = cast(OrderingQuery[WalkEvent], query)
+    return ChanceValues(answer_model(joint_model(model)), walk_query)
+
 
 type Values = dict[VendorDesideratum, Fraction | None]
 """A value for each vendor's desideratum, ``None`` where it is undefined."""
@@ -163,45 +184,38 @@ def _project_joint(
     return WalkPrefix(projected, tuple(step for step in history if step))
 
 
-def _reading(key: VendorDesideratum, prefix: CasePrefix) -> ChanceReading:
-    desideratum, vendor, other = key
-    numbering = {vendor: 1} if other is None else {vendor: 1, other: 2}
-    return joint_values(desideratum.model, desideratum.query).reading(
-        _project_joint(prefix, numbering)
-    )
-
-
-@lru_cache(maxsize=4096)
-def _readings(prefix: CasePrefix) -> Mapping[VendorDesideratum, ChanceReading]:
-    """Each vendor's reading of each desideratum from *prefix*.
-
-    Kept for the most recent prefixes: an option's advice reads the prefix
-    before the option once for each option from it (:func:`outcome_change`).
-    """
-    keys = vendor_desiderata(len(prefix.state.vendors))
-    return MappingProxyType({key: _reading(key, prefix) for key in keys})
-
-
-def _answer_reading(
-    key: VendorDesideratum, prefix: CasePrefix, owner: EmbargoConsentState
+def _reading(
+    key: VendorDesideratum,
+    prefix: CasePrefix,
+    owner: EmbargoConsentState | None,
 ) -> ChanceReading:
+    """*key*'s reading from *prefix*, projected onto the vendors it names:
+    the joint model's, or with the Case Owner's row *owner* held, the answer
+    walk's (:mod:`.answers`)."""
     desideratum, vendor, other = key
     numbering = {vendor: 1} if other is None else {vendor: 1, other: 2}
     projected = _project_joint(prefix, numbering)
+    if owner is None:
+        values = joint_values(desideratum.model, desideratum.query)
+        return values.reading(projected)
     return answer_values(desideratum.model, desideratum.query).reading(
         WalkPrefix(AnswerState(projected.state, owner), projected.history)
     )
 
 
-@lru_cache(maxsize=1024)
-def _answer_readings(
-    prefix: CasePrefix, owner: EmbargoConsentState
+@lru_cache(maxsize=4096)
+def _readings(
+    prefix: CasePrefix, owner: EmbargoConsentState | None = None
 ) -> Mapping[VendorDesideratum, ChanceReading]:
     """Each vendor's reading of each desideratum from *prefix*, with the
-    Case Owner's row *owner* for the proposal (:mod:`.answers`)."""
+    Case Owner's row *owner* for the proposal, or none.
+
+    Kept for the most recent prefixes: an option's advice reads the prefix
+    before the option once for each option from it (:func:`outcome_change`).
+    """
     keys = vendor_desiderata(len(prefix.state.vendors))
     return MappingProxyType(
-        {key: _answer_reading(key, prefix, owner) for key in keys}
+        {key: _reading(key, prefix, owner) for key in keys}
     )
 
 
@@ -230,7 +244,7 @@ def desiderata_readings(
     if owner is None:
         return _readings(prefix)
     require_held_row(prefix.state, owner)
-    return _answer_readings(prefix, owner)
+    return _readings(prefix, owner)
 
 
 def desiderata_values(prefix: CasePrefix) -> Values:

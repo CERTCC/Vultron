@@ -22,12 +22,11 @@ and no embargo start while the Case Owner's own row refuses the proposal
 (MSM-07-037, :mod:`vultron.measure.baselines.answers`).
 """
 
-from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.measure.baselines import Event, EventKind, JointState, Step
-from vultron.measure.baselines.answers import answer_model
+from vultron.measure.baselines.answers import HOLDING_EM, answer_model, follow
 from vultron.measure.baselines.values import CasePrefix, case_model
 from vultron.measure.standing.consent import CaseConsent
 from vultron.measure.standing.options import CSOption, PECOption
@@ -67,7 +66,7 @@ def owner_row(
     *consent* (:meth:`~vultron.measure.standing.CaseConsent.owner_row`):
     ``None`` with no consent rows, or away from a proposal of an embargo
     not yet started (EM ``PROPOSED``)."""
-    if consent is None or prefix.state.em is not EM.PROPOSED:
+    if consent is None or prefix.state.em is not HOLDING_EM:
         return None
     return consent.owner_row()
 
@@ -107,12 +106,39 @@ def open_options(
     )
 
 
+def option_after(
+    prefix: CasePrefix, option: Option, consent: CaseConsent | None
+) -> tuple[CasePrefix, EmbargoConsentState | None]:
+    """Where *option* takes the case from *prefix*: its point in the joint
+    model, and the Case Owner's row the chance model then holds.
+
+    A consent answer adds no joint event: it changes only that row, when it
+    is the Case Owner's answer to the proposal (:func:`owner_row`).
+
+    Raises:
+        ValueError: *option* is not open from *prefix* with *consent*.
+    """
+    row = owner_row(prefix, consent)
+    if isinstance(option, PECOption):
+        if consent is None or option not in consent.answers():
+            raise ValueError(
+                f"{option_label(option)} is not an open answer here"
+            )
+        return prefix, owner_row(prefix, consent.after(option))
+    if option not in joint_options(prefix, row):
+        raise ValueError(
+            f"{option_label(option)} is not a step from the case's state"
+        )
+    return prefix.then(option), follow(row, option.state).owner
+
+
 __all__ = [
     "CHANCE_EVENTS",
     "Option",
     "is_chance_option",
     "joint_options",
     "open_options",
+    "option_after",
     "option_label",
     "owner_row",
 ]

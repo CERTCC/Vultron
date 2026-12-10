@@ -36,12 +36,9 @@ desideratum it leaves in play, the event still needed, with who controls it
 (:mod:`.needed`), and an :class:`~vultron.measure.advice.needed.Ask` for each
 one another participant controls.  An ask carries its stakes and no score.
 
-An option is a step of the joint model or a participant's answer to its
-own embargo Invite (:class:`~vultron.measure.standing.PECOption`,
-SHD-03-026).  An answer moves no joint state: it is judged by the readings
-of the answer walk, which holds the Case Owner's row for a proposal and
-refuses the embargo's start while that row is declined
-(:mod:`vultron.measure.baselines.answers`, SHD-03-027).
+An option is a joint-model step or an answer to an open embargo Invite,
+judged through the answer walk (:mod:`vultron.measure.baselines.answers`,
+SHD-03-026, SHD-03-027).
 
 It reads the joint walk itself, and writes nothing (CEH-01-002).
 """
@@ -53,9 +50,6 @@ from enum import StrEnum
 from typing import NamedTuple
 
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.core.states.participant_embargo_consent import (
-    EmbargoConsentState,
-)
 from vultron.measure.advice.goals import GoalJudgment, judge_goal
 from vultron.measure.advice.needed import (
     Ask,
@@ -69,8 +63,8 @@ from vultron.measure.advice.needed import (
 )
 from vultron.measure.advice.options import (
     Option,
-    joint_options,
     open_options,
+    option_after,
     option_label,
     owner_row,
 )
@@ -81,10 +75,8 @@ from vultron.measure.baselines import (
     ordered_cs_events,
     scope_desiderata,
 )
-from vultron.measure.baselines.answers import follow
 from vultron.measure.baselines.values import CasePrefix
 from vultron.measure.standing.consent import CaseConsent
-from vultron.measure.standing.options import PECOption
 
 
 class OptionJudgment(NamedTuple):
@@ -360,32 +352,6 @@ def case_desiderata(vendor_count: int) -> tuple[VendorDesideratum, ...]:
     )
 
 
-def _after(
-    prefix: CasePrefix, option: Option, consent: CaseConsent | None
-) -> tuple[CasePrefix, EmbargoConsentState | None]:
-    """Where *option* takes the case from *prefix*: its point in the joint
-    model, and the Case Owner's row the chance model then holds.
-
-    A consent answer adds no joint event: it changes only that row, when it
-    is the Case Owner's answer to the proposal (:mod:`.options`).
-
-    Raises:
-        ValueError: *option* is not open from *prefix* with *consent*.
-    """
-    row = owner_row(prefix, consent)
-    if isinstance(option, PECOption):
-        if consent is None or option not in consent.answers():
-            raise ValueError(
-                f"{option_label(option)} is not an open answer here"
-            )
-        return prefix, owner_row(prefix, consent.after(option))
-    if option not in joint_options(prefix, row):
-        raise ValueError(
-            f"{option_label(option)} is not a step from the case's state"
-        )
-    return prefix.then(option), follow(row, option.state).owner
-
-
 def judge_option(
     prefix: CasePrefix,
     option: Option,
@@ -395,18 +361,14 @@ def judge_option(
 ) -> OptionJudgment:
     """*option*, judged on each of *desiderata* (SHD-03-007).
 
-    Each state is the classifier's at *prefix* extended by *option*.  With
-    *consent*, the chance model holds the Case Owner's open or declined row
-    for a proposal (:func:`~.options.owner_row`), before the option and
-    after it, and a participant's answer to its Invite is an option; an
-    answer that is not the Case Owner's to the proposal leaves every
-    desideratum as it was.
+    Each state is the classifier's at *prefix* extended by *option*, with
+    the Case Owner's row from *consent* held (:func:`~.options.owner_row`).
 
     Raises:
         ValueError: *option* is not open from ``prefix.state``, or
             *desiderata* names a vendor the case does not hold.
     """
-    after, after_row = _after(prefix, option, consent)
+    after, after_row = option_after(prefix, option, consent)
     before_readings = desiderata_readings(prefix, owner_row(prefix, consent))
     after_readings = desiderata_readings(after, after_row)
     goals = []

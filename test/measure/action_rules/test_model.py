@@ -659,8 +659,8 @@ def test_a_coordinator_rule_matches_once_naming_the_matching_vendor() -> None:
 
 
 def test_equal_rules_hash_alike_and_a_changed_rule_differs() -> None:
-    """A rule's hash follows its fields, so the cached rule kind of a rule
-    is the kind of every rule equal to it."""
+    """A frozen rule's hash follows its fields, so the cached rule kind of a
+    rule is the kind of every rule equal to it."""
     rule = authored_rules()[0]
     copy = rule.model_copy()
     assert copy == rule

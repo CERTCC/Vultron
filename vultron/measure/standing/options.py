@@ -326,7 +326,8 @@ def answer_options(
     decline; none unless its row is ``INVITED``.
 
     Only an Invite asks for an answer: a row the case has not asked about,
-    or one already answered, has none listed (CM-18-001).
+    or one already answered, has none listed (CM-18-001), although
+    CM-18-003 lets a declined or timed-out row still agree.
     """
     if row is not EmbargoConsentState.INVITED:
         return ()

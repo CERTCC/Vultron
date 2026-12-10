@@ -109,6 +109,7 @@ At a proposal, it also holds the Case Owner's consent to that proposal.
 A **good practice** is a rule whose action changes no state that the chance model holds, at every position that its pattern matches.
 Monitoring for attacks is a good practice.
 A publication after the public is aware is a good practice, because only the first publication causes P.
+An answer to an embargo revision is a good practice, because the embargo in force stays whatever the Case Owner answers.
 A proposal of shorter terms while a proposal is open is a good practice, because it keeps the EM state.
 A good practice has a role, a reason and a pattern.
 The case shadow tool shows the good practices that match a vendor's position in one list with the open options of each participant.

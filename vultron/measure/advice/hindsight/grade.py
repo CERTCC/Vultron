@@ -293,17 +293,23 @@ def _consent_mark(
     """The mark of an entry that changes only embargo consent: graded goal
     by goal when it is its participant's own answer to an Invite open before
     it (#6677), and otherwise not graded."""
-    point = point_before() if answers else None
-    judged = None if point is None or point.gap else point.judged
-    taken = None if judged is None else _open_answer(answers, actor, judged)
-    if point is None or judged is None or taken is None:
-        if point is not None and point.gap is not None:
-            note = advice_gap(point.gap)
-        else:
-            note = CONSENT_ONLY
+
+    def not_graded(note: str) -> NarrativeMark:
         return NarrativeMark(
             log_index=log_index, mark=HindsightMark.NOT_GRADED, note=note
         )
+
+    if not answers:
+        return not_graded(CONSENT_ONLY)
+    point = point_before()
+    if point is not None and point.gap is not None:
+        return not_graded(advice_gap(point.gap))
+    if point is None or point.judged is None:
+        return not_graded(NO_ADVICE)
+    judged = point.judged
+    taken = _open_answer(answers, actor, judged)
+    if taken is None:
+        return not_graded(CONSENT_ONLY)
     listed = (s.option for s in point.options if ungraded_reason(s) is None)
     goals = point_goals(judged, taken, listed)
     return NarrativeMark(

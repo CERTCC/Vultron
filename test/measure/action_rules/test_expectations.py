@@ -70,6 +70,7 @@ from vultron.measure.action_rules.expectations import (
 )
 from vultron.measure.action_rules.walk import (
     consent_walk_points,
+    walk_consent,
     walk_position,
     walk_prefixes,
 )
@@ -274,6 +275,24 @@ def test_a_rise_inside_a_zone_does_not_pass_and_a_higher_zone_does() -> None:
 
 
 @pytest.mark.spec("SHD-05-003", "SHD-05-041")
+@pytest.mark.spec("SHD-05-045")
+def test_consent_points_are_only_at_a_proposal_and_hold_the_owners_row() -> (
+    None
+):
+    """The chance model holds the Case Owner's row only for a proposal of
+    an embargo not yet started (SHD-03-027), so every consent point is at EM
+    ``PROPOSED`` with the vendor invited, and asking for one elsewhere is
+    refused."""
+    points = consent_walk_points()
+    assert points
+    assert {prefix.state.em for prefix, _ in points} == {EM.PROPOSED}
+    for _, consent in points:
+        assert consent.owner_row() is EmbargoConsentState.INVITED
+    for em in EM.REVISE, EM.ACTIVE:
+        with pytest.raises(ValueError, match="only at EM"):
+            walk_consent(em)
+
+
 def test_a_pattern_that_reads_consent_is_undecided_at_a_walk() -> None:
     """A walk of the chance model holds no consent state, so an expectation
     whose pattern reads one is undecided there, says why, and fails no

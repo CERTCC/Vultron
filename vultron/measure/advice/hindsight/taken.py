@@ -156,6 +156,9 @@ class Machine(IntEnum):
     FIX_PATH = 1
     EMBARGO = 2
     REPORT = 3
+    CONSENT = 4
+    """A participant's embargo consent: an entry that changes only this is
+    graded by the recorded answer, never by :func:`first_changed`."""
 
 
 def machine_of(option: AllowedOption) -> Machine:
@@ -168,6 +171,8 @@ def machine_of(option: AllowedOption) -> Machine:
         )
     if isinstance(option, EMOption):
         return Machine.EMBARGO
+    if isinstance(option, PECOption):
+        return Machine.CONSENT
     return Machine.REPORT
 
 

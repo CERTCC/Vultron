@@ -24,9 +24,9 @@ SHD-05-040).
 
 The chance model holds each vendor's RM state and fix path, the case's
 ``pxa`` public state and its EM state (ADR-0182), and, for case advice, the
-consent row that a participant's answer to its own embargo Invite moves
-(#6677; :data:`~.model.SCORED_MACHINES`): a PEC option changes state
-wherever the case has terms to answer, a proposal or an embargo in force.
+Case Owner's consent row for a proposal (#6677;
+:data:`~.model.SCORED_MACHINES`): a PEC option changes state only at EM
+``PROPOSED``.
 An EM option that keeps the EM state, such as a counter-proposal while one
 is open, changes nothing it holds.
 
@@ -39,9 +39,10 @@ a rule's action is at one position.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Hashable, Iterable, Sequence
 from enum import StrEnum
 from functools import cache
+from typing import cast
 
 from vultron.core.states.cs import CS
 from vultron.core.states.cs_invariants import (
@@ -63,9 +64,7 @@ from vultron.measure.action_rules.model import (
     machine_of,
     trigger_of,
 )
-
-#: The EM states with terms a participant's consent row can answer.
-_TERMS_TO_ANSWER = frozenset({EM.PROPOSED, EM.ACTIVE, EM.REVISE})
+from vultron.measure.baselines.answers import HOLDING_EM
 
 NO_STATE_CHANGE = "the action changes no state here"
 """Why a rule whose action changes no state at a position has no option."""
@@ -129,10 +128,10 @@ def changes_state(rule: AuthoredRule, cs: CS, em: EM) -> bool:
     A CS option changes state where its event has not happened, forced next
     or not: the event moves the chance model's state either way.  An EM
     option changes state where one of its transitions from *em* leaves *em*;
-    an RM option always does.  A PEC option moves a consent row wherever
-    the case has terms to answer: an open proposal or an embargo in force
-    (EM ``PROPOSED``, ``ACTIVE`` or ``REVISE``).  An action of ``Actions``
-    that is no option never does.
+    an RM option always does.  A PEC option changes state only at EM
+    ``PROPOSED``, where the chance model holds the Case Owner's row
+    (:data:`~vultron.measure.baselines.answers.HOLDING_EM`, SHD-03-027).  An
+    action of ``Actions`` that is no option never does.
     """
     option = action_option(rule)
     if option is None:
@@ -146,7 +145,7 @@ def changes_state(rule: AuthoredRule, cs: CS, em: EM) -> bool:
     if machine is Machine.RM:
         return True
     if machine is Machine.PEC:
-        return em in _TERMS_TO_ANSWER
+        return em is HOLDING_EM
     event = CS_OPTION_EVENTS[option]
     named = isinstance(rule.action, str)
     return named or event not in cs_happened_events(cs)
@@ -158,7 +157,6 @@ def _pattern_states(rule: AuthoredRule) -> Iterable[tuple[CS, EM]]:
     return ((cs, em) for cs in CS if rule.pattern.matches_cs(cs) for em in ems)
 
 
-@cache
 def rule_kind(rule: AuthoredRule) -> RuleKind:
     """Whether *rule* is a good practice or an expectation (SHD-05-040).
 
@@ -170,6 +168,13 @@ def rule_kind(rule: AuthoredRule) -> RuleKind:
             at some state its pattern matches and none at another; split
             the rule by its CS part.
     """
+    # A frozen model hashes its fields, though the type checker cannot see it.
+    return _rule_kind(cast(Hashable, rule))
+
+
+@cache
+def _rule_kind(key: Hashable) -> RuleKind:
+    rule = cast(AuthoredRule, key)
     found = {changes_state(rule, cs, em) for cs, em in _pattern_states(rule)}
     if found == {True, False}:
         raise ValueError(

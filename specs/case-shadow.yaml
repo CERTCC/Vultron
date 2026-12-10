@@ -364,9 +364,10 @@ groups:
     rationale: >-
       An invitee's answer is a step the participant takes, so the advice
       weighs it as it weighs any other option. Only an open (`INVITED`) row
-      takes an answer, so an answered row lists none (CM-18-003). The answer
-      belongs to the participant whose row it is, so only that participant's
-      view lists it (SHD-03-019).
+      lists answers: changing an earlier answer, which CM-18-003 also allows,
+      answers no Invite, so it is not listed. The answer belongs to the
+      participant whose row it is, so only that participant's view lists it
+      (SHD-03-019).
     verification: >-
       `test/measure/advice/test_consent_options.py::test_each_invitee_answer_is_an_open_option_of_its_participant`
       asserts both answers of each open row, in the invitee's view only and
@@ -1567,9 +1568,8 @@ groups:
     - ADR-0235
     statement: >-
       An expectation with a PEC part MUST be checked at each valid position of
-      one vendor, holding every role, at which the vendor has an open row for
-      the walk's proposal, and at a revision also an agreed row for the
-      embargo in force.
+      one vendor, holding every role, at which an embargo is proposed and not
+      yet started, with the vendor's row for that proposal open.
     relationships:
     - rel_type: refines
       spec_id: SHD-05-041
@@ -1581,7 +1581,9 @@ groups:
     verification: >-
       `test/measure/action_rules/test_expectations.py::test_each_expectation_is_checked_at_every_valid_position_it_matches`
       asserts a rule with a PEC part is checked at each such position it
-      matches.
+      matches, and
+      `test/measure/action_rules/test_expectations.py::test_consent_points_are_only_at_a_proposal_and_hold_the_owners_row`
+      asserts every such position is at EM `PROPOSED` and none is elsewhere.
 - id: SHD-06
   title: Action Rules on the Page
   specs:

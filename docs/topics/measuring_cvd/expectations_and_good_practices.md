@@ -50,6 +50,7 @@ Good practices include:
 - monitoring for attacks;
 - a publication after the public is aware, because only the first publication makes the case public;
 - a detection published after the vul is public;
+- an answer to an embargo revision, because the embargo in force stays whatever the Case Owner answers;
 - a proposal of shorter terms while a proposal is open, because it keeps the EM state.
 
 Each good practice has a role that takes it, a reason, and a pattern over one vendor's position.
