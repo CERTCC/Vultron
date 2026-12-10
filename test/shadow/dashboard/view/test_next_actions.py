@@ -125,9 +125,13 @@ def test_the_rules_the_desiderata_cover_change_no_next_actions(
     already state them were expectations, so passing them back in as
     practices leaves each participant's list as it is (#7287)."""
     every = (*good_practices(), *(c.rule for c in covered_rules()))
-    assert view.participant_next_actions(
-        standing, participant, every
-    ) == view.participant_next_actions(standing, participant)
+    default = view.participant_next_actions(standing, participant)
+    assert any(e.kind == GOOD_PRACTICE for e in default), (
+        "no good practice is listed, so nothing could change"
+    )
+    assert view.participant_next_actions(standing, participant, every) == (
+        default
+    )
 
 
 @pytest.mark.spec("SHD-06-010")

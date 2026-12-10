@@ -33,6 +33,7 @@ from vultron.measure.action_rules import (
     AuthoredRule,
     CoveredRule,
     ExpectationResult,
+    MatchStatus,
     Outcome,
     RuleKind,
     RulePattern,
@@ -212,9 +213,19 @@ def test_the_covered_rules_change_no_next_actions() -> None:
     """With the covered rules passed back in as practices, every role's
     good practices at every valid position of one vendor are the same."""
     every = (*good_practices(), *(c.rule for c in covered_rules()))
-    for prefix in walk_prefixes():
-        position = walk_position(prefix)
+    positions = [walk_position(prefix) for prefix in walk_prefixes()]
+    for covered in covered_rules():
+        assert any(
+            covered.rule.pattern.match(p).status is MatchStatus.MATCHED
+            and any(covered.rule.may_take(role) for role in CVDRole)
+            for p in positions
+        ), (
+            f"{covered.rule.pattern.label} matches nowhere: nothing to leave out"
+        )
+    listed = False
+    for position in positions:
         for role in CVDRole:
-            assert matching_practices(
-                position, [role], every
-            ) == matching_practices(position, [role])
+            default = matching_practices(position, [role])
+            listed = listed or bool(default)
+            assert matching_practices(position, [role], every) == default
+    assert listed, "no role has a good practice anywhere: the test is vacuous"
