@@ -67,6 +67,7 @@ class LedgerEntryContext:
         exit_cause: dict[str, JsonValue] | None = None,
         bases: Iterable[PublicStateBasis] = (),
         reference_id: str | None = None,
+        offered_by: str | None = None,
     ) -> CaseEvent:
         """Build the event of *kind* this entry records."""
         labels = set(gaps)
@@ -91,6 +92,7 @@ class LedgerEntryContext:
             exit_cause=exit_cause,
             bases=list(bases),
             reference_id=reference_id,
+            offered_by=offered_by,
         )
 
     def public_state_event(

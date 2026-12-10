@@ -41,9 +41,19 @@ Its fix ready.  A vendor that also deploys adds its own deployment
 (:data:`DEPLOYER_OWN_COMPLETION_EVENTS`): the history reads a vendor's
 deployment only while it holds the Deployer role or none (CEH-04-004), and
 no walk ends before the model's ``D``, so a vendor that deploys nothing
-would break a goal holding ``D`` by every close.  #6918 adds its published
-fix.  Each needs the vendor's awareness, so no scope beyond its occurrence
-is needed: a vendor that does not know of the vul cannot reach one.
+would break a goal holding ``D`` by every close.  Each needs the vendor's
+awareness, so no scope beyond its occurrence is needed: a vendor that does
+not know of the vul cannot reach one.
+
+The walk's published fix (``Fpub``) is not here, though the path
+preference counts it for the vendor
+(:data:`~vultron.measure.preferences.ROLE_COMPLETION`).  ``Fpub`` is
+optional (CEH-12-002) and never keeps a walk going, so most walks never
+reach it, and an ordering scoped to its occurrence would lower this
+baseline and raise the weight that a case with no published fix earns by
+its absence.  Whether the walk holds it waits on how the measures credit
+an event that never occurs (Epic #7293).  No published mitigation or
+detection is here either: the walk names no publisher for them.
 """
 
 DEPLOYER_OWN_COMPLETION_EVENTS: tuple[Event, ...] = (

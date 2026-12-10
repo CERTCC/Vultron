@@ -166,6 +166,9 @@ class _Deriver:
     observed: ObservationKeeper = field(default_factory=ObservationKeeper)
     #: The defensive facts reached (ADR-0228).
     defense: DefensiveFacts = field(default_factory=DefensiveFacts)
+    #: The sender of each reference offer the CASE_MANAGER accepted, by
+    #: reference id (CEH-04-035).
+    accepted_offerers: dict[str, str] = field(default_factory=dict)
 
     # -- one entry -----------------------------------------------------
 
@@ -406,11 +409,55 @@ class _Deriver:
 
     def _on_reference_added(self, context: _Entry, reference: object) -> None:
         """An admitted case reference: the defensive facts it records
-        (CEH-04-029 to CEH-04-032)."""
-        events, problems = self.defense.reference(context, reference)
+        (CEH-04-029 to CEH-04-032), each naming who offered it
+        (CEH-04-035)."""
+        reference_id = (
+            actor_uri(reference) if isinstance(reference, Mapping) else None
+        )
+        offerer = (
+            None if reference_id is None else self._offerer_of(reference_id)
+        )
+        events, problems = self.defense.reference(context, reference, offerer)
         for problem in problems:
             self._unreadable(context.log_index, problem)
         self.events.extend(events)
+
+    def _on_reference_offer_accepted(
+        self, context: _Entry, offer: object
+    ) -> None:
+        """The CASE_MANAGER accepted a reference offer: keep its sender for
+        the reference it carries (CM-34-004, CEH-04-035)."""
+        if not isinstance(offer, Mapping):
+            return
+        offerer = actor_uri(offer.get("actor"))
+        add = offer.get("object")
+        reference = add.get("object") if isinstance(add, Mapping) else None
+        reference_id = actor_uri(reference)
+        if offerer is not None and reference_id is not None:
+            self.accepted_offerers[reference_id] = offerer
+
+    def _offerer_of(self, reference_id: str) -> str | None:
+        """The participant that brought *reference_id* to the case.
+
+        The sender of the latest offer of it the CASE_MANAGER accepted;
+        else the reporter of the first status whose public-state evidence
+        holds it, which the CASE_MANAGER lifts (CM-34-013); else ``None``.
+        A CASE_MANAGER relaying a status is no offerer.
+        """
+        offerer = self.accepted_offerers.get(reference_id)
+        if offerer is not None:
+            return offerer
+        for observation in self.observed.observations:
+            basis = observation.basis
+            reporter = observation.reporter
+            if (
+                basis is not None
+                and reporter is not None
+                and reporter not in self.case_managers
+                and any(e.id_ == reference_id for e in basis.evidence)
+            ):
+                return reporter
+        return None
 
     def _on_stub_accept(self, context: _Entry, invite: object) -> None:
         invitee = case_invitee(invite) or context.actor
@@ -975,6 +1022,7 @@ _ACT_HANDLERS: dict[MessageSemantics, _Handler] = {
     MessageSemantics.REJECT_INVITE_TO_EMBARGO_ON_CASE: _Deriver._on_embargo_reply,
     MessageSemantics.CLOSE_CASE: _Deriver._on_close,
     MessageSemantics.ADD_CASE_REFERENCE_TO_CASE: _Deriver._on_reference_added,
+    MessageSemantics.ACCEPT_CASE_REFERENCE_OFFER: _Deriver._on_reference_offer_accepted,
 }
 
 

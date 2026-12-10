@@ -93,6 +93,8 @@ A vendor's fix implies its awareness, so an awareness that the history does not 
 
 Only the completion events that the history contains, or that an event it contains implies, count.
 A vendor that closes an invalid report has no fix, and no fix comes later, so the close breaks nothing.
+The published fix is a completion event of the vendor's close as a path preference ([Each report closure](#each-report-closure-against-the-closers-completion-events)), but not of $\evF_i \prec \evC_i$.
+Most chance walks never publish a fix, so a goal that counted the published fix only where it occurs would give a case with no published fix a larger weight for that absence.
 A report that is never closed breaks nothing either.
 A service-level expectation can judge a case that is left open ([#6717](https://github.com/CERTCC/Vultron/issues/6717)).
 
@@ -118,11 +120,18 @@ A participant that holds several roles takes the union of their sets, so a vendo
 
 | Closer | Completion events |
 |---|---|
-| Vendor | its fix ready, public awareness, the embargo exit |
+| Vendor | its fix ready, the published fix, public awareness, the embargo exit |
 | Deployer | its own deployment, the embargo exit |
 | Reporter | every vendor aware, public awareness, the embargo exit |
-| Coordinator | every completion event in the case |
-| Any other participant | the embargo exit |
+| Coordinator | every completion event in the case, each publication included |
+| Any participant | each mitigation or detection it published, the embargo exit |
+
+A published fix is the case's first public fix for a vul that is public.
+The history records one for the case and does not say whose fix it is, so it counts for every Vendor.
+A mitigation or a detection can come from any participant, so each one counts for the participant that published it.
+The publisher is the participant that brought the reference to the case: the sender of the reference offer that the CASE_MANAGER accepted, or the reporter of the status whose evidence held the reference.
+A mitigation or detection that the CASE_MANAGER added on its own has no publisher, and only a Coordinator waits for it.
+Like every completion event, a publication counts only when the history contains it, so a mitigation that was never needed breaks nothing.
 
 The embargo exit is the end of the embargo in force at the close.
 A participant that closes while an embargo is active breaks the goal when the embargo ends, even when it announced its close as RMB-14-003 asks.
@@ -193,7 +202,6 @@ A two-party case has one reporter and one vendor.
 
 ## Planned
 
-- [#6918](https://github.com/CERTCC/Vultron/issues/6918): a published fix, mitigation or detection becomes a completion event.
 - [#6919](https://github.com/CERTCC/Vultron/issues/6919): the close rules claim that a close breaks no goal.
 
 ---
@@ -205,7 +213,7 @@ A two-party case has one reporter and one vendor.
 | Ordering desiderata | Report acceptance before the vendor's fix, every vendor aware before any fix is ready (contested), and the vendor's close after its completion events |
 | Path preferences | Each report closure against the closer's completion events |
 | Timing | Case duration, time open after disclosure, Invites timed out at close, transfer latency, and the process-health counts |
-| Planned | Publication events as completion events, and the close rules' claim |
+| Planned | The close rules' claim |
 
 ---
 

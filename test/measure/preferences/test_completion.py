@@ -494,3 +494,155 @@ def test_an_implied_event_recorded_earlier_is_read_where_recorded() -> None:
         _event(3, CSEvent.F, _OTHER_VENDOR),
     )
     assert _broken_by(history, _REPORTER) == []
+
+
+# ---------------------------------------------------------------------------
+# The publication events (#6918)
+# ---------------------------------------------------------------------------
+
+
+def _published(
+    index: int, kind: EventKind, offered_by: str | None = None
+) -> CaseEvent:
+    """A defensive fact read from an admitted reference, which
+    *offered_by* brought to the case."""
+    return CaseEvent(
+        kind=kind,
+        semantic_type=MessageSemantics.ADD_CASE_REFERENCE_TO_CASE,
+        log_index=index,
+        committed_at=_START + timedelta(seconds=index),
+        reference_id=f"urn:uuid:ref-{index}",
+        offered_by=offered_by,
+    )
+
+
+@pytest.mark.spec("CEH-13-002")
+def test_a_vendor_close_before_its_fix_is_published_breaks_the_goal() -> None:
+    history = _history(
+        *_vendor_to_fix(),
+        _event(5, CSEvent.P),
+        _closed(6, _VENDOR),
+        _published(7, _K.FIX_PUBLISHED, _VENDOR),
+    )
+    (found,) = _judged(history, _VENDOR).breaks
+    assert found.kind is _C.FIX_PUBLISHED
+    assert found.participant is None
+
+
+@pytest.mark.spec("CEH-13-002")
+def test_a_published_fix_is_the_vendors_whoever_offered_its_reference() -> (
+    None
+):
+    """The history names one published fix per case and not whose fix it
+    is, so a reporter's link to the patch counts for the vendor."""
+    history = _history(
+        *_vendor_to_fix(),
+        _event(5, CSEvent.P),
+        _closed(6, _VENDOR),
+        _published(7, _K.FIX_PUBLISHED, _REPORTER),
+    )
+    assert _broken_by(history, _VENDOR) == [_C.FIX_PUBLISHED]
+
+
+@pytest.mark.spec("CEH-13-002")
+def test_a_close_where_no_mitigation_was_ever_published_meets_the_goal() -> (
+    None
+):
+    """A mitigation that was never needed breaks nothing (ADR-0229)."""
+    history = _history(
+        *_vendor_to_fix(),
+        _event(5, CSEvent.P),
+        _published(6, _K.FIX_PUBLISHED, _VENDOR),
+        _closed(7, _VENDOR),
+    )
+    assert _judged(history, _VENDOR).breaks == []
+
+
+@pytest.mark.spec("CEH-13-002")
+def test_a_vendor_close_after_its_fix_is_published_meets_the_goal() -> None:
+    history = _history(
+        *_vendor_to_fix(),
+        _event(5, CSEvent.P),
+        _published(6, _K.FIX_PUBLISHED, _REPORTER),
+        _closed(7, _VENDOR),
+    )
+    assert _judged(history, _VENDOR).breaks == []
+
+
+@pytest.mark.spec("CEH-13-002")
+@pytest.mark.parametrize(
+    ("fact", "kind"),
+    [
+        (_K.MITIGATION_PUBLISHED, _C.MITIGATION_PUBLISHED),
+        (_K.DETECTION_PUBLISHED, _C.DETECTION_PUBLISHED),
+    ],
+    ids=["mitigation", "detection"],
+)
+@pytest.mark.parametrize(
+    "closer", [_VENDOR, _DEPLOYER, _REPORTER], ids=lambda c: c.rsplit("/")[-1]
+)
+def test_a_published_mitigation_or_detection_is_its_publishers(
+    closer: str, fact: EventKind, kind: CompletionEventKind
+) -> None:
+    """Whatever its roles, a closer is judged against the mitigation or
+    detection it published, and not against another participant's."""
+    own = _history(_closed(2, closer), _published(3, fact, closer))
+    (found,) = _judged(own, closer).breaks
+    assert (found.kind, found.participant) == (kind, closer)
+    other = _history(_closed(2, closer), _published(3, fact, _OTHER_VENDOR))
+    assert _broken_by(other, closer) == []
+
+
+def test_a_publication_with_no_known_publisher_is_no_closers_own() -> None:
+    history = _history(
+        _closed(2, _REPORTER), _published(3, _K.MITIGATION_PUBLISHED)
+    )
+    assert _broken_by(history, _REPORTER) == []
+
+
+@pytest.mark.spec("CEH-13-002")
+def test_a_coordinator_waits_for_every_publication_in_the_case() -> None:
+    history = _history(
+        _closed(2, _COORDINATOR),
+        _published(3, _K.MITIGATION_PUBLISHED, _VENDOR),
+        _published(4, _K.DETECTION_PUBLISHED),
+        _published(5, _K.FIX_PUBLISHED, _REPORTER),
+    )
+    found = _judged(history, _COORDINATOR).breaks
+    assert [(b.kind, b.participant) for b in found] == [
+        (_C.MITIGATION_PUBLISHED, _VENDOR),
+        (_C.DETECTION_PUBLISHED, None),
+        (_C.FIX_PUBLISHED, None),
+    ]
+
+
+@pytest.mark.spec("CEH-13-002")
+def test_only_a_vendor_and_a_coordinator_wait_for_the_published_fix() -> None:
+    history = _history(
+        _closed(2, _DEPLOYER),
+        _closed(2, _REPORTER),
+        _published(3, _K.FIX_PUBLISHED, _VENDOR),
+    )
+    assert _broken_by(history, _DEPLOYER) == []
+    assert _broken_by(history, _REPORTER) == []
+
+
+def test_a_coordinators_own_publication_is_held_once() -> None:
+    """A Coordinator waits for every participant's mitigation, its own
+    among them, so its set holds the kind once."""
+    kinds = completion_kinds(("COORDINATOR",))
+    mitigation = [k for k in kinds if k[0] is _C.MITIGATION_PUBLISHED]
+    assert len(mitigation) == 1
+    history = _history(
+        _closed(2, _COORDINATOR),
+        _published(3, _K.MITIGATION_PUBLISHED, _COORDINATOR),
+    )
+    assert _broken_by(history, _COORDINATOR) == [_C.MITIGATION_PUBLISHED]
+
+
+def test_a_publication_before_the_close_breaks_nothing() -> None:
+    history = _history(
+        _published(1, _K.MITIGATION_PUBLISHED, _VENDOR),
+        _closed(2, _VENDOR),
+    )
+    assert _broken_by(history, _VENDOR) == []
