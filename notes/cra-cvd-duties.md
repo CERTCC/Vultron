@@ -468,9 +468,11 @@ they file are Ideas under Epic #7268.
   with P; a missing one at close is a miss. Maintainer, 2026-12-10: "I think the fix
   published mapping is correct". The fact is case-level and names no vendor, so a
   case with several vendors cannot be judged per vendor until it does (#6909).
-- **I-25: the final report's 14 days start at the later of F and the vendor's
-  awareness of A.** No source addresses F ≺ A by more than 14 days; the profile states
-  this reading so a CVD program can set another.
+- **I-25: the final report's 14 days start at the later of F (or mitigation available)
+  and the vendor's awareness of A.** No source addresses F ≺ A by more than 14 days.
+  Reason (maintainer, 2026-12-10): "if you didn't know attacks were happening until >14
+  days after fix ready/fix public, then you couldn't possibly ever meet the
+  requirement".
 - **I-22: an upper limit on F to publication belongs to a CVD program's own profile.**
   The desiderata keep rewarding any positive margin. The CRA gives no number, and the
   CRA profile invents none (#7248), so it has no entry; a program states its limit in

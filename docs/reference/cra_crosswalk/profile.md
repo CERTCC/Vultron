@@ -72,7 +72,7 @@ A fix can be ready more than 14 days before the vendor learns of attacks.
 A literal reading then puts the deadline before the vendor's obligation to report existed.
 No source read for this crosswalk addresses the case.
 This profile starts the 14 days at the later of the fix and the vendor's awareness of attacks, so the final report is due 14 days after the vendor becomes aware.
-A CVD program that reads the text otherwise can set another start.
+Any earlier start would set a deadline that a vendor who learned of the attacks more than 14 days after the fix could never meet.
 
 ---
 
