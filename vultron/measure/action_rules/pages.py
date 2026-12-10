@@ -17,8 +17,8 @@
 the current case advice and the authored table:
 
 * :data:`GENERATED_RULES` — the generated action rules and the conditional
-  verdicts, for the superseded-history page
-  ``docs/research/action_rules_against_option_bands.md``;
+  verdicts, for the measuring-CVD superseded-history page
+  ``action_rules_against_option_bands.md``;
 * :data:`COMPARISON` — the comparison of the authored rules at every valid
   position of one vendor, rule by rule, for the same page;
 * :data:`EXPECTATIONS` — each expectation's result at every valid position

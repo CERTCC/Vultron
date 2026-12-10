@@ -48,10 +48,6 @@ If this is your first visit, start from the [home page](index.md) instead: it se
 - [Architecture](reference/specs/architecture.md) — The architecture requirements of the reference implementation: structure that carries over to other languages but that Vultron compliance does not require.
 - [User Stories](reference/user_stories/index.md) — Requirements captured as user stories.
 
-## Research
-
-- [Superseded: Action Rules Against Option Bands](research/action_rules_against_option_bands.md) — The superseded comparison of the authored action rules with the action rules generated from option bands, kept as history until the bands are removed.
-
 ## Project
 
 - [Versioning](reference/versioning.md) — The release versioning scheme for the Vultron repository.

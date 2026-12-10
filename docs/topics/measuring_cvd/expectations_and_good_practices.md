@@ -34,8 +34,8 @@ It holds no state for a vendor's consent to an embargo.
 - An **expectation** is a rule whose action changes a state that the chance model holds, at every position that its pattern matches.
 
 The kind is read from the rule alone: from every state that its pattern can match, not from a walk of the model.
-A rule that would be both kinds is split by its case-state part.
-For example, a publication rule that matches positions before and after public awareness becomes two rules, one of each kind.
+The code refuses a rule that would be both kinds, so the authored table splits such a rule by its case-state part.
+For example, a publication rule that matches positions before and after public awareness is two rules in the table, one of each kind.
 
 A good practice or an expectation suggests an action and never forbids one.
 A person can take any open option.
@@ -45,7 +45,7 @@ A person can take any open option.
 ## Good practices
 
 A good practice is an action that the model cannot see, because it changes nothing that the chance model holds.
-These actions are good practices:
+Good practices include:
 
 - monitoring for attacks;
 - a publication after the public is aware, because only the first publication makes the case public;
@@ -72,7 +72,8 @@ A test checks the claim at every valid position of one vendor that the pattern m
 The check uses the goal-by-goal judgment of case advice:
 
 - It checks only the named desiderata that are in play at the position.
-  A desideratum that is already met or broken cannot change, so the check shows it as settled.
+  A named desideratum that is not in play there is settled: met, broken, no longer applies, unknown or not scored.
+  An option cannot change a settled desideratum, so the check shows it as settled and does not check it.
 - The check passes when the option meets each such desideratum, or puts it in a higher likelihood zone.
   A rise inside one zone shows only as its `+` mark, and it does not count.
 
@@ -103,7 +104,8 @@ The comparison resolves nothing, and it changes neither the rules nor the chance
 A failed expectation fails the test suite, unless its rule cites an open issue for the blind spot there.
 So a change that breaks a sound expectation shows in its own pull request.
 A cited failure keeps the test suite green and stays visible on this page, with its issue.
-Closing the issue removes it from the list of open blind spots, so every rule that still cites it fails again.
+Closing the issue means removing it from the code's list of open blind spots.
+A rule that still cites it is then refused when the authored table loads, so the test suite fails until someone corrects the rule.
 
 The embargo rules cite one blind spot.
 The chance model cannot see that an active embargo protects a fix deployed before the vul is public ([#7245](https://github.com/CERTCC/Vultron/issues/7245){:target="_blank"}).
@@ -120,8 +122,9 @@ At each position that its pattern matches, an expectation has one of these resul
   A failure fails the test suite.
 - **Failed at a blind spot**: the same, but the rule cites an open issue for a blind spot of the chance model.
   The test suite passes, and the failure stays on this page.
-- **Not checked**: the step happens anyway, the chance model holds no step for the option, the rule names no desideratum, or each named desideratum is already met or broken.
+- **Not checked**: the step happens anyway, the action changes no state here, the state machines allow no such option here, the chance model holds no step for the option, the rule names no desideratum, the rule names the terms goal, or each named desideratum is already settled.
 - **Undecided**: the pattern reads a state that the position does not hold.
+- **No valid position of one vendor matches it**: the pattern matches no position of the one-vendor model, so nothing is checked.
 
 A **forced** step is one that the state model takes next whatever anyone does, such as the public becoming aware beside a public exploit.
 No participant chooses it, so an expectation whose action is a forced step is not checked there.
@@ -141,7 +144,7 @@ Nobody edits the tables by hand.
 
 An earlier design compared each authored rule with action rules generated from option bands ([ADR-0216](../../adr/archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)).
 ADR-0235 supersedes it: an expectation is now a test against the goal-by-goal judgment, and a good practice joins the list of next actions.
-[Action Rules Against Option Bands](../../research/action_rules_against_option_bands.md) keeps the superseded comparison as history, until the bands are removed.
+[Action Rules Against Option Bands](action_rules_against_option_bands.md) keeps the superseded comparison as history, until the bands are removed.
 
 ---
 

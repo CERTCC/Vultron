@@ -135,7 +135,7 @@ The two options are then a **trade-off**, and the advice shows what each one giv
 The advice never resolves a trade-off in silence: the person who decides does that.
 
 The order puts "met" above every in-play zone.
-So an outcome that an option secures now is worth more than one that is only still possible.
+So a desideratum that an option meets now is worth more than one that is only still possible.
 The advice prefers an option that keeps good outcomes possible over one that closes them, but it never hides what the first option leaves at risk.
 
 ---
@@ -144,13 +144,17 @@ The advice prefers an option that keeps good outcomes possible over one that clo
 
 The advice shows the open options in four groups, in this order:
 
-1. **No harm**: options that no option beats, which meet or improve the odds of at least one desideratum, break none, and raise the risk to none.
-2. **Trade-offs**: options that no option beats, which gain on some desiderata and give up others.
-3. **Neutral**: **neutral options**, which no option beats and which leave every desideratum in its state and zone.
+1. **No harm**: options that no listed option beats, which meet or improve the odds of at least one desideratum, break none, and raise the risk to none.
+2. **Trade-offs**: every other option that no listed option beats and that is not neutral.
+   Most of these gain on some desiderata and give up others.
+3. **Neutral**: **neutral options**, which no listed option beats and which leave every desideratum in its state and zone.
    A neutral option changes nothing that the advice judges, but it still changes the case.
    Its marks inside a zone still show, and it is not a no-harm option.
-4. **Beaten**: options that another open option beats.
+4. **Beaten**: options that another listed option beats.
    Each one names every option that beats it, and the desiderata on which that option does better.
+
+The advice compares only the options that the view lists ([Whose options a view lists](#whose-options-a-view-lists)).
+In the whole-case view, that is every open option.
 
 The no-harm test reads zones, as the comparison does.
 A rise or fall inside a zone is neither a gain nor a harm.
@@ -179,9 +183,9 @@ Its desiderata stay unlikely, and its list of what has to go right names who mus
 
 ---
 
-## An example: secure four vendors now, or hold out for all five
+## An example: four vendors now, or all five later
 
-This example is the one that ADR-0235 starts from.
+This example is based on the one in ADR-0235.
 A case has five vendors and an active embargo.
 Four vendors have a fix ready and deployed, and vendor 5 has no fix yet.
 Nobody has published the vul or an exploit.
@@ -190,7 +194,8 @@ Nobody has published the vul or an exploit.
 
 - It meets $\evP \prec \evX$ and $\evP \prec \evA$ for every vendor, so the public gets its warning before any exploit or attack.
 - It breaks vendor 5's $\evF_i \prec \evP$ and $\evD_i \prec \evP$, so vendor 5's users get no fix before the public knows.
-- It ends the embargo early, so it also breaks $\evExOwn \prec \evP$.
+- It ends the embargo early, so it breaks $\evExOwn \prec \evP$, $\evExOwn \prec \evX$ and $\evExOwn \prec \evA$.
+- Vendor 5's $\evF_i \prec \evExOwn$ no longer applies, because no embargo can now end on its own terms.
 
 **Hold out for all five** is not one step.
 It is the choice not to publish while vendor 5 works on its fix: the coordinator keeps or extends the embargo, and vendor 5 makes its fix ready.
@@ -204,11 +209,12 @@ Neither publication nor an extension beats the other.
 Publication is better on the warning desiderata, which it meets, and the extension is better on vendor 5's fix desiderata, which it keeps in play.
 So the advice shows publication as a trade-off, with what it gives up.
 After an extension, the list of what has to go right names vendor 5's fix as an event that only vendor 5 controls.
-The coordinator's view also shows "Ask Vendor 5 to take that action: Fix Ready (Vendor 5)", with vendor 5's fix desiderata at stake.
+The coordinator's view also shows an ask entry such as "Ask Vendor 5 to take that action: Fix Ready (Vendor 5).  At stake: Fix Ready before Public Awareness (Vendor 5); …".
+The tool names each participant by its display name.
 A sum over the vendors would hide the loss of publication inside a large gain, and it could not show what holding out leaves at risk.
 
 The chance model has no clock, so an extension changes no likelihood and gains on nothing ([#6893](https://github.com/CERTCC/Vultron/issues/6893){:target="_blank"}).
-So the advice shows the extension after publication: as a neutral option, or as a beaten option when another open option, such as vendor 5's fix, beats it.
+So the advice shows the extension after publication: as a neutral option, or as a beaten option when another listed option beats it, such as a notice to a vendor that is not yet aware.
 [Goal-by-Goal Advice Against the Pathology Cases](../../research/goal_by_goal_pathologies.md#what-the-comparison-fails) records this as a known failure of the comparison.
 
 ---

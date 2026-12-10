@@ -69,6 +69,7 @@ The record of the spike that tested option bands is on the Research tab, at [Opt
 - [Open Questions](open_questions.md) — What measuring CVD still leaves open, from transition probabilities and the order of histories to fairness across vendors.
 - [Chance Values for Path Preferences](path_preference_chance.md) — A spike that adds embargo Invites, their answers, and joining to the indifference walk, and finds which path preferences get a chance value.
 - [Can a Chance Model See an Embargo's Protection?](embargo_protection_chance.md) — A spike that asks if a chance model can show that an active embargo protects the fix desiderata, and finds that a chance baseline cannot.
+- [Superseded: Action Rules Against Option Bands](action_rules_against_option_bands.md) — The superseded comparison of the authored action rules with the action rules generated from option bands, kept as history until the bands are removed.
 - [Origins: the 2021 Model](origins/index.md) — The 2021 model as its report wrote it: six events, the histories they allow, and a skill measure against chance, with the 2022 reward criteria.
 
 <!-- END GENERATED SECTION CONTENTS -->
