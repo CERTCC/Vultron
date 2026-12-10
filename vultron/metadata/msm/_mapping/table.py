@@ -22,6 +22,10 @@ from typing import Annotated, Final, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from vultron.core.models.events.base import MessageSemantics
+from vultron.core.states.machine_tables import (
+    ProtocolMachine,
+    machine_table,
+)
 from vultron.metadata.base import repo_root
 from vultron.metadata.file_loading import (
     display_path,
@@ -34,8 +38,10 @@ from vultron.metadata.msm._mapping.status import MappingStatus
 from vultron.primitives import NonEmptyString
 from vultron.semantic_registry._occasion import (
     ANCHOR_PATTERN,
+    DeclaredTransition,
     MessagePage,
     ProtocolShorthand,
+    WhoseState,
 )
 
 # ---------------------------------------------------------------------------
@@ -50,8 +56,9 @@ OCCASION_TABLE_PATH: Path = Path(__file__).parent.with_name("occasions.yaml")
 #: The occasion table's format version, written into the file from the start
 #: so that a later reader can tell the shapes apart.  Version 2 replaced each
 #: row's declared ``howto`` link with the derived ``seen_in`` pages (#4432);
-#: version 3 added each row's derived ``send_to`` (#4438).
-OCCASION_TABLE_FORMAT_VERSION: Final = 3
+#: version 3 added each row's derived ``send_to`` (#4438); version 4 added
+#: each row's declared ``transitions`` (ADR-0162, #5260).
+OCCASION_TABLE_FORMAT_VERSION: Final = 4
 
 
 _ANCHOR = Annotated[str, Field(pattern=ANCHOR_PATTERN)]
@@ -72,6 +79,42 @@ class PageLink(BaseModel):
 
     path: NonEmptyString
     title: NonEmptyString
+
+
+class TransitionRow(BaseModel):
+    """One transition an occasion declares, as the table records it.
+
+    Attributes:
+        machine: The state machine that moves.
+        trigger: The machine's trigger, as its enum value, e.g.
+            ``"validate"``.
+        whose: Whose state moves: the sender's, the receiver's or the case's
+            (MSM-08-013).
+    """
+
+    model_config = _RECORD
+
+    machine: ProtocolMachine
+    trigger: NonEmptyString
+    whose: WhoseState
+
+    @model_validator(mode="after")
+    def _trigger_is_the_machines(self) -> TransitionRow:
+        enum = machine_table(self.machine).trigger_enum
+        if self.trigger not in {t.value for t in enum}:
+            raise ValueError(
+                f"{self.trigger!r} is not a {enum.__name__} value (MSM-08-012)"
+            )
+        return self
+
+    @classmethod
+    def of(cls, declared: DeclaredTransition) -> TransitionRow:
+        """The row recording *declared*."""
+        return cls(
+            machine=declared.machine,
+            trigger=declared.trigger.value,
+            whose=declared.whose,
+        )
 
 
 class OccasionRow(BaseModel):
@@ -96,6 +139,8 @@ class OccasionRow(BaseModel):
             the occasion, derived from their include directives, in path
             order.
         example: The ``vocab_examples`` function that builds its example.
+        transitions: The state-machine moves the occasion declares, in
+            declaration order (ADR-0162, MSM-08-012).
     """
 
     model_config = _RECORD
@@ -114,6 +159,7 @@ class OccasionRow(BaseModel):
     notes: NonEmptyString | None = None
     seen_in: tuple[PageLink, ...] = ()
     example: NonEmptyString
+    transitions: tuple[TransitionRow, ...] = ()
 
 
 class OccasionGroup(BaseModel):
@@ -144,7 +190,7 @@ class OccasionTable(BaseModel):
 
     model_config = _RECORD
 
-    format_version: Literal[3]
+    format_version: Literal[4]
     groups: tuple[OccasionGroup, ...] = Field(min_length=1)
 
     @model_validator(mode="after")

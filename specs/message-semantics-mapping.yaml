@@ -3085,9 +3085,9 @@ groups:
       replication, an acknowledgment or an error, declares none.
     verification: >-
       A unit test asserts that every declared trigger is a member of its machine's
-      trigger enum and appears in that machine's statechart (SM-11-001), and that an
-      occasion with an RM, EM or CS shorthand other than an acknowledgment or an error
-      declares a transition.
+      trigger enum and moves a row of that machine's core transition table, which the
+      statechart is generated from (SM-11-001), and that an occasion with an RM, EM or
+      CS shorthand other than an acknowledgment or an error declares a transition.
     adr:
     - ADR-0162
   - id: MSM-08-013

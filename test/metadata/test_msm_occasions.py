@@ -34,6 +34,7 @@ from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.states.cs import CS_pxa, CS_vf
 from vultron.core.states.em import EM
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
+from vultron.core.states.machine_tables import ProtocolMachine
 from vultron.metadata.base import excluded_docs_spec, mkdocs_config
 from vultron.metadata.file_loading import MetadataLoadError
 from vultron.metadata.msm import occasions as gen
@@ -42,6 +43,7 @@ from vultron.metadata.msm._mapping import (
     MappingStatus,
     OccasionTable,
     PageLink,
+    TransitionRow,
     distinguished_by,
     load_occasion_table,
     section_heading,
@@ -61,6 +63,7 @@ from vultron.semantic_registry._occasion import (
     ProtocolShorthand,
     SenderStanding,
     StateContext,
+    WhoseState,
 )
 
 _ROOT = Path(__file__).parents[2]
@@ -145,9 +148,42 @@ def test_committed_yaml_loads_and_equals_a_fresh_derivation(
     assert load_occasion_table() == table
 
 
+@pytest.mark.spec("MSM-08-012")
+def test_each_row_records_its_occasions_declared_transitions(
+    table: OccasionTable,
+) -> None:
+    rows = {
+        row.anchor: row for group in table.groups for row in group.occasions
+    }
+    occasions = [o for entry in SEMANTIC_REGISTRY for o in entry.occasions]
+
+    assert {o.anchor for o in occasions} >= rows.keys()
+    for occasion in occasions:
+        if occasion.anchor in rows:
+            assert rows[occasion.anchor].transitions == tuple(
+                TransitionRow.of(t) for t in occasion.transitions
+            )
+    assert rows["report-valid"].transitions == (
+        TransitionRow(
+            machine=ProtocolMachine.RM,
+            trigger="validate",
+            whose=WhoseState.SENDER,
+        ),
+    )
+
+
+@pytest.mark.spec("MSM-08-012")
+def test_a_transition_row_refuses_a_trigger_its_machine_lacks() -> None:
+    # "accept" is an RM and an EM trigger; "agree" is PEC's alone.
+    with pytest.raises(ValueError, match="not a EM_Trigger value"):
+        TransitionRow(
+            machine=ProtocolMachine.EM, trigger="agree", whose=WhoseState.CASE
+        )
+
+
 def test_committed_yaml_carries_its_format_version() -> None:
     data = yaml.safe_load(OCCASION_TABLE_PATH.read_text(encoding="utf-8"))
-    assert data["format_version"] == 3
+    assert data["format_version"] == 4
 
 
 @pytest.mark.spec("MSM-08-001")
@@ -353,7 +389,7 @@ def test_loader_names_line_and_column_of_a_fault_deep_in_the_table(
 @pytest.mark.spec("MS-17-001")
 def test_loader_names_the_key_line_of_a_schema_error(tmp_path: Path) -> None:
     path = tmp_path / "occasions.yaml"
-    path.write_text("# header\nformat_version: 4\ngroups: []\n")
+    path.write_text("# header\nformat_version: 5\ngroups: []\n")
 
     with pytest.raises(MetadataLoadError) as exc:
         load_occasion_table(path, root=tmp_path)

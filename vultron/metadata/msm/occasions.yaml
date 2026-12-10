@@ -1,7 +1,7 @@
 # The occasion table, generated from SEMANTIC_REGISTRY (ADR-0128).
 # Do not edit: edit the occasions and run `uv run msm-occasions --write`.
 # Internal; not a published interface (#2959).
-format_version: 3
+format_version: 4
 groups:
 - page: rm
   title: Report
@@ -21,6 +21,7 @@ groups:
     - path: howto/activitypub/activities/report_vulnerability.md
       title: How to Report a Vulnerability
     example: create_report
+    transitions: []
   - anchor: report-submission
     heading: Report Submission (RS)
     when: a Reporter submits a vulnerability report to a Vendor or Coordinator
@@ -36,6 +37,10 @@ groups:
     - path: howto/activitypub/activities/report_vulnerability.md
       title: How to Report a Vulnerability
     example: submit_report
+    transitions:
+    - machine: RM
+      trigger: receive
+      whose: receiver
   - anchor: report-acknowledgment
     heading: Report Acknowledgment (RK)
     when: a report receiver has received a submitted report
@@ -53,6 +58,7 @@ groups:
     - path: howto/activitypub/activities/report_vulnerability.md
       title: How to Report a Vulnerability
     example: read_report
+    transitions: []
   - anchor: report-valid
     heading: Validate report
     when: a report receiver judges the report valid
@@ -67,6 +73,10 @@ groups:
     - path: howto/activitypub/activities/report_vulnerability.md
       title: How to Report a Vulnerability
     example: validate_report
+    transitions:
+    - machine: RM
+      trigger: validate
+      whose: sender
   - anchor: report-invalid
     heading: Invalidate report
     when: a report receiver judges the report invalid
@@ -81,6 +91,10 @@ groups:
     - path: howto/activitypub/activities/report_vulnerability.md
       title: How to Report a Vulnerability
     example: invalidate_report
+    transitions:
+    - machine: RM
+      trigger: invalidate
+      whose: sender
   - anchor: report-closed
     heading: Close report
     when: a report receiver closes a report no case holds
@@ -99,6 +113,10 @@ groups:
     - path: howto/activitypub/activities/report_vulnerability.md
       title: How to Report a Vulnerability
     example: close_report
+    transitions:
+    - machine: RM
+      trigger: close
+      whose: sender
   - anchor: report-accepted
     heading: Report/Case Accepted (RA)
     when: a Participant accepts the case for further action
@@ -114,6 +132,10 @@ groups:
     - path: howto/activitypub/activities/manage_case.md
       title: How to Advance a Case Through Report Management
     example: engage_case
+    transitions:
+    - machine: RM
+      trigger: accept
+      whose: sender
   - anchor: report-deferred
     heading: Report/Case Deferred (RD)
     when: a Participant defers further action on the case
@@ -129,6 +151,10 @@ groups:
     - path: howto/activitypub/activities/manage_case.md
       title: How to Advance a Case Through Report Management
     example: defer_case
+    transitions:
+    - machine: RM
+      trigger: defer
+      whose: sender
 - page: case_proposal
   title: Case proposal
   mechanics: false
@@ -145,6 +171,7 @@ groups:
       case exists yet.
     seen_in: []
     example: create_case_proposal
+    transitions: []
   - anchor: accept-case-proposal
     heading: Accept case proposal
     when: a Case Actor Service agrees to open the proposed case
@@ -157,6 +184,7 @@ groups:
       be opened for its report.
     seen_in: []
     example: accept_case_proposal
+    transitions: []
   - anchor: reject-case-proposal
     heading: Reject case proposal
     when: a Case Actor Service declines to open the proposed case
@@ -168,6 +196,7 @@ groups:
     description: Rejects the case proposal. No case is opened.
     seen_in: []
     example: reject_case_proposal
+    transitions: []
 - page: case_management
   title: Case and participants
   mechanics: false
@@ -186,6 +215,7 @@ groups:
     - path: howto/activitypub/activities/initialize_case.md
       title: How to Initialize a Case
     example: create_case
+    transitions: []
   - anchor: add-report-to-case
     heading: Add report to case
     when: the Case Owner links a further report to an existing case
@@ -199,6 +229,7 @@ groups:
     - path: howto/activitypub/activities/initialize_case.md
       title: How to Initialize a Case
     example: add_report_to_case
+    transitions: []
   - anchor: update-case-owner
     heading: Update Case Owner
     when: the CASE_MANAGER records the new Case Owner once a case ownership transfer is accepted
@@ -213,6 +244,7 @@ groups:
     notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
     seen_in: []
     example: update_case
+    transitions: []
   - anchor: add-vulnerability-item-to-case
     heading: Add vulnerability item to case
     when: the CASE_MANAGER brings a vulnerability item into a case, such as one a new case
@@ -227,6 +259,7 @@ groups:
     notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
     seen_in: []
     example: add_vulnerability_item_to_case
+    transitions: []
   - anchor: update-vulnerability-item
     heading: Update vulnerability item
     when: the CASE_MANAGER admits a participant's update of one of the case's vulnerability
@@ -241,6 +274,7 @@ groups:
     notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
     seen_in: []
     example: update_vulnerability_item
+    transitions: []
   - anchor: add-case-reference-to-case
     heading: Add case reference to case
     when: the CASE_MANAGER brings a case reference into a case, such as one a new case takes
@@ -255,6 +289,7 @@ groups:
     notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
     seen_in: []
     example: add_case_reference_to_case
+    transitions: []
   - anchor: add-product-to-participant
     heading: Add product to participant
     when: the CASE_MANAGER admits a participant's offer of a new product for a vendor
@@ -268,6 +303,7 @@ groups:
     notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
     seen_in: []
     example: add_product_to_participant
+    transitions: []
   - anchor: add-product-status-to-participant
     heading: Add product status to participant
     when: a participant states the status of a vendor's product for one of the case's vulnerability
@@ -284,6 +320,7 @@ groups:
       statuses stay side by side.
     seen_in: []
     example: add_product_status_to_participant
+    transitions: []
   - anchor: update-product
     heading: Update product
     when: the CASE_MANAGER admits a participant's update of a product a vendor's participant
@@ -298,6 +335,7 @@ groups:
     notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
     seen_in: []
     example: update_product
+    transitions: []
   - anchor: offer-vulnerability-item-to-case
     heading: Offer vulnerability item to case
     when: a Participant proposes a new vulnerability item for a case
@@ -314,6 +352,7 @@ groups:
       why, and anyone else gets no answer.'
     seen_in: []
     example: offer_vulnerability_item_to_case
+    transitions: []
   - anchor: offer-case-reference-to-case
     heading: Offer case reference to case
     when: a Participant proposes a new case reference
@@ -331,6 +370,7 @@ groups:
       Its Link may name a Note of the case.'
     seen_in: []
     example: offer_case_reference_to_case
+    transitions: []
   - anchor: accept-vulnerability-item-offer
     heading: Accept vulnerability item offer
     when: the CASE_MANAGER admits a participant's vulnerability item offer
@@ -343,6 +383,7 @@ groups:
       the CASE_MANAGER's own `Add` entry, after the offer's entry.
     seen_in: []
     example: accept_vulnerability_item_offer
+    transitions: []
   - anchor: reject-vulnerability-item-offer
     heading: Reject vulnerability item offer
     when: the CASE_MANAGER declines a participant's vulnerability item offer
@@ -355,6 +396,7 @@ groups:
       The case is not changed.
     seen_in: []
     example: reject_vulnerability_item_offer
+    transitions: []
   - anchor: accept-case-reference-offer
     heading: Accept case reference offer
     when: the CASE_MANAGER admits a participant's case reference offer
@@ -367,6 +409,7 @@ groups:
       as the CASE_MANAGER's own `Add` entry, after the offer's entry.
     seen_in: []
     example: accept_case_reference_offer
+    transitions: []
   - anchor: reject-case-reference-offer
     heading: Reject case reference offer
     when: the CASE_MANAGER declines a participant's case reference offer
@@ -379,6 +422,7 @@ groups:
       The case is not changed.
     seen_in: []
     example: reject_case_reference_offer
+    transitions: []
   - anchor: offer-vulnerability-item-update
     heading: Offer vulnerability item update
     when: a Participant proposes a change to one of a case's vulnerability items, such as
@@ -399,6 +443,7 @@ groups:
       one that changes nothing the item holds, is declined.'
     seen_in: []
     example: offer_vulnerability_item_update
+    transitions: []
   - anchor: accept-vulnerability-item-update-offer
     heading: Accept vulnerability item update offer
     when: the CASE_MANAGER admits a participant's vulnerability item update
@@ -412,6 +457,7 @@ groups:
       the offer's entry.
     seen_in: []
     example: accept_vulnerability_item_update_offer
+    transitions: []
   - anchor: reject-vulnerability-item-update-offer
     heading: Reject vulnerability item update offer
     when: the CASE_MANAGER declines a participant's vulnerability item update
@@ -424,6 +470,7 @@ groups:
       `summary`. The item is not changed.
     seen_in: []
     example: reject_vulnerability_item_update_offer
+    transitions: []
   - anchor: offer-product-to-participant
     heading: Offer product to participant
     when: a Participant proposes a new product for a vendor in a case, such as an affected
@@ -443,6 +490,7 @@ groups:
       or a combined product that names a product the case does not hold, is declined.'
     seen_in: []
     example: offer_product_to_participant
+    transitions: []
   - anchor: accept-product-offer
     heading: Accept product offer
     when: the CASE_MANAGER admits a participant's product offer
@@ -455,6 +503,7 @@ groups:
       participant record as the CASE_MANAGER's own `Add` entry, after the offer's entry.
     seen_in: []
     example: accept_product_offer
+    transitions: []
   - anchor: reject-product-offer
     heading: Reject product offer
     when: the CASE_MANAGER declines a participant's product offer
@@ -467,6 +516,7 @@ groups:
       The case is not changed.
     seen_in: []
     example: reject_product_offer
+    transitions: []
   - anchor: offer-product-update
     heading: Offer product update
     when: a Participant proposes a change to a product a vendor's participant record holds,
@@ -487,6 +537,7 @@ groups:
       declined.'
     seen_in: []
     example: offer_product_update
+    transitions: []
   - anchor: accept-product-update-offer
     heading: Accept product update offer
     when: the CASE_MANAGER admits a participant's product update
@@ -500,6 +551,7 @@ groups:
       after the offer's entry.
     seen_in: []
     example: accept_product_update_offer
+    transitions: []
   - anchor: reject-product-update-offer
     heading: Reject product update offer
     when: the CASE_MANAGER declines a participant's product update
@@ -512,6 +564,7 @@ groups:
       `summary`. The product is not changed.
     seen_in: []
     example: reject_product_update_offer
+    transitions: []
   - anchor: offer-case-participant-role
     heading: Offer case participant role
     when: the Case Owner offers a CVD role on the case to another participant
@@ -526,6 +579,7 @@ groups:
     - path: howto/activitypub/activities/role_delegation.md
       title: How to Delegate a Role to Another Participant
     example: offer_case_participant_role
+    transitions: []
   - anchor: accept-case-participant-role
     heading: Accept case participant role
     when: a participant accepts a role offered to it on the case
@@ -540,6 +594,7 @@ groups:
     - path: howto/activitypub/activities/role_delegation.md
       title: How to Delegate a Role to Another Participant
     example: accept_case_participant_role
+    transitions: []
   - anchor: reject-case-participant-role
     heading: Reject case participant role
     when: a participant declines a role offered to it on the case
@@ -553,6 +608,7 @@ groups:
     - path: howto/activitypub/activities/role_delegation.md
       title: How to Delegate a Role to Another Participant
     example: reject_case_participant_role
+    transitions: []
   - anchor: propose-case-ownership-transfer
     heading: Case Owner offers case ownership
     when: the Case Owner offers ownership of the case to another participant
@@ -570,6 +626,7 @@ groups:
       answers that one.'
     seen_in: []
     example: propose_case_ownership_transfer
+    transitions: []
   - anchor: offer-case-ownership-transfer
     heading: Offer case ownership transfer
     when: the CASE_MANAGER offers the case to the actor the Case Owner named
@@ -583,6 +640,7 @@ groups:
       the new owner accepts or rejects. It carries the owner''s `endTime`, if any.'
     seen_in: []
     example: offer_case_ownership_transfer
+    transitions: []
   - anchor: accept-case-ownership-transfer
     heading: Accept case ownership transfer
     when: an actor accepts an offer of case ownership
@@ -594,6 +652,7 @@ groups:
     description: Accepts the ownership transfer offer.
     seen_in: []
     example: accept_case_ownership_transfer
+    transitions: []
   - anchor: reject-case-ownership-transfer
     heading: Reject case ownership transfer
     when: an actor declines an offer of case ownership
@@ -605,6 +664,7 @@ groups:
     description: Declines the ownership transfer offer. The current Case Owner keeps the case.
     seen_in: []
     example: reject_case_ownership_transfer
+    transitions: []
   - anchor: withdraw-case-ownership-transfer
     heading: Withdraw case ownership transfer
     when: the Case Owner withdraws its offer while the CASE_MANAGER's offer of case ownership
@@ -618,6 +678,7 @@ groups:
       before the offer is answered. The current Case Owner keeps the case.
     seen_in: []
     example: undo_case_ownership_transfer
+    transitions: []
   - anchor: invite-actor-to-case
     heading: Invite actor to case
     when: the CASE_MANAGER invites an actor to join the case
@@ -634,6 +695,13 @@ groups:
     - path: howto/activitypub/activities/invite_actor.md
       title: How to Invite an Actor to a Case
     example: invite_to_case
+    transitions:
+    - machine: RM
+      trigger: receive
+      whose: receiver
+    - machine: PEC
+      trigger: invite
+      whose: receiver
   - anchor: owner-invite-actor-to-case
     heading: Case Owner invites an actor
     when: the Case Owner decides to invite an actor to the case
@@ -651,6 +719,7 @@ groups:
     - path: howto/activitypub/activities/invite_actor.md
       title: How to Invite an Actor to a Case
     example: owner_invite_actor_to_case
+    transitions: []
   - anchor: accept-invite-to-case
     heading: Accept invite to case
     when: an invited actor agrees to join the case
@@ -666,6 +735,13 @@ groups:
     - path: howto/activitypub/activities/invite_actor.md
       title: How to Invite an Actor to a Case
     example: accept_invite_to_case
+    transitions:
+    - machine: PEC
+      trigger: agree
+      whose: sender
+    - machine: VF
+      trigger: vendor_becomes_aware
+      whose: sender
   - anchor: reject-invite-to-case
     heading: Reject invite to case
     when: an invited actor declines to join the case
@@ -679,6 +755,16 @@ groups:
     - path: howto/activitypub/activities/invite_actor.md
       title: How to Invite an Actor to a Case
     example: reject_invite_to_case
+    transitions:
+    - machine: RM
+      trigger: close
+      whose: sender
+    - machine: PEC
+      trigger: decline
+      whose: sender
+    - machine: VF
+      trigger: vendor_becomes_aware
+      whose: sender
   - anchor: invite-actor-to-full-case
     heading: Send Full-Case Invite
     when: the CASE_MANAGER has replayed the case ledger to a newly joined Participant
@@ -693,6 +779,7 @@ groups:
     - path: howto/activitypub/activities/manage_participants.md
       title: How to Manage a Case Roster
     example: invite_to_full_case
+    transitions: []
   - anchor: accept-full-case-invite
     heading: Accept Full-Case Invite
     when: a Participant asked by a Full-Case Invite judges the case valid
@@ -708,6 +795,10 @@ groups:
     - path: howto/activitypub/activities/manage_participants.md
       title: How to Manage a Case Roster
     example: accept_full_case_invite
+    transitions:
+    - machine: RM
+      trigger: validate
+      whose: sender
   - anchor: tentatively-reject-full-case-invite
     heading: Tentatively reject Full-Case Invite
     when: a Participant asked by a Full-Case Invite judges the case invalid
@@ -723,6 +814,10 @@ groups:
     - path: howto/activitypub/activities/manage_participants.md
       title: How to Manage a Case Roster
     example: tentative_reject_full_case_invite
+    transitions:
+    - machine: RM
+      trigger: invalidate
+      whose: sender
   - anchor: reject-full-case-invite
     heading: Reject Full-Case Invite
     when: a Participant asked by a Full-Case Invite closes the case
@@ -738,6 +833,10 @@ groups:
     - path: howto/activitypub/activities/manage_participants.md
       title: How to Manage a Case Roster
     example: reject_full_case_invite
+    transitions:
+    - machine: RM
+      trigger: close
+      whose: sender
   - anchor: announce-vulnerability-case
     heading: Announce vulnerability case
     when: the CASE_MANAGER has admitted a new Participant to the case
@@ -752,6 +851,7 @@ groups:
     - path: howto/activitypub/activities/invite_actor.md
       title: How to Invite an Actor to a Case
     example: announce_case
+    transitions: []
   - anchor: close-case
     heading: Close case
     when: a Participant ends its participation in the case
@@ -765,6 +865,10 @@ groups:
     - path: howto/activitypub/activities/manage_case.md
       title: How to Advance a Case Through Report Management
     example: close_case
+    transitions:
+    - machine: RM
+      trigger: close
+      whose: sender
   - anchor: remove-participant-from-case
     heading: Remove participant from case
     when: the Case Owner removes a Participant from active participation
@@ -780,6 +884,7 @@ groups:
     - path: howto/activitypub/activities/manage_participants.md
       title: How to Manage a Case Roster
     example: remove_participant_from_case
+    transitions: []
   - anchor: reinstate-participant-in-case
     heading: Reinstate participant in case
     when: the Case Owner reinstates a removed Participant
@@ -795,6 +900,7 @@ groups:
     - path: howto/activitypub/activities/manage_participants.md
       title: How to Manage a Case Roster
     example: reinstate_participant_in_case
+    transitions: []
   - anchor: announce-admitted-act
     heading: Announce admitted act
     when: the CASE_MANAGER has admitted an act that concerns an actor the ledger fan-out does
@@ -811,6 +917,7 @@ groups:
     - path: howto/activitypub/activities/manage_participants.md
       title: How to Manage a Case Roster
     example: announce_participant_removal
+    transitions: []
   - anchor: add-case-participant-to-case
     heading: Add case participant to case
     when: the CASE_MANAGER adds a new participant record to the case, such as the inert record
@@ -825,6 +932,7 @@ groups:
     notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
     seen_in: []
     example: add_participant_to_case
+    transitions: []
   - anchor: update-case-participant
     heading: Update case participant
     when: the CASE_MANAGER changes a participant record, such as moving the CASE_OWNER role
@@ -839,6 +947,7 @@ groups:
     notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
     seen_in: []
     example: update_participant
+    transitions: []
 - page: em
   title: Embargo
   mechanics: false
@@ -861,6 +970,10 @@ groups:
     - path: howto/activitypub/activities/manage_embargo.md
       title: How to Revise or Terminate an Embargo
     example: terminate_embargo
+    transitions:
+    - machine: EM
+      trigger: terminate
+      whose: case
   - anchor: announce-embargo-termination
     heading: Announce embargo termination
     when: the CASE_MANAGER has committed the Update that ended the active embargo
@@ -879,6 +992,7 @@ groups:
     - path: howto/activitypub/activities/manage_embargo.md
       title: How to Revise or Terminate an Embargo
     example: announce_embargo_termination
+    transitions: []
   - anchor: announce-embargo-revision
     heading: Announce shorter embargo
     when: a revision that ends no later than the embargo it replaced has gone into force
@@ -894,6 +1008,7 @@ groups:
     - path: howto/activitypub/activities/manage_embargo.md
       title: How to Revise or Terminate an Embargo
     example: announce_embargo_revision
+    transitions: []
   - anchor: embargo-proposal
     heading: Embargo Proposal (EP)
     when: a Participant proposes embargo terms for a case with no active embargo
@@ -909,6 +1024,13 @@ groups:
     - path: howto/activitypub/activities/establish_embargo.md
       title: How to Establish an Embargo
     example: propose_embargo
+    transitions:
+    - machine: EM
+      trigger: propose
+      whose: case
+    - machine: PEC
+      trigger: agree
+      whose: sender
   - anchor: embargo-revision-proposal
     heading: Embargo Revision Proposal (EV)
     when: a Participant proposes revised terms for the active embargo
@@ -925,6 +1047,13 @@ groups:
     - path: howto/activitypub/activities/manage_embargo.md
       title: How to Revise or Terminate an Embargo
     example: propose_embargo_revision
+    transitions:
+    - machine: EM
+      trigger: propose
+      whose: case
+    - machine: PEC
+      trigger: agree
+      whose: sender
   - anchor: relay-embargo-proposal
     heading: Ask a participant about proposed embargo terms
     when: the CASE_MANAGER asks a Participant to answer embargo terms another Participant
@@ -944,6 +1073,10 @@ groups:
     - path: howto/activitypub/activities/establish_embargo.md
       title: How to Establish an Embargo
     example: relay_embargo_proposal
+    transitions:
+    - machine: PEC
+      trigger: invite
+      whose: receiver
   - anchor: agree-to-embargo-proposal
     heading: Agree to proposed embargo terms
     when: a Participant agrees to proposed embargo terms
@@ -959,6 +1092,10 @@ groups:
     - path: howto/activitypub/activities/establish_embargo.md
       title: How to Establish an Embargo
     example: accept_embargo
+    transitions:
+    - machine: PEC
+      trigger: agree
+      whose: sender
   - anchor: agree-to-embargo-revision
     heading: Agree to an embargo revision
     when: a Participant agrees to a proposed embargo revision
@@ -974,6 +1111,10 @@ groups:
     - path: howto/activitypub/activities/manage_embargo.md
       title: How to Revise or Terminate an Embargo
     example: accept_embargo_revision
+    transitions:
+    - machine: PEC
+      trigger: agree
+      whose: sender
   - anchor: refuse-embargo-proposal
     heading: Refuse proposed embargo terms
     when: a Participant refuses proposed embargo terms
@@ -989,6 +1130,10 @@ groups:
     - path: howto/activitypub/activities/establish_embargo.md
       title: How to Establish an Embargo
     example: reject_embargo
+    transitions:
+    - machine: PEC
+      trigger: decline
+      whose: sender
   - anchor: refuse-embargo-revision
     heading: Refuse an embargo revision
     when: a Participant refuses a proposed embargo revision
@@ -1004,6 +1149,10 @@ groups:
     - path: howto/activitypub/activities/manage_embargo.md
       title: How to Revise or Terminate an Embargo
     example: reject_embargo_revision
+    transitions:
+    - machine: PEC
+      trigger: decline
+      whose: sender
   - anchor: abandon-embargo-proposal
     heading: Abandon embargo proposal
     when: the CASE_MANAGER abandons an open embargo proposal it received once the case is
@@ -1019,6 +1168,10 @@ groups:
     notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
     seen_in: []
     example: abandon_embargo_proposal
+    transitions:
+    - machine: EM
+      trigger: reject
+      whose: case
   - anchor: withdraw-embargo-invite
     heading: Withdraw an embargo invitation
     when: the CASE_MANAGER abandons an open embargo proposal once the case is public, an exploit
@@ -1035,6 +1188,7 @@ groups:
     notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
     seen_in: []
     example: undo_embargo_invite
+    transitions: []
   - anchor: embargo-proposal-acceptance
     heading: Embargo Proposal Acceptance (EA)
     when: the Case Owner decides to activate a proposed embargo for a case with no active
@@ -1052,6 +1206,13 @@ groups:
     - path: howto/activitypub/activities/establish_embargo.md
       title: How to Establish an Embargo
     example: activate_embargo
+    transitions:
+    - machine: EM
+      trigger: accept
+      whose: case
+    - machine: PEC
+      trigger: agree
+      whose: sender
   - anchor: embargo-revision-acceptance
     heading: Embargo Revision Acceptance (EC)
     when: the Case Owner decides to replace the active embargo with a proposed revision
@@ -1068,6 +1229,13 @@ groups:
     - path: howto/activitypub/activities/manage_embargo.md
       title: How to Revise or Terminate an Embargo
     example: activate_embargo_revision
+    transitions:
+    - machine: EM
+      trigger: accept
+      whose: case
+    - machine: PEC
+      trigger: agree
+      whose: sender
   - anchor: reject-embargo-proposal
     heading: Reject embargo proposal
     when: the Case Owner decides to reject a proposed embargo for a case with no active embargo
@@ -1084,6 +1252,10 @@ groups:
     - path: howto/activitypub/activities/establish_embargo.md
       title: How to Establish an Embargo
     example: reject_embargo_proposal
+    transitions:
+    - machine: EM
+      trigger: reject
+      whose: case
   - anchor: embargo-revision-rejection
     heading: Embargo Revision Rejection (EJ)
     when: the Case Owner decides to reject a proposed revision
@@ -1101,6 +1273,10 @@ groups:
     - path: howto/activitypub/activities/manage_embargo.md
       title: How to Revise or Terminate an Embargo
     example: reject_embargo_revision_proposal
+    transitions:
+    - machine: EM
+      trigger: reject
+      whose: case
   - anchor: embargo-withdrawal
     heading: Withdraw from embargo
     when: a Participant bound by the active embargo stops complying with it
@@ -1115,6 +1291,10 @@ groups:
     - path: howto/activitypub/activities/manage_embargo.md
       title: How to Revise or Terminate an Embargo
     example: withdraw_from_embargo
+    transitions:
+    - machine: PEC
+      trigger: decline
+      whose: sender
   - anchor: create-embargo-event
     heading: Create embargo event
     when: the CASE_MANAGER has created a case and, with it, an embargo such as the default
@@ -1129,6 +1309,7 @@ groups:
     notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
     seen_in: []
     example: create_embargo_event
+    transitions: []
   - anchor: create-embargo-consent
     heading: Create embargo consent
     when: the CASE_MANAGER creates a participant's consent row for an embargo, such as the
@@ -1143,6 +1324,7 @@ groups:
     notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
     seen_in: []
     example: create_embargo_consent
+    transitions: []
   - anchor: update-embargo-consent
     heading: Update embargo consent
     when: the CASE_MANAGER changes a participant's consent row, such as an invitation timing
@@ -1157,6 +1339,7 @@ groups:
     notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
     seen_in: []
     example: update_embargo_consent
+    transitions: []
 - page: cs
   title: Case status
   mechanics: false
@@ -1182,6 +1365,10 @@ groups:
       kept as stated (RSH-09-018, RSH-09-021).
     seen_in: []
     example: add_public_awareness_to_case
+    transitions:
+    - machine: PXA
+      trigger: public_becomes_aware
+      whose: case
   - anchor: exploit-public
     heading: Exploit public in a case status
     when: the CASE_MANAGER records that an exploit for the vulnerability is public
@@ -1203,6 +1390,10 @@ groups:
       kept as stated (RSH-09-018, RSH-09-021).
     seen_in: []
     example: add_exploit_public_to_case
+    transitions:
+    - machine: PXA
+      trigger: exploit_made_public
+      whose: case
   - anchor: attacks-observed
     heading: Attacks observed in a case status
     when: the CASE_MANAGER records that attackers are exploiting the vulnerability
@@ -1224,6 +1415,10 @@ groups:
       kept as stated (RSH-09-018, RSH-09-021).
     seen_in: []
     example: add_attacks_observed_to_case
+    transitions:
+    - machine: PXA
+      trigger: attacks_are_observed
+      whose: case
   - anchor: vendor-awareness
     heading: Vendor Awareness (CV)
     when: a Vendor becomes aware of the vulnerability
@@ -1241,6 +1436,10 @@ groups:
     - path: howto/activitypub/activities/status_updates.md
       title: How to Post a Status Update or a Case Note
     example: add_vendor_awareness_to_participant
+    transitions:
+    - machine: VF
+      trigger: vendor_becomes_aware
+      whose: sender
   - anchor: fix-readiness
     heading: Fix Readiness (CF)
     when: a Vendor has a fix ready
@@ -1257,6 +1456,10 @@ groups:
     - path: howto/activitypub/activities/status_updates.md
       title: How to Post a Status Update or a Case Note
     example: add_fix_readiness_to_participant
+    transitions:
+    - machine: VF
+      trigger: fix_is_ready
+      whose: sender
   - anchor: fix-deployed
     heading: Fix Deployed (CD)
     when: a Deployer has deployed the fix
@@ -1274,6 +1477,10 @@ groups:
     - path: howto/activitypub/activities/status_updates.md
       title: How to Post a Status Update or a Case Note
     example: add_fix_deployment_to_participant
+    transitions:
+    - machine: D
+      trigger: fix_is_deployed
+      whose: sender
   - anchor: participant-public-awareness
     heading: Public awareness in a participant status
     when: a Participant learns that the public knows of the vulnerability
@@ -1306,6 +1513,10 @@ groups:
     - path: howto/activitypub/activities/status_updates.md
       title: How to Post a Status Update or a Case Note
     example: add_public_awareness_to_participant
+    transitions:
+    - machine: PXA
+      trigger: public_becomes_aware
+      whose: case
   - anchor: participant-exploit-public
     heading: Exploit public in a participant status
     when: a Participant learns that an exploit for the vulnerability is public
@@ -1338,6 +1549,10 @@ groups:
     - path: howto/activitypub/activities/status_updates.md
       title: How to Post a Status Update or a Case Note
     example: add_exploit_public_to_participant
+    transitions:
+    - machine: PXA
+      trigger: exploit_made_public
+      whose: case
   - anchor: participant-attacks-observed
     heading: Attacks observed in a participant status
     when: a Participant observes attacks that exploit the vulnerability
@@ -1370,6 +1585,10 @@ groups:
     - path: howto/activitypub/activities/status_updates.md
       title: How to Post a Status Update or a Case Note
     example: add_attacks_observed_to_participant
+    transitions:
+    - machine: PXA
+      trigger: attacks_are_observed
+      whose: case
 - page: general
   title: General
   mechanics: false
@@ -1389,6 +1608,7 @@ groups:
     - path: howto/activitypub/activities/suggest_actor.md
       title: How to Suggest an Actor for a Case
     example: recommend_actor
+    transitions: []
   - anchor: offer-case-participant
     heading: Offer case participant
     when: the CASE_MANAGER presents a suggested actor to the Case Owner
@@ -1405,6 +1625,7 @@ groups:
     - path: howto/activitypub/activities/suggest_actor.md
       title: How to Suggest an Actor for a Case
     example: offer_case_participant
+    transitions: []
   - anchor: accept-case-participant-offer
     heading: Accept case participant offer
     when: the Case Owner approves a suggested actor
@@ -1420,6 +1641,7 @@ groups:
     - path: howto/activitypub/activities/suggest_actor.md
       title: How to Suggest an Actor for a Case
     example: accept_case_participant_offer
+    transitions: []
   - anchor: reject-case-participant-offer
     heading: Reject case participant offer
     when: the Case Owner declines a suggested actor
@@ -1434,6 +1656,7 @@ groups:
     - path: howto/activitypub/activities/suggest_actor.md
       title: How to Suggest an Actor for a Case
     example: reject_case_participant_offer
+    transitions: []
   - anchor: accept-actor-recommendation
     heading: Accept actor recommendation
     when: the CASE_MANAGER tells a recommender that the actor it suggested will be invited
@@ -1450,6 +1673,7 @@ groups:
     - path: howto/activitypub/activities/suggest_actor.md
       title: How to Suggest an Actor for a Case
     example: accept_actor_recommendation
+    transitions: []
   - anchor: reject-actor-recommendation
     heading: Reject actor recommendation
     when: the CASE_MANAGER tells a recommender that the Case Owner declined the actor it suggested
@@ -1465,6 +1689,7 @@ groups:
     - path: howto/activitypub/activities/suggest_actor.md
       title: How to Suggest an Actor for a Case
     example: reject_actor_recommendation
+    transitions: []
   - anchor: add-note-to-case
     heading: Add note to case
     when: a Participant posts a note to the case
@@ -1482,6 +1707,7 @@ groups:
     - path: howto/activitypub/activities/status_updates.md
       title: How to Post a Status Update or a Case Note
     example: add_note_to_case
+    transitions: []
   - anchor: remove-note-from-case
     heading: Remove note from case
     when: a note's author or the Case Owner withdraws a note from the case
@@ -1499,6 +1725,7 @@ groups:
     - path: howto/activitypub/activities/status_updates.md
       title: How to Post a Status Update or a Case Note
     example: remove_note_from_case
+    transitions: []
 - page: faults_and_acknowledgements
   title: Faults and acknowledgments
   mechanics: true
@@ -1519,6 +1746,7 @@ groups:
     - path: howto/activitypub/activities/error.md
       title: How to Report a Protocol Fault
     example: create_processing_fault
+    transitions: []
   - anchor: refusal-notice
     heading: Refusal notice
     when: the CASE_MANAGER has refused a participant's assertion because a precondition did
@@ -1535,6 +1763,7 @@ groups:
       CE and GE messages.
     seen_in: []
     example: refusal_notice
+    transitions: []
 - page: ledger_replication
   title: Ledger replication
   mechanics: true
@@ -1552,6 +1781,7 @@ groups:
       acknowledgment of that act.'
     seen_in: []
     example: add_case_ledger_entry
+    transitions: []
   - anchor: reject-case-ledger-entry
     heading: Reject case ledger entry
     when: a received ledger entry does not chain onto the Participant's own ledger
@@ -1565,6 +1795,7 @@ groups:
       hash. This negative acknowledgment serves the purpose of the formal EK and CK messages.
     seen_in: []
     example: reject_case_ledger_entry
+    transitions: []
   - anchor: read-case-ledger
     heading: Read case ledger
     when: a Participant checks that its ledger is current, such as after a restart, or holds
@@ -1580,3 +1811,4 @@ groups:
       position and replays every entry after it, the whole ledger for index -1.'
     seen_in: []
     example: read_case_ledger
+    transitions: []

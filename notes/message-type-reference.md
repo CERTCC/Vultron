@@ -19,6 +19,7 @@ related_specs:
   - specs/participant-case-replica.yaml
   - specs/vultron-protocol-spec.yaml
   - specs/docs-build-workflow.yaml
+  - specs/state-machine.yaml
 related_notes:
   - notes/message-occasion-table.md
   - notes/activitystreams-semantics.md
@@ -222,6 +223,16 @@ how-to tree.
   Python-Markdown shows `\|` literally inside a backtick span, GFM splits the
   cell at a bare `|`, and `markdownlint --fix` rewrites an unprotected
   `(Event)[context=…]` as a reversed link.
+- **An occasion that moves a state machine declares each move in `transitions`**
+  (MSM-08-012, MSM-08-013, ADR-0162): a member of the machine's trigger enum and
+  whose state moves (sender, receiver or case). Declare a move the activity can
+  carry even when it applies only sometimes, such as a consent row that moves only
+  while an embargo is in force, or every projection of the occasion omits it.
+  `DeclaredTransition` refuses a trigger with no row in its table and a whose-state
+  outside the machine's scope (SM-10-003).
+- **Read a machine's states, triggers and rows through
+  `vultron/core/states/machine_tables.py`**, never a module's private table or a
+  restated list, so every projection reads the same rows (ADR-0162).
 - **The formal message name is `ProtocolShorthand.formal_name`**, held to
   `docs/reference/formal_protocol/messages.md` by
   `test/test_semantic_registry_occasions.py`.
