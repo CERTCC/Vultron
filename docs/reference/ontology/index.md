@@ -21,6 +21,8 @@ Until every generated layer exists, the ontology is not published on this site.
 | `vultron.ttl` | The entry file: imports every generated layer, so opening it in the [Protégé](https://protege.stanford.edu/){:target="_blank"} ontology editor loads the whole ontology |
 | `vultron-wire-terms.ttl` | Every Vultron type and property term the JavaScript Object Notation for Linked Data (JSON-LD) context declares, and nothing else |
 | `vultron-semantic-types.ttl` | Each semantic type the semantic registry recognizes, with the AS2 activity pattern that carries it |
+| `vultron-objects.ttl` | Each core domain object, with the property and the range of each field it adds to the AS2 object |
+| `vultron-case-state-events.ttl` | Each case-state event, with its name and the letter the case-state model writes it with |
 | `catalog-v001.xml` | The Protégé catalog: resolves each import to its file in this directory |
 
 `uv run --group ontology ontology --write` regenerates them, and `uv run --group ontology ontology --check` fails when a committed file differs from a fresh generation.

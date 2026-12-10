@@ -19,7 +19,7 @@ from enum import Enum
 from typing import Literal
 
 import pytest
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_serializer
 from rdflib import Graph, URIRef
 from rdflib.collection import Collection
 from rdflib.namespace import OWL, RDF, RDFS, XSD
@@ -43,12 +43,12 @@ from vultron.metadata.ontology import objects
 from vultron.metadata.ontology.layer import declared_terms
 from vultron.metadata.ontology.objects import (
     LAYER,
-    _Range,
     build_object_graph,
     domain_object_classes,
     field_property,
     stated_fields,
 )
+from vultron.metadata.ontology.objects.ranges import _Range
 from vultron.metadata.ontology.turtle import AS, VULTRON
 from vultron.metadata.ontology.wire_terms import build_wire_term_graph
 from vultron.metadata.wire_context import sync
@@ -141,17 +141,17 @@ def test_an_inherited_as2_field_is_left_to_as2(graph: Graph) -> None:
             VULTRON.ledgerPosition,
             VULTRON.LedgerPosition,
         ),
-        (VULTRON.VulnerabilityCase, VULTRON.parentCases, RDFS.Resource),
+        (VULTRON.VulnerabilityCase, VULTRON.parentCases, OWL.Thing),
         (VULTRON.VulnerabilityCase, VULTRON.genesisHash, XSD.string),
         (VULTRON.CaseLedgerEntry, VULTRON.payloadSnapshot, RDF.JSON),
         (VULTRON.CaseLedgerEntry, VULTRON.logIndex, XSD.integer),
-        (VULTRON.CaseLedgerEntry, VULTRON.logObjectId, RDFS.Resource),
-        (VULTRON.CaseLedgerEntry, AS.context, RDFS.Resource),
+        (VULTRON.CaseLedgerEntry, VULTRON.logObjectId, OWL.Thing),
+        (VULTRON.CaseLedgerEntry, AS.context, OWL.Thing),
         (VULTRON.CaseParticipant, VULTRON.joined, XSD.boolean),
         (VULTRON.CaseProposal, AS.object, VULTRON.VulnerabilityReport),
         (VULTRON.EmbargoPolicy, VULTRON.preferredDuration, XSD.duration),
         (VULTRON.LedgerPosition, VULTRON.entryHash, XSD.string),
-        (VULTRON.VulnerabilityReport, AS.attachment, RDFS.Resource),
+        (VULTRON.VulnerabilityReport, AS.attachment, OWL.Thing),
     ],
 )
 def test_a_field_ranges_over_its_type(
@@ -199,7 +199,7 @@ def test_a_withheld_reference_is_a_resource_or_the_marker(
 ) -> None:
     values = _ranges(graph, VULTRON.CasePreview)[VULTRON.parentCases]
     assert set(_listed(graph, values, OWL.unionOf)) == {
-        RDFS.Resource,
+        OWL.Thing,
         VULTRON.Redacted,
     }
 
@@ -377,3 +377,37 @@ def test_a_field_that_admits_nothing_is_refused() -> None:
     collected.add(None)
     with pytest.raises(ValueError, match="admits no value"):
         collected.members(reference=False)
+
+
+def test_an_inherited_twin_joins_a_narrowed_field(graph: Graph) -> None:
+    """A product narrows ``name`` but inherits ``nameMap``: ``as:name``
+    holds either, a union of literals only, so an ``rdfs:Datatype``."""
+    values = _ranges(graph, VULTRON.Product)[AS.name]
+    assert (values, RDF.type, RDFS.Datatype) in graph
+    assert set(_listed(graph, values, OWL.unionOf)) == {
+        RDF.langString,
+        XSD.string,
+    }
+    summary = _ranges(graph, VULTRON.CasePreview)[AS.summary]
+    assert XSD.string in _listed(graph, summary, OWL.unionOf)
+
+
+def test_a_variable_length_tuple_holds_its_items() -> None:
+    collected = _Range("probe")
+    collected.add(tuple[int, ...])
+    assert collected.members(reference=False).datatypes == {XSD.integer}
+
+
+class _ProbeOneValue(BaseModel):
+    """A model that serializes as one value but is no state dimension."""
+
+    value: int = 0
+
+    @model_serializer
+    def _bare(self) -> int:
+        return self.value
+
+
+def test_a_one_value_model_with_no_rule_is_refused() -> None:
+    with pytest.raises(ValueError, match="has no range rule"):
+        _Range("probe").add(_ProbeOneValue)

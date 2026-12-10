@@ -110,13 +110,20 @@ def _tree_labels(graph: Graph) -> dict[Node, BNode] | None:
     A blank node's label is a digest of the triple that holds it (its
     holder's label or IRI, and the predicate) and of everything under it.
     That needs every blank node to be the object of exactly one triple, so
-    it is ``None`` when one is not, when they form a cycle, or when two
-    would share a label (two alike under one holder and predicate).
+    it is ``None`` when one is not, when they form a cycle, when they nest
+    deeper than the interpreter's recursion limit, or when two would share
+    a label (two alike under one holder and predicate).
     """
     labeller = _TreeLabeller(graph)
     labels: dict[Node, BNode] = {}
     for node in labeller.nodes:
-        if (found := labeller.label(node)) is None:
+        try:
+            found = labeller.label(node)
+        except RecursionError:
+            # A chain deeper than the interpreter's stack, such as a long
+            # RDF list: the canonical search labels it instead.
+            return None
+        if found is None:
             return None
         labels[node] = found
     if len(set(labels.values())) != len(labels):

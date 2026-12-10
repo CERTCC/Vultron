@@ -24,13 +24,6 @@ vultron:CasePreview rdfs:comment "The case's preview: what an invitee decides on
                     owl:unionOf ( vultron:EmbargoEvent vultron:Redacted ) ] ;
             owl:onProperty vultron:embargoRegister ],
         [ a owl:Restriction ;
-            owl:allValuesFrom [ owl:unionOf ( vultron:Redacted rdf:langString ) ] ;
-            owl:onProperty as:summary ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom [ a owl:Class ;
-                    owl:unionOf ( rdfs:Resource vultron:Redacted ) ] ;
-            owl:onProperty vultron:childCases ],
-        [ a owl:Restriction ;
             owl:allValuesFrom [ owl:unionOf ( vultron:Redacted xsd:dateTime ) ] ;
             owl:onProperty as:published ],
         [ a owl:Restriction ;
@@ -41,8 +34,8 @@ vultron:CasePreview rdfs:comment "The case's preview: what an invitee decides on
             owl:onProperty as:content ],
         [ a owl:Restriction ;
             owl:allValuesFrom [ a owl:Class ;
-                    owl:unionOf ( rdfs:Resource vultron:Redacted ) ] ;
-            owl:onProperty as:attributedTo ],
+                    owl:unionOf ( owl:Thing vultron:Redacted ) ] ;
+            owl:onProperty vultron:childCases ],
         [ a owl:Restriction ;
             owl:allValuesFrom [ a owl:Class ;
                     owl:unionOf ( vultron:CaseParticipant vultron:Redacted ) ] ;
@@ -51,20 +44,28 @@ vultron:CasePreview rdfs:comment "The case's preview: what an invitee decides on
             owl:allValuesFrom [ owl:unionOf ( vultron:Redacted rdf:langString xsd:string ) ] ;
             owl:onProperty as:name ],
         [ a owl:Restriction ;
+            owl:allValuesFrom [ a owl:Class ;
+                    owl:unionOf ( owl:Thing vultron:Redacted ) ] ;
+            owl:onProperty as:preview ],
+        [ a owl:Restriction ;
             owl:allValuesFrom [ owl:unionOf ( vultron:Redacted xsd:dateTime ) ] ;
             owl:onProperty as:updated ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom [ a owl:Class ;
+                    owl:unionOf ( owl:Thing vultron:Redacted ) ] ;
+            owl:onProperty vultron:parentCases ],
         [ a owl:Restriction ;
             owl:allValuesFrom [ a owl:Class ;
                     owl:unionOf ( vultron:CaseLedgerEntry vultron:Redacted ) ] ;
             owl:onProperty vultron:ledgerEntries ],
         [ a owl:Restriction ;
             owl:allValuesFrom [ a owl:Class ;
-                    owl:unionOf ( rdfs:Resource vultron:Redacted ) ] ;
-            owl:onProperty vultron:siblingCases ],
+                    owl:unionOf ( owl:Thing vultron:Redacted ) ] ;
+            owl:onProperty vultron:notes ],
         [ a owl:Restriction ;
             owl:allValuesFrom [ a owl:Class ;
-                    owl:unionOf ( rdfs:Resource vultron:Redacted ) ] ;
-            owl:onProperty vultron:notes ],
+                    owl:unionOf ( owl:Thing vultron:Redacted ) ] ;
+            owl:onProperty as:url ],
         [ a owl:Restriction ;
             owl:allValuesFrom [ owl:unionOf ( vultron:Redacted xsd:duration ) ] ;
             owl:onProperty as:duration ],
@@ -73,28 +74,23 @@ vultron:CasePreview rdfs:comment "The case's preview: what an invitee decides on
                     owl:unionOf ( vultron:Redacted vultron:VulnerabilityReport ) ] ;
             owl:onProperty vultron:vulnerabilityReports ],
         [ a owl:Restriction ;
+            owl:allValuesFrom [ owl:unionOf ( vultron:Redacted rdf:langString xsd:string ) ] ;
+            owl:onProperty as:summary ],
+        [ a owl:Restriction ;
             owl:allValuesFrom [ a owl:Class ;
                     owl:unionOf ( vultron:LedgerPosition vultron:Redacted ) ] ;
             owl:onProperty vultron:ledgerPosition ],
         [ a owl:Restriction ;
             owl:allValuesFrom [ a owl:Class ;
+                    owl:unionOf ( owl:Thing vultron:Redacted ) ] ;
+            owl:onProperty as:attributedTo ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom [ a owl:Class ;
                     owl:unionOf ( vultron:Redacted vultron:VulnerabilityItem ) ] ;
             owl:onProperty vultron:vulnerabilityItems ],
         [ a owl:Restriction ;
-            owl:allValuesFrom [ a owl:Class ;
-                    owl:unionOf ( rdfs:Resource vultron:Redacted ) ] ;
-            owl:onProperty as:url ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom [ a owl:Class ;
-                    owl:unionOf ( rdfs:Resource vultron:Redacted ) ] ;
-            owl:onProperty vultron:parentCases ],
-        [ a owl:Restriction ;
             owl:allValuesFrom [ owl:unionOf ( vultron:Redacted xsd:dateTime ) ] ;
             owl:onProperty as:endTime ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom [ a owl:Class ;
-                    owl:unionOf ( rdfs:Resource vultron:Redacted ) ] ;
-            owl:onProperty as:preview ],
         [ a owl:Restriction ;
             owl:allValuesFrom [ a owl:Class ;
                     owl:unionOf ( vultron:CaseReference vultron:Redacted ) ] ;
@@ -102,6 +98,10 @@ vultron:CasePreview rdfs:comment "The case's preview: what an invitee decides on
         [ a owl:Restriction ;
             owl:allValuesFrom [ owl:unionOf ( vultron:Redacted xsd:dateTime ) ] ;
             owl:onProperty as:startTime ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom [ a owl:Class ;
+                    owl:unionOf ( owl:Thing vultron:Redacted ) ] ;
+            owl:onProperty vultron:siblingCases ],
         as:Object .
 
 vultron:CaseProposal rdfs:comment "A report receiver's request that a CASE_MANAGER create a case (CP-01-001)." ;
@@ -112,8 +112,8 @@ vultron:CaseProposal rdfs:comment "A report receiver's request that a CASE_MANAG
             owl:allValuesFrom vultron:ProposedCaseInputs ;
             owl:onProperty vultron:caseInputs ],
         [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty as:target ],
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty as:attributedTo ],
         [ a owl:Restriction ;
             owl:allValuesFrom as:Object ;
             owl:onProperty as:inReplyTo ],
@@ -122,8 +122,8 @@ vultron:CaseProposal rdfs:comment "A report receiver's request that a CASE_MANAG
                     owl:oneOf ( "reporter" "vendor" "deployer" "coordinator" "observer" "case_owner" "case_manager" "cve_numbering_authority" ) ] ;
             owl:onProperty vultron:proposerCaseRoles ],
         [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty as:attributedTo ],
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty as:target ],
         as:Object .
 
 vultron:EmbargoPolicy rdfs:comment "Domain representation of an EmbargoPolicy." ;
@@ -131,7 +131,7 @@ vultron:EmbargoPolicy rdfs:comment "Domain representation of an EmbargoPolicy." 
             owl:allValuesFrom xsd:dateTime ;
             owl:onProperty as:published ],
         [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
+            owl:allValuesFrom owl:Thing ;
             owl:onProperty as:attributedTo ],
         [ a owl:Restriction ;
             owl:allValuesFrom xsd:duration ;
@@ -156,38 +156,41 @@ vultron:ReportStatements a owl:Class ;
 
 vultron:VulnerabilityCase rdfs:comment "Domain representation of a vulnerability case." ;
     rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty vultron:siblingCases ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty vultron:parentCases ],
+        [ a owl:Restriction ;
             owl:allValuesFrom vultron:CaseParticipant ;
             owl:onProperty vultron:caseParticipants ],
         [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty vultron:pendingEmbargoProposalIndex ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
+            owl:allValuesFrom owl:Thing ;
             owl:onProperty vultron:notes ],
         [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty vultron:actorParticipantIndex ],
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty vultron:pendingEmbargoProposalIndex ],
         [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty vultron:childCases ],
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty vultron:actorParticipantIndex ],
         [ a owl:Restriction ;
             owl:allValuesFrom vultron:CaseReference ;
             owl:onProperty vultron:caseReferences ],
         [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty vultron:siblingCases ],
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty vultron:childCases ],
         [ a owl:Restriction ;
             owl:allValuesFrom vultron:VulnerabilityReport ;
             owl:onProperty vultron:vulnerabilityReports ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty vultron:activeParticipants ],
         [ a owl:Restriction ;
             owl:allValuesFrom vultron:VulnerabilityItem ;
             owl:onProperty vultron:vulnerabilityItems ],
         [ a owl:Restriction ;
             owl:allValuesFrom vultron:CaseStatus ;
             owl:onProperty vultron:caseStatuses ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty as:attributedTo ],
         [ a owl:Restriction ;
             owl:allValuesFrom xsd:string ;
             owl:onProperty vultron:stubSummary ],
@@ -201,14 +204,11 @@ vultron:VulnerabilityCase rdfs:comment "Domain representation of a vulnerability
             owl:allValuesFrom vultron:LedgerPosition ;
             owl:onProperty vultron:ledgerPosition ],
         [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty as:attributedTo ],
-        [ a owl:Restriction ;
             owl:allValuesFrom xsd:dateTime ;
             owl:onProperty as:published ],
         [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty vultron:parentCases ],
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty vultron:activeParticipants ],
         as:Object .
 
 <https://certcc.github.io/Vultron/ns/ontology/objects> a owl:Ontology ;
@@ -217,14 +217,11 @@ vultron:VulnerabilityCase rdfs:comment "Domain representation of a vulnerability
 
 vultron:CaseLedgerEntry rdfs:comment "Core domain model for a single canonical case ledger entry." ;
     rdfs:subClassOf [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty vultron:logObjectId ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty as:context ],
-        [ a owl:Restriction ;
             owl:allValuesFrom xsd:integer ;
             owl:onProperty vultron:term ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty as:context ],
         [ a owl:Restriction ;
             owl:allValuesFrom xsd:dateTime ;
             owl:onProperty vultron:receivedAt ],
@@ -241,6 +238,9 @@ vultron:CaseLedgerEntry rdfs:comment "Core domain model for a single canonical c
             owl:allValuesFrom xsd:string ;
             owl:onProperty vultron:semanticType ],
         [ a owl:Restriction ;
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty vultron:logObjectId ],
+        [ a owl:Restriction ;
             owl:allValuesFrom xsd:string ;
             owl:onProperty vultron:entryHash ],
         [ a owl:Restriction ;
@@ -253,7 +253,7 @@ vultron:EmbargoConsent rdfs:comment "A participant's answer to one embargo: the 
             owl:allValuesFrom xsd:dateTime ;
             owl:onProperty vultron:rsvpDeadline ],
         [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
+            owl:allValuesFrom owl:Thing ;
             owl:onProperty vultron:embargoId ],
         [ a owl:Restriction ;
             owl:allValuesFrom [ a rdfs:Datatype ;
@@ -292,12 +292,12 @@ vultron:FixReadyCause a owl:Class ;
     rdfs:label "FixReadyCause" ;
     rdfs:comment "The embargo ended early because a quorum of vendors is fix-ready." ;
     rdfs:subClassOf [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty vultron:vendors ],
-        [ a owl:Restriction ;
             owl:allValuesFrom [ a rdfs:Datatype ;
                     owl:oneOf ( "FIX_READY" ) ] ;
-            owl:onProperty vultron:kind ] .
+            owl:onProperty vultron:kind ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty vultron:vendors ] .
 
 vultron:OtherCause a owl:Class ;
     rdfs:label "OtherCause" ;
@@ -311,9 +311,6 @@ vultron:ParticipantStatus rdfs:comment "Domain representation of a participant R
     rdfs:subClassOf [ a owl:Restriction ;
             owl:allValuesFrom xsd:dateTime ;
             owl:onProperty as:published ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty as:context ],
         [ a owl:Restriction ;
             owl:allValuesFrom vultron:CaseStatus ;
             owl:onProperty vultron:caseStatus ],
@@ -336,6 +333,9 @@ vultron:ParticipantStatus rdfs:comment "Domain representation of a participant R
             owl:allValuesFrom [ a rdfs:Datatype ;
                     owl:oneOf ( "d" "D" ) ] ;
             owl:onProperty vultron:dState ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty as:context ],
         as:Object .
 
 vultron:ParticipantTrackingId a owl:Class ;
@@ -442,15 +442,15 @@ vultron:PublicStateBasis a owl:Class ;
             owl:allValuesFrom xsd:string ;
             owl:onProperty as:summary ],
         [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty vultron:participant ],
-        [ a owl:Restriction ;
             owl:allValuesFrom vultron:CaseReference ;
             owl:onProperty vultron:evidence ],
         [ a owl:Restriction ;
             owl:allValuesFrom [ a rdfs:Datatype ;
                     owl:oneOf ( "SENDER" "PARTICIPANT" "OUTSIDE" "UNKNOWN" ) ] ;
-            owl:onProperty vultron:madePublicBy ] .
+            owl:onProperty vultron:madePublicBy ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty vultron:participant ] .
 
 vultron:ThreatSignalCause a owl:Class ;
     rdfs:label "ThreatSignalCause" ;
@@ -466,21 +466,21 @@ vultron:ThreatSignalCause a owl:Class ;
 
 vultron:CaseParticipant rdfs:comment "Domain representation of a case participant." ;
     rdfs:subClassOf [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty as:attributedTo ],
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty vultron:removalActivity ],
         [ a owl:Restriction ;
             owl:allValuesFrom [ a rdfs:Datatype ;
                     owl:oneOf ( "reporter" "vendor" "deployer" "coordinator" "observer" "case_owner" "case_manager" "cve_numbering_authority" ) ] ;
             owl:onProperty vultron:caseRoles ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty as:attributedTo ],
         [ a owl:Restriction ;
             owl:allValuesFrom vultron:Product ;
             owl:onProperty vultron:products ],
         [ a owl:Restriction ;
             owl:allValuesFrom xsd:dateTime ;
             owl:onProperty as:published ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty vultron:removalActivity ],
         [ a owl:Restriction ;
             owl:allValuesFrom vultron:ParticipantStatus ;
             owl:onProperty vultron:participantStatuses ],
@@ -497,13 +497,13 @@ vultron:CaseParticipant rdfs:comment "Domain representation of a case participan
 
 vultron:EmbargoEvent rdfs:comment "Domain representation of an EmbargoEvent." ;
     rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty vultron:replaces ],
+        [ a owl:Restriction ;
             owl:allValuesFrom xsd:dateTime ;
             owl:onProperty as:published ],
         [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty vultron:replaces ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
+            owl:allValuesFrom owl:Thing ;
             owl:onProperty as:context ],
         [ a owl:Restriction ;
             owl:allValuesFrom vultron:EmbargoTermination ;
@@ -529,14 +529,12 @@ vultron:LedgerPosition a owl:Class ;
 
 vultron:Product rdfs:comment "A vendor's product, a CSAF 2.1 full product name (CM-36-003)." ;
     rdfs:subClassOf [ a owl:Restriction ;
-            owl:allValuesFrom xsd:string ;
-            owl:onProperty as:name ],
-        [ a owl:Restriction ;
             owl:allValuesFrom rdf:JSON ;
             owl:onProperty vultron:subpaths ],
         [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty vultron:beginningProductReference ],
+            owl:allValuesFrom [ a rdfs:Datatype ;
+                    owl:unionOf ( rdf:langString xsd:string ) ] ;
+            owl:onProperty as:name ],
         [ a owl:Restriction ;
             owl:allValuesFrom rdf:JSON ;
             owl:onProperty vultron:branches ],
@@ -546,11 +544,14 @@ vultron:Product rdfs:comment "A vendor's product, a CSAF 2.1 full product name (
         [ a owl:Restriction ;
             owl:allValuesFrom rdf:JSON ;
             owl:onProperty vultron:productIdentificationHelper ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty vultron:beginningProductReference ],
         as:Object .
 
 vultron:ProductStatus rdfs:comment "One author's status of a product for one vulnerability item (CM-37-001)." ;
     rdfs:subClassOf [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
+            owl:allValuesFrom owl:Thing ;
             owl:onProperty as:attributedTo ],
         [ a owl:Restriction ;
             owl:allValuesFrom xsd:dateTime ;
@@ -559,20 +560,20 @@ vultron:ProductStatus rdfs:comment "One author's status of a product for one vul
             owl:allValuesFrom xsd:string ;
             owl:onProperty vultron:productStatus ],
         [ a owl:Restriction ;
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty vultron:product ],
+        [ a owl:Restriction ;
             owl:allValuesFrom rdf:JSON ;
             owl:onProperty vultron:remediations ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty as:context ],
         [ a owl:Restriction ;
             owl:allValuesFrom rdf:JSON ;
             owl:onProperty vultron:flags ],
         [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
+            owl:allValuesFrom owl:Thing ;
             owl:onProperty vultron:vulnerabilityItem ],
         [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty vultron:product ],
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty as:context ],
         as:Object .
 
 vultron:VulnerabilityItem rdfs:comment "The case's entry for one vulnerability (CM-05-018)." ;
@@ -619,15 +620,15 @@ vultron:VulnerabilityItemNote a owl:Class ;
 
 vultron:CaseStatus rdfs:comment "Domain representation of a case status snapshot." ;
     rdfs:subClassOf [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
-            owl:onProperty as:context ],
-        [ a owl:Restriction ;
             owl:allValuesFrom [ a rdfs:Datatype ;
                     owl:oneOf ( "pxa" "Pxa" "pxA" "PxA" "pXa" "PXa" "pXA" "PXA" ) ] ;
             owl:onProperty vultron:pxaState ],
         [ a owl:Restriction ;
             owl:allValuesFrom vultron:PublicStateBasis ;
             owl:onProperty vultron:publicStateBasis ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty as:context ],
         [ a owl:Restriction ;
             owl:allValuesFrom [ a rdfs:Datatype ;
                     owl:oneOf ( "NONE" "PROPOSED" "ACTIVE" "REVISE" "EXITED" ) ] ;
@@ -639,7 +640,7 @@ vultron:CaseStatus rdfs:comment "Domain representation of a case status snapshot
 
 vultron:VulnerabilityReport rdfs:comment "Domain representation of a vulnerability report." ;
     rdfs:subClassOf [ a owl:Restriction ;
-            owl:allValuesFrom rdfs:Resource ;
+            owl:allValuesFrom owl:Thing ;
             owl:onProperty as:attachment ],
         [ a owl:Restriction ;
             owl:allValuesFrom xsd:dateTime ;

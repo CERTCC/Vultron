@@ -341,7 +341,7 @@ def _nested_models(annotation: object) -> Iterator[type[BaseModel]]:
         yield from _nested_models(argument)
 
 
-def _serializes_its_fields(cls: type[BaseModel]) -> bool:
+def serializes_its_fields(cls: type[BaseModel]) -> bool:
     """Whether *cls*'s fields reach the wire as its own keys.
 
     A model with a plain whole-model serializer replaces its fields with one
@@ -360,7 +360,7 @@ def wire_field_classes() -> list[type[BaseModel]]:
     ``EmbargoEvent`` in a case's register, a ``LedgerPosition`` or an
     embargo termination's cause count (VM-10-007), however deep.  An excluded field is not
     followed, since nothing under it is sent, and a model that serializes as
-    one value is left out (:func:`_serializes_its_fields`).  Nor is a field
+    one value is left out (:func:`serializes_its_fields`).  Nor is a field
     whose Vultron property is a JSON literal (``"@type": "@json"``): a
     JSON-LD reader expands none of its keys, so they need no term, as a
     product's CSAF structures do not (ADR-0225).  Ordered by
@@ -373,7 +373,7 @@ def wire_field_classes() -> list[type[BaseModel]]:
         # (ADR-0217), so it is judged as that class.
         popped = pending.pop()
         cls = getattr(popped, "full_form", None) or popped
-        if cls in seen or not _serializes_its_fields(cls):
+        if cls in seen or not serializes_its_fields(cls):
             continue
         seen.add(cls)
         for name, info in serialized_fields(cls):

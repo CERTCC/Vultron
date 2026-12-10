@@ -195,7 +195,9 @@ adding, renaming or retiring a term:
   (pre-commit) and `test_committed_context_is_not_stale` (CI) enforce it.
 - Then run `uv run --group ontology ontology --write` and commit the result: the
   ontology's wire-term layer declares the same terms, and its check fails until it
-  is regenerated (ADR-0238).
+  is regenerated (ADR-0238). Its object layer also reads every field of the core
+  models and the enumerations they hold, so run it after any such field change
+  too, not only after a term change.
 - Annotate a Vultron-specific type `VULTRON`.
   `test_non_as2_wire_types_are_annotated_vultron` checks against the AS2 term set
   from the *defining module*, never from `_vocab_ns` itself, which would blind

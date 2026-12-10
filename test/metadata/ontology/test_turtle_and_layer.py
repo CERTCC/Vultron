@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import pytest
 from rdflib import BNode, Graph, Literal, URIRef
+from rdflib.collection import Collection
 from rdflib.compare import isomorphic
 from rdflib.namespace import FOAF, OWL, RDF, RDFS
 
@@ -301,3 +302,14 @@ def test_a_cycle_below_a_tree_renders_stably() -> None:
     first = render_turtle(_cycle_below(reverse=False), header=[])
     assert first == render_turtle(_cycle_below(reverse=True), header=[])
     assert len(Graph().parse(data=first, format="turtle")) == 4
+
+
+def test_a_list_deeper_than_the_recursion_limit_falls_back() -> None:
+    """A long RDF list nests one blank node per member; the one-pass
+    labels give up on it rather than raise, and the canonical search
+    renders it."""
+    graph = new_graph()
+    head = BNode()
+    Collection(graph, head, [Literal(i) for i in range(1500)])
+    graph.add((VULTRON.subject, VULTRON.part, head))
+    assert turtle._tree_labels(graph) is None
