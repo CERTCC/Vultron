@@ -84,18 +84,49 @@ def _name(term: URIRef) -> str:
 
 
 def _label(graph: Graph, term: URIRef) -> str:
-    return str(graph.value(term, RDFS.label) or _name(term))
+    """*term*'s ``rdfs:label``; every term a layer declares has one.
+
+    Raises:
+        ValueError: When *term* has no label.
+    """
+    label = graph.value(term, RDFS.label)
+    if label is None:
+        raise ValueError(
+            f"{term} has no rdfs:label; every layer labels its terms"
+        )
+    return str(label)
 
 
 def _occasion_detail(graph: Graph, term: URIRef) -> str:
-    parts = []
-    if isinstance(
-        semantic_type := graph.value(term, VULTRON.occasionOf), URIRef
-    ):
-        parts.append(f"of `{_name(semantic_type)}`")
+    """The semantic type of the occasion *term*, and whether it is an
+    evolved mechanism.
+
+    Raises:
+        TypeError: When the occasion names no semantic type, which the
+            occasion layer always states.
+    """
+    semantic_type = graph.value(term, VULTRON.occasionOf)
+    if not isinstance(semantic_type, URIRef):
+        raise TypeError(f"{term} names no semantic type by vultron:occasionOf")
+    detail = f"of `{_name(semantic_type)}`"
     if graph.value(term, VULTRON.evolvedMechanism) is not None:
-        parts.append("an evolved mechanism (MSM-05)")
-    return "; ".join(parts)
+        detail += "; an evolved mechanism (MSM-05)"
+    return detail
+
+
+def _terms(graph: Graph, kind: ItemKind) -> set[URIRef]:
+    """Every term *graph* declares a *kind*.
+
+    Raises:
+        ValueError: When a blank node is declared a *kind*; every item the
+            layers declare is a named term.
+    """
+    terms = set(graph.subjects(RDF.type, VULTRON[kind.value]))
+    if blank := [t for t in terms if not isinstance(t, URIRef)]:
+        raise ValueError(
+            f"{len(blank)} unnamed {kind.value} node(s); every item is a term"
+        )
+    return {t for t in terms if isinstance(t, URIRef)}
 
 
 def items_beyond_formal(graph: Graph) -> dict[ItemKind, list[ReportItem]]:
@@ -108,9 +139,7 @@ def items_beyond_formal(graph: Graph) -> dict[ItemKind, list[ReportItem]]:
     report: dict[ItemKind, list[ReportItem]] = {}
     for kind in ItemKind:
         items = []
-        for term in set(graph.subjects(RDF.type, VULTRON[kind.value])):
-            if not isinstance(term, URIRef):
-                continue
+        for term in _terms(graph, kind):
             if (term, RDF.type, VULTRON.DispatcherFallback) in graph:
                 continue
             if graph.value(term, VULTRON.formalCounterpart) is not None:

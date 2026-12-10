@@ -64,7 +64,7 @@ from functools import cache
 from types import ModuleType
 
 from rdflib import Graph, Literal, URIRef
-from rdflib.namespace import OWL, RDF, RDFS
+from rdflib.namespace import OWL, RDFS
 
 import vultron.bt.embargo_management.transitions as legacy_em
 import vultron.bt.report_management.transitions as legacy_rm
@@ -78,7 +78,12 @@ from vultron.core.states.cs.parsing import state_string_to_enums
 from vultron.core.states.machine_tables import MachineTable, machine_tables
 from vultron.errors import TransitionValidationError
 from vultron.metadata.msm import entry_shorthands
-from vultron.metadata.ontology.layer import GeneratedLayer, declare_term
+from vultron.metadata.ontology.layer import (
+    GeneratedLayer,
+    declare_individual,
+    declare_property,
+    declare_term,
+)
 from vultron.metadata.ontology.occasions import occasion_iri
 from vultron.metadata.ontology.semantic_types import semantic_type_iri
 from vultron.metadata.ontology.state_machines import (
@@ -320,35 +325,33 @@ def _declare_vocabulary(graph: Graph) -> None:
     for name, comment in _CLASSES.items():
         declare_term(graph, name, OWL.Class, comment)
     for name, (domain, range_, comment) in _OBJECT_PROPERTIES.items():
-        term = declare_term(graph, name, OWL.ObjectProperty, comment)
-        if domain is not None:
-            graph.add((term, RDFS.domain, VULTRON[domain]))
-        if range_ is not None:
-            graph.add((term, RDFS.range, VULTRON[range_]))
+        declare_property(
+            graph,
+            name,
+            OWL.ObjectProperty,
+            comment,
+            domain=domain,
+            range_=range_,
+        )
     for name, (domain, comment) in _DATATYPE_PROPERTIES.items():
-        term = declare_term(graph, name, OWL.DatatypeProperty, comment)
-        graph.add((term, RDFS.domain, VULTRON[domain]))
-
-
-def _individual(graph: Graph, term: URIRef, kind: str, label: str) -> None:
-    graph.add((term, RDF.type, OWL.NamedIndividual))
-    graph.add((term, RDF.type, VULTRON[kind]))
-    graph.add((term, RDFS.label, Literal(label)))
+        declare_property(
+            graph, name, OWL.DatatypeProperty, comment, domain=domain
+        )
 
 
 def _add_formal_model(graph: Graph) -> None:
     for shorthand in ProtocolShorthand:
         term = formal_message_iri(shorthand)
-        _individual(graph, term, "FormalMessage", str(shorthand))
+        declare_individual(graph, term, "FormalMessage", str(shorthand))
         graph.add((term, RDFS.comment, Literal(shorthand.formal_name)))
     for state in formal_states():
-        _individual(
+        declare_individual(
             graph, state.iri, "FormalState", f"{state.model} {state.code}"
         )
         graph.add((state.iri, VULTRON.formalModel, Literal(str(state.model))))
     for move in formal_transitions():
         label = f"{move.source.model} {move.source.code} -> {move.dest.code}"
-        _individual(graph, move.iri, "FormalTransition", label)
+        declare_individual(graph, move.iri, "FormalTransition", label)
         graph.add((move.iri, VULTRON.formalSource, move.source.iri))
         graph.add((move.iri, VULTRON.formalDestination, move.dest.iri))
         if move.event is not None:

@@ -14,13 +14,13 @@
 
 from __future__ import annotations
 
+from enum import StrEnum
 from types import ModuleType
 
 import pytest
 from rdflib import Graph, URIRef
 from rdflib.namespace import RDF
 
-import vultron.bt.report_management.transitions as legacy_rm
 from vultron.core.case_states.validations import valid_states
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.states.cs.states import CS_d, CS_vf
@@ -111,19 +111,58 @@ def test_a_reference_module_with_no_transitions_is_refused() -> None:
         formal_protocol._legacy_transitions(FormalModel.RM, empty)
 
 
-def test_the_formal_rm_moves_are_the_reference_models() -> None:
-    rm = {
+def _moves(model: FormalModel) -> set[tuple[str, str]]:
+    return {
         (m.source.code, m.dest.code)
         for m in formal_transitions()
-        if m.source.model is FormalModel.RM
+        if m.source.model is model
     }
-    expected = {
-        (formal_code(source), formal_code(row.end_state))
-        for row in vars(legacy_rm).values()
-        if hasattr(row, "end_state")
-        for source in row.start_states
+
+
+def test_the_formal_rm_moves_are_the_reference_models() -> None:
+    assert _moves(FormalModel.RM) == {
+        ("S", "R"),
+        ("R", "I"),
+        ("R", "V"),
+        ("I", "V"),
+        ("V", "D"),
+        ("A", "D"),
+        ("V", "A"),
+        ("D", "A"),
+        ("R", "C"),
+        ("I", "C"),
+        ("D", "C"),
+        ("A", "C"),
     }
-    assert rm == expected
+
+
+def test_the_formal_em_moves_are_the_reference_models() -> None:
+    assert _moves(FormalModel.EM) == {
+        ("N", "P"),
+        ("P", "P"),
+        ("P", "N"),
+        ("N", "N"),
+        ("P", "A"),
+        ("R", "A"),
+        ("A", "R"),
+        ("R", "R"),
+        ("A", "X"),
+        ("R", "X"),
+    }
+
+
+def test_the_formal_cs_model_has_its_58_moves() -> None:
+    assert len(_moves(FormalModel.CS)) == 58
+
+
+def test_a_state_with_two_one_letter_codes_is_refused() -> None:
+    class _Doubled(StrEnum):
+        ON = "ON"
+        O = ON  # noqa: E741
+        N = ON
+
+    with pytest.raises(ValueError, match="2 single-letter codes"):
+        formal_code(_Doubled.ON)
 
 
 def test_every_rm_em_vf_d_and_pxa_state_has_a_formal_counterpart(

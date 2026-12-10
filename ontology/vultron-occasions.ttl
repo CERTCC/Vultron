@@ -226,37 +226,37 @@ vultron:occasion-create-report a owl:NamedIndividual,
 
 vultron:occasion-embargo-proposal a owl:NamedIndividual,
         vultron:Occasion ;
-    rdfs:label "Embargo Proposal" ;
+    rdfs:label "Embargo Proposal (EP)" ;
     rdfs:comment "Proposes embargo terms, such as an end date and time." ;
     vultron:occasionOf vultron:invite_to_embargo_on_case .
 
 vultron:occasion-embargo-proposal-acceptance a owl:NamedIndividual,
         vultron:Occasion ;
-    rdfs:label "Embargo Proposal Acceptance" ;
+    rdfs:label "Embargo Proposal Acceptance (EA)" ;
     rdfs:comment "Activates the proposal for the case. Any other open proposal stays open as a revision." ;
     vultron:occasionOf vultron:activate_embargo_on_case .
 
 vultron:occasion-embargo-revision-acceptance a owl:NamedIndividual,
         vultron:Occasion ;
-    rdfs:label "Embargo Revision Acceptance" ;
+    rdfs:label "Embargo Revision Acceptance (EC)" ;
     rdfs:comment "Activates the revision for the case. It replaces the active embargo in the same register step." ;
     vultron:occasionOf vultron:activate_embargo_on_case .
 
 vultron:occasion-embargo-revision-proposal a owl:NamedIndividual,
         vultron:Occasion ;
-    rdfs:label "Embargo Revision Proposal" ;
+    rdfs:label "Embargo Revision Proposal (EV)" ;
     rdfs:comment "Proposes a revision to the terms of the active embargo. The wire form is the same as a first proposal; the receiver's EM state makes it a revision." ;
     vultron:occasionOf vultron:invite_to_embargo_on_case .
 
 vultron:occasion-embargo-revision-rejection a owl:NamedIndividual,
         vultron:Occasion ;
-    rdfs:label "Embargo Revision Rejection" ;
+    rdfs:label "Embargo Revision Rejection (EJ)" ;
     rdfs:comment "Rejects the revision for the case. The active embargo stays in force on its prior terms, unless the case is public, an exploit is public or attacks are observed, when the CASE_MANAGER also ends it." ;
     vultron:occasionOf vultron:reject_embargo_proposal_on_case .
 
 vultron:occasion-embargo-termination a owl:NamedIndividual,
         vultron:Occasion ;
-    rdfs:label "Embargo Termination" ;
+    rdfs:label "Embargo Termination (ET)" ;
     rdfs:comment "Ends the embargo with immediate effect, with the cause the Case Owner names. The CASE_MANAGER admits it as the ledger entry, or refuses it with a refusal notice." ;
     vultron:occasionOf vultron:terminate_embargo_on_case .
 
@@ -274,13 +274,13 @@ vultron:occasion-exploit-public a owl:NamedIndividual,
 
 vultron:occasion-fix-deployed a owl:NamedIndividual,
         vultron:Occasion ;
-    rdfs:label "Fix Deployed" ;
+    rdfs:label "Fix Deployed (CD)" ;
     rdfs:comment "Announces that the Deployer whose status history is the target has deployed the fix." ;
     vultron:occasionOf vultron:add_participant_status_to_participant .
 
 vultron:occasion-fix-readiness a owl:NamedIndividual,
         vultron:Occasion ;
-    rdfs:label "Fix Readiness" ;
+    rdfs:label "Fix Readiness (CF)" ;
     rdfs:comment "Announces that the Vendor whose status history is the target has a fix ready." ;
     vultron:occasionOf vultron:add_participant_status_to_participant .
 
@@ -516,13 +516,13 @@ vultron:occasion-remove-participant-from-case a owl:NamedIndividual,
 
 vultron:occasion-report-accepted a owl:NamedIndividual,
         vultron:Occasion ;
-    rdfs:label "Report/Case Accepted" ;
+    rdfs:label "Report/Case Accepted (RA)" ;
     rdfs:comment "Joins the case, moving the sender's RM state to Accepted. Engaging is a case-participation decision, so the verb names the case rather than the report." ;
     vultron:occasionOf vultron:engage_case .
 
 vultron:occasion-report-acknowledgment a owl:NamedIndividual,
         vultron:Occasion ;
-    rdfs:label "Report Acknowledgment" ;
+    rdfs:label "Report Acknowledgment (RK)" ;
     rdfs:comment "Acknowledges receipt of the submitted report. Report submission is not replicated through the case ledger, so the acknowledgment is an explicit message." ;
     vultron:occasionOf vultron:ack_report .
 
@@ -534,7 +534,7 @@ vultron:occasion-report-closed a owl:NamedIndividual,
 
 vultron:occasion-report-deferred a owl:NamedIndividual,
         vultron:Occasion ;
-    rdfs:label "Report/Case Deferred" ;
+    rdfs:label "Report/Case Deferred (RD)" ;
     rdfs:comment "Ignores the case, moving the sender's RM state to Deferred. Deferring is a case-participation decision, so the verb names the case rather than the report." ;
     vultron:occasionOf vultron:defer_case .
 
@@ -546,7 +546,7 @@ vultron:occasion-report-invalid a owl:NamedIndividual,
 
 vultron:occasion-report-submission a owl:NamedIndividual,
         vultron:Occasion ;
-    rdfs:label "Report Submission" ;
+    rdfs:label "Report Submission (RS)" ;
     rdfs:comment "Offers the report to a new Participant. The Offer may carry proposed embargo terms." ;
     vultron:occasionOf vultron:submit_report .
 
@@ -600,7 +600,7 @@ vultron:occasion-update-vulnerability-item a owl:NamedIndividual,
 
 vultron:occasion-vendor-awareness a owl:NamedIndividual,
         vultron:Occasion ;
-    rdfs:label "Vendor Awareness" ;
+    rdfs:label "Vendor Awareness (CV)" ;
     rdfs:comment "Announces that the report has reached the Vendor whose status history is the target." ;
     vultron:occasionOf vultron:add_participant_status_to_participant .
 

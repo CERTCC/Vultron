@@ -3,7 +3,8 @@
 One individual of ``vultron:Occasion`` per occasion an entry of
 ``SEMANTIC_REGISTRY`` declares (MSM-08), named by the occasion's anchor,
 which is unique across the registry (MSM-08-004), and labelled with the
-name of its section (:func:`occasion_label`)::
+heading of its section (``vultron.metadata.msm.section_heading``,
+MSM-08-008)::
 
     vultron:occasion-<anchor>
 
@@ -33,10 +34,16 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from rdflib import Graph, Literal, URIRef
-from rdflib.namespace import OWL, RDF, RDFS, XSD
+from rdflib.namespace import OWL, RDFS, XSD
 
 from vultron import semantic_registry
-from vultron.metadata.ontology.layer import GeneratedLayer, declare_term
+from vultron.metadata.msm import section_heading
+from vultron.metadata.ontology.layer import (
+    GeneratedLayer,
+    declare_individual,
+    declare_property,
+    declare_term,
+)
 from vultron.metadata.ontology.semantic_types import semantic_type_iri
 from vultron.metadata.ontology.turtle import VULTRON, new_graph
 from vultron.semantic_registry._entry import SemanticEntry
@@ -48,19 +55,6 @@ def occasion_iri(occasion: Occasion) -> URIRef:
     return VULTRON[f"occasion-{occasion.anchor}"]
 
 
-def occasion_label(occasion: Occasion) -> str:
-    """The name of *occasion*'s section: its plain-English heading, or the
-    formal name of its shorthand when it has no heading (MSM-08-008)."""
-    if occasion.heading is not None:
-        return occasion.heading
-    if occasion.shorthand is None:
-        raise ValueError(
-            f"occasion {occasion.anchor!r} has neither a heading nor a"
-            " shorthand (MSM-08-008)"
-        )
-    return occasion.shorthand.formal_name
-
-
 def _declare_vocabulary(graph: Graph) -> None:
     declare_term(
         graph,
@@ -69,22 +63,22 @@ def _declare_vocabulary(graph: Graph) -> None:
         "One situation a sender conveys with a semantic type's wire"
         " activity, as the semantic registry declares it (MSM-08).",
     )
-    occasion_of = declare_term(
+    declare_property(
         graph,
         "occasionOf",
         OWL.ObjectProperty,
         "The semantic type whose wire activity the occasion conveys.",
+        domain="Occasion",
+        range_="SemanticType",
     )
-    graph.add((occasion_of, RDFS.domain, VULTRON.Occasion))
-    graph.add((occasion_of, RDFS.range, VULTRON.SemanticType))
-    evolved = declare_term(
+    evolved = declare_property(
         graph,
         "evolvedMechanism",
         OWL.DatatypeProperty,
         "True when the occasion serves a formal message's purpose on a"
         " different axis, so it carries no shorthand (MSM-05, MSM-08-028).",
+        domain="Occasion",
     )
-    graph.add((evolved, RDFS.domain, VULTRON.Occasion))
     graph.add((evolved, RDFS.range, XSD.boolean))
 
 
@@ -105,9 +99,9 @@ def build_occasion_graph(
     for entry in entries:
         for occasion in entry.occasions:
             term = occasion_iri(occasion)
-            graph.add((term, RDF.type, OWL.NamedIndividual))
-            graph.add((term, RDF.type, VULTRON.Occasion))
-            graph.add((term, RDFS.label, Literal(occasion_label(occasion))))
+            declare_individual(
+                graph, term, "Occasion", section_heading(occasion, entries)
+            )
             graph.add(
                 (
                     term,
@@ -134,4 +128,4 @@ LAYER = GeneratedLayer(
     build=build_occasion_graph,
 )
 
-__all__ = ["LAYER", "build_occasion_graph", "occasion_iri", "occasion_label"]
+__all__ = ["LAYER", "build_occasion_graph", "occasion_iri"]

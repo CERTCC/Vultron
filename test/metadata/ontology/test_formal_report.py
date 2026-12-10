@@ -19,7 +19,8 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from rdflib import Graph
+from rdflib import BNode, Graph, Literal
+from rdflib.namespace import RDF, RDFS
 
 from vultron.core.models.events.base import MessageSemantics
 from vultron.metadata.ontology import cli
@@ -123,6 +124,29 @@ def test_an_evolved_occasion_says_so(ontology: Graph) -> None:
     )
     assert "evolved" in fault.detail
     assert "`create_processing_fault`" in fault.detail
+
+
+def test_an_item_without_a_label_is_refused() -> None:
+    graph = Graph()
+    graph.add((VULTRON["x-state"], RDF.type, VULTRON.MachineState))
+    with pytest.raises(ValueError, match="no rdfs:label"):
+        items_beyond_formal(graph)
+
+
+def test_an_occasion_without_a_semantic_type_is_refused() -> None:
+    graph = Graph()
+    term = VULTRON["occasion-x"]
+    graph.add((term, RDF.type, VULTRON.Occasion))
+    graph.add((term, RDFS.label, Literal("X")))
+    with pytest.raises(TypeError, match="names no semantic type"):
+        items_beyond_formal(graph)
+
+
+def test_an_unnamed_item_is_refused() -> None:
+    graph = Graph()
+    graph.add((BNode(), RDF.type, VULTRON.MachineTransition))
+    with pytest.raises(ValueError, match="unnamed MachineTransition"):
+        items_beyond_formal(graph)
 
 
 def test_the_rendered_report_has_a_section_per_kind(ontology: Graph) -> None:

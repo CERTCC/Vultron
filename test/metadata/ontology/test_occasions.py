@@ -18,10 +18,10 @@ import pytest
 from rdflib import Graph, Literal
 from rdflib.namespace import RDF, RDFS
 
+from vultron.metadata.msm import section_heading
 from vultron.metadata.ontology.occasions import (
     build_occasion_graph,
     occasion_iri,
-    occasion_label,
 )
 from vultron.metadata.ontology.semantic_types import semantic_type_iri
 from vultron.metadata.ontology.turtle import VULTRON
@@ -46,25 +46,20 @@ def test_each_registry_occasion_is_declared_once_of_its_semantic_type(
                 semantic_type_iri(entry.semantics)
             ]
             assert graph.value(term, RDFS.label) == Literal(
-                occasion_label(occasion)
+                section_heading(occasion, SEMANTIC_REGISTRY)
             )
             evolved = graph.value(term, VULTRON.evolvedMechanism)
             assert (evolved is not None) is occasion.evolved
     assert set(graph.subjects(RDF.type, VULTRON.Occasion)) == expected
 
 
-def test_an_occasion_is_labelled_by_its_heading_or_formal_name() -> None:
-    occasions = [o for e in SEMANTIC_REGISTRY for o in e.occasions]
-    submission = next(o for o in occasions if o.anchor == "report-submission")
-    assert submission.heading is None
-    assert occasion_label(submission) == ProtocolShorthand.RS.formal_name
-    headed = next(o for o in occasions if o.heading is not None)
-    assert occasion_label(headed) == headed.heading
-
-
-def test_an_occasion_with_neither_heading_nor_shorthand_is_refused() -> None:
-    occasion = next(
-        o for e in SEMANTIC_REGISTRY for o in e.occasions if o.heading
-    ).model_copy(update={"heading": None, "shorthand": None})
-    with pytest.raises(ValueError, match="neither a heading"):
-        occasion_label(occasion)
+def test_an_occasion_is_labelled_by_its_section_heading(graph: Graph) -> None:
+    submission = next(
+        o
+        for e in SEMANTIC_REGISTRY
+        for o in e.occasions
+        if o.anchor == "report-submission"
+    )
+    assert graph.value(occasion_iri(submission), RDFS.label) == Literal(
+        f"{ProtocolShorthand.RS.formal_name} (RS)"
+    )
