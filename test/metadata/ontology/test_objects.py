@@ -53,6 +53,8 @@ from vultron.metadata.ontology.turtle import AS, VULTRON
 from vultron.metadata.ontology.wire_terms import build_wire_term_graph
 from vultron.metadata.wire_context import sync
 
+pytestmark = pytest.mark.spec("VM-11-005")
+
 
 @pytest.fixture(scope="module")
 def graph() -> Graph:
@@ -92,6 +94,7 @@ def test_the_domain_objects_are_the_core_models_vultron_owns() -> None:
     assert Multikey not in classes
 
 
+@pytest.mark.spec("VM-11-009")
 def test_the_layer_declares_only_the_untyped_models(graph: Graph) -> None:
     """A typed model's class is the wire-term layer's; the object layer
     declares no term that layer declares."""
