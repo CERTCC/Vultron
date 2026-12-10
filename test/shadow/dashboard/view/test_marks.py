@@ -23,7 +23,13 @@ from test.shadow.wording import MARK_ICONS
 from vultron.core.states.cs import CS
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.core.states.rm import RM
-from vultron.measure.advice import HindsightMark, NarrativeMark
+from vultron.measure.advice import (
+    PREMISE_TEXT,
+    TAKEN_AS_GIVEN,
+    HindsightMark,
+    NarrativeMark,
+    Premise,
+)
 from vultron.measure.advice.goals import Mark, Move, Zone
 from vultron.measure.advice.hindsight import (
     CONSENT_ONLY,
@@ -291,3 +297,17 @@ def test_only_a_graded_line_is_graded_goal_by_goal() -> None:
             note=KEEPS_EVERY_STATE,
             goals=StepGoals(verdict=Verdict.NOT_BEATEN),
         )
+
+
+@pytest.mark.spec("SHD-03-029")
+def test_a_change_taken_as_given_names_its_premise_in_full() -> None:
+    """A step taken as given to advance a desideratum says so, with its
+    premise in full words (ADR-0240)."""
+    change = _INSIDE.model_copy(
+        update={"premise": Premise.EMBARGO_LOWERS_PUBLICATION}
+    )
+    text = view.goal_change_text(change, NAMES)
+    assert text.endswith(
+        f"; {TAKEN_AS_GIVEN}:"
+        f" {PREMISE_TEXT[Premise.EMBARGO_LOWERS_PUBLICATION]})"
+    )

@@ -172,6 +172,7 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   Meets and breaks are for good.
   Improves odds moves the desideratum to a higher likelihood zone, and raises risk moves it to a lower zone, toward broken; a later step can undo either.
   A rise or fall inside a zone shows only as its `+` or `−` mark, and **Change** is empty.
+  Where the chance model cannot show an option's effect, **Change** says the option is taken as given to advance the desideratum and gives the premise in full words, as for an agreement to an embargo Invite.
   Above the rows, **Gives up** names what the option breaks, and then what it raises the risk to.
   A desideratum of only shared events, such as Public Awareness before Exploit Public, shows one row for each reading among the Vendors.
   When every Vendor reads it alike, the row is for every Vendor.

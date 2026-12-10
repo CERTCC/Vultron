@@ -28,6 +28,8 @@ from fractions import Fraction
 from typing import NamedTuple
 
 from vultron.measure.advice import (
+    PREMISE_TEXT,
+    TAKEN_AS_GIVEN,
     CaseJudgment,
     Concern,
     GoalJudgment,
@@ -69,7 +71,7 @@ class ShownGoal(NamedTuple):
 def _reading(goal: GoalJudgment, exact: bool) -> tuple[object, ...]:
     """What a row shows of *goal*: its state, zone, mark and change, and
     its exact numbers when *exact*."""
-    shown = (goal.state, goal.zone, goal.mark, goal.move)
+    shown = (goal.state, goal.zone, goal.mark, goal.move, goal.premise)
     return (*shown, goal.likelihood, goal.chance) if exact else shown
 
 
@@ -112,6 +114,16 @@ def shown_goals(
     )
 
 
+def change_text(goal: GoalJudgment) -> str:
+    """What the option does to *goal*: its move, and the premise under which
+    it is taken as given to advance it, in full words (ADR-0240)."""
+    moved = "" if goal.move is None else goal.move.value
+    if goal.premise is None:
+        return moved
+    given = f"{TAKEN_AS_GIVEN}: {PREMISE_TEXT[goal.premise]}"
+    return given if not moved else f"{moved}; {given}"
+
+
 def fraction_text(value: Fraction | None) -> str:
     """*value* as an exact fraction, ``1/3``; empty for none."""
     return "" if value is None else str(value)
@@ -139,7 +151,7 @@ def goal_rows(
             "Events": goal_code(goal.key.desideratum),
             "Zone": "" if goal.zone is None else goal.zone.value,
             "Mark": "" if goal.mark is None else goal.mark.value,
-            "Change": "" if goal.move is None else goal.move.value,
+            "Change": change_text(goal),
         }
         if exact:
             row["Likelihood"] = fraction_text(goal.likelihood)

@@ -36,11 +36,8 @@ desideratum it leaves in play, the event still needed, with who controls it
 (:mod:`.needed`), and an :class:`~vultron.measure.advice.needed.Ask` for each
 one another participant controls.  An ask carries its stakes and no score.
 
-An option is a joint-model step or an answer to an open embargo Invite,
-judged through the answer walk (:mod:`vultron.measure.baselines.answers`,
-SHD-03-026, SHD-03-027).
-
-It reads the joint walk itself, and writes nothing (CEH-01-002).
+An option is a joint-model step or an answer to an open Invite (SHD-03-026),
+with premises taken as given (:mod:`.premises`).  It writes nothing.
 """
 
 from __future__ import annotations
@@ -50,7 +47,7 @@ from enum import StrEnum
 from typing import NamedTuple
 
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.measure.advice.goals import GoalJudgment, judge_goal
+from vultron.measure.advice.goals import CompareRank, GoalJudgment, judge_goal
 from vultron.measure.advice.needed import (
     Ask,
     Concern,
@@ -68,6 +65,7 @@ from vultron.measure.advice.options import (
     option_label,
     owner_row,
 )
+from vultron.measure.advice.premises import asserted_goals
 from vultron.measure.baselines import (
     Event,
     VendorDesideratum,
@@ -136,8 +134,8 @@ class OptionJudgment(NamedTuple):
         )
 
 
-def _ranks(judgment: OptionJudgment) -> dict[VendorDesideratum, int]:
-    return {g.key: g.rank for g in judgment.goals if g.rank is not None}
+def _ranks(judgment: OptionJudgment) -> dict[VendorDesideratum, CompareRank]:
+    return {g.key: c for g in judgment.goals if (c := g.compared) is not None}
 
 
 def better_on(
@@ -369,7 +367,8 @@ def judge_option(
             *desiderata* names a vendor the case does not hold.
     """
     after, after_row = option_after(prefix, option, consent)
-    before_readings = desiderata_readings(prefix, owner_row(prefix, consent))
+    before_row = owner_row(prefix, consent)
+    before_readings = desiderata_readings(prefix, before_row)
     after_readings = desiderata_readings(after, after_row)
     goals = []
     needed: list[NeededEvent] = []
@@ -387,7 +386,8 @@ def judge_option(
         goals.append(goal)
         if goal.zone is not None:
             needed += needed_events(key, after)
-    return OptionJudgment(option, tuple(goals), tuple(needed))
+    judged = asserted_goals(option, goals, frees_start=after_row != before_row)
+    return OptionJudgment(option, judged, tuple(needed))
 
 
 def controls(viewer: Viewer | None, option: Option) -> bool:

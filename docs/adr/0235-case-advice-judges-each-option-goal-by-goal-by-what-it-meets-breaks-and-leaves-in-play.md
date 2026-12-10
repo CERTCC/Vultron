@@ -89,7 +89,7 @@ Chosen option: "Judge each option desideratum by desideratum, with a state and a
    `V_i ≺ F_j` stays out (#6502).
 
    The options are the steps that a participant chooses in the case's joint model, and each participant's agreement to or decline of an embargo Invite that it has not answered.
-   An answer changes a desideratum only through the embargo: the CASE_MANAGER does not start an embargo that the Case Owner declined (MSM-07-037), so the Case Owner's answer to a proposal can move a desideratum, and any other answer keeps every desideratum as it was (#6677).
+   An answer changes a desideratum only through the embargo: the CASE_MANAGER does not start an embargo that the Case Owner declined (MSM-07-037), so the Case Owner's answer to a proposal can move a desideratum in the walk (#6677). What the walk leaves out, that any participant's agreement makes publication less likely, is taken as given under ADR-0240's first premise.
 2. **An in-play desideratum has a likelihood zone.**
    The likelihood is the chance that the desideratum ends up met from the state after the option, taken from the chance model of ADR-0182, which every desideratum takes from the current model (ADR-0234).
    In that model, every allowed next step is equally likely: the acts of every participant and the events that no participant chooses, such as a public exploit.

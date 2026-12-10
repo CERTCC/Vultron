@@ -47,7 +47,10 @@ An event that no participant chooses, such as a public exploit, is not an open o
 A participant's answer to an embargo Invite that it has not answered is also an open option: it can agree or decline.
 The answer changes a desideratum only through the embargo.
 The CASE_MANAGER does not start an embargo that the Case Owner declined, so the Case Owner's answer to a proposal changes the chance that the embargo starts.
-Any other participant's answer sets only whether that participant is bound, so it keeps every desideratum as it was.
+Any other participant's answer moves nothing in the joint model.
+An agreement still binds the participant not to publish, and an embargo makes publication less likely ([ADR-0240](../../adr/0240-an-authored-rule-asserts-a-goal-whose-premise-the-chance-model-leaves-out-and-is-not-checked-on-it.md)).
+So every agreement is taken as given to improve the odds of the embargo before public awareness and of the fix deployed before it, and the advice shows the premise in full words.
+A decline binds no one, so an agreement beats a decline.
 The desiderata are the whole catalog: each vendor's desiderata of every theme, with each group of equivalent desiderata counted once.
 The contested $\evV_i \prec \evF_j$ is outside every scope ([Handling and Completion](handling_and_completion.md)).
 

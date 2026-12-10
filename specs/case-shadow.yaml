@@ -390,12 +390,11 @@ groups:
       spec_id: SHD-03-026
     rationale: >-
       The CASE_MANAGER refuses the Case Owner's activation while the Case
-      Owner's own row is declined (MSM-07-037), and that is the only way a
-      consent row changes what the embargo does. Any other row adds steps
-      that change no step of the joint model, so the walk keeps its events,
-      their order and their chances, and an answer on such a row leaves
-      every desideratum as it was. Holding no row for a new proposal keeps
-      every baseline unchanged.
+      Owner's own row is declined (MSM-07-037), the one way a consent row
+      changes the joint model's steps. Any other row would change no step,
+      so the walk keeps its events and chances and reads such an answer as
+      moving nothing; SHD-03-029 takes what it leaves out as given. Holding
+      no row for a new proposal keeps every baseline unchanged.
     verification: >-
       `test/measure/baselines/test_answers.py::test_an_agreement_or_a_step_off_the_proposal_drops_the_row`
       asserts when the row is dropped,
@@ -403,9 +402,7 @@ groups:
       asserts the baselines are unchanged,
       `test/measure/advice/test_consent_options.py::test_an_owner_answer_that_lets_the_embargo_start_raises_an_embargo_goal`
       asserts the Case Owner's agreement raises the embargo goal its decline
-      lowers, and
-      `test/measure/advice/test_consent_options.py::test_an_answer_that_is_not_the_owners_leaves_every_desideratum`
-      asserts any other answer moves no desideratum.
+      lowers.
     stories:
     - story_2026_103
   - id: SHD-03-028
@@ -428,6 +425,39 @@ groups:
       asserts the walk's steps, and
       `test/measure/advice/test_consent_options.py::test_no_embargo_start_is_open_while_the_owner_declines`
       asserts the case advice lists no start then.
+    stories:
+    - story_2026_103
+  - id: SHD-03-029
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    - ADR-0240
+    statement: >-
+      Case advice MUST take each participant's agreement to an embargo Invite
+      as given to improve the odds of the embargo before public awareness and
+      of the fix deployed before it, under ADR-0240's first premise, except
+      for the embargo goal of an agreement the chance model reads.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-026
+    rationale: >-
+      An agreement binds the participant not to publish, so it makes
+      publication less likely, which the walk cannot show (ADR-0240).
+      "Accepting an embargo increases the probability that an embargo goes
+      on the case", so "accepting is even better" than declining
+      (maintainer, 2026-12-10). The chance model reads the Case Owner's
+      agreement to a proposal on the embargo goal itself (SHD-03-027).
+    verification: >-
+      `test/measure/advice/test_consent_options.py::test_any_agreement_beats_a_decline_on_the_embargo_goals`
+      and
+      `test/measure/advice/test_consent_options.py::test_the_owners_agreement_keeps_the_walks_embargo_goal`
+      assert which goals are taken as given and that an agreement beats a
+      decline, and
+      `test/shadow/dashboard/view/test_goal_advice.py::test_an_agreement_shows_its_premise_in_full_words`
+      and
+      `test/shadow/dashboard/view/test_marks.py::test_a_change_taken_as_given_names_its_premise_in_full`
+      assert the premise is shown in full words.
     stories:
     - story_2026_103
   - id: SHD-03-008

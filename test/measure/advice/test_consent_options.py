@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """A participant's answers to its own embargo Invite, judged goal by goal
-(#6677, SHD-03-026, SHD-03-027, SHD-03-028, SHD-09-016, SHD-09-031)."""
+(#6677, SHD-03-026, SHD-03-027, SHD-03-028, SHD-03-029, SHD-09-016, SHD-09-031)."""
 
 from __future__ import annotations
 
@@ -30,13 +30,16 @@ from vultron.core.states.participant_embargo_consent import (
     PEC_Trigger,
 )
 from vultron.measure.advice import (
+    PREMISE_TEXT,
     CaseGoals,
     Controller,
     ControllerKind,
     GoalJudgment,
-    Group,
     Mark,
     OptionJudgment,
+    Premise,
+    beats,
+    case_desiderata,
     case_goals,
     judge_option,
     option_label,
@@ -59,6 +62,7 @@ from vultron.measure.history import ReachedState, derive_case
 from vultron.measure.standing import (
     CaseConsent,
     ConsentRow,
+    DesideratumStatus,
     PECOption,
     StandingGap,
     case_consent,
@@ -67,6 +71,7 @@ from vultron.measure.standing import (
 
 _S = EmbargoConsentState
 _E_BEFORE_P = r"$\evE \prec \evP$"
+_D_BEFORE_P = r"$\evD \prec \evP$"
 
 
 def _proposed_ledger() -> Ledger:
@@ -247,19 +252,61 @@ def test_an_owner_answer_that_lets_the_embargo_start_raises_an_embargo_goal(
     assert decline.mark in (Mark.DOWN, Mark.JUMP_DOWN)
 
 
-@pytest.mark.spec("SHD-03-027")
-def test_an_answer_that_is_not_the_owners_leaves_every_desideratum(
+@pytest.mark.spec("SHD-03-029")
+def test_any_agreement_beats_a_decline_on_the_embargo_goals(
     proposed: CaseGoals,
 ) -> None:
-    """A vendor's answer sets only whether it is bound: no desideratum moves,
-    and every mark is ``=``."""
-    view = proposed.view()
-    for trigger in PEC_Trigger.AGREE, PEC_Trigger.DECLINE:
-        judgment = _answer(proposed, VENDOR, trigger)
-        assert view.of(judgment.option).group in (Group.NEUTRAL, Group.BEATEN)
-        assert all(g.mark in (None, Mark.SAME) for g in judgment.goals)
-        assert not judgment.gains
-        assert not judgment.gives_up
+    """The maintainer's ranking (2026-12-10): accepting is better than
+    declining.  The walk cannot show a vendor's agreement, so it is taken as
+    given to advance the embargo and the fix deployed before public under
+    ADR-0240's first premise; its decline binds no one and moves nothing."""
+    agree = _answer(proposed, VENDOR, PEC_Trigger.AGREE)
+    decline = _answer(proposed, VENDOR, PEC_Trigger.DECLINE)
+    for notation in _E_BEFORE_P, _D_BEFORE_P:
+        goal = _goal(agree, notation)
+        assert goal.premise is Premise.EMBARGO_LOWERS_PUBLICATION
+        assert goal.advances
+        assert not goal.harms
+    assert {g.key.desideratum.notation for g in agree.gains} == {
+        _E_BEFORE_P,
+        _D_BEFORE_P,
+    }
+    assert not agree.gives_up
+    assert all(g.premise is None for g in decline.goals)
+    assert all(g.mark in (None, Mark.SAME) for g in decline.goals)
+    assert not decline.gains
+    assert beats(agree, decline)
+    assert not beats(decline, agree)
+
+
+@pytest.mark.spec("SHD-03-029")
+def test_the_owners_agreement_keeps_the_walks_embargo_goal(
+    proposed: CaseGoals,
+) -> None:
+    """The walk shows the Case Owner's agreement to a proposal on the
+    embargo goal (MSM-07-037), so only the fix deployed before public is
+    taken as given; the walk's own reading is kept."""
+    agree = _answer(proposed, OWNER, PEC_Trigger.AGREE)
+    assert _goal(agree, _E_BEFORE_P).premise is None
+    deployed = _goal(agree, _D_BEFORE_P)
+    assert deployed.premise is Premise.EMBARGO_LOWERS_PUBLICATION
+    decline = _answer(proposed, OWNER, PEC_Trigger.DECLINE)
+    assert all(g.premise is None for g in decline.goals)
+    assert beats(agree, decline)
+
+
+def test_a_premise_is_asserted_only_on_a_goal_in_play() -> None:
+    key = case_desiderata(1)[0]
+    with pytest.raises(ValueError, match="taken as given"):
+        GoalJudgment(
+            key,
+            DesideratumStatus.MET,
+            DesideratumStatus.IN_PLAY,
+            premise=Premise.EMBARGO_LOWERS_PUBLICATION,
+        )
+    assert PREMISE_TEXT[Premise.EMBARGO_LOWERS_PUBLICATION].startswith(
+        "An embargo makes publication less likely"
+    )
 
 
 @pytest.mark.spec("SHD-03-028")

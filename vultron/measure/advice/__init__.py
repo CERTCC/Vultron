@@ -31,6 +31,7 @@ from vultron.measure.advice.goals import (
     LIKELY_ABOVE,
     LOSING_MOVES,
     UNLIKELY_BELOW,
+    CompareRank,
     GoalJudgment,
     GoalRank,
     Mark,
@@ -92,6 +93,12 @@ from vultron.measure.advice.options import (
     option_label,
     owner_row,
 )
+from vultron.measure.advice.premises import (
+    PREMISE_TEXT,
+    TAKEN_AS_GIVEN,
+    Premise,
+    asserted_goals,
+)
 from vultron.measure.advice.views import (
     COORDINATOR_ROLES,
     NO_VENDOR,
@@ -113,8 +120,13 @@ __all__ = [
     "ControllerKind",
     "GAINING_MOVES",
     "GROUP_ORDER",
+    "CompareRank",
     "GoalJudgment",
     "GoalRank",
+    "PREMISE_TEXT",
+    "Premise",
+    "TAKEN_AS_GIVEN",
+    "asserted_goals",
     "Group",
     "HindsightMark",
     "LIKELY_ABOVE",

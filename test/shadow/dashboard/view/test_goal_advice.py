@@ -26,17 +26,21 @@ from test.measure.history.builders import (
     seat_vendor,
     two_vendors_ledger,
 )
+from vultron.core.states.participant_embargo_consent import PEC_Trigger
 from vultron.measure.advice import (
     COORDINATOR,
     GROUP_ORDER,
     LOSING_MOVES,
     NOBODY,
+    PREMISE_TEXT,
+    TAKEN_AS_GIVEN,
     CaseGoals,
     Concern,
     GoalJudgment,
     Group,
     Move,
     OptionJudgment,
+    Premise,
     case_goals,
     vendor_controller,
 )
@@ -393,6 +397,31 @@ def test_an_answer_to_an_invite_is_named_by_its_participant_and_embargo() -> (
         f"Owner: Agree to the embargo ({EMBARGO_2})",
     } <= set(whole)
     assert not [label for label in mine if label.startswith("Owner:")]
+
+
+@pytest.mark.spec("SHD-03-029")
+def test_an_agreement_shows_its_premise_in_full_words() -> None:
+    """A goal an agreement is taken as given to advance shows the premise
+    in full words, never a short label (ADR-0240); a decline shows none."""
+    goals = _goals(invited_proposal_ledger())
+    names = gv.Names(goals, NAMES)
+    by_trigger = {
+        j.option.trigger: j
+        for j in goals.judgments
+        if isinstance(j.option, PECOption) and j.option.participant == VENDOR
+    }
+    given = (
+        f"{TAKEN_AS_GIVEN}: {PREMISE_TEXT[Premise.EMBARGO_LOWERS_PUBLICATION]}"
+    )
+    agreed = [
+        r["Change"] for r in gv.goal_rows(by_trigger[PEC_Trigger.AGREE], names)
+    ]
+    declined = [
+        r["Change"]
+        for r in gv.goal_rows(by_trigger[PEC_Trigger.DECLINE], names)
+    ]
+    assert sum(given in str(c) for c in agreed) == 2
+    assert not any(TAKEN_AS_GIVEN in str(c) for c in declined)
 
 
 def test_a_notice_names_the_vendor_it_reaches() -> None:

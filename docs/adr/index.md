@@ -309,6 +309,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0236 A Public-State Basis States Whether It Was Made Public on Purpose, and a Publisher's Own Deliberate Publication Is Graded as Its Choice](0236-a-public-state-basis-states-whether-it-was-made-public-on-purpose-and-a-publishers-own-deliberate-publication-is-graded-as-its-choice.md) *(provisional)*
 - [ADR-0238 The Ontology Is the Map Between Vultron's Protocol and Outside Systems, Generated From the Code Where the Code Defines It](0238-the-ontology-is-the-map-between-vultrons-protocol-and-outside-systems-generated-from-the-code-where-the-code-defines-it.md) *(provisional)*
 - [ADR-0239 A Benchmark Profile Judges a Case by Its Recorded Events, Entry by Entry, and the EU CRA Profile Is Its First Instance](0239-a-benchmark-profile-judges-a-case-by-its-recorded-events-entry-by-entry-and-the-eu-cra-profile-is-its-first-instance.md) *(provisional)*
+- [ADR-0240 An Authored Rule Asserts a Goal Whose Premise the Chance Model Leaves Out, and Is Not Checked on It](0240-an-authored-rule-asserts-a-goal-whose-premise-the-chance-model-leaves-out-and-is-not-checked-on-it.md) *(revision 2)* *(provisional)* — partially supersedes 0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md
 
 ## Proposed ADRs
 
@@ -322,7 +323,6 @@ General information about architectural decision records is available at <https:
 - [ADR-0233 Each Model Compiles Its Validation Once, and a Field Typed as It Reuses That Code](0233-each-model-compiles-its-validation-once-and-a-field-typed-as-it-reuses-that-code.md)
 - [ADR-0234 Every Desideratum Takes Chance From the Current Model, the 2021 Twelve Included](0234-every-desideratum-takes-chance-from-the-current-model-the-2021-twelve-included.md) — partially supersedes 0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
 - [ADR-0237 A Test's Spec Marker Is the Only Link from a Requirement to Its Tests](0237-a-tests-spec-marker-is-the-only-link-from-a-requirement-to-its-tests.md)
-- [ADR-0240 An Authored Rule Asserts a Goal Whose Premise the Chance Model Leaves Out, and Is Not Checked on It](0240-an-authored-rule-asserts-a-goal-whose-premise-the-chance-model-leaves-out-and-is-not-checked-on-it.md) — partially supersedes 0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md
 
 ## Rejected ADRs
 

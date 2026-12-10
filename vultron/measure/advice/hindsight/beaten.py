@@ -66,6 +66,7 @@ from vultron.measure.advice.judgment import (
     judge_options,
 )
 from vultron.measure.advice.options import option_label
+from vultron.measure.advice.premises import Premise
 from vultron.measure.baselines import EventKind
 from vultron.measure.baselines.values import CasePrefix
 from vultron.measure.standing import (
@@ -105,6 +106,8 @@ class GoalChange(BaseModel):
             when *after* is in play.
         mark: The move mark of the likelihood against the chance value; set
             exactly when *after* is in play.
+        premise: The premise under which the step is taken as given to
+            advance it (:attr:`.GoalJudgment.premise`, ADR-0240), or ``None``.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -118,6 +121,7 @@ class GoalChange(BaseModel):
     before_zone: Zone | None = None
     after_zone: Zone | None = None
     mark: Mark | None = None
+    premise: Premise | None = None
 
     @model_validator(mode="after")
     def _zones_only_in_play(self) -> GoalChange:
@@ -155,6 +159,7 @@ class GoalChange(BaseModel):
             before_zone=goal.chance_zone,
             after_zone=goal.zone,
             mark=goal.mark,
+            premise=goal.premise,
         )
 
     @property
