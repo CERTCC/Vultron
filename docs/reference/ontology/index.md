@@ -29,6 +29,16 @@ Until every generated layer exists, the ontology is not published on this site.
 `uv run --group ontology ontology --write` regenerates them, and `uv run --group ontology ontology --check` fails when a committed file differs from a fresh generation.
 A hand edit fails that check.
 
+## The drift check
+
+A test in the unit suite checks the other files in the directory against the generated layers.
+It parses every Turtle file under `ontology/`, and names the file and line of each file that does not parse.
+It fails when a file that the write command does not generate names a term in `https://certcc.github.io/Vultron/ns#` that no generated layer declares.
+It also fails when such a file declares a term again that a generated layer declares.
+The same rule applies to each mapping set of an outside system: a tab-separated file under `ontology/<system>/` in the Simple Standard for Sharing Ontological Mappings (SSSOM).
+A mapping onto a term that was renamed or removed then fails.
+No outside system has a mapping set yet.
+
 ## The 2024 files
 
 | File | Subject |
