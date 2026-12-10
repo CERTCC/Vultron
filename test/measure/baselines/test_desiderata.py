@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 import vultron.measure.baselines as baselines_package
-import vultron.measure.baselines.desiderata as desiderata_module
+import vultron.measure.baselines.implication_search as search_module
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines import (
     CATALOG,
@@ -43,14 +43,13 @@ from vultron.measure.baselines import (
     ordered_cs_events,
     scope_desiderata,
 )
-from vultron.measure.baselines.desiderata import (
+from vultron.measure.baselines.defenses import defenses_for
+from vultron.measure.baselines.desiderata import joint_model, weight
+from vultron.measure.baselines.implication_search import (
     Implication,
     _candidates,
     count_once,
-    joint_model,
-    weight,
 )
-from vultron.measure.baselines.joint import defenses_for
 from vultron.measure.baselines.render import (
     _exact,
     baseline_table,
@@ -426,10 +425,8 @@ def test_a_pair_whose_weaker_never_holds_in_scope_is_left_out(
 ) -> None:
     # No share is defined when the weaker never holds; such a pair is skipped
     # rather than divided by zero.
-    monkeypatch.setattr(
-        desiderata_module, "_frequency", lambda *_: Fraction(0)
-    )
-    assert desiderata_module.implications.__wrapped__() == ()
+    monkeypatch.setattr(search_module, "_frequency", lambda *_: Fraction(0))
+    assert search_module.implications.__wrapped__() == ()
 
 
 def test_an_equivalent_pair_is_listed_once() -> None:

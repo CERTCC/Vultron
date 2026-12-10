@@ -78,9 +78,9 @@ from vultron.core.states.participant_embargo_consent import (
     consent_after,
     consent_trigger_is_legal,
 )
+from vultron.measure.baselines.events import Event
 from vultron.measure.baselines.joint import (
     ONE_VENDOR_CORE_MODEL,
-    Event,
     JointModel,
     JointState,
 )

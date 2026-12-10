@@ -421,6 +421,16 @@ def test_a_groups_margin_counts_from_the_member_recorded_first(
     )
 
 
+@pytest.mark.spec("CEH-11-007")
+def test_a_group_with_no_member_recorded_is_bounded_from_above() -> None:
+    """With P recorded and no member yet, the group is at most broken."""
+    bound = _margin([_public(2)], _FALLBACK_P, as_of_hours=7)
+    assert (bound.form, bound.length) == (
+        MarginForm.AT_MOST,
+        -timedelta(hours=5),
+    )
+
+
 @pytest.mark.spec("CRD-02-005")
 @pytest.mark.parametrize(
     "events",

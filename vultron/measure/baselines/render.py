@@ -30,13 +30,16 @@ from vultron.measure.baselines.consent import (
 )
 from vultron.measure.baselines.desiderata import (
     CATALOG,
-    NEAR_EQUAL_RATIO,
     Desideratum,
     Theme,
     baseline,
+)
+from vultron.measure.baselines.events import Event, EventKind
+from vultron.measure.baselines.implication_search import (
+    NEAR_EQUAL_RATIO,
     implications,
 )
-from vultron.measure.baselines.joint import ONE_VENDOR_MODEL, Event, EventKind
+from vultron.measure.baselines.joint import ONE_VENDOR_MODEL
 from vultron.measure.baselines.report_2021 import (
     baseline_comparisons,
     report_2021_baselines,

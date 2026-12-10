@@ -67,24 +67,6 @@ class Ordering[E: Hashable](NamedTuple):
             return self.before.members
         return frozenset((self.before,))
 
-    @property
-    def single(self) -> tuple[E, E]:
-        """``(before, after)`` when the left side is one event.
-
-        For a reader that takes one event on each side.  A desideratum's
-        sides, group or not, come from
-        :func:`~vultron.measure.baselines.desiderata.sides`.
-
-        Raises:
-            ValueError: the left side is a group.
-        """
-        before = self.before
-        if not isinstance(before, FirstOf):
-            return before, self.after
-        raise ValueError(
-            f"{self!r} orders the first of a group, not one event"
-        )
-
     def decided_by(self, emitted: frozenset[E]) -> bool | None:
         """Whether a step emitting *emitted* decides this ordering met
         (``True``) or broken (``False``), when no event of it came before;

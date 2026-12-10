@@ -49,7 +49,7 @@ embargo proposal, so a case with none in force is read as ``EM.NONE``.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Set as AbstractSet
+from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 from typing import NamedTuple
 
@@ -67,13 +67,13 @@ from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
 from vultron.measure.baselines import (
     RM_EVENTS,
-    Availability,
     Defenses,
     EmbargoEnd,
     Event,
     EventKind,
     JointState,
     VendorPath,
+    defenses_of,
     path_violations,
 )
 from vultron.measure.history import (
@@ -113,35 +113,6 @@ RECORDED_DEFENSE_EVENTS: Mapping[CaseEventKind, EventKind] = MappingProxyType(
 )
 """Each defensive fact the history records (CEH-04-029 to CEH-04-031), as
 the joint models' optional event."""
-
-
-def _availability(
-    seen: AbstractSet[EventKind], available: EventKind, published: EventKind
-) -> Availability:
-    if published in seen:
-        return Availability.PUBLISHED
-    if available in seen:
-        return Availability.AVAILABLE
-    return Availability.NONE
-
-
-def defenses_of(seen: AbstractSet[EventKind]) -> Defenses:
-    """The defensive facts once the optional events *seen* have occurred.
-
-    A published fact makes its available one true, as the history emits
-    them (CEH-04-032).  Fix published is read as recorded: whose fix it
-    published the history does not say, so it is no vendor's step and
-    needs no fix of the vendor a walk scores.
-    """
-    return Defenses(
-        mitigation=_availability(
-            seen, EventKind.MITIGATION, EventKind.MITIGATION_PUBLISHED
-        ),
-        detection=_availability(
-            seen, EventKind.DETECTION, EventKind.DETECTION_PUBLISHED
-        ),
-        fix_published=EventKind.FIX_PUBLISHED in seen,
-    )
 
 
 def _defense_positions(history: CaseEventHistory) -> dict[EventKind, int]:

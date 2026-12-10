@@ -57,7 +57,8 @@ from vultron.measure.baselines import (
     expected_outcome,
     replay,
 )
-from vultron.measure.baselines.desiderata import count_once, joint_values
+from vultron.measure.baselines.desiderata import joint_values
+from vultron.measure.baselines.implication_search import count_once
 from vultron.measure.history import (
     CaseEvent,
     CaseEventHistory,

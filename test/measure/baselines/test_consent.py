@@ -41,11 +41,10 @@ from vultron.measure.baselines.consent import (
     path_count_values,
     path_counts,
 )
+from vultron.measure.baselines.events import Event, EventKind
 from vultron.measure.baselines.joint import (
     ONE_VENDOR_CORE_MODEL,
     ONE_VENDOR_MODEL,
-    Event,
-    EventKind,
     JointState,
     VendorPath,
 )

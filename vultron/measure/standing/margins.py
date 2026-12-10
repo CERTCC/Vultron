@@ -263,9 +263,10 @@ def desideratum_margin(
     *participant*; the margin carries those of its two events.  The
     interval is on commit stamps (CEH-07-007).
 
-    A group on the left counts from its first member (CEH-10-002): the
-    member the history records first, or, when it records none, a member
-    the source cannot observe, so the margin reads as unknown.
+    A group on the left counts from its first member (CEH-10-002).  When
+    the source cannot observe a member, the margin is unknown, as the
+    standing is: that member may have come first (CRD-02-005).  Otherwise
+    it counts from the member the history records first.
 
     Raises:
         ValueError: *desideratum* orders an event the history does not

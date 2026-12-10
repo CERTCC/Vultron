@@ -24,11 +24,9 @@ from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
 from vultron.errors import VultronInvalidStateTransitionError
+from vultron.measure.baselines.events import EmbargoEnd, Event, EventKind
 from vultron.measure.baselines.joint import (
     ONE_VENDOR_MODEL,
-    EmbargoEnd,
-    Event,
-    EventKind,
     JointModel,
     JointState,
     VendorPath,
@@ -309,13 +307,6 @@ def test_a_group_of_fewer_than_two_events_is_refused(
 ) -> None:
     with pytest.raises(ValueError, match="two events or more"):
         FirstOf(members)
-
-
-@pytest.mark.spec("CEH-10-002")
-def test_one_event_on_each_side_is_read_only_from_a_single_ordering() -> None:
-    assert Ordering("f", "p").single == ("f", "p")
-    with pytest.raises(ValueError, match="first of a group"):
-        _ = Ordering(_FIX_OR_MITIGATION, "p").single
 
 
 def test_given_scopes_the_frequency_to_walks_meeting_it() -> None:

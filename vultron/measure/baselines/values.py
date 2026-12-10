@@ -60,10 +60,10 @@ from vultron.measure.baselines.desiderata import (
     ModelName,
     joint_values,
 )
+from vultron.measure.baselines.events import Event
 from vultron.measure.baselines.joint import (
     ONE_VENDOR_MODEL,
     TWO_VENDOR_MODEL,
-    Event,
     JointModel,
     JointState,
 )

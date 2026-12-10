@@ -41,11 +41,11 @@ from vultron.measure.baselines.desiderata import (
     baseline,
     desideratum_by_notation,
     joint_model,
+    sides,
 )
+from vultron.measure.baselines.events import Event, EventKind
 from vultron.measure.baselines.joint import (
     ONE_VENDOR_MODEL,
-    Event,
-    EventKind,
     JointModel,
     JointState,
 )
@@ -188,8 +188,7 @@ def test_no_embargo_step_changes_a_case_state_ordering(
     The embargo never changes which vendor or public steps are allowed, so
     it never changes their chance.
     """
-    (order,) = desideratum.query.orderings
-    before, after = order.single
+    (before,), after = sides(desideratum)
     changes = _embargo_changes(
         ONE_VENDOR_MODEL,
         desideratum.query,
