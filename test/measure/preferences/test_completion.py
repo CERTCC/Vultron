@@ -198,7 +198,7 @@ def test_a_close_while_an_embargo_is_active_breaks_it(consent: bool) -> None:
     assert _broken_by(history, _DEPLOYER) == [_C.EMBARGO_EXIT]
 
 
-@pytest.mark.spec("CEH-11-003")
+@pytest.mark.spec("CEH-12-003")
 def test_a_close_before_an_exploit_or_attacks_meets_it() -> None:
     history = _history(
         *_vendor_to_fix(),
@@ -249,7 +249,7 @@ def _busy_case() -> CaseEventHistory:
     )
 
 
-@pytest.mark.spec("CEH-11-002")
+@pytest.mark.spec("CEH-12-002")
 @pytest.mark.parametrize(
     ("closer", "kinds"),
     [
@@ -279,7 +279,7 @@ def test_a_vendor_is_judged_against_its_own_fix_and_deployment_only() -> None:
     assert _broken_by(history, _VENDOR) == []
 
 
-@pytest.mark.spec("CEH-11-002")
+@pytest.mark.spec("CEH-12-002")
 @pytest.mark.parametrize(
     ("roles", "kinds"),
     [
@@ -303,7 +303,7 @@ def test_a_vendors_own_deployment_counts_only_when_it_also_deploys(
     assert _broken_by(history, _VENDOR) == kinds
 
 
-@pytest.mark.spec("CEH-11-002")
+@pytest.mark.spec("CEH-12-002")
 def test_a_participant_with_several_roles_takes_the_union() -> None:
     roles = {_VENDOR: ("REPORTER", "VENDOR")}
     history = _history(
@@ -343,7 +343,7 @@ def test_every_closer_has_the_embargo_exit() -> None:
     assert _broken_by(history, _DEPLOYER) == [_C.EMBARGO_EXIT]
 
 
-@pytest.mark.spec("CEH-11-005")
+@pytest.mark.spec("CEH-12-005")
 def test_the_case_owner_and_the_case_manager_are_not_judged() -> None:
     history = _history(
         _event(1, CSEvent.V, _VENDOR),
@@ -360,7 +360,7 @@ def test_the_case_owner_and_the_case_manager_are_not_judged() -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.spec("CEH-11-005")
+@pytest.mark.spec("CEH-12-005")
 def test_a_break_names_the_event_and_whose_it_is() -> None:
     (judged,) = [
         c

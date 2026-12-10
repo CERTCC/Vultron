@@ -36,7 +36,7 @@ relevant_packages:
 
 # Case Completion: When a Close Is Good
 
-The measures judge a close by what comes after it (ADR-0229, CEH-11). The
+The measures judge a close by what comes after it (ADR-0229, CEH-12). The
 vendor's goal is two desiderata in `vultron/measure/baselines/desiderata.py`:
 `VENDOR_OWN_COMPLETION` (or `DEPLOYER_OWN_COMPLETION`) and `PUBLIC_COMPLETION`;
 every other close is judged in `vultron/measure/preferences/completion.py`.
@@ -147,7 +147,7 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
 
 IDs are proposals; each Task takes the next free ID in the named group.
 
-The measures' text is in CEH-11 of `specs/case-event-history.yaml`. #6918 adds
+The measures' text is in CEH-12 of `specs/case-event-history.yaml`. #6918 adds
 the publication events to `VENDOR_OWN_COMPLETION_EVENTS` and `ROLE_COMPLETION`.
 
 ### The action rules (case-shadow, SHD-05)

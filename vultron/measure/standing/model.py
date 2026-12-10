@@ -54,7 +54,7 @@ from vultron.core.states.cs_invariants import (
 )
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
-from vultron.enums.roles import CVDRole
+from vultron.enums.roles import CVDRole, cvd_roles_named
 from vultron.measure.history import (
     BY_NAME,
     CaseEventHistory,
@@ -215,9 +215,7 @@ class ParticipantStanding(BaseModel):
     @property
     def cvd_roles(self) -> tuple[CVDRole, ...]:
         """Its :attr:`roles` that name a :class:`CVDRole`."""
-        return tuple(
-            CVDRole[role] for role in self.roles if role in CVDRole.__members__
-        )
+        return cvd_roles_named(self.roles)
 
     @property
     def case_state_prefix(self) -> tuple[CSEvent, ...]:

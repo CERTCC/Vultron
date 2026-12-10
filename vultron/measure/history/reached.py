@@ -147,7 +147,7 @@ def holds_deployer_role(roles: Iterable[str]) -> bool:
 def is_owner_or_relay(roles: Iterable[str]) -> bool:
     """Whether *roles* are the Case Owner's, who decides for the case, or a
     CASE_MANAGER-only participant's, who relays: neither is counted in a
-    quorum (CEH-09-025) nor judged on its close (CEH-11-005)."""
+    quorum (CEH-09-025) nor judged on its close (CEH-12-005)."""
     held = frozenset(roles)
     return CVDRole.CASE_OWNER.name in held or held == _MANAGER_ONLY
 

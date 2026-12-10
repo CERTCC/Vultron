@@ -199,7 +199,7 @@ _COMPLETION = frozenset(
 )
 
 
-@pytest.mark.spec("CEH-11-004")
+@pytest.mark.spec("CEH-12-004")
 @pytest.mark.parametrize("name", sorted(_WITH_UNAWARE))
 def test_a_notice_is_neutral_or_better_on_both_completion_parts(
     name: str,

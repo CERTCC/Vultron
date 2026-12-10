@@ -269,7 +269,7 @@ def test_a_query_implies_itself_with_a_scope_of_orderings() -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.spec("CEH-11-004")
+@pytest.mark.spec("CEH-12-004")
 @pytest.mark.parametrize(
     ("deployer", "own"),
     [(False, VENDOR_OWN_COMPLETION), (True, DEPLOYER_OWN_COMPLETION)],
@@ -325,7 +325,7 @@ def test_the_completion_events_are_split_by_whether_they_need_the_vendor() -> (
     assert Ordering(_V, _P, strict=True) == VENDOR_LEARNED_FIRST
 
 
-@pytest.mark.spec("CEH-11-003")
+@pytest.mark.spec("CEH-12-003")
 def test_neither_a_public_exploit_nor_attacks_is_a_completion_event() -> None:
     events = {*DEPLOYER_OWN_COMPLETION_EVENTS, *PUBLIC_COMPLETION_EVENTS}
     assert not {_X, _A} & events
@@ -468,7 +468,7 @@ def test_a_vendor_path_does_not_deploy_by_default() -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.spec("CEH-11-004")
+@pytest.mark.spec("CEH-12-004")
 def test_closing_while_a_completion_event_is_possible_has_a_negative_shift() -> (
     None
 ):
@@ -480,7 +480,7 @@ def test_closing_while_a_completion_event_is_possible_has_a_negative_shift() -> 
     assert changes[_PUBLIC] < 0
 
 
-@pytest.mark.spec("CEH-11-004")
+@pytest.mark.spec("CEH-12-004")
 def test_closing_once_every_completion_event_has_occurred_shifts_nothing() -> (
     None
 ):

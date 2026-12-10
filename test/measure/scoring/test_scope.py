@@ -1010,7 +1010,7 @@ def test_a_vendor_that_learned_first_is_scored_on_the_case_completion_goal() -> 
     assert public.entered == 1
 
 
-@pytest.mark.spec("CEH-11-004")
+@pytest.mark.spec("CEH-12-004")
 @pytest.mark.parametrize(
     ("roles", "own"),
     [

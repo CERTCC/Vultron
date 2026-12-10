@@ -338,8 +338,9 @@ class EmbargoConsentRowsMixin:
         """Agree to *active_embargo_id*, the embargo in force; True when now AGREED.
 
         The one seeding shape for a participant that consents to the active
-        embargo without an answer of its own (CM-14-003, CM-14-005, the
-        Accept of the full-case Invite): apply ``AGREE`` where it is legal.
+        embargo without an answer of its own (CM-14-003, CM-14-005): apply
+        ``AGREE`` where it is legal.  A full-case Invite reply is not one: it
+        moves only RM (CM-11-011).
         A participant that declined this embargo is left as it is: seeding is
         not an answer the participant gave, so it never overrides one it did
         give, and the content gate (CM-10-004) never admits an actor whose row

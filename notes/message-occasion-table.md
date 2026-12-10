@@ -52,6 +52,7 @@ Nothing derivable is typed by hand; the rules for writing an occasion are in
 | page | `SemanticEntry.page`, a `MessagePage` value |
 | `MappingStatus`, distinguished by | derived from the occasions by `vultron/metadata/msm/_mapping/` (`evolved` declared on its occasion) |
 | "Seen in" | the include directives on `docs/` pages |
+| state-machine moves, and whose state each moves | `Occasion.transitions`, each held to its machine's core table and scope at construction (ADR-0162, MSM-08-012, MSM-08-013) |
 
 The message pages include the generated fragments; the fragments exist
 because MkDocs does not rewrite a `.md` link printed from an exec block, and a

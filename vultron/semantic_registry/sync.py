@@ -25,6 +25,7 @@ from vultron.core.models.events.sync import (
     ReadLedgerReceivedEvent,
     RejectLogEntryReceivedEvent,
 )
+from vultron.core.states.rm import RM_Trigger
 from vultron.core.use_cases.received.case import CloseCaseReceivedUseCase
 from vultron.core.use_cases.received.sync import (
     AddLedgerEntryReceivedUseCase,
@@ -33,9 +34,11 @@ from vultron.core.use_cases.received.sync import (
 )
 from vultron.semantic_registry._entry import SemanticEntry
 from vultron.semantic_registry._occasion import (
+    DeclaredTransition,
     HowToGuide,
     MessagePage,
     Occasion,
+    WhoseState,
 )
 from vultron.wire.as2.extractor import (
     AddLogEntryToLedgerPattern,
@@ -65,6 +68,11 @@ ENTRIES: list[SemanticEntry] = [
             Occasion(
                 when="a Participant ends its participation in the case",
                 anchor="close-case",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=RM_Trigger.CLOSE, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 heading="Close case",
                 description=(
