@@ -23,7 +23,9 @@ side or its ``after``, and nothing later changes it (ADR-0227).  So a query
 of one ordering and no ``given`` adds its weight at the step that decides it
 met, and the walk need not remember it after that.  Only a query that holds
 a ``given`` or more than one ordering is judged at the end, from the
-orderings of it the walk broke and the ``given`` events it saw.  A step that
+orderings of it the walk broke and the ``given`` events it saw; so is one
+whose scope holds orderings (:attr:`~.query.OrderingQuery.given_orderings`),
+which the walk tracks beside its own.  A step that
 decides an ordering is never part of a cycle, so a cycle adds nothing, and
 each strongly connected component is solved once, sinks first.
 """
@@ -36,6 +38,7 @@ from vultron.measure.baselines.walk.model import ChanceModel, WalkPrefix
 from vultron.measure.baselines.walk.query import OrderingQuery
 from vultron.measure.baselines.walk.solver import (
     WalkNeverEndsError,
+    _decisions,
     _strongly_connected,
 )
 
@@ -55,19 +58,22 @@ class Bounds(NamedTuple):
 
 
 class _Node[S: Hashable, E: Hashable](NamedTuple):
-    """A state, the orderings decided, the ``given`` events seen, and the
-    orderings broken of the terms judged at the end."""
+    """A state, the orderings decided, the ``given`` events seen, the
+    orderings broken of the terms judged at the end, and the orderings
+    armed (:func:`~.solver._decisions`)."""
 
     state: S
     decided: frozenset[int]
     given_seen: frozenset[E]
     broken: frozenset[int]
+    armed: frozenset[int] = frozenset()
 
 
 class _Term[E: Hashable](NamedTuple):
     weight: Fraction
     given: frozenset[E]
     orderings: range
+    scope: range
     at_end: bool
 
 
@@ -80,7 +86,7 @@ class _BoundsWalk[S: Hashable, E: Hashable]:
         terms: Sequence[WeightedQuery[E]],
     ) -> None:
         self._model = model
-        self._orderings = [o for t in terms for o in t.query.orderings]
+        self._orderings = [o for t in terms for o in t.query.tracked]
         self._given: frozenset[E] = frozenset().union(
             *(t.query.given for t in terms)
         )
@@ -88,15 +94,17 @@ class _BoundsWalk[S: Hashable, E: Hashable]:
         self._term_of: dict[int, int] = {}
         start = 0
         for number, term in enumerate(terms):
-            count = len(term.query.orderings)
+            query = term.query
+            count = len(query.orderings)
             span = range(start, start + count)
-            at_end = bool(term.query.given) or count != 1
+            scope = range(span.stop, span.stop + len(query.given_orderings))
+            at_end = bool(query.given or query.given_orderings) or count != 1
             self._terms.append(
-                _Term(term.weight, term.query.given, span, at_end)
+                _Term(term.weight, query.given, span, scope, at_end)
             )
-            for index in span:
+            for index in range(span.start, scope.stop):
                 self._term_of[index] = number
-            start += count
+            start = scope.stop
         self._successors: dict[
             _Node[S, E], list[tuple[Fraction, _Node[S, E]]]
         ] = {}
@@ -106,15 +114,12 @@ class _BoundsWalk[S: Hashable, E: Hashable]:
     ) -> tuple[Fraction, _Node[S, E]]:
         """The node after a step emitting *emitted* into *state*, and the
         weight of the terms that step decides met."""
-        decided, broken = set(node.decided), set(node.broken)
+        found, armed = _decisions(
+            self._orderings, node.decided, node.armed, emitted
+        )
+        broken = set(node.broken)
         reward = Fraction(0)
-        for index, ordering in enumerate(self._orderings):
-            if index in node.decided:
-                continue
-            met = ordering.decided_by(emitted)
-            if met is None:
-                continue
-            decided.add(index)
+        for index, met in found:
             term = self._terms[self._term_of[index]]
             if term.at_end:
                 if not met:
@@ -123,9 +128,10 @@ class _BoundsWalk[S: Hashable, E: Hashable]:
                 reward += term.weight
         node = _Node(
             state,
-            frozenset(decided),
+            node.decided | {index for index, _ in found},
             node.given_seen | (emitted & self._given),
             frozenset(broken),
+            armed,
         )
         return reward, node
 
@@ -159,7 +165,9 @@ class _BoundsWalk[S: Hashable, E: Hashable]:
         total = Fraction(0)
         for term in self._terms:
             if term.at_end:
-                entered = term.given <= node.given_seen
+                entered = term.given <= node.given_seen and not (
+                    node.broken & set(term.scope)
+                )
                 if not entered or not node.broken & set(term.orderings):
                     total += term.weight
             elif term.orderings.start not in node.decided:

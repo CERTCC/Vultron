@@ -20,6 +20,7 @@ are always the ones this package computes, never a hand-copied table.
 from collections.abc import Iterable
 from fractions import Fraction
 
+from vultron.measure.baselines.catalog import Desideratum, Theme
 from vultron.measure.baselines.consent import (
     REVISION_MODEL,
     SEATED_INVITEE_MODEL,
@@ -28,12 +29,7 @@ from vultron.measure.baselines.consent import (
     WalkEvent,
     path_counts,
 )
-from vultron.measure.baselines.desiderata import (
-    CATALOG,
-    Desideratum,
-    Theme,
-    baseline,
-)
+from vultron.measure.baselines.desiderata import CATALOG, baseline
 from vultron.measure.baselines.events import Event, EventKind
 from vultron.measure.baselines.implication_search import (
     NEAR_EQUAL_RATIO,

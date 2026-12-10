@@ -64,6 +64,7 @@ from vultron.measure.baselines import (
     Theme,
     WalkPrefix,
     case_model,
+    join_queries,
     scope_desiderata,
 )
 from vultron.measure.baselines.desiderata import joint_values, weight
@@ -92,20 +93,21 @@ class ScopeDesiderata(NamedTuple):
 
 
 @cache
-def scope_parts() -> ScopeDesiderata:
+def scope_parts(deployer: bool = False) -> ScopeDesiderata:
     """The desiderata a vendor's one-vendor walk scores, by part, each group
     of equivalent ones once.
 
     Read from :func:`~vultron.measure.baselines.scope_desiderata`, the one
     list case advice and the case shadow tool read too, so the walk scores
-    every desideratum of the scope.  The end part holds every theme but
-    Embargo; the embargo part, Embargo.
+    every desideratum of the scope; *deployer* is whether the vendor also
+    deploys.  The end part holds every theme but Embargo; the embargo part,
+    Embargo.
 
     Raises:
         ValueError: A desideratum of the scope takes chance from a model
             other than the one-vendor one, so its walk cannot score it.
     """
-    held = scope_desiderata()
+    held = scope_desiderata(deployer)
     walked = [d.notation for d in held if d.model is not ModelName.ONE_VENDOR]
     if walked:
         raise ValueError(
@@ -141,11 +143,8 @@ def _bounds(desiderata: tuple[Desideratum, ...], prefix: CasePrefix) -> Bounds:
 
 
 def _joined(desiderata: Sequence[Desideratum]) -> OrderingQuery[Event]:
-    """Every ordering and scoping event of *desiderata*, as one query."""
-    return OrderingQuery(
-        tuple(o for d in desiderata for o in d.query.orderings),
-        frozenset().union(*(d.query.given for d in desiderata)),
-    )
+    """Every ordering and scope of *desiderata*, as one query."""
+    return join_queries(d.query for d in desiderata)
 
 
 def walk_score(
@@ -207,13 +206,14 @@ def vendor_scope(
     record: CaseRecord, vendor: str
 ) -> ScopeScore | UnscoredScope:
     """*vendor*'s scope, each part on the one-vendor walk from its state, or
-    why the case cannot be walked from.
+    why the case cannot be walked from.  A vendor that also deploys
+    (:attr:`~vultron.measure.baselines.VendorPath.deployer`) is scored on
+    the deploying vendor's own completion goal.
 
     Raises:
         KeyError: *record* did not read *vendor*.
     """
-    record.path(vendor)
-    desiderata = scope_parts()
+    desiderata = scope_parts(record.path(vendor).deployer)
     try:
         return ScopeScore(
             end=_walk(record, vendor, desiderata.end),

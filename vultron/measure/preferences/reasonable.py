@@ -39,19 +39,14 @@ from fractions import Fraction
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
-from vultron.enums.roles import CVDRole
 from vultron.measure.history import (
     CaseEventHistory,
     CaseEventKind,
     EventKind,
+    is_owner_or_relay,
+    roles_at,
 )
 from vultron.measure.history.kinds import CONSENT_EVENT_KINDS
-
-#: The roles of a participant whose only role is CASE_MANAGER: it relays
-#: and records, and never answers, so it is not counted.
-_MANAGER_ONLY = {CVDRole.CASE_MANAGER.name}
-#: The role whose holder decides, so is never counted.
-_CASE_OWNER = CVDRole.CASE_OWNER.name
 
 _STATE_OF: dict[CaseEventKind, EmbargoConsentState] = {
     kind: state for state, kind in CONSENT_EVENT_KINDS.items()
@@ -114,16 +109,10 @@ class QuorumReader:
     def counted_at(self, log_index: int) -> list[str]:
         """The counted participants at the entry *log_index*, in the order
         the history first records each."""
-        held: dict[str, tuple[tuple[str, ...], bool]] = {}
-        for record in self._roles:
-            if record.log_index <= log_index:
-                held[record.participant] = (record.roles, record.joined)
         return [
             participant
-            for participant, (roles, joined) in held.items()
-            if joined
-            and _CASE_OWNER not in roles
-            and set(roles) != _MANAGER_ONLY
+            for participant, record in roles_at(self._roles, log_index).items()
+            if record.joined and not is_owner_or_relay(record.roles)
         ]
 
     def agreed_at(self, embargo_id: str, log_index: int) -> set[str]:

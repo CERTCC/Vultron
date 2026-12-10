@@ -47,6 +47,7 @@ from vultron.measure.advice import (
     vendor_controller,
 )
 from vultron.measure.baselines import (
+    PUBLIC_COMPLETION,
     Desideratum,
     Event,
     EventKind,
@@ -565,3 +566,10 @@ def test_a_row_says_its_move_and_an_in_zone_move_shows_only_its_mark(
     assert "Embargo Exit on Its Own Terms before Public" not in (
         proposal.gives_up
     )
+
+
+def test_a_goal_of_several_orderings_names_each_first_event() -> None:
+    assert gv.goal_label(PUBLIC_COMPLETION) == (
+        "Public Awareness, Embargo Exit before Report Closure"
+    )
+    assert gv.goal_code(PUBLIC_COMPLETION) == "P, Ex ≺ C"
