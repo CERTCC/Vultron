@@ -128,7 +128,7 @@ class _Family:
         self.calls: Counter[str] = Counter()
         calls = self.calls
 
-        class Leaf(root):  # type: ignore[valid-type, misc]
+        class Leaf(root):
             kind: Literal["leaf"] = "leaf"
             value: int = 0
             note: str | None = None
@@ -146,7 +146,7 @@ class _Family:
             ) -> dict[str, Any]:
                 return {**handler(self), "marked": True}
 
-        class Wide(root):  # type: ignore[valid-type, misc]
+        class Wide(root):
             kind: Literal["wide"] = "wide"
             value: int = 0
             note: str | None = None
@@ -158,7 +158,7 @@ class _Family:
                 calls["Wide"] += 1
                 return self
 
-        class Middle(root):  # type: ignore[valid-type, misc]
+        class Middle(root):
             leaf: Leaf
             leaves: list[Leaf] = Field(default_factory=list)
             either: Leaf | Wide | None = None
@@ -168,13 +168,13 @@ class _Family:
                 calls["Middle"] += 1
                 return self
 
-        class Top(root):  # type: ignore[valid-type, misc]
+        class Top(root):
             middle: Middle
             tagged: (
                 Annotated[Leaf | Wide, Field(discriminator="kind")] | None
             ) = None
 
-        class Other(root):  # type: ignore[valid-type, misc]
+        class Other(root):
             leaf: Leaf | None = None
 
         self.Leaf, self.Wide, self.Middle = Leaf, Wide, Middle
@@ -378,3 +378,53 @@ def test_a_forced_rebuild_of_an_enclosing_class_fails_loudly() -> None:
     _Holder.model_rebuild(force=True)
     with pytest.raises(RuntimeError, match="ADR-0233"):
         _Holder.model_validate({"leaf": {}})
+
+
+class _DeferredLeaf(CoreRecord):
+    model_config = ConfigDict(defer_build=True)
+    value: int = 0
+
+    @model_validator(mode="after")
+    def _keep(self) -> _DeferredLeaf:
+        return self
+
+
+class _DeferredPeer(CoreRecord):
+    model_config = ConfigDict(defer_build=True)
+    other: _DeferredOther | None = None
+
+    @model_validator(mode="after")
+    def _keep(self) -> _DeferredPeer:
+        return self
+
+
+class _DeferredOther(CoreRecord):
+    model_config = ConfigDict(defer_build=True)
+    peer: _DeferredPeer | None = None
+
+    @model_validator(mode="after")
+    def _keep(self) -> _DeferredOther:
+        return self
+
+
+@pytest.mark.spec("ARCH-26-001")
+def test_a_field_typed_as_an_unbuilt_deferred_model_builds_and_shares_it() -> (
+    None
+):
+    """Building the enclosing class first still leaves it no copy (#6958)."""
+    assert not _DeferredLeaf.__pydantic_complete__
+
+    class _Holder(CoreRecord):
+        leaf: _DeferredLeaf
+
+    assert _DeferredLeaf.__pydantic_complete__
+    assert _copies(_Holder) == []
+    assert _shared_fields(_Holder) == ["_DeferredLeaf"]
+    assert _Holder.model_validate({"leaf": {"value": 2}}).leaf.value == 2
+
+
+def test_two_deferred_models_naming_each_other_build_once_each() -> None:
+    made = _DeferredOther.model_validate({"peer": {"other": {"peer": None}}})
+    assert isinstance(made.peer, _DeferredPeer)
+    assert isinstance(made.peer.other, _DeferredOther)
+    assert _DeferredPeer.__pydantic_complete__

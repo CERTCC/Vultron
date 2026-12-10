@@ -37,12 +37,15 @@ the two Vultron roots, :class:`~vultron.core.models.base.CoreRecord` and
   with no wrapper and no serializer of its own, which pydantic-core resolves
   to the model's own compiled validator and serializer.  The wrapper runs
   once, inside the model's own code (ARCH-26-003).  The field's JSON schema is
-  the model's own, generated from the model's schema (ADR-0181).
+  the model's own, generated from the model's schema (ADR-0181).  A model
+  not yet built (``defer_build``, #6958) is built first, so the order in
+  which classes are first used does not decide whether they share.
 
 A class that overrides ``__get_pydantic_core_schema__`` must return
 ``handler(source)`` (or this function's result) to keep the sharing.
 """
 
+from contextvars import ContextVar
 from typing import Any, cast
 
 from pydantic import BaseModel, GetCoreSchemaHandler, GetJsonSchemaHandler
@@ -53,6 +56,12 @@ from pydantic_core import CoreSchema, core_schema
 #: hook placed behind a reference.  Its presence also keeps pydantic from
 #: inlining that reference when it cleans the schema.
 SHARED_ROOT_KEY = "vultron_shared_model_root"
+
+#: The classes whose own schema is being generated in this context, so a
+#: field typed as one of them (a cycle) is not built again from within.
+_BUILDING: ContextVar[frozenset[type[BaseModel]]] = ContextVar(
+    "_BUILDING", default=frozenset()
+)
 
 #: Root schema types pydantic-core refuses to reuse a compiled model under.
 _FUNCTION_ROOTS = frozenset({"function-after", "function-wrap"})
@@ -179,22 +188,32 @@ def _field_schema(cls: type[BaseModel], ref: str) -> CoreSchema:
     )
 
 
-def shared_model_core_schema(
-    cls: type[BaseModel], source: object, handler: GetCoreSchemaHandler
-) -> CoreSchema:
-    """``__get_pydantic_core_schema__`` sharing *cls*'s compiled code (ADR-0233).
+def _build_for_field(cls: type[BaseModel]) -> None:
+    """Build *cls*, not yet built, so a field typed as it can share its code.
 
-    Never calls ``BaseModel.__get_pydantic_core_schema__``, which is deprecated
-    since pydantic 2.11 and warns.
+    A class with ``defer_build`` (#6958) is built the first time it is used;
+    a field typed as it is such a use.  A class that cannot be built yet (an
+    unresolved forward reference) stays unbuilt, and the field compiles a
+    copy as pydantic does.  A class whose own build is in progress is left
+    to pydantic, which resolves the cycle by reference.
     """
-    if source is not cls:
-        return handler(source)
-    ref = shared_root_ref(cls)
-    if ref is not None:
-        return _field_schema(cls, ref)
-    schema = handler(source)
-    if cls.__dict__.get("__pydantic_complete__"):
-        return schema
+    if cls in _BUILDING.get():
+        return
+    # Depth 0: resolve names from the namespace stored at class creation,
+    # not from this module's frame.
+    cls.model_rebuild(raise_errors=False, _parent_namespace_depth=0)
+
+
+def _own_schema(
+    cls: type[BaseModel], handler: GetCoreSchemaHandler
+) -> CoreSchema:
+    """*cls*'s own schema, behind a reusable root when pydantic would refuse it."""
+    building = _BUILDING.get()
+    token = _BUILDING.set(building | {cls})
+    try:
+        schema = handler(cls)
+    finally:
+        _BUILDING.reset(token)
     ref = cast(dict[str, Any], schema).get("ref")
     if ref is None or not blocks_reuse(schema):
         return schema
@@ -202,3 +221,26 @@ def shared_model_core_schema(
         ref, metadata={SHARED_ROOT_KEY: True}
     )
     return core_schema.definitions_schema(root, [schema])
+
+
+def shared_model_core_schema(
+    cls: type[BaseModel], source: object, handler: GetCoreSchemaHandler
+) -> CoreSchema:
+    """``__get_pydantic_core_schema__`` sharing *cls*'s compiled code (ADR-0233).
+
+    A schema asked for with no enclosing field is *cls*'s own build (or a
+    ``TypeAdapter`` of it); one asked for within a field is the field's.
+    Never calls ``BaseModel.__get_pydantic_core_schema__``, which is
+    deprecated since pydantic 2.11 and warns.
+    """
+    if source is not cls:
+        return handler(source)
+    in_field = handler.field_name is not None
+    if in_field and not cls.__dict__.get("__pydantic_complete__"):
+        _build_for_field(cls)
+    ref = shared_root_ref(cls)
+    if ref is not None:
+        return _field_schema(cls, ref)
+    if cls.__dict__.get("__pydantic_complete__"):
+        return handler(source)
+    return _own_schema(cls, handler)

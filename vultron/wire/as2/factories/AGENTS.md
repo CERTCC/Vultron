@@ -40,11 +40,11 @@ which CLP-15-011 requires.
 ## Internal Classes Defer Their Build
 
 Every internal activity class carries `DeferredBuild` (`vocab/activities/base.py`),
-listed or inherited, so its schema compiles on first use: each copies much of the
-nested vocabulary, and built at import they cost every process about 400 MiB
-(#6958). Nothing the app imports may build an activity at import, so its routers
-import example modules, never the `vocab_examples` aggregate, whose `sync` chain
-does. `test/wire/as2/vocab/test_activities_defer_build.py` checks both.
+listed or inherited, so its schema compiles on first use and a process pays only
+for the classes it uses (#6958). Nothing the app imports may build an activity at
+import, so its routers import example modules, never the `vocab_examples`
+aggregate, whose `sync` chain does.
+`test/wire/as2/vocab/test_activities_defer_build.py` checks both.
 
 ## Import Rules
 
