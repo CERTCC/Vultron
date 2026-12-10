@@ -229,12 +229,10 @@ ENTRIES: list[SemanticEntry] = [
                     " valid"
                 ),
                 anchor="accept-full-case-invite",
+                # A full-case Invite reply moves only RM (CM-11-011).
                 transitions=(
                     DeclaredTransition(
                         trigger=RM_Trigger.VALIDATE, whose=WhoseState.SENDER
-                    ),
-                    DeclaredTransition(
-                        trigger=PEC_Trigger.AGREE, whose=WhoseState.SENDER
                     ),
                 ),
                 addressee=AddresseeSide.CASE_MANAGER,

@@ -2,8 +2,8 @@
 
 Covers construction-time validation of ``DeclaredTransition`` and the
 ``Occasion.transitions`` field (MSM-08-012, MSM-08-013), and the
-registry-wide facts: every declared trigger moves a row of its machine's core
-transition table, every occasion with an RM, EM or CS shorthand other than an
+registry-wide facts: each occasion's declarations are the reviewed ones, every
+occasion with an RM, EM or CS shorthand other than an
 acknowledgment or an error declares a transition, and no declaration moves
 state outside its machine's scope (SM-10-003).  The tests read the core
 tables through ``vultron.core.states.machine_tables``, not a generated chart.
@@ -34,6 +34,7 @@ from vultron.core.states.machine_tables import (
     MachineTrigger,
     ProtocolMachine,
     StateScope,
+    machine_of_trigger,
     machine_table,
 )
 from vultron.core.states.participant_embargo_consent import PEC_Trigger
@@ -44,6 +45,7 @@ from vultron.semantic_registry._occasion import (
     Occasion,
     ProtocolShorthand,
     WhoseState,
+    transition as transition_module,
 )
 
 _OCCASIONS = [o for entry in SEMANTIC_REGISTRY for o in entry.occasions]
@@ -181,15 +183,110 @@ def test_acknowledgments_and_errors_are_the_k_and_e_replies() -> None:
 
 
 @pytest.mark.spec("MSM-08-012")
-def test_every_declared_trigger_moves_a_row_of_its_core_table() -> None:
-    missing = [
-        f"{o.anchor}: {t.trigger!r}"
-        for o, t in _DECLARED
-        if not machine_table(t.machine).has_trigger(t.trigger)
-    ]
+def test_a_trigger_with_no_row_in_its_table_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rm = machine_table(ProtocolMachine.RM)
+    no_close = rm.model_copy(
+        update={
+            "transitions": tuple(
+                row
+                for row in rm.transitions
+                if row.trigger is not RM_Trigger.CLOSE
+            )
+        }
+    )
+    monkeypatch.setattr(
+        transition_module, "machine_table", lambda _m: no_close
+    )
 
-    assert _DECLARED, "no occasion declares a transition"
-    assert missing == []
+    with pytest.raises(ValidationError, match="moves no transition"):
+        DeclaredTransition(trigger=RM_Trigger.CLOSE, whose=WhoseState.SENDER)
+
+
+#: Every occasion's declared transitions, as reviewed against the code and
+#: specs (#5260).  A change to a declaration changes this table too, so the
+#: review sees it.
+_PINNED: dict[str, tuple[tuple[MachineTrigger, WhoseState], ...]] = {
+    "report-submission": ((RM_Trigger.RECEIVE, WhoseState.RECEIVER),),
+    "report-valid": ((RM_Trigger.VALIDATE, WhoseState.SENDER),),
+    "report-invalid": ((RM_Trigger.INVALIDATE, WhoseState.SENDER),),
+    "report-closed": ((RM_Trigger.CLOSE, WhoseState.SENDER),),
+    "report-accepted": ((RM_Trigger.ACCEPT, WhoseState.SENDER),),
+    "report-deferred": ((RM_Trigger.DEFER, WhoseState.SENDER),),
+    "invite-actor-to-case": (
+        (RM_Trigger.RECEIVE, WhoseState.RECEIVER),
+        (PEC_Trigger.INVITE, WhoseState.RECEIVER),
+    ),
+    "accept-invite-to-case": (
+        (PEC_Trigger.AGREE, WhoseState.SENDER),
+        (VF_Trigger.V, WhoseState.SENDER),
+    ),
+    "reject-invite-to-case": (
+        (RM_Trigger.CLOSE, WhoseState.SENDER),
+        (PEC_Trigger.DECLINE, WhoseState.SENDER),
+        (VF_Trigger.V, WhoseState.SENDER),
+    ),
+    "accept-full-case-invite": ((RM_Trigger.VALIDATE, WhoseState.SENDER),),
+    "tentatively-reject-full-case-invite": (
+        (RM_Trigger.INVALIDATE, WhoseState.SENDER),
+    ),
+    "reject-full-case-invite": ((RM_Trigger.CLOSE, WhoseState.SENDER),),
+    "embargo-termination": ((EM_Trigger.TERMINATE, WhoseState.CASE),),
+    "embargo-proposal": (
+        (EM_Trigger.PROPOSE, WhoseState.CASE),
+        (PEC_Trigger.AGREE, WhoseState.SENDER),
+    ),
+    "embargo-revision-proposal": (
+        (EM_Trigger.PROPOSE, WhoseState.CASE),
+        (PEC_Trigger.AGREE, WhoseState.SENDER),
+    ),
+    "relay-embargo-proposal": ((PEC_Trigger.INVITE, WhoseState.RECEIVER),),
+    "agree-to-embargo-proposal": ((PEC_Trigger.AGREE, WhoseState.SENDER),),
+    "agree-to-embargo-revision": ((PEC_Trigger.AGREE, WhoseState.SENDER),),
+    "refuse-embargo-proposal": ((PEC_Trigger.DECLINE, WhoseState.SENDER),),
+    "refuse-embargo-revision": ((PEC_Trigger.DECLINE, WhoseState.SENDER),),
+    "abandon-embargo-proposal": ((EM_Trigger.REJECT, WhoseState.CASE),),
+    "embargo-proposal-acceptance": (
+        (EM_Trigger.ACCEPT, WhoseState.CASE),
+        (PEC_Trigger.AGREE, WhoseState.SENDER),
+    ),
+    "embargo-revision-acceptance": (
+        (EM_Trigger.ACCEPT, WhoseState.CASE),
+        (PEC_Trigger.AGREE, WhoseState.SENDER),
+    ),
+    "reject-embargo-proposal": ((EM_Trigger.REJECT, WhoseState.CASE),),
+    "embargo-revision-rejection": ((EM_Trigger.REJECT, WhoseState.CASE),),
+    "embargo-withdrawal": ((PEC_Trigger.DECLINE, WhoseState.SENDER),),
+    "close-case": ((RM_Trigger.CLOSE, WhoseState.SENDER),),
+    "public-awareness": ((PXA_Trigger.P, WhoseState.CASE),),
+    "exploit-public": ((PXA_Trigger.X, WhoseState.CASE),),
+    "attacks-observed": ((PXA_Trigger.A, WhoseState.CASE),),
+    "vendor-awareness": ((VF_Trigger.V, WhoseState.SENDER),),
+    "fix-readiness": ((VF_Trigger.F, WhoseState.SENDER),),
+    "fix-deployed": ((D_Trigger.D, WhoseState.SENDER),),
+    "participant-public-awareness": ((PXA_Trigger.P, WhoseState.CASE),),
+    "participant-exploit-public": ((PXA_Trigger.X, WhoseState.CASE),),
+    "participant-attacks-observed": ((PXA_Trigger.A, WhoseState.CASE),),
+}
+
+
+@pytest.mark.spec("MSM-08-012")
+@pytest.mark.spec("MSM-08-013")
+def test_every_occasions_declarations_are_the_reviewed_ones() -> None:
+    # Compared with the machine named: a StrEnum member equals its value, so
+    # RM_Trigger.ACCEPT == EM_Trigger.ACCEPT ("accept").
+    declared = {
+        o.anchor: tuple((t.machine, t.trigger, t.whose) for t in o.transitions)
+        for o in _OCCASIONS
+        if o.transitions
+    }
+    pinned = {
+        anchor: tuple((machine_of_trigger(t), t, w) for t, w in moves)
+        for anchor, moves in _PINNED.items()
+    }
+
+    assert declared == pinned
 
 
 @pytest.mark.spec("MSM-08-012")
@@ -236,30 +333,6 @@ def test_no_occasion_moves_state_outside_its_machines_scope() -> None:
     ]
 
     assert wrong == []
-
-
-@pytest.mark.spec("MSM-08-012")
-@pytest.mark.spec("MSM-08-013")
-@pytest.mark.parametrize(
-    ("anchor", "trigger", "whose"),
-    [
-        ("report-submission", RM_Trigger.RECEIVE, WhoseState.RECEIVER),
-        ("report-valid", RM_Trigger.VALIDATE, WhoseState.SENDER),
-        ("embargo-proposal", EM_Trigger.PROPOSE, WhoseState.CASE),
-        ("embargo-proposal-acceptance", EM_Trigger.ACCEPT, WhoseState.CASE),
-        ("embargo-proposal-acceptance", PEC_Trigger.AGREE, WhoseState.SENDER),
-        ("agree-to-embargo-proposal", PEC_Trigger.AGREE, WhoseState.SENDER),
-        ("fix-readiness", VF_Trigger.F, WhoseState.SENDER),
-        ("participant-public-awareness", PXA_Trigger.P, WhoseState.CASE),
-        ("public-awareness", PXA_Trigger.P, WhoseState.CASE),
-    ],
-)
-def test_the_issues_examples_declare_their_transitions(
-    anchor: str, trigger: MachineTrigger, whose: WhoseState
-) -> None:
-    assert DeclaredTransition(trigger=trigger, whose=whose) in (
-        _by_anchor(anchor).transitions
-    )
 
 
 @pytest.mark.spec("MSM-08-012")

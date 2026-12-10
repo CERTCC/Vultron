@@ -799,9 +799,6 @@ groups:
     - machine: RM
       trigger: validate
       whose: sender
-    - machine: PEC
-      trigger: agree
-      whose: sender
   - anchor: tentatively-reject-full-case-invite
     heading: Tentatively reject Full-Case Invite
     when: a Participant asked by a Full-Case Invite judges the case invalid
