@@ -74,12 +74,11 @@ import vultron.bt.report_management.transitions as legacy_rm
 from vultron import semantic_registry
 from vultron.bt.common import EnumStateTransition
 from vultron.core.case_states.validations import (
-    is_valid_transition,
+    transition_allowed,
     valid_states,
 )
 from vultron.core.states.cs.parsing import state_string_to_enums
 from vultron.core.states.machine_tables import MachineTable, machine_tables
-from vultron.errors import TransitionValidationError
 from vultron.metadata.msm import entry_shorthands
 from vultron.metadata.ontology.layer import (
     GeneratedLayer,
@@ -217,21 +216,13 @@ def _cs_event(source: str, dest: str) -> str:
     return changed[0]
 
 
-def _is_cs_move(source: str, dest: str) -> bool:
-    try:
-        is_valid_transition(source, dest)
-    except TransitionValidationError:
-        return False
-    return True
-
-
 def _cs_transitions() -> tuple[FormalTransition, ...]:
     states = valid_states()
     return tuple(
         FormalTransition(_cs_state(s), _cs_state(d), _cs_event(s, d))
         for s in states
         for d in states
-        if _is_cs_move(s, d)
+        if transition_allowed(s, d)
     )
 
 
