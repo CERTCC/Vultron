@@ -9,6 +9,7 @@ tracks:
   - "#6919"   # close rules claim that they break no goal
   - "#6969"   # epic: the measures tell a close too early from one after the work
   - "#7293"   # epic: how the measures credit an event that never occurs
+  - "#7326"   # the vendor's walk goal takes its published fix, under #7293
 description: >
   The plan for ADR-0229: a participant's close is judged against its own
   completion events, a Coordinator's against every participant's, and the Case
@@ -160,13 +161,14 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
   keeps a walk going, so most walks never reach it; scoped to its occurrence,
   `Fpub ≺ C_i` lowers the vendor's baseline from 13/16 to about 0.776 and so
   raises the weight a case with no published fix earns by that absence. How
-  absent events are credited is Epic #7293's; the walk names no publisher of a
-  mitigation or detection, so neither is in the walk's goal.
+  absent events are credited is Epic #7293's, and Task #7326 adds the fix
+  under its rule; the walk names no publisher of a mitigation or detection, so
+  neither is in the walk's goal.
 
 ## Order of the Work
 
 1. The close rules and the "breaks no goal" claim (#6919).
-2. Whether the walk's goal holds the published fix, after Epic #7293.
+2. The walk's goal takes the published fix, after Epic #7293 (#7326).
 
 ## Requirement Text the Work Adds
 

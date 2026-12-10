@@ -52,7 +52,7 @@ optional (CEH-12-002) and never keeps a walk going, so most walks never
 reach it, and an ordering scoped to its occurrence would lower this
 baseline and raise the weight that a case with no published fix earns by
 its absence.  Whether the walk holds it waits on how the measures credit
-an event that never occurs (Epic #7293).  No published mitigation or
+an event that never occurs (Epic #7293, Task #7326).  No published mitigation or
 detection is here either: the walk names no publisher for them.
 """
 

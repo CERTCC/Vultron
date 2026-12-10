@@ -204,6 +204,7 @@ A two-party case has one reporter and one vendor.
 ## Planned
 
 - [#6919](https://github.com/CERTCC/Vultron/issues/6919): the close rules claim that a close breaks no goal.
+- [#7326](https://github.com/CERTCC/Vultron/issues/7326): $\evF_i \prec \evC_i$ takes the published fix, once [Epic #7293](https://github.com/CERTCC/Vultron/issues/7293) sets how the measures read an event that never happens.
 
 ---
 
