@@ -188,6 +188,7 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   A good practice applies when its pattern matches a Vendor's position and its roles include one of the participant's roles.
   A Vendor's list reads its own position; any other participant's list reads every Vendor's position, and the **Vendor** column names the Vendor.
   The list leaves out the events that no participant chooses, such as an exploit going public, and a good practice that reads an event the source cannot observe.
+  It also leaves out publishing a mitigation or a detection: **Case advice, goal by goal** lists those, but no state machine holds them.
   A good practice never removes an option from the list.
 - **Terms-goal rules** lists, for each Vendor, the authored action rules that name the terms goal and match the Vendor's position, as [Recommended Action Rules for CVD](../topics/other_uses/action_rules.md) numbers them.
   Such a rule names an embargo decision, such as the Case Owner's rule to reject a proposed embargo.
