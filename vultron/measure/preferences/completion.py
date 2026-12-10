@@ -254,10 +254,10 @@ def completion_kinds(
     roles: tuple[str, ...],
 ) -> frozenset[tuple[CompletionEventKind, Whose]]:
     """The completion events a closer holding *roles* is judged against: the
-    union of its roles' sets, with the embargo exit and the published
-    mitigation and detection it published, which every closer has.  A kind held both
-    as the closer's own and as every participant's is held once, as every
-    participant's."""
+    union of its roles' sets, with the embargo exit and the case's first
+    published mitigation and detection when it published them, which every
+    closer has.  A kind held both as the closer's own and as every
+    participant's is held once, as every participant's."""
     found = set(_EVERY_CLOSER)
     for role in roles:
         found |= ROLE_COMPLETION.get(role, frozenset())
@@ -401,10 +401,10 @@ def _publication(
 
     A published fix is the case's: the history emits one per case, and its
     patch's offerer need not be the vendor whose fix it is, so it counts for
-    every closer holding it.  A
-    published mitigation or detection is its publisher's, the participant
-    that offered its reference: :attr:`Whose.OWN` counts it only for that
-    participant, and one with no known publisher is no closer's own.
+    every closer holding it.  A published mitigation or detection is its
+    publisher's, the participant that offered its reference:
+    :attr:`Whose.OWN` counts it only for that participant, and one with no
+    known publisher is no closer's own.
     """
     event = reading.published.get(fact)
     if event is None:

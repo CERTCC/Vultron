@@ -533,8 +533,9 @@ def test_a_vendor_close_before_its_fix_is_published_breaks_the_goal() -> None:
 def test_a_published_fix_is_the_vendors_whoever_offered_its_reference() -> (
     None
 ):
-    """The history names one published fix per case and not whose fix it
-    is, so a reporter's link to the patch counts for the vendor."""
+    """The history emits one published fix per case, and its patch's offerer
+    need not be the vendor, so a reporter's link to the patch counts for the
+    vendor."""
     history = _history(
         *_vendor_to_fix(),
         _event(5, CSEvent.P),

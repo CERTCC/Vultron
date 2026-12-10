@@ -3628,9 +3628,9 @@ groups:
       only when it is also a deployer, through the union. A participant that
       closes during an embargo is out of the loop if the terms change, even when
       it announced the close as RMB-14-003 asks. The history emits one published
-      fix per case, and only vendors make fixes, so it counts for every vendor;
-      anyone may publish a mitigation or a detection, so the history's first one
-      of each counts for its publisher.
+      fix per case, and its patch's offerer need not be the vendor whose fix it
+      is, so it counts for every vendor. Anyone may publish a mitigation or a
+      detection, so the history's first one of each counts for its publisher.
       A publication that never occurs breaks nothing (ADR-0229).
     verification: >-
       `test/measure/preferences/test_completion.py::test_each_closer_is_judged_against_its_roles_completion_events`

@@ -96,7 +96,7 @@ than one role takes the union.
 | Deployer | its own deployment, embargo exit |
 | Reporter or Finder | every vendor aware, P, embargo exit |
 | Coordinator | every completion event in the case |
-| Any participant | each mitigation or detection it published |
+| Any participant | the case's first published mitigation and detection, when it published them |
 
 The Case Owner waits for every completion event in the case, but its close is a
 conformance ordering, not a measure: no entry follows a full close (CM-23-002,
