@@ -78,6 +78,7 @@ from vultron.measure.standing.options import (
     CSOption,
     EMOption,
     RMOption,
+    StepOption,
     cs_options,
     em_options,
     rm_options,
@@ -265,7 +266,7 @@ class ScoredOption(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    option: RMOption | CSOption | EMOption
+    option: StepOption
     changes: tuple[DesideratumChange, ...] | None = None
     unscored: NonEmptyString | None = None
 

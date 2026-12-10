@@ -656,3 +656,15 @@ def test_a_coordinator_rule_matches_once_naming_the_matching_vendor() -> None:
         if rule.pattern.match(p).status is MatchStatus.MATCHED
     ]
     assert matched == [VENDOR]
+
+
+def test_equal_rules_hash_alike_and_a_changed_rule_differs() -> None:
+    """A frozen rule's hash follows its fields, so the cached rule kind of a
+    rule is the kind of every rule equal to it."""
+    rule = authored_rules()[0]
+    copy = rule.model_copy()
+    assert copy == rule
+    assert hash(copy) == hash(rule)
+    changed = rule.model_copy(update={"reason": rule.reason + "; changed"})
+    assert changed != rule
+    assert hash(changed) != hash(rule)

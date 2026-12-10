@@ -35,6 +35,9 @@ Every rule is read from :mod:`vultron.core.states`, never restated here:
   (:func:`~vultron.core.states.composite_state_invariants\
 .violation_pxa_em_move`, CSB-18-002 to CSB-18-004), the rule the joint
   model's EM steps read too.
+* **PEC** options are a participant's answer to its own embargo Invite,
+  ``pec.agree`` or ``pec.decline``, listed only for a consent row that is
+  ``INVITED`` (:func:`answer_options`, CM-18-003, SHD-03-026).
 
 Each option is typed by its machine and refuses, at construction, a step its
 machine's table does not hold.  An option is named by its machine and its
@@ -83,6 +86,12 @@ from vultron.core.states.em import (
     EM_Trigger,
     is_em_transition,
     may_make_em_move,
+)
+from vultron.core.states.participant_embargo_consent import (
+    EmbargoConsentState,
+    PEC_Trigger,
+    consent_after,
+    consent_trigger_is_legal,
 )
 from vultron.core.states.rm import (
     RM,
@@ -250,9 +259,91 @@ class EMOption(BaseModel):
         return self
 
 
-type AllowedOption = RMOption | CSOption | EMOption
-"""Any option the state machines allow a participant: an RM, CS or EM
-option."""
+#: The consent triggers that are a participant's own answer to its Invite.
+ANSWER_TRIGGERS: frozenset[PEC_Trigger] = frozenset(
+    {PEC_Trigger.AGREE, PEC_Trigger.DECLINE}
+)
+
+
+class PECOption(BaseModel):
+    """One participant's answer to its own embargo Invite (#6677).
+
+    The answer sets only whether that participant is bound by the embargo
+    (CM-18-001); the Case Owner's decision on the embargo is an EM option.
+
+    Fields:
+        participant: The participant whose consent row it answers.
+        embargo_id: The embargo register entry the row is for.
+        trigger: ``AGREE`` or ``DECLINE``.
+        source: The row's state now.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    participant: NonEmptyString
+    embargo_id: NonEmptyString
+    trigger: PEC_Trigger
+    source: EmbargoConsentState
+
+    @computed_field
+    @property
+    def destination(self) -> EmbargoConsentState:
+        """The row's state after the answer."""
+        return consent_after(self.source, self.trigger)
+
+    @computed_field
+    @property
+    def name(self) -> str:
+        """The option's name: ``pec.`` and its PEC trigger."""
+        return f"pec.{self.trigger}"
+
+    @model_validator(mode="after")
+    def _is_an_answer_the_row_takes(self) -> PECOption:
+        problems: list[str] = []
+        if self.trigger not in ANSWER_TRIGGERS:
+            problems.append(
+                f"{self.trigger} is no answer to an Invite: an answer agrees"
+                " or declines"
+            )
+        elif not consent_trigger_is_legal(self.source, self.trigger):
+            problems.append(
+                f"a {self.source} row takes no {self.trigger} (CM-18-003)"
+            )
+        if problems:
+            raise ValueError("; ".join(problems))
+        return self
+
+
+type StepOption = RMOption | CSOption | EMOption
+"""An RM, CS or EM option: one the joint model takes as a step
+(:func:`~vultron.measure.standing.joint.joint_step`)."""
+
+type AllowedOption = StepOption | PECOption
+"""Any option the state machines allow a participant: an RM, CS, EM or
+PEC option."""
+
+
+def answer_options(
+    participant: str, embargo_id: str, row: EmbargoConsentState
+) -> tuple[PECOption, ...]:
+    """*participant*'s answers to its Invite to *embargo_id*: agree, then
+    decline; none unless its row is ``INVITED``.
+
+    Only an Invite asks for an answer: a row the case has not asked about,
+    or one already answered, has none listed (CM-18-001), although
+    CM-18-003 lets a declined or timed-out row still agree.
+    """
+    if row is not EmbargoConsentState.INVITED:
+        return ()
+    return tuple(
+        PECOption(
+            participant=participant,
+            embargo_id=embargo_id,
+            trigger=trigger,
+            source=row,
+        )
+        for trigger in (PEC_Trigger.AGREE, PEC_Trigger.DECLINE)
+    )
 
 
 def rm_options(

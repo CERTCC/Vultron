@@ -21,7 +21,7 @@ from fractions import Fraction
 
 import pytest
 
-from test.measure.advice.cases import ALL_CASES, CASES, Case
+from test.measure.advice.cases import ALL_CASES, CASES, Case, step_of
 from vultron.measure.advice.goals import GoalJudgment, Mark, Move
 from vultron.measure.advice.judgment import (
     Group,
@@ -114,7 +114,7 @@ def test_each_option_gives_each_desideratum_of_the_case_one_of_the_six_states(
     case: Case,
 ) -> None:
     judgment = judge_options(case.prefix, case.options)
-    assert {a.option for a in judgment.options} == set(case.options)
+    assert {step_of(a.option) for a in judgment.options} == set(case.options)
     for advised in judgment.options:
         goals = advised.judgment.goals
         assert [g.key for g in goals] == list(judgment.desiderata)
@@ -455,19 +455,22 @@ def test_a_participants_view_lists_only_its_own_options() -> None:
     own = judge_options(_CASE.prefix, viewer=vendor_controller(2))
     other = judge_options(_CASE.prefix, viewer=vendor_controller(1))
     case = judge_options(_CASE.prefix)
-    assert other_fix in {a.option.event for a in own.options}
-    assert not {own_fix, other_fix} & {a.option.event for a in other.options}
-    assert other_fix in {a.option.event for a in case.options}
-    assert own_fix not in {a.option.event for a in case.options}
+    assert other_fix in {step_of(a.option).event for a in own.options}
+    assert not {own_fix, other_fix} & {
+        step_of(a.option).event for a in other.options
+    }
+    assert other_fix in {step_of(a.option).event for a in case.options}
+    assert own_fix not in {step_of(a.option).event for a in case.options}
     for viewer, judgment in (
         (vendor_controller(2), own),
         (vendor_controller(1), other),
     ):
         assert judgment.options
         assert all(
-            controller(a.option.event) == viewer for a in judgment.options
+            controller(step_of(a.option).event) == viewer
+            for a in judgment.options
         )
-    assert {a.option for a in case.options} == set(_CASE.options)
+    assert {step_of(a.option) for a in case.options} == set(_CASE.options)
 
 
 @pytest.mark.spec("SHD-03-019")
@@ -475,9 +478,10 @@ def test_the_coordinators_view_lists_only_the_coordinators_options() -> None:
     judgment = judge_options(_CASE.prefix, viewer=COORDINATOR)
     assert judgment.options
     assert all(
-        controller(a.option.event) == COORDINATOR for a in judgment.options
+        controller(step_of(a.option).event) == COORDINATOR
+        for a in judgment.options
     )
-    assert {a.option for a in judgment.options} == {
+    assert {step_of(a.option) for a in judgment.options} == {
         m for m in _CASE.options if controller(m.event) == COORDINATOR
     }
 

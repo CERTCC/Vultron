@@ -248,7 +248,7 @@ The goal then works like a desideratum:
 
 An accept and a reject are both answers, so each one meets the goal.
 This preference does not choose between them.
-Which answer is better is a question of embargo consent, which issue [#6677](https://github.com/CERTCC/Vultron/issues/6677) studies.
+Which answer is better is a question for [case advice](case_advice.md), which judges each answer by what it does to the embargo.
 Issue [#7043](https://github.com/CERTCC/Vultron/issues/7043) tracks the amendment of ADR-0235 that adds this goal.
 
 ### Few revisions do not become a goal

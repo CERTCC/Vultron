@@ -1,9 +1,9 @@
 ---
-status: proposed
+status: accepted-provisional
 date: 2026-12-10
 created: 2026-12-10
 updated: 2026-12-10
-revision: 1
+revision: 2
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the plan-issue interview on #7245 of 2026-12-09 and
@@ -75,19 +75,24 @@ Chosen option: "An authored rule asserts a desideratum under a named premise tha
    The list starts with two premises:
    - An embargo makes publication less likely than no embargo would: it lowers the chance that a participant publishes and leaves the chance that someone outside the case publishes as it is. The chance model holds public awareness as one source, with the same weight with or without an embargo.
    - More time lets a vendor deploy a fix before the embargo ends. The chance model has no clock.
-3. **The four embargo rules assert `D ≺ P`.**
+3. **The embargo rules assert `D ≺ P`.**
    The proposal and the acceptance of an embargo assert it under the first premise.
    The proposal and the acceptance of a revision assert it under both premises.
    Their other desiderata stay checked: the proposal and the acceptance of an embargo are still checked on the embargo before public (`E ≺ P`).
+   The vendor's agreement to an embargo Invite (`pec.agree`) asserts `D ≺ P` as the acceptance of the same embargo or revision does: an agreement binds the participant not to publish.
 4. **A blind-spot citation is for a gap, not a premise.**
    A rule cites an open issue only for a gap in the chance model that work could close.
    A premise the model leaves out on purpose is asserted, not cited.
+5. **Case advice takes an agreement as given too.**
+   Each participant's agreement to an embargo Invite is taken as given to improve the odds of `E ≺ P` and `D ≺ P` under the first premise, where the chance model does not read it (SHD-03-029).
+   The chance model reads the Case Owner's agreement to a proposal on `E ≺ P` itself (MSM-07-037), so only `D ≺ P` is taken as given there.
+   In the comparison of options, a desideratum taken as given ranks above the same zone not taken as given, so an agreement beats a decline, which binds no one and asserts nothing.
 
 ### Consequences
 
 - Good, because each check that remains tests something the chance model can judge.
 - Good, because the reader sees the premise behind each embargo rule, in plain words.
-- Good, because chance, the baselines, the zones and the comparison of options stay as ADR-0182 and ADR-0235 decide.
+- Good, because chance, the baselines and the zones stay as ADR-0182 and ADR-0235 decide; the comparison of options changes only where an option is taken as given to advance a desideratum.
 - Bad, because an asserted desideratum is never tested, so a wrong premise is caught only by a person.
   The fixed list keeps each premise in one place where a person reviews it.
 - Neutral, because a chance model that holds publication by a participant and publication from outside the case as two sources could move the first premise from asserted to checked, with no value given to either source.

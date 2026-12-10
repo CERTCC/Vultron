@@ -16,18 +16,27 @@ CLI:
     --check   exit 1 if a generated ontology file under ``ontology/`` is
               missing or differs from a fresh generation
     --write   rewrite each stale generated file in place
+    --report [PATH]
+              write the report of what the implementation does beyond the
+              formal protocol to PATH, or to standard output; it never fails
+              on what it lists (ADR-0238)
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 from vultron.metadata.ontology import ONTOLOGY_GROUP
 
+if TYPE_CHECKING:
+    from rdflib import Graph
+
 
 def main(argv: list[str] | None = None) -> None:
-    """CLI entry point: ``uv run --group ontology ontology --check|--write``."""
+    """CLI entry point: ``uv run --group ontology ontology --check|--write|--report``."""
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument(
@@ -39,6 +48,16 @@ def main(argv: list[str] | None = None) -> None:
         "--write",
         action="store_true",
         help="Rewrite every stale generated ontology file.",
+    )
+    mode.add_argument(
+        "--report",
+        nargs="?",
+        const="-",
+        metavar="PATH",
+        help=(
+            "Write the report of what the implementation does beyond the"
+            " formal protocol to PATH, or to standard output."
+        ),
     )
     args = parser.parse_args(argv)
 
@@ -59,6 +78,10 @@ def main(argv: list[str] | None = None) -> None:
         )
         sys.exit(2)
 
+    if args.report is not None:
+        _write_report(sync.build_layer_graphs(), args.report)
+        return
+
     if args.write:
         written = sync.write_ontology()
         if written:
@@ -70,13 +93,26 @@ def main(argv: list[str] | None = None) -> None:
     if stale := sync.stale_files():
         print(
             f"[ERROR] {', '.join(stale)} differ from a fresh generation —"
-            f" run '{sync.WRITE_COMMAND}' (ADR-0238). A wire term, a"
-            " semantic type or an activity pattern changed without"
-            " regenerating the ontology, or a generated file was edited.",
+            f" run '{sync.WRITE_COMMAND}' (ADR-0238). Code that a"
+            " generated layer reads changed without regenerating the"
+            " ontology, or a generated file was edited.",
             file=sys.stderr,
         )
         sys.exit(1)
     print("The generated ontology files are in sync.")
+
+
+def _write_report(graphs: dict[str, Graph], path: str) -> None:
+    """Write the formal-coverage report over every layer's graph in
+    *graphs* to *path*, ``-`` for standard output."""
+    from vultron.metadata.ontology import formal_report  # noqa: PLC0415
+
+    text = formal_report.render_report(formal_report.merged_graph(graphs))
+    if path == "-":
+        sys.stdout.write(text)
+        return
+    Path(path).write_text(text, encoding="utf-8")
+    print(f"Wrote {path}")
 
 
 if __name__ == "__main__":
