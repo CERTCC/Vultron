@@ -47,7 +47,8 @@ description: >
   fixture, a bash the construct needs — hides real failures.
   Also: why the local gate runs only a change's own tests and leaves the
   whole-repo rules to CI, each test's time and memory budget and the
-  `ci_only` marker for a test that cannot fit it, why a worker over its
+  `ci_only` marker for a test that cannot fit it, why the worker-start
+  ceiling is the budget report's one failing check, why a worker over its
   memory budget is fixed by releasing what tests cache, never by raising the
   budget, and why a single-file
   re-run of an `integration`- or `ci_only`-marked test needs `-m ""`.
@@ -886,9 +887,20 @@ makes it do. Do not mark a heavy test `integration` to move it out of the unit
 run: the local gate runs that tier. A run whose every selected test is
 `ci_only` exits 0 and says so, as an empty selection does.
 
-The report is advisory, never a red build, because a time varies with load.
-An agent that meets an `OVER` line confirms it alone, then fixes the test or
-files an issue for it.
+The per-test report is advisory, never a red build, because a time varies with
+load. An agent that meets an `OVER` line confirms it alone, then fixes the test
+or files an issue for it.
+
+The one failing check is each test process's **starting peak**, its peak
+resident set when its first test's setup begins (TB-14-015). It is what
+collecting the run cost the process, the models built at import included, and it
+does not vary with load, so it fails only on a real regression, such as a model
+compiling its nested models again (ADR-0233). A CI part whose process starts
+above `WORKER_START_BUDGET_MIB` exits non-zero and names the process; the report
+lists every process's figure. Raise the ceiling on purpose, with a new
+measurement in its comment, when the vocabulary or a part's tests grow. To
+measure a part, collect its selection in one process and run one test:
+`uv run pytest -m "" -n 0 --budget-report <part's paths> -k <one test>`.
 
 ### A Worker Over Its Budget Releases What Tests Cache
 

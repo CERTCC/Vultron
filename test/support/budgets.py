@@ -44,6 +44,15 @@ nothing.  CI's test parts pass it, so every CI log ends with the report.
   the largest child's ``ru_maxrss``, which starts from its parent's
   resident set when it is forked, so it reads the parent, not the child.
 
+**What fails.**  The report is advisory, but for one figure: each test
+process's *starting peak*, its peak resident set when its first test's
+setup begins.  That is what collecting the run cost the process, the
+Vultron models built at import included, and unlike a test's time it does
+not vary with load.  A run whose process started above
+:data:`WORKER_START_BUDGET_MIB` exits non-zero (TB-14-015), so a regression
+that brings back per-class copies of the nested models turns CI red
+(ADR-0233).
+
 A test over budget is a defect to fix: share its setup, render once, call
 in process instead of spawning.  Only a test that still cannot fit is marked
 :data:`CI_ONLY_MARKER`, with its reason, so that local gates skip it and CI
@@ -52,7 +61,8 @@ Budget").
 """
 
 import json
-from collections.abc import Generator
+import os
+from collections.abc import Generator, Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Final
@@ -107,6 +117,26 @@ MEMORY_BUDGET_MIB: Final = 512.0
 #: The memory each xdist worker is budgeted, in MiB.
 WORKER_BUDGET_MIB: Final = WORKER_MEMORY_BYTES / (1024 * 1024)
 
+#: The most a test process's peak resident set may be when its first
+#: test's setup begins, in MiB (TB-14-015): what collecting the run cost
+#: it, the models built at import included (ADR-0233).  The one figure
+#: the report fails a run on, since it does not vary with load.
+#:
+#: Measured 2026-12-10 in a 16-CPU devcontainer, after #6972
+#: (PR #7311), each CI test part's selection (``python-app.yml``) collected
+#: in one process (``-n 0 -m ""``) to run a single test: ``core`` started
+#: at 571 MiB, ``arch`` 568, ``rest`` 510, ``meta`` 443.  The same parts
+#: before #7311, each nested model compiled again in every class that
+#: holds it, started at 796 (``core``), 1,174 (``arch``) and 1,051
+#: (``meta``).  The ceiling leaves the highest part about 130 MiB, room
+#: for a few added types, and stays under every pre-#7311 figure, so that
+#: regression fails every part measured before it.
+#:
+#: Raise it on purpose, with a new measurement here, when the vocabulary
+#: or a part's tests grow; a rise nobody meant is the regression it is
+#: for.
+WORKER_START_BUDGET_MIB: Final = 700.0
+
 #: Marks a test that cannot fit its budget: the default run and the local
 #: gate deselect it, and CI's test parts, which run with ``-m ""``, run it.
 #: It takes the reason, as its one argument or as ``reason=``; a test whose
@@ -123,6 +153,9 @@ _RSS_KEY = "budget_rss_growth_mib"
 _PEAK_KEY = "budget_rss_peak_mib"
 _TIER_KEY = "budget_integration"
 _CI_ONLY_KEY = "budget_ci_only"
+_START_PEAK_KEY = "budget_process_start_peak_mib"
+_PROCESS_KEY = "budget_process"
+_FIRST_IN_PROCESS = pytest.StashKey[bool]()
 _DESELECTED = pytest.StashKey[int]()
 _DESELECTED_OUTPUT = "budget_ci_only_deselected"
 
@@ -319,16 +352,30 @@ class BudgetCollector:
         self._config = config
         self._seconds: dict[str, float] = {}
         self._costs: list[MeasuredCost] = []
+        self._starts: dict[str, float] = {}
+        self._measured_first = False
 
     @property
     def costs(self) -> list[MeasuredCost]:
         """The costs recorded so far, in report order."""
         return list(self._costs)
 
+    @property
+    def starts(self) -> dict[str, float]:
+        """Each test process's starting peak in MiB, by :func:`process_name`."""
+        return dict(self._starts)
+
     @pytest.hookimpl(tryfirst=True)
     def pytest_runtest_setup(self, item: pytest.Item) -> None:
-        """Note the process's peak before the test's setup runs."""
+        """Note the process's peak before the test's setup runs.
+
+        The first test's figure is the process's starting peak: nothing the
+        run's tests did is in it yet.
+        """
         item.stash[_START] = peak_rss_since_exec_mib()
+        if not self._measured_first:
+            self._measured_first = True
+            item.stash[_FIRST_IN_PROCESS] = True
 
     @pytest.hookimpl(wrapper=True)
     def pytest_runtest_makereport(
@@ -338,10 +385,23 @@ class BudgetCollector:
 
         The teardown report is the last one made, so its figures cover
         setup, call and teardown; ``user_properties`` carry them from an
-        xdist worker to the controller.
+        xdist worker to the controller.  The process's first test also
+        carries the process's starting peak, on its setup report, which
+        reaches the controller even when the test then kills its worker.
         """
         report: pytest.TestReport = yield
         start = item.stash.get(_START, None)
+        if (
+            call.when == "setup"
+            and start is not None
+            and item.stash.get(_FIRST_IN_PROCESS, False)
+        ):
+            report.user_properties.extend(
+                [
+                    (_START_PEAK_KEY, start),
+                    (_PROCESS_KEY, process_name(item.config)),
+                ]
+            )
         if call.when == "teardown" and start is not None:
             peak = peak_rss_since_exec_mib()
             report.user_properties.extend(
@@ -369,10 +429,13 @@ class BudgetCollector:
         most needs to name.
         """
         seconds = self._seconds.pop(report.nodeid, 0.0) + report.duration
+        props = dict(report.user_properties)
+        process = props.get(_PROCESS_KEY)
+        if isinstance(process, str):
+            self._starts[process] = _number(props.get(_START_PEAK_KEY))
         if report.when in ("setup", "call"):
             self._seconds[report.nodeid] = seconds
             return
-        props = dict(report.user_properties)
         self._costs.append(
             MeasuredCost(
                 nodeid=report.nodeid,
@@ -388,13 +451,82 @@ class BudgetCollector:
     def pytest_terminal_summary(
         self, terminalreporter: pytest.TerminalReporter
     ) -> None:
-        """Print the costs, and write them when a path was given."""
+        """Print the costs and starting peaks, and write the costs when a
+        path was given."""
         for line in report_lines(self._costs):
             terminalreporter.write_line(line)
+        for line in worker_start_lines(self._starts):
+            terminalreporter.write_line(
+                line, red=line.startswith(_START_OVER_PREFIX)
+            )
         path = self._config.getoption(_JSON_OPTION)
         if path:
             write_records(self._costs, Path(path))
             terminalreporter.write_line(f"budget report written to {path}")
+
+    @pytest.hookimpl(trylast=True)
+    def pytest_sessionfinish(self, session: pytest.Session) -> None:
+        """Fail a passing run whose test process started over the ceiling.
+
+        Judged where the reports gather: the controller under xdist, the one
+        process without it.  A run already failing keeps its own status.
+        """
+        if hasattr(session.config, "workerinput"):
+            return
+        if (
+            starts_over_budget(self._starts)
+            and session.exitstatus == pytest.ExitCode.OK
+        ):
+            session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+
+def process_name(config: pytest.Config) -> str:
+    """Names this test process in the report: its xdist worker id, or
+    ``main`` without xdist, with its pid, which a restarted worker changes."""
+    workerinput = getattr(config, "workerinput", None)
+    worker = "main" if workerinput is None else str(workerinput["workerid"])
+    return f"{worker} (pid {os.getpid()})"
+
+
+_START_OVER_PREFIX = "OVER START"
+
+
+def starts_over_budget(starts: Mapping[str, float]) -> dict[str, float]:
+    """Each process whose starting peak exceeds :data:`WORKER_START_BUDGET_MIB`."""
+    return {
+        process: peak
+        for process, peak in starts.items()
+        if peak > WORKER_START_BUDGET_MIB
+    }
+
+
+def worker_start_lines(starts: Mapping[str, float]) -> list[str]:
+    """Each test process's starting peak, every one over the ceiling first.
+
+    A run with no test process measured (nothing ran) prints nothing.
+    """
+    if not starts:
+        return []
+    over = starts_over_budget(starts)
+    lines = [
+        f"{_START_OVER_PREFIX}  {process}: started at {peak:.0f} MiB > "
+        f"{WORKER_START_BUDGET_MIB:g} MiB worker-start ceiling"
+        for process, peak in sorted(over.items(), key=lambda p: -p[1])
+    ]
+    if over:
+        lines.append(
+            f"{len(over)} test process(es) started over the "
+            f"{WORKER_START_BUDGET_MIB:g} MiB ceiling, so this run fails "
+            "(WORKER_START_BUDGET_MIB, test/support/budgets.py, TB-14-015)"
+        )
+    lines.append(
+        f"test process starting peaks (ceiling {WORKER_START_BUDGET_MIB:g} MiB):"
+    )
+    lines.extend(
+        f"  {peak:7.0f} MiB  {process}"
+        for process, peak in sorted(starts.items(), key=lambda p: -p[1])
+    )
+    return lines
 
 
 def _number(value: object) -> float:
