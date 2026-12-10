@@ -93,6 +93,15 @@ Almost every desideratum puts a protection before one of these exposure events.
 The protection can be a fix, a vendor that knows of the vul, a warning to the public, or an embargo.
 The few desiderata with no exposure event on the right order two steps of a vendor's own work, or a fix before the end of the embargo that protects it.
 
+Each exposure event exposes some vendor's users, and each kind of desideratum protects a known group of them:
+
+- A desideratum about one vendor, such as $\evF_i \prec \evP$, protects that vendor's users.
+- A desideratum of only case-wide events, such as $\evP \prec \evX$ or an embargo desideratum, protects every vendor's users.
+- $\evAc_i \prec \evF_i$ and $\evF_i \prec \evExOwn$, which name no exposure event, protect that vendor's users indirectly, through its fix.
+
+No desideratum protects the reporter.
+[Whom each desideratum protects](case_advice.md#whom-each-desideratum-protects) shows how case advice groups the desiderata by whom they concern, which is also whom they protect.
+
 ---
 
 ## Five themes

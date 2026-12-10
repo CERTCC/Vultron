@@ -905,14 +905,17 @@ topics/measuring_cvd/_history_constraints.md
 topics/measuring_cvd/_ordered_pairs_events.md
 topics/measuring_cvd/_table_possible_histories.md
 topics/measuring_cvd/action_rule_comparison.md
+topics/measuring_cvd/action_rules_against_option_bands.md
 topics/measuring_cvd/awareness_before_exposure.md
 topics/measuring_cvd/benchmarking.md
 topics/measuring_cvd/benchmarking_mpcvd.md
+topics/measuring_cvd/case_advice.md
 topics/measuring_cvd/defense_before_exposure.md
 topics/measuring_cvd/desirable_histories.md
 topics/measuring_cvd/discriminating_skill_and_luck.md
 topics/measuring_cvd/embargo_desiderata.md
 topics/measuring_cvd/embargo_protection_chance.md
+topics/measuring_cvd/expectations_and_good_practices.md
 topics/measuring_cvd/foundations/index.md
 topics/measuring_cvd/handling_and_completion.md
 topics/measuring_cvd/index.md

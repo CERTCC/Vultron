@@ -199,7 +199,7 @@ Issue [#7115](https://github.com/CERTCC/Vultron/issues/7115) tracks the design o
 
 The authored action rule that proposes an extension to serve $\evD \prec \evP$ keeps its rule disagreement.
 The disagreement shows this limit of the chance model, as issue [#6492](https://github.com/CERTCC/Vultron/issues/6492) records.
-The authored rules that start, accept or extend an embargo are expectations that fail at this blind spot, and they cite the open issue [#7245](https://github.com/CERTCC/Vultron/issues/7245), so the test suite lists each failure and still passes ([Action Rules Against Case Advice](action_rule_comparison.md#the-expectations)).
+The authored rules that start, accept or extend an embargo are expectations that fail at this blind spot, and they cite the open issue [#7245](https://github.com/CERTCC/Vultron/issues/7245), so the test suite lists each failure and still passes ([Expectations and Good Practices](expectations_and_good_practices.md#the-results)).
 
 ---
 

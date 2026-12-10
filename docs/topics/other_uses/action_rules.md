@@ -59,7 +59,7 @@ A rule suggests an action and never forbids one.
 The column "Kind" says whether each rule is a good practice or an expectation.
 
 The command `uv run action-rules-docs --write` generates the table from the authored rules, and a test fails when the table is stale.
-[Action Rules Against Case Advice](../measuring_cvd/action_rule_comparison.md) compares each rule with case advice at every position of one vendor.
+[Expectations and Good Practices](../measuring_cvd/expectations_and_good_practices.md) explains how case advice checks each rule that is an expectation, at every position of one vendor.
 
 {% include-markdown "./_action_rules_table.md" %}
 
@@ -100,7 +100,7 @@ A rise inside a likelihood zone shows only as its `+` mark and does not count: t
 A failed expectation marks a wrong expectation or a blind spot of the chance model, and only a person can say which.
 A failure fails the test suite, unless the rule cites an open issue for the blind spot.
 The embargo rules cite one: the chance model cannot see that an embargo protects a fix deployed before the vul is public.
-[Action Rules Against Case Advice](../measuring_cvd/action_rule_comparison.md#the-expectations) lists the result of each expectation at every position that its pattern matches.
+[Expectations and Good Practices](../measuring_cvd/expectations_and_good_practices.md#the-results) lists the result of each expectation at every position that its pattern matches.
 
 A rule that matches positions of both kinds is split.
 For example, a publication rule that matches positions before and after P becomes two rules, one of each kind.
