@@ -7,45 +7,38 @@ Do not edit by hand: change the case advice and the authored action rules, then 
 
 | Rule | Roles | Action | Result | Where |
 |---|---|---|---|---|
-| Rule 33 | any | Publish vulnerability | ⚠️ rule disagreement | `.f.px.` · RM VALID, ACCEPTED · EM NONE, EXITED<br/>`..dpxA` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED<br/>`.FdpxA` |
+| Rule 33 | any | Publish vulnerability | ⚠️ rule disagreement | `.f.px.` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED · EM NONE, EXITED<br/>`.FdpxA` |
 | Rule 33 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM CLOSED · EM NONE |
-| Rule 33 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM DEFERRED · EM NONE |
 | Rule 33 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM NONE |
 | Rule 33 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM EXITED |
 | Rule 33 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM CLOSED · EM EXITED |
-| Rule 33 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM DEFERRED · EM EXITED |
-| Rule 34 | any | Publish mitigation | ⚠️ rule disagreement | `.f.px.` · RM VALID, ACCEPTED · EM NONE, EXITED<br/>`..dpxA` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED<br/>`.FdpxA` |
+| Rule 34 | any | Publish mitigation | ⚠️ rule disagreement | `.f.px.` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED · EM NONE, EXITED<br/>`.FdpxA` |
 | Rule 34 | any | Publish mitigation | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM CLOSED · EM NONE |
-| Rule 34 | any | Publish mitigation | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM DEFERRED · EM NONE |
 | Rule 34 | any | Publish mitigation | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM NONE |
 | Rule 34 | any | Publish mitigation | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM EXITED |
 | Rule 34 | any | Publish mitigation | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM CLOSED · EM EXITED |
-| Rule 34 | any | Publish mitigation | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM DEFERRED · EM EXITED |
-| Rule 40 | any | Publish vulnerability | ⚠️ rule disagreement | `..dpxA` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED<br/>`.FdpxA` |
+| Rule 40 | any | Publish vulnerability | ⚠️ rule disagreement | `..dpxA` · RM START, RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED<br/>`.FdpxA` |
 | Rule 40 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM NONE |
 | Rule 40 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM EXITED |
-| Rule 41 | any | Publish mitigation | ⚠️ rule disagreement | `..dpxA` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED<br/>`.FdpxA` |
+| Rule 41 | any | Publish mitigation | ⚠️ rule disagreement | `..dpxA` · RM START, RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED<br/>`.FdpxA` |
 | Rule 41 | any | Publish mitigation | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM NONE |
 | Rule 41 | any | Publish mitigation | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM EXITED |
+| Rule 42 | any | Publish vulnerability | ⚠️ rule disagreement | `...pxA` · RM START |
+| Rule 43 | any | Publish mitigation | ⚠️ rule disagreement | `...pxA` · RM START |
 | Rule 45 | VENDOR | Create fix (cs.fix_is_ready) | ⚠️ rule disagreement | `.f.PXA` · RM ACCEPTED |
 | Rule 45 | VENDOR | Create fix (cs.fix_is_ready) | ⚠️ rule disagreement once Ac_i≺F_i are already met or broken; unscored rule: the case's joint model allows no cs.fix_is_ready by vendor from here while Ac_i≺F_i are still open | `VfdPXA` · RM DEFERRED · EM NONE |
 | Rule 45 | VENDOR | Create fix (cs.fix_is_ready) | ⚠️ rule disagreement once Ac_i≺F_i are already met or broken; unscored rule: the case's joint model allows no cs.fix_is_ready by vendor from here while Ac_i≺F_i are still open | `VfdPXA` · RM DEFERRED · EM EXITED |
 | Rule 49 | DEPLOYER | Deploy fix (cs.fix_is_deployed) | ⚠️ rule disagreement | `.FdPXA` · RM DEFERRED, ACCEPTED |
 | Rule 65 | any | Negotiate or establish disclosure embargo (em.propose) | ⚠️ rule disagreement (blind spot #7245) | `..d...` · EM ACTIVE |
 | Rule 66 | CASE_OWNER | Negotiate or establish disclosure embargo (em.accept) | ⚠️ rule disagreement (blind spot #7245) | `..d...` · EM REVISE |
-| Rule 72 | any | Publish vulnerability | ⚠️ rule disagreement | `.f.px.` · RM VALID, ACCEPTED<br/>`.f.pxA` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED |
+| Rule 72 | any | Publish vulnerability | ⚠️ rule disagreement | `.f.px.` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED |
 | Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM CLOSED · EM NONE |
-| Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM DEFERRED · EM NONE |
 | Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM NONE |
 | Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM CLOSED · EM PROPOSED |
-| Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM DEFERRED · EM PROPOSED |
 | Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM CLOSED · EM ACTIVE |
 | Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM CLOSED · EM REVISE |
-| Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM DEFERRED · EM ACTIVE |
-| Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM DEFERRED · EM REVISE |
 | Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM EXITED |
 | Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM CLOSED · EM EXITED |
-| Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM DEFERRED · EM EXITED |
 | Rule 75 | any | Publish vulnerability | ⚠️ rule disagreement | `.FdpxA` |
 | Rule 76 | any | Publish fix | ⚠️ rule disagreement | `.FdpxA` |
 
@@ -80,42 +73,40 @@ Do not edit by hand: change the case advice and the authored action rules, then 
 | Rule 30 | any | Publish mitigation | unscored rule: the action changes no state here; not measured: the rule names no desideratum; its reason: Defense | `.f.P..` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED, CLOSED |
 | Rule 31 | any | Publicize mitigation | unscored rule: the action changes no state here; not measured: the rule names no desideratum; its reason: Defense | `.f.P..` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED, CLOSED |
 | Rule 32 | REPORTER, DEPLOYER, COORDINATOR | Escalate fix priority | unscored rule: the action changes no state here | `.f.P..` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED, CLOSED |
-| Rule 33 | any | Publish vulnerability | agreement | `...pxa` · RM RECEIVED, INVALID · EM NONE, EXITED<br/>`.F.pxa` · EM NONE, EXITED<br/>`..Dpx.` · EM NONE, EXITED |
-| Rule 33 | any | Publish vulnerability | ⚠️ rule disagreement | `.f.px.` · RM VALID, ACCEPTED · EM NONE, EXITED<br/>`..dpxA` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED<br/>`.FdpxA` |
+| Rule 33 | any | Publish vulnerability | agreement | `.F.pxa` · EM NONE, EXITED<br/>`..Dpx.` · EM NONE, EXITED |
+| Rule 33 | any | Publish vulnerability | ⚠️ rule disagreement | `.f.px.` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED · EM NONE, EXITED<br/>`.FdpxA` |
 | Rule 33 | any | Publish vulnerability | unscored rule: not measured: this step happens anyway | `...pX.` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED, CLOSED |
 | Rule 33 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM CLOSED · EM NONE |
-| Rule 33 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM DEFERRED · EM NONE |
 | Rule 33 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM NONE |
 | Rule 33 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM EXITED |
 | Rule 33 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM CLOSED · EM EXITED |
-| Rule 33 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM DEFERRED · EM EXITED |
-| Rule 34 | any | Publish mitigation | agreement | `...pxa` · RM RECEIVED, INVALID · EM NONE, EXITED<br/>`.F.pxa` · EM NONE, EXITED<br/>`..Dpx.` · EM NONE, EXITED |
-| Rule 34 | any | Publish mitigation | ⚠️ rule disagreement | `.f.px.` · RM VALID, ACCEPTED · EM NONE, EXITED<br/>`..dpxA` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED<br/>`.FdpxA` |
+| Rule 34 | any | Publish mitigation | agreement | `.F.pxa` · EM NONE, EXITED<br/>`..Dpx.` · EM NONE, EXITED |
+| Rule 34 | any | Publish mitigation | ⚠️ rule disagreement | `.f.px.` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED · EM NONE, EXITED<br/>`.FdpxA` |
 | Rule 34 | any | Publish mitigation | unscored rule: not measured: this step happens anyway | `...pX.` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED, CLOSED |
 | Rule 34 | any | Publish mitigation | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM CLOSED · EM NONE |
-| Rule 34 | any | Publish mitigation | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM DEFERRED · EM NONE |
 | Rule 34 | any | Publish mitigation | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM NONE |
 | Rule 34 | any | Publish mitigation | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM EXITED |
 | Rule 34 | any | Publish mitigation | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM CLOSED · EM EXITED |
-| Rule 34 | any | Publish mitigation | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM DEFERRED · EM EXITED |
 | Rule 35 | any | Publish mitigation | unscored rule: the action changes no state here; not measured: the rule names no desideratum; its reason: Defense | `.f.P..` |
 | Rule 36 | any | Publish vulnerability | unscored rule: not measured: this step happens anyway; its reason: Defense | `...pX.` |
 | Rule 37 | any | Publish mitigation | unscored rule: not measured: this step happens anyway; its reason: Defense | `...pX.` |
 | Rule 38 | any | Publish vulnerability | unscored rule: the action changes no state here; not measured: the rule names no desideratum; its reason: Defense | `...PX.` |
 | Rule 39 | any | Publish mitigation | unscored rule: the action changes no state here; not measured: the rule names no desideratum; its reason: Defense | `...PX.` |
-| Rule 40 | any | Publish vulnerability | agreement | `...pxA` · RM START<br/>`..DpxA` |
-| Rule 40 | any | Publish vulnerability | ⚠️ rule disagreement | `..dpxA` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED<br/>`.FdpxA` |
+| Rule 40 | any | Publish vulnerability | agreement | `..DpxA` |
+| Rule 40 | any | Publish vulnerability | ⚠️ rule disagreement | `..dpxA` · RM START, RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED<br/>`.FdpxA` |
 | Rule 40 | any | Publish vulnerability | unscored rule: not measured: this step happens anyway | `...pXA` |
 | Rule 40 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM NONE |
 | Rule 40 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM EXITED |
-| Rule 41 | any | Publish mitigation | agreement | `...pxA` · RM START<br/>`..DpxA` |
-| Rule 41 | any | Publish mitigation | ⚠️ rule disagreement | `..dpxA` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED<br/>`.FdpxA` |
+| Rule 41 | any | Publish mitigation | agreement | `..DpxA` |
+| Rule 41 | any | Publish mitigation | ⚠️ rule disagreement | `..dpxA` · RM START, RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED<br/>`.FdpxA` |
 | Rule 41 | any | Publish mitigation | unscored rule: not measured: this step happens anyway | `...pXA` |
 | Rule 41 | any | Publish mitigation | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM NONE |
 | Rule 41 | any | Publish mitigation | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM EXITED |
-| Rule 42 | any | Publish vulnerability | agreement | `...px.` · RM START |
+| Rule 42 | any | Publish vulnerability | agreement | `...pxa` · RM START |
+| Rule 42 | any | Publish vulnerability | ⚠️ rule disagreement | `...pxA` · RM START |
 | Rule 42 | any | Publish vulnerability | unscored rule: not measured: this step happens anyway | `...pX.` · RM START |
-| Rule 43 | any | Publish mitigation | agreement | `...px.` · RM START |
+| Rule 43 | any | Publish mitigation | agreement | `...pxa` · RM START |
+| Rule 43 | any | Publish mitigation | ⚠️ rule disagreement | `...pxA` · RM START |
 | Rule 43 | any | Publish mitigation | unscored rule: not measured: this step happens anyway | `...pX.` · RM START |
 | Rule 44 | VENDOR | Create fix (cs.fix_is_ready) | agreement | `.f.px.` · RM ACCEPTED |
 | Rule 44 | VENDOR | Create fix (cs.fix_is_ready) | agreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken; unscored rule: the case's joint model allows no cs.fix_is_ready by vendor from here while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open | `Vfdpxa` · RM DEFERRED · EM NONE |
@@ -162,21 +153,15 @@ Do not edit by hand: change the case advice and the authored action rules, then 
 | Rule 69 | VENDOR | Negotiate or establish disclosure embargo (pec.agree) | undecided | `..d...` · EM REVISE |
 | Rule 70 | VENDOR | Negotiate or establish disclosure embargo (pec.decline) | undecided | `..d...` · EM REVISE |
 | Rule 71 | REPORTER, DEPLOYER, COORDINATOR | Motivate vendor to fix | unscored rule: the action changes no state here | `.f.p..` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED, CLOSED |
-| Rule 72 | any | Publish vulnerability | agreement | `...pxa` · RM RECEIVED, INVALID |
-| Rule 72 | any | Publish vulnerability | ⚠️ rule disagreement | `.f.px.` · RM VALID, ACCEPTED<br/>`.f.pxA` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED |
+| Rule 72 | any | Publish vulnerability | ⚠️ rule disagreement | `.f.px.` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED |
 | Rule 72 | any | Publish vulnerability | unscored rule: not measured: this step happens anyway | `.f.pX.` · RM RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED, CLOSED |
 | Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM CLOSED · EM NONE |
-| Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM DEFERRED · EM NONE |
 | Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM NONE |
 | Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM CLOSED · EM PROPOSED |
-| Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM DEFERRED · EM PROPOSED |
 | Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM CLOSED · EM ACTIVE |
 | Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM CLOSED · EM REVISE |
-| Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM DEFERRED · EM ACTIVE |
-| Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM DEFERRED · EM REVISE |
 | Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Va_i≺P, Ac_i≺F_i are already met or broken | `VfdpxA` · RM CLOSED · EM EXITED |
 | Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Va_i≺P, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM CLOSED · EM EXITED |
-| Rule 72 | any | Publish vulnerability | ⚠️ agreement while Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are still open; rule disagreement once Ac_i≺P, Ac_i≺X, Ac_i≺A, Ac_i≺F_i are already met or broken | `Vfdpxa` · RM DEFERRED · EM EXITED |
 | Rule 73 | any | Scrutinize appropriateness of embargo initiation | unscored rule: the action changes no state here | `.Fdpxa` · EM NONE, PROPOSED |
 | Rule 74 | REPORTER, DEPLOYER, COORDINATOR | Encourage vendor to deploy fix | unscored rule: the action changes no state here | `.Fdp..` |
 | Rule 75 | any | Publish vulnerability | agreement | `.Fdpxa` |
