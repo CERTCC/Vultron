@@ -14,6 +14,7 @@ tracks:
   - "#7125"   # remove the bands once the new comparison is checked
   - "#7114"   # epic: options beside the good outcomes they leave in reach
   - "#7204"   # every report held to the report-handling desiderata
+  - "#7290"   # a rule asserts a goal whose premise the chance model leaves out
 description: >
   How this codebase builds the case advice of ADR-0235: the rulings that the
   record leaves to the implementation (the likelihood of a desideratum whose
