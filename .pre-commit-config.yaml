@@ -325,7 +325,7 @@ repos:
         # and for CI.
         entry: uv run --group ontology ontology --check
         language: system
-        files: ^(vultron/wire/as2/vocab/.*\.py|vultron/core/models/.*\.py|vultron/core/states/.*\.py|vultron/semantic_registry/.*\.py|vultron/wire/as2/extractor/.*\.py|vultron/enums/.*\.py|vultron/wire/as2/enums\.py|vultron/metadata/ontology/.*\.py|vultron/metadata/wire_context/(sync|term_definition|pin)\.py|vultron/metadata/generated_files\.py|third_party/jsonld/(activitystreams\.jsonld|pin\.json)|ontology/(vultron[^/]*\.ttl|catalog-v001\.xml)|uv\.lock)$
+        files: ^(vultron/wire/as2/vocab/.*\.py|vultron/core/models/.*\.py|vultron/core/states/.*\.py|vultron/semantic_registry/.*\.py|vultron/wire/as2/extractor/.*\.py|vultron/enums/.*\.py|vultron/wire/as2/enums\.py|vultron/metadata/ontology/.*\.py|vultron/metadata/wire_context/(sync|term_definition|pin|model_shape)\.py|vultron/metadata/generated_files\.py|third_party/jsonld/(activitystreams\.jsonld|pin\.json)|ontology/(vultron[^/]*\.ttl|catalog-v001\.xml)|uv\.lock)$
         pass_filenames: false
 
       - id: csaf-models-sync

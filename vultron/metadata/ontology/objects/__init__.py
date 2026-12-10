@@ -26,7 +26,12 @@ The domain objects are the core models whose fields travel on the wire
 
 A core model whose ``type`` is an ActivityStreams term (an actor, an
 attached document, a collection, a link) is the AS2 class, which this
-layer does not restate.
+layer does not restate, and whose AS2 fields the AS2 vocabulary states.
+A Vultron property such a model adds, such as an actor's
+``embargoPolicy``, is stated as a restriction on that AS2 class: it
+constrains only the Vultron property, and no other layer gives it a
+range.  A field such a model holds under another vocabulary (an actor's
+``assertionMethod``, a ``Multikey``'s) is that vocabulary's to state.
 
 Each field is stated as an ``owl:allValuesFrom`` restriction on its class:
 the property, and the field's type as the range of its values on that
@@ -73,12 +78,14 @@ from __future__ import annotations
 
 import inspect
 
-from rdflib import BNode, Graph, Literal
+from rdflib import BNode, Graph, Literal, URIRef
 from rdflib.namespace import OWL, RDF, RDFS
+from rdflib.term import Node
 
 from vultron.core.models.base.core_object import CoreObject
 from vultron.metadata.ontology.layer import GeneratedLayer
 from vultron.metadata.ontology.objects.classes import (
+    as2_typed_core_models,
     class_node,
     domain_object_classes,
     is_untyped,
@@ -86,10 +93,12 @@ from vultron.metadata.ontology.objects.classes import (
 )
 from vultron.metadata.ontology.objects.fields import (
     as2_terms,
+    class_members,
     class_ranges,
     field_members,
     field_property,
 )
+from vultron.metadata.ontology.objects.ranges import Members
 from vultron.metadata.ontology.turtle import AS, new_graph
 
 
@@ -108,6 +117,8 @@ def build_object_graph() -> Graph:
     Raises:
         ValueError: When a field's type has no range rule, or two models
             would be one class.
+        TypeError: When an enumeration's value is neither a string nor an
+            integer, or a state dimension's state is not an enumeration.
     """
     graph = new_graph()
     for node, cls in domain_object_classes().items():
@@ -119,12 +130,26 @@ def build_object_graph() -> Graph:
         if issubclass(cls, CoreObject):
             graph.add((node, RDFS.subClassOf, AS.Object))
         for prop, values in class_ranges(graph, cls).items():
-            restriction = BNode()
-            graph.add((restriction, RDF.type, OWL.Restriction))
-            graph.add((restriction, OWL.onProperty, prop))
-            graph.add((restriction, OWL.allValuesFrom, values))
-            graph.add((node, RDFS.subClassOf, restriction))
+            _restrict(graph, node, prop, values)
+    for node, models in as2_typed_core_models().items():
+        merged: dict[URIRef, Members] = {}
+        for model in models:
+            for prop, found in class_members(model, vultron_only=True).items():
+                merged[prop] = (
+                    merged[prop] | found if prop in merged else found
+                )
+        for prop, members in merged.items():
+            _restrict(graph, node, prop, members.node(graph))
     return graph
+
+
+def _restrict(graph: Graph, node: Node, prop: URIRef, values: Node) -> None:
+    """State that every value of *prop* on *node* is in *values*."""
+    restriction = BNode()
+    graph.add((restriction, RDF.type, OWL.Restriction))
+    graph.add((restriction, OWL.onProperty, prop))
+    graph.add((restriction, OWL.allValuesFrom, values))
+    graph.add((node, RDFS.subClassOf, restriction))
 
 
 LAYER = GeneratedLayer(
@@ -148,6 +173,8 @@ LAYER = GeneratedLayer(
 __all__ = [
     "LAYER",
     "as2_terms",
+    "as2_typed_core_models",
+    "class_members",
     "build_object_graph",
     "class_node",
     "class_ranges",

@@ -29,12 +29,12 @@ from vultron.core.models.base import PropertyValueKind
 from vultron.core.models.base.context import ACTIVITY_STREAMS_NS
 from vultron.metadata.ontology.objects.classes import (
     KEYWORDS,
-    qualified,
     stated_fields,
 )
-from vultron.metadata.ontology.objects.ranges import _Members, _Range
+from vultron.metadata.ontology.objects.ranges import Members, Range
 from vultron.metadata.ontology.turtle import AS, VULTRON
 from vultron.metadata.wire_context import sync
+from vultron.metadata.wire_context.model_shape import qualified_name
 from vultron.metadata.wire_context.pin import THIRD_PARTY_JSONLD_DIR, load_pin
 from vultron.metadata.wire_context.term_definition import (
     ID_KEYWORD,
@@ -105,12 +105,12 @@ def field_property(
     wire = sync.wire_name(name, info)
     if sync.field_declaration(cls, name, info) is not None:
         return VULTRON[wire]
-    return _as2_term(f"{qualified(cls)}.{name}", wire).iri
+    return _as2_term(f"{qualified_name(cls)}.{name}", wire).iri
 
 
 def field_members(
     cls: type[BaseModel], name: str, info: sync.WireField
-) -> _Members:
+) -> Members:
     """The terms field *name* of *cls* holds members of.
 
     Whether a string is an IRI comes from the field's Vultron property
@@ -119,14 +119,16 @@ def field_members(
     Raises:
         ValueError: When the field's type has no range rule, naming the
             field.
+        TypeError: When an enumeration's value is neither a string nor an
+            integer, or a state dimension's state is not an enumeration.
     """
-    where = f"{qualified(cls)}.{name}"
+    where = f"{qualified_name(cls)}.{name}"
     declaration = sync.field_declaration(cls, name, info)
     language = False
     if declaration is not None:
         values = sync.value_kind(declaration)
         if values is PropertyValueKind.JSON:
-            return _Members(datatypes=frozenset({RDF.JSON}))
+            return Members(datatypes=frozenset({RDF.JSON}))
         reference = values is PropertyValueKind.IRI
     else:
         term = _as2_term(where, sync.wire_name(name, info))
@@ -134,14 +136,17 @@ def field_members(
     annotation: object = (
         info.annotation if isinstance(info, FieldInfo) else info.return_type
     )
-    collected = _Range(where)
+    collected = Range(where)
     collected.add(annotation)
     return collected.members(reference=reference, language=language)
 
 
-def class_ranges(graph: Graph, cls: type[BaseModel]) -> dict[URIRef, Node]:
-    """Each property the stated fields of *cls* travel under, with the
-    range of its values on *cls*.
+def class_members(
+    cls: type[BaseModel], *, vultron_only: bool = False
+) -> dict[URIRef, Members]:
+    """Each property the stated fields of *cls* travel under, with what
+    its values on *cls* may be; with *vultron_only*, Vultron properties
+    alone.
 
     Two fields that travel under one property, such as ``name`` and its
     language map ``nameMap`` (both ``as:name``), have one range: the union
@@ -149,18 +154,38 @@ def class_ranges(graph: Graph, cls: type[BaseModel]) -> dict[URIRef, Node]:
     narrowed.
     """
     stated = {
-        field_property(cls, name, info) for name, info in stated_fields(cls)
+        field_property(cls, name, info)
+        for name, info in stated_fields(cls)
+        if not vultron_only
+        or sync.field_declaration(cls, name, info) is not None
     }
-    merged: dict[URIRef, _Members] = {}
+    merged: dict[URIRef, Members] = {}
     for name, info in sync.serialized_fields(cls):
         if sync.wire_name(name, info) in KEYWORDS:
+            continue
+        if vultron_only and sync.field_declaration(cls, name, info) is None:
             continue
         prop = field_property(cls, name, info)
         if prop not in stated:
             continue
         found = field_members(cls, name, info)
         merged[prop] = merged[prop] | found if prop in merged else found
-    return {prop: members.node(graph) for prop, members in merged.items()}
+    return merged
 
 
-__all__ = ["as2_terms", "class_ranges", "field_members", "field_property"]
+def class_ranges(graph: Graph, cls: type[BaseModel]) -> dict[URIRef, Node]:
+    """Each property the stated fields of *cls* travel under, with the
+    range of its values on *cls* (:func:`class_members`)."""
+    return {
+        prop: members.node(graph)
+        for prop, members in class_members(cls).items()
+    }
+
+
+__all__ = [
+    "as2_terms",
+    "class_members",
+    "class_ranges",
+    "field_members",
+    "field_property",
+]

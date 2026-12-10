@@ -32,7 +32,7 @@ from rdflib.collection import Collection
 from rdflib.namespace import OWL, RDF, RDFS, XSD
 
 from vultron.core.states.cs_invariants import CS_EVENT_NAMES, CSEvent
-from vultron.metadata.ontology.layer import GeneratedLayer
+from vultron.metadata.ontology.layer import GeneratedLayer, declare_term
 from vultron.metadata.ontology.turtle import VULTRON, new_graph
 
 #: The class of the six events.
@@ -72,32 +72,24 @@ def build_case_state_event_graph() -> Graph:
         listed = "; ".join(f"{i} by {e}" for i, e in sorted(shared.items()))
         raise ValueError(f"two case-state events share an IRI: {listed}")
     graph = new_graph()
-    graph.add((EVENT_CLASS, RDF.type, OWL.Class))
-    graph.add((EVENT_CLASS, RDFS.label, Literal("CaseStateEvent")))
-    graph.add(
-        (
-            EVENT_CLASS,
-            RDFS.comment,
-            Literal(" ".join(inspect.cleandoc(CSEvent.__doc__ or "").split())),
-        )
+    declare_term(
+        graph,
+        "CaseStateEvent",
+        OWL.Class,
+        " ".join(inspect.cleandoc(CSEvent.__doc__ or "").split()),
     )
     members = BNode()
     Collection(graph, members, list(iris))
     graph.add((EVENT_CLASS, OWL.oneOf, members))
 
-    graph.add((SYMBOL_PROPERTY, RDF.type, RDF.Property))
-    graph.add((SYMBOL_PROPERTY, RDF.type, OWL.DatatypeProperty))
-    graph.add((SYMBOL_PROPERTY, RDFS.label, Literal("eventSymbol")))
-    graph.add(
-        (
-            SYMBOL_PROPERTY,
-            RDFS.comment,
-            Literal(
-                "The letter the CS model writes a case-state event with:"
-                " upper case once it has happened."
-            ),
-        )
+    declare_term(
+        graph,
+        "eventSymbol",
+        OWL.DatatypeProperty,
+        "The letter the CS model writes a case-state event with:"
+        " upper case once it has happened.",
     )
+    graph.add((SYMBOL_PROPERTY, RDF.type, RDF.Property))
     graph.add((SYMBOL_PROPERTY, RDFS.domain, EVENT_CLASS))
     graph.add((SYMBOL_PROPERTY, RDFS.range, XSD.string))
 

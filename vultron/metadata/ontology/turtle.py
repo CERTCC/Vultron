@@ -104,87 +104,78 @@ def _digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _blank_tree(
+    graph: Graph,
+) -> tuple[dict[BNode, tuple[Node, Node]], list[BNode]] | None:
+    """Each blank node's one holder and predicate, and the blank nodes top
+    down from those an IRI holds (a parent before its children); ``None``
+    unless the blank nodes form trees held by IRIs."""
+    holders: dict[BNode, list[tuple[Node, Node]]] = {}
+    children: dict[BNode, list[BNode]] = {}
+    nodes: set[BNode] = set()
+    for subject, predicate, value in graph:
+        if isinstance(subject, BNode):
+            nodes.add(subject)
+        if isinstance(value, BNode):
+            nodes.add(value)
+            holders.setdefault(value, []).append((subject, predicate))
+            if isinstance(subject, BNode):
+                children.setdefault(subject, []).append(value)
+    if any(len(holders.get(node, [])) != 1 for node in nodes):
+        return None
+    order = [
+        node for node in nodes if not isinstance(holders[node][0][0], BNode)
+    ]
+    for node in order:
+        order.extend(children.get(node, []))
+    # A blank node not reached is in a cycle no IRI holds.
+    if len(order) != len(nodes):
+        return None
+    return {node: held[0] for node, held in holders.items()}, order
+
+
 def _tree_labels(graph: Graph) -> dict[Node, BNode] | None:
     """A content label for each blank node of *graph*, or ``None``.
 
     A blank node's label is a digest of the triple that holds it (its
     holder's label or IRI, and the predicate) and of everything under it.
-    That needs every blank node to be the object of exactly one triple, so
-    it is ``None`` when one is not, when they form a cycle, when they nest
-    deeper than the interpreter's recursion limit, or when two would share
-    a label (two alike under one holder and predicate).
+    That needs the blank nodes to form trees, each held by exactly one
+    triple and each tree held by an IRI, so it is ``None`` when a blank
+    node has no holder or several, when blank nodes form a cycle, or when
+    two would share a label (two alike under one holder and predicate).
+
+    The walk is iterative, so how deep a tree nests (a long RDF list)
+    never decides the result, and nothing depends on the order the
+    graph's nodes come in.
     """
-    labeller = _TreeLabeller(graph)
+    if (tree := _blank_tree(graph)) is None:
+        return None
+    holders, order = tree
+    contents: dict[BNode, str] = {}
+    for node in reversed(order):
+        contents[node] = _digest(
+            "\n".join(
+                sorted(
+                    f"{predicate.n3()} "
+                    + (
+                        contents[value]
+                        if isinstance(value, BNode)
+                        else value.n3()
+                    )
+                    for predicate, value in graph.predicate_objects(node)
+                )
+            )
+        )
     labels: dict[Node, BNode] = {}
-    for node in labeller.nodes:
-        try:
-            found = labeller.label(node)
-        except RecursionError:
-            # A chain deeper than the interpreter's stack, such as a long
-            # RDF list: the canonical search labels it instead.
-            return None
-        if found is None:
-            return None
-        labels[node] = found
+    for node in order:
+        holder, predicate = holders[node]
+        held_by = labels[holder] if isinstance(holder, BNode) else holder
+        labels[node] = BNode(
+            "c" + _digest(f"{held_by.n3()} {predicate.n3()} {contents[node]}")
+        )
     if len(set(labels.values())) != len(labels):
         return None
     return labels
-
-
-class _TreeLabeller:
-    """Labels the blank nodes of a graph whose blank nodes are trees."""
-
-    def __init__(self, graph: Graph) -> None:
-        self.graph = graph
-        self.nodes: set[BNode] = set()
-        self.holders: dict[BNode, list[tuple[Node, Node]]] = {}
-        for subject, predicate, value in graph:
-            if isinstance(subject, BNode):
-                self.nodes.add(subject)
-            if isinstance(value, BNode):
-                self.nodes.add(value)
-                self.holders.setdefault(value, []).append((subject, predicate))
-        self.contents: dict[BNode, str] = {}
-        self.labels: dict[BNode, BNode] = {}
-        self.visiting: set[BNode] = set()
-        self.labelling: set[BNode] = set()
-
-    def content(self, node: BNode) -> str | None:
-        """A digest of everything under *node*; ``None`` in a cycle."""
-        if node in self.contents:
-            return self.contents[node]
-        if node in self.visiting:
-            return None
-        self.visiting.add(node)
-        parts: list[str] = []
-        for predicate, value in self.graph.predicate_objects(node):
-            inner = (
-                self.content(value) if isinstance(value, BNode) else value.n3()
-            )
-            if inner is None:
-                return None
-            parts.append(f"{predicate.n3()} {inner}")
-        self.contents[node] = _digest("\n".join(sorted(parts)))
-        return self.contents[node]
-
-    def label(self, node: BNode) -> BNode | None:
-        """*node*'s label; ``None`` unless exactly one triple holds it and
-        its holders lead to an IRI."""
-        if node in self.labels:
-            return self.labels[node]
-        held = self.holders.get(node, [])
-        if len(held) != 1 or node in self.labelling:
-            return None
-        self.labelling.add(node)
-        holder, predicate = held[0]
-        held_by = self.label(holder) if isinstance(holder, BNode) else holder
-        inner = self.content(node)
-        if held_by is None or inner is None:
-            return None
-        self.labels[node] = BNode(
-            "c" + _digest(f"{held_by.n3()} {predicate.n3()} {inner}")
-        )
-        return self.labels[node]
 
 
 __all__ = ["AS", "PREFIXES", "VULTRON", "new_graph", "render_turtle"]

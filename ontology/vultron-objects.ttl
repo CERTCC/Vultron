@@ -126,24 +126,6 @@ vultron:CaseProposal rdfs:comment "A report receiver's request that a CASE_MANAG
             owl:onProperty as:target ],
         as:Object .
 
-vultron:EmbargoPolicy rdfs:comment "Domain representation of an EmbargoPolicy." ;
-    rdfs:subClassOf [ a owl:Restriction ;
-            owl:allValuesFrom xsd:dateTime ;
-            owl:onProperty as:published ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom owl:Thing ;
-            owl:onProperty as:attributedTo ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom xsd:duration ;
-            owl:onProperty vultron:maximumDuration ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom xsd:duration ;
-            owl:onProperty vultron:minimumDuration ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom xsd:duration ;
-            owl:onProperty vultron:preferredDuration ],
-        as:Object .
-
 vultron:ReportStatements a owl:Class ;
     rdfs:label "ReportStatements" ;
     rdfs:comment "The invitee's products and the reporter's statuses of them." ;
@@ -214,6 +196,26 @@ vultron:VulnerabilityCase rdfs:comment "Domain representation of a vulnerability
 <https://certcc.github.io/Vultron/ns/ontology/objects> a owl:Ontology ;
     rdfs:label "Vultron domain objects" ;
     rdfs:comment "Each core domain object as a class, and each field it serializes as a restriction on that class: the property the field travels under, and the field's type as the range of its values." .
+
+as:Application rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom vultron:EmbargoPolicy ;
+            owl:onProperty vultron:embargoPolicy ] .
+
+as:Group rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom vultron:EmbargoPolicy ;
+            owl:onProperty vultron:embargoPolicy ] .
+
+as:Organization rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom vultron:EmbargoPolicy ;
+            owl:onProperty vultron:embargoPolicy ] .
+
+as:Person rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom vultron:EmbargoPolicy ;
+            owl:onProperty vultron:embargoPolicy ] .
+
+as:Service rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom vultron:EmbargoPolicy ;
+            owl:onProperty vultron:embargoPolicy ] .
 
 vultron:CaseLedgerEntry rdfs:comment "Core domain model for a single canonical case ledger entry." ;
     rdfs:subClassOf [ a owl:Restriction ;
@@ -658,6 +660,24 @@ vultron:CaseReference rdfs:comment "Domain representation of a typed external re
             owl:allValuesFrom [ a rdfs:Datatype ;
                     owl:oneOf ( "private" "public_not_disclosing" "public_disclosing" ) ] ;
             owl:onProperty vultron:visibility ],
+        as:Object .
+
+vultron:EmbargoPolicy rdfs:comment "Domain representation of an EmbargoPolicy." ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom xsd:dateTime ;
+            owl:onProperty as:published ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom owl:Thing ;
+            owl:onProperty as:attributedTo ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:duration ;
+            owl:onProperty vultron:maximumDuration ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:duration ;
+            owl:onProperty vultron:minimumDuration ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:duration ;
+            owl:onProperty vultron:preferredDuration ],
         as:Object .
 
 vultron:Redacted rdfs:comment "A value withheld from the recipient of a preview (MV-12-003)." ;

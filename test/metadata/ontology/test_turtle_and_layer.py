@@ -304,12 +304,43 @@ def test_a_cycle_below_a_tree_renders_stably() -> None:
     assert len(Graph().parse(data=first, format="turtle")) == 4
 
 
-def test_a_list_deeper_than_the_recursion_limit_falls_back() -> None:
-    """A long RDF list nests one blank node per member; the one-pass
-    labels give up on it rather than raise, and the canonical search
-    renders it."""
+def _long_list_and_siblings(length: int) -> Graph:
+    """A long RDF list beside sibling blank nodes under one predicate,
+    built with fresh blank node ids each call."""
     graph = new_graph()
     head = BNode()
-    Collection(graph, head, [Literal(i) for i in range(1500)])
+    Collection(graph, head, [Literal(i) for i in range(length)])
     graph.add((VULTRON.subject, VULTRON.part, head))
-    assert turtle._tree_labels(graph) is None
+    for name in ("a", "b", "c", "d"):
+        sibling = BNode()
+        graph.add((VULTRON.subject, VULTRON.part, sibling))
+        graph.add((sibling, RDFS.label, Literal(name)))
+    return graph
+
+
+def test_a_list_deeper_than_the_recursion_limit_is_labelled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A long RDF list nests one blank node per member; the one-pass
+    labels walk it without recursion, so its depth never sends it to the
+    canonical search."""
+
+    def _refuse(graph: Graph) -> Graph:
+        raise AssertionError("to_canonical_graph called")
+
+    monkeypatch.setattr(turtle, "to_canonical_graph", _refuse)
+    graph = _long_list_and_siblings(1500)
+    assert turtle._tree_labels(graph) is not None
+    assert len(
+        Graph().parse(data=render_turtle(graph, header=[]), format="turtle")
+    ) == len(graph)
+
+
+def test_a_long_list_beside_siblings_renders_the_same_every_build() -> None:
+    """Whatever order the nodes come in, the same triples give the same
+    text: no path depends on which blank node is reached first."""
+    renders = {
+        render_turtle(_long_list_and_siblings(700), header=[])
+        for _ in range(6)
+    }
+    assert len(renders) == 1

@@ -24,20 +24,12 @@ from rdflib import URIRef
 from vultron.core.models.base.core_object import CoreObject
 from vultron.metadata.ontology.turtle import AS, VULTRON
 from vultron.metadata.wire_context import sync
+from vultron.metadata.wire_context.model_shape import full_form, qualified_name
 from vultron.wire.as2.vocab.base.registry import declared_wire_type
 
 #: Wire names that are JSON-LD keywords, not properties: the AS2 context
 #: maps ``id`` and ``type`` to ``@id`` and ``@type``.
 KEYWORDS = frozenset({"id", "type"})
-
-
-def qualified(cls: type) -> str:
-    return f"{cls.__module__}.{cls.__qualname__}"
-
-
-def _full_form(cls: type[BaseModel]) -> type[BaseModel]:
-    """The class a preview's loose form stands for, else *cls* (ADR-0217)."""
-    return getattr(cls, "full_form", None) or cls
 
 
 def is_untyped(cls: type[BaseModel]) -> bool:
@@ -54,7 +46,7 @@ def class_node(cls: type[BaseModel]) -> URIRef:
     A wire ``type`` is a Vultron class when ``context.jsonld`` declares it,
     and otherwise the AS2 class, as a receiver resolves it.
     """
-    cls = _full_form(cls)
+    cls = full_form(cls)
     value = declared_wire_type(cls)
     if value is not None:
         if value in sync.vultron_context_terms():
@@ -81,7 +73,7 @@ def domain_object_classes() -> dict[URIRef, type[BaseModel]]:
             found.setdefault(node, []).append(cls)
     if shared := {n: c for n, c in found.items() if len(c) > 1}:
         listed = "; ".join(
-            f"{node} by {', '.join(map(qualified, classes))}"
+            f"{node} by {', '.join(map(qualified_name, classes))}"
             for node, classes in sorted(shared.items())
         )
         raise ValueError(
@@ -89,6 +81,23 @@ def domain_object_classes() -> dict[URIRef, type[BaseModel]]:
             " Rename one, or give it a wire type."
         )
     return {node: classes[0] for node, classes in sorted(found.items())}
+
+
+def as2_typed_core_models() -> dict[URIRef, list[type[BaseModel]]]:
+    """Each AS2 class a core model's wire ``type`` names, mapped to those
+    models (an actor is an ``as:Person``, ``as:Service``, ...).
+
+    An abstract base whose class is ``as:Object`` is left out: the models
+    built on it name their own AS2 class.
+    """
+    found: dict[URIRef, list[type[BaseModel]]] = {}
+    for cls in sync.wire_field_classes():
+        if not cls.__module__.startswith(sync.CORE_MODELS_PACKAGE):
+            continue
+        node = class_node(cls)
+        if node.startswith(str(AS)) and node != AS.Object:
+            found.setdefault(node, []).append(cls)
+    return dict(sorted(found.items()))
 
 
 def stated_fields(
@@ -115,9 +124,9 @@ def stated_fields(
 
 __all__ = [
     "KEYWORDS",
+    "as2_typed_core_models",
     "class_node",
     "domain_object_classes",
     "is_untyped",
-    "qualified",
     "stated_fields",
 ]

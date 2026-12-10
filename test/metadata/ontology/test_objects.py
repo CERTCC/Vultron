@@ -26,7 +26,7 @@ from rdflib.namespace import OWL, RDF, RDFS, XSD
 from rdflib.term import Node
 
 from test.support.as2_ontology import pinned_ontology_supertypes
-from vultron.core.models.actor import VultronPerson
+from vultron.core.models.actor import VultronOrganization, VultronPerson
 from vultron.core.models.base import PropertyValueKind, vultron_property
 from vultron.core.models.case.vulnerability_case import VulnerabilityCase
 from vultron.core.models.case_participant.participant import CaseParticipant
@@ -48,7 +48,7 @@ from vultron.metadata.ontology.objects import (
     field_property,
     stated_fields,
 )
-from vultron.metadata.ontology.objects.ranges import _Range
+from vultron.metadata.ontology.objects.ranges import Range
 from vultron.metadata.ontology.turtle import AS, VULTRON
 from vultron.metadata.ontology.wire_terms import build_wire_term_graph
 from vultron.metadata.wire_context import sync
@@ -120,6 +120,33 @@ def test_every_stated_field_is_a_restriction_on_its_class(
             )
             checked += 1
     assert checked
+
+
+def test_a_vultron_property_on_an_as2_typed_model_is_stated(
+    graph: Graph,
+) -> None:
+    """An actor is an AS2 class, but the Vultron property it adds is
+    stated on that class; its AS2 and other-vocabulary fields are not."""
+    for node in (AS.Person, AS.Organization, AS.Service):
+        assert _ranges(graph, node) == {
+            VULTRON.embargoPolicy: VULTRON.EmbargoPolicy
+        }
+    assert not _ranges(graph, AS.Object)
+
+
+def test_two_models_of_one_as2_class_share_one_restriction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Models that name one AS2 class merge their Vultron properties into
+    one restriction per property."""
+    monkeypatch.setattr(
+        objects,
+        "as2_typed_core_models",
+        lambda: {AS.Person: [VultronPerson, VultronOrganization]},
+    )
+    assert _ranges(build_object_graph(), AS.Person) == {
+        VULTRON.embargoPolicy: VULTRON.EmbargoPolicy
+    }
 
 
 def test_an_inherited_as2_field_is_left_to_as2(graph: Graph) -> None:
@@ -344,7 +371,7 @@ def test_two_models_named_alike_are_refused(
 
 
 def test_a_float_is_an_xsd_double() -> None:
-    collected = _Range("probe")
+    collected = Range("probe")
     collected.add(float)
     assert collected.members(reference=False).datatypes == {XSD.double}
 
@@ -355,7 +382,7 @@ class _ProbeFloats(Enum):
 
 def test_an_enumeration_of_other_values_is_refused() -> None:
     with pytest.raises(TypeError, match="neither a string nor an integer"):
-        _Range("probe").add(_ProbeFloats)
+        Range("probe").add(_ProbeFloats)
 
 
 class _ProbeDimension(_ScalarDimension):
@@ -364,16 +391,16 @@ class _ProbeDimension(_ScalarDimension):
 
 def test_a_dimension_whose_state_is_no_enumeration_is_refused() -> None:
     with pytest.raises(TypeError, match="is not an enumeration"):
-        _Range("probe").add(_ProbeDimension)
+        Range("probe").add(_ProbeDimension)
 
 
 def test_a_special_form_with_no_rule_is_refused() -> None:
     with pytest.raises(ValueError, match="has no range rule"):
-        _Range("probe").add(Callable[[], None])
+        Range("probe").add(Callable[[], None])
 
 
 def test_a_field_that_admits_nothing_is_refused() -> None:
-    collected = _Range("probe")
+    collected = Range("probe")
     collected.add(None)
     with pytest.raises(ValueError, match="admits no value"):
         collected.members(reference=False)
@@ -393,7 +420,7 @@ def test_an_inherited_twin_joins_a_narrowed_field(graph: Graph) -> None:
 
 
 def test_a_variable_length_tuple_holds_its_items() -> None:
-    collected = _Range("probe")
+    collected = Range("probe")
     collected.add(tuple[int, ...])
     assert collected.members(reference=False).datatypes == {XSD.integer}
 
@@ -410,4 +437,4 @@ class _ProbeOneValue(BaseModel):
 
 def test_a_one_value_model_with_no_rule_is_refused() -> None:
     with pytest.raises(ValueError, match="has no range rule"):
-        _Range("probe").add(_ProbeOneValue)
+        Range("probe").add(_ProbeOneValue)

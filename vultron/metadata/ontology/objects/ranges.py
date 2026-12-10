@@ -12,7 +12,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """The range of a field's values, from its Python type (ADR-0238).
 
-:class:`_Range` collects what an annotation admits; :class:`_Members` is
+:class:`Range` collects what an annotation admits; :class:`Members` is
 the result, which one field or several under one property contribute to,
 and which becomes one range node.  The rules are listed in
 :mod:`vultron.metadata.ontology.objects`.
@@ -36,8 +36,11 @@ from rdflib.term import Node
 
 from vultron.core.models.dimensions import _ScalarDimension
 from vultron.core.models.redacted import Redacted
-from vultron.metadata.ontology.objects.classes import class_node, qualified
-from vultron.metadata.wire_context import sync
+from vultron.metadata.ontology.objects.classes import class_node
+from vultron.metadata.wire_context.model_shape import (
+    qualified_name,
+    serializes_its_fields,
+)
 
 #: The XSD datatype of each scalar Python type a field may hold.
 _DATATYPES: dict[object, URIRef] = {
@@ -90,7 +93,7 @@ def _parts(annotation: object) -> tuple[object, ...] | None:
     return None
 
 
-class _Range:
+class Range:
     """What one field's values may be, collected from its annotation."""
 
     def __init__(self, where: str) -> None:
@@ -151,12 +154,12 @@ class _Range:
 
     def _add_model(self, model: type[BaseModel]) -> None:
         """Add a model: its class, or, when it serializes as one value
-        (:func:`~vultron.metadata.wire_context.sync.serializes_its_fields`,
+        (:func:`~vultron.metadata.wire_context.model_shape.serializes_its_fields`,
         the test the context walk applies), that value's range.  A state
         dimension writes its state's name (``_serialize_bare``); any other
         one-value model has no rule yet.
         """
-        if sync.serializes_its_fields(model):
+        if serializes_its_fields(model):
             self.classes.add(class_node(model))
             return
         if not issubclass(model, _ScalarDimension):
@@ -164,7 +167,7 @@ class _Range:
         state = model.model_fields["state"].annotation
         if not (isinstance(state, type) and issubclass(state, Enum)):
             raise TypeError(
-                f"{self.where}: the state of {qualified(model)}"
+                f"{self.where}: the state of {qualified_name(model)}"
                 " is not an enumeration"
             )
         self.add_values([member.name for member in state])
@@ -172,10 +175,10 @@ class _Range:
     def _refuse(self, annotation: object) -> typing.NoReturn:
         raise ValueError(
             f"{self.where}: the type {annotation!r} has no range rule;"
-            " add one to vultron/metadata/ontology/objects.py"
+            " add one to vultron/metadata/ontology/objects/ranges.py"
         )
 
-    def members(self, *, reference: bool, language: bool = False) -> _Members:
+    def members(self, *, reference: bool, language: bool = False) -> Members:
         """The terms the collected values are members of.
 
         When *reference* is true a string is an IRI: it names a model the
@@ -184,7 +187,7 @@ class _Range:
         is true a string is a language-tagged one.
         """
         if self.anything:
-            return _Members(objects=frozenset({OWL.Thing}))
+            return Members(objects=frozenset({OWL.Thing}))
         objects = set(self.classes)
         datatypes = set(self.datatypes)
         if self.strings and not reference:
@@ -193,13 +196,13 @@ class _Range:
             objects.add(OWL.Thing)
         if not objects and not datatypes and not self.values:
             raise ValueError(f"{self.where}: the field admits no value")
-        return _Members(
+        return Members(
             frozenset(objects), frozenset(datatypes), tuple(self.values)
         )
 
 
 @dataclass(frozen=True)
-class _Members:
+class Members:
     """The terms a field's values are members of: classes, datatypes, and
     the literal values of an enumeration, in their declared order."""
 
@@ -207,9 +210,9 @@ class _Members:
     datatypes: frozenset[URIRef] = frozenset()
     values: tuple[str | int, ...] = ()
 
-    def __or__(self, other: _Members) -> _Members:
+    def __or__(self, other: Members) -> Members:
         extra = tuple(v for v in other.values if v not in self.values)
-        return _Members(
+        return Members(
             self.objects | other.objects,
             self.datatypes | other.datatypes,
             self.values + extra,
@@ -253,4 +256,4 @@ def _one_of(graph: Graph, values: Sequence[str | int]) -> BNode:
     return node
 
 
-__all__ = ["_Members", "_Range"]
+__all__ = ["Members", "Range"]
