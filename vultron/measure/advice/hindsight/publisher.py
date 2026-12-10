@@ -109,7 +109,7 @@ def _is_own_deliberate(observation: PublicStateObservation) -> bool:
     basis = observation.basis
     return (
         observation.signal is CSEvent.P
-        and not observation.on_case_status
+        and observation.own_account
         and observation.reporter is not None
         and basis is not None
         and basis.made_public_by is MadePublicBy.SENDER
@@ -139,6 +139,10 @@ def standing_of(
     agreed to: a ``DECLINED`` answer on the chain is a withdrawal, which no
     later revision undoes (as core's ``CaseParticipant.has_lapsed`` reads
     the rows, CM-18-016).
+
+    Raises:
+        ValueError: the revision chain from *embargo_id* loops, as core's
+            reading refuses it too.
     """
     if embargo_id is None:
         return PublisherStanding.NO_EMBARGO
@@ -158,7 +162,12 @@ def standing_of(
         return PublisherStanding.SIGNATORY
     seen: set[str] = set()
     current: str | None = embargo_id
-    while current is not None and current not in seen:
+    while current is not None:
+        if current in seen:
+            raise ValueError(
+                f"the revision chain of {embargo_id} comes back to {current};"
+                " the publisher's standing cannot be read"
+            )
         seen.add(current)
         answer = answers.get(current)
         if answer in _ANSWERED:
@@ -184,6 +193,10 @@ def own_publication(
     and whose basis names the sender as another participant (RSH-09-018).
     A statement about another participant, or one that the information was
     made public unintentionally or in a way not known, is none.
+
+    Raises:
+        ValueError: the publisher's standing cannot be read
+            (:func:`standing_of`).
     """
     for observation in history.observations:
         if observation.log_index > log_index:

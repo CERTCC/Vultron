@@ -215,7 +215,7 @@ def test_every_basis_and_every_flag_raised_with_none_is_an_observation() -> (
     """The vendor says it published, the Case Owner saw it, and the
     adoption carries the vendor's basis named by actor id: all three are
     kept, side by side, with the embargo in force, and only the adoption is
-    marked as a case status's (ADR-0236)."""
+    not its reporter's own account (ADR-0236)."""
     ledger = _case_with_vendor()
     own = _report(ledger, "Pxa", [basis("P", "SENDER")])
     seen = _report(ledger, "Pxa", None, actor=OWNER)
@@ -226,16 +226,39 @@ def test_every_basis_and_every_flag_raised_with_none_is_an_observation() -> (
     )
     observations = ledger.history().observations
     assert [
-        (o.log_index, o.reporter, o.made_public_by, o.on_case_status)
+        (o.log_index, o.reporter, o.made_public_by, o.own_account)
         for o in observations
     ] == [
-        (own, VENDOR, MadePublicBy.SENDER, False),
-        (seen, OWNER, MadePublicBy.UNKNOWN, False),
-        (adoption, CM, MadePublicBy.PARTICIPANT, True),
+        (own, VENDOR, MadePublicBy.SENDER, True),
+        (seen, OWNER, MadePublicBy.UNKNOWN, True),
+        (adoption, CM, MadePublicBy.PARTICIPANT, False),
     ]
     assert observations[1].basis is None
     assert {o.embargo_id for o in observations} == {EMBARGO}
     assert {o.signal for o in observations} == {CSEvent.P}
+
+
+@pytest.mark.spec("CEH-04-022")
+def test_a_case_status_basis_does_not_hide_its_authors_own_account() -> None:
+    """The CASE_MANAGER's case status states a basis, then its own
+    participant status states the same one: both are kept, since only the
+    second is its own account (ADR-0236)."""
+    ledger = _case_with_vendor()
+    stated = [basis("P", "SENDER", how="DELIBERATE")]
+    adoption = publish(ledger, "Pxa", bases=stated)
+    own = ledger.add_status(
+        CM,
+        status(
+            "cm-own",
+            CM,
+            "ACCEPTED",
+            case_status=case_status("cm-own-cs", "Pxa", bases=stated),
+        ),
+    )
+    assert [
+        (o.log_index, o.reporter, o.own_account)
+        for o in ledger.history().observations
+    ] == [(adoption, CM, False), (own, CM, True)]
 
 
 @pytest.mark.spec("CEH-04-022")
@@ -283,7 +306,7 @@ def test_an_observation_refuses_a_basis_for_another_flag() -> None:
     with pytest.raises(ValidationError, match="another basis"):
         PublicStateObservation(
             signal=CSEvent.X,
-            on_case_status=True,
+            own_account=False,
             basis=PublicStateBasis(signal=ThreatSignal.P),
             semantic_type=MessageSemantics.ADD_CASE_STATUS_TO_CASE,
             log_index=1,
@@ -292,7 +315,7 @@ def test_an_observation_refuses_a_basis_for_another_flag() -> None:
     with pytest.raises(ValidationError, match="not a public-state signal"):
         PublicStateObservation(
             signal=CSEvent.F,
-            on_case_status=True,
+            own_account=False,
             semantic_type=MessageSemantics.ADD_CASE_STATUS_TO_CASE,
             log_index=1,
             committed_at=datetime.fromisoformat(stamp(1)),

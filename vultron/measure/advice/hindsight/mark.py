@@ -178,7 +178,9 @@ class NarrativeMark(BaseModel):
         log_index: The line's entry's log index.
         mark: The mark.
         option: The option of the case advice before the entry that the entry
-            made; ``None`` when it made none.
+            made; ``None`` when it made none, or when a bound publisher's
+            own deliberate publication is bad and the advice lists that
+            publisher no option of its own (ADR-0236).
         band: The option's band, for an option that has one.
         layer: The option's layer, in a harm-free or trade-off band.
         deepest_layer: The deepest layer of the advice the option was
@@ -205,12 +207,21 @@ class NarrativeMark(BaseModel):
     note: NonEmptyString | None = None
     goals: StepGoals | None = None
 
+    def _a_breach(self) -> bool:
+        """Whether the line marks a bound publisher's own deliberate
+        publication bad, which needs no option (ADR-0236)."""
+        return self.mark is HindsightMark.BAD and self.note == BOUND_PUBLISHER
+
     def _option_problems(self) -> list[str]:
         """What is wrong with the line's option, or with its lack of one."""
         if self.option is not None:
             return []
         problems: list[str] = []
-        if self.mark in GRADED and self.mark is not HindsightMark.NEUTRAL:
+        if (
+            self.mark in GRADED
+            and self.mark is not HindsightMark.NEUTRAL
+            and not self._a_breach()
+        ):
             problems.append(f"a {self.mark} mark grades an option")
         if self.note is None:
             problems.append("a line with no option says why")

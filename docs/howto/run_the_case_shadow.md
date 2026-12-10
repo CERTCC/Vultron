@@ -260,10 +260,12 @@ The tool grades the entry that makes the case public by that statement only when
 It reads the consent the publisher had given when it sent that status:
 
 - If the publisher had agreed to the embargo in force, or to an earlier version that this embargo revises, the entry is 👎 bad, and its note says that the publisher published deliberately while an embargo it had agreed to was in force.
+  The entry names the publisher's own publication option when the case advice lists one, and no option otherwise, as for a Reporter, which has no option in the case advice.
 - If an embargo was in force that the publisher had not agreed to, the entry is 🎲 chance, and its note says that the publisher had not agreed to the embargo in force.
-- If no embargo was in force, as after an embargo that ended on its own terms, the entry is graded by the case advice like any other step.
+- If no embargo was in force, as after an embargo that ended on its own terms, the entry is graded by the case advice like any other step, but only by the publisher's own options.
 
-Another participant's account of who published, the status the Case Manager adopts, and a publication stated as unintentional or not known never grade the entry.
+Another participant's account of who published, a status another actor sent on the publisher's behalf, the status the Case Manager adopts, and a publication stated as unintentional or not known never grade the entry.
+Another participant's option never names the publisher's step.
 The embargo breaches in the path preferences show what each participant said, but one participant's account of another does not mark the other's step.
 
 With no such statement, the ledger records that the public became aware of the vul, but not whether a participant published it or it leaked.

@@ -121,8 +121,9 @@ references (CM-34-012 to CM-34-014). What follows is the rest.
   its embargo looks like a rogue publication, which none of them intends.
   The demo actor's own basis (`own_publication_basis`) states no "how", so
   the hindsight marks keep the order rule for it. Stating `DELIBERATE` would
-  mark each demo's publication bad while demos publish during their embargo,
-  and grade it by the case advice once they publish after a normal end; the
+  mark each demo's publication bad for as long as #6900 has not moved the
+  demos' publication past a normal end, and grade it by the case advice once
+  it has; the
   choice is open for the maintainer, to settle with #6900.
 
 ## Means Decided Without a Ruling

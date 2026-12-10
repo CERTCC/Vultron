@@ -55,10 +55,13 @@ publication is graded by how the embargo in force at its statement stood to
 the publisher:
 
 * **bad** while the publisher was a signatory of it, or had lapsed from it:
-  it broke an embargo it agreed to;
+  it broke an embargo it agreed to, whatever the advice lists;
 * **chance** while it had agreed to neither, saying so;
 * graded by the advice like any other step with no embargo in force,
   including after one ended on its own terms.
+
+Only the publisher's own option of the advice names the step, and a bad
+line with none, as for a Reporter, names no option.
 
 Every other P keeps the order rule: chance, unless the case's embargo had
 ended on its own terms at or before it, when the entry is graded as the

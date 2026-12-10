@@ -74,7 +74,8 @@ from vultron.measure.advice.hindsight import (
     embargo_ended_on_own_terms,
     own_publication,
 )
-from vultron.measure.history import derive_case_steps
+from vultron.measure.advice.hindsight.publisher import standing_of
+from vultron.measure.history import EventKind as HistoryKind, derive_case_steps
 from vultron.measure.standing import CSOption, case_standing
 from vultron.shadow.hindsight import narrative_marks
 from vultron.shadow.readers import VultronCaseReader
@@ -199,6 +200,36 @@ def test_the_adopted_case_status_is_never_the_publishers_own_account() -> None:
     stating ``SENDER``, so it grades no step."""
     ledger = _vendor_case()
     mark = _adoption_mark(ledger, adopted_bases=[_deliberate()])
+    assert (mark.mark, mark.note) == (
+        HindsightMark.CHANCE,
+        NO_KNOWN_PUBLISHER,
+    )
+
+
+@pytest.mark.spec("SHD-09-027")
+def test_a_status_another_actor_sent_is_not_the_named_participants_account() -> (
+    None
+):
+    """The Case Owner sends a status attributed to the vendor, a
+    signatory, saying the sender published deliberately.  The vendor did
+    not send it, so it is not the vendor's own account and marks nothing."""
+    ledger = _vendor_case()
+    ledger.answer(VENDOR, EMBARGO, accept=True)
+    ledger.add_status(
+        OWNER,
+        status(
+            "on-behalf",
+            VENDOR,
+            "ACCEPTED",
+            vf="Vf",
+            roles=("VENDOR",),
+            case_status=case_status(
+                "on-behalf-cs", "Pxa", bases=[_deliberate()]
+            ),
+        ),
+    )
+    assert own_publication(ledger.history(), len(ledger.entries)) is None
+    mark = _adoption_mark(ledger)
     assert (mark.mark, mark.note) == (
         HindsightMark.CHANCE,
         NO_KNOWN_PUBLISHER,
@@ -454,20 +485,32 @@ _BOUND = OwnPublication(
 
 @pytest.mark.spec("SHD-09-028")
 @pytest.mark.parametrize(
-    ("advice", "note"),
-    [(_advice(_TOP_HARM_FREE), NO_ADVISED_OPTION), (None, NO_ADVICE)],
+    "advice",
+    [_advice(_TOP_HARM_FREE), None],
     ids=["no publication option listed", "no advice open"],
 )
-def test_a_bound_publication_with_no_option_to_grade_is_not_graded(
-    advice: CaseAdvice | None, note: str
+def test_a_bound_publication_with_no_option_to_name_is_still_bad(
+    advice: CaseAdvice | None,
 ) -> None:
-    """A bad mark grades an option of the advice, so with none that makes
-    the publication, or no advice open, the line grades nothing and says
-    why."""
+    """The publisher broke an embargo it agreed to whatever the advice
+    lists: with no option of its own that makes the publication, or no
+    advice open, the line is bad, says why, and names no option."""
     mark = hindsight_mark(
         7, _BEFORE, _PUBLIC, lambda: advice, CM, publication=_BOUND
     )
-    assert (mark.mark, mark.note) == (HindsightMark.NOT_GRADED, note)
+    assert (mark.mark, mark.option, mark.note) == (
+        HindsightMark.BAD,
+        None,
+        BOUND_PUBLISHER,
+    )
+
+
+@pytest.mark.spec("SHD-09-028")
+def test_only_a_breach_is_bad_with_no_option() -> None:
+    """A bad line names its option unless it is a bound publisher's own
+    deliberate publication."""
+    with pytest.raises(ValueError, match="grades an option"):
+        NarrativeMark(log_index=7, mark=HindsightMark.BAD, note=NO_ADVICE)
 
 
 @pytest.mark.spec("SHD-09-028")
@@ -489,37 +532,44 @@ def test_a_bound_publication_is_bad_as_the_advices_publication_option() -> (
 
 
 @pytest.mark.spec("SHD-09-028")
-def test_a_bound_publication_is_never_named_by_another_participants_option() -> (
+def test_a_bound_reporters_publication_is_bad_and_names_no_other_option() -> (
     None
 ):
     """The Reporter, a signatory, states its own deliberate publication.
-    Only its own option may name the step, never the Vendor's, which would
-    blame one participant for another's act; the advice lists the Reporter
-    no publication option, so the line grades nothing and says why."""
+    The advice lists the Reporter no option, and only its own option may
+    name the step, never the Vendor's, which would blame one participant
+    for another's act: the line is bad and names no option."""
     ledger = _vendor_case()
-    _states(ledger, "Pxa", [_deliberate()], actor=REPORTER)
+    stated = _states(ledger, "Pxa", [_deliberate()], actor=REPORTER)
+    publication = own_publication(ledger.history(), stated)
+    assert publication is not None
+    assert (publication.publisher, publication.standing) == (
+        REPORTER,
+        PublisherStanding.SIGNATORY,
+    )
     mark = _adoption_mark(ledger)
     assert (mark.mark, mark.option, mark.note) == (
-        HindsightMark.NOT_GRADED,
+        HindsightMark.BAD,
         None,
-        NO_ADVISED_OPTION,
+        BOUND_PUBLISHER,
     )
 
 
 @pytest.mark.spec("SHD-09-028")
-def test_a_bound_publication_with_only_another_participants_option_is_not_graded() -> (
+def test_a_bound_publication_with_only_another_participants_option_names_none() -> (
     None
 ):
     """The advice lists only the Vendor's publication option, and the
-    Owner, a signatory, published: the line grades nothing."""
+    Owner, a signatory, published: the line is bad and names no option."""
     advice = _advice(_advised(_PUBLISH, [(1, 0), (1, 0)], layer=1, top=True))
     owner_bound = _BOUND.model_copy(update={"publisher": OWNER})
     mark = hindsight_mark(
         7, _BEFORE, _PUBLIC, lambda: advice, CM, publication=owner_bound
     )
-    assert (mark.mark, mark.note) == (
-        HindsightMark.NOT_GRADED,
-        NO_ADVISED_OPTION,
+    assert (mark.mark, mark.option, mark.note) == (
+        HindsightMark.BAD,
+        None,
+        BOUND_PUBLISHER,
     )
 
 
@@ -541,6 +591,27 @@ def test_an_unbound_publication_is_graded_as_the_publishers_step() -> None:
     assert (mark.mark, mark.option) == (HindsightMark.BEST, owners)
 
 
+@pytest.mark.spec("SHD-09-030")
+def test_an_unbound_publication_is_never_named_by_another_participants_option() -> (
+    None
+):
+    """With no embargo in force, the advice lists only the Vendor's
+    publication option and the Owner published: no other participant's
+    option names the Owner's step, so the line grades nothing."""
+    advice = _advice(_advised(_PUBLISH, [(1, 0), (1, 0)], layer=1, top=True))
+    free = OwnPublication(
+        publisher=OWNER, log_index=6, standing=PublisherStanding.NO_EMBARGO
+    )
+    mark = hindsight_mark(
+        7, _BEFORE, _PUBLIC, lambda: advice, _VENDOR, publication=free
+    )
+    assert (mark.mark, mark.option, mark.note) == (
+        HindsightMark.NOT_GRADED,
+        None,
+        NO_ADVISED_OPTION,
+    )
+
+
 @pytest.mark.spec("SHD-09-028")
 def test_consent_is_read_at_the_publishers_statement() -> None:
     """The signatory publishes during the embargo, which then reaches its
@@ -552,3 +623,37 @@ def test_consent_is_read_at_the_publishers_statement() -> None:
     exit_embargo(ledger, cause=_END_TIME_REACHED)
     mark = _adoption_mark(ledger)
     assert (mark.mark, mark.note) == (HindsightMark.BAD, BOUND_PUBLISHER)
+
+
+@pytest.mark.spec("SHD-09-028")
+def test_a_looping_revision_chain_is_refused() -> None:
+    """Two embargoes each said to replace the other leave no reading of
+    the publisher's standing, so it is refused, not guessed."""
+    ledger = _vendor_case()
+    ledger.add(
+        "activate_embargo_on_case",
+        "Add",
+        OWNER,
+        embargo(EMBARGO_2, _LATER_END),
+    )
+    history = ledger.history()
+    (start,) = [
+        e
+        for e in history.events
+        if e.kind is HistoryKind.EMBARGO_START and e.embargo_id == EMBARGO_2
+    ]
+    looped = history.model_copy(
+        update={
+            "events": [
+                *history.events,
+                start.model_copy(
+                    update={
+                        "embargo_id": EMBARGO,
+                        "replaces_embargo_id": EMBARGO_2,
+                    }
+                ),
+            ]
+        }
+    )
+    with pytest.raises(ValueError, match="comes back to"):
+        standing_of(looped, VENDOR, EMBARGO_2, len(ledger.entries))

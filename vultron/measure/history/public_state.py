@@ -136,7 +136,8 @@ class PublicStateObservation(BaseModel):
     the "who" and the "how", as stated: only the hindsight grade of a
     participant's own deliberate publication reads them (SHD-09-027,
     ADR-0236), and it judges neither.  The same basis restated by the same
-    reporter is one observation, kept at its first entry.  It is not an
+    reporter, in its own account or not, is one observation, kept at its
+    first entry.  It is not an
     event (CEH-04-022).
 
     Fields:
@@ -147,10 +148,11 @@ class PublicStateObservation(BaseModel):
             case status the CASE_MANAGER adopts relays the reporter's bases,
             with "the sender" written as the reporter's actor id
             (RSH-09-018), so its observation is the reporter's, relayed.
-        on_case_status: Whether a case status states it, rather than the
-            author's own participant status.  Only a participant's own
-            status is its own account: a case status's author is the
-            CASE_MANAGER, whatever it relays (CEH-04-022, ADR-0236).
+        own_account: Whether it is its reporter's own account: a
+            participant status of the reporter's, in an entry the reporter
+            sent.  A case status is never one, since its author is the
+            CASE_MANAGER whatever it relays, and nor is a status another
+            actor sent naming the reporter (CEH-04-022, ADR-0236).
         basis: The basis as stated, or ``None`` when the status raised the
             flag and stated none for it.
         log_index: The entry recording the status.
@@ -167,7 +169,7 @@ class PublicStateObservation(BaseModel):
 
     signal: CSEvent
     reporter: NonEmptyString | None = None
-    on_case_status: bool
+    own_account: bool
     basis: PublicStateBasis | None = None
     semantic_type: MessageSemantics
     log_index: int = Field(ge=0)

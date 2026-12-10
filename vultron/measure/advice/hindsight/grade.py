@@ -167,22 +167,29 @@ def _taken_mark(
 
 
 def _broken_embargo(
-    log_index: int, taken: TakenOption | None
+    log_index: int,
+    before: ReachedState,
+    after: ReachedState,
+    advice: CaseAdvice | None,
+    publisher: str,
 ) -> NarrativeMark:
-    """The mark of a bound publisher's own deliberate publication: bad, as
-    the publisher's own option of the advice that made it, or not graded
-    when the advice lists it no such option (ADR-0236, part 3): no other
-    participant's option names the step, so none is blamed for it."""
-    if taken is None:
-        return NarrativeMark(
-            log_index=log_index,
-            mark=HindsightMark.NOT_GRADED,
-            note=NO_ADVISED_OPTION,
-        )
+    """The mark of a bound publisher's own deliberate publication: bad,
+    whatever the advice (ADR-0236, part 3).
+
+    The line names the publisher's own option of the advice that makes the
+    publication, when the advice is open and lists it one, and no option
+    otherwise, as for a Reporter, which holds no option of the advice: no
+    other participant's option names the step, so none is blamed for it.
+    """
+    own = (
+        None
+        if advice is None or advice.gap is not None
+        else taken_option(advice, before, after, publisher, own_only=True)
+    )
     return NarrativeMark(
         log_index=log_index,
         mark=HindsightMark.BAD,
-        option=taken.option,
+        option=None if own is None else own.option,
         note=BOUND_PUBLISHER,
     )
 
@@ -288,10 +295,11 @@ def hindsight_mark(
             embargo in force then stood to it
             (:func:`~.publisher.own_publication`).  For an entry that makes
             the public aware, it replaces the order rule: bad while that
-            embargo bound the publisher, chance while it had not agreed to
-            it, and graded by the advice with no embargo in force
-            (SHD-09-027 to SHD-09-030).  A public exploit forcing the
-            awareness still makes it chance (SHD-09-013).
+            embargo bound the publisher, whatever the advice, chance while
+            it had not agreed to it, and graded by the publisher's own
+            options with no embargo in force (SHD-09-027 to SHD-09-030).
+            A public exploit forcing the awareness still makes it chance
+            (SHD-09-013).
 
     Raises:
         ValueError: *point_before* gives no joint point for a step whose
@@ -312,6 +320,14 @@ def hindsight_mark(
     )
     if unchosen is not None:
         return with_no_option(HindsightMark.CHANCE, unchosen)
+    if graded_publication is not None and graded_publication.standing in BOUND:
+        return _broken_embargo(
+            log_index,
+            before,
+            after,
+            advice_before(),
+            graded_publication.publisher,
+        )
     # X or A is chance whatever the advice; the advice only names its option.
     chance = public and made_chance(before, after)
     advice = advice_before()
@@ -325,15 +341,14 @@ def hindsight_mark(
         )
     if machine is Machine.EMBARGO and reached_em(after) is None:
         return with_no_option(HindsightMark.NOT_GRADED, REGISTER_PROBLEM)
-    if graded_publication is None:
-        taken = taken_option(advice, before, after, actor)
-    else:
-        # The publisher's own step, graded as its choice (ADR-0236).
-        publisher = graded_publication.publisher
-        if graded_publication.standing in BOUND:
-            own = taken_option(advice, before, after, publisher, own_only=True)
-            return _broken_embargo(log_index, own)
-        taken = taken_option(advice, before, after, publisher)
+    taken = (
+        taken_option(advice, before, after, actor)
+        if graded_publication is None
+        # The publisher's own step, named only by its own option (ADR-0236).
+        else taken_option(
+            advice, before, after, graded_publication.publisher, own_only=True
+        )
+    )
     return _taken_mark(log_index, taken, advice, point_before, chance)
 
 

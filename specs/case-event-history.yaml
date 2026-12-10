@@ -1035,9 +1035,10 @@ groups:
     statement: >-
       The layer MUST keep every public-state observation beside the events. An
       observation is a basis a status states, or a flag a status raises with no basis
-      that its author had not raised before. Each is kept once per author, signal and
-      basis. It carries its author, whether a case status or the author's own
-      participant status states it, its entry's log index and clocks, and the
+      that its author had not raised before. Each is kept once per author, own
+      account or not, signal and basis. It carries its author, whether it is
+      the author's own account (a participant status of the author's, in an
+      entry the author sent), its entry's log index and clocks, and the
       embargo in force before that entry.
     rationale: >-
       A participant's status is ledgered on receipt, before any adoption, and a
@@ -1045,13 +1046,17 @@ groups:
       SDO-03-014). A breach needs the embargo in force when it arrived. A flag
       an author already raised, or a basis its reporter restates, says nothing
       new. An adopted case status relays the reporter's basis (RSH-09-018), so
-      its author is the CASE_MANAGER, and only the own status is the
-      participant's account (ADR-0236).
+      its author is the CASE_MANAGER, and a status another actor sent naming a
+      participant is not that participant's account: only its own status, in
+      an entry it sent, is (ADR-0236).
     verification: >-
       `test/measure/history/test_public_state_basis.py::test_every_basis_and_every_flag_raised_with_none_is_an_observation`
       asserts a sender's basis, a status raising P with none, and the adoption's
       basis are all kept with their authors and embargo, and that only the
-      adoption's is a case status's;
+      adoption's is not its author's own account;
+      `test/measure/history/test_public_state_basis.py::test_a_case_status_basis_does_not_hide_its_authors_own_account`
+      asserts a case status's basis does not hide the same basis in its
+      author's own status;
       `test/measure/history/test_public_state_basis.py::test_a_flag_already_raised_adds_no_observation_without_a_basis`
       asserts a repeated flag adds nothing while a basis for an unraised flag is
       kept;

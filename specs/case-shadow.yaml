@@ -2826,6 +2826,8 @@ groups:
     verification: >-
       `test/measure/advice/test_hindsight_publication.py::test_another_participants_account_leaves_the_step_chance`
       asserts another participant naming the publisher leaves the step chance,
+      `test/measure/advice/test_hindsight_publication.py::test_a_status_another_actor_sent_is_not_the_named_participants_account`
+      asserts a status another actor sent naming the publisher grades nothing,
       `test/measure/advice/test_hindsight_publication.py::test_the_adopted_case_status_is_never_the_publishers_own_account`
       asserts a sender basis on the adopted case status grades nothing,
       `test/measure/advice/test_hindsight_publication.py::test_the_first_publishers_own_account_is_the_one_graded`
@@ -2842,7 +2844,9 @@ groups:
     statement: >-
       A publication graded by SHD-09-027 MUST be marked bad, on a line saying
       why, when, before the publisher's statement, an embargo was in force
-      that the publisher was a signatory of or had lapsed from.
+      that the publisher was a signatory of or had lapsed from. The line names
+      the publisher's own option of the case advice that makes the
+      publication, when the advice lists one, and no option otherwise.
     relationships:
     - rel_type: refines
       spec_id: SHD-09-027
@@ -2861,13 +2865,18 @@ groups:
       assert the bad mark for a signatory and for a lapsed publisher,
       `test/measure/advice/test_hindsight_publication.py::test_a_bound_publication_is_bad_as_the_advices_publication_option`
       asserts it names the advice's publication option,
-      `test/measure/advice/test_hindsight_publication.py::test_a_bound_publication_with_no_option_to_grade_is_not_graded`
-      asserts a line with no such option or no advice grades nothing and says
-      why,
-      `test/measure/advice/test_hindsight_publication.py::test_a_bound_publication_is_never_named_by_another_participants_option`
+      `test/measure/advice/test_hindsight_publication.py::test_a_bound_publication_with_no_option_to_name_is_still_bad`
+      asserts a line with no such option or no advice is still bad and names
+      no option,
+      `test/measure/advice/test_hindsight_publication.py::test_only_a_breach_is_bad_with_no_option`
+      asserts no other bad line goes without an option,
+      `test/measure/advice/test_hindsight_publication.py::test_a_bound_reporters_publication_is_bad_and_names_no_other_option`
       and
-      `test/measure/advice/test_hindsight_publication.py::test_a_bound_publication_with_only_another_participants_option_is_not_graded`
-      assert no other participant's option names the step,
+      `test/measure/advice/test_hindsight_publication.py::test_a_bound_publication_with_only_another_participants_option_names_none`
+      assert a bound Reporter's publication is bad and no other participant's
+      option names the step,
+      `test/measure/advice/test_hindsight_publication.py::test_a_looping_revision_chain_is_refused`
+      asserts a standing that cannot be read is refused,
       `test/measure/advice/test_hindsight_publication.py::test_consent_is_read_at_the_publishers_statement`
       asserts consent is read at the publisher's statement, and
       `test/measure/advice/test_hindsight_publication.py::test_a_case_readings_publication_line_reads_its_publishers_account`
@@ -2909,13 +2918,16 @@ groups:
     statement: >-
       A publication graded by SHD-09-027 MUST be graded by the rules for any
       other step when no embargo was in force before the publisher's
-      statement, as after an embargo's end on its own terms.
+      statement, as after an embargo's end on its own terms, with only the
+      publisher's own options of the case advice naming it.
     relationships:
     - rel_type: refines
       spec_id: SHD-09-027
     rationale: >-
       It is a participant's choice and no agreement bears on it, so the mark
-      says whether the case advice favoured it then.
+      says whether the case advice favoured it then. Another participant's
+      option would credit that participant with the publisher's act
+      (CEH-08-009).
     verification: >-
       `test/measure/advice/test_hindsight_publication.py::test_a_deliberate_publication_with_no_embargo_is_graded`
       and
@@ -2923,7 +2935,9 @@ groups:
       assert the publication option is graded with no embargo ever and after
       an end at its end time, and
       `test/measure/advice/test_hindsight_publication.py::test_an_unbound_publication_is_graded_as_the_publishers_step`
-      asserts the publisher's own option is preferred.
+      asserts the publisher's own option names it, and
+      `test/measure/advice/test_hindsight_publication.py::test_an_unbound_publication_is_never_named_by_another_participants_option`
+      asserts another participant's option never does.
     stories:
     - story_2026_105
 - id: SHD-10
