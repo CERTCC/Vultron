@@ -106,6 +106,11 @@ EVENT_WORDS: Mapping[EventKind, str] = {
     EventKind.EXIT_OWN_TERMS: "embargo end on its own terms",
     EventKind.EXIT_THREAT: "embargo end on a threat",
     EventKind.EXIT_OTHER: "embargo end for another cause",
+    EventKind.MITIGATION: "mitigation available",
+    EventKind.MITIGATION_PUBLISHED: "mitigation published",
+    EventKind.DETECTION: "detection available",
+    EventKind.DETECTION_PUBLISHED: "detection published",
+    EventKind.FIX_PUBLISHED: "fix published",
 }
 """Each event a desideratum orders, in the words a table prints it in."""
 

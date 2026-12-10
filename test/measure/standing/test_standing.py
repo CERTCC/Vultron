@@ -52,6 +52,7 @@ from vultron.core.states.em import EM, EM_Trigger
 from vultron.core.states.rm import RM, is_valid_rm_transition
 from vultron.demo.recordings.layout import RECORDINGS_DIR, recording_path
 from vultron.measure.baselines import (
+    EXTENDED,
     ORIGINAL,
     ChanceReading,
     Event,
@@ -324,8 +325,8 @@ def test_an_empty_history_leaves_every_desideratum_in_play() -> None:
     statuses = _originals(desiderata_standing(_walked("")))
     assert {s.status for s in statuses} == {DesideratumStatus.IN_PLAY}
     assert [(s.before, s.after) for s in statuses][:2] == [
-        (EventKind.D, EventKind.P),
-        (EventKind.F, EventKind.P),
+        ((EventKind.D,), EventKind.P),
+        ((EventKind.F,), EventKind.P),
     ]
 
 
@@ -337,7 +338,7 @@ def test_a_desideratum_over_an_unobservable_event_is_unknown() -> None:
     seen = desiderata_standing(scope)
     unseen = desiderata_standing(scope, frozenset({CSEvent.D}))
     for before, after in zip(seen, unseen, strict=True):
-        if EventKind.D in (after.before, after.after):
+        if EventKind.D in (*after.before, after.after):
             assert after.status is DesideratumStatus.UNKNOWN
         else:
             assert after == before
@@ -386,9 +387,9 @@ def test_a_finished_case_settles_its_report_handling_desiderata() -> None:
     has nothing left to decide about the report."""
     record = case_standing(_ledger(recording_path("rv")))
     (vendor,) = [p for p in record.participants if p.sequence is not None]
-    extended = [
-        s for s in vendor.desiderata if s.notation not in _ORIGINAL_NOTATIONS
-    ]
+    # The defensive facts may still come, so only the extended ones settle.
+    added = frozenset(d.notation for d in EXTENDED)
+    extended = [s for s in vendor.desiderata if s.notation in added]
     assert extended
     assert {s.status for s in extended} <= _SETTLED
 
@@ -446,7 +447,7 @@ def test_a_score_with_a_part_missing_is_refused() -> None:
 
 def test_publication_before_the_fix_breaks_what_it_precedes() -> None:
     by_order = {
-        (s.before + s.after): s.status
+        ("".join(s.before) + s.after): s.status
         for s in desiderata_standing(_walked("VP"))
     }
     assert by_order["VP"] is DesideratumStatus.MET
@@ -759,14 +760,14 @@ def test_a_hand_built_case_stands_as_its_entries_state() -> None:
     # The vendor is aware before anything public: V before P, X and A is
     # met.  The embargo is active before anything public, so E ≺ P is too.
     assert {
-        s.before + s.after
+        "".join(s.before) + s.after
         for s in vendor.desiderata
         if s.status is DesideratumStatus.MET
     } == {"VP", "VX", "VA", "EP"}
     assert {
         s.status
         for s in vendor.desiderata
-        if s.before not in (EventKind.V, EventKind.EMBARGO_START)
+        if s.before not in ((EventKind.V,), (EventKind.EMBARGO_START,))
     } == {DesideratumStatus.IN_PLAY}
 
 

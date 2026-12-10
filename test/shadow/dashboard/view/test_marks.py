@@ -137,7 +137,7 @@ def _change(
 ) -> GoalChange:
     return GoalChange(
         desideratum=r"$\evF \prec \evP$",
-        first=EventKind.F,
+        first=(EventKind.F,),
         second=EventKind.P,
         vendor=VENDOR,
         before=DesideratumStatus.IN_PLAY,
@@ -169,7 +169,7 @@ _INSIDE = _change(
 )
 _EXPOSED = GoalChange(
     desideratum=r"$\evP \prec \evX$",
-    first=EventKind.P,
+    first=(EventKind.P,),
     second=EventKind.X,
     vendor=VENDOR,
     before=DesideratumStatus.IN_PLAY,

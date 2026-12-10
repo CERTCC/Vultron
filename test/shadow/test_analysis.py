@@ -192,7 +192,7 @@ def test_a_desideratum_over_an_unobservable_event_is_not_scored() -> None:
         d
         for p in standing.participants
         for d in p.desiderata
-        if EventKind.D in (d.before, d.after)
+        if EventKind.D in (*d.before, d.after)
     ]
     assert over_d
     assert all(
@@ -209,7 +209,7 @@ def test_no_desideratum_about_the_fix_is_broken_when_fix_readiness_is_unseen() -
     assert standing is not None
     for p in standing.participants:
         for d in p.desiderata:
-            fix = {EventKind.F, EventKind.D} & {d.before, d.after}
+            fix = {EventKind.F, EventKind.D} & {*d.before, d.after}
             unknown = d.status is DesideratumStatus.UNKNOWN
             assert unknown == bool(fix), d.notation
 
@@ -353,7 +353,7 @@ def test_an_unobservable_event_reads_as_unknown_at_every_point() -> None:
             d
             for p in standing.participants
             for d in p.desiderata
-            if {CSEvent.F, CSEvent.D} & {d.before, d.after}
+            if {CSEvent.F, CSEvent.D} & {*d.before, d.after}
         ]
         assert over_fix, f"no desideratum over F or D after {count} entries"
         assert all(d.status is DesideratumStatus.UNKNOWN for d in over_fix)

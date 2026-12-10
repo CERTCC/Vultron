@@ -29,9 +29,10 @@ The six-event case-state model of the 2021 report gives no desideratum its
 baseline; :mod:`~vultron.measure.baselines.report_2021` keeps the report's
 baselines for the pages that show the report as written.
 
-:func:`baseline` computes a desideratum's chance frequency exactly, and
-:func:`implications` finds every pair in which one desideratum implies another,
-by search over the model rather than by argument.
+:func:`baseline` computes a desideratum's chance frequency exactly.
+:mod:`~vultron.measure.baselines.implication_search` finds the pairs in which one
+desideratum implies another, and
+:mod:`~vultron.measure.baselines.vendor_scope` lists a vendor's scope.
 """
 
 from collections.abc import Hashable, Iterable, Mapping
@@ -42,31 +43,25 @@ from types import MappingProxyType
 from typing import NamedTuple, assert_never
 
 from vultron.core.states.cs_invariants import CSEvent
+from vultron.measure.baselines.defenses import (
+    EVERY_DEFENSE,
+    Defense,
+    defenses_for,
+)
+from vultron.measure.baselines.events import Event, EventKind
 from vultron.measure.baselines.joint import (
     ONE_VENDOR_MODEL,
     TWO_VENDOR_MODEL,
-    Event,
-    EventKind,
     JointModel,
     JointState,
 )
 from vultron.measure.baselines.walk import (
     ChanceValues,
+    FirstOf,
     Ordering,
     OrderingQuery,
     WalkPrefix,
-    frequency,
-    implies,
 )
-
-NEAR_EQUAL_RATIO = Fraction(9, 10)
-"""A pair is flagged when the stronger desideratum keeps this share of the weaker's chance.
-
-When one desideratum implies another, the ratio of their baselines is the
-chance that a history meeting the weaker also meets the stronger.  At or above
-this share, the score's ``1 - f_d`` weights count nearly the same
-histories, and so nearly the same skill, twice.
-"""
 
 
 class ModelName(StrEnum):
@@ -92,7 +87,9 @@ class Theme(StrEnum):
     once (:func:`scope_desiderata`).
     """
 
-    #: A fix is ready or deployed before the exposure.
+    #: A defense is in place before the exposure: a fix ready or deployed,
+    #: a mitigation, a detection, or one of them published; or a fix comes
+    #: before a lesser defense.
     DEFENSE = "Defense"
     #: A vendor knows of the vul, or has accepted its report, before the
     #: exposure.
@@ -119,6 +116,9 @@ class Origin(StrEnum):
     REPORT_2021 = "2021 report"
     #: The desiderata the process models added, over the joint models.
     PROCESS_MODELS = "process models"
+    #: The desiderata over the defensive case facts of ADR-0228:
+    #: mitigations, detections and published fixes.
+    DEFENSIVE_FACTS = "defensive facts"
 
 
 class Desideratum(NamedTuple):
@@ -146,8 +146,16 @@ def _case(kind: EventKind) -> Event:
     return Event(kind)
 
 
-def _one(before: Event, after: Event, given: Iterable[Event] = ()) -> Query:
+def _one(
+    before: Event | FirstOf[Event],
+    after: Event,
+    given: Iterable[Event] = (),
+) -> Query:
     return OrderingQuery((Ordering(before, after),), frozenset(given))
+
+
+def _first_of(*members: Event) -> FirstOf[Event]:
+    return FirstOf(frozenset(members))
 
 
 _K = EventKind
@@ -155,6 +163,9 @@ _V, _F, _D = _vendor(_K.V), _vendor(_K.F), _vendor(_K.D)
 _VA, _AC = _vendor(_K.VALIDATED), _vendor(_K.ACCEPTED)
 _P, _X, _A = _case(_K.P), _case(_K.X), _case(_K.A)
 _E, _EX_OWN = _case(_K.EMBARGO_START), _case(_K.EXIT_OWN_TERMS)
+_M, _M_PUB = _case(_K.MITIGATION), _case(_K.MITIGATION_PUBLISHED)
+_DT, _DT_PUB = _case(_K.DETECTION), _case(_K.DETECTION_PUBLISHED)
+_F_PUB = _case(_K.FIX_PUBLISHED)
 
 _CS_TO_JOINT: dict[CSEvent, Event] = {
     CSEvent.V: _V,
@@ -281,6 +292,58 @@ EXTENDED: tuple[Desideratum, ...] = (
 """The desiderata the process models added, in catalog order."""
 
 
+def _defensive(notation: str, query: Query) -> Desideratum:
+    """A desideratum over the defensive facts (:attr:`Origin.DEFENSIVE_FACTS`)."""
+    return Desideratum(
+        notation,
+        Theme.DEFENSE,
+        ModelName.ONE_VENDOR,
+        query,
+        Origin.DEFENSIVE_FACTS,
+    )
+
+
+_F_OR_M = _first_of(_F, _M)
+_F_PUB_OR_M_PUB = _first_of(_F_PUB, _M_PUB)
+
+DEFENSIVE: tuple[Desideratum, ...] = (
+    _defensive(r"$(\evF \lor \evM) \prec \evP$", _one(_F_OR_M, _P)),
+    _defensive(r"$(\evF \lor \evM) \prec \evX$", _one(_F_OR_M, _X)),
+    _defensive(r"$(\evF \lor \evM) \prec \evA$", _one(_F_OR_M, _A)),
+    _defensive(
+        r"$(\evFpub \lor \evMpub) \prec \evX$", _one(_F_PUB_OR_M_PUB, _X)
+    ),
+    _defensive(
+        r"$(\evFpub \lor \evMpub) \prec \evA$", _one(_F_PUB_OR_M_PUB, _A)
+    ),
+    _defensive(r"$\evDtpub \prec \evA$", _one(_DT_PUB, _A)),
+    _defensive(r"$\evF \prec \evM$", _one(_F, _M)),
+    _defensive(r"$\evF \prec \evDt$", _one(_F, _DT)),
+    _defensive(r"$\evFpub \prec \evMpub$", _one(_F_PUB, _M_PUB)),
+    _defensive(r"$\evFpub \prec \evDtpub$", _one(_F_PUB, _DT_PUB)),
+)
+"""The desiderata over the defensive facts of ADR-0228, in catalog order.
+
+Mitigation, detection and the published facts are optional events, which
+a complete history may never hold (:class:`~.joint.Defenses`), so each is
+read as ``¬(b ≺ a)`` (ADR-0227):
+
+* **Fallbacks**: a fix or a mitigation before each exposure, and a
+  published fix or a published mitigation before a public exploit and
+  attacks.  Each counts beside the fix desideratum it falls back from,
+  never in its place, so a fix first earns both and a mitigation alone
+  earns only the fallback.
+* **Detection**: a published detection before attacks.
+* **Fix first**: a fix before a mitigation and before a detection, and a
+  published fix before a published mitigation and a published detection.
+  A case that never needs a mitigation meets ``F ≺ M``.
+"""
+
+CATALOG: tuple[Desideratum, ...] = (*ORIGINAL, *EXTENDED, *DEFENSIVE)
+"""Every desideratum, in catalog order: the twelve, the process models'
+and the defensive ones."""
+
+
 _CS_KINDS: Mapping[EventKind, CSEvent] = MappingProxyType(
     {event.kind: cs for event, cs in JOINT_TO_CS.items()}
 )
@@ -301,33 +364,84 @@ def ordered_cs_events(desideratum: Desideratum) -> frozenset[CSEvent]:
     )
 
 
-def _joint_model(model: ModelName) -> JointModel:
-    """The joint model *model* names."""
+_KIND_ORDER: Mapping[EventKind, int] = MappingProxyType(
+    {kind: i for i, kind in enumerate(EventKind)}
+)
+
+
+class Sides(NamedTuple):
+    """A desideratum's two sides: the events of its left side, and its right.
+
+    ``before`` holds one event, or each member of a group in the order
+    :class:`~.joint.EventKind` lists their kinds, so ``(F ∨ M)`` reads
+    ``F`` first; the group orders whichever of them comes first
+    (CEH-10-002).
+    """
+
+    before: tuple[Event, ...]
+    after: Event
+
+
+def sides(desideratum: Desideratum) -> Sides:
+    """*desideratum*'s :class:`Sides`.
+
+    Raises:
+        ValueError: *desideratum* orders other than one pair of sides, which
+            no desideratum of the catalog does.
+    """
+    orderings = desideratum.query.orderings
+    if len(orderings) != 1:
+        raise ValueError(
+            f"{desideratum.notation} orders {len(orderings)} pairs, not one"
+        )
+    (ordering,) = orderings
+    before = sorted(
+        ordering.firsts, key=lambda e: (_KIND_ORDER[e.kind], e.vendor or 0)
+    )
+    return Sides(tuple(before), ordering.after)
+
+
+@cache
+def joint_model(
+    model: ModelName, defenses: frozenset[Defense] = EVERY_DEFENSE
+) -> JointModel:
+    """The joint model *model* names, with the optional steps of *defenses*.
+
+    With every defense it is :data:`ONE_VENDOR_MODEL` or
+    :data:`TWO_VENDOR_MODEL`; with fewer, the same model less the steps of
+    the others, which gives every query that watches none of their events
+    the same value (:func:`~vultron.measure.baselines.defenses.defenses_for`).
+    """
     match model:
         case ModelName.ONE_VENDOR:
-            return ONE_VENDOR_MODEL
+            vendors = 1
         case ModelName.TWO_VENDOR:
-            return TWO_VENDOR_MODEL
+            vendors = 2
         case _:
             assert_never(model)
+    if defenses == EVERY_DEFENSE:
+        return ONE_VENDOR_MODEL if vendors == 1 else TWO_VENDOR_MODEL
+    return JointModel(vendors, defenses)
+
+
+def solved_over(model: ModelName, query: Query) -> JointModel:
+    """The model *query* is solved over: *model* with the defenses it watches.
+
+    Its value there is its value in the whole model, over fewer states.
+    """
+    return joint_model(model, defenses_for(query.watched))
 
 
 @cache
 def joint_values(
     model: ModelName, query: Query
 ) -> ChanceValues[JointState, Event]:
-    """The solved table of *query* over the model *model* names, shared."""
-    return ChanceValues(_joint_model(model), query)
+    """The solved table of *query* over the model *model* names, shared.
 
-
-@cache
-def _frequency(model: ModelName, query: Query) -> Fraction:
-    """*query*'s chance frequency in *model*, keeping only the number.
-
-    :func:`implications` asks many scoped queries once each, from the start
-    only, so their solved tables are not kept.
+    Solved over :func:`solved_over`, which gives the same values as the
+    whole model from any point of it.
     """
-    return frequency(_joint_model(model), query)
+    return ChanceValues(solved_over(model, query), query)
 
 
 def _at_start[S: Hashable, E: Hashable](
@@ -366,101 +480,10 @@ def weight(desideratum: Desideratum) -> Fraction:
     return 1 - baseline(desideratum)
 
 
-def _in_one_vendor_model(desideratum: Desideratum) -> Query | None:
-    """*desideratum* over the one-vendor model, or ``None`` if it relates two vendors."""
-    if desideratum.model is ModelName.TWO_VENDOR:
-        return None
-    return desideratum.query
-
-
-class Implication(NamedTuple):
-    """*stronger* implies *weaker*: every history meeting the one meets the other.
-
-    Both frequencies are taken in the one-vendor model among walks in which
-    every scoping event of either desideratum occurs, so they compare: their
-    ratio, :attr:`share`, is the chance that a history meeting the weaker also
-    meets the stronger.  They differ from the desiderata's own baselines when
-    the scopes or the models differ.
-    """
-
-    stronger: Desideratum
-    weaker: Desideratum
-    stronger_frequency: Fraction
-    weaker_frequency: Fraction
-    equivalent: bool
-
-    @property
-    def share(self) -> Fraction:
-        return self.stronger_frequency / self.weaker_frequency
-
-    @property
-    def counts_twice(self) -> bool:
-        """Whether the weaker adds almost nothing to the stronger (:data:`NEAR_EQUAL_RATIO`)."""
-        return self.share >= NEAR_EQUAL_RATIO
-
-
-def _scoped(query: Query, given: frozenset[Event]) -> Query:
-    return OrderingQuery(query.orderings, query.given | given)
-
-
-def _candidates() -> list[tuple[Desideratum, Query]]:
-    """Every desideratum expressible over the one-vendor model, each query once.
-
-    Two desiderata that ask the same query are one candidate, the first
-    listed: ``F_i ≺ P`` stands for ``F ≺ P``, which restates it for vendor 1.
-    """
-    found: list[tuple[Desideratum, Query]] = []
-    for desideratum in (*EXTENDED, *ORIGINAL):
-        query = _in_one_vendor_model(desideratum)
-        if query is not None and all(query != q for _, q in found):
-            found.append((desideratum, query))
-    return found
-
-
-@cache
-def implications() -> tuple[Implication, ...]:
-    """Every pair in which one desideratum implies another.
-
-    Every desideratum that can be stated over the one-vendor model may be
-    either side of a pair.  A pair
-    is left out when the weaker always holds within the pair's scope,
-    because it then implies nothing about skill, or never holds there,
-    because then neither does the stronger and no share is defined.  An
-    equivalent pair is listed once, with the one listed first in
-    :func:`_candidates` as the stronger.  The two-vendor desideratum has no
-    partner in its model.
-    """
-    candidates = _candidates()
-    order = {d: i for i, (d, _) in enumerate(candidates)}
-    found: list[Implication] = []
-    for strong, strong_query in candidates:
-        for weak, weak_query in candidates:
-            if weak is strong or not implies(
-                ONE_VENDOR_MODEL, strong_query, weak_query
-            ):
-                continue
-            equivalent = implies(ONE_VENDOR_MODEL, weak_query, strong_query)
-            if equivalent and order[weak] < order[strong]:
-                continue
-            given = strong_query.given | weak_query.given
-            weak_f = _frequency(
-                ModelName.ONE_VENDOR, _scoped(weak_query, given)
-            )
-            if weak_f in (0, 1):
-                continue
-            strong_f = _frequency(
-                ModelName.ONE_VENDOR, _scoped(strong_query, given)
-            )
-            found.append(
-                Implication(strong, weak, strong_f, weak_f, equivalent)
-            )
-    return tuple(found)
-
-
 @cache
 def _desiderata_by_notation() -> dict[str, Desideratum]:
     found: dict[str, Desideratum] = {}
-    for desideratum in (*ORIGINAL, *EXTENDED):
+    for desideratum in CATALOG:
         if desideratum.notation in found:
             raise ValueError(f"two desiderata print as {desideratum.notation}")
         found[desideratum.notation] = desideratum
@@ -468,8 +491,8 @@ def _desiderata_by_notation() -> dict[str, Desideratum]:
 
 
 def desideratum_by_notation(notation: str) -> Desideratum:
-    """The desideratum of :data:`ORIGINAL` or :data:`EXTENDED` the Measuring
-    CVD pages print as *notation*.
+    """The desideratum of :data:`CATALOG` the Measuring CVD pages print as
+    *notation*.
 
     Raises:
         ValueError: No desideratum prints as *notation*.
@@ -478,59 +501,3 @@ def desideratum_by_notation(notation: str) -> Desideratum:
         return _desiderata_by_notation()[notation]
     except KeyError:
         raise ValueError(f"no desideratum prints as {notation}") from None
-
-
-def count_once(desiderata: Iterable[Desideratum]) -> tuple[Desideratum, ...]:
-    """*desiderata* less each one equivalent to one listed before it.
-
-    Equivalent desiderata hold in exactly the same histories
-    (:func:`implications`): an embargo starts, and ends on its own terms,
-    only before all of ``P``, ``X`` and ``A``, so ``E ≺ P``, ``E ≺ X`` and
-    ``E ≺ A`` are one desideratum, and so are the three ``Ex_own`` ones
-    (``judging_against_chance.md`` § "Equivalence and
-    implication").  A sum that adds each of them adds the same skill three
-    times.  Two desiderata that ask the same query are equivalent too: the
-    twelve's ``F ≺ P`` and ``F_i ≺ P`` order the same two events for the
-    same vendor, and :func:`implications` takes them as one.  The
-    first of each group, in the order given, is kept.
-    """
-    equivalent = {
-        frozenset((i.stronger, i.weaker))
-        for i in implications()
-        if i.equivalent
-    }
-    kept: list[Desideratum] = []
-    for desideratum in desiderata:
-        if all(
-            k.query != desideratum.query
-            and frozenset((k, desideratum)) not in equivalent
-            for k in kept
-        ):
-            kept.append(desideratum)
-    return tuple(kept)
-
-
-CONTESTED: frozenset[Desideratum] = frozenset({V_I_BEFORE_F_J})
-"""The desiderata outside every vendor's scope, because they are contested.
-
-``V_i ≺ F_j`` asks every vendor to be aware before another vendor's fix is
-ready, and whether that is desirable is still open (#6502).
-"""
-
-
-@cache
-def scope_desiderata() -> tuple[Desideratum, ...]:
-    """The desiderata of a vendor's scope, in catalog order, each group of
-    equivalent ones once (ADR-0200).
-
-    Every desideratum of every theme but the :data:`CONTESTED` ones, less
-    each one equivalent to one before it (:func:`count_once`): ``E ≺ P``
-    stands for the three ``E`` desiderata, ``Ex_own ≺ P`` for the three
-    ``Ex_own`` ones, and the twelve's ``F ≺ P`` for ``F_i ≺ P``, the same
-    ordering for each vendor.  This is the one list of the desiderata the
-    measures score: case advice sums it, a vendor's case score scores it,
-    and the case shadow tool's Desiderata table shows it, so a desideratum
-    added to the catalog reaches all three at once.  Computed on first use:
-    finding the equivalent pairs walks the model.
-    """
-    return count_once(d for d in (*ORIGINAL, *EXTENDED) if d not in CONTESTED)

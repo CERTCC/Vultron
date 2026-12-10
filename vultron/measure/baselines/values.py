@@ -55,16 +55,15 @@ from types import MappingProxyType
 from typing import NamedTuple
 
 from vultron.measure.baselines.desiderata import (
-    EXTENDED,
-    ORIGINAL,
+    CATALOG,
     Desideratum,
     ModelName,
     joint_values,
 )
+from vultron.measure.baselines.events import Event
 from vultron.measure.baselines.joint import (
     ONE_VENDOR_MODEL,
     TWO_VENDOR_MODEL,
-    Event,
     JointModel,
     JointState,
 )
@@ -110,7 +109,7 @@ def _require_vendors(vendor_count: int) -> None:
 def vendor_desiderata(vendor_count: int) -> tuple[VendorDesideratum, ...]:
     """Every desideratum for each vendor of a case with *vendor_count* vendors.
 
-    Each vendor has every original and extended desideratum, the two-vendor
+    Each vendor has every desideratum of the catalog, the two-vendor
     one once for each other vendor; in a one-vendor case it has none.
 
     Raises:
@@ -120,7 +119,7 @@ def vendor_desiderata(vendor_count: int) -> tuple[VendorDesideratum, ...]:
     vendors = range(1, vendor_count + 1)
     found: list[VendorDesideratum] = []
     for vendor in vendors:
-        for desideratum in (*ORIGINAL, *EXTENDED):
+        for desideratum in CATALOG:
             if desideratum.model is not ModelName.TWO_VENDOR:
                 found.append(VendorDesideratum(desideratum, vendor))
                 continue

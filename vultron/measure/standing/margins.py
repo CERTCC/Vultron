@@ -36,6 +36,7 @@ from vultron.measure.baselines import (
     Event,
     EventKind,
     scope_desiderata,
+    sides,
 )
 from vultron.measure.history import (
     CaseEvent,
@@ -230,25 +231,62 @@ def desideratum_margin(
     *participant*; the margin carries those of its two events.  The
     interval is on commit stamps (CEH-07-007).
 
+    A group on the left counts from its first member (CEH-10-002).  When
+    the source cannot observe a member, the margin is unknown, as the
+    standing is: that member may have come first (CRD-02-005).  Otherwise
+    it counts from the member the history records first.
+
     Raises:
         ValueError: *desideratum* orders an event the history does not
-            record, its left side is a group rather than one event, or the
-            interval query refuses its ends or *as_of*.
+            record, or the interval query refuses its ends or *as_of*.
     """
-    (ordering,) = desideratum.query.orderings
-    before, after = ordering.single
+    members, after = sides(desideratum)
+    before = _first_member(
+        events, [m.kind for m in members], participant, unobservable
+    )
     margin = event_margin(
         events,
-        before.kind,
+        before,
         after.kind,
         participant,
         notation=desideratum.notation,
         as_of=as_of,
         unobservable=unobservable,
     )
-    ends = {before.kind, after.kind}
+    ends = {*(m.kind for m in members), after.kind}
     own = tuple(entry for entry in missing if entry.kind in ends)
     return margin.model_copy(update={"missing": own})
+
+
+def _first_member(
+    events: Sequence[CaseEvent],
+    members: Sequence[EventKind],
+    participant: str,
+    unobservable: AbstractSet[CaseEventKind],
+) -> EventKind:
+    """The member of a desideratum's left side its margin counts from.
+
+    The first member the source cannot observe, so the margin is unknown
+    as the desideratum's standing is: an unseen member may have come
+    before every recorded one (CRD-02-005).  Otherwise the one the history
+    records first, or else the first member.  One event is its own first
+    member.
+
+    Raises:
+        ValueError: a member is an event the history does not record.
+    """
+    ends = [(kind, recorded_end(kind)) for kind in members]
+    hidden = [kind for kind, end in ends if end.kind in unobservable]
+    if hidden:
+        return hidden[0]
+    recorded = [
+        (index, kind)
+        for kind, end in ends
+        if (index := first_recorded_end(events, end, participant)) is not None
+    ]
+    if recorded:
+        return min(recorded, key=lambda found: found[0])[1]
+    return members[0]
 
 
 def _implying_event(history: CaseEventHistory, log_index: int) -> CaseEvent:

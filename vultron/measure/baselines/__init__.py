@@ -32,11 +32,14 @@ nothing else of the protocol, and writes nothing (CEH-01-001, CEH-01-002).
   (:func:`baseline_comparisons`), for the pages that show them.
 * :mod:`~vultron.measure.baselines.joint` — the one-vendor and two-vendor
   joint models, built from the RM, CS and EM tables and the composite
-  invariants.
+  invariants, with the optional defensive facts of ADR-0228.
 * :mod:`~vultron.measure.baselines.desiderata` — every desideratum with its
-  theme, its model, its baseline, and the implication pairs; and the
-  desiderata of a vendor's scope (:func:`scope_desiderata`), the one list
-  case advice, the case scores and the case shadow tool all read.
+  theme, its model and its baseline.
+* :mod:`~vultron.measure.baselines.implication_search` — the implication pairs
+  (:func:`implications`), and :func:`count_once`.
+* :mod:`~vultron.measure.baselines.vendor_scope` — the desiderata of a
+  vendor's scope (:func:`scope_desiderata`), the one list case advice, the
+  case scores and the case shadow tool all read.
 * :mod:`~vultron.measure.baselines.values` — each vendor's desiderata
   values from any point of a joint walk (:func:`desiderata_values`), and a
   step's expected change (:func:`expected_change`); the chance each scope is
@@ -75,29 +78,42 @@ from vultron.measure.baselines.consent import (
     path_count_values,
     path_counts,
 )
+from vultron.measure.baselines.defenses import (
+    EVERY_DEFENSE,
+    NO_DEFENSES,
+    OPTIONAL_EVENTS,
+    Availability,
+    Defense,
+    Defenses,
+    defenses_of,
+)
 from vultron.measure.baselines.desiderata import (
-    CONTESTED,
+    CATALOG,
+    DEFENSIVE,
     EXTENDED,
-    NEAR_EQUAL_RATIO,
     ORIGINAL,
     Desideratum,
-    Implication,
     ModelName,
     Origin,
+    Sides,
     Theme,
     baseline,
     desideratum_by_notation,
-    implications,
     ordered_cs_events,
-    scope_desiderata,
+    sides,
+)
+from vultron.measure.baselines.events import EmbargoEnd, Event, EventKind
+from vultron.measure.baselines.implication_search import (
+    NEAR_EQUAL_RATIO,
+    Implication,
+    count_once,
+    implications,
 )
 from vultron.measure.baselines.joint import (
+    ONE_VENDOR_CORE_MODEL,
     ONE_VENDOR_MODEL,
     RM_EVENTS,
     TWO_VENDOR_MODEL,
-    EmbargoEnd,
-    Event,
-    EventKind,
     JointModel,
     JointState,
     VendorPath,
@@ -119,6 +135,11 @@ from vultron.measure.baselines.values import (
     outcome_change,
     scope_chances,
     vendor_desiderata,
+)
+from vultron.measure.baselines.vendor_scope import (
+    CONTESTED,
+    FIX_FIRST,
+    scope_desiderata,
 )
 from vultron.measure.baselines.walk import (
     ChanceModel,
@@ -142,6 +163,7 @@ from vultron.measure.baselines.walk import (
     model_size,
     ordering,
     reachable_ends,
+    reachable_outcomes,
     reachable_states,
     replay,
     take_step,
@@ -149,16 +171,24 @@ from vultron.measure.baselines.walk import (
 
 __all__ = [
     "CASE_STATE_MODEL",
+    "CATALOG",
     "CONTESTED",
+    "DEFENSIVE",
+    "FIX_FIRST",
+    "EVERY_DEFENSE",
     "EXTENDED",
     "NEAR_EQUAL_RATIO",
+    "NO_DEFENSES",
+    "ONE_VENDOR_CORE_MODEL",
     "ONE_VENDOR_MODEL",
+    "OPTIONAL_EVENTS",
     "ORIGINAL",
     "REVISION_MODEL",
     "RM_EVENTS",
     "SEATED_INVITEE_MODEL",
     "STUB_INVITEE_MODEL",
     "TWO_VENDOR_MODEL",
+    "Availability",
     "BaselineComparison",
     "CaseStateModel",
     "ChanceModel",
@@ -169,6 +199,8 @@ __all__ = [
     "ConsentModel",
     "ConsentState",
     "ConsentStep",
+    "Defense",
+    "Defenses",
     "Desideratum",
     "EmbargoEnd",
     "Event",
@@ -188,6 +220,7 @@ __all__ = [
     "PathCounts",
     "RevisionOutcome",
     "Row",
+    "Sides",
     "Step",
     "StepRef",
     "Theme",
@@ -201,6 +234,8 @@ __all__ = [
     "case_model",
     "case_state_query",
     "conditional_value",
+    "count_once",
+    "defenses_of",
     "desiderata_readings",
     "desiderata_values",
     "desideratum_by_notation",
@@ -222,11 +257,13 @@ __all__ = [
     "path_counts",
     "prefix_probability",
     "reachable_ends",
+    "reachable_outcomes",
     "reachable_states",
     "replay",
     "report_2021_baselines",
     "scope_chances",
     "scope_desiderata",
+    "sides",
     "step_probability",
     "take_step",
     "vendor_desiderata",

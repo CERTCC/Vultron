@@ -78,9 +78,9 @@ from vultron.core.states.participant_embargo_consent import (
     consent_after,
     consent_trigger_is_legal,
 )
+from vultron.measure.baselines.events import Event
 from vultron.measure.baselines.joint import (
-    ONE_VENDOR_MODEL,
-    Event,
+    ONE_VENDOR_CORE_MODEL,
     JointModel,
     JointState,
 )
@@ -466,11 +466,17 @@ def path_counts(
     return PathCounts(*values.at(model.initial if state is None else state))
 
 
-REVISION_MODEL = ConsentModel(ONE_VENDOR_MODEL)
-"""The one-vendor model with settled revisions split: the revision count's model."""
+REVISION_MODEL = ConsentModel(ONE_VENDOR_CORE_MODEL)
+"""The one-vendor model with settled revisions split: the revision count's model.
 
-SEATED_INVITEE_MODEL = ConsentModel(ONE_VENDOR_MODEL, Invitee(Join.JOINED))
+Built on the model without the defensive steps: no count reads a defensive
+fact, and those steps change no other event's chance (:mod:`.joint`).
+"""
+
+SEATED_INVITEE_MODEL = ConsentModel(
+    ONE_VENDOR_CORE_MODEL, Invitee(Join.JOINED)
+)
 """The revision model with an invitee the case seated at creation, as a reporter."""
 
-STUB_INVITEE_MODEL = ConsentModel(ONE_VENDOR_MODEL, Invitee(Join.INVITED))
+STUB_INVITEE_MODEL = ConsentModel(ONE_VENDOR_CORE_MODEL, Invitee(Join.INVITED))
 """The revision model with an invitee holding an open stub Invite, as a coordinator."""

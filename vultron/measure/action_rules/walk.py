@@ -42,7 +42,7 @@ from vultron.measure.action_rules.model import (
     Position,
     case_advice_desiderata,
 )
-from vultron.measure.baselines import ONE_VENDOR_MODEL, Event, WalkPrefix
+from vultron.measure.baselines import ONE_VENDOR_CORE_MODEL, Event, WalkPrefix
 from vultron.measure.standing import (
     AllowedOption,
     StandingRecord,
@@ -116,15 +116,22 @@ def _key(prefix: CasePrefix) -> _PointKey:
 @cache
 def _first_prefixes() -> Mapping[_PointKey, CasePrefix]:
     """The first walk of the one-vendor model, breadth first, to reach each
-    position with each set of open desiderata."""
-    start: CasePrefix = WalkPrefix(ONE_VENDOR_MODEL.initial)
+    position with each set of open desiderata.
+
+    The walk takes no defensive step (ADR-0228): a position holds no
+    defensive fact, so a point with a mitigation, a detection or a fix
+    published would share its position and its open desiderata with one
+    without.  Each point is read where the case has recorded none; the
+    chance after it still holds every defensive step.
+    """
+    start: CasePrefix = WalkPrefix(ONE_VENDOR_CORE_MODEL.initial)
     found: dict[_PointKey, CasePrefix] = {}
     seen = {(start.state, _key(start)[3])}
     queue = deque([start])
     while queue:
         prefix = queue.popleft()
         found.setdefault(_key(prefix), prefix)
-        for step in ONE_VENDOR_MODEL.steps(prefix.state):
+        for step in ONE_VENDOR_CORE_MODEL.steps(prefix.state):
             after = prefix.then(step)
             node = (after.state, _key(after)[3])
             if node not in seen:
