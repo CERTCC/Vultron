@@ -52,11 +52,15 @@ from vultron.core.behaviors.call_out.bundles.case_content_offer import (
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.actor import VultronOrganization, VultronService
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_reference import (
     CaseReference,
     CaseReferenceLink,
     CaseReferenceVisibility,
 )
+from vultron.core.models.case_status import CaseStatus
+from vultron.core.models.dimensions import PxaDimension
+from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.use_case_result import ActivityResult, HandlerResult
 from vultron.core.models.vulnerability_item import (
     NoteCategory,
@@ -65,6 +69,7 @@ from vultron.core.models.vulnerability_item import (
     VulnerabilityItemNote,
 )
 from vultron.core.services.case_content import attach_case_content
+from vultron.core.states.cs import CS_pxa
 from vultron.core.use_cases.received.case import (
     OfferCaseReferenceToCaseReceivedUseCase,
     OfferVulnerabilityItemToCaseReceivedUseCase,
@@ -307,6 +312,33 @@ def store(actor_id: str) -> SqliteDataLayer:
     return dl
 
 
+def record_reported_pxa(
+    dl: SqliteDataLayer, pxa: CS_pxa, actor_id: str = OFFERER_ID
+) -> None:
+    """Record, in *dl*, a status of *actor_id* that reports *pxa*.
+
+    The status is appended to the participant record the case lists for
+    *actor_id*, as an admitted status would be, so a reference *actor_id*
+    offers is judged against it (CM-34-016, CM-34-017).
+    """
+    case = dl.read_case(CASE_ID)
+    assert case is not None
+    record = dl.read(case.actor_participant_index[actor_id])
+    assert isinstance(record, CaseParticipant)
+    record.add_participant_status(
+        make(
+            ParticipantStatus,
+            id_=f"{record.id_}/statuses/{pxa.name}",
+            context=CASE_ID,
+            attributed_to=actor_id,
+            case_status=make(
+                CaseStatus, context=CASE_ID, pxa=PxaDimension(state=pxa)
+            ),
+        )
+    )
+    dl.save(record)
+
+
 def ports(dl: SqliteDataLayer) -> dict[str, Any]:
     return {
         "wire_render_port": As2WireRenderAdapter(),
@@ -513,6 +545,7 @@ __all__ = [
     "listed",
     "offer_of",
     "ports",
+    "record_reported_pxa",
     "run_offer_trigger",
     "listed_items",
     "seed_held_item",

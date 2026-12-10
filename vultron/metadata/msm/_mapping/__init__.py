@@ -40,6 +40,7 @@ from vultron.metadata.msm._mapping.table import (
     OccasionRow,
     OccasionTable,
     PageLink,
+    TransitionRow,
     load_occasion_table,
 )
 from vultron.metadata.msm._mapping.wording import (
@@ -68,6 +69,7 @@ __all__ = [
     "PageLink",
     "ROW_SPECS",
     "RowSpec",
+    "TransitionRow",
     "SEMANTICS_TO_ROW",
     "answered_request",
     "distinguished_by",

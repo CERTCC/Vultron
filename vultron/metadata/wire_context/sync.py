@@ -71,6 +71,10 @@ from vultron.core.models.base import (
 from vultron.metadata.base import repo_root
 from vultron.metadata.generated_block import splice_between
 from vultron.metadata.generated_files import stale_paths, write_generated
+from vultron.metadata.wire_context.term_definition import (  # noqa: F401
+    _term_definition,
+    value_kind,
+)
 from vultron.subclasses import all_subclasses
 from vultron.wire.as2.vocab.base.base import (
     ACTIVITY_STREAMS_NS,
@@ -315,40 +319,6 @@ def vultron_property_declarations() -> dict[str, VultronPropertyDeclaration]:
 
 #: The term that maps the ``vultron:`` prefix to the namespace (VM-10-002).
 _NAMESPACE_PREFIX = "vultron"
-
-#: The keyword a scalar kind's term carries, and its value (VM-10-010).
-_SCALAR_TYPES: dict[PropertyValueKind, str] = {
-    PropertyValueKind.IRI: "@id",
-    PropertyValueKind.JSON: "@json",
-}
-
-#: The container a container kind's term carries (VM-10-010).
-_CONTAINERS: dict[PropertyValueKind, str] = {
-    PropertyValueKind.LIST: "@list",
-    PropertyValueKind.SET: "@set",
-    PropertyValueKind.INDEX: "@index",
-}
-
-
-def _term_definition(
-    name: str, declaration: VultronPropertyDeclaration
-) -> str | dict[str, str]:
-    """The JSON-LD term for property *name*, typed as AS2 types its own.
-
-    A plain value needs no typing, so its term is the bare ``vultron:<name>``
-    IRI; any other kind is an expanded term definition: ``"@type"`` for an
-    IRI or verbatim-JSON value (or a container of IRIs), ``"@container"`` for
-    a list, set or index map.
-    """
-    iri = f"vultron:{name}"
-    kind, items = declaration.kind, declaration.items
-    term: dict[str, str] = {"@id": iri}
-    value_kind = items if kind in _CONTAINERS else kind
-    if value_kind in _SCALAR_TYPES:
-        term["@type"] = _SCALAR_TYPES[value_kind]
-    if kind in _CONTAINERS:
-        term["@container"] = _CONTAINERS[kind]
-    return iri if len(term) == 1 else term
 
 
 def _nested_models(annotation: object) -> Iterator[type[BaseModel]]:

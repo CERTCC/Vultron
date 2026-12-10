@@ -13,7 +13,7 @@ human can supply; everything derivable from it (the mapping status, the
 (MSM-08-005, MSM-08-006, MSM-08-009).
 
 Spec: MSM-08-001, MSM-08-002, MSM-08-005, MSM-08-007, MSM-08-009,
-MSM-08-011.
+MSM-08-011, MSM-08-012, MSM-08-013.
 """
 
 #  Copyright (c) 2026 Carnegie Mellon University and Contributors.
@@ -40,6 +40,10 @@ from vultron.semantic_registry._occasion.occasion import (
     ANCHOR_PATTERN,
     Occasion,
 )
+from vultron.semantic_registry._occasion.transition import (
+    DeclaredTransition,
+    WhoseState,
+)
 from vultron.semantic_registry._occasion.vocabulary import (
     HowToGuide,
     MessagePage,
@@ -48,6 +52,7 @@ from vultron.semantic_registry._occasion.vocabulary import (
 
 __all__ = [
     "ANCHOR_PATTERN",
+    "DeclaredTransition",
     "Distinguisher",
     "FieldValue",
     "HowToGuide",
@@ -56,5 +61,6 @@ __all__ = [
     "ProtocolShorthand",
     "SenderStanding",
     "StateContext",
+    "WhoseState",
     "wire_spelling",
 ]

@@ -34,6 +34,7 @@ from vultron.core.models.events.case import (
     UpdateProductReceivedEvent,
     UpdateVulnerabilityItemReceivedEvent,
 )
+from vultron.core.states.rm import RM_Trigger
 from vultron.core.use_cases.received.case import (
     AddProductStatusToParticipantReceivedUseCase,
     AddReportToCaseReceivedUseCase,
@@ -45,10 +46,12 @@ from vultron.enums.object_types import VultronObjectType as VOtype
 from vultron.enums.roles import CVDRole
 from vultron.semantic_registry._entry import SemanticEntry
 from vultron.semantic_registry._occasion import (
+    DeclaredTransition,
     HowToGuide,
     MessagePage,
     Occasion,
     ProtocolShorthand,
+    WhoseState,
 )
 from vultron.semantic_registry.case_content_offer import (
     ENTRIES as _CONTENT_OFFER_ENTRIES,
@@ -137,6 +140,11 @@ ENTRIES: list[SemanticEntry] = [
             Occasion(
                 when="a Participant accepts the case for further action",
                 anchor="report-accepted",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=RM_Trigger.ACCEPT, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 description=(
                     "Joins the case, moving the sender's RM state to Accepted."
@@ -168,6 +176,11 @@ ENTRIES: list[SemanticEntry] = [
             Occasion(
                 when="a Participant defers further action on the case",
                 anchor="report-deferred",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=RM_Trigger.DEFER, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 description=(
                     "Ignores the case, moving the sender's RM state to "

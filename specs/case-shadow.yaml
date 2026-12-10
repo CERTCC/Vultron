@@ -1907,8 +1907,9 @@ groups:
     statement: >-
       A margin cell MUST NOT judge its margin good or bad.
     rationale: >-
-      No service-level expectation is declared yet, so a judgment would ship
-      numbers cases are judged by.
+      Judging an interval is a benchmark profile's job (CEH-11-003), with limits its
+      source sets. A margin cell that judged would ship numbers cases are judged
+      by.
     relationships:
     - rel_type: depends_on
       spec_id: CEH-07-010

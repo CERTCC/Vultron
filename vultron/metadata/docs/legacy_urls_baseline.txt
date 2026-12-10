@@ -248,6 +248,7 @@ adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and
 adr/0236-a-public-state-basis-states-whether-it-was-made-public-on-purpose-and-a-publishers-own-deliberate-publication-is-graded-as-its-choice.md
 adr/0237-a-tests-spec-marker-is-the-only-link-from-a-requirement-to-its-tests.md
 adr/0238-the-ontology-is-the-map-between-vultrons-protocol-and-outside-systems-generated-from-the-code-where-the-code-defines-it.md
+adr/0239-a-benchmark-profile-judges-a-case-by-its-recorded-events-entry-by-entry-and-the-eu-cra-profile-is-its-first-instance.md
 adr/0240-an-authored-rule-asserts-a-goal-whose-premise-the-chance-model-leaves-out-and-is-not-checked-on-it.md
 adr/_adr-template.md
 adr/archived/0015-create-case-at-report-receipt.md
@@ -454,6 +455,14 @@ reference/codebase/index.md
 reference/configuration.md
 reference/conformance_matrix.md
 reference/conventions.md
+reference/cra_crosswalk/_cra_sources.md
+reference/cra_crosswalk/concept_mapping.md
+reference/cra_crosswalk/conclusion.md
+reference/cra_crosswalk/coverage.md
+reference/cra_crosswalk/overview.md
+reference/cra_crosswalk/profile.md
+reference/cra_crosswalk/proposals.md
+reference/cra_crosswalk/provisions.md
 reference/csaf_crosswalk/_csaf_version.md
 reference/csaf_crosswalk/concept_mapping.md
 reference/csaf_crosswalk/conclusion.md

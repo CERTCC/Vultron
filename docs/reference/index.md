@@ -35,7 +35,7 @@ On **How Vultron Works**:
 
 On **Coordinate Cases**:
 
-- [Standards Crosswalks](iso_crosswalks/index.md), including the [Stakeholder-Specific Vulnerability Categorization (SSVC)](ssvc_crosswalk.md) and [Common Security Advisory Framework (CSAF) 2.1](csaf_crosswalk/overview.md) crosswalks
+- [Standards Crosswalks](iso_crosswalks/index.md), including the [Stakeholder-Specific Vulnerability Categorization (SSVC)](ssvc_crosswalk.md), [Common Security Advisory Framework (CSAF) 2.1](csaf_crosswalk/overview.md) and [European Union (EU) Cyber Resilience Act (CRA)](cra_crosswalk/overview.md) crosswalks
 
 On **Reference Implementation**:
 

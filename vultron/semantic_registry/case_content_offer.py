@@ -135,6 +135,12 @@ ENTRIES: list[SemanticEntry] = [
                     HELD_OFFER_NOTES
                     + " An admitted reference keeps its visibility as offered."
                     " Its Link may name a Note of the case."
+                    " A `public_not_disclosing` reference tagged `exploit`"
+                    " is invalid and fails to parse. One that implies"
+                    " public awareness or a public exploit its sender's own"
+                    " status does not report is refused whole, with a"
+                    " refusal notice naming each missing state, and an"
+                    " admitted one changes no case state."
                 ),
             ),
         ),
