@@ -13,11 +13,12 @@
 """A benchmark profile and its entries, as data (ADR-0239, CEH-11).
 
 A :class:`Profile` is a named list of :class:`ProfileEntry` values.  Each
-entry states its scope (an :class:`OrderingCheck` over a desideratum, a
-:class:`LimitCheck` on the interval between two kinds of case event, or a
-:class:`PresenceByCloseCheck` that one event is on the record by the case's close
-once another is; the role it applies to, and its conditions), each :class:`Source` it rests on
-with that text's :class:`LegalForce`, its limit, the clock it reads, and the
+entry states its scope (what it judges: an :class:`OrderingCheck` over a
+desideratum, a :class:`LimitCheck` on the interval between two kinds of
+case event, or a :class:`PresenceByCloseCheck` that one event is in the
+case by its close once another is; the role it applies to; and its
+conditions), each :class:`Source` it rests on with that text's
+:class:`LegalForce`, its limit, the clock it reads, and the
 :class:`Assumption` values a case cannot check.  An entry that needs an event
 no case holds names it with an :class:`UnrecordedEvent` and gives no
 verdict, as does a limit whose sources set no number.
