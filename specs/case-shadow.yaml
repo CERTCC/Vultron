@@ -1017,7 +1017,8 @@ groups:
       An action rule whose action does not make one option at every position it
       matches MUST name the action by its member of `Actions`.
     rationale: >-
-      A CVD action such as monitoring for attacks makes no option, and a publication makes an option only where its event has not yet happened
+      A CVD action such as monitoring for attacks makes no option, and a
+      publication makes an option only where its event has not yet happened
       (SHD-05-024), so the legacy action name is the one name that holds at every
       position.
     verification: >-
@@ -1542,8 +1543,7 @@ groups:
     - ADR-0230
     statement: >-
       The case shadow tool MUST show each matching terms-goal rule beside the
-      goal-by-goal case advice, with the terms mark that judges it, and MUST flag
-      each rule disagreement and each misplaced rule it shows.
+      goal-by-goal case advice, with the terms mark that judges it.
     relationships:
     - rel_type: depends_on
       spec_id: SHD-05-034
@@ -1555,10 +1555,7 @@ groups:
     verification: >-
       `test/shadow/dashboard/page/test_action_rules.py::test_rejecting_the_only_proposal_before_a_fix_is_flagged`
       opens a case where the Case Owner rejects the only proposal while a vendor's
-      fix is not ready, and asserts the page flags the rule disagreement with its
-      mark, and
-      `test/shadow/dashboard/view/test_action_rules.py::test_a_rule_disagreement_and_a_misplaced_rule_are_flagged`
-      asserts both kinds are flagged.
+      fix is not ready, and asserts the page shows the rule with its mark.
   - id: SHD-06-010
     priority: MUST
     kind: project
@@ -1606,6 +1603,27 @@ groups:
       `test/shadow/dashboard/view/test_next_actions.py::test_no_expectation_is_listed_and_no_rule_drops_an_option`
       passes every authored rule as a practice and asserts every option stays, in
       order.
+  - id: SHD-06-012
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0230
+    statement: >-
+      The case shadow tool MUST flag each rule disagreement and each misplaced
+      rule it shows.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-06-009
+    rationale: >-
+      A rule disagreement and a misplaced rule each say the authored table may be
+      wrong, so the analyst must see them without reading every row.
+    verification: >-
+      `test/shadow/dashboard/page/test_action_rules.py::test_rejecting_the_only_proposal_before_a_fix_is_flagged`
+      asserts the page flags the rule disagreement,
+      `test/shadow/dashboard/page/test_action_rules.py::test_a_misplaced_rule_is_flagged_on_the_page`
+      asserts it flags a misplaced rule, and
+      `test/shadow/dashboard/view/test_action_rules.py::test_a_rule_disagreement_and_a_misplaced_rule_are_flagged`
+      asserts both kinds are flagged.
 - id: SHD-07
   title: Desiderata Margins
   specs:
