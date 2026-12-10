@@ -144,6 +144,7 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   Every Vendor's fix before public awareness is each Vendor's Fix Ready before Public Awareness row.
   The table leaves out the contested desiderata, because case advice does not use them: every Vendor is aware before any fix is ready, and the four that put a fix before a mitigation or a detection.
   The margin column shows how long from the desideratum's first event to its second, by each ledger entry's commit stamp, as [Margins and Intervals](../topics/measuring_cvd/margins_and_intervals.md) defines the margin.
+  A desideratum that orders several events before one event, such as the completion goal, shows the margin of the ordering that is closest to failing.
   The margin is positive when the first event came first and negative when the second did.
   When only one event is seen, the column shows a bound instead: at least (≥) the time since the first event, or at most (≤) minus the time since the second.
   Commit stamps can go back between two entries, so the sign follows the stamps: such a margin or bound is shown as it is, for example ≥ −1h.
@@ -203,6 +204,11 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   **Embargo against public signals** has one row for each of public awareness, a public exploit and observed attacks whose first report found an embargo in force.
   Each row shows the time from that report to the embargo's end, the time the embargo had left at the report, the share of that time used, and whether the goal "the embargo does not outlive the signal" is met.
   The **Allowance** column shows the allowance that the goal was judged against, which `VULTRON_SHADOW__OUTLIVE_ALLOWANCE` sets, so a changed setting changes the verdict where you can see why.
+  **Report closures** has one row for each participant that closed its report, except the Case Owner and the Case Manager.
+  Each row shows the participant's roles at the close, the ledger entry of the close, and whether the close met the completion goal.
+  A close meets the goal when no event that the participant waits for came after it.
+  The **Broken by** column names each such event, whose event it is, and its entry, for example a Vendor's fix that was ready after a Coordinator closed.
+  [Handling and Completion](../topics/measuring_cvd/handling_and_completion.md) gives the events that each role waits for.
   **Embargo breaches** shows one breach for each embargo that public awareness or a public exploit reached while it was in force.
   Each breach lists every status's account of it side by side: who reported it, who they say made the information public, and the summary and evidence they gave.
   A breach belongs to the case, so the page counts no breach against a participant and picks no account over another.

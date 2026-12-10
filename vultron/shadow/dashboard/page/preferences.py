@@ -14,8 +14,9 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 """The path preferences: each participant's embargo Invites, the case's
-embargo, how long it outlived each public signal against the allowance, and
-its embargo breaches, each with what every status said about it.
+embargo, how long it outlived each public signal against the allowance, each
+report closure against the closer's completion events, and its embargo
+breaches, each with what every status said about it.
 """
 
 from __future__ import annotations
@@ -56,6 +57,10 @@ def _show_path_preferences(
     _table(view.outlive_rows(case.outlive), view.NO_OUTLIVE)
     if case.outlive:
         st.caption(view.OUTLIVE_NOTE)
+    st.markdown("**Report closures**")
+    _table(view.closure_rows(preferences.closures, names), view.NO_CLOSURE)
+    if preferences.closures:
+        st.caption(view.CLOSURES_NOTE)
     st.markdown("**Embargo breaches**")
     if not case.embargo_breaches:
         st.caption(view.NO_BREACH)

@@ -36,7 +36,6 @@ from vultron.measure.baselines import (
     Event,
     EventKind,
     scope_desiderata,
-    sides,
 )
 from vultron.measure.history import (
     CaseEvent,
@@ -228,7 +227,7 @@ def desideratum_margin(
     margin still reads that event as not seen.  *unobservable* is
     the set of kinds the source cannot observe: an end of one is unknown,
     seen or not.  *missing* is :func:`missing_entries`' answer for
-    *participant*; the margin carries those of its two events.  The
+    *participant*; the margin carries those of its events.  The
     interval is on commit stamps (CEH-07-007).
 
     A group on the left counts from its first member (CEH-10-002).  When
@@ -236,26 +235,105 @@ def desideratum_margin(
     standing is: that member may have come first (CRD-02-005).  Otherwise
     it counts from the member the history records first.
 
+    A desideratum of several orderings, as the completion goal orders each
+    completion event before the close (ADR-0229), has the margin of its
+    binding ordering: the smallest signed margin among those measured, so
+    the completion goal's is the time from its latest completion event to
+    the close.  An ordering whose scope is the histories holding its first
+    event reads only its second event as not seen, since the first may
+    never occur.  Any unknown ordering makes the margin unknown.  A
+    desideratum whose scope of orderings the recorded events break, as
+    where the public learned of the vul before the vendor, is not seen:
+    it no longer applies, so it has no margin (CEH-10-006).
+
     Raises:
         ValueError: *desideratum* orders an event the history does not
             record, or the interval query refuses its ends or *as_of*.
     """
-    members, after = sides(desideratum)
-    before = _first_member(
-        events, [m.kind for m in members], participant, unobservable
-    )
-    margin = event_margin(
-        events,
-        before,
-        after.kind,
-        participant,
-        notation=desideratum.notation,
-        as_of=as_of,
-        unobservable=unobservable,
-    )
-    ends = {*(m.kind for m in members), after.kind}
+    notation = desideratum.notation
+    if _left_scope(events, desideratum, participant):
+        return DesideratumMargin(notation=notation, form=MarginForm.NOT_SEEN)
+    margins: list[DesideratumMargin] = []
+    ends: set[EventKind] = set()
+    for ordering in desideratum.query.orderings:
+        members = _kinds(ordering.firsts)
+        ends |= {*members, ordering.after.kind}
+        margin = event_margin(
+            events,
+            _first_member(events, members, participant, unobservable),
+            ordering.after.kind,
+            participant,
+            notation=notation,
+            as_of=as_of,
+            unobservable=unobservable,
+        )
+        # A scoped ordering's scope is the histories holding its first
+        # event, so its second event alone settles nothing (ADR-0229).
+        if ordering.if_before_occurs and margin.form is MarginForm.AT_MOST:
+            margin = DesideratumMargin(
+                notation=notation, form=MarginForm.NOT_SEEN
+            )
+        margins.append(margin)
     own = tuple(entry for entry in missing if entry.kind in ends)
-    return margin.model_copy(update={"missing": own})
+    return _binding(notation, margins).model_copy(update={"missing": own})
+
+
+def _left_scope(
+    events: Sequence[CaseEvent], desideratum: Desideratum, participant: str
+) -> bool:
+    """Whether *events* break one of *desideratum*'s scope orderings: its
+    second event is recorded, and its first is not recorded before it, or,
+    for a strict ordering, is not recorded in an earlier entry."""
+    for ordering in desideratum.query.given_orderings:
+        late = first_recorded_end(
+            events, recorded_end(ordering.after.kind), participant
+        )
+        if late is None:
+            continue
+        found = [
+            index
+            for kind in _kinds(ordering.firsts)
+            if (
+                index := first_recorded_end(
+                    events, recorded_end(kind), participant
+                )
+            )
+            is not None
+        ]
+        early = min(found, default=None)
+        if (
+            early is None
+            or early > late
+            or (ordering.strict and early == late)
+        ):
+            return True
+    return False
+
+
+def _kinds(firsts: AbstractSet[Event]) -> list[EventKind]:
+    """The kinds of a left side's events, in the order its sides list them
+    (:class:`~vultron.measure.baselines.Sides`)."""
+    return sorted({e.kind for e in firsts}, key=list(EventKind).index)
+
+
+def _binding(
+    notation: str, margins: Sequence[DesideratumMargin]
+) -> DesideratumMargin:
+    """The margin of the ordering that binds a desideratum of *margins*.
+
+    An unknown one, if any; else the measured one with the smallest signed
+    length, the first of a tie; else not seen.
+    """
+    unknown = [m for m in margins if m.form is MarginForm.UNKNOWN]
+    if unknown:
+        return unknown[0]
+    measured = [m for m in margins if m.form in _MEASURED]
+    if not measured:
+        return DesideratumMargin(notation=notation, form=MarginForm.NOT_SEEN)
+    return min(
+        measured,
+        key=lambda m: timedelta.max if m.length is None else m.length,
+    )
 
 
 def _first_member(
@@ -386,11 +464,13 @@ def desiderata_margins(
     as_of: datetime,
     unobservable: AbstractSet[CaseEventKind] = frozenset(),
     missing: Sequence[MissingEntry] = (),
+    deployer: bool,
 ) -> tuple[DesideratumMargin, ...]:
     """*participant*'s margin for each desideratum of a vendor's scope, in
     the order of :func:`~vultron.measure.baselines.scope_desiderata`, the
     order of the vendor's desiderata standing; *missing* is
-    :func:`missing_entries`' answer for *participant*."""
+    :func:`missing_entries`' answer for *participant*, and *deployer*
+    whether it also deploys."""
     return tuple(
         desideratum_margin(
             events,
@@ -400,7 +480,7 @@ def desiderata_margins(
             unobservable=unobservable,
             missing=missing,
         )
-        for desideratum in scope_desiderata()
+        for desideratum in scope_desiderata(deployer)
     )
 
 

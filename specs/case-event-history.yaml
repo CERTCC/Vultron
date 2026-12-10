@@ -9,9 +9,9 @@ description: >-
   the per-participant case-state sequences it projects, the data-gap labels it
   carries, and test requirements. The measures computed from the history are research
   material and are not specified here, except the path preferences of CEH-08 and
-  CEH-09, the reading of an ordering desideratum of CEH-10 and the benchmark profiles
-  of CEH-11. Each `verification:` field states the criterion a test must meet; the
-  implementation names the test that meets it.
+  CEH-09, the reading of an ordering desideratum of CEH-10, the benchmark profiles
+  of CEH-11 and the completion goal of CEH-12. Each `verification:` field states the
+  criterion a test must meet; the implementation names the test that meets it.
 scope:
 - prototype
 tags:
@@ -2963,6 +2963,57 @@ groups:
       spec_id: CEH-10-002
     adr:
     - ADR-0227
+  - id: CEH-10-005
+    priority: MUST
+    kind: project
+    statement: >-
+      The measures MUST read an ordering A ≺ B whose scope is the histories in which
+      A occurs as broken only when A first occurs after B. A history in which A never
+      occurs meets it.
+    rationale: >-
+      An event that never occurs is placed after every event that does, so B alone
+      breaks A ≺ B (CEH-10-001). The completion goal counts only the completion events
+      a history contains (ADR-0229), and this scope leaves the others out without a
+      second reading of the ordering.
+    verification: >-
+      `test/measure/baselines/test_completion_goal.py::test_a_scoped_ordering_breaks_only_when_its_first_event_comes_after`
+      asserts neither, A only, B only, A then B and a tie meet the scoped ordering,
+      and B then A breaks it;
+      `test/measure/baselines/test_completion_goal.py::test_a_scoped_ordering_has_the_chance_of_the_first_event_not_following`
+      asserts the chance walk gives it the chance that A does not follow B.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-10-001
+    adr:
+    - ADR-0229
+  - id: CEH-10-006
+    priority: MUST
+    kind: project
+    statement: >-
+      The measures MUST read a desideratum whose scope is the histories in which an
+      ordering holds as neither met nor broken in a history that breaks that
+      ordering, and its chance as conditional on that ordering.
+    rationale: >-
+      A scope of events cannot say "the vendor learned before the public". The
+      vendor's close needs its awareness, so without that scope a public that
+      learns before the vendor meets "public awareness before the close" by
+      necessity, and telling an unaware vendor would lower the goal against
+      chance (ADR-0229).
+      A strict ordering, whose tie breaks it, states that order where the history
+      places an implied awareness at the event that forces it (CEH-05-009).
+    verification: >-
+      `test/measure/baselines/test_completion_goal.py::test_a_scope_of_orderings_conditions_the_chance_on_that_order`
+      asserts the chance is conditional on the scope ordering and a history that
+      breaks it is out of scope;
+      `test/measure/baselines/test_completion_goal.py::test_a_history_outside_the_scope_settles_nothing`
+      asserts such a history settles nothing; and
+      `test/measure/baselines/test_completion_goal.py::test_a_strict_ordering_needs_its_first_event_in_an_earlier_step`
+      asserts a tie breaks a strict ordering.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-10-001
+    adr:
+    - ADR-0229
 - id: CEH-11
   title: Benchmark Profiles
   specs:
@@ -3504,3 +3555,127 @@ groups:
       spec_id: CEH-12-003
     adr:
     - ADR-0228
+- id: CEH-13
+  title: Judging a Report Closure
+  specs:
+  - id: CEH-13-001
+    priority: MUST
+    kind: project
+    statement: >-
+      The measures MUST judge each report closure against the closer's completion
+      events in the history. A closure breaks the goal when one occurs after it.
+    rationale: >-
+      A case can live long after public awareness, so the time of a close says
+      nothing; a close before the closer's work is done is the failure to find. An
+      event that never occurs is optional, and a report never closed breaks nothing.
+      An event that a recorded event implies counts as in the history: a vendor's
+      fix implies that vendor's awareness, as a forward jump implies the states it
+      skipped.
+    verification: >-
+      `test/measure/preferences/test_completion.py` and
+      `test/measure/baselines/test_completion_goal.py` each score one history of
+      each kind: a close after every completion event, before an optional one that
+      never occurs, before a public exploit or attacks, and a report never closed
+      meet the goal; a close before a completion event that comes later, and one
+      while an embargo is active, announced or not, break it.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-10-005
+    adr:
+    - ADR-0229
+  - id: CEH-13-002
+    priority: MUST
+    kind: project
+    statement: >-
+      A participant's completion events MUST be the union of those of its roles at
+      its close. A vendor has its own fix ready, a deployer its own deployment, a
+      reporter every vendor aware, and a coordinator every completion event of the
+      case. A vendor, a reporter and a coordinator also
+      have public awareness. Every participant has the exit of the embargo in
+      force at its close.
+    rationale: >-
+      A participant is done when its own work is done, and does not wait for
+      others; a coordinator waits for everyone. A vendor's own deployment counts
+      only when it is also a deployer, through the union. A participant that
+      closes during an embargo is out of the loop if the terms change, even when
+      it announced the close as RMB-14-003 asks.
+    verification: >-
+      `test/measure/preferences/test_completion.py::test_each_closer_is_judged_against_its_roles_completion_events`
+      asserts a vendor, a deployer, a reporter and a coordinator that close before
+      the same later events are each broken by their own set;
+      `test/measure/preferences/test_completion.py::test_a_participant_with_several_roles_takes_the_union`
+      asserts the union.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-13-001
+    adr:
+    - ADR-0229
+  - id: CEH-13-003
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      A public exploit, observed attacks and deployment that the case does not
+      record MUST NOT be completion events.
+    rationale: >-
+      A close before X or A is good, and the case cannot complete a deployment it
+      does not see; most deployers are not participants.
+    verification: >-
+      `test/measure/preferences/test_completion.py::test_a_close_before_an_exploit_or_attacks_meets_it`
+      and
+      `test/measure/baselines/test_completion_goal.py::test_neither_a_public_exploit_nor_attacks_is_a_completion_event`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-13-002
+    adr:
+    - ADR-0229
+  - id: CEH-13-004
+    priority: MUST
+    kind: project
+    statement: >-
+      For the vendor, the goal MUST be two desiderata in the case-advice list,
+      scored over the one-vendor chance model, in the end part: its own completion
+      events before its close, and public awareness and the embargo exit before its
+      close, scoped to the histories in which the vendor learned of the vul before
+      the public.
+    rationale: >-
+      The one-vendor model holds the vendor's report management and no other
+      participant's. The vendor's own events, its fix and, for a vendor that also
+      deploys, its deployment, need its awareness. Public awareness and the
+      embargo exit do not, but the close does, so in a history in which the public
+      learns before the vendor they come before the close by necessity; the scope
+      (CEH-10-006) keeps that necessity from scoring as skill, so a notice to an
+      unaware vendor costs neither desideratum anything. A pure vendor's own
+      events leave out its deployment: no walk ends before the model's D, and the
+      history reads no deployment for it (CEH-04-004).
+    verification: >-
+      `test/measure/baselines/test_completion_goal.py::test_the_vendors_goal_is_two_end_desiderata_with_one_vendor_baselines`,
+      `test/measure/baselines/test_completion_goal.py::test_a_notice_leaves_each_completion_value_at_its_chance_value`,
+      `test/measure/advice/test_goal_pathologies.py::test_a_notice_is_neutral_or_better_on_both_completion_parts`,
+      `test/measure/baselines/test_completion_goal.py::test_a_deploying_vendor_reads_its_deployment_in_its_own_goal`,
+      `test/measure/baselines/test_completion_goal.py::test_closing_while_a_completion_event_is_possible_has_a_negative_shift`
+      and
+      `test/measure/baselines/test_completion_goal.py::test_closing_once_every_completion_event_has_occurred_shifts_nothing`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-13-001
+    adr:
+    - ADR-0229
+  - id: CEH-13-005
+    priority: MUST
+    kind: project
+    statement: >-
+      For every closer but the Case Owner, the goal MUST be a path preference that
+      records which events broke the close.
+    rationale: >-
+      The Case Owner's close is a conformance ordering: nothing is recorded after a
+      full close (CM-23-013). A participant whose only role is CASE_MANAGER closes
+      as part of that full close.
+    verification: >-
+      `test/measure/preferences/test_completion.py::test_a_break_names_the_event_and_whose_it_is`
+      and
+      `test/measure/preferences/test_completion.py::test_the_case_owner_and_the_case_manager_are_not_judged`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-13-001
+    adr:
+    - ADR-0229

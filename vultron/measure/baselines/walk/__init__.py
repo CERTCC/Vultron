@@ -69,9 +69,12 @@ from vultron.measure.baselines.walk.chance import (
     expected_outcome,
     frequency,
     implies,
+    join_queries,
+    left_scope,
     ordering,
     reachable_ends,
     reachable_outcomes,
+    settled_by_history,
 )
 from vultron.measure.baselines.walk.counts import (
     ExpectedCounts,
@@ -121,11 +124,14 @@ __all__ = [
     "find_step",
     "frequency",
     "implies",
+    "join_queries",
+    "left_scope",
     "model_size",
     "ordering",
     "reachable_ends",
     "reachable_outcomes",
     "reachable_states",
     "replay",
+    "settled_by_history",
     "take_step",
 ]

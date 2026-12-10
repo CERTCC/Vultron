@@ -33,8 +33,12 @@ nothing else of the protocol, and writes nothing (CEH-01-001, CEH-01-002).
 * :mod:`~vultron.measure.baselines.joint` — the one-vendor and two-vendor
   joint models, built from the RM, CS and EM tables and the composite
   invariants, with the optional defensive facts of ADR-0228.
+* :mod:`~vultron.measure.baselines.catalog` — the shape of a desideratum:
+  its theme, origin, model and query, and which vendors it fits.
 * :mod:`~vultron.measure.baselines.desiderata` — every desideratum with its
   theme, its model and its baseline.
+* :mod:`~vultron.measure.baselines.completion` — the vendor's completion
+  goal as desiderata of the catalog (ADR-0229).
 * :mod:`~vultron.measure.baselines.implication_search` — the implication pairs
   (:func:`implications`), and :func:`count_once`.
 * :mod:`~vultron.measure.baselines.vendor_scope` — the desiderata of a
@@ -59,6 +63,23 @@ from vultron.measure.baselines.case_state import (
     history_probability,
     prefix_probability,
     step_probability,
+)
+from vultron.measure.baselines.catalog import (
+    Desideratum,
+    ModelName,
+    Origin,
+    Theme,
+    fits_vendor,
+)
+from vultron.measure.baselines.completion import (
+    DEPLOYER_OWN_COMPLETION,
+    DEPLOYER_OWN_COMPLETION_EVENTS,
+    PUBLIC_COMPLETION,
+    PUBLIC_COMPLETION_EVENTS,
+    VENDOR_LEARNED_FIRST,
+    VENDOR_OWN_COMPLETION,
+    VENDOR_OWN_COMPLETION_EVENTS,
+    completion_query,
 )
 from vultron.measure.baselines.consent import (
     REVISION_MODEL,
@@ -92,11 +113,7 @@ from vultron.measure.baselines.desiderata import (
     DEFENSIVE,
     EXTENDED,
     ORIGINAL,
-    Desideratum,
-    ModelName,
-    Origin,
     Sides,
-    Theme,
     baseline,
     desideratum_by_notation,
     ordered_cs_events,
@@ -160,6 +177,7 @@ from vultron.measure.baselines.walk import (
     find_step,
     frequency,
     implies,
+    join_queries,
     model_size,
     ordering,
     reachable_ends,
@@ -177,6 +195,13 @@ __all__ = [
     "FIX_FIRST",
     "EVERY_DEFENSE",
     "EXTENDED",
+    "DEPLOYER_OWN_COMPLETION",
+    "DEPLOYER_OWN_COMPLETION_EVENTS",
+    "PUBLIC_COMPLETION",
+    "PUBLIC_COMPLETION_EVENTS",
+    "VENDOR_LEARNED_FIRST",
+    "VENDOR_OWN_COMPLETION",
+    "VENDOR_OWN_COMPLETION_EVENTS",
     "NEAR_EQUAL_RATIO",
     "NO_DEFENSES",
     "ONE_VENDOR_CORE_MODEL",
@@ -238,7 +263,9 @@ __all__ = [
     "defenses_of",
     "desiderata_readings",
     "desiderata_values",
+    "completion_query",
     "desideratum_by_notation",
+    "fits_vendor",
     "expected_change",
     "expected_counts",
     "expected_outcome",
@@ -248,6 +275,7 @@ __all__ = [
     "history_probability",
     "implications",
     "implies",
+    "join_queries",
     "model_size",
     "ordered_cs_events",
     "ordering",

@@ -15,9 +15,12 @@
 
 Each ordering desideratum of the catalog on
 ``docs/topics/measuring_cvd/what_makes_a_case_go_well.md`` is one
-:class:`Desideratum`: its ordering, :class:`Theme`, scoping events, the model
-it takes chance from and the :class:`Origin` that first listed it.  Chance
-comes from the current model for every desideratum, the 2021 twelve included
+:class:`~vultron.measure.baselines.catalog.Desideratum`, the shape
+:mod:`~vultron.measure.baselines.catalog` defines: its orderings, theme,
+scoping events, the model it takes chance from and the origin that first
+listed it.  :mod:`~vultron.measure.baselines.completion` holds the vendor's
+completion goal, which this module lists with the rest.  Chance comes from
+the current model for every desideratum, the 2021 twelve included
 (ADR-0234, amending ADR-0182):
 
 * a desideratum about one vendor, the case's shared events or the embargo
@@ -36,13 +39,25 @@ desideratum implies another, and
 """
 
 from collections.abc import Hashable, Iterable, Mapping
-from enum import StrEnum
 from fractions import Fraction
 from functools import cache
 from types import MappingProxyType
 from typing import NamedTuple, assert_never
 
 from vultron.core.states.cs_invariants import CSEvent
+from vultron.measure.baselines.catalog import (
+    Desideratum,
+    ModelName,
+    Origin,
+    Query,
+    Theme,
+    process_models_desideratum as _extended,
+)
+from vultron.measure.baselines.completion import (
+    DEPLOYER_OWN_COMPLETION,
+    PUBLIC_COMPLETION,
+    VENDOR_OWN_COMPLETION,
+)
 from vultron.measure.baselines.defenses import (
     EVERY_DEFENSE,
     Defense,
@@ -62,80 +77,6 @@ from vultron.measure.baselines.walk import (
     OrderingQuery,
     WalkPrefix,
 )
-
-
-class ModelName(StrEnum):
-    """The models a baseline is taken from."""
-
-    ONE_VENDOR = "one vendor"
-    TWO_VENDOR = "two vendors"
-
-
-type Query = OrderingQuery[Event]
-"""A query over the joint models' events; an original desideratum's names vendor 1."""
-
-
-class Theme(StrEnum):
-    """The protection a desideratum puts before an exposure (Epic #6989).
-
-    Almost every desideratum orders a protection before one of the exposure
-    events ``P``, ``X`` and ``A``; its theme is the protection that comes
-    first.  The measures group desiderata by theme alone: the end and
-    embargo parts of a score and the docs catalog read it, and no measure
-    groups them by :class:`Origin`.  A vendor's scope is every theme, less
-    the :data:`CONTESTED` desiderata, with equivalent desiderata counted
-    once (:func:`scope_desiderata`).
-    """
-
-    #: A defense is in place before the exposure: a fix ready or deployed,
-    #: a mitigation, a detection, or one of them published; or a fix comes
-    #: before a lesser defense.
-    DEFENSE = "Defense"
-    #: A vendor knows of the vul, or has accepted its report, before the
-    #: exposure.
-    AWARENESS = "Awareness"
-    #: The public learns of the vul before exploits and attacks.
-    WARNING = "Warning"
-    #: An embargo starts, or ends on its own terms, before the exposure.
-    EMBARGO = "Embargo"
-    #: A vendor handles its report: accepts it before its fix is ready, and
-    #: learns of the vul before another vendor's fix is ready.
-    HANDLING = "Handling"
-
-
-class Origin(StrEnum):
-    """Where a desideratum was first listed.
-
-    A record for the docs catalog only: no measure reads it, so a scope or a
-    score never treats the 2021 twelve as a group (#6990), and every
-    desideratum takes chance from the same model whatever its origin
-    (ADR-0234).
-    """
-
-    #: The twelve of the 2021 report.
-    REPORT_2021 = "2021 report"
-    #: The desiderata the process models added, over the joint models.
-    PROCESS_MODELS = "process models"
-    #: The desiderata over the defensive case facts of ADR-0228:
-    #: mitigations, detections and published fixes.
-    DEFENSIVE_FACTS = "defensive facts"
-
-
-class Desideratum(NamedTuple):
-    """One ordering desideratum and the model its baseline comes from.
-
-    ``notation`` is the page's LaTeX, using its event macros; ``theme`` is
-    the protection it puts first; ``scope`` says which cases or vendors the
-    desideratum is measured over, empty when it is every case; ``origin``
-    records where it was first listed, for the docs catalog alone.
-    """
-
-    notation: str
-    theme: Theme
-    model: ModelName
-    query: Query
-    origin: Origin
-    scope: str = ""
 
 
 def _vendor(kind: EventKind, number: int = 1) -> Event:
@@ -226,19 +167,6 @@ ORIGINAL: tuple[Desideratum, ...] = tuple(
 _EVERY_VENDOR = "every vendor, each scored alone"
 
 
-def _extended(
-    notation: str,
-    theme: Theme,
-    query: Query,
-    scope: str = "",
-    model: ModelName = ModelName.ONE_VENDOR,
-) -> Desideratum:
-    """A desideratum the process models added (:attr:`Origin.PROCESS_MODELS`)."""
-    return Desideratum(
-        notation, theme, model, query, Origin.PROCESS_MODELS, scope
-    )
-
-
 _E_ONLY = (
     "every vendor, each scored alone, in cases whose embargo ends on its"
     " own terms"
@@ -288,8 +216,12 @@ EXTENDED: tuple[Desideratum, ...] = (
     _extended(
         r"$\evF_i \prec \evP$", Theme.DEFENSE, _one(_F, _P), _EVERY_VENDOR
     ),
+    VENDOR_OWN_COMPLETION,
+    DEPLOYER_OWN_COMPLETION,
+    PUBLIC_COMPLETION,
 )
-"""The desiderata the process models added, in catalog order."""
+"""The desiderata the process models added, in catalog order, the
+vendor's completion goal (ADR-0229) last."""
 
 
 def _defensive(notation: str, query: Query) -> Desideratum:
@@ -372,33 +304,51 @@ _KIND_ORDER: Mapping[EventKind, int] = MappingProxyType(
 class Sides(NamedTuple):
     """A desideratum's two sides: the events of its left side, and its right.
 
-    ``before`` holds one event, or each member of a group in the order
-    :class:`~.joint.EventKind` lists their kinds, so ``(F ∨ M)`` reads
-    ``F`` first; the group orders whichever of them comes first
-    (CEH-10-002).
+    For one ordering, ``before`` holds one event, or each member of a group
+    in the order :class:`~.joint.EventKind` lists their kinds, so
+    ``(F ∨ M)`` reads ``F`` first; the group orders whichever of them comes
+    first (CEH-10-002), and ``each`` is ``False``.  For several orderings
+    that share one ``after``, as the completion goal orders each completion
+    event before the close (ADR-0229), ``before`` holds each ordering's one
+    left-side event in the order of the orderings, and ``each`` is
+    ``True``: every one of them comes ahead of ``after``.
     """
 
     before: tuple[Event, ...]
     after: Event
+    each: bool
 
 
 def sides(desideratum: Desideratum) -> Sides:
     """*desideratum*'s :class:`Sides`.
 
     Raises:
-        ValueError: *desideratum* orders other than one pair of sides, which
-            no desideratum of the catalog does.
+        ValueError: *desideratum* orders several pairs whose second events
+            differ, or one of whose left sides is a group, which no
+            desideratum of the catalog does.
     """
     orderings = desideratum.query.orderings
-    if len(orderings) != 1:
-        raise ValueError(
-            f"{desideratum.notation} orders {len(orderings)} pairs, not one"
+    if len(orderings) == 1:
+        (ordering,) = orderings
+        before = sorted(
+            ordering.firsts,
+            key=lambda e: (_KIND_ORDER[e.kind], e.vendor or 0),
         )
-    (ordering,) = orderings
-    before = sorted(
-        ordering.firsts, key=lambda e: (_KIND_ORDER[e.kind], e.vendor or 0)
-    )
-    return Sides(tuple(before), ordering.after)
+        return Sides(tuple(before), ordering.after, each=False)
+    afters = {o.after for o in orderings}
+    firsts = [o.before for o in orderings if not isinstance(o.before, FirstOf)]
+    if len(afters) != 1:
+        raise ValueError(
+            f"{desideratum.notation} orders its events before"
+            f" {len(afters)} different events, not one"
+        )
+    if len(firsts) != len(orderings):
+        raise ValueError(
+            f"{desideratum.notation} orders the first of a group in one of"
+            f" {len(orderings)} orderings"
+        )
+    (after,) = afters
+    return Sides(tuple(firsts), after, each=True)
 
 
 @cache

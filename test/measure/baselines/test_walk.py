@@ -48,6 +48,7 @@ from vultron.measure.baselines.walk import (
     find_step,
     frequency,
     implies,
+    join_queries,
     model_size,
     ordering,
     outcome_bounds,
@@ -237,27 +238,53 @@ def _bounds_by_ends(
     model: _Graph, terms: list[WeightedQuery[str]]
 ) -> tuple[Fraction, Fraction]:
     """The best and worst score, summed over every reachable end."""
-    joined = OrderingQuery(
-        tuple(o for t in terms for o in t.query.orderings),
-        frozenset().union(*(t.query.given for t in terms)),
-    )
+    joined = join_queries(t.query for t in terms)
     scores = []
     for seen, met in reachable_ends(model, joined):
-        total, start = Fraction(0), 0
+        total, start, scope_start = Fraction(0), 0, len(joined.orderings)
         for term in terms:
             span = set(range(start, start + len(term.query.orderings)))
-            start += len(span)
-            if not term.query.given <= seen or span <= met:
+            count = len(term.query.given_orderings)
+            scope = set(range(scope_start, scope_start + count))
+            start, scope_start = start + len(span), scope_start + count
+            entered = term.query.given <= seen and scope <= met
+            if not entered or span <= met:
                 total += term.weight
         scores.append(total)
     return max(scores), min(scores)
 
 
+# Queries the completion goal's readings rest on (ADR-0229): an ordering
+# scoped to its left side occurring, a strict one, several such before one
+# event, and a scope of orderings.
+_SCOPED_QUERIES: tuple[OrderingQuery[str], ...] = (
+    OrderingQuery((Ordering("a", "b", if_before_occurs=True),)),
+    OrderingQuery((Ordering("a", "b", strict=True),)),
+    OrderingQuery((Ordering("a", "b", if_before_occurs=True, strict=True),)),
+    OrderingQuery(
+        (Ordering("b", "a"),),
+        given_orderings=(Ordering("a", "b", strict=True),),
+    ),
+    OrderingQuery(
+        (
+            Ordering("a", "x", if_before_occurs=True),
+            Ordering("b", "x", if_before_occurs=True),
+        ),
+        given_orderings=(Ordering("a", "b"),),
+    ),
+)
+
+
 @pytest.mark.spec("CEH-10-004")
 @pytest.mark.parametrize(
     "model",
-    [_FORK, _LOOP, _history(frozenset({"a", "b"}))],
-    ids=["fork", "loop", "tie"],
+    [
+        _FORK,
+        _LOOP,
+        _history(frozenset({"a", "b"})),
+        _history(frozenset({"b"}), frozenset({"x"}), frozenset({"a"})),
+    ],
+    ids=["fork", "loop", "tie", "x-before-a"],
 )
 def test_the_outcome_bounds_are_the_best_and_worst_end(model: _Graph) -> None:
     """The bounds equal the best and worst score over every reachable end,
@@ -277,8 +304,38 @@ def test_the_outcome_bounds_are_the_best_and_worst_end(model: _Graph) -> None:
                 (Ordering("a", "b"), Ordering("x", "y")), frozenset()
             ),
         ),
+        *(
+            WeightedQuery(Fraction(2 ** (5 + i)), query)
+            for i, query in enumerate(_SCOPED_QUERIES)
+        ),
     ]
     assert tuple(outcome_bounds(model, terms)) == _bounds_by_ends(model, terms)
+
+
+@pytest.mark.spec("CEH-10-005")
+@pytest.mark.spec("CEH-10-006")
+@pytest.mark.parametrize(
+    "model",
+    [
+        _FORK,
+        _LOOP,
+        _history(frozenset({"a", "b"})),
+        _history(frozenset({"b"}), frozenset({"x"}), frozenset({"a"})),
+    ],
+    ids=["fork", "loop", "tie", "x-before-a"],
+)
+@pytest.mark.parametrize("query", _SCOPED_QUERIES)
+def test_the_outcomes_read_scoped_orderings_as_the_ends_do(
+    model: _Graph, query: OrderingQuery[str]
+) -> None:
+    """The outcome walk, which forgets every decided ordering, reaches the
+    ends the full walk does, a scope of orderings and the orderings scoped
+    to their left side met and broken alike, so the implication search
+    that reads it agrees with the walk's score."""
+    by_ends = {
+        (seen & query.given, met) for seen, met in reachable_ends(model, query)
+    }
+    assert reachable_outcomes(model, query) == by_ends
 
 
 def test_the_outcome_bounds_of_a_walk_that_never_ends_are_refused() -> None:

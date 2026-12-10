@@ -20,11 +20,11 @@ it.  :data:`CONTESTED` names the desiderata outside every scope.
 
 from functools import cache
 
+from vultron.measure.baselines.catalog import Desideratum, fits_vendor
 from vultron.measure.baselines.desiderata import (
     CATALOG,
     DEFENSIVE,
     V_I_BEFORE_F_J,
-    Desideratum,
 )
 from vultron.measure.baselines.implication_search import count_once
 
@@ -59,7 +59,7 @@ Epic #7293 sets the direction.
 
 
 @cache
-def scope_desiderata() -> tuple[Desideratum, ...]:
+def scope_desiderata(deployer: bool = False) -> tuple[Desideratum, ...]:
     """The desiderata of a vendor's scope, in catalog order, each group of
     equivalent ones once (ADR-0200).
 
@@ -67,10 +67,16 @@ def scope_desiderata() -> tuple[Desideratum, ...]:
     each one equivalent to one before it (:func:`count_once`): ``E ≺ P``
     stands for the three ``E`` desiderata, ``Ex_own ≺ P`` for the three
     ``Ex_own`` ones, and the twelve's ``F ≺ P`` for ``F_i ≺ P``, the same
-    ordering for each vendor.  This is the one list of the desiderata the
-    measures score: case advice sums it, a vendor's case score scores it,
-    and the case shadow tool's Desiderata table shows it, so a desideratum
-    added to the catalog reaches all three at once.  Computed on first use:
+    ordering for each vendor.  *deployer* is whether the vendor also
+    deploys: it keeps the desiderata that fit it
+    (:func:`~vultron.measure.baselines.catalog.fits_vendor`), so a
+    deploying vendor's own completion goal holds its deployment.  This is
+    the one list of the desiderata the measures score: case advice sums
+    it, a vendor's case score scores it, and the case shadow tool's
+    Desiderata table shows it, so a desideratum added to the catalog
+    reaches all three at once.  Computed on first use:
     finding the equivalent pairs walks the model.
     """
-    return count_once(d for d in CATALOG if d not in CONTESTED)
+    return count_once(
+        d for d in CATALOG if d not in CONTESTED and fits_vendor(d, deployer)
+    )

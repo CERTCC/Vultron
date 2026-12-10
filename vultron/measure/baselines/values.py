@@ -48,7 +48,7 @@ The solved tables are kept for the life of the process, so repeated lookups
 cost little.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Set as AbstractSet
 from fractions import Fraction
 from functools import cache, lru_cache
 from types import MappingProxyType
@@ -62,12 +62,15 @@ from vultron.measure.baselines.answers import (
     answer_model,
     require_held_row,
 )
-from vultron.measure.baselines.consent import WalkEvent
-from vultron.measure.baselines.desiderata import (
-    CATALOG,
+from vultron.measure.baselines.catalog import (
     Desideratum,
     ModelName,
     Query,
+    fits_vendor,
+)
+from vultron.measure.baselines.consent import WalkEvent
+from vultron.measure.baselines.desiderata import (
+    CATALOG,
     joint_values,
     solved_over,
 )
@@ -135,11 +138,15 @@ def _require_vendors(vendor_count: int) -> None:
         )
 
 
-def vendor_desiderata(vendor_count: int) -> tuple[VendorDesideratum, ...]:
+def vendor_desiderata(
+    vendor_count: int, deployers: AbstractSet[int] = frozenset()
+) -> tuple[VendorDesideratum, ...]:
     """Every desideratum for each vendor of a case with *vendor_count* vendors.
 
-    Each vendor has every desideratum of the catalog, the two-vendor
-    one once for each other vendor; in a one-vendor case it has none.
+    Each vendor has every desideratum of the catalog that fits it, the
+    two-vendor one once for each other vendor; in a one-vendor case it has
+    none.  *deployers* numbers the vendors that also deploy, whose own
+    completion goal holds their deployment (:func:`.fits_vendor`).
 
     Raises:
         ValueError: *vendor_count* is less than one.
@@ -149,6 +156,8 @@ def vendor_desiderata(vendor_count: int) -> tuple[VendorDesideratum, ...]:
     found: list[VendorDesideratum] = []
     for vendor in vendors:
         for desideratum in CATALOG:
+            if not fits_vendor(desideratum, vendor in deployers):
+                continue
             if desideratum.model is not ModelName.TWO_VENDOR:
                 found.append(VendorDesideratum(desideratum, vendor))
                 continue
@@ -158,6 +167,15 @@ def vendor_desiderata(vendor_count: int) -> tuple[VendorDesideratum, ...]:
                 if other != vendor
             ]
     return tuple(found)
+
+
+def deployers(state: JointState) -> frozenset[int]:
+    """The number of each vendor of *state* that also deploys."""
+    return frozenset(
+        number
+        for number, path in enumerate(state.vendors, start=1)
+        if path.deployer
+    )
 
 
 def _renumber(
@@ -215,7 +233,9 @@ def _readings(
     Kept for the most recent prefixes: an option's advice reads the prefix
     before the option once for each option from it (:func:`outcome_change`).
     """
-    keys = vendor_desiderata(len(prefix.state.vendors))
+    keys = vendor_desiderata(
+        len(prefix.state.vendors), deployers(prefix.state)
+    )
     return MappingProxyType(
         {key: _reading(key, prefix, owner) for key in keys}
     )

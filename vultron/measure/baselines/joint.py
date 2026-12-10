@@ -123,12 +123,17 @@ class VendorPath(NamedTuple):
 
     ``accepted`` is whether its report has passed through ``ACCEPTED``: true
     at ``ACCEPTED``, and kept through a later ``DEFERRED`` or ``CLOSED``.
+    ``deployer`` is whether the vendor also deploys, so that the history
+    reads its own deployment (CEH-04-004).  No step changes it; it picks
+    the vendor's own completion goal
+    (:attr:`~vultron.measure.baselines.catalog.Desideratum.deployer`).
     """
 
     rm: RM
     vf: CS_vf
     d: CS_d
     accepted: bool
+    deployer: bool = False
 
 
 #: The RM states a report reaches only before it is ever Accepted: every

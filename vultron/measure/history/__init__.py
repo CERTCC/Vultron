@@ -88,6 +88,9 @@ from vultron.measure.history.reached import (
     PxaName,
     ReachedParticipant,
     ReachedState,
+    holds_deployer_role,
+    is_owner_or_relay,
+    roles_at,
 )
 from vultron.measure.history.render import (
     HistoryFormat,
@@ -133,6 +136,9 @@ __all__ = [
     "case_narrative",
     "derive_case",
     "derive_case_steps",
+    "holds_deployer_role",
+    "is_owner_or_relay",
     "read_case_event_histories",
+    "roles_at",
     "scope_of",
 ]
