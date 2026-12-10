@@ -15,8 +15,8 @@ description: >
   for every participant; a public exploit, observed attacks and global
   deployment do not, and the measures record no attacks after a close. Close
   rules claim that they break no goal (SHD-05-048). Holds each ruling with
-  its reason, the completion sets, the order of the remaining work and the requirement text
-  each remaining Task adds.
+  its reason, the completion sets, the order of the remaining work and the
+  requirement text each remaining Task adds.
 related_specs:
   - specs/case-event-history.yaml
   - specs/case-shadow.yaml
