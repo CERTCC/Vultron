@@ -19,7 +19,10 @@ is recorded in :mod:`.covered` instead (SHD-05-006, #7287).  The decisions
 behind each rule are the user's, rule by rule, on #6676 (D1 to D17 there):
 
 * A publication is any publication and always a valid action: only the
-  first causes P (D1).  A public exploit makes the public aware, but that is
+  first causes P (D1).  Publishing a mitigation or a detection is the
+  defense option that causes its own fact, not P (ADR-0228), so each such
+  rule is one expectation, never split at P, and names the desiderata its
+  fact serves (:func:`~.model.defense_goals`).  A public exploit makes the public aware, but that is
   not a publication (D10), so every publication rule names its member of
   ``Actions`` and its kind is read, position by position: whether it
   is the option ``cs.public_becomes_aware``.
@@ -68,7 +71,9 @@ from vultron.measure.action_rules.blind_spots import EMBARGO_BLIND_SPOT
 from vultron.measure.action_rules.carry import carry, split_at_p
 from vultron.measure.action_rules.goals import PathPreference
 from vultron.measure.action_rules.model import (
+    ACTION_OPTIONS,
     AuthoredRule,
+    defense_goals,
 )
 from vultron.measure.action_rules.reasons import (
     OUTLIVE_GOAL,
@@ -105,6 +110,12 @@ _NOT_STARTED = frozenset({EM.NONE, EM.PROPOSED})
 _NO_ACTIVE_EMBARGO = frozenset({EM.NONE, EM.EXITED})
 _CLOSABLE = frozenset(RM_CLOSABLE)
 _INVITED = frozenset({EmbargoConsentState.INVITED})
+
+
+def _defends(action: Actions) -> tuple[str, ...]:
+    """The desiderata that *action*, a publication of a mitigation or a
+    detection, serves: those its defense option's fact serves."""
+    return defense_goals(ACTION_OPTIONS[action])
 
 
 def _exit_reason(event: str, *, ask: bool = False) -> str:
@@ -230,6 +241,20 @@ def _embargo_options(em: EM) -> list[AuthoredRule]:
     ]
 
 
+def _mitigation(
+    source: str,
+    action: Actions,
+    *,
+    reason: str = "Defense",
+    em: frozenset[EM] | None = None,
+) -> AuthoredRule:
+    """The pair *source*, *action*, a publication of a mitigation, naming the
+    desiderata a published mitigation serves (ADR-0228)."""
+    return carry(
+        source, action, reason=reason, em=em, desiderata=_defends(action)
+    )
+
+
 def _close(source: str, unless: str | None) -> AuthoredRule:
     reason = "Housekeeping: no action required"
     if unless is not None:
@@ -256,7 +281,8 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             a.PUBLISH_VULNERABILITY,
             reason="Defense; a record for future reference",
         ),
-        # R2 ....X. (D8, D10, D11); each publication split at P (SHD-05-040)
+        # R2 ....X. (D8, D10, D11); each publication of the vul split at P
+        # (SHD-05-040); a detection causes its own fact, not P (ADR-0228)
         _terminate("....X.", "an exploit is public"),
         *split_at_p("....X.", a.PUBLISH_VULNERABILITY, reason="Defense"),
         *split_at_p(
@@ -270,15 +296,26 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             reason="SA",
             desiderata=("F≺A",),
         ),
-        *split_at_p(
-            "....X.", a.PUBLISH_DETECTION_FOR_EXPLOITS, reason="Detection"
+        carry(
+            "....X.",
+            a.PUBLISH_DETECTION_FOR_EXPLOITS,
+            reason="Detection",
+            desiderata=_defends(a.PUBLISH_DETECTION_FOR_EXPLOITS),
         ),
-        # R3 .....A (D8, D10, D11); each publication split at P (SHD-05-040)
+        # R3 .....A (D8, D10, D11); likewise
         _terminate(".....A", "attacks are observed"),
-        *split_at_p(".....A", a.PUBLISH_VULNERABILITY, reason="Defense"),
-        carry(".....A", a.MONITOR_FOR_ADDITIONAL_ATTACKS, reason="SA"),
         *split_at_p(
-            ".....A", a.PUBLISH_DETECTION_FOR_ATTACKS, reason="Detection"
+            ".....A",
+            a.PUBLISH_VULNERABILITY,
+            reason="Defense",
+            desiderata=("P≺X",),
+        ),
+        carry(".....A", a.MONITOR_FOR_ADDITIONAL_ATTACKS, reason="SA"),
+        carry(
+            ".....A",
+            a.PUBLISH_DETECTION_FOR_ATTACKS,
+            reason="Detection",
+            desiderata=_defends(a.PUBLISH_DETECTION_FOR_ATTACKS),
         ),
         # R4 VfdpX., R5 Vfdp.A (D8)
         *_ask_to_terminate("VfdpX.", "an exploit is public"),
@@ -346,8 +383,8 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             reason="SA",
             desiderata=("F≺A", "D≺A"),
         ),
-        carry("VfdP..", a.PUBLISH_MITIGATION, reason="Defense"),
-        carry("VfdP..", a.PUBLICIZE_MITIGATION, reason="Defense"),
+        _mitigation("VfdP..", a.PUBLISH_MITIGATION),
+        _mitigation("VfdP..", a.PUBLICIZE_MITIGATION),
         carry(
             "VfdP..",
             a.ESCALATE_FIX_PRIORITY,
@@ -363,21 +400,20 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             reason="Defense (if no active embargo)",
             desiderata=("P≺X", "P≺A"),
         ),
-        carry(
+        _mitigation(
             "V..p..",
             a.PUBLISH_MITIGATION,
             em=_NO_ACTIVE_EMBARGO,
             reason="Defense (if no active embargo)",
-            desiderata=("P≺X", "P≺A"),
         ),
         # R12 .fdP.. (D12)
-        carry(".fdP..", a.PUBLISH_MITIGATION, reason="Defense"),
+        _mitigation(".fdP..", a.PUBLISH_MITIGATION),
         # R13 ...pX.: the exploit makes the public aware (D10)
         carry("...pX.", a.PUBLISH_VULNERABILITY, reason="Defense"),
-        carry("...pX.", a.PUBLISH_MITIGATION, reason="Defense"),
+        _mitigation("...pX.", a.PUBLISH_MITIGATION),
         # R14 ...PX. (D9)
         carry("...PX.", a.PUBLISH_VULNERABILITY, reason="Defense"),
-        carry("...PX.", a.PUBLISH_MITIGATION, reason="Defense"),
+        _mitigation("...PX.", a.PUBLISH_MITIGATION),
         # R15 ...p.A: publishing is covered by P≺X (covered.py)
         # R16 vfdp.. (D2: kept, unconditional; its cost shows in the advice)
         carry(
@@ -386,12 +422,7 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             reason=R16_REASON,
             desiderata=("P≺X", "P≺A"),
         ),
-        carry(
-            "vfdp..",
-            a.PUBLISH_MITIGATION,
-            reason=R16_REASON,
-            desiderata=("P≺X", "P≺A"),
-        ),
+        _mitigation("vfdp..", a.PUBLISH_MITIGATION, reason=R16_REASON),
         # R17 Vfd...: creating the fix is covered by F≺P, F≺X, F≺A and
         # F_i≺ExOwn (covered.py)
         carry(

@@ -44,6 +44,9 @@ So case advice gives each option a reading for each desideratum, and it compares
 
 An **open option** is a step that a participant chooses in the case's joint model.
 An event that no participant chooses, such as a public exploit, is not an open option.
+Publishing a mitigation and publishing a detection are open options: each causes its own published fact, and the fact that it is available in the same step when it was not, and neither makes the case public ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)).
+Once a mitigation is published, a later publication of a mitigation changes no state, so it is no longer an open option; the same holds for a detection.
+The other defensive facts are not open options: a mitigation or a detection that becomes available only to the participants, and a published fix, which a public patch makes once a fix is ready and the public is aware.
 The desiderata are the whole catalog: each vendor's desiderata of every theme, with each group of equivalent desiderata counted once.
 The contested $\evV_i \prec \evF_j$ is outside every scope ([Handling and Completion](handling_and_completion.md)).
 

@@ -90,7 +90,10 @@ def resolve_action(
 
     A rule that names an option is that option.  An action of ``Actions`` is the
     option :data:`~.model.ACTION_OPTIONS` gives it, except where the CS event it
-    causes has already happened (SHD-05-024).  Either is joined to no option
+    causes has already happened (SHD-05-024).  A defense option is never
+    forced, and a position holds no defensive fact, so it is the option at
+    every position: where its fact is already published, the case's joint
+    model holds no step for it (:func:`~.expectations.walk_step`).  Either is joined to no option
     where the state model forces its CS event next, whatever anyone does: the
     step happens anyway, so no judgement can say whether the rule's action
     serves it (#6676, D19; SHD-05-030).  At ``vfdP..`` the vendor becomes
@@ -125,8 +128,10 @@ def changes_state(rule: AuthoredRule, cs: CS, em: EM) -> bool:
     A CS option changes state where its event has not happened, forced next
     or not: the event moves the chance model's state either way.  An EM
     option changes state where one of its transitions from *em* leaves *em*;
-    an RM option always does.  A PEC option, and an action of ``Actions``
-    that is no option, never does.
+    an RM option always does, and so does a defense option: no pattern reads
+    a defensive fact, and a position the walk reaches holds none
+    (:func:`~.walk.walk_prefixes`).  A PEC option, and an action of
+    ``Actions`` that is no option, never does.
     """
     option = action_option(rule)
     if option is None:
@@ -137,7 +142,7 @@ def changes_state(rule: AuthoredRule, cs: CS, em: EM) -> bool:
     if machine is Machine.EM:
         moves = EM_TRANSITIONS[EM_Trigger(trigger_of(option))]
         return any(source is em and dest is not em for source, dest in moves)
-    if machine is Machine.RM:
+    if machine in (Machine.RM, Machine.DEFENSE):
         return True
     event = CS_OPTION_EVENTS[option]
     named = isinstance(rule.action, str)

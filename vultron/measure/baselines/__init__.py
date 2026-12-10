@@ -85,6 +85,7 @@ from vultron.measure.baselines.defenses import (
     Availability,
     Defense,
     Defenses,
+    defense_events,
     defenses_of,
 )
 from vultron.measure.baselines.desiderata import (
@@ -235,6 +236,7 @@ __all__ = [
     "case_state_query",
     "conditional_value",
     "count_once",
+    "defense_events",
     "defenses_of",
     "desiderata_readings",
     "desiderata_values",

@@ -126,6 +126,22 @@ def defenses_of(seen: AbstractSet[EventKind]) -> Defenses:
     return found
 
 
+def defense_events(defenses: Defenses) -> frozenset[EventKind]:
+    """The optional events a case holding *defenses* has had: the inverse
+    of :func:`defenses_of`.  A published fact has had its available fact
+    too."""
+    had: set[EventKind] = set()
+    if defenses.fix_published:
+        had.add(EventKind.FIX_PUBLISHED)
+    for defense, available, published in AVAILABILITIES:
+        held: Availability = getattr(defenses, defense.value)
+        if held is not Availability.NONE:
+            had.add(available)
+        if held is Availability.PUBLISHED:
+            had.add(published)
+    return frozenset(had)
+
+
 #: Each defense's optional events.
 DEFENSE_EVENTS: dict[Defense, frozenset[EventKind]] = {
     **{

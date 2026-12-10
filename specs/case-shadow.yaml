@@ -901,6 +901,7 @@ groups:
     kind: project
     adr:
     - ADR-0235
+    - ADR-0228
     statement: >-
       Each action rule MUST name its roles, one action and its reason, and the
       desiderata the action serves where its reason is one. Its roles are a set
@@ -908,8 +909,10 @@ groups:
       desiderata list.
     rationale: >-
       A rule always has a reason, but not every reason is a desideratum:
-      situation awareness, detection, defense and housekeeping are reasons that
-      order no events (user decision on #6676, D10 and D11). A reason that
+      situation awareness and housekeeping are reasons that order no events
+      (user decision on #6676, D10 and D11). A defense or detection rule whose
+      action publishes a mitigation or a detection causes a defensive fact
+      that desiderata order, so it names them (ADR-0228, #6910). A reason that
       names desiderata lets the expectation check test the rule against the
       goal-by-goal judgement (SHD-05-041). A rule whose reason names none is
       still a suggestion, and the check does not check it. Any role constrains
@@ -920,7 +923,9 @@ groups:
       reason, with a desideratum outside the case-advice desiderata list, and
       with a desideratum named twice, and asserts each is refused; a second
       test asserts that a rule with a reason and no desideratum is accepted,
-      and that every desideratum each authored rule names is in that list.
+      and that every desideratum each authored rule names is in that list; a
+      third asserts that each rule publishing a mitigation or a detection names
+      the desiderata its published fact serves.
     stories:
     - story_2026_106
   - id: SHD-05-005
@@ -1061,8 +1066,11 @@ groups:
       advice uses, so a second copy cannot drift from it.
     verification: >-
       A test asserts that each mapped name is an option that case advice can list,
-      that each publication member maps to `cs.public_becomes_aware`,
-      `PUBLISH_EXPLOIT_CODE` to `cs.exploit_made_public` and `CLOSE_CASE` to
+      that each publication of the vul, a fix or an exploit maps to
+      `cs.public_becomes_aware`, each publication of a mitigation to
+      `defense.publish_mitigation` and of a detection to
+      `defense.publish_detection`, `PUBLISH_EXPLOIT_CODE` to
+      `cs.exploit_made_public` and `CLOSE_CASE` to
       `rm.close`, and that no member of `Actions` used by a carried-over rule
       is missing from both the mapping and the list of actions that change no
       state.
@@ -1126,21 +1134,30 @@ groups:
     kind: project
     adr:
     - ADR-0235
+    - ADR-0228
     statement: >-
       The case shadow tool MUST treat an action at a position where the CS
-      event it causes has already happened as an action that changes no
-      state.
+      event or the defensive fact it causes has already happened as an action
+      that changes no state.
     rationale: >-
       Publication is any publication, such as an advisory, exploit details, a
       detection or a mitigation, and it is always a valid action. Only the
-      first publication causes P, and the same holds for X and A, so a later
-      publication is valid and changes no state. Calling it a misplaced rule
-      would read a valid action as an authoring error.
+      first publication of the vul causes P, and the same holds for X and A,
+      so a later publication is valid and changes no state. A published
+      mitigation or detection is a fact of its own, not P (ADR-0228): the
+      first publication of each kind causes it, whether P has happened or not,
+      and a later one of the same kind changes no state. Calling a later
+      publication a misplaced rule would read a valid action as an authoring
+      error.
     verification: >-
       A test resolves a publish-vulnerability rule at a position where P has
       happened and asserts it changes no state, not a misplaced rule, and at a
       position where P has not happened asserts that it is the
-      `cs.public_becomes_aware` option.
+      `cs.public_becomes_aware` option. Another resolves a publish-mitigation
+      rule after P to the `defense.publish_mitigation` option, and asserts
+      that once a mitigation is published the joint model holds no step for a
+      second one, the expectation check reports it as changing no state, and
+      a first detection is still a step.
     stories:
     - story_2026_106
   - id: SHD-05-026

@@ -134,11 +134,13 @@ def covered_rules() -> tuple[CoveredRule, ...]:
                 reason="Defense",
                 desiderata=("P≺X",),
             ),
+            # ... and publish a mitigation before P or an exploit: its
+            # fact, not P (ADR-0228)
             carry(
                 "...p.A",
                 a.PUBLISH_MITIGATION,
                 reason="Defense",
-                desiderata=("P≺X",),
+                desiderata=("(F∨M)≺P", "(F∨M)≺X", "(Fpub∨Mpub)≺X"),
             ),
             # R17 Vfd...: the vendor makes its fix ready
             carry(

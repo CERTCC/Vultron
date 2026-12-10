@@ -51,6 +51,7 @@ from vultron.measure.standing.desiderata import (
 from vultron.measure.standing.joint import (
     NoJointStep,
     case_prefix,
+    defense_step,
     embargo_end,
     joint_step,
     vendor_numbers,
@@ -135,6 +136,7 @@ __all__ = [
     "first_recorded",
     "desideratum_status",
     "em_options",
+    "defense_step",
     "joint_step",
     "missing_entries",
     "recorded_kind",

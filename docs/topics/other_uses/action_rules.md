@@ -50,10 +50,12 @@ The table below lists the authored action rules, which [ADR-0235](../../adr/0235
 Each rule carries over one pattern and action of the original CS rules, shown in the column "Carried over from".
 A rule that only repeats a desideratum is not in the table: [Rules the desiderata already state](#rules-the-desiderata-already-state) lists it.
 A rule can be narrowed by the vendor's report management (RM) state, the case's embargo management (EM) state, or the vendor's consent to an embargo (PEC), wherever those states change what the rule is.
-A rule names the desiderata that its reason serves, where its reason is one: situation awareness (SA), detection, and defense order no events.
+A rule names the desiderata that its reason serves, where its reason is one: situation awareness (SA) orders no events.
+A rule that publishes a mitigation or a detection names the desiderata that its published fact serves, because that publication causes the fact and not public awareness ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)).
 The Case Owner's rules that reject a proposed embargo or revision, and the rules that propose shorter terms, name the terms goal in place of desiderata: the terms check marks each such decision by its dates ([ADR-0230](../../adr/0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md)).
 A vendor's rule that declines an embargo Invite has a reason of its own, because that answer decides only whether the vendor is bound, and case advice does not score it yet.
-An action causes its case-state event only the first time, so a publication after the public is aware is still a valid action that changes no state.
+An action causes its case-state event or its defensive fact only the first time.
+So a publication of the vul after the public is aware is still a valid action that changes no state, and so is a second publication of a mitigation.
 The original rule that starts the Vulnerabilities Equities Process (VEP) of the US government is left out, because it is not a step of the protocol.
 A rule suggests an action and never forbids one.
 

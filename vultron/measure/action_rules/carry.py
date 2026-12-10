@@ -64,20 +64,25 @@ def carry(
 
 
 def split_at_p(
-    source: str, source_action: Actions, *, reason: str
+    source: str,
+    source_action: Actions,
+    *,
+    reason: str,
+    desiderata: tuple[str, ...] = (),
 ) -> tuple[AuthoredRule, AuthoredRule]:
     """The publication pair *source*, *source_action* as two rules: before P,
-    where the publication is ``cs.public_becomes_aware`` and the rule an
-    expectation, and once P has happened, where it changes no state and the
-    rule is a good practice (SHD-05-040)."""
+    where the publication is ``cs.public_becomes_aware``, the rule an
+    expectation naming *desiderata*, and once P has happened, where it
+    changes no state and the rule is a good practice (SHD-05-040)."""
     before, after = (
         carry(
             source,
             source_action,
             cs=source[:3] + public + source[4:],
             reason=reason,
+            desiderata=served,
         )
-        for public in ("p", "P")
+        for public, served in (("p", desiderata), ("P", ()))
     )
     return before, after
 

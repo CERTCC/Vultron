@@ -53,7 +53,8 @@ reference's three-valued `visibility` and its link to a case Note are built
 history (CEH-04-029 to CEH-04-034) and the check that a reference agrees with its
 sender's status (CM-34-015 to CM-34-018). The ten desiderata and their optional
 events are built (#6909, CEH-12); four of them are contested (#7281). Case advice
-and the defensive action rules (#6910) are not built yet.
+offers publishing a mitigation or a detection as an option, and the defensive
+action rules name the desiderata its fact serves (#6910, SHD-05-024).
 
 ## Rulings and Their Reasons
 
@@ -118,6 +119,12 @@ and the defensive action rules (#6910) are not built yet.
   they are met when the lesser defense never comes, and the walk holds it less
   often the sooner it ends, so closing a report never accepted gains on all four
   and case advice shows it harm-free (CEH-12-013, #7281).
+- **Publishing a mitigation or a detection is an open option; the other three
+  facts are not.** Each causes its published fact, and its available fact in the
+  same step, never P, and is offered until that fact is published. Reason: it is
+  one participant's act whose effect the facts state; a fact available only to
+  the participants and a fix published follow from other acts (ADR-0228,
+  SHD-05-024).
 - **Fix published is a fact, not a state.** Reason: a state changes the core states,
   invariants, oracle and every chance model together; #6911 weighs it later.
 

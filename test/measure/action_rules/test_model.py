@@ -38,6 +38,7 @@ from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules import (
     ACTION_OPTIONS,
     ANY_ROLE,
+    DEFENSE_OPTION_EVENTS,
     NO_STATE_ACTIONS,
     AuthoredRule,
     ConsentReading,
@@ -51,12 +52,15 @@ from vultron.measure.action_rules import (
     authored_rules,
     case_advice_desiderata,
     cs_action_pairs,
+    defense_goals,
     machine_of,
     rule_label,
     rule_number,
     trigger_of,
 )
+from vultron.measure.action_rules.carry import split_at_p
 from vultron.measure.action_rules.walk import case_positions
+from vultron.measure.baselines import EventKind
 from vultron.measure.standing import case_standing
 
 pytestmark = ACTION_RULES_GROUP
@@ -282,9 +286,6 @@ def _sourced(action: Actions) -> list[AuthoredRule]:
         Actions.TERMINATE_ANY_EXISTING_EMBARGO,
         Actions.INITIATE_EMBARGO_TERMINATION,
         Actions.MONITOR_FOR_ADDITIONAL_ATTACKS,
-        Actions.PUBLISH_DETECTION_FOR_EXPLOITS,
-        Actions.PUBLISH_DETECTION_FOR_ATTACKS,
-        Actions.PUBLICIZE_MITIGATION,
     ],
     ids=lambda a: a.name,
 )
@@ -325,18 +326,29 @@ def test_each_authored_action_is_an_option_name_or_an_actions_member() -> None:
             assert isinstance(rule.action, Actions)
 
 
+_MITIGATION_PUBLICATIONS = (
+    Actions.PUBLISH_MITIGATION,
+    Actions.PUBLICIZE_MITIGATION,
+)
+_DETECTION_PUBLICATIONS = (
+    Actions.PUBLISH_DETECTION_FOR_EXPLOITS,
+    Actions.PUBLISH_DETECTION_FOR_ATTACKS,
+)
+
+
 @pytest.mark.spec("SHD-05-019")
 def test_each_mapped_name_is_an_option_and_the_publications_map_to_p() -> None:
     for option in ACTION_OPTIONS.values():
-        assert machine_of(option) in (Machine.RM, Machine.CS, Machine.EM)
+        assert machine_of(option) in (
+            Machine.RM,
+            Machine.CS,
+            Machine.EM,
+            Machine.DEFENSE,
+        )
     publications = [
         Actions.PUBLISH_VULNERABILITY,
         Actions.PUBLISH_FIX,
-        Actions.PUBLISH_MITIGATION,
-        Actions.PUBLISH_DETECTION_FOR_EXPLOITS,
-        Actions.PUBLISH_DETECTION_FOR_ATTACKS,
         Actions.PUBLICIZE_PUBLISHED_EXPLOITS,
-        Actions.PUBLICIZE_MITIGATION,
     ]
     for action in publications:
         assert ACTION_OPTIONS[action] == "cs.public_becomes_aware"
@@ -344,6 +356,65 @@ def test_each_mapped_name_is_an_option_and_the_publications_map_to_p() -> None:
         "cs.exploit_made_public"
     )
     assert ACTION_OPTIONS[Actions.CLOSE_CASE] == "rm.close"
+
+
+@pytest.mark.spec("SHD-05-019")
+def test_each_defensive_publication_maps_to_the_option_causing_its_fact() -> (
+    None
+):
+    """Publishing a mitigation or a detection causes its own fact, never P
+    (ADR-0228, CEH-12-009)."""
+    for action in _MITIGATION_PUBLICATIONS:
+        option = ACTION_OPTIONS[action]
+        assert option == "defense.publish_mitigation"
+        assert DEFENSE_OPTION_EVENTS[option] is EventKind.MITIGATION_PUBLISHED
+    for action in _DETECTION_PUBLICATIONS:
+        option = ACTION_OPTIONS[action]
+        assert option == "defense.publish_detection"
+        assert DEFENSE_OPTION_EVENTS[option] is EventKind.DETECTION_PUBLISHED
+    for option in DEFENSE_OPTION_EVENTS:
+        assert machine_of(option) is Machine.DEFENSE
+        assert trigger_of(option) in {
+            "publish_mitigation",
+            "publish_detection",
+        }
+
+
+def test_a_defense_option_serves_each_desideratum_its_facts_are_left_of() -> (
+    None
+):
+    """A published mitigation makes a mitigation available with it
+    (CEH-12-008), so it serves both fallbacks; the fix-first desiderata
+    are in no scope (CEH-12-013)."""
+    assert defense_goals("defense.publish_mitigation") == (
+        "(F∨M)≺P",
+        "(F∨M)≺X",
+        "(F∨M)≺A",
+        "(Fpub∨Mpub)≺X",
+        "(Fpub∨Mpub)≺A",
+    )
+    assert defense_goals("defense.publish_detection") == ("Dtpub≺A",)
+    with pytest.raises(KeyError):
+        defense_goals("cs.public_becomes_aware")
+
+
+@pytest.mark.spec("SHD-05-004")
+def test_each_defensive_publication_rule_names_what_its_fact_serves() -> None:
+    """The carried rules whose action publishes a mitigation or a detection,
+    reason Defense or Detection, name the desiderata its fact serves
+    (ADR-0228)."""
+    rules = [
+        r
+        for r in authored_rules()
+        if r.carried_action
+        in (*_MITIGATION_PUBLICATIONS, *_DETECTION_PUBLICATIONS)
+    ]
+    assert len(rules) == 9
+    for rule in rules:
+        assert rule.reason.startswith(("Defense", "Detection")), rule
+        assert rule.carried_action is not None
+        served = defense_goals(ACTION_OPTIONS[rule.carried_action])
+        assert rule.desiderata == served, rule
 
 
 @pytest.mark.spec("SHD-05-019")
@@ -656,3 +727,16 @@ def test_a_coordinator_rule_matches_once_naming_the_matching_vendor() -> None:
         if rule.pattern.match(p).status is MatchStatus.MATCHED
     ]
     assert matched == [VENDOR]
+
+
+def test_a_split_at_p_names_its_desiderata_only_before_p() -> None:
+    """Once P has happened the publication changes no state, so only the
+    rule before P names what it serves (SHD-05-040)."""
+    before, after = split_at_p(
+        ".....A",
+        Actions.PUBLISH_VULNERABILITY,
+        reason="Defense",
+        desiderata=("P≺X",),
+    )
+    assert (before.pattern.cs, before.desiderata) == ("...p.A", ("P≺X",))
+    assert (after.pattern.cs, after.desiderata) == ("...P.A", ())

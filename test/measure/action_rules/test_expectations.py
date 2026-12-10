@@ -128,6 +128,55 @@ def test_each_expectation_is_checked_at_every_valid_position_it_matches() -> (
         ]
 
 
+_DEFENSIVE_PUBLICATIONS = (
+    Actions.PUBLISH_MITIGATION,
+    Actions.PUBLICIZE_MITIGATION,
+    Actions.PUBLISH_DETECTION_FOR_EXPLOITS,
+    Actions.PUBLISH_DETECTION_FOR_ATTACKS,
+)
+
+
+@pytest.mark.spec("SHD-05-041")
+def test_a_defensive_publication_is_checked_by_the_fact_it_causes() -> None:
+    """Each rule that publishes a mitigation or a detection is an
+    expectation that names desiderata, judged by the fact it causes: none
+    reads "names no desideratum" and none fails.  Each is met somewhere,
+    but the rule at an exploit with an unaware public, where the model
+    offers no optional step, and the detection-for-attacks rule, below
+    (ADR-0228)."""
+    results = expectation_results()
+    rules = [
+        r
+        for r in expectations()
+        if r.carried_action in _DEFENSIVE_PUBLICATIONS
+    ]
+    assert {r.carried_action for r in rules} == set(_DEFENSIVE_PUBLICATIONS)
+    for rule in rules:
+        mine = [r for r in results if r.rule is rule]
+        assert mine, rule
+        assert all(r.reason != NO_DESIDERATUM for r in mine), rule
+        assert all(r.outcome is not Outcome.FAILED for r in mine), rule
+        if rule.pattern.cs == "...pX.":
+            # An exploit with an unaware public requires P next, and no
+            # optional step is offered there (CEH-12-011).
+            assert {r.reason for r in mine} == {NO_JOINT_STEP}
+        elif rule.carried_action is not Actions.PUBLISH_DETECTION_FOR_ATTACKS:
+            assert any(r.outcome is Outcome.MET for r in mine), rule
+
+
+def test_a_detection_once_attacks_are_seen_meets_nothing_left_open() -> None:
+    """Dtpub ≺ A is broken once attacks are seen, so the "publish detection
+    for attacks" rule names it settled wherever it is checked."""
+    (rule,) = [
+        r
+        for r in expectations()
+        if r.carried_action is Actions.PUBLISH_DETECTION_FOR_ATTACKS
+    ]
+    assert rule.desiderata == ("Dtpub≺A",)
+    reasons = {r.reason for r in expectation_results() if r.rule is rule}
+    assert reasons == {ALL_SETTLED, NO_JOINT_STEP}
+
+
 @pytest.mark.spec("SHD-05-042")
 @pytest.mark.spec("SHD-05-043")
 def test_a_failure_that_cites_an_open_issue_passes_and_is_listed() -> None:

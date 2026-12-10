@@ -88,6 +88,7 @@ from vultron.measure.action_rules.kinds import (
 from vultron.measure.action_rules.model import (
     ACTION_OPTIONS,
     ANY_ROLE,
+    DEFENSE_OPTION_EVENTS,
     NO_STATE_ACTIONS,
     SCORED_MACHINES,
     AuthoredRule,
@@ -101,6 +102,7 @@ from vultron.measure.action_rules.model import (
     SourcePair,
     case_advice_desiderata,
     cs_action_pairs,
+    defense_goals,
     desideratum_name,
     machine_of,
     option_names,
@@ -139,6 +141,7 @@ from vultron.measure.action_rules.walk import (
 
 __all__ = [
     "ACTION_OPTIONS",
+    "DEFENSE_OPTION_EVENTS",
     "ANY_ROLE",
     "CONSENT_UNDECIDED",
     "FLAGGED",
@@ -187,6 +190,7 @@ __all__ = [
     "covered_results",
     "covered_rules",
     "cs_action_pairs",
+    "defense_goals",
     "desideratum_name",
     "distinct_keys",
     "expectation_results",
