@@ -901,6 +901,9 @@ lists every process's figure. Raise the ceiling on purpose, with a new
 measurement in its comment, when the vocabulary or a part's tests grow. To
 measure a part, collect its selection in one process and run one test:
 `uv run pytest -m "" -n 0 --budget-report <part's paths> -k <one test>`.
+The ceiling is sized for one CI part's selection, so a `--budget-report` run
+over the whole suite, which collects every part in each process, starts above
+it and fails by design: read that run's figures, not its exit status.
 
 ### A Worker Over Its Budget Releases What Tests Cache
 

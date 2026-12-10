@@ -251,7 +251,9 @@ jobs:
         # from the cgroup limits (test/support/xdist_workers.py).
         # --budget-report: the log ends with every test over the time or
         # memory budget in test/support/budgets.py, and the costliest under
-        # it; it selects nothing.
+        # it; it selects nothing. It also fails the part when a test process
+        # starts over WORKER_START_BUDGET_MIB (TB-14-015), so every part
+        # keeps it (test/support/test_worker_start_budget.py).
         run: uv run pytest -m "" -n auto --tb=short --budget-report ${{ matrix.select }}
 
   # ── Stage 1b: Linters (run in parallel with tests) ────────────────────────

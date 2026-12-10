@@ -70,7 +70,8 @@ runs those tests — `demo-integration.yml` for the first, `python-app.yml`'s
 
 Over budget (or +512 MiB peak) is a defect: make it cheap, else mark it
 `ci_only("<reason>")`, which only CI runs. Measure: `--budget-report`. Its one
-red check: a process starting over `WORKER_START_BUDGET_MIB` (TB-14-015).
+red check: a process starting over `WORKER_START_BUDGET_MIB` (TB-14-015), sized
+for one CI part, so a whole-suite run trips it by design.
 `timeout_method = "signal"`: a trip fails one test. An explicit
 `@pytest.mark.timeout(N)` wins over the tier, is a last resort, and MUST say
 why. See [pitfalls](../notes/testing-pitfalls.md) § "Each Test Fits a Time and

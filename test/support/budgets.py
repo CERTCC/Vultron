@@ -134,6 +134,8 @@ WORKER_BUDGET_MIB: Final = WORKER_MEMORY_BYTES / (1024 * 1024)
 #: leaves the highest CI worker about 140 MiB, room for a few added types
 #: and the spread between workers, and stays under every pre-#7311
 #: figure, so that regression fails every part measured before it.
+#: It is a part's ceiling: a run over the whole suite collects every
+#: part in one process, started at 889 MiB locally, and fails by design.
 #:
 #: Raise it on purpose, with a new measurement here, when the vocabulary
 #: or a part's tests grow; a rise nobody meant is the regression it is

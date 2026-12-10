@@ -19,6 +19,8 @@ process's figure and fails a run in which one exceeds
 ``WORKER_START_BUDGET_MIB``.
 """
 
+import json
+import re
 import shlex
 
 import pytest
@@ -55,6 +57,7 @@ def _run(
     *,
     lowered: bool,
     tests: str = _TESTS,
+    extra: tuple[str, ...] = (),
 ) -> pytest.RunResult:
     pytester.makepyfile(test_light=tests)
     if lowered:
@@ -67,7 +70,20 @@ def _run(
         "no:cacheprovider",
         "-n",
         workers,
+        *extra,
     )
+
+
+def _starts_reported(result: pytest.RunResult) -> dict[str, float]:
+    """Each process's starting peak as the report's list prints it."""
+    return {
+        match["process"]: float(match["peak"])
+        for match in re.finditer(
+            r"^ +(?P<peak>\d+) MiB  (?P<process>\S+ \(pid \d+\))$",
+            result.stdout.str(),
+            re.MULTILINE,
+        )
+    }
 
 
 def test_the_report_names_each_process_highest_first() -> None:
@@ -166,6 +182,66 @@ def test_a_start_over_a_lowered_ceiling_fails_the_run_naming_both(
             "ceiling, so this run fails*"
         ]
     )
+
+
+@pytest.mark.spec("TB-14-015")
+def test_a_process_start_is_its_first_test_s_not_a_later_one(
+    pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A later test starts after an earlier one's peak, so only the first
+    test's figure is what collecting the run cost the process."""
+    tests = (
+        "def test_a_heavy() -> None:\n"
+        "    block = bytearray(128 * 1024 * 1024)\n"
+        "    block[::4096] = b'x' * len(block[::4096])\n\n\n"
+        "def test_b_light() -> None:\n"
+        "    pass\n"
+    )
+    json_path = pytester.path / "b.json"
+    result = _run(
+        pytester,
+        monkeypatch,
+        "0",
+        lowered=False,
+        tests=tests,
+        extra=(f"--budget-json={json_path}",),
+    )
+    result.assert_outcomes(passed=2)
+    ((process, start),) = _starts_reported(result).items()
+    assert process.startswith("main (pid ")
+    records = {
+        r["nodeid"].rpartition("::")[2]: r
+        for r in map(json.loads, json_path.read_text().splitlines())
+    }
+    assert start < records["test_a_heavy"]["rss_peak_mib"] - 100
+
+
+@pytest.mark.spec("TB-14-015")
+def test_a_restarted_worker_reports_its_own_start(
+    pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A worker killed in its first test still delivers that start, on the
+    setup report, and its replacement, a new process, reports its own."""
+    tests = (
+        "import os\n\n\n"
+        "def test_a_kills_its_worker() -> None:\n"
+        "    os._exit(1)\n\n\n"
+        "def test_b_light() -> None:\n"
+        "    pass\n"
+    )
+    result = _run(
+        pytester,
+        monkeypatch,
+        "1",
+        lowered=False,
+        tests=tests,
+        extra=("--max-worker-restart=1",),
+    )
+    result.assert_outcomes(passed=1, failed=1)
+    starts = _starts_reported(result)
+    assert len(starts) == 2, starts
+    pids = {process.rpartition("(pid ")[2] for process in starts}
+    assert len(pids) == 2, starts
 
 
 def test_an_interrupted_run_over_the_ceiling_keeps_its_own_status(
