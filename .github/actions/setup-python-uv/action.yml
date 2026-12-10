@@ -14,9 +14,11 @@ inputs:
   uv-sync-args:
     description: >
       Arguments passed to `uv sync` (e.g. "--dev --frozen", "--dev",
-      "--no-dev").
+      "--no-dev"). The default installs the `ontology` group too, which a
+      plain `uv sync` leaves out: the tests and pyright need its `rdflib`,
+      and no deployed image may carry it (IMPLTS-06-003, ADR-0238).
     required: false
-    default: "--dev --frozen"
+    default: "--dev --group ontology --frozen"
 
 runs:
   using: composite

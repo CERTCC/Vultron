@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 from vultron.metadata.git_runner import GitRunner
+from vultron.metadata.ontology import ONTOLOGY_GROUP
 from vultron.metadata.planning.heavy_lock import under_heavy_lock
 from vultron.metadata.planning.targeted_tests.index import (
     _is_test_file,
@@ -65,11 +66,14 @@ GATE_SLOT_WAIT = 300
 
 #: The gate command: in one of the host's heavy-check slots, waiting at most
 #: :data:`GATE_SLOT_WAIT` for one, then under :data:`GATE_CEILING`, so time
-#: spent waiting for a slot is not charged to the run (#5947).
+#: spent waiting for a slot is not charged to the run (#5947).  It installs
+#: the ``ontology`` group, which a plain ``uv sync`` leaves out, so a
+#: selected ontology test imports ``rdflib`` (IMPLTS-06-003, ADR-0238).
 PYTEST_BASE = under_heavy_lock(
     (
         *GATE_CEILING,
-        *("uv", "run", "pytest", "-n", "auto", "--tb=short"),
+        *("uv", "run", "--group", ONTOLOGY_GROUP, "pytest"),
+        *("-n", "auto", "--tb=short"),
         *("-m", GATE_MARKERS),
     ),
     wait=GATE_SLOT_WAIT,

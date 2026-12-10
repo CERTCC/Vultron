@@ -330,6 +330,19 @@ _CONTAINERS: dict[PropertyValueKind, str] = {
 }
 
 
+def value_kind(declaration: VultronPropertyDeclaration) -> PropertyValueKind:
+    """The kind of each value a Vultron property holds.
+
+    A container's values are its items; any other kind is its own value
+    kind.  A set of IRIs holds IRIs, and a JSON literal holds JSON.  The
+    context document types a term by it (VM-10-010), and the ontology's
+    wire-term layer chooses a property's OWL kind by it (ADR-0238).
+    """
+    if declaration.kind in _CONTAINERS:
+        return declaration.items
+    return declaration.kind
+
+
 def _term_definition(
     name: str, declaration: VultronPropertyDeclaration
 ) -> str | dict[str, str]:
@@ -341,11 +354,10 @@ def _term_definition(
     a list, set or index map.
     """
     iri = f"vultron:{name}"
-    kind, items = declaration.kind, declaration.items
+    kind = declaration.kind
     term: dict[str, str] = {"@id": iri}
-    value_kind = items if kind in _CONTAINERS else kind
-    if value_kind in _SCALAR_TYPES:
-        term["@type"] = _SCALAR_TYPES[value_kind]
+    if (values := value_kind(declaration)) in _SCALAR_TYPES:
+        term["@type"] = _SCALAR_TYPES[values]
     if kind in _CONTAINERS:
         term["@container"] = _CONTAINERS[kind]
     return iri if len(term) == 1 else term

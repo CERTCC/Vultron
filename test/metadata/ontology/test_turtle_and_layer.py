@@ -1,0 +1,184 @@
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+"""Tests for the shared Turtle writer and layer record (ADR-0238)."""
+
+from __future__ import annotations
+
+import pytest
+from rdflib import BNode, Graph, Literal, URIRef
+from rdflib.namespace import FOAF, OWL, RDF, RDFS
+
+from vultron.metadata.ontology.layer import (
+    WRITE_COMMAND,
+    GeneratedLayer,
+    declared_terms,
+)
+from vultron.metadata.ontology.sync import build_layer_graphs
+from vultron.metadata.ontology.turtle import (
+    AS,
+    PREFIXES,
+    VULTRON,
+    new_graph,
+    render_turtle,
+)
+
+_TRIPLES = [
+    (VULTRON.Beta, RDF.type, OWL.Class),
+    (VULTRON.Alpha, RDF.type, OWL.Class),
+    (VULTRON.Alpha, RDFS.label, Literal("Alpha")),
+    (VULTRON.Alpha, RDFS.subClassOf, AS.Object),
+]
+
+
+def _graph(triples: list[tuple[URIRef, URIRef, URIRef | Literal]]) -> Graph:
+    graph = new_graph()
+    for triple in triples:
+        graph.add(triple)
+    return graph
+
+
+def _with_blank_nodes(names: list[str]) -> Graph:
+    """A subject with one blank node per name under one predicate, each
+    holding a nested blank node: the shape whose order rdflib leaves to
+    random labels."""
+    graph = new_graph()
+    for name in names:
+        outer, inner = BNode(), BNode()
+        graph.add((VULTRON.subject, VULTRON.part, outer))
+        graph.add((outer, RDFS.label, Literal(name)))
+        graph.add((outer, VULTRON.nested, inner))
+        graph.add((inner, RDFS.label, Literal(f"{name} inner")))
+    return graph
+
+
+def test_render_does_not_depend_on_insertion_order() -> None:
+    """Learning ISSUE-5776: a check that compares bytes needs text that is
+    insertion-stable, not only deterministic within one order."""
+    forward = render_turtle(_graph(_TRIPLES), header=["h"])
+    backward = render_turtle(_graph(list(reversed(_TRIPLES))), header=["h"])
+    assert forward == backward
+
+
+def test_render_does_not_depend_on_blank_node_labels() -> None:
+    first = render_turtle(_with_blank_nodes(["b", "a", "c"]), header=[])
+    second = render_turtle(_with_blank_nodes(["c", "b", "a"]), header=[])
+    assert first == second
+
+
+def test_an_empty_header_writes_no_blank_first_line() -> None:
+    assert render_turtle(_graph(_TRIPLES), header=[]).startswith("@prefix ")
+
+
+def test_render_writes_the_header_as_comments_then_the_triples() -> None:
+    text = render_turtle(_graph(_TRIPLES), header=["one", "  two", ""])
+    assert text.startswith("# one\n#   two\n#\n\n@prefix ")
+    assert text.endswith(" .\n")
+    assert not text.endswith("\n\n")
+    assert "\r" not in text
+
+
+def test_new_graph_binds_only_the_shared_prefixes() -> None:
+    """rdflib's own default prefixes are not bound, so an rdflib upgrade
+    that changes them cannot change a generated file."""
+    bound = {prefix for prefix, _ in new_graph().namespaces()}
+    assert bound == set(PREFIXES)
+
+
+def test_a_rendered_file_parses_back_to_its_triples() -> None:
+    source = _with_blank_nodes(["a", "b"])
+    source.add((VULTRON.Alpha, RDF.type, OWL.Class))
+    parsed = Graph().parse(
+        data=render_turtle(source, header=["x"]), format="turtle"
+    )
+    assert len(parsed) == len(source)
+
+
+def test_a_term_outside_the_prefixes_is_written_as_a_full_iri() -> None:
+    graph = new_graph()
+    graph.add((VULTRON.Alpha, RDFS.seeAlso, FOAF.Person))
+    text = render_turtle(graph, header=[])
+    assert f"<{FOAF.Person}>" in text
+
+
+def _layer(
+    name: str, triples: list[tuple[URIRef, URIRef, URIRef]]
+) -> GeneratedLayer:
+    return GeneratedLayer(
+        name=name,
+        title=f"Probe {name}",
+        description="A probe layer.",
+        sources=("test",),
+        build=lambda: _graph(list(triples)),
+    )
+
+
+@pytest.mark.parametrize("name", ["Wire", "wire_terms", "-wire", "wire-", ""])
+def test_a_layer_name_is_lower_case_and_hyphenated(name: str) -> None:
+    with pytest.raises(ValueError, match="lower-case"):
+        _layer(name, [])
+
+
+def test_a_layer_names_its_sources() -> None:
+    with pytest.raises(ValueError, match="names no source"):
+        GeneratedLayer(
+            name="probe",
+            title="t",
+            description="d",
+            sources=(),
+            build=new_graph,
+        )
+
+
+def test_a_layer_has_its_own_file_iri_and_ontology_header() -> None:
+    layer = _layer("probe-layer", _TRIPLES)
+    assert layer.path == "ontology/vultron-probe-layer.ttl"
+    assert str(layer.iri) == (
+        "https://certcc.github.io/Vultron/ns/ontology/probe-layer"
+    )
+    graph = layer.graph()
+    assert (layer.iri, RDF.type, OWL.Ontology) in graph
+    assert (layer.iri, RDFS.label, Literal("Probe probe-layer")) in graph
+    text = layer.render()
+    assert text.startswith(
+        f"# Generated by `{WRITE_COMMAND}` from:\n#   - test\n"
+    )
+
+
+def test_a_layer_may_not_build_its_own_ontology() -> None:
+    layer = _layer("probe", [(VULTRON.Other, RDF.type, OWL.Ontology)])
+    with pytest.raises(ValueError, match="builds its own owl:Ontology"):
+        layer.graph()
+
+
+def test_declared_terms_are_the_typed_vultron_subjects() -> None:
+    graph = _graph(_TRIPLES)
+    graph.add((AS.Note, RDF.type, OWL.Class))
+    graph.add((VULTRON.untyped, RDFS.label, Literal("named only")))
+    graph.add((BNode(), RDF.type, VULTRON.ActivityPattern))
+    assert declared_terms(graph) == {VULTRON.Alpha, VULTRON.Beta}
+
+
+def test_two_layers_may_not_declare_one_term() -> None:
+    """Every shared term is reported, not only the first (EH-07-001)."""
+    first = _layer("first", _TRIPLES)
+    second = _layer("second", _TRIPLES)
+    with pytest.raises(ValueError, match="declared by one layer") as raised:
+        build_layer_graphs((first, second))
+    message = str(raised.value)
+    assert f"{VULTRON.Alpha} by first, second" in message
+    assert f"{VULTRON.Beta} by first, second" in message
+
+
+def test_two_layers_may_not_share_a_name() -> None:
+    with pytest.raises(ValueError, match="named 'same'"):
+        build_layer_graphs((_layer("same", []), _layer("same", [])))
