@@ -46,8 +46,7 @@ from vultron.measure.action_rules import (
 from vultron.measure.advice.shifts import is_chance_option
 from vultron.measure.standing import AllowedOption, StandingRecord
 from vultron.primitives import NonEmptyString
-from vultron.shadow.dashboard.view.bands import option_label
-from vultron.shadow.dashboard.view.labels import Row, actor_label
+from vultron.shadow.dashboard.view.labels import Row, actor_label, option_label
 
 OPTION: Literal["option"] = "option"
 """The kind of an entry that is one of the participant's options."""

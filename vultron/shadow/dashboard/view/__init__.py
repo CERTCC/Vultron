@@ -82,7 +82,6 @@ from vultron.shadow.dashboard.view.bands import (
     BandView,
     band_views,
     harm_text,
-    option_label,
     size_text,
     unbanded_rows,
 )
@@ -110,6 +109,7 @@ from vultron.shadow.dashboard.view.labels import (
     RM_BADGES,
     Row,
     actor_label,
+    option_label,
 )
 from vultron.shadow.dashboard.view.marks import (
     GOALS_COLUMN,

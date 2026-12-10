@@ -37,14 +37,12 @@ from vultron.measure.advice import (
     deepest_layer,
 )
 from vultron.measure.standing import AllowedOption
-from vultron.shadow.dashboard.view.labels import Row, actor_label
+from vultron.shadow.dashboard.view.labels import (
+    Row,
+    actor_label,
+    option_label,
+)
 from vultron.shadow.dashboard.view.shades import Shade, band_legend_shades
-
-
-def option_label(option: AllowedOption) -> tuple[str, str]:
-    """*option*'s machine and its trigger in words: ``("RM", "Accept")``."""
-    machine, _, trigger = option.name.partition(".")
-    return machine.upper(), trigger.replace("_", " ").capitalize()
 
 
 def _option_cells(option: AllowedOption, names: Mapping[str, str]) -> Row:
@@ -229,7 +227,6 @@ __all__ = [
     "BandView",
     "band_views",
     "harm_text",
-    "option_label",
     "size_text",
     "unbanded_rows",
 ]

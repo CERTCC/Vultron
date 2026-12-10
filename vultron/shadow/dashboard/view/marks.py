@@ -43,9 +43,8 @@ from vultron.measure.advice.hindsight import (
 )
 from vultron.measure.history import NarrativeLine
 from vultron.measure.standing import AllowedOption
-from vultron.shadow.dashboard.view.bands import option_label
 from vultron.shadow.dashboard.view.desiderata import ordering_label
-from vultron.shadow.dashboard.view.labels import Row, actor_label
+from vultron.shadow.dashboard.view.labels import Row, actor_label, option_label
 from vultron.shadow.dashboard.view.narrative import narrative_rows
 from vultron.shadow.dashboard.view.shades import Shade, band_legend_shades
 
