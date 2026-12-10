@@ -14,7 +14,7 @@ subject: neutral
 {% include-markdown "../../includes/not_normative.md" %}
 
 This page maps each concept of the European Union (EU) Cyber Resilience Act (CRA) that touches Coordinated Vulnerability Disclosure (CVD) to its counterpart in the Vultron Protocol.
-It is for readers who need to know which Vultron role, case state or message stands for a CRA party or duty, and how close the match is.
+It is for readers who need to know which Vultron role, case state or message stands for a CRA party or obligation, and how close the match is.
 The [provisions](provisions.md) page gives the same ground provision by provision, and the [coverage differences](coverage.md) page lists the concepts with no counterpart.
 
 {% include-markdown "./_cra_sources.md" %}
@@ -41,13 +41,13 @@ Each row has four columns.
 
 ## Parties and roles
 
-A CRA party has its duties in law, for all its products.
+A CRA party has its obligations in law, for all its products.
 A Vultron [role](../glossary.md#cvd-roles-and-participants) is a position that an actor holds in one case ([§2.2 Roles](../vultron-spec/introduction.md#22-roles)).
 Thus one CRA party can hold different roles in different cases, and the CRA facts about it, such as its main establishment, are not part of any role.
 
 | CRA concept | Vultron concept | Granularity | Note |
 |---|---|---|---|
-| Manufacturer (CRA Art. 3(13)) | [Vendor](../glossary.md#cvd-roles-and-participants) | One to one | No new role. The facts that a CRA duty turns on, such as the support period and the member state of the main establishment, are not recorded ([proposal 4](proposals.md#4-a-participant-record-holds-the-facts-a-cra-duty-turns-on)). |
+| Manufacturer (CRA Art. 3(13)) | [Vendor](../glossary.md#cvd-roles-and-participants) | One to one | No new role. The facts that a CRA obligation turns on, such as the support period and the member state of the main establishment, are not recorded ([proposal 4](proposals.md#4-a-participant-record-holds-the-facts-a-cra-obligation-turns-on)). |
 | Party that substantially modifies a product (CRA Art. 22(1)) | Vendor | One to one | The CRA treats it as a manufacturer. |
 | Open-source software steward (CRA Art. 3(14), Art. 24) | Vendor, or [Coordinator](../glossary.md#cvd-roles-and-participants) | One to many | A steward that develops the product is a Vendor. A steward that supports the project without developing it fits the Coordinator role. |
 | Party that makes or maintains an integrated component (CRA Art. 13(6)) | A second Vendor in the same case | One to one | The manufacturer reports upstream through the [suggest-actor flow](../../howto/activitypub/activities/suggest_actor.md), which turns the case into a Multi-Party CVD (MPCVD) case. |
@@ -78,7 +78,7 @@ A Vultron case records events in its [case ledger](../../topics/case_lifecycle/c
 | Security updates reach users (Annex I Part II(7), (8)) | [Fix Deployed (D)](../../topics/process_models/cs/cs_model.md#the-fix-deployed-substate-d-d) | Partial | The case records D only for a deployer that is a participant. |
 | The manufacturer learns of a vulnerability (CRA Art. 13(6), (7)) | [Vendor Awareness (V)](../../topics/process_models/cs/cs_model.md#the-vendor-awareness-substate-v-v) | One to one | V is one event for each vendor. |
 | The manufacturer processes a reported vulnerability (CRA Art. 13(8)) | The vendor's Report Management states: received, valid, accepted or deferred ([RM](../../topics/process_models/rm/index.md)) | One to many | A fix can be ready only after the vendor accepted, deferred or closed its report (CSB-18-001). |
-| End of the support period (CRA Art. 3(20), 13(8)) | No match | No match | The case does not record it ([proposal 4](proposals.md#4-a-participant-record-holds-the-facts-a-cra-duty-turns-on)). |
+| End of the support period (CRA Art. 3(20), 13(8)) | No match | No match | The case does not record it ([proposal 4](proposals.md#4-a-participant-record-holds-the-facts-a-cra-obligation-turns-on)). |
 | Severe incident having an impact on the security of the product (CRA Art. 14(3), (5)) | No match | No match | A security incident of the manufacturer is not an event of a vulnerability case. |
 
 ---
@@ -106,10 +106,10 @@ The CRA restricts how a CSIRT passes a notification on to other CSIRTs, and it l
 | CRA concept | Vultron concept | Granularity | Note |
 |---|---|---|---|
 | Delay publication until users could apply the patch (Annex I Part II(4)) | An embargo that ends with the cause `FIX_DEPLOYED` ([Early Termination](../../topics/process_models/em/early_termination.md#recording-why-an-embargo-ended)) | One to one | The CRA allows the delay only in duly justified cases. |
-| Diagnose and fix before details reach third parties or the public (CRA recital 76) | An embargo that starts before public awareness and ends on its own terms | One to one | The CRA neither requires nor forbids an embargo. The recital states an expectation, not a duty. |
+| Diagnose and fix before details reach third parties or the public (CRA recital 76) | An embargo that starts before public awareness and ends on its own terms | One to one | The CRA neither requires nor forbids an embargo. A recital explains the provisions and binds no one. |
 | The CSIRT delays passing a notification on until the CVD parties consent to disclosure (CRA Art. 16(6); Delegated Regulation 2026/881 Art. 3(d)) | The end of the case's embargo | Partial | The delay concerns other CSIRTs, not the public. The embargo ends after attacks are observed (VP-09-003), and the CRA delay can last longer. |
 | The manufacturer's stated sensitivity of the information (CRA Art. 14(2)(b)), and handling restrictions such as the Traffic Light Protocol (TLP) and the Permissible Actions Protocol (PAP) (Delegated Regulation 2026/881 Art. 3) | The embargo, as a restriction on sharing among signatories | Partial | Vultron has no TLP or PAP labels. Concern [#5133](https://github.com/CERTCC/Vultron/issues/5133){:target="_blank"} tracks whether and how TLP labels could appear, and nothing tracks PAP. |
-| A mandatory report during an embargo (CRA Art. 14(1)) | No match | No match | A reporting duty in law does not change the embargo ([proposal 1](proposals.md#1-a-report-the-law-requires-leaves-the-embargo-unchanged)). |
+| A mandatory report during an embargo (CRA Art. 14(1)) | No match | No match | A reporting obligation in law does not change the embargo ([proposal 1](proposals.md#1-a-report-the-law-requires-leaves-the-embargo-unchanged)). |
 
 ---
 
@@ -117,7 +117,7 @@ The CRA restricts how a CSIRT passes a notification on to other CSIRTs, and it l
 
 | Principle | Statement |
 |---|---|
-| Parties | A CRA party has duties for all its products, and a Vultron role is a position in one case. No new role is needed. |
+| Parties | A CRA party has obligations for all its products, and a Vultron role is a position in one case. No new role is needed. |
 | Clocks | The CRA counts from the vendor's awareness and from availability, so a CRA interval reads the vendor's claimed time, not a commit stamp. |
 | Fixes and mitigations | The CRA counts a fix or a mitigation, and Vultron is adding mitigation available as a case fact. |
 | Reports | A CRA report goes to an authority outside the case, and no Vultron message carries it. |
@@ -125,7 +125,7 @@ The CRA restricts how a CSIRT passes a notification on to other CSIRTs, and it l
 
 ## Further reading
 
-- [EU Cyber Resilience Act and Vultron](overview.md) — how a CRA duty relates to a Vultron case.
+- [EU Cyber Resilience Act and Vultron](overview.md) — how a CRA obligation relates to a Vultron case.
 - [How Vultron Addresses Each Provision](provisions.md) — each CVD-related provision, and what a participant does about it.
 - [Coverage differences](coverage.md) — concepts that only the CRA or only Vultron has.
 - [CSAF 2.1 Concept Mapping](../csaf_crosswalk/concept_mapping.md) — the same kind of mapping for the Common Security Advisory Framework (CSAF).

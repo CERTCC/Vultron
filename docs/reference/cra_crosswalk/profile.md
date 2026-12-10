@@ -1,8 +1,8 @@
 ---
 description: >
   The EU Cyber Resilience Act (CRA) as a profile over Vultron's desiderata
-  and timing measures: each entry's scope, strength, time limit, clock and
-  verdict, and the CRA duties a case cannot show.
+  and timing measures: each entry's scope, legal force, time limit, clock and
+  verdict, and the CRA obligations a case cannot show.
 stakeholder_type: [cvd-practitioner, process-researcher]
 level: 400
 page_type: reference
@@ -14,17 +14,17 @@ subject: neutral
 {% include-markdown "../../includes/not_normative.md" %}
 
 This page states the European Union (EU) Cyber Resilience Act (CRA) as a duty profile over Vultron's desiderata and timing measures.
-It is for readers who want to read a Vultron case against the CRA: which of its events a CRA duty orders or limits, and what the case shows about each duty.
-Each entry names a desideratum or a measure in words, and it gives its scope, its strength, its time limit, the clock it reads and its verdict.
+It is for readers who want to read a Vultron case against the CRA: which of its events a CRA obligation orders or limits, and what the case shows about each obligation.
+Each entry names a desideratum or a measure in words, and it gives its scope, the legal force of the text it rests on, its time limit, the clock it reads and its verdict.
 [What Makes a Case Go Well](../../topics/measuring_cvd/what_makes_a_case_go_well.md) explains desiderata, and [Margins and Intervals](../../topics/measuring_cvd/margins_and_intervals.md) explains timing measures and clocks.
 
 {% include-markdown "./_cra_sources.md" %}
 
 !!! warning "A verdict is not a finding of compliance"
 
-    A verdict means that the evidence in a case is consistent with a CRA duty, or is not.
+    A verdict means that the evidence in a case is consistent with a CRA obligation, or is not.
     It does not mean that a manufacturer is compliant.
-    A case records only what its participants report, and many CRA duties are met outside any case.
+    A case records only what its participants report, and many CRA obligations are met outside any case.
 
 ---
 
@@ -43,7 +43,7 @@ Each entry has six parts:
 |---|---|
 | Entry | The desideratum or the measure, in words. |
 | Scope | The interval or ordering it reads, the role it applies to, and the conditions under which it applies. |
-| Strength | A **duty**, when the text that states the entry's rule is an article or an annex of the CRA, or an **expectation**, when that text is a recital. |
+| Legal force | The legal force of the text the entry rests on: a **binding provision** (an article or an annex of the CRA or of Delegated Regulation 2026/881), a **recital** (it explains the provisions and binds no one), or **Commission guidance** (the Commission's reading, which does not bind). When the link between that text and the Vultron measure is this crosswalk's own reading, the entry says so. |
 | Limit | The time limit on the interval, or none for an ordering. |
 | Clock | The time the entry reads: the claimed time that a participant puts on its own report, the commit stamp of the [CASE_MANAGER](../glossary.md#cvd-roles-and-participants), or the order of the case ledger ([Which clock to use](../../topics/measuring_cvd/margins_and_intervals.md#which-clock-to-use)). |
 | Verdict | **Met**, **missed**, **open** (not decided yet), **does not apply** (the entry's start never happened), or **unknown** (the case cannot say, for example because a time is missing). An entry that needs an event the case does not record gives **no verdict**. |
@@ -52,23 +52,23 @@ An entry with no verdict names the event it needs, and it links to the proposal 
 
 ---
 
-## Reporting duties
+## Reporting obligations
 
 These entries apply to a [Vendor](../glossary.md#cvd-roles-and-participants) that is a CRA manufacturer, for an actively exploited vulnerability in its product.
 They start at the vendor's awareness of [Attacks Observed (A)](../../topics/process_models/cs/cs_model.md#the-attacks-observed-substate-a-a).
 The case reads that awareness from the claimed time on the vendor's own report of A, because the CRA clock runs from the vendor's awareness (CRA Art. 14(2); *(guidance)* Guidance ¶213–214), not from the first report of attacks by any participant.
 No case records the reports themselves, so none of these entries gives a verdict ([proposal 3](proposals.md#3-a-case-records-the-reports-a-vendor-sends-to-authorities)).
 
-| Entry | Scope | Strength | Limit | Clock | Verdict |
+| Entry | Scope | Legal force | Limit | Clock | Verdict |
 |---|---|---|---|---|---|
-| The vendor sends an early warning soon after it learns that attackers exploit the vulnerability | From the vendor's awareness of attacks to its early warning to the coordinating Computer Security Incident Response Team (CSIRT) and ENISA. Applies when the vendor reports attacks on its product and became aware on or after 11 September 2026 (CRA Art. 71(2); *(guidance)* Guidance ¶217). | Duty, CRA Art. 14(2)(a) | 24 hours | Claimed times of the vendor | No verdict: the early warning is not a case event ([proposal 3](proposals.md#3-a-case-records-the-reports-a-vendor-sends-to-authorities)). |
-| The vendor sends a notification soon after it learns that attackers exploit the vulnerability | From the vendor's awareness of attacks to its notification. Same conditions. | Duty, CRA Art. 14(2)(b) | 72 hours | Claimed times of the vendor | No verdict: the notification is not a case event ([proposal 3](proposals.md#3-a-case-records-the-reports-a-vendor-sends-to-authorities)). |
-| The vendor sends a final report soon after a fix or a mitigation is available | From the first of the vendor's [Fix Readiness (F)](../../topics/process_models/cs/cs_model.md#the-fix-readiness-substate-f-f) and mitigation available to its final report. The start is never earlier than the vendor's awareness of attacks. Same conditions. | Duty, CRA Art. 14(2)(c) | 14 days | Claimed times of the vendor | No verdict: the final report is not a case event ([proposal 3](proposals.md#3-a-case-records-the-reports-a-vendor-sends-to-authorities)). Mitigation available is not a case event yet either: [ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md) makes it a case fact, and issue [#6908](https://github.com/CERTCC/Vultron/issues/6908){:target="_blank"} builds it. |
-| The vendor informs the impacted users of the vulnerability and of the mitigations they can apply | No ordering or limit over case events states it. Applies once the case records attacks. | Duty, CRA Art. 14(8) | None | — | No verdict: a warning to some users only is not a case event, because the case records [Public Awareness (P)](../../topics/process_models/cs/cs_model.md#the-public-awareness-substate-p-p) once for every user. No proposal records it, because the vendor informs its users outside any case. |
+| The vendor sends an early warning soon after it learns that attackers exploit the vulnerability | From the vendor's awareness of attacks to its early warning to the coordinating Computer Security Incident Response Team (CSIRT) and ENISA. Applies when the vendor reports attacks on its product and became aware on or after 11 September 2026 (CRA Art. 71(2); *(guidance)* Guidance ¶217). | Binding provision, CRA Art. 14(2)(a). When the vendor becomes aware: Commission guidance ¶213–214 | 24 hours | Claimed times of the vendor | No verdict: the early warning is not a case event ([proposal 3](proposals.md#3-a-case-records-the-reports-a-vendor-sends-to-authorities)). |
+| The vendor sends a notification soon after it learns that attackers exploit the vulnerability | From the vendor's awareness of attacks to its notification. Same conditions. | Binding provision, CRA Art. 14(2)(b). When the vendor becomes aware: Commission guidance ¶213–214 | 72 hours | Claimed times of the vendor | No verdict: the notification is not a case event ([proposal 3](proposals.md#3-a-case-records-the-reports-a-vendor-sends-to-authorities)). |
+| The vendor sends a final report soon after a fix or a mitigation is available | From the first of the vendor's [Fix Readiness (F)](../../topics/process_models/cs/cs_model.md#the-fix-readiness-substate-f-f) and mitigation available to its final report. The start is never earlier than the vendor's awareness of attacks. Same conditions. | Binding provision, CRA Art. 14(2)(c). The start when the fix came before the vendor's awareness is this crosswalk's reading (below) | 14 days | Claimed times of the vendor | No verdict: the final report is not a case event ([proposal 3](proposals.md#3-a-case-records-the-reports-a-vendor-sends-to-authorities)). Mitigation available is not a case event yet either: [ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md) makes it a case fact, and issue [#6908](https://github.com/CERTCC/Vultron/issues/6908){:target="_blank"} builds it. |
+| The vendor informs the impacted users of the vulnerability and of the mitigations they can apply | No ordering or limit over case events states it. Applies once the case records attacks. | Binding provision, CRA Art. 14(8). Commission guidance ¶220–221: informing users need not mean public disclosure | None | — | No verdict: a warning to some users only is not a case event, because the case records [Public Awareness (P)](../../topics/process_models/cs/cs_model.md#the-public-awareness-substate-p-p) once for every user. No proposal records it, because the vendor informs its users outside any case. |
 
 The final report raises a question of reading.
 A fix can be ready more than 14 days before the vendor learns of attacks.
-A literal reading then puts the deadline before the vendor's duty to report existed.
+A literal reading then puts the deadline before the vendor's obligation to report existed.
 No source read for this crosswalk addresses the case.
 This profile starts the 14 days at the later of the fix and the vendor's awareness of attacks, so the final report is due 14 days after the vendor becomes aware.
 A CVD program that reads the text otherwise can set another start.
@@ -82,34 +82,34 @@ They apply to a Vendor that is a CRA manufacturer.
 
 CRA recital 76 expects a CVD policy to let the manufacturer "diagnose and remedy" a vulnerability "before detailed vulnerability information is disclosed to third parties or to the public".
 That is what an embargo does.
-The CRA does not require an embargo, so the entries that rest on recital 76 are expectations, not duties.
+The CRA does not require an embargo, and a recital binds no one, so a miss on these entries breaks no CRA obligation.
 
-| Entry | Scope | Strength | Limit | Clock | Verdict |
+| Entry | Scope | Legal force | Limit | Clock | Verdict |
 |---|---|---|---|---|---|
-| The vendor accepts the report before its fix is ready | The desideratum "acceptance before a fix" for this vendor ([Handling and Completion](../../topics/measuring_cvd/handling_and_completion.md#acceptance-before-a-fix)). | Duty, CRA Art. 13(8): procedures to process and fix reported vulnerabilities | None | Ledger order | Met when the vendor accepts the report before its fix is ready. Missed when it deferred or closed the report first, which the protocol allows (CSB-18-001). |
-| The vendor's fix is ready before the public learns of the vulnerability | The desideratum of the Defense theme for this vendor ([Defense Ready Before Exposure](../../topics/measuring_cvd/defense_before_exposure.md)). | Expectation, CRA recital 76 | None | Ledger order | Met when the vendor's fix is ready before Public Awareness. Missed when the public learns first. The case records Public Awareness once, so a disclosure by any party misses it. |
-| An embargo starts before the public learns of the vulnerability | The desideratum of the Embargo theme ([An embargo before public awareness](../../topics/measuring_cvd/embargo_desiderata.md#an-embargo-before-public-awareness)). | Expectation, CRA recital 76 | None | Ledger order | Met when an embargo starts before Public Awareness. Missed when the public learns first. |
-| An embargo ends on its own terms before the public learns of the vulnerability | The desideratum of the Embargo theme ([An embargo that ends on its own terms](../../topics/measuring_cvd/embargo_desiderata.md#an-embargo-that-ends-on-its-own-terms)). An end on its own terms is an end at the end time, or an early end because fixes are ready or deployed. | Expectation, CRA recital 76 | None | Ledger order | Met when the embargo ends on its own terms before Public Awareness. Missed when a threat signal ends it, or when it ends early for another reason. |
-| The vendor's fix is ready before an embargo ends on its own terms | The desideratum of the Embargo theme ([Every vendor's fix before the embargo ends on its own terms](../../topics/measuring_cvd/embargo_desiderata.md#every-vendors-fix-before-the-embargo-ends-on-its-own-terms)). Applies once the case records an end on its own terms. | Expectation, CRA recital 76 | None | Ledger order | Met when the vendor's fix is ready first. Missed when it is not, so an early end at a quorum of vendors misses once for each vendor without a fix. |
+| The vendor accepts the report before its fix is ready | The desideratum "acceptance before a fix" for this vendor ([Handling and Completion](../../topics/measuring_cvd/handling_and_completion.md#acceptance-before-a-fix)). | Binding provision, CRA Art. 13(8): procedures to process and fix reported vulnerabilities. That the procedures accept a report before fixing it is this crosswalk's reading | None | Ledger order | Met when the vendor accepts the report before its fix is ready. Missed when it deferred or closed the report first, which the protocol allows (CSB-18-001). |
+| The vendor's fix is ready before the public learns of the vulnerability | The desideratum of the Defense theme for this vendor ([Defense Ready Before Exposure](../../topics/measuring_cvd/defense_before_exposure.md)). | Recital, CRA recital 76. This crosswalk's reading, below | None | Ledger order | Met when the vendor's fix is ready before Public Awareness. Missed when the public learns first. The case records Public Awareness once, so a disclosure by any party misses it. |
+| An embargo starts before the public learns of the vulnerability | The desideratum of the Embargo theme ([An embargo before public awareness](../../topics/measuring_cvd/embargo_desiderata.md#an-embargo-before-public-awareness)). | Recital, CRA recital 76 | None | Ledger order | Met when an embargo starts before Public Awareness. Missed when the public learns first. |
+| An embargo ends on its own terms before the public learns of the vulnerability | The desideratum of the Embargo theme ([An embargo that ends on its own terms](../../topics/measuring_cvd/embargo_desiderata.md#an-embargo-that-ends-on-its-own-terms)). An end on its own terms is an end at the end time, or an early end because fixes are ready or deployed. | Recital, CRA recital 76 | None | Ledger order | Met when the embargo ends on its own terms before Public Awareness. Missed when a threat signal ends it, or when it ends early for another reason. |
+| The vendor's fix is ready before an embargo ends on its own terms | The desideratum of the Embargo theme ([Every vendor's fix before the embargo ends on its own terms](../../topics/measuring_cvd/embargo_desiderata.md#every-vendors-fix-before-the-embargo-ends-on-its-own-terms)). Applies once the case records an end on its own terms. | Recital, CRA recital 76 | None | Ledger order | Met when the vendor's fix is ready first. Missed when it is not, so an early end at a quorum of vendors misses once for each vendor without a fix. |
 
-The strength of the fix entry is a reading of this crosswalk.
-Annex I Part II(4) has the manufacturer publish once its update exists, which orders a publication after the fix, not the fix before public awareness.
-Recital 76 states the ordering.
+The fix entry rests on this crosswalk's reading.
+Annex I Part II(4), a binding provision, has the manufacturer publish once its update exists, which orders a publication after the fix, not the fix before public awareness.
+Recital 76 states the ordering, so the entry cites the recital.
 
 ---
 
-## Duties with no number
+## Obligations with no number
 
-Several CRA duties limit an interval that a case records, but they state the limit only as "without delay" or "without undue delay".
+Several CRA obligations limit an interval that a case records, but they state the limit only as "without delay" or "without undue delay".
 The CRA profile does not invent numbers, so it has no entry for them.
 A CVD program that sets its own number can state it in a profile of its own.
 
-| Duty | Measure that a program's limit would read | Clock |
+| Obligation | Measure that a program's limit would read | Clock |
 |---|---|---|
 | Fix vulnerabilities without delay (Annex I Part II(2)) | The time to fix: from the vendor's [Vendor Awareness (V)](../../topics/process_models/cs/cs_model.md#the-vendor-awareness-substate-v-v) to its Fix Readiness ([Defense timing](../../topics/measuring_cvd/defense_before_exposure.md#timing)). | Claimed times of the vendor, because both ends are its own |
 | Publish once the update is available (Annex I Part II(4)) | From the vendor's Fix Readiness to the publication of the fix, as an upper limit. Fix published is a planned case fact ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)), and Public Awareness stands in until it is built. The CRA allows a duly justified delay until users could apply the patch, and the case does not record the justification. | Commit stamps, because the two ends come from different senders |
 | Disseminate updates without delay (Annex I Part II(8)) | The time to deploy: from the first Fix Readiness of any vendor to the [Fix Deployed (D)](../../topics/process_models/cs/cs_model.md#the-fix-deployed-substate-d-d) of each deployer that is a participant. The case does not record which vendor's fix a deployer deployed. | Commit stamps |
-| A CSIRT informs the manufacturer of a third-party report without undue delay (CRA Art. 15(4)) | From the Coordinator's receipt of the report to the vendor's Vendor Awareness. When the Coordinator is the [Case Owner](../glossary.md#cvd-roles-and-participants), its receipt is stamped at case creation ([What a Case Records](../../topics/measuring_cvd/what_a_case_records.md#statuses-seated-at-case-creation)). The case does not record whether a Coordinator is a CSIRT designated as coordinator ([proposal 4](proposals.md#4-a-participant-record-holds-the-facts-a-cra-duty-turns-on)). | Commit stamps, because the two ends come from different participants |
+| A CSIRT informs the manufacturer of a third-party report without undue delay (CRA Art. 15(4)) | From the Coordinator's receipt of the report to the vendor's Vendor Awareness. When the Coordinator is the [Case Owner](../glossary.md#cvd-roles-and-participants), its receipt is stamped at case creation ([What a Case Records](../../topics/measuring_cvd/what_a_case_records.md#statuses-seated-at-case-creation)). The case does not record whether a Coordinator is a CSIRT designated as coordinator ([proposal 4](proposals.md#4-a-participant-record-holds-the-facts-a-cra-obligation-turns-on)). | Commit stamps, because the two ends come from different participants |
 
 Vultron's desiderata reward any time between a fix and public awareness: the longer the warning, the better.
 An upper limit on the time to publication adds what the desiderata do not hold.
@@ -119,20 +119,20 @@ A publication long after the fix meets the desideratum "a fix is ready before th
 
 ## Conditions the case does not record
 
-Several CRA duties apply only under conditions that no case records:
+Several CRA obligations apply only under conditions that no case records:
 
 - the vendor is a CRA manufacturer, or an open-source software steward involved in development (CRA Art. 24(3));
 - for Annex I Part II, the product was placed on the market from 11 December 2027, or was substantially modified since (CRA Art. 69(2));
 - for Annex I Part II, the product is in its support period (CRA Art. 13(8)).
 
-Each entry applies to every vendor until the case can record these facts ([proposal 4](proposals.md#4-a-participant-record-holds-the-facts-a-cra-duty-turns-on)).
+Each entry applies to every vendor until the case can record these facts ([proposal 4](proposals.md#4-a-participant-record-holds-the-facts-a-cra-obligation-turns-on)).
 A reader who knows that a condition does not hold sets the entry aside by hand.
 
 ---
 
 ## What the profile does not hold
 
-Some CRA duties need events that no case records, and no proposal would record them in a case:
+Some CRA obligations need events that no case records, and no proposal would record them in a case:
 
 - A severe incident, and the reports about it (CRA Art. 14(3)–(5)).
 - A report upstream to the maker of an integrated component (CRA Art. 13(6)), because the case does not record which vendor's product integrates another's.
@@ -141,10 +141,10 @@ Some CRA duties need events that no case records, and no proposal would record t
 Some measures of the case have no CRA counterpart:
 
 - Every ordering against observed attacks, such as "a fix is ready before attacks start". By the time a vendor must report, attacks have happened, so these orderings are already decided.
-- Every ordering against a public exploit. A public exploit with no attacks starts no CRA duty, because reporting turns on "reliable evidence that a malicious actor has exploited it" (CRA Art. 3(42)).
+- Every ordering against a public exploit. A public exploit with no attacks starts no CRA obligation, because reporting turns on "reliable evidence that a malicious actor has exploited it" (CRA Art. 3(42)).
 - The embargo measures: Invites answered before their deadline, few revisions, terms marks, decision latency, and the 24-hour allowance after which an embargo outlives a threat signal ([Embargo path preferences](../../topics/measuring_cvd/embargo_desiderata.md#path-preferences)).
   A report to an authority does not change the embargo ([proposal 1](proposals.md#1-a-report-the-law-requires-leaves-the-embargo-unchanged)).
-- Case duration, and the time a case stays open after disclosure. CRA duties outlive the case.
+- Case duration, and the time a case stays open after disclosure. CRA obligations outlive the case.
 
 ---
 
@@ -152,13 +152,13 @@ Some measures of the case have no CRA counterpart:
 
 A profile verdict and a [chance baseline](../../topics/measuring_cvd/judging_against_chance.md) answer different questions.
 A chance baseline asks how much skill a case shows.
-A profile asks whether the evidence is consistent with a duty.
-A case can meet every CRA duty and show little skill, and a case can show much skill and miss a deadline.
+A profile asks whether the evidence is consistent with an obligation.
+A case can meet every CRA obligation and show little skill, and a case can show much skill and miss a deadline.
 
 A profile also sits beside [case advice](../../topics/other_uses/action_rules.md), not inside it.
 An action rule names a possibility for a participant: an action it may take from a position in the case.
-A CRA duty names an obligation.
-Issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} builds the profile as its own set of entries, so the duties do not become advice.
+A CRA obligation names an obligation.
+Issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} builds the profile as its own set of entries, so the obligations do not become advice.
 
 ---
 

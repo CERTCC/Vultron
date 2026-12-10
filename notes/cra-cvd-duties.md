@@ -470,10 +470,16 @@ they file are Ideas under Epic #7268.
   The desiderata keep rewarding any positive margin. The CRA gives no number, and the
   CRA profile invents none (#7248), so it has no entry; a program states its limit in
   a profile of its own.
-- **"Fix before public" is an expectation, from recital 76.** Annex I Part II(4) orders
-  a publication after the fix, not the fix before public awareness, and P is one
-  case-wide event that any party can cause. An entry's strength follows the text that
-  states its rule. Queued for the maintainer in the #7226 PR; #7267 labels it a duty.
+- **An entry's legal force uses CRA terms: binding provision, recital, or Commission
+  guidance.** A binding provision is an article or annex of the CRA or of DR 2026/881;
+  a recital explains and binds no one; guidance is the Commission's reading. Reason
+  (maintainer, 2026-12-10): "it'd be better to use terms that folks who understand the
+  CRA would understand and be familiar with". It replaces the earlier "duty" and
+  "expectation", which no CRA text uses; prose says "obligation", the CRA's word.
+- **"Fix before public" rests on recital 76.** Annex I Part II(4) orders a publication
+  after the fix, not the fix before public awareness, and P is one case-wide event that
+  any party can cause, so the entry cites the recital and says the link is the
+  crosswalk's reading. Queued for the maintainer in the #7226 PR; #7267 cites point (4).
 - **I-55: CRA duties sit beside case advice, as a profile.** An action rule names a
   possibility; the profile (#7248) holds obligations.
 - **Stewards: Vendor or Coordinator.** I-1 maps a steward to `VENDOR`; the pages

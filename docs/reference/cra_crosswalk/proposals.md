@@ -25,11 +25,11 @@ Each one is an Idea issue under Epic [#7268](https://github.com/CERTCC/Vultron/i
 ## Context
 
 Vultron coordinates a vulnerability case among its participants, and it controls which change each participant may make.
-The CRA puts duties on the manufacturer of a product, and it has the manufacturer report to authorities that are not in the case.
+The CRA puts obligations on the manufacturer of a product, and it has the manufacturer report to authorities that are not in the case.
 The [overview](overview.md) explains how the two relate, and the [provisions](provisions.md) page takes each CRA provision in turn.
 
-Most CRA duties that touch CVD are already served by a case: the vendor receives a report, validates it, makes a fix ready, and publishes once the embargo ends.
-The gaps are at the edge of the case: the reports to authorities, the facts about a party that a duty turns on, and an embargo that meets a reporting duty.
+Most CRA obligations that touch CVD are already served by a case: the vendor receives a report, validates it, makes a fix ready, and publishes once the embargo ends.
+The gaps are at the edge of the case: the reports to authorities, the facts about a party that an obligation turns on, and an embargo that meets a reporting obligation.
 The proposals below come from those gaps.
 
 ---
@@ -53,13 +53,13 @@ Neither names a party outside the case.
 The same page names regulatory regimes that require sharing with such agencies as a reason a participant might seem untrustworthy.
 
 **Proposed change.**
-Vultron could state that a reporting duty in law does not change the embargo of a case.
+Vultron could state that a reporting obligation in law does not change the embargo of a case.
 The report follows the rules of the regulation that requires it: it is not a breach of the embargo, and it does not end the embargo.
 A CSIRT or ENISA that joins the case, for example as an [Observer](../glossary.md#cvd-roles-and-participants), is a participant, and the [embargo consent](../../topics/behavior_logic/use-cases/embargo-lifecycle.md) rules bind it like any other participant.
 The embargo pages could then say how a participant invites an authority, and that an authority that joins agrees to the embargo before it receives the case content (CM-10-004).
 
 **Benefit.**
-A vendor under the CRA can join an embargo and meet its reporting duty at the same time.
+A vendor under the CRA can join an embargo and meet its reporting obligation at the same time.
 The other participants know in advance that a CRA report is not a leak, and they can plan for it.
 
 **If nothing changes.**
@@ -101,7 +101,7 @@ So no measure can say whether a case's reports met their deadlines.
 
 **Evidence.**
 No requirement in the Vultron specification and no code in the reference implementation tracks a deadline for a report to an authority.
-The [CRA profile](profile.md#reporting-duties) has an entry for each of the three reports, and none can be judged.
+The [CRA profile](profile.md#reporting-obligations) has an entry for each of the three reports, and none can be judged.
 Issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} builds the profile with a check of an interval against a limit, so only the end events are missing.
 
 **Proposed change.**
@@ -118,13 +118,13 @@ A participant that sees the record also knows that the authority has the informa
 The vendor tracks the deadlines outside the case, and the profile leaves the reporting entries unjudged.
 Tracked by [#7271](https://github.com/CERTCC/Vultron/issues/7271){:target="_blank"}.
 
-### 4. A participant record holds the facts a CRA duty turns on
+### 4. A participant record holds the facts a CRA obligation turns on
 
 **Problem.**
-A CRA duty depends on facts about a party that a case does not record.
-The handling duties last for the support period of the product (CRA Art. 13(8)).
+A CRA obligation depends on facts about a party that a case does not record.
+The handling obligations last for the support period of the product (CRA Art. 13(8)).
 The member state of the manufacturer's main establishment decides which CSIRT receives its reports (CRA Art. 14(7)).
-The kind of party, such as a manufacturer, a steward or a CSIRT designated as coordinator, decides which duties apply to it.
+The kind of party, such as a manufacturer, a steward or a CSIRT designated as coordinator, decides which obligations apply to it.
 
 **Evidence.**
 The [CRA profile](profile.md) cannot tell when a handling entry does not apply, and it cannot tell which Coordinator is a designated CSIRT.
@@ -136,7 +136,7 @@ Vultron could let a participant state these facts on its own participant record:
 The participant authors the facts, and the other participants read them as its claims.
 
 **Benefit.**
-The profile can say "does not apply" for a product past its support period, and it can find the coordination duties of a designated CSIRT.
+The profile can say "does not apply" for a product past its support period, and it can find the coordination obligations of a designated CSIRT.
 A notice to an authority, as in proposal 2, can name the right CSIRT.
 
 **If nothing changes.**
@@ -166,8 +166,8 @@ The comparison found these gaps too, and other work already covers them:
 | Gap | Where it is decided or tracked |
 |---|---|
 | The CRA counts a mitigation as well as a fix (CRA Art. 14(2)(c); Delegated Regulation 2026/881 Art. 3(a)), and the case records only Fix Readiness. | [ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md) makes mitigation available and fix published into case facts, read from tagged case references. Issues [#6908](https://github.com/CERTCC/Vultron/issues/6908){:target="_blank"} and [#6909](https://github.com/CERTCC/Vultron/issues/6909){:target="_blank"} build them. |
-| The CRA has a vendor publish once its update exists, which puts an upper limit on the time from a fix to publication, and the desiderata reward any time. | The CRA gives no number, so the [CRA profile](profile.md#duties-with-no-number) has no entry for it, and a CVD program states its own limit in a profile of its own. Issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} builds profiles with upper limits. |
-| CRA duties look like action rules, but they are obligations, not possibilities. | Issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} builds the profile beside case advice, not inside it. |
+| The CRA has a vendor publish once its update exists, which puts an upper limit on the time from a fix to publication, and the desiderata reward any time. | The CRA gives no number, so the [CRA profile](profile.md#obligations-with-no-number) has no entry for it, and a CVD program states its own limit in a profile of its own. Issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} builds profiles with upper limits. |
+| CRA obligations look like action rules, but they are obligations, not possibilities. | Issue [#7248](https://github.com/CERTCC/Vultron/issues/7248){:target="_blank"} builds the profile beside case advice, not inside it. |
 | The CRA allows a fix for the latest version only (CRA Art. 13(10)), and Fix Readiness is one event for each vendor. | Concern [#5140](https://github.com/CERTCC/Vultron/issues/5140){:target="_blank"} tracks fix tracking for each product. |
 | The CRA names the Traffic Light Protocol (TLP) and the Permissible Actions Protocol (PAP) as handling restrictions (Delegated Regulation 2026/881 Art. 3). | Concern [#5133](https://github.com/CERTCC/Vultron/issues/5133){:target="_blank"} tracks whether and how TLP labels could appear in Vultron, and nothing tracks PAP. |
 
@@ -175,7 +175,7 @@ The comparison found these gaps too, and other work already covers them:
 
 ## Further reading
 
-- [EU Cyber Resilience Act and Vultron](overview.md) — how a CRA duty relates to a Vultron case.
+- [EU Cyber Resilience Act and Vultron](overview.md) — how a CRA obligation relates to a Vultron case.
 - [Conclusions](conclusion.md) — what the comparison shows, and the issues that track the follow-up work.
 - [CRA profile](profile.md) — the entries that these proposals would let a case judge.
 - [How Vultron Addresses Each Provision](provisions.md) — each CVD-related provision, and what a participant does about it.

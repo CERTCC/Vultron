@@ -24,22 +24,22 @@ The [overview](overview.md), the [provisions](provisions.md), the [concept mappi
 ## What the comparison shows
 
 The CRA and Vultron describe the same events from different places.
-The CRA puts each duty on one party, most often the manufacturer, and it has that party report to authorities outside the case.
+The CRA puts each obligation on one party, most often the manufacturer, and it has that party report to authorities outside the case.
 Vultron coordinates a case that many parties share.
-For this reason, most CRA duties that touch Coordinated Vulnerability Disclosure (CVD) meet a case in one of three ways: a participant meets the duty through the case, the case holds evidence for a duty met outside it, or the duty lies outside the case.
+For this reason, most CRA obligations that touch Coordinated Vulnerability Disclosure (CVD) meet a case in one of three ways: a participant meets the obligation through the case, the case holds evidence for an obligation met outside it, or the obligation lies outside the case.
 
-The handling duties fit the case well.
+The handling obligations fit the case well.
 A vendor receives a report, validates it, accepts it, makes a fix ready, and publishes once the embargo ends, and each step is a Vultron behavior ([provisions](provisions.md#annex-i-part-ii-vulnerability-handling)).
 No new role is needed: a CRA manufacturer is a Vendor, and a CSIRT designated as coordinator is a Coordinator ([proposals](proposals.md#roles-that-need-no-change)).
 
-The reporting duties do not fit the case.
+The reporting obligations do not fit the case.
 The early warning, the notification and the final report go to the coordinating CSIRT and ENISA, outside the case, and the case records none of them.
-The case holds the start of each CRA deadline but not its end, so the [CRA profile](profile.md#reporting-duties) cannot judge them.
+The case holds the start of each CRA deadline but not its end, so the [CRA profile](profile.md#reporting-obligations) cannot judge them.
 
 A report to an authority does not change the embargo of a case.
 It follows the rules of the regulation that requires it, and an authority that joins the case is bound by the embargo like any other participant ([overview](overview.md#a-report-to-an-authority-during-an-embargo)).
 
-A profile verdict means that the evidence in a case is consistent with a duty.
+A profile verdict means that the evidence in a case is consistent with an obligation.
 It does not mean that a manufacturer is compliant, and it does not measure skill.
 
 ---
@@ -53,7 +53,7 @@ The Vultron changes are Idea issues under Epic [#7268](https://github.com/CERTCC
 | [#7269](https://github.com/CERTCC/Vultron/issues/7269){:target="_blank"} | A report the law requires leaves the embargo unchanged, and an authority that joins the case is bound by it. | [Proposal 1](proposals.md#1-a-report-the-law-requires-leaves-the-embargo-unchanged) |
 | [#7270](https://github.com/CERTCC/Vultron/issues/7270){:target="_blank"} | A participant sends a notice of the case to an outside authority, built from a projection of the case into the Common Security Advisory Framework (CSAF), through a call-out point. | [Proposal 2](proposals.md#2-a-participant-sends-a-notice-of-the-case-to-an-authority) |
 | [#7271](https://github.com/CERTCC/Vultron/issues/7271){:target="_blank"} | A case records each report that a participant sends to an authority, so the CRA reporting deadlines can be judged. | [Proposal 3](proposals.md#3-a-case-records-the-reports-a-vendor-sends-to-authorities) |
-| [#7272](https://github.com/CERTCC/Vultron/issues/7272){:target="_blank"} | A participant record states the facts that a CRA duty turns on: the kind of party, the main establishment, and the end of support of each product. | [Proposal 4](proposals.md#4-a-participant-record-holds-the-facts-a-cra-duty-turns-on) |
+| [#7272](https://github.com/CERTCC/Vultron/issues/7272){:target="_blank"} | A participant record states the facts that a CRA obligation turns on: the kind of party, the main establishment, and the end of support of each product. | [Proposal 4](proposals.md#4-a-participant-record-holds-the-facts-a-cra-obligation-turns-on) |
 
 Other work already covers the rest:
 
@@ -71,16 +71,16 @@ Other work already covers the rest:
 
 | Principle | Statement |
 |---|---|
-| Subjects | The CRA puts duties on one party, and Vultron coordinates a case that many parties share. |
-| Handling | The handling duties of Annex I Part II are Vultron behaviors. |
+| Subjects | The CRA puts obligations on one party, and Vultron coordinates a case that many parties share. |
+| Handling | The handling obligations of Annex I Part II are Vultron behaviors. |
 | Roles | No new role: a manufacturer is a Vendor, and a coordinating CSIRT is a Coordinator. |
 | Reporting | The reports to authorities go outside the case, and the case does not yet record them. |
 | Embargo | A report that the law requires leaves the embargo unchanged. |
-| Verdicts | A profile verdict means that the case evidence is consistent with a duty, not that a manufacturer is compliant. |
+| Verdicts | A profile verdict means that the case evidence is consistent with an obligation, not that a manufacturer is compliant. |
 
 ## Further reading
 
-- [EU Cyber Resilience Act and Vultron](overview.md) — how a CRA duty relates to a Vultron case.
+- [EU Cyber Resilience Act and Vultron](overview.md) — how a CRA obligation relates to a Vultron case.
 - [Proposals](proposals.md) — the changes that Vultron could make, each with its reason and its cost if nothing changes.
 - [CRA profile](profile.md) — the CRA as a profile over Vultron's desiderata and measures.
 - [Epic #7268](https://github.com/CERTCC/Vultron/issues/7268){:target="_blank"} — the follow-up work on the Vultron side.
