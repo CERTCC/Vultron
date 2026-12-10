@@ -15,12 +15,26 @@
 
 :func:`open_options` lists every step a participant can take in the case's
 joint model: every allowed step but the events no participant chooses
-(:data:`CHANCE_EVENTS`), which the chance value already counts.
+(:data:`CHANCE_EVENTS`), which the chance value already counts.  Given the
+case's consent rows, it lists each participant's answers to its open
+embargo Invites too (:class:`~vultron.measure.standing.PECOption`, #6677),
+and no embargo start while the Case Owner's own row refuses the proposal
+(MSM-07-037, :mod:`vultron.measure.baselines.answers`).
 """
 
+from vultron.core.states.em import EM
+from vultron.core.states.participant_embargo_consent import (
+    EmbargoConsentState,
+)
 from vultron.measure.baselines import Event, EventKind, JointState, Step
+from vultron.measure.baselines.answers import answer_model
 from vultron.measure.baselines.values import CasePrefix, case_model
-from vultron.measure.standing.options import CSOption
+from vultron.measure.standing.consent import CaseConsent
+from vultron.measure.standing.options import CSOption, PECOption
+
+type Option = Step[JointState, Event] | PECOption
+"""An open option: one step of the case's joint model, or a participant's
+answer to its own embargo Invite."""
 
 CHANCE_EVENTS: frozenset[EventKind] = frozenset({EventKind.X, EventKind.A})
 """Events that no participant chooses, so no open option is one of them.
@@ -38,21 +52,67 @@ def is_chance_option(option: object) -> bool:
     )
 
 
-def open_options(prefix: CasePrefix) -> tuple[Step[JointState, Event], ...]:
-    """Every step a participant can take from *prefix*.
+def option_label(option: Option) -> str:
+    """*option* in short: its joint event, such as ``F_2``, or a consent
+    answer's name and participant, such as ``pec.agree by vendor``."""
+    if isinstance(option, PECOption):
+        return f"{option.name} by {option.participant}"
+    return str(option.event)
 
-    The allowed steps of the case's joint model, less those of the
-    :data:`CHANCE_EVENTS`.
+
+def owner_row(
+    prefix: CasePrefix, consent: CaseConsent | None
+) -> EmbargoConsentState | None:
+    """The Case Owner's row the chance model holds at *prefix*, from
+    *consent* (:meth:`~vultron.measure.standing.CaseConsent.owner_row`):
+    ``None`` with no consent rows, or away from a proposal of an embargo
+    not yet started (EM ``PROPOSED``)."""
+    if consent is None or prefix.state.em is not EM.PROPOSED:
+        return None
+    return consent.owner_row()
+
+
+def joint_options(
+    prefix: CasePrefix, row: EmbargoConsentState | None = None
+) -> tuple[Step[JointState, Event], ...]:
+    """The joint model's steps from *prefix* that the Case Owner's row
+    *row* allows: every one, but an embargo start while it refuses the
+    proposal (:meth:`~vultron.measure.baselines.answers.AnswerModel.joint_steps`).
 
     Raises:
         ValueError: ``prefix.state`` holds no vendor.
     """
-    steps = case_model(len(prefix.state.vendors)).steps(prefix.state)
-    return tuple(s for s in steps if s.event.kind not in CHANCE_EVENTS)
+    model = case_model(len(prefix.state.vendors))
+    return answer_model(model).joint_steps(prefix.state, row)
+
+
+def open_options(
+    prefix: CasePrefix, consent: CaseConsent | None = None
+) -> tuple[Option, ...]:
+    """Every option a participant can take from *prefix*.
+
+    The allowed steps of the case's joint model, less those of the
+    :data:`CHANCE_EVENTS` and, while the Case Owner's row refuses the
+    proposal, the embargo start; then each answer to an open Invite in
+    *consent* (:meth:`~vultron.measure.standing.CaseConsent.answers`).
+
+    Raises:
+        ValueError: ``prefix.state`` holds no vendor.
+    """
+    steps = joint_options(prefix, owner_row(prefix, consent))
+    answers = () if consent is None else consent.answers()
+    return (
+        *(s for s in steps if s.event.kind not in CHANCE_EVENTS),
+        *answers,
+    )
 
 
 __all__ = [
     "CHANCE_EVENTS",
+    "Option",
     "is_chance_option",
+    "joint_options",
     "open_options",
+    "option_label",
+    "owner_row",
 ]

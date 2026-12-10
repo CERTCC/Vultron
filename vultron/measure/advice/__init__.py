@@ -17,7 +17,9 @@
 desideratum: its state, likelihood zone and move mark on each, which options
 it beats, whether it is a no-harm option, and what has to go right
 (:func:`judge_options`); :mod:`.options` lists the open options;
-:mod:`.needed` names who controls each event still needed; :mod:`.views`
+:mod:`.needed` names who controls each event still needed, and each
+option; a participant's answer to its own embargo Invite is an option too
+(#6677); :mod:`.views`
 judges one case's options once and picks whose are listed in each view
 (:func:`case_goals`); and :mod:`.hindsight` grades the step a ledger entry
 took by the options open before it, as its hindsight mark (#6672).
@@ -76,12 +78,18 @@ from vultron.measure.advice.needed import (
     controller,
     holds,
     needed_events,
+    option_controller,
+    participant_controller,
     vendor_controller,
 )
 from vultron.measure.advice.options import (
     CHANCE_EVENTS,
+    Option,
     is_chance_option,
+    joint_options,
     open_options,
+    option_label,
+    owner_row,
 )
 from vultron.measure.advice.views import (
     COORDINATOR_ROLES,
@@ -116,6 +124,7 @@ __all__ = [
     "NO_VENDOR",
     "NarrativeMark",
     "NeededEvent",
+    "Option",
     "OptionJudgment",
     "UNLIKELY_BELOW",
     "Viewer",
@@ -137,10 +146,15 @@ __all__ = [
     "judge_each",
     "judge_goal",
     "judge_option",
+    "joint_options",
     "judge_options",
     "mark",
     "needed_events",
     "open_options",
+    "option_controller",
+    "option_label",
+    "owner_row",
+    "participant_controller",
     "vendor_controller",
     "view_judgments",
     "zone",

@@ -75,6 +75,7 @@ The one-vendor and two-vendor walks obey these rules:
 - An embargo that ends without a threat signal ends either on its own terms or otherwise, with the same probability.
 
 The models do not hold embargo consent or joining, because no desideratum names those events.
+Case advice adds only the Case Owner's consent to a proposal, and only while the case holds that consent open or declined, so that it can judge an answer to an embargo Invite ([Case Advice](case_advice.md)); every baseline on this page stays the same.
 [Chance Values for Path Preferences](path_preference_chance.md) adds them for the path preferences, and the extension changes no baseline on this page.
 
 Every desideratum is scored on the vendor's one-vendor walk, so the completions that a desideratum is judged over ([Scoring a case in progress](#scoring-a-case-in-progress)) are the ends that the walk can still reach.

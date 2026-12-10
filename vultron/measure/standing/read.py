@@ -59,6 +59,7 @@ from vultron.measure.sequences import (
     UnprojectableReason,
     case_state_sequences,
 )
+from vultron.measure.standing.consent import CaseConsent, case_consent
 from vultron.measure.standing.joint import (
     CasePrefix,
     NoJointStep,
@@ -295,11 +296,15 @@ class CasePoint(NamedTuple):
         numbers: Each vendor's number in the joint model, by participant
             (:func:`~vultron.measure.standing.joint.vendor_numbers`); empty
             when the record has a gap.
+        consent: The consent rows of the embargoes still available
+            (:func:`~vultron.measure.standing.consent.case_consent`); none
+            when the record has a gap.
     """
 
     record: StandingRecord
     prefix: CasePrefix | None
     numbers: dict[str, int]
+    consent: CaseConsent = CaseConsent()
 
 
 def case_standing(
@@ -399,4 +404,4 @@ def case_point(
             extension_shares=extension_shares,
         ),
     )
-    return CasePoint(record, prefix, numbers)
+    return CasePoint(record, prefix, numbers, case_consent(history))

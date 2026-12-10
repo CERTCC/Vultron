@@ -1,0 +1,344 @@
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+"""A participant's answers to its own embargo Invite, judged goal by goal
+(#6677, SHD-03-026, SHD-03-027, SHD-09-016)."""
+
+from __future__ import annotations
+
+import pytest
+
+from test.measure.history.builders import (
+    EMBARGO_2,
+    OWNER,
+    REPORTER,
+    VENDOR,
+    Ledger,
+    invited_proposal_ledger,
+)
+from vultron.core.states.participant_embargo_consent import (
+    EmbargoConsentState,
+    PEC_Trigger,
+)
+from vultron.measure.advice import (
+    CaseGoals,
+    Group,
+    Mark,
+    OptionJudgment,
+    case_goals,
+    option_label,
+    participant_controller,
+)
+from vultron.measure.advice.hindsight import (
+    CONSENT_ONLY,
+    HindsightMark,
+    PointBefore,
+    hindsight_mark,
+    recorded_answers,
+)
+from vultron.measure.baselines import EventKind
+from vultron.measure.history import ReachedState, derive_case
+from vultron.measure.standing import (
+    CaseConsent,
+    ConsentRow,
+    PECOption,
+    case_consent,
+    case_point,
+)
+
+_S = EmbargoConsentState
+_E_BEFORE_P = r"$\evE \prec \evP$"
+
+
+def _proposed_ledger() -> Ledger:
+    return invited_proposal_ledger()
+
+
+def _goals(ledger: Ledger) -> CaseGoals:
+    history, _ = derive_case(ledger.case_ledger())
+    return case_goals(case_point(ledger.case_ledger()).record, history)
+
+
+def _answer(
+    goals: CaseGoals, who: str, trigger: PEC_Trigger
+) -> OptionJudgment:
+    (found,) = [
+        j
+        for j in goals.judgments
+        if isinstance(j.option, PECOption)
+        and (j.option.participant, j.option.trigger) == (who, trigger)
+    ]
+    return found
+
+
+def _goal(judgment: OptionJudgment, notation: str):  # noqa: ANN202
+    (found,) = [
+        g for g in judgment.goals if g.key.desideratum.notation == notation
+    ]
+    return found
+
+
+@pytest.fixture(scope="module")
+def proposed() -> CaseGoals:
+    return _goals(_proposed_ledger())
+
+
+# --- the consent rows a case reads ---
+
+
+def test_the_case_reads_each_invited_row_of_an_open_proposal() -> None:
+    history, _ = derive_case(_proposed_ledger().case_ledger())
+    consent = case_consent(history)
+    assert consent.proposals == (EMBARGO_2,)
+    assert consent.in_force is None
+    assert consent.owners == frozenset({OWNER})
+    assert consent.rows == (
+        ConsentRow(OWNER, EMBARGO_2, _S.INVITED),
+        ConsentRow(VENDOR, EMBARGO_2, _S.INVITED),
+    )
+    assert consent.row(REPORTER, EMBARGO_2) is _S.UNINVITED
+    assert consent.owner_row() is _S.INVITED
+
+
+_ONE = ("e1",)
+_TWO = ("e1", "e2")
+
+
+@pytest.mark.parametrize(
+    ("proposals", "rows", "expected"),
+    [
+        (_ONE, (), None),
+        (_ONE, ((OWNER, "e1", _S.INVITED),), _S.INVITED),
+        (_ONE, ((OWNER, "e1", _S.DECLINED),), _S.DECLINED),
+        (_ONE, ((OWNER, "e1", _S.AGREED),), None),
+        (
+            _TWO,
+            ((OWNER, "e1", _S.DECLINED), (OWNER, "e2", _S.TIMED_OUT)),
+            _S.TIMED_OUT,
+        ),
+        (_TWO, ((OWNER, "e1", _S.DECLINED),), None),
+    ],
+    ids=[
+        "uninvited",
+        "invited",
+        "declined",
+        "agreed",
+        "open-first",
+        "one-free",
+    ],
+)
+@pytest.mark.spec("SHD-03-027")
+def test_the_owner_row_is_held_only_while_no_proposal_is_free_to_start(
+    proposals: tuple[str, ...],
+    rows: tuple[tuple[str, str, EmbargoConsentState], ...],
+    expected: EmbargoConsentState | None,
+) -> None:
+    """A proposal whose Case Owner row is neither open nor declined can
+    start, so the walk then holds no row (MSM-07-037)."""
+    consent = CaseConsent(
+        proposals=proposals,
+        rows=tuple(ConsentRow(*r) for r in rows),
+        owners=frozenset({OWNER}),
+    )
+    assert consent.owner_row() is expected
+
+
+def test_only_an_invited_row_has_answers_and_an_answer_moves_its_row() -> None:
+    consent = CaseConsent(
+        proposals=("e1",),
+        rows=(
+            ConsentRow(VENDOR, "e1", _S.INVITED),
+            ConsentRow(REPORTER, "e1", _S.DECLINED),
+        ),
+    )
+    agree, decline = consent.answers()
+    assert (agree.name, decline.name) == ("pec.agree", "pec.decline")
+    assert {a.participant for a in consent.answers()} == {VENDOR}
+    assert consent.after(decline).row(VENDOR, "e1") is _S.DECLINED
+    stale = PECOption(
+        participant=REPORTER,
+        embargo_id="e1",
+        trigger=PEC_Trigger.AGREE,
+        source=_S.DECLINED,
+    )
+    with pytest.raises(ValueError, match="not an open answer"):
+        consent.after(stale)
+
+
+def test_an_answer_option_refuses_a_trigger_that_is_no_answer() -> None:
+    with pytest.raises(ValueError, match="no answer to an Invite"):
+        PECOption(
+            participant=VENDOR,
+            embargo_id="e1",
+            trigger=PEC_Trigger.TIME_OUT,
+            source=_S.INVITED,
+        )
+    with pytest.raises(ValueError, match="takes no agree"):
+        PECOption(
+            participant=VENDOR,
+            embargo_id="e1",
+            trigger=PEC_Trigger.AGREE,
+            source=_S.AGREED,
+        )
+
+
+# --- the answers as options (AC-1) ---
+
+
+@pytest.mark.spec("SHD-03-026")
+def test_each_invitee_answer_is_an_open_option_of_its_participant(
+    proposed: CaseGoals,
+) -> None:
+    answers = [
+        j.option for j in proposed.judgments if isinstance(j.option, PECOption)
+    ]
+    assert [(a.participant, a.name) for a in answers] == [
+        (OWNER, "pec.agree"),
+        (OWNER, "pec.decline"),
+        (VENDOR, "pec.agree"),
+        (VENDOR, "pec.decline"),
+    ]
+    vendor_view = proposed.view(VENDOR)
+    listed = [
+        a.option
+        for a in vendor_view.options
+        if isinstance(a.option, PECOption)
+    ]
+    assert {a.participant for a in listed} == {VENDOR}
+    assert participant_controller(VENDOR) in proposed.seats[VENDOR]
+    assert not proposed.view(REPORTER).options
+    for judgment in proposed.judgments:
+        assert [g.key for g in judgment.goals] == list(proposed.desiderata)
+
+
+@pytest.mark.spec("SHD-03-026")
+@pytest.mark.spec("SHD-03-027")
+def test_an_owner_answer_that_lets_the_embargo_start_raises_an_embargo_goal(
+    proposed: CaseGoals,
+) -> None:
+    """The Case Owner's agreement keeps the proposal free to start, so the
+    embargo starting before public awareness rises above its chance value,
+    which counts the chance the Case Owner declines; its decline lowers it."""
+    agree = _goal(_answer(proposed, OWNER, PEC_Trigger.AGREE), _E_BEFORE_P)
+    decline = _goal(_answer(proposed, OWNER, PEC_Trigger.DECLINE), _E_BEFORE_P)
+    assert agree.mark in (Mark.UP, Mark.JUMP_UP)
+    assert agree.likelihood is not None
+    assert agree.chance is not None
+    assert agree.likelihood > agree.chance
+    assert decline.mark in (Mark.DOWN, Mark.JUMP_DOWN)
+
+
+@pytest.mark.spec("SHD-03-027")
+def test_an_answer_that_is_not_the_owners_leaves_every_desideratum(
+    proposed: CaseGoals,
+) -> None:
+    """A vendor's answer sets only whether it is bound: no desideratum moves,
+    and every mark is ``=``."""
+    view = proposed.view()
+    for trigger in PEC_Trigger.AGREE, PEC_Trigger.DECLINE:
+        judgment = _answer(proposed, VENDOR, trigger)
+        assert view.of(judgment.option).group in (Group.NEUTRAL, Group.BEATEN)
+        assert all(g.mark in (None, Mark.SAME) for g in judgment.goals)
+        assert not judgment.gains
+        assert not judgment.gives_up
+
+
+@pytest.mark.spec("SHD-03-027")
+def test_no_embargo_start_is_open_while_the_owner_declines() -> None:
+    ledger = _proposed_ledger()
+    ledger.answer(OWNER, EMBARGO_2, accept=False)
+    goals = _goals(ledger)
+    assert goals.consent.owner_row() is _S.DECLINED
+    events = {
+        j.option.event.kind
+        for j in goals.judgments
+        if not isinstance(j.option, PECOption)
+    }
+    assert EventKind.EMBARGO_START not in events
+    assert EventKind.EMBARGO_REJECTED in events
+
+
+def test_an_answer_is_labelled_by_its_name_and_participant() -> None:
+    option = PECOption(
+        participant=VENDOR,
+        embargo_id="e1",
+        trigger=PEC_Trigger.AGREE,
+        source=_S.INVITED,
+    )
+    assert option_label(option) == f"pec.agree by {VENDOR}"
+
+
+# --- the answer's hindsight mark (AC-3) ---
+
+
+def _point_before(ledger: Ledger, count: int) -> PointBefore:
+    head = Ledger(entries=ledger.entries[:count])
+    return PointBefore.of(case_point(head.case_ledger()))
+
+
+@pytest.mark.spec("SHD-09-016")
+def test_an_owners_own_answer_to_an_open_invite_is_graded() -> None:
+    ledger = _proposed_ledger()
+    index = ledger.answer(OWNER, EMBARGO_2, accept=True)
+    history, _ = derive_case(ledger.case_ledger())
+    answers = recorded_answers(history, index)
+    assert [(a.participant, a.trigger) for a in answers] == [
+        (OWNER, PEC_Trigger.AGREE)
+    ]
+    point = _point_before(ledger, index)
+    mark = hindsight_mark(
+        index,
+        ReachedState(),
+        ReachedState(),
+        lambda: point,
+        OWNER,
+        changes_consent=True,
+        answers=answers,
+    )
+    assert mark.mark in (HindsightMark.NOT_BEATEN, HindsightMark.BEATEN)
+    assert isinstance(mark.option, PECOption)
+    assert mark.option.participant == OWNER
+    assert mark.goals is not None
+    assert _E_BEFORE_P not in {g.desideratum for g in mark.goals.lost}
+
+
+@pytest.mark.spec("SHD-09-016")
+def test_a_consent_entry_no_open_answer_makes_is_not_graded() -> None:
+    """An answer sent by another actor than its participant, and an
+    invitation, record no participant's own answer to an open Invite."""
+    ledger = _proposed_ledger()
+    index = ledger.answer(OWNER, EMBARGO_2, accept=True)
+    history, _ = derive_case(ledger.case_ledger())
+    point = _point_before(ledger, index)
+    by_other = hindsight_mark(
+        index,
+        ReachedState(),
+        ReachedState(),
+        lambda: point,
+        VENDOR,
+        changes_consent=True,
+        answers=recorded_answers(history, index),
+    )
+    invitation = hindsight_mark(
+        index - 1,
+        ReachedState(),
+        ReachedState(),
+        lambda: point,
+        OWNER,
+        changes_consent=True,
+        answers=recorded_answers(history, index - 1),
+    )
+    for mark in by_other, invitation:
+        assert (mark.mark, mark.note) == (
+            HindsightMark.NOT_GRADED,
+            CONSENT_ONLY,
+        )

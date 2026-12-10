@@ -54,11 +54,16 @@ from functools import cache, lru_cache
 from types import MappingProxyType
 from typing import NamedTuple
 
+from vultron.core.states.participant_embargo_consent import (
+    EmbargoConsentState,
+)
+from vultron.measure.baselines.answers import AnswerState, require_held_row
 from vultron.measure.baselines.desiderata import (
     EXTENDED,
     ORIGINAL,
     Desideratum,
     ModelName,
+    answer_values,
     joint_values,
 )
 from vultron.measure.baselines.joint import (
@@ -177,8 +182,31 @@ def _readings(prefix: CasePrefix) -> Mapping[VendorDesideratum, ChanceReading]:
     return MappingProxyType({key: _reading(key, prefix) for key in keys})
 
 
+def _answer_reading(
+    key: VendorDesideratum, prefix: CasePrefix, owner: EmbargoConsentState
+) -> ChanceReading:
+    desideratum, vendor, other = key
+    numbering = {vendor: 1} if other is None else {vendor: 1, other: 2}
+    projected = _project_joint(prefix, numbering)
+    return answer_values(desideratum.model, desideratum.query).reading(
+        WalkPrefix(AnswerState(projected.state, owner), projected.history)
+    )
+
+
+@lru_cache(maxsize=1024)
+def _answer_readings(
+    prefix: CasePrefix, owner: EmbargoConsentState
+) -> Mapping[VendorDesideratum, ChanceReading]:
+    """Each vendor's reading of each desideratum from *prefix*, with the
+    Case Owner's row *owner* for the proposal (:mod:`.answers`)."""
+    keys = vendor_desiderata(len(prefix.state.vendors))
+    return MappingProxyType(
+        {key: _answer_reading(key, prefix, owner) for key in keys}
+    )
+
+
 def desiderata_readings(
-    prefix: CasePrefix,
+    prefix: CasePrefix, owner: EmbargoConsentState | None = None
 ) -> Mapping[VendorDesideratum, ChanceReading]:
     """Each vendor's whole reading of each desideratum from *prefix*.
 
@@ -187,11 +215,22 @@ def desiderata_readings(
     :func:`expected_outcomes`, read together (:class:`.ChanceReading`), as
     a desideratum's state is classified from them.
 
+    Args:
+        prefix: Where the case stands in its joint model.
+        owner: The Case Owner's open or declined row for the proposal of an
+            embargo not yet started, which the walk then holds
+            (:mod:`.answers`, MSM-07-037); ``None`` for none, the joint
+            model's reading.
+
     Raises:
-        ValueError: ``prefix.state`` holds no vendor.
+        ValueError: ``prefix.state`` holds no vendor, or the walk holds no
+            row *owner* there (:func:`~.answers.require_held_row`).
         WalkNeverEndsError: a projected walk can circulate forever.
     """
-    return _readings(prefix)
+    if owner is None:
+        return _readings(prefix)
+    require_held_row(prefix.state, owner)
+    return _answer_readings(prefix, owner)
 
 
 def desiderata_values(prefix: CasePrefix) -> Values:

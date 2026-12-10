@@ -45,6 +45,7 @@ from vultron.measure.standing import (
     AllowedOption,
     CSOption,
     EMOption,
+    PECOption,
     RMOption,
     ScoredOption,
 )
@@ -139,10 +140,10 @@ def _rm_made(
 
 def owns_state(option: AllowedOption) -> bool:
     """Whether *option* moves the state of the participant it names: an RM
-    option, or a case-state event on that participant's fix path.  A
-    public-state option moves the case's state, and an EM option names only a
-    participant who may make it."""
-    return isinstance(option, RMOption) or (
+    option, a case-state event on that participant's fix path, or its answer
+    to its own embargo Invite.  A public-state option moves the case's state,
+    and an EM option names only a participant who may make it."""
+    return isinstance(option, RMOption | PECOption) or (
         isinstance(option, CSOption) and option.event not in PUBLIC_EVENTS
     )
 
@@ -191,7 +192,10 @@ def first_changed(before: ReachedState, after: ReachedState) -> Machine | None:
 def _made(
     option: AllowedOption, before: ReachedState, after: ReachedState
 ) -> bool:
-    """Whether the entry from *before* to *after* made *option*."""
+    """Whether the entry from *before* to *after* made *option*.  A consent
+    answer changes no state these read, so none made it."""
+    if isinstance(option, PECOption):
+        return False
     if isinstance(option, CSOption):
         if machine_of(option) is Machine.PUBLIC:
             return _pxa_made(option, before, after)

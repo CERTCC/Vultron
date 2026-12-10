@@ -65,13 +65,16 @@ from vultron.measure.advice.judgment import (
     Option,
     judge_options,
 )
+from vultron.measure.advice.options import option_label
 from vultron.measure.baselines import EventKind
 from vultron.measure.baselines.values import CasePrefix
 from vultron.measure.standing import (
     AllowedOption,
+    CaseConsent,
     CasePoint,
     DesideratumStatus,
     NoJointStep,
+    PECOption,
     joint_step,
     vendors_by_number,
 )
@@ -170,7 +173,8 @@ class BeatingOption(BaseModel):
 
     Fields:
         event: The option's event in the case's joint model, such as
-            ``F_2``.
+            ``F_2``, or a consent answer by its name and participant
+            (:func:`~vultron.measure.advice.options.option_label`).
         option: The allowed option of the case advice that makes it, for
             the page to name; ``None`` when no listed option does.
         better_on: Its own state change on each desideratum on which it does
@@ -255,8 +259,10 @@ def step_goals(
 
     beaten_by = tuple(
         BeatingOption(
-            event=str(b.option.event),
-            option=found.get(b.option),
+            event=option_label(b.option),
+            option=b.option
+            if isinstance(b.option, PECOption)
+            else found.get(b.option),
             better_on=changes(
                 g for g in winners[b.option].goals if g.key in b.better_on
             ),
@@ -281,20 +287,22 @@ class JudgedPoint(NamedTuple):
         numbers: Each vendor's number there, by participant.
         judgment: Every open option there, judged on every desideratum of
             the case (:func:`~vultron.measure.advice.judge_options`).
+        consent: The consent rows the options were judged with.
     """
 
     prefix: CasePrefix
     numbers: dict[str, int]
     judgment: CaseJudgment
+    consent: CaseConsent = CaseConsent()
 
 
 def judged_point(point: CasePoint) -> JudgedPoint | None:
     """*point*'s open options, judged goal by goal (SHD-09-002, SHD-09-024).
 
-    Every open option of the case's joint model is judged on every
-    desideratum of the case (SHD-03-010), and a desideratum over an event
-    the case's source cannot observe is unknown and left out of every
-    comparison (CRD-02-005).
+    Every open option of the case's joint model, and every answer to an
+    open embargo Invite (#6677), is judged on every desideratum of the case
+    (SHD-03-010), and a desideratum over an event the case's source cannot
+    observe is unknown and left out of every comparison (CRD-02-005).
 
     Returns:
         The judged point, or ``None`` when *point* has no joint point: its
@@ -304,8 +312,23 @@ def judged_point(point: CasePoint) -> JudgedPoint | None:
     prefix, case = point.prefix, point.record.case
     if prefix is None or case is None:
         return None
-    judgment = judge_options(prefix, unobservable=case.unobservable)
-    return JudgedPoint(prefix, point.numbers, judgment)
+    judgment = judge_options(
+        prefix, unobservable=case.unobservable, consent=point.consent
+    )
+    return JudgedPoint(prefix, point.numbers, judgment, point.consent)
+
+
+def advised_option(judged: JudgedPoint, option: AllowedOption) -> Option:
+    """The option of the case advice that *option* is at *judged*: a
+    consent answer itself, or the joint step any other option names
+    (:func:`~vultron.measure.standing.joint_step`).
+
+    Raises:
+        NoJointStep: *option* names no step of the case's joint model.
+    """
+    if isinstance(option, PECOption):
+        return option
+    return joint_step(judged.prefix, judged.numbers, option)
 
 
 def _named_steps(
@@ -315,7 +338,7 @@ def _named_steps(
     named: dict[Option, AllowedOption] = {}
     for option in options:
         try:
-            step = joint_step(judged.prefix, judged.numbers, option)
+            step = advised_option(judged, option)
         except NoJointStep:
             continue
         named.setdefault(step, option)
@@ -343,7 +366,7 @@ def point_goals(
     """
     return step_goals(
         judged.judgment,
-        joint_step(judged.prefix, judged.numbers, taken),
+        advised_option(judged, taken),
         vendors_by_number(judged.numbers),
         _named_steps(judged, listed),
     )
@@ -355,6 +378,7 @@ __all__ = [
     "JudgedPoint",
     "StepGoals",
     "Verdict",
+    "advised_option",
     "judged_point",
     "point_goals",
     "step_goals",

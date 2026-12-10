@@ -228,7 +228,7 @@ The tool reads each line from the ledger; nobody writes it by hand.
 | 👎 bad | A deliberate publication by a participant bound by the embargo in force. |
 | ➖ neutral | An option that keeps every state, such as a second embargo proposal, or an entry that changes no state, such as a note. |
 | 🎲 chance | An event no participant of the case chose under an embargo it agreed to: an exploit made public, attacks observed, a public awareness that no participant says it caused on purpose, or a deliberate publication by a participant that had not agreed to the embargo in force. |
-| 🔘 not graded | A state change the case advice does not grade: a change to a participant's consent to an embargo alone, such as its answer to an embargo invitation; a change no single listed option makes; an option the chance model holds no step for; an embargo change that leaves the embargo register with no EM state; or a change with no case advice open before it, at the case's first entry or after a gap in the ledger, such as a missing entry. |
+| 🔘 not graded | A state change the case advice does not grade: a change to a participant's consent to an embargo alone that is not its own answer to an open embargo Invite, such as the invitation itself; a change no single listed option makes; an option the chance model holds no step for; an embargo change that leaves the embargo register with no EM state; or a change with no case advice open before it, at the case's first entry or after a gap in the ledger, such as a missing entry. |
 
 The icons differ in shape, so you can read them without color.
 A participant can say, in its own status, that it made the vul public itself, and whether it did so deliberately, unintentionally, or in a way it does not know.

@@ -39,9 +39,11 @@ from enum import StrEnum
 from fractions import Fraction
 from functools import cache
 from types import MappingProxyType
-from typing import NamedTuple, assert_never
+from typing import NamedTuple, assert_never, cast
 
 from vultron.core.states.cs_invariants import CSEvent
+from vultron.measure.baselines.answers import AnswerState, answer_model
+from vultron.measure.baselines.consent import WalkEvent
 from vultron.measure.baselines.joint import (
     ONE_VENDOR_MODEL,
     TWO_VENDOR_MODEL,
@@ -318,6 +320,18 @@ def joint_values(
 ) -> ChanceValues[JointState, Event]:
     """The solved table of *query* over the model *model* names, shared."""
     return ChanceValues(_joint_model(model), query)
+
+
+@cache
+def answer_values(
+    model: ModelName, query: Query
+) -> ChanceValues[AnswerState, WalkEvent]:
+    """The solved table of *query* over the model *model* names, with the
+    Case Owner's open answer to a proposal (:mod:`.answers`), shared."""
+    # The walk's own events extend the joint model's, which the query names:
+    # it reads events and never makes one, so it reads the wider walk as is.
+    walk_query = cast(OrderingQuery[WalkEvent], query)
+    return ChanceValues(answer_model(_joint_model(model)), walk_query)
 
 
 @cache

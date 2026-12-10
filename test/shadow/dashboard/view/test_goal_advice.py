@@ -15,11 +15,13 @@ import pytest
 from test.measure.advice.cases import CASES
 from test.measure.history.builders import (
     CM,
+    EMBARGO_2,
     OWNER,
     VENDOR,
     VENDOR_2,
     Ledger,
     coordinating_vendor_ledger,
+    invited_proposal_ledger,
     seat_unnotified_vendor,
     seat_vendor,
     two_vendors_ledger,
@@ -46,7 +48,11 @@ from vultron.measure.baselines import (
     scope_desiderata,
 )
 from vultron.measure.history import derive_case
-from vultron.measure.standing import DesideratumStatus, case_standing
+from vultron.measure.standing import (
+    DesideratumStatus,
+    PECOption,
+    case_standing,
+)
 from vultron.shadow.dashboard.view import goal_advice as gv
 from vultron.shadow.dashboard.view.desiderata import DESIDERATUM_BADGES
 from vultron.shadow.dashboard.view.goal_advice.text import GIVE_UP_LEADS
@@ -368,6 +374,27 @@ def test_a_controller_is_named_by_the_participants_that_hold_it() -> None:
     assert gv.Names(goals, NAMES).controller(NOBODY) == gv.NOBODY_LABEL
 
 
+@pytest.mark.spec("SHD-03-026")
+def test_an_answer_to_an_invite_is_named_by_its_participant_and_embargo() -> (
+    None
+):
+    """A participant's answers to its open embargo Invite are listed in its
+    view and in the whole case's, each named by the participant and the
+    embargo it answers (#6677)."""
+    goals = _goals(invited_proposal_ledger())
+    whole = _labels(gv.goal_group_views(goals, None, NAMES))
+    mine = _labels(gv.goal_group_views(goals, VENDOR, NAMES))
+    agree = f"Vendor A: Agree to the embargo ({EMBARGO_2})"
+    decline = f"Vendor A: Decline the embargo ({EMBARGO_2})"
+    assert {agree, decline} <= set(mine)
+    assert {
+        agree,
+        decline,
+        f"Owner: Agree to the embargo ({EMBARGO_2})",
+    } <= set(whole)
+    assert not [label for label in mine if label.startswith("Owner:")]
+
+
 def test_a_notice_names_the_vendor_it_reaches() -> None:
     """A notice is the coordinator's to send, so its label names the
     vendor it reaches; the case manager and the owner both hold the
@@ -381,7 +408,8 @@ def test_a_notice_names_the_vendor_it_reaches() -> None:
     (notice,) = [
         j.option
         for j in goals.judgments
-        if j.option.event == Event(EventKind.V, 2)
+        if not isinstance(j.option, PECOption)
+        and j.option.event == Event(EventKind.V, 2)
     ]
     assert goals.holders(COORDINATOR) == (CM, OWNER)
     assert named.option(notice) == (

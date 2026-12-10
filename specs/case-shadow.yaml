@@ -349,6 +349,67 @@ groups:
       asserts each scored state from the readings at both points.
     stories:
     - story_2026_103
+  - id: SHD-03-026
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      Case advice MUST list a participant's agreement to and decline of an
+      embargo Invite it has not answered as open options of that participant,
+      judged on every desideratum of the case.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-007
+    rationale: >-
+      An invitee's answer is a step the participant takes, so the advice
+      weighs it as it weighs any other option. Only an open (`INVITED`) row
+      takes an answer, so an answered row lists none (CM-18-003). The answer
+      belongs to the participant whose row it is, so only that participant's
+      view lists it (SHD-03-019).
+    verification: >-
+      `test/measure/advice/test_consent_options.py::test_each_invitee_answer_is_an_open_option_of_its_participant`
+      asserts both answers of each open row, in the invitee's view only and
+      judged on every desideratum, and
+      `test/shadow/dashboard/view/test_goal_advice.py::test_an_answer_to_an_invite_is_named_by_its_participant_and_embargo`
+      asserts the comparison names the answer by its participant and embargo.
+    stories:
+    - story_2026_103
+  - id: SHD-03-027
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      The chance model MUST hold the Case Owner's consent row for a proposed
+      embargo only while that row is open, timed out or declined, and MUST
+      allow no embargo start while the row is declined. It MUST hold no other
+      consent row.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-026
+    rationale: >-
+      The CASE_MANAGER refuses the Case Owner's activation while the Case
+      Owner's own row is declined (MSM-07-037), and that is the only way a
+      consent row changes what the embargo does. Any other row adds steps
+      that change no step of the joint model, so the walk keeps its events,
+      their order and their chances, and an answer on such a row leaves
+      every desideratum as it was. Holding no row for a new proposal keeps
+      every baseline unchanged.
+    verification: >-
+      `test/measure/baselines/test_answers.py::test_a_declined_owner_row_blocks_the_start_and_an_open_one_does_not`
+      and
+      `test/measure/baselines/test_answers.py::test_an_agreement_or_a_step_off_the_proposal_drops_the_row`
+      assert the held row's steps,
+      `test/measure/baselines/test_answers.py::test_with_no_row_the_walk_is_the_joint_model`
+      asserts the baselines are unchanged,
+      `test/measure/advice/test_consent_options.py::test_an_owner_answer_that_lets_the_embargo_start_raises_an_embargo_goal`
+      asserts the Case Owner's agreement raises the embargo goal its decline
+      lowers, and
+      `test/measure/advice/test_consent_options.py::test_an_answer_that_is_not_the_owners_leaves_every_desideratum`
+      asserts any other answer moves no desideratum.
+    stories:
+    - story_2026_103
   - id: SHD-03-008
     priority: MUST
     kind: project
@@ -1328,10 +1389,10 @@ groups:
     rationale: >-
       A participant's answer to its own Invite decides only whether that participant
       is bound, not whether the embargo enters the case. Sharing the reject reason
-      reads as the same decision. It stays unscored until case advice scores consent
-      options (#6677).
+      reads as the same decision. Case advice judges the answer by what it does to
+      the embargo (#6677).
     verification: >-
-      `test/measure/action_rules/test_terms_goal.py::test_the_vendor_decline_rule_has_its_own_unscored_reason`
+      `test/measure/action_rules/test_terms_goal.py::test_the_vendor_decline_rule_has_its_own_reason`
       asserts each such rule's reason is not the reject reason.
   - id: SHD-05-038
     priority: MUST_NOT
@@ -1344,7 +1405,7 @@ groups:
       The terms check never marks a participant's consent answer, so a decline
       rule naming the goal would claim a mark that does not exist.
     verification: >-
-      `test/measure/action_rules/test_terms_goal.py::test_the_vendor_decline_rule_has_its_own_unscored_reason`
+      `test/measure/action_rules/test_terms_goal.py::test_the_vendor_decline_rule_has_its_own_reason`
       asserts each such rule names no path preference, and its reason not the
       terms goal.
   - id: SHD-05-039
@@ -1380,8 +1441,9 @@ groups:
     rationale: >-
       One list holds what a participant could do next, and a person's claims about
       state-changing actions are checked against the advice. The chance model holds
-      RM, the fix path, the public state and EM, but no consent state, so a consent
-      answer and a counter-proposal while one is open are good practices. A
+      RM, the fix path, the public state, EM and the Case Owner's row for a proposal
+      (SHD-03-027), so a consent answer to a proposal is an expectation and a
+      counter-proposal while one is open is a good practice. A
       publication changes state only before P, so a rule matching both sides is split
       at P. A forced step still changes state (SHD-05-030).
     verification: >-
@@ -1498,6 +1560,28 @@ groups:
       asserts one plain failure does, and
       `test/measure/action_rules/test_covered.py::test_a_covered_rule_is_a_carried_over_expectation_with_desiderata`
       asserts a rule citing a blind-spot issue is refused.
+  - id: SHD-05-045
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      An expectation with a PEC part MUST be checked at each valid position of
+      one vendor, holding every role, at which the vendor has an open row for
+      the walk's proposal, and at a revision also an agreed row for the
+      embargo in force.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-041
+    rationale: >-
+      A joint position holds no consent row, so a PEC part is undecided there
+      (SHD-05-003). The vendor holding every role is the Case Owner too, so its
+      answer is the one that decides whether the embargo can start
+      (SHD-03-027).
+    verification: >-
+      `test/measure/action_rules/test_expectations.py::test_each_expectation_is_checked_at_every_valid_position_it_matches`
+      asserts a rule with a PEC part is checked at each such position it
+      matches.
 - id: SHD-06
   title: Action Rules on the Page
   specs:
@@ -2142,16 +2226,26 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      An entry that changes only a participant's embargo consent MUST be marked
-      not graded.
+      An entry that changes only a participant's embargo consent MUST be graded
+      against the options open before it when it is that participant's own
+      answer to an open embargo Invite, and MUST be marked not graded otherwise.
     rationale: >-
-      The case advice weighs no consent, such as an answer to an embargo
-      invitation, so it has no option to grade the entry by.
+      A participant's answer to its own open Invite is an option of the case
+      advice (SHD-03-026), so the advice can grade it. An invitation, or an
+      answer an actor sends for another participant, is no such option, so
+      there is nothing to grade it by.
     verification: >-
+      `test/measure/advice/test_consent_options.py::test_an_owners_own_answer_to_an_open_invite_is_graded`
+      asserts the grade of an own answer,
+      `test/measure/advice/test_consent_options.py::test_a_consent_entry_no_open_answer_makes_is_not_graded`
+      asserts an invitation and another actor's answer are not graded,
       `test/measure/advice/test_hindsight.py::test_a_step_that_changes_only_consent_is_not_graded_and_reads_no_point`
-      asserts the mark and its note, and
+      asserts the mark and its note where no answer is recorded,
       `test/measure/advice/test_hindsight.py::test_a_consent_change_beside_a_graded_change_is_graded_by_the_other`
-      asserts a consent change beside another change is graded by the other.
+      asserts a consent change beside another change is graded by the other,
+      and
+      `test/shadow/test_analysis.py::test_every_line_of_a_recorded_case_has_a_mark_with_its_reason`
+      asserts a recorded case's answers are graded.
     stories:
     - story_2026_105
   - id: SHD-09-017

@@ -68,7 +68,11 @@ from vultron.measure.action_rules.expectations import (
     TERMS_GOAL_CHECK,
     verdict,
 )
-from vultron.measure.action_rules.walk import walk_position, walk_prefixes
+from vultron.measure.action_rules.walk import (
+    consent_walk_points,
+    walk_position,
+    walk_prefixes,
+)
 from vultron.measure.advice import Mark, Move
 from vultron.measure.baselines import (
     ONE_VENDOR_MODEL,
@@ -111,21 +115,25 @@ def test_no_expectation_fails_without_citing_an_open_blind_spot() -> None:
 
 
 @pytest.mark.spec("SHD-05-041")
+@pytest.mark.spec("SHD-05-045")
 def test_each_expectation_is_checked_at_every_valid_position_it_matches() -> (
     None
 ):
+    """A rule with a PEC part is read where the vendor is invited to answer
+    (#6677); every other rule at each joint position."""
     results = expectation_results()
+    plain = [(p, None) for p in walk_prefixes()]
+    asked = list(consent_walk_points())
     for rule in expectations():
         mine = [r for r in results if r.rule is rule]
+        points = asked if rule.pattern.reads_consent else plain
+        positions = [walk_position(p, c) for p, c in points]
         matched = [
             p
-            for p in walk_prefixes()
-            if rule.pattern.match(walk_position(p)).status
-            is not MatchStatus.UNMATCHED
+            for p in positions
+            if rule.pattern.match(p).status is not MatchStatus.UNMATCHED
         ]
-        assert [r.position for r in mine] == [
-            walk_position(p) for p in matched
-        ]
+        assert [r.position for r in mine] == matched
 
 
 @pytest.mark.spec("SHD-05-042")

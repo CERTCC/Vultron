@@ -46,6 +46,9 @@ from enum import StrEnum
 from typing import NamedTuple
 
 from vultron.core.states.cs_invariants import CSEvent
+from vultron.core.states.participant_embargo_consent import (
+    EmbargoConsentState,
+)
 from vultron.measure.advice.goals import GoalJudgment, judge_goal
 from vultron.measure.advice.needed import (
     Ask,
@@ -53,24 +56,28 @@ from vultron.measure.advice.needed import (
     Controller,
     NeededEvent,
     Viewer,
-    controller,
     holds,
     needed_events,
+    option_controller,
 )
-from vultron.measure.advice.options import open_options
+from vultron.measure.advice.options import (
+    Option,
+    joint_options,
+    open_options,
+    option_label,
+    owner_row,
+)
 from vultron.measure.baselines import (
     Event,
-    JointState,
-    Step,
     VendorDesideratum,
     desiderata_readings,
     ordered_cs_events,
     scope_desiderata,
 )
-from vultron.measure.baselines.values import CasePrefix, case_model
-
-type Option = Step[JointState, Event]
-"""An open option: one step of the case's joint model."""
+from vultron.measure.baselines.answers import follow
+from vultron.measure.baselines.values import CasePrefix
+from vultron.measure.standing.consent import CaseConsent
+from vultron.measure.standing.options import PECOption
 
 
 class OptionJudgment(NamedTuple):
@@ -266,7 +273,7 @@ class CaseJudgment(NamedTuple):
         for found in self.options:
             if found.option == option:
                 return found
-        raise KeyError(f"{option.event} is not a judged option")
+        raise KeyError(f"{option_label(option)} is not a judged option")
 
     def group(self, group: Group) -> tuple[AdvisedJudgment, ...]:
         """The options of *group*, in the advice's order."""
@@ -346,25 +353,55 @@ def case_desiderata(vendor_count: int) -> tuple[VendorDesideratum, ...]:
     )
 
 
+def _after(
+    prefix: CasePrefix, option: Option, consent: CaseConsent | None
+) -> tuple[CasePrefix, EmbargoConsentState | None]:
+    """Where *option* takes the case from *prefix*: its point in the joint
+    model, and the Case Owner's row the chance model then holds.
+
+    A consent answer adds no joint event: it changes only that row, when it
+    is the Case Owner's answer to the proposal (:mod:`.options`).
+
+    Raises:
+        ValueError: *option* is not open from *prefix* with *consent*.
+    """
+    row = owner_row(prefix, consent)
+    if isinstance(option, PECOption):
+        if consent is None or option not in consent.answers():
+            raise ValueError(
+                f"{option_label(option)} is not an open answer here"
+            )
+        return prefix, owner_row(prefix, consent.after(option))
+    if option not in joint_options(prefix, row):
+        raise ValueError(
+            f"{option_label(option)} is not a step from the case's state"
+        )
+    return prefix.then(option), follow(row, option.state).owner
+
+
 def judge_option(
     prefix: CasePrefix,
     option: Option,
     desiderata: Sequence[VendorDesideratum],
     unobservable: frozenset[CSEvent] = frozenset(),
+    consent: CaseConsent | None = None,
 ) -> OptionJudgment:
     """*option*, judged on each of *desiderata* (SHD-03-007).
 
-    Each state is the classifier's at *prefix* extended by *option*.
+    Each state is the classifier's at *prefix* extended by *option*.  With
+    *consent*, the chance model holds the Case Owner's open or declined row
+    for a proposal (:func:`~.options.owner_row`), before the option and
+    after it, and a participant's answer to its Invite is an option; an
+    answer that is not the Case Owner's to the proposal leaves every
+    desideratum as it was.
 
     Raises:
-        ValueError: *option* is not a step from ``prefix.state``, or
+        ValueError: *option* is not open from ``prefix.state``, or
             *desiderata* names a vendor the case does not hold.
     """
-    if option not in case_model(len(prefix.state.vendors)).steps(prefix.state):
-        raise ValueError(f"{option.event} is not a step from the case's state")
-    after = prefix.then(option)
-    before_readings = desiderata_readings(prefix)
-    after_readings = desiderata_readings(after)
+    after, after_row = _after(prefix, option, consent)
+    before_readings = desiderata_readings(prefix, owner_row(prefix, consent))
+    after_readings = desiderata_readings(after, after_row)
     goals = []
     needed: list[NeededEvent] = []
     for key in desiderata:
@@ -387,7 +424,7 @@ def judge_option(
 def controls(viewer: Viewer | None, option: Option) -> bool:
     """Whether *viewer* controls *option*; the whole case's view, *viewer*
     ``None``, controls every one (SHD-03-019)."""
-    return holds(viewer, controller(option.event))
+    return holds(viewer, option_controller(option))
 
 
 def compare_judgments(
@@ -405,7 +442,7 @@ def compare_judgments(
     for judgment in found:
         if [g.key for g in judgment.goals] != keys:
             raise ValueError(
-                f"{judgment.option.event} is not judged on the case's"
+                f"{option_label(judgment.option)} is not judged on the case's"
                 " desiderata"
             )
     return CaseJudgment(tuple(keys), viewer, advise_judgments(found))
@@ -436,16 +473,18 @@ def judge_each(
     prefix: CasePrefix,
     options: Iterable[Option],
     unobservable: frozenset[CSEvent] = frozenset(),
+    consent: CaseConsent | None = None,
 ) -> tuple[tuple[VendorDesideratum, ...], tuple[OptionJudgment, ...]]:
     """Every desideratum of the case, and each of *options* judged on them
-    from *prefix* (:func:`judge_option`).
+    from *prefix* with *consent* (:func:`judge_option`).
 
     Raises:
-        ValueError: an option is not a step from ``prefix.state``.
+        ValueError: an option is not open from ``prefix.state``.
     """
     desiderata = case_desiderata(len(prefix.state.vendors))
     return desiderata, tuple(
-        judge_option(prefix, m, desiderata, unobservable) for m in options
+        judge_option(prefix, m, desiderata, unobservable, consent)
+        for m in options
     )
 
 
@@ -455,6 +494,7 @@ def judge_options(
     *,
     viewer: Viewer | None = None,
     unobservable: frozenset[CSEvent] = frozenset(),
+    consent: CaseConsent | None = None,
 ) -> CaseJudgment:
     """The goal-by-goal advice over *options* from *prefix* (ADR-0235).
 
@@ -472,12 +512,19 @@ def judge_options(
         unobservable: The case-state events the case's source cannot
             observe: each desideratum that orders one is unknown
             (CRD-02-005), shown and left out of every comparison.
+        consent: The case's consent rows: each answer to an open Invite is
+            an option, and the Case Owner's row for a proposal is held by
+            the chance model (:func:`judge_option`); ``None`` for none.
 
     Raises:
-        ValueError: an option is not a step from ``prefix.state``.
+        ValueError: an option is not open from ``prefix.state``.
     """
     if options is not None:
         found = tuple(options)
     else:
-        found = tuple(m for m in open_options(prefix) if controls(viewer, m))
-    return compare_judgments(*judge_each(prefix, found, unobservable), viewer)
+        found = tuple(
+            m for m in open_options(prefix, consent) if controls(viewer, m)
+        )
+    return compare_judgments(
+        *judge_each(prefix, found, unobservable, consent), viewer
+    )

@@ -45,8 +45,11 @@ behind each rule are the user's, rule by rule, on #6676 (D1 to D17 there):
   and reject rarely (D14, ``docs/topics/process_models/em/defaults.md``).
   The Case Owner's reject rules and the "propose shorter terms" rules name
   the terms goal (ADR-0230), so the terms check judges them on its mark;
-  the vendor's ``pec.decline`` rule has its own reason and no desideratum
-  until case advice judges consent options (#6677).
+  the vendor's ``pec.decline`` rule has its own reason and no desideratum.
+  Case advice judges the vendor's answers through the embargo (#6677), and
+  ``pec.agree`` cites the embargo blind spot as ``em.accept`` does: the
+  chance model cannot see that an agreed embargo protects the fix
+  deployed before public (:data:`~.blind_spots.EMBARGO_BLIND_SPOT`).
 
 "Non-vendor" is :data:`NON_VENDOR`.  The table is built on first use
 (:func:`authored_rules`): checking a desideratum against the case-advice list
@@ -71,11 +74,11 @@ from vultron.measure.action_rules.model import (
     AuthoredRule,
 )
 from vultron.measure.action_rules.reasons import (
+    CONSENT_ANSWER,
     OUTLIVE_GOAL,
     R16_REASON,
     REJECT_REASON,
     TERMS_ADVICE,
-    UNSCORED_ANSWER,
     decline_reason,
     shorten_reason,
 )
@@ -215,8 +218,9 @@ def _embargo_options(em: EM) -> list[AuthoredRule]:
             roles=VENDOR_ROLE,
             em=at,
             proposal=_INVITED,
-            reason=f"Coordination: agree to the {what}; {UNSCORED_ANSWER}",
+            reason=f"Coordination: agree to the {what}; {CONSENT_ANSWER}",
             desiderata=served,
+            blind_spot=EMBARGO_BLIND_SPOT,
         ),
         carry(
             source,

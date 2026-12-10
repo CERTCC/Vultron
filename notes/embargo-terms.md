@@ -7,7 +7,6 @@ tracks:
   - "#6925"   # the history records rejections, cancellations and end times
   - "#6926"   # the terms check and its marks
   - "#6927"   # the Case Owner's reject rules name the terms goal
-  - "#6677"   # case advice scores a participant's consent answers
   - "#6928"   # idea: weigh an extension by size and consent
   - "#7123"   # the reasonable extension: small, or agreed by a quorum
   - "#6559"   # the history records embargo proposals
@@ -60,8 +59,8 @@ and answers the check reads (CEH-04-024 to CEH-04-027); the check is
   and never `pec.agree` or `pec.decline`. Reason: the Case Owner decides whether
   the embargo enters the case at all (ADR-0212), for everyone. A participant's
   answer to its own Invite decides only whether that participant is bound, so
-  the reasons below do not hold for it; case advice is to score it as a consent
-  option (#6677). The CASE_MANAGER relays and records, and decides neither.
+  the reasons below do not hold for it; case advice judges it as an open option
+  of that participant (SHD-03-026). The CASE_MANAGER relays and records, and decides neither.
 - **The check marks a decision when it is made: good, bad or no mark.** Reason:
   the after-the-case duration ratio judges the whole embargo, so no single
   decision gets a mark from it. The check does not recommend anything ahead of
@@ -127,7 +126,8 @@ and answers the check reads (CEH-04-024 to CEH-04-027); the check is
   The protocol states the rule and leaves the quorum's size open, as it does for
   the quorum of vendors whose fixes are ready (VP-09-007). Reason: the
   participants' answers are an input to judging the Case Owner's decision, not
-  a decision the check marks; scoring a participant's own answer is #6677.
+  a decision the check marks; case advice judges a participant's own answer
+  (SHD-03-026).
 - **This prototype's quorum is every participant except the Case Owner and any
   participant whose only role is CASE_MANAGER, each with an `AGREED` consent row
   for the proposal at the decision's log index.** Reason: "everyone agreed" is a
@@ -207,10 +207,10 @@ and answers the check reads (CEH-04-024 to CEH-04-027); the check is
   check marks. Their reasons name no case-advice desideratum today. The Case
   Owner's accept rule keeps its case-advice desiderata. Reason: a rule must
   have a reason a measure can check (ADR-0230, ADR-0235).
-- **The vendor's `pec.decline` rule gets its own reason.** It stays unscored
-  until case advice scores consent options (#6677). Reason: the reject reason
-  will name the terms goal, which a consent answer must not claim, since the
-  check never marks one.
+- **The vendor's `pec.decline` rule gets its own reason.** It names no
+  desideratum, and case advice judges the answer by what it does to the
+  embargo (SHD-05-037). Reason: the reject reason names the terms goal, which a
+  consent answer must not claim, since the check never marks one.
 
 ## The Marks for Each Decision
 
@@ -264,7 +264,7 @@ rule.
   from the entry its `ledgerPosition` names. The marks come from the whole
   case, since the decision is recorded after the point (SHD-05-034).
 - **The `pec.decline` reason names no issue.** The case shadow tool shows
-  every rule reason, and its words name no issue (#6888), so #6677 is cited
+  every rule reason, and its words name no issue (#6888), so an issue is cited
   in the code and the specs, not in the reason.
 
 ## Order of the Work

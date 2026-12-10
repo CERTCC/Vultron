@@ -16,7 +16,9 @@ SHD-05-041).
 An expectation (:mod:`.kinds`) claims that, at each position its pattern
 matches, its option meets or improves the odds of the desiderata it names.
 At each valid position of one vendor (:func:`~.walk.walk_prefixes`) that
-its pattern matches, :func:`check_expectation` judges its option with
+its pattern matches, or, for a rule with a PEC part, each such position
+where the vendor is invited to answer the embargo's terms
+(:func:`~.walk.consent_walk_points`, #6677), :func:`check_expectation` judges its option with
 :func:`~vultron.measure.advice.judge_option` on every desideratum of the
 case, and reads each desideratum the rule names:
 
@@ -60,6 +62,8 @@ from vultron.measure.action_rules.results import CONSENT_UNDECIDED
 from vultron.measure.action_rules.walk import (
     VENDOR,
     WALK_NUMBERS,
+    ConsentPoint,
+    consent_walk_points,
     open_desiderata,
     walk_options,
     walk_position,
@@ -76,7 +80,11 @@ from vultron.measure.advice import (
 )
 from vultron.measure.advice.judgment import Option
 from vultron.measure.baselines import VendorDesideratum
-from vultron.measure.standing import DesideratumStatus
+from vultron.measure.standing import (
+    CaseConsent,
+    DesideratumStatus,
+    PECOption,
+)
 from vultron.measure.standing.joint import CasePrefix, NoJointStep, joint_step
 from vultron.primitives import NonEmptyString
 
@@ -277,29 +285,38 @@ def verdict(rule: AuthoredRule, goals: Sequence[NamedGoal]) -> Outcome:
     return Outcome.BLIND_SPOT if rule.blind_spot else Outcome.FAILED
 
 
-def walk_step(prefix: CasePrefix, option: str) -> Option:
-    """The joint step of the walk's option named *option* at *prefix*.
+def walk_step(
+    prefix: CasePrefix, option: str, consent: CaseConsent | None = None
+) -> Option:
+    """The case-advice option of the walk's option named *option* at
+    *prefix*, with the consent rows *consent*: its joint step, or the
+    vendor's answer to its open Invite itself.
 
     Raises:
         OptionNotAllowed: the walk allows no such option.
         NoJointStep: the chance model holds no step for it.
     """
-    for allowed in walk_options(prefix):
+    for allowed in walk_options(prefix, consent):
         if allowed.name == option:
+            if isinstance(allowed, PECOption):
+                return allowed
             return joint_step(prefix, dict(WALK_NUMBERS), allowed)
     raise OptionNotAllowed(f"the state machines allow no {option} here")
 
 
 def check_expectation(
-    rule: AuthoredRule, prefix: CasePrefix
+    rule: AuthoredRule,
+    prefix: CasePrefix,
+    consent: CaseConsent | None = None,
 ) -> ExpectationResult | None:
-    """*rule* checked at *prefix*, a walk of the one-vendor model;
+    """*rule* checked at *prefix*, a walk of the one-vendor model, with the
+    vendor's consent rows *consent* (:func:`~.walk.walk_consent`), or none;
     ``None`` where its pattern does not match.
 
     Raises:
         ValueError: *prefix* holds more than one vendor.
     """
-    position = walk_position(prefix)
+    position = walk_position(prefix, consent)
     match = rule.pattern.match(position)
     if match.status is MatchStatus.UNMATCHED:
         return None
@@ -327,12 +344,14 @@ def check_expectation(
     if not rule.desiderata:
         return unjudged(Outcome.NOT_CHECKED, NO_DESIDERATUM, option=option)
     try:
-        step = walk_step(prefix, option)
+        step = walk_step(prefix, option, consent)
     except OptionNotAllowed:
         return unjudged(Outcome.NOT_CHECKED, NOT_ALLOWED, option=option)
     except NoJointStep:
         return unjudged(Outcome.NOT_CHECKED, NO_JOINT_STEP, option=option)
-    judgment = judge_option(prefix, step, case_desiderata(_NUMBER))
+    judgment = judge_option(
+        prefix, step, case_desiderata(_NUMBER), consent=consent
+    )
     goals = judged_goals(rule, judgment)
     if not any(g.checked for g in goals):
         return unjudged(
@@ -349,24 +368,42 @@ def check_expectation(
 
 
 def check_expectations(
-    rules: Iterable[AuthoredRule], prefixes: Iterable[CasePrefix]
+    rules: Iterable[AuthoredRule],
+    prefixes: Iterable[CasePrefix],
+    consent_points: Iterable[ConsentPoint] | None = None,
 ) -> tuple[ExpectationResult, ...]:
     """Each of *rules* checked at each of *prefixes* its pattern matches,
-    rule by rule, each rule's results in the order of *prefixes*."""
+    rule by rule, each rule's results in the order of *prefixes*.
+
+    With *consent_points*, a rule with a PEC part is checked at those
+    instead, the points that hold the vendor's consent rows.
+    """
     walks = tuple(prefixes)
+    asked = None if consent_points is None else tuple(consent_points)
+    plain: tuple[ConsentPoint | tuple[CasePrefix, None], ...] = tuple(
+        (prefix, None) for prefix in walks
+    )
     return tuple(
         result
         for rule in rules
-        for prefix in walks
-        if (result := check_expectation(rule, prefix)) is not None
+        for prefix, consent in (
+            asked
+            if asked is not None and rule.pattern.reads_consent
+            else plain
+        )
+        if (result := check_expectation(rule, prefix, consent)) is not None
     )
 
 
 @cache
 def expectation_results() -> tuple[ExpectationResult, ...]:
     """Every authored expectation checked at every valid position of one
-    vendor that its pattern matches (SHD-05-041)."""
-    return check_expectations(expectations(), walk_prefixes())
+    vendor that its pattern matches (SHD-05-041); a rule with a PEC part at
+    each such position where the vendor is invited to answer
+    (:func:`~.walk.consent_walk_points`, #6677)."""
+    return check_expectations(
+        expectations(), walk_prefixes(), consent_walk_points()
+    )
 
 
 def suite_failures(
